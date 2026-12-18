@@ -24,7 +24,8 @@ import { TupleRing } from './captureRing';
 import { SEVERITY_NAMES, TriggerTable, type Hit, type Observation, type Severity } from './captureTriggers';
 import { reasonsText, type CaptureEvents, type CaptureFile, type CaptureInfo, type CaptureKind, type CaptureOptions, type CaptureSink, type CaptureStats, type ObserveResult, type Reason, type WindowRequest } from './captureTypes';
 import { LOCAL_ZONE, TimeWriter } from '../serial/logger/format';
-import { EpisodeKeeper, episodeSettings } from './episode';
+import { EpisodeKeeper, episodeSettings, type EpisodeSettings } from './episode';
+import type { CaptureConfig } from './settings';
 
 export { reasonsText, type CaptureEventKind, type CaptureEvents, type CaptureFile, type CaptureInfo, type CaptureKind, type CaptureOptions, type CaptureSink, type CaptureStats, type ObserveResult, type Reason, type WindowRequest } from './captureTypes';
 
@@ -60,13 +61,13 @@ export class CaptureEngine {
   readonly ring: TupleRing;
   readonly triggers: TriggerTable;
   /** G8: long faults as episodes (null when off). */
-  readonly episodes: EpisodeKeeper | null;
+  private keeper: EpisodeKeeper | null;
   private readonly clock: DebugClock;
   private readonly sink: CaptureSink;
-  private readonly beforeMs: number;
-  private readonly afterMs: number;
-  private readonly markMs: number;
-  private readonly maxWindowMs: number;
+  private beforeMs: number;
+  private afterMs: number;
+  private markMs: number;
+  private maxWindowMs: number;
   private readonly graceMs: number;
   private readonly pumpMs: number;
   private readonly sliceLines: number;
@@ -121,9 +122,59 @@ export class CaptureEngine {
     this.schedule = opts.schedule ?? ((fn) => void this.clock.timer(0, fn));
     this.events = opts.events ?? null;
     this.header = opts.header ?? null;
-    const keepMs = Math.max(this.markMs, this.beforeMs, 120_000, ep?.closingMs ?? 0, ep?.changeMs ?? 0) + 10_000;
-    this.ring = new TupleRing({ keepMs, ...opts.ring });
-    this.episodes = ep === null || !ep.on ? null : new EpisodeKeeper({
+    this.ring = new TupleRing({ keepMs: this.keepMs(ep), ...opts.ring });
+    this.keeper = ep === null || !ep.on ? null : this.makeKeeper(ep);
+  }
+
+  /** G8's episodes (null when off). */
+  get episodes(): EpisodeKeeper | null {
+    return this.keeper;
+  }
+
+  /** G9a: the settings changed while on (lib/debuglog/settings.ts `captureConfig`): the windows from the next one that
+   * opens (an open window keeps its end), the trigger table (back to its defaults, then these changes), the cap (a
+   * lower one evicts now), and episodes (turned off: an open long episode ends now, still going; their timings from
+   * now, an open fold written first when its period changes). */
+  configure(o: CaptureConfig): void {
+    if (o.beforeMs !== undefined) this.beforeMs = o.beforeMs;
+    if (o.afterMs !== undefined) this.afterMs = o.afterMs;
+    if (o.markMs !== undefined) this.markMs = o.markMs;
+    if (o.triggers !== undefined) {
+      this.triggers.reset();
+      this.triggers.set(o.triggers);
+    }
+    if (o.capBytes !== undefined) this.setCap(o.capBytes);
+    if (o.episodes !== undefined) {
+      const ep = o.episodes === false ? null : episodeSettings(o.episodes);
+      if (ep === null || !ep.on) {
+        this.keeper?.stop();
+        this.keeper = null;
+      } else if (this.keeper === null) this.keeper = this.makeKeeper(ep);
+      else this.keeper.configure(ep);
+      this.maxWindowMs = ep !== null && ep.on ? ep.openingMs : this.maxWindowMs;
+    }
+    if (o.maxWindowMs !== undefined) this.maxWindowMs = o.maxWindowMs;
+    this.ring.keepMs = this.keepMs(this.keeper?.settings ?? null);
+  }
+
+  /** The captures' cap (the quota guard's, G10, and the settings'): a lower one evicts at once. */
+  setCap(bytes: number): void {
+    if (!(bytes >= 0) || bytes === this.capBytes) return;
+    const lower = bytes < this.capBytes;
+    this.capBytes = bytes;
+    if (lower && this.keptList.length > 0) {
+      this.needEvict = true;
+      this.kick();
+    }
+  }
+
+  /** The time windows read back from the ring, and a margin. */
+  private keepMs(ep: Readonly<EpisodeSettings> | null): number {
+    return Math.max(this.markMs, this.beforeMs, 120_000, ep?.closingMs ?? 0, ep?.changeMs ?? 0) + 10_000;
+  }
+
+  private makeKeeper(ep: EpisodeSettings): EpisodeKeeper {
+    return new EpisodeKeeper({
       clock: this.clock,
       trigger: (hit) => this.trigger(hit),
       openId: () => (this.auto === null ? null : this.auto.info.id),
@@ -157,7 +208,7 @@ export class CaptureEngine {
     if (!this.on) return null;
     const hit = this.triggers.check(o);
     if (hit === null) return null;
-    return this.episodes !== null ? this.episodes.hit(hit) : this.trigger(hit);
+    return this.keeper !== null ? this.keeper.hit(hit) : this.trigger(hit);
   }
 
   /** A hit already checked (G8 calls the table itself and hands on what it does not fold). */
@@ -230,7 +281,7 @@ export class CaptureEngine {
   stats(): CaptureStats {
     let stored = 0;
     for (const c of this.keptList) stored += c.stored;
-    const ep = this.episodes?.stats();
+    const ep = this.keeper?.stats();
     return {
       captures: this.keptList.length,
       open: this.active.length,
@@ -256,7 +307,7 @@ export class CaptureEngine {
   async stop(): Promise<void> {
     if (!this.on) return;
     // G8: an open long episode ends here, its closing ring written, still going.
-    this.episodes?.stop();
+    this.keeper?.stop();
     this.on = false;
     const now = this.clock.now();
     for (const c of this.active) {

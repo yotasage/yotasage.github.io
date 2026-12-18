@@ -26,7 +26,8 @@ export interface TupleRingOptions {
 }
 
 export class TupleRing {
-  readonly keepMs: number;
+  /** G9a: changes with the capture windows' settings. */
+  keepMs: number;
   readonly maxTuples: number;
   private cap: number;
   private mask: number;

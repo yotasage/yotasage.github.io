@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { MemDir } from '../../serial/logger/fakefs';
 import { gunzipBlob, memberName } from '../log/gzip';
 import { LIVE_BATCH_MS, type Compressor } from './compress';
+import { readDownload } from './debugdownload';
 import type { FileView } from './protocol';
 import type { BenchTools } from './tools';
 import { connected, M2, makeRig, type Rig } from './testrig';
@@ -106,7 +107,8 @@ test('L3 the debug log closes its part every batch (compressed as it goes); a cr
   const dtext = await (await b.run(b.client.download(qd.session, qd.id))).blob.text();
   assert.ok(dtext.startsWith('# ') && dtext.length > 1000);
   const qe = b.state().files.find((x) => x.kind === 'debug' && x.id === qd.id.replace(/_trace$/, '')) as FileView;
-  assert.ok((await (await b.run(b.client.download(qe.session, qe.id))).blob.text()).startsWith('# Instrument control debug log, format 2, events\n'));
+  // G9a: the events file downloads inside one text with its captures.
+  assert.ok(readDownload(await (await b.run(b.client.download(qe.session, qe.id))).blob.text()).events!.startsWith('# Instrument control debug log, format 2, events\n'));
   await a.end().catch(() => undefined);
   await b.end();
 });

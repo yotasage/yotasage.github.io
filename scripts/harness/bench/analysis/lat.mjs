@@ -2,9 +2,9 @@
 // between them. Format 1 (R4): the one file's `reply` lines. Format 2: the session's trace file, whose `same` lines
 // count as replies (each fold's max_ms says whether any of its repeats reached the threshold; their own latency and
 // time are not kept, and the trace folds none at slow_ms, 60 ms, or slower). Capture files are reported each alone.
-//   node lat.mjs <debug log of format 1 | events file [trace file] [capture files…]> [ms] [--json]
+//   node lat.mjs <debug log of format 1 | events file [trace file] [capture files…] | download (G9a) [trace file]> [ms] [--json]
 // --json prints every slow reply and the counts as JSON instead (check.mjs reads it).
-import { lines, session, split4, TraceReader } from './debugread.mjs';
+import { label, lines, session, split4, TraceReader } from './debugread.mjs';
 
 const args = process.argv.slice(2).filter((a) => a !== '--json');
 const json = process.argv.includes('--json');
@@ -14,10 +14,10 @@ const files = await session(args);
 const newAcc = () => ({ slow: new Map(), count: new Map(), folds: new Map(), lines: 0 });
 
 /** Reads one file's trace lines into `a`; gives the capture-begin and capture-end details of a capture file. */
-async function read(path, a) {
+async function read(file, a) {
   const rd = new TraceReader();
   const cap = {};
-  for await (const line of lines(path)) {
+  for await (const line of lines(file)) {
     const p = split4(line);
     if (p === null) {
       if (line.startsWith('# trace: ')) a.traceNote = line.slice(2);
@@ -77,7 +77,7 @@ if (json) console.log = () => {};
 const out = { thr: +thr, captures: [] };
 const main = newAcc();
 const traces = files.filter((f) => f.kind === 'format1' || f.kind === 'trace' || f.kind === 'one');
-for (const f of traces) await read(f.path, main);
+for (const f of traces) await read(f, main);
 if (traces.length === 0) console.log('no trace file (trace mode faults or off): the captures only');
 report(main);
 out.main = plain(main);
@@ -91,12 +91,12 @@ if (traces.some((f) => f.kind !== 'format1')) {
 }
 for (const f of files.filter((x) => x.kind === 'capture')) {
   const a = newAcc();
-  const cap = await read(f.path, a);
-  console.log(`capture ${f.path}`);
+  const cap = await read(f, a);
+  console.log(`capture ${label(f)}`);
   console.log(`  begin ${cap['capture-begin'] ?? '(no line)'}`);
   console.log(`  end   ${cap['capture-end'] ?? '(no line: cut short)'}`);
   report(a, '  ');
-  out.captures.push({ path: f.path, ...cap, keys: plain(a) });
+  out.captures.push({ path: label(f), ...cap, keys: plain(a) });
   if (a.slow.size === 0) console.log(`  no reply at ${thr} ms or more; replies: ` + [...a.count].map(([k, n]) => `${k} ${n}`).join(', '));
 }
 if (json) process.stdout.write(JSON.stringify(out) + '\n');

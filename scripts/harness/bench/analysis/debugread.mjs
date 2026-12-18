@@ -6,6 +6,11 @@
 //     repeats of the instrument's last reply); one file with both is `format 2` alone. G7's capture files (header
 //     `debug capture, format 2` or `format 2, capture`) hold every exchange of a window, unfolded, between a
 //     `capture-begin` and a `capture-end` line.
+// G9a's download of an events file (header `format 2, download`: a contents block, then the events file and each
+// capture between `# ----- begin <events|capture>: <name>; bytes=n -----` and `# ----- end … -----` lines,
+// lib/bench/worker/debugdownload.ts) is read as the events file and its captures: `session` lists each section as a
+// file of its own (`section`), and `lines` gives a section's lines only. The trace downloaded beside it as
+// `<name>_trace.txt.gz` is found by that exact name as for an events file.
 // Format 2's trace lines are read by the rules of `expand` in lib/debuglog/trace2.ts (ported here so the scripts run
 // without a build; check.mjs compares the two on a synthetic session). A `.gz` file is read through gunzip.
 import { createReadStream, existsSync } from 'node:fs';
@@ -13,11 +18,49 @@ import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
 import { basename } from 'node:path';
 
-/** The lines of a file (plain or `.gz`), without line ends. */
-export function lines(path) {
+/** The lines of a file (plain or `.gz`), without line ends; for a file of `session` that is a section of a download
+ * (`{ path, section }`), only that section's lines. */
+export function lines(file) {
+  const path = typeof file === 'string' ? file : file.path;
   let input = createReadStream(path);
   if (path.endsWith('.gz')) input = input.pipe(createGunzip());
-  return createInterface({ input, crlfDelay: Infinity });
+  const rl = createInterface({ input, crlfDelay: Infinity });
+  if (typeof file === 'string' || file.section === undefined) return rl;
+  return sectionLines(rl, file.section);
+}
+
+/** A download's section line: begin or end, events or capture, its name. */
+export const SECTION_RE = /^# ----- (begin|end) (events|capture): ([^;]+?)(?:; (bytes=\d+|newline_added=yes))? -----$/;
+
+/** The lines between a section's begin and end lines (`section`: `events`, or a capture's file name). */
+async function* sectionLines(rl, section) {
+  let inside = false;
+  for await (const l of rl) {
+    const m = l.startsWith('# ----- ') ? SECTION_RE.exec(l) : null;
+    if (m !== null && (m[2] === 'events' ? 'events' : m[3]) === section) {
+      if (m[1] === 'end') {
+        rl.close();
+        return;
+      }
+      inside = true;
+      continue;
+    }
+    if (inside) yield l;
+  }
+}
+
+/** A file's name for the scripts' output (a download's section: `<path> [<section>]`). */
+export const label = (f) => (f.section === undefined ? f.path : `${f.path} [${f.section}]`);
+
+/** The sections of a download, from its contents block: the events and each capture by file name. */
+async function downloadSections(path) {
+  const out = [{ path, kind: 'events', section: 'events' }];
+  for await (const l of lines(path)) {
+    if (l === '# contents: end' || l.startsWith('# ----- ')) break;
+    const m = /^# contents: capture [^;]+; file=([^;]+);/.exec(l);
+    if (m !== null) out.push({ path, kind: 'capture', section: m[1] });
+  }
+  return out;
 }
 
 async function firstLine(path) {
@@ -26,9 +69,9 @@ async function firstLine(path) {
 }
 
 /** What a file is, from its first line (or, for a part without the header, its name):
- * 'format1' | 'events' | 'trace' | 'one' (format 2, both in one file) | 'capture' | null. */
+ * 'format1' | 'events' | 'trace' | 'one' (format 2, both in one file) | 'capture' | 'download' (G9a) | null. */
 export function kindOf(head, path) {
-  const m = /debug log, format (\d+)(?:, (\w+))?\s*$/.exec(head);
+  const m = /debug log, format (\d+)(?:, (\w+))?\s*$/.exec(head); // `download` too (G9a)
   if (m) return m[1] === '1' ? 'format1' : (m[2] ?? 'one');
   if (/debug capture, format 2/.test(head)) return 'capture';
   const name = basename(path);
@@ -44,7 +87,8 @@ export async function session(paths) {
   for (const path of paths) {
     const kind = kindOf(await firstLine(path), path);
     if (kind === null) throw new Error(`${path}: not a debug log (no "debug log, format n" header, not a _trace or capture- name)`);
-    files.push({ path, kind });
+    if (kind === 'download') files.push(...(await downloadSections(path)));
+    else files.push({ path, kind });
   }
   const ev = files.find((f) => f.kind === 'events');
   if (ev !== undefined && !files.some((f) => f.kind === 'trace')) {

@@ -294,13 +294,18 @@ export async function g3Checks(page, { check, boot, shots, browser, errors, base
   await until('both files finished', 8000, async () => { const fs = await tab.eval(DEBUG_FILES); return live13.every((l) => fs.some((f) => f.name === l.name && f.state === 'ready')); });
   const ev13 = live13.map((f) => f.name).find((n) => !n.endsWith('_trace.txt'));
   const tr13 = live13.map((f) => f.name).find((n) => n.endsWith('_trace.txt'));
-  const evText13 = ev13 === undefined ? '' : await download(tab, ev13);
+  // G9a: the events file downloads as one text (a contents block, the events, each capture between its own lines).
+  const dl13 = ev13 === undefined ? '' : await download(tab, ev13);
+  const evSec = /\n# ----- begin events: [^\n]*\n([\s\S]*?)# ----- end events: /.exec(dl13);
+  const evText13 = evSec === null ? '' : evSec[1];
+  const capSec13 = /\n# ----- begin capture: \S+_capture-0001-mark\.txt; bytes=\d+ -----\n# Instrument control debug log, format 2, capture\n/.test(dl13);
   const trText13 = tr13 === undefined ? '' : await download(tab, tr13);
-  check('g13 the SCPI trace ticked: the session is two files in Files, the events (format 2, no trace line) and the trace (format 2: one line per exchange, its own header and end line), both downloadable',
+  check('g13 the SCPI trace ticked: the session is two files in Files, the events (format 2, no trace line; G9a: downloaded in one text with a contents block and its captures) and the trace (format 2: one line per exchange, its own header and end line), both downloadable',
     live13.length === 2 && ev13 !== undefined && tr13 === ev13.replace(/\.txt$/, '_trace.txt') && live13.every((f) => /^Debug log · /.test(f.meta))
+      && dl13.startsWith('# Instrument control debug log, format 2, download\n') && /\n# contents: capture capture-0001-mark; /.test(dl13) && capSec13
       && evText13.startsWith('# Instrument control debug log, format 2, events\n') && !/\t(reply|same|timeout)\t/.test(evText13) && /\tdebuglog\tstop\t/.test(evText13)
       && trText13.startsWith('# Instrument control debug log, format 2, trace\n') && /\treply\tcmd=/.test(trText13) && /\n# trace end: /.test(trText13),
-    `files ${live13.map((f) => f.name.slice(24)).join(', ')}; events ${evText13.length} B "${evText13.split('\n')[0]}"; trace ${trText13.length} B "${trText13.split('\n')[0]}", ${(trText13.match(/\treply\t/g) ?? []).length} reply and ${(trText13.match(/\tsame\t/g) ?? []).length} same lines`);
+    `files ${live13.map((f) => f.name.slice(24)).join(', ')}; download ${dl13.length} B, mark's section ${capSec13}; events ${evText13.length} B "${evText13.split('\n')[0]}"; trace ${trText13.length} B "${trText13.split('\n')[0]}", ${(trText13.match(/\treply\t/g) ?? []).length} reply and ${(trText13.match(/\tsame\t/g) ?? []).length} same lines`);
   const begin14 = /\tcapture\tcapture-begin\tname=capture-0001-mark; reason=mark; source=visitor; severity=mark/.test(evText13);
   const end14 = /\tcapture\tcapture-end\tname=capture-0001-mark; /.test(evText13);
   check('g14 Mark now (debugMark posted to the worker) answers with the capture and leaves it as a file of its own in the session\'s debug folder, its begin and end lines in the events',

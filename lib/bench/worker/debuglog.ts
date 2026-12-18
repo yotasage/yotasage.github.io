@@ -32,17 +32,19 @@
 // trace first, then captures, never the events; the closed parts and captures can be copied to the visitor's folder
 // (debugfolder.ts, `copyItems`, `opfsDir`; the Files rows show it through `folderState`).
 
-import { CAPTURES_CAP_BYTES, CATEGORY_IDS, DebugLog, type DebugCaptureOptions, type TriggerSettings, DEFAULT_TRACE_MODE, EnvironmentProbe, EVENTS_CAP_BYTES, isCategory, isTraceMode, PartsSink, TRACE_CAP_BYTES, TRACE_MODES, workerProbes, type CategoryId, type DebugClock, type DebugProbe, type DetailValue, type DebugFileStats, type PartDir, type PartFile, type RelayBatch, type TraceBus, type TraceMode } from '../../debuglog';
+import { captureConfig, CATEGORY_IDS, DebugLog, type DebugCaptureOptions, type DebugCaps, type DebugSettings, type TriggerSettings, DEFAULT_TRACE_MODE, EnvironmentProbe, isCategory, isTraceMode, PartsSink, readDebugSettings, settingsDetails, TRACE_MODES, workerProbes, type CategoryId, type DebugClock, type DebugProbe, type DetailValue, type DebugFileStats, type PartDir, type PartFile, type RelayBatch, type TraceBus, type TraceMode } from '../../debuglog';
 import type { NavigatorLike } from '../../debuglog/probes/environment';
 import type { ListenerTarget } from '../../debuglog/probes/types';
 import { errName, removeIfThere, syncHandle, type DirLike, type SyncHandle } from '../../serial/logger/files';
 import { localFields, type ClockPair, type TimeZone } from '../../serial/logger/format';
 import type { Clock } from '../clock';
-import { compressFile, GZ, GZ_MIME, openGz, openPlain, type PackOptions, type Packed } from '../log/gzip';
+import { compressFile, GZ, GZ_MIME, gzipBlob, openGz, openPlain, type PackOptions, type Packed } from '../log/gzip';
 import type { BenchStore } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
 import { captureSizes, OpfsCaptures, type CaptureEntry } from './debugcaptures';
 import type { DebugCopyItem } from './debugfolder';
+import { eventsDownload } from './debugdownload';
+import { RetentionRates, retentionView } from './debugretention';
 import { debugFile, ID_PREFIX, indexOf, IndexWriter, readFound, TRACE_SUFFIX, type DebugFile, type DebugIndex, type Which } from './debugindex';
 import { QuotaGuard, type Estimate, type QuotaOrigin } from './debugquota';
 import { faultLine, LinksProbe, PortEventsProbe, StorageProbe, Taps, type StorageLike } from './debugprobes';
@@ -264,6 +266,10 @@ export class BenchDebug {
   readonly index: IndexWriter;
   /** G10: the quota guard of the log that is on (null while off). */
   guard: QuotaGuard | null = null;
+  /** G9a: the settings in force (of the present or last log), the caps asked for, and the stores' rates. */
+  private settings: DebugSettings = readDebugSettings(null);
+  private wanted: DebugCaps = { ...this.settings.caps };
+  private rates: RetentionRates | null = null;
   /** G10: a debug file's copy to the visitor's folder, for its Files row (tools.ts: debugfolder.ts `fileState`). */
   folderState: (id: string, folder: string, writing: boolean) => { target: string; copied: number; saved: boolean } | null = () => null;
 
@@ -286,18 +292,22 @@ export class BenchDebug {
   // --- commands --------------------------------------------------------------------------------------------------
 
   /** `debugStart`: on with these categories (a new session: its events file, and its trace file at the first trace
-   * line), or while on, the categories (and the trace mode, when given) changed. */
-  async start(categories: unknown, meta: unknown, trace?: unknown): Promise<void> {
+   * line), or while on, the categories (and the trace mode, when given) changed. G9a: `settings` (read with
+   * `readDebugSettings`): the log's at a start, while on its caps, triggers, windows and episodes changed (and the
+   * trace mode, when `trace` is absent); a `settings` line says what is in force. */
+  async start(categories: unknown, meta: unknown, trace?: unknown, settings?: unknown): Promise<void> {
     if (!Array.isArray(categories)) throw new Error('The debug log needs a list of categories.');
     const bad = categories.find((c) => !isCategory(c));
     if (bad !== undefined) throw new Error(`Unknown debug log category "${String(bad)}"; known: ${CATEGORY_IDS.join(', ')}.`);
     if (trace !== undefined && trace !== null && !isTraceMode(trace)) throw new Error(`Unknown trace mode "${String(trace)}"; known: ${TRACE_MODES.join(', ')}.`);
     const cats = categories as CategoryId[];
-    const mode = isTraceMode(trace) ? trace : null;
+    const set = settings === undefined || settings === null ? null : readDebugSettings(settings);
+    const mode = isTraceMode(trace) ? trace : (set?.trace ?? null);
     if (this.stopping !== null) await this.stopping;
     if (this.log !== null) {
       this.log.setCategories(cats);
       if (mode !== null) this.log.setTraceMode(mode);
+      if (set !== null) this.configure(this.log, set);
       const m = cleanMeta(meta);
       if (Object.keys(m).length > 0) this.log.line(this.clock.now(), 'debuglog', 'log', 'meta', m);
       this.changed();
@@ -312,18 +322,22 @@ export class BenchDebug {
     let folder = debugFolderName(local);
     for (let n = 2; taken.has(folder); n++) folder = debugFolderName(local, n);
     const env = this.host.debugEnv ?? {};
+    const s = set ?? readDebugSettings(null);
+    const wanted = this.wantedCaps(s);
+    const cc = captureConfig(s);
+    const { triggers: setTriggers, ...engineSet } = cc;
     const dir = new OpfsParts(store.root, folder, () => this.changed(), (e) => this.failed(e));
     // G10: the index is written when a part closes or goes, and when a capture ends or is dropped.
     const touch = (): void => this.index.touch(folder);
-    const events = new PartsSink(dir, { capBytes: env.eventsCapBytes ?? EVENTS_CAP_BYTES, partBytes: env.eventsPartBytes, prefix: `${store.session}_part-`, suffix: '.txt', changed: touch });
-    const traced = new PartsSink(dir, { capBytes: env.capBytes ?? TRACE_CAP_BYTES, partBytes: env.partBytes, prefix: `${store.session}_trace-`, suffix: '.txt', changed: touch });
+    const events = new PartsSink(dir, { capBytes: wanted.events, partBytes: env.eventsPartBytes, prefix: `${store.session}_part-`, suffix: '.txt', changed: touch });
+    const traced = new PartsSink(dir, { capBytes: wanted.trace, partBytes: env.partBytes, prefix: `${store.session}_trace-`, suffix: '.txt', changed: touch });
     const caps = new OpfsCaptures(dir, store.session, () => {
       this.changed();
       touch();
     });
     const log = new DebugLog({
       tool: DEBUG_TOOL, clock: this.clock, sink: events, zone: this.host.zone,
-      trace: { bus: this.taps.bus, sink: traced, mode: mode ?? env.traceMode ?? DEFAULT_TRACE_MODE, captures: { sink: caps, triggers: env.triggers, engine: env.captures } },
+      trace: { bus: this.taps.bus, sink: traced, mode: mode ?? env.traceMode ?? DEFAULT_TRACE_MODE, captures: { sink: caps, triggers: env.triggers ?? setTriggers, engine: { ...engineSet, ...env.captures } } },
     });
     log.add(...this.probes(store, env));
     const ef = debugFile('events', store.session, folder, events, Math.round(wall));
@@ -340,11 +354,15 @@ export class BenchDebug {
     const guard = new QuotaGuard({
       now: () => this.clock.now(), timer: (ms, fn) => this.clock.timer(ms, fn), estimate: estimate === undefined ? null : () => estimate.call(storage) as Promise<Estimate>,
       log, events, trace: traced, capturesStored: () => captureSizes(caps.entries.values()).stored,
-      wanted: { events: events.capBytes, trace: traced.capBytes, captures: env.captures?.capBytes ?? CAPTURES_CAP_BYTES }, share: env.quotaShare, checkMs: env.quotaCheckMs,
+      wanted: { ...wanted }, share: env.quotaShare, checkMs: env.quotaCheckMs,
     });
     dir.quota = (origin, bytes) => guard.exceeded(origin, bytes);
     this.guard = guard;
+    this.settings = { ...s, trace: log.traceMode };
+    this.wanted = wanted;
+    this.rates = new RetentionRates();
     log.start(cats, { session: store.session, protocol: PROTOCOL, ...cleanMeta(meta) });
+    log.line(this.clock.now(), 'debuglog', 'log', 'settings', settingsDetails(this.settings));
     guard.start();
     this.changed();
   }
@@ -385,6 +403,24 @@ export class BenchDebug {
     if (c === null) return null;
     this.changed();
     return { id: c.id, name: c.name };
+  }
+
+  /** G9a: the settings changed while on: the capture engine's (now, or when captures first run), the caps through the
+   * quota guard (scaled as its last estimate says), a `settings` line. */
+  private configure(log: DebugLog, s: DebugSettings): void {
+    const env = this.host.debugEnv ?? {};
+    this.settings = { ...s, trace: log.traceMode };
+    this.wanted = this.wantedCaps(s);
+    const { triggers, ...engine } = captureConfig(s);
+    log.configureCaptures({ ...engine, ...env.captures, triggers: env.triggers ?? triggers });
+    this.guard?.setWanted(this.wanted);
+    log.line(this.clock.now(), 'debuglog', 'log', 'settings', settingsDetails(this.settings));
+  }
+
+  /** The caps asked for: a test's (`DebugEnv`) over the settings'. */
+  private wantedCaps(s: DebugSettings): DebugCaps {
+    const env = this.host.debugEnv ?? {};
+    return { events: env.eventsCapBytes ?? s.caps.events, trace: env.capBytes ?? s.caps.trace, captures: env.captures?.capBytes ?? s.caps.captures };
   }
 
   /** At the worker's shutdown (G10: with the index written). */
@@ -435,9 +471,27 @@ export class BenchDebug {
     if (f.state === 'writing') throw new Error(`${f.name} is still being written: stop the debug log first.`);
     await this.gate(f.id);
     const dir = await this.folderDir(f.folder);
+    // G9a: an events file downloads as one text with its session's captures (debugdownload.ts).
+    if (f.which === 'events') {
+      const text = await this.eventsBlob(f, dir);
+      return gz ? { blob: await gzipBlob(text), name: `${f.name}.gz` } : { blob: text, name: f.name };
+    }
     const blobs: Blob[] = [];
     for (const name of this.partNames(f)) blobs.push(gz ? await openGz(dir, name) : await openPlain(dir, name));
     return gz ? { blob: new Blob(blobs, { type: GZ_MIME }), name: `${f.name}.gz` } : { blob: new Blob(blobs, { type: 'text/plain' }), name: f.name };
+  }
+
+  /** G9a: the events file with a contents block and its session's captures. */
+  private async eventsBlob(f: DebugFile, dir: DirLike): Promise<Blob> {
+    const tr = [...this.mine, ...this.found].find((x) => x.folder === f.folder && x.which === 'trace' && (x.sink === null || listed(x))) ?? null;
+    const cur = f === this.cur && this.last !== null;
+    const st = cur ? this.last!.captureStats() : null;
+    return eventsDownload({
+      dir, events: f, trace: tr, eventsParts: this.partNames(f), traceParts: tr === null ? [] : this.partNames(tr),
+      eventsDropped: f.sink?.droppedParts ?? null, traceDropped: tr?.sink?.droppedParts ?? null,
+      capturesBudget: cur ? { dropped: st?.dropped ?? 0, limited: st?.counted ?? 0, droppedBytes: st?.droppedBytes ?? 0 } : null,
+      traceMode: cur ? this.last!.traceMode : null, zone: this.host.zone, wall: this.clock.wall(),
+    });
   }
 
   /** L3 ("Compress while logging"): the parts being written close (the events' at once, the trace's after its next
@@ -552,7 +606,7 @@ export class BenchDebug {
     const log = this.last;
     const f = this.cur;
     if (log === null || f === null) {
-      return { on: false, categories: [], since: null, bytes: 0, stored: 0, written: 0, lines: 0, dropped: 0, droppedSpan: null, capBytes: 0, traceMode: DEFAULT_TRACE_MODE, file: null, files: [], captures: 0, capturesOpen: 0, capturesDropped: 0, capturesStored: 0, summary: [], error: this.error };
+      return { on: false, categories: [], since: null, bytes: 0, stored: 0, written: 0, lines: 0, dropped: 0, droppedSpan: null, capBytes: 0, traceMode: DEFAULT_TRACE_MODE, file: null, files: [], captures: 0, capturesOpen: 0, capturesDropped: 0, capturesStored: 0, summary: [], error: this.error, retention: null };
     }
     const st = log.stats();
     const files: DebugFileView[] = [fileStats(f, st)];
@@ -579,10 +633,20 @@ export class BenchDebug {
     // G7b: the session's captures are part of its size (stored as the budget counts them).
     const cs = captureSizes(f.caps.values());
     const ce = log.captureStats();
+    // G9a: the stores' rates (sampled while on) and what is kept.
+    const engine = log.captures;
+    const rates = this.rates ?? new RetentionRates();
+    if (this.log !== null && f.sink !== null && tf !== null && tf.sink !== null) rates.sample(this.clock.now(), f.sink, tf.sink, cs.stored, engine);
+    const traceView = files.length > 1 ? files[1] : null;
+    const retention = retentionView({
+      rates, since: f.started, wallOffset: this.clock.wall() - this.clock.now(), events: files[0], trace: traceView, capturesStored: cs.stored, engine,
+      guard: this.guard, wanted: this.wanted, settings: { ...this.settings, trace: log.traceMode },
+    });
     return {
       on: this.log !== null, categories: log.categories(), since: f.started, bytes: bytes + cs.plain, stored: stored + cs.stored, written, lines: lineCount(log), dropped,
       droppedSpan: from <= to ? { from, to } : null, capBytes: cap, traceMode: log.traceMode, file: { session: f.session, id: f.id, name: f.name }, files,
       captures: ce === null ? 0 : ce.captures, capturesOpen: ce === null ? 0 : ce.open, capturesDropped: ce === null ? 0 : ce.dropped, capturesStored: cs.stored, summary: log.summaryLines(), error: this.error,
+      retention,
     };
   }
 

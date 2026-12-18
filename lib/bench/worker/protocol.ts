@@ -9,7 +9,10 @@ import type { DriverId } from '../drivers/identify';
 import type { CompressPolicy } from '../log/compressPolicy';
 import type { LogPlan } from '../log/plan';
 import type { StoredFile } from '../log/store';
-import type { CategoryId, RelayBatch, TraceMode } from '../../debuglog';
+import type { CategoryId, DebugSettings, RelayBatch, TraceMode } from '../../debuglog';
+import type { DebugLogView, DebugMarkReply, DebugStartMeta } from './protocolDebug';
+
+export type { DebugFileView, DebugLogView, DebugMarkReply, DebugRateView, DebugRetentionView, DebugStartMeta } from './protocolDebug';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
  * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
@@ -21,8 +24,10 @@ import type { CategoryId, RelayBatch, TraceMode } from '../../debuglog';
  * voltage and current; absent, `abs` as before); 18 since BL558: `compress`'s `policy` (per file type, for the
  * browser's storage and the folder copy; absent, `on` and `live` as before); 19 since G6b: `debugStart`'s `trace` (the
  * trace mode), `DebugLogView.traceMode` and `files` (the debug log's events and trace files); 20 since G7b: `debugMark`
- * (Mark now, answered in `done.mark`), `DebugLogView.captures`, `capturesOpen`, `capturesDropped`, `capturesStored`. */
-export const PROTOCOL = 20;
+ * (Mark now, answered in `done.mark`), `DebugLogView.captures`, `capturesOpen`, `capturesDropped`, `capturesStored`; 21
+ * since G9a: `debugStart`'s `settings` (lib/debuglog/settings.ts), `DebugLogView.retention`, the events file's download
+ * as one text with its captures (protocolDebug.ts). */
+export const PROTOCOL = 21;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */
@@ -131,8 +136,10 @@ export type Command =
    * the page's own (`page`: its URL path, `commit`, `settings`: compact text), written in the file's header. Nothing
    * is recorded or stored before it. Starts a new file (`InstrumentControl_debug_<date>_<time>.txt`). G6b: `trace`, the
    * SCPI trace's mode (`off`, `faults`, `folded`, `every`; absent: `folded` at a start, unchanged while on); it writes
-   * only while `scpi` is ticked, to a file of its own (`…_trace.txt`). */
-  | { type: 'debugStart'; req: number; categories: CategoryId[]; meta?: DebugStartMeta; trace?: TraceMode }
+   * only while `scpi` is ticked, to a file of its own (`…_trace.txt`). G9a: `settings`, the debug log's settings
+   * (`DebugSettings`, read with `readDebugSettings`: what does not fit is left at its default): at a start the log's,
+   * while on its changes (caps, triggers, windows, episodes; its `trace` when `trace` is absent), a `settings` line. */
+  | { type: 'debugStart'; req: number; categories: CategoryId[]; meta?: DebugStartMeta; trace?: TraceMode; settings?: DebugSettings }
   /** G2: the debug log off: its probes stop, the summary is written, the file closed (then downloadable). */
   | { type: 'debugStop'; req: number }
   /** G2: lines of the page's `DebugRelay` (lib/debuglog/relay.ts) for the worker's file; ignored while it is off. */
@@ -147,9 +154,6 @@ export type Command =
    * bench. Read-only as every connect. */
   | { type: 'reconnect'; req: number; keys: string[] };
 
-/** G2: what the page tells the debug log about itself, written as `# meta:` lines of the header. Keys are plain
- * words; values are clipped to 2000 characters. */
-export type DebugStartMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 /** A stored file: this session's or one found on load. */
 export interface FileRef {
@@ -367,64 +371,6 @@ export interface BusyView {
   session?: string;
 }
 
-/** G2: the debug log as the page shows it (the chip, Settings' card, Copy debug). Always in the snapshot. */
-export interface DebugLogView {
-  /** On now. */
-  on: boolean;
-  /** The ticked categories (of the present log, or of the last one after a stop). */
-  categories: CategoryId[];
-  /** Unix ms of the start of the present (or last) log; null before any. */
-  since: number | null;
-  /** Bytes in the file now as text (the chip's size: kept parts, after the cap), what they take as stored (G5: what
-   * the cap counts; compressed parts at their compressed size), bytes written in all, lines recorded. */
-  bytes: number;
-  stored: number;
-  written: number;
-  lines: number;
-  /** Plain bytes the cap (200 MB, counted stored) has removed (the oldest parts but the first), the Unix ms of the
-   * first and last line removed (null when none, or none of them timed), and the cap. */
-  dropped: number;
-  droppedSpan: { from: number; to: number } | null;
-  capBytes: number;
-  /** G6b: the SCPI trace's mode (of the present or last log). */
-  traceMode: TraceMode;
-  /** The events file of the present (or last) log, as in `files` (kind `debug`); null before any. */
-  file: { session: string; id: string; name: string } | null;
-  /** G6b: the present (or last) log's files, each with its own numbers: the events file, then the trace file once it
-   * has a part. The sizes above are these together (`capBytes` their caps together). */
-  files: DebugFileView[];
-  /** G7b: the capture windows of the present (or last) log: kept (finished), being written, dropped by the budget
-   * (500 MB stored), and the stored bytes of those kept and being written (also in `bytes` and `stored` above, plain
-   * and stored; `files` has the events and trace files alone). */
-  captures: number;
-  capturesOpen: number;
-  capturesDropped: number;
-  capturesStored: number;
-  /** The summary as text lines (what was on, lines per category, worst lags, worst values): for Copy debug. */
-  summary: string[];
-  /** The last storage error of the debug file (writing stops being counted as kept), or null. */
-  error: string | null;
-}
-
-/** G7b: a capture Mark now made (`done.mark`). */
-export interface DebugMarkReply {
-  id: number;
-  /** Its stem (`capture-0003-mark`); the file is `<session>_<name>.txt` in the session's debug folder. */
-  name: string;
-}
-
-/** G6b: one file of the debug log (`DebugLogView.files`): sizes as in `DebugLogView`, its cap, its id in `files`. */
-export interface DebugFileView {
-  which: 'events' | 'trace';
-  id: string;
-  name: string;
-  bytes: number;
-  stored: number;
-  written: number;
-  dropped: number;
-  droppedSpan: { from: number; to: number } | null;
-  capBytes: number;
-}
 
 /** K2 (D68): the folder of the live copy. */
 export interface FolderView {

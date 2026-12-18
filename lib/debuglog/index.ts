@@ -13,6 +13,9 @@ export { summaryLines, type DebugSummary, type LagStats, type PeakStats, type Tr
 export { CMD_MAX, TEXT_MAX, Trace2Writer, expand, type Trace2Options } from './trace2';
 export { CaptureEngine, reasonsText, type CaptureFile, type CaptureInfo, type CaptureSink, type CaptureStats } from './capture';
 export { CAPTURE_CATEGORIES, captureWatch, capturesOn, observationOf, type DebugCaptureOptions } from './captureLog';
-export { readTriggerSettings, TRIGGERS, TriggerTable, type TriggerSettings } from './captureTriggers';
+export { readTriggerSettings, TRIGGER_IDS, TRIGGERS, TriggerTable, type TriggerDef, type TriggerId, type TriggerSetting, type TriggerSettings } from './captureTriggers';
+export { EPISODE_DEFAULTS, EpisodeKeeper, episodeSettings, readEpisodeSettings, type EpisodeSettings, type EpisodeStats } from './episode';
+export { CAP_MAX, CAP_MIN, captureConfig, DEBUG_SETTINGS_VERSION, debugSettings, DEFAULT_CAPS, readDebugSettings, RING_MAX_MS, settingsDetails, WINDOW_DEFAULTS, writeDebugSettings, type CaptureConfig, type DebugCaps, type DebugSettings, type DebugWindows } from './settings';
+export { holdsMs, RateMeter, type RateOptions } from './rates';
 export type { TraceKind, TraceTuple } from './tuple';
 export * from './probes/index';

@@ -17,7 +17,7 @@
 //   and source), never the events; the write is tried once more. Each step is a `quota` line in the events
 //   (`action=dropped-trace`, `dropped-captures`, or `full` when nothing is left to drop: the write is lost).
 
-import type { CaptureEngine, DebugLog, DetailValue, PartsSink } from '../../debuglog';
+import type { DebugLog, DetailValue, PartsSink } from '../../debuglog';
 import { MB } from '../../debuglog/sink';
 
 /** The share of (free quota + what the debug log holds) its caps may take together. */
@@ -68,13 +68,6 @@ export interface QuotaHost {
 }
 
 const mb = (b: number): number => Math.round((b / MB) * 10) / 10;
-
-/** The capture engine evicts down to a lowered cap at its next step: a capture's stored size told again (its own
- * `stored`) asks for that step now. */
-function evictNow(e: CaptureEngine): void {
-  const c = e.list()[0];
-  if (c !== undefined) e.stored(c.name, c.stored);
-}
 
 export class QuotaGuard {
   /** The caps in force. */
@@ -144,11 +137,25 @@ export class QuotaGuard {
     if (floor > this.caps.events) h.events.setCap(Math.min(h.wanted.events, floor));
     h.trace.setCap(this.caps.trace);
     const e = h.log.captures;
-    if (e !== null && e.capBytes !== this.caps.captures) {
-      const lower = this.caps.captures < e.capBytes;
-      e.capBytes = this.caps.captures;
-      if (lower) evictNow(e);
+    // A lower cap evicts now (CaptureEngine.setCap).
+    if (e !== null) e.setCap(this.caps.captures);
+  }
+
+  /** G9a: the caps asked for changed while on (the settings): the caps in force at once, scaled as the last estimate
+   * says, then a fresh estimate. */
+  setWanted(w: CapSet): void {
+    const h = this.host;
+    h.wanted = { ...w };
+    const l = this.last;
+    if (l === null) this.caps = { ...w };
+    else {
+      const held = h.events.storedBytes + h.trace.storedBytes + h.capturesStored();
+      const r = capsWithin(w, l.quota, l.usage, held, h.share ?? QUOTA_SHARE);
+      this.caps = r.caps;
+      this.last = { ...l, budget: r.budget, scaled: r.scaled };
     }
+    this.apply();
+    if (this.on) void this.check();
   }
 
   /** A write of the debug log hit a full disk: frees what may go (trace, then captures); true when the write is worth
@@ -185,10 +192,9 @@ export class QuotaGuard {
     if (e !== null && e.list().some((c) => !c.first)) {
       const st = e.stats().storedBytes;
       const cap = e.capBytes;
-      e.capBytes = Math.min(cap, Math.floor(st / 2));
       this.drops.captures++;
-      this.line({ action: 'dropped-captures', file: origin, bytes, stored_bytes: st, captures_cap_mb: mb(e.capBytes), was_cap_mb: mb(cap), why });
-      evictNow(e);
+      this.line({ action: 'dropped-captures', file: origin, bytes, stored_bytes: st, captures_cap_mb: mb(Math.min(cap, Math.floor(st / 2))), was_cap_mb: mb(cap), why });
+      e.setCap(Math.min(cap, Math.floor(st / 2)));
       if (!wait) return false;
       await e.settle();
       void this.check();

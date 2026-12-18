@@ -4,7 +4,7 @@
 import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugMarkReply, type DebugReport, type DebugStartMeta, type DiagnosticsReply, type FileRef, type LiveView, type PlanLevels, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
 import type { CompressPolicy } from '../log/compressPolicy';
 import type { LogPlan } from '../log/plan';
-import type { CategoryId, RelayBatch, TraceMode } from '../../debuglog';
+import type { CategoryId, DebugSettings, RelayBatch, TraceMode } from '../../debuglog';
 
 type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply; mark?: DebugMarkReply };
 
@@ -250,9 +250,10 @@ export class BenchClient {
   }
   /** G2: the debug log on with these categories (or, while on, its categories changed); `meta` for its header
    * (`page`, `commit`, `settings`); G6b: `trace`, the SCPI trace's mode (absent: `folded` at a start, unchanged while
-   * on). Resolves once it records; `view.state.debug` shows it. */
-  debugStart(categories: readonly CategoryId[], meta?: DebugStartMeta, trace?: TraceMode): Promise<void> {
-    return this.send({ type: 'debugStart', req: 0, categories: categories.slice(), meta, trace });
+   * on). G9a: `settings` (lib/debuglog/settings.ts): at a start the log's, while on its changes (the trace mode from
+   * it when `trace` is absent). Resolves once it records; `view.state.debug` shows it. */
+  debugStart(categories: readonly CategoryId[], meta?: DebugStartMeta, trace?: TraceMode, settings?: DebugSettings): Promise<void> {
+    return this.send({ type: 'debugStart', req: 0, categories: categories.slice(), meta, trace, settings });
   }
   /** G3: reconnect after a reload: these instruments only (keys kept by the page in `sessionStorage`). */
   reconnect(keys: readonly string[]): Promise<void> {

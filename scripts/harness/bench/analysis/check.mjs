@@ -7,8 +7,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadLib, makeFixture } from './fixture.mjs';
-import { split4, TraceReader, tuplesOf } from './debugread.mjs';
+import { loadLib, makeDownload, makeFixture } from './fixture.mjs';
+import { lines, session, split4, TraceReader, tuplesOf } from './debugread.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const work = process.argv[2] ?? mkdtempSync(join(tmpdir(), 'debuglog-check-'));
@@ -128,6 +128,28 @@ for (const [k, v] of Object.entries(cap.keys)) {
   if (n !== v.replies || !same(slow1, v.slow)) capBad++;
 }
 ok('lat.mjs on the capture: its replies and slow replies are the source\'s in its window', capBad === 0 && /capture-begin|reason=worker-late/.test(cap['capture-begin']), Object.values(cap.keys).map((v) => v.replies).join(', '));
+
+// G9a: the worker's download (lib's own eventsDownload): the events file and its capture cut out of it again, the
+// trace found beside it, and lat.mjs and split.mjs giving what they give on the separate files.
+const dl = await makeDownload(work, lib, fx);
+const ses = await session([dl.download]);
+ok('debugread.mjs: a download is its events, its capture and the trace beside it',
+  same(ses.map((f) => [f.kind, f.section ?? null, f.path === dl.trace]), [['events', 'events', false], ['capture', `fixture_${fx.capName}.txt`, false], ['trace', null, true]]), ses.map((f) => `${f.kind} ${f.section ?? f.path}`).join(', '));
+const linesOf = async (f) => { const a = []; for await (const l of lines(f)) a.push(l); return a; };
+const asLines = (t) => t.split('\n').slice(0, -1);
+ok('debugread.mjs: the events section is the events file, line for line (its second part was kept compressed)', same(await linesOf(ses[0]), asLines(fx.evText)), `${asLines(fx.evText).length} lines`);
+ok('debugread.mjs: the capture section is the capture file, line for line', same(await linesOf(ses[1]), asLines(fx.capText)));
+const head = readFileSync(dl.download, 'utf8').split('\n').filter((l) => l.startsWith('# contents: '));
+ok('the download\'s contents block names the capture with its reasons and the trace\'s missing part', head.some((l) => l.includes(`capture ${fx.capName}; file=fixture_${fx.capName}.txt; from=`) && l.includes('reasons=worker-late worker x1')) && head.some((l) => /^# contents: trace dropped parts=2; why=cap/.test(l)), head.length + ' lines');
+const lj = (a) => { const j = JSON.parse(a); for (const c of j.captures) delete c.path; return j; };
+for (const thr of ['60', '8']) {
+  ok(`lat.mjs ${thr} ms on the download = on the events file with its capture`, same(lj(run('lat.mjs', dl.download, thr, '--json')), lj(run('lat.mjs', P.events, P.capture, thr, '--json'))));
+}
+const od = join(work, 'od');
+mkdirSync(od, { recursive: true });
+const spd = run('split.mjs', dl.download, od);
+const strip = (t) => t.split('\n').map((l) => l.replace(/^(\w+) \S+( \[[^\]]+\])?: /, '$1: ')).join('\n');
+ok('split.mjs on the download = on the events file with its capture: the same report and rest.txt', strip(spd) === strip(sp2) && readFileSync(join(od, 'rest.txt'), 'utf8') === readFileSync(join(o2, 'rest.txt'), 'utf8'), `${spd.split('\n').length} lines`);
 
 rmSync(lib.dir, { recursive: true, force: true });
 if (fails === 0 && process.argv[2] === undefined) rmSync(work, { recursive: true, force: true });

@@ -23,7 +23,7 @@ const root = resolve(here, '../../../..');
 /** trace2.ts and format.ts compiled to CommonJS in a temp folder. */
 export function loadLib() {
   const out = mkdtempSync(join(tmpdir(), 'debuglog-fixture-'));
-  const files = ['lib/debuglog/trace2.ts', 'lib/debuglog/format.ts', 'lib/serial/logger/format.ts'].map((f) => join(root, f));
+  const files = ['lib/debuglog/trace2.ts', 'lib/debuglog/format.ts', 'lib/serial/logger/format.ts', 'lib/bench/worker/debugdownload.ts'].map((f) => join(root, f));
   const cfg = {
     compilerOptions: { target: 'ES2022', module: 'node16', moduleResolution: 'node16', isolatedModules: true, skipLibCheck: true, strict: false, outDir: out, rootDir: root, types: [], lib: ['ES2022', 'dom'] },
     files,
@@ -33,7 +33,7 @@ export function loadLib() {
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}\n');
   const req = createRequire(join(out, 'x.js'));
-  return { dir: out, trace2: req('./lib/debuglog/trace2.js'), format: req('./lib/debuglog/format.js'), logfmt: req('./lib/serial/logger/format.js') };
+  return { dir: out, trace2: req('./lib/debuglog/trace2.js'), format: req('./lib/debuglog/format.js'), logfmt: req('./lib/serial/logger/format.js'), download: req('./lib/bench/worker/debugdownload.js') };
 }
 
 const KEYS = ['HMC8012:029970603', 'HMC8012:029645241', 'HMC8012:029677825', 'HMC8012:029781787'];
@@ -194,7 +194,43 @@ export function makeFixture(outDir, lib = loadLib()) {
   writeFileSync(p.capture, capText);
   writeFileSync(p.eventsGz, ev2Text);
   writeFileSync(p.traceGz, gzipSync(traceText));
-  return { paths: p, tuples, B1, B2, capture: { from, until }, traceText, counts: w.counts };
+  return { paths: p, tuples, B1, B2, capture: { from, until }, traceText, counts: w.counts, name, capName, evText: ev2Text, capText, T0 };
+}
+
+/** G9a: the same session as the worker downloads it (lib/bench/worker/debugdownload.ts's own `eventsDownload`, over an
+ * in-memory folder): `f2dl/<name>.txt`, one text with a contents block, the events file (two parts, the second kept
+ * compressed) and the capture, and the trace beside it as `<name>_trace.txt.gz`. */
+export async function makeDownload(outDir, lib, fx) {
+  const ses = 'fixture';
+  const cut = fx.evText.indexOf('\n', fx.evText.length >> 1) + 1;
+  const p1 = fx.evText.slice(0, cut), p2 = fx.evText.slice(cut);
+  const capFile = `${ses}_${fx.capName}.txt`;
+  const blobs = new Map([[`${ses}_part-1.txt`, new Blob([p1])], [`${ses}_part-2.txt.gz`, new Blob([gzipSync(p2)])], [capFile, new Blob([fx.capText])]]);
+  const dir = {
+    async getFileHandle(n) {
+      const b = blobs.get(n);
+      if (b === undefined) throw Object.assign(new Error(`${n} is not there`), { name: 'NotFoundError' });
+      return { getFile: async () => b };
+    },
+  };
+  const enc = (x) => Buffer.byteLength(x);
+  const base = { session: ses, folder: fx.name, current: false, state: 'ready', started: fx.T0 - 1000, ended: fx.T0 + 8 * MIN, sink: null, sizes: new Map(), caps: new Map() };
+  const events = {
+    ...base, which: 'events', id: `debug:${fx.name}`, name: `${fx.name}.txt`, size: enc(fx.evText), lines: fx.evText.split('\n').length - 1, parts: [`${ses}_part-1.txt`, `${ses}_part-2.txt`],
+    gz: new Map([[`${ses}_part-2.txt`, blobs.get(`${ses}_part-2.txt.gz`).size]]),
+    infos: [{ name: `${ses}_part-1.txt`, n: 1, bytes: enc(p1), stored: null, first: fx.T0 - 1000, last: null }, { name: `${ses}_part-2.txt`, n: 2, bytes: enc(p2), stored: blobs.get(`${ses}_part-2.txt.gz`).size, first: null, last: fx.T0 + 8 * MIN }],
+    caps: new Map([[fx.capName, { stem: fx.capName, file: capFile, plain: enc(fx.capText), stored: null, done: true }]]),
+  };
+  const trace = { ...base, which: 'trace', id: `debug:${fx.name}_trace`, name: `${fx.name}_trace.txt`, size: enc(fx.traceText), lines: 0, parts: [`${ses}_trace-1.txt`, `${ses}_trace-3.txt`], gz: new Map(), infos: [] };
+  const blob = await lib.download.eventsDownload({
+    dir, events, trace, eventsParts: events.parts, traceParts: trace.parts, eventsDropped: null, traceDropped: null, capturesBudget: null, traceMode: null,
+    zone: lib.logfmt.fixedZone(60), wall: fx.T0 + 9 * MIN, pause: async () => {},
+  });
+  mkdirSync(join(outDir, 'f2dl'), { recursive: true });
+  const paths = { download: join(outDir, 'f2dl', `${fx.name}.txt`), trace: join(outDir, 'f2dl', `${fx.name}_trace.txt.gz`) };
+  writeFileSync(paths.download, Buffer.from(await blob.arrayBuffer()));
+  writeFileSync(paths.trace, gzipSync(fx.traceText));
+  return paths;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

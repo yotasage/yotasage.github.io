@@ -77,4 +77,4 @@ run them is in the [README](README.md), and each part's file in its "Files" tabl
 | g10 | With Connect on load on as well, a reload connects once (one `connect`, no `reconnect`). |
 | g11 | "Reconnect after a reload" (`#bench-set-reconnect`) beside Connect on load, on by default; off, no keys are kept and a reload connects nothing; on again. |
 | g12 | Three reloads of a tab that never turned the debug log on: it stays off (no `debugStart`, nothing in `sessionStorage`). |
-| g13 | G6b: with the SCPI trace ticked, Start, 5 s, Stop: the session is two files in Files, the events (`format 2, events`, no `reply`/`same`/`timeout` line, the `stop` line) and `…_trace.txt` (`format 2, trace`, `reply` lines, `# trace end:`), both downloaded. |
+| g13 | G6b: with the SCPI trace ticked, Start, 5 s, Stop: the session is two files in Files, the events (`format 2, events`, no `reply`/`same`/`timeout` line, the `stop` line) and `…_trace.txt` (`format 2, trace`, `reply` lines, `# trace end:`), both downloaded. G9a: the events file's download is one text (`format 2, download`): a contents block naming the Mark now capture, the events section as above, the capture's own section. |

@@ -13,6 +13,7 @@ import { FakeTarget } from '../../debuglog/fakes';
 import { MemDir, MemFile } from '../../serial/logger/fakefs';
 import type { BenchStore } from '../log/store';
 import { DEC } from '../log/testrig';
+import { readDownload } from './debugdownload';
 import { DEBUG_DIR, TRACE_SUFFIX, type BenchDebug, type DebugEnv } from './debuglog';
 import type { FileView } from './protocol';
 import type { Inst } from './state';
@@ -336,7 +337,8 @@ test('G2 stop: the summary is written, the file closed and listed with its size 
   assert.ok(text.includes('\n# summary: Instrument control debug log from '));
   const got = await r.run(r.client.download(f.session, f.id));
   assert.equal(got.name, f.name);
-  assert.equal(await got.blob.text(), text);
+  // G9a: the events file is the download's events section, byte for byte.
+  assert.equal(readDownload(await got.blob.text()).events, text);
   const bytes = text.length;
   await r.clock.advance(120_000);
   assert.equal(onlyText(r).length, bytes, 'nothing is written after the stop');
@@ -391,7 +393,7 @@ test('G2 restart: a new worker on the same storage (a reload) starts a new file 
   const both = debugFiles(b);
   assert.deepEqual(both.map((f) => [f.name, f.state, f.current]), [[now.name, 'writing', true], [old.name, 'interrupted', false]]);
   const got = await b.run(b.client.download(old.session, old.id));
-  assert.equal(await got.blob.text(), kept);
+  assert.equal(readDownload(await got.blob.text()).events, kept);
   await b.run(b.client.debugStop());
   assert.deepEqual(debugFiles(b).map((f) => f.state), ['ready', 'interrupted']);
   await b.end();

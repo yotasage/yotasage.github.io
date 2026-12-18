@@ -2,9 +2,9 @@
 // dropped). Format 1 (R4): one file, its `send` and `reply` lines left out. Format 2: the events file whole, with the
 // trace file's timeouts put in by time; the trace counted (lines by kind, exchanges, folded repeats), its jumps and
 // the events' `dropped` lines (which file, which span); capture files summed up on their own.
-//   node split.mjs <debug log of format 1 | events file [trace file] [capture files…]> <out folder>
+//   node split.mjs <debug log of format 1 | events file [trace file] [capture files…] | download (G9a) [trace file]> <out folder>
 import { createWriteStream } from 'node:fs';
-import { lines, session, split4, TraceReader } from './debugread.mjs';
+import { label, lines, session, split4, TraceReader } from './debugread.mjs';
 
 const args = process.argv.slice(2);
 const outDir = args.pop();
@@ -13,7 +13,7 @@ const rest = createWriteStream(`${outDir}/rest.txt`);
 
 if (files[0].kind === 'format1') {
   let n = 0, prev = 0, prevS = '', scpi = 0;
-  for await (const line of lines(files[0].path)) {
+  for await (const line of lines(files[0])) {
     n++;
     const tab = line.indexOf('\t');
     const ts = line.startsWith('#') ? '' : line.slice(0, tab);
@@ -48,7 +48,7 @@ if (files[0].kind === 'format1') {
     const s = traceSum(f);
     sums.set(f, s);
     const rd = new TraceReader();
-    for await (const line of lines(f.path)) {
+    for await (const line of lines(f)) {
       s.n++;
       const p = split4(line);
       if (p === null) {
@@ -78,7 +78,7 @@ if (files[0].kind === 'format1') {
   for (const f of files.filter((x) => x.kind === 'events')) {
     const s = { n: 0, jumps: [], prev: 0, prevS: '', dropped: [], captures: {} };
     sums.set(f, s);
-    for await (const line of lines(f.path)) {
+    for await (const line of lines(f)) {
       s.n++;
       const p = split4(line);
       if (p !== null) {
@@ -94,7 +94,7 @@ if (files[0].kind === 'format1') {
   while (ti < timeouts.length) put(timeouts[ti++][1]);
   rest.end();
   for (const [f, s] of sums) {
-    console.log(`${f.kind} ${f.path}: lines ${s.n}, last ${s.prevS}`);
+    console.log(`${f.kind} ${label(f)}: lines ${s.n}, last ${s.prevS}`);
     for (const j of s.jumps) console.log('  ' + j);
     if (s.dropped) for (const d of s.dropped) console.log(`  dropped at ${d}`);
     if (s.captures && Object.keys(s.captures).length > 0) console.log('  capture lines: ' + Object.entries(s.captures).map(([k, v]) => `${k} ${v}`).join(', '));

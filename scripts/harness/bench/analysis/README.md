@@ -28,6 +28,12 @@ another run name them: `A=… B=… socket=… room=… T6=…` (file names insi
   format 2` or `format 2, capture`) are added after it:
   `node lat.mjs <events> [<trace>] [<capture>…] [ms]`, `node split.mjs <events> [<trace>] [<capture>…] <out folder>`.
 
+**The download** (from G9a): the events file's Download is one text, `# … format 2, download`, with a contents block
+(the session, its files and their parts and spans, what the caps dropped, each capture with its reasons), then the
+events file and each capture between `# ----- begin …` and `# ----- end …` lines; the trace comes as its own
+`<name>_trace.txt.gz`. Give the download as an events file (`node lat.mjs <download>`, `node split.mjs <download> <out>`):
+the reader cuts the events and the captures out of it and finds the trace beside it by that exact name.
+
 On format 2, `split.mjs` writes the events file whole to `rest.txt` with the trace's timeouts put in by time, prints
 the trace's lines by kind, its exchanges (replies, of them folded, timeouts, writes, and the count format 1 would have
 had as send and reply lines), the trace's jumps, the events' `dropped` lines (which file, which span) and each
@@ -43,4 +49,5 @@ its window, with its own latency.
 minutes, folds, slow replies, host stalls, timeouts, writes, a trace part dropped by the cap, a capture) as format 1
 and as format 2 (the trace by lib/debuglog/trace2.ts's own writer, compiled with the repo's tsc; also gzipped), and
 checks that both scripts give the same numbers from both, that `debugread.mjs` reads like the lib's `expand`, and that
-every reply of the source comes back.
+every reply of the source comes back; and (G9a) that the worker's own download of that session (lib/bench/worker/
+debugdownload.ts's `eventsDownload`) reads back as its events file and capture, giving both scripts' same output.

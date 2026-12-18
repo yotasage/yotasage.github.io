@@ -27,6 +27,7 @@ import { SELF, type CategoryId, type LineCategory } from './categories';
 import { CaptureEngine, type CaptureInfo, type CaptureStats } from './capture';
 import { CAPTURE_CATEGORIES, capturesOn, observationOf, type DebugCaptureOptions } from './captureLog';
 import { TriggerTable } from './captureTriggers';
+import type { CaptureConfig } from './settings';
 import { DEFAULT_TRACE_MODE, traceRolls, type TraceBus, type TraceMode } from './bus';
 import type { DebugClock } from './clock';
 import { commentText, detailsText, field, headerText, type DetailValue, type Details } from './format';
@@ -192,7 +193,8 @@ export class DebugLog extends ProbeHost {
     this.bus = opts.trace?.bus ?? null;
     this.mode = opts.trace?.mode ?? DEFAULT_TRACE_MODE;
     this.writerOpts = opts.trace?.writer ?? {};
-    this.capOpts = opts.trace?.captures ?? null;
+    const co = opts.trace?.captures;
+    this.capOpts = co === undefined ? null : { ...co };
   }
 
   /** Turns the log on with these categories (the visitor's click). False when it has run already. */
@@ -340,6 +342,17 @@ export class DebugLog extends ProbeHost {
     if (id === null) return null;
     this.line(this.clock.now(), 'capture', SELF, 'mark', { id });
     return e.find(id);
+  }
+
+  /** G9a: the capture windows' settings changed (lib/debuglog/settings.ts `captureConfig`): the engine's now, or
+   * those it is made with when captures first run. */
+  configureCaptures(c: CaptureConfig): void {
+    const o = this.capOpts;
+    if (o === null) return;
+    const { triggers, ...engine } = c;
+    if (triggers !== undefined) o.triggers = triggers;
+    o.engine = { ...o.engine, ...engine };
+    this.engine?.configure(c);
   }
 
   /** The engine's counts (null before captures first ran). */

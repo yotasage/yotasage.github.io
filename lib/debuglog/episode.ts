@@ -144,6 +144,10 @@ export interface EpisodeStats {
   long: boolean;
   /** Hits folded (not handed to the trigger windows). */
   folded: number;
+  /** G9a: the open episode's first hit (DebugClock ms), or null; its faults so far (kind, source, hits) in the order
+   * they came. */
+  since: number | null;
+  faults: { trigger: string; source: string; n: number }[];
 }
 
 const pairKey = (trigger: string, source: string): string => `${trigger}\u0000${source}`;
@@ -159,7 +163,7 @@ function valueOf(hit: Hit): number | undefined {
 }
 
 export class EpisodeKeeper {
-  readonly settings: Readonly<EpisodeSettings>;
+  private cur: Readonly<EpisodeSettings>;
   private readonly host: EpisodeHost;
   private ep: Episode | null = null;
   private seq = 0;
@@ -169,12 +173,36 @@ export class EpisodeKeeper {
 
   constructor(host: EpisodeHost, settings: Partial<EpisodeSettings> = {}) {
     this.host = host;
-    this.settings = episodeSettings(settings);
+    this.cur = episodeSettings(settings);
+  }
+
+  get settings(): Readonly<EpisodeSettings> {
+    return this.cur;
+  }
+
+  /** G9a: new timings while on. An open long episode keeps going: when the fold period changes its open fold is
+   * written now and the next starts now; its next sample and its timer follow the new timings. */
+  configure(settings: Partial<EpisodeSettings>): void {
+    const next = episodeSettings(settings);
+    const ep = this.ep;
+    const now = this.host.clock.now();
+    if (ep !== null && ep.long && next.foldMs !== this.cur.foldMs) {
+      this.flush(ep, now);
+      ep.middle = now;
+      ep.bucket = 0;
+    }
+    this.cur = next;
+    if (ep !== null && ep.long) ep.nextSample = this.sampleAfter(ep, now);
+    this.disarm();
+    if (ep !== null) this.arm();
   }
 
   stats(): EpisodeStats {
     const ep = this.ep;
-    return { episodes: this.seq, open: ep !== null, long: ep !== null && ep.long, folded: this.folded };
+    return {
+      episodes: this.seq, open: ep !== null, long: ep !== null && ep.long, folded: this.folded, since: ep === null ? null : ep.start,
+      faults: ep === null ? [] : ep.order.map((p) => ({ trigger: p.trigger, source: p.source, n: p.total })),
+    };
   }
 
   /** When the open long episode's next sample is due (Infinity when none). */
