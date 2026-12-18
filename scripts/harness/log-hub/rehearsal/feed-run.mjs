@@ -121,7 +121,7 @@ export function startRun(cfg, hooks = {}) {
   const now = clock.now;
   const t0 = cfg.t0 ?? now();
   // The daily window (feed-gen.mjs makeSchedule): its local time at t0 is taken here unless the page gave it with t0.
-  const win = cfg.win ? { ...cfg.win, local0: cfg.win.local0 ?? localNow() } : null;
+  const win = cfg.win ? { ...cfg.win, local0: cfg.win.local0 ?? localNow() - (now() - t0) } : null;
   const sched = makeSchedule({ rate: cfg.rate, win });
   const seed = cfg.seed >>> 0;
   const feedSrc = cfg.feedSrc || {

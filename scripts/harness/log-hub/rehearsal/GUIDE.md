@@ -166,7 +166,9 @@ Judged for each tab on its own, from the records and the receiver's lines (P1's 
 
 - **Nothing lost, duplicated or corrupt** (the hard one): the receiver's `corrupt 0` and `gap 0` all through, and
   after Stop and drain every byte the tab made is acknowledged and the files are closed.
-- **Every drop resumed within 10 s of the path coming back.** Expect drops: the reach run saw 9 to 12 lost WebSockets
+- **Every drop resumed within 10 s of the path coming back.** (The tab counts a resume when its first `ACK` comes
+  back, so outside the windows a resume can read up to a minute longer, while it waits for its next line; Claude
+  reads those from the receiver's connection times.) Expect drops: the reach run saw 9 to 12 lost WebSockets
   per tab a day, each replaced within seconds.
 - **`ACK` stalls over 30 s while connected: fewer than one a day.** (A stall is unacknowledged data waiting; outside
   the windows the gaps between `ACK`s are the trickle's own minute between lines, so the records' `ACK interval`

@@ -189,6 +189,10 @@ async function runBrowser(key, cdpPort, p0) {
   browsers.add(br);
   log(`${key}: ${br.version}, profile in the system temp folder`);
   const t0 = Date.now();
+  // The window's minute is placed now, after the receivers and the browser have started (review: a slow start-up
+  // must not let the minute begin before its tabs are open).
+  const win = windowRun();
+  for (const r of runs) if (r.from) Object.assign(r, win);
   for (const r of runs) {
     const token = fs.readFileSync(r.rx.tokenFile, 'utf8').trim();
     r.token = token; // compared below, never printed
@@ -208,7 +212,7 @@ async function runBrowser(key, cdpPort, p0) {
       log(`${key} ${r.name}: receiver killed and listening again after ${r.restartMs} ms`);
     });
   // Wait for every page's end: run time plus the drain, at most 150 s past the longest run.
-  const limit = t0 + (RUN_S + 150) * 1000;
+  const limit = t0 + (Math.max(RUN_S, ...runs.map((r) => r.run)) + 150) * 1000;
   let left = runs;
   while (left.length && Date.now() < limit) {
     await sleep(5000);
@@ -233,6 +237,7 @@ async function runBrowser(key, cdpPort, p0) {
       r.S = await br.ev(r.target, 'window.feedState', false, 15000);
       r.vis = await br.ev(r.target, 'document.visibilityState', false, 5000);
       r.startAgain = await br.ev(r.target, `!document.getElementById('bStart').disabled`, false, 5000); // O3: no reload needed
+      r.stateText = await br.ev(r.target, `document.getElementById('state').textContent`, false, 5000);
       r.where = await br.ev(r.target, `({ hash: location.hash, href: location.href, nav: (performance.getEntriesByType('navigation')[0] || {}).name || '' })`, false, 5000);
     } catch (e) {
       r.evalError = e.message;
@@ -327,6 +332,8 @@ async function check(r) {
   if (feed.size < expectBytes * 0.98) fails.push(`${feed.size} B carried, ${expectBytes} expected`);
   // The window: the full rate only inside its minute (a page that ignored it, or read another zone, carries about
   // twice as much, or almost nothing).
+  if (r.from && !(S.cfg && S.cfg.win)) fails.push('the page ran without its window');
+  if (r.from && !String(r.stateText || '').includes('Ended')) fails.push(`state box: ${String(r.stateText).slice(0, 80)}`);
   if (r.expect && feed.size > expectBytes * 1.03) fails.push(`${feed.size} B carried, at most ${Math.round(expectBytes * 1.03)} expected with the window`);
   if (!recs.some((x) => x.kind === 'final')) fails.push('no final record in the results file');
   if (periods !== Math.ceil(r.run / 60) - 1) fails.push(`${periods} period records for ${r.run} s (the final one covers the last minute)`);

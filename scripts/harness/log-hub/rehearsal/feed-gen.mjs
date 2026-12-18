@@ -80,6 +80,7 @@ export const DAY = 86400000;
 // how many ms of window lie in [0, x) of a local timeline (x: local ms since 1970, i.e. wall ms minus the zone's
 // offset), so the window's share of any stretch is cum(b) - cum(a).
 export function dailyWindow(from, until) {
+  if (!Number.isFinite(from) || !Number.isFinite(until)) return null;
   const f = ((Math.round(from) % DAY) + DAY) % DAY;
   const u = ((Math.round(until) % DAY) + DAY) % DAY;
   if (f === u) return null;
@@ -89,15 +90,22 @@ export function dailyWindow(from, until) {
     const d = Math.floor(x / DAY);
     return d * len + inDay(x - d * DAY);
   };
-  return { from: f, until: u, len, cum, inside: (x) => cum(x + 1) > cum(x) };
+  const inside = (x) => {
+    const r = ((x % DAY) + DAY) % DAY;
+    return f < u ? r >= f && r < u : r >= f || r < u;
+  };
+  return { from: f, until: u, len, cum, inside };
 }
 
-// "HH:MM" to ms of the day; null when empty or not a time.
+// "HH:MM" (or "H:MM", or with ":SS" as a time field may give it) to ms of the day, whole minutes; null when empty
+// or not a time of day (00:00 to 23:59).
 export function dayMs(text) {
-  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(text ?? ''));
-  if (!m || Number(m[1]) > 24 || Number(m[2]) > 59) return null;
+  const m = /^\s*(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*$/.exec(String(text ?? ''));
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
   return (Number(m[1]) * 60 + Number(m[2])) * 60000;
 }
+// ms of the day to "HH:MM", as a time field takes it.
+export const hhmm = (ms) => `${String(Math.floor(ms / 3600000) % 24).padStart(2, '0')}:${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`;
 
 // Bytes a day of a schedule with a window (the window's `len` ms at `rate`, the rest at `light`).
 export const bytesPerDay = ({ rate, light, len }) => (rate * len + light * (DAY - len)) / 1000;
@@ -127,7 +135,7 @@ export function makeSchedule({ rate, burstRate = 0, burstEvery = 0, burstLen = 0
   // The time at which byte `offset` was generated (ms after start): the inverse of bytesBy, by bisection.
   const timeOf = (offset) => {
     let lo = 0;
-    let hi = Math.max(1, ((offset + LINE) / Math.max(1, rate)) * 1000);
+    let hi = Math.max(1, ((offset + LINE) / Math.max(1, rate, light)) * 1000);
     while (bytesBy(hi) <= offset) hi *= 2;
     for (let i = 0; i < 40 && hi - lo > 0.5; i++) {
       const mid = (lo + hi) / 2;

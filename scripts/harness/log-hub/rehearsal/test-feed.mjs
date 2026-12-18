@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampler, tickClock, postTransport, makeToken } from './link-core.mjs';
 import { startRun, pageBuffer } from './feed-run.mjs';
-import { bytesAt, makeSchedule, dailyWindow, dayMs, DAY, LINE } from './feed-gen.mjs';
+import { bytesAt, makeSchedule, dailyWindow, dayMs, hhmm, DAY, LINE } from './feed-gen.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
@@ -147,7 +147,9 @@ export async function testFeed({ log, expect, rows }) {
     const w2 = dailyWindow(10 * H, 12 * H);
     const cumOk = w1.len === 4 * H && w1.cum(DAY) === 4 * H && w1.cum(H) === H && w1.cum(23 * H) === 3 * H && w2.cum(11 * H) === H && w2.cum(DAY + 13 * H) === 4 * H && dailyWindow(5, 5) === null;
     check(`dailyWindow: lengths and shares, across midnight too (${cumOk})`, cumOk);
-    check(`dayMs: "10:00" ${dayMs('10:00')}, "7:05" ${dayMs('7:05')}, "" ${dayMs('')}, "25:00" ${dayMs('25:00')}`, dayMs('10:00') === 10 * H && dayMs('7:05') === 7 * H + 5 * 60000 && dayMs('') === null && dayMs('25:00') === null);
+    check(`dayMs: "10:00" ${dayMs('10:00')}, "7:05" ${dayMs('7:05')}, "10:00:00" ${dayMs('10:00:00')}, "" ${dayMs('')}, "24:00" ${dayMs('24:00')}, "24:30" ${dayMs('24:30')}, "25:00" ${dayMs('25:00')}; hhmm ${hhmm(7 * H + 5 * 60000)}`,
+      dayMs('10:00') === 10 * H && dayMs('7:05') === 7 * H + 5 * 60000 && dayMs('10:00:00') === 10 * H && dayMs('') === null && dayMs('24:00') === null && dayMs('24:30') === null && dayMs('25:00') === null && hhmm(7 * H + 5 * 60000) === '07:05');
+    check(`dailyWindow: not a number gives no window (${dailyWindow(NaN, 1000)})`, dailyWindow(NaN, 1000) === null);
     // Started at 09:30 local; window 10:00-12:00 at 92,000 B/s, 2 B/s otherwise: three days of bytes.
     const rate = 92000;
     const light = 2;
@@ -178,6 +180,53 @@ export async function testFeed({ log, expect, rows }) {
     const rates = [sc.rateAt(0), sc.rateAt(0.5 * H + 1), sc.rateAt(2.5 * H), sc.rateAt(24.5 * H + 1)];
     check(`window schedule: bytes match a minute-by-minute sum (${near}), one day ${(perDay / 1e9).toFixed(3)} GB (want ${((rate * 2 * H + light * 22 * H) / 1e12).toFixed(3)}), never falls (${mono}), timeOf inverts it (${inv}), rates ${rates.join('/')}, perDay ${Math.round(sc.perDay)}`,
       near && Math.abs(perDay - (rate * 2 * H + light * 22 * H) / 1000) <= LINE && mono && inv && rates.join() === [light, rate, light, rate].join() && Math.round(sc.perDay) === (rate * 2 * H + light * 22 * H) / 1000);
+    // Across midnight (22:00-02:00), three weeks: the minute-by-minute sum, never falling, timeOf at the far end,
+    // and the rate exactly at the window's edges (fractional ms too, as the monotonic clock gives them).
+    const local1 = 20000 * DAY + 21 * H; // started 21:00
+    const sm = makeSchedule({ rate, win: { from: 22 * H, until: 2 * H, light, local0: local1 } });
+    const wantM = (ms) => {
+      let b = 0;
+      for (let t = 0; t < ms; t += 60000) {
+        const r = (local1 + t) % DAY;
+        b += ((r >= 22 * H || r < 2 * H ? rate : light) * Math.min(60000, ms - t)) / 1000;
+      }
+      return Math.floor(b / LINE) * LINE;
+    };
+    const nearM = [0.5 * H, 1.5 * H, 4.75 * H, 5.25 * H, 29 * H, 21 * 24 * H + 3 * H].every((ms) => sm.bytesBy(ms) === wantM(ms));
+    let monoM = true;
+    for (let ms = 0, prev = 0; ms < 21 * DAY; ms += 61111) {
+      const b = sm.bytesBy(ms);
+      if (b < prev) monoM = false;
+      prev = b;
+    }
+    const far = sm.bytesBy(21 * DAY) - 1;
+    const tf = sm.timeOf(far);
+    const invM = sm.bytesBy(tf) > far && sm.bytesBy(tf - 1) <= far;
+    const edges = [sm.rateAt(1 * H - 0.25), sm.rateAt(1 * H), sm.rateAt(5 * H - 0.25), sm.rateAt(5 * H), sm.rateAt(DAY + 1 * H + 0.5)];
+    check(`window across midnight over three weeks: sums (${nearM}), never falls (${monoM}), timeOf at 21 days (${invM}), edges ${edges.join('/')}`,
+      nearM && monoM && invM && edges.join() === [light, rate, rate, light, rate].join());
+    // startRun with a window on a fake clock (context=worker: it takes the local time itself): what it makes is the
+    // schedule's, and status().rateNow follows the window.
+    {
+      let fk = 5e11;
+      const ck = tickClock(() => fk);
+      const nowLocal = Date.now() - new Date().getTimezoneOffset() * 60000;
+      const msOfDay = ((nowLocal % DAY) + DAY) % DAY;
+      const wf = (Math.floor(msOfDay / 60000) + 2) * 60000; // the window from two minutes from now, for one minute
+      const deadT = () => ({ start() {}, send() {}, close() {}, buffered: () => 0, drain: () => Promise.resolve() });
+      const rw = startRun({ binding: 'ws', context: 'worker', to: '127.0.0.1:1', rate, win: { from: wf % DAY, until: (wf + 60000) % DAY, light }, runSec: 0, periodMs: 3600000, token: makeToken('B', rand), tab: 'w', seed: 9, base: 'http://127.0.0.1:3/feed', clock: ck, makeTransport: deadT }, {});
+      const seen = [];
+      for (let k = 0; k < 300; k++) {
+        fk += 1000;
+        rw.tick();
+        if (k % 30 === 29) seen.push(rw.status().rateNow);
+      }
+      const made = rw.status().made;
+      rw.stop('test over');
+      // 300 s from about (msOfDay - its seconds): roughly 60 s at the full rate, the rest at 2 B/s.
+      check(`startRun with a window on a fake clock: made ${made} B (about a minute at ${rate} B/s), rates seen ${[...new Set(seen)].join('/')}`,
+        made >= 58 * rate && made <= 62 * rate && seen.includes(rate) && seen.includes(light));
+    }
     const flat = makeSchedule({ rate });
     check(`no window: the schedule is the flat rate as before (${flat.bytesBy(H)} B in an hour)`, flat.bytesBy(H) === Math.floor((rate * 3600) / LINE) * LINE && flat.rateAt(5) === rate);
     // A page buffer with a window reads the feed right and dates its bytes inside the window.

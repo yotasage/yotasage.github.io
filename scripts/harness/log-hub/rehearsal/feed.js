@@ -6,10 +6,11 @@
 
 import { parseToken } from './link-core.mjs';
 import { startRun, pageBuffer, mono, localNow } from './feed-run.mjs';
-import { dayMs, dailyWindow, bytesPerDay } from './feed-gen.mjs';
+import { dayMs, hhmm, dailyWindow, bytesPerDay } from './feed-gen.mjs';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
+let badTime = null; // a from/until in the address that is not a time: Start stays off (below)
 const KEYS = ['binding', 'context', 'rate', 'from', 'until', 'light', 'to', 'to2', 'fails', 'run'];
 const TAB = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
 const S = (window.feedState = { tab: TAB, started: false, status: null, records: [], done: null, error: null, lock: 'not asked', visibility: [], cfg: null });
@@ -34,6 +35,14 @@ if (location.hash.startsWith('#token=')) {
   }
 }
 for (const k of KEYS) if (q.has(k)) $(k).value = q.get(k);
+// A time field takes only "HH:MM" (or with seconds): "7:05" from the address would leave it empty and the tab at the
+// full rate all day, so the address's times are read as dayMs does and written back padded.
+for (const k of ['from', 'until']) {
+  if (!q.has(k)) continue;
+  const ms = dayMs(q.get(k));
+  $(k).value = ms === null ? '' : hhmm(ms);
+  if (ms === null && q.get(k).trim()) badTime = `${k}=${q.get(k)} is not a time of day (00:00 to 23:59)`;
+}
 $('test').checked = q.get('test') === '1';
 
 function warn(text) {
@@ -99,12 +108,23 @@ function windowOf() {
   const from = dayMs($('from').value);
   const until = dayMs($('until').value);
   if (from === null || until === null || !dailyWindow(from, until)) return null;
-  return { from, until, light: Math.max(1, Number($('light').value) || 2) };
+  const raw = $('light').value.trim();
+  const l = raw === '' ? 2 : Number(raw);
+  return { from, until, light: Number.isFinite(l) ? Math.max(1, l) : 2 };
 }
-const hhmm = (ms) => `${String(Math.floor(ms / 3600000)).padStart(2, '0')}:${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`;
+// Only one of the two times, or a time that is not one: the plan says so and Start stays off, so a tab never runs at
+// the full rate all day by mistake.
+function windowProblem() {
+  if (badTime) return badTime;
+  const a = $('from').value.trim();
+  const b = $('until').value.trim();
+  if ((a === '') !== (b === '')) return 'set both times of the window, or neither';
+  if (a && dayMs(a) === dayMs(b)) return 'the window starts and ends at the same time';
+  return null;
+}
 const fmtRate = (r) => (r >= 1000 ? fmtB(r) + '/s' : `${+r.toFixed(r < 10 ? 1 : 0)} B/s`);
 function rateText(cfg) {
-  if (!cfg.win) return `${fmtRate(cfg.rate)} all day (about ${(cfg.rate * 0.0864).toFixed(2)} GB a day)`;
+  if (!cfg.win) return `${fmtRate(cfg.rate)} all day (about ${((cfg.rate * 86400) / 1e9).toFixed(2)} GB a day)`;
   const w = dailyWindow(cfg.win.from, cfg.win.until);
   const gb = bytesPerDay({ rate: cfg.rate, light: cfg.win.light, len: w.len }) / 1e9;
   return `${fmtRate(cfg.rate)} from ${hhmm(w.from)} to ${hhmm(w.until)} (this computer's time), ${fmtRate(cfg.win.light)} otherwise (about ${gb.toFixed(2)} GB a day)`;
@@ -112,7 +132,10 @@ function rateText(cfg) {
 function showPlan() {
   if (S.started && !S.done) return;
   const rate = Math.max(128, Number($('rate').value) || 92000);
-  $('plan').textContent = 'Plan: ' + rateText({ rate, win: windowOf() }) + '.';
+  const bad = windowProblem();
+  $('plan').textContent = bad ? `Plan: not valid: ${bad}.` : 'Plan: ' + rateText({ rate, win: windowOf() }) + '.';
+  $('plan').className = bad ? 'bad' : 'muted';
+  if (!refused) $('bStart').disabled = !!bad;
 }
 
 function fail(text) {
@@ -292,6 +315,8 @@ function onDone(d) {
 
 // ---------------------------------------------------------------- controls
 $('bStart').addEventListener('click', () => {
+  const bad = windowProblem();
+  if (bad) return fail(`The window is not valid: ${bad}.`);
   const typed = $('token').value || fragToken;
   fragToken = null;
   if (!typed) return fail('Type the token first.');
@@ -323,7 +348,11 @@ document.addEventListener('visibilitychange', () => {
   if (!hidden && run) paint(run.status());
 });
 window.addEventListener('pagehide', () => S.visibility.push({ at: new Date().toISOString(), state: 'pagehide' }));
-for (const k of ['rate', 'from', 'until', 'light']) $(k).addEventListener('input', showPlan);
+for (const k of ['rate', 'from', 'until', 'light'])
+  $(k).addEventListener('input', () => {
+    if (k === 'from' || k === 'until') badTime = null; // typed again: the field's own value counts now
+    showPlan();
+  });
 showPlan();
 if (document.wasDiscarded) warn('The browser discarded this tab while it was hidden and loaded it again: the run in it is gone.');
 if (q.get('auto') === '1' && fragToken) $('bStart').click();
