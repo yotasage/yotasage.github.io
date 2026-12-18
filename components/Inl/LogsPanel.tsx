@@ -9,6 +9,7 @@
  * remove the focus goes to Open files when it is on screen (a phone's closed sheet is left closed).
  */
 import { useEffect, useRef, useState } from 'react';
+import { invertClock } from '../../lib/inl/pairClocks';
 import type { LogInfo, LogsPayload } from '../../lib/inl/worker/protocol';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { pairKeyOf, type InlSession } from './useInlSession';
@@ -24,11 +25,14 @@ import { logColour, logName, shownPair } from './logLook';
 
 export { logColour, logName, shownPair };
 
-/** Swaps P and N of the accepted pair (one undo entry; the typed clock belonged to the old order and is dropped). */
+/** Swaps P and N of the accepted pair (one undo entry). A typed clock stays with its log (BL242): N's clock onto P's
+ *  becomes, inverted, the new N's onto the new P's. */
 export function swapPair(x: InlSession, t: TFunc, p: LogInfo, n: LogInfo): void {
   const e = x.edit;
   const clocks = { ...e.clocks };
+  const typed = clocks[pairKeyOf(p.id, n.id)];
   delete clocks[pairKeyOf(p.id, n.id)];
+  if (typed) clocks[pairKeyOf(n.id, p.id)] = invertClock(typed, n.startMs ?? 0);
   x.commit(t('inl.undo.swap', { p: logName(e, n), n: logName(e, p) }), { ...e, pairs: [{ p: n.id, n: p.id }], clocks });
 }
 

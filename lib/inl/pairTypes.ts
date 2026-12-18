@@ -15,7 +15,8 @@ export interface PairSide {
 }
 
 export interface ClockSettings {
-  /** Edges of the reference log taken into the vote (evenly spread): the vote is O(this × the other log's edges). */
+  /** Edges of the reference log taken into the vote (evenly spread): the vote is this × the other log's edges
+   *  comparisons, linear in the edges (pairVote.ts). */
   maxVoteEdges: number;
   /** Vote peaks refined by matching edges. */
   candidates: number;
@@ -157,9 +158,13 @@ export interface PairProgress {
 
 export interface PairResult {
   settings: PairSettings;
+  /** N's clock onto P's (always so oriented, also when the fit ran the other way round). */
   fit: ClockFit;
   /** The clock applied to N for pairing (the fit's, or `useClock`). */
   clock: LogClock;
+  /** BL242: the reference log (the one whose readings start first, pairClocks.ts) and each log's clock onto it (the
+   *  identity for the reference), so a log keeps its correction when P and N are swapped. */
+  clocks: { ref: 'p' | 'n'; p: LogClock; n: LogClock };
   relation: LevelRelation;
   suggestion: PairSuggestion;
   pairs: PairedVisit[];

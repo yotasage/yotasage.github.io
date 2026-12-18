@@ -27,8 +27,8 @@ owner").
 | BL239 | open | E | S | K3 | σ_d per provisional visit, not per 1024-reading block (`stepsNoise.ts` still uses `NOISE_BLOCK`) |
 | BL240 | open | E | S | K3 | expected code count gates `fillGaps` (with BL257; levels.ts, after K0) |
 | BL241 | open | E | S | K3 | noisy visits inside a run used, weighted by their σ |
-| BL242 | open | E | M | K1 | clocks for groups of more than 2 logs; a log keeps its clock on a P/N swap |
-| BL243 | open | E | S | K1 | linear clock vote (`voteDiffs` in pairs.ts still fills a Map, O(512·E)) |
+| BL242 | done K1 | E | M | K1 | clocks for groups of more than 2 logs; a log keeps its clock on a P/N swap |
+| BL243 | done K1 | E | S | K1 | linear clock vote (`voteDiffs` in pairs.ts still fills a Map, O(512·E)) |
 | BL244 | open | E | L | K6 | INL covariance across codes / Monte Carlo bars |
 | BL245 | open | E | S | K5 | `nOnP` has `ideal: null` (linearity.ts:528); per-run pooled-separately results |
 | BL246 | open | H | M | K6 | coverage study: segmented, step > 1, drift with partial runs, > 3 runs |
@@ -167,7 +167,7 @@ owner").
 | BL497 | open | X | S | K18 | Sweep From/To, settling step fields; stem clashes; `A-B` stems |
 | BL498 | open | X | S | K18 | name a gone source; the shared page setup's native selects and BL461 via the coordinators |
 | BL499 | open | P | S | K13 | export-only values out of first-load modules (B-JS) |
-| BL517 | open | E | M | K1 | whole-run "ambiguous" candidates, triangle staircase, 6 511 paired visits, `NEAR_SLACK`; 0.9 s: owner |
+| BL517 | K1 done, 0.9 s open | E | M | K1 | whole-run "ambiguous" candidates, triangle staircase, 6 511 paired visits, `NEAR_SLACK`; 0.9 s: owner |
 | BL518 | open | E | M | K2 | settling trims per dwell class |
 | BL519 | open | E | S | K2 | long-dwell rule trims too much at 16–60 readings |
 | BL520 | open | E | S | K2 | a reading on an edge within 6 σ_d (on A8 within 2·10⁻⁴ LSB, notes-A8.md) |
@@ -200,7 +200,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 ### Engine: correctness first
 
 - **K0** (running): BL575, BL576, the levels stage (`levels.ts`, `levelTypes.ts`).
-- **K1 Clock** (E, M): BL517 (all but the 0.9 s question), BL242, BL243. Files: `lib/inl/pairs.ts` (move the vote to a
+- **K1 Clock** (E, M; **done 2026-12-18**, [notes-K1.md](notes-K1.md)): BL517 (all but the 0.9 s question), BL242, BL243. Files: `lib/inl/pairs.ts` (move the vote to a
   `pairVote.ts` first), `pairTypes.ts`, `pairs.test.ts`, `check-pairs.mjs`, `check-a3.mjs` (an A8 case).
   Bar: "ambiguous" leaves out whole-run multiples (on A8 no 510.8 s), A8 B ahead 19.0386 s ± 1 ms, A3 0.76 s,
   A0/B0 unchanged. A synthetic triangle staircase is paired right by a new test, which fails before. `NEAR_SLACK`

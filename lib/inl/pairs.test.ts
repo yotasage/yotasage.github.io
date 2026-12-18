@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findLevels } from './levels';
 import type { PairProgress, PairResult, PairSide } from './pairTypes';
+import { composeClocks, fitGroupClocks, invertClock, pairClock } from './pairClocks';
 import { analysePair, fitClock, fitClockJob, pairJob } from './pairs';
 import { defaultSelection, selectionMask } from './selection';
 import { detectSteps } from './steps';
@@ -178,6 +179,114 @@ test('a sawtooth that repeats, a clock five runs off: the fit stays where every 
   const r = fitClock(a, b);
   assert.ok(Math.abs(r.aheadMs - 40_900) < 100, `ahead ${r.aheadMs}`);
   assert.equal(r.edges.matched, 480);
+});
+
+/** Edges of a staircase that repeats a pattern of signed step sizes, a step a second, read every 200 ms. */
+function patternEdges(pattern: number[], runs: number, shiftMs: number, sign: number, size: (k: number) => number): { view: LogView; steps: StepsResult } {
+  const edges = [];
+  for (let k = 0; k < runs * pattern.length; k++) {
+    edges.push({ at: k * 5, tMs: START + k * 1000 + shiftMs, stepV: sign * pattern[k % pattern.length] * size(k), strength: 10, flagged: false, placed: false, schedule: 'none' });
+  }
+  const n = runs * pattern.length * 5;
+  const tMs = new Float64Array(n);
+  for (let i = 0; i < n; i++) tMs[i] = START - 600 + i * 200 + shiftMs;
+  return { view: { n, tMs, intervalMs: 200 } as unknown as LogView, steps: { edges } as unknown as StepsResult };
+}
+
+/** A triangle of 8 codes: 7 steps up, 7 down (14 edges, 14 s a run), no large step. */
+const TRIANGLE = [...Array(7).fill(0.1), ...Array(7).fill(-0.1)];
+
+test('K1, BL517: a triangle staircase that repeats is paired nearest the header clocks, whatever the step sizes say', () => {
+  // As the sawtooth above: the sizes agree best three runs (42 edges) from the truth, where the wobble is half a turn
+  // out of phase, and the other meter is 0.9 s ahead. A triangle has no large step; its marks are the tops and bottoms.
+  const wobble = (k: number) => 0.9 + 0.2 * Math.sin((k * 9 * Math.PI) / 42);
+  const a = patternEdges(TRIANGLE, 300, 0, 1, wobble);
+  const b = patternEdges(TRIANGLE, 300, 900, -1, (k) => wobble(k + 42));
+  const r = fitClock(a, b);
+  assert.equal(r.method, 'edges');
+  assert.ok(Math.abs(r.aheadMs - 900) < 100, `ahead ${r.aheadMs}`);
+  assert.equal(r.relation, 'opposite');
+  assert.equal(r.edges.matched, 4200);
+  // Offsets whole runs apart are not ambiguous; the follow pairing half a run away is (a symmetric triangle mirrored
+  // is itself half a run later), and the note says so.
+  for (const t of r.notes.filter((x) => /ambiguous/.test(x))) {
+    const s = Number(/offset (-?[\d.]+) s away/.exec(t)?.[1]);
+    assert.ok(Math.abs(Math.abs(s / 7) % 2 - 1) < 0.05, `an ambiguous offset ${s} s is not an odd number of half runs: ${t}`);
+  }
+});
+
+test('K1, BL517: offsets whole runs apart are not listed as ambiguous', () => {
+  const wobble = (k: number) => 0.9 + 0.2 * Math.sin(k * 0.61);
+  const r = fitClock(sawEdges(400, 0, 1, wobble), sawEdges(400, 900, -1, (k) => wobble(k + 24)));
+  assert.ok(Math.abs(r.aheadMs - 900) < 100, `ahead ${r.aheadMs}`);
+  assert.ok(r.candidates.length >= 3, 'several offsets whole runs apart are candidates');
+  assert.ok(!r.notes.some((t) => /ambiguous/.test(t)), r.notes.join('; '));
+});
+
+test('K1, BL517: on 20 000 runs a header clock one run off does not win against the pairing where every edge matches (`nearSlack`)', () => {
+  // A 5-step sawtooth (5 s a run, 100 000 edges a log), the truth 0.9 s; the header clocks say 5.9 s. That pairing
+  // loses one run of edges at the ends, 5 of 100 000: less than 10⁻⁴ of them, not less than half a run.
+  const saw5 = [0.1, 0.1, 0.1, 0.1, -0.4];
+  const a = patternEdges(saw5, 20_000, 0, 1, () => 1);
+  const b = patternEdges(saw5, 20_000, 900, -1, () => 1);
+  const r = fitClock(a, b, { fallbackOffsetMs: -5900 });
+  assert.ok(Math.abs(r.aheadMs - 900) < 100, `ahead ${r.aheadMs}`);
+  assert.equal(r.edges.matched, 100_000);
+});
+
+test('K1, BL242: a log keeps its clock when P and N are swapped, a typed clock too, and a group fits every log onto the first', () => {
+  const spec: SynthPairSpec = ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 });
+  spec.n.meter = { aheadMs: 3_600_000, ratePpm: 1000 };
+  const { p, n } = synthPair(spec);
+  const ps = side(p.truth);
+  const ns = side(n.truth);
+  const r = analysePair(ps, ns);
+  const w = analysePair(ns, ps);
+  assert.equal(r.clocks.ref, 'p');
+  assert.equal(w.clocks.ref, 'n', 'the log whose readings start first stays the reference');
+  assert.deepEqual(w.clocks.p, r.clocks.n, 'the same correction on the same log');
+  assert.deepEqual(w.clocks.n, r.clocks.p);
+  assert.ok(Math.abs(w.fit.aheadMs + r.fit.aheadMs) < 1e-6, `ahead ${r.fit.aheadMs} and ${w.fit.aheadMs}`);
+  assert.ok(Math.abs((1 + w.fit.rate.ppm * 1e-6) * (1 + r.fit.rate.ppm * 1e-6) - 1) < 1e-12);
+  assert.ok(w.suggestion.suggested && w.relation.share >= 0.95);
+  // N's clock onto P's: the swapped pair's is the inverse, to the readings' times.
+  for (const t of [ps.view.tMs[0], ps.view.tMs[ps.view.n - 1]]) {
+    const back = at(at(t, w.clock, ps.view.tMs[0]), r.clock, ns.view.tMs[0]);
+    assert.ok(Math.abs(back - t) < 1e-3, `round trip ${back - t} ms`);
+  }
+  // A typed clock swapped with the page's rule (inverted) is the same correction on the same log.
+  const typed: LogClock = { offsetMs: -3_600_000, ratePpm: 1000, refMs: null, auto: false };
+  const rt = analysePair(ps, ns, { useClock: typed });
+  const wt = analysePair(ns, ps, { useClock: invertClock(typed, ns.view.tMs[0]) });
+  for (const t of [ns.view.tMs[0], ns.view.tMs[ns.view.n - 1]]) {
+    assert.ok(Math.abs(at(t, rt.clock, ns.view.tMs[0]) - at(t, wt.clocks.p, ns.view.tMs[0])) < 1e-3);
+  }
+  // A group of three: the third is the second meter's log again, half an hour later on its clock; any pair's clock
+  // from the group's equals the pair's own fit.
+  const n3 = synthPair({ ...spec, n: { ...spec.n, meter: { aheadMs: 5_400_000, ratePpm: 1000 } } }).n;
+  const s3 = side(n3.truth);
+  const g = fitGroupClocks([ns, ps, s3], (x, y) => fitClock(x, y));
+  assert.equal(g.ref, 1, 'P starts first');
+  assert.equal(g.fits[1], null);
+  assert.deepEqual(g.clocks[0], r.fit.clock);
+  const own = fitClock(ns, s3).clock;
+  const viaGroup = pairClock(g.clocks[0], g.clocks[2]);
+  for (const t of [s3.view.tMs[0], s3.view.tMs[s3.view.n - 1]]) {
+    const d = at(t, own, s3.view.tMs[0]) - at(t, viaGroup, s3.view.tMs[0]);
+    assert.ok(Math.abs(d) < 200, `group clock off by ${d.toFixed(1)} ms`);
+  }
+});
+
+test('K1, BL242: clock arithmetic: an inverse and a composition give the times back', () => {
+  const c: LogClock = { offsetMs: 12_345.6, ratePpm: -37.5, refMs: START + 3_600_000, auto: true };
+  const d: LogClock = { offsetMs: -500, ratePpm: 2, refMs: START, auto: true };
+  const inv = invertClock(c);
+  assert.equal(inv.offsetMs, -12_345.6);
+  for (const t of [START, START + 86_400_000]) {
+    assert.ok(Math.abs(at(at(t, c, 0), inv, 0) - t) < 1e-6);
+    assert.ok(Math.abs(at(t, composeClocks(d, c), 0) - at(at(t, c, 0), d, 0)) < 1e-6);
+  }
+  assert.deepEqual(invertClock({ offsetMs: 900, ratePpm: 0, refMs: null, auto: false }), { offsetMs: -900, ratePpm: 0, refMs: null, auto: false });
 });
 
 /** Runs a sliced job to the end, keeping a copy of every progress it yields. */
