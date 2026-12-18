@@ -163,7 +163,7 @@ export function wsTransport(WS, url, opt = {}) {
       ws.onmessage = (e) => {
         if (typeof e.data === 'string') {
           fin(4400, 'text message');
-          try { ws.close(4000); } catch { /* closed */ }
+          try { ws.close(4400); } catch { /* closed */ } // a protocol error: 4400 from either side (protocol.md §9)
           return;
         }
         h.onunit(new Uint8Array(e.data));
@@ -259,7 +259,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
   async function kick() {
     if (inflight || done) return;
     if (!queue.length && !(polling && seq > 0 && !closing)) return;
-    if (seq >= 0xffffffff) return fin(4400, 'POST seq exhausted');
+    if (seq >= 0xffffffff) return fin(4000, 'POST seq exhausted'); // the tab's own limit: a local error, 4000
     inflight = true;
     const take = [];
     let bytes = 0;
@@ -745,6 +745,16 @@ export function createLink(o) {
     if (L.status === 'ended' || L.status === 'stopping') return;
     if (o.once) return end('once: ' + e.code);
     if (c.byeReason && c.byeReason !== 'shutdown') return end('receiver said BYE ' + c.byeReason);
+    // D98's loop guard: the same protocol error (4400, either side's) at the same file and offset (the oldest data
+    // unacknowledged on the connection) three times in a row stops the link; other ends in between neither count nor
+    // break the row. Without it a receiver bug loops with back-off for days.
+    if (e.code === 4400) {
+      const f = L.files.find((x) => c.ready.has(x.id) && x.sent > x.acked);
+      const at = f ? `file ${f.id.slice(0, 8)} offset ${f.acked}` : `no data unacknowledged (${c.phase})`;
+      const key = `${e.local ? e.reason : 'receiver'} | ${at}`;
+      L.loop = L.loop && L.loop.key === key ? { key, n: L.loop.n + 1 } : { key, n: 1 };
+      if (L.loop.n >= 3) return end(`loop guard: the same protocol error three times in a row (${e.local ? e.reason : "the receiver's 4400"}, ${at}); the receiver needs a fix, nothing more is sent`);
+    }
     if (rejected) {
       stats.rejections++;
       L.rejectSince ??= t;
@@ -771,7 +781,10 @@ export function createLink(o) {
     if (!failedOpen) {
       L.legFails = 0;
       L.legSince = null;
-      if (c.silent) L.failedRoutes.add(c.route); // a path found dead: its next open gets a short limit
+      if (c.silent) {
+        L.failedRoutes.add(c.route); // a path found dead: its next open gets a short limit
+        if (nRoutes > 1) sw = true; // D95: after a PING or stall close, the other address at once
+      }
     } else {
       // N4's route rules: switch after switchAfter failed opens in a row or switchAfterMs since the first of them,
       // at once after an open that timed out (the tab's limit, or the receiver's 4408); once every address has failed
@@ -789,7 +802,7 @@ export function createLink(o) {
       L.legSince = null;
       L.refuseSince = null;
       stats.switches++;
-      emit({ ev: 'switch', t, route: L.route, alternate: L.alternate, refused });
+      emit({ ev: 'switch', t, route: L.route, alternate: L.alternate, refused, silent: !!c.silent });
       if (!L.switchedInOutage) {
         L.switchedInOutage = true;
         L.attempts = 0;

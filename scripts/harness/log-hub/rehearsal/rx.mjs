@@ -6,7 +6,8 @@
 //
 // Run: node rx.mjs --port 8791 [--dir data/8791] [--token-file secrets/token.txt] [--cap 2e9] [--json]
 // stdin: "summary" (the state as one JSON line), "stop" (BYE shutdown, exit), "bye <reason>" (BYE to every open tab:
-// stop, expired, quota, disk, shutdown), "mute" (no more ACKs on the open connections). Flags: README.md.
+// stop, expired, quota, disk, shutdown), "mute" (no more ACKs on the open connections), "revoke <n>" (the n-th
+// token, logged before it is reported done). Flags: README.md.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -18,7 +19,8 @@ import { makeHeaderLog } from './rx-headers.mjs';
 import { countWrong } from './feed-gen.mjs';
 import { wireWebSocket } from './rx-ws.mjs';
 import { makePost } from './rx-post.mjs';
-import { makeAtomic, openStore } from './rx-store.mjs';
+import { makeAtomic, makeAtomicAsync, openStore } from './rx-store.mjs';
+import { makeState } from './rx-state.mjs';
 import { parseToken, makeToken } from './link-core.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -67,6 +69,9 @@ const SUMMARY_MS = Number(opt('summary-ms', '60000'));
 const HOLD_MS = Number(opt('hold-ms', '1000'));
 const COMPACT_BYTES = Number(opt('compact-bytes', String(1024 * 1024)));
 const PENDING_MS = 15 * 60000;
+const DEAD_QUIET = 5; // D98: dead tokens are tried while at most this many consent handshakes came in 10 s
+// --fault-data-at n: every DATA at or beyond offset n is answered with 4400 (the loop guard's check in test-o1.mjs)
+const FAULT_AT = opt('fault-data-at') ? Number(opt('fault-data-at')) : null;
 const JSON_OUT = flag('json');
 const CRASH = (() => {
   const v = opt('crash-at');
@@ -110,16 +115,17 @@ function crash(point) {
 }
 
 // ---------------------------------------------------------------- state, token, files
+// D94: tokens and sessions are records in files.log (rx-state.mjs), the point of commit; state.json is its snapshot,
+// read at start-up only to move an older folder's state into the log.
 const writeAtomic = makeAtomic({ counts: C, say });
 const STATE_FILE = path.join(DIR, 'state.json');
-const state = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : { v: 1, segment: 0, tokens: {}, sessions: {} };
-if (!state.segment) state.segment = Number(opt('segment', String(Math.max(65536, Math.min(64 * 1024 * 1024, Math.floor(CAP / 16 / 65536) * 65536)))));
-const SEG = state.segment;
-if (!Number.isInteger(SEG) || SEG < 4096) {
+const oldState = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : {};
+const SEG_WANT = oldState.segment || Number(opt('segment', String(Math.max(65536, Math.min(64 * 1024 * 1024, Math.floor(CAP / 16 / 65536) * 65536)))));
+if (!Number.isInteger(SEG_WANT) || SEG_WANT < 4096) {
   console.error('--segment must be at least 4096 bytes (HAVE hashes the last 4 KiB of a file)');
   process.exit(2);
 }
-const saveState = () => writeAtomic(STATE_FILE, JSON.stringify(state)); // throws when the rename gives up
+const st = makeState({ say, crash, writeAtomicAsync: makeAtomicAsync({ counts: C, say }), file: STATE_FILE });
 
 const sha = (...b) => crypto.createHash('sha256').update(Buffer.concat(b)).digest();
 const keyOfToken = (canonical) => sha(Buffer.from('loghub-link/1 psk token\0', 'ascii'), Buffer.from(canonical));
@@ -127,13 +133,13 @@ const keyOfResume = (S) => sha(Buffer.from('loghub-link/1 psk resume\0', 'ascii'
 
 // The tokens: from git-ignored files, made there when missing. Never printed. One token is one session at a time
 // (a newer commit ends the older), so a receiver fed by several tabs needs one token per tab: --tokens n adds
-// <token-file>.2.token ... <token-file>.n.token.
+// <token-file>.2.token ... <token-file>.n.token. stdin "revoke <n>" revokes the n-th (1 = --token-file).
 const N_TOKENS = Number(opt('tokens', '1'));
 if (!Number.isInteger(N_TOKENS) || N_TOKENS < 1 || N_TOKENS > 32) {
   console.error('--tokens must be a whole number from 1 to 32');
   process.exit(2);
 }
-let tokensAdded = false;
+const tokenList = [];
 for (let i = 1; i <= N_TOKENS; i++) {
   const file = i === 1 ? TOKEN_FILE : `${TOKEN_FILE}.${i}.token`;
   let tokenText;
@@ -145,21 +151,21 @@ for (let i = 1; i <= N_TOKENS; i++) {
     say({ ev: 'token-made', file }, `a new token is in ${file} (not shown)`);
   }
   const tok = parseToken(tokenText);
-  const k = keyOfToken(tok.canonical).toString('hex');
-  if (!state.tokens[k]) {
-    state.tokens[k] = { kind: tok.kind, run: crypto.randomBytes(8).toString('hex'), made: Date.now() };
-    tokensAdded = true;
-  }
+  tokenList.push({ key: keyOfToken(tok.canonical).toString('hex'), kind: tok.kind, run: crypto.randomBytes(8).toString('hex') });
 }
-if (tokensAdded) saveState(); // once for all new tokens
 
 let store;
 try {
-  store = openStore({ dir: DIR, seg: SEG, cap: CAP, compactBytes: COMPACT_BYTES, counts: C, say, crash, writeAtomic, onDurable: sendAck });
+  store = openStore({ dir: DIR, seg: SEG_WANT, cap: CAP, compactBytes: COMPACT_BYTES, counts: C, say, crash, writeAtomic, onDurable: sendAck, onRecord: st.apply, stateLines: st.lines });
+  st.attach(store);
+  st.migrate();
+  st.addTokens(tokenList); // T records for new ones, in one append
+  st.snapshot();
 } catch (e) {
   console.error('FAIL: ' + e.message);
   process.exit(4);
 }
+const SEG = store.seg;
 const files = store.files;
 function sendAck(f) {
   const c = f.conn;
@@ -210,6 +216,7 @@ function closeConn(c, code, why) {
   if (c.closed) return;
   c.closed = true;
   C.closes[code] = (C.closes[code] || 0) + 1;
+  if (code === 4400) loopGuard(c, why);
   leavePending(c);
   conns.delete(c);
   if (c.session && sessionConn.get(c.session) === c) sessionConn.delete(c.session);
@@ -244,6 +251,25 @@ const isHex = (v, bytes) => typeof v === 'string' && v.length === bytes * 2 && /
 const isCount = (v) => Number.isSafeInteger(v) && v >= 0;
 const shortText = (v, max) => typeof v === 'string' && Buffer.byteLength(v) <= max;
 
+// D98: dead tokens (spent, revoked) are tried only while consent handshakes are few, so a flood costs no more keys.
+const consentTimes = [];
+function consentQuiet() {
+  const t = Date.now();
+  consentTimes.push(t);
+  while (t - consentTimes[0] > 10000) consentTimes.shift();
+  return consentTimes.length <= DEAD_QUIET;
+}
+// D98's loop guard, the receiver's side: the same protocol error (4400) at the same file and offset three times in a
+// row for one session is an alert line (home is told); the tab stops itself (link-core.mjs).
+const loops = new Map();
+function loopGuard(c, why) {
+  if (!c.session) return;
+  const key = `${why} | ${c.lastData || '-'}`;
+  const l = loops.get(c.session);
+  const n = l && l.key === key ? l.n + 1 : 1;
+  loops.set(c.session, { key, n });
+  if (n === 3) say({ ev: 'alert', kind: 'loop', session: c.session, why, where: c.lastData || null, n }, `ALERT: the same protocol error three times in a row (${why}, at ${c.lastData || '-'}); the tab should stop`);
+}
 function refuse(c, code, why) {
   C.refused[code] = (C.refused[code] || 0) + 1;
   if (code === 4401 || code === 4400) strangers.strange({ ev: 'handshake-refused', ip: cutIp(c.sender), code, why, binding: c.binding }, null);
@@ -267,14 +293,16 @@ function handleUnit(c, u) {
   try {
     if (c.phase === 'hello') return onHello(c, type, body);
     if (c.phase === 'welcomed') {
-      const s = state.sessions[c.session];
+      const s = st.sessions.get(c.session);
       if (type === T.CONFIRM && c.sealedIn === 2) return onConfirm(c, body);
       if (!s || !s.committed) return closeConn(c, 4400, 'not committed');
       c.phase = 'open';
     }
     if (c.phase === 'open') return onOpenMsg(c, type, body);
   } catch (e) {
-    if (e.code === 'ERENAME') return closeConn(c, 1013, 'state not saved: ' + e.message); // try again later
+    // a record or a write that failed (a full or failing disk): try again later, never a protocol error (4400 would
+    // count toward the tab's loop guard)
+    if (e.code === 'ELOG' || e.syscall) return closeConn(c, 1013, 'state not saved: ' + e.message);
     return closeConn(c, 4400, 'malformed: ' + e.message);
   }
 }
@@ -292,16 +320,22 @@ function handshake(c, u) {
   if (keyType === 1) {
     const kind = String.fromCharCode(h[6]);
     if (!'ABC'.includes(kind) || sid.some((x) => x)) return refuse(c, 4400, 'header');
-    for (const [k, t] of Object.entries(state.tokens)) {
-      if (t.kind !== kind) continue;
-      try {
-        found = { r: ref.responderMsg1(Buffer.from(h), Buffer.from(k, 'hex'), Buffer.from(u.subarray(16))), token: k };
-        break;
-      } catch { /* not this one */ }
+    // D98: live tokens first; dead ones (spent, revoked) only while consent handshakes are few, to tell 4403 from 4401.
+    const quiet = consentQuiet();
+    for (const dead of quiet ? [false, true] : [false]) {
+      for (const [k, t] of st.tokens) {
+        if (t.kind !== kind || st.dead(t) !== dead) continue;
+        try {
+          found = { r: ref.responderMsg1(Buffer.from(h), Buffer.from(k, 'hex'), Buffer.from(u.subarray(16))), token: k };
+          break;
+        } catch { /* not this one */ }
+      }
+      if (found) break;
     }
+    if (found && st.dead(st.tokens.get(found.token))) return refuse(c, 4403, st.tokens.get(found.token).revoked ? 'token revoked' : 'token spent');
   } else if (keyType === 2) {
     if (h[6] !== 0) return refuse(c, 4400, 'header');
-    const s = state.sessions[Buffer.from(sid).toString('hex')];
+    const s = st.sessions.get(Buffer.from(sid).toString('hex'));
     if (s)
       try {
         found = { r: ref.responderMsg1(Buffer.from(h), Buffer.from(s.resumeKey, 'hex'), Buffer.from(u.subarray(16))), session: Buffer.from(sid).toString('hex'), token: s.token };
@@ -329,30 +363,21 @@ function onHello(c, type, body) {
   if (type !== T.HELLO) return closeConn(c, 4400, 'expected HELLO');
   const o = keys(json(body), ['build', 'end_in']);
   if (!shortText(o.build, 64) || !(o.end_in === null || isCount(o.end_in))) throw new Error('HELLO values');
-  const tok = state.tokens[c.token];
+  const tok = st.tokens.get(c.token);
   let welcome;
   if (c.keyType === 1) {
     // a new pending session replaces this token's pending one
-    const replaced = Object.entries(state.sessions).filter(([, s]) => s.token === c.token && !s.committed);
     const id = crypto.randomBytes(8).toString('hex');
     const S = crypto.randomBytes(32);
-    for (const [old] of replaced) delete state.sessions[old];
-    state.sessions[id] = { resumeKey: keyOfResume(S).toString('hex'), token: c.token, committed: false, made: Date.now() };
-    try {
-      saveState(); // before WELCOME
-    } catch (e) {
-      delete state.sessions[id];
-      for (const [old, s] of replaced) state.sessions[old] = s;
-      throw e;
-    }
-    for (const [old] of replaced) {
+    const replaced = st.pending(id, c.token, keyOfResume(S).toString('hex')); // logged before WELCOME (throws: 1013)
+    for (const old of replaced) {
       const oc = sessionConn.get(old);
       if (oc) closeConn(oc, 4409, 'pending session replaced');
     }
     c.session = id;
     welcome = { session: id, run: tok.run, s: S.toString('hex'), kind: tok.kind, expires_in: null, window: WINDOW };
   } else {
-    if (!state.sessions[c.resumeOf]) return closeConn(c, 4401, 'session gone');
+    if (!st.sessions.has(c.resumeOf)) return closeConn(c, 4401, 'session gone');
     c.session = c.resumeOf;
     welcome = { session: c.session, run: tok.run, kind: tok.kind, expires_in: null, window: WINDOW };
   }
@@ -368,32 +393,23 @@ function onHello(c, type, body) {
 
 function onConfirm(c, body) {
   if (body.length) throw new Error('CONFIRM has a body');
-  const s = state.sessions[c.session];
+  const s = st.sessions.get(c.session);
   if (!s) return closeConn(c, 4401, 'session gone');
   if (!s.committed) {
-    const ended = Object.entries(state.sessions).filter(([id, o]) => id !== c.session && o.token === s.token && o.committed);
-    for (const [id] of ended) delete state.sessions[id];
-    s.committed = true;
-    try {
-      saveState(); // before COMMITTED
-    } catch (e) {
-      s.committed = false;
-      for (const [id, o] of ended) state.sessions[id] = o;
-      throw e;
-    }
-    for (const [id] of ended) {
+    const ended = st.commit(c.session); // logged before COMMITTED (throws: 1013)
+    for (const id of ended) {
       const old = sessionConn.get(id);
       if (old) closeConn(old, 4409, 'ended by a newer commit');
     }
     say({ ev: 'commit', conn: c.n, session: c.session }, `#${c.n} session committed`);
   }
-  crash('commit');
+  crash('committed'); // before any COMMITTED, a repeated one too ('commit' is right after the commit record)
   c.phase = 'open';
   sendSealed(c, T.COMMITTED);
 }
 
 function onOpenMsg(c, type, body) {
-  const run = state.tokens[c.token].run;
+  const run = st.tokens.get(c.token).run;
   const fileOfRun = (id) => {
     const f = files.get(id);
     return f && f.run === run ? f : null;
@@ -432,6 +448,7 @@ function onOpenMsg(c, type, body) {
     const f = files.get(id);
     const off = Number(body.readBigUInt64BE(16));
     const data = body.subarray(24);
+    c.lastData = `${id}@${off}`;
     if (off !== f.next) {
       if (off < f.next) C.dupOffered += Math.min(data.length, f.next - off);
       else C.gapOffered += off - f.next;
@@ -439,6 +456,7 @@ function onOpenMsg(c, type, body) {
     }
     const limit = c.shortClosed.get(id) ?? f.closedSize;
     if (limit !== null && off + data.length > limit) return closeConn(c, 4400, 'DATA beyond the closed size');
+    if (FAULT_AT !== null && off >= FAULT_AT) return closeConn(c, 4400, 'injected protocol error');
     C.rxBytes += data.length;
     if (f.seed !== null) {
       const bad = countWrong(f.seed, off, data);
@@ -485,8 +503,7 @@ function onOpenMsg(c, type, body) {
     if (!['stop', 'end', 'rekey'].includes(o.reason)) throw new Error('BYE reason');
     store.flush();
     if (o.reason !== 'rekey') {
-      delete state.sessions[c.session];
-      try { saveState(); } catch { /* retried at the next change; the session is gone from memory */ }
+      try { st.end([c.session]); } catch { /* not logged: the session stays, as no record says it ended */ }
     }
     return closeConn(c, 1000, 'tab BYE ' + o.reason);
   }
@@ -644,10 +661,9 @@ const liveTimer = setInterval(() => {
     else if (ping && c.ping && c.phase !== 'hs1') c.ping();
   }
   // a pending session not committed within 15 minutes is dropped (protocol.md §7)
-  const expired = Object.entries(state.sessions).filter(([, s]) => !s.committed && now - s.made > PENDING_MS);
+  const expired = [...st.sessions].filter(([, s]) => !s.committed && now - s.made > PENDING_MS);
   if (expired.length) {
-    for (const [id] of expired) delete state.sessions[id];
-    try { saveState(); } catch { /* retried at the next change */ }
+    try { st.end(expired.map(([id]) => id)); } catch { /* tried again next second */ }
     for (const [id] of expired) {
       const c = sessionConn.get(id);
       if (c) closeConn(c, 4403, 'pending session expired');
@@ -683,7 +699,8 @@ function fullSummary() {
   return {
     ev: 'summary',
     files: [...files.values()].map((f) => ({ id: f.id, name: f.name, run: f.run, index: f.index, held: f.held, next: f.next, verified: f.verified, corrupt: f.corrupt, closedSize: f.closedSize, firstSeg: f.firstSeg, replaced: f.replaced, path: store.segPath(f, 0) })),
-    sessions: Object.entries(state.sessions).map(([id, s]) => ({ id, committed: s.committed })),
+    sessions: [...st.sessions].map(([id, s]) => ({ id, committed: s.committed })),
+    tokens: [...st.tokens.values()].map((t) => ({ kind: t.kind, spent: t.spent, revoked: t.revoked })),
     segment: SEG,
     disk: store.disk(),
     conns: conns.size,
@@ -725,12 +742,21 @@ process.stdin.on('data', (d) => {
     else if (cmd === 'mute') for (const c of conns) c.muted = true;
     else if (cmd === 'bye' && ['stop', 'expired', 'quota', 'disk', 'shutdown'].includes(arg)) {
       store.flush();
-      for (const c of [...conns])
-        if (c.phase === 'open') {
-          if (arg !== 'shutdown') delete state.sessions[c.session];
-          bye(c, arg);
+      const open = [...conns].filter((c) => c.phase === 'open');
+      if (arg !== 'shutdown') try { st.end(open.map((c) => c.session)); } catch { /* not logged: the sessions stay */ }
+      for (const c of open) bye(c, arg);
+    } else if (cmd === 'revoke' && tokenList[Number(arg) - 1]) {
+      // fail-closed: reported done only once its record is durable; then its sessions are closed with 4403
+      try {
+        const ended = st.revoke(tokenList[Number(arg) - 1].key);
+        say({ ev: 'revoked', n: Number(arg), ended: ended.length }, `token ${arg} revoked, ${ended.length} sessions ended`);
+        for (const id of ended) {
+          const c = sessionConn.get(id);
+          if (c) closeConn(c, 4403, 'token revoked');
         }
-      try { saveState(); } catch { /* retried at the next change */ }
+      } catch (e) {
+        say({ ev: 'revoke-failed', n: Number(arg) }, `token ${arg} NOT revoked: ${e.message}`);
+      }
     }
   }
 });

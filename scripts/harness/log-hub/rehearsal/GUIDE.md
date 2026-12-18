@@ -142,7 +142,9 @@ same time.
 - **The receiver's window is gone** (closed, crashed, or the PC restarted): start the same command again (step 6 of
   "Before you leave home"). The tabs reconnect on their own and send what they missed. After a restart of the PC,
   check that cloudflared runs and that `funnel status` shows Funnel on for 8787.
-- **A `CORRUPT` line, or the tabs stop by themselves:** leave everything as it is and tell Claude.
+- **A `CORRUPT` or `ALERT` line, or the tabs stop by themselves** (for example `Ended (loop guard: ...)`: the
+  receiver refused the same bytes three times in a row, so the tab stopped rather than loop for days): leave
+  everything as it is and tell Claude.
 - **You forgot to switch Funnel off:** do step 3 of "Stopping" as soon as you can.
 
 ## Part 2: fault tests at home (P3)

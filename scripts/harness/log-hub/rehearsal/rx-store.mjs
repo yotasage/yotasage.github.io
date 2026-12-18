@@ -1,5 +1,6 @@
 // The receiver stand-in's files on disk (protocol.md §8): atomic rewrites with P6's rename retry, the append-only log
-// of durable counts, segment files with a rolling window under a cap (D91), the start-up trim, HAVE's tail hash.
+// (the point of commit, D94: durable counts and, through rx-state.mjs, tokens and sessions), segment files with a
+// rolling window under a cap (D91), the start-up trim, HAVE's tail hash.
 // Used by rx.mjs. Order of a flush: data fsynced, the counts logged and fsynced, the counts in memory, then ACKs;
 // the log is compacted only after the memory holds what it wrote, so a compaction never writes a stale count.
 
@@ -12,21 +13,41 @@ const sha = (...b) => crypto.createHash('sha256').update(Buffer.concat(b)).diges
 const isCount = (v) => Number.isSafeInteger(v) && v >= 0;
 const isId = (v) => /^[0-9a-f]{32}$/.test(v);
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const RETRY_MS = 3000; // protocol.md §8: retry a refused rename for 3 s, from 5 ms doubling to at most 200 ms apart
+const REFUSED = ['EPERM', 'EBUSY', 'EACCES']; // Node's names for Win32 codes 5 and 32
 export const META = 65536; // of the cap, kept for state.json and the atomic rewrites' copies
 
-// writeAtomic(file, text): temporary file, fsync, rename (retried from 5 ms, doubling, at most 200 ms apart, for
-// about 5 s while Windows refuses it), folder fsync on POSIX. Throws when the rename gives up: callers must not go on
-// as if the state were saved (no WELCOME, no COMMITTED).
+function writeTmp(tmp, text) {
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeSync(fd, text);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+function dirSync(file) {
+  if (process.platform === 'win32') return; // NTFS journals the rename; Windows has no folder flush
+  const d = fs.openSync(path.dirname(file), 'r');
+  try { fs.fsyncSync(d); } finally { fs.closeSync(d); }
+}
+function gaveUp(counts, say, file, e) {
+  counts.renameFailed++;
+  say({ ev: 'rename-failed', file: path.basename(file), code: e.code }, `could not replace ${path.basename(file)} (${e.code}); another program may have it open`);
+  const err = new Error(`${path.basename(file)} not written (${e.code})`);
+  err.code = 'ERENAME';
+  return err;
+}
+
+// writeAtomic(file, text, beforeRename): temporary file, fsync, rename (retried while Windows refuses it, RETRY_MS),
+// folder fsync on POSIX. Throws when the rename gives up. Blocking: used only for the log's compaction, which nothing
+// the tab waits for depends on (a refused rewrite keeps the old log). Node's renameSync is MoveFileExW with
+// MOVEFILE_REPLACE_EXISTING; the Python receiver adds MOVEFILE_WRITE_THROUGH (protocol.md §8).
 export function makeAtomic({ counts, say }) {
-  return function writeAtomic(file, text) {
+  return function writeAtomic(file, text, beforeRename) {
     const tmp = file + '.tmp';
-    const fd = fs.openSync(tmp, 'w');
-    try {
-      fs.writeSync(fd, text);
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
+    writeTmp(tmp, text);
+    if (beforeRename) beforeRename();
     let wait = 5;
     const start = Date.now();
     for (;;) {
@@ -34,26 +55,46 @@ export function makeAtomic({ counts, say }) {
         fs.renameSync(tmp, file);
         break;
       } catch (e) {
-        if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code) || Date.now() - start > 5000) {
-          counts.renameFailed++;
-          say({ ev: 'rename-failed', file: path.basename(file), code: e.code }, `could not replace ${path.basename(file)} (${e.code}); another program may have it open`);
-          const err = new Error(`${path.basename(file)} not written (${e.code})`);
-          err.code = 'ERENAME';
-          throw err;
-        }
+        if (!REFUSED.includes(e.code) || Date.now() - start > RETRY_MS) throw gaveUp(counts, say, file, e);
         counts.renameRetries++;
         sleep(wait);
         wait = Math.min(200, wait * 2);
       }
     }
-    if (process.platform !== 'win32') {
-      const d = fs.openSync(path.dirname(file), 'r');
-      try { fs.fsyncSync(d); } finally { fs.closeSync(d); }
+    dirSync(file);
+  };
+}
+
+// The state file's snapshot (D94): the same rewrite, but its retries wait on timers, so a held state file never holds
+// up WELCOME, COMMITTED or ACK. Resolves true when written, false when it gave up (the next change or start rewrites it).
+export function makeAtomicAsync({ counts, say }) {
+  return async function writeAtomicAsync(file, text) {
+    const tmp = file + '.tmp';
+    writeTmp(tmp, text);
+    let wait = 5;
+    const start = Date.now();
+    for (;;) {
+      try {
+        fs.renameSync(tmp, file);
+        dirSync(file);
+        return true;
+      } catch (e) {
+        if (!REFUSED.includes(e.code) || Date.now() - start > RETRY_MS) {
+          gaveUp(counts, say, file, e);
+          return false;
+        }
+        counts.renameRetries++;
+        await new Promise((r) => setTimeout(r, wait));
+        wait = Math.min(200, wait * 2);
+      }
     }
   };
 }
 
-export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, writeAtomic, onDurable }) {
+// onRecord(parts): a log record that is not the store's own (rx-state.mjs: tokens and sessions), at start-up.
+// stateLines(): those records for a compaction, written first. seg: the segment size for a new log; a log that has
+// one (its G record) keeps it. store.seg is the one in use.
+export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, writeAtomic, onDurable, onRecord = () => {}, stateLines = () => [] }) {
   const LOG_FILE = path.join(dir, 'files.log');
   const files = new Map();
   const nextIndex = {};
@@ -77,6 +118,7 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
 
   // ---- start-up: complete lines only (a torn last line was never fsynced whole, so never acknowledged), counts that
   // never fall; then every file trimmed back to its saved count, and a file shorter than that fails loudly.
+  let hadSeg = false;
   if (fs.existsSync(LOG_FILE)) {
     const text = fs.readFileSync(LOG_FILE, 'utf8');
     const end = text.lastIndexOf('\n') + 1;
@@ -86,8 +128,17 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
     }
     for (const line of text.slice(0, end).split('\n')) {
       const p = line.split(' ');
+      if (p[0] === 'G' && p.length === 2 && Number(p[1]) >= 4096) {
+        seg = Number(p[1]);
+        hadSeg = true;
+        continue;
+      }
       if (p[0] === 'F') {
         if (p.length === 6 && isId(p[2]) && /^[0-9a-f]{16}$/.test(p[1]) && Number(p[3]) > 0) files.set(p[2], newFile(p[1], p[2], Number(p[3]), Buffer.from(p[4], 'base64url').toString('utf8'), p[5]));
+        continue;
+      }
+      if (!'DCRX'.includes(p[0]) || p[0] === '') {
+        if (p[0]) onRecord(p);
         continue;
       }
       const f = files.get(p[1]);
@@ -128,7 +179,7 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
 
   // ---- the log
   function compactLog() {
-    const lines = [];
+    const lines = [`G ${seg}`, ...stateLines()];
     for (const f of files.values()) {
       lines.push(`F ${f.run} ${f.id} ${f.index} ${Buffer.from(f.name).toString('base64url')} ${f.ext}`);
       if (f.firstSeg) lines.push(`X ${f.id} ${f.firstSeg}`);
@@ -138,7 +189,8 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
     }
     if (logFd !== undefined) fs.closeSync(logFd); // Windows refuses to replace an open file
     try {
-      writeAtomic(LOG_FILE, lines.length ? lines.join('\n') + '\n' : '');
+      writeAtomic(LOG_FILE, lines.join('\n') + '\n', () => crash('compact-tmp'));
+      crash('compact-renamed');
       C.compactions = (C.compactions || 0) + 1;
     } catch {
       C.compactFailed = (C.compactFailed || 0) + 1; // the old log is still whole: keep appending to it
@@ -147,7 +199,8 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
     logBytes = fs.fstatSync(logFd).size;
     nextCompactAt = logBytes + compactBytes; // after a refusal too: no 5 s retry on every append
   }
-  compactLog();
+  compactLog(); // also gives an old log its G record
+  if (!hadSeg) C.newLog = true;
   const maybeCompact = () => {
     if (logBytes > nextCompactAt) compactLog();
   };
@@ -156,6 +209,14 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
     fs.writeSync(logFd, text);
     fs.fsyncSync(logFd);
     logBytes += Buffer.byteLength(text);
+  }
+
+  // Records of tokens and sessions (rx-state.mjs): appended and fsynced, then applied to memory (then), and only
+  // then may the log be compacted, so a compaction never leaves out a record it was asked to keep.
+  function logRecords(lines, then) {
+    logAppend(lines);
+    then();
+    maybeCompact();
   }
 
   function addFile(run, id, name, ext) {
@@ -293,7 +354,7 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
   }
 
   return {
-    files, segPath, addFile, setClosed, setReplaced, writeData, flush, enforceCap, tailHash, close,
+    seg, files, segPath, addFile, logRecords, setClosed, setReplaced, writeData, flush, enforceCap, tailHash, close,
     isDirty: (f) => dirty.has(f),
     hasDirty: () => dirty.size > 0,
     dirtyBytes: () => dirtyBytes,

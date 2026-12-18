@@ -11,12 +11,14 @@ only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-
 | File | What |
 | --- | --- |
 | `rx.mjs` | The receiver stand-in: `/link` over both bindings, Noise from `../protocol/ref.mjs` (node:crypto; its published-vector check must pass at start), sessions (pending ones dropped after 15 min), `FILE`/`HAVE`/`DATA`/`ACK`/`EVENT`/`BYE` with protocol.md §5's checks, a byte-for-byte check of the feed, the reach kit's guards (`../reach/guards.mjs`). |
-| `rx-store.mjs` | Its files on disk: atomic rewrites (P6's rename retry; a rename that gives up throws, so no `WELCOME`/`COMMITTED` goes out unsaved), the append-only log of durable counts (torn last lines ignored, counts never fall, compaction only from counts already in memory), segments with the rolling window, the start-up trim, `HAVE`'s tail hash. |
+| `rx-store.mjs` | Its files on disk: the append-only log `files.log`, fsynced at each record, the point of commit (D94; torn last lines ignored, counts never fall, compaction only from what memory already holds, with P6's rename retry for 3 s; a refused compaction keeps the old log), segments with the rolling window, the start-up trim, `HAVE`'s tail hash; the snapshot's rewrite with its retries on timers. |
+| `rx-state.mjs` | Its tokens and sessions as log records (step O1, D94): a token made, spent (kind `A`) or revoked, a pending session before `WELCOME`, the commit before `COMMITTED`, a session's end; memory changes only after the record is durable; `state.json` is a snapshot of them, written after the fact and never waited on. |
 | `rx-post.mjs` | Its POST binding (below). |
 | `rx-ws.mjs` | Its RFC 6455 framing after the upgrade (fragmented messages, 64 fragments at most, binary only, 65,535 bytes). |
-| `link-core.mjs` | The lab tab's protocol logic, transport and crypto injected (plain ES module, no Node APIs): token form, header, both transports, the link (window, resend from `HAVE`, resume with `S`, fallback to the token, back-off, the route rules for two addresses, the 30 s `ACK`-stall rule, `PING`, rekey, drain and `BYE stop`), statistics. N3b's browser worker imports it unchanged. |
+| `link-core.mjs` | The lab tab's protocol logic, transport and crypto injected (plain ES module, no Node APIs): token form, header, both transports, the link (window, resend from `HAVE`, resume with `S`, fallback to the token, back-off, the route rules for two addresses (the other address at once after a `PING` or stall close, D95), the 30 s `ACK`-stall rule, `PING`, the loop guard (D98), rekey, drain and `BYE stop`; its own closes 4000, a protocol error 4400), statistics. N3b's browser worker imports it unchanged. |
 | `noise-wc.mjs` | The initiator's Noise on Web Crypto (`subtle` injected); checked against the published vector. |
 | `feed-gen.mjs` | The feed: 128-byte lines `offset,seq,text`, any range regenerated from (seed, offset); the schedule (rate, bursts); the file name that carries the seed (`feed-<8 hex>`). Plain ES module. |
+| `test-o1.mjs` | `test.mjs` (o): step O1's checks (below). |
 | `tx.mjs` | The sender in Node: `link-core.mjs` fed by `feed-gen.mjs`; `startSender()` for `test.mjs`. |
 | `test.mjs` | The local checks (0), (a)–(h) below. |
 | `route-proxy.mjs` | Check (h)'s TCP proxy in front of rx, one per address: `pass`, `blackhole` (open connections go silent, new ones hang, as Funnel switched off), `http530` (a dead route behind a proxy), `reset` (nothing behind it). |
@@ -42,8 +44,10 @@ node tx.mjs --url http://127.0.0.1:8791/link --binding post --duration 120
 ```
 
 `rx.mjs` reads on stdin: `summary` (the state as one JSON line), `stop` (`BYE shutdown` to every tab, then exits),
-`bye <stop|expired|quota|disk|shutdown>` (that `BYE` to every open tab) and `mute` (no more `ACK`s on the open
-connections, for the stall check). `tx.mjs --lenient` goes on when `HAVE` is below an `ACK` (by default the tab stops
+`bye <stop|expired|quota|disk|shutdown>` (that `BYE` to every open tab), `mute` (no more `ACK`s on the open
+connections, for the stall check) and `revoke <n>` (the n-th token: its `V` record logged before `revoked` is
+printed, then its sessions closed with 4403; a revoked or spent token gets 4403 instead of 4401 while consent
+handshakes are few, at most 5 in 10 s, D98). `tx.mjs --lenient` goes on when `HAVE` is below an `ACK` (by default the tab stops
 there, protocol.md §6). Ctrl+C on `tx.mjs` drains: it waits until all is acknowledged (60 s at most), sends `EVENT closed` and
 `BYE stop`, and writes `results/tx-<time>.json`.
 
@@ -52,14 +56,14 @@ there, protocol.md §6). Ctrl+C on `tx.mjs` drains: it waits until all is acknow
 | Flag | Default | |
 | --- | --- | --- |
 | `--port n` | (needed) | Refuses 8787 (the port the named tunnel publishes) unless `--public` is given too. |
-| `--dir d` | `data/<port>` | `state.json` (tokens and sessions, derived keys only), `files.log` (append-only: `F` file, `D` durable count, `C` closed, `R` replaced, `X` first segment kept; compacted at 1 MiB), `<run>/<nnnn>_<slug>.<segment>.<ext>`. |
+| `--dir d` | `data/<port>` | `files.log` (append-only, the point of commit: `G` segment size, `T` token made, `A` spent, `V` revoked, `P` pending session, `M` commit, `E` session end, `F` file, `D` durable count, `C` closed, `R` replaced, `X` first segment kept; derived keys only; compacted at 1 MiB), `state.json` (a snapshot of the tokens and sessions for reading; an older folder's is moved into the log once), `<run>/<nnnn>_<slug>.<segment>.<ext>`. |
 | `--results d` | `results/` | `rx-<time>-p<port>.jsonl` (one summary line a minute and one at the stop), `strangers-<time>-p<port>.jsonl`. |
 | `--token-file f` | `$REHEARSAL_TOKEN_FILE` or `secrets/token.txt` | Made (26 characters, protocol.md §2) when missing, mode 600. |
 | `--kind A\|B\|C` | `B` | Kind of a token it makes. Kinds have no limits in the stand-in. |
 | `--tokens n` | 1 | One token is one session at a time (a newer commit ends the older), so n tabs on one receiver need n tokens: `<token-file>.2.token` … `<token-file>.n.token` besides the first. |
 | `--header-log` | | `results/headers-<time>-p<port>.jsonl`: per route (Host), kind and set of header names one line with a count; address headers only as entry counts and whether each is an IP; a few fixed proxy values (`x-forwarded-proto`, `tailscale-funnel-request`, `x-forwarded-host`, `cf-visitor`, `via`). |
 | `--cap bytes` | `2e9` | Everything in `--dir`; 64 KiB of it kept for the state and log rewrites. |
-| `--segment bytes` | cap / 16, 64 KiB to 64 MiB | Fixed in `state.json` at the first start; at least 4096. |
+| `--segment bytes` | cap / 16, 64 KiB to 64 MiB | Fixed in the log's `G` record at the first start; at least 4096. |
 | `--compact-bytes` | 1 MiB | The log is rewritten whole when it has grown this much since the last rewrite (also after a refused rewrite). |
 | `--window bytes` | 2 MiB | Sent in `WELCOME`. |
 | `--fsync-ms`, `--fsync-bytes` | 1000, 1 MiB | Durable (fsync data, then the log line, then `ACK`) at least this often. |
@@ -67,7 +71,8 @@ there, protocol.md §6). Ctrl+C on `tx.mjs` drains: it waits until all is acknow
 | `--hosts a,b`, `--origins a,b` | | Added to the `Host` list (`127.0.0.1:<port>`, `localhost:<port>`, `reachtest.yotasage.com`) and the `Origin` list (`https://reachtest.yotasage.com`, `https://yotasage.github.io`, `http://localhost:3000`, `http://localhost:<port>`, `http://127.0.0.1:<port>`). A Funnel name goes here. |
 | `--summary-ms` | 60000 | |
 | `--json` | | JSON lines on stdout (for `test.mjs`). |
-| `--crash-at point:n` | | Kills itself (SIGKILL) the n-th time it reaches `welcome` (pending session saved, `WELCOME` not sent), `commit` (commit saved, `COMMITTED` not sent), `durable` (data and count flushed, `ACK` not sent), `data-written` (written, not flushed) or `have` (on `FILE`, before `HAVE`). |
+| `--crash-at point:n` | | Kills itself (SIGKILL) the n-th time it reaches `pending-before` / `commit-before` / `end-before` / `revoke-before` (before that record is written), `pending` / `commit` / `end` / `revoke` (record fsynced, nothing said or sent yet), `welcome` (before any `WELCOME`), `committed` (before any `COMMITTED`, a repeated one too), `compact-tmp` (compaction's temporary file written, not renamed; the start-up compaction counts), `compact-renamed`, `durable` (data and count flushed, `ACK` not sent), `data-written` (written, not flushed) or `have` (on `FILE`, before `HAVE`). |
+| `--fault-data-at n` | | Every `DATA` at or beyond offset n is answered with 4400 (the loop guard's check). |
 
 ### Guards (from the reach kit, P2)
 
@@ -124,7 +129,7 @@ Open `http://127.0.0.1:<port>/feed`, type the token from rx's token file, pick t
 | `rate` | bytes/s, default 92000 | |
 | `to` | address, default the page's own | `host:port`, or with a scheme (`https://`, `wss://`); the scheme follows the page's when left out. |
 | `to2` | address | P4: after `fails` failed opens in a row (closed before `WELCOME`) the tab switches to the other address, and back. |
-| `fails` | default 3 on `ws`, 1 on `post` | The link's route rules (step N4, `link-core.mjs`, notes-N4.md): switch after `fails` failed opens in a row or 20 s of them; the first switch of an outage dials at once; once both addresses failed, one try each; an address that failed in this outage gets a 4 s open limit, every fourth try 15 s; 30 s of the receiver's own closes also switch. |
+| `fails` | default 3 on `ws`, 1 on `post` | The link's route rules (step N4, `link-core.mjs`, notes-N4.md): switch after `fails` failed opens in a row or 20 s of them; the first switch of an outage dials at once, and a `PING` or stall close switches at once (D95); once both addresses failed, one try each; an address that failed in this outage gets a 4 s open limit, every fourth try 15 s; 30 s of the receiver's own closes also switch. |
 | `run` | seconds, 0 = until stopped | Then it stops and drains: everything acknowledged, `EVENT closed`, `BYE stop`. |
 | `test=1` | | A record a minute instead of an hour. |
 | `auto=1` | | Starts at once when the token came in the fragment. |
@@ -184,7 +189,7 @@ is reported as skipped. Prints a table; `results/ui-<time>.json`.
 
 ## test.mjs
 
-Ports 47811–47823 on `127.0.0.1`. Each check stops the sender (drain), then compares the sender's sizes with the
+Ports 47811–47843 and 47870–47889 on `127.0.0.1`. Each check stops the sender (drain), then compares the sender's sizes with the
 receiver's durable counts and reads the receiver's files back against the feed: lost, duplicated and corrupt bytes
 must all be 0, every file's `EVENT closed` must have arrived, the session must be gone at home after `BYE stop`, no
 byte may be unverifiable and no file replaced (unless the check replaces one).
@@ -219,6 +224,16 @@ byte may be unverifiable and no file replaced (unless the check replaces one).
   lock-out); h5 receiver-to-tab bytes held 7 s three times (`PING` answered by `PONG`, no drop); h6 A refuses the
   token (4401), B live (the tab must carry the feed over B). Each link never dials over 20 times in 60 s and loses,
   duplicates and corrupts nothing; the receiver must have answered `PING`s.
+- (o) step O1 (`test-o1.mjs`, about 2 minutes; ports 47870–47889): o1 the receiver killed before and after the
+  pending and commit records, during a compaction (temporary file written; renamed) and after a `BYE stop`'s end
+  record: the tab resumes its pending session with `S`, gets `COMMITTED` again without a second commit, no
+  rejection, one committed session, the ended one refused with 4401; o2 a kind `B` token's newer commit killed after
+  its record: the older session stays ended (4401); o3 kind `A` spent at the commit (a new consent gets 4403) and a
+  revocation killed after its record (token 4403, session 4401); o4 (Windows) `state.json` held open without delete
+  sharing for 6 s: `COMMITTED` within 1.5 s of the dial, the snapshot catches up; o5 route 0 black-holed under a busy
+  link over WS and POST: `PING` closes it and the tab switches to route 1 at once (D95), resumed within 17 s (WS) or
+  19 s (POST) of the cut; o6 a receiver answering the same `DATA` with 4400 every time: the tab ends with
+  `loop guard: ...` after three in a row and dials no more, the receiver prints one `alert` per session (D98).
 
 ## public.mjs (step N3c)
 

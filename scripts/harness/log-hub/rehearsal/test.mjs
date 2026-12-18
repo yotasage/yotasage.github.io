@@ -1,9 +1,10 @@
-// Local checks of the link rehearsal (step N3a): node test.mjs [--quick] [--only a,b,c,d,e,f]
+// Local checks of the link rehearsal (step N3a): node test.mjs [--quick] [--only a,b,c,d,e,f,g,h,o]
 // (0) noise-wc.mjs against the published vector; (a) 2 minutes at 92 kB/s over WS and over POST; (b) the receiver
 // killed and restarted at chosen points, "stored, answer lost" included; (c) connections cut mid-message (a TCP
 // proxy), fragmented, text and oversize frames; (d) a wrong token and a wrong S refused with 4401; (e) the disk cap's
 // rolling window; (f) log compaction, the receiver's BYE, the ACK-stall rule, rekey, EVENT replaced; (g) the browser
-// feed's pieces on fake time (test-feed.mjs). Every pass needs
+// feed's pieces on fake time (test-feed.mjs); (h) N4's route rules; (o) step O1's commit points, held state file,
+// switch after a PING close and loop guard (test-o1.mjs, ports 47870-47889). Every pass needs
 // 0 lost, duplicated and corrupt bytes, checked from the receiver's counts and by reading its files back against the
 // feed, EVENT closed received and the session gone at home after BYE stop.
 // Ports 47811-47823 on 127.0.0.1 (never 8787). Data in results/test-<time>/ (removed at the end, summaries kept).
@@ -16,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { startSender } from './tx.mjs';
 import { makeRx, verifyDisk } from './rx-child.mjs';
 import { testFeed } from './test-feed.mjs';
+import { testO1 } from './test-o1.mjs';
 import { routeProxy } from './route-proxy.mjs';
 import { makeNoise, cat } from './noise-wc.mjs';
 import { parseToken, makeToken, tokenKey, makeHeader } from './link-core.mjs';
@@ -25,7 +27,7 @@ const args = process.argv.slice(2);
 const QUICK = args.includes('--quick');
 const ONLY = (() => {
   const i = args.indexOf('--only');
-  return i >= 0 ? args[i + 1].split(',') : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  return i >= 0 ? args[i + 1].split(',') : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'o'];
 })();
 const STAMP = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 const TD = path.join(HERE, 'results', `test-${STAMP}`);
@@ -745,6 +747,7 @@ try {
   if (ONLY.includes('f')) await testF();
   if (ONLY.includes('g')) await testFeed({ log, expect, rows });
   if (ONLY.includes('h')) await testH();
+  if (ONLY.includes('o')) await testO1({ log, expect, rows, rxHandle, sender, finish, waitTx });
 } catch (e) {
   failures++;
   log('FAIL (error) ' + (e.stack || e.message));
