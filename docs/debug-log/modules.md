@@ -168,3 +168,11 @@ relay.start(categories); // the same categories as the worker's log
 addEventListener('pagehide', () => relay.flush());
 relay.stop(); // when the visitor stops it, then await client.debugStop()
 ```
+
+## R4's analysis scripts (G11a, [notes-G11a.md](notes-G11a.md))
+
+| File | What it does |
+| --- | --- |
+| `scripts/harness/bench/analysis/debugread.mjs` | The scripts' debug-log reader (`TraceReader`): format 1 and 2 by the file's header, an events file's trace file by its exact name, `.gz`, `expand`'s rules ported. |
+| `scripts/harness/bench/analysis/fixture.mjs` | Synthetic format-1 and format-2 sessions from one tuple stream (lib's `Trace2Writer` through tsc). |
+| `scripts/harness/bench/analysis/check.mjs` | The scripts on both formats, the port against `expand`, every source reply found again. |

@@ -111,7 +111,7 @@ writes. Two agents (Gemini 4 Neon and Opus 5.5) studied it; findings, options an
 | G8 | Episodes for long faults: opening, folded middle (events and samples), recapture on change, closing ring, end at Stop | A simulated week-long timeout stays within ~4 MB gz with its opening, samples, changes and recovery |
 | G9 | The page: the trace mode, the three caps shown as hours or days at the current rate, Advanced (triggers, thresholds, windows, episode timings), the chip ("· 12 captures"), the Files text, the download (contents block, events with captures, trace `.gz`), EN and NB, howto.md | Browser checks at 1280 and 390 px; a download read back equals what was written |
 | G10 | Debug logs copied to the folder (closed compressed parts), a quota guard (caps within a share of the free quota; trace first, then captures, never the events), an index file so a load does not touch every part | A full fake quota drops the trace and says so; the folder copy reads back byte for byte |
-| G11 | Lab PC run over several days with the new log; R4's analysis scripts adapted to format 2 | Each fault of the run in a capture or episode, with its context |
+| G11 | Lab PC run over several days with the new log; R4's analysis scripts adapted to format 2 | Each fault of the run in a capture or episode, with its context. **Part a done 2026-12-18** ([notes-G11a.md](notes-G11a.md)): the analysis scripts read format 1 and 2 (`node split.mjs <events> <out>`, `node lat.mjs <events>`), checked on synthetic sessions written both ways and on R4's own files (byte-identical output); if G9's download puts the captures inside the events file, the reader must cut them out |
 
 ## Questions for the owner
 
