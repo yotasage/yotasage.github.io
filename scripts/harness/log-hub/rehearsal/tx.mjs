@@ -14,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 
 export function startSender(opts) {
-  const binding = opts.binding || (String(opts.url).startsWith('http') ? 'post' : 'ws');
+  const binding = opts.binding || (String(opts.url || opts.urls[0]).startsWith('http') ? 'post' : 'ws');
   const t0 = Date.now();
   const nFiles = opts.files || 1;
   const sched = makeSchedule({ rate: (opts.rate ?? 92000) / nFiles, burstRate: (opts.burstRate || 0) / nFiles, burstEvery: opts.burstEvery, burstLen: opts.burstLen });
@@ -34,7 +34,9 @@ export function startSender(opts) {
   }
   let token = opts.token ?? null;
   if (token === null && !opts.session) token = fs.readFileSync(opts.tokenFile, 'utf8').trim();
-  const makeTransport = binding === 'post' ? () => postTransport(fetch, opts.url, rand, opts.post || {}) : () => wsTransport(WebSocket, opts.url);
+  // opts.urls: two or more addresses for the link's route rules (N4); opts.url: one.
+  const urls = opts.urls || [opts.url];
+  const makeTransport = binding === 'post' ? (r = 0) => postTransport(fetch, urls[r], rand, opts.post || {}) : (r = 0) => wsTransport(WebSocket, urls[r]);
   const link = createLink({
     subtle: crypto.subtle,
     rand,
@@ -42,6 +44,8 @@ export function startSender(opts) {
     session: opts.session || null,
     files,
     makeTransport,
+    routes: urls.length,
+    switchAfter: opts.switchAfter || (binding === 'post' ? 1 : 3),
     windowCap: opts.window,
     once: opts.once,
     backoff: opts.backoff,

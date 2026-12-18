@@ -16,7 +16,6 @@ const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 const iso = () => new Date().toISOString();
 export const mono = () => performance.timeOrigin + performance.now();
 const maxOf = (arr) => arr.reduce((m, v) => (v > m ? v : m), 0);
-const FAILED_OPEN = ['open-wait', 'hs', 'hello'];
 
 // A receiver address as typed ('', 'host:port', 'https://host', 'wss://host:port/...') to the link URL of a binding.
 export function linkUrl(addr, binding, base) {
@@ -129,12 +128,13 @@ export function startRun(cfg, hooks = {}) {
   const tag = `${cfg.binding}/${cfg.context}`;
   const routes = [linkUrl(cfg.to, cfg.binding, cfg.base)];
   if (cfg.to2) routes.push(linkUrl(cfg.to2, cfg.binding, cfg.base));
-  // protocol.md: switch after 3 failed opens on WebSocket, 1 on POST (one failed POST open already takes 7.5 s).
+  // protocol.md: switch after 3 failed opens on WebSocket, 1 on POST (or 20 s of them; link-core.mjs).
   const fails = cfg.fails || (cfg.binding === 'post' ? 1 : 3);
-  const R = { route: 0, failedOpens: 0, switchedInOutage: false, retry: false, switches: [], dropLog: [], records: [], stopping: false, final: null };
+  const R = { switches: [], dropLog: [], records: [], stopping: false, final: null };
 
-  const makeTransport = () => {
-    const url = routes[R.route];
+  // The link chooses the address (N4's route rules in link-core.mjs); this only makes the transport for it.
+  const makeTransport = (route = 0) => {
+    const url = routes[route];
     R.url = url;
     if (cfg.makeTransport) return cfg.makeTransport(url, clock); // test.mjs (g): a transport that never opens
     return cfg.binding === 'post' ? postTransport((...a) => fetch(...a), url, rand, { clock }) : wsTransport(WebSocket, url, { clock });
@@ -142,7 +142,7 @@ export function startRun(cfg, hooks = {}) {
   let per = null;
   const onEvent = (e) => {
     if (e.ev === 'drop') {
-      const d = { at: iso(), code: e.code, reason: String(e.reason).slice(0, 120), phase: e.phase, route: R.route, bye: e.bye };
+      const d = { at: iso(), code: e.code, reason: String(e.reason).slice(0, 120), phase: e.phase, route: e.route, bye: e.bye };
       R.dropLog.push(d);
       if (R.dropLog.length > 500) R.dropLog.shift();
       if (per) {
@@ -151,23 +151,11 @@ export function startRun(cfg, hooks = {}) {
         if (e.phase === 'open') per.connectedDrops++;
         if (per.drops.length < 50) per.drops.push(d);
       }
-      // A failed open: closed before WELCOME. After `fails` in a row, the other address; the first switch of an outage
-      // also starts the back-off again (retry at once), a later one keeps it (both addresses fail).
-      if (FAILED_OPEN.includes(e.phase)) {
-        R.failedOpens++;
-        if (routes.length > 1 && R.failedOpens >= fails) {
-          R.route = 1 - R.route;
-          R.failedOpens = 0;
-          R.switches.push({ at: iso(), to: R.route });
-          if (per) per.switches++;
-          if (!R.switchedInOutage) R.retry = true;
-          R.switchedInOutage = true;
-        }
-      } else R.failedOpens = 0;
     }
-    if (e.ev === 'welcome') {
-      R.failedOpens = 0;
-      R.switchedInOutage = false;
+    if (e.ev === 'switch') {
+      R.switches.push({ at: iso(), to: e.route, alternate: e.alternate });
+      if (R.switches.length > 500) R.switches.shift();
+      if (per) per.switches++;
     }
   };
   const startPeriod = (t, n) => ({
@@ -194,6 +182,8 @@ export function startRun(cfg, hooks = {}) {
     token: cfg.token,
     files,
     makeTransport,
+    routes: routes.length,
+    switchAfter: fails,
     clock,
     build: 'rehearsal-feed',
     onEvent,
@@ -232,7 +222,7 @@ export function startRun(cfg, hooks = {}) {
       genToAck: per.samples.latencies.spread(),
       genToAckOldest: per.samples.latOldest.spread(),
       catchup: since(S.catchups, per.catchups),
-      route: R.url || routes[R.route],
+      route: R.url || routes[0],
       switches: per.switches,
       hiddenMs: Math.round(hooks.hiddenMs ? hooks.hiddenMs() - per.hidden : 0),
     };
@@ -255,12 +245,6 @@ export function startRun(cfg, hooks = {}) {
       else if (t - t0 >= per.n * cfg.periodMs) record(t, 'period');
     }
     link.tick();
-    if (R.retry) {
-      // A first switch to the other address during this tick's drop: dial it now, the back-off from its start.
-      R.retry = false;
-      link.retryNow();
-      link.tick();
-    }
   }
 
   // The last record goes into the results file before stop() freezes both files at their current size.
@@ -282,7 +266,7 @@ export function startRun(cfg, hooks = {}) {
       tag,
       state: link.state.status,
       phase: c ? c.phase : 'down',
-      route: R.url || routes[R.route],
+      route: R.url || routes[0],
       made: feedSrc.available(),
       durable: feed.acked,
       backlog: feedSrc.available() - feed.acked,

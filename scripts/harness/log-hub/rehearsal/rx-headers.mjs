@@ -10,18 +10,16 @@ import net from 'node:net';
 const KEEP = new Set(['x-forwarded-proto', 'tailscale-funnel-request', 'cf-visitor', 'via', 'x-forwarded-host', 'cdn-loop', 'cf-warp-tag-id']);
 const ADDR = ['x-forwarded-for', 'cf-connecting-ip', 'true-client-ip', 'x-real-ip', 'forwarded', 'cf-connecting-ipv6', 'cf-pseudo-ipv4'];
 
-export function makeHeaderLog(file, max = 200) {
+export function makeHeaderLog(file, max = 100) {
   const seen = new Map();
+  const perRoute = new Map();
   const note = (req, kind) => {
     const h = req.headers;
     const host = String(h.host || '').toLowerCase().replace(/:\d+$/, '');
     const route = host.endsWith('.ts.net') ? 'funnel' : host === 'reachtest.yotasage.com' ? 'named' : /^(127\.0\.0\.1|localhost|\[::1\])$/.test(host) ? 'local' : 'other';
     const names = Object.keys(h).sort();
-    const key = `${route}|${kind}|${names.join(',')}`;
-    const had = seen.get(key);
-    if (had) return void had.count++;
-    if (seen.size >= max) return;
     const peer = String(req.socket && req.socket.remoteAddress || '');
+    const peerLoopback = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(peer);
     const addr = {};
     for (const a of ADDR) {
       if (h[a] === undefined) continue;
@@ -33,9 +31,16 @@ export function makeHeaderLog(file, max = 200) {
       addr['x-forwarded-for'].rightmostIsCf = parts[parts.length - 1] === String(h['cf-connecting-ip']).trim().toLowerCase();
       addr['x-forwarded-for'].leftmostIsCf = parts[0] === String(h['cf-connecting-ip']).trim().toLowerCase();
     }
+    // The key holds the address shape too (a changed X-Forwarded-For count is a new line), and the cap is per route,
+    // so scanners on one route cannot use up another's lines (review-N3c-gemini.md #5).
+    const key = `${route}|${kind}|${names.join(',')}|${JSON.stringify(addr)}|${peerLoopback}|${req.httpVersion}`;
+    const had = seen.get(key);
+    if (had) return void had.count++;
+    if ((perRoute.get(route) || 0) >= max) return;
+    perRoute.set(route, (perRoute.get(route) || 0) + 1);
     const kept = {};
     for (const k of KEEP) if (h[k] !== undefined) kept[k] = String(h[k]).slice(0, 60);
-    const rec = { t: new Date().toISOString(), route, kind, peerLoopback: /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(peer), httpVersion: req.httpVersion, names, addr, kept, count: 1 };
+    const rec = { t: new Date().toISOString(), route, kind, peerLoopback, httpVersion: req.httpVersion, names, addr, kept, count: 1 };
     seen.set(key, rec);
     try {
       fs.appendFileSync(file, JSON.stringify(rec) + '\n');

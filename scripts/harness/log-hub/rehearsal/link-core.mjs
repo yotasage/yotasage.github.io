@@ -7,7 +7,7 @@
 
 import { makeNoise, cat } from './noise-wc.mjs';
 
-export const T = { HELLO: 1, WELCOME: 2, CONFIRM: 3, COMMITTED: 4, FILE: 0x10, HAVE: 0x11, DATA: 0x12, ACK: 0x13, EVENT: 0x14, BYE: 0x20 };
+export const T = { HELLO: 1, WELCOME: 2, CONFIRM: 3, COMMITTED: 4, PING: 5, PONG: 6, FILE: 0x10, HAVE: 0x11, DATA: 0x12, ACK: 0x13, EVENT: 0x14, BYE: 0x20 };
 const te = new TextEncoder();
 const td = new TextDecoder('utf-8', { fatal: true });
 const EMPTY = new Uint8Array(0);
@@ -228,7 +228,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
     done = true;
     h.onclose({ code, reason });
   };
-  async function attempt(body) {
+  async function attempt(body, retries) {
     for (let i = 0; ; i++) {
       if (done) return null;
       ctl = new AbortController();
@@ -274,7 +274,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
     head.set(chan, 0);
     new DataView(head.buffer).setUint32(16, seq);
     const body = cat(head, encodeUnits(take));
-    const reply = await attempt(body);
+    const reply = await attempt(body, seq === 0 ? [] : retries); // the open (message 1): no retries, the link redials
     if (done) return;
     if (!reply) return fin(1006, 'POST failed after retries');
     if (reply.status) return fin(1006, 'POST answered ' + reply.status);
@@ -336,7 +336,13 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
 
 // ---------------------------------------------------------------- the link
 
-const DEFAULT_BACKOFF = { steps: [1000, 2000, 4000, 8000], flat: 10000, flatFor: 600000, max: 300000 };
+// N4: the gap between two dials is counted from the previous dial's start (an open that hangs uses up its gap), so
+// with one address a path that returns is dialled within 8 s; with two, both failed, each is dialled every 8 s.
+const DEFAULT_BACKOFF = { steps: [1000, 2000, 4000], flat: 8000, flatFor: 600000, max: 300000 };
+// A failed open: closed before WELCOME (the phases of an open). Closes the receiver chose (it answered, so the
+// address works) never count toward a switch (protocol.md §7; review-N3c-gemini.md #3).
+const FAILED_OPEN = ['open-wait', 'hs', 'hello'];
+const RX_CODES = [4401, 4403, 4409, 4426, 4429, 1013];
 
 export function createLink(o) {
   const N = makeNoise(o.subtle);
@@ -347,6 +353,17 @@ export function createLink(o) {
   const strictHave = o.strict !== false;
   const stallMs = o.stallMs || 30000;
   const rekeyMs = o.rekeyMs || 24 * 3600000;
+  // Addresses and the route rules (N4, notes-N4.md): o.makeTransport(route) for route 0..routes-1.
+  const nRoutes = o.routes || 1;
+  const switchAfter = o.switchAfter || 3; // failed opens in a row on one address (POST: 1)
+  const switchAfterMs = o.switchAfterMs || 20000; // or this long since the first of them started
+  const shortOpenMs = o.shortOpenMs || 4000; // the open limit of an address that already failed in this outage
+  const maxDialsPerMin = o.maxDialsPerMin || 20;
+  // Liveness (protocol.md §6 and N4's busy probe): PING after this much silence from the receiver, close if nothing
+  // sealed arrives within the answer time.
+  // Busy: the receiver ACKs every second while new bytes arrive, so 5 s of silence with data unacknowledged means
+  // nothing is arriving; the PING waits behind what is queued, hence 10 s to answer (found within 15 s, not 30 s).
+  const ping = { busy: 5000, busyAnswer: 10000, idle: 30000, idleAnswer: 15000, ...(o.ping || {}) };
   // A sample of a measure, also handed to o.onSample (the browser feed keeps its own per-period statistics).
   const sample = (kind, v) => {
     stats[kind].add(v);
@@ -365,6 +382,13 @@ export function createLink(o) {
     attempts: 0,
     nextAt: 0,
     downSince: null,
+    route: 0,
+    legFails: 0, // failed opens in a row on the current address
+    legSince: null, // when the first of them started
+    failedRoutes: new Set(), // addresses that failed an open in this outage
+    alternate: false, // both failed: one try each
+    switchedInOutage: false,
+    dials: [], // the starts of the last maxDialsPerMin dials
     rejectSince: null,
     lastAckAt: 0,
     status: 'running',
@@ -374,7 +398,7 @@ export function createLink(o) {
   o.token = null; // the typed form is not kept: only its parsed bytes, zeroed once COMMITTED arrives
   if (L.token) L.kind = L.token.kind;
   // drops, resumes and catchups: the last 1000 of each; counts and maxima over the whole run.
-  const stats = { connects: 0, welcomes: 0, drops: [], dropCount: 0, dropCodes: {}, resumes: [], catchups: [], lost: 0, replaced: 0, ackedViaHave: 0, resent: 0, ackIntervals: sampler(), latencies: sampler(), latOldest: sampler(), rejections: 0, falling: 0, acks: 0, rekeys: 0 };
+  const stats = { connects: 0, welcomes: 0, drops: [], dropCount: 0, dropCodes: {}, resumes: [], catchups: [], lost: 0, replaced: 0, ackedViaHave: 0, resent: 0, ackIntervals: sampler(), latencies: sampler(), latOldest: sampler(), rejections: 0, falling: 0, acks: 0, rekeys: 0, switches: 0, pings: 0, pingCloses: 0, shortTimeouts: 0 };
   const wipeToken = () => {
     if (L.token) L.token.canonical.fill(0);
     L.token = null;
@@ -393,7 +417,11 @@ export function createLink(o) {
   function connect() {
     const keyType = L.S ? 2 : 1;
     if (keyType === 1 && !L.token) return end('no key left (new consent needed)');
-    const c = { t: o.makeTransport(), phase: 'open-wait', keyType, sendN: 0, recvN: 0, openedAt: now(), q: Promise.resolve(), rq: Promise.resolve(), closed: false, haveWait: new Set(), ready: new Set(), gotAck: false, unackedSince: null };
+    const t = now();
+    L.dials.push(t);
+    if (L.dials.length > maxDialsPerMin) L.dials.shift();
+    const short = L.failedRoutes.has(L.route) && L.downSince !== null && t - L.downSince < backoff.flatFor;
+    const c = { t: o.makeTransport(L.route), route: L.route, openLimit: short ? shortOpenMs : null, phase: 'open-wait', keyType, sendN: 0, recvN: 0, openedAt: t, q: Promise.resolve(), rq: Promise.resolve(), closed: false, haveWait: new Set(), ready: new Set(), gotAck: false, unackedSince: null, lastInAt: t, pingAt: null, pingBusy: false };
     L.conn = c;
     stats.connects++;
     const onErr = (e) => fail(c, 4000, 'error: ' + (e && e.message));
@@ -473,9 +501,14 @@ export function createLink(o) {
       return fail(c, 4400, 'sealed message did not decrypt');
     }
     if (c.recvN >= 2 ** 32 - 1) return fail(c, 4400, 'receive counter exhausted');
+    c.lastInAt = now(); // any sealed message from the receiver answers a PING
     const type = pt[0];
     const body = pt.subarray(1);
     if (type === T.BYE) return onBye(c, body);
+    if (type === T.PONG) {
+      if (body.length || c.phase !== 'open') return fail(c, 4400, 'unexpected PONG');
+      return;
+    }
     if (c.phase === 'hello') {
       if (type !== T.WELCOME) return fail(c, 4400, 'expected WELCOME');
       let w;
@@ -507,6 +540,11 @@ export function createLink(o) {
       L.window = Math.min(w.window, o.windowCap || Infinity);
       L.attempts = 0;
       L.rejectSince = null;
+      L.legFails = 0;
+      L.legSince = null;
+      L.failedRoutes.clear();
+      L.alternate = false;
+      L.switchedInOutage = false;
       stats.welcomes++;
       emit({ ev: 'welcome', t: now(), keyType: c.keyType, committed: L.committed });
       if (L.token) {
@@ -632,7 +670,7 @@ export function createLink(o) {
     if (L.catchup && totalAvail() - totalAcked() <= (o.catchupDone || 262144)) {
       const ms = t - L.catchup.t;
       const bytes = totalAcked() - L.catchup.acked;
-      capList(stats.catchups, { ms, bytes, backlog: L.catchup.backlog, rate: ms > 0 ? Math.round((bytes * 1000) / ms) : null });
+      capList(stats.catchups, { at: t, ms, bytes, backlog: L.catchup.backlog, rate: ms > 0 ? Math.round((bytes * 1000) / ms) : null });
       L.catchup = null;
     }
     pump();
@@ -683,7 +721,7 @@ export function createLink(o) {
     capList(stats.drops, { t, code: e.code, reason: e.reason, phase: c.phase, keyType: c.keyType, bye: c.byeReason || null });
     stats.dropCount++;
     stats.dropCodes[e.code] = (stats.dropCodes[e.code] || 0) + 1;
-    emit({ ev: 'drop', t, code: e.code, reason: e.reason, phase: c.phase, rejected, bye: c.byeReason || null });
+    emit({ ev: 'drop', t, code: e.code, reason: e.reason, phase: c.phase, rejected, bye: c.byeReason || null, route: c.route });
     if (L.status === 'ended' || L.status === 'stopping') return;
     if (o.once) return end('once: ' + e.code);
     if (c.byeReason && c.byeReason !== 'shutdown') return end('receiver said BYE ' + c.byeReason);
@@ -701,11 +739,41 @@ export function createLink(o) {
       return;
     }
     L.downSince ??= t;
+    const failedOpen = FAILED_OPEN.includes(c.phase) && !rejected && !RX_CODES.includes(e.code);
+    if (!failedOpen) {
+      L.legFails = 0;
+      L.legSince = null;
+      if (c.silent) L.failedRoutes.add(c.route); // a path found dead: its next open gets the short limit
+    } else {
+      // N4's route rules: switch after switchAfter failed opens in a row or switchAfterMs since the first of them;
+      // once every address has failed in this outage, one try each. The first switch of an outage dials at once.
+      L.failedRoutes.add(c.route);
+      L.legSince ??= c.openedAt;
+      L.legFails++;
+      if (e.code === 4408) L.legFails = Math.max(L.legFails, switchAfter); // an open that hung: switch at once
+      const all = L.failedRoutes.size >= nRoutes;
+      if (nRoutes > 1 && (all || L.legFails >= switchAfter || t - L.legSince >= switchAfterMs)) {
+        L.route = (L.route + 1) % nRoutes;
+        L.legFails = 0;
+        L.legSince = null;
+        if (all) L.alternate = true;
+        stats.switches++;
+        emit({ ev: 'switch', t, route: L.route, alternate: L.alternate });
+        if (!L.switchedInOutage) {
+          L.switchedInOutage = true;
+          L.attempts = 0;
+          L.nextAt = t;
+          return;
+        }
+      }
+    }
     const downFor = t - L.downSince;
     let d = L.attempts < backoff.steps.length ? backoff.steps[L.attempts] : downFor < backoff.flatFor ? backoff.flat : Math.min(backoff.max, backoff.flat * 2 ** Math.ceil((downFor - backoff.flatFor) / backoff.flatFor));
-    d = Math.round(d * (0.9 + Math.random() * 0.2));
+    if (L.alternate) d /= nRoutes; // each address keeps the pace of one
+    d = Math.round(d * (0.9 + Math.random() * 0.1)); // jitter only earlier, so the bounds hold
     L.attempts++;
-    L.nextAt = t + d;
+    // Between failed opens the gap counts from the failed dial's start; after a drop of an open connection, from now.
+    L.nextAt = Math.max(t, (failedOpen ? c.openedAt : t) + d);
   }
 
   function end(reason) {
@@ -738,8 +806,13 @@ export function createLink(o) {
     const t = now();
     const c = L.conn;
     if (!c) {
-      if (t >= L.nextAt) connect();
+      // At most maxDialsPerMin dials in any 60 s.
+      if (t >= L.nextAt && (L.dials.length < maxDialsPerMin || t - L.dials[0] >= 60000)) connect();
       return;
+    }
+    if (c.openLimit !== null && (c.phase === 'open-wait' || c.phase === 'hs') && t - c.openedAt > c.openLimit) {
+      stats.shortTimeouts++;
+      return fail(c, 4408, `open timeout (${c.openLimit / 1000} s: this address failed in this outage)`);
     }
     if ((c.phase === 'open-wait' && t - c.openedAt > 15000) || (c.phase === 'hs' && t - c.hsAt > 10000)) return fail(c, 4408, 'handshake timeout');
     if ((c.phase === 'hello' || c.phase === 'confirm') && t - c.helloAt > 15000) return fail(c, 4408, 'no WELCOME / COMMITTED');
@@ -747,7 +820,28 @@ export function createLink(o) {
     // The ACK-stall rule: data unacknowledged and no ACK advance for stallMs, counted from when data became
     // unacknowledged (an idle link is never stalled).
     if (unackedOn(c) === 0) c.unackedSince = null;
-    else if (c.unackedSince !== null && t - c.unackedSince > stallMs) return fail(c, 4000, `no ACK progress for ${stallMs / 1000} s`);
+    else if (c.unackedSince !== null && t - c.unackedSince > stallMs) {
+      c.silent = true;
+      return fail(c, 4000, `no ACK progress for ${stallMs / 1000} s`);
+    }
+    // PING (protocol.md §6 "Liveness", with N4's busy probe): any sealed message from the receiver answers it.
+    if (c.pingAt !== null) {
+      if (c.lastInAt >= c.pingAt) c.pingAt = null;
+      else if (t - c.pingAt > (c.pingBusy ? ping.busyAnswer : ping.idleAnswer)) {
+        stats.pingCloses++;
+        c.silent = true;
+        return fail(c, 4000, `no answer to PING (${c.pingBusy ? 'busy' : 'idle'})`);
+      }
+    }
+    if (c.pingAt === null) {
+      const busy = unackedOn(c) > 0;
+      if (t - c.lastInAt > (busy ? ping.busy : ping.idle)) {
+        c.pingAt = t;
+        c.pingBusy = busy;
+        stats.pings++;
+        sealSend(c, T.PING);
+      }
+    }
     if (c.sendN >= REKEY_AT || c.recvN >= REKEY_AT || t - c.openedAt > rekeyMs) {
       c.rekey = true;
       stats.rekeys++;
@@ -814,6 +908,10 @@ export function createLink(o) {
       rejections: stats.rejections,
       falling: stats.falling,
       rekeys: stats.rekeys,
+      switches: stats.switches,
+      pings: stats.pings,
+      pingCloses: stats.pingCloses,
+      shortTimeouts: stats.shortTimeouts,
       acks: stats.acks,
       ackInterval: stats.ackIntervals.spread(),
       latency: stats.latencies.spread(),

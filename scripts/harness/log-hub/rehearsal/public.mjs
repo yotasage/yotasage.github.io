@@ -3,7 +3,12 @@
 // for the run and off at its end), fed by a headless Edge on this PC with a throwaway profile. Outages during the run:
 // the receiver killed for 60 s and started again on the same state (twice), Funnel off for 60 s (once).
 //
-//   node public.mjs [--minutes 70] [--quick]
+//   node public.mjs [--minutes 70] [--quick] [--plan n4]
+//
+// --plan n4 (step N4, P3's faults over Funnel; 40 minutes by default): the receiver killed for 60 s at 6 min and
+// started armed with --crash-at durable:150 ("stored, answer lost": it kills itself after a flush, before the ACKs),
+// down 30 s after that; Funnel off for 60 s at 17 min; the receiver stopped (stdin "stop") for 3 min at 27 min.
+// Each outage marks its cut and the path's return; summary.json gives each tab's resume after each return.
 //
 // A file results/public.stop ends the run early (cleanly). Results in results/public-<time>/ (git-ignored): the token
 // file (never printed), the receiver's data and lines, timeline.jsonl, status.jsonl (each tab every minute),
@@ -21,7 +26,8 @@ import { seedOfName } from './feed-gen.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const QUICK = args.includes('--quick');
-const MIN = Number(args.includes('--minutes') ? args[args.indexOf('--minutes') + 1] : QUICK ? 4 : 70);
+const PLAN = args.includes('--plan') ? args[args.indexOf('--plan') + 1] : 'n3c';
+const MIN = Number(args.includes('--minutes') ? args[args.indexOf('--minutes') + 1] : QUICK ? 4 : PLAN === 'n4' ? 40 : 70);
 const RUN_S = Math.round(MIN * 60);
 const PORT = 8787;
 const CDP = 47870;
@@ -36,12 +42,23 @@ fs.mkdirSync(TD, { recursive: true });
 const log = (s) => console.log(`${new Date().toISOString().slice(11, 19)}  ${s}`);
 const mark = (ev, extra = {}) => {
   const e = { t: new Date().toISOString(), ms: Date.now(), ev, ...extra };
-  fs.appendFileSync(path.join(TD, 'timeline.jsonl'), JSON.stringify(e) + '\n');
+  try {
+    fs.appendFileSync(path.join(TD, 'timeline.jsonl'), JSON.stringify(e) + '\n');
+  } catch { /* a full or locked disk must not stop the clean-up */ }
   log(`${ev} ${JSON.stringify(extra)}`);
 };
 
+// Every tailscale call is a child of its own: the clean-up kills those in flight (an orphaned `funnel --bg` could
+// switch Funnel on again after the clean-up found it off) before it switches Funnel off.
+const tsChildren = new Set();
 function run(file, a, ms = 30000) {
-  return new Promise((resolve) => execFile(file, a, { timeout: ms, windowsHide: true }, (error, stdout, stderr) => resolve({ ok: !error, text: String(stdout) + String(stderr), error })));
+  return new Promise((resolve) => {
+    const p = execFile(file, a, { timeout: ms, windowsHide: true }, (error, stdout, stderr) => {
+      tsChildren.delete(p);
+      resolve({ ok: !error, text: String(stdout) + String(stderr), error });
+    });
+    tsChildren.add(p);
+  });
 }
 
 // ---------------------------------------------------------------- Funnel (from reach/live.mjs)
@@ -116,10 +133,13 @@ async function cleanUp(why) {
   if (cleaning) return cleaning;
   cleaning = (async () => {
     mark('cleanup', { why });
+    for (const p of tsChildren) try { p.kill('SIGKILL'); } catch { /* gone */ }
     if (rx) await rx.stop().catch(() => {});
     for (const p of children) try { p.kill('SIGKILL'); } catch { /* gone */ }
     let profileGone = null;
     if (br) profileGone = await br.quit().catch(() => false);
+    // Off whenever this run may have touched it; an earlier funnelOn's child is dead by now (killed above).
+    await sleep(500);
     const st = funnelTouched ? await funnelOff(PORT) : await funnelStatus(PORT);
     const raw = await run(TAILSCALE, ['funnel', 'status'], 15000);
     const noServe = /No serve config/i.test(raw.text);
@@ -127,18 +147,23 @@ async function cleanUp(why) {
     if (!confirmedOff(st) || !noServe) {
       const bar = '!'.repeat(78);
       console.log(`\n${bar}\n!!  TAILSCALE FUNNEL MAY STILL BE ON FOR PORT ${PORT}. Switch it off: "${TAILSCALE}" funnel --https=443 off\n${bar}\n`);
-      fs.writeFileSync(path.join(TD, 'FUNNEL-STILL-ON'), raw.text);
+      try { fs.writeFileSync(path.join(TD, 'FUNNEL-STILL-ON'), raw.text); } catch { /* the warning above stands */ }
     }
     return { funnelOff: confirmedOff(st) && noServe, profileGone };
   })();
   return cleaning;
 }
-process.on('SIGINT', () => cleanUp('SIGINT').then(() => process.exit(130)));
+const exitAfter = (why, code) => cleanUp(why).catch(() => ({})).finally(() => process.exit(code));
+for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129], ['SIGBREAK', 149]]) process.on(sig, () => exitAfter(sig, code));
 process.on('uncaughtException', (e) => {
   console.error(e);
-  cleanUp('uncaught: ' + e.message).then(() => process.exit(1));
+  exitAfter('uncaught: ' + e.message, 1);
 });
-const hard = setTimeout(() => cleanUp('hard time limit').then(() => process.exit(1)), (RUN_S + 900) * 1000);
+process.on('unhandledRejection', (e) => {
+  console.error(e);
+  exitAfter('unhandled rejection: ' + (e && e.message), 1);
+});
+const hard = setTimeout(() => exitAfter('hard time limit', 1), (RUN_S + 900) * 1000);
 hard.unref();
 
 // ---------------------------------------------------------------- the run
@@ -147,6 +172,8 @@ async function main() {
   const st0 = await funnelStatus(PORT);
   mark('funnel-at-start', { off: confirmedOff(st0), noServeConfig: !!st0.noConfig });
   if (!confirmedOff(st0)) throw new Error('Funnel is already on for the port: an earlier run did not end cleanly');
+  // The clean-up switches all of 443 off: never start over another serve rule (review-N3c-gemini.md #6).
+  if (!st0.noConfig) throw new Error('Tailscale has a serve config already: not touching it');
   const FUN = await funnelName();
   mark('funnel-name-found', { length: FUN.length });
 
@@ -187,6 +214,8 @@ async function main() {
   const dohA = async (host) => (((await (await fetch(`https://1.1.1.1/dns-query?name=${host}&type=A`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(8000) })).json()).Answer || []).find((a) => a.type === 1) || {}).data;
   const funIp = await dohA(FUN);
   mark('funnel-public-address-found', { found: !!funIp });
+  // Without the public address Edge would reach rx over the tailnet (Tailscale serve), not the public Funnel.
+  if (funnelUp && !funIp) throw new Error("no public address for the Funnel name: refusing to measure the tailnet path");
   br = await launch('edge', { port: CDP, flags: ['--headless=new', ...(funIp ? [`--host-resolver-rules=MAP ${FUN} ${funIp}`] : [])] });
   mark('edge', { version: br.version });
   const tokenOf = (i) => fs.readFileSync(i === 0 ? rx.tokenFile : `${rx.tokenFile}.${i + 1}.token`, 'utf8').trim();
@@ -199,13 +228,20 @@ async function main() {
     mark('tab-opened', { tab: t.name, url: t.url });
   }
   const t0 = Date.now();
-  const at = (min) => t0 + min * 60000 * (MIN / 70);
-  const outages = [
-    { at: at(12), kind: 'rx-kill' },
-    { at: at(27), kind: 'funnel-off' },
-    { at: at(42), kind: 'rx-kill' },
-  ];
+  const at = (min) => t0 + min * 60000 * (MIN / (PLAN === 'n4' ? 40 : 70));
   const OUT_MS = QUICK ? 20000 : 60000;
+  const outages =
+    PLAN === 'n4'
+      ? [
+          { at: at(6), kind: 'rx-kill', downMs: OUT_MS, arm: ['--crash-at', 'durable:150'] },
+          { at: at(17), kind: 'funnel-off', downMs: OUT_MS },
+          { at: at(27), kind: 'rx-stop', downMs: QUICK ? 30000 : 180000 },
+        ]
+      : [
+          { at: at(12), kind: 'rx-kill', downMs: OUT_MS },
+          { at: at(27), kind: 'funnel-off', downMs: OUT_MS },
+          { at: at(42), kind: 'rx-kill', downMs: OUT_MS },
+        ];
   let nextStatus = t0 + 60000;
   const statusOnce = async () => {
     const line = { t: new Date().toISOString(), up_s: Math.round((Date.now() - t0) / 1000), tabs: {} };
@@ -232,20 +268,37 @@ async function main() {
     const o = outages.find((x) => !x.done && Date.now() >= x.at);
     if (o && !stopped) {
       o.done = true;
-      if (o.kind === 'rx-kill') {
-        mark('rx-kill', {});
-        await rx.kill();
-        await sleep(OUT_MS);
-        await rx.start();
-        mark('rx-back', {});
+      if (o.kind === 'rx-kill' || o.kind === 'rx-stop') {
+        mark('cut', { kind: o.kind });
+        mark(o.kind, {});
+        if (o.kind === 'rx-kill') await rx.kill();
+        else await rx.stop();
+        await sleep(o.downMs);
+        await rx.start(o.arm || []);
+        mark('path-back', { kind: o.kind, armed: o.arm ? o.arm[1] : null });
+        if (o.arm) {
+          // The armed receiver kills itself at its crash point; wait for it (at most 4 minutes), then 30 s down.
+          const from = Date.now();
+          while (!rx.exited && Date.now() - from < 240000) await sleep(200);
+          const fired = rx.exited && rx.events.some((e) => e.ev === 'crash' && e.t >= from - 1000);
+          if (!rx.exited) await rx.kill();
+          mark('cut', { kind: 'rx-crash', point: o.arm[1], fired });
+          await sleep(QUICK ? 10000 : 30000);
+          await rx.start();
+          mark('path-back', { kind: 'rx-crash' });
+        }
       } else {
+        mark('cut', { kind: 'funnel-off' });
         mark('funnel-off-start', {});
+        const offAt = Date.now();
         const st = await funnelOff(PORT);
         mark('funnel-off', { off: confirmedOff(st), ping: await ping(FUN) });
-        await sleep(OUT_MS);
+        await sleep(Math.max(0, o.downMs - (Date.now() - offAt))); // the outage counts from the switch-off (review #2d)
         const back = await funnelOn(PORT);
         mark('funnel-back', { ok: back.ok });
-        mark('funnel-back-ping', { ping: await pingUntil(FUN, 60000) });
+        const pb = await pingUntil(FUN, 60000);
+        mark('funnel-back-ping', { ping: pb });
+        mark('path-back', { kind: 'funnel-off' });
       }
     }
     if (Date.now() >= nextStatus) {
@@ -287,7 +340,7 @@ async function main() {
       if (rf.held < feed.size) lost += feed.size - rf.held;
       if (rf.held > feed.size) dup += rf.held - feed.size;
       const v = verifyDisk(rf, s.segment, seedOfName(feed.name));
-      corrupt += v.wrong;
+      corrupt += v.wrong + (rf.corrupt || 0);
       dup += v.extra;
       lost += v.missing;
       checked = v.checked;
@@ -308,19 +361,47 @@ async function main() {
   const corruptEv = rx.events.filter((e) => e.ev === 'corrupt').reduce((a, e) => a + (e.bad || 0), 0);
   const closes = rx.events.filter((e) => e.ev === 'close').map((e) => ({ at: new Date(e.t).toISOString(), code: e.code, why: e.why, binding: e.binding }));
   const preflights = rx.events.filter((e) => e.ev === 'preflight').length;
-  const summary = { stamp: STAMP, runS: RUN_S, rows, rxEvents: events, corruptEv, preflights, closes: closes.slice(0, 300), minutes, rxCounts: s.counts, sessions: s.sessions, rxStderr: rx.stderr.slice(-2000) };
+  // Each outage: its cut, the path's return, and each tab's first resume (first advancing ACK) after the cut, counted
+  // from the return (0 when it came before the return's mark).
+  const tl = fs.readFileSync(path.join(TD, 'timeline.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const cuts = tl.filter((e) => e.ev === 'cut');
+  const backs = tl.filter((e) => e.ev === 'path-back');
+  const outageTable = cuts.map((c, i) => {
+    const back = backs[i];
+    const next = cuts[i + 1] ? cuts[i + 1].ms : Infinity;
+    const tabsOut = {};
+    for (const r of rows) {
+      if (!r.resumes) continue;
+      const res = r.resumes.find((x) => x.at >= c.ms && x.at < next);
+      const cu = (r.catchups || []).find((x) => x.at >= c.ms && x.at < next);
+      tabsOut[r.tab] = { resumeAfterReturnMs: res && back ? Math.max(0, Math.round(res.at - back.ms)) : null, downMs: res ? Math.round(res.downMs) : null, catchupX: cu && cu.rate ? +(cu.rate / RATE).toFixed(1) : null };
+    }
+    return { kind: c.kind, point: c.point, fired: c.fired, cutAt: c.t, downS: back ? Math.round((back.ms - c.ms) / 1000) : null, tabs: tabsOut };
+  });
+  const summary = { stamp: STAMP, runS: RUN_S, plan: PLAN, outageTable, rows, rxEvents: events, corruptEv, preflights, closes: closes.slice(0, 300), minutes, rxCounts: s.counts, sessions: s.sessions, rxStderr: rx.stderr.slice(-2000) };
   let text = JSON.stringify(summary, null, 1);
   for (const tk of tokens) text = text.split(tk).join('<token>');
   fs.writeFileSync(path.join(TD, 'summary.json'), text);
+  for (const o of outageTable) log(`${o.kind}${o.point ? ' ' + o.point + (o.fired ? ' fired' : ' NOT fired') : ''} (${o.downS} s): ${Object.entries(o.tabs).map(([k, v]) => `${k} ${v.resumeAfterReturnMs} ms`).join(', ')}`);
+  // The run passes only with every tab whole: nothing lost, duplicated or corrupt (also by rx's own events), the
+  // results file whole, no token in the page.
+  runOk = rows.length === tabs.length && corruptEv === 0 && rows.every((r) => !r.error && r.stopReason === 'stopped' && !r.lost && !r.dup && !r.corrupt && r.resultsHeld === r.resultsSize && !r.tokenInState);
   for (const r of rows) log(r.error ? `${r.tab}: ERROR ${r.error}` : `${r.tab}: ${r.stopReason} ${r.bytes} B lost ${r.lost} dup ${r.dup} corrupt ${r.corrupt} drops ${r.drops} resumes [${r.resumes.map((x) => Math.round(x.downMs)).join(' ')}] switches ${r.switches.length}`);
 }
 
+// Exit 0 only when the run passed and Funnel is confirmed off; 2 when Funnel may still be on; 1 otherwise.
+let runOk = false;
 main()
   .catch((e) => {
     mark('error', { message: e.message });
   })
   .finally(async () => {
-    const c = await cleanUp('end');
-    log(`end: Funnel ${c.funnelOff ? 'off (No serve config)' : 'NOT CONFIRMED OFF'}, profile ${c.profileGone ? 'removed' : 'NOT removed'}`);
-    process.exit(0);
+    let c = {};
+    try {
+      c = await cleanUp('end');
+    } catch (e) {
+      console.error(e);
+    }
+    log(`end: Funnel ${c.funnelOff ? 'off (No serve config)' : 'NOT CONFIRMED OFF'}, profile ${c.profileGone ? 'removed' : 'NOT removed'}, run ${runOk ? 'passed' : 'FAILED'}`);
+    process.exit(!c.funnelOff ? 2 : runOk ? 0 : 1);
   });

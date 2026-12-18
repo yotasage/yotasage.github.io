@@ -110,3 +110,18 @@ or `/feed` from outside.
 
 The named route (start the service, then `node public.mjs` for Cloudflare's headers, two live routes, the cross-route
 tab); hidden tabs for days at the lab (P1's lab part); close the old reach-kit tab at the lab PC.
+
+## Review round (Gemini 4 Neon, [review-N3c-gemini.md](review-N3c-gemini.md); corrections from step N4)
+
+- **Causes corrected (#2).** Not every slow resume was the dead `to2`: after Funnel came back the WS tabs were in
+  their third 15 s black-holed open on the Funnel address itself and timed out 5.2–5.4 s after the return; with one
+  address the 10 s back-off plus the time from open to first `ACK` (WS about 1 s, POST 3.6–4.7 s over Funnel, two
+  512 KiB requests) already passed 10 s. `post/page` dropped at once at the switch-off (`POST answered 404`, 1006), not
+  by the 30 s `ACK` stall. Funnel was off 76.8 s, not 60 s (the 60 s began after a 16.6 s `/ping`).
+- **Proposals 2 and 3 were not enough (#3):** both are replaced by N4's rules (notes-N4.md): a hung open switches at
+  once and an address that failed gets a 4 s open limit, the gaps count from each dial's start, POST's first request
+  is not retried, and closes the receiver chose never count toward a switch.
+- **Kit (#1, #4–#7), fixed in N4:** public.mjs handles SIGTERM, SIGHUP and SIGBREAK, kills tailscale calls in flight
+  before switching Funnel off, exits non-zero on a failed run (2 when Funnel may still be on), refuses to start over
+  any serve config and to run without the Funnel name's public address, and folds rx's own corrupt counts and the
+  results file into its verdict; rx-headers.mjs keys on the address shape and caps per route; `--tokens` takes 1–32.

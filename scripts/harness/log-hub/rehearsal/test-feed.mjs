@@ -2,8 +2,9 @@
 // sampler over 300,000 values; no spread of an array into a call in link-core.mjs or feed-run.mjs; pageBuffer under
 // a frozen tab's catch-up, skips, overlap and oversize chunks; a POST transport closed with an error aborts its
 // request and retries no more; and 72 fake hours of startRun against addresses that never open: 72 hourly records
-// on fixed boundaries, bounded lists, the to2 switch retrying at once the first time and keeping the back-off the
-// second, and stop() ending by its own clock-driven drain timeout.
+// on fixed boundaries, bounded lists, N4's route rules (first switch within 3 failed opens, then one try each, each
+// address dialled at least every 13 s on 1 s ticks, at most 20 dials a minute, longer gaps after 10 minutes), and
+// stop() ending by its own clock-driven drain timeout.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -110,10 +111,27 @@ export async function testFeed({ log, expect, rows }) {
   const S = run.link.stats;
   check(`72 fake hours: ${periods.length} hourly records (n 1..${ns[ns.length - 1]}), each 3600 s apart`, periods.length === 72 && ns.every((n, i) => n === i + 1) && periods.every((r) => Math.abs(r.ms - 3600000) <= 1000));
   check(`72 fake hours: lists bounded (drops kept ${S.drops.length} of ${S.dropCount}, resumes ${S.resumes.length})`, S.drops.length === Math.min(1000, S.dropCount) && S.dropCount > 100 && periods.every((r) => r.dropList.length <= 50));
-  // The first switch retries at once; the second (back to the first address) keeps the back-off.
-  const sw = opened.map((o, i) => ({ ...o, i })).filter((o, i) => i > 0 && o.url !== opened[i - 1].url);
-  const gap = (k) => (sw[k] ? sw[k].t - opened[sw[k].i - 1].t : null);
-  check(`to2: first switch ${gap(0)} ms after the last open (its 15 s timeout), second after ${gap(1)} ms (+ back-off)`, sw.length >= 2 && gap(0) <= 16000 && gap(1) >= 16000 + 3500);
+  // N4's route rules on two dead addresses (opens that hang; ticks of 1 s): the first switch within 3 failed opens,
+  // then one try each; each address dialled at least every 13 s in the first 10 minutes (a 4 s open limit and a 4 s
+  // gap, plus the ticks); never over 20 dials in any 60 s; after 10 minutes the gaps grow.
+  const t00 = opened[0].t;
+  const routeOf = (o) => (o.url.includes(':1/') ? 0 : 1);
+  const firstSw = opened.findIndex((o) => routeOf(o) === 1);
+  const early = opened.filter((o) => o.t - t00 < 600000);
+  const alt = early.slice(firstSw).every((o, i, a) => i === 0 || routeOf(o) !== routeOf(a[i - 1]));
+  let sameGap = 0;
+  for (const r of [0, 1]) {
+    const ts = early.filter((o, i) => i > firstSw + 1 && routeOf(o) === r).map((o) => o.t);
+    for (let i = 1; i < ts.length; i++) sameGap = Math.max(sameGap, ts[i] - ts[i - 1]);
+  }
+  let perMin = 0;
+  for (let i = 0, j = 0; i < opened.length; i++) {
+    while (opened[i].t - opened[j].t >= 60000) j++;
+    perMin = Math.max(perMin, i - j + 1);
+  }
+  const late = opened.filter((o) => o.t - t00 > 3600000);
+  const lateGap = late.length > 1 ? Math.min(...late.slice(1).map((o, i) => o.t - late[i].t)) : 0;
+  check(`to2: first switch after ${firstSw} failed opens, then one try each (${alt}), same address at most ${sameGap} ms apart in the first 10 min, at most ${perMin} dials in any 60 s, ${opened.length} dials in 72 h, gaps ≥ ${lateGap} ms after an hour`, firstSw >= 1 && firstSw <= 3 && alt && sameGap > 0 && sameGap <= 13000 && perMin <= 20 && lateGap >= 60000);
   run.stop('test over');
   for (let s = 0; s < 70 && !done; s++) {
     fake += 1000;

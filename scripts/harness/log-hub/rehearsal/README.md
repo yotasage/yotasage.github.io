@@ -14,11 +14,12 @@ only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-
 | `rx-store.mjs` | Its files on disk: atomic rewrites (P6's rename retry; a rename that gives up throws, so no `WELCOME`/`COMMITTED` goes out unsaved), the append-only log of durable counts (torn last lines ignored, counts never fall, compaction only from counts already in memory), segments with the rolling window, the start-up trim, `HAVE`'s tail hash. |
 | `rx-post.mjs` | Its POST binding (below). |
 | `rx-ws.mjs` | Its RFC 6455 framing after the upgrade (fragmented messages, 64 fragments at most, binary only, 65,535 bytes). |
-| `link-core.mjs` | The lab tab's protocol logic, transport and crypto injected (plain ES module, no Node APIs): token form, header, both transports, the link (window, resend from `HAVE`, resume with `S`, fallback to the token, back-off, the 30 s `ACK`-stall rule, rekey, drain and `BYE stop`), statistics. N3b's browser worker imports it unchanged. |
+| `link-core.mjs` | The lab tab's protocol logic, transport and crypto injected (plain ES module, no Node APIs): token form, header, both transports, the link (window, resend from `HAVE`, resume with `S`, fallback to the token, back-off, the route rules for two addresses, the 30 s `ACK`-stall rule, `PING`, rekey, drain and `BYE stop`), statistics. N3b's browser worker imports it unchanged. |
 | `noise-wc.mjs` | The initiator's Noise on Web Crypto (`subtle` injected); checked against the published vector. |
 | `feed-gen.mjs` | The feed: 128-byte lines `offset,seq,text`, any range regenerated from (seed, offset); the schedule (rate, bursts); the file name that carries the seed (`feed-<8 hex>`). Plain ES module. |
 | `tx.mjs` | The sender in Node: `link-core.mjs` fed by `feed-gen.mjs`; `startSender()` for `test.mjs`. |
-| `test.mjs` | The local checks (0), (a)–(g) below. |
+| `test.mjs` | The local checks (0), (a)–(h) below. |
+| `route-proxy.mjs` | Check (h)'s TCP proxy in front of rx, one per address: `pass`, `blackhole` (open connections go silent, new ones hang, as Funnel switched off), `http530` (a dead route behind a proxy), `reset` (nothing behind it). |
 | `test-feed.mjs` | Check (g): the browser feed's pieces in Node, on fake time. |
 | `rx-child.mjs` | `rx.mjs` as a child process for the checks (its JSON lines, summary, kill, restart) and `verifyDisk`, which reads a file's segments back against the feed. |
 | `feed.html`, `feed.js` | The browser feed's page, served by `rx.mjs` at `/feed` (below). |
@@ -123,7 +124,7 @@ Open `http://127.0.0.1:<port>/feed`, type the token from rx's token file, pick t
 | `rate` | bytes/s, default 92000 | |
 | `to` | address, default the page's own | `host:port`, or with a scheme (`https://`, `wss://`); the scheme follows the page's when left out. |
 | `to2` | address | P4: after `fails` failed opens in a row (closed before `WELCOME`) the tab switches to the other address, and back. |
-| `fails` | default 3 on `ws`, 1 on `post` | One failed POST open already takes 7.5 s (its retries). The first switch of an outage dials the new address at once with the back-off from its start; a switch back keeps the back-off. |
+| `fails` | default 3 on `ws`, 1 on `post` | The link's route rules (step N4, `link-core.mjs`, notes-N4.md): switch after `fails` failed opens in a row or 20 s of them; the first switch of an outage dials at once; once both addresses failed, one try each; an address that failed in this outage gets a 4 s open limit. |
 | `run` | seconds, 0 = until stopped | Then it stops and drains: everything acknowledged, `EVENT closed`, `BYE stop`. |
 | `test=1` | | A record a minute instead of an hour. |
 | `auto=1` | | Starts at once when the token came in the fragment. |
@@ -207,12 +208,18 @@ byte may be unverifiable and no file replaced (unless the check replaces one).
 - (g) the browser feed's pieces (`test-feed.mjs`, a few seconds): the sampler over 300,000 values; no array spread into a
   call in the feed's modules; `pageBuffer` under 200 MiB of pushes, a skip, an overlap and a 40 MiB chunk; a POST
   transport closed with an error aborts its request and retries no more; 72 fake hours of `startRun` against addresses
-  that never open (72 hourly records on fixed boundaries, bounded lists, the first `to2` switch dialling at once and
-  the second keeping the back-off, `stop()` ending by its own clock-driven drain timeout).
+  that never open (72 hourly records on fixed boundaries, bounded lists, N4's route rules: the first switch within 3
+  failed opens, then one try each, each address dialled at least every 13 s on 1 s ticks, at most 20 dials in any
+  60 s, longer gaps after 10 minutes; `stop()` ending by its own clock-driven drain timeout).
+- (h) N4's route rules and `PING` (about 4.5 minutes; ports 47830–47836): one receiver, two `route-proxy.mjs`
+  addresses per case, each case over WS and POST at once: A black-holed 60 s with B answering 530 (the busy `PING`
+  must find the silent connection within 17 s), A reset 60 s with B black-holed, both black-holed 3 min and only B
+  back. Each link must resume within 10 s of its path's return, never dial over 20 times in 60 s, and lose,
+  duplicate and corrupt nothing.
 
 ## public.mjs (step N3c)
 
-`node public.mjs [--minutes 70] [--quick]` (D93: public runs only on the owner's word). Checks that Funnel is off,
+`node public.mjs [--minutes 70] [--quick] [--plan n4]` (D93: public runs only on the owner's word). Checks that Funnel is off,
 starts `rx.mjs --public --port 8787 --header-log --tokens 5` in `results/public-<time>/` (fresh tokens, never
 printed), switches Funnel on for 8787, pings `/ping` through both names (looked up at 1.1.1.1 over HTTPS), and opens
 headless Edge (throwaway profile, removed after) with one tab and one token per run: `{ws, post} × {named, funnel}` in
@@ -225,3 +232,13 @@ minute), `summary.json` (per tab: bytes, lost/dup/corrupt read back from disk, d
 intervals, latencies, switches; rx's 5 s lines, closes, events). At the end (also on Ctrl+C, an error or
 `results/public.stop`): rx stopped, Edge closed, Funnel off and checked ("No serve config"), with a loud warning and a
 `FUNNEL-STILL-ON` file when it is not. Never touches cloudflared. Hidden tabs cannot be measured headless.
+
+`--plan n4` (step N4, P3's faults; 40 min): rx killed for 60 s at 6 min and restarted armed with `--crash-at
+durable:150` (it kills itself after a flush, before its `ACK`s: "stored, answer lost"), then down 30 s; Funnel off
+60 s at 17 min; rx stopped (`stop` on stdin) for 3 min at 27 min. Every outage writes `cut` and `path-back` to the
+timeline, and `summary.json`'s `outageTable` gives each tab's first `ACK` after the return and its catch-up.
+
+Since N4 (review-N3c-gemini.md #1, #4, #6): SIGINT, SIGTERM, SIGHUP and SIGBREAK all clean up; tailscale calls still
+running are killed before Funnel is switched off; it refuses to start over any serve config or without the Funnel
+name's public address; exit 0 only when every tab passed (rx's own corrupt counts and the results file included) and
+Funnel is confirmed off, 2 when Funnel may still be on, 1 otherwise.

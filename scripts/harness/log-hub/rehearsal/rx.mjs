@@ -78,7 +78,7 @@ const HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`, 'reachtest.yota
 const ORIGINS = new Set(['https://reachtest.yotasage.com', 'https://yotasage.github.io', 'http://localhost:3000', `http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, ...String(opt('origins', '')).split(',').filter(Boolean)]);
 const MAX_CONNS = 8;
 const MAX_PENDING = 4;
-const T = { HELLO: 1, WELCOME: 2, CONFIRM: 3, COMMITTED: 4, FILE: 0x10, HAVE: 0x11, DATA: 0x12, ACK: 0x13, EVENT: 0x14, BYE: 0x20 };
+const T = { HELLO: 1, WELCOME: 2, CONFIRM: 3, COMMITTED: 4, PING: 5, PONG: 6, FILE: 0x10, HAVE: 0x11, DATA: 0x12, ACK: 0x13, EVENT: 0x14, BYE: 0x20 };
 const EMPTY = Buffer.alloc(0);
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const EXT = { text: 'txt', csv: 'csv', json: 'jsonl' };
@@ -98,7 +98,7 @@ function say(obj, text) {
 }
 
 // ---------------------------------------------------------------- counts
-const C = { preflights: 0, pageGets: 0, rxBytes: 0, verified: 0, corrupt: 0, unverified: 0, dupOffered: 0, gapOffered: 0, acks: 0, fsyncs: 0, fsyncMsMax: 0, cacheHits: 0, hsOk: 0, refused: {}, closes: {}, segDeleted: 0, trimmed: 0, events: {}, renameRetries: 0, renameFailed: 0 };
+const C = { preflights: 0, pageGets: 0, rxBytes: 0, verified: 0, corrupt: 0, unverified: 0, dupOffered: 0, gapOffered: 0, acks: 0, fsyncs: 0, fsyncMsMax: 0, cacheHits: 0, hsOk: 0, refused: {}, closes: {}, segDeleted: 0, trimmed: 0, events: {}, renameRetries: 0, renameFailed: 0, pings: 0 };
 const crashCounts = {};
 function crash(point) {
   if (!CRASH || CRASH.point !== point) return;
@@ -128,7 +128,13 @@ const keyOfResume = (S) => sha(Buffer.from('loghub-link/1 psk resume\0', 'ascii'
 // The tokens: from git-ignored files, made there when missing. Never printed. One token is one session at a time
 // (a newer commit ends the older), so a receiver fed by several tabs needs one token per tab: --tokens n adds
 // <token-file>.2.token ... <token-file>.n.token.
-for (let i = 1; i <= Math.max(1, Number(opt('tokens', '1')) || 1); i++) {
+const N_TOKENS = Number(opt('tokens', '1'));
+if (!Number.isInteger(N_TOKENS) || N_TOKENS < 1 || N_TOKENS > 32) {
+  console.error('--tokens must be a whole number from 1 to 32');
+  process.exit(2);
+}
+let tokensAdded = false;
+for (let i = 1; i <= N_TOKENS; i++) {
   const file = i === 1 ? TOKEN_FILE : `${TOKEN_FILE}.${i}.token`;
   let tokenText;
   if (fs.existsSync(file)) tokenText = fs.readFileSync(file, 'utf8').trim();
@@ -142,9 +148,10 @@ for (let i = 1; i <= Math.max(1, Number(opt('tokens', '1')) || 1); i++) {
   const k = keyOfToken(tok.canonical).toString('hex');
   if (!state.tokens[k]) {
     state.tokens[k] = { kind: tok.kind, run: crypto.randomBytes(8).toString('hex'), made: Date.now() };
-    saveState();
+    tokensAdded = true;
   }
 }
+if (tokensAdded) saveState(); // once for all new tokens
 
 let store;
 try {
@@ -466,6 +473,12 @@ function onOpenMsg(c, type, body) {
     C.events[e.type] = (C.events[e.type] || 0) + 1;
     say({ ev: 'event', type: e.type, conn: c.n }, null);
     return;
+  }
+  if (type === T.PING) {
+    // protocol.md §6 "Liveness": one PONG at once, in a committed session only (this is one).
+    if (body.length) throw new Error('PING with a body');
+    C.pings++;
+    return sendSealed(c, T.PONG);
   }
   if (type === T.BYE) {
     const o = keys(json(body), ['reason']);

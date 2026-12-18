@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { startSender } from './tx.mjs';
 import { makeRx, verifyDisk } from './rx-child.mjs';
 import { testFeed } from './test-feed.mjs';
+import { routeProxy } from './route-proxy.mjs';
 import { makeNoise, cat } from './noise-wc.mjs';
 import { parseToken, makeToken, tokenKey, makeHeader } from './link-core.mjs';
 
@@ -24,7 +25,7 @@ const args = process.argv.slice(2);
 const QUICK = args.includes('--quick');
 const ONLY = (() => {
   const i = args.indexOf('--only');
-  return i >= 0 ? args[i + 1].split(',') : ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  return i >= 0 ? args[i + 1].split(',') : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 })();
 const STAMP = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 const TD = path.join(HERE, 'results', `test-${STAMP}`);
@@ -600,6 +601,81 @@ async function testNoise() {
   rows.push({ test: '0', binding: 'noise-wc vector', checks: 1, passed: ok ? 1 : 0, verdict: ok ? 'PASS' : 'FAIL' });
 }
 
+// ---------------------------------------------------------------- (h) N4's route rules and PING through proxies
+// Three cases at once, each over WS and POST (route-proxy.mjs in front of one receiver, one token per link):
+//   1. silent A, dead B (530): A black-holed 60 s from 20 s (open connections silent), then back. The busy PING
+//      must find the silent connection within 17 s (5 s silence, 10 s to answer, ticks); the link must resume within 10 s of A's return.
+//   2. A reset 60 s (the receiver gone), B black-holed throughout: resume within 10 s of A's return.
+//   3. both black-holed 180 s from 20 s, then only B back: resume within 10 s of B's return.
+// Also: never over 20 dials in any 60 s, and lost, duplicated, corrupt 0 (finish()).
+async function testH() {
+  log('(h) route rules and PING through proxies (about 4.5 minutes)');
+  const rx = rxHandle('h', 47830);
+  // The proxies' ports are hosts of their own (rx refuses an unknown Host).
+  await rx.start(['--tokens', '6', '--hosts', [47831, 47832, 47833, 47834, 47835, 47836].map((p) => `127.0.0.1:${p}`).join(',')]);
+  const tokenFile = (i) => (i === 1 ? rx.tokenFile : `${rx.tokenFile}.${i}.token`);
+  const cases = [
+    { name: 'h1 silent A, 530 B', a: 47831, b: 47832, bMode: 'http530', cut: 'blackhole', cutMs: 60000, back: 'a' },
+    { name: 'h2 reset A, silent B', a: 47833, b: 47834, bMode: 'blackhole', cut: 'reset', cutMs: 60000, back: 'a' },
+    { name: 'h3 both silent 3 min', a: 47835, b: 47836, bMode: 'pass', cut: 'blackhole', cutMs: 180000, back: 'b', both: true },
+  ];
+  let tok = 0;
+  const links = [];
+  for (const k of cases) {
+    k.pa = routeProxy(k.a, 47830);
+    k.pb = routeProxy(k.b, 47830);
+    await k.pa.listen();
+    await k.pb.listen();
+    k.pb.set(k.bMode);
+    for (const binding of ['ws', 'post']) {
+      const sch = binding === 'ws' ? 'ws' : 'http';
+      const urls = [`${sch}://127.0.0.1:${k.a}/link`, `${sch}://127.0.0.1:${k.b}/link`];
+      const dials = [];
+      const tx = sender({ urls, binding, tokenFile: tokenFile(++tok), rate: 92000 });
+      tx.link.stats.dialTimes = dials;
+      links.push({ k, binding, tx });
+    }
+  }
+  await sleep(20000);
+  const cutAt = Date.now();
+  for (const k of cases) {
+    k.pa.set(k.cut);
+    if (k.both) k.pb.set('blackhole');
+  }
+  for (const k of cases) {
+    k.backAt = null;
+    setTimeout(() => {
+      k.backAt = Date.now();
+      (k.back === 'a' ? k.pa : k.pb).set('pass');
+    }, k.cutMs);
+  }
+  await sleep(180000 + 25000);
+  for (const { k, binding, tx } of links) {
+    const id = `${k.name} ${binding}`;
+    const ev = tx.events;
+    const pingDrop = ev.find((e) => e.ev === 'drop' && e.t >= cutAt && /PING/.test(e.reason));
+    const firstDrop = ev.find((e) => e.ev === 'drop' && e.t >= cutAt);
+    const res = ev.find((e) => e.ev === 'resumed' && k.backAt && e.t >= k.backAt);
+    const resumeMs = res ? res.t - k.backAt : null;
+    const dialTs = ev.filter((e) => e.ev === 'drop').map((e) => e.t);
+    let perMin = 0;
+    for (let i = 0, j = 0; i < dialTs.length; i++) {
+      while (dialTs[i] - dialTs[j] >= 60000) j++;
+      perMin = Math.max(perMin, i - j + 1);
+    }
+    const detectMs = firstDrop ? firstDrop.t - cutAt : null;
+    let ok = expect(resumeMs !== null && resumeMs <= 10000, `${id}: resumed ${resumeMs} ms after the path returned`) & expect(perMin <= 20, `${id}: ${perMin} failed dials in 60 s`);
+    if (k.cut === 'blackhole') ok &= expect(!!pingDrop && pingDrop.t - cutAt <= 17000, `${id}: silent connection ${pingDrop ? 'found by PING after ' + (pingDrop.t - cutAt) + ' ms' : 'not found by PING (' + (firstDrop && firstDrop.reason) + ')'}`);
+    log(`${id}: cut found after ${detectMs} ms (${firstDrop && firstDrop.reason}), resumed ${resumeMs} ms after the return, ${tx.link.stats.switches} switches, ${perMin} failed dials at most in 60 s`);
+    await finish('h', `${binding} ${k.name.slice(0, 2)}`, tx, rx, { detectMs, resumeMs, switches: tx.link.stats.switches, pings: tx.link.stats.pings, verdict: !!ok });
+  }
+  for (const k of cases) {
+    await k.pa.close();
+    await k.pb.close();
+  }
+  await rx.stop();
+}
+
 // ---------------------------------------------------------------- run
 const t0 = Date.now();
 let resumeTimes = [];
@@ -614,6 +690,7 @@ try {
   if (ONLY.includes('e')) await testE();
   if (ONLY.includes('f')) await testF();
   if (ONLY.includes('g')) await testFeed({ log, expect, rows });
+  if (ONLY.includes('h')) await testH();
 } catch (e) {
   failures++;
   log('FAIL (error) ' + (e.stack || e.message));
