@@ -35,6 +35,8 @@ tested before it is needed (`rx-post.mjs`, `postTransport` in `link-core.mjs`;
 - The tab has one request in flight per connection. A request that fails (a network error, no reply within 15 s, a
   status other than 200) is sent again with **identical bytes** after 0.5, 1, 2 and 4 s; after that the connection is
   lost (1006 at the tab). 403, 404 and 421 are not retried: the connection is lost (1006) at once.
+- **`seq` 0 (message 1) is not retried:** its failure is a failed open (core §7) and the link dials again, so a dead
+  address costs one request, not 7.5 s of retries (notes-N4.md 5).
 - **The receiver keeps a one-entry reply cache** per channel: the last `seq` and its reply. A repeat of that `seq` is
   answered from the cache without decrypting, also while the first is still held. Any `seq` other than the next or
   the last closes the channel with 4400. A refused handshake (`seq` 0) is not kept: nothing of it is stored (core §8).
@@ -53,8 +55,10 @@ tested before it is needed (`rx-post.mjs`, `postTransport` in `link-core.mjs`;
   leave, as core §6 asks of every binding.
 - **The 10 s limits of core §4:** message 1 is `seq` 0's body, so the 10 s from message 2 to `HELLO` (plus the HTTP
   timeouts) is the one that matters.
-- **A failed open costs 7.5 s or more** (the retries at 0.5, 1, 2 and 4 s, plus timeouts), so three would take about
-  25 s: on POST the switch to a second address follows 1 failed open (core §7; notes-N3b.md 2).
+- **On POST the switch to a second address follows 1 failed open** (core §7; notes-N3b.md 2): before `seq` 0 lost
+  its retries a failed open cost 7.5 s or more, and the first `ACK` after a resume still takes 3–5 s over Funnel (two
+  requests of up to 512 KiB), so a POST resume needs a back-off step plus that (notes-N4.md: 1.2–10.5 s after the
+  path's return).
 
 ## B.4 Limits
 
@@ -84,4 +88,7 @@ From [notes-N3a.md](notes-N3a.md) and [notes-N3b.md](notes-N3b.md), all with 0 l
 request in flight with a held poll puts the latency at about the hold time); receiver CPU 0.30 % of one core; restart
 to the tab's next step 4.5–4.6 s; 4 cut connections, of which the link never dropped (2 retries answered from the
 cache); in headless Edge and Firefox, cross-origin, no preflight, resumed within 4.1 s of a receiver restart, and the
-switch to a second address after 1 failed open.
+switch to a second address after 1 failed open. Over Funnel and the named Cloudflare route
+([notes-N3c.md](notes-N3c.md), [notes-N4.md](notes-N4.md)), headless Edge: 358.8 MB a tab in 65 minutes, catch-up
+at 4.3–6.7× the feed rate, no preflight through either proxy, and a switched-off Funnel seen at once as `POST answered
+404` on one tab (Funnel's front answered) where the WebSocket tabs saw only silence.

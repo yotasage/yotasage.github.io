@@ -1,16 +1,18 @@
-# Log hub link protocol: the changes of 2026-12-18
+# Log hub link protocol: the changes of 2026-12-18, and where it came from
 
 Part of [protocol.md](protocol.md) (the core, version 1), moved here to keep the core under the repo's 40 kB budget.
 One row per correction made after the night of 2026-12-18 (D87, D89, D91, D93): what changed, why (the source note),
 and whether the rehearsal (`scripts/harness/log-hub/rehearsal/`) already does it. Rows 28–30 and the wording of rows
-9, 14, 18 and 19 come from the review of the first version, [notes-N5.md](notes-N5.md).
+9, 14, 18 and 19 come from the review of the first version, [notes-N5.md](notes-N5.md); rows 31–37 from the two public
+runs, [notes-N3c.md](notes-N3c.md) and [notes-N4.md](notes-N4.md), with N4's rule text. The core's history before
+that night is at the end ("Before 2026-12-18").
 
 | # | What changed | Why (source) | Rehearsal |
 | --- | --- | --- | --- |
 | 1 | Split into this core, Appendix A (WebSocket) and Appendix B (POST, reserved); outcomes as codes shared by both | D87; review-o11-opus.md §2.6 | yes, both bindings |
-| 2 | `05 PING` and `06 PONG`, the idle rule (§6 "Liveness") | D87; notes-N3a.md 4 | no |
+| 2 | `05 PING` and `06 PONG`, the idle rule (§6 "Liveness") | D87; notes-N3a.md 4 | yes since N4 (rx answers `PONG`) |
 | 3 | `durable` and `next` named; `HAVE` states only durable bytes; `DATA` at `next` | notes-N3a.md 1 | yes (flush before `HAVE`) |
-| 4 | Back-off 1, 2, 4, 8 s, then 10 s for 10 minutes, then doubling per 10 minutes to 5 min, ±10 % (was "1 s to 5 min") | notes-N3a.md 2; review-N3a-gemini.md | yes |
+| 4 | Back-off 1, 2, 4, 8 s, then 10 s for 10 minutes, then doubling per 10 minutes to 5 min, ±10 % (was "1 s to 5 min"); replaced by row 32 | notes-N3a.md 2; review-N3a-gemini.md | replaced |
 | 5 | Codes: 4000 for the tab's own closes, 1001, 1002, 1008, 1009, 1013; 1005, 1006, 1015 never on the wire; §9 as a table | notes-N3a.md 3 | yes |
 | 6 | A fifth unfinished handshake evicts the oldest of the sender holding the most (was "the oldest") | notes-N3a.md 6; notes-N1.md | yes |
 | 7 | At 8 connections a pending one is evicted before a new one is refused | notes-N3a.md 13 | yes |
@@ -27,7 +29,7 @@ and whether the rehearsal (`scripts/harness/log-hub/rehearsal/`) already does it
 | 18 | Handshake limits: known sessions by session id only, others per sender, a global ceiling with a share for known sessions | D91; review-o11-opus.md §2.6; review-N5-gemini.md | per sender only |
 | 19 | Guards: the sender (rightmost `x-forwarded-for`, `cf-connecting-ip` ignored on Tailscale), `Host` and `Origin`, caps, strangers' log | D89 P2; notes-N1.md; review-N5-gemini.md | yes |
 | 20 | 10 s limits on POST: message 1 is the first request's body | notes-N3a.md 11 | yes |
-| 21 | Failed open defined; second-address switch after 3 (WebSocket) or 1 (POST) | notes-N3b.md 1, 2 | yes (`to2`) |
+| 21 | Failed open defined; second-address switch after 3 (WebSocket) or 1 (POST); refined by rows 33–34 | notes-N3b.md 1, 2 | yes (`to2`) |
 | 22 | D87's diagnosis is a link the visitor clicks, not a page fetch (Appendix A) | notes-P5.md 1 | no |
 | 23 | The consent meta is `connect-src 'self' blob: data: wss://host:port`, exact (Appendix A) | notes-P5.md 2 | yes (`/feed`'s CSP) |
 | 24 | POST needs `https:` before consent, `https://host:port` at consent and an E1 exception (Appendix B) | notes-P5.md 3 | reserved |
@@ -37,3 +39,42 @@ and whether the rehearsal (`scripts/harness/log-hub/rehearsal/`) already does it
 | 28 | The tab's own limits on an open, message 2, `WELCOME` and `COMMITTED`, closing with 4000 | review-N5-gemini.md | yes, but closes with 4408 |
 | 29 | The log also holds token changes; revocation fail-closed | review-N5-gemini.md | no |
 | 30 | Every end is handled after the units that came before it, on every binding | notes-N3a.md fix 3; review-N5-gemini.md | yes |
+| 31 | §6 busy silence: data unacknowledged and nothing sealed from the receiver for 5 s, `PING`; nothing within 10 s, close 4000; sent however much is buffered | notes-N4.md 1, 5; review-N3c-gemini.md #3 | yes (a silent path found in 14.2–14.7 s) |
+| 32 | §7 back-off from each dial's start (from the drop after an open connection): 1, 2, 4 s, 8 s under 10 minutes, then doubling per 10 minutes to 5 min; jitter −10 % to 0; at most 20 dials in 60 s | notes-N4.md 2; review-N3c-gemini.md #3 | yes |
+| 33 | §4/§7 short open limit: 4 s to message 2 for an address that failed an open in this outage or whose connection the stall or busy rule closed, first 10 minutes | notes-N4.md 3 | yes |
+| 34 | §7 switch after the binding's failed opens, 20 s of them, or at once after a hung open; receiver's closes (4401, 4403, 4409, 4426, 4429, 1013) never count; first switch dials at once; all failed: one try each, gap divided | notes-N4.md 4; notes-N3c.md 2–3 (replaced) | yes (the hung open is the tab's 4408, row 28) |
+| 35 | B.2: `seq` 0 (message 1) is not retried; its failure is a failed open | notes-N4.md 5 | yes |
+| 36 | §8: Funnel's one `X-Forwarded-For` entry replaces the visitor's; Cloudflare appends, refuses a forged `CF-Connecting-IP` (403), passes `True-Client-IP` (ignored); the tailnet path | notes-N3c.md 1; notes-N4.md 6 | yes (`guards.mjs`) |
+| 37 | "Open at the freeze": item 5 closed, item 2's busy timings settled, item 8 narrowed, item 9 (N4's unbuilt proposals) added | notes-N4.md | n/a |
+
+## Before 2026-12-18 (moved from the core's §11)
+
+**From Fable's specification:** the header on the wire as the prologue, the key labels, the handshake steps, the
+message set (`FILE` and `HAVE` per file), 32 KiB data, the window and `ACK` rules, the flows, the close codes, the
+vector list, and the fixes to D69 (two-step commit, saved state, take-over after `HELLO`, the life of `S`, no
+rotation, giving up after ten minutes of rejections).
+
+**From Gemini's specification:** no `permessage-deflate`; the size caps on JSON bodies; `HELLO` and `WELCOME` as each
+side's first message; rekeying at 2^31 rather than close to 2^32; the vectors for file names, large offsets, flipped
+bits and non-empty handshake payloads; four implementations passing one vector file. Not taken: the kind packed into
+the first character's bits and 16 canonical bytes (D72 chose a kind letter and ASCII); a prologue that is not sent
+(the receiver could not tell a resume from a consent); the raw secret as the key; `consent_id` with a grace window
+(the two-step commit covers that case); Damm's check in place of Luhn's.
+
+**Added in the merge by Claude:** `CONFIRM` after a resume handshake too; one pending session per token; `FILE`,
+`DATA` and `EVENT` only once committed; strict JSON; the tab's own liveness rule; the numbers; who may send which
+`BYE`; the state on disk.
+
+**Changed by the last check (2026-12-13, D81).** Both reviewers walked the two-step commit and found no stranded end
+and no wrongly accepted key once these were in:
+
+- from both: `CONFIRM` only as the second sealed message; a pending session's expiry, and its connection closed when
+  replaced; dead tokens tried so that 4403 can be sent; the liveness rule on `ACK` progress (the first wording made a
+  slow uplink reconnect forever); `BYE expired`; `expires_in` may be `null` for kind `A`; the idle rule not ending a
+  live session; the `format` and `health` lists closed now; a limit on connections that have not finished the
+  handshake; the order of `FILE`, `HAVE` and `DATA` on a connection;
+- from Fable: `run` in `WELCOME` and `ACK`s remembered per run; the fallback to the token when a pending `S` is
+  rejected; `name` limited in bytes; any X25519 error as a failed handshake, and the top-bit vector; durable counts in
+  an append-only log; an alert at every commit; the `0`/`Z` and kind `D` rows;
+- from Gemini: durations instead of wall-clock times; strict header checks; exact message lengths and the `window`
+  bounds; the write order on disk.

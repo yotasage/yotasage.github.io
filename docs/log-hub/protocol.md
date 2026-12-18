@@ -19,7 +19,7 @@ the alerts at home (D58, D74), and the policy's C4, C7 and C8 ([policy](../conne
 
 - [protocol-ws.md](protocol-ws.md), **Appendix A: the WebSocket binding**, the only one built in version 1 (D87);
 - [protocol-post.md](protocol-post.md), **Appendix B: the POST binding**, reserved: written, not built in version 1;
-- [protocol-changes.md](protocol-changes.md), the table of the changes of 2026-12-18.
+- [protocol-changes.md](protocol-changes.md), the table of the changes of 2026-12-18 and the history before them.
 
 ## 1. Conventions
 
@@ -99,9 +99,9 @@ nonce(n) = 00 00 00 00 || n as 8 bytes
 - After the split each direction counts from 0, with empty associated data.
 - Message 1 must arrive within 10 s of the connection opening, and the tab's first sealed message within 10 s of
   message 2: else the receiver closes with 4408. The tab, on its worker's ticks, closes with 4000 when the connection
-  has not opened within the binding's limit (15 s on WebSocket), message 2 has not come within 10 s of message 1, or
-  `WELCOME` (and, after `CONFIRM`, `COMMITTED`) within 15 s of `HELLO`. Each is a failed open (§7), never a
-  rejection.
+  has not opened within the binding's limit (15 s on WebSocket; 4 s to message 2 on an address that just failed,
+  §7), message 2 has not come within 10 s of message 1, or `WELCOME` (and, after `CONFIRM`, `COMMITTED`) within 15 s
+  of `HELLO`. Each is a failed open (§7), never a rejection.
 
 ## 5. Sealed messages
 
@@ -178,13 +178,19 @@ lab. A `health` `source` holds a one-line summary at most; longer records travel
 - **New keys.** Keys never change within a connection. The tab sends `BYE rekey` and reconnects when either counter
   reaches 2^31, and after 24 hours on one connection. An end whose counter would reach 2^32 closes with 4400.
 - **Liveness.** The binding lets the receiver find a dead connection within 75 s (Appendix A, Appendix B). The tab
-  has two rules on its worker's ticks, each closing with 4000 and reconnecting:
+  has three rules on its worker's ticks, each closing with 4000 and reconnecting:
   - **`ACK` stall:** data unacknowledged and no `ACK` advance for 30 s, counted from when data became unacknowledged
     and restarted by every advancing `ACK` (an idle link is never stalled).
-  - **Idle:** nothing unacknowledged and no sealed message from the receiver for 30 s: the tab sends `PING`; if no
-    sealed message arrives within 15 s, it closes. At most one `PING` is unanswered. A busy link never sends one
-    (`ACK`s come every second), and an idle dead link is found within 45 s plus a tick. The time of the last sealed
-    message from the receiver is the banner's "last contact" (C5).
+  - **Busy silence:** data unacknowledged and no sealed message from the receiver for 5 s: the tab sends `PING`; if
+    no sealed message arrives within 10 s, it closes. A working link never gets there (`ACK`s come every second while
+    bytes arrive); the `PING` may wait behind queued data and is sent however much the tab has buffered (a path that
+    stops taking bytes fills that buffer). A silent path (a switched-off Funnel is a black hole, not a refusal) is
+    found in about 15 s, not the stall's 30 s (notes-N4.md: 14.2–14.7 s).
+  - **Idle:** nothing unacknowledged and no sealed message from the receiver for 30 s: `PING`; nothing within 15 s:
+    close. An idle dead link is found within 45 s plus a tick.
+
+  At most one `PING` is unanswered; any sealed message answers it. The time of the last sealed message from the
+  receiver is the banner's "last contact" (C5).
 
 ## 7. Flows
 
@@ -217,10 +223,12 @@ between the receiver's commit and `COMMITTED` spends a kind `A` token that the v
 for each unfinished file → `HAVE` → `DATA` from `held`. A file is unfinished while it is open, or closed and not fully
 acknowledged, or closed and its `EVENT closed` not yet sent.
 
-**Back-off,** on worker ticks, from the drop: 1, 2, 4 and 8 s; then every 10 s while the link has been down under 10
-minutes; then the delay doubles once per further 10 minutes down (20 s, 40 s, …) up to 5 minutes. Each delay is
-jittered by ±10 %. A `WELCOME` resets it. A path that returns is therefore used within about 10 s for the first 10
-minutes (P1's goal; the rehearsal resumed about 2 s after a cut and 1–5 s after a receiver restart).
+**Back-off,** on worker ticks. Each gap counts from the previous dial's start (after a drop of an open connection,
+from the drop): 1, 2 and 4 s; then 8 s while the link has been down under 10 minutes; then the gap doubles once per
+further 10 minutes down (16 s, 32 s, …) up to 5 minutes. Each gap is jittered by −10 % to 0, so the bounds hold, and
+the tab dials at most 20 times in any 60 s. A `WELCOME` resets it. A path that returns is used within one gap plus
+the time from the dial to the first `ACK` (about 1 s on WebSocket, 3–5 s on POST over Funnel): within about 10 s for
+the first 10 minutes (P1's goal; notes-N4.md: 20 of 20 resumes within 6.4 s with both routes up).
 
 **A rejected resume** (the receiver closes before `WELCOME`, or message 2 does not verify) looks like a network fault
 and the path can forge it. Only a key rejection counts (D91's "verified rejection"): message 2 that fails to verify,
@@ -233,10 +241,16 @@ the tab shows a 4401 or 4403 to the visitor at once, as what the receiver says (
 retries under the same rule.
 
 **Failed opens and a second address.** A failed open is a connection that ends before `WELCOME` (while opening, in the
-handshake or before `HELLO` is answered). They are counted in a row; a `WELCOME` or any close after it resets the
-count. If the consent gives a second receiver address (P4, D90: not decided yet), the tab switches to it after the
-binding's number of failed opens in a row (A.5, B.3), and back the same way. Opens that never reached the receiver
-are the binding's diagnosis (A.5), not every failed open: a 4401, 4403, 4426, 4429 or 1013 came from the receiver.
+handshake or before `HELLO` is answered) other than by a close the receiver chose: 4401, 4403, 4409, 4426, 4429 and
+1013 never count and end the row. They are counted in a row; a `WELCOME` or any close after it resets the count.
+**Short open limit:** an address that failed an open in this outage, or whose connection the `ACK`-stall or
+busy-silence rule closed, gets 4 s from the dial to message 2 (instead of §4's limits) for the first 10 minutes down.
+If the consent gives a second receiver address (P4, D90: not decided yet), the tab switches to the other one after
+the binding's number of failed opens in a row (A.5, B.3), after 20 s of them, or at once after an open that hit the
+tab's own open limit (a hung open: a black-holed path). The first switch of an outage dials at once; once every
+address has failed in the outage, the tab tries them in turn, one try each, the gap divided by the number of
+addresses (each keeps the pace of one). The binding's diagnosis (A.5) counts only opens that never reached the
+receiver.
 
 **Fresh consent after a reload.** `S` is gone with the page, so the visitor clicks and types again (C1):
 
@@ -294,7 +308,12 @@ expiry, a newer commit for the same token, or revocation at home. It is never ro
   loopback: `cf-connecting-ip`, except on a Tailscale request (a `Tailscale-Funnel-Request` or `Tailscale-User-Login`
   header, or a `*.ts.net` `Host`: Funnel passes that header through untouched, so a visitor could forge it); else the
   **rightmost** `x-forwarded-for` entry, the one the last proxy appended (the leftmost is the visitor's own). Only a
-  valid IP address counts, IPv6 in lower case.
+  valid IP address counts, IPv6 in lower case. Measured on both routes (notes-N3c.md, notes-N4.md): **Funnel** sends
+  one `X-Forwarded-For` entry, the visitor's, replacing any the visitor sent, and passes a forged `CF-Connecting-IP`
+  through untouched; **Cloudflare** appends the visitor's address to a forged `X-Forwarded-For` (the rightmost equals
+  its `cf-connecting-ip`), refuses a request with a forged `CF-Connecting-IP` (403) and passes `True-Client-IP`, which
+  is ignored. A visitor on the receiver's own tailnet reaches it through Tailscale serve, not Funnel, and sends their
+  tailnet identity (`Tailscale-User-*`).
 - **Handshake limits (D91).** A key type 2 handshake for a **known** live session id counts only against that
   session's budget and a share of the global ceiling kept for known sessions, never against its sender's, so a flood
   from the same NAT or through Funnel cannot starve a resume. Key type 1 and unknown session ids count per sender and
@@ -379,40 +398,15 @@ code** with `scripts/harness/log-hub/protocol/gen-vectors.mjs` (D79); not regene
     a spent token (4403), an expired one, an unknown one (4401); `DATA` before `FILE`, a second `FILE` for one id,
     `offset` not equal to `next`; a closed `FILE` shorter than `held`; an `ACK` that falls; a fresh consent with a
     `B` token ending the old session; five connections that never finish the handshake, from one sender and from
-    several; a 4429 storm and a stranger's flood during a resume, neither of which may end the session; an idle dead
-    link found by `PING`; a state file whose rename is refused.
+    several; a 4429 storm and a stranger's flood during a resume, neither of which may end the session; an idle and a
+    busy dead link found by `PING`; a black-holed first address beside a second one (the rehearsal's check (h)); a
+    state file whose rename is refused.
 
 ## 11. Where it came from
 
-**From Fable's specification:** the header on the wire as the prologue, the key labels, the handshake steps, the
-message set (`FILE` and `HAVE` per file), 32 KiB data, the window and `ACK` rules, the flows, the close codes, the
-vector list, and the fixes to D69 (two-step commit, saved state, take-over after `HELLO`, the life of `S`, no
-rotation, giving up after ten minutes of rejections).
-
-**From Gemini's specification:** no `permessage-deflate`; the size caps on JSON bodies; `HELLO` and `WELCOME` as each
-side's first message; rekeying at 2^31 rather than close to 2^32; the vectors for file names, large offsets, flipped
-bits and non-empty handshake payloads; four implementations passing one vector file. Not taken: the kind packed into
-the first character's bits and 16 canonical bytes (D72 chose a kind letter and ASCII); a prologue that is not sent
-(the receiver could not tell a resume from a consent); the raw secret as the key; `consent_id` with a grace window
-(the two-step commit covers that case); Damm's check in place of Luhn's.
-
-**Added in the merge by Claude:** `CONFIRM` after a resume handshake too; one pending session per token; `FILE`,
-`DATA` and `EVENT` only once committed; strict JSON; the tab's own liveness rule; the numbers; who may send which
-`BYE`; the state on disk.
-
-**Changed by the last check (2026-12-13, D81).** Both reviewers walked the two-step commit and found no stranded end
-and no wrongly accepted key once these were in:
-
-- from both: `CONFIRM` only as the second sealed message; a pending session's expiry, and its connection closed when
-  replaced; dead tokens tried so that 4403 can be sent; the liveness rule on `ACK` progress (the first wording made a
-  slow uplink reconnect forever); `BYE expired`; `expires_in` may be `null` for kind `A`; the idle rule not ending a
-  live session; the `format` and `health` lists closed now; a limit on connections that have not finished the
-  handshake; the order of `FILE`, `HAVE` and `DATA` on a connection;
-- from Fable: `run` in `WELCOME` and `ACK`s remembered per run; the fallback to the token when a pending `S` is
-  rejected; `name` limited in bytes; any X25519 error as a failed handshake, and the top-bit vector; durable counts in
-  an append-only log; an alert at every commit; the `0`/`Z` and kind `D` rows;
-- from Gemini: durations instead of wall-clock times; strict header checks; exact message lengths and the `window`
-  bounds; the write order on disk.
+**Before 2026-12-18:** what came from Fable's and Gemini's specifications, what Claude added in the merge and
+what the last check of 2026-12-13 changed (D81): [protocol-changes.md](protocol-changes.md), moved there to keep this
+file under 40 kB.
 
 **Changed after the night of 2026-12-18 (D87, D89, D91, D93).** O11 was answered with WebSocket only (D87, from the
 two reviews [review-o11-opus.md](review-o11-opus.md) and [review-o11-gemini.md](review-o11-gemini.md)), so the
@@ -421,27 +415,37 @@ both ends then carried a checked feed over both bindings, through receiver crash
 ([notes-N3a.md](notes-N3a.md), [notes-N3b.md](notes-N3b.md), the review [review-N3a-gemini.md](review-N3a-gemini.md));
 the reach kit's guards were rebuilt ([notes-N1.md](notes-N1.md)); CSP's `wss:` was measured against `https:`
 ([notes-P5.md](notes-P5.md)) and the state file's rename and fsync on Windows with Defender
-([notes-P6.md](notes-P6.md)). Each correction they found is a row of [protocol-changes.md](protocol-changes.md). None of them changes §2–§4 or the bytes of
-an existing message.
+([notes-P6.md](notes-P6.md)). Two public runs over Tailscale Funnel and the named Cloudflare route
+([notes-N3c.md](notes-N3c.md), [notes-N4.md](notes-N4.md)) then set the reconnect and route rules of §7, the busy
+`PING` of §6 and the routes' headers in §8. Each correction is a row of [protocol-changes.md](protocol-changes.md).
+None changes the handshake's steps or the bytes of an existing message.
 
 ### Open at the freeze
 
-1. **A second receiver address** in the consent dialog (P4, D90): decided after the rehearsal shows whether the two
-   routes' outages overlap. §7's switch rule is written for it.
+1. **A second receiver address** in the consent dialog (P4, D90): the owner's decision. So far the routes' outages
+   have not overlapped (notes-D60.md: Funnel down 10 h 40 min while Cloudflare recovered in seconds; the night of
+   2026-12-18: the named route down 00:21–06:10 while Funnel worked), and with both up the rehearsal's tabs moved off
+   a switched-off Funnel onto the named route in about 20 s, losing nothing (notes-N4.md). §7's switch rule is written
+   for it and tested (the rehearsal's check (h) and public run 2); the lab run adds days of both routes.
 2. **The idle rule's 30 s and 15 s** and the `ACK` stall's 30 s: kept until the lab run shows the network's own
-   pauses (P6 found no disk reason to change them). `PING` is not built in the rehearsal.
+   pauses (P6 found no disk reason to change them). The busy-silence rule's 5 s and 10 s are settled by notes-N4.md (a
+   silent path found in 14.2–14.7 s on the public routes and in check (h)).
 3. **A loop guard** (review-o11-opus.md §2.6: the same protocol error at the same id and offset three times in a row
    stops the link and alerts home): not decided; without it a receiver bug loops with back-off for days.
 4. **Dead tokens tried only while the handshake rate is low** (review-o11-opus.md §2.6; each try costs about 2 ms in
    pure Python): not decided.
-5. **Whether Tailscale Funnel sends `X-Forwarded-For`** (notes-N1.md): **answered by notes-N3c.md**: one entry, the
-   visitor's address, replacing any the visitor sent; a forged `CF-Connecting-IP` passes through (ignored, §8). Its
-   two proposals for §7's switch rule (black-holed opens; a dead second address) wait for the lab run.
+5. **Closed:** the routes' address headers (Funnel's `X-Forwarded-For`, notes-N1.md's question; Cloudflare's), as
+   measured in notes-N3c.md and notes-N4.md and written into §8.
 6. **The `/reach` page of A.5** is notes-P5.md's recommendation, not yet the owner's decision.
 7. **The receivers' own handshake budgets** per session, per sender and global (§8): the rehearsal's numbers are a
    stand-in's.
-8. **Whether `PING`/`PONG`, the log as the point of commit and the tab's open limits enter the rehearsal** before the
-   lab run, so that the freeze rests on tested rules.
+8. **Whether the log as the point of commit (with token changes) and the tab's open limits closing with 4000 (not
+   4408) enter the rehearsal** before the lab run, so that the freeze rests on tested rules. `PING`/`PONG`, the busy
+   rule and §7's route rules are in since N4.
+9. **N4's proposals, not built:** a 6 s back-off step instead of 8 s (POST over Funnel needs 3–5 s to its first `ACK`;
+   two POST resumes took 10.2 and 10.5 s); a switch at once after a `PING` or stall close (a switched-off Funnel:
+   about 14.5 s instead of about 20 s); the short open limit as 4 s then 8 s if the lab sees more opens time out just
+   after a path returns (one WebSocket resume took 25.0 s that way).
 
 ### Changes of 2026-12-18
 

@@ -38,7 +38,9 @@ simpler WebSocket over both routes for 76 hours ([notes-D60.md](notes-D60.md)).
 
 The receiver sends a WebSocket protocol Ping every 20 s and closes with 1001 a connection that has sent nothing (no
 message and no Pong) for 75 s. The browser answers Pings without the page, so these Pings tell the receiver nothing
-about the tab's worker; the core's `PING`/`PONG` and `ACK`-stall rule (§6 "Liveness") are what the tab uses. The
+about the tab's worker; the core's `PING`/`PONG` (idle and busy) and `ACK`-stall rule (§6 "Liveness") are what the
+tab uses. A browser cannot see whether its socket's bytes arrive: over a black-holed path `send` keeps buffering, so
+the busy `PING` goes out regardless of `bufferedAmount`. The
 reach test saw 9 to 12 lost sockets per tab a day, each replaced within seconds (notes-D60.md); a lost open socket is
 the normal path and never a reason to change binding.
 
@@ -57,8 +59,10 @@ Measured in Edge, Chrome and Firefox on `http:` and `https:` pages and their `bl
 
 ## A.5 Failed opens, and a network that refuses WebSockets (D87)
 
-A second receiver address (core §7) is tried after **3 failed opens in a row**; Windows refuses a connect to a closed
-local port only after about 2 s, so that took 8–11 s in the rehearsal.
+A second receiver address (core §7) is tried after **3 failed opens in a row**, after 20 s of them, or at once after
+an open that hit the tab's open limit. Windows refuses a connect to a closed local port only after about 2 s, so
+three took 8–11 s in the rehearsal. A switched-off Funnel answers nothing: an open hangs until the limit (15 s, or 4 s
+on an address that just failed), which is why a hung open switches at once (notes-N3c.md, notes-N4.md).
 
 The hub does not switch binding in version 1. When three opens within 60 s never reach the receiver (no `101`, or
 the socket lost with 1006 before message 2; a close with a receiver's code, such as 4401, 4403, 4426, 4429 or 1013,
@@ -80,3 +84,10 @@ kills with the next step within 10 s each; 4 cut connections resumed about 2 s a
 in three fragments, half a frame and a cut, a text message, a 70,000-byte message, a Ping before message 1) closed
 as above; in headless Edge and Firefox, from a page and from a `blob:` worker, made-to-`ACK` about 7 ms (Firefox) and
 50–65 ms (Edge), the receiver killed and restarted with resume within 2.0 s.
+
+Over the public routes, headless Edge on the owner's PC, 92 kB/s a tab ([notes-N3c.md](notes-N3c.md),
+[notes-N4.md](notes-N4.md)): 65 minutes over Funnel with 358.8 MB a tab and catch-up at 11–21× the feed rate; with
+N4's rules, resume after a receiver kill or stop within 0.3–7.9 s of the path's return (one 25.0 s, three opens timing
+out at 4 s just after it), a switched-off Funnel found by the busy `PING` in about 15 s and, with both routes up, the
+tab carried on over the named route from about 20 s after the switch-off. Cloudflare and Funnel both hand the
+receiver HTTP/1.1 upgrades.

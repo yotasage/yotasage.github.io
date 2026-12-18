@@ -252,13 +252,13 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   the old address; `npm run standalone`: the pruned files). Heavy files still shipped by the main site: BL507.
 - Log hub (`/log-hub/main`, planned; no site code yet): [docs/log-hub/plan.md](docs/log-hub/plan.md) (decisions D1–D86;
   D87–D91 in `decisions-2.md`: O11 answered 2026-12-18, WebSocket only with POST reserved; steps 0–6), `protocol.md`
-  (the link protocol, version 1, with `protocol-ws.md` and `protocol-post.md`, checked in four review rounds by two other LLMs; frozen only after the reach kit's
-  security fixes, a busy-feed rehearsal and fault tests at home, D89), `reviews.md`, `engine-steps.md` (moving the serial monitor's logging
+  (the link protocol, version 1, with `protocol-ws.md` and `protocol-post.md`, checked in four review rounds by two other LLMs; frozen only after the link
+  rehearsal's lab run and the owner's fault tests at home, D89; the night of 2026-12-18 did the rest, `night-2026-12-18.md`), `reviews.md`, `engine-steps.md` (moving the serial monitor's logging
   engine into `lib/logging/`, L0–L10), `research-*.md`; the rules for any connection beyond the site in
   [docs/connections/policy.md](docs/connections/policy.md). Branch `log-hub` in the worktree `E:\repos\yotasage-log-hub`:
   the step-1 measurements M1–M21 (owner's go 2026-12-13; scripts in `scripts/harness/log-hub/measure/`, each leaving
   `docs/log-hub/notes-M<n>.md`), one agent at a time. Kits in `scripts/harness/log-hub/`: `reach/` (the test the owner
-  runs from a lab PC, `GUIDE.md`), `protocol/`, `csp/`. Playwright keeps a page "visible": anything about hidden tabs is
+  runs from a lab PC, `GUIDE.md`), `rehearsal/` (the link rehearsal; `GUIDE.md` for its lab run), `protocol/`, `csp/`. Playwright keeps a page "visible": anything about hidden tabs is
   measured in a plain browser window over raw CDP, and Edge is started with `--disable-sync --disable-features=msImplicitSignin`
   (a new Edge profile otherwise signs in to the owner's Microsoft account and syncs; docs/agent-workflow.md, BL506). The Python playground runs on its own origin since 2026-12-14, as the Log hub needs before it
   ships (D52, D82: a subdomain of the owner's `yotasage.com`, repository `yotasage/python-playground`); this site stays
