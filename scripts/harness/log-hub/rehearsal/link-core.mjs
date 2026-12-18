@@ -287,6 +287,8 @@ export function createLink(o) {
   const stats = { connects: 0, welcomes: 0, drops: [], resumes: [], catchups: [], lost: 0, replaced: 0, ackedViaHave: 0, resent: 0, ackIntervals: [], latencies: [], rejections: 0, falling: 0, acks: 0, rekeys: 0 };
   let finished = null;
   const finishedP = new Promise((r) => (finished = r));
+  // EVENT health notes (protocol.md §5) waiting for an open connection: the browser feed sends its records this way.
+  const notes = [];
 
   const totalAvail = () => L.files.reduce((s, f) => s + (f.closedSize ?? f.src.available()), 0);
   const totalAcked = () => L.files.reduce((s, f) => s + f.acked, 0);
@@ -645,8 +647,19 @@ export function createLink(o) {
       sendJson(c, T.BYE, { reason: 'rekey' });
       return closeAfter(c, () => {});
     }
+    while (notes.length) sendJson(c, T.EVENT, notes.shift());
     if (L.status === 'draining') drainStep(c);
     pump();
+  }
+
+  // Queues an EVENT health (source at most 64 bytes, state ok | silent | gap | ended); sent at the next tick on an
+  // open connection, before a drain's EVENT closed. At most 64 wait; the oldest goes first.
+  function health(source, state = 'ok') {
+    let src = String(source);
+    while (te.encode(src).length > 64) src = src.slice(0, -1);
+    if (!['ok', 'silent', 'gap', 'ended'].includes(state)) throw new Error('health state');
+    if (notes.length >= 64) notes.shift();
+    notes.push({ type: 'health', source: src, state });
   }
 
   function drainStep(c) {
@@ -705,5 +718,5 @@ export function createLink(o) {
     };
   }
 
-  return { tick, stop, report, done: finishedP, state: L, stats, end };
+  return { tick, stop, report, health, done: finishedP, state: L, stats, end };
 }

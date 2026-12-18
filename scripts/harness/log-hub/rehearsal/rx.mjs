@@ -96,7 +96,7 @@ function say(obj, text) {
 }
 
 // ---------------------------------------------------------------- counts
-const C = { rxBytes: 0, verified: 0, corrupt: 0, unverified: 0, dupOffered: 0, gapOffered: 0, acks: 0, fsyncs: 0, fsyncMsMax: 0, cacheHits: 0, hsOk: 0, refused: {}, closes: {}, segDeleted: 0, trimmed: 0, events: {}, renameRetries: 0, renameFailed: 0 };
+const C = { preflights: 0, pageGets: 0, rxBytes: 0, verified: 0, corrupt: 0, unverified: 0, dupOffered: 0, gapOffered: 0, acks: 0, fsyncs: 0, fsyncMsMax: 0, cacheHits: 0, hsOk: 0, refused: {}, closes: {}, segDeleted: 0, trimmed: 0, events: {}, renameRetries: 0, renameFailed: 0 };
 const crashCounts = {};
 function crash(point) {
   if (!CRASH || CRASH.point !== point) return;
@@ -496,6 +496,57 @@ function stranger(req, sender, ev, extra = {}) {
 }
 
 const post = makePost({ allow, makeRoom, newConn, closeConn, handleUnit, counts: C, holdMs: HOLD_MS });
+
+// The browser feed (step N3b): the page and its modules, public and read once at start. No token is ever part of
+// them; the page takes it from its form or its fragment. /feed's CSP names the receiver addresses of its query (to,
+// to2) exactly, as the hub's consent meta will (notes-P5.md).
+const STATIC = new Map(
+  [
+    ['/feed', 'feed.html', 'text/html; charset=utf-8'],
+    ['/feed.js', 'feed.js', 'text/javascript; charset=utf-8'],
+    ['/feed-run.mjs', 'feed-run.mjs', 'text/javascript; charset=utf-8'],
+    ['/feed-worker.mjs', 'feed-worker.mjs', 'text/javascript; charset=utf-8'],
+    ['/feed-gen.mjs', 'feed-gen.mjs', 'text/javascript; charset=utf-8'],
+    ['/link-core.mjs', 'link-core.mjs', 'text/javascript; charset=utf-8'],
+    ['/noise-wc.mjs', 'noise-wc.mjs', 'text/javascript; charset=utf-8'],
+  ].map(([route, file, type]) => [route, { body: fs.readFileSync(path.join(HERE, file)), type }]),
+);
+function connectSources(query) {
+  const out = [];
+  for (const key of ['to', 'to2']) {
+    const v = query.get(key);
+    if (!v || v.length > 200) continue;
+    try {
+      const u = new URL(/^[a-z]+:\/\//i.test(v) ? v : 'http://' + v);
+      if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(u.host) || !['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol)) continue;
+      const tls = u.protocol === 'https:' || u.protocol === 'wss:';
+      out.push(`${tls ? 'wss' : 'ws'}://${u.host}`, `${tls ? 'https' : 'http'}://${u.host}`);
+    } catch { /* not an address: left out */ }
+  }
+  return out;
+}
+function serveStatic(req, res, url, sender) {
+  const f = STATIC.get(url);
+  if (!allow(sender, 'page', 50)) return void res.writeHead(429).end();
+  C.pageGets++;
+  const head = { 'content-type': f.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
+  if (url === '/feed') {
+    const q = new URL(String(req.url), 'http://x').searchParams;
+    head['content-security-policy'] = [
+      "default-src 'none'",
+      "script-src 'self' blob:",
+      "worker-src 'self' blob:",
+      `connect-src 'self' ${connectSources(q).join(' ')}`.trim(),
+      "style-src 'unsafe-inline'",
+      'img-src data:',
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'none'",
+    ].join('; ');
+    head['cross-origin-opener-policy'] = 'same-origin';
+  }
+  res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : f.body);
+}
 const server = http.createServer({ headersTimeout: 10000, requestTimeout: 35000, keepAliveTimeout: 75000 }, (req, res) => {
   const sender = senderOf(req);
   const bad = guard(req, res);
@@ -506,7 +557,9 @@ const server = http.createServer({ headersTimeout: 10000, requestTimeout: 35000,
   }
   const url = String(req.url).split('?')[0];
   if (req.method === 'GET' && url === '/ping') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+  if ((req.method === 'GET' || req.method === 'HEAD') && STATIC.has(url)) return serveStatic(req, res, url, sender);
   if (req.method === 'OPTIONS') {
+    C.preflights++;
     stranger(req, sender, 'preflight', { asked: String(req.headers['access-control-request-headers'] || '').slice(0, 80) });
     res.writeHead(204, { 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Max-Age': '600' }).end();
     return;

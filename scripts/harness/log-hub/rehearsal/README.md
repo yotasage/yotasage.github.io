@@ -1,9 +1,10 @@
 # Link rehearsal (Log hub, P1; step N3a)
 
 The link protocol's real data path ([docs/log-hub/protocol.md](../../../../docs/log-hub/protocol.md), version 1)
-carrying a busy synthetic feed whose every byte the receiver checks. Proposal P1 of
+carrying a busy synthetic feed whose every byte the receiver checks, from Node (`tx.mjs`) or from a browser tab
+(`feed.html`, step N3b). Proposal P1 of
 [review-o11-opus.md](../../../../docs/log-hub/review-o11-opus.md) §3.2, decisions D87, D89, D91–D93. Node built-ins
-only; listens on `127.0.0.1` only. Results of the step: [notes-N3a.md](../../../../docs/log-hub/notes-N3a.md).
+only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-hub/notes-N3a.md) (Node side), [notes-N3b.md](../../../../docs/log-hub/notes-N3b.md) (browser feed).
 
 ## Files
 
@@ -18,6 +19,11 @@ only; listens on `127.0.0.1` only. Results of the step: [notes-N3a.md](../../../
 | `feed-gen.mjs` | The feed: 128-byte lines `offset,seq,text`, any range regenerated from (seed, offset); the schedule (rate, bursts); the file name that carries the seed (`feed-<8 hex>`). Plain ES module. |
 | `tx.mjs` | The sender in Node: `link-core.mjs` fed by `feed-gen.mjs`; `startSender()` for `test.mjs`. |
 | `test.mjs` | The local checks (0), (a)–(f) below. |
+| `rx-child.mjs` | `rx.mjs` as a child process for the checks (its JSON lines, summary, kill, restart) and `verifyDisk`, which reads a file's segments back against the feed. |
+| `feed.html`, `feed.js` | The browser feed's page, served by `rx.mjs` at `/feed` (below). |
+| `feed-run.mjs` | The browser's link driver: `link-core.mjs` with the feed and a results file, `to`/`to2`, the records a period. Runs on the page (context=page) or in the worker (context=worker). |
+| `feed-worker.mjs` | The worker, started from a `blob:` URL: the feed's generator (context=page) or the whole link (context=worker). |
+| `ui.mjs` | The browser feed's headless check in Edge and Firefox (below). |
 
 Git-ignored (`.gitignore`): `results/` (summaries, strangers' logs, test runs), `data/` (the receiver's files),
 `secrets/` and any `token.txt` / `*.token`.
@@ -89,6 +95,61 @@ handshakes) go to the capped strangers' log with addresses cut to /24 or /48.
 - The body has a `Content-Length` (an integer, 20 bytes to 1 MiB) or is chunked (capped as it is read): a proxy may
   turn HTTP/2 into chunked HTTP/1.1.
 - Rate and caps as above: the channel's first request counts as a new connection, later ones per sender.
+
+## The browser feed (`/feed`, step N3b)
+
+`rx.mjs` serves `/feed` and its modules (`/feed.js`, `/feed-run.mjs`, `/feed-worker.mjs`, `/link-core.mjs`,
+`/noise-wc.mjs`, `/feed-gen.mjs`): public, no token in any of them, `no-store`, 50 GETs a second per sender. `/feed` has
+its own CSP: `script-src 'self' blob:`, `worker-src 'self' blob:`, `connect-src 'self'` plus exactly the addresses of
+its query's `to` and `to2` (`ws://host:port http://host:port`, or `wss`/`https`), as the hub's consent meta will
+(notes-P5.md). An `OPTIONS` request (a preflight) is counted in `counts.preflights` of the summary.
+
+Open `http://127.0.0.1:<port>/feed`, type the token from rx's token file, pick the options and press Start. Options
+(the form, or the query to fill it in):
+
+| Option | | |
+| --- | --- | --- |
+| `binding` | `ws` \| `post` | WebSocket or the POST binding. |
+| `context` | `worker` \| `page` | D33's B: the link in a `blob:` module worker, the page does nothing while hidden (status only while visible); or D33's A: the link on the page, fed and clocked by the generator worker's messages every 100 ms (a worker timer is not throttled in a hidden tab), lines kept from the lowest unacknowledged byte up (64 MiB at most; older ranges regenerated). |
+| `rate` | bytes/s, default 92000 | |
+| `to` | address, default the page's own | `host:port`, or with a scheme (`https://`, `wss://`); the scheme follows the page's when left out. |
+| `to2` | address | P4: after `fails` failed opens in a row (closed before `WELCOME`) the tab switches to the other address, and back. |
+| `fails` | default 3 | |
+| `run` | seconds, 0 = until stopped | Then it stops and drains: everything acknowledged, `EVENT closed`, `BYE stop`. |
+| `test=1` | | A record a minute instead of an hour. |
+| `auto=1` | | Starts at once when the token came in the fragment. |
+
+The token: typed (a password field, cleared at Start), or `#token=` in the fragment for headless runs (the page reads it
+and removes it from the address and history at once). `?token=` is refused. It is handed to the worker by
+`postMessage`, never logged, and link-core wipes it once `COMMITTED` arrives. The page holds a Web Lock
+(`rehearsal-feed-<tab>`) for the whole run.
+
+Records, one a period (and a final one at the stop): bytes durable and their increase, made, backlog, bytes the tab
+learnt were lost, drops with their close codes and reasons, resume times (drop to the first `ACK` after reopening),
+bytes sent twice and per drop, `ACK` interval and made-to-`ACK` latency p50/p99/max, catch-up rates, route, switches,
+hidden time. Each is appended to a second file on the same link (`results-<binding>-<context>-<tab>.jsonl`, not a feed,
+so the receiver counts its bytes as unverifiable) and sent as an `EVENT health` (`source`: a 64-byte summary; `state`
+`ok`, `gap` when the period had drops, `ended` for the last). The lost, duplicated and corrupt counts are the
+receiver's (`rx.mjs`'s minute lines and summary). `window.feedState` holds the state for `ui.mjs`; Save results
+downloads it.
+
+## ui.mjs
+
+`node ui.mjs [--quick] [--only edge,firefox]`: about 6.5 minutes (about 2.5 with `--quick`). One `rx.mjs` per run on
+`127.0.0.1` (Edge 47831–47836, Firefox 47840–47845, nothing on 47838 and 47847; debugging sockets 47850 and 47851), headless Edge
+(`--disable-sync --disable-features=msImplicitSignin`) and Firefox (when at its usual path) with throwaway profiles
+in the system temp folder, removed afterwards, driven with `../measure/m1/browsers.mjs` (CDP, WebDriver BiDi; Node
+built-ins). Per browser, all runs at once, 180 s at 92 kB/s (45 s with `--quick`):
+
+- `ws/page` and `post/worker` from `127.0.0.1` to the page's own address; `ws/worker` and `post/page` loaded from
+  `localhost` and sending to `127.0.0.1` (cross-origin; no preflight may reach rx), each with the receiver killed and
+  restarted once (resume within 10 s);
+- `to2 ws/worker` (`fails=3`) and `to2 post/page` (`fails=1`), 60 s: `to` is a dead port, the tab must switch to `to2`.
+
+Each must end `stopped` with 0 lost, duplicated and corrupt bytes (the receiver's files read back against the feed),
+at least 98 % of the scheduled bytes, every record in the results file at home with the final one last, an
+`EVENT health` per record, `EVENT closed` for both files, the session gone, the Web Lock granted. Prints a table;
+`results/ui-<time>.json`.
 
 ## test.mjs
 
