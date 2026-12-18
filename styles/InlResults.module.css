@@ -149,13 +149,65 @@
   font: inherit;
 }
 
+/* K8 (BL417): the note is a button (ChartStrip.tsx ChartNote): its "i" and its text cut with an ellipsis; a press opens
+   the whole text in a popover under it. */
 .chartNote {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   flex: 1 1 0;
+  min-width: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
   color: var(--pl-ink-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chartNote:hover {
+  color: var(--pl-ink);
+}
+
+.chartNote:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.chartNoteIcon {
+  flex: 0 0 auto;
+}
+
+.chartNoteText {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.chartNotePop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 16px));
+  padding: var(--pl-space-2) var(--pl-space-3);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  white-space: normal;
+  box-shadow: var(--pl-shadow-hud);
+}
+
+/* The strip's `> *` rules would show it while closed. */
+.chartNotePop:not(:popover-open) {
+  display: none;
 }
 
 .chartBar > .chartField {
@@ -270,7 +322,7 @@
 }
 
 /* W1 (D57): on a phone the strip is one line that scrolls sideways (the tabs, More ▾ and Show ▾); the view tools are
-   the toolbar's second line, and the note is hidden here, kept as the strip's accessible description. */
+   the toolbar's second line. */
 @media (max-width: 767.98px) {
   .chartBar {
     flex-wrap: nowrap;
@@ -285,8 +337,18 @@
     overflow: visible;
   }
 
+  /* K8 (BL417): on a phone the note is its "i" at the strip's end; the text stays for screen readers. */
   .chartNote {
-    display: none;
+    flex: 0 0 auto;
+    padding: 0 4px;
+  }
+
+  .chartNoteText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
   }
 }
 

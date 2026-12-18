@@ -9,11 +9,11 @@
  * the plain drag the range's, also on the axes); every choice is an undoable edit of the
  * selection settings, which rerun the pipeline from the selection stage.
  * V1a (D29): the stage's Sweep tab at the stage's full size; while zoomed, a 28 px minimap under the canvas draws the
- * whole-span envelope with the view's window, and a drag on it pans. While the tab is hidden the export figure is kept
+ * whole-span envelope with the view's window, and a drag on it pans (K8, BL416: a slider; ←/→, Home and End pan). While the tab is hidden the export figure is kept
  * at the print size, so the Export menu always offers it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { laneAt, overviewChart, overviewLayout, timeOfX, type LaneInput, type OverviewLayout } from '../../lib/inl/chart/overview';
@@ -67,6 +67,10 @@ const FRAME_LOG = 600;
 /** V1a (D29): the minimap's height and the view's share of the span below which it shows. */
 const MINI_H = 28;
 const MINI_ZOOMED = 0.98;
+
+/** K8: where the view's middle is in the span, 0–100 (the minimap slider's value). */
+const miniNow = (v: [number, number] | null, span: [number, number] | null): number =>
+  v && span && span[1] > span[0] ? Math.round(Math.max(0, Math.min(100, (100 * ((v[0] + v[1]) / 2 - span[0])) / (span[1] - span[0])))) : 50;
 
 /** V1a: the minimap: each lane's whole-span envelope in its own strip, and the view's window over the plot's width. */
 function drawMinimap(canvas: HTMLCanvasElement, L: OverviewLayout, span: [number, number], view: [number, number], lanes: readonly { lane: OverviewLane | undefined; colour: string }[], ink: { accent: string; line: string }) {
@@ -268,6 +272,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const cs = getComputedStyle(wrapRef.current);
         miniInk.current = { accent: cs.getPropertyValue('--pl-accent').trim() || '#0072B2', line: cs.getPropertyValue('--pl-line').trim() || '#888' };
       }
+      mini.setAttribute('aria-valuenow', String(miniNow(v, span0)));
       drawMinimap(mini, L, span0, v, live.current.metas.map((m) => ({ lane: held.current.full.get(m.id), colour: m.colour })), miniInk.current);
     }
     const frames = (window.__inlFrames ??= []);
@@ -615,6 +620,22 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const half = (v[1] - v[0]) / 2;
     setView([c - half, c + half], { tag: 'ov-minimap', at: e.timeStamp });
   };
+  // K8 (BL416): ←/→ on the focused minimap move the view a tenth of its width (Shift: a whole width), Home and End to
+  // the span's ends; the view keeps its width and stays inside the span.
+  const miniKey = (e: ReactKeyboardEvent<HTMLCanvasElement>) => {
+    const v = viewRef.current;
+    const span = held.current.span;
+    if (!v || !span || e.ctrlKey || e.metaKey || e.altKey) return;
+    const w = v[1] - v[0];
+    let a: number;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') a = v[0] + (e.key === 'ArrowRight' ? 1 : -1) * w * (e.shiftKey ? 1 : 0.1);
+    else if (e.key === 'Home') a = span[0];
+    else if (e.key === 'End') a = span[1] - w;
+    else return;
+    e.preventDefault();
+    a = Math.max(span[0], Math.min(span[1] - w, a));
+    setView([a, a + w], { tag: 'ov-minimap', at: e.timeStamp });
+  };
 
 
   return (
@@ -667,9 +688,16 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
           ref={miniRef}
           className={s.minimap}
           data-testid="inl-ov-minimap"
-          role="img"
+          role="slider"
+          tabIndex={0}
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={miniNow(viewRef.current, held.current.span)}
+          aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Home End"
           aria-label={t('inl.ov.minimap')}
           title={t('inl.ov.minimap')}
+          onKeyDown={miniKey}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);

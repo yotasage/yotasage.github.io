@@ -35,12 +35,11 @@ import { DOCK_TABS, type DockTab } from './dockTabs';
 import { INSPECTOR, InspectorPart } from './inspectorPart';
 import { LOOK } from './lookPart';
 import InlTitleBar from './InlTitleBar';
-import InlWait from './InlWait';
 import { SessionBits, SessionItems } from './FileSession';
 import type KeyMapComponent from './KeyMap';
 import FigureButton from './FigureButton';
 import { part, PartLoading, prefetchParts, usePart } from './lazyPart';
-import ViewTools, { ViewHint } from './ViewTools';
+import ViewTools from './ViewTools';
 import { SweepShow } from './ChartStrip';
 import { installViewKeys } from './plotViews';
 import { openTrace, setTraceOpener, syncLooks, type LookCommit } from './plotLooks';
@@ -50,7 +49,6 @@ import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotNote, type PlotWord
 import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import LeftPanel, { useLeftTab } from './LeftPanel';
-import { RemoveNote } from './LogRemove';
 import Overview, { SWEEP_KEY } from './Overview';
 import ResultCharts from './ResultCharts';
 import SourceSwitch from './SourceSwitch';
@@ -67,13 +65,12 @@ import StartArea from './StartArea';
 import RecentLogs from './RecentLogs';
 import { useInlMemory } from './useInlMemory';
 import { pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
-import { aheadWords } from './ClockChip';
 import { RIGHT_TABS, useInlLayout, type InlPane, type RightTab } from './useInlLayout';
 import { SheetHead, Splitter } from './ShellParts';
 import { useInlSession, type InlSession, type OpenedListener } from './useInlSession';
 import { laneMetas } from './overviewLanes';
 import { inlWarnings, type InlPick, type InlWarning, type OverviewFocus } from './warnings';
-import ts from '../../styles/InlTables.module.css';
+import StatusLine, { StatusNote } from './StatusLine';
 import rs from '../../styles/InlResults.module.css';
 import ps from '../../styles/InlPanels.module.css';
 
@@ -113,23 +110,6 @@ function sessionName(x: InlSession): string | null {
   const sp = x.candidate ? null : shownPair(x);
   if (sp) return `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`;
   return logs.map((l) => logName(x.edit, l)).join(', ');
-}
-
-function chips(x: InlSession, t: ReturnType<typeof useI18n>['t']): string[] {
-  const out: string[] = [];
-  const r = x.result;
-  if (!r) return out;
-  const levels = r.logs[0]?.levels.value?.levels.length;
-  if (levels) out.push(t('inl.chip.levels', { n: levels }));
-  const sp = shownPair(x);
-  if (sp) {
-    const pr = sp.pa.pair.value!;
-    out.push(aheadWords(t, logName(x.edit, sp.p), logName(x.edit, sp.n), -pr.clock.offsetMs));
-    if (!x.candidate) out.push(t('inl.chip.pair', { p: logName(x.edit, sp.p), n: logName(x.edit, sp.n) }));
-  }
-  const line = r.logs[0]?.linearity.value?.linearity.table.chosen?.kind;
-  if (line) out.push(t(`inl.line.${line}`));
-  return out;
 }
 
 export default function InlTool({ references }: { references: BibEntry[] }) {
@@ -183,8 +163,6 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     return () => setTraceOpener(null);
   }, []);
   const [noteOpen, setNoteOpen] = useState(true);
-  // L8b: the note is two lines at most; what works in detail opens on demand.
-  const [noteMore, setNoteMore] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
@@ -334,7 +312,6 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     </div>
   );
   const head = (pane: InlPane, tabs?: ReactNode) => (phone ? <SheetHead title={paneTitle[pane]} tabs={pane === 'right' ? rightTabs : tabs} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
-  const statusChips = chips(x, t);
   const warns = inlWarnings(x, t);
   const metas = laneMetas(x);
   // L8a: the result sources (the pair's differential first, then each log), shared by the charts, tiles and Codes tab.
@@ -437,21 +414,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
       <InlTitleBar sessionName={sessionName(x)} ws={theory.ws} onWs={theory.select} />
       <KeyMapPart open={keysOpen} onClose={() => setKeysOpen(false)} />
       <div className={s.below}>
-        <div className={s.work} id="inl-ws-panel-analyser" role="tabpanel" aria-labelledby="inl-ws-tab-analyser" inert={theory.ws !== 'analyser'} data-off={theory.ws !== 'analyser' ? '' : undefined} data-testid="inl-analyser">
-          {noteOpen && !(fullscreen && !empty) && (
-            <div className={s.note} data-testid="inl-status-note" role="note" data-more={noteMore ? '' : undefined}>
-              <p>
-                <span className={s.noteText}>{t('inl.note.text')}</span>{' '}
-                <button type="button" className={s.noteMore} aria-expanded={noteMore} onClick={() => setNoteMore((v) => !v)} data-testid="inl-status-note-more">
-                  {t(noteMore ? 'inl.note.less' : 'inl.note.more')}
-                </button>
-                {noteMore && <span className={s.noteDetail} data-testid="inl-status-note-detail">{t('inl.note.detail')}</span>}
-              </p>
-              <button type="button" className={s.titleBtn} onClick={() => setNoteOpen(false)} aria-label={t('inl.note.close')} title={t('inl.note.close')}>
-                <IconX />
-              </button>
-            </div>
-          )}
+        {/* K8 (BL410): the page's main landmark holds the whole analyser (its tab panel, named by its tab, inside it), so
+            nothing of it is outside a landmark. */}
+        <main id="main-content" className={s.work} inert={theory.ws !== 'analyser'} data-off={theory.ws !== 'analyser' ? '' : undefined} data-testid="inl-analyser">
+        <div className={s.workPanel} id="inl-ws-panel-analyser" role="tabpanel" aria-labelledby="inl-ws-tab-analyser">
+          {/* K8 (BL410): the note and the toolbar rows in a landmark of their own. */}
+          <section className={s.top} aria-label={t('inl.shell.top')} data-testid="inl-top">
+          {noteOpen && !(fullscreen && !empty) && <StatusNote onClose={() => setNoteOpen(false)} />}
           {/* W1 (D57): the plotter's toolbar (PlotStageToolbar.tsx's wrap, bar, groups and end, PlotterToolbar.module.css):
               [◧] | File ▾ Export | View | Tools | Traces export | source ······ | Undo Redo ? headline [◨]. */}
           <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">
@@ -512,7 +481,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               </div>
             </div>
           )}
-          <main id="main-content" className={s.body}>
+          </section>
+          <div className={s.body}>
             <div className={s.mainRow}>
               <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
                 <LeftPanel tab={ltab} onTab={setLtab} phone={phone} onShow={() => !L.leftShown && L.toggle('left')} head={(tabs) => head('left', tabs)}>
@@ -603,6 +573,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                   timed={metas.find((m) => m.id === dockLog)?.timed ?? true}
                   pick={pick}
                   onPick={onPick}
+                  warns={warns}
+                  onWarn={go}
                   onShow={(log, fromMs, toMs) => {
                     setFocus({ log, fromMs, toMs, seq: ++seq.current });
                     showSweep(true);
@@ -615,40 +587,9 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                 />
               )}
             </div>
-          </main>
-          <div className={s.status} data-testid="inl-status-line" role="region" aria-label={t('inl.shell.status')}>
-            <InlWait />
-            <div className={s.chips} data-testid="inl-chips">
-              {statusChips.map((c) => (
-                <span key={c} className={c.length > 12 ? `${s.chip} ${s.chipLong}` : s.chip} title={c}>{c}</span>
-              ))}
-            </div>
-            {pick && (pick.code !== null || pick.run !== null) && (
-              <span className={ts.pick} data-testid="inl-pick" data-code={pick.code ?? ''}>
-                {pick.code !== null ? t('inl.pick.code', { c: pick.code }) : t('inl.pick.run', { n: (pick.run ?? 0) + 1 })}
-                <button type="button" onClick={() => setPick(null)} aria-label={t('inl.pick.clear')} title={t('inl.pick.clear')}>×</button>
-              </span>
-            )}
-            {warns.length > 0 && (
-              <div className={ts.warns} data-testid="inl-warnings" role="group" aria-label={t('inl.warn.title')}>
-                {warns.map((w) => (
-                  <button key={w.key} type="button" className={ts.warn} data-testid="inl-warn" data-kind={w.kind} title={t('inl.warn.go')} onClick={() => go(w)}>
-                    {w.text}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className={s.statusRight}>
-              <ViewHint className={s.statusItem} />
-              <RemoveNote x={x} />
-              {x.undoLabel && !phone && <span className={s.statusItem} data-testid="inl-undo-label">{t('inl.undo.undoWhat', { what: x.undoLabel })}</span>}
-              {!phone && (
-                <button type="button" className={s.statusBtn} aria-expanded={L.dockShown} onClick={() => L.toggle('dock')} data-testid="inl-toggle-dock">
-                  {t('inl.dock.title')}
-                </button>
-              )}
-            </div>
           </div>
+          <StatusLine x={x} metas={metas} warns={warns} onWarn={go} onAllWarns={() => openDock('notes')} onRange={() => showSweep(true)} pick={pick} onClearPick={() => setPick(null)}
+            phone={phone} dockShown={L.dockShown} onDock={() => L.toggle('dock')} />
           {phone && (
             <nav className={s.phoneNav} aria-label={t('inl.shell.panels')} data-testid="inl-phone-nav">
               <button type="button" className={s.navBtn} aria-expanded={L.sheet === 'left'} onClick={() => L.toggle('left')} data-testid="inl-sheet-left">
@@ -665,6 +606,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
             </nav>
           )}
         </div>
+        </main>
         <TheoryTab tab={theory} references={references} />
         <ExportTab tab={theory} hold={exportHold} x={x} sources={sources} adcAll={adcAll} shown={{ source: viewSource, sweep: sweepOn, adc: adcOn, pick: pick?.code ?? null }} references={references} />
       </div>

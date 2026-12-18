@@ -186,8 +186,38 @@ ul.edits {
   flex: 0 1 auto;
   gap: var(--pl-space-1);
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: hidden;
+}
+
+/* K8 (BL437): a warning that does not fit whole is hidden (StatusLine.tsx measures them) and counted on the "+ n" chip
+   after the box, which opens the dock's Notes tab with every warning. */
+.warns[hidden] {
+  display: none;
+}
+
+.warn[data-over] {
+  visibility: hidden;
+}
+
+.warnMore {
+  font-weight: 600;
+}
+
+/* K8 (BL261): the warnings in the dock's Notes tab, one button each, above the stages' notes. */
+ul.noteWarns {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pl-space-1);
+  margin: 0 0 var(--pl-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+ul.noteWarns .warn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
 }
 
 .warn {

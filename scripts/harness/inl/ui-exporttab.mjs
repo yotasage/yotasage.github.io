@@ -41,7 +41,7 @@ const tabState = () => {
     tabs: [...document.querySelectorAll('[data-testid=inl-ws-tabs] [role=tab]')].map((b) => `${b.dataset.testid}:${b.getAttribute('aria-selected')}`).join(),
     inert: !!an?.inert,
     hidden: an ? getComputedStyle(an).visibility === 'hidden' : false,
-    main: !!v?.querySelector('main[aria-labelledby=inl-export-title]'),
+    main: !!(v?.matches('main[aria-labelledby=inl-export-title]') || v?.querySelector('main[aria-labelledby=inl-export-title]')),
   };
 };
 

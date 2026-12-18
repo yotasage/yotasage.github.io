@@ -4,11 +4,15 @@
  * had); the wrapper `inl-chart-more-wrap` names them in `data-kinds` so the harness can tell what is offered without
  * opening it. **Show ▾** (`inl-chart-show`) holds the chart's check boxes (their own ids) in a small dialog; V6a: on
  * the Sweep tab it holds the band colours (`inl-ov-colour`, `SweepShow`), so the Sweep's own row keeps one line.
+ * K8 (BL417): `ChartNote`, the note in the strip's free width (an ellipsis), is a button that opens its whole text in a
+ * popover under it (the browser's popover: top layer, Escape and a press elsewhere close it), so a touch screen reads
+ * it too; on a phone the button is its "i" only.
  */
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem } from '../Plotter/ToolbarMenu';
 import { getBandColour, setBandColour, subscribeBandColour, type BandColour } from './overviewLanes';
+import { IconInfo } from './InlIcons';
 import rs from '../../styles/InlResults.module.css';
 
 export interface ExtraChart {
@@ -59,5 +63,37 @@ export function SweepShow() {
         </select>
       </label>
     </ShowMenu>
+  );
+}
+
+/** K8 (BL417): the strip's note; its text (`id`, the strip's description) cut with an ellipsis, the whole in a popover. */
+export function ChartNote({ id, testId, text }: { id: string; testId: string; text: string }) {
+  const pop = useRef<HTMLDivElement>(null);
+  // Shown here rather than by the button's own popover action, so it is placed and kept on screen before it paints.
+  const toggle = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    const el = pop.current;
+    if (!el) return;
+    if (el.matches(':popover-open')) {
+      el.hidePopover();
+      return;
+    }
+    const r = e.currentTarget.getBoundingClientRect();
+    el.style.top = `${Math.round(r.bottom + 4)}px`;
+    el.style.left = `${Math.round(Math.max(8, r.left))}px`;
+    el.showPopover();
+    const w = el.getBoundingClientRect().width;
+    if (r.left + w > innerWidth - 8) el.style.left = `${Math.round(Math.max(8, innerWidth - 8 - w))}px`;
+  };
+  return (
+    <>
+      <button type="button" className={rs.chartNote} popoverTarget={`${id}-full`} onClick={toggle} title={text} data-testid={testId}>
+        <IconInfo className={rs.chartNoteIcon} size={14} />
+        <span id={id} className={rs.chartNoteText} title={text}>{text}</span>
+      </button>
+      <div ref={pop} id={`${id}-full`} popover="auto" className={rs.chartNotePop} data-testid={`${testId}-full`}>
+        {text}
+      </div>
+    </>
   );
 }

@@ -28,7 +28,7 @@ import type { InlPick } from './warnings';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
-import { SweepShow } from './ChartStrip';
+import { ChartNote, SweepShow } from './ChartStrip';
 import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
 import { useDsTheme } from './useDsTheme';
@@ -160,7 +160,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
           ))}
         </div>
         {sweepOn && <SweepShow />}
-        {!sweepOn && <span className={rs.chartNote} id="inl-adc-note" data-testid="inl-adc-note" title={note}>{note}</span>}
+        {!sweepOn && <ChartNote id="inl-adc-note" testId="inl-adc-note" text={note} />}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>
       {st.error === 'need-code' ? (

@@ -94,6 +94,15 @@ export const IconHelpCircle = (p: IconProps) => (
   </Svg>
 );
 
+/** K8 (BL417): the chart note's mark. */
+export const IconInfo = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx={12} cy={12} r={10} />
+    <line x1={12} y1={16} x2={12} y2={11} />
+    <line x1={12} y1={8} x2={12.01} y2={8} />
+  </Svg>
+);
+
 export const IconLayers = (p: IconProps) => (
   <Svg {...p}>
     <polygon points="12 2 2 7 12 12 22 7 12 2" />

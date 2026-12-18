@@ -152,9 +152,33 @@ async function flow(h, page, label) {
   // Every warning chip leads to its place.
   const warns = (await state(page)).warns;
   ok(warns.length > 0 || label === 'owner', `${label}: warnings on the status line`, warns.map((w) => w.text).join(' | ') || 'none');
+  // K8 (BL437, BL261): the chips that do not fit whole are hidden and counted on "+ n", which opens the dock's Notes
+  // tab; Notes lists every warning, each a button to its place.
+  const fold = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('[data-testid=inl-warn]')];
+    const box = document.querySelector('[data-testid=inl-warnings]')?.getBoundingClientRect();
+    const over = all.filter((b) => b.hasAttribute('data-over'));
+    const cut = all.filter((b) => !b.hasAttribute('data-over') && box && b.getBoundingClientRect().right > box.right + 0.5).length;
+    const more = document.querySelector('[data-testid=inl-warn-more]');
+    return { n: all.length, over: over.length, cut, more: more ? +more.dataset.n : 0, hiddenOk: over.every((b) => getComputedStyle(b).visibility === 'hidden') };
+  });
+  ok(fold.cut === 0 && fold.over === fold.more && fold.hiddenOk, `${label}: no warning chip is cut at the status line's end; those that do not fit are counted on "+ n" (BL437)`, JSON.stringify(fold));
+  if (warns.length) {
+    await openDock(page);
+    if (fold.more) await page.click('[data-testid=inl-warn-more]');
+    else await tab(page, 'notes');
+    const listed = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-note-warn]')].map((b) => b.textContent));
+    const tabNow = (await state(page)).tab;
+    ok(tabNow === 'notes' && listed.length === warns.length && warns.every((w, i) => listed[i] === w.text), `${label}: the dock's Notes tab lists every warning as a link${fold.more ? ', opened by "+ n"' : ''} (BL261)`, `tab ${tabNow}, ${listed.length} of ${warns.length}`);
+  }
   for (let k = 0; k < warns.length; k++) {
     const before = await state(page);
-    await page.click(`[data-testid=inl-warn] >> nth=${k}`);
+    const hidden = await page.evaluate((k) => document.querySelectorAll('[data-testid=inl-warn]')[k]?.hasAttribute('data-over'), k);
+    if (hidden) {
+      await openDock(page);
+      await tab(page, 'notes');
+      await page.click(`[data-testid=inl-note-warn] >> nth=${k}`);
+    } else await page.click(`[data-testid=inl-warn] >> nth=${k}`);
     const w = warns[k];
     r = await until(page, (s) => {
       if (w.kind === 'flagged') return true;

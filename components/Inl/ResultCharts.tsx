@@ -34,7 +34,7 @@ import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { resultsMarkers, resultsUnit, useChartNotes } from './useChartNotes';
 import { hideTraces, useKindLook } from './plotLooks';
-import { MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './ChartStrip';
+import { ChartNote, MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './ChartStrip';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
@@ -374,7 +374,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         {sweepOn && <SweepShow />}
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
-        <span className={rs.chartNote} id="inl-chart-note" data-testid="inl-chart-note" title={noteText}>{noteText}</span>
+        <ChartNote id="inl-chart-note" testId="inl-chart-note" text={noteText} />
         </>)}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined} onKeyDown={onBodyKey}>

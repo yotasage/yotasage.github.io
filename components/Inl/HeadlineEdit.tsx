@@ -119,7 +119,8 @@ function Pop({ anchor, close, trap, children, label, role, testid, wide }: {
       all[0].focus();
     }
   };
-  const host = anchor.closest<HTMLElement>('[data-testid=inl-shell]') ?? document.body;
+  // K8 (BL410): inside the page's main landmark (its tokens are the shell's), so axe finds no content outside one.
+  const host = anchor.closest<HTMLElement>('main') ?? anchor.closest<HTMLElement>('[data-testid=inl-shell]') ?? document.body;
   return createPortal(
     <div ref={ref} className={`${e.pop} ${wide ? e.wide : ''}`} role={role} aria-modal={role === 'dialog' ? true : undefined} aria-label={label} data-testid={testid} onKeyDown={onKey}
       style={pos ? { left: pos.left, top: pos.top, maxHeight: pos.maxH } : { visibility: 'hidden', left: 0, top: 0 }}>

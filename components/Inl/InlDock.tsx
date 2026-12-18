@@ -3,6 +3,7 @@
  * Levels and Notes. Notes lists what the stages said (levels, pair, linearity, files not read, no worker). L7b: the
  * Visits, Runs and Levels tabs show one log (chosen above them; the picked or selected log by default) and share the
  * page's pick; the tab is the page's state so a warning can open it. The per-code table (Codes) comes with L8.
+ * K8 (BL261): Notes lists the status line's warnings first (`inl-note-warns`), each a button to its place.
  */
 import '../../lib/ui/i18nRegister/inlLater';
 import { limitsOf } from './stageEdit';
@@ -15,7 +16,7 @@ import { DockLevels, DockRuns } from './DockRuns';
 import { logName } from './LogsPanel';
 import type { ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
-import type { InlPick } from './warnings';
+import type { InlPick, InlWarning } from './warnings';
 import s from '../../styles/InlPanels.module.css';
 import ts from '../../styles/InlTables.module.css';
 
@@ -57,6 +58,9 @@ export interface DockProps {
   timed: boolean;
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
+  /** K8 (BL261): the status line's warnings, listed first in the Notes tab, each leading to its place as its chip does. */
+  warns: readonly InlWarning[];
+  onWarn(w: InlWarning): void;
   /** Shows a stretch of the log in the overview (own clock). */
   onShow(log: string, fromMs: number, toMs: number): void;
   /** L8a: the result sources and the one shown (shared with the charts). */
@@ -103,6 +107,7 @@ export default function InlDock(props: DockProps) {
   const { x, tab, onTab: setTab } = props;
   const { t } = useI18n();
   const notes = dockNotes(x, t);
+  const warns = props.warns;
   return (
     <section className={s.panel} data-testid="inl-dock-body" aria-label={t('inl.dock.title')}>
       <div className={s.dockTabs} role="tablist" aria-label={t('inl.dock.title')}>
@@ -115,9 +120,20 @@ export default function InlDock(props: DockProps) {
       <div className={s.dockBody} role="tabpanel">
         {tab === 'notes' ? (
           <>
+            {warns.length > 0 && (
+              <ul className={ts.noteWarns} aria-label={t('inl.warn.title')} data-testid="inl-note-warns">
+                {warns.map((w) => (
+                  <li key={w.key}>
+                    <button type="button" className={ts.warn} data-testid="inl-note-warn" data-kind={w.kind} title={t('inl.warn.go')} onClick={() => props.onWarn(w)}>
+                      {w.text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {notes.length ? (
               <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
-            ) : (
+            ) : warns.length ? null : (
               <p className={s.muted}>{t('inl.dock.noNotes')}</p>
             )}
           </>

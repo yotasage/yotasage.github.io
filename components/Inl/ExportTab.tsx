@@ -95,13 +95,14 @@ export default function ExportTab({ tab, ...p }: ExportTabProps & { tab: TheoryT
   }, [on, seq, focus]);
   if (!on) return null;
   return (
-    <div className={s.xtView} id="inl-ws-panel-export" role="tabpanel" aria-labelledby="inl-ws-tab-export" data-testid="inl-export-view">
-      <main className={s.xtMain} aria-labelledby="inl-export-title">
+    <main className={s.xtView} aria-labelledby="inl-export-title" data-testid="inl-export-view">
+      {/* K8 (BL410): the tab panel inside the main landmark, so its name is not content outside a landmark. */}
+      <div className={s.xtMain} id="inl-ws-panel-export" role="tabpanel" aria-labelledby="inl-ws-tab-export">
         <h2 id="inl-export-title" ref={titleRef} tabIndex={-1} className={s.srOnly}>
           {t('inl.ws.export')}
         </h2>
         {ev.mod ? <ev.mod.default {...p} link={ANALYSER_LINK} /> : <PartLoading name="exportTab" failed={ev.failed} />}
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

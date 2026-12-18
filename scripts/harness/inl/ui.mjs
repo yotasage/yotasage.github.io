@@ -66,6 +66,7 @@ import { areaToolbar } from './ui-toolbar.mjs';
 import { areaRemove } from './ui-remove.mjs';
 import { checkBjs } from './check-bjs.mjs';
 import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
+import { areaK8 } from './ui-k8.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -390,6 +391,8 @@ async function areaShell(browser, base, flags) {
   if (flags.shots) await ph.page.screenshot({ path: join(OUT, 'ui-phone.png') });
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
+  // K8: the status line and notes (ui-k8.mjs).
+  await areaK8(browser, base, { ok, openPage, waitSummary });
 }
 
 async function og(browser, base) {
