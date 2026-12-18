@@ -53,6 +53,11 @@ cost about 45% less, before counting savings from fewer checks.
   allow more for a build (the serial monitor: up to 3 at once, 2026-12-09); then follow the rules for parallel agents. And
   (owner, 2026-12-09) one research or documentation agent may run beside the code step agent, if it only reads and
   writes its own notes file, runs no builds, browsers or harness UI, and commits only its own path.
+- **Check for another active session first** (owner, 2026-12-18): before multi-step work, look for another session or
+  agent working in the same checkout (`git status` and `git log` with changes or new commits that are not yours,
+  files changing while you work, `git worktree list`). If there is one, make a worktree of your own in the repos
+  folder (`git worktree add E:\repos\yotasage-<tool> -b <tool>`) and do all the work, harness runs and commits there;
+  merge into `main` when done. The rules below are for agents one coordinator runs together on purpose.
 - **Rules for parallel agents in one worktree** (learnt in the serial monitor's S4a, S4b and S2b, 2026-12-09):
   - one shared lock folder (`.local/harness.lock`, taken with `mkdir` in a loop with a time limit) around every
     `npm test`, `npm run verify`, build and harness browser run, each wrapped in `timeout` and released whatever the
