@@ -19,3 +19,5 @@ ideal line and the pooled-separately differential without per-run results), done
 until it settles (the synth's bend 0.077 → 9·10⁻⁶ LSB; `ref.py` does the same), N on P's codes carries N's line through
 the level relation (`idealOnCodes`), and `PairLinearity.pooledRuns` pairs each P run with the N run holding most of its
 paired visits. The engine halves of BL299, BL400 and BL258 were done in the same step; their page parts stay open (K10).
+
+Done: BL499 (INL & DNL analyser: export-only values in first-load modules), done 2026-12-19 in step K13a on `inl-dnl-3`: plotState.ts `setNotes`/`legendOf` (with `setPlotView`) moved to `lib/inl/plot/plotEdit.ts`, headline/config.ts `figOf`/`headUndoLabel` (with `editHead`, `shownTiles`) to `lib/inl/headline/edit.ts`, view.ts `pointsYExtent` (with `fitPanel`, `kindOfKey`) to `lib/inl/plot/viewMore.ts`; with the clock chip and robust.ts no longer pulled in by `aheadWords` and `studentT975`, pairClocks.ts by the log panel, and 47 words that are only shown later, B-JS fell from 119.9 to 115.7 kB with the page unchanged ([../inl-dnl/notes-K13a.md](../inl-dnl/notes-K13a.md)).

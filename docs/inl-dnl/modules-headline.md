@@ -18,6 +18,7 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
   (bad parts dropped and named by path; no object or not v 1: null), `headKeptText` / `parseHeadKept` (`remove` for a
   damaged record; the reference never kept), `headlineJson` (undefined for plain DAC static) / `readHeadline`,
   `withSources(doc, ids)` (a reference to a source that did not open dropped and named).
+- [edit.ts](../../lib/inl/headline/edit.ts) (K13a, BL499, out of config.ts): `editHead`, `headUndoLabel`, `figOf`, `shownTiles`; used by HeadlineStrip.tsx and headline/view.ts, off the first load.
 - [view.ts](../../lib/inl/headline/view.ts) (the strip's chunk): `HeadRows` (`kind`, the shown source's rail tiles,
   the Inspector's `limits`, `name`), `TileView` (label, `home` row key, `folded`, `find` `value`/`sub` with `part`,
   `value` exactly the row's, `big` + `rest`, `sub` in words, `reason` for "—", `number` from `data-value` /

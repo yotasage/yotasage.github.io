@@ -25,7 +25,7 @@ exampleModel "the GPS receiver's sentences…"; `lib/serial` is unchanged on thi
 `levels.test.ts`'s 16-bit timing (alone 0.71–1.93 s at HEAD against 0.91–1.80 s at 5af6946e, a 2 s budget missed
 under the whole suite's load, not a slowdown). `check:repo` and `build:export` (71 routes) pass. On this laptop
 Python 3.11 / scipy 1.11.3 gives 10 t-factor differences of 3–4·10⁻⁹ in `npm run check` (the earlier checks used
-scipy 1.17.1). B-JS is 119.9 of 120 kB after K8: the next page step makes room first (BL499).
+scipy 1.17.1). B-JS was 119.9 of 120 kB after K8; K13a (f3e23b38, BL499) brought it to 115.7 kB.
 
 **Next:** K7 (K5 done: [notes-K5.md](notes-K5.md); its page parts are in K10). K6b and K6c wait for questions 9 and 10 below. Then K9–K20 as planned. The owner
 allowed two agents at once (2026-12-18): an engine step beside a page step, or a research step beside either, with
@@ -183,7 +183,7 @@ owner").
 | BL496 | open | X | S | K18 | texts still on data in TikZ/Python |
 | BL497 | open | X | S | K18 | Sweep From/To, settling step fields; stem clashes; `A-B` stems |
 | BL498 | open | X | S | K18 | name a gone source; the shared page setup's native selects and BL461 via the coordinators |
-| BL499 | open | P | S | K13 | export-only values out of first-load modules (B-JS) |
+| BL499 | done K13a | P | S | K13 | export-only values out of first-load modules (B-JS) |
 | BL517 | K1 done, 0.9 s open | E | M | K1 | whole-run "ambiguous" candidates, triangle staircase, 6 511 paired visits, `NEAR_SLACK`; 0.9 s: owner |
 | BL518 | done K2 | E | M | K2 | settling trims per dwell class |
 | BL519 | done K2 | E | S | K2 | long-dwell rule trims too much at 16–60 readings |
@@ -195,7 +195,7 @@ owner").
 - Read CLAUDE.md, this file's row and the module map part the step names (`docs/inl-dnl/modules*.md`; `modules.md`
   is 39.9 kB: grep it). Files over 40 kB are never read whole.
 - **Budgets:** `InlTool.tsx` 39.6 kB, `worker/core.ts` 38.9 kB, `steps.ts` 37.3 kB, `pairs.ts` 34.2 kB. Split them
-  before adding to them. B-JS must stay ≤ 120 kB (115.6 kB at E7).
+  before adding to them. B-JS must stay ≤ 120 kB (115.7 kB at K13a, 2026-12-19).
 - Owner logs, read by exact path only: `C:\Users\jonathse\OneDrive - NTNU\MEAS\A0.CSV`, `B0.CSV`, `A3.CSV`, `B3.CSV`
   and `C:\Users\jonathse\Downloads\LOGS\Long\2\A8.CSV`, `B8.CSV`. The harness's default folder is `E:\…`, so pass
   `--dir "C:\Users\jonathse\OneDrive - NTNU\MEAS"`. For A8/B8: `npm run a3 -- --a3-dir
@@ -239,7 +239,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `linearityPool.ts`, `fullscale.ts`, `linearityTypes.ts`, `export/session.ts` (new fields, old files read).
   Bar: the partial-run synth bend falls from 0.05 to < 0.005 LSB; check-linearity against ref.py to 1e-9; coverage
   stays 90–98 %.
-- **K6 Uncertainty** (E, L → K6a research notes (**done**, [notes-K6a.md](notes-K6a.md)), K6b code: BL246 + BL291, K6c: BL247 + BL244, after questions 9–10): BL244, BL247, BL291, BL246. Bar: check-coverage at
+- **K6 Uncertainty** (E, L → K6a research notes (**done**, [notes-K6a.md](notes-K6a.md)), K6b code: BL246 + BL291, K6c: BL247 + BL244; questions 9–10 answered 2026-12-19: both as recommended): BL244, BL247, BL291, BL246. Bar: check-coverage at
   95 % ± 3 on the new cases (segmented, step 2, drift path, 2–4 runs), A0/B0 bars compared before and after.
 - **K7 Noise, Allan, polynomial** (E, M): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
   `allanCore.ts`, `noise.ts`, `linearity.ts`, `ref.py`. Bar: new numbers against numpy/scipy (`ref.py`; χ² bounds) to
@@ -261,7 +261,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K12 State, link, memory** (P+E, M): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
   `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
   tests; `ui -- --area memory`, `settings`; the link stays ≤ 4 kB; a streamed SHA-256 equals Web Crypto's on A0.
-- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471, BL499. Before starting, ask
+- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Before starting, ask
   the FFT coordinator whether BL471 is part of BL464. Plotter parts are imported unchanged only; if BL454
   would change `CanvasContextMenu.tsx`, it waits. Bar: `ui -- --area toolbar`, `headline`, `plotlooks`, `a11y`,
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.
@@ -307,6 +307,6 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 8. **K21–K24**: confirm before these large features start.
 9. **K6 (notes-K6a.md Q1):** with two runs the run model's honest 95 % interval at A0's code 32 is ±0.033 LSB
    instead of ±0.0068. Default recommended: the run model by default, with a note that one more run narrows the bars
-   about 3×; or only from three runs.
+   about 3×; or only from three runs. **Answered 2026-12-19: as recommended** (the run model by default, with that note).
 10. **K6 (notes-K6a.md Q2):** the drift model's coefficient term (BL291) always in the corrected bars, no switch
-    (recommended), or behind a switch?
+    (recommended), or behind a switch? **Answered 2026-12-19: as recommended** (always on, no switch).
