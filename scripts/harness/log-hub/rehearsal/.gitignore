@@ -1,0 +1,6 @@
+# Run output, receiver data and token files: never committed.
+results/
+data/
+secrets/
+*.token
+token.txt
