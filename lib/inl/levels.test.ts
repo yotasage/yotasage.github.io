@@ -5,7 +5,7 @@ import type { LevelSettings, LevelsResult } from './levelTypes';
 import { findLevels, runClasses } from './levels';
 import { defaultSelection, selectionMask } from './selection';
 import { detectSteps } from './steps';
-import { fixtureSpec, ownerPairSpec, synthLog, synthPair, synthView, type SynthLogSpec, type SynthLogTruth } from './synth';
+import { fixtureSpec, normal, ownerPairSpec, rng, synthLog, synthPair, synthView, type SynthLogSpec, type SynthLogTruth } from './synth';
 import { VISIT_DRIFTING, VISIT_EXCLUDED, VISIT_NOISY, type StepsResult } from './types';
 
 const START = Date.UTC(2026, 11, 1);
@@ -91,6 +91,43 @@ test('two codes at one level (DNL = −1): one visit holds both, the codes stay 
   assert.deepEqual(codeErrors(g), []);
   assert.deepEqual(g.lv.missing.map((m) => [m.kind, ...m.codes]), [['shared', 11, 12]]);
   assert.ok(g.lv.runs.every((r) => r.full));
+});
+
+test('BL575: a polled log with jittered stamps and two late rows keeps its codes; two codes at one level are still found', () => {
+  const lsb = 1e-3;
+  const runs = Array.from({ length: 12 }, () => ({ kind: 'run', dir: 1, dwell: 5 }) as const);
+  for (const tweak of [false, true]) {
+    const dac = { codes: 64, zeroV: 0, lsbV: lsb, randomLsb: 0.05, seed: 3, ...(tweak ? { tweaks: [{ code: 40, deltaV: -lsb }] } : {}) };
+    const { truth } = synthLog(stairs(64, lsb, runs, { intervalMs: 200, dac }));
+    // Polled stamps (as Instrument control's file of meter B): σ 30 ms of jitter on every row, and in two runs a row
+    // 650 ms late with every row after it, so one visit's start-to-start time is about 1.65 dwells.
+    const r = normal(rng(7));
+    const t = truth.tMeterMs;
+    const late = [3, 8].map((q) => truth.visits[truth.runs[q].visits[25]].start + 3);
+    let shift = 0;
+    for (let i = 0; i < t.length; i++) {
+      if (late.includes(i)) shift += 650;
+      t[i] = Math.round(t[i] + shift + 30 * r());
+      if (i > 0 && t[i] <= t[i - 1]) t[i] = t[i - 1] + 1;
+    }
+    const g = levelsOf(truth);
+    assert.equal(g.lv.levels.length, 64, `${tweak}: ${g.lv.levels.length} levels`);
+    assert.deepEqual(codeErrors(g), [], `${tweak}`);
+    assert.deepEqual(g.lv.missing.map((m) => [m.kind, ...m.codes]), tweak ? [['shared', 39, 40]] : [], `${tweak}`);
+    assert.ok(g.lv.runs.filter((q) => q.full).length >= 10, g.lv.runs.map((q) => `${q.firstCode}→${q.lastCode}`).join());
+    assert.ok(g.lv.axis && g.lv.axis.held >= 2 && !g.lv.axis.few && g.lv.axis.positions === 64, JSON.stringify(g.lv.axis));
+  }
+});
+
+test('BL576: a code axis that rests on very few full runs is said so', () => {
+  const lsb = 1e-3;
+  // Seven runs that stop short of the top and one that reaches it: one full run of eight.
+  const runs = [...Array.from({ length: 7 }, () => ({ kind: 'run', dir: 1, dwell: 20, to: 29 }) as const), { kind: 'run', dir: 1, dwell: 20 } as const];
+  const g = make(stairs(32, lsb, runs));
+  assert.equal(g.lv.levels.length, 32);
+  assert.deepEqual(g.lv.axis, { positions: 32, clusters: 32, runs: 8, full: 1, few: true, held: 0 });
+  const ok = make(stairs(32, lsb, [{ kind: 'run', dir: 1, dwell: 20 }, { kind: 'run', dir: 1, dwell: 20 }]));
+  assert.equal(ok.lv.axis?.few, false);
 });
 
 test('up and down runs with a turnaround that repeats the top code (flags fixture)', () => {

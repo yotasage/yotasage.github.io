@@ -31,7 +31,15 @@ export function dockNotes(x: InlSession, t: ReturnType<typeof useI18n>['t']): st
     const l = logs.find((q) => q.id === id);
     return l ? logName(x.edit, l) : id;
   };
-  for (const la of x.result?.logs ?? []) for (const n of la.levels.value?.notes ?? []) out.push(`${name(la.log)}: ${n}`);
+  for (const la of x.result?.logs ?? []) {
+    const lv = la.levels.value;
+    // BL575/BL576: what the code axis rests on, in the page's words.
+    const ax = lv?.axis;
+    if (ax && ax.clusters > 0 && ax.clusters !== ax.positions) out.push(`${name(la.log)}: ${t('inl.dock.axisClusters', { clusters: ax.clusters, codes: ax.positions })}`);
+    if (ax?.few) out.push(`${name(la.log)}: ${t('inl.dock.axisFew', { full: ax.full, runs: ax.runs, codes: ax.positions })}`);
+    if (ax && ax.held > 0) out.push(`${name(la.log)}: ${t('inl.dock.axisHeld', { n: ax.held })}`);
+    for (const n of lv?.notes ?? []) out.push(`${name(la.log)}: ${n}`);
+  }
   for (const pa of x.result?.pairs ?? []) {
     for (const n of pa.pair.value?.notes ?? []) out.push(`${name(pa.p)} / ${name(pa.n)}: ${n}`);
     for (const n of pa.linearity.value?.linearity.notes ?? []) out.push(`${name(pa.p)} − ${name(pa.n)}: ${n}`);

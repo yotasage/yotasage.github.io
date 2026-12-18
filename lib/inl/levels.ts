@@ -6,7 +6,7 @@
 // `StepsResult`: O(V log V) plus the alignment, a few ms for the owner's logs and for 8 000 visits, so it runs in one call.
 import { DEFAULT_LEVEL_SETTINGS } from './levelTypes';
 import type {
-  Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
+  AxisSupport, Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
 } from './levelTypes';
 import { maxOf, median, minOf } from './robust';
 import { effAt, isJunk, typicalStep } from './stepsNoise';
@@ -20,6 +20,8 @@ const CLEAR_RATIO = 5;
 const VOTE_AGREEMENT = 0.6;
 /** Window of recent members for a run's dwell while it is being read. */
 const WINDOW = 15;
+/** BL576: a code axis is said to rest on few runs when, of at least this many runs, under a quarter reach every code. */
+const FEW_FULL_RUNS = 4;
 
 const med = (xs: number[]): number => (xs.length ? median(Float64Array.from(xs), xs.length) : NaN);
 const len = (v: Visit): number => v.end - v.start;
@@ -38,6 +40,7 @@ interface Placed {
   members: number[];
   p: number[];
   spans: number[];
+  timed: boolean[];
   dir: 1 | -1;
   disorder: number;
   dwell: number;
@@ -206,8 +209,10 @@ function isStaircase(visits: Visit[], members: number[], edgeStep: number): bool
   return m >= 0.5 * edgeStep && m <= 2 * edgeStep;
 }
 
-/** Positions inside a run: one per visit, more across a hole in time or for a visit that lasts several dwells (DNL = −1). */
-function positions(visits: Visit[], members: number[], edgeStep: number, sharedStart: boolean): { p: number[]; spans: number[]; dir: 1 | -1; disorder: number; dwell: number; dwellMs: number; regular: boolean } {
+/** Positions inside a run: one per visit, more across a hole in time or for a visit that lasts several dwells (DNL = −1).
+ *  `timed[k]` is set where the codes from visit k to the next were read from its start-to-start time; `fixed` gives
+ *  that count for some timed visits however long they last (BL575: the runs' consensus between the same two levels). */
+function positions(visits: Visit[], members: number[], edgeStep: number, sharedStart: boolean, fixed?: ReadonlyMap<number, number>): { p: number[]; spans: number[]; timed: boolean[]; dir: 1 | -1; disorder: number; dwell: number; dwellMs: number; regular: boolean } {
   const lens = members.filter((i) => !isCut(visits[i])).map((i) => len(visits[i]));
   const dwell = lens.length ? med(lens) : med(members.map((i) => len(visits[i])));
   const ivs: number[] = [];
@@ -223,6 +228,7 @@ function positions(visits: Visit[], members: number[], edgeStep: number, sharedS
   const dir: 1 | -1 = lastV >= first ? 1 : -1;
   const p = [0];
   const spans = new Array<number>(members.length).fill(1);
+  const timed = new Array<boolean>(members.length).fill(false);
   let disorder = 0;
   for (let k = 1; k < members.length; k++) {
     const a = visits[members[k - 1]];
@@ -233,13 +239,72 @@ function positions(visits: Visit[], members: number[], edgeStep: number, sharedS
     else if (regular) {
       const holes = Math.max(0, Math.round((b.startMs - a.endMs) / d));
       // A turnaround visit that starts the run holds the last code of the run before: count from its end.
-      inc = atEdge(a) && !(k === 1 && sharedStart) ? Math.max(1, Math.round((b.startMs - a.startMs) / d)) : 1 + holes;
+      timed[k - 1] = atEdge(a) && !(k === 1 && sharedStart);
+      const own = fixed?.get(k - 1);
+      inc = !timed[k - 1] ? 1 + holes : own !== undefined ? own : Math.max(1, Math.round((b.startMs - a.startMs) / d));
       spans[k - 1] = Math.max(1, inc - holes);
     }
     if (inc > 0 && dv * dir < 0) disorder++;
     p.push(p[k - 1] + inc);
   }
-  return { p, spans, dir, disorder, dwell, dwellMs: Number.isFinite(d) ? d : NaN, regular };
+  return { p, spans, timed, dir, disorder, dwell, dwellMs: Number.isFinite(d) ? d : NaN, regular };
+}
+
+/**
+ * BL575: how many codes lie from a visit's level to the next visit's in a run is a property of the DAC (two codes at
+ * one level, DNL = −1, or a code whose visit was too short to keep), the same in every run that steps between those
+ * two levels; the start-to-start time of one visit, and the time hole after it, are not (a polled log's jittered rows
+ * stretch them by half a dwell). Where the value clustering is clear, every timed step is given the count most runs'
+ * timed steps between the same two levels (clusters) show, when that count has more votes than the step's own; a tie
+ * keeps the time's reading, so a log of one or two runs reads as before. Returns the number of steps changed.
+ */
+function codesByConsensus(visits: Visit[], placed: Placed[], cluster: Int32Array, clear: boolean, edgeStep: number): number {
+  if (!clear) return 0;
+  const keyOf = (r: Placed, k: number): string | null => {
+    if (!r.timed[k] || k + 1 >= r.members.length) return null;
+    const a = cluster[r.members[k]];
+    const b = cluster[r.members[k + 1]];
+    return a >= 0 && b >= 0 ? `${a},${b}` : null;
+  };
+  const votes = new Map<string, Map<number, number>>();
+  let mixed = false;
+  for (const r of placed) {
+    for (let k = 0; k < r.members.length; k++) {
+      const key = keyOf(r, k);
+      if (key === null) continue;
+      let m = votes.get(key);
+      if (!m) votes.set(key, (m = new Map()));
+      const inc = r.p[k + 1] - r.p[k];
+      m.set(inc, (m.get(inc) ?? 0) + 1);
+      if (m.size > 1) mixed = true;
+    }
+  }
+  if (!mixed) return 0;
+  const mode = new Map<string, number>();
+  for (const [key, m] of votes) {
+    if (m.size < 2) continue;
+    let best = 0;
+    let n = -1;
+    for (const [inc, cnt] of m) if (cnt > n) [best, n] = [inc, cnt];
+    mode.set(key, best);
+  }
+  let changed = 0;
+  for (const r of placed) {
+    let fixed: Map<number, number> | null = null;
+    for (let k = 0; k < r.members.length; k++) {
+      const key = keyOf(r, k);
+      const want = key === null ? undefined : mode.get(key);
+      const inc = r.p[k + 1] - r.p[k];
+      if (want === undefined || want === inc) continue;
+      const m = votes.get(key!)!;
+      if (m.get(want)! <= m.get(inc)!) continue;
+      (fixed ??= new Map()).set(k, want);
+    }
+    if (!fixed) continue;
+    changed += fixed.size;
+    Object.assign(r, positions(visits, r.members, edgeStep, r.seg.sharedStart, fixed));
+  }
+  return changed;
 }
 
 /** D20: runs grouped by median dwell, a factor of `dwellFactor` apart is another class. */
@@ -317,6 +382,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
     const pos = positions(visits, seg.members, edgeStep, seg.sharedStart);
     placed.push({ run: placed.length, members: seg.members, ...pos, seg, o: 0, align: 'none', agreement: NaN, ambiguous: false, conflicts: 0 });
   }
+  const stretched = codesByConsensus(visits, placed, cluster, clustering.clear, edgeStep);
   const runReadings = placed.map((r) => r.members.reduce((s, i) => s + len(visits[i]), 0));
   const rc = runClasses(placed.map((r) => r.dwell), runReadings, set.dwellFactor);
 
@@ -570,10 +636,16 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
       disorder: r.disorder, conflicts: r.conflicts,
     };
   });
-  if (clustering.clear && aligned.length && clustering.centres.length !== U) notes.push(`The value clustering finds ${clustering.centres.length} levels, the runs ${U}.`);
+  // BL576: what the code axis rests on (the page's notes say it in words): the dominant class's runs, and how many reach every code.
+  let support: AxisSupport | null = null;
+  if (aligned.length) {
+    const dominant = runs.filter((q) => q.align !== 'none' && rc.classes[q.dwellClass]?.dominant);
+    const full = dominant.filter((q) => q.full).length;
+    support = { positions: U, clusters: clustering.clear ? clustering.centres.length : 0, runs: dominant.length, full, few: dominant.length >= FEW_FULL_RUNS && full * 4 < dominant.length, held: stretched };
+  }
   for (const r of runs) if (r.ambiguous) notes.push(`A run was placed on the code axis by run position with a near tie (${r.align}); check its codes.`);
   return {
-    settings: set, edgeStepV: edgeStep, levelStepV: levelStep, clustering, runs, runClasses: rc.classes, levels, visits: out, nonMonotonic, missing, notes,
+    settings: set, edgeStepV: edgeStep, levelStepV: levelStep, clustering, runs, runClasses: rc.classes, levels, visits: out, nonMonotonic, missing, notes, axis: support,
     ms: performance.now() - t0,
   };
 }

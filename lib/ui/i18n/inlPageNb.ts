@@ -135,6 +135,10 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.dock.levels': 'Nivåer',
   'inl.dock.notes': 'Merknader',
   'inl.dock.noNotes': 'Ingen merknader.',
+  // BL575/BL576: nivåtrinnets kodeakse (components/Inl/InlDock.tsx dockNotes).
+  'inl.dock.axisClusters': 'Verdigrupperingen finner {clusters} nivåer, rundene {codes} koder.',
+  'inl.dock.axisFew': 'Bare {full} av {runs} runder når alle de {codes} kodene, så endene av kodeaksen hviler på disse få rundene. Sjekk antallet koder: et forlenget besøk eller et hull i tiden lest som en manglende kode kan legge til en kode i den ene enden.',
+  'inl.dock.axisHeld': 'Steg i en runde der tidsstemplene ga et annet antall koder mellom to nivåer enn de fleste rundene gir, lest med rundenes antall (sene eller ujevne tidsstempler, ikke manglende koder): {n}.',
   'inl.chip.levels': '{n} nivåer',
   'inl.chip.pair': 'par {p} − {n}',
   'inl.ov.title': 'Oversikt',

@@ -166,7 +166,24 @@ export interface LevelsResult {
   visits: VisitAssignment[];
   nonMonotonic: NonMonotonic[];
   missing: MissingCodes[];
-  /** Notes in words (typed list length mismatch, clustering against runs). */
+  /** Notes in words (typed list length mismatch, near ties). */
   notes: string[];
+  /** BL576: what the code axis rests on, for the page's notes in its own words (null without an aligned run). */
+  axis?: AxisSupport | null;
   ms: number;
+}
+
+/** BL575/BL576: the code axis against the value clustering and the runs that reach every code. */
+export interface AxisSupport {
+  /** Positions of the code axis the runs span (before filled gaps). */
+  positions: number;
+  /** Levels of the value clustering when it is clear, else 0. */
+  clusters: number;
+  /** Aligned runs of the dominant dwell class, and those of them that reach every position (full). */
+  runs: number;
+  full: number;
+  /** Under a quarter of at least 4 runs are full: the axis's ends rest on very few runs. */
+  few: boolean;
+  /** Visits that last several dwells at a level where most runs' visits last one, held to one code (BL575). */
+  held: number;
 }

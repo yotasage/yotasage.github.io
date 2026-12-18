@@ -134,6 +134,10 @@ export const en = {
   'inl.dock.levels': 'Levels',
   'inl.dock.notes': 'Notes',
   'inl.dock.noNotes': 'No notes.',
+  // BL575/BL576: the levels stage's code axis (components/Inl/InlDock.tsx dockNotes).
+  'inl.dock.axisClusters': 'The value clustering finds {clusters} levels, the runs {codes} codes.',
+  'inl.dock.axisFew': 'Only {full} of {runs} runs reach every one of the {codes} codes, so the ends of the code axis rest on those few runs. Check the code count: a stretched visit or a time hole read as a missing code can add a code at one end.',
+  'inl.dock.axisHeld': 'Steps of a run whose stamps gave another number of codes between two levels than most runs give, read with the runs’ number (late or jittered stamps, not missing codes): {n}.',
   'inl.chip.levels': '{n} levels',
   'inl.chip.pair': 'pair {p} − {n}',
   'inl.ov.title': 'Overview',
