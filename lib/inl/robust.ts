@@ -4,7 +4,8 @@
  * allocates nothing per sample.
  */
 
-import { t975Table } from './t975';
+// K13a: studentT975 lives in studentT.ts, so the page's tiles (dfOfK) load it without the rest of this file.
+export { studentT975 } from './studentT';
 
 /** The `k`-th smallest of `a[0 … n)` (0-based), by quickselect; reorders `a[0 … n)`. NaN-free input. */
 export function select(a: Float64Array, n: number, k: number): number {
@@ -99,18 +100,4 @@ export function medianSigma(a: Float64Array, n: number): { median: number; sigma
   let s = 1.4826 * median(a, n);
   if (!(s > 0) && n > 0) s = (1.2533 * sumAbs) / n;
   return { median: m, sigma: s };
-}
-
-// ── Student t (D23: 95 % coverage factors with few degrees of freedom) ──────────────────────────────────────────────
-
-const T975_NORMAL = 1.959963984540054;
-const T975_DF1 = 12.706204736174705;
-
-/** The 97.5 % point of Student's t (the 95 % two-sided coverage factor) for df ≥ 1 (non-integer allowed; below 1 as 1);
- *  the normal value from 1e9 degrees of freedom on and for NaN. Piecewise polynomials in 1/df (lib/inl/t975.ts, BL513):
- *  within 5e-16 relative (3 ulp) of a 50-digit reference, decreasing in df, about 11 ns a call. */
-export function studentT975(df: number): number {
-  if (!(df < 1e9)) return T975_NORMAL;
-  if (df <= 1) return T975_DF1;
-  return t975Table(df);
 }

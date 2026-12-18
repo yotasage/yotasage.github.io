@@ -9,8 +9,9 @@ import { en } from '../../ui/i18n/inlPage';
 import { nb } from '../../ui/i18n/inlPageNb';
 import {
   EMPTY_PLOTS, linkPlots, LINK_PLOTS_MAX, looksText, parseLooksText, plotUndoLabel, readLinkPlots, readLooks, readPlots, resetLook, setColour, setHidden,
-  setLegend, setNotes, setPlotView, styleOf, legendOf, withLinkLooks, type KindLook, type PlotsState,
+  setLegend, styleOf, withLinkLooks, type KindLook, type PlotsState,
 } from './plotState';
+import { legendOf, setNotes, setPlotView } from './plotEdit';
 
 const STAGES = { limits: { inl: 0.5, dnl: 0.15 } } as unknown as SessionV1['edit']['stages'];
 const EDIT = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: STAGES, visitEdits: {} } as unknown as SessionV1['edit'];

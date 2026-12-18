@@ -253,4 +253,4 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
 export const stripView = (t: HeadWords, rows: HeadRows, doc: HeadDoc, ref?: HeadRows | null): TileView[] => doc.tiles.map((q) => tileView(t, rows, q, ref));
 
 /** H2a: the strip a source kind shows (moved to config.ts in H2b, where Customize… and the pins need it). */
-export { shownTiles } from './config';
+export { shownTiles } from './edit';

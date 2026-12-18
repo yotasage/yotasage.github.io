@@ -5,6 +5,7 @@
  * scale, D9 combining runs, which runs count, the 95 % interval or the standard uncertainty) and Advanced. Each change
  * is one undo entry; the core reruns only the stages it affects.
  */
+import '../../lib/ui/i18nRegister/inlLater3';
 import { useEffect, useState } from 'react';
 import { DEFAULT_LEVEL_SETTINGS } from '../../lib/inl/levelTypes';
 import type { LevelSettings, LevelsResult } from '../../lib/inl/levelTypes';
@@ -12,12 +13,13 @@ import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../.
 import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/types';
 import { useI18n } from '../../lib/ui/i18n';
 import { assumedNote, fsText, reasonText } from './assumedWords';
-import { aheadWords } from './ClockChip';
-import { countText, voltText } from './format';
-import { logName, shownPair, swapPair } from './LogsPanel';
+import { aheadWords, countText, voltText } from './format';
+import { logName, shownPair } from './LogsPanel';
+import { swapPair } from './pairSwap';
 import { CheckField, ChoiceField, Facts, Line, NumField } from './SettingFields';
 import { Row } from '../Plotter/inspector/Field';
-import { commitStages, driftOf, idealLsb, limitsOf, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
+import { driftOf, limitsOf, type IdealDraft, type LinearityEdit } from './stageEdit';
+import { commitStages, idealLsb, parseCodes, parseNumber, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 

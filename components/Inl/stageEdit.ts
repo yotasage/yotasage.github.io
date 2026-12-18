@@ -9,8 +9,7 @@ import type { LevelSettings } from '../../lib/inl/levelTypes';
 import type { StepSettings } from '../../lib/inl/types';
 import type { Limits } from '../../lib/inl/limits';
 import type { InlSettingsV1 } from '../../lib/inl/worker/protocol';
-import { studentT975 } from '../../lib/inl/robust';
-import type { InlSession } from './useInlSession';
+import { studentT975 } from '../../lib/inl/studentT';
 
 /** The ideal line's typed values (D10); each left out is assumed from the data (L13c, D25), and typing overrides it. */
 export interface IdealDraft {
@@ -70,9 +69,6 @@ export function idealTyped(d: IdealDraft): { sides: IdealTyped | null; diff: Pic
   return { sides: Object.keys(sides).length ? sides : null, diff: Object.keys(diff).length ? diff : null };
 }
 
-/** The ideal line's LSB (V, positive). */
-export const idealLsb = (spec: Pick<IdealSpec, 'bits' | 'fullScaleV' | 'divisor'>): number => Math.abs(spec.fullScaleV) / (spec.divisor === 'codes' ? 2 ** spec.bits : 2 ** spec.bits - 1);
-
 /** Puts the stage settings into `settings` (defaults for every log; linearity for logs and pairs). */
 export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
   const defaults = { ...settings.defaults };
@@ -107,35 +103,4 @@ export function dfOfK(k: number): number {
     else hi = mid;
   }
   return Math.sqrt(lo * hi);
-}
-
-/** Integer codes typed with commas, spaces or semicolons; null when one is not an integer. */
-export function parseCodes(text: string): number[] | null {
-  const parts = text.split(/[\s,;]+/).filter(Boolean);
-  if (!parts.length) return null;
-  const out = parts.map(Number);
-  return out.every((v) => Number.isInteger(v) && Math.abs(v) < 2 ** 31) ? out : null;
-}
-
-/** A number typed with a decimal point or comma and an optional SI prefix (m, µ/u, k); null when it is not one. */
-export function parseNumber(text: string): number | null {
-  const m = /^\s*([+−-]?\d*(?:[.,]\d*)?(?:e[+−-]?\d+)?)\s*([munµk]?)\s*[vV]?\s*$/i.exec(text);
-  if (!m || !/\d/.test(m[1])) return null;
-  const v = Number(m[1].replace(',', '.').replace(/−/g, '-'));
-  const scale: Record<string, number> = { m: 1e-3, u: 1e-6, µ: 1e-6, n: 1e-9, k: 1e3, '': 1 };
-  const s = scale[m[2]] ?? scale[m[2].toLowerCase()];
-  return Number.isFinite(v) && s !== undefined ? v * s : null;
-}
-
-/** One undo entry for a change of the stage settings. */
-export function commitStages(x: InlSession, label: string, next: Partial<StageEdit>): void {
-  x.commit(label, { ...x.edit, stages: { ...x.edit.stages, ...next } });
-}
-
-/** `o` with `k` set to `v`, or left out (automatic) when `v` is undefined. */
-export function withKey<T extends object, K extends keyof T>(o: T, k: K, v: T[K] | undefined): T {
-  const out = { ...o };
-  if (v === undefined) delete out[k];
-  else out[k] = v;
-  return out;
 }

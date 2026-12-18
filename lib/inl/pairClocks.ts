@@ -4,6 +4,10 @@
 // its correction. `LogClock` arithmetic (inverse, composition) and a fit turned around. Framework-free.
 import type { ClockFit, ClockSettings } from './pairTypes';
 import type { LogClock, LogView, StepsResult } from './types';
+import { invertClock } from './clockInvert';
+
+// K13a: invertClock is in clockInvert.ts, so the page's log panel loads it without the rest of this file.
+export { invertClock };
 
 /** The clock that leaves a log's times as they are (the reference's own). */
 export const IDENTITY_CLOCK: Readonly<LogClock> = Object.freeze({ offsetMs: 0, ratePpm: 0, refMs: null, auto: true });
@@ -35,15 +39,6 @@ function fromLinear(k: number, c: number, refMs: number, auto: boolean): LogCloc
   const r = k - 1;
   if (r === 0) return { offsetMs: c, ratePpm: 0, refMs: null, auto };
   return { offsetMs: c + r * refMs, ratePpm: r * 1e6, refMs, auto };
-}
-
-/** The inverse: if `c` takes log X's times onto log Y's clock, the result takes Y's onto X's. */
-export function invertClock(c: LogClock, firstMs = 0): LogClock {
-  if (c.ratePpm === 0) return { offsetMs: -c.offsetMs, ratePpm: 0, refMs: null, auto: c.auto };
-  // About X's reference instant mapped onto Y's clock (m + o), where the offset is again −o: exact, no cancellation.
-  const k = 1 + c.ratePpm * 1e-6;
-  const m = c.refMs ?? firstMs;
-  return { offsetMs: -c.offsetMs, ratePpm: (1 / k - 1) * 1e6, refMs: m + c.offsetMs, auto: c.auto };
 }
 
 /** `outer` after `inner`: X → Y by `inner`, then Y → Z by `outer` (log X onto Z). */

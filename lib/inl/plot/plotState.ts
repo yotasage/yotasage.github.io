@@ -264,7 +264,6 @@ export function styleOf(p: PlotsState<PlotNote>, kind: string): ChartStyle {
   for (const [id, s] of Object.entries(all)) traces[id] = own[id] ? { ...s, ...own[id] } : s;
   return { traces };
 }
-export const legendOf = (p: PlotsState<PlotNote>, kind: string): LegendPlace | undefined => p.looks[kind]?.legend;
 
 function putLook<A extends PlotNote>(p: PlotsState<A>, kind: string, look: KindLook): PlotsState<A> {
   const looks = { ...p.looks };
@@ -314,22 +313,6 @@ export function setLegend<A extends PlotNote>(p: PlotsState<A>, kind: string, pl
 
 /** A kind's look back to its default. */
 export const resetLook = <A extends PlotNote>(p: PlotsState<A>, kind: string): PlotsState<A> => putLook(p, kind, { traces: {} });
-
-/** The view shown of a chart key set (an empty view removes it). */
-export function setPlotView<A extends PlotNote>(p: PlotsState<A>, key: string, view: ChartView): PlotsState<A> {
-  const views = { ...p.views };
-  if (Object.keys(view.panels).length) views[key] = view;
-  else delete views[key];
-  return { ...p, views };
-}
-
-/** The annotations of a chart key set (an empty list removes it). */
-export function setNotes<A extends PlotNote>(p: PlotsState<A>, key: string, list: readonly A[]): PlotsState<A> {
-  const notes = { ...p.notes };
-  if (list.length) notes[key] = list.slice(0, PLOTS_LIMITS.notes);
-  else delete notes[key];
-  return { ...p, notes };
-}
 
 // ── Undo labels ────────────────────────────────────────────────────────────────────────────────────────────────
 

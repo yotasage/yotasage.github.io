@@ -14,6 +14,7 @@
  * W5c (D60): after a file's remove the focus goes to the ⋯ of the log's next file (else the one before); after the last
  * log's remove, LogsPanel puts it on Open files (`onLastGone`, this part is gone with the logs).
  */
+import '../../lib/ui/i18nRegister/inlLater3';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import type { GroupReason, LogClock } from '../../lib/inl/types';
 import type { LogInfo, LogsPayload, PartInfo } from '../../lib/inl/worker/protocol';
@@ -26,7 +27,7 @@ import tb from '../../styles/PlotterToolbar.module.css';
 import ClockChip from './ClockChip';
 import { countText, durationText, stampText } from './format';
 import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
-import { swapPair } from './LogsPanel';
+import { swapPair } from './pairSwap';
 import s from '../../styles/InlPanels.module.css';
 import { logColour, logName, shownPair } from './logLook';
 

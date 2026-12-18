@@ -2,15 +2,6 @@
 // InspectorStages.tsx) and the summary's bars and ideal-line errors, in English.
 // V6d (B-JS): Norwegian in inlSettingsNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
-  'inl.set.autoIs': 'auto {v}',
-  'inl.set.auto': 'automatic',
-  'inl.set.clear': 'Clear',
-  'inl.set.backAuto': 'Back to the automatic value',
-  'inl.set.backAutoShort': 'Automatic',
-  'inl.set.badValue': 'Not a value this setting takes; the one before is still used.',
-  'inl.set.default': '{label} (default)',
-  'inl.set.backDefault': 'Back to the default',
-  'inl.set.backDefaultShort': 'Default',
   'inl.undo.setTo': '{what}: {to}',
   'inl.sum.bar95': '95 % interval: k = {k} × u = {u} LSB, about {df} degrees of freedom; another run narrows it.',
   'inl.sum.barU': 'Standard uncertainty u = {u} LSB; the 95 % interval is k = {k} times it ({df} degrees of freedom).',

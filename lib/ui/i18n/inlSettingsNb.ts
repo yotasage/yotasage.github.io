@@ -3,15 +3,6 @@
 import type { en } from './inlSettings';
 
 export const nb: Record<keyof typeof en, string> = {
-  'inl.set.autoIs': 'auto {v}',
-  'inl.set.auto': 'automatisk',
-  'inl.set.clear': 'Tøm',
-  'inl.set.backAuto': 'Tilbake til den automatiske verdien',
-  'inl.set.backAutoShort': 'Automatisk',
-  'inl.set.badValue': 'Ikke en verdi denne innstillingen tar; den forrige brukes fortsatt.',
-  'inl.set.default': '{label} (standard)',
-  'inl.set.backDefault': 'Tilbake til standard',
-  'inl.set.backDefaultShort': 'Standard',
   'inl.undo.setTo': '{what}: {to}',
   'inl.sum.bar95': '95 %-intervall: k = {k} × u = {u} LSB, omtrent {df} frihetsgrader; enda en runde gjør det smalere.',
   'inl.sum.barU': 'Standardusikkerhet u = {u} LSB; 95 %-intervallet er k = {k} ganger den ({df} frihetsgrader).',

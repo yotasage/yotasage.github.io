@@ -26,11 +26,6 @@ export const FIT_PAD = 0.05;
 
 /** The chart key of a kind and a source (`inl:log:A`, `overview:pair`). */
 export const chartKey = (kind: string, source: string): string => `${kind}:${source}`;
-/** The chart kind of a chart key (before the first `:`). */
-export const kindOfKey = (key: string): string => {
-  const i = key.indexOf(':');
-  return i < 0 ? key : key.slice(0, i);
-};
 
 // ── Domain maths (the plotter's, linear and log10) ──────────────────────────────────────────────────────────────
 
@@ -202,13 +197,6 @@ export function boxZoom(view: ChartView | null | undefined, panels: readonly Cha
 /** Fit everything: every panel back to its data. */
 export const fitAll = (): ChartView => DEFAULT_VIEW;
 
-/** Fit one panel's axes (x through its owner) back to the data. */
-export function fitPanel(view: ChartView | null | undefined, panels: readonly ChartPanel[], panel: string, axes: readonly Axis[] = ['x', 'y']): ChartView {
-  let v = view ?? DEFAULT_VIEW;
-  for (const axis of axes) v = setDomain(v, panels, panel, axis, null);
-  return v;
-}
-
 /** A y extent padded by `FIT_PAD` (in log10 on a log axis; a single value gets room of its own); null when there is none. */
 export function padExtent(lo: number, hi: number, log: boolean, pad = FIT_PAD): Domain | null {
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo || (log && lo <= 0)) return null;
@@ -264,21 +252,6 @@ export function itemsYExtent(items: readonly DisplayItem[], p: ChartPanel): [num
   walk(items);
   if (!(bottom >= top)) return null;
   return [panelYValue(p, bottom), panelYValue(p, top)];
-}
-
-/** The y extent of data points (`xs[i]`, `ys[i]`) with x in [x0, x1], NaN skipped (positive only for a log axis). */
-export function pointsYExtent(xs: ArrayLike<number>, ys: ArrayLike<number>, x0: number, x1: number, log = false): [number, number] | null {
-  let lo = Infinity;
-  let hi = -Infinity;
-  const n = Math.min(xs.length, ys.length);
-  for (let i = 0; i < n; i++) {
-    const x = xs[i];
-    const y = ys[i];
-    if (!(x >= x0 && x <= x1) || !Number.isFinite(y) || (log && y <= 0)) continue;
-    if (y < lo) lo = y;
-    if (y > hi) hi = y;
-  }
-  return hi >= lo ? [lo, hi] : null;
 }
 
 // ── History per chart key ──────────────────────────────────────────────────────────────────────────────────────

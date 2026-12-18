@@ -6,8 +6,8 @@
 import { useState } from 'react';
 import type { LogClock } from '../../lib/inl/types';
 import type { PairResult } from '../../lib/inl/pairTypes';
-import { useI18n, type TFunc } from '../../lib/ui/i18n';
-import { durationText, offsetFieldText, parseOffset, signed } from './format';
+import { useI18n } from '../../lib/ui/i18n';
+import { aheadWords, offsetFieldText, parseOffset, signed } from './format';
 import s from '../../styles/InlPanels.module.css';
 
 export interface ClockChipProps {
@@ -22,11 +22,6 @@ export interface ClockChipProps {
 }
 
 const HEADER_ONLY: LogClock = { offsetMs: 0, ratePpm: 0, refMs: null, auto: false };
-
-export function aheadWords(t: TFunc, pName: string, nName: string, aheadMs: number): string {
-  if (Math.abs(aheadMs) < 500) return t('inl.clock.same', { n: nName, p: pName });
-  return t(aheadMs > 0 ? 'inl.clock.ahead' : 'inl.clock.behind', { n: nName, p: pName, time: durationText(aheadMs) });
-}
 
 export default function ClockChip({ pName, nName, pair, typed, intervalMs, onClock }: ClockChipProps) {
   const { t } = useI18n();

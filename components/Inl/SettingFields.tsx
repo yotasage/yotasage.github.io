@@ -5,6 +5,7 @@
  * is the plotter's Inspector row (`Line`), the facts its info rows. W4d (BL468): every choice is the plotter's PlSelect
  * (`Pick`), every button the plotter's `toolBtn` look (`.back` of InlSettings.module.css).
  */
+import '../../lib/ui/i18nRegister/inlLater3';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import PlSelect, { type PlOption } from '../Plotter/PlSelect';

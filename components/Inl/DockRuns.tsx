@@ -12,7 +12,7 @@ import type { StepsResult } from '../../lib/inl/types';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import InlTable, { type TableCol } from './InlTable';
 import { clockText, countText, signed, voltText } from './format';
-import { commitStages, withKey } from './stageEdit';
+import { commitStages, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
 import s from '../../styles/InlTables.module.css';

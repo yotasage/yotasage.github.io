@@ -15,7 +15,7 @@ import { countText, durationText, voltText } from './format';
 import { chartTheme } from './overviewLanes';
 import { settlingWords } from './export/inputs/settling';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
-import { commitStages, parseNumber, withKey } from './stageEdit';
+import { commitStages, parseNumber, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 

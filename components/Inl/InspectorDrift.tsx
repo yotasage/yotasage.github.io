@@ -15,7 +15,8 @@ import { linkedLogs, linksOf, looksLikeCodeLog, refChip, type LogLinks } from '.
 import { logName } from './LogsPanel';
 import { ChoiceField, Facts, NumField } from './SettingFields';
 import { Row } from '../Plotter/inspector/Field';
-import { commitStages, driftOf, type DriftEdit } from './stageEdit';
+import { driftOf, type DriftEdit } from './stageEdit';
+import { commitStages } from './stageOps';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 import { spreadWords } from './export/inputs/drift';

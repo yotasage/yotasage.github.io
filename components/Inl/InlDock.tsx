@@ -6,6 +6,7 @@
  * K8 (BL261): Notes lists the status line's warnings first (`inl-note-warns`), each a button to its place.
  */
 import '../../lib/ui/i18nRegister/inlLater';
+import '../../lib/ui/i18nRegister/inlLater3';
 import { limitsOf } from './stageEdit';
 import { useI18n } from '../../lib/ui/i18n';
 import DockCodes from './DockCodes';

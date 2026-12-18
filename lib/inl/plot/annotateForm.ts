@@ -7,7 +7,8 @@
  * annotate.ts, which re-exports this file; session.ts imports only this one.
  */
 import type { PlotAnnotation } from '../../plotter/types';
-import { goodColour, PLOTS_LIMITS, setNotes, type PlotNote, type PlotsState, type PlotWords } from './plotState';
+import { goodColour, PLOTS_LIMITS, type PlotNote, type PlotsState, type PlotWords } from './plotState';
+import { setNotes } from './plotEdit';
 
 /** The plotter's text box, its `subplot` the chart's panel id. */
 export type TextNote = Omit<PlotAnnotation, 'kind' | 'subplot'> & { kind: 'textbox'; subplot: string };

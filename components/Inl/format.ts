@@ -2,6 +2,7 @@
  * L6a: number and time words of the INL & DNL analyser's page (framework-free). Minus signs are U+2212, thousands
  * are split by a narrow space, volts get the prefix that keeps three to four figures before the point.
  */
+import type { TFunc } from '../../lib/ui/i18n';
 
 export const MINUS = '−';
 
@@ -124,4 +125,11 @@ export function parseClock(text: string, startMs: number, timed: boolean): numbe
   let t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), +m[1], +m[2], Math.floor(sec), Math.round((sec % 1) * 1000)).getTime();
   if (t < startMs - 6 * 3600e3) t = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, +m[1], +m[2], Math.floor(sec), Math.round((sec % 1) * 1000)).getTime();
   return t;
+}
+
+/** "B's clock is 8 h 02 min ahead of A's" (the clock chip, the Inspector and the status line; here so the status line
+ *  does not pull the clock chip into the first load, K13a). */
+export function aheadWords(t: TFunc, pName: string, nName: string, aheadMs: number): string {
+  if (Math.abs(aheadMs) < 500) return t('inl.clock.same', { n: nName, p: pName });
+  return t(aheadMs > 0 ? 'inl.clock.ahead' : 'inl.clock.behind', { n: nName, p: pName, time: durationText(aheadMs) });
 }

@@ -11,9 +11,10 @@ import { goldenCases } from './goldenCases';
 import { goldenCasesB } from './goldenCasesB';
 import { panelItems } from './legend';
 import {
-  backView, boxZoom, canBack, canForward, chartKey, fitAll, fitPanel, fitY, forwardView, HISTORY_MAX, itemsYExtent, kindOfKey, MERGE_GAP_MS, ownerOf,
-  padExtent, panBy, panDomain, pointsYExtent, pushView, setDomain, shownViews, usable, viewOf, viewsFrom, zoomAt, zoomCentre, zoomDomain, type Views,
+  backView, boxZoom, canBack, canForward, chartKey, fitAll, fitY, forwardView, HISTORY_MAX, itemsYExtent, MERGE_GAP_MS, ownerOf,
+  padExtent, panBy, panDomain, pushView, setDomain, shownViews, usable, viewOf, viewsFrom, zoomAt, zoomCentre, zoomDomain, type Views,
 } from './view';
+import { fitPanel, kindOfKey, pointsYExtent } from './viewMore';
 
 /** mulberry32: the same random cases every run. */
 function rng(seed: number): () => number {
