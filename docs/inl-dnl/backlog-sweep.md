@@ -1,0 +1,290 @@
+# INL & DNL analyser: backlog sweep (plan, 2026-12-18)
+
+The owner asked on 2026-12-18 to work through every open INL & DNL backlog item ([inl-dnl.md](../backlog/inl-dnl.md),
+[inl-dnl-2.md](../backlog/inl-dnl-2.md)): 151 rows, 149 here. BL575–BL576 are step K0, being built now. Branch
+`inl-dnl-3`. The coordinator runs one step agent at a time
+([agent-workflow.md](../agent-workflow.md), "Rules for the next large piece of work") and commits after every step.
+A step that closes an item moves its row to `docs/backlog/done.md`.
+
+**How each verdict was reached** (research agent, read-only): grep of `lib/inl/`, `components/Inl/`, `lib/ui/i18n/inl*.ts`,
+`scripts/harness/inl/`, the module maps and the step notes naming each id. **done**: built
+by a later phase, with the proof in the row. **obs**: the design moved on. **owner**: needs the owner's choice, or
+another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio tools look and work as one").
+**open**: still to do. "?" marks what was not fully checked.
+
+Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
+
+## Counts
+
+done 10 · obs 5 · owner 11 · open 123 (some open items also have a part for the owner, listed under "Questions for the
+owner").
+
+## Every item
+
+| id | verdict | kind | size | step | note (proof for done/obs; what for open) |
+|---|---|---|---|---|---|
+| BL238 | owner | X | M | – | the plotter must receive data (plotter files, its coordinator) |
+| BL239 | open | E | S | K3 | σ_d per provisional visit, not per 1024-reading block (`stepsNoise.ts` still uses `NOISE_BLOCK`) |
+| BL240 | open | E | S | K3 | expected code count gates `fillGaps` (with BL257; levels.ts, after K0) |
+| BL241 | open | E | S | K3 | noisy visits inside a run used, weighted by their σ |
+| BL242 | open | E | M | K1 | clocks for groups of more than 2 logs; a log keeps its clock on a P/N swap |
+| BL243 | open | E | S | K1 | linear clock vote (`voteDiffs` in pairs.ts still fills a Map, O(512·E)) |
+| BL244 | open | E | L | K6 | INL covariance across codes / Monte Carlo bars |
+| BL245 | open | E | S | K5 | `nOnP` has `ideal: null` (linearity.ts:528); per-run pooled-separately results |
+| BL246 | open | H | M | K6 | coverage study: segmented, step > 1, drift with partial runs, > 3 runs |
+| BL247 | open | E | M | K6 | run-to-run bit-weight model for the INL bars |
+| BL248 | open | E | M | K4 | linearity is still one call: on A8/B8 17.2 s, longest slice 8.9 s (notes-A8.md) |
+| BL249 | open | H | S | K4 | time a 10M-sample text log through the core |
+| BL250 | open | P | S | K16 | drag a file between logs (no `draggable` in LogCards/LogsPanel) |
+| BL251 | open | E+P | M | K24c | several P/N pairs on the page |
+| BL253 | done | P | – | – | Sweep pans and pinches through `usePlotInput` (Overview.tsx, usePlotView.ts:18, V4b-1); its check is BL428 |
+| BL254 | open? | P | S | K16 | value axis fitted to the shown span: the Sweep has a y view since V4b-1, but no fit-to-span on x zoom (?) |
+| BL255 | open | E+P | M | K24c | a range per log |
+| BL256 | open | E+P | M | K24c | stage settings per log |
+| BL257 | open | E+P | S | K3/K10 | typed expected code count, names missing end codes (with BL240) |
+| BL258 | open | E+P | S | K5/K10 | differential's ideal line suggested from the sides' |
+| BL259 | open | P | M | K16 | split/merge visits on the Sweep itself |
+| BL260 | open | H | S | K16 | harness log with off-schedule edges and a non-monotonic code |
+| BL261 | open | P | S | K8 | dock's Notes tab has plain notes (InlDock.tsx:108), not warnings with links |
+| BL262 | obs | P | – | – | the studio rework (V1–V2) made the Sweep a tab of its own; charts fill the stage |
+| BL263 | open | P | S | K11 | tab and guides kept since L10 (`inl.view.v1`, lib/inl/memory/prefs.ts); left: crosshair readings as axis badges |
+| BL264 | open | P | M | K15 | INL/DNL charts and Codes in V or % FS (no unit choice in the code) |
+| BL265 | obs | P | – | – | V0 §2 / H0: a rail row leads to its chart (`dacTarget`, railRows.ts:135), not the Inspector |
+| BL266 | open | E+P | S | K11 | Drift of the differential (paired visits over time) |
+| BL267 | open | P | S | K11 | Runs difference view after the normalised fit |
+| BL268 | open | P | M | K11 | Drift: pick a visit, several codes, readings strip |
+| BL269 | open | P | S | K9 | fixed light middle (`divergingColour(0)`, compare.test.ts:62); fixed-scale choice |
+| BL270 | open | E | S | K5 | iterate the normalised pool (D9) so a partial run's offset does not bend it |
+| BL271 | open | E | S | K7 | up − down bars; option to keep the direction offset |
+| BL272 | open | E+P | M | K7 | noise of the differential and common mode; 1/f part per code |
+| BL273 | open | E+P | M | K15 | datasheet limits per code range, in % FS, value-only check |
+| BL274 | done | X | – | – | Export tab: presets, fonts, DPI, preview (lib/inl/exportTab/, notes-E7b.md) |
+| BL275 | done | X | – | – | Save all ▾ writes the batch ZIP (lib/inl/exportTab/batch.ts); the settling step's field is BL489/BL497 |
+| BL276 | open | P | S | K12 | `SessionView` holds only `source` and `pick` (session.ts:49): add the chart tab, guides, dock tab |
+| BL277 | open | P | S | K12 | per-log choices in the link by `logKey` |
+| BL278 | open | X | M | K17 | a longer report (second page, chosen in a dialog) |
+| BL279 | open? | X | S | K17 | report writes → as – (`plainSpaces`, report.ts:50); figure PDFs unchecked |
+| BL280 | open | X | S | K17 | the numpy script leaves out the D23 bars and the differential (script.ts:73) |
+| BL281 | open | E | S | K12 | an incremental SHA-256 of our own for files over 512 MB (`inl.rep.noHash`) |
+| BL283 | open | P | S | K12 | `navigator.storage.persist()`/`estimate()` (not in the code) |
+| BL284 | open | H | S | K12 | ui-memory reloads but checks no chart tab, guides or dock tab after it |
+| BL285 | open | E | M | K7 | Allan deviation of the paired differential |
+| BL286 | open | E | M | K7 | Allan confidence intervals (EDF, χ²), clipping as the steps stage |
+| BL287 | open | E | S | K7 | weighted polynomial INL, order by F-test/AIC |
+| BL288 | open | X | M | K17 | the Bits chart and hints in the report |
+| BL289 | open | P | S | K11 | code chooser done by V6c (`CodeSelector.tsx`); left: codes overlaid, minimum-τ strip |
+| BL290 | open | P | S | K9 | predicted-DNL tick on carry bars; P and N Bits side by side |
+| BL291 | open | E | M | K6 | `DriftLevel.uModel` (drift.ts:63) not in the corrected bars; coverage on the drift path |
+| BL292 | open | E | L | K24a | other drift bases (piecewise, splines, per-run bit-weight term) |
+| BL293 | open | E | M | K24b | fit a reference log's clock |
+| BL294 | owner | E | S | – | waits for BL300 (plotter backlog, shared `lib/waveforms`); check-drift.mjs:147 prints the verdict |
+| BL295 | open | E | S | K24b | code log relabels single visits, runs' first/last code |
+| BL296 | open | E+P | M | K24b | linked logs: clock fit, nearest match, code log recognised on opening |
+| BL297 | open | E+P | M | K24b | ratio mode's unit through `LinearityResult` |
+| BL298 | open | X | M | K17 | drift model, reference and auxiliary in the report and the script |
+| BL299 | open | E+P | M | K5/K10 | typed ideal per side, divisor guess, mid-scale anchor (fullscale.ts takes the divisor only as typed) |
+| BL400 | open | E+P | S | K5/K10 | a way to leave the ideal line out (no such option in fullscale.ts) |
+| BL401 | open | E | M | K21 | ADC input and code columns in one file |
+| BL402 | open | E | M | K21 | ADC gain/offset against a typed ideal; histograms in volts; sine fit with `lib/dsp/` |
+| BL403 | open | E | M | K21 | stepped ADC: local ½ crossing, hysteresis, correlated levels |
+| BL404 | open | P | S | K22 | bits, lowest code, step tolerance in the Test section (not in InspectorAdc.tsx) |
+| BL405 | open | P | S | K22 | ADC notes as warning chips and in the Notes tab |
+| BL406 | open | P | M | K22 | zoom on the ADC charts by code range |
+| BL407 | open | X | M | K23 | numpy script for ADC tests |
+| BL408 | open | T | S | K20 | web sources S7, S8, S10, S11 to read and cite; IEEE 1241 §6.2 and IEEE 1658 need the owner's copy |
+| BL409 | obs | T | – | – | figures built in phase 9 (`lib/inl/theory/linesFig.ts`, `bitsFig.ts`); live numbers are BL476 |
+| BL410 | open | P | S | K8 | status note and toolbar row inside a landmark (axe `region`) |
+| BL411 | open | H | S | K16 | stricter focus-ring check; keys and axe in Norwegian |
+| BL412 | open | H | S | K16 | bench on `synth-owner`, median of several page drops (not in bench.mjs) |
+| BL414 | done | X | – | – | TikZ (E4a, lib/inl/export/tikz.ts) and matplotlib (P6a–P6b, python.ts) |
+| BL415 | obs | P | – | – | W4b-1 moved the Inspector to the right panel; Logs no longer share its column |
+| BL416 | open | P | S | K8 | a range chip on the status line; keys on the minimap |
+| BL417 | open | P | S | K8 | chart note readable on touch / narrow widths |
+| BL418 | open | X | S | K17 | missing-codes row in the report (not in reportInput.ts) |
+| BL419 | open | P | S | K11 | selected-code block for ADC logs (ResultsRail's ADC group has none) |
+| BL420 | obs | P | – | – | P3 made the theory a full-width tab (TheoryTab.tsx); there is no panel width any more |
+| BL421 | open | P+T | M | K11 | "i" opens a paragraph per figure; today `tileTopic` opens the topic |
+| BL422 | done | P | – | – | `shown` kept in `inl.plots.v1` (plotState.ts:100, V6a); "per pair" unchecked |
+| BL423 | open | E | S | K9 | Sweep A − B by nearest reading for unequal rates |
+| BL424 | open | P | S | K9 | Sweep tip gives `diffSe` and the code |
+| BL425 | open | P | S | K9 | zoomed charts skip points far outside the x domain |
+| BL426 | open | P | S | K9 | the comparison charts' markers drawn by the points in view (same as BL425) |
+| BL427 | open | P | S | K12 | `linkPlots` drops `log:<id>` traces (plotState.ts:188) |
+| BL428 | open | H | S | K16 | touch gestures through CDP in area `plotview` |
+| BL429 | open | P | S | K9 | panels that ignore y take no y wheel or box |
+| BL431 | open | P | M | K13 | focusable legend overlay |
+| BL432 | open | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
+| BL433 | open | P | M | K14 | notes on the More ▾ and ADC charts |
+| BL434 | open | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
+| BL435 | open | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
+| BL436 | done? | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
+| BL437 | open | P | S | K8 | warnings cut at the status line's end; fade or "+ n" chip |
+| BL439 | open | P | S | K11 | Shift+Page step of ten, jump to max \|INL\|/\|DNL\| (CodeSelector.tsx has no PageUp) |
+| BL441 | open | H | S | K16 | per-module B-JS breakdown from source maps |
+| BL442 | open | P | S | K22 | headline LSB limit in the input's own unit |
+| BL443 | open | E+P | M | K21/K22 | INL/DNL limits verdict on ADC logs |
+| BL444 | open | E+P | S | K21/K22 | typed full scale/bits for ADC gain and offset |
+| BL445 | open | E+P | S | K21/K22 | histogram gain from a typed input amplitude |
+| BL446 | open | P | S | K13 | headline strip as one Tab stop with arrows |
+| BL447 | open | P | S | K13 | preset name under Customize… |
+| BL448 | open | P | S | K22 | Limit… on ADC tiles once BL443 is done |
+| BL451 | open | P | S | K13 | trace draw/legend order in the trace inspector |
+| BL452 | open | X | S | K18 | the batch already holds a Python script per figure; left: one script or `.ipynb` for the session |
+| BL453 | open | P | S | K13 | Zoom drag mode on the Sweep |
+| BL454 | open | P | M | K13 | chart context menu (from the plotter's `CanvasContextMenu.tsx` only if it is used unchanged) |
+| BL455 | open | X | S | K18 | Sweep's Python figure: colour band and run bars (pyspec/sweep.ts:8 still leaves them out) |
+| BL456 | done | X | – | – | legend `outside-right`, `below`, `none` (lib/inl/exportTab/doc.ts:111, E4d) |
+| BL457 | done | X | – | – | `cmNoteCorner` picks the free corner (compare.ts; notes-E4d.md "Builders' texts") |
+| BL458 | done | X | – | – | E4c stacked y labels: two lines, shrink, shared label (notes-E4c.md); remnants are BL496 |
+| BL459 | done | X | – | – | E4d's automatic legend (`freeSpot`, `place_legend`; notes-E4d.md) |
+| BL460 | open | P+X | S | K9 | integer code axis ticks on whole codes (not mentioned by E4c/E4d) |
+| BL461 | owner | P | S | – | `plotter.export.auto` placeholder: a plotter file, through the coordinators |
+| BL463 | open | E | S | K4 | free a removed log's readings once no undo entry needs them |
+| BL464 | owner | P | L | – | shared studio kit: owner's word, FFT and plotter coordinators |
+| BL465 | owner | P | S | – | plotter's React #185 after 98 key presses: plotter file |
+| BL469 | open | P+H | M | K13 | native selects (SourceSwitch.tsx:22, AdcCodes.tsx:75, …) → `Pick`; `PlSelect` imported unchanged: no plotter file |
+| BL471 | open | P | M | K13 | notes listed in the Traces tab; one question to the FFT coordinator first (part of BL464?) |
+| BL475 | open | T | M | K20 | drift model figure (o(t), g(t), bands) |
+| BL476 | owner | T | M | – | more interaction after the owner has used the figures |
+| BL477 | open | T | S | K20 | print stylesheet for the Theory tab (no `@media print` in styles/Inl*) |
+| BL478 | open | X+T | M | K19 | theory figures in the Export tab |
+| BL479 | owner | T | M | – | shared theory-figure kit (with BL464; FFT coordinator) |
+| BL480 | open | T | S | K20 | tick word vs axis word, labels over grid lines in `figCheck.ts` |
+| BL481 | open | T | S | K20 | inlTheoryFig2.ts is 28.9 kB: new words go to a part 3 |
+| BL482 | open | T | S | K20 | `beforeprint` requests every lazy figure (with BL477) |
+| BL485 | owner | X | M | – | EPS only if a journal asks (E0: `pdftops -eps` meanwhile) |
+| BL486 | owner | X | S | – | poster/beamer pages in the shared `EXPORT_PRESETS`: FFT coordinator |
+| BL487 | owner | X | L | – | Export shell to `lib/studio/`: E0 Q7, "later, after the owner's word" |
+| BL488 | open | X | M | K19 | composed figures (INL over DNL, (a)/(b)) |
+| BL489 | open | X | M | K18 | settling chart's Python and TikZ, its step field |
+| BL490 | open | X | M | K19 | notes added and dragged on the preview |
+| BL491 | open? | X | S | K19 | caption through the plotter's caption seam (wait if a plotter file must change) |
+| BL492 | owner | X | M | – | XLSX: E0 found it not worth it (CSV opens everywhere); ask |
+| BL493 | open | X | S | K18 | clock-time ticks in TikZ Sweep and Drift |
+| BL494 | open | X | S | K19 | Export doc in the link (over 4 kB today) |
+| BL495 | open | X | M | K19 | contact sheet of the batch |
+| BL496 | open | X | S | K18 | texts still on data in TikZ/Python |
+| BL497 | open | X | S | K18 | Sweep From/To, settling step fields; stem clashes; `A-B` stems |
+| BL498 | open | X | S | K18 | name a gone source; the shared page setup's native selects and BL461 via the coordinators |
+| BL499 | open | P | S | K13 | export-only values out of first-load modules (B-JS) |
+| BL517 | open | E | M | K1 | whole-run "ambiguous" candidates, triangle staircase, 6 511 paired visits, `NEAR_SLACK`; 0.9 s: owner |
+| BL518 | open | E | M | K2 | settling trims per dwell class |
+| BL519 | open | E | S | K2 | long-dwell rule trims too much at 16–60 readings |
+| BL520 | open | E | S | K2 | a reading on an edge within 6 σ_d (on A8 within 2·10⁻⁴ LSB, notes-A8.md) |
+| BL577 | open | E+P | S | K3/K10 | 200 ms stamps vs 200.47 ms conversions: note, typed rate factor |
+
+## Rules for every step
+
+- Read CLAUDE.md, this file's row and the module map part the step names (`docs/inl-dnl/modules*.md`; `modules.md`
+  is 39.9 kB: grep it). Files over 40 kB are never read whole.
+- **Budgets:** `InlTool.tsx` 39.6 kB, `worker/core.ts` 38.9 kB, `steps.ts` 37.3 kB, `pairs.ts` 34.2 kB. Split them
+  before adding to them. B-JS must stay ≤ 120 kB (115.6 kB at E7).
+- Owner logs, read by exact path only: `C:\Users\jonathse\OneDrive - NTNU\MEAS\A0.CSV`, `B0.CSV`, `A3.CSV`, `B3.CSV`
+  and `C:\Users\jonathse\Downloads\LOGS\Long\2\A8.CSV`, `B8.CSV`. The harness's default folder is `E:\…`, so pass
+  `--dir "C:\Users\jonathse\OneDrive - NTNU\MEAS"`. For A8/B8: `npm run a3 -- --a3-dir
+  "C:\Users\jonathse\Downloads\LOGS\Long\2" --a A8.CSV --b B8.CSV`. Its 15 comparisons are A3's own figures and fail;
+  compare what it prints with notes-A8.md's table (64 levels; LSB 96.3184 / 96.3377 mV; max |DNL| −0.1721 / −0.1688 at
+  31→32; B 19.0386 s ahead, −1.663 ppm). K1 makes this an A8 case with its own checks.
+- Harness in `scripts/harness/inl/`: `npm run check` (unit tests, numpy `ref.py` to 1e-9, goldens, check-py,
+  check-tex, coverage), `npm run a3`, `npm run ui -- --area <a>` (port 3028), `npm run bench`. Hold the lock
+  `.local/harness.lock` around every test or build run. Known failures to ignore: 3 plotter timing budgets, and the
+  check-py legend cases. At the end, `npm run verify`, and `npm test` on Node 22.
+- Goldens change only on purpose, named in the notes. Page steps: less than seems to fit; screenshots ≤ 1 000 px wide.
+- Commit after each step on `inl-dnl-3` (explicit paths, no push); leave `notes-K<n>.md`; move closed rows to done.md.
+
+## Steps
+
+Order: correctness of results, the page used daily, exports, then large new features; each agent under about 200k
+tokens. No step below changes a plotter or studio file; those items are under "Waiting".
+
+### Engine: correctness first
+
+- **K0** (running): BL575, BL576, the levels stage (`levels.ts`, `levelTypes.ts`).
+- **K1 Clock** (E, M): BL517 (all but the 0.9 s question), BL242, BL243. Files: `lib/inl/pairs.ts` (move the vote to a
+  `pairVote.ts` first), `pairTypes.ts`, `pairs.test.ts`, `check-pairs.mjs`, `check-a3.mjs` (an A8 case).
+  Bar: "ambiguous" leaves out whole-run multiples (on A8 no 510.8 s), A8 B ahead 19.0386 s ± 1 ms, A3 0.76 s,
+  A0/B0 unchanged. A synthetic triangle staircase is paired right by a new test, which fails before. `NEAR_SLACK`
+  scales so a header off by whole runs cannot win on 20 000 runs. The 6 511 visits are explained in notes-K1. A
+  65 536-edge vote is timed and linear. Risk: a clock regression on A0/B0; K0's `levels.ts` must have landed.
+- **K2 Settling** (E, M): BL518, BL519, BL520. Files: `settling.ts`, `stepsNoise.ts` (not `steps.ts`), `visitEdits.ts`,
+  `levelTypes.ts` (`resolved` trims). Bar: the synthetic logs of notes-A3-steps.md "Step S4" become tests that fail
+  before (4 short + 6 long runs keep 4 of 4 settled readings; 30 a code keeps ≥ 28). A3 and A8 DNL change by
+  ≤ 2·10⁻⁴ LSB, numpy agrees. Risk: S4 found a lower bar harms A3's late edges, so look at both readings there.
+- **K3 Levels and time** (E, M; after K0, same files): BL240 + BL257, BL241, BL239, BL577 (engine half).
+  Files: `levels.ts`, `levelTypes.ts`, `stepsNoise.ts`, `lib/inl/logs.ts` (the rate factor and the HMC8012 note on the
+  `LogClock`, not in shared `lib/waveforms/`). Bar: the nonmono fixture numbers its skipped code 20 from an expected
+  count without `fillGaps`. A factor 1.002342 gives +240 s over A8's 28.5 h. A0/B0/A3/A8 levels unchanged.
+- **K4 Long logs** (E, M): BL248, BL249, BL463. Files: `linearity.ts`, `linearityPool.ts`, `selection.ts`, `pairs.ts`,
+  `worker/core.ts` (split first), `removed.ts`, `check-core.mjs`. Bar: `npm run check -- --only core`. A8/B8's longest
+  slice drops from 8.9 s to ≤ 50 ms, with byte-identical results, and the cancel during linearity is checked.
+  10M: ~10 ms slices.
+- **K5 Linearity and the ideal line** (E, M): BL270, BL245, BL299, BL400, BL258 (engine halves). Files: `linearity.ts`,
+  `linearityPool.ts`, `fullscale.ts`, `linearityTypes.ts`, `export/session.ts` (new fields, old files read).
+  Bar: the partial-run synth bend falls from 0.05 to < 0.005 LSB; check-linearity against ref.py to 1e-9; coverage
+  stays 90–98 %.
+- **K6 Uncertainty** (E, L → K6a research notes, K6b code): BL244, BL247, BL291, BL246. Bar: check-coverage at
+  95 % ± 3 on the new cases (segmented, step 2, drift path, 2–4 runs), A0/B0 bars compared before and after.
+- **K7 Noise, Allan, polynomial** (E, M): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
+  `allanCore.ts`, `noise.ts`, `linearity.ts`, `ref.py`. Bar: new numbers against numpy/scipy (`ref.py`; χ² bounds) to
+  1e-9 / 1e-6, synth truths.
+
+### Page: what the owner sees daily
+
+- **K8 Status line and notes** (P, S–M): BL437, BL261, BL416, BL417, BL410. Files: `ShellParts.tsx` (move status out
+  of `InlTool.tsx` first), `InlDock.tsx`, `warnings.ts`, styles, `inlPage*.ts`. Bar: `ui -- --area shell`, `tables`,
+  `a11y` (no `region`), `studio`; D42 ≥ 60 % at 390 × 844; EN/NB; Light/Dark/HC.
+- **K9 Charts** (P+E, M): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
+  `lib/inl/chart/results.ts`, `compare.ts`, `lib/inl/plot/`, `pairSweep.ts`. Bar: `npm run check` with the changed
+  goldens listed, `ui -- --area plotview`, `compare`, `overview`, `contrast`.
+- **K10 Inspector fields for K3/K5** (P, S): BL257, BL240, BL577, BL299, BL400, BL258 (page halves). Files:
+  `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
+  (old kept settings still read).
+- **K11 Codes and per-code views** (P, M): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
+  codesel`, `drift`, `arch`, `results`, `theory`.
+- **K12 State, link, memory** (P+E, M): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
+  `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
+  tests; `ui -- --area memory`, `settings`; the link stays ≤ 4 kB; a streamed SHA-256 equals Web Crypto's on A0.
+- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471, BL499. Before starting, ask
+  the FFT coordinator whether BL471 is part of BL464. Plotter parts are imported unchanged only; if BL454
+  would change `CanvasContextMenu.tsx`, it waits. Bar: `ui -- --area toolbar`, `headline`, `plotlooks`, `a11y`,
+  `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.
+- **K14 Notes** (P, M): BL432, BL433, BL434. Bar: `ui -- --area annotate`, `a11y`.
+- **K15 Units and limits** (P+E, M–L): BL264, BL273. Bar: the exports follow the unit; `ui -- --area results`, `headhome`.
+- **K16 Editing on the Sweep, touch, harness** (P+H, M): BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441.
+
+### Exports
+
+- **K17 Report and script** (X, M): BL418, BL288, BL278, BL279, BL298, BL280. Bar: `ui -- --area report`, the
+  report's PDF checked with `pdffonts`, and the numpy script run by `check.mjs`.
+- **K18 Export tab writers** (X, M): BL489, BL497, BL493, BL496, BL455, BL452, BL498 (its INL part). Bar: check-py and
+  check-tex on every case, `ui -- --area exporttab`.
+- **K19 Export tab features** (X, L → K19a: BL488, BL495; K19b: BL490, BL494, BL478, BL491). BL491 is shared if the
+  plotter's caption seam must change.
+
+### Theory
+
+- **K20** (T, M): BL475, BL477 + BL482, BL480, BL481, BL408 (the web pages only). Bar: `check-theoryfig`,
+  `ui -- --area theoryfig`, `theory`, and a print preview of one page.
+
+### Large features last (the owner confirms before they start)
+
+- **K21–K23 ADC**: K21 engine (BL401, BL402, BL403, BL443, BL444, BL445), K22 page (BL404, BL405, BL406, BL442,
+  BL448, BL443–BL445 fields), K23 export (BL407). Bar: `check-adc.mjs` against numpy, `ui -- --area adc`.
+- **K24 Pairs, drift, linked logs**: K24a BL292 (drift bases), K24b BL293, BL295, BL296, BL297, K24c BL251, BL255,
+  BL256 (engine then page). Bar: `check-drift.mjs`, `ui -- --area drift`, `compare`.
+
+### Waiting (no step)
+
+These need a plotter, FFT or studio file to change, or the owner's word: BL238, BL294 (after BL300), BL461, BL464,
+BL465, BL476, BL479, BL485, BL486, BL487, BL492.
+
+## Questions for the owner
+
+1. **BL577**: a note only, or also a typed rate factor? Default: both, the factor off until typed.
+2. **BL517**: the 0.9 s needs a run with both meters' clocks read near the log starts. Will you record one?
+3. **BL408**: can you get IEEE 1241-2023 §6.2 and IEEE 1658 (NTNU)? Else those claims stay uncited.
+4. **BL485 (EPS), BL492 (XLSX)**: wanted? E0 judged them not worth it.
+5. **BL476 / BL409**: what more interaction in the theory, once you have used it?
+6. **BL464, BL479, BL487, BL486**: shared kit, Export shell, poster presets: your word, then the coordinators.
+7. **BL461, BL465, BL498 (shared part), BL238, BL294**: for the plotter's coordinator.
+8. **K21–K24**: confirm before these large features start.
