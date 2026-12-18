@@ -168,9 +168,9 @@ owner").
 | BL498 | open | X | S | K18 | name a gone source; the shared page setup's native selects and BL461 via the coordinators |
 | BL499 | open | P | S | K13 | export-only values out of first-load modules (B-JS) |
 | BL517 | K1 done, 0.9 s open | E | M | K1 | whole-run "ambiguous" candidates, triangle staircase, 6 511 paired visits, `NEAR_SLACK`; 0.9 s: owner |
-| BL518 | open | E | M | K2 | settling trims per dwell class |
-| BL519 | open | E | S | K2 | long-dwell rule trims too much at 16–60 readings |
-| BL520 | open | E | S | K2 | a reading on an edge within 6 σ_d (on A8 within 2·10⁻⁴ LSB, notes-A8.md) |
+| BL518 | done K2 | E | M | K2 | settling trims per dwell class |
+| BL519 | done K2 | E | S | K2 | long-dwell rule trims too much at 16–60 readings |
+| BL520 | owner: leave it | E | S | K2 | a reading on an edge within 6 σ_d; ~3·10⁻⁵ LSB on A3/A8 (notes-K2.md); owner 2026-12-18: a known effect |
 | BL577 | open | E | S | K3 | Recognise Instrument control's PC-clock files; pair two by time, no vote (owner 2026-12-18: no note, typed factor is BL581, later) |
 
 ## Rules for every step
@@ -199,14 +199,14 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Engine: correctness first
 
-- **K0** (running): BL575, BL576, the levels stage (`levels.ts`, `levelTypes.ts`).
+- **K0** (**done 2026-12-18**, [notes-K0.md](notes-K0.md)): BL575, BL576, the levels stage (`levels.ts`, `levelTypes.ts`).
 - **K1 Clock** (E, M; **done 2026-12-18**, [notes-K1.md](notes-K1.md)): BL517 (all but the 0.9 s question), BL242, BL243. Files: `lib/inl/pairs.ts` (move the vote to a
   `pairVote.ts` first), `pairTypes.ts`, `pairs.test.ts`, `check-pairs.mjs`, `check-a3.mjs` (an A8 case).
   Bar: "ambiguous" leaves out whole-run multiples (on A8 no 510.8 s), A8 B ahead 19.0386 s ± 1 ms, A3 0.76 s,
   A0/B0 unchanged. A synthetic triangle staircase is paired right by a new test, which fails before. `NEAR_SLACK`
   scales so a header off by whole runs cannot win on 20 000 runs. The 6 511 visits are explained in notes-K1. A
   65 536-edge vote is timed and linear. Risk: a clock regression on A0/B0; K0's `levels.ts` must have landed.
-- **K2 Settling** (E, M): BL518, BL519, BL520. Files: `settling.ts`, `stepsNoise.ts` (not `steps.ts`), `visitEdits.ts`,
+- **K2 Settling** (E, M; **done 2026-12-18**, [notes-K2.md](notes-K2.md); BL520 left by the owner): BL518, BL519, BL520. Files: `settling.ts`, `stepsNoise.ts` (not `steps.ts`), `visitEdits.ts`,
   `levelTypes.ts` (`resolved` trims). Bar: the synthetic logs of notes-A3-steps.md "Step S4" become tests that fail
   before (4 short + 6 long runs keep 4 of 4 settled readings; 30 a code keeps ≥ 28). A3 and A8 DNL change by
   ≤ 2·10⁻⁴ LSB, numpy agrees. Risk: S4 found a lower bar harms A3's late edges, so look at both readings there.
@@ -236,7 +236,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K9 Charts** (P+E, M): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
   `lib/inl/chart/results.ts`, `compare.ts`, `lib/inl/plot/`, `pairSweep.ts`. Bar: `npm run check` with the changed
   goldens listed, `ui -- --area plotview`, `compare`, `overview`, `contrast`.
-- **K10 Inspector fields for K3/K5** (P, S): BL257, BL240, BL299, BL400, BL258 (page halves). Files:
+- **K10 Inspector fields for K3/K5** (P, S): BL582 (each band's trims, K2), BL257, BL240, BL299, BL400, BL258 (page halves). Files:
   `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
   (old kept settings still read).
 - **K11 Codes and per-code views** (P, M): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
