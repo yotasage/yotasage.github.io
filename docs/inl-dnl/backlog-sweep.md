@@ -171,7 +171,7 @@ owner").
 | BL518 | open | E | M | K2 | settling trims per dwell class |
 | BL519 | open | E | S | K2 | long-dwell rule trims too much at 16–60 readings |
 | BL520 | open | E | S | K2 | a reading on an edge within 6 σ_d (on A8 within 2·10⁻⁴ LSB, notes-A8.md) |
-| BL577 | open | E+P | S | K3/K10 | 200 ms stamps vs 200.47 ms conversions: note, typed rate factor |
+| BL577 | open | E | S | K3 | Recognise Instrument control's PC-clock files; pair two by time, no vote (owner 2026-12-18: no note, typed factor is BL581, later) |
 
 ## Rules for every step
 
@@ -210,7 +210,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `levelTypes.ts` (`resolved` trims). Bar: the synthetic logs of notes-A3-steps.md "Step S4" become tests that fail
   before (4 short + 6 long runs keep 4 of 4 settled readings; 30 a code keeps ≥ 28). A3 and A8 DNL change by
   ≤ 2·10⁻⁴ LSB, numpy agrees. Risk: S4 found a lower bar harms A3's late edges, so look at both readings there.
-- **K3 Levels and time** (E, M; after K0, same files): BL240 + BL257, BL241, BL239, BL577 (engine half).
+- **K3 Levels and time** (E, M; after K0, same files): BL240 + BL257, BL241, BL239, BL577 (Instrument control's PC-clock files: read `#Logged By`/`#UTC Offset`, pair two such logs by time with no vote; no note on the page, owner 2026-12-18).
   Files: `levels.ts`, `levelTypes.ts`, `stepsNoise.ts`, `lib/inl/logs.ts` (the rate factor and the HMC8012 note on the
   `LogClock`, not in shared `lib/waveforms/`). Bar: the nonmono fixture numbers its skipped code 20 from an expected
   count without `fillGaps`. A factor 1.002342 gives +240 s over A8's 28.5 h. A0/B0/A3/A8 levels unchanged.
@@ -236,7 +236,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K9 Charts** (P+E, M): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
   `lib/inl/chart/results.ts`, `compare.ts`, `lib/inl/plot/`, `pairSweep.ts`. Bar: `npm run check` with the changed
   goldens listed, `ui -- --area plotview`, `compare`, `overview`, `contrast`.
-- **K10 Inspector fields for K3/K5** (P, S): BL257, BL240, BL577, BL299, BL400, BL258 (page halves). Files:
+- **K10 Inspector fields for K3/K5** (P, S): BL257, BL240, BL299, BL400, BL258 (page halves). Files:
   `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
   (old kept settings still read).
 - **K11 Codes and per-code views** (P, M): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
@@ -280,7 +280,7 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 
 ## Questions for the owner
 
-1. **BL577**: a note only, or also a typed rate factor? Default: both, the factor off until typed.
+1. **BL577** (answered 2026-12-18): recognise Instrument control's PC-clock files and pair them by time; no note about a file's origin; the typed correction is BL581, for later.
 2. **BL517**: the 0.9 s needs a run with both meters' clocks read near the log starts. Will you record one?
 3. **BL408**: can you get IEEE 1241-2023 §6.2 and IEEE 1658 (NTNU)? Else those claims stay uncited.
 4. **BL485 (EPS), BL492 (XLSX)**: wanted? E0 judged them not worth it.
