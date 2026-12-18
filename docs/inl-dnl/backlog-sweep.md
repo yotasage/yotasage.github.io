@@ -45,7 +45,7 @@ owner").
 | BL258 | open | E+P | S | K5/K10 | differential's ideal line suggested from the sides' |
 | BL259 | open | P | M | K16 | split/merge visits on the Sweep itself |
 | BL260 | open | H | S | K16 | harness log with off-schedule edges and a non-monotonic code |
-| BL261 | open | P | S | K8 | dock's Notes tab has plain notes (InlDock.tsx:108), not warnings with links |
+| BL261 | done K8 | P | S | K8 | dock's Notes tab has plain notes (InlDock.tsx:108), not warnings with links |
 | BL262 | obs | P | – | – | the studio rework (V1–V2) made the Sweep a tab of its own; charts fill the stage |
 | BL263 | open | P | S | K11 | tab and guides kept since L10 (`inl.view.v1`, lib/inl/memory/prefs.ts); left: crosshair readings as axis badges |
 | BL264 | open | P | M | K15 | INL/DNL charts and Codes in V or % FS (no unit choice in the code) |
@@ -93,13 +93,13 @@ owner").
 | BL407 | open | X | M | K23 | numpy script for ADC tests |
 | BL408 | open | T | S | K20 | web sources S7, S8, S10, S11 to read and cite; IEEE 1241 §6.2 and IEEE 1658 need the owner's copy |
 | BL409 | obs | T | – | – | figures built in phase 9 (`lib/inl/theory/linesFig.ts`, `bitsFig.ts`); live numbers are BL476 |
-| BL410 | open | P | S | K8 | status note and toolbar row inside a landmark (axe `region`) |
+| BL410 | done K8 | P | S | K8 | status note and toolbar row inside a landmark (axe `region`) |
 | BL411 | open | H | S | K16 | stricter focus-ring check; keys and axe in Norwegian |
 | BL412 | open | H | S | K16 | bench on `synth-owner`, median of several page drops (not in bench.mjs) |
 | BL414 | done | X | – | – | TikZ (E4a, lib/inl/export/tikz.ts) and matplotlib (P6a–P6b, python.ts) |
 | BL415 | obs | P | – | – | W4b-1 moved the Inspector to the right panel; Logs no longer share its column |
-| BL416 | open | P | S | K8 | a range chip on the status line; keys on the minimap |
-| BL417 | open | P | S | K8 | chart note readable on touch / narrow widths |
+| BL416 | done K8 | P | S | K8 | a range chip on the status line; keys on the minimap |
+| BL417 | done K8 | P | S | K8 | chart note readable on touch / narrow widths |
 | BL418 | open | X | S | K17 | missing-codes row in the report (not in reportInput.ts) |
 | BL419 | open | P | S | K11 | selected-code block for ADC logs (ResultsRail's ADC group has none) |
 | BL420 | obs | P | – | – | P3 made the theory a full-width tab (TheoryTab.tsx); there is no panel width any more |
@@ -118,7 +118,7 @@ owner").
 | BL434 | open | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
 | BL435 | open | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
 | BL436 | done? | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
-| BL437 | open | P | S | K8 | warnings cut at the status line's end; fade or "+ n" chip |
+| BL437 | done K8 | P | S | K8 | warnings cut at the status line's end; fade or "+ n" chip |
 | BL439 | open | P | S | K11 | Shift+Page step of ten, jump to max \|INL\|/\|DNL\| (CodeSelector.tsx has no PageUp) |
 | BL441 | open | H | S | K16 | per-module B-JS breakdown from source maps |
 | BL442 | open | P | S | K22 | headline LSB limit in the input's own unit |
@@ -230,7 +230,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Page: what the owner sees daily
 
-- **K8 Status line and notes** (P, S–M): BL437, BL261, BL416, BL417, BL410. Files: `ShellParts.tsx` (move status out
+- **K8 Status line and notes** (P, S–M; **done 2026-12-18**, [notes-K8.md](notes-K8.md)): BL437, BL261, BL416, BL417, BL410. Files: `ShellParts.tsx` (move status out
   of `InlTool.tsx` first), `InlDock.tsx`, `warnings.ts`, styles, `inlPage*.ts`. Bar: `ui -- --area shell`, `tables`,
   `a11y` (no `region`), `studio`; D42 ≥ 60 % at 390 × 844; EN/NB; Light/Dark/HC.
 - **K9 Charts** (P+E, M): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:

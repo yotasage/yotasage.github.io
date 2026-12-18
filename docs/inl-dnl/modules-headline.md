@@ -86,7 +86,7 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
   verdict word (`inl-head-verdict`, Pass or Fail) before the limit in the sub-line (`inl-head-sub`), and Customize…
   (`inl-head-customize`, `data-preset` auto/dac/adc/production/custom, its name says the preset) at the strip's end,
   outside the row that scrolls; both open the part `headEdit`.
-- [HeadlineEdit.tsx](../../components/Inl/HeadlineEdit.tsx) (part `headEdit`): `Pop` (fixed under its anchor, portalled
+- [HeadlineEdit.tsx](../../components/Inl/HeadlineEdit.tsx) (part `headEdit`): `Pop` (fixed under its anchor, portalled K8: its popups are portalled into the nearest `main`.
   into the studio shell for the theme's tokens, Escape and a press outside close it, Tab kept inside a dialog, arrows
   in a menu); Customize… (`inl-head-cz`: radios `inl-head-preset-auto|dac|adc|production|custom`, the list
   `inl-head-cz-list` of `li[data-fig]` with `data-on` for the strip's own, `inl-head-cz-tick`, `-drag` (pointer drag
