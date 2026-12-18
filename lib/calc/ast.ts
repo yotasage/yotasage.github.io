@@ -243,7 +243,7 @@ export function exprToText(expr: Expr, parentPrec = 0): string {
         out = `${l}·${r}`;
       } else if (expr.op === '/') {
         const l = exprToText(expr.left, 5);
-        const r = exprToText(expr.right, 6);
+        const r = expr.right.kind === 'attach' ? `(${exprToText(expr.right, 0)})` : exprToText(expr.right, 6);
         out = `${l}/${r}`;
       } else if (expr.op === '^') {
         const l = exprToText(expr.left, 9);

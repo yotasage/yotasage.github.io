@@ -370,7 +370,7 @@ function evalDefiniteIntegral(
   if (!dimEqual(loVal.dim, hiVal.dim)) {
     throw new CalcError('Integration bounds must have matching dimensions');
   }
-  if (Math.abs(loVal.im) > ZERO_EPS || Math.abs(hiVal.im) > ZERO_EPS) {
+  if (Math.abs(loVal.im) > ZERO_EPS * Math.abs(loVal.re) || Math.abs(hiVal.im) > ZERO_EPS * Math.abs(hiVal.re)) {
     throw new CalcError('Definite integration requires real bounds');
   }
 
@@ -389,7 +389,7 @@ function evalDefiniteIntegral(
   const numResult = integrateNumeric(
     (x) => {
       const v = evalAt(x);
-      if (Math.abs(v.im) > ZERO_EPS * Math.max(1, Math.abs(v.re))) {
+      if (Math.abs(v.im) > ZERO_EPS * Math.abs(v.re)) {
         throw new CalcError('Numerical definite integration requires a real integrand');
       }
       return v.re;
@@ -406,13 +406,15 @@ function evalDefiniteIntegral(
         const fb = evalAstNumeric(anti, { ...env, vars: { ...baseVars, [varName]: hiVal } });
         const fa = evalAstNumeric(anti, { ...env, vars: { ...baseVars, [varName]: loVal } });
         const diff = vSub(fb, fa);
+        const ftcScale = Math.max(numResult.scale, Math.abs(numResult.value));
         if (
           Number.isFinite(diff.re) &&
-          Math.abs(diff.im) <= 1e-9 &&
-          Math.abs(diff.re - numResult.value) <= 1e-5 * Math.max(1, Math.abs(numResult.value))
+          Math.abs(diff.im) <= 1e-12 * Math.max(Math.abs(diff.re), ftcScale) &&
+          Math.abs(diff.re - numResult.value) <= 1e-5 * ftcScale
         ) {
+          const cleanVal = numResult.scale > 0 && Math.abs(diff.re) < 1e-14 * numResult.scale ? 0 : diff.re;
           return {
-            value: makeScalar(Math.abs(diff.re) < 1e-14 ? 0 : diff.re, outDim),
+            value: makeScalar(cleanVal, outDim),
             methodNote: 'Exact FTC (verified numerically)',
           };
         }

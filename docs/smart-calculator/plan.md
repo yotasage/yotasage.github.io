@@ -27,12 +27,12 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
    - Units and variables of the same name (owner, 2026-12-18): units are matched first and win. A unit written after a number or expression without an operator is that unit (`5 m` is metres, `x L` litres, `2 h` and `(2 + 3) h` hours, even with variables or constants `m`, `L`, `h`), and so is a compound unit written without spaces (`100 km/h`, `5 N*m`, `9.81 m/s^2`, `J/(mol*K)`, `in-lb`; the longest valid unit is taken). An operator straight after the number or with spaces around it is arithmetic, where a variable wins over a constant and a unit (`5 * m`, `5*m`, `5 N * m`, `5 kg * m`, `100 km / h`).
    - Built-in CODATA physical constants (`c`, `k_B`, `q`, `eps0`, `mu0`, `Z0`, `h`, `hbar`, `g0`, `N_A`, `R_gas`, `pi`, `e`) with exact SI units (overridable by user variable assignments).
 3. **Basic calculus in v1** (step-by-step solver deferred to a later phase):
-   - Symbolic differentiation: `diff(expr, x)`, `diff(expr, x, n)`, `d/dx(expr)` with algebraic simplification and KaTeX rendering.
-   - Symbolic indefinite integration: `int(expr, x)` / `integrate(expr, x)` for polynomials, power rule, `1/x`, `exp`, `sin/cos/tan/sec^2`, `sinh/cosh`, `1/(a^2+x^2)`, `1/sqrt(a^2-x^2)`, linear substitution `f(a*x+b)`, linearity, and standard integration-by-parts forms (`x*exp(a*x)`, `x*sin(a*x)`, `x*cos(a*x)`, `x^n*ln(x)`).
-   - Definite integration: `int(expr, x, a, b)` / `integrate(expr, x, a, b)` using exact FTC when available (verified numerically) and adaptive Gauss-Kronrod G7-K15 quadrature otherwise.
+   - Symbolic differentiation: `diff(expr, x)`, `diff(expr, x, n)`, `d/dx(expr)` with algebraic simplification (preserving small non-zero literals and attached linear units) and KaTeX rendering.
+   - Symbolic indefinite integration: `int(expr, x)` / `integrate(expr, x)` for polynomials, power rule, `1/x`, `exp`, `sin/cos/tan/sec^2`, `sinh/cosh`, `1/(a^2+x^2)` (`atan`), `1/(x^2-a^2)` / `1/(a^2-x^2)` (real `ln|...|` form), `1/sqrt(a^2-x^2)`, linear substitution `f(a*x+b)`, linearity, and standard integration-by-parts forms (`x*exp(a*x)`, `x*sin(a*x)`, `x*cos(a*x)`, `x^n*ln(x)`).
+   - Definite integration: `int(expr, x, a, b)` / `integrate(expr, x, a, b)` using exact FTC when available (verified numerically) and scale-invariant globally adaptive Gauss-Kronrod G7-K15 quadrature (`lib/calc/numeric.ts`) with L1-relative tolerance/zero-snap and divergence detection.
 4. **Bidirectional Equation Layouts + Shareable JSON:**
    - Curated built-in presets (`τ = RC`, `T = 1/f`, `ω = 2πf`, `λ = c/f`, `f_c = 1/(2πRC)`, `τ = L/R`, `f_0 = 1/(2π√LC)`, `X_C`, `X_L`, `V = IR`, `P = VI`, `P = V²/R`, Voltage divider, Parallel resistors, `dBm ↔ W`, `dB ↔ voltage ratio`, Rectangle area, Circle area, Volume).
-   - Pick any variable to solve for, enter remaining values with any compatible units, inspect KaTeX rearranged formula, and "Send to Calculator".
+   - Pick any variable to solve for, enter remaining values with any compatible units (bare complex inputs inherit the field's default unit while keeping their imaginary part), inspect KaTeX rearranged formula, and "Send to Calculator" (which wraps non-literal fields that received a default unit as `(raw) unit` and emits a valid commented assignment for numerical solutions so the Notebook reproduces the solved value).
    - A value field may use the layout's other fields and the stored Variables (`2*R_1`, `R + 1 kOhm`), in any order; a unit after a number stays a unit there (`5 V` is volts even with a field `V`), and circular references or uses of the quantity being solved for are named in the error. The Variables table resolves its rows the same way (any order), through `lib/calc/scope.ts`.
    - Custom layout builder + **Copy JSON to clipboard**, **Download `.json`**, and **Import JSON** (paste or file upload, single layout or bundle, strict validation).
 
@@ -60,7 +60,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 }
 ```
 
-- `solvers` is optional for custom layouts: when omitted, `lib/calc/invert.ts` rearranges `equation` symbolically (or falls back to unit-aware numerical root finding).
+- `solvers` is optional for custom layouts: when omitted, `lib/calc/invert.ts` rearranges `equation` symbolically (including `db`/`db20`/`db10`/`dbm` via `fromDb*` and linear attached units, falling back for affine/log attached units) or uses the scale-invariant Brent-Dekker numerical root finder (`lib/calc/numeric.ts`, searching `1e-20`–`7e20` in both signs while rejecting poles and complex residuals).
 - Bundles use `{ "schemaVersion": 1, "layouts": [ ... ] }`. Both single objects and bundles are accepted by the importer.
 
 ## Module Map
@@ -72,9 +72,10 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `lib/calc/value.ts` | `CalcValue` (complex + dimension + log/angle/preferred unit), unit-safe ops, math functions, text & KaTeX formatting |
 | `lib/calc/ast.ts` | AST node types, AST constructors, AST → TeX & AST → plain-text printers |
 | `lib/calc/parse.ts` | Tokenizer & recursive-descent parser (implicit mul, units, `in`/`to` conversion, phasor `∠`, assignments, `diff`/`int`) |
-| `lib/calc/calculus.ts` | Symbolic differentiation, algebraic simplification, symbolic integration, adaptive Gauss-Kronrod G7-K15 quadrature |
+| `lib/calc/calculus.ts` | Symbolic differentiation, scale-invariant algebraic simplification, symbolic integration (re-exports `integrateNumeric`) |
+| `lib/calc/numeric.ts` | Scale-invariant adaptive Gauss-Kronrod G7-K15 quadrature and Brent-Dekker 1D real root finder |
 | `lib/calc/eval.ts` | Single-expression & multi-line notebook evaluators, variable scopes, `ans` history refs, companion hints |
-| `lib/calc/invert.ts` | Symbolic single-occurrence equation rearranger & numerical root-finding fallback |
+| `lib/calc/invert.ts` | Symbolic single-occurrence equation rearranger (`db`/`dbm`/units) & scale-invariant numerical root-finding fallback |
 | `lib/calc/layouts.ts` | `SmartCalcLayoutV1` types, JSON validator/serializer, built-in presets, bidirectional `solveLayout()` |
 | `lib/calc/scope.ts` | Named expressions that use each other in any order (Variables table, layout value fields): dependency order, circular-reference and failed-dependency messages |
 | `lib/calc/storage.ts` | Safe `localStorage` persistence for history, notebook text, active workflow tab, and custom layouts |
@@ -91,7 +92,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `styles/Calculator.module.css` | Calculator page & 3 workflow views styles (Design System v2, dark/light, phone-responsive) |
 | `styles/CalculatorLayouts.module.css` | Layouts workspace, modal, and guide styles |
 | `lib/ui/i18n/calculator.ts` | EN + NB translations for Smart Calculator |
-| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-layouts.mjs`, `ui.mjs`) |
+| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-numeric.mjs`, `check-layouts.mjs`, `ui.mjs`) |
 
 ## Steps & Status
 

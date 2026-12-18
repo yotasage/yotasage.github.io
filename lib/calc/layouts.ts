@@ -9,13 +9,13 @@ import { parseExpression } from './parse';
 import { evaluateVariableSet } from './scope';
 import { dimIsZero, parseUnitExpr, suggestConversions, type UnitSpec } from './units';
 import {
+  applyUnit,
   CalcError,
   type CalcValue,
   type CompanionHint,
   formatBaseSI,
   formatValueLatex,
   formatValueText,
-  fromNumberAndUnit,
   getCompanionHints,
   vConvert,
 } from './value';
@@ -624,13 +624,13 @@ export function validateLayoutJson(rawText: string): ValidationResult {
 // Bidirectional Layout Solver
 // ---------------------------------------------------------------------------
 
-/** Give a bare dimensionless number the variable's `defaultUnit` (`10` in a kΩ field is 10 kΩ). */
-function withDefaultUnit(val: CalcValue, variable: LayoutVariable): CalcValue {
+/** Give a bare dimensionless number (real or complex) the variable's `defaultUnit`. */
+function withDefaultUnit(val: CalcValue, variable: LayoutVariable): { value: CalcValue; applied: boolean } {
   if (variable.defaultUnit && dimIsZero(val.dim) && !val.logKind && !val.tempKind && !val.dataKind && !val.angleKind) {
     const defUnit = parseUnitExpr(variable.defaultUnit);
-    if (defUnit) return fromNumberAndUnit(val.re, defUnit);
+    if (defUnit) return { value: applyUnit(val, defUnit), applied: true };
   }
-  return val;
+  return { value: val, applied: false };
 }
 
 /**
@@ -642,17 +642,22 @@ function evaluateLayoutInputs(
   solveFor: string,
   inputs: Readonly<Record<string, string>>,
   storedVars: Readonly<Record<string, CalcValue>>,
-): { values: Record<string, CalcValue>; order: string[] } {
+): { values: Record<string, CalcValue>; order: string[]; defaultApplied: Set<string> } {
   const known = layout.variables.filter((v) => v.symbol !== solveFor);
   for (const v of known) {
     if (!(inputs[v.symbol] ?? '').trim()) throw new CalcError(`Enter a value for ${v.label}`);
   }
   const bySymbol = new Map(known.map((v) => [v.symbol, v]));
+  const defaultApplied = new Set<string>();
   const scope = evaluateVariableSet(
     known.map((v) => ({ name: v.symbol, expr: inputs[v.symbol].trim() })),
     {
       base: storedVars,
-      finish: (name, value) => withDefaultUnit(value, bySymbol.get(name)!),
+      finish: (name, value) => {
+        const res = withDefaultUnit(value, bySymbol.get(name)!);
+        if (res.applied) defaultApplied.add(name);
+        return res.value;
+      },
       blocked: new Map([[solveFor, `Uses ${solveFor}, which is being solved for`]]),
     },
   );
@@ -663,16 +668,19 @@ function evaluateLayoutInputs(
       throw new CalcError(`${v.label} must evaluate to a numeric value`);
     }
   }
-  return scope;
+  return { values: scope.values, order: scope.order, defaultApplied };
 }
+
+const PLAIN_NUMBER_RE = /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 
 /** Build a human-friendly calculator expression with substituted input values for "Send to Calculator". */
 function buildCalculatorExpr(
-  exprStr: string,
+  targetRhs: string,
   inputs: Readonly<Record<string, string>>,
   variables: readonly LayoutVariable[],
   solveFor: string,
   order: readonly string[],
+  defaultApplied: ReadonlySet<string>,
 ): string {
   // Each assignment after the fields it uses, so the lines evaluate top to bottom.
   const rank = new Map(order.map((name, i) => [name, i]));
@@ -681,10 +689,13 @@ function buildCalculatorExpr(
     .sort((a, b) => (rank.get(a.symbol) ?? 0) - (rank.get(b.symbol) ?? 0))
     .map((v) => {
       const raw = inputs[v.symbol].trim();
-      const needsUnit = v.defaultUnit && /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(raw);
-      return `${v.symbol} = ${needsUnit ? `${raw} ${v.defaultUnit}` : raw}`;
+      if (defaultApplied.has(v.symbol) && v.defaultUnit) {
+        const rhs = PLAIN_NUMBER_RE.test(raw) ? `${raw} ${v.defaultUnit}` : `(${raw}) ${v.defaultUnit}`;
+        return `${v.symbol} = ${rhs}`;
+      }
+      return `${v.symbol} = ${raw}`;
     });
-  return assignments.length > 0 ? `${assignments.join('\n')}\n${solveFor} = ${exprStr}` : `${solveFor} = ${exprStr}`;
+  return assignments.length > 0 ? `${assignments.join('\n')}\n${solveFor} = ${targetRhs}` : `${solveFor} = ${targetRhs}`;
 }
 
 /**
@@ -700,7 +711,7 @@ export function solveLayout(
   const targetVar = layout.variables.find((v) => v.symbol === solveFor);
   if (!targetVar) throw new CalcError(`Variable "${solveFor}" is not part of layout "${layout.name}"`);
 
-  const { values: knownVars, order } = evaluateLayoutInputs(layout, solveFor, inputs, storedVars);
+  const { values: knownVars, order, defaultApplied } = evaluateLayoutInputs(layout, solveFor, inputs, storedVars);
 
   let value: CalcValue;
   let formulaLatex: string;
@@ -745,6 +756,11 @@ export function solveLayout(
     value = { ...value, unitForced: false };
   }
 
+  const targetRhs =
+    method === 'numeric'
+      ? `${formatValueText(value, { digits: 10 })}  # solved numerically from ${layout.equation}`
+      : expressionText;
+
   return {
     solveFor,
     value,
@@ -753,7 +769,7 @@ export function solveLayout(
     baseSI: formatBaseSI(value),
     formulaLatex,
     expressionText,
-    calculatorExpr: buildCalculatorExpr(expressionText, inputs, layout.variables, solveFor, order),
+    calculatorExpr: buildCalculatorExpr(targetRhs, inputs, layout.variables, solveFor, order, defaultApplied),
     hints: getCompanionHints(value),
     conversions: suggestConversions({
       dim: value.dim,
