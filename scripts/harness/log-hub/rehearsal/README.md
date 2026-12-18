@@ -9,13 +9,15 @@ only; listens on `127.0.0.1` only. Results of the step: [notes-N3a.md](../../../
 
 | File | What |
 | --- | --- |
-| `rx.mjs` | The receiver stand-in: WebSocket and POST bindings on `/link`, Noise from `../protocol/ref.mjs` (node:crypto; its published-vector check must pass at start), sessions, `FILE`/`HAVE`/`DATA`/`ACK`/`EVENT`/`BYE`, durable writes, a rolling window under a disk cap, a byte-for-byte check of the feed, the reach kit's guards (`../reach/guards.mjs`). |
-| `rx-ws.mjs` | The receiver's RFC 6455 framing after the upgrade (fragmented messages, binary only, 65,535 bytes). |
+| `rx.mjs` | The receiver stand-in: `/link` over both bindings, Noise from `../protocol/ref.mjs` (node:crypto; its published-vector check must pass at start), sessions (pending ones dropped after 15 min), `FILE`/`HAVE`/`DATA`/`ACK`/`EVENT`/`BYE` with protocol.md §5's checks, a byte-for-byte check of the feed, the reach kit's guards (`../reach/guards.mjs`). |
+| `rx-store.mjs` | Its files on disk: atomic rewrites (P6's rename retry; a rename that gives up throws, so no `WELCOME`/`COMMITTED` goes out unsaved), the append-only log of durable counts (torn last lines ignored, counts never fall, compaction only from counts already in memory), segments with the rolling window, the start-up trim, `HAVE`'s tail hash. |
+| `rx-post.mjs` | Its POST binding (below). |
+| `rx-ws.mjs` | Its RFC 6455 framing after the upgrade (fragmented messages, 64 fragments at most, binary only, 65,535 bytes). |
 | `link-core.mjs` | The lab tab's protocol logic, transport and crypto injected (plain ES module, no Node APIs): token form, header, both transports, the link (window, resend from `HAVE`, resume with `S`, fallback to the token, back-off, the 30 s `ACK`-stall rule, rekey, drain and `BYE stop`), statistics. N3b's browser worker imports it unchanged. |
 | `noise-wc.mjs` | The initiator's Noise on Web Crypto (`subtle` injected); checked against the published vector. |
 | `feed-gen.mjs` | The feed: 128-byte lines `offset,seq,text`, any range regenerated from (seed, offset); the schedule (rate, bursts); the file name that carries the seed (`feed-<8 hex>`). Plain ES module. |
 | `tx.mjs` | The sender in Node: `link-core.mjs` fed by `feed-gen.mjs`; `startSender()` for `test.mjs`. |
-| `test.mjs` | The local checks (a)–(e) below. |
+| `test.mjs` | The local checks (0), (a)–(f) below. |
 
 Git-ignored (`.gitignore`): `results/` (summaries, strangers' logs, test runs), `data/` (the receiver's files),
 `secrets/` and any `token.txt` / `*.token`.
@@ -23,14 +25,16 @@ Git-ignored (`.gitignore`): `results/` (summaries, strangers' logs, test runs), 
 ## Run
 
 ```sh
-node test.mjs                      # all checks, about 4.5 minutes; --quick shortens (a) to 20 s; --only a,c
+node test.mjs                      # all checks, about 6 minutes; --quick shortens (a) to 20 s; --only a,c
 node rx.mjs --port 8791            # makes secrets/token.txt (kind B) if missing, never prints the token
 node tx.mjs --url ws://127.0.0.1:8791/link --duration 120
 node tx.mjs --url http://127.0.0.1:8791/link --binding post --duration 120
 ```
 
-`rx.mjs` reads `summary` (prints the state as one JSON line) and `stop` (`BYE shutdown` to every tab, then exits)
-on stdin. Ctrl+C on `tx.mjs` drains: it waits until all is acknowledged (60 s at most), sends `EVENT closed` and
+`rx.mjs` reads on stdin: `summary` (the state as one JSON line), `stop` (`BYE shutdown` to every tab, then exits),
+`bye <stop|expired|quota|disk|shutdown>` (that `BYE` to every open tab) and `mute` (no more `ACK`s on the open
+connections, for the stall check). `tx.mjs --lenient` goes on when `HAVE` is below an `ACK` (by default the tab stops
+there, protocol.md §6). Ctrl+C on `tx.mjs` drains: it waits until all is acknowledged (60 s at most), sends `EVENT closed` and
 `BYE stop`, and writes `results/tx-<time>.json`.
 
 ### rx.mjs flags
@@ -43,7 +47,8 @@ on stdin. Ctrl+C on `tx.mjs` drains: it waits until all is acknowledged (60 s at
 | `--token-file f` | `$REHEARSAL_TOKEN_FILE` or `secrets/token.txt` | Made (26 characters, protocol.md §2) when missing, mode 600. |
 | `--kind A\|B\|C` | `B` | Kind of a token it makes. Kinds have no limits in the stand-in. |
 | `--cap bytes` | `2e9` | Everything in `--dir`; 64 KiB of it kept for the state and log rewrites. |
-| `--segment bytes` | cap / 16, 64 KiB to 64 MiB | Fixed in `state.json` at the first start. |
+| `--segment bytes` | cap / 16, 64 KiB to 64 MiB | Fixed in `state.json` at the first start; at least 4096. |
+| `--compact-bytes` | 1 MiB | The log is rewritten whole when it has grown this much since the last rewrite (also after a refused rewrite). |
 | `--window bytes` | 2 MiB | Sent in `WELCOME`. |
 | `--fsync-ms`, `--fsync-bytes` | 1000, 1 MiB | Durable (fsync data, then the log line, then `ACK`) at least this often. |
 | `--hold-ms` | 1000 | How long a POST poll is held when there is nothing to answer. |
@@ -55,11 +60,13 @@ on stdin. Ctrl+C on `tx.mjs` drains: it waits until all is acknowledged (60 s at
 ### Guards (from the reach kit, P2)
 
 Senders from `senderOf` (`cf-connecting-ip`, or the rightmost `x-forwarded-for` on Tailscale, believed only from
-this PC); per-sender counts from `makeLimiter`: 20 upgrades, 20 new POST channels, 10 handshakes and 400 POSTs on a
-channel a second. `Host` not in the list: 421; `Origin` sent and not in the list: 403 (CORS headers only for allowed
+this PC); per-sender counts from `makeLimiter`: 20 upgrades, 500 POSTs (before the body is read), 20 new POST
+channels, 20 POSTs to unknown channels, 10 handshakes and 400 POSTs on a channel a second. POST bodies being read:
+4 MiB per sender and 16 MiB in all (503 beyond), 15 s each (408); 64 channels; 512 TCP connections. `Host` not in the list: 421; `Origin` sent and not in the list: 403 (CORS headers only for allowed
 origins, on every answer). At most 8 connections, 4 of them before `HELLO`; a fifth closes (4429) the oldest of the
 sender holding the most. Before message 1 a socket may send only message 1 (64 bytes): a Ping or Pong closes 1008, a
-text message 4400, a message over 65,535 bytes 1009. Strangers (wrong host, origin or path, preflights, refused
+text message 4400, a message over 65,535 bytes or in more than 64 fragments 1009. At 8 connections a pending one is
+evicted before a new one is refused. Strangers (wrong host, origin or path, preflights, refused
 handshakes) go to the capped strangers' log with addresses cut to /24 or /48.
 
 ## POST binding (D87's reserved appendix, as built here)
@@ -71,20 +78,26 @@ handshakes) go to the capped strangers' log with addresses cut to /24 or /48.
 - `seq` 0 carries message 1 alone; its reply carries message 2. Every later request carries the tab's next sealed
   messages (at most 16 units, 512 KiB); a request with none is a poll, held up to `--hold-ms` until the receiver
   has something to send (an `ACK`).
-- One request in flight. A request that fails (network, timeout, a status other than 200) is sent again with
+- One request in flight (`seq` stops at 2^32 − 1). A request that fails (network, timeout, a status other than 200) is sent again with
   identical bytes after 0.5, 1, 2 and 4 s; then the tab treats the connection as lost (1006).
 - The receiver answers a repeated `seq` from its one-entry reply cache (also while the first is still held); any other
-  `seq` than the next one closes 4400; an unknown `chan` with `seq` > 0 is answered closed 1001 (the receiver
+  `seq` than the next one closes the channel with 4400; a refused handshake (`seq` 0) is not kept; an unknown `chan` with `seq` > 0 is answered closed 1001 (the receiver
   restarted or dropped it: open a new one). A closed channel is remembered 60 s for retries; a channel with no
   request for 75 s is closed (the WebSocket keep-alive's limit).
-- A tab that closes still sends what it has queued (a `BYE` behind a held poll) before it stops.
+- A tab that closes still sends what it has queued (a `BYE` behind a held poll) before it stops, and waits for it to
+  leave; units in a closed reply are read before the close (a receiver's `BYE`).
+- The body has a `Content-Length` (an integer, 20 bytes to 1 MiB) or is chunked (capped as it is read): a proxy may
+  turn HTTP/2 into chunked HTTP/1.1.
 - Rate and caps as above: the channel's first request counts as a new connection, later ones per sender.
 
 ## test.mjs
 
-Ports 47811–47818 on `127.0.0.1`. Each check stops the sender (drain), then compares the sender's sizes with the
+Ports 47811–47823 on `127.0.0.1`. Each check stops the sender (drain), then compares the sender's sizes with the
 receiver's durable counts and reads the receiver's files back against the feed: lost, duplicated and corrupt bytes
-must all be 0.
+must all be 0, every file's `EVENT closed` must have arrived, the session must be gone at home after `BYE stop`, no
+byte may be unverifiable and no file replaced (unless the check replaces one).
+
+- (0) `noise-wc.mjs` against the published Noise vector.
 
 - (a) 120 s at 92 kB/s over WS and over POST (two receivers).
 - (b) the receiver crashed at `welcome`, `commit`, `durable` ("stored, answer lost": the tab must learn the bytes from
@@ -96,3 +109,7 @@ must all be 0.
 - (d) a wrong token, and a live session's id with a wrong `S`, and an unknown session id, over both bindings: 4401.
 - (e) a 3 MB cap with 256 KiB segments at 1 MB/s for 14 s with one kill: the folder never over the cap, the window on
   disk correct.
+- (f) the log compacted about every second with a kill in between; the receiver's `BYE stop` over both bindings (the
+  tab ends, no reconnect); idle gaps longer than a 3 s stall limit (no false stall), then a muted receiver (left after
+  the limit, resumed); rekey every 2.5 s over both bindings; a receiver copy whose last bytes differ (`EVENT replaced`,
+  the new id sent whole).

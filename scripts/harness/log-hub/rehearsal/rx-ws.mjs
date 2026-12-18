@@ -13,7 +13,7 @@ export function wireWebSocket(socket, head, c, { closeConn, handleUnit, counts }
   c.sendRaw = (u) => socket.write(frame(2, u));
   c.closeRaw = (code) => {
     const b = Buffer.alloc(2);
-    b.writeUInt16BE(code >= 1000 && code < 5000 && code !== 1006 ? code : 1011);
+    b.writeUInt16BE(code >= 1000 && code < 5000 && ![1005, 1006, 1015].includes(code) ? code : 1000); // never sent on the wire (RFC 6455 §7.4.1)
     socket.end(frame(8, b));
     setTimeout(() => socket.destroy(), 1000).unref();
   };
@@ -65,6 +65,7 @@ export function wireWebSocket(socket, head, c, { closeConn, handleUnit, counts }
       let msg = null;
       if (op === 0) {
         if (!frag) return closeConn(c, 1002, 'continuation without a start');
+        if (frag.parts.length >= 64) return closeConn(c, 1009, 'more than 64 fragments');
         frag.parts.push(payload);
         frag.size += len;
         if (fin) {

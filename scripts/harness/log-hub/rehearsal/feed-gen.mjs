@@ -7,7 +7,7 @@
 
 export const LINE = 128;
 const TEXT = LINE - 16 - 1 - 10 - 1 - 1; // 99
-const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .:;=+-_/()[]<>#%*!?@$&^~|';
+const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .'; // 64
 const CODES = new Uint8Array(64);
 for (let i = 0; i < 64; i++) CODES[i] = CHARS.charCodeAt(i);
 const DIGITS = 48;

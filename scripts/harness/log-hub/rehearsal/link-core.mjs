@@ -13,6 +13,7 @@ const td = new TextDecoder('utf-8', { fatal: true });
 const EMPTY = new Uint8Array(0);
 const MAX_DATA = 32768;
 const REKEY_AT = 2 ** 31;
+const RX_BYE = ['stop', 'expired', 'quota', 'disk', 'shutdown'];
 
 export const hex = (u) => Array.from(u, (b) => b.toString(16).padStart(2, '0')).join('');
 export const unhex = (s) => Uint8Array.from(s.match(/../g) || [], (p) => parseInt(p, 16));
@@ -22,6 +23,13 @@ const u64 = (v) => {
   return b;
 };
 const readU64 = (u, at) => Number(new DataView(u.buffer, u.byteOffset + at, 8).getBigUint64(0));
+const isCount = (v) => Number.isSafeInteger(v) && v >= 0;
+const pollUntil = (cond, ms) =>
+  new Promise((resolve) => {
+    const t0 = Date.now();
+    const step = () => (cond() || Date.now() - t0 >= ms ? resolve() : setTimeout(step, 20));
+    step();
+  });
 
 // ---------------------------------------------------------------- token (protocol.md §2)
 
@@ -67,7 +75,8 @@ export function makeHeader(keyType, kind, sessionId) {
 }
 
 // ---------------------------------------------------------------- transports
-// start({ onopen, onunit(u8), onclose({ code, reason }) }), send(u8), close(code), buffered(). onclose fires once.
+// start({ onopen, onunit(u8), onclose({ code, reason }) }), send(u8), close(code), buffered(), drain(ms): a promise
+// that settles once what was sent has left (or ms passed). onclose fires once.
 
 export function wsTransport(WS, url) {
   let ws = null;
@@ -101,6 +110,7 @@ export function wsTransport(WS, url) {
     send(u) { ws.send(u); },
     close(code = 4000) { try { ws.close(code); } catch { /* closed */ } },
     buffered() { return ws ? ws.bufferedAmount : 0; },
+    drain(ms) { return pollUntil(() => done || !ws || ws.bufferedAmount === 0, ms); },
   };
 }
 
@@ -138,7 +148,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
   const retries = opt.retries || [500, 1000, 2000, 4000];
   const timeoutMs = opt.timeoutMs || 15000;
   let seq = 0;
-  let queue = [];
+  const queue = [];
   let queuedBytes = 0;
   let inflight = false;
   let done = false;
@@ -176,6 +186,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
   async function kick() {
     if (inflight || done) return;
     if (!queue.length && !(polling && seq > 0 && !closing)) return;
+    if (seq >= 0xffffffff) return fin(4400, 'POST seq exhausted');
     inflight = true;
     const take = [];
     let bytes = 0;
@@ -201,7 +212,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
       return fin(4400, 'bad reply: ' + e.message);
     }
     seq++;
-    if (!closing) for (const u of units) h.onunit(u);
+    for (const u of units) h.onunit(u); // the units come first: a closed reply may carry a BYE
     if (reply[0] & 1) return fin((reply[1] << 8) | reply[2], 'closed by receiver');
     inflight = false;
     if (closing && !queue.length) {
@@ -230,6 +241,10 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
     },
     buffered() { return queuedBytes; },
     setPolling(on) { polling = on; kick(); },
+    drain(ms) {
+      polling = false;
+      return pollUntil(() => done || (!inflight && !queue.length), ms);
+    },
   };
 }
 
@@ -242,12 +257,16 @@ export function createLink(o) {
   const now = o.now || (() => Date.now());
   const emit = o.onEvent || (() => {});
   const backoff = { ...DEFAULT_BACKOFF, ...(o.backoff || {}) };
+  const strictHave = o.strict !== false;
+  const stallMs = o.stallMs || 30000;
+  const rekeyMs = o.rekeyMs || 24 * 3600000;
   const cap = (arr, v) => {
     arr.push(v);
     if (arr.length > 200000) arr.splice(0, 100000);
   };
   const L = {
     token: o.token ? parseToken(o.token) : null,
+    kind: null,
     S: o.session ? o.session.S : null,
     sessionId: o.session ? o.session.id : null,
     committed: !!o.session,
@@ -264,30 +283,34 @@ export function createLink(o) {
     stopReason: null,
     catchup: null,
   };
-  const stats = { connects: 0, welcomes: 0, drops: [], resumes: [], catchups: [], lost: 0, replaced: 0, ackedViaHave: 0, resent: 0, ackIntervals: [], latencies: [], rejections: 0, falling: 0, acks: 0 };
+  if (L.token) L.kind = L.token.kind;
+  const stats = { connects: 0, welcomes: 0, drops: [], resumes: [], catchups: [], lost: 0, replaced: 0, ackedViaHave: 0, resent: 0, ackIntervals: [], latencies: [], rejections: 0, falling: 0, acks: 0, rekeys: 0 };
   let finished = null;
   const finishedP = new Promise((r) => (finished = r));
 
   const totalAvail = () => L.files.reduce((s, f) => s + (f.closedSize ?? f.src.available()), 0);
   const totalAcked = () => L.files.reduce((s, f) => s + f.acked, 0);
+  const unackedOn = (c) => L.files.reduce((s, f) => s + (c.ready.has(f.id) ? f.sent - f.acked : 0), 0);
+  const running = () => L.status === 'running' || L.status === 'draining';
 
   function connect() {
     const keyType = L.S ? 2 : 1;
     if (keyType === 1 && !L.token) return end('no key left (new consent needed)');
-    const c = { t: o.makeTransport(), phase: 'open-wait', keyType, sendN: 0, recvN: 0, openedAt: now(), q: Promise.resolve(), rq: Promise.resolve(), closed: false, haveWait: new Set(), ready: new Set(), gotAck: false };
+    const c = { t: o.makeTransport(), phase: 'open-wait', keyType, sendN: 0, recvN: 0, openedAt: now(), q: Promise.resolve(), rq: Promise.resolve(), closed: false, haveWait: new Set(), ready: new Set(), gotAck: false, unackedSince: null };
     L.conn = c;
     stats.connects++;
     const onErr = (e) => fail(c, 4000, 'error: ' + (e && e.message));
+    // Units and the close go through one queue, so a close never overtakes a unit still being decrypted (a BYE).
     c.t.start({
       onopen: () => { c.rq = c.rq.then(() => onOpen(c)).catch(onErr); },
       onunit: (u) => { c.rq = c.rq.then(() => onUnit(c, u)).catch(onErr); },
-      onclose: (e) => onClosed(c, e),
+      onclose: (e) => { c.rq = c.rq.then(() => onClosed(c, e)).catch(() => {}); },
     });
   }
 
   async function onOpen(c) {
     if (c.closed) return;
-    const header = makeHeader(c.keyType, L.token ? String.fromCharCode(L.token.canonical[0]) : 'A', L.sessionId);
+    const header = makeHeader(c.keyType, L.kind || 'A', L.sessionId);
     const psk = c.keyType === 2 ? await resumeKey(o.subtle, L.S) : await tokenKey(o.subtle, L.token.canonical);
     const r = await N.initiatorMsg1(header, psk);
     if (c.closed) return;
@@ -298,12 +321,16 @@ export function createLink(o) {
   }
 
   function sealSend(c, type, body = EMPTY) {
+    if (c.closed) return;
     const n = c.sendN++;
     if (n >= 2 ** 32 - 1) return fail(c, 4400, 'send counter exhausted');
-    c.q = c.q.then(async () => {
-      const ct = await N.seal(c.send, n, EMPTY, cat(Uint8Array.of(type), body));
-      if (!c.closed) c.t.send(ct);
-    });
+    c.q = c.q
+      .then(async () => {
+        if (c.closed) return;
+        const ct = await N.seal(c.send, n, EMPTY, cat(Uint8Array.of(type), body));
+        if (!c.closed) c.t.send(ct);
+      })
+      .catch((e) => fail(c, 4000, 'send failed: ' + (e && e.message)));
   }
   const sendJson = (c, type, obj) => sealSend(c, type, te.encode(JSON.stringify(obj)));
 
@@ -314,6 +341,7 @@ export function createLink(o) {
   }
 
   function strictJson(body, required, optional = []) {
+    if (body.length > 4096) throw new Error('JSON over 4096 bytes');
     const obj = JSON.parse(td.decode(body));
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('not an object');
     const keys = Object.keys(obj);
@@ -358,6 +386,9 @@ export function createLink(o) {
         w = strictJson(body, c.keyType === 1 ? ['session', 'run', 's', 'kind', 'expires_in', 'window'] : ['session', 'run', 'kind', 'expires_in', 'window']);
         if (!/^[0-9a-f]{16}$/.test(w.session) || !/^[0-9a-f]{16}$/.test(w.run)) throw new Error('bad ids');
         if (c.keyType === 1 && !/^[0-9a-f]{64}$/.test(w.s)) throw new Error('bad s');
+        if (c.keyType === 2 && w.session !== hex(L.sessionId)) throw new Error('another session');
+        if (!['A', 'B', 'C'].includes(w.kind) || (L.kind && w.kind !== L.kind)) throw new Error('kind');
+        if (!(w.expires_in === null || isCount(w.expires_in))) throw new Error('expires_in');
         if (!Number.isInteger(w.window) || w.window < 32768 || w.window > 16777216) throw new Error('window out of range');
       } catch (e) {
         return fail(c, 4400, 'bad WELCOME: ' + e.message);
@@ -366,6 +397,7 @@ export function createLink(o) {
         L.S = unhex(w.s);
         L.sessionId = unhex(w.session);
       }
+      L.kind = w.kind;
       if (L.run !== null && L.run !== w.run) {
         for (const f of L.files) {
           f.acked = 0;
@@ -398,6 +430,7 @@ export function createLink(o) {
     return fail(c, 4400, 'unexpected message type ' + type);
   }
 
+  // "FILE for each unfinished file": not closed, or closed and not yet fully acknowledged or its EVENT closed unsent.
   function announce(c) {
     c.phase = 'open';
     c.openAt = now();
@@ -425,6 +458,7 @@ export function createLink(o) {
       const h = new Uint8Array(await o.subtle.digest('SHA-256', f.src.read(held - m, m)));
       same = hex(h) === hex(body.subarray(24, 56));
     }
+    if (c.closed) return;
     if (!same) {
       stats.replaced++;
       const by = hex(o.rand(16));
@@ -432,6 +466,7 @@ export function createLink(o) {
       sendJson(c, T.EVENT, { type: 'replaced', id, by });
       f.id = by;
       f.acked = f.sent = f.sentMax = 0;
+      f.eventSent = false;
       c.haveWait.add(by);
       const msg = { id: by, name: f.name, format: 'text', state: f.closedSize !== null ? 'closed' : 'open' };
       if (f.closedSize !== null) msg.size = f.closedSize;
@@ -441,7 +476,11 @@ export function createLink(o) {
     if (f.ackRun === L.run && held < f.acked) {
       stats.lost += f.acked - held;
       emit({ ev: 'lost', t: now(), id, held, acked: f.acked });
-      if (o.strict) return end('the receiver holds less than it acknowledged');
+      // protocol.md §6: the receiver holds less than it acknowledged in this run: stop and ask the visitor
+      if (strictHave) {
+        fail(c, 4000, 'HAVE below an ACK');
+        return end('the receiver holds less than it acknowledged');
+      }
       f.acked = held;
     }
     if (held > f.acked) {
@@ -449,7 +488,6 @@ export function createLink(o) {
       f.acked = held;
       f.ackRun = L.run;
     }
-    stats.resent += Math.max(0, f.sentMax - held);
     f.sent = held;
     c.ready.add(id);
     pump();
@@ -470,10 +508,12 @@ export function createLink(o) {
     stats.acks++;
     if (durable === f.acked) return;
     const t = now();
+    const before = totalAcked();
     if (L.lastAckAt) cap(stats.ackIntervals, t - L.lastAckAt);
     L.lastAckAt = t;
     f.acked = durable;
     f.ackRun = L.run;
+    c.unackedSince = unackedOn(c) > 0 ? t : null;
     if (f.src.timeOf) cap(stats.latencies, t - f.src.timeOf(durable - 1));
     if (!c.gotAck) {
       c.gotAck = true;
@@ -481,7 +521,7 @@ export function createLink(o) {
         stats.resumes.push({ at: t, downMs: t - L.downSince });
         emit({ ev: 'resumed', t, downMs: t - L.downSince });
         L.downSince = null;
-        L.catchup = { t, acked: totalAcked() - (durable - 0), backlog: totalAvail() - totalAcked() };
+        L.catchup = { t, acked: before, backlog: totalAvail() - before };
       }
     }
     if (L.catchup && totalAvail() - totalAcked() <= (o.catchupDone || 262144)) {
@@ -494,19 +534,22 @@ export function createLink(o) {
   }
 
   function onBye(c, body) {
-    let reason = '?';
+    let reason;
     try {
       reason = strictJson(body, ['reason']).reason;
-    } catch { /* malformed: treat as a close */ }
+      if (!RX_BYE.includes(reason)) throw new Error('reason');
+    } catch {
+      return fail(c, 4400, 'malformed BYE');
+    }
     emit({ ev: 'bye', t: now(), reason });
     c.byeReason = reason;
+    c.phase = 'closing';
   }
 
   function pump() {
     const c = L.conn;
-    if (!c || c.closed || c.phase !== 'open' || (L.status !== 'running' && L.status !== 'draining')) return;
-    let unacked = 0;
-    for (const f of L.files) if (c.ready.has(f.id)) unacked += f.sent - f.acked;
+    if (!c || c.closed || c.phase !== 'open' || !running()) return;
+    let unacked = unackedOn(c);
     for (const f of L.files) {
       if (!c.ready.has(f.id)) continue;
       const avail = f.closedSize ?? f.src.available();
@@ -514,6 +557,8 @@ export function createLink(o) {
         const len = Math.min(MAX_DATA, avail - f.sent, L.window - unacked);
         const data = f.src.read(f.sent, len);
         sealSend(c, T.DATA, cat(unhex(f.id), u64(f.sent), data));
+        if (f.sent < f.sentMax) stats.resent += Math.min(len, f.sentMax - f.sent);
+        if (c.unackedSince === null) c.unackedSince = now();
         f.sent += len;
         if (f.sent > f.sentMax) f.sentMax = f.sent;
         unacked += len;
@@ -529,13 +574,12 @@ export function createLink(o) {
     if (L.conn !== c) return;
     L.conn = null;
     const t = now();
-    const rejected = c.rejected || (c.phase === 'hs' && (e.code === 4401 || e.code === 4403));
+    const rejected = c.rejected || ((c.phase === 'hs' || c.phase === 'hello') && (e.code === 4401 || e.code === 4403));
     stats.drops.push({ t, code: e.code, reason: e.reason, phase: c.phase, keyType: c.keyType, bye: c.byeReason || null });
-    emit({ ev: 'drop', t, code: e.code, reason: e.reason, phase: c.phase, rejected });
-    if (c.gotAck || c.phase === 'open') L.downSince ??= t;
+    emit({ ev: 'drop', t, code: e.code, reason: e.reason, phase: c.phase, rejected, bye: c.byeReason || null });
     if (L.status === 'ended' || L.status === 'stopping') return;
     if (o.once) return end('once: ' + e.code);
-    if (c.byeReason && ['stop', 'expired', 'quota', 'disk'].includes(c.byeReason)) return end('receiver said BYE ' + c.byeReason);
+    if (c.byeReason && c.byeReason !== 'shutdown') return end('receiver said BYE ' + c.byeReason);
     if (rejected) {
       stats.rejections++;
       L.rejectSince ??= t;
@@ -544,7 +588,7 @@ export function createLink(o) {
         L.S = null; // a pending S that is rejected: fall back to the token (protocol.md §7)
         L.sessionId = null;
       }
-    }
+    } else L.rejectSince = null; // D91: only an unbroken run of rejections counts toward the 10 minutes
     if (c.rekey) {
       L.nextAt = t;
       return;
@@ -571,6 +615,15 @@ export function createLink(o) {
     finished(report());
   }
 
+  // Sends a last message, lets it leave (the POST binding may hold it behind a poll), then closes with 1000.
+  function closeAfter(c, then) {
+    c.phase = 'closing';
+    c.q.then(() => c.t.drain(3000)).then(() => {
+      fail(c, 1000, c.rekey ? 'rekey' : 'BYE stop');
+      then();
+    });
+  }
+
   function tick() {
     if (L.status === 'ended' || L.status === 'stopping') return;
     const t = now();
@@ -581,19 +634,19 @@ export function createLink(o) {
     }
     if ((c.phase === 'open-wait' && t - c.openedAt > 15000) || (c.phase === 'hs' && t - c.hsAt > 10000)) return fail(c, 4408, 'handshake timeout');
     if ((c.phase === 'hello' || c.phase === 'confirm') && t - c.helloAt > 15000) return fail(c, 4408, 'no WELCOME / COMMITTED');
-    if (c.phase === 'open') {
-      let unacked = 0;
-      for (const f of L.files) if (c.ready.has(f.id)) unacked += f.sent - f.acked;
-      if (unacked > 0 && t - Math.max(L.lastAckAt, c.openAt) > (o.stallMs || 30000)) return fail(c, 4000, 'no ACK progress for 30 s');
-      if (c.sendN >= REKEY_AT || c.recvN >= REKEY_AT || t - c.openedAt > 24 * 3600000) {
-        c.rekey = true;
-        sendJson(c, T.BYE, { reason: 'rekey' });
-        c.q.then(() => fail(c, 1000, 'rekey'));
-        return;
-      }
-      if (L.status === 'draining') drainStep(c);
-      pump();
+    if (c.phase !== 'open') return;
+    // The ACK-stall rule: data unacknowledged and no ACK advance for stallMs, counted from when data became
+    // unacknowledged (an idle link is never stalled).
+    if (unackedOn(c) === 0) c.unackedSince = null;
+    else if (c.unackedSince !== null && t - c.unackedSince > stallMs) return fail(c, 4000, `no ACK progress for ${stallMs / 1000} s`);
+    if (c.sendN >= REKEY_AT || c.recvN >= REKEY_AT || t - c.openedAt > rekeyMs) {
+      c.rekey = true;
+      stats.rekeys++;
+      sendJson(c, T.BYE, { reason: 'rekey' });
+      return closeAfter(c, () => {});
     }
+    if (L.status === 'draining') drainStep(c);
+    pump();
   }
 
   function drainStep(c) {
@@ -605,16 +658,11 @@ export function createLink(o) {
       }
     sendJson(c, T.BYE, { reason: 'stop' });
     L.status = 'stopping';
-    c.q.then(() => {
-      setTimeout(() => {
-        fail(c, 1000, 'BYE stop');
-        end('stopped');
-      }, 200);
-    });
+    closeAfter(c, () => end('stopped'));
   }
 
   // stop(): freeze every file at its current whole records, wait until all is acknowledged (at most timeoutMs), then
-  // EVENT closed for each file, BYE stop, close 1000.
+  // EVENT closed for each file, BYE stop, close 1000 once they have left.
   function stop(timeoutMs = 60000) {
     if (L.status === 'running') {
       for (const f of L.files) f.closedSize = f.src.available();
@@ -625,6 +673,7 @@ export function createLink(o) {
     }
     return finishedP;
   }
+
   function report() {
     const pct = (arr, p) => {
       if (!arr.length) return null;
@@ -649,6 +698,7 @@ export function createLink(o) {
       resent: stats.resent,
       rejections: stats.rejections,
       falling: stats.falling,
+      rekeys: stats.rekeys,
       acks: stats.acks,
       ackInterval: { p50: pct(stats.ackIntervals, 50), p99: pct(stats.ackIntervals, 99), max: stats.ackIntervals.length ? Math.max(...stats.ackIntervals) : null, n: stats.ackIntervals.length },
       latency: { p50: pct(stats.latencies, 50), p99: pct(stats.latencies, 99), max: stats.latencies.length ? Math.round(Math.max(...stats.latencies)) : null },

@@ -46,6 +46,8 @@ export function startSender(opts) {
     once: opts.once,
     backoff: opts.backoff,
     strict: opts.strict,
+    stallMs: opts.stallMs,
+    rekeyMs: opts.rekeyMs,
     build: 'rehearsal-tx',
     onEvent: opts.onEvent,
   });
@@ -88,6 +90,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     burstEvery: Number(opt('burst-every', '0')),
     burstLen: Number(opt('burst-len', '0')),
     tokenFile,
+    strict: !args.includes('--lenient'),
     onEvent: (e) => console.log(JSON.stringify(e)),
   });
   const status = setInterval(() => {

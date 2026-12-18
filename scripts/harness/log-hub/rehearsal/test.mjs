@@ -1,9 +1,11 @@
-// Local checks of the link rehearsal (step N3a): node test.mjs [--quick] [--only a,b,c,d,e]
-// (a) 2 minutes at 92 kB/s over WS and over POST; (b) the receiver killed and restarted at chosen points, "stored,
-// answer lost" included; (c) connections cut mid-message (a TCP proxy), fragmented, text and oversize frames; (d) a
-// wrong token and a wrong S refused with 4401; (e) the disk cap's rolling window. Every pass needs 0 lost, duplicated
-// and corrupt bytes, checked from the receiver's counts and by reading its files back against the feed.
-// Ports 47811-47830 on 127.0.0.1 (never 8787). Data in results/test-<time>/ (removed at the end, summaries kept).
+// Local checks of the link rehearsal (step N3a): node test.mjs [--quick] [--only a,b,c,d,e,f]
+// (0) noise-wc.mjs against the published vector; (a) 2 minutes at 92 kB/s over WS and over POST; (b) the receiver
+// killed and restarted at chosen points, "stored, answer lost" included; (c) connections cut mid-message (a TCP
+// proxy), fragmented, text and oversize frames; (d) a wrong token and a wrong S refused with 4401; (e) the disk cap's
+// rolling window; (f) log compaction, the receiver's BYE, the ACK-stall rule, rekey, EVENT replaced. Every pass needs
+// 0 lost, duplicated and corrupt bytes, checked from the receiver's counts and by reading its files back against the
+// feed, EVENT closed received and the session gone at home after BYE stop.
+// Ports 47811-47823 on 127.0.0.1 (never 8787). Data in results/test-<time>/ (removed at the end, summaries kept).
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,7 +24,7 @@ const args = process.argv.slice(2);
 const QUICK = args.includes('--quick');
 const ONLY = (() => {
   const i = args.indexOf('--only');
-  return i >= 0 ? args[i + 1].split(',') : ['a', 'b', 'c', 'd', 'e'];
+  return i >= 0 ? args[i + 1].split(',') : ['a', 'b', 'c', 'd', 'e', 'f'];
 })();
 const STAMP = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 const TD = path.join(HERE, 'results', `test-${STAMP}`);
@@ -169,7 +171,8 @@ function verifyDisk(sumFile, seg, seed) {
 }
 
 // Stops the sender (drain), reads the receiver's summary and files, and adds a row.
-async function finish(name, binding, tx, rx, extra = {}) {
+// chk.replaced: how many replacements the sender must have made (default 0).
+async function finish(name, binding, tx, rx, extra = {}, chk = {}) {
   const r = await tx.stop(60000);
   const s = await rx.summary();
   let lost = r.lost;
@@ -217,7 +220,16 @@ async function finish(name, binding, tx, rx, extra = {}) {
     stop: r.stopReason,
     ...extra,
   };
-  const ok = expect(r.stopReason === 'stopped', `${name}/${binding}: sender ended with "${r.stopReason}"`) & expect(lost === 0 && dup === 0 && corrupt === 0, `${name}/${binding}: lost ${lost}, dup ${dup}, corrupt ${corrupt}`) & expect(bytes > 0, `${name}/${binding}: nothing carried`);
+  const id = `${name}/${binding}`;
+  const closedEvents = (s.counts.events && s.counts.events.closed) || 0;
+  const ok =
+    expect(r.stopReason === 'stopped', `${id}: sender ended with "${r.stopReason}"`) &
+    expect(lost === 0 && dup === 0 && corrupt === 0, `${id}: lost ${lost}, dup ${dup}, corrupt ${corrupt}`) &
+    expect(bytes > 0, `${id}: nothing carried`) &
+    expect(closedEvents >= r.files.length, `${id}: the receiver got ${closedEvents} EVENT closed for ${r.files.length} files`) &
+    expect(!s.sessions.some((x) => x.id === r.session), `${id}: the session is still at home after BYE stop`) &
+    expect(r.replaced === (chk.replaced ?? 0), `${id}: ${r.replaced} replacements`) &
+    expect(s.counts.unverified === 0, `${id}: ${s.counts.unverified} bytes not verifiable`);
   row.verdict = ok && (extra.verdict ?? true) ? 'PASS' : 'FAIL';
   if (extra.verdict === false) failures++;
   rows.push(row);
@@ -310,6 +322,7 @@ async function testB() {
   const trimmed = rx.events.filter((e) => e.ev === 'listening').reduce((s, e) => s + (e.trimmed || 0), 0);
   const viaHave = tx.link.stats.ackedViaHave;
   expect(viaHave > 0, '(b) "stored, answer lost": the tab never learnt of bytes stored but not acknowledged');
+  expect(trimmed > 0, '(b) data-written: nothing unsaved was trimmed at start-up');
   const worst = Math.max(...times.map((x) => x.ms ?? Infinity));
   await finish('b', 'ws', tx, rx, { restarts: times.length, resumeMax: worst, trimmed });
   await rx.stop();
@@ -322,6 +335,7 @@ async function testB() {
   await sleep(5000);
   await crashCycle(rp, tp, null, 'resumed', '(b) post kill', tp2);
   await sleep(5000);
+  expect(tp.link.stats.ackedViaHave > 0, '(b) POST "stored, answer lost": the tab never learnt of bytes stored but not acknowledged');
   await finish('b', 'post', tp, rp, { restarts: tp2.length, resumeMax: Math.max(...tp2.map((x) => x.ms ?? Infinity)), viaHaveOk: tp.link.stats.ackedViaHave });
   times.push(...tp2);
   await rp.stop();
@@ -583,11 +597,11 @@ async function testE() {
   await sleep(7000);
   await crashCycle(rx, tx, null, 'resumed', '(e) kill', []);
   await sleep(6000);
-  clearInterval(iv);
   const { s } = await finish('e', 'ws', tx, rx, {});
+  clearInterval(iv);
   const f = s.files[0];
   const okCap = expect(maxDisk <= CAP, `(e) the data folder reached ${maxDisk} B (cap ${CAP})`);
-  const okWin = expect(f.firstSeg > 0 && s.counts.segDeleted >= 0, `(e) no segment was dropped (firstSeg ${f.firstSeg})`);
+  const okWin = expect(f.firstSeg > 0, `(e) no segment was dropped (firstSeg ${f.firstSeg})`);
   const row = rows[rows.length - 1];
   row.maxDisk = maxDisk;
   row.firstSeg = f.firstSeg;
@@ -597,10 +611,124 @@ async function testE() {
   await rx.stop();
 }
 
+// ---------------------------------------------------------------- (f) compaction, the receiver's BYE, the ACK
+// stall, rekey, EVENT replaced
+async function testF() {
+  log("(f) log compaction, the receiver's BYE, the ACK-stall rule, rekey, EVENT replaced");
+  const checks = [];
+  const check = (what, ok) => {
+    checks.push([what, !!ok]);
+    expect(ok, '(f) ' + what);
+    log(`(f) ${what}: ${ok ? 'yes' : 'NO'}`);
+  };
+  const url = (b, port) => (b === 'ws' ? `ws://127.0.0.1:${port}/link` : `http://127.0.0.1:${port}/link`);
+  {
+    // the log compacted about every second while counts are logged ten times a second, and a kill in between
+    const rx = rxHandle('f-compact', 47819, ['--compact-bytes', '512', '--fsync-ms', '100']);
+    await rx.start();
+    const tx = sender({ url: url('ws', 47819), binding: 'ws', tokenFile: rx.tokenFile, rate: 200000 });
+    await sleep(5000);
+    const c1 = (await rx.summary()).counts.compactions || 0;
+    await crashCycle(rx, tx, null, 'resumed', '(f) compaction kill', []);
+    await sleep(4000);
+    const { s } = await finish('f', 'ws compaction', tx, rx);
+    check(`the log was compacted while acknowledging, before and after a kill (${c1}, ${s.counts.compactions})`, c1 > 1 && s.counts.compactions > 1);
+    await rx.stop();
+  }
+  {
+    // BYE stop from the receiver: the tab ends and does not come back
+    const rx = rxHandle('f-bye', 47820);
+    await rx.start();
+    for (const b of ['ws', 'post']) {
+      const tx = sender({ url: url(b, 47820), binding: b, tokenFile: rx.tokenFile, rate: 92000 });
+      await waitTx(tx, (e) => e.ev === 'committed', 10000, 0);
+      await sleep(1500);
+      rx.proc.stdin.write('bye stop\n');
+      const r = await Promise.race([tx.link.done, sleep(8000).then(() => null)]);
+      const connects = tx.link.stats.connects;
+      await sleep(2500);
+      check(`${b}: the receiver's BYE stop ends the tab (${r && r.stopReason}), no reconnect`, r && r.stopReason === 'receiver said BYE stop' && tx.link.stats.connects === connects);
+      if (!r) tx.link.end('test');
+    }
+    await rx.stop();
+  }
+  {
+    // idle longer than the stall limit, then data: no stall; a receiver that stops acknowledging: left, resumed
+    const rx = rxHandle('f-stall', 47821);
+    await rx.start();
+    const tx = sender({ url: url('ws', 47821), binding: 'ws', tokenFile: rx.tokenFile, rate: 0, burstRate: 64000, burstEvery: 5000, burstLen: 500, stallMs: 3000 });
+    await sleep(16000);
+    const stalls = () => tx.events.filter((e) => e.ev === 'drop' && /no ACK progress/.test(e.reason || '')).length;
+    check(`idle gaps of 4.5 s with a 3 s stall limit: no false stall (${stalls()})`, stalls() === 0);
+    const from = tx.events.length;
+    rx.proc.stdin.write('mute\n');
+    const d = await waitTx(tx, (e) => e.ev === 'drop' && /no ACK progress/.test(e.reason || ''), 12000, from);
+    const r = await waitTx(tx, (e) => e.ev === 'resumed', 15000, from);
+    check('a receiver that stops acknowledging is left after the stall limit, and the link resumes', !!d && !!r);
+    await finish('f', 'ws stall', tx, rx);
+    await rx.stop();
+  }
+  {
+    // new keys every 2.5 s: BYE rekey, reconnect with S, nothing lost
+    const rx = rxHandle('f-rekey', 47822);
+    await rx.start();
+    for (const b of ['ws', 'post']) {
+      const before = rx.events.filter((e) => e.ev === 'close' && e.why === 'tab BYE rekey').length;
+      const tx = sender({ url: url(b, 47822), binding: b, tokenFile: rx.tokenFile, rate: 92000, rekeyMs: 2500 });
+      await sleep(9000);
+      await finish('f', `${b} rekey`, tx, rx);
+      const seen = rx.events.filter((e) => e.ev === 'close' && e.why === 'tab BYE rekey').length - before;
+      check(`${b}: rekeyed on its timer (tab ${tx.link.stats.rekeys}, receiver saw BYE rekey ${seen})`, tx.link.stats.rekeys >= 2 && seen >= 2);
+    }
+    await rx.stop();
+  }
+  {
+    // the receiver's copy differs in its last bytes: HAVE's tail hash differs, EVENT replaced, a new id from 0
+    const rx = rxHandle('f-replace', 47823);
+    await rx.start();
+    const tx = sender({ url: url('ws', 47823), binding: 'ws', tokenFile: rx.tokenFile, rate: 92000 });
+    await sleep(4000);
+    const s0 = await rx.summary();
+    await rx.stop();
+    const p = s0.files[0].path;
+    const buf = fs.readFileSync(p);
+    for (let i = buf.length - 10; i < buf.length; i++) buf[i] ^= 0x20;
+    fs.writeFileSync(p, buf);
+    const from = tx.events.length;
+    await rx.start();
+    const w = await waitTx(tx, (e) => e.ev === 'replaced', 15000, from);
+    await sleep(3000);
+    const { s } = await finish('f', 'ws replaced', tx, rx, {}, { replaced: 1 });
+    const old = s.files.find((f) => f.id === s0.files[0].id);
+    check('a file whose tail differs at home is replaced: EVENT replaced, the old file marked, the new one whole', !!w && old && old.replaced === tx.link.state.files[0].id && (s.counts.events.replaced || 0) === 1);
+    await rx.stop();
+  }
+  rows.push({ test: 'f', binding: 'targeted', checks: checks.length, passed: checks.filter((x) => x[1]).length, verdict: checks.every((x) => x[1]) ? 'PASS' : 'FAIL' });
+}
+
+// noise-wc.mjs against the published vector (snow's cacophony.txt, Noise_NNpsk0_25519_AESGCM_SHA256)
+async function testNoise() {
+  const hx = (h) => Uint8Array.from(Buffer.from(h, 'hex'));
+  const toh = (u) => Buffer.from(u).toString('hex');
+  const N = makeNoise(crypto.webcrypto.subtle);
+  const a = await N.initiatorMsg1(hx('4a6f686e2047616c74'), hx('54686973206973206d7920417573747269616e20706572737065637469766521'), hx('4c756477696720766f6e204d69736573'), hx('893e28b9dc6ca8d611ab664754b8ceb7bac5117349a4439a6b0569da977c464a'));
+  const b = await N.initiatorMsg2(a.st, hx('95ebc60d2b1fa672c1f46a8aa265ef51bfe38e7ccb39ec5be34069f1448088432f29d79368ef9de4e1ae7a362fb05bf0ad668e026bf5714554497b3a720461'));
+  const ok =
+    toh(a.msg) === 'ca35def5ae56cec33dc2036731ab14896bc4c75dbb07a61f879f8e3afa4c79447c37a89fc17813788d30df2d59501d6066f5f8aecc3406bbd9829f2d24a531b1' &&
+    toh(b.h) === '9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530' &&
+    Buffer.from(b.payload).toString() === 'Murray Rothbard' &&
+    toh(await N.seal(b.send, 0, new Uint8Array(0), hx('462e20412e20486179656b'))) === '7c01e898a6201f36aecee532e29cd0b7f8ffa29d3366ad0dce39a6' &&
+    Buffer.from(await N.open(b.recv, 0, new Uint8Array(0), hx('a9ff535aace3db6a1da1a7fb00fe2de2622bb373abad9fb42c00e0'))).toString() === 'Carl Menger';
+  expect(ok, '(0) noise-wc.mjs does not reproduce the published vector');
+  log(`(0) noise-wc.mjs reproduces the published Noise vector: ${ok ? 'yes' : 'NO'}`);
+  rows.push({ test: '0', binding: 'noise-wc vector', checks: 1, passed: ok ? 1 : 0, verdict: ok ? 'PASS' : 'FAIL' });
+}
+
 // ---------------------------------------------------------------- run
 const t0 = Date.now();
 let resumeTimes = [];
 try {
+  await testNoise();
   if (ONLY.includes('a')) await testA();
   if (ONLY.includes('b')) resumeTimes = await testB();
   let rxC = null;
@@ -608,6 +736,7 @@ try {
   if (ONLY.includes('d')) await testD(rxC);
   else if (rxC) await rxC.stop();
   if (ONLY.includes('e')) await testE();
+  if (ONLY.includes('f')) await testF();
 } catch (e) {
   failures++;
   log('FAIL (error) ' + (e.stack || e.message));

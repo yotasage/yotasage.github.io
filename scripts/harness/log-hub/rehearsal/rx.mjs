@@ -1,11 +1,12 @@
 // The receiver stand-in of the link rehearsal (P1 of docs/log-hub/review-o11-opus.md §3.2, step N3a): the link
-// protocol's data path (docs/log-hub/protocol.md, version 1) over a WebSocket and over the reserved POST binding
-// (README.md "POST binding"), with durable writes, resume, a rolling window on disk, and a check of every byte
-// against the feed (feed-gen.mjs). Node built-ins only; Noise from protocol/ref.mjs (node:crypto), so the sender's Web
-// Crypto code (noise-wc.mjs) meets an independent implementation. Guards from reach/guards.mjs (P2).
+// protocol's data path (docs/log-hub/protocol.md, version 1) over a WebSocket (rx-ws.mjs) and over the reserved POST
+// binding (rx-post.mjs), with durable writes, resume and a rolling window on disk (rx-store.mjs), and a check of every
+// byte against the feed (feed-gen.mjs). Node built-ins only; Noise from protocol/ref.mjs (node:crypto), so the
+// sender's Web Crypto code (noise-wc.mjs) meets an independent implementation. Guards from reach/guards.mjs (P2).
 //
 // Run: node rx.mjs --port 8791 [--dir data/8791] [--token-file secrets/token.txt] [--cap 2e9] [--json]
-// stdin: "summary" prints the state as one JSON line, "stop" ends cleanly (BYE shutdown). See README.md for flags.
+// stdin: "summary" (the state as one JSON line), "stop" (BYE shutdown, exit), "bye <reason>" (BYE to every open tab:
+// stop, expired, quota, disk, shutdown), "mute" (no more ACKs on the open connections). Flags: README.md.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,8 +14,10 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { senderOf, makeLimiter, makeStrangers, cutIp } from '../reach/guards.mjs';
-import { countWrong, seedOfName } from './feed-gen.mjs';
+import { countWrong } from './feed-gen.mjs';
 import { wireWebSocket } from './rx-ws.mjs';
+import { makePost } from './rx-post.mjs';
+import { makeAtomic, openStore } from './rx-store.mjs';
 import { parseToken, makeToken } from './link-core.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -61,6 +64,8 @@ const FSYNC_MS = Number(opt('fsync-ms', '1000'));
 const FSYNC_BYTES = Number(opt('fsync-bytes', String(1024 * 1024)));
 const SUMMARY_MS = Number(opt('summary-ms', '60000'));
 const HOLD_MS = Number(opt('hold-ms', '1000'));
+const COMPACT_BYTES = Number(opt('compact-bytes', String(1024 * 1024)));
+const PENDING_MS = 15 * 60000;
 const JSON_OUT = flag('json');
 const CRASH = (() => {
   const v = opt('crash-at');
@@ -72,7 +77,6 @@ const HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`, 'reachtest.yota
 const ORIGINS = new Set(['https://reachtest.yotasage.com', 'https://yotasage.github.io', 'http://localhost:3000', `http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, ...String(opt('origins', '')).split(',').filter(Boolean)]);
 const MAX_CONNS = 8;
 const MAX_PENDING = 4;
-const MAX_POST = 1024 * 1024;
 const T = { HELLO: 1, WELCOME: 2, CONFIRM: 3, COMMITTED: 4, FILE: 0x10, HAVE: 0x11, DATA: 0x12, ACK: 0x13, EVENT: 0x14, BYE: 0x20 };
 const EMPTY = Buffer.alloc(0);
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -103,241 +107,56 @@ function crash(point) {
   }
 }
 
-// ---------------------------------------------------------------- files on disk: state, the append-only log, segments
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-// P6: retry a refused rename from 5 ms, doubling, at most 200 ms apart, giving up after about 5 s.
-function renameRetry(from, to) {
-  let wait = 5;
-  const start = Date.now();
-  for (;;) {
-    try {
-      fs.renameSync(from, to);
-      return true;
-    } catch (e) {
-      if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code) || Date.now() - start > 5000) {
-        C.renameFailed++;
-        say({ ev: 'rename-failed', code: e.code }, `could not replace ${path.basename(to)} (${e.code}); another program may have it open`);
-        return false;
-      }
-      C.renameRetries++;
-      sleep(wait);
-      wait = Math.min(200, wait * 2);
-    }
-  }
-}
-function writeAtomic(file, text) {
-  const tmp = file + '.tmp';
-  const fd = fs.openSync(tmp, 'w');
-  fs.writeSync(fd, text);
-  fs.fsyncSync(fd);
-  fs.closeSync(fd);
-  if (renameRetry(tmp, file) && process.platform !== 'win32') {
-    const d = fs.openSync(path.dirname(file), 'r');
-    try { fs.fsyncSync(d); } finally { fs.closeSync(d); }
-  }
-}
-
+// ---------------------------------------------------------------- state, token, files
+const writeAtomic = makeAtomic({ counts: C, say });
 const STATE_FILE = path.join(DIR, 'state.json');
-const LOG_FILE = path.join(DIR, 'files.log');
-let state = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : { v: 1, segment: 0, tokens: {}, sessions: {} };
+const state = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : { v: 1, segment: 0, tokens: {}, sessions: {} };
 if (!state.segment) state.segment = Number(opt('segment', String(Math.max(65536, Math.min(64 * 1024 * 1024, Math.floor(CAP / 16 / 65536) * 65536)))));
 const SEG = state.segment;
-const saveState = () => writeAtomic(STATE_FILE, JSON.stringify(state));
+if (!Number.isInteger(SEG) || SEG < 4096) {
+  console.error('--segment must be at least 4096 bytes (HAVE hashes the last 4 KiB of a file)');
+  process.exit(2);
+}
+const saveState = () => writeAtomic(STATE_FILE, JSON.stringify(state)); // throws when the rename gives up
 
 const sha = (...b) => crypto.createHash('sha256').update(Buffer.concat(b)).digest();
 const keyOfToken = (canonical) => sha(Buffer.from('loghub-link/1 psk token\0', 'ascii'), Buffer.from(canonical));
 const keyOfResume = (S) => sha(Buffer.from('loghub-link/1 psk resume\0', 'ascii'), S);
 
 // The token: from the git-ignored file, made there when missing. Never printed.
-let tokenText;
-if (fs.existsSync(TOKEN_FILE)) tokenText = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
-else {
-  tokenText = makeToken(KIND, (n) => crypto.randomBytes(n));
-  fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true });
-  fs.writeFileSync(TOKEN_FILE, tokenText + '\n', { mode: 0o600, flag: 'wx' });
-  say({ ev: 'token-made', file: TOKEN_FILE }, `a new token is in ${TOKEN_FILE} (not shown)`);
-}
 {
+  let tokenText;
+  if (fs.existsSync(TOKEN_FILE)) tokenText = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
+  else {
+    tokenText = makeToken(KIND, (n) => crypto.randomBytes(n));
+    fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true });
+    fs.writeFileSync(TOKEN_FILE, tokenText + '\n', { mode: 0o600, flag: 'wx' });
+    say({ ev: 'token-made', file: TOKEN_FILE }, `a new token is in ${TOKEN_FILE} (not shown)`);
+  }
   const tok = parseToken(tokenText);
   const k = keyOfToken(tok.canonical).toString('hex');
   if (!state.tokens[k]) {
     state.tokens[k] = { kind: tok.kind, run: crypto.randomBytes(8).toString('hex'), made: Date.now() };
     saveState();
   }
-  tokenText = null;
 }
 
-// files: id -> { id, run, index, name, ext, seed, held, next, closedSize, firstSeg, fd, fdSeg, conn, replaced, verified, corrupt }
-const files = new Map();
-let diskBytes = 0;
-const segPath = (f, k) => path.join(DIR, f.run, `${String(f.index).padStart(4, '0')}_${f.slug}.${String(k).padStart(6, '0')}.${f.ext}`);
-function slugOf(name) {
-  let s = String(name).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[.]+/, '').slice(0, 60) || 'file';
-  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s)) s = '_' + s;
-  return s;
+let store;
+try {
+  store = openStore({ dir: DIR, seg: SEG, cap: CAP, compactBytes: COMPACT_BYTES, counts: C, say, crash, writeAtomic, onDurable: sendAck });
+} catch (e) {
+  console.error('FAIL: ' + e.message);
+  process.exit(4);
 }
-function newFile(run, id, index, name, ext) {
-  return { id, run, index, name, ext, slug: slugOf(name), seed: seedOfName(name), held: 0, next: 0, closedSize: null, firstSeg: 0, fd: null, fdSeg: -1, conn: null, replaced: null, verified: 0, corrupt: 0 };
-}
-
-// Start-up: read the log, then trim every file back to its saved count; a file shorter than that fails loudly.
-if (fs.existsSync(LOG_FILE)) {
-  for (const line of fs.readFileSync(LOG_FILE, 'utf8').split('\n')) {
-    const p = line.split(' ');
-    if (p[0] === 'F' && p.length === 6) files.set(p[2], newFile(p[1], p[2], Number(p[3]), Buffer.from(p[4], 'base64url').toString('utf8'), p[5]));
-    const f = files.get(p[1]);
-    if (!f) continue;
-    if (p[0] === 'D') f.held = f.next = Number(p[2]);
-    else if (p[0] === 'C') f.closedSize = Number(p[2]);
-    else if (p[0] === 'R') f.replaced = p[2];
-    else if (p[0] === 'X') f.firstSeg = Number(p[2]);
-  }
-}
-const nextIndex = {};
-for (const f of files.values()) nextIndex[f.run] = Math.max(nextIndex[f.run] || 1, f.index + 1);
-{
-  const byRun = new Map();
-  for (const f of files.values()) {
-    if (!byRun.has(f.run)) byRun.set(f.run, fs.existsSync(path.join(DIR, f.run)) ? fs.readdirSync(path.join(DIR, f.run)) : []);
-    const names = byRun.get(f.run);
-    const prefix = `${String(f.index).padStart(4, '0')}_${f.slug}.`;
-    const lastSeg = f.held > 0 ? Math.floor((f.held - 1) / SEG) : -1;
-    for (const n of names) {
-      if (!n.startsWith(prefix)) continue;
-      const k = Number(n.slice(prefix.length, prefix.length + 6));
-      const file = path.join(DIR, f.run, n);
-      const size = fs.statSync(file).size;
-      if (k < f.firstSeg || k > lastSeg) {
-        if (k > lastSeg) C.trimmed += size;
-        fs.unlinkSync(file);
-        continue;
-      }
-      const want = k < lastSeg ? SEG : f.held - k * SEG;
-      if (size > want) {
-        C.trimmed += size - want;
-        fs.truncateSync(file, want);
-      } else if (size < want) {
-        console.error(`FAIL: ${file} holds ${size} bytes, the log saved ${want} as durable: data acknowledged and lost`);
-        process.exit(4);
-      }
-      diskBytes += want;
-    }
-    for (let k = f.firstSeg; k <= lastSeg; k++)
-      if (!fs.existsSync(segPath(f, k))) {
-        console.error(`FAIL: segment ${k} of ${f.name} is missing below its saved count ${f.held}`);
-        process.exit(4);
-      }
-  }
-}
-let logFd;
-let logBytes = 0;
-function compactLog() {
-  const lines = [];
-  for (const f of files.values()) {
-    lines.push(`F ${f.run} ${f.id} ${f.index} ${Buffer.from(f.name).toString('base64url')} ${f.ext}`);
-    if (f.firstSeg) lines.push(`X ${f.id} ${f.firstSeg}`);
-    if (f.closedSize !== null) lines.push(`C ${f.id} ${f.closedSize}`);
-    if (f.replaced) lines.push(`R ${f.id} ${f.replaced}`);
-    if (f.held) lines.push(`D ${f.id} ${f.held}`);
-  }
-  const text = lines.length ? lines.join('\n') + '\n' : '';
-  if (logFd !== undefined) fs.closeSync(logFd);
-  writeAtomic(LOG_FILE, text);
-  logFd = fs.openSync(LOG_FILE, 'a');
-  logBytes = fs.fstatSync(logFd).size;
-}
-compactLog();
-function logAppend(lines) {
-  const text = lines.join('\n') + '\n';
-  fs.writeSync(logFd, text);
-  fs.fsyncSync(logFd);
-  logBytes += Buffer.byteLength(text);
-  if (logBytes > 1024 * 1024) compactLog();
-}
-
-// ---------------------------------------------------------------- writing, durability and ACKs
-const dirty = new Set();
-let dirtyBytes = 0;
-let dirtySince = 0;
-function writeData(f, data) {
-  // Make everything durable first when this write would pass the cap, so old segments can go before it lands.
-  if (diskBytes + logBytes + data.length > CAP - META) {
-    flush();
-    enforceCap(data.length);
-  }
-  let p = 0;
-  while (p < data.length) {
-    const k = Math.floor(f.next / SEG);
-    const n = Math.min((k + 1) * SEG - f.next, data.length - p);
-    if (f.fdSeg !== k) {
-      if (f.fd !== null) {
-        fs.fsyncSync(f.fd);
-        fs.closeSync(f.fd);
-      }
-      fs.mkdirSync(path.dirname(segPath(f, k)), { recursive: true });
-      f.fd = fs.openSync(segPath(f, k), 'a');
-      f.fdSeg = k;
-    }
-    fs.writeSync(f.fd, data, p, n);
-    p += n;
-    f.next += n;
-    diskBytes += n;
-  }
-  if (!dirty.size) dirtySince = Date.now();
-  dirty.add(f);
-  dirtyBytes += data.length;
-  crash('data-written');
-}
-function flush() {
-  if (!dirty.size) return;
-  const s = performance.now();
-  for (const f of dirty) fs.fsyncSync(f.fd);
-  logAppend([...dirty].map((f) => `D ${f.id} ${f.next}`));
-  const ms = performance.now() - s;
-  C.fsyncs++;
-  if (ms > C.fsyncMsMax) C.fsyncMsMax = Math.round(ms);
-  crash('durable');
-  for (const f of dirty) {
-    f.held = f.next;
-    const c = f.conn;
-    if (c && !c.closed && c.ready.has(f.id)) {
-      const b = Buffer.alloc(24);
-      Buffer.from(f.id, 'hex').copy(b, 0);
-      b.writeBigUInt64BE(BigInt(f.held), 16);
-      sendSealed(c, T.ACK, b);
-      C.acks++;
-    }
-  }
-  dirty.clear();
-  dirtyBytes = 0;
-  enforceCap();
-}
-// D91: keep a rolling window under the cap. Only segments wholly below the durable count go, never the last two of
-// a file (HAVE's tail hash needs its last 4 KiB), oldest file first, down to 90 % of the cap.
-// The cap counts every file in the folder; META (64 KiB) is kept for state.json and the atomic rewrites' copies.
-const META = 65536;
-let diskFull = false;
-function enforceCap(coming = 0) {
-  if (diskBytes + logBytes + coming <= CAP - META) return;
-  const order = [...files.values()].sort((a, b) => a.index - b.index);
-  for (const f of order) {
-    const lastSeg = f.held > 0 ? Math.floor((f.held - 1) / SEG) : -1;
-    while (f.firstSeg < lastSeg - 1 && diskBytes + logBytes + coming > (CAP - META) * 0.9) {
-      const k = f.firstSeg;
-      logAppend([`X ${f.id} ${k + 1}`]);
-      f.firstSeg = k + 1;
-      try {
-        diskBytes -= fs.statSync(segPath(f, k)).size;
-        fs.unlinkSync(segPath(f, k));
-        C.segDeleted++;
-      } catch { /* already gone */ }
-    }
-  }
-  if (diskBytes + logBytes + coming > CAP - META && !diskFull) {
-    diskFull = true;
-    say({ ev: 'disk-full' }, 'the disk cap is reached and nothing more can be dropped: BYE disk');
-    for (const c of conns) if (c.phase === 'open') bye(c, 'disk');
-  }
+const files = store.files;
+function sendAck(f) {
+  const c = f.conn;
+  if (!c || c.closed || c.muted || !c.ready.has(f.id)) return;
+  const b = Buffer.alloc(24);
+  Buffer.from(f.id, 'hex').copy(b, 0);
+  b.writeBigUInt64BE(BigInt(f.held), 16);
+  sendSealed(c, T.ACK, b);
+  C.acks++;
 }
 
 // ---------------------------------------------------------------- connections (transport-free)
@@ -345,20 +164,30 @@ const conns = new Set();
 const pending = []; // connections before HELLO decrypted
 const sessionConn = new Map();
 let connSeq = 0;
+// The oldest pending connection of the sender holding the most (counting a newcomer from `sender`): a sender with one
+// never loses it while another has more.
+function evictPending(sender) {
+  const per = new Map();
+  for (const p of pending) per.set(p.sender, (per.get(p.sender) || 0) + 1);
+  if (sender !== null) per.set(sender, (per.get(sender) || 0) + 1);
+  let worst = null;
+  for (const [s, n] of per) if (worst === null || n > per.get(worst)) worst = s;
+  const victim = pending.find((p) => p.sender === worst) || pending[0];
+  if (!victim) return false;
+  strangers.totals.evicted++;
+  closeConn(victim, 4429, 'pending pool full');
+  return true;
+}
+// Room for one more connection: at 8, a pending one is evicted first; refused only when all 8 have a session.
+function makeRoom(sender) {
+  if (conns.size < MAX_CONNS) return true;
+  return pending.length > 0 && evictPending(sender);
+}
 function newConn(binding, sender, host) {
-  const c = { n: ++connSeq, binding, sender, host, phase: 'hs1', openedAt: Date.now(), lastIn: Date.now(), sendN: 0, recvN: 0, sealedIn: 0, ready: new Set(), closed: false, session: null };
+  const c = { n: ++connSeq, binding, sender, host, phase: 'hs1', openedAt: Date.now(), lastIn: Date.now(), sendN: 0, recvN: 0, sealedIn: 0, ready: new Set(), shortClosed: new Map(), closed: false, session: null };
+  if (pending.length >= MAX_PENDING) evictPending(sender);
   conns.add(c);
   pending.push(c);
-  if (pending.length > MAX_PENDING) {
-    // the oldest of the sender holding the most (a sender with one never loses it while another has more)
-    const per = new Map();
-    for (const p of pending) per.set(p.sender, (per.get(p.sender) || 0) + 1);
-    let worst = null;
-    for (const [s, n] of per) if (!worst || n > per.get(worst)) worst = s;
-    const victim = pending.find((p) => p.sender === worst && p !== c) || pending[0];
-    strangers.totals.evicted++;
-    closeConn(victim, 4429, 'pending pool full');
-  }
   return c;
 }
 function leavePending(c) {
@@ -387,17 +216,21 @@ function bye(c, reason) {
   sendJson(c, T.BYE, { reason });
   closeConn(c, 1000, 'BYE ' + reason);
 }
-function strict(body, required, optional = []) {
+// JSON bodies (protocol.md §5): at most 4,096 bytes, checked before parsing; one object; exactly the listed keys.
+function json(body) {
   if (body.length > 4096) throw new Error('JSON over 4096 bytes');
   const obj = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('not an object');
-  const keys = Object.keys(obj);
-  for (const k of required) if (!keys.includes(k)) throw new Error('missing ' + k);
-  for (const k of keys) if (!required.includes(k) && !optional.includes(k)) throw new Error('unknown key ' + k);
+  return obj;
+}
+function keys(obj, required) {
+  const k = Object.keys(obj);
+  if (k.length !== required.length || !required.every((r) => k.includes(r))) throw new Error('keys ' + k.join(','));
   return obj;
 }
 const isHex = (v, bytes) => typeof v === 'string' && v.length === bytes * 2 && /^[0-9a-f]+$/.test(v);
 const isCount = (v) => Number.isSafeInteger(v) && v >= 0;
+const shortText = (v, max) => typeof v === 'string' && Buffer.byteLength(v) <= max;
 
 function refuse(c, code, why) {
   C.refused[code] = (C.refused[code] || 0) + 1;
@@ -429,6 +262,7 @@ function handleUnit(c, u) {
     }
     if (c.phase === 'open') return onOpenMsg(c, type, body);
   } catch (e) {
+    if (e.code === 'ERENAME') return closeConn(c, 1013, 'state not saved: ' + e.message); // try again later
     return closeConn(c, 4400, 'malformed: ' + e.message);
   }
 }
@@ -481,22 +315,28 @@ function handshake(c, u) {
 
 function onHello(c, type, body) {
   if (type !== T.HELLO) return closeConn(c, 4400, 'expected HELLO');
-  const o = strict(body, ['build', 'end_in']);
-  if (typeof o.build !== 'string' || Buffer.byteLength(o.build) > 64 || !(o.end_in === null || isCount(o.end_in))) throw new Error('HELLO values');
+  const o = keys(json(body), ['build', 'end_in']);
+  if (!shortText(o.build, 64) || !(o.end_in === null || isCount(o.end_in))) throw new Error('HELLO values');
   const tok = state.tokens[c.token];
   let welcome;
   if (c.keyType === 1) {
     // a new pending session replaces this token's pending one
-    for (const [id, s] of Object.entries(state.sessions))
-      if (s.token === c.token && !s.committed) {
-        const old = sessionConn.get(id);
-        if (old) closeConn(old, 4409, 'pending session replaced');
-        delete state.sessions[id];
-      }
+    const replaced = Object.entries(state.sessions).filter(([, s]) => s.token === c.token && !s.committed);
     const id = crypto.randomBytes(8).toString('hex');
     const S = crypto.randomBytes(32);
+    for (const [old] of replaced) delete state.sessions[old];
     state.sessions[id] = { resumeKey: keyOfResume(S).toString('hex'), token: c.token, committed: false, made: Date.now() };
-    saveState();
+    try {
+      saveState(); // before WELCOME
+    } catch (e) {
+      delete state.sessions[id];
+      for (const [old, s] of replaced) state.sessions[old] = s;
+      throw e;
+    }
+    for (const [old] of replaced) {
+      const oc = sessionConn.get(old);
+      if (oc) closeConn(oc, 4409, 'pending session replaced');
+    }
     c.session = id;
     welcome = { session: id, run: tok.run, s: S.toString('hex'), kind: tok.kind, expires_in: null, window: WINDOW };
   } else {
@@ -519,14 +359,20 @@ function onConfirm(c, body) {
   const s = state.sessions[c.session];
   if (!s) return closeConn(c, 4401, 'session gone');
   if (!s.committed) {
-    for (const [id, o] of Object.entries(state.sessions))
-      if (id !== c.session && o.token === s.token && o.committed) {
-        const old = sessionConn.get(id);
-        if (old) closeConn(old, 4409, 'ended by a newer commit');
-        delete state.sessions[id];
-      }
+    const ended = Object.entries(state.sessions).filter(([id, o]) => id !== c.session && o.token === s.token && o.committed);
+    for (const [id] of ended) delete state.sessions[id];
     s.committed = true;
-    saveState();
+    try {
+      saveState(); // before COMMITTED
+    } catch (e) {
+      s.committed = false;
+      for (const [id, o] of ended) state.sessions[id] = o;
+      throw e;
+    }
+    for (const [id] of ended) {
+      const old = sessionConn.get(id);
+      if (old) closeConn(old, 4409, 'ended by a newer commit');
+    }
     say({ ev: 'commit', conn: c.n, session: c.session }, `#${c.n} session committed`);
   }
   crash('commit');
@@ -535,33 +381,34 @@ function onConfirm(c, body) {
 }
 
 function onOpenMsg(c, type, body) {
+  const run = state.tokens[c.token].run;
+  const fileOfRun = (id) => {
+    const f = files.get(id);
+    return f && f.run === run ? f : null;
+  };
   if (type === T.FILE) {
-    const o = JSON.parse(new TextDecoder().decode(body));
-    const closed = o && o.state === 'closed';
-    const m = strict(body, closed ? ['id', 'name', 'format', 'state', 'size'] : ['id', 'name', 'format', 'state']);
-    if (!isHex(m.id, 16) || typeof m.name !== 'string' || Buffer.byteLength(m.name) > 200 || !EXT[m.format] || !['open', 'closed'].includes(m.state) || (closed && !isCount(m.size))) throw new Error('FILE values');
+    const o = json(body);
+    const closed = o.state === 'closed';
+    const m = keys(o, closed ? ['id', 'name', 'format', 'state', 'size'] : ['id', 'name', 'format', 'state']);
+    if (!isHex(m.id, 16) || !shortText(m.name, 200) || !EXT[m.format] || !['open', 'closed'].includes(m.state) || (closed && !isCount(m.size))) throw new Error('FILE values');
     if (c.ready.has(m.id)) throw new Error('second FILE for one id');
-    const run = state.tokens[c.token].run;
     let f = files.get(m.id);
-    if (!f) {
-      nextIndex[run] = nextIndex[run] || 1;
-      f = newFile(run, m.id, nextIndex[run]++, m.name, EXT[m.format]);
-      files.set(m.id, f);
-      logAppend([`F ${f.run} ${f.id} ${f.index} ${Buffer.from(f.name).toString('base64url')} ${f.ext}`]);
-    } else if (f.run !== run) throw new Error('file of another run');
+    if (!f) f = store.addFile(run, m.id, m.name, EXT[m.format]);
+    else if (f.run !== run) throw new Error('file of another run');
+    if (store.isDirty(f)) store.flush();
     if (closed) {
-      if (f.closedSize !== null && f.closedSize !== m.size) throw new Error('size changed');
-      if (m.size < f.next) throw new Error('size below what is held');
-      if (f.closedSize === null) logAppend([`C ${f.id} ${m.size}`]);
-      f.closedSize = m.size;
+      // A closed file shorter than what is held here is the tab's to replace after HAVE (protocol.md §6): answer
+      // HAVE, accept no DATA for it. Otherwise a closed file's size never changes.
+      if (m.size < f.held) c.shortClosed.set(f.id, m.size);
+      else if (f.closedSize !== null && f.closedSize !== m.size) throw new Error('size changed');
+      else store.setClosed(f, m.size);
     }
-    if (dirty.has(f)) flush();
     f.conn = c;
     crash('have');
     const b = Buffer.alloc(56);
     Buffer.from(f.id, 'hex').copy(b, 0);
     b.writeBigUInt64BE(BigInt(f.held), 16);
-    tailHash(f).copy(b, 24);
+    store.tailHash(f).copy(b, 24);
     c.ready.add(f.id);
     sendSealed(c, T.HAVE, b);
     return;
@@ -578,7 +425,8 @@ function onOpenMsg(c, type, body) {
       else C.gapOffered += off - f.next;
       return closeConn(c, 4400, `DATA at ${off}, expected ${f.next}`);
     }
-    if (f.closedSize !== null && off + data.length > f.closedSize) return closeConn(c, 4400, 'DATA beyond the closed size');
+    const limit = c.shortClosed.get(id) ?? f.closedSize;
+    if (limit !== null && off + data.length > limit) return closeConn(c, 4400, 'DATA beyond the closed size');
     C.rxBytes += data.length;
     if (f.seed !== null) {
       const bad = countWrong(f.seed, off, data);
@@ -588,59 +436,43 @@ function onOpenMsg(c, type, body) {
       C.verified += data.length - bad;
       if (bad) say({ ev: 'corrupt', file: f.name, off, bad }, `CORRUPT: ${bad} bytes wrong at ${off} in ${f.name}`);
     } else C.unverified += data.length;
-    writeData(f, data);
-    if (dirtyBytes >= FSYNC_BYTES) flush();
+    if (!store.writeData(f, data)) return bye(c, 'disk');
+    if (store.dirtyBytes() >= FSYNC_BYTES) store.flush();
     return;
   }
   if (type === T.EVENT) {
-    const o = JSON.parse(new TextDecoder().decode(body));
-    const keys = { closed: ['type', 'id', 'size'], abandoned: ['type', 'id'], replaced: ['type', 'id', 'by'], health: ['type', 'source', 'state'] }[o && o.type];
-    if (!keys) throw new Error('EVENT type');
-    const e = strict(body, keys);
-    C.events[e.type] = (C.events[e.type] || 0) + 1;
-    if (e.type === 'closed') {
-      const f = files.get(e.id);
-      if (!f || !isCount(e.size) || e.size < f.next) throw new Error('EVENT closed values');
-      if (f.closedSize === null) logAppend([`C ${f.id} ${e.size}`]);
-      f.closedSize = e.size;
-    } else if (e.type === 'replaced') {
-      const f = files.get(e.id);
-      if (f && isHex(e.by, 16)) {
-        f.replaced = e.by;
-        logAppend([`R ${f.id} ${e.by}`]);
+    const o = json(body);
+    const want = { closed: ['type', 'id', 'size'], abandoned: ['type', 'id'], replaced: ['type', 'id', 'by'], health: ['type', 'source', 'state'] }[o.type];
+    if (!want) throw new Error('EVENT type');
+    const e = keys(o, want);
+    if (e.type === 'health') {
+      if (!shortText(e.source, 64) || !['ok', 'silent', 'gap', 'ended'].includes(e.state)) throw new Error('EVENT health values');
+    } else {
+      const f = isHex(e.id, 16) ? fileOfRun(e.id) : null;
+      if (!f) throw new Error(`EVENT ${e.type} for an unknown file`);
+      if (e.type === 'closed') {
+        if (!isCount(e.size) || e.size < f.next || (f.closedSize !== null && f.closedSize !== e.size)) throw new Error('EVENT closed size');
+        store.setClosed(f, e.size);
+      } else if (e.type === 'replaced') {
+        if (!isHex(e.by, 16) || e.by === e.id) throw new Error('EVENT replaced values');
+        store.setReplaced(f, e.by);
       }
     }
+    C.events[e.type] = (C.events[e.type] || 0) + 1;
     say({ ev: 'event', type: e.type, conn: c.n }, null);
     return;
   }
   if (type === T.BYE) {
-    const o = strict(body, ['reason']);
+    const o = keys(json(body), ['reason']);
     if (!['stop', 'end', 'rekey'].includes(o.reason)) throw new Error('BYE reason');
-    flush();
+    store.flush();
     if (o.reason !== 'rekey') {
       delete state.sessions[c.session];
-      saveState();
+      try { saveState(); } catch { /* retried at the next change; the session is gone from memory */ }
     }
     return closeConn(c, 1000, 'tab BYE ' + o.reason);
   }
   throw new Error('type ' + type + ' in an open session');
-}
-
-function tailHash(f) {
-  const m = Math.min(f.held, 4096);
-  if (!m) return sha(EMPTY);
-  const parts = [];
-  let from = f.held - m;
-  while (from < f.held) {
-    const k = Math.floor(from / SEG);
-    const end = Math.min((k + 1) * SEG, f.held);
-    const buf = Buffer.alloc(end - from);
-    const fd = fs.openSync(segPath(f, k), 'r');
-    try { fs.readSync(fd, buf, 0, buf.length, from - k * SEG); } finally { fs.closeSync(fd); }
-    parts.push(buf);
-    from = end;
-  }
-  return sha(...parts);
 }
 
 // ---------------------------------------------------------------- the HTTP server: guards, WebSocket, POST
@@ -663,6 +495,7 @@ function stranger(req, sender, ev, extra = {}) {
   strangers.strange({ ev, ip: cutIp(sender), method: String(req.method).slice(0, 10), path: String(req.url).slice(0, 120), ...extra }, null);
 }
 
+const post = makePost({ allow, makeRoom, newConn, closeConn, handleUnit, counts: C, holdMs: HOLD_MS });
 const server = http.createServer({ headersTimeout: 10000, requestTimeout: 35000, keepAliveTimeout: 75000 }, (req, res) => {
   const sender = senderOf(req);
   const bad = guard(req, res);
@@ -683,111 +516,11 @@ const server = http.createServer({ headersTimeout: 10000, requestTimeout: 35000,
     res.writeHead(404).end();
     return;
   }
-  const len = Number(req.headers['content-length']);
-  if (!Number.isFinite(len) || req.headers['transfer-encoding']) return void res.writeHead(411).end();
-  if (len > MAX_POST || len < 20) return void res.writeHead(413).end();
-  const chunks = [];
-  let got = 0;
-  const timer = setTimeout(() => {
-    res.writeHead(408).end();
-    req.destroy();
-  }, 30000);
-  req.on('data', (d) => {
-    got += d.length;
-    if (got > len) req.destroy();
-    else chunks.push(d);
-  });
-  req.on('error', () => clearTimeout(timer));
-  req.on('aborted', () => clearTimeout(timer));
-  req.on('end', () => {
-    clearTimeout(timer);
-    if (got !== len) return;
-    onPost(req, res, sender, Buffer.concat(chunks));
-  });
+  post.handle(req, res, sender);
 });
+server.maxConnections = 512;
 server.on('clientError', (e, socket) => socket.destroy());
 
-// ---- POST binding
-const channels = new Map(); // chan hex -> { conn, lastSeq, lastReply, waiters, outbox, closedCode, at }
-function encodeReply(ch) {
-  const units = ch.outbox.splice(0);
-  let n = 3;
-  for (const u of units) n += 2 + u.length;
-  const out = Buffer.alloc(n);
-  out[0] = ch.closedCode !== null ? 1 : 0;
-  out.writeUInt16BE(ch.closedCode ?? 0, 1);
-  let at = 3;
-  for (const u of units) {
-    out.writeUInt16BE(u.length, at);
-    u.copy(out, at + 2);
-    at += 2 + u.length;
-  }
-  return out;
-}
-const replyBytes = (res, buf) => res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' }).end(buf);
-function answer(ch) {
-  if (!ch.waiters) return;
-  clearTimeout(ch.holdTimer);
-  const buf = encodeReply(ch);
-  ch.lastReply = buf;
-  for (const res of ch.waiters) replyBytes(res, buf);
-  ch.waiters = null;
-}
-function onPost(req, res, sender, body) {
-  const chan = body.subarray(0, 16).toString('hex');
-  const seq = body.readUInt32BE(16);
-  let units;
-  try {
-    units = [];
-    for (let at = 20; at < body.length; ) {
-      const n = body.readUInt16BE(at);
-      if (at + 2 + n > body.length) throw new Error('cut');
-      units.push(Buffer.from(body.subarray(at + 2, at + 2 + n)));
-      at += 2 + n;
-    }
-    if (units.length > 64) throw new Error('too many units');
-  } catch {
-    return void res.writeHead(400).end();
-  }
-  let ch = channels.get(chan);
-  const closedReply = (code) => replyBytes(res, Buffer.from([1, code >> 8, code & 255]));
-  if (!ch) {
-    if (seq !== 0) return closedReply(1001); // no such channel (the receiver restarted, or it was dropped): open a new one
-    if (!allow(sender, 'open', 20)) return void res.writeHead(429, { 'retry-after': '1' }).end();
-    if (conns.size >= MAX_CONNS) return closedReply(4429);
-    if (units.length !== 1) return closedReply(4400);
-    const c = newConn('post', sender, req.headers.host);
-    ch = { conn: c, lastSeq: -1, lastReply: null, waiters: null, outbox: [], closedCode: null, at: Date.now() };
-    channels.set(chan, ch);
-    c.sendRaw = (u) => {
-      ch.outbox.push(u);
-      if (ch.waiters && ch.holding) answer(ch);
-    };
-    c.closeRaw = (code) => {
-      ch.closedCode = code;
-      if (ch.waiters && ch.holding) answer(ch);
-      setTimeout(() => channels.delete(chan), 60000).unref();
-    };
-  } else if (!allow(sender, 'auth', 400)) return void res.writeHead(429, { 'retry-after': '1' }).end();
-  ch.at = Date.now();
-  ch.conn.lastIn = ch.at;
-  if (seq === ch.lastSeq) {
-    C.cacheHits++;
-    if (ch.waiters) ch.waiters.push(res);
-    else replyBytes(res, ch.lastReply);
-    return;
-  }
-  if (seq !== ch.lastSeq + 1) return closedReply(4400);
-  ch.lastSeq = seq;
-  ch.waiters = [res];
-  ch.holding = false;
-  if (ch.closedCode === null) for (const u of units) handleUnit(ch.conn, u);
-  if (ch.outbox.length || ch.closedCode !== null || units.length) return answer(ch);
-  ch.holding = true; // a poll: held until the receiver has something to say, HOLD_MS at most
-  ch.holdTimer = setTimeout(() => answer(ch), HOLD_MS);
-}
-
-// ---- WebSocket binding (RFC 6455: masking, fragmented messages, binary only, 65,535 bytes at most)
 server.on('upgrade', (req, socket, head) => {
   socket.on('error', () => {});
   const sender = senderOf(req);
@@ -802,7 +535,7 @@ server.on('upgrade', (req, socket, head) => {
   const key = req.headers['sec-websocket-key'];
   if (req.method !== 'GET' || String(req.headers.upgrade).toLowerCase() !== 'websocket' || req.headers['sec-websocket-version'] !== '13' || !key || req.headers['content-length'] || req.headers['transfer-encoding'])
     return httpRefuse(400, 'Bad Request', 'bad-upgrade');
-  if (conns.size >= MAX_CONNS) return httpRefuse(503, 'Service Unavailable', 'full');
+  if (!makeRoom(sender)) return httpRefuse(503, 'Service Unavailable', 'full');
   const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   socket.setNoDelay(true);
@@ -812,7 +545,7 @@ server.on('upgrade', (req, socket, head) => {
 
 // ---------------------------------------------------------------- timers: durability, liveness, the minute summary
 const flushTimer = setInterval(() => {
-  if (dirty.size && Date.now() - dirtySince >= FSYNC_MS - 50) flush();
+  if (store.hasDirty() && Date.now() - store.dirtySince() >= FSYNC_MS - 50) store.flush();
 }, 100);
 let lastPing = Date.now();
 const liveTimer = setInterval(() => {
@@ -825,44 +558,33 @@ const liveTimer = setInterval(() => {
     else if (now - c.lastIn > 75000) closeConn(c, 1001, 'nothing for 75 s');
     else if (ping && c.ping && c.phase !== 'hs1') c.ping();
   }
+  // a pending session not committed within 15 minutes is dropped (protocol.md §7)
+  const expired = Object.entries(state.sessions).filter(([, s]) => !s.committed && now - s.made > PENDING_MS);
+  if (expired.length) {
+    for (const [id] of expired) delete state.sessions[id];
+    try { saveState(); } catch { /* retried at the next change */ }
+    for (const [id] of expired) {
+      const c = sessionConn.get(id);
+      if (c) closeConn(c, 4403, 'pending session expired');
+    }
+  }
 }, 1000);
-let lastMinute = { t: Date.now(), cpu: process.cpuUsage(), rx: 0, durable: 0 };
+let lastMinute = { cpu: process.cpuUsage(), rx: 0, durable: 0 };
 const durableNow = () => [...files.values()].reduce((s, f) => s + f.held, 0);
 function summaryLine(final = false) {
   const now = Date.now();
   const cpu = process.cpuUsage(lastMinute.cpu);
   const d = durableNow();
   const line = {
-    t: new Date(now).toISOString(),
-    final,
-    up_s: Math.round((now - t0) / 1000),
-    conns: conns.size,
-    pending: pending.length,
-    rx_bytes: C.rxBytes - lastMinute.rx,
-    durable: d,
-    durable_delta: d - lastMinute.durable,
-    verified: C.verified,
-    corrupt: C.corrupt,
-    unverified: C.unverified,
-    dup_offered: C.dupOffered,
-    gap_offered: C.gapOffered,
-    trimmed_at_start: C.trimmed,
-    acks: C.acks,
-    fsyncs: C.fsyncs,
-    fsync_ms_max: C.fsyncMsMax,
-    post_cache_hits: C.cacheHits,
-    fragmented: C.fragmented || 0,
-    handshakes_ok: C.hsOk,
-    refused: C.refused,
-    closes: C.closes,
-    events: C.events,
-    cpu_ms: Math.round((cpu.user + cpu.system) / 1000),
-    disk_bytes: diskBytes + logBytes,
-    segments_deleted: C.segDeleted,
-    rename_retries: C.renameRetries,
+    t: new Date(now).toISOString(), final, up_s: Math.round((now - t0) / 1000), conns: conns.size, pending: pending.length,
+    rx_bytes: C.rxBytes - lastMinute.rx, durable: d, durable_delta: d - lastMinute.durable, verified: C.verified, corrupt: C.corrupt,
+    unverified: C.unverified, dup_offered: C.dupOffered, gap_offered: C.gapOffered, trimmed_at_start: C.trimmed, acks: C.acks,
+    fsyncs: C.fsyncs, fsync_ms_max: C.fsyncMsMax, post_cache_hits: C.cacheHits, fragmented: C.fragmented || 0, handshakes_ok: C.hsOk,
+    refused: C.refused, closes: C.closes, events: C.events, cpu_ms: Math.round((cpu.user + cpu.system) / 1000), disk_bytes: store.disk(),
+    segments_deleted: C.segDeleted, compactions: C.compactions || 0, rename_retries: C.renameRetries, rename_failed: C.renameFailed,
     strangers: strangers.totals.requests,
   };
-  lastMinute = { t: now, cpu: process.cpuUsage(), rx: C.rxBytes, durable: d };
+  lastMinute = { cpu: process.cpuUsage(), rx: C.rxBytes, durable: d };
   try {
     fs.appendFileSync(SUMMARY_FILE, JSON.stringify(line) + '\n');
   } catch (e) {
@@ -875,12 +597,13 @@ const minuteTimer = setInterval(() => summaryLine(), SUMMARY_MS);
 function fullSummary() {
   return {
     ev: 'summary',
-    files: [...files.values()].map((f) => ({ id: f.id, name: f.name, run: f.run, index: f.index, held: f.held, next: f.next, verified: f.verified, corrupt: f.corrupt, closedSize: f.closedSize, firstSeg: f.firstSeg, replaced: f.replaced, path: segPath(f, 0) })),
+    files: [...files.values()].map((f) => ({ id: f.id, name: f.name, run: f.run, index: f.index, held: f.held, next: f.next, verified: f.verified, corrupt: f.corrupt, closedSize: f.closedSize, firstSeg: f.firstSeg, replaced: f.replaced, path: store.segPath(f, 0) })),
     sessions: Object.entries(state.sessions).map(([id, s]) => ({ id, committed: s.committed })),
     segment: SEG,
-    disk: diskBytes + logBytes,
+    disk: store.disk(),
     conns: conns.size,
     pending: pending.length,
+    channels: post.channels.size,
     open: [...conns].map((c) => ({ n: c.n, binding: c.binding, phase: c.phase, age: Date.now() - c.openedAt })),
     counts: { ...C, strangers: strangers.totals.requests },
   };
@@ -890,15 +613,14 @@ let stopping = false;
 function stop() {
   if (stopping) return;
   stopping = true;
-  flush();
+  store.flush();
   for (const c of [...conns]) if (c.phase === 'open' || c.phase === 'welcomed') bye(c, 'shutdown');
   for (const c of [...conns]) closeConn(c, 1001, 'shutting down');
   summaryLine(true);
   clearInterval(flushTimer);
   clearInterval(liveTimer);
   clearInterval(minuteTimer);
-  for (const f of files.values()) if (f.fd !== null) fs.closeSync(f.fd);
-  fs.closeSync(logFd);
+  store.close();
   server.close();
   setTimeout(() => process.exit(0), 300).unref();
 }
@@ -910,10 +632,20 @@ process.stdin.on('data', (d) => {
   inBuf += d;
   let i;
   while ((i = inBuf.indexOf('\n')) >= 0) {
-    const cmd = inBuf.slice(0, i).trim();
+    const [cmd, arg] = inBuf.slice(0, i).trim().split(/\s+/);
     inBuf = inBuf.slice(i + 1);
     if (cmd === 'summary') console.log(JSON.stringify({ t: Date.now(), ...fullSummary() }));
     else if (cmd === 'stop') stop();
+    else if (cmd === 'mute') for (const c of conns) c.muted = true;
+    else if (cmd === 'bye' && ['stop', 'expired', 'quota', 'disk', 'shutdown'].includes(arg)) {
+      store.flush();
+      for (const c of [...conns])
+        if (c.phase === 'open') {
+          if (arg !== 'shutdown') delete state.sessions[c.session];
+          bye(c, arg);
+        }
+      try { saveState(); } catch { /* retried at the next change */ }
+    }
   }
 });
 process.stdin.on('error', () => {});

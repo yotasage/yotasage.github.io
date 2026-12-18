@@ -45,7 +45,7 @@ export function makeNoise(subtle) {
   // Ephemeral key pair; `fixedPriv` (32 raw bytes) only for checks against known vectors.
   async function ephemeral(fixedPriv) {
     if (!fixedPriv) {
-      const kp = await subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']);
+      const kp = await subtle.generateKey({ name: 'X25519' }, false, ['deriveBits']); // the public half stays exportable
       return { priv: kp.privateKey, pub: new Uint8Array(await subtle.exportKey('raw', kp.publicKey)) };
     }
     const priv = await subtle.importKey('pkcs8', cat(PKCS8_X25519, fixedPriv), { name: 'X25519' }, true, ['deriveBits']);
