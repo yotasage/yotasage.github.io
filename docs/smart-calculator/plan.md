@@ -13,10 +13,10 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 ## User-Confirmed Features (v1)
 
 1. **Three calculator workflow tabs** to try side-by-side (sharing the same unit engine & persistent history):
-   - **Hybrid Bar + Tape:** Google-style live expression bar (instant preview as you type, Enter commits to persistent history tape, Up/Down recalls), supports `ans`, `ans1`..`ansN`, and variables (`R = 10 kOhm`, `C = 100 pF`, `R * C`).
-   - **Variable List (Editable + Excel Copy):** Dedicated interactive variable table where variables can be added inline, edited in place, deleted, or cleared, synced with `name = expr` assignments in the calculator. Includes one-click **Copy table (Excel)** as clean tab-separated values (`Name`, `Expression`, `Value`, `Unit`, `Base SI`) so pasting into Excel or Sheets populates columns directly.
-   - **Notebook (Scratchpad):** Soulver/Numi-style multi-line editor where each line evaluates live in an aligned right-hand result column, supports `# comments`, variables, and line references (`line1`, `prev`).
-   - **Quick Bar:** Minimal Google-like single bar + large instant readout + conversion chips + compact recent history list.
+   - **Hybrid Bar + Tape:** Google-style live expression bar (instant preview as you type, Enter commits to persistent history tape, Up/Down recalls, Escape clears), supports `ans` and 1:1 row-aligned `ans1`..`ansN` (symbolic or failed rows hold their index as non-numeric), and variables (`R = 10 kOhm`, `C = 100 pF`, `R * C`). Assignments whose RHS uses `ans`/`ansN`/`prev` or the variable's own name (`R = ans * 2`, `R = R * 2`) store their full-precision round-trippable numeric result so the Variables table evaluates cleanly; other assignments (`tau = R*C`) remain live expressions.
+   - **Variable List (Editable + Excel Copy):** Dedicated interactive variable table where variables can be added inline (accepting the parser's identifier characters including Greek letters and `_`, rejecting reserved keywords/functions/`j`/`i`/`ansN`/`lineN` shared with `parse.ts`, while keeping physical constants overridable), edited in place, deleted, or cleared, synced with `name = expr` assignments in the calculator. Includes one-click **Copy table (Excel)** built directly from `CalcValue` display parts (`lib/calc/tsv.ts`) as clean tab-separated values (`Name`, `Expression`, `Value`, `Unit`, `Base SI`) using ASCII `-`, plain `e` notation, accurate reciprocal/complex splits, and tab/newline sanitization.
+   - **Notebook (Scratchpad):** Soulver/Numi-style per-line live editor where each line evaluates live next to its expression on desktop and directly beneath its line on phones (`<= 680 px`) with full wrapped error messages (no clipping or hover-only titles), keyboard line navigation + multi-line paste, `#`-only comments (so `10 // 2` is not silently truncated), variables, and line references (`line1`, `prev`).
+   - **Quick Bar:** Minimal Google-like single bar (with Escape-to-clear) + large instant readout + applicable conversion chips (filtering out invalid log/temp targets such as `dBm`/`dBW` for `<= 0 W` or complex power) + compact recent history list.
 2. **Unit-aware arithmetic, electronics/RF units, complex numbers & physical constants:**
    - Dimensional analysis over 7 SI base exponents `[M, L, T, I, Θ, N, J]` + angle (`rad`/`deg`) + angular frequency (`rad/s`, `deg/s`, `rad/min`, with SI prefixes `krad/s`, `Mrad/s`; converted to/from `Hz` and `rpm` by `2π`; a frequency times exactly `2π` is an angular frequency (`2*pi*f`, `2*pi*1 kHz` = 6.28319 krad/s) and an angular frequency divided by `2π` is a frequency in `Hz` (`w/(2*pi)`); other factors keep the kind (`w/2/pi` stays rad/s, so write `w/(2*pi)`); rad/s and Hz add as 1/s and the sum is angular) + data amounts & data rates (`bit`, `B`, `bit/s`..`Tbit/s`, `B/s`..`GB/s`) + logarithmic level tags (`dB`, `dBm`, `dBW`, `dBV`, `dBuV`).
    - Electronics/RF & everyday units: `Hz, s, Ω/ohm, F, H, V, A, W, J, C, S, Wb, T, N, Pa, m, um/µm, mm, cm, km, mil, in, ft, m^2, um^2, mm^2, lbf, ozf, kgf, rad, deg, rad/s, deg/s, °C/degC/°c, °F/degF/°f, K, %, dB, dBm, dBW, Np, bit, B, bit/s, B/s`.
@@ -34,7 +34,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
    - Curated built-in presets (`τ = RC`, `T = 1/f`, `ω = 2πf`, `λ = c/f`, `f_c = 1/(2πRC)`, `τ = L/R`, `f_0 = 1/(2π√LC)`, `X_C`, `X_L`, `V = IR`, `P = VI`, `P = V²/R`, Voltage divider, Parallel resistors, `dBm ↔ W`, `dB ↔ voltage ratio`, Rectangle area, Circle area, Volume).
    - Pick any variable to solve for, enter remaining values with any compatible units (bare complex inputs inherit the field's default unit while keeping their imaginary part), inspect KaTeX rearranged formula, and "Send to Calculator" (which wraps non-literal fields that received a default unit as `(raw) unit` and emits a valid commented assignment for numerical solutions so the Notebook reproduces the solved value).
    - A value field may use the layout's other fields and the stored Variables (`2*R_1`, `R + 1 kOhm`), in any order; a unit after a number stays a unit there (`5 V` is volts even with a field `V`), and circular references or uses of the quantity being solved for are named in the error. The Variables table resolves its rows the same way (any order), through `lib/calc/scope.ts`.
-   - Custom layout builder + **Copy JSON to clipboard**, **Download `.json`**, and **Import JSON** (paste or file upload, single layout or bundle, strict validation).
+   - Custom layout builder (preserving custom `latex` and `solvers` when editing an existing layout with an unchanged equation, dropping them only when the equation changes) + **Copy JSON to clipboard**, **Download `.json`**, and **Import JSON** (paste or file upload, single layout or bundle, strict validation).
 
 ## Shareable Layout JSON Schema (`SmartCalcLayoutV1`)
 
@@ -74,9 +74,11 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `lib/calc/parse.ts` | Tokenizer & recursive-descent parser (implicit mul, units, `in`/`to` conversion, phasor `∠`, assignments, `diff`/`int`) |
 | `lib/calc/calculus.ts` | Symbolic differentiation, scale-invariant algebraic simplification, symbolic integration (re-exports `integrateNumeric`) |
 | `lib/calc/numeric.ts` | Scale-invariant adaptive Gauss-Kronrod G7-K15 quadrature and Brent-Dekker 1D real root finder |
-| `lib/calc/eval.ts` | Single-expression & multi-line notebook evaluators, variable scopes, `ans` history refs, companion hints |
+| `lib/calc/eval.ts` | Single-expression & multi-line notebook evaluators (`#`-only comments), variable scopes, 1:1 `ansN` history refs, applicable conversion chip filtering, companion hints |
+| `lib/calc/history.ts` | 1:1 history replay (`buildHistoryEnv`), full-precision round-trippable value serialization (`serializeValueForStorage`), and committed assignment resolver (`resolveCommittedVariableExpr`) |
+| `lib/calc/tsv.ts` | Display-part splitting (`splitCalcValueParts`, `splitCalcValueTsvParts`), ASCII `-`/plain-`e` formatting, and Excel-ready Variables TSV export (`formatVariablesTsv`) |
 | `lib/calc/invert.ts` | Symbolic single-occurrence equation rearranger (`db`/`dbm`/units) & scale-invariant numerical root-finding fallback |
-| `lib/calc/layouts.ts` | `SmartCalcLayoutV1` types, JSON validator/serializer, built-in presets, bidirectional `solveLayout()` |
+| `lib/calc/layouts.ts` | `SmartCalcLayoutV1` types, JSON validator/serializer, edit metadata merger (`mergeEditedLayout`), built-in presets, bidirectional `solveLayout()` |
 | `lib/calc/scope.ts` | Named expressions that use each other in any order (Variables table, layout value fields): dependency order, circular-reference and failed-dependency messages |
 | `lib/calc/storage.ts` | Safe `localStorage` persistence for history, notebook text, active workflow tab, and custom layouts |
 | `pages/calculator/main.tsx` | Route entry (`PageHead`, `ToolHeader` with Calculator / Equation Layouts / Guide workspaces) |
@@ -92,7 +94,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `styles/Calculator.module.css` | Calculator page & 3 workflow views styles (Design System v2, dark/light, phone-responsive) |
 | `styles/CalculatorLayouts.module.css` | Layouts workspace, modal, and guide styles |
 | `lib/ui/i18n/calculator.ts` | EN + NB translations for Smart Calculator |
-| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-numeric.mjs`, `check-layouts.mjs`, `ui.mjs`) |
+| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-numeric.mjs`, `check-layouts.mjs`, `check-ui-logic.mjs`, `ui.mjs`) |
 
 ## Steps & Status
 

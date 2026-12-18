@@ -5,6 +5,7 @@ import {
   LAYOUT_CATEGORIES,
   type LayoutCategory,
   type LayoutVariable,
+  mergeEditedLayout,
   type SmartCalcLayoutV1,
   validateLayoutJson,
 } from '../../lib/calc/layouts';
@@ -136,6 +137,12 @@ export default function LayoutEditorModal({
     setVars((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const hasCustomMetadata = Boolean(
+    editingLayout &&
+      (editingLayout.latex || (editingLayout.solvers && Object.keys(editingLayout.solvers).length > 0)),
+  );
+  const equationChanged = Boolean(editingLayout && equation.trim() !== editingLayout.equation.trim());
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedVars: LayoutVariable[] = vars
@@ -147,15 +154,17 @@ export default function LayoutEditorModal({
       }))
       .filter((v) => v.symbol.length > 0);
 
-    const candidate: SmartCalcLayoutV1 = {
-      schemaVersion: 1,
-      id: editingLayout?.id ?? slugify(name),
-      name: name.trim(),
-      category,
-      description: description.trim(),
-      equation: equation.trim(),
-      variables: cleanedVars,
-    };
+    const candidate = mergeEditedLayout(
+      editingLayout,
+      {
+        name,
+        category,
+        description,
+        equation,
+        variables: cleanedVars,
+      },
+      slugify(name),
+    );
 
     const check = validateLayoutJson(JSON.stringify(candidate));
     if ('errors' in check) {
@@ -281,6 +290,15 @@ export default function LayoutEditorModal({
               />
               <span className={styles.fieldUnitHint}>{t('calc.modal.equationHint')}</span>
             </label>
+
+            {hasCustomMetadata && (
+              <div
+                className={`${styles.validationBox} ${equationChanged ? styles.validationWarn : styles.validationInfo}`}
+                role="status"
+              >
+                {equationChanged ? t('calc.modal.customMetaDropped') : t('calc.modal.customMetaKept')}
+              </div>
+            )}
 
             {!equationStatus.ok && equationStatus.message && (
               <div className={`${styles.validationBox} ${styles.validationErr}`}>

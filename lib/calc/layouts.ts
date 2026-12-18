@@ -3,11 +3,11 @@
 // Framework-free; zero external dependencies; no node:* imports.
 
 import { exprToLatex, exprToText } from './ast';
-import { evalAstNumeric } from './eval';
+import { evalAstNumeric, suggestValueConversions } from './eval';
 import { parseEquation, solveEquationNumeric, solveEquationSymbolic } from './invert';
 import { parseExpression } from './parse';
 import { evaluateVariableSet } from './scope';
-import { dimIsZero, parseUnitExpr, suggestConversions, type UnitSpec } from './units';
+import { dimIsZero, parseUnitExpr, type UnitSpec } from './units';
 import {
   applyUnit,
   CalcError,
@@ -771,17 +771,43 @@ export function solveLayout(
     expressionText,
     calculatorExpr: buildCalculatorExpr(targetRhs, inputs, layout.variables, solveFor, order, defaultApplied),
     hints: getCompanionHints(value),
-    conversions: suggestConversions({
-      dim: value.dim,
-      angleKind: value.angleKind,
-      logKind: value.logKind,
-      tempKind: value.tempKind,
-      dataKind: value.dataKind,
-      torque: value.torque,
-      angularFreq: value.angularFreq,
-    }),
+    conversions: suggestValueConversions(value),
     method,
   };
+}
+
+export interface LayoutDraftFields {
+  name: string;
+  category: LayoutCategory;
+  description: string;
+  equation: string;
+  variables: LayoutVariable[];
+}
+
+/**
+ * Build a `SmartCalcLayoutV1` candidate from editor fields.
+ * When editing an existing layout whose `equation` is unchanged, preserve its custom `latex` and `solvers`;
+ * when the equation changes, drop them so the solver rearranges the new equation automatically.
+ */
+export function mergeEditedLayout(
+  existing: SmartCalcLayoutV1 | null,
+  draft: LayoutDraftFields,
+  fallbackId: string,
+): SmartCalcLayoutV1 {
+  const nextEq = draft.equation.trim();
+  const equationUnchanged = Boolean(existing && nextEq === existing.equation.trim());
+  const out: SmartCalcLayoutV1 = {
+    schemaVersion: 1,
+    id: existing?.id ?? fallbackId,
+    name: draft.name.trim(),
+    category: draft.category,
+    description: draft.description.trim(),
+    equation: nextEq,
+    variables: draft.variables,
+  };
+  if (equationUnchanged && existing?.latex) out.latex = existing.latex;
+  if (equationUnchanged && existing?.solvers) out.solvers = existing.solvers;
+  return out;
 }
 
 /** Get the display LaTeX for a layout's equation (falling back to AST-generated LaTeX). */

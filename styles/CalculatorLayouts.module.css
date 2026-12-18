@@ -15,8 +15,9 @@
 }
 
 .searchInput {
-  flex: 1;
-  min-width: 200px;
+  flex: 1 1 200px;
+  min-width: 0;
+  width: 100%;
   max-width: 380px;
   padding: 0.5rem 0.85rem;
   border-radius: var(--ds-radius-ctrl);
@@ -44,6 +45,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  min-width: 0;
   max-height: 680px;
   overflow-y: auto;
   padding-right: 0.15rem;
@@ -51,6 +53,7 @@
 
 .presetCard {
   width: 100%;
+  min-width: 0;
   flex-shrink: 0;
   text-align: left;
   padding: 0.78rem 0.92rem;
@@ -77,6 +80,7 @@
 
 .presetCardTop {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.45rem;
@@ -110,6 +114,7 @@
 
 /* Active Solver Panel */
 .solverPanel {
+  min-width: 0;
   background: var(--ds-surface);
   border: var(--ds-border-w) solid var(--ds-border);
   border-radius: var(--ds-radius-card);
@@ -126,6 +131,10 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.solverHead > div {
+  min-width: 0;
 }
 
 .solverTitle {
@@ -202,7 +211,7 @@
 
 .inputsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 0.75rem;
 }
 
@@ -216,10 +225,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+  min-width: 0;
 }
 
 .fieldLabel {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
@@ -236,6 +247,9 @@
 }
 
 .fieldInput {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.52rem 0.75rem;
   border-radius: var(--ds-radius-sm);
   border: var(--ds-border-w) solid var(--ds-border-strong);
@@ -351,6 +365,18 @@
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-bad) 35%, transparent);
 }
 
+.validationInfo {
+  background: var(--ds-accent-soft);
+  color: var(--ds-ink-2);
+  border: var(--ds-border-w) solid var(--ds-accent-border);
+}
+
+.validationWarn {
+  background: color-mix(in srgb, var(--ds-warn, #d97706) 14%, transparent);
+  color: var(--ds-ink);
+  border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-warn, #d97706) 42%, transparent);
+}
+
 .validationErr ul {
   margin: 0.3rem 0 0;
   padding-left: 1.15rem;
@@ -358,6 +384,7 @@
 
 .modalFooter {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.55rem;
   padding-top: 0.5rem;
@@ -367,11 +394,12 @@
 /* Guide Workspace */
 .guideGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
   gap: 1.1rem;
 }
 
 .guideCard {
+  min-width: 0;
   background: var(--ds-surface);
   border: var(--ds-border-w) solid var(--ds-border);
   border-radius: var(--ds-radius-card);
@@ -414,10 +442,17 @@
   border: var(--ds-border-w) solid var(--ds-border);
 }
 
+.tryRow > div {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
 .tryCode {
   font-family: var(--ds-font-mono);
   font-size: 0.82rem;
   color: var(--ds-ink);
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .tryNote {
@@ -456,7 +491,22 @@
   }
 }
 
+@media (max-width: 680px) {
+  .solverPanel,
+  .guideCard {
+    padding: 0.9rem 0.95rem;
+  }
+}
+
 @media (max-width: 640px) {
+  .backdrop {
+    padding: 0.5rem;
+  }
+
+  .modal {
+    padding: 0.95rem 1rem;
+  }
+
   .formRow2 {
     grid-template-columns: minmax(0, 1fr);
   }

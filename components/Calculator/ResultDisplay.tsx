@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { EvalResult } from '../../lib/calc/eval';
+import { type EvalResult, filterApplicableConversions } from '../../lib/calc/eval';
 import type { UnitSpec } from '../../lib/calc/units';
 import { formatValueLatex, formatValueText, vConvert } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
@@ -67,6 +67,11 @@ export default function ResultDisplay({
     return () => window.clearTimeout(timer);
   }, [copiedKind]);
 
+  const conversions = useMemo<UnitSpec[]>(() => {
+    if (!result || result.kind !== 'value') return [];
+    return filterApplicableConversions(result.value, result.conversions);
+  }, [result]);
+
   const displayed = useMemo(() => {
     if (!result) return null;
     if (result.kind === 'symbolic') {
@@ -74,6 +79,7 @@ export default function ResultDisplay({
         text: result.text,
         latex: result.latex,
         baseSI: '',
+        activeUnit: null as UnitSpec | null,
       };
     }
     if (!selectedUnit) {
@@ -81,20 +87,26 @@ export default function ResultDisplay({
         text: result.text,
         latex: result.latex,
         baseSI: result.baseSI,
+        activeUnit: null as UnitSpec | null,
       };
     }
     try {
       const converted = vConvert(result.value, selectedUnit);
+      if (!Number.isFinite(converted.re) || !Number.isFinite(converted.im)) {
+        throw new Error('Non-finite conversion');
+      }
       return {
         text: formatValueText(converted),
         latex: formatValueLatex(converted),
         baseSI: result.baseSI,
+        activeUnit: selectedUnit,
       };
     } catch {
       return {
         text: result.text,
         latex: result.latex,
         baseSI: result.baseSI,
+        activeUnit: null as UnitSpec | null,
       };
     }
   }, [result, selectedUnit]);
@@ -126,8 +138,8 @@ export default function ResultDisplay({
     Boolean(displayed.baseSI) &&
     displayed.baseSI !== displayed.text;
 
-  const conversions = result.kind === 'value' ? result.conversions : [];
   const hints = result.kind === 'value' ? result.hints : [];
+  const activeUnit = displayed.activeUnit;
 
   return (
     <div className={styles.resultCard} aria-live="polite">
@@ -194,14 +206,14 @@ export default function ResultDisplay({
           <span className={styles.chipsLabel}>{t('calc.result.convertTo')}</span>
           <button
             type="button"
-            className={`${styles.unitChip} ${selectedUnit === null ? styles.unitChipActive : ''}`}
-            aria-pressed={selectedUnit === null}
+            className={`${styles.unitChip} ${activeUnit === null ? styles.unitChipActive : ''}`}
+            aria-pressed={activeUnit === null}
             onClick={() => setSelectedUnit(null)}
           >
             {t('calc.result.auto')}
           </button>
           {conversions.map((unit) => {
-            const active = selectedUnit?.symbol === unit.symbol;
+            const active = activeUnit?.symbol === unit.symbol;
             return (
               <button
                 key={unit.symbol}

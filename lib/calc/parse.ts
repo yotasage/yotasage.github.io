@@ -178,7 +178,7 @@ function tokenize(source: string): Token[] {
   return out;
 }
 
-const KNOWN_FUNCTIONS = new Set([
+export const KNOWN_FUNCTIONS: ReadonlySet<string> = new Set([
   'sin', 'cos', 'tan', 'sec', 'csc', 'cot',
   'asin', 'acos', 'atan', 'atan2',
   'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh',
@@ -189,6 +189,15 @@ const KNOWN_FUNCTIONS = new Set([
   'diff', 'int', 'integrate',
 ]);
 
+export const RESERVED_KEYWORDS: ReadonlySet<string> = new Set([
+  'to', 'as', 'in', 'angle', 'ans', 'prev',
+]);
+
+const RESERVED_INDEXED_RE = /^(?:ans|line)\d+$/;
+
+/** Valid variable identifier characters (aligned with the parser, excluding unit-only `°` and `%`). */
+export const VARIABLE_NAME_RE = /^[A-Za-z_ΩΩµμπτλθφωΔεηħ][A-Za-z0-9_ΩΩµμπτλθφωΔεηħ]*$/;
+
 function isConversionKeyword(tok: Token): boolean {
   if (tok.kind === 'arrow') return true;
   if (tok.kind !== 'id') return false;
@@ -196,9 +205,25 @@ function isConversionKeyword(tok: Token): boolean {
   return low === 'to' || low === 'as' || low === 'in';
 }
 
-function isReservedName(name: string): boolean {
+/**
+ * True when `name` is reserved and cannot be used as a variable name:
+ * keywords (`to`, `as`, `in`, `angle`, `ans`, `prev`), indexed history/line refs (`ansN`, `lineN`),
+ * imaginary units (`j`, `i` — uppercase `I` remains free for electric current), and known function names.
+ * Built-in physical constants (`c`, `h`, `q`, `pi`, `e`, ...) remain overridable by design.
+ */
+export function isReservedName(name: string): boolean {
+  if (name === 'j' || name === 'i') return true;
   const low = name.toLowerCase();
-  return low === 'to' || low === 'as' || low === 'angle' || KNOWN_FUNCTIONS.has(low);
+  return RESERVED_KEYWORDS.has(low) || KNOWN_FUNCTIONS.has(low) || RESERVED_INDEXED_RE.test(low);
+}
+
+export type VariableNameError = 'invalid' | 'reserved';
+
+/** Validate a user-entered variable name against the parser's identifier and reserved-name rules. */
+export function validateVariableName(name: string): VariableNameError | null {
+  if (!VARIABLE_NAME_RE.test(name)) return 'invalid';
+  if (isReservedName(name)) return 'reserved';
+  return null;
 }
 
 /**
@@ -346,13 +371,15 @@ export function parseExpression(input: string): Expr {
 
   const parseStatement = (): Expr => {
     // Assignment: `ident = expr`
-    if (
-      peek(0).kind === 'id' &&
-      peek(1).kind === 'op' &&
-      peek(1).text === '=' &&
-      !isReservedName(peek(0).text)
-    ) {
-      const name = next().text;
+    if (peek(0).kind === 'id' && peek(1).kind === 'op' && peek(1).text === '=') {
+      const name = peek(0).text;
+      if (!VARIABLE_NAME_RE.test(name)) {
+        throw new CalcError(`Invalid variable name "${name}"`);
+      }
+      if (isReservedName(name)) {
+        throw new CalcError(`Cannot assign to reserved name "${name}"`);
+      }
+      next();
       next(); // consume '='
       const rhs = parseConvert();
       return assignNode(name, rhs);

@@ -79,7 +79,8 @@ import {
 export interface EvalEnv {
   vars?: Readonly<Record<string, CalcValue>>;
   ans?: CalcValue;
-  historyValues?: readonly CalcValue[];
+  /** Committed history values aligned 1:1 with the history tape (`undefined` for symbolic or failed rows). */
+  historyValues?: readonly (CalcValue | undefined)[];
   /** Notebook line values (1-indexed via `line1`, `line2`, ...). */
   lineValues?: readonly (CalcValue | undefined)[];
   prev?: CalcValue;
@@ -191,9 +192,12 @@ export function evalAstNumeric(expr: Expr, env: EvalEnv = {}): CalcValue {
       const ansMatch = /^ans(\d+)$/.exec(name);
       if (ansMatch) {
         const idx = Number(ansMatch[1]) - 1;
-        const found = env.historyValues?.[idx];
+        if (!env.historyValues || idx < 0 || idx >= env.historyValues.length) {
+          throw new CalcError(`History entry "${name}" does not exist`);
+        }
+        const found = env.historyValues[idx];
         if (found) return found;
-        throw new CalcError(`History entry "${name}" does not exist`);
+        throw new CalcError(`History entry "${name}" does not have a numeric value`);
       }
 
       const lineMatch = /^line(\d+)$/.exec(name);
@@ -430,6 +434,34 @@ function evalDefiniteIntegral(
   };
 }
 
+/** Filter conversion candidates down to units that actually convert cleanly to finite values for `val`. */
+export function filterApplicableConversions(val: CalcValue, candidates: readonly UnitSpec[]): UnitSpec[] {
+  return candidates.filter((unit) => {
+    try {
+      const converted = vConvert(val, unit);
+      return Number.isFinite(converted.re) && Number.isFinite(converted.im);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Suggest only conversion targets that can actually be applied to `val` (e.g. omit dBm/dBW for <= 0 W or complex power). */
+export function suggestValueConversions(val: CalcValue): UnitSpec[] {
+  return filterApplicableConversions(
+    val,
+    suggestConversions({
+      dim: val.dim,
+      angleKind: val.angleKind,
+      logKind: val.logKind,
+      tempKind: val.tempKind,
+      dataKind: val.dataKind,
+      torque: val.torque,
+      angularFreq: val.angularFreq,
+    }),
+  );
+}
+
 function buildNumericResult(
   value: CalcValue,
   inputLatex: string,
@@ -445,15 +477,7 @@ function buildNumericResult(
     inputLatex,
     assignedName,
     hints: getCompanionHints(value),
-    conversions: suggestConversions({
-      dim: value.dim,
-      angleKind: value.angleKind,
-      logKind: value.logKind,
-      tempKind: value.tempKind,
-      dataKind: value.dataKind,
-      torque: value.torque,
-      angularFreq: value.angularFreq,
-    }),
+    conversions: suggestValueConversions(value),
     methodNote,
   };
 }
@@ -540,19 +564,15 @@ export function evaluateInput(input: string, env: EvalEnv = {}): EvalResult {
   return buildNumericResult(value, inputLatex, assignedName);
 }
 
-/** Strip inline `# ...` or `// ...` comments from a notebook line. */
+/** Strip inline `# ...` comments from a notebook line. (`//` is not a comment so `10 // 2` is never silently truncated.) */
 function stripInlineComment(raw: string): string {
   const hashIdx = raw.indexOf('#');
-  const slashIdx = raw.indexOf('//');
-  let cut = raw.length;
-  if (hashIdx >= 0 && hashIdx < cut) cut = hashIdx;
-  if (slashIdx >= 0 && slashIdx < cut) cut = slashIdx;
-  return raw.slice(0, cut).trim();
+  return (hashIdx >= 0 ? raw.slice(0, hashIdx) : raw).trim();
 }
 
 /**
  * Evaluate a multi-line Notebook scratchpad top-to-bottom.
- * Supports `# comments`, `// comments`, variable assignments, `prev`, and `line1`..`lineN`.
+ * Supports `# comments`, variable assignments, `prev`, and `line1`..`lineN`.
  */
 export function evaluateNotebook(
   text: string,
@@ -572,7 +592,7 @@ export function evaluateNotebook(
       results.push({ lineNumber: i + 1, raw, kind: 'empty' });
       continue;
     }
-    if (trimmed.startsWith('#') || trimmed.startsWith('//')) {
+    if (trimmed.startsWith('#')) {
       lineValues.push(undefined);
       results.push({ lineNumber: i + 1, raw, kind: 'comment' });
       continue;

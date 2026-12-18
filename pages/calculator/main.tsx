@@ -11,10 +11,12 @@ import PageHead from '../../components/PageHead';
 import ExamplesGallery, { type ExampleCardItem } from '../../components/UI/ExamplesGallery';
 import PillTabs, { type PillTabItem } from '../../components/UI/PillTabs';
 import ToolHeader, { type WorkspaceTab } from '../../components/UI/ToolHeader';
-import { type EvalEnv, type EvalResult, evaluateInput } from '../../lib/calc/eval';
+import { type EvalEnv, type EvalResult } from '../../lib/calc/eval';
 import { CALC_EXAMPLES } from '../../lib/calc/examples';
+import { buildHistoryEnv, resolveCommittedVariableExpr } from '../../lib/calc/history';
 import type { SmartCalcLayoutV1 } from '../../lib/calc/layouts';
 import { evaluateVariableSet } from '../../lib/calc/scope';
+import { splitCalcValueParts } from '../../lib/calc/tsv';
 import {
   type CalcWorkflowTab,
   clearHistoryStorage,
@@ -34,25 +36,11 @@ import {
   type StoredHistoryItem,
   type StoredVariable,
 } from '../../lib/calc/storage';
-import type { CalcValue } from '../../lib/calc/value';
 import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
 import { useDesignSystemPage } from '../../lib/ui/theme';
 import styles from '../../styles/Calculator.module.css';
 
 type WorkspaceId = 'calculator' | 'layouts' | 'examples' | 'guide';
-
-function splitValueAndUnit(formatted: string): { numericPart: string; unitPart: string } {
-  const trimmed = formatted.trim();
-  const degOrPct = trimmed.match(/^(.+?)([°%])$/);
-  if (degOrPct) {
-    return { numericPart: degOrPct[1], unitPart: degOrPct[2] };
-  }
-  const spaceIdx = trimmed.lastIndexOf(' ');
-  if (spaceIdx === -1) return { numericPart: trimmed, unitPart: '' };
-  const tail = trimmed.slice(spaceIdx + 1);
-  if (/^[+-]?\d/.test(tail)) return { numericPart: trimmed, unitPart: '' };
-  return { numericPart: trimmed.slice(0, spaceIdx), unitPart: tail };
-}
 
 export default function SmartCalculatorPage() {
   useDesignSystemPage('#0284c7', '#38bdf8');
@@ -124,7 +112,7 @@ export default function SmartCalculatorPage() {
           baseSI: '',
         };
       } else {
-        const { numericPart, unitPart } = splitValueAndUnit(res.text);
+        const { numericPart, unitPart } = splitCalcValueParts(res.value);
         infoMap[v.name] = {
           value: res.value,
           numericPart,
@@ -138,37 +126,11 @@ export default function SmartCalculatorPage() {
     return { sharedVars: values, evaluatedVars: infoMap };
   }, [variables]);
 
-  // Reconstruct numeric CalcValues for history tape so ans / ans1..ansN work after reloads
-  const evalEnv = useMemo<EvalEnv>(() => {
-    const historyValues: CalcValue[] = [];
-    const runningVars: Record<string, CalcValue> = { ...sharedVars };
-    let lastAns: CalcValue | undefined;
-
-    for (const item of history) {
-      try {
-        const res = evaluateInput(item.expr, {
-          vars: runningVars,
-          ans: lastAns,
-          historyValues,
-        });
-        if (res.kind === 'value') {
-          historyValues.push(res.value);
-          lastAns = res.value;
-          if (res.assignedName && !(res.assignedName in runningVars)) {
-            runningVars[res.assignedName] = res.value;
-          }
-        }
-      } catch {
-        // Keep history resilient if an earlier variable was deleted
-      }
-    }
-
-    return {
-      vars: sharedVars,
-      ans: lastAns,
-      historyValues,
-    };
-  }, [sharedVars, history]);
+  // Reconstruct numeric CalcValues aligned 1:1 with the history tape so ans / ans1..ansN work after reloads
+  const evalEnv = useMemo<EvalEnv>(
+    () => buildHistoryEnv(history, sharedVars),
+    [sharedVars, history],
+  );
 
   const upsertVariable = useCallback((name: string, varExpr: string) => {
     setVariables((prev) => {
@@ -181,9 +143,8 @@ export default function SmartCalculatorPage() {
   const handleCommit = useCallback(
     (committedExpr: string, result: EvalResult) => {
       if (result.assignedName) {
-        const eqIdx = committedExpr.indexOf('=');
-        const rhsExpr = eqIdx !== -1 ? committedExpr.slice(eqIdx + 1).trim() : committedExpr;
-        if (rhsExpr) upsertVariable(result.assignedName, rhsExpr);
+        const storedExpr = resolveCommittedVariableExpr(committedExpr, result);
+        if (storedExpr) upsertVariable(result.assignedName, storedExpr);
       }
 
       const item: StoredHistoryItem = {
@@ -319,7 +280,7 @@ export default function SmartCalculatorPage() {
     <div className={styles.page} data-ds="v2">
       <PageHead
         title={t('calc.pageTitle')}
-        description="Unit-aware engineering calculator with SI auto-prefixing, complex phasors, editable variables with Excel copy, symbolic and numerical calculus, and bidirectional equation layouts."
+        description={t('calc.metaDescription')}
         path="/calculator/main"
         ogImage="/og/home.png"
         ogAlt="yotasage.github.io browser engineering and utility tools overview"
