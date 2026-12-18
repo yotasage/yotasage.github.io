@@ -288,6 +288,27 @@ The scratch script (plain arrays, a median of 5 per sample, not optimised) read 
 - Steps stage: window 2, trims 1/0, see notes-A3-steps.md. Levels, linearity, pair and timing: notes-A3-pairs.md
   (A: LSB 96.2386 mV, max |DNL| −0.179 LSB at 31→32; differential DNL −0.177; about 90 s for the pair, BL513).
 
+## A8 and B8 (owner, 2026-12-18)
+
+`A8.CSV` and `B8.CSV` in `C:\Users\jonathse\Downloads\LOGS\Long\2` (this laptop only; read by exact name), with
+Instrument control's polled files of the same two meters beside them (`HMC8012_029970603_5.CSV` = A,
+`HMC8012_029645241_5.CSV` = B, PC-clock stamps) and its events file. Results in [notes-A8.md](notes-A8.md).
+
+| | A8.CSV | B8.CSV |
+|---|---|---|
+| Size, readings | 12 316 268 B, 513 220 | 12 311 517 B, 513 228 |
+| First and last reading | 2026-12-17 13:25:56.011 → 2026-12-18 17:56:39.811 | 13:26:14.118 → 2026-12-18 17:56:59.518 |
+| Interval, flags | 200 ms exactly, no gap, no flag | same |
+| Range | −6.0713 … 0.0001 V | −6.0715 … 0.0001 V |
+| Shape | falling 64-code sawtooth, 1 s a code (5 readings), 1 609 runs | rising, the same |
+
+- Default settings: window 2, trims 1/0, 64 levels; A LSB 96.3184 mV, max |DNL| −0.172 at 31→32; B 96.3377 mV,
+  −0.169; differential 192.6563 mV, −0.170; about 23 s for the pair. numpy agrees to 2·10⁻⁴ LSB.
+- Clock: B 19.04 s ahead, −1.66 ppm, and that is the truth (from the bench's PC-clock files, to 1 ms). The meters'
+  logs stamp a 200 ms grid while they convert every 200.47 ms (2 342 ppm, 240 s over the log).
+- The bench's files load; meter A's gives A8's results, meter B's a 65-code axis (a polled-stamp gap read as a
+  missing code; notes-A8.md).
+
 ## The harness and the later files
 
 Since step S7 of the A3/B3 work (BL511, 2026-12-16) the harness reads exactly the files it is given, by exact path,
