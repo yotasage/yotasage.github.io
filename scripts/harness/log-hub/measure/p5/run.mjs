@@ -47,20 +47,24 @@ const CASES = [
   { id: 'wssF1', cs: `wss://${H}:${P.f1}` },
   { id: 'httpsF1', cs: `https://${H}:${P.f1}` },
   { id: 'wsF1h', cs: `ws://${H}:${P.f1h}` },
+  { id: 'wsF1', cs: `ws://${H}:${P.f1}` },
+  { id: 'wsAnyPort', cs: `ws://${H}:*` },
   { id: 'wssNoPort', cs: `wss://${H}` },
   { id: 'wssAnyPort', cs: `wss://${H}:*` },
   { id: 'hub', cs: "'self' blob: data: wss:" },
-  { id: 'hubNarrowWss', cs: "'self' blob: data: wss:", narrow: `'self' wss://${H}:${P.f1}` },
-  { id: 'hubNarrowHttps', cs: "'self' blob: data: wss:", narrow: `'self' https://${H}:${P.f1}` },
+  { id: 'hubNarrowWss', cs: "'self' blob: data: wss:", narrow: `'self' blob: data: wss://${H}:${P.f1}` },
+  { id: 'hubNarrowHttps', cs: "'self' blob: data: wss:", narrow: `'self' blob: data: https://${H}:${P.f1}` },
+  { id: 'hubNarrowNoBlob', cs: "'self' blob: data: wss:", narrow: `'self' wss://${H}:${P.f1}` },
 ];
 const policy = (c) => `script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src ${c.cs}`;
 // The probes, in this order (the letters of the result strings).
-const PROBES = ['fetch https F1', 'wss F1', 'fetch https F2', 'wss F2', 'fetch http F1h', 'ws F1h', 'fetch self', 'ws(s) self'];
+const PROBES = ['fetch https F1', 'wss F1', 'fetch https F2', 'wss F2', 'fetch http F1h', 'ws F1h', 'fetch self', 'ws(s) self', 'fetch blob:', 'fetch data:'];
 const targets = (siteTls) => [
   ['fetch', `https://${H}:${P.f1}/x`], ['ws', `wss://${H}:${P.f1}/ws`],
   ['fetch', `https://${H}:${P.f2}/x`], ['ws', `wss://${H}:${P.f2}/ws`],
   ['fetch', `http://${H}:${P.f1h}/x`], ['ws', `ws://${H}:${P.f1h}/ws`],
   ['fetch', `${siteTls ? 'https' : 'http'}://${H}:${siteTls ? P.site : P.siteH}/x`], ['ws', `${siteTls ? 'wss' : 'ws'}://${H}:${siteTls ? P.site : P.siteH}/ws`],
+  ['fetch', 'blob:'], ['fetch', 'data:text/plain,p5'],
 ];
 
 // Shared by the page and both workers: runs the probes one by one, noting violations and whether the server saw it.
@@ -73,7 +77,7 @@ async function runProbes(list, tag) {
   for (let i = 0; i < list.length; i++) {
     const [kind, url] = list[i];
     const id = tag + '-' + i + '-' + Math.random().toString(36).slice(2, 8);
-    const u = url + '?id=' + id;
+    const u = url === 'blob:' ? URL.createObjectURL(new Blob(['p5'])) : url.startsWith('data:') ? url : url + '?id=' + id;
     const before = V.length;
     let r;
     if (kind === 'fetch') {
@@ -235,6 +239,9 @@ const row = (arr) => (Array.isArray(arr) ? PROBES.map((_, i) => letter(arr[i])).
 const wantB = (flag('--browsers') || 'edge,chrome,firefox').split(',');
 const wantS = (flag('--sites') || 'https,http').split(',').filter((s) => s === 'http' || tls);
 const all = {};
+const problems = [];
+if (!tls && (flag('--sites') || 'https,http').includes('https')) problems.push('https not measured: openssl not found');
+for (const k of wantB) { const b = BROWSERS.find((x) => x.key === k); if (!b || !fs.existsSync(b.exe)) problems.push(`browser ${k} not found`); }
 console.log(`P5: CSP connect-src scheme matching. https: ${tls ? 'self-signed certificate made for this run' : 'NOT MEASURED: openssl not found'}`);
 console.log(`Probes (one letter each): ${PROBES.map((p, i) => `${i + 1} ${p}`).join(', ')}`);
 console.log('A allowed, C refused with a CSP violation, x failed without a violation, y failed but the server saw it, ? no answer');
@@ -245,12 +252,12 @@ for (const b of BROWSERS.filter((x) => wantB.includes(x.key) && fs.existsSync(x.
     const ua = run.parts.find((x) => x.res && x.res.ua)?.res.ua || '';
     const ver = (/Edg\/([\d.]+)/.exec(ua) || /Firefox\/([\d.]+)/.exec(ua) || /Chrome\/([\d.]+)/.exec(ua) || [])[1] || '?';
     console.log(`\n== ${b.key} ${ver}, page over ${s} (finished: ${run.finished}, profile removed: ${run.profileRemoved})`);
-    console.log(`  ${'case'.padEnd(15)}${'connect-src'.padEnd(46)}${'meta: page url  blob'.padEnd(30)}header: page url  blob`);
+    console.log(`  ${'case'.padEnd(15)}${'connect-src'.padEnd(46)}${'meta: page       url        blob'.padEnd(36)}header: page       url        blob`);
     for (const c of CASES) {
       const get = (d) => run.parts.find((x) => x.c === c.id && x.d === d)?.res || {};
       const m = get('meta'), h = get('header');
       const cs = c.cs + (c.narrow ? ` + meta ${c.narrow}` : '');
-      console.log(`  ${c.id.padEnd(15)}${cs.slice(0, 44).padEnd(46)}${[row(m.page), row(m.urlWorker), row(m.blobWorker)].join(' ').padEnd(30)}${[row(h.page), row(h.urlWorker), row(h.blobWorker)].join(' ')}`);
+      console.log(`  ${c.id.padEnd(15)}${cs.slice(0, 44).padEnd(46)}${[row(m.page), row(m.urlWorker), row(m.blobWorker)].join(' ').padEnd(36)}${[row(h.page), row(h.urlWorker), row(h.blobWorker)].join(' ')}`);
     }
     all[`${b.key}-${s}`] = { version: ver, ...run, letters: Object.fromEntries(run.parts.map((x) => [`${x.c}/${x.d}`, { page: row(x.res.page), url: row(x.res.urlWorker), blob: row(x.res.blobWorker) }])) };
   }
@@ -258,5 +265,11 @@ for (const b of BROWSERS.filter((x) => wantB.includes(x.key) && fs.existsSync(x.
 if (flag('--json')) fs.writeFileSync(flag('--json'), JSON.stringify(all, null, 1));
 for (const srv of servers) srv.close();
 fs.rmSync(tlsDir, { recursive: true, force: true });
-const bad = Object.values(all).filter((r) => !r.finished || !r.profileRemoved).length;
+for (const [k, r] of Object.entries(all)) {
+  if (!r.finished || !r.profileRemoved) problems.push(`${k}: finished ${r.finished}, profile removed ${r.profileRemoved}`);
+  if (r.parts.length !== CASES.length * 2) problems.push(`${k}: ${r.parts.length} of ${CASES.length * 2} cases answered`);
+  for (const [c, l] of Object.entries(r.letters)) if (/[^AC]/.test(l.page + l.url + l.blob)) problems.push(`${k} ${c}: ${l.page} ${l.url} ${l.blob}`);
+}
+console.log(problems.length ? `\nNOT CLEAN (exit 1):\n  ${problems.join('\n  ')}` : '\nClean: every probe allowed or refused with a violation, every run finished.');
+const bad = problems.length;
 setTimeout(() => process.exit(bad ? 1 : 0), 300);
