@@ -189,7 +189,7 @@ test('BL552 a debug file: its closed parts are compressed while it is written, t
   await r.run(r.client.stopLog());
   await r.clock.advance(1500);
   await drain(r);
-  assert.ok(dir.names().every((n) => n.endsWith('.txt.gz')), dir.names().join(', '));
+  assert.ok(dir.names().every((n) => n.endsWith('.txt.gz') || n.endsWith('_index.json')), dir.names().join(', '));
   const e = find(r, d.id);
   const got = await r.run(r.client.download(e.session, e.id));
   const text = await got.blob.text();
@@ -202,7 +202,7 @@ test('BL552 a debug file: its closed parts are compressed while it is written, t
   assert.equal(await (await gunzipBlob(gz.blob)).text(), text, 'one gzip member per part reads as the whole file');
   await r.end();
   // The next load finds it with its parts compressed (a half-made .gz beside a plain part is deleted, the part kept).
-  const first = dir.names()[0];
+  const first = dir.names().filter((n) => n.endsWith('.txt.gz'))[0];
   const plain = (await dir.getFileHandle(first.slice(0, -3), { create: true })) as MemFile;
   const pw = await plain.createWritable();
   await pw.write(await (await gunzipBlob(await (await dir.getFileHandle(first)).getFile())).arrayBuffer().then((b) => new Uint8Array(b)));

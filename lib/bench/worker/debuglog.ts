@@ -26,17 +26,25 @@
 // closed parts are, counted with the events file in Files (its size and stored size) and in the view (`captures`,
 // `capturesDropped`, `capturesStored`), found again with the session's files after a crash and deleted with them.
 // `mark()` is Mark now (`debugMark`).
+//
+// G10: each session's folder has an index file (debugindex.ts), so a load reads it instead of every part; a guard on
+// the storage quota (debugquota.ts) holds the caps within a share of the free quota and, on a full disk, drops the
+// trace first, then captures, never the events; the closed parts and captures can be copied to the visitor's folder
+// (debugfolder.ts, `copyItems`, `opfsDir`; the Files rows show it through `folderState`).
 
-import { CATEGORY_IDS, DebugLog, type DebugCaptureOptions, type TriggerSettings, DEFAULT_TRACE_MODE, EnvironmentProbe, EVENTS_CAP_BYTES, isCategory, isTraceMode, PartsSink, TRACE_CAP_BYTES, TRACE_MODES, workerProbes, type CategoryId, type DebugClock, type DebugProbe, type DetailValue, type DebugFileStats, type PartDir, type PartFile, type RelayBatch, type TraceBus, type TraceMode } from '../../debuglog';
+import { CAPTURES_CAP_BYTES, CATEGORY_IDS, DebugLog, type DebugCaptureOptions, type TriggerSettings, DEFAULT_TRACE_MODE, EnvironmentProbe, EVENTS_CAP_BYTES, isCategory, isTraceMode, PartsSink, TRACE_CAP_BYTES, TRACE_MODES, workerProbes, type CategoryId, type DebugClock, type DebugProbe, type DetailValue, type DebugFileStats, type PartDir, type PartFile, type RelayBatch, type TraceBus, type TraceMode } from '../../debuglog';
 import type { NavigatorLike } from '../../debuglog/probes/environment';
 import type { ListenerTarget } from '../../debuglog/probes/types';
-import { errName, removeIfThere, syncHandle, type DirLike } from '../../serial/logger/files';
+import { errName, removeIfThere, syncHandle, type DirLike, type SyncHandle } from '../../serial/logger/files';
 import { localFields, type ClockPair, type TimeZone } from '../../serial/logger/format';
 import type { Clock } from '../clock';
-import { compressFile, GZ, GZ_MIME, gzipPlainSize, openGz, openPlain, settlePair, type PackOptions, type Packed } from '../log/gzip';
+import { compressFile, GZ, GZ_MIME, openGz, openPlain, type PackOptions, type Packed } from '../log/gzip';
 import type { BenchStore } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
-import { captureSizes, foundCaptures, OpfsCaptures, type CaptureEntry } from './debugcaptures';
+import { captureSizes, OpfsCaptures, type CaptureEntry } from './debugcaptures';
+import type { DebugCopyItem } from './debugfolder';
+import { debugFile, ID_PREFIX, indexOf, IndexWriter, readFound, TRACE_SUFFIX, type DebugFile, type DebugIndex, type Which } from './debugindex';
+import { QuotaGuard, type Estimate, type QuotaOrigin } from './debugquota';
 import { faultLine, LinksProbe, PortEventsProbe, StorageProbe, Taps, type StorageLike } from './debugprobes';
 import type { RxDetails } from './rxerrors';
 import { PROTOCOL, type DebugFileView, type DebugLogView, type DebugStartMeta, type FileView } from './protocol';
@@ -44,13 +52,7 @@ import { PROTOCOL, type DebugFileView, type DebugLogView, type DebugStartMeta, t
 /** The folder of the debug files in the bench root. */
 export const DEBUG_DIR = 'debug';
 export const DEBUG_TOOL = 'Instrument control';
-const ID_PREFIX = 'debug:';
-/** G6b: the trace file's name and id add this to the events'. */
-export const TRACE_SUFFIX = '_trace';
-const PART_RE = /^(.+)_(part|trace)-(\d+)\.txt(\.gz)?$/;
-const STOP_MARK = '\tdebuglog\tstop\t';
-
-type Which = 'events' | 'trace';
+export { TRACE_SUFFIX };
 
 /** What the debug log may take from outside instead of the worker's globals (tests). */
 export interface DebugEnv {
@@ -73,6 +75,9 @@ export interface DebugEnv {
    * and changes of its trigger table (G9's settings). */
   captures?: DebugCaptureOptions['engine'];
   triggers?: TriggerSettings;
+  /** G10: the quota guard's share and period (tests; defaults debugquota.ts). */
+  quotaShare?: number;
+  quotaCheckMs?: number;
 }
 
 /** What it needs of the core (a part of the tools' host). */
@@ -85,31 +90,6 @@ export interface DebugHost {
   readonly zone: TimeZone;
   touch(): void;
   readonly debugEnv?: DebugEnv;
-}
-
-/** A debug file as listed: this worker's (`current`) or one found on load. A session has an events file and, once
- * the trace wrote a line, a trace file, in the same folder. */
-interface DebugFile {
-  which: Which;
-  /** `debug:<folder>` or `debug:<folder>_trace`, and the name it is downloaded as. */
-  id: string;
-  name: string;
-  session: string;
-  folder: string;
-  current: boolean;
-  state: FileView['state'];
-  size: number;
-  lines: number;
-  started: number;
-  ended: number;
-  /** Part names in order (found on load; for this worker's, from the sink). */
-  parts: string[];
-  sink: PartsSink | null;
-  /** BL552: the parts kept compressed (plain name → bytes of its `.gz`) and, for a found file, each part's plain bytes. */
-  gz: Map<string, number>;
-  sizes: Map<string, number>;
-  /** G7b: the session's captures by stem (events files only): this worker's as its sink writes them, or found. */
-  caps: Map<string, CaptureEntry>;
 }
 
 /** BL552: a closed part of a debug file that is not compressed yet. */
@@ -161,9 +141,15 @@ export function debugFolderName(local: Date, n = 1): string {
   return `InstrumentControl_debug_${date}_${p2(local.getUTCHours())}${p2(local.getUTCMinutes())}${p2(local.getUTCSeconds())}${n > 1 ? `-${n}` : ''}`;
 }
 
-/** The parts' folder, made at the first part (so nothing is in storage before the first write). */
+const isQuota = (e: unknown): boolean => errName(e) === 'QuotaExceededError';
+/** Which of the session's files a part or capture file belongs to (the quota guard's order). */
+const originOf = (name: string): QuotaOrigin => (name.includes('_capture-') ? 'capture' : name.includes('_trace-') ? 'trace' : 'events');
+
+/** The parts' folder, made at the first part (so nothing is in storage before the first write). G10: a write or a
+ * create that finds the storage full asks the quota guard (`quota`) to free what may go, and is tried once more. */
 class OpfsParts implements PartDir {
   private dir: DirLike | null = null;
+  quota: ((origin: QuotaOrigin, bytes: number) => Promise<boolean>) | null = null;
   constructor(
     private readonly root: DirLike,
     private readonly folder: string,
@@ -173,16 +159,37 @@ class OpfsParts implements PartDir {
 
   async create(name: string): Promise<PartFile> {
     try {
-      if (this.dir === null) this.dir = await (await this.root.getDirectoryHandle(DEBUG_DIR, { create: true })).getDirectoryHandle(this.folder, { create: true });
-      const h = await syncHandle(this.dir, name);
+      let h: SyncHandle;
+      try {
+        h = await this.open(name);
+      } catch (e) {
+        if (!isQuota(e) || this.quota === null || !(await this.quota(originOf(name), 0))) throw e;
+        h = await this.open(name);
+      }
       let at = 0;
+      const put = (bytes: Uint8Array): void => {
+        const n = h.write(bytes, { at });
+        at += n;
+        if (n !== bytes.length) throw new Error(`wrote ${n} of ${bytes.length} bytes`);
+      };
       return {
         write: (bytes) => {
           try {
-            const n = h.write(bytes, { at });
-            at += n;
-            if (n !== bytes.length) throw new Error(`wrote ${n} of ${bytes.length} bytes`);
+            put(bytes);
           } catch (e) {
+            const q = this.quota;
+            if (isQuota(e) && q !== null) {
+              return q(originOf(name), bytes.length).then((ok) => {
+                try {
+                  if (!ok) throw e;
+                  put(bytes);
+                } catch (e2) {
+                  this.failed(e2);
+                  throw e2;
+                }
+                this.wrote();
+              });
+            }
             this.failed(e);
             throw e;
           }
@@ -195,6 +202,11 @@ class OpfsParts implements PartDir {
       this.failed(e);
       throw e;
     }
+  }
+
+  private async open(name: string): Promise<SyncHandle> {
+    if (this.dir === null) this.dir = await (await this.root.getDirectoryHandle(DEBUG_DIR, { create: true })).getDirectoryHandle(this.folder, { create: true });
+    return syncHandle(this.dir, name);
   }
 
   async remove(name: string): Promise<void> {
@@ -213,12 +225,6 @@ function lineCount(log: DebugLog, which?: Which): number {
   if (which === undefined) return n;
   const scpi = lines.scpi ?? 0;
   return which === 'trace' ? scpi : n - scpi;
-}
-
-/** A debug file's record: `sink` for this worker's (then `current`), null for one found on load. */
-function debugFile(which: Which, session: string, folder: string, sink: PartsSink | null, started: number): DebugFile {
-  const base = which === 'trace' ? folder + TRACE_SUFFIX : folder;
-  return { which, id: ID_PREFIX + base, name: `${base}.txt`, session, folder, current: sink !== null, state: 'writing', size: 0, lines: 0, started, ended: 0, parts: [], sink, gz: new Map(), sizes: new Map(), caps: new Map() };
 }
 
 const cleanMeta = (meta: unknown): Record<string, DetailValue> => {
@@ -254,10 +260,17 @@ export class BenchDebug {
   /** BL552: readers wait here first (the compressor's), and the file (its id) whose part is being compressed. */
   gate: (key: string) => Promise<void> = () => Promise.resolve();
   compressing: string | null = null;
+  /** G10: each session folder's index file. */
+  readonly index: IndexWriter;
+  /** G10: the quota guard of the log that is on (null while off). */
+  guard: QuotaGuard | null = null;
+  /** G10: a debug file's copy to the visitor's folder, for its Files row (tools.ts: debugfolder.ts `fileState`). */
+  folderState: (id: string, folder: string, writing: boolean) => { target: string; copied: number; saved: boolean } | null = () => null;
 
   constructor(private readonly host: DebugHost) {
     this.clock = new BenchDebugClock(host.clock, () => host.pair());
     this.taps = new Taps(() => this.sessions());
+    this.index = new IndexWriter((folder) => this.opfsDir(folder).catch(() => null), (folder) => this.indexOf(folder));
   }
 
   /** Whether the log is on. */
@@ -300,9 +313,14 @@ export class BenchDebug {
     for (let n = 2; taken.has(folder); n++) folder = debugFolderName(local, n);
     const env = this.host.debugEnv ?? {};
     const dir = new OpfsParts(store.root, folder, () => this.changed(), (e) => this.failed(e));
-    const events = new PartsSink(dir, { capBytes: env.eventsCapBytes ?? EVENTS_CAP_BYTES, partBytes: env.eventsPartBytes, prefix: `${store.session}_part-`, suffix: '.txt' });
-    const traced = new PartsSink(dir, { capBytes: env.capBytes ?? TRACE_CAP_BYTES, partBytes: env.partBytes, prefix: `${store.session}_trace-`, suffix: '.txt' });
-    const caps = new OpfsCaptures(dir, store.session, () => this.changed());
+    // G10: the index is written when a part closes or goes, and when a capture ends or is dropped.
+    const touch = (): void => this.index.touch(folder);
+    const events = new PartsSink(dir, { capBytes: env.eventsCapBytes ?? EVENTS_CAP_BYTES, partBytes: env.eventsPartBytes, prefix: `${store.session}_part-`, suffix: '.txt', changed: touch });
+    const traced = new PartsSink(dir, { capBytes: env.capBytes ?? TRACE_CAP_BYTES, partBytes: env.partBytes, prefix: `${store.session}_trace-`, suffix: '.txt', changed: touch });
+    const caps = new OpfsCaptures(dir, store.session, () => {
+      this.changed();
+      touch();
+    });
     const log = new DebugLog({
       tool: DEBUG_TOOL, clock: this.clock, sink: events, zone: this.host.zone,
       trace: { bus: this.taps.bus, sink: traced, mode: mode ?? env.traceMode ?? DEFAULT_TRACE_MODE, captures: { sink: caps, triggers: env.triggers, engine: env.captures } },
@@ -316,7 +334,18 @@ export class BenchDebug {
     this.curTrace = tf;
     this.log = this.last = log;
     this.error = null;
+    const nav = (globalThis as { navigator?: { storage?: StorageLike } }).navigator;
+    const storage = env.storage !== undefined ? env.storage : (nav?.storage ?? null);
+    const estimate = storage?.estimate;
+    const guard = new QuotaGuard({
+      now: () => this.clock.now(), timer: (ms, fn) => this.clock.timer(ms, fn), estimate: estimate === undefined ? null : () => estimate.call(storage) as Promise<Estimate>,
+      log, events, trace: traced, capturesStored: () => captureSizes(caps.entries.values()).stored,
+      wanted: { events: events.capBytes, trace: traced.capBytes, captures: env.captures?.capBytes ?? CAPTURES_CAP_BYTES }, share: env.quotaShare, checkMs: env.quotaCheckMs,
+    });
+    dir.quota = (origin, bytes) => guard.exceeded(origin, bytes);
+    this.guard = guard;
     log.start(cats, { session: store.session, protocol: PROTOCOL, ...cleanMeta(meta) });
+    guard.start();
     this.changed();
   }
 
@@ -328,6 +357,7 @@ export class BenchDebug {
     const trace = this.curTrace;
     if (log === null || file === null) return Promise.resolve();
     this.log = null;
+    this.guard?.stop();
     this.stopping = log.stop().then(() => {
       this.stopping = null;
       const ended = Math.round(this.clock.wall());
@@ -336,6 +366,8 @@ export class BenchDebug {
         f.ended = ended;
         f.lines = lineCount(log, f.which);
       }
+      // G10: the index says the log was stopped and lists every part.
+      this.index.touch(file.folder);
       this.changed();
     });
     return this.stopping;
@@ -355,9 +387,10 @@ export class BenchDebug {
     return { id: c.id, name: c.name };
   }
 
-  /** At the worker's shutdown. */
-  end(): Promise<void> {
-    return this.stop();
+  /** At the worker's shutdown (G10: with the index written). */
+  async end(): Promise<void> {
+    await this.stop();
+    await this.index.idle();
   }
 
   // --- the core's hooks (one line each in core.ts) ----------------------------------------------------------------
@@ -448,8 +481,12 @@ export class BenchDebug {
       // The cap may have removed the part meanwhile, or the file may have been deleted.
       // G5: a part of the log being written (or stopped in this worker) now counts at its stored size in the cap.
       const listed = f.sink !== null ? f.sink.packed(part, p.stored) : this.partNames(f).includes(part);
-      if (listed && (this.mine.includes(f) || this.found.includes(f))) f.gz.set(part, p.stored);
-      else await removeIfThere(dir, part + GZ).catch(() => undefined);
+      if (listed && (this.mine.includes(f) || this.found.includes(f))) {
+        f.gz.set(part, p.stored);
+        const info = f.infos.find((x) => x.name === part);
+        if (info !== undefined) info.stored = p.stored;
+        this.index.touch(f.folder);
+      } else await removeIfThere(dir, part + GZ).catch(() => undefined);
       return p;
     } finally {
       this.compressing = null;
@@ -467,6 +504,7 @@ export class BenchDebug {
       if (kept) {
         e.stored = p.stored;
         if (f === this.cur) this.last?.captures?.stored(e.stem, p.stored);
+        this.index.touch(f.folder);
       } else await removeIfThere(dir, e.file + GZ).catch(() => undefined);
       this.changed();
       return p;
@@ -501,6 +539,8 @@ export class BenchDebug {
     for (const list of [this.mine, this.found]) {
       for (let i = list.length - 1; i >= 0; i--) if (gone(list[i])) list.splice(i, 1);
     }
+    // G10: the other file stays: the folder's index without this one (and its captures, with an events file).
+    if (other !== undefined) this.index.touch(f.folder);
     this.changed();
   }
 
@@ -573,6 +613,7 @@ export class BenchDebug {
   }
 
   private fileView(f: DebugFile): FileView {
+    const copy = f.current ? this.folderState(f.id, f.folder, f.state === 'writing') : null;
     let size = f.sink !== null ? f.sink.plainBytes : f.size;
     // G5: this worker's file has its stored size in the sink (parts the cap removed no longer count).
     let stored = f.sink !== null ? f.sink.storedBytes : size;
@@ -586,9 +627,38 @@ export class BenchDebug {
     return {
       session: f.session, id: f.id, name: f.name, kind: 'debug', model: '', serial: '', n: 0,
       size, rows: f.state === 'writing' && this.log !== null && f.current ? lineCount(this.log, f.which) : f.lines, state: f.state,
-      started: f.started, ended: f.ended, error: f.current && (f === this.cur || f === this.curTrace) ? this.error : null, toFolder: false, target: '', copied: 0, saved: false, current: f.current,
+      started: f.started, ended: f.ended, error: f.current && (f === this.cur || f === this.curTrace) ? this.error : null,
+      toFolder: copy !== null, target: copy?.target ?? '', copied: copy?.copied ?? 0, saved: copy?.saved ?? false, current: f.current,
       gz: f.gz.size > 0, stored, compressing: this.compressing === f.id,
     };
+  }
+
+  // --- G10: the index, the folder copy ---------------------------------------------------------------------------
+
+  /** A session folder's index now (its listed files), or null when none of its files is listed any more. */
+  private indexOf(folder: string): DebugIndex | null {
+    const files = [...this.mine.filter((x) => listed(x)), ...this.found].filter((x) => x.folder === folder);
+    const ev = files.find((x) => x.which === 'events');
+    const tr = files.find((x) => x.which === 'trace');
+    return indexOf(files, Math.round(this.clock.wall()), ev?.state === 'ready', tr?.state === 'ready');
+  }
+
+  /** A session's debug folder in the browser's storage. */
+  async opfsDir(folder: string): Promise<DirLike> {
+    return this.folderDir(folder);
+  }
+
+  /** G10: the closed parts and ended captures of this worker's sessions, for the folder copy (the parts the cap
+   * removed are not listed: they are gone). */
+  copyItems(): DebugCopyItem[] {
+    const out: DebugCopyItem[] = [];
+    for (const f of this.mine) {
+      const s = f.sink;
+      if (s === null) continue;
+      for (const p of s.parts()) if (s.closed(p)) out.push({ id: f.id, folder: f.folder, name: p.name, bytes: p.bytes, stored: p.stored });
+      for (const c of f.caps.values()) if (c.done) out.push({ id: f.id, folder: f.folder, name: c.file, bytes: c.plain, stored: c.stored });
+    }
+    return out;
   }
 
   private file(id: string): DebugFile {
@@ -626,7 +696,8 @@ export class BenchDebug {
     try {
       for await (const d of top.values()) {
         if (d.kind !== 'directory') continue;
-        found.push(...(await readFound(d)));
+        // G10: from the folder's index where it holds the parts (rebuilt and written again when missing or stale).
+        found.push(...(await readFound(d, () => Math.round(this.clock.wall()))).files);
       }
     } catch {
       // a folder that cannot be read is left out
@@ -649,61 +720,4 @@ function fileStats(f: DebugFile, st: DebugFileStats): DebugFileView {
     which: f.which, id: f.id, name: f.name, bytes: st.plainBytes, stored: st.storedBytes, written: st.bytes, dropped: st.droppedBytes,
     droppedSpan: from !== null && to !== null ? { from: Math.round(from), to: Math.round(to) } : null, capBytes: f.sink === null ? 0 : f.sink.capBytes,
   };
-}
-
-/** The trace file's last comment line, written at stop (format 2): a trace whose events file is gone still reads
- * as finished. */
-const TRACE_END_RE = /(^|\n)# trace end: /;
-
-/** The debug files of an earlier worker's session folder (events, then trace when it has parts): their parts in
- * order, their size, the start from the events' header (else the trace's), and whether the log was stopped (the
- * events' `stop` line near the end of its last part, or the trace's end line). */
-async function readFound(dir: DirLike): Promise<DebugFile[]> {
-  // BL552: a part is `<name>` or `<name>.gz`; both there (a compress cut by a crash): the plain one (`settlePair`).
-  const byName = new Map<string, { name: string; n: number; which: Which }>();
-  let session = '';
-  for await (const h of dir.values()) {
-    const m = h.kind === 'file' ? PART_RE.exec(h.name) : null;
-    if (m === null) continue;
-    session = m[1];
-    const name = m[4] === undefined ? h.name : h.name.slice(0, -GZ.length);
-    byName.set(name, { name, n: Number(m[3]), which: m[2] === 'trace' ? 'trace' : 'events' });
-  }
-  const out: DebugFile[] = [];
-  let stopped = false;
-  let started = 0;
-  for (const which of ['events', 'trace'] as const) {
-    const parts = [...byName.values()].filter((p) => p.which === which).sort((a, b) => a.n - b.n);
-    if (parts.length === 0) continue;
-    const f = debugFile(which, session, dir.name, null, 0);
-    let head = '';
-    let tail = '';
-    for (let i = 0; i < parts.length; i++) {
-      const name = parts[i].name;
-      const packed = (await settlePair(dir, name)) === 'gz';
-      const b = await (await dir.getFileHandle(packed ? name + GZ : name)).getFile();
-      const plain = packed ? await gzipPlainSize(b) : b.size;
-      if (packed) f.gz.set(name, b.size);
-      f.sizes.set(name, plain);
-      f.size += plain;
-      if (i === 0) head = await (packed ? await openPlain(dir, name) : b).slice(0, 1024).text();
-      if (i === parts.length - 1) {
-        const p = packed ? await openPlain(dir, name) : b;
-        tail = await p.slice(Math.max(0, p.size - 65536)).text();
-        const lm = (b as Blob & { lastModified?: number }).lastModified;
-        f.ended = typeof lm === 'number' ? lm : 0;
-      }
-    }
-    const m = /unix_ms=(\d+)/.exec(head);
-    if (started === 0 && m !== null) started = Number(m[1]);
-    if (which === 'events') stopped = tail.includes(STOP_MARK);
-    f.state = stopped || (which === 'trace' && TRACE_END_RE.test(tail)) ? 'ready' : 'interrupted';
-    f.parts = parts.map((p) => p.name);
-    out.push(f);
-  }
-  for (const f of out) f.started = started;
-  // G7b: the session's captures, counted with its events file.
-  const ev = out.find((f) => f.which === 'events');
-  if (ev !== undefined) ev.caps = await foundCaptures(dir);
-  return out;
 }

@@ -9,9 +9,12 @@
 //   while it is written, and its rest when it is finished). `live` only for the types that grow while they are
 //   written (`LIVE_KINDS`: data, events, debug logs); a combined file and a file read from a meter are written whole
 //   in one go, so they have nothing to compress before they are finished.
-// - in the folder: `plain` or `gz` (`<name>.gz` once the file is whole there). Debug logs are never copied to the
-//   folder (`FOLDER_KINDS`).
-// The defaults are what the tool did before BL558: every type compressed when finished in the browser, plain in the folder.
+// - in the folder: `plain` or `gz` (`<name>.gz` once the file is whole there). G10: a debug log has its own three
+//   (`folderModes`): `none` (not copied, the default, as before G10), `parts` (each closed part and capture copied as
+//   it is in plain text) or `gz` (each closed part and capture copied as `.gz`), by worker/debugfolder.ts. Its own
+//   words, not `plain`: before G10 every stored table said `plain` for debug logs, which then meant "not copied".
+// The defaults are what the tool did before BL558: every type compressed when finished in the browser, plain in the
+// folder, debug logs not copied.
 
 export type CompressKind = 'data' | 'events' | 'combined' | 'stick' | 'debug';
 /** The Files view's order (view/fileFilter.ts `FILE_KINDS`; a test keeps them equal). */
@@ -19,8 +22,13 @@ export const COMPRESS_KINDS: readonly CompressKind[] = ['data', 'events', 'combi
 
 export type BrowserMode = 'plain' | 'finished' | 'live';
 export const BROWSER_MODES: readonly BrowserMode[] = ['plain', 'finished', 'live'];
-export type FolderMode = 'plain' | 'gz';
+export type FolderMode = 'plain' | 'gz' | 'none' | 'parts';
+/** The folder's choices of the measurement files. */
 export const FOLDER_MODES: readonly FolderMode[] = ['plain', 'gz'];
+/** G10: the debug log's (not copied, closed parts plain, closed parts compressed). */
+export const DEBUG_FOLDER_MODES: readonly FolderMode[] = ['none', 'parts', 'gz'];
+/** The folder's choices of a type. */
+export const folderModes = (k: CompressKind): readonly FolderMode[] => (k === 'debug' ? DEBUG_FOLDER_MODES : FOLDER_MODES);
 
 export interface KindPolicy {
   browser: BrowserMode;
@@ -30,19 +38,25 @@ export type CompressPolicy = Readonly<Record<CompressKind, Readonly<KindPolicy>>
 
 /** The types that grow while they are written, so can be compressed while written. */
 export const LIVE_KINDS: readonly CompressKind[] = ['data', 'events', 'debug'];
-/** The types that can go to the folder (a debug log stays in the browser). */
-export const FOLDER_KINDS: readonly CompressKind[] = ['data', 'events', 'combined', 'stick'];
+/** The types that can go to the folder (G10: a debug log too, when chosen). */
+export const FOLDER_KINDS: readonly CompressKind[] = ['data', 'events', 'combined', 'stick', 'debug'];
 
 export const canLive = (k: CompressKind): boolean => LIVE_KINDS.includes(k);
 export const canFolder = (k: CompressKind): boolean => FOLDER_KINDS.includes(k);
 
-function build(browser: (k: CompressKind) => BrowserMode, folder: (k: CompressKind) => FolderMode = () => 'plain'): CompressPolicy {
+const defaultFolder = (k: CompressKind): FolderMode => folderModes(k)[0];
+
+function build(browser: (k: CompressKind) => BrowserMode, folder: (k: CompressKind) => FolderMode = defaultFolder): CompressPolicy {
   const p = {} as Record<CompressKind, KindPolicy>;
-  for (const k of COMPRESS_KINDS) p[k] = { browser: browser(k), folder: canFolder(k) ? folder(k) : 'plain' };
+  for (const k of COMPRESS_KINDS) {
+    const f = folder(k);
+    p[k] = { browser: browser(k), folder: folderModes(k).includes(f) ? f : defaultFolder(k) };
+  }
   return p;
 }
 
-/** Before BL558's table: every type compressed when finished in the browser, plain in the folder. */
+/** Before BL558's table: every type compressed when finished in the browser, plain in the folder (debug logs not
+ * copied). */
 export const DEFAULT_POLICY: CompressPolicy = build(() => 'finished');
 
 /** The two switches stored before BL558: "Compress finished files" off → every type plain; "Compress while logging"
@@ -64,7 +78,7 @@ export function readPolicy(v: unknown, fallback: CompressPolicy = DEFAULT_POLICY
       const b = BROWSER_MODES.find((m) => m === cell(k).browser) ?? fallback[k].browser;
       return b === 'live' && !canLive(k) ? 'finished' : b;
     },
-    (k) => FOLDER_MODES.find((m) => m === cell(k).folder) ?? fallback[k].folder,
+    (k) => folderModes(k).find((m) => m === cell(k).folder) ?? fallback[k].folder,
   );
 }
 
@@ -74,7 +88,7 @@ export function setMode(p: CompressPolicy, k: CompressKind, where: 'folder', mod
 export function setMode(p: CompressPolicy, k: CompressKind, where: keyof KindPolicy, mode: BrowserMode | FolderMode): CompressPolicy {
   if (p[k][where] === mode) return p;
   if (where === 'browser' && (!BROWSER_MODES.includes(mode as BrowserMode) || (mode === 'live' && !canLive(k)))) return p;
-  if (where === 'folder' && (!FOLDER_MODES.includes(mode as FolderMode) || !canFolder(k))) return p;
+  if (where === 'folder' && (!folderModes(k).includes(mode as FolderMode) || !canFolder(k))) return p;
   return { ...p, [k]: { ...p[k], [where]: mode } };
 }
 
@@ -89,6 +103,9 @@ export const packsFinished = (p: CompressPolicy, k: CompressKind): boolean => p[
 export const packsLive = (p: CompressPolicy, k: CompressKind): boolean => p[k].browser === 'live';
 export const anyPacked = (p: CompressPolicy): boolean => COMPRESS_KINDS.some((k) => packsFinished(p, k));
 export const anyLive = (p: CompressPolicy): boolean => COMPRESS_KINDS.some((k) => packsLive(p, k));
+
+/** G10: whether files of type `k` are copied to the folder (a debug log only when chosen). */
+export const copiesToFolder = (p: CompressPolicy, k: CompressKind): boolean => canFolder(k) && p[k].folder !== 'none';
 
 /** For the debug log's header: `data=finished/plain, events=…` (browser/folder per type). */
 export const policyText = (p: CompressPolicy): string => COMPRESS_KINDS.map((k) => `${k}=${p[k].browser}/${p[k].folder}`).join(', ');

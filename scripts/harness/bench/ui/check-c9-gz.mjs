@@ -19,7 +19,8 @@ const READ_TABLE = `(() => { const t = ${TABLE}; return { def: t.dataset.default
     return { kind: r.dataset.kind, browser: b.value, folder: f instanceof HTMLSelectElement ? f.value : 'none:' + f.textContent.trim() }; }) }; })()`;
 const STORED = `(JSON.parse(localStorage.getItem('bench.settings') || '{}').compression ?? null)`;
 const KINDS = ['data', 'events', 'combined', 'stick', 'debug'];
-const DEFAULT_ROWS = KINDS.map((k) => ({ kind: k, browser: 'finished', folder: k === 'debug' ? 'none:In the folderNot copied' : 'plain' }));
+// G10: a debug log's folder cell is a choice too ("Not copied", the default; "Plain" parts; "Compressed (.gz)" parts).
+const DEFAULT_ROWS = KINDS.map((k) => ({ kind: k, browser: 'finished', folder: k === 'debug' ? 'none' : 'plain' }));
 /** A React-controlled select of the table set as a visitor would. */
 const choose = async (page, kind, col, v) => {
   const got = await page.eval(`(() => { const s = ${CELL(kind, col)}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(v)}); s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()`);
@@ -27,7 +28,7 @@ const choose = async (page, kind, col, v) => {
   return got;
 };
 const sameRows = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const storedDefault = (s) => s !== null && KINDS.every((k) => s[k] && s[k].browser === 'finished' && s[k].folder === 'plain');
+const storedDefault = (s) => s !== null && KINDS.every((k) => s[k] && s[k].browser === 'finished' && s[k].folder === (k === 'debug' ? 'none' : 'plain'));
 
 // The folder of fl16: an OPFS directory the page is handed by a stand-in for the picker (as K4's `k4-folder`).
 const FOLDER = 'c9-folder';
@@ -90,8 +91,8 @@ export async function tableChecks(page, { check, download, shot, reload, files }
   check('fl15 (BL558) the compression table is a table at 1280 px (column heads, each type on one line) and at 390 px one block per type (the column\'s name beside each choice, the choices below the type), nothing wider than its box or the page, every choice and Reset ≥ 44 px tall; "While written" is greyed with its reason for combined files and files from a meter; the greyed reasons and the whole table have contrast ≥ 4.5 in the light and the dark theme',
     desk.head && desk.rows.length === 5 && desk.rows.every((r) => r.sameLine) && greyOk(desk.greyed)
       && !phone.head && phone.rows.length === 5 && phone.rows.every((r) => r.stacked) && phone.labels.length >= 9 && phone.labels.every(Boolean) && phone.over.length === 0 && phone.page.scroll <= phone.page.inner
-      && phone.ctrls.length === 10 && phone.ctrls.every((c) => c.h >= 44) && greyOk(phone.greyed)
-      && contrast.every((c) => c.grey.n >= 4 && c.grey.min >= 4.5 && c.all.min >= 4.5),
+      && phone.ctrls.length === 11 && phone.ctrls.every((c) => c.h >= 44) && greyOk(phone.greyed)
+      && contrast.every((c) => c.grey.n >= 3 && c.grey.min >= 4.5 && c.all.min >= 4.5),
     `1280 px: heads ${desk.head}, one line ${desk.rows.filter((r) => r.sameLine).map((r) => r.kind).join(',')}; 390 px: heads ${phone.head}, blocks ${phone.rows.filter((r) => r.stacked).map((r) => r.kind).join(',')}, labels shown ${phone.labels.filter(Boolean).length}/${phone.labels.length}, past its box ${phone.over.join(',') || 'none'}, page ${phone.page.scroll} of ${phone.page.inner}, table ${phone.tableW} px; heights ${phone.ctrls.map((c) => `${c.what} ${c.h}`).join(', ')}; greyed ${JSON.stringify(phone.greyed)}; contrast ${contrast.map((c) => `${c.theme}: reasons ${c.grey.min.toFixed(2)} (${c.grey.n}, worst "${c.grey.worst}"), table ${c.all.min.toFixed(2)} (${c.all.n}, worst "${c.all.worst}")`).join('; ')}`);
   await choose(page, 'events', 'browser', 'finished');
 

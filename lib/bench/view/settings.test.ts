@@ -449,13 +449,13 @@ test('G3 Reconnect after a reload: on by default and in settings stored before i
 
 test('BL558 compression per file type: the defaults are what BL552 and L3 did; the two switches stored before it map into the table; a stored table rules', () => {
   assert.deepEqual(DEFAULT_SETTINGS.compression, DEFAULT_POLICY);
-  for (const k of COMPRESS_KINDS) assert.deepEqual(DEFAULT_POLICY[k], { browser: 'finished', folder: 'plain' }, k);
+  for (const k of COMPRESS_KINDS) assert.deepEqual(DEFAULT_POLICY[k], { browser: 'finished', folder: k === 'debug' ? 'none' : 'plain' }, k);
   // Settings stored before BL552 (no switch), with BL552's on (the default), with L3's off: the defaults.
   assert.deepEqual(parseSettings('{"v":1,"tool":{},"stopAsk":true,"stopMinutes":10}').compression, DEFAULT_POLICY);
   assert.deepEqual(parseSettings('{"v":1,"compressFinished":true,"compressLive":false}').compression, DEFAULT_POLICY);
   // compressFinished false: every type plain.
   const off = parseSettings('{"v":1,"compressFinished":false}').compression;
-  for (const k of COMPRESS_KINDS) assert.deepEqual(off[k], { browser: 'plain', folder: 'plain' }, k);
+  for (const k of COMPRESS_KINDS) assert.deepEqual(off[k], { browser: 'plain', folder: k === 'debug' ? 'none' : 'plain' }, k);
   // compressLive true: the types that can are compressed while written, the others as "Compress finished files" said.
   const live = parseSettings('{"v":1,"compressLive":true}').compression;
   assert.deepEqual(COMPRESS_KINDS.map((k) => `${k}=${live[k].browser}`), ['data=live', 'events=live', 'combined=finished', 'stick=finished', 'debug=live']);
@@ -484,17 +484,23 @@ test('BL558 compression per file type: the defaults are what BL552 and L3 did; t
   assert.deepEqual(mixed.events, { browser: 'plain', folder: 'plain' }, 'odd: from the old switch (off)');
   assert.deepEqual(mixed.combined, { browser: 'finished', folder: 'gz' }, 'while written cannot be: when finished');
   assert.deepEqual(mixed.stick, { browser: 'plain', folder: 'plain' });
-  assert.deepEqual(mixed.debug, { browser: 'plain', folder: 'plain' }, 'a debug log has no folder copy');
+  assert.deepEqual(mixed.debug, { browser: 'plain', folder: 'gz' }, 'G10: a debug log copied compressed');
+  // G10: a table stored before G10 says `plain` for debug logs, which meant "not copied": still not copied.
+  const before = parseSettings('{"v":1,"compression":{"debug":{"browser":"finished","folder":"plain"}}}').compression;
+  assert.deepEqual(before.debug, { browser: 'finished', folder: 'none' });
+  for (const m of ['none', 'parts', 'gz'] as const) assert.equal(parseSettings(serializeSettings(setCompression(DEFAULT_SETTINGS, setMode(DEFAULT_POLICY, 'debug', 'folder', m)))).compression.debug.folder, m);
 });
 
-test('BL558 the table offers only what a type can: while written for data, events and debug logs; the folder for every type but debug logs; the Files view\'s types', () => {
+test('BL558 the table offers only what a type can: while written for data, events and debug logs; the folder for every type (G10: debug logs not copied, plain parts or compressed parts); the Files view\'s types', () => {
   assert.deepEqual([...COMPRESS_KINDS], [...FILE_KINDS], 'the same types, in the same order, as the Files view\'s kind filter');
   assert.deepEqual(COMPRESS_KINDS.filter(canLive), ['data', 'events', 'debug']);
-  assert.deepEqual(COMPRESS_KINDS.filter(canFolder), ['data', 'events', 'combined', 'stick']);
+  assert.deepEqual(COMPRESS_KINDS.filter(canFolder), ['data', 'events', 'combined', 'stick', 'debug']);
   for (const k of ['combined', 'stick'] as const) assert.equal(setMode(DEFAULT_POLICY, k, 'browser', 'live'), DEFAULT_POLICY, `${k}: refused`);
-  assert.equal(setMode(DEFAULT_POLICY, 'debug', 'folder', 'gz'), DEFAULT_POLICY, 'debug: no folder copy');
+  assert.deepEqual(setMode(DEFAULT_POLICY, 'debug', 'folder', 'gz').debug, { browser: 'finished', folder: 'gz' }, 'G10: debug copied compressed');
+  assert.equal(setMode(DEFAULT_POLICY, 'debug', 'folder', 'plain'), DEFAULT_POLICY, 'debug: plain is `parts`');
+  assert.equal(setMode(DEFAULT_POLICY, 'data', 'folder', 'none'), DEFAULT_POLICY, 'data: always copied');
   assert.equal(setMode(DEFAULT_POLICY, 'data', 'browser', 'finished'), DEFAULT_POLICY, 'no change');
   const p = setMode(DEFAULT_POLICY, 'events', 'browser', 'live');
   assert.deepEqual([packsLive(p, 'events'), packsFinished(p, 'events'), anyLive(p), anyLive(DEFAULT_POLICY), anyPacked(policyFromOld(false, false))], [true, true, true, false, false]);
-  assert.equal(policyText(p), 'data=finished/plain, events=live/plain, combined=finished/plain, stick=finished/plain, debug=finished/plain');
+  assert.equal(policyText(p), 'data=finished/plain, events=live/plain, combined=finished/plain, stick=finished/plain, debug=finished/none');
 });
