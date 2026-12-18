@@ -71,6 +71,31 @@ that came once in about 5 hours. Suspects, none ruled out:
 - `docs/debug-log/howto.md` for visitors (what it holds, how to attach it to an issue); the issue template
   ([../../.github/ISSUE_TEMPLATE/feedback.md](../../.github/ISSUE_TEMPLATE/feedback.md)) mentions it.
 
+## Keeping faults on long runs (owner, 2026-12-18)
+
+The 200 MB cap deletes the oldest parts but the first, and counts plain bytes; with the SCPI trace (about 87 MB/h in
+R4) the middle of a night is gone, a fault in it too, and the deletions themselves came before four of R4's five slow
+writes. Two agents (Gemini 4 Neon and Opus 5.5) studied it; findings, options and the owner's answers in
+[retention.md](retention.md). Decided:
+
+- **Caps in stored bytes:** events 1 GB, trace 200 MB, captures 500 MB by default, each set in Settings and shown as
+  hours or days at the current rate.
+- **Events apart from the trace:** every category but the SCPI trace goes to the events file, kept whole all run long.
+- **Capture windows:** the trace is held in a ring in memory; a trigger writes the 30 s before and the 30 s after to a
+  capture of its own; Mark now writes the last 5 minutes. Default triggers: worker 250 ms or more late, held up; a link
+  fault, timeout or receive error; a storage operation or the log's own write over 200 ms, a write that failed; a clock
+  jump over 1 s; an error; a port added or removed; the page frozen or discarded, or late over 1 s while visible. Each
+  can be turned off and its threshold changed. A budget keeps the first capture of each kind and source, drops the
+  lowest severity first, and limits captures per kind and source an hour (the rest counted in the events).
+- **Long faults as episodes:** opening in full (up to 10 min), a folded middle (a line a minute per kind and source, a
+  10 s sample every 10 minutes for the first hour and then hourly, a new capture when the fault changes character),
+  and the last 2 minutes in full when 60 s pass without a trigger.
+- **Trace modes:** Off / Around faults only / Folded + around faults (default when ticked) / Every exchange. Format 2:
+  one line per exchange, repeated replies folded.
+- **Download:** one text file (a contents block, the events, the captures) and the trace as its own `.gz`.
+- **Folder copy** of the debug files offered, as the other types; a quota guard; dropped spans said in the file, the
+  chip and the Files view.
+
 ## Steps (one agent at a time, docs/agent-workflow.md)
 
 | Step | Scope | Done when |
@@ -80,6 +105,13 @@ that came once in about 5 hours. Suspects, none ruled out:
 | G2 | Instrument control's probes (worker heartbeat, storage timing, links) and its file | A stalled fake flush and a held fake event loop are found to 100 ms; off costs nothing measurable in the bench's perf checks. **Done 2026-12-17** ([notes-G2.md](notes-G2.md); off is one null or boolean check per path, by its tests; the perf harness was not run, as asked) |
 | G3 | The page: the card, the chip, the file, Copy debug; harness checks. **After the UI session's current C7 step is merged with `bench-ui`, and before C8 and C7e (owner, 2026-12-16: reordering waits; tell that session before touching `components/Bench` or `styles/`)** | Off at load (also after a reload with it on), nothing in OPFS before the click, the chip while on; full harness and `--serial` pass. **Done 2026-12-17** ([notes-G3.md](notes-G3.md), [howto.md](howto.md); on across a reload of the same tab as answered; with Reconnect after a reload; `check.mjs --g3` g1–g12 and `--c6` pass on the static export; the full harness and `--serial` are the coordinator's run) |
 | G4 | Lab PC runs: overnight with the bench in a background tab (as R3), and overnight with it in a window of its own | Each hold-up in the log with its cause, or ruled out |
+| G5 | Caps counted in stored bytes (BL560); `dropped` lines with the time span lost (each part's first and last time); a `summary-hour` checkpoint in the events | A compressed part frees its plain size from the cap on a fake clock; a crash leaves the last hour's summary |
+| G6 | Format 2: events and trace in their own files and sinks; one line per exchange; repeats folded | The split, the fold and its flush on change, slow reply, command change and timeout checked against a raw trace (nothing but repeats' own latencies lost) |
+| G7 | Capture windows: the ring of raw tuples, the trigger table, 30 s before and after, Mark now (5 min), budget with severity eviction and a rate limit per kind and source | Every trigger kind found on a fake clock with its window; a storm keeps the first capture of each kind and counts the rest; formatting a window holds no poll more than a few ms |
+| G8 | Episodes for long faults: opening, folded middle (events and samples), recapture on change, closing ring, end at Stop | A simulated week-long timeout stays within ~4 MB gz with its opening, samples, changes and recovery |
+| G9 | The page: the trace mode, the three caps shown as hours or days at the current rate, Advanced (triggers, thresholds, windows, episode timings), the chip ("· 12 captures"), the Files text, the download (contents block, events with captures, trace `.gz`), EN and NB, howto.md | Browser checks at 1280 and 390 px; a download read back equals what was written |
+| G10 | Debug logs copied to the folder (closed compressed parts), a quota guard (caps within a share of the free quota; trace first, then captures, never the events), an index file so a load does not touch every part | A full fake quota drops the trace and says so; the folder copy reads back byte for byte |
+| G11 | Lab PC run over several days with the new log; R4's analysis scripts adapted to format 2 | Each fault of the run in a capture or episode, with its context |
 
 ## Questions for the owner
 
