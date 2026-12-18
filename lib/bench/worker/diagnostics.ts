@@ -10,6 +10,7 @@
 // page's whole fetch stays one message of that size.
 
 import type { MeterEvent } from '../drivers/hmc8012';
+import { SENSOR_END_NOTE, SENSOR_START_NOTE } from '../drivers/hmc8012sensor';
 import type { SupplyEvent } from '../drivers/hmc8042';
 import type { DiagEntry, DiagInstrument, DiagKind, DiagnosticsReply, DiagSummary } from './protocol';
 
@@ -96,10 +97,10 @@ export function meterNotes(e: MeterEvent): DiagNote[] {
       return common(e.t, 'fault', e);
     case 'sensor':
       // BL566a (D-S4): a warning when it starts, a note when it ends (no kind of their own yet).
-      if (!e.invalid) return [{ t: e.t, kind: 'settings', message: 'SENSOR? ended: the meter gives valid readings again.', raw: e.text }];
+      if (!e.invalid) return [{ t: e.t, kind: 'settings', message: SENSOR_END_NOTE, raw: e.text }];
       return [{
         t: e.t, kind: 'fault', command: 'CALC:AVER:COUN?', raw: `FETC? ${e.text}; CALC:AVER:COUN? ${e.count ?? ''}`,
-        message: 'SENSOR? on the meter: no valid reading (check the sensor and its PT type and 2W/4W settings). FETC? answers 0 °C and the statistics count stopped; the readings are written as Invalid until it ends.',
+        message: SENSOR_START_NOTE,
       }];
   }
 }

@@ -231,6 +231,43 @@
   visibility: hidden;
 }
 
+/* BL566b (D-S6): a meter on SENSOR. The line under the reading has the PT type and the connection as two small marks
+   where DC V has its null (left), its null at the right only while it is on, then the age. The marks are the
+   screen's own: its mono font, its label colour, a thin frame in its line colour, as the meter frames its menus. */
+.marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2em 0.4em;
+  min-width: 0;
+}
+
+.line .mark {
+  padding: 0 0.4em;
+  border: 1px solid var(--scr-line);
+  border-radius: 0.22em;
+  background: #151c25;
+  font-size: 0.86em;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.lineEnd {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 0.8em;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* SENSOR? stands in the reading's place, in the reading's colour (the meter writes it so); the unit is empty. */
+[data-invalid] .screen .unit {
+  display: none;
+}
+
 /* HOLD at a meter's panel: the reading stays, marked by a tag that takes no room, and Hold lit in the status line. */
 .reading {
   position: relative;
@@ -331,6 +368,13 @@
 
 [data-deck] .main .line {
   font-size: 1.12em;
+}
+
+/* BL566b: a SENSOR line holds the marks, the null and the age: the screen's own size, so it stays one row at 1366 px
+   with a null that is on (it wraps, the null and the age kept at the right, on a narrower front). */
+[data-deck] .main .line[data-sensor] {
+  gap: 0 0.6em;
+  font-size: 0.92em;
 }
 
 [data-deck] .reading {

@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
-import { FixedFormat, fmtQuantity, ReadingFormat, type Units, unitOf } from '../../lib/bench/view/format';
+import { FixedFormat, fmtQuantity, meterUnit, ReadingFormat, type Units } from '../../lib/bench/view/format';
+import { sensorLine } from '../../lib/bench/view/sensorView';
 import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, resolve, setView, showsBack, togglePin, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView } from '../../lib/bench/worker/protocol';
@@ -75,7 +76,7 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
   );
   const funcKey = meter !== null ? `bench.func.${meter.func.toUpperCase()}` : '';
   const funcName = meter !== null ? t(funcKey) : '';
-  const unit = meter !== null ? unitOf(meter.func) : '';
+  const unit = meterUnit(meter);
   return (
     <div className={card.std} data-std={meter !== null ? 'meter' : 'supply'}>
       {meter !== null && reading !== null && (
@@ -86,6 +87,7 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
             <span data-live="value" className={card.value} style={{ minWidth: `${reading.width}ch` }} />
             <span className={card.unit} data-live="unit" />
           </p>
+          {meter.sensor !== null && meter.sensor !== undefined && <p className={card.stdSensor} data-sensor="">{sensorLine(meter, t, units)}</p>}
           <dl className={card.strip} data-kind="settings">
             <div><dt>{t('bench.panel.function')}</dt><dd>{funcName === funcKey ? meter.func : funcName}</dd></div>
             <div><dt>{t('bench.panel.range')}</dt><dd>{meter.range !== null ? fmtQuantity(meter.range, unit, units) : '–'}</dd></div>
@@ -206,7 +208,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const look = resolve(settings, 'look', chain).value;
   const back = showsBack(settings, key);
   const pins = useMemo(() => pinnedItems(pinIds.value, inst), [pinIds.value, inst]);
-  const unit = meter !== null ? unitOf(meter.func) : '';
+  const unit = meterUnit(meter);
   // A frequency's range is that of its voltage input, not of the number shown.
   const range = meter !== null && meter.func !== 'FREQ' ? meter.range : null;
   const reading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);

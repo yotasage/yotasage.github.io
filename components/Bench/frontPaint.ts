@@ -3,6 +3,7 @@
 // for every face (the cards' looks, the bench view's panels), so the same answer reads the same wherever it is shown.
 
 import type { FixedFormat, ReadingFormat } from '../../lib/bench/view/format';
+import { SENSOR_TEXT } from '../../lib/bench/view/sensorView';
 import type { InstrumentView, LiveView } from '../../lib/bench/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { LiveWriter } from './live';
@@ -23,8 +24,13 @@ export function paintValues(
     w.set('value', '–');
     w.set('unit', reading !== null ? reading.unit : '');
   } else if (reading !== null) {
-    w.set('value', l.t === 0 ? '–' : l.value !== null && Number.isFinite(l.value) ? reading.format(l.value as number) : t('bench.panel.overRange'));
-    w.set('unit', reading.unit);
+    // BL566b (D-S4, D-S6): a meter showing SENSOR? has no valid reading: SENSOR? in the reading's place, as the meter
+    // writes it (no unit, never "over range"), with the reason on hover; `data-invalid` on the face's root.
+    const bad = l.text === SENSOR_TEXT;
+    w.set('value', l.t === 0 ? '–' : bad ? SENSOR_TEXT : l.value !== null && Number.isFinite(l.value) ? reading.format(l.value as number) : t('bench.panel.overRange'));
+    w.set('unit', bad ? '' : reading.unit);
+    w.title('value', bad ? t('bench.sensor.invalid') : '');
+    w.flag('data-invalid', bad);
   } else if (supply !== null) {
     const ch = l.channels;
     let total = 0;

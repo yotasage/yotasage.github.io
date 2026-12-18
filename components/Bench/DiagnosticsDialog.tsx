@@ -8,6 +8,13 @@ import d from '../../styles/BenchDiag.module.css';
 import frame from '../../styles/BenchFrame.module.css';
 import Icon from './frame/icons';
 import { fmtCount } from './live';
+import { sensorNoteKey } from '../../lib/bench/view/sensorView';
+
+/** An entry's message in the page's language where the page has its words (BL566b: SENSOR?), else as the worker wrote it. */
+function said(message: string, t: TFunc): string {
+  const k = sensorNoteKey(message);
+  return k === null ? message : t(k);
+}
 
 interface Props {
   client: BenchClient;
@@ -251,7 +258,7 @@ export default function DiagnosticsDialog({ client, instruments, start, onDebug 
                 <dt>{t('bench.diag.date')}</dt><dd>{fmtStamp(entry.t)}</dd>
                 <dt>{t('bench.diag.col.instrument')}</dt><dd>{names.get(entry.key) ?? entry.key}</dd>
                 <dt>{t('bench.diag.col.kind')}</dt><dd>{kindWord(entry.kind)}{entry.warning ? ` (${t('bench.diag.warning')})` : ''}</dd>
-                <dt>{t('bench.diag.col.message')}</dt><dd>{entry.message}</dd>
+                <dt>{t('bench.diag.col.message')}</dt><dd>{said(entry.message, t)}</dd>
                 <dt>{t('bench.diag.col.command')}</dt><dd className={d.mono}>{entry.command ?? t('bench.diag.none')}</dd>
                 <dt>{t('bench.diag.col.raw')}</dt><dd className={d.mono}>{entry.raw !== '' ? entry.raw : t('bench.diag.none')}</dd>
               </dl>
@@ -320,7 +327,7 @@ const Rows = memo(function Rows({ rows, names, acked, rowH, chosen, onChoose, t,
           {kindWord(e.kind)}
           {isNew && <span className={d.newTag}>{t('bench.diag.new')}</span>}
         </span>
-        <span role="cell" className={d.cMsg} title={e.message}>{e.message}</span>
+        <span role="cell" className={d.cMsg} title={said(e.message, t)}>{said(e.message, t)}</span>
         <span role="cell" className={d.cCmd} title={e.command ?? undefined}>{e.command ?? ''}</span>
         <span role="cell" className={d.cRaw} title={e.raw !== '' ? e.raw : undefined}>{e.raw}</span>
       </div>,

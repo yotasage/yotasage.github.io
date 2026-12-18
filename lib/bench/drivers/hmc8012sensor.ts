@@ -25,6 +25,11 @@ export interface SensorSetup {
  * plain CSV as a blank, and the page can show it as the meter does. */
 export const SENSOR_TEXT = 'SENSOR?';
 
+/** The diagnostics' sentences when SENSOR? starts and ends (worker/diagnostics.ts); the page shows them in its own
+ * language (view/sensorView.ts `sensorNoteKey`). */
+export const SENSOR_START_NOTE = 'SENSOR? on the meter: no valid reading (check the sensor and its PT type and 2W/4W settings). FETC? answers 0 °C and the statistics count stopped; the readings are written as Invalid until it ends.';
+export const SENSOR_END_NOTE = 'SENSOR? ended: the meter gives valid readings again.';
+
 /** The unit in `UNIT:TEMP?`'s reply; °C when it is none of C, F, K (D-S3: °C while unknown). */
 export function tempUnit(reply: string): TempUnit {
   const u = reply.trim().replace(/^"|"$/g, '').toUpperCase();

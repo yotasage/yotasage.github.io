@@ -312,7 +312,7 @@ test('every control key has an action, no view, local or link key has one, and e
     const kinds = new Map<string, string>();
     for (const key of [...frontOf(kind).block, ...SIDE_KEYS]) kinds.set(key.id, key.kind);
     for (const id of ['up', 'down', 'left', 'right', 'knob']) kinds.set(id, arrowKind(kind, id));
-    for (const page of [0, 1]) for (const key of softKeys(kind, 'main', page, true, false)) if (key !== null) kinds.set(key.id, key.kind);
+    for (const page of [0, 1]) for (const sensor of [false, true]) for (const key of softKeys(kind, 'main', page, true, false, sensor)) if (key !== null) kinds.set(key.id, key.kind);
     if (kind === 'meter') for (const on of [false, true]) for (const key of softKeys(kind, 'meas', 0, true, on)) if (key !== null) kinds.set(key.id, key.kind);
     kinds.set('back', 'view');
     kinds.set('standby', 'local');
@@ -351,6 +351,11 @@ test('the lit function key, and the soft keys by menu, page and link', () => {
   assert.deepEqual(softKeys('meter', 'meas', 0, true, true).map((x) => x?.id), ['stats', 'stats.reset', 'limit', 'logging', 'power']);
   assert.deepEqual(softKeys('supply', 'main', 0, true, false).map((x) => x?.label), ['Voltage', 'Current', 'Arb', 'Fuse', 'PAGE 1|2']);
   assert.deepEqual(softKeys('supply', 'main', 1, true, false).map((x) => x?.id), [undefined, undefined, undefined, 'link', 'page']);
+  // BL566b (D-S8): a meter on SENSOR has the meter's own SENSOR menu, PAGE where the meter leaves the fifth place empty.
+  assert.deepEqual(softKeys('meter', 'main', 0, true, false, true).map((x) => x?.label), ['PT Type', 'Connection', 'Unit', 'Null', 'PAGE 1|2']);
+  assert.deepEqual(softKeys('meter', 'main', 1, true, false, true).map((x) => x?.id), ['rate', undefined, undefined, 'link', 'page']);
+  assert.deepEqual(softKeys('meter', 'main', 0, true, false, true).slice(0, 4).map((x) => x?.kind), ['control', 'control', 'control', 'control']);
+  assert.deepEqual(keyAction('meter', 'sens.wires', STATE), { kind: 'meter.sensor', what: 'wires' });
 });
 
 test('the bench view\'s settings: cards by default, the density by width until chosen, the shown instrument', () => {

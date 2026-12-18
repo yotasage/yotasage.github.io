@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { FixedFormat, fmtQuantity, fmtReading, magnitude, prefixFor, ReadingFormat, readingWidth, shiftPoint, unitOf } from './format';
+import { sensorLine, sensorMarks, sensorNoteKey, sensorSoftSub } from './sensorView';
+import { SENSOR_END_NOTE, SENSOR_START_NOTE } from '../drivers/hmc8012sensor';
 
 // Every expectation below was written by hand from the rule (the base-unit text with the point moved), not
 // computed by the code under test. S is the no-break space that holds the sign's place.
@@ -311,4 +313,21 @@ test('G3 debugExport: the debug log\'s part (state and summary, never its lines)
   assert.ok(!(unticked.included as string[]).includes('debugLog'));
   const never = debugExport(REPORT, DEFAULT_PARTS, PAGE, { ...(log as object), on: false, file: null, summary: [] } as never);
   assert.equal(never.debugLog, undefined, 'no log recorded in this tab: no part');
+});
+
+test('BL566b: a SENSOR meter\'s set-up as the page writes it (marks, Standard line, soft keys, diagnostics words)', () => {
+  const t = (k: string): string => ({ 'bench.sensor.wires2': '2-wire', 'bench.sensor.wires4': '4-wire', 'bench.panel.null': 'Null' } as Record<string, string>)[k] ?? k;
+  const f = { func: 'SENS', sensor: { pt: 'PT100', wires: 2 as const, unit: 'F' as const }, nullOn: false, nullValue: 0 };
+  const k = { func: 'SENS', sensor: { pt: 'PT1000', wires: 4 as const, unit: 'K' as const }, nullOn: true, nullValue: 0.5 };
+  const v = { func: 'VOLT', sensor: null, nullOn: true, nullValue: 0.001 };
+  assert.deepEqual(sensorMarks(f), ['PT100', 'RTD 2W']);
+  assert.deepEqual(sensorMarks(k), ['PT1000', 'RTD 4W']);
+  assert.equal(sensorMarks(v), null);
+  assert.equal(sensorLine(f, t, 'si'), 'PT100 · 2-wire · °F');
+  assert.equal(sensorLine(k, t, 'si'), 'PT1000 · 4-wire · K · Null 0.5 K');
+  assert.equal(sensorLine(v, t, 'si'), '');
+  assert.deepEqual(['sens.pt', 'sens.wires', 'sens.unit', 'sens.null', 'rate'].map((id) => sensorSoftSub(id, f, 'si')), ['PT100', '2W', '°F', 'Off', '']);
+  assert.deepEqual(['sens.wires', 'sens.null'].map((id) => sensorSoftSub(id, k, 'si')), ['4W', '0.5 K']);
+  assert.equal(sensorSoftSub('sens.pt', v, 'si'), '');
+  assert.deepEqual([sensorNoteKey(SENSOR_START_NOTE), sensorNoteKey(SENSOR_END_NOTE), sensorNoteKey('State read.')], ['bench.diag.m.sensor', 'bench.diag.m.sensorEnd', null]);
 });

@@ -656,6 +656,21 @@
   color: #a7b0bc;
 }
 
+/* BL566b (D-S8): the SENSOR menu's Connection writes both, the one set in the reading's yellow as the meter marks it. */
+.softLabels small[data-wires] {
+  display: flex;
+  gap: 0.7em;
+}
+
+.softLabels small[data-wires] b {
+  font-weight: 500;
+}
+
+.softLabels small[data-wires] b[data-on] {
+  color: #ffd43b;
+  font-weight: 700;
+}
+
 /* Keys: a cap with an edge under it that goes when pressed. */
 .softCol {
   grid-area: soft;

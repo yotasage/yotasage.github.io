@@ -117,6 +117,10 @@ export function keyAction(kind: FrontKind, id: string, s: FrontState): ControlAc
       case 'autozero': return { kind: 'meter.autoZero' };
       case 'inputz': return { kind: 'meter.inputZ' };
       case 'limit': case 'logging': case 'power': return { kind: 'meter.measure', what: id };
+      case 'sens.pt': return { kind: 'meter.sensor', what: 'pt' };
+      case 'sens.wires': return { kind: 'meter.sensor', what: 'wires' };
+      case 'sens.unit': return { kind: 'meter.sensor', what: 'unit' };
+      case 'sens.null': return { kind: 'meter.sensor', what: 'null' };
     }
     return null;
   }
@@ -160,13 +164,21 @@ const s = (id: string, label: string, kind: KeyKind): SoftKey => ({ id, label, k
  * The five labels beside the display, top to bottom (null: an empty place). The main menu has two pages (PAGE
  * flips them, as on the instruments); a meter's MEAS key opens its own, left with the back key under the five.
  * `remote` is whether the instrument is read now (it stays in Local all the same, D57): the link key then pauses the
- * tool's reading ("Pause Read"), else it resumes it ("Resume Read").
+ * tool's reading ("Pause Read"), else it resumes it ("Resume Read"). BL566b (D-S8): a meter on SENSOR (`sensor`) has
+ * the meter's own SENSOR menu on the first page (PT Type, Connection, Unit, Null) and PAGE in the fifth place, which
+ * the meter leaves empty: the tool needs it to reach the second page, where Auto Zero and Input Imp. (DC V's) are left
+ * out.
  */
-export function softKeys(kind: FrontKind, menu: SoftMenu, page: number, remote: boolean, statsOn: boolean): readonly (SoftKey | null)[] {
+export function softKeys(kind: FrontKind, menu: SoftMenu, page: number, remote: boolean, statsOn: boolean, sensor = false): readonly (SoftKey | null)[] {
   const link = s('link', remote ? 'Pause Read' : 'Resume Read', 'link');
   const flip = s('page', `PAGE ${page + 1}|${SOFT_PAGES}`, 'view');
   if (kind === 'meter') {
     if (menu === 'meas') return [s('stats', statsOn ? 'Stats on' : 'Stats off', 'view'), statsOn ? s('stats.reset', 'Reset', 'view') : null, s('limit', 'Limit', 'control'), s('logging', 'Logging', 'control'), s('power', 'Power', 'control')];
+    if (sensor) {
+      return page === 0
+        ? [s('sens.pt', 'PT Type', 'control'), s('sens.wires', 'Connection', 'control'), s('sens.unit', 'Unit', 'control'), s('sens.null', 'Null', 'control'), flip]
+        : [s('rate', 'ADC Rate', 'control'), null, null, link, flip];
+    }
     return page === 0
       ? [s('range.auto', 'Auto Range', 'control'), s('range.up', 'Range Up', 'control'), s('range.down', 'Range Down', 'control'), s('second', '2nd Function', 'control'), flip]
       : [s('rate', 'ADC Rate', 'control'), s('autozero', 'Auto Zero', 'control'), s('inputz', 'Input Imp.', 'control'), link, flip];
@@ -176,10 +188,11 @@ export function softKeys(kind: FrontKind, menu: SoftMenu, page: number, remote: 
     : [null, null, null, link, flip];
 }
 
-/** Every key id of a front that a visitor can press, for the checks: block, side, arrows, knob and all soft keys. */
+/** Every key id of a front that a visitor can press, for the checks: block, side, arrows, knob and all soft keys (a
+ * meter's SENSOR menu too). */
 export function allKeyIds(kind: FrontKind): string[] {
   const out = [...frontOf(kind).block.map((x) => x.id), ...SIDE_KEYS.map((x) => x.id), 'up', 'down', 'left', 'right', 'knob', 'back', 'standby'];
   const menus: SoftMenu[] = kind === 'meter' ? ['main', 'meas'] : ['main'];
-  for (const m of menus) for (let p = 0; p < (m === 'main' ? SOFT_PAGES : 1); p++) for (const on of [false, true]) for (const key of softKeys(kind, m, p, true, on)) if (key !== null && !out.includes(key.id)) out.push(key.id);
+  for (const m of menus) for (let p = 0; p < (m === 'main' ? SOFT_PAGES : 1); p++) for (const on of [false, true]) for (const sensor of kind === 'meter' ? [false, true] : [false]) for (const key of softKeys(kind, m, p, true, on, sensor)) if (key !== null && !out.includes(key.id)) out.push(key.id);
   return out;
 }

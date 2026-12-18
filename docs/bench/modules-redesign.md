@@ -69,6 +69,23 @@ instrument", "Trying other cards").
 | `styles/BenchDebugLog.module.css` | G3: the Debug log card (the ticks as a list of lines with their Large and Asks the browser tags, 44 px rows on a phone; the state box; the summary) and the chip's panel. `BenchViews.module.css` has the `debug` kind tag of Files. |
 | `styles/BenchDeck.module.css`, `BenchDiag.module.css`, `BenchTools.module.css` | C7e: a front's head grabs, `.unit[data-lifted]`. As before, on the new tokens: the bench view (a front's line in the cards' language), the Diagnostics view and the page's dialogs, the inspector's small parts. |
 
+## A meter's SENSOR set-up (BL566b)
+
+Step BL566b ([notes-BL566b.md](notes-BL566b.md), decisions D-S3, D-S6 to D-S8 in [notes-BL566-R0.md](notes-BL566-R0.md)),
+on the engine of BL566a (`MeterState.sensor`, `meterUnit`, `SENSOR_TEXT`).
+
+| File | What it does |
+| --- | --- |
+| `lib/bench/view/sensorView.ts` | Framework-free (tests in `format.test.ts`): `sensorMarks` (`PT100`, `RTD 2W`/`RTD 4W`), `sensorNull` (the null in the meter's unit while on), `sensorLine` (the Standard look's `PT100 · 2-wire · °F`), `SENSOR_KEYS` and `sensorSoftSub` (the SENSOR menu's second lines: `PT100`, `2W`, `°F`, the null or `Off`), `sensorNoteKey` (the engine's SENSOR? diagnostics sentences, `SENSOR_START_NOTE`/`SENSOR_END_NOTE` of `drivers/hmc8012sensor.ts`, to page words). |
+| `components/Bench/ScreenFront.tsx` | On SENS the line under the reading (`data-sensor`) has the two marks (`data-mark="pt"`, `"wires"`) at the left, then `SensorNullAge`: the null (`data-mark="null"`) only while on, and the age; the function's short name `SENSOR`. The unit is `meterUnit(meter)`. |
+| `components/Bench/InstrumentPanel.tsx`, `FrontPanel.tsx`, `BenchDeck.tsx`, `items.ts`, `LogPlan.tsx` | Every reading format, the null item, the tabs and the tolerance's unit use `meterUnit` (°C, °F or K on SENS). `StandardFront`: the line `.stdSensor` (`data-sensor`) under the reading. `FrontPanel`: `softKeys(…, sensor)`, the soft labels' second lines from `sensorSoftSub`, Connection's as `small[data-wires]` with the set one `b[data-on]`. `BenchDeck`'s tab: `SENSOR?`. |
+| `lib/bench/view/fronts.ts`, `control.ts` | `softKeys`' sixth argument `sensor`: page 1 is PT Type, Connection, Unit, Null (`sens.pt` … `sens.null`, control keys asking `{ kind: 'meter.sensor', what }`) and PAGE; page 2 ADC Rate, two empty places, the link key, PAGE. `allKeyIds` lists them. |
+| `components/Bench/frontPaint.ts`, `live.ts` | A reading whose text is `SENSOR_TEXT`: `SENSOR?` as the value, no unit, the reason (`bench.sensor.invalid`) as the value's title (`LiveWriter.title`), `data-invalid` on the face's root. |
+| `components/Bench/DiagnosticsDialog.tsx` | `said`: an entry's message in the page's language where `sensorNoteKey` knows it. |
+| Styles | `BenchLooks.module.css` `.marks`, `.mark`, `.lineEnd`, `[data-invalid] .screen .unit`, the front's sensor line at 0.92 em; `BenchCard.module.css` `.stdSensor`; `BenchDeck.module.css` `small[data-wires]`. |
+| Words | `bench.sensor.*` in `benchView.ts`, `bench.deck.s.sens.*` in `benchDeck.ts`, `bench.diag.m.sensor*` in `benchDiag.ts`, `bench.func.SENS` in `bench.ts`. |
+| `BenchTool.tsx` | `#sim-sensor` in `SIM_HASH` (the simulated bench's `sensor` test). Checks: `scripts/harness/bench/ui/check-sensor.mjs` (`--sensor`). |
+
 A rule worth knowing: every scrolling box of the page is positioned (`position: relative`), because words placed out
 of flow for a screen reader would otherwise escape its clipping and make the document scroll.
 
