@@ -191,6 +191,10 @@ the start. Every tab’s automatic send arrives every 30 minutes (50 each in the
   (`xmlrpc.php`, `wp-includes/wlwmanifest.xml` under many folders), all answered 404. The Cloudflare name, never
   linked anywhere, got one bot from the United States a day.
 
+## The end of the run (2026-12-18 00:05, local time)
+
+Stopped after 76 hours (D88): Edge 4,514 POSTs, Firefox 4,568, Chrome 4,531, none failed and no gap over 90 s in the whole run; 27 to 34 replacement page sockets per tab. In the last 22 hours six more unknown visitors and 179 refused requests on the Funnel address. Funnel was switched off at the stop.
+
 ## Not tested
 
 - Safari and an iPhone (planned for late December 2026).
