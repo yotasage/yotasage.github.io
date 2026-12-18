@@ -185,8 +185,13 @@ A FAIL in the tab without the lock next to a PASS in the tab with the lock is a 
 
 - The server listens on this PC only (`127.0.0.1`).
 - The tunnel makes it reachable from the internet while it runs.
-- The token keeps strangers out of everything except the test page and a time check.
-- A page at any address may call the server (that is what the cross-origin test needs), but without the token it
-  gets nothing more than a stranger does.
+- The token keeps strangers out of everything except the test page and a time check. It is shown only in the
+  terminal on this PC (or written to a file there): never on a web page, so read it there or from your phone note.
+- Only the server's own addresses are answered (others get 421), and only pages from those addresses,
+  yotasage.github.io and the dev server on localhost:3000 may call it (others get 403); without the token a page gets
+  nothing more than a stranger does.
+- Strangers cannot crowd out your tabs: limits are per sender, your tabs' sockets have a share of their own, and a
+  socket without the token is closed after 2 seconds. Their addresses are kept short (the network only) in a log of
+  their own, deleted after 30 days.
 - Nothing on the PC is shared except what the page sends.
 - Stop it when you are done.
