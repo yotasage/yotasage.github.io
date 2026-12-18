@@ -367,12 +367,16 @@ export interface DebugLogView {
   categories: CategoryId[];
   /** Unix ms of the start of the present (or last) log; null before any. */
   since: number | null;
-  /** Bytes in the file now (the chip's size: kept parts, after the cap), bytes written in all, lines recorded. */
+  /** Bytes in the file now as text (the chip's size: kept parts, after the cap), what they take as stored (G5: what
+   * the cap counts; compressed parts at their compressed size), bytes written in all, lines recorded. */
   bytes: number;
+  stored: number;
   written: number;
   lines: number;
-  /** Bytes the 200 MB cap has removed (the oldest parts but the first), and the cap. */
+  /** Plain bytes the cap (200 MB, counted stored) has removed (the oldest parts but the first), the Unix ms of the
+   * first and last line removed (null when none, or none of them timed), and the cap. */
   dropped: number;
+  droppedSpan: { from: number; to: number } | null;
   capBytes: number;
   /** The file of the present (or last) log, as in `files` (kind `debug`); null before any. */
   file: { session: string; id: string; name: string } | null;

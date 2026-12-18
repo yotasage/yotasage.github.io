@@ -38,6 +38,9 @@ export interface DebugSummary {
   bytes: number;
   droppedBytes: number;
   failedBytes: number;
+  /** G5: plain bytes kept now, and the bytes they take as stored (what the cap counts; less once parts are compressed). */
+  keptBytes?: number;
+  storedBytes?: number;
   lags: LagStats[];
   peaks: PeakStats[];
 }
@@ -99,7 +102,7 @@ export function summaryLines(s: DebugSummary, time: (t: number) => string): stri
   let lines = '';
   for (const k in s.lines) lines += `${lines === '' ? '' : '; '}${k}=${s.lines[k as LineCategory]}`;
   out.push(`lines: ${lines === '' ? 'none' : lines}`);
-  out.push(`size: written_mb=${mb(s.bytes)}; dropped_mb=${mb(s.droppedBytes)}${s.failedBytes > 0 ? `; failed_mb=${mb(s.failedBytes)}` : ''}`);
+  out.push(`size: written_mb=${mb(s.bytes)}; dropped_mb=${mb(s.droppedBytes)}${s.failedBytes > 0 ? `; failed_mb=${mb(s.failedBytes)}` : ''}${s.keptBytes !== undefined ? `; kept_mb=${mb(s.keptBytes)}` : ''}${s.storedBytes !== undefined ? `; stored_mb=${mb(s.storedBytes)}` : ''}`);
   if (s.lags.length === 0) out.push('lag: none recorded');
   for (const l of s.lags) {
     out.push(`lag ${l.source}: over50=${l.over50}; over250=${l.over250}; over1000=${l.over1000}; worst_ms=${numText(Math.round(l.worstMs))}${l.over50 > 0 ? `; worst_at=${time(l.worstAt)}` : ''}`);

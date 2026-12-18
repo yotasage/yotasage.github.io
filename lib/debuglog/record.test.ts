@@ -99,7 +99,7 @@ test('while off nothing is recorded, written, listened to or timed', async () =>
   assert.equal(clock.live, 0);
   assert.equal(p.listeners(), 0);
   assert.deepEqual(Object.values(p.touched), [0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(log.stats(), { on: false, bytes: 0, pendingChars: 0, storedBytes: 0, droppedBytes: 0 });
+  assert.deepEqual(log.stats(), { on: false, bytes: 0, pendingChars: 0, storedBytes: 0, plainBytes: 0, droppedBytes: 0 });
   // A relay that is off does nothing either.
   let posts = 0;
   const relay = new DebugRelay({ clock, post: () => posts++ });
@@ -251,7 +251,7 @@ test('the cap drops the oldest part but the first, and the file says how much', 
   assert.ok(!dir.calls.includes('remove part-1'));
   assert.ok(dir.files.has('part-1'));
   assert.ok(sink.droppedBytes > 500_000);
-  assert.equal(sink.droppedParts[0], 'part-2');
+  assert.equal(sink.droppedParts[0].name, 'part-2');
   assert.deepEqual(sink.parts().map((p) => p.name), [...dir.files.keys()]);
   const text = dir.all();
   assert.ok(text.startsWith('# Test tool debug log, format 1\n'));
@@ -259,7 +259,7 @@ test('the cap drops the oldest part but the first, and the file says how much', 
   assert.ok(dropped.length >= 1);
   const total = dropped.map((r) => Number(/total_bytes=(\d+)/.exec(r[3])![1]));
   assert.equal(total[total.length - 1], sink.droppedBytes);
-  assert.match(dropped[0][3], /^bytes=\d+; total_bytes=\d+; cap_mb=0; why=the oldest part went to keep the cap$/);
+  assert.match(dropped[0][3], /^bytes=\d+; stored_bytes=\d+; parts=1; from=2026-12-15T09:3\d:\d\d\.\d{3}\+01:00; to=2026-12-15T09:3\d:\d\d\.\d{3}\+01:00; span_s=\d+; total_bytes=\d+; total_from=2026-12-15T09:3\d:\d\d\.\d{3}\+01:00; cap_mb=0; why=the oldest part went to keep the cap, counted in stored bytes$/);
   assert.match(text, /# size: written_mb=[\d.]+; dropped_mb=0\.[5-9]/);
   // Every part is closed.
   for (const p of dir.files.values()) assert.ok(p.closed);

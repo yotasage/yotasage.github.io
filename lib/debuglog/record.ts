@@ -3,13 +3,17 @@
 // write and flush of its own and recording any over 20 ms in its own category (`log`), so it cannot hide a stall it
 // causes. Probes (probes/) are started for the ticked categories only, and stopped at `stop`. One DebugLog is one
 // session with one sink: after `stop` it does not start again (make a new one; probes can be handed to it again).
+//
+// G5: each batch goes to the sink with the time span of its lines, so a part knows its first and last line and a
+// `dropped` line says which span of time the cap removed (`from`, `to`); every hour a `summary-hour` line and the
+// summary so far as `# summary-hour: ` comment lines are written at once, so a crash (no `stop`) keeps the last hour's.
 
 import { SELF, type CategoryId, type LineCategory } from './categories';
 import type { DebugClock } from './clock';
 import { commentText, detailsText, field, headerText, type DetailValue, type Details } from './format';
 import { ProbeHost, errorText } from './host';
 import type { RelayBatch } from './relay';
-import type { DebugSink } from './sink';
+import { storedSize, type DebugSink, type LineSpan } from './sink';
 import { SummaryState, summaryLines, type DebugSummary } from './summary';
 import { LOCAL_ZONE, TimeWriter, clockLine, type TimeZone } from '../serial/logger/format';
 
@@ -28,6 +32,8 @@ export interface DebugLogOptions {
   pairMs?: number;
   /** Past this much text waiting, a batch is written at once (default 1 MB). */
   maxPendingChars?: number;
+  /** A `summary-hour` checkpoint this often (default an hour). */
+  summaryMs?: number;
 }
 
 export interface DebugStats {
@@ -35,8 +41,10 @@ export interface DebugStats {
   /** Bytes handed to the sink, and text not written yet. */
   bytes: number;
   pendingChars: number;
-  /** What the sink keeps now (the chip's size) and has dropped for the cap. */
+  /** What the sink keeps now in stored bytes (what its cap counts), in plain bytes (the chip's size, the text read
+   * back), and the plain bytes it has dropped for the cap. */
   storedBytes: number;
+  plainBytes: number;
   droppedBytes: number;
 }
 
@@ -53,6 +61,7 @@ export class DebugLog extends ProbeHost {
   private readonly slowMs: number;
   private readonly pairMs: number;
   private readonly maxPending: number;
+  private readonly summaryMs: number;
   private readonly times: TimeWriter;
   private started = false;
   private pending: string[] = [];
@@ -63,11 +72,18 @@ export class DebugLog extends ProbeHost {
   private bytes = 0;
   private failedBytes = 0;
   private lastDropped = 0;
+  /** Parts of `sink.droppedParts` already said in a `dropped` line. */
+  private seenDropped = 0;
+  /** Unix ms of the earliest and latest line waiting (Infinity and -Infinity when none). */
+  private spanFirst = Infinity;
+  private spanLast = -Infinity;
+  private hours = 0;
   private state = new SummaryState();
   private io: Promise<void> = Promise.resolve();
   private cancelFlush: (() => void) | null = null;
   private cancelPair: (() => void) | null = null;
   private cancelSoon: (() => void) | null = null;
+  private cancelSummary: (() => void) | null = null;
 
   constructor(opts: DebugLogOptions) {
     super(opts.clock);
@@ -78,6 +94,7 @@ export class DebugLog extends ProbeHost {
     this.slowMs = opts.slowMs ?? 20;
     this.pairMs = opts.pairMs ?? 3_600_000;
     this.maxPending = opts.maxPendingChars ?? 1 << 20;
+    this.summaryMs = opts.summaryMs ?? 3_600_000;
     this.times = new TimeWriter('iso', this.zone);
   }
 
@@ -98,6 +115,7 @@ export class DebugLog extends ProbeHost {
     });
     this.armFlush();
     this.armPair();
+    this.armSummary();
     this.syncProbes();
     return true;
   }
@@ -106,8 +124,8 @@ export class DebugLog extends ProbeHost {
   async stop(): Promise<void> {
     if (!this.active) return this.io;
     this.stopProbes();
-    for (const c of [this.cancelFlush, this.cancelPair, this.cancelSoon]) c?.();
-    this.cancelFlush = this.cancelPair = this.cancelSoon = null;
+    for (const c of [this.cancelFlush, this.cancelPair, this.cancelSoon, this.cancelSummary]) c?.();
+    this.cancelFlush = this.cancelPair = this.cancelSoon = this.cancelSummary = null;
     const now = this.clock.now();
     let lines = 1;
     for (const k in this.state.lines) lines += this.state.lines[k as LineCategory] ?? 0;
@@ -175,6 +193,8 @@ export class DebugLog extends ProbeHost {
       lines: { ...this.state.lines },
       bytes: this.bytes,
       droppedBytes: this.sink.droppedBytes ?? 0,
+      keptBytes: this.sink.plainBytes ?? this.sink.storedBytes ?? this.bytes,
+      storedBytes: this.sink.storedBytes ?? this.bytes,
       failedBytes: this.failedBytes,
       lags: this.state.lags(),
       peaks: this.state.peaks(),
@@ -187,17 +207,22 @@ export class DebugLog extends ProbeHost {
   }
 
   stats(): DebugStats {
+    const stored = this.sink.storedBytes ?? this.bytes;
     return {
       on: this.active,
       bytes: this.bytes,
       pendingChars: this.pendingChars,
-      storedBytes: this.sink.storedBytes ?? this.bytes,
+      storedBytes: stored,
+      plainBytes: this.sink.plainBytes ?? stored,
       droppedBytes: this.sink.droppedBytes ?? 0,
     };
   }
 
   private push(t: number, source: string, kind: string, details: string): void {
     const text = `${this.time(t)}\t${field(source)}\t${field(kind)}\t${details}\n`;
+    const wall = t + this.offset;
+    if (wall < this.spanFirst) this.spanFirst = wall;
+    if (wall > this.spanLast) this.spanLast = wall;
     this.pending.push(text);
     this.pendingChars += text.length;
     if (this.pendingChars > this.maxPending && this.cancelSoon === null && this.active) {
@@ -232,16 +257,38 @@ export class DebugLog extends ProbeHost {
     });
   }
 
+  /** G5: the summary so far as an `summary-hour` line and `# summary-hour: ` comment lines, written at once. */
+  private armSummary(): void {
+    this.cancelSummary = this.clock.timer(this.summaryMs, () => {
+      this.cancelSummary = null;
+      if (!this.active) return;
+      this.checkpoint();
+      this.armSummary();
+    });
+  }
+
+  private checkpoint(): void {
+    const now = this.clock.now();
+    this.own(now, 'summary-hour', { n: ++this.hours, since_s: Math.round((now - this.from) / 1000) });
+    const s = this.summary();
+    s.to = now;
+    this.pending.push(commentText(summaryLines(s, (t) => this.time(t)).map((l) => `summary-hour: ${l}`)));
+    void this.flush();
+  }
+
   private async write(): Promise<void> {
     if (this.pending.length === 0) return;
     const text = this.pending.join('');
     this.pending = [];
     this.pendingChars = 0;
+    const span: LineSpan | undefined = this.spanFirst <= this.spanLast ? { first: this.spanFirst, last: this.spanLast } : undefined;
+    this.spanFirst = Infinity;
+    this.spanLast = -Infinity;
     const bytes = ENC.encode(text);
     const clock = this.clock;
     const t0 = clock.now();
     try {
-      await this.sink.write(bytes);
+      await this.sink.write(bytes, span);
     } catch (e) {
       this.failedBytes += bytes.length;
       this.own(t0, 'write-failed', { bytes: bytes.length, error: errorText(e) });
@@ -264,10 +311,41 @@ export class DebugLog extends ProbeHost {
       this.state.track(SELF, 'flush_ms', t2 - t1, t1);
     }
     const dropped = this.sink.droppedBytes ?? 0;
-    if (dropped > this.lastDropped) {
-      const cap = this.sink.capBytes;
-      this.own(t2, 'dropped', { bytes: dropped - this.lastDropped, total_bytes: dropped, cap_mb: cap === undefined ? null : Math.round(cap / 1048576), why: 'the oldest part went to keep the cap' });
-      this.lastDropped = dropped;
+    if (dropped > this.lastDropped) this.dropped(t2, dropped);
+  }
+
+  /** The `dropped` line: the plain bytes the cap removed since the last one, and (a sink of parts) what they took on
+   * disk, how many parts, the time span of their lines, and where the kept lines after the first part now begin. */
+  private dropped(t: number, total: number): void {
+    const cap = this.sink.capBytes;
+    const d: Record<string, DetailValue> = { bytes: total - this.lastDropped };
+    const parts = this.sink.droppedParts;
+    if (parts !== undefined && parts.length > this.seenDropped) {
+      let stored = 0;
+      let first = Infinity;
+      let last = -Infinity;
+      for (let i = this.seenDropped; i < parts.length; i++) {
+        const p = parts[i];
+        stored += storedSize(p);
+        if (p.first !== null && p.first < first) first = p.first;
+        if (p.last !== null && p.last > last) last = p.last;
+      }
+      d.stored_bytes = stored;
+      d.parts = parts.length - this.seenDropped;
+      if (first <= last) {
+        d.from = this.times.write(first, 0);
+        d.to = this.times.write(last, 0);
+        d.span_s = Math.round((last - first) / 1000);
+      }
+      this.seenDropped = parts.length;
     }
+    d.total_bytes = total;
+    // Parts go oldest first, so all that was dropped is one span from the first dropped part's first line to `to`.
+    const t0 = parts !== undefined && parts.length > 0 ? parts[0].first : null;
+    if (t0 !== null && d.to !== undefined) d.total_from = this.times.write(t0, 0);
+    d.cap_mb = cap === undefined ? null : Math.round(cap / 1048576);
+    d.why = 'the oldest part went to keep the cap, counted in stored bytes';
+    this.own(t, 'dropped', d);
+    this.lastDropped = total;
   }
 }

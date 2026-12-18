@@ -107,3 +107,36 @@ test('L3 the debug log closes its part every batch (compressed as it goes); a cr
   await a.end().catch(() => undefined);
   await b.end();
 });
+
+test('G5 the debug log\'s cap counts stored bytes: compressed parts free their plain size, so it keeps more than its cap of text; without compression it drops at the cap', async () => {
+  const KB = 1024;
+  const cap = 256 * KB;
+  const debug = { capBytes: cap, partBytes: 64 * KB, storage: null, serial: null };
+  const packed = await connected({ debug });
+  const plain = await connected({ debug });
+  await packed.run(packed.client.compress(true, true, 10_000));
+  for (const r of [packed, plain]) {
+    await r.run(r.client.debugStart(['scpi', 'lag', 'links']));
+    await r.run(r.client.startLog([M2]));
+  }
+  for (let k = 0; k < 120 && plain.state().debug.written < 3 * cap; k++) {
+    for (const r of [packed, plain]) {
+      await r.clock.advance(5000);
+      await drain(r);
+    }
+  }
+  const p = plain.state().debug;
+  const z = packed.state().debug;
+  assert.ok(p.written >= 3 * cap, `wrote ${p.written}`);
+  assert.ok(p.dropped > 0 && p.droppedSpan !== null && p.droppedSpan.from < p.droppedSpan.to, 'plain: the cap dropped parts, and says when they were from');
+  assert.ok(p.stored <= cap && p.stored === p.bytes);
+  assert.equal(z.dropped, 0, 'compressed: nothing dropped');
+  assert.equal(z.droppedSpan, null);
+  assert.ok(z.stored <= cap && z.bytes > cap, `compressed: ${z.bytes} bytes of text kept in ${z.stored} stored`);
+  const f = packed.state().files.find((x) => x.kind === 'debug') as FileView;
+  assert.deepEqual([f.size, f.stored, f.gz], [z.bytes, z.stored, true], 'the Files view counts as the cap does');
+  for (const r of [packed, plain]) {
+    await r.run(r.client.stopLog());
+    await r.end();
+  }
+});

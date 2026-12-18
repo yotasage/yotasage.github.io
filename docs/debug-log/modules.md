@@ -14,10 +14,10 @@ any kind.
 | `clock.ts` | `DebugClock` (`now`, `wall`, `timer`), `realDebugClock()` | Monotonic ms on `performance.timeOrigin + performance.now()`, `Date.now()`, `setTimeout`. |
 | `format.ts` | `detailsText`, `valueText`, `numText`, `field`, `headerText`, `commentText`, `Details`, `DetailValue`, `FORMAT_VERSION` | The events file's shape: `time<TAB>source<TAB>kind<TAB>details`, `key=value; …`, quoting of values with `;` or `"`. Times and the clock pair come from `lib/serial/logger/format.ts` (`TimeWriter`, `clockLine`). |
 | `host.ts` | `DebugRecorder`, `DebugProbe`, `ProbeHost`, `unavailable`, `errorText` | What probes record into; starting and stopping probes by category. |
-| `record.ts` | `DebugLog`, `DebugLogOptions`, `DebugStats`, `DebugMeta` | The recorder that writes the file: header, batches every 3 s, own writes and flushes timed, the cap's drops said, summary at stop. |
+| `record.ts` | `DebugLog`, `DebugLogOptions`, `DebugStats`, `DebugMeta` | The recorder that writes the file: header, batches every 3 s (each with the time span of its lines, G5), own writes and flushes timed, the cap's drops said with the span of time they held, a `summary-hour` checkpoint every hour, summary at stop. |
 | `relay.ts` | `DebugRelay`, `RelayBatch`, `RelayOp` | A recorder without the file, for the page: hands lines to the worker's `DebugLog.take`. |
-| `sink.ts` | `DebugSink`, `RingSink`, `PartsSink`, `PartDir`, `PartFile`, `PartInfo`, `DEFAULT_CAP_BYTES` | Memory ring; numbered parts with a total cap (oldest but the first removed). |
-| `summary.ts` | `SummaryState`, `summaryLines`, `DebugSummary`, `LagStats`, `PeakStats` | Lines per category, worst lags (over 50/250/1000 ms), worst tracked values. |
+| `sink.ts` | `DebugSink`, `RingSink`, `PartsSink`, `PartDir`, `PartFile`, `PartInfo`, `LineSpan`, `storedSize`, `TRACE_CAP_BYTES` (200 MB), `EVENTS_CAP_BYTES` (1 GB), `CAPTURES_CAP_BYTES` (500 MB), `DEFAULT_CAP_BYTES` (= the trace's), `MB` | Memory ring; numbered parts with a total cap in stored bytes (G5: a part compressed after it closed counts at its compressed size, `packed`; oldest but the first removed). `PartInfo` (`name`, `n`, `bytes` plain, `stored` or null, `first`/`last` line in Unix ms) is the one record of a part, for the index file of G10. |
+| `summary.ts` | `SummaryState`, `summaryLines`, `DebugSummary`, `LagStats`, `PeakStats` | Lines per category, worst lags (over 50/250/1000 ms), worst tracked values; the size line adds `kept_mb` and `stored_mb` (G5). |
 | `fakes.ts` | `FakeDebugClock` (`advance`, `stall`, `move`, `shiftWall`, `live`), `FakeTarget`, `MemoryDir` (`slowMs`, `calls`, `all()`), `settle`, `T0` | For tests only (the core's and G2's). |
 | `probes/types.ts` | `ListenerTarget`, `Listener`, `listen`, `clip` | The small shapes probes observe. |
 | `probes/lag.ts` | `LagProbe({ source, periodMs?, lateMs?, minuteMs?, hidden?, hiddenLateMs? })` | 100 ms heartbeat; `late` lines, `lag-minute` lines. |
@@ -29,13 +29,13 @@ any kind.
 | `probes/errors.ts` | `ErrorsProbe({ source, target, maxPerMinute? })` | `error`, `rejection`, `errors-suppressed`. |
 | `probes/idle.ts` | `IdleProbe({ source?, detector, thresholdMs?, abort? })` | `idle-start`, `idle` on change; the detector is one the visitor allowed at a click. |
 | `probes/index.ts` | `pageProbes({ source?, idle?, extra? })`, `workerProbes({ source? })`, every probe class | The probes made from the browser's globals (feature-detected). |
-| `record.test.ts`, `probes.test.ts` | | Unit tests on the fake clock. |
+| `record.test.ts`, `probes.test.ts`, `retention.test.ts` | | Unit tests on the fake clock (`retention`: G5's stored-byte cap, dropped spans, `summary-hour`). |
 
 ## The API G2 and G3 call
 
 `DebugLog` (one session, one sink; after `stop` make a new one):
 
-- `new DebugLog({ tool, clock, sink, zone?, flushMs? = 3000, slowMs? = 20, pairMs? = 3 600 000, maxPendingChars? = 1 MB })`
+- `new DebugLog({ tool, clock, sink, zone?, flushMs? = 3000, slowMs? = 20, pairMs? = 3 600 000, maxPendingChars? = 1 MB, summaryMs? = 3 600 000 })`
 - `add(...probes)`: registers; a probe starts only while on and its category ticked.
 - `start(categories, meta?) → boolean`: the click. Writes the header (`# <tool> debug log, format 1`, columns, clock
   pair, categories, one `# meta: k=v` line per meta key) and a `start` line; starts the timers and probes.
@@ -47,16 +47,22 @@ any kind.
 - `take(batch)`: lines from a `DebugRelay` in another thread.
 - `flush() → Promise`: write what waits now (pagehide; tests). `stop() → Promise`: probes stop (lag writes its part
   minute), `stop` line, the summary as `# ` lines, the last batch, `sink.close()`.
-- `summary()`, `summaryLines()` (Copy debug and the page), `stats()` (`on`, `bytes`, `storedBytes`, `droppedBytes`:
-  the chip), `time(t)` (local ISO text).
+- `summary()`, `summaryLines()` (Copy debug and the page), `stats()` (`on`, `bytes`, `storedBytes` (what the cap
+  counts), `plainBytes` (the text kept: the chip), `droppedBytes` (plain)), `time(t)` (local ISO text).
+- G5 lines of its own: `dropped` (`bytes` plain, `stored_bytes`, `parts`, `from`, `to`, `span_s` of the parts' lines,
+  `total_bytes`, `total_from` where all that was dropped began, `cap_mb`, `why`), written in the next batch (so in the
+  one file of format 1 a later drop can take it too; G6's events keep them); `summary-hour` (`n`, `since_s`) every
+  `summaryMs`, followed by the summary so far as `# summary-hour: ` lines, written at once (a crash keeps it).
 
 `DebugRelay` (the page): `new DebugRelay({ clock, post, everyMs? = 1000 })`, `add`, `start(categories)`, `stop()`,
 `flush()`; `post(batch)` gets plain arrays fit for `postMessage`; `page` and `errors` lines go at once.
 
-Sinks: `new PartsSink(dir, { capBytes? = 200 MB, partBytes? = cap / 20, prefix? = 'part-', suffix? })` over a
-`PartDir` (`create(name) → PartFile`, `remove(name)`; `PartFile`: `write`, `flush`, `close`; sync or async), with
-`parts()` (names and sizes, oldest first: join them in order to read the file), `storedBytes`, `droppedBytes`,
-`droppedParts`. `new RingSink(capBytes? = 16 MB)` with `bytes()` and `text()`.
+Sinks: `write(bytes, span?)` (`span`: Unix ms of the batch's first and last line). `new PartsSink(dir, { capBytes? =
+DEFAULT_CAP_BYTES, partBytes? = cap / 20, prefix? = 'part-', suffix? })` over a `PartDir` (`create(name) → PartFile`,
+`remove(name)`; `PartFile`: `write`, `flush`, `close`; sync or async), with `parts()` (`PartInfo`s, oldest first: join
+them in order to read the file), `packed(name, stored)` (a closed part compressed: it counts at `stored` from then;
+false for one removed or being written), `storedBytes` (what the cap counts), `plainBytes`, `droppedBytes` (plain),
+`droppedStoredBytes`, `droppedParts` (`PartInfo`s). `new RingSink(capBytes? = 16 MB)` with `bytes()` and `text()`.
 
 ## Instrument control's worker (G2)
 
@@ -64,7 +70,7 @@ The bench's side lives in `lib/bench/worker/`; notes and decisions in [notes-G2.
 
 | File | Main exports | What |
 | --- | --- | --- |
-| `debuglog.ts` | `BenchDebug`, `DebugEnv`, `DebugHost`, `DEBUG_DIR` (`debug`), `DEBUG_TOOL`, `debugFolderName` | Made with the tools (`BenchTools.debug`); nothing until `debugStart`. One `DebugLog` per start: `workerProbes({ source: 'worker' })`, an `EnvironmentProbe` for the worker, the bench probes, the page's relayed lines. The file is `PartsSink` parts (200 MB cap) in `bench/debug/<name>/<session>_part-<n>.txt`, the folder made at the first write. Lists, downloads and deletes debug files for the core (`files()`, `owns(id)`, `blob(id)`, `remove(id)`), finds those of earlier workers (`ready` when stopped, else `interrupted`), and gives the snapshot's `debug` (`view()`). Hooks the core calls: `bound(key, session)` (onBound), `event(key, e)` (the drivers' events). `clock.live` counts its timers. |
+| `debuglog.ts` | `BenchDebug`, `DebugEnv`, `DebugHost`, `DEBUG_DIR` (`debug`), `DEBUG_TOOL`, `debugFolderName` | Made with the tools (`BenchTools.debug`); nothing until `debugStart`. One `DebugLog` per start: `workerProbes({ source: 'worker' })`, an `EnvironmentProbe` for the worker, the bench probes, the page's relayed lines. The file is `PartsSink` parts (200 MB cap counted in stored bytes: `pack` hands each compressed part's size to `PartsSink.packed`, G5; `parts()` offers the sink's parts with `stored` null) in `bench/debug/<name>/<session>_part-<n>.txt`, the folder made at the first write. Lists, downloads and deletes debug files for the core (`files()`, `owns(id)`, `blob(id)`, `remove(id)`), finds those of earlier workers (`ready` when stopped, else `interrupted`), and gives the snapshot's `debug` (`view()`). Hooks the core calls: `bound(key, session)` (onBound), `event(key, e)` (the drivers' events). `clock.live` counts its timers. |
 | `debugprobes.ts` | `StorageProbe`, `LinksProbe`, `ScpiProbe`, `PortEventsProbe`, `Taps`, `KeyTap`, `faultLine`, `StorageLike` | storage: sets `Journal.timing` (lib/serial/logger/journal.ts, optional, null by default) while on: `slow-write`, `slow-flush`, `slow-manifest`, `slow-manifest-flush` lines over 20 ms (`file`, `bytes`, `ms`), tracked as `storage <op>_ms` (the summary's count is the slow ones), `storage-minute` (`writes`, `flushes`, `manifests`, `slow`, `worst_ms`, `worst_op`, `worst_file`), `storage-quota` at start and hourly (`usage_mb`, `quota_mb`, `persisted`). links: `KeyTap` on `ScpiSession.tap` (lib/bench/scpi/session.ts, optional) per instrument; `link-minute` per instrument (`sent`, `replies`, `lat_med_ms`, `lat_p95_ms`, `lat_max_ms`, `timeouts`, `bytes_in`, `bytes_out`, `max_read_gap_ms`, `open`); `port-added`/`port-removed` (`usb`) from `navigator.serial`. scpi: `send` (`cmd`), `reply` (`cmd`, `ms`, `text`), `timeout` (`cmd`, `waited_ms`), source the instrument's key. Drivers' faults: `held-up` (lag; the meter's `late`) and `fault` (links: `code`, `fatal`, `command`, `message`). |
 | `debuglog.test.ts` | | Through the client on the worker test rig (testrig.ts `makeRig({ debug })`). |
 
@@ -82,7 +88,9 @@ stops the log first at shutdown.
 | `debugRelay { batch: RelayBatch }` | `debugRelay(batch)` (fire and forget) | The page's `DebugRelay` lines; ignored while off. Use it as the relay's `post`. |
 
 `Snapshot.debug: DebugLogView` (always there): `on`, `categories`, `since` (Unix ms of the start), `bytes` (in the
-file now: the chip's size), `written` (all bytes written), `lines`, `dropped` (bytes the cap removed), `capBytes`,
+file now as text: the chip's size), `stored` (what they take stored, what the cap counts; G5), `written` (all bytes
+written), `lines`, `dropped` (plain bytes the cap removed), `droppedSpan` (`{ from, to }` Unix ms of the first and last
+line removed, or null; G5), `capBytes`,
 `file: { session, id, name } | null` (the present or last file), `summary: string[]` (the summary's lines, for Copy
 debug), `error` (the last storage error of the debug file, or null). The file is in `Snapshot.files` as a `FileView`
 with `kind: 'debug'`, id `debug:<name without .txt>`, `rows` its lines, `state` `writing` (download and delete

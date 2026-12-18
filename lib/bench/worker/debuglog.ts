@@ -7,8 +7,9 @@
 //   - the bench's probes (debugprobes.ts: storage, links, scpi) and the drivers' faults (`event`);
 //   - one file, `InstrumentControl_debug_<date>_<time>.txt`, written as numbered parts in the bench root's `debug/`
 //     folder (`debug/<name>/<session>_part-<n>.txt`, next to the journal's session folders, which recovery and `tidy`
-//     leave alone), with the 200 MB cap of `PartsSink`. The folder is made at the first write, three seconds after
-//     the start, never before.
+//     leave alone), with the 200 MB cap of `PartsSink`, counted in stored bytes (G5: a part compressed by
+//     compress.ts is handed back with `PartsSink.packed` and counts at its compressed size). The folder is made at
+//     the first write, three seconds after the start, never before.
 // The file is listed with the run's files (`FileView.kind` `debug`, id `debug:<name>`) and downloaded and deleted
 // through the core's `download` and `remove`. Files of earlier workers (a reload) are found in `debug/` and listed
 // as found on load: `ready` when their log was stopped, `interrupted` when the worker ended without (what reached the
@@ -42,7 +43,8 @@ export interface DebugEnv {
   serial?: ListenerTarget | null;
   /** `navigator.storage`; default the global one. */
   storage?: StorageLike | null;
-  /** The file's cap (default 200 MB) and part size (default a twentieth of it). */
+  /** The file's cap in stored bytes (default `DEFAULT_CAP_BYTES`, 200 MB) and part size in plain bytes (default a
+   * twentieth of the cap). */
   capBytes?: number;
   partBytes?: number;
 }
@@ -342,6 +344,16 @@ export class BenchDebug {
   parts(): DebugPart[] {
     const out: DebugPart[] = [];
     for (const f of [...this.mine, ...this.found]) {
+      if (f.sink !== null) {
+        // G5: the sink's own record says which parts are compressed (one place, and no search per part).
+        const list = f.sink.parts();
+        const end = f.state === 'writing' ? list.length - 1 : list.length;
+        for (let i = 0; i < end; i++) {
+          const part = list[i].name;
+          if (list[i].stored === null) out.push({ key: ID_PREFIX + f.folder, part, run: (o) => this.pack(f, part, o) });
+        }
+        continue;
+      }
       const names = this.partNames(f);
       const closed = f.state === 'writing' ? names.slice(0, -1) : names;
       for (const part of closed) {
@@ -358,7 +370,9 @@ export class BenchDebug {
     try {
       const p = await compressFile(dir, part, o);
       // The cap may have removed the part meanwhile, or the file may have been deleted.
-      if (this.partNames(f).includes(part) && (this.mine.includes(f) || this.found.includes(f))) f.gz.set(part, p.stored);
+      // G5: a part of the log being written (or stopped in this worker) now counts at its stored size in the cap.
+      const listed = f.sink !== null ? f.sink.packed(part, p.stored) : this.partNames(f).includes(part);
+      if (listed && (this.mine.includes(f) || this.found.includes(f))) f.gz.set(part, p.stored);
       else await removeIfThere(dir, part + GZ).catch(() => undefined);
       return p;
     } finally {
@@ -391,12 +405,15 @@ export class BenchDebug {
   view(): DebugLogView {
     const log = this.last;
     const f = this.cur;
-    if (log === null || f === null) return { on: false, categories: [], since: null, bytes: 0, written: 0, lines: 0, dropped: 0, capBytes: 0, file: null, summary: [], error: this.error };
+    if (log === null || f === null) return { on: false, categories: [], since: null, bytes: 0, stored: 0, written: 0, lines: 0, dropped: 0, droppedSpan: null, capBytes: 0, file: null, summary: [], error: this.error };
     const st = log.stats();
     const sink = f.sink;
+    const gone = sink === null ? [] : sink.droppedParts;
+    const from = gone.length > 0 ? gone[0].first : null;
+    const to = gone.length > 0 ? gone[gone.length - 1].last : null;
     return {
-      on: this.log !== null, categories: log.categories(), since: f.started, bytes: st.storedBytes, written: st.bytes, lines: lineCount(log), dropped: st.droppedBytes,
-      capBytes: sink === null ? 0 : sink.capBytes, file: { session: f.session, id: ID_PREFIX + f.folder, name: `${f.folder}.txt` }, summary: log.summaryLines(), error: this.error,
+      on: this.log !== null, categories: log.categories(), since: f.started, bytes: st.plainBytes, stored: st.storedBytes, written: st.bytes, lines: lineCount(log), dropped: st.droppedBytes,
+      droppedSpan: from !== null && to !== null ? { from: Math.round(from), to: Math.round(to) } : null, capBytes: sink === null ? 0 : sink.capBytes, file: { session: f.session, id: ID_PREFIX + f.folder, name: `${f.folder}.txt` }, summary: log.summaryLines(), error: this.error,
     };
   }
 
@@ -428,12 +445,10 @@ export class BenchDebug {
   }
 
   private fileView(f: DebugFile): FileView {
-    const size = f.sink !== null ? f.sink.storedBytes : f.size;
-    let stored = size;
-    if (f.gz.size > 0) {
-      const plainOf = (name: string): number => (f.sink !== null ? (f.sink.parts().find((p) => p.name === name)?.bytes ?? 0) : (f.sizes.get(name) ?? 0));
-      for (const [name, bytes] of f.gz) stored += bytes - plainOf(name);
-    }
+    const size = f.sink !== null ? f.sink.plainBytes : f.size;
+    // G5: this worker's file has its stored size in the sink (parts the cap removed no longer count).
+    let stored = f.sink !== null ? f.sink.storedBytes : size;
+    if (f.sink === null) for (const [name, bytes] of f.gz) stored += bytes - (f.sizes.get(name) ?? 0);
     return {
       session: f.session, id: ID_PREFIX + f.folder, name: `${f.folder}.txt`, kind: 'debug', model: '', serial: '', n: 0,
       size, rows: f.state === 'writing' && this.log !== null ? lineCount(this.log) : f.lines, state: f.state,

@@ -7,6 +7,6 @@ export { detailsText, type DetailValue, type Details } from './format';
 export { unavailable, type DebugProbe, type DebugRecorder } from './host';
 export { DebugLog, type DebugLogOptions, type DebugMeta, type DebugStats } from './record';
 export { DebugRelay, type DebugRelayOptions, type RelayBatch, type RelayOp } from './relay';
-export { DEFAULT_CAP_BYTES, PartsSink, RingSink, type DebugSink, type PartDir, type PartFile, type PartInfo, type PartsOptions } from './sink';
+export { CAPTURES_CAP_BYTES, DEFAULT_CAP_BYTES, EVENTS_CAP_BYTES, PartsSink, RingSink, storedSize, TRACE_CAP_BYTES, type DebugSink, type LineSpan, type PartDir, type PartFile, type PartInfo, type PartsOptions } from './sink';
 export { summaryLines, type DebugSummary, type LagStats, type PeakStats } from './summary';
 export * from './probes/index';

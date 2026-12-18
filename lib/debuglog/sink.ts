@@ -1,26 +1,49 @@
-// Where the debug log's bytes go (docs/debug-log/plan.md, "Bounded"). A sink takes batches (the recorder writes every
-// few seconds and on stop) and keeps at most a cap: RingSink in memory, PartsSink as numbered parts in a small
-// directory interface (an in-memory fake in tests, OPFS in the tool, step G2). The cap is kept by removing the oldest
-// part (or memory chunk) but the first, which holds the file's header and the environment; `droppedBytes` grows, and
-// the recorder writes a line saying how much went. Nothing is created or touched before the first write.
+// Where the debug log's bytes go (docs/debug-log/plan.md, "Bounded" and "Keeping faults on long runs"). A sink takes
+// batches (the recorder writes every few seconds and on stop) and keeps at most a cap: RingSink in memory, PartsSink as
+// numbered parts in a small directory interface (an in-memory fake in tests, OPFS in the tool, step G2). The cap is
+// kept by removing the oldest part (or memory chunk) but the first, which holds the file's header and the environment;
+// `droppedBytes` grows, and the recorder writes a line saying how much went and the time span it held.
+//
+// G5 (BL560): a PartsSink's cap counts **stored** bytes. A part compressed after it closed (Instrument control's
+// compression, lib/bench/worker/compress.ts) is reported with `packed(name, storedBytes)` and from then counts at its
+// compressed size; a part not compressed (yet) counts at its plain size, so the count errs on the safe side. Each part
+// records its number, plain and stored size and the Unix ms of its first and last line (`PartInfo`, the one place a
+// later index file, step G10, can persist). Nothing is created or touched before the first write.
 
 export type MaybePromise<T> = T | Promise<T>;
 
+/** Unix ms of the earliest and the latest line of a batch. */
+export interface LineSpan {
+  first: number;
+  last: number;
+}
+
 export interface DebugSink {
-  write(bytes: Uint8Array): MaybePromise<void>;
+  /** A batch; `span` is the time of its lines when they have one (header and comment lines alone do not). */
+  write(bytes: Uint8Array, span?: LineSpan): MaybePromise<void>;
   flush(): MaybePromise<void>;
   close?(): MaybePromise<void>;
-  /** The cap, when it has one. */
+  /** The cap, when it has one (counted in stored bytes). */
   readonly capBytes?: number;
-  /** Bytes removed by the cap so far. */
+  /** Plain bytes removed by the cap so far. */
   readonly droppedBytes?: number;
-  /** Bytes kept now. */
+  /** Bytes kept now as stored (what the cap counts: compressed parts at their compressed size). */
   readonly storedBytes?: number;
+  /** Plain bytes kept now (the text's size when read back). */
+  readonly plainBytes?: number;
+  /** The parts removed by the cap, oldest first (a sink of parts). */
+  readonly droppedParts?: readonly PartInfo[];
 }
 
 export const MB = 1024 * 1024;
-/** The owner's default cap (plan, "Bounded"). */
-export const DEFAULT_CAP_BYTES = 200 * MB;
+/** The default caps, in stored bytes (owner, 2026-12-18; plan, "Keeping faults on long runs"): the SCPI trace's. */
+export const TRACE_CAP_BYTES = 200 * MB;
+/** The events' (every category but the SCPI trace, kept whole all run long; its own sink from step G6). */
+export const EVENTS_CAP_BYTES = 1024 * MB;
+/** The capture windows' (small files of their own, step G7). */
+export const CAPTURES_CAP_BYTES = 500 * MB;
+/** A sink's cap when none is given: the trace's, which today's single file holds. */
+export const DEFAULT_CAP_BYTES = TRACE_CAP_BYTES;
 
 /** Batches in memory, at most `capBytes` (whole batches are dropped, oldest first, but the first). */
 export class RingSink implements DebugSink {
@@ -30,6 +53,11 @@ export class RingSink implements DebugSink {
   droppedBytes = 0;
 
   constructor(readonly capBytes = 16 * MB) {}
+
+  /** Nothing is compressed in memory: plain is stored. */
+  get plainBytes(): number {
+    return this.storedBytes;
+  }
 
   write(bytes: Uint8Array): void {
     if (bytes.length === 0) return;
@@ -82,22 +110,34 @@ export interface PartDir {
 }
 
 export interface PartsOptions {
-  /** Total bytes kept (default 200 MB). */
+  /** Total bytes kept, counted stored (default `DEFAULT_CAP_BYTES`, 200 MB). */
   capBytes?: number;
-  /** A part is closed and the next begun past this size (default a twentieth of the cap, at least 64 kB). */
+  /** A part is closed and the next begun past this many plain bytes (default a twentieth of the cap, at least 64 kB). */
   partBytes?: number;
   /** Part names: `${prefix}${n}${suffix}`, n from 1 (default `part-1`, `part-2`, …). */
   prefix?: string;
   suffix?: string;
 }
 
+/** A part as the sink knows it (an index file, step G10, can keep this as it is). */
 export interface PartInfo {
   name: string;
+  /** Its number, from 1. */
+  n: number;
+  /** Plain bytes written to it. */
   bytes: number;
+  /** Its size once compressed; null while plain (it then counts at `bytes`). */
+  stored: number | null;
+  /** Unix ms of its first and last line; null before a batch with lines. */
+  first: number | null;
+  last: number | null;
 }
 
-/** Numbered parts with a total cap: past it the oldest part but the first is removed. Read the file by joining
- * `parts()` in order. */
+/** What a part counts against the cap. */
+export const storedSize = (p: PartInfo): number => p.stored ?? p.bytes;
+
+/** Numbered parts with a total cap in stored bytes: past it the oldest part but the first is removed. Read the file by
+ * joining `parts()` in order. */
 export class PartsSink implements DebugSink {
   readonly capBytes: number;
   readonly partBytes: number;
@@ -107,10 +147,15 @@ export class PartsSink implements DebugSink {
   private file: PartFile | null = null;
   private n = 0;
   private rolled = false;
+  /** What the cap counts: compressed parts at their compressed size, the others plain. */
   storedBytes = 0;
+  /** Plain bytes kept. */
+  plainBytes = 0;
+  /** Plain bytes removed by the cap, and what they took on disk. */
   droppedBytes = 0;
-  /** Names of the parts removed by the cap. */
-  readonly droppedParts: string[] = [];
+  droppedStoredBytes = 0;
+  /** The parts removed by the cap, oldest first. */
+  readonly droppedParts: PartInfo[] = [];
 
   constructor(
     private readonly dir: PartDir,
@@ -127,24 +172,49 @@ export class PartsSink implements DebugSink {
     return this.list;
   }
 
-  async write(bytes: Uint8Array): Promise<void> {
+  /** A closed part was compressed to `stored` bytes: from now on it counts at that. False (nothing changed) for a part
+   * the cap removed meanwhile, or the one being written. */
+  packed(name: string, stored: number): boolean {
+    if (!(stored >= 0)) return false;
+    let p: PartInfo | undefined;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      if (this.list[i].name === name) {
+        p = this.list[i];
+        break;
+      }
+    }
+    if (p === undefined || (this.file !== null && p === this.list[this.list.length - 1])) return false;
+    this.storedBytes += stored - storedSize(p);
+    p.stored = stored;
+    return true;
+  }
+
+  async write(bytes: Uint8Array, span?: LineSpan): Promise<void> {
     if (bytes.length === 0) return;
     const cur = this.list[this.list.length - 1];
     if (this.file === null || cur.bytes >= this.partBytes || this.rolled) await this.next();
     this.rolled = false;
     await this.file!.write(bytes);
-    this.list[this.list.length - 1].bytes += bytes.length;
+    const p = this.list[this.list.length - 1];
+    p.bytes += bytes.length;
+    if (span !== undefined) {
+      if (p.first === null || span.first < p.first) p.first = span.first;
+      if (p.last === null || span.last > p.last) p.last = span.last;
+    }
     this.storedBytes += bytes.length;
+    this.plainBytes += bytes.length;
     // Keep the first part (header, environment) and the one being written.
     while (this.storedBytes > this.capBytes && this.list.length > 2) {
       const old = this.list.splice(1, 1)[0];
       await this.dir.remove(old.name);
-      this.storedBytes -= old.bytes;
+      const stored = storedSize(old);
+      this.storedBytes -= stored;
+      this.plainBytes -= old.bytes;
       this.droppedBytes += old.bytes;
-      this.droppedParts.push(old.name);
+      this.droppedStoredBytes += stored;
+      this.droppedParts.push(old);
     }
   }
-
   /** The next write begins a new part (when the one being written holds anything): Instrument control's "Compress
    * while logging" closes a part every few minutes, so it is compressed while the log goes on. */
   roll(): void {
@@ -172,8 +242,9 @@ export class PartsSink implements DebugSink {
       await f.flush();
       await f.close();
     }
-    const name = `${this.prefix}${++this.n}${this.suffix}`;
+    const n = ++this.n;
+    const name = `${this.prefix}${n}${this.suffix}`;
     this.file = await this.dir.create(name);
-    this.list.push({ name, bytes: 0 });
+    this.list.push({ name, n, bytes: 0, stored: null, first: null, last: null });
   }
 }
