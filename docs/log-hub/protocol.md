@@ -434,8 +434,9 @@ an existing message.
    stops the link and alerts home): not decided; without it a receiver bug loops with back-off for days.
 4. **Dead tokens tried only while the handshake rate is low** (review-o11-opus.md §2.6; each try costs about 2 ms in
    pure Python): not decided.
-5. **Whether Tailscale Funnel sends `X-Forwarded-For`** (notes-N1.md): if not, every Funnel visitor is one sender for
-   the per-sender limits. The first public run's strangers' log shows it.
+5. **Whether Tailscale Funnel sends `X-Forwarded-For`** (notes-N1.md): **answered by notes-N3c.md**: one entry, the
+   visitor's address, replacing any the visitor sent; a forged `CF-Connecting-IP` passes through (ignored, §8). Its
+   two proposals for §7's switch rule (black-holed opens; a dead second address) wait for the lab run.
 6. **The `/reach` page of A.5** is notes-P5.md's recommendation, not yet the owner's decision.
 7. **The receivers' own handshake budgets** per session, per sender and global (§8): the rehearsal's numbers are a
    stand-in's.

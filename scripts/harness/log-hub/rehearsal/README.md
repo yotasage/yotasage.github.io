@@ -4,7 +4,7 @@ The link protocol's real data path ([docs/log-hub/protocol.md](../../../../docs/
 carrying a busy synthetic feed whose every byte the receiver checks, from Node (`tx.mjs`) or from a browser tab
 (`feed.html`, step N3b). Proposal P1 of
 [review-o11-opus.md](../../../../docs/log-hub/review-o11-opus.md) §3.2, decisions D87, D89, D91–D93. Node built-ins
-only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-hub/notes-N3a.md) (Node side), [notes-N3b.md](../../../../docs/log-hub/notes-N3b.md) (browser feed).
+only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-hub/notes-N3a.md) (Node side), [notes-N3b.md](../../../../docs/log-hub/notes-N3b.md) (browser feed), [notes-N3c.md](../../../../docs/log-hub/notes-N3c.md) (public run).
 
 ## Files
 
@@ -25,6 +25,8 @@ only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-
 | `feed-run.mjs` | The browser's link driver: `link-core.mjs` with the feed and a results file, `to`/`to2`, the records a period. Runs on the page (context=page) or in the worker (context=worker). |
 | `feed-worker.mjs` | The worker, started from a `blob:` URL: the feed's generator (context=page) or the whole link (context=worker). |
 | `ui.mjs` | The browser feed's headless check in Edge and Firefox (below). |
+| `public.mjs` | The public run (step N3c, below): rx on 8787 behind the named tunnel and Tailscale Funnel, fed by headless Edge, with outages. |
+| `rx-headers.mjs` | `rx.mjs --header-log`: which headers each route's proxy adds (names; address headers only described). |
 
 Git-ignored (`.gitignore`): `results/` (summaries, strangers' logs, test runs), `data/` (the receiver's files),
 `secrets/` and any `token.txt` / `*.token`.
@@ -53,6 +55,8 @@ there, protocol.md §6). Ctrl+C on `tx.mjs` drains: it waits until all is acknow
 | `--results d` | `results/` | `rx-<time>-p<port>.jsonl` (one summary line a minute and one at the stop), `strangers-<time>-p<port>.jsonl`. |
 | `--token-file f` | `$REHEARSAL_TOKEN_FILE` or `secrets/token.txt` | Made (26 characters, protocol.md §2) when missing, mode 600. |
 | `--kind A\|B\|C` | `B` | Kind of a token it makes. Kinds have no limits in the stand-in. |
+| `--tokens n` | 1 | One token is one session at a time (a newer commit ends the older), so n tabs on one receiver need n tokens: `<token-file>.2.token` … `<token-file>.n.token` besides the first. |
+| `--header-log` | | `results/headers-<time>-p<port>.jsonl`: per route (Host), kind and set of header names one line with a count; address headers only as entry counts and whether each is an IP; a few fixed proxy values (`x-forwarded-proto`, `tailscale-funnel-request`, `x-forwarded-host`, `cf-visitor`, `via`). |
 | `--cap bytes` | `2e9` | Everything in `--dir`; 64 KiB of it kept for the state and log rewrites. |
 | `--segment bytes` | cap / 16, 64 KiB to 64 MiB | Fixed in `state.json` at the first start; at least 4096. |
 | `--compact-bytes` | 1 MiB | The log is rewritten whole when it has grown this much since the last rewrite (also after a refused rewrite). |
@@ -205,3 +209,19 @@ byte may be unverifiable and no file replaced (unless the check replaces one).
   transport closed with an error aborts its request and retries no more; 72 fake hours of `startRun` against addresses
   that never open (72 hourly records on fixed boundaries, bounded lists, the first `to2` switch dialling at once and
   the second keeping the back-off, `stop()` ending by its own clock-driven drain timeout).
+
+## public.mjs (step N3c)
+
+`node public.mjs [--minutes 70] [--quick]` (D93: public runs only on the owner's word). Checks that Funnel is off,
+starts `rx.mjs --public --port 8787 --header-log --tokens 5` in `results/public-<time>/` (fresh tokens, never
+printed), switches Funnel on for 8787, pings `/ping` through both names (looked up at 1.1.1.1 over HTTPS), and opens
+headless Edge (throwaway profile, removed after) with one tab and one token per run: `{ws, post} × {named, funnel}` in
+workers, `to2` the other route, plus a cross-route tab; with one route down, both bindings in both contexts over the
+route that answers. This PC is the Funnel node, so Edge is given the Funnel name's public address
+(`--host-resolver-rules`): through MagicDNS it would reach rx over the tailnet (Tailscale serve, `tailscale-user-*`
+headers), not through the public Funnel. Outages at 12, 27 and 42 min of 70 (scaled): rx killed for 60 s and
+restarted on the same state, Funnel off for 60 s, rx killed again. `timeline.jsonl`, `status.jsonl` (every tab each
+minute), `summary.json` (per tab: bytes, lost/dup/corrupt read back from disk, drops, resumes, catch-ups, `ACK`
+intervals, latencies, switches; rx's 5 s lines, closes, events). At the end (also on Ctrl+C, an error or
+`results/public.stop`): rx stopped, Edge closed, Funnel off and checked ("No serve config"), with a loud warning and a
+`FUNNEL-STILL-ON` file when it is not. Never touches cloudflared. Hidden tabs cannot be measured headless.

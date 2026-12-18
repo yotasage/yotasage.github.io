@@ -14,6 +14,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { senderOf, makeLimiter, makeStrangers, cutIp } from '../reach/guards.mjs';
+import { makeHeaderLog } from './rx-headers.mjs';
 import { countWrong } from './feed-gen.mjs';
 import { wireWebSocket } from './rx-ws.mjs';
 import { makePost } from './rx-post.mjs';
@@ -88,6 +89,7 @@ const STAMP = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').sl
 const SUMMARY_FILE = path.join(RESULTS, `rx-${STAMP}-p${PORT}.jsonl`);
 const strangers = makeStrangers(path.join(RESULTS, `strangers-${STAMP}-p${PORT}.jsonl`), 100);
 const allow = makeLimiter();
+const headerLog = flag('header-log') ? makeHeaderLog(path.join(RESULTS, `headers-${STAMP}-p${PORT}.jsonl`)) : null;
 const t0 = Date.now();
 
 function say(obj, text) {
@@ -123,15 +125,18 @@ const sha = (...b) => crypto.createHash('sha256').update(Buffer.concat(b)).diges
 const keyOfToken = (canonical) => sha(Buffer.from('loghub-link/1 psk token\0', 'ascii'), Buffer.from(canonical));
 const keyOfResume = (S) => sha(Buffer.from('loghub-link/1 psk resume\0', 'ascii'), S);
 
-// The token: from the git-ignored file, made there when missing. Never printed.
-{
+// The tokens: from git-ignored files, made there when missing. Never printed. One token is one session at a time
+// (a newer commit ends the older), so a receiver fed by several tabs needs one token per tab: --tokens n adds
+// <token-file>.2.token ... <token-file>.n.token.
+for (let i = 1; i <= Math.max(1, Number(opt('tokens', '1')) || 1); i++) {
+  const file = i === 1 ? TOKEN_FILE : `${TOKEN_FILE}.${i}.token`;
   let tokenText;
-  if (fs.existsSync(TOKEN_FILE)) tokenText = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
+  if (fs.existsSync(file)) tokenText = fs.readFileSync(file, 'utf8').trim();
   else {
     tokenText = makeToken(KIND, (n) => crypto.randomBytes(n));
-    fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true });
-    fs.writeFileSync(TOKEN_FILE, tokenText + '\n', { mode: 0o600, flag: 'wx' });
-    say({ ev: 'token-made', file: TOKEN_FILE }, `a new token is in ${TOKEN_FILE} (not shown)`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, tokenText + '\n', { mode: 0o600, flag: 'wx' });
+    say({ ev: 'token-made', file }, `a new token is in ${file} (not shown)`);
   }
   const tok = parseToken(tokenText);
   const k = keyOfToken(tok.canonical).toString('hex');
@@ -560,6 +565,7 @@ function serveStatic(req, res, url, sender) {
 }
 const server = http.createServer({ headersTimeout: 10000, requestTimeout: 35000, keepAliveTimeout: 75000 }, (req, res) => {
   const sender = senderOf(req);
+  if (headerLog) headerLog.note(req, req.method === 'POST' ? 'post' : req.method === 'GET' ? 'get' : 'other');
   const bad = guard(req, res);
   if (bad) {
     stranger(req, sender, 'refused-' + bad[1]);
@@ -589,6 +595,7 @@ server.on('clientError', (e, socket) => socket.destroy());
 server.on('upgrade', (req, socket, head) => {
   socket.on('error', () => {});
   const sender = senderOf(req);
+  if (headerLog) headerLog.note(req, 'upgrade');
   const httpRefuse = (code, text, ev) => {
     stranger(req, sender, ev);
     socket.end(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
@@ -682,6 +689,7 @@ function stop() {
   for (const c of [...conns]) if (c.phase === 'open' || c.phase === 'welcomed') bye(c, 'shutdown');
   for (const c of [...conns]) closeConn(c, 1001, 'shutting down');
   summaryLine(true);
+  if (headerLog) headerLog.flush();
   clearInterval(flushTimer);
   clearInterval(liveTimer);
   clearInterval(minuteTimer);
