@@ -22,6 +22,12 @@ any kind.
 | `tuple.ts` | `TraceTuple`, `TraceKind` | The SCPI trace as raw tuples (`send`, `reply` with `ms`, `timeout` with `ms`, per instrument `key`): the shape the format-2 writer (G6) and the capture ring (G7) share. |
 | `trace2.ts` | `Trace2Writer` (`add`, `tick`, `reset`, `flush`, `drop`), `expand`, `parseDetails`, `CMD_MAX`, `TEXT_MAX` | Format 2's SCPI trace (G6a, [notes-G6a.md](notes-G6a.md)): one line per exchange (`reply`/`timeout`, the send time is the line's time minus `ms`; `send` for a write), repeats of an instrument's last reply folded into `same n; max_ms`, flushed on a change, a reply of 60 ms or more, a command change, a timeout, a write, every 5 s, `reset` and `flush`; `expand` reads the lines back into tuples. |
 | `trace2.test.ts` | | An R4-like synthetic trace's round trip, each flush rule, interleaved keys, quoting; sizes and speed as diagnostics. |
+| `capture.ts` | `CaptureEngine` | The capture engine (G7a, [notes-G7a.md](notes-G7a.md)): a ring of the trace's tuples, trigger windows (30 s before and after, extended by a trigger inside, at most 10 min), Mark now (the last 5 min), `window` for G8's episodes, formatting in slices of 2 000 lines a task (format 2 without the fold), the budget (the first of each kind and source kept, then lowest severity and oldest first under the cap; 4 an hour a kind and source, the rest counted in `captures-limited` lines). |
+| `captureTypes.ts` | `CaptureSink`, capture info, options and stats, `reasonsText` | The engine's types. |
+| `captureRing.ts` | `TupleRing` | The tuples as a struct of arrays, grown while needed (5 min of 4 meters at 38/s: 4.6 MB). |
+| `captureTriggers.ts` | `TRIGGERS`, `TriggerTable`, `readTriggerSettings` | The 14 trigger kinds with their defaults, thresholds and severities; a hidden page's lateness is no trigger. |
+| `captureTestKit.ts` | | A memory sink and a synthetic trace, for tests only. |
+| `capture.test.ts`, `captureBudget.test.ts` | | Windows per trigger kind, hidden lateness, extension, Mark now, a storm, eviction, slice time and ring memory. |
 | `fakes.ts` | `FakeDebugClock` (`advance`, `stall`, `move`, `shiftWall`, `live`), `FakeTarget`, `MemoryDir` (`slowMs`, `calls`, `all()`), `settle`, `T0` | For tests only (the core's and G2's). |
 | `probes/types.ts` | `ListenerTarget`, `Listener`, `listen`, `clip` | The small shapes probes observe. |
 | `probes/lag.ts` | `LagProbe({ source, periodMs?, lateMs?, minuteMs?, hidden?, hiddenLateMs? })` | 100 ms heartbeat; `late` lines, `lag-minute` lines. |
