@@ -363,3 +363,69 @@ test('BL566a (D-S5): the events file\'s state line names the set-up on SENS only
   const end = meterNotes({ kind: 'sensor', t: 6, invalid: false, text: '', count: null });
   assert.deepEqual(end.map((n) => n.kind), ['settings']);
 });
+
+test('BL566: HOLD at a real 0 °C (the count rose, then stopped) is not SENSOR?', () => {
+  // HOLD at the panel freezes FETC? and stops the count, measured 2026-12-18 (hmc8012.md "SENSOR").
+  const w = new SensorWatch('C', 1000, 200);
+  w.reading(0, 0);
+  assert.equal(w.counted(484, 0), null);
+  w.reading(0, 300);
+  assert.equal(w.counted(487, 300), null, 'the count rose: a real 0');
+  for (let t = 600; t <= 30_000; t += 300) {
+    if (w.reading(0, t) === true) assert.equal(w.counted(487, t + 5), null, `held at ${t} ms`);
+  }
+  assert.ok(!w.invalid);
+  // A reset (Reset at the panel) watches again: a count that then stands still is SENSOR? again.
+  w.reading(0, 30_300);
+  assert.equal(w.counted(0, 30_305), null);
+  w.reading(0, 31_400);
+  assert.equal(w.counted(0, 31_405), 'start');
+  // A value that is not 0 °C forgets the rise.
+  const v = new SensorWatch('C', 1000, 200);
+  v.reading(0, 0);
+  v.counted(10, 0);
+  v.reading(0, 300);
+  v.counted(12, 300);
+  v.reading(38.1, 600);
+  v.reading(0, 900);
+  v.counted(12, 900);
+  v.reading(0, 2000);
+  assert.equal(v.counted(12, 2000), 'start', 'the sensor lost after a real reading');
+});
+
+test('BL566: the meter held at a real 0 °C, or on a single or manual trigger, is never SENSOR?; on a single trigger no count is asked', async () => {
+  const r = rig({ input: () => 0.02 });
+  await settled(r, { func: 'SENS' });
+  await r.clock.run(r.meter.start());
+  await r.clock.advance(3000);
+  r.sim.set({ hold: true });
+  await r.clock.advance(20_000);
+  r.sim.set({ hold: false });
+  await r.clock.advance(2000);
+  assert.deepEqual(sensorEvents(r), [], 'HOLD');
+  await r.clock.run(r.meter.stop());
+
+  for (const trig of ['SING', 'MAN']) {
+    const s = rig({ input: () => 0.02 });
+    await settled(s, { func: 'SENS', trig });
+    await s.clock.run(s.meter.start());
+    await s.clock.advance(20_000);
+    await s.clock.run(s.meter.stop());
+    assert.deepEqual(sensorEvents(s), [], trig);
+    assert.equal(s.sim.log.filter((l) => l === 'CALC:AVER:COUN?').length, 0, `${trig}: no count asked`);
+  }
+});
+
+test('BL566: on SENSOR a setting changed at the panel shows within SENSOR_REFRESH_MS (1.5 s) by default', async () => {
+  const r = rig();
+  await settled(r, { func: 'SENS', unit: 'C' });
+  await r.clock.run(r.meter.start());
+  await r.clock.advance(3000);
+  r.sim.set({ unit: 'F' });
+  const t0 = r.clock.now();
+  await r.clock.advance(2000);
+  const seen = states(r).find((e) => e.changed.includes('sensor') && e.state.sensor?.unit === 'F');
+  assert.ok(seen !== undefined, 'the unit followed');
+  assert.ok(seen.t - t0 <= 1600, `${seen.t - t0} ms`);
+  await r.clock.run(r.meter.stop());
+});

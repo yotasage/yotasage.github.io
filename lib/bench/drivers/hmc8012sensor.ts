@@ -85,6 +85,9 @@ export class SensorWatch {
   /** The count last seen and when it was first seen at that value (NaN: none since the reading became 0 °C). */
   private count = Number.NaN;
   private since = Number.NaN;
+  /** The count rose while the reading was 0 °C: the 0 is real, and a count that stops later is HOLD at the panel
+   * (which stops the count and freezes FETC?, measured 2026-12-18), not a missing sensor. */
+  private rose = false;
   private readonly zero: number;
 
   constructor(
@@ -108,6 +111,7 @@ export class SensorWatch {
     if (!this.isZero(v)) {
       this.count = Number.NaN;
       this.since = Number.NaN;
+      this.rose = false;
       if (!this.invalid) return false;
       this.invalid = false;
       return 'end';
@@ -126,6 +130,8 @@ export class SensorWatch {
     if (n !== n) return null;
     const c = this.count;
     if (c !== c || n < c) {
+      // A fall is a reset (a setting changed, or Reset at the panel): watch again from here.
+      if (c === c) this.rose = false;
       this.count = n;
       this.since = t;
       return null;
@@ -133,11 +139,12 @@ export class SensorWatch {
     if (n > c) {
       this.count = n;
       this.since = t;
+      this.rose = true;
       if (!this.invalid) return null;
       this.invalid = false;
       return 'end';
     }
-    if (this.invalid || t - this.since < this.holdMs) return null;
+    if (this.invalid || this.rose || t - this.since < this.holdMs) return null;
     this.invalid = true;
     return 'start';
   }
@@ -146,9 +153,23 @@ export class SensorWatch {
   rebase(): void {
     this.count = Number.NaN;
     this.since = Number.NaN;
+    this.rose = false;
     this.asking = false;
     this.askedAt = -Infinity;
   }
+}
+
+/** The settings (function, range, rate, trigger mode, null) are read again this often while polling. */
+export const REFRESH_MS = 10_000;
+/** On SENSOR they (with the PT type, 2W/4W and unit) are read every 1.5 s, so a change at the panel shows within about
+ * 1.5 s (owner, 2026-12-18: "at least 2 seconds later"). Not on the other functions: a DC V refresh is five queries in
+ * a row, and every 1.5 s at FAST they cost the poller about one row in 120 s (hmc8012.test.ts, D34 and D45). */
+export const SENSOR_REFRESH_MS = 1500;
+
+/** How often a meter's state is read again: the driver's option (0: never) if given, else by its function. */
+export function refreshMsFor(state: { func: string } | null, option: number | undefined): number {
+  if (option !== undefined) return option;
+  return state !== null && state.func === 'SENS' ? SENSOR_REFRESH_MS : REFRESH_MS;
 }
 
 // --- what the driver sends -------------------------------------------------------------------------------------

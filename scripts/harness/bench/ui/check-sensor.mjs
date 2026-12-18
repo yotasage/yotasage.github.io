@@ -79,12 +79,14 @@ export async function sensorChecks(browser, base, { check, shots, errors, downlo
   await sleep(500);
   const s1 = await page.eval(FACE(CARD(M1)));
   const s2 = await page.eval(FACE(CARD(M2)));
-  const align = await page.eval(`(() => { const l = ${CARD(M1)}.querySelector('[data-sensor]'); const m = l.querySelector('[data-mark]'); const ms = [...l.querySelectorAll('[data-mark]')].map((e) => e.getBoundingClientRect());
-    return { left: +(m.getBoundingClientRect().left - l.getBoundingClientRect().left).toFixed(1), oneRow: ms.every((r) => Math.abs(r.top - ms[0].top) < 1), nullShown: l.querySelector('[data-mark="null"]') !== null }; })()`);
-  check('sn1 the Screen look: meter 1 reads in °F with PT100 and RTD 2W at the left of the line under the reading (one row, no null while off); meter 2 shows SENSOR? with no unit and RTD 4W',
-    /^\s*\d+\.\d+$/.test(s1.value) && s1.unit === '°F' && s1.marks.join() === 'PT100,RTD 2W' && align.left <= 1 && align.oneRow && !align.nullShown
+  const align = await page.eval(`(() => { const c = ${CARD(M1)}; const l = c.querySelector('[data-sensor]'); const p = l.closest('p'); const v = c.querySelector('[data-live="value"]').getBoundingClientRect();
+    const n = c.querySelector('[data-null]'); const ms = [...l.querySelectorAll('[data-mark]')].map((e) => e.getBoundingClientRect());
+    return { left: +(ms[0].left - p.getBoundingClientRect().left).toFixed(1), oneRow: ms.every((r) => Math.abs(r.top - ms[0].top) < 1), above: ms[0].bottom <= v.top + 1,
+      nullText: n ? n.textContent.replace(/\\s+/g, ' ').trim() : null, nullBelow: n !== null && n.getBoundingClientRect().top >= v.bottom - 1 }; })()`);
+  check('sn1 the Screen look: meter 1 reads in °F with PT100 and RTD 2W at the left of the line above the reading (one row; where DC V has its range), its null under the reading as every function has it ("Null: Off"); meter 2 shows SENSOR? with no unit and RTD 4W',
+    /^\s*\d+\.\d+$/.test(s1.value) && s1.unit === '°F' && s1.marks.join() === 'PT100,RTD 2W' && align.left <= 1 && align.oneRow && align.above && /^Null: off$/i.test(align.nullText ?? '') && align.nullBelow
       && s2.value === 'SENSOR?' && s2.unit === '' && s2.marks.join() === 'PT100,RTD 4W',
-    `meter 1 ${brief(s1)} (first mark ${align.left} px from the line's left, one row ${align.oneRow}, null ${align.nullShown}); meter 2 ${brief(s2)}`);
+    `meter 1 ${brief(s1)} (first mark ${align.left} px from the line's left, one row ${align.oneRow}, above the reading ${align.above}; null "${align.nullText}" under it ${align.nullBelow}); meter 2 ${brief(s2)}`);
   await shot(page, shots, 'sensor-screen-cards.png', CARD(M1));
 
   // ---- sn2: SENSOR? is never over range, and says why on hover -------------------------------------------------------
@@ -166,12 +168,12 @@ export async function sensorChecks(browser, base, { check, shots, errors, downlo
   await nullOn(true);
   await sleep(400);
   const nk = await page.eval(SOFT(M1));
-  const nFront = await page.eval(`(() => { const l = ${FRONT(M1)}.querySelector('[data-sensor]'); const n = l.querySelector('[data-mark="null"]'); const m = l.querySelectorAll('[data-mark]');
-    const r = (e) => e.getBoundingClientRect(); return n ? { text: n.textContent, right: r(n).left > r(m[1]).right, rows: Math.abs(r(n).top - r(m[1]).top) < r(m[1]).height ? 1 : 2 } : null; })()`);
+  const nFront = await page.eval(`(() => { const f = ${FRONT(M1)}; const n = f.querySelector('[data-null]'); const m = f.querySelectorAll('[data-sensor] [data-mark]');
+    const r = (e) => e.getBoundingClientRect(); return n ? { text: n.textContent.replace(/\\s+/g, ' ').trim(), below: r(n).top > r(m[1]).bottom, left: Math.abs(r(n).left - r(n.closest('p')).left) <= 1 } : null; })()`);
   await shot(page, shots, 'sensor-null-front.png', FRONT(M1));
   await page.click(VIEW('cards'));
   await sleep(400);
-  const nCard = await page.eval(`(() => { const n = ${CARD(M1)}.querySelector('[data-sensor] [data-mark="null"]'); return n ? n.textContent : null; })()`);
+  const nCard = await page.eval(`(() => { const n = ${CARD(M1)}.querySelector('[data-null]'); return n ? n.textContent.replace(/\\s+/g, ' ').trim() : null; })()`);
   await shot(page, shots, 'sensor-null-card.png', CARD(M1));
   await page.click(LOOK('standard'));
   await sleep(400);
@@ -179,13 +181,13 @@ export async function sensorChecks(browser, base, { check, shots, errors, downlo
   await page.click(LOOK('screen'));
   await nullOn(false);
   await sleep(400);
-  const nOff = await page.eval(`${CARD(M1)}.querySelector('[data-sensor] [data-mark="null"]') === null`);
+  const nOff = await page.eval(`(() => { const n = ${CARD(M1)}.querySelector('[data-null]'); return n !== null && n.textContent.replace(/\\s+/g, ' ').trim().toLowerCase() === 'null: off'; })()`);
   await page.click(VIEW('bench'));
   await until('the bench view', 5000, () => page.eval(`${FRONT(M1)} !== null`));
   await sleep(400);
-  check('sn12 a null that is on: "Null: 0.5 °F" at the right of the Screen look\'s line (card, and front in one row at 1366 px), on the Null key, in the Standard line; gone when off',
-    nk !== null && nk[3].sub === '0.5 °F' && nFront !== null && nFront.text === 'Null: 0.5 °F' && nFront.right && nFront.rows === 1 && nCard === 'Null: 0.5 °F' && nStd.line === 'PT100 · 2-wire · °F · Null 0.5 °F' && nOff,
-    `Null key "${nk === null ? '' : nk[3].sub}"; front "${nFront?.text}" right of the marks ${nFront?.right}, rows ${nFront?.rows}; card "${nCard}"; Standard "${nStd.line}"; off again: gone ${nOff}`);
+  check('sn12 a null that is on: "Null: 0.5 °F" where every function has its null (the left of the line under the reading, below the marks; card and front), on the Null key, in the Standard line; "Null: Off" when off',
+    nk !== null && nk[3].sub === '0.5 °F' && nFront !== null && nFront.text === 'Null: 0.5 °F' && nFront.below && nFront.left && nCard === 'Null: 0.5 °F' && nStd.line === 'PT100 · 2-wire · °F · Null 0.5 °F' && nOff,
+    `Null key "${nk === null ? '' : nk[3].sub}"; front "${nFront?.text}" below the marks ${nFront?.below}, at the left ${nFront?.left}; card "${nCard}"; Standard "${nStd.line}"; off again "Null: Off" ${nOff}`);
 
   // ---- sn8: the bench view's tabs at 390 px, and nothing sticks out -------------------------------------------------
   const wide = await page.eval(OVER);

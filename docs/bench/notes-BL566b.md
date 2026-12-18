@@ -75,3 +75,17 @@ Step 2 of [notes-BL566-R0.md](notes-BL566-R0.md) (D-S3, D-S6 to D-S8), on BL566a
 - Checks on the export: `--sensor` 13 of 13, `--c7` 15 of 15, `--looks` 10 of 11 (l8, the CPU budget of BL561, 3.2 %
   and 4.0 % with the laptop busy); format.test.ts 18 of 18 (a new test; the two older °C expectations follow the
   meter's steps); typecheck and check:repo pass.
+
+## The owner's second look (2026-12-18)
+
+- **The null stays where every function has it** (SENSOR has one too): the Screen look's line under the reading is
+  the DC V line again (`Null: off` / `Null: 0.5 °F`, `data-null`), and the PT type and connection marks stand on the
+  line above the reading, where DC V has its range (`data-sensor` on the marks). sn1 and sn12 check the new places.
+- **Changes at the panel show within 1.5 s on SENSOR** (`SENSOR_REFRESH_MS` in `drivers/hmc8012sensor.ts`, it was
+  10 s for every function). Not on the other functions: a DC V refresh is five queries in a row, and every 1.5 s at
+  FAST they cost the poller rows (D34 and D45 in hmc8012.test.ts: 4 and 5 missed in 10 minutes); they keep
+  `REFRESH_MS` (10 s).
+- **SENSOR? guards** (measured: hmc8012.md "SENSOR"): no count question and no SENSOR? while the trigger is not AUTO;
+  a count that rose while the reading was 0 °C means a real 0, so a later stop is HOLD, not SENSOR?. The simulator's
+  count stops under HOLD and without AUTO, as the meter's does. Three new tests in hmc8012sensor.test.ts.
+- Checks: driver tests 39 of 39 (hmc8012 and hmc8012sensor), typecheck, build:export; `--sensor` 13 of 13.

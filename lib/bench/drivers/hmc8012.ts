@@ -21,7 +21,7 @@
 import type { Clock } from '../clock';
 import type { ActionName, Policy } from '../scpi/policy';
 import type { ReplySink, ScpiError, ScpiSession } from '../scpi/session';
-import { askCount, readSensor, sameSensor, SENSOR_ALLOW, SENSOR_CONSOLE, SENSOR_TEXT, sensorHoldMs, sensorKey, type SensorSetup, SensorWatch, stateLine } from './hmc8012sensor';
+import { askCount, readSensor, refreshMsFor, sameSensor, SENSOR_ALLOW, SENSOR_CONSOLE, SENSOR_TEXT, sensorHoldMs, sensorKey, type SensorSetup, SensorWatch, stateLine } from './hmc8012sensor';
 
 export const HMC8012_POLICY: Policy = {
   allow: new Set([
@@ -107,7 +107,8 @@ export interface MeterOptions {
   onEvent?(event: MeterEvent): void;
   /** Polls per second; clamped to 4 to 10 times the ADC rate within 20 to 50. Default: 8 times the ADC rate. */
   pollHz?: number;
-  /** The state is read again this often while polling. Default 10 000; 0 for never. */
+  /** The state is read again this often while polling, whatever the function. Default REFRESH_MS, SENSOR_REFRESH_MS on
+   * SENSOR; 0 for never. */
   refreshMs?: number;
   /** Per command. Default 300. */
   timeoutMs?: number;
@@ -353,7 +354,7 @@ export class Hmc8012 {
     if (this.watch !== null) this.watch.rebase();
     const now = this.clock.now();
     this.nextDue = now;
-    const every = this.options.refreshMs ?? 10000;
+    const every = refreshMsFor(this.state, this.options.refreshMs);
     this.refreshDue = every > 0 ? now + every : Infinity;
     this.logDue = now + LOG_STATE_MS;
     this.poll();
@@ -433,6 +434,9 @@ export class Hmc8012 {
   /** BL566a (D-S4): a 0 °C on SENS asks the statistics count (at most one out, one a conversion), outside the poll's
    * timing; any other value asks nothing. */
   private sensorSeen(text: string, t: number): void {
+    // Without the meter's own trigger it measures only when triggered (SING, MAN): its count stands still and a 0 °C
+    // says nothing about the sensor (measured 2026-12-18, hmc8012.md "SENSOR").
+    if (this.state === null || this.state.trigMode.toUpperCase() !== 'AUTO') return;
     const w = this.watch as SensorWatch;
     const r = w.reading(text === '' ? NaN : Number(text), t);
     if (r === 'end') this.emit({ kind: 'sensor', t, invalid: false, text, count: null });
@@ -767,7 +771,7 @@ export class Hmc8012 {
         this.emit({ kind: 'fault', t: now, code: e.code ?? 'reply', message: (error as Error).message, fatal: false, command: e.command, note });
       }
     }
-    const every = this.options.refreshMs ?? 10000;
+    const every = refreshMsFor(this.state, this.options.refreshMs);
     this.refreshDue = this.clock.now() + (every > 0 ? every : Infinity);
     this.refreshing = false;
   }

@@ -1,6 +1,6 @@
 import React from 'react';
 import { fmtQuantity, meterUnit } from '../../lib/bench/view/format';
-import { sensorMarks, sensorNull } from '../../lib/bench/view/sensorView';
+import { sensorMarks } from '../../lib/bench/view/sensorView';
 import styles from '../../styles/BenchLooks.module.css';
 import type { FrontFaceProps } from './InstrumentPanel';
 import { itemText } from './items';
@@ -79,8 +79,15 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
         </ul>
         <div className={styles.main}>
           <p className={styles.line}>
-            {/* BL566: a temperature has no range; the meter's own screen leaves the place empty. */}
-            {meter.func === 'SENS' ? <span /> : <span>{t('bench.panel.range')}: <b>{range}</b></span>}
+            {/* BL566: a temperature has no range: the PT type and the connection stand in its place, above the null
+                (owner, 2026-12-18). */}
+            {marks !== null ? (
+              <span className={styles.marks} data-sensor="" title={t('bench.sensor.setup')}>
+                <span className={styles.sr}>{t('bench.sensor.setup')}: </span>
+                <b className={styles.mark} data-mark="pt">{marks[0]}</b>
+                <b className={styles.mark} data-mark="wires">{marks[1]}</b>
+              </span>
+            ) : meter.func === 'SENS' ? <span /> : <span>{t('bench.panel.range')}: <b>{range}</b></span>}
             <span className={styles.func}>
               {short !== undefined ? <><span aria-hidden="true">{short}</span><span className={styles.sr}>{full}</span></> : full}
             </span>
@@ -90,21 +97,11 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
             <span data-live="value" className={styles.value} style={{ minWidth: `${reading.width}ch` }} />
             <span data-live="unit" className={styles.unit} />
           </p>
-          {marks !== null ? (
-            <p className={styles.line} data-sensor="">
-              <span className={styles.marks} title={t('bench.sensor.setup')}>
-                <span className={styles.sr}>{t('bench.sensor.setup')}: </span>
-                <b className={styles.mark} data-mark="pt">{marks[0]}</b>
-                <b className={styles.mark} data-mark="wires">{marks[1]}</b>
-              </span>
-              <SensorNullAge meter={meter} units={units} t={t} age={age} />
-            </p>
-          ) : (
-            <p className={styles.line}>
-              <span>{meter.nullOn === null ? '' : <>{t('bench.panel.null')}: <b>{meter.nullOn ? itemText('nullValue', ctx) : t('bench.panel.off')}</b></>}</span>
-              {age}
-            </p>
-          )}
+          {/* The null where every function has it (SENSOR has one too: owner, 2026-12-18). */}
+          <p className={styles.line}>
+            <span data-null={meter.nullOn === null ? undefined : ''}>{meter.nullOn === null ? '' : <>{t('bench.panel.null')}: <b>{meter.nullOn ? itemText('nullValue', ctx) : t('bench.panel.off')}</b></>}</span>
+            {age}
+          </p>
         </div>
       </div>
     );
@@ -152,13 +149,3 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
   return <div className={styles.screen} data-screen="none" data-link={link} data-testid="bench-screen"><p className={styles.line}>{linkWord}</p></div>;
 }
 
-/** BL566b (D-S6): the right of a SENSOR meter's line: its null only while it is on, then the age. */
-function SensorNullAge({ meter, units, t, age }: { meter: NonNullable<Props['inst']['meter']>; units: Props['units']; t: Props['ctx']['t']; age: React.ReactNode }) {
-  const n = sensorNull(meter, units);
-  return (
-    <span className={styles.lineEnd}>
-      {n !== null && <span data-mark="null">{t('bench.panel.null')}: <b>{n}</b></span>}
-      {age}
-    </span>
-  );
-}

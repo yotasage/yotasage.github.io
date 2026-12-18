@@ -253,7 +253,8 @@ export class SimHmc8012 implements SimDevice {
       this.convT.push(next);
       if (!sens) this.convText.push(sci(this.input(next) - offset, 8));
       else this.convText.push(sci(Math.fround(bad ? inUnit(0, this.unit) : inUnit(this.input(next), this.unit) - offset), 8));
-      if (!bad) this.statCount++;
+      // The statistics count stops with no valid reading, under HOLD and without the meter's own trigger (2026-12-18).
+      if (!bad && !this.hold && this.trig === 'AUTO') this.statCount++;
       next += period;
     }
     this.nextConv = next;
