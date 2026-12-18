@@ -21,13 +21,20 @@ export interface LevelSettings {
   codes: number[] | null;
   /** Count a step of about m (≥ 2) median steps between neighbouring levels as m − 1 codes that were never output. */
   fillGaps: boolean;
+  /** BL240, BL257: the number of codes the source has (null: not typed). When the code axis falls short of it, steps of
+   *  about m median steps count as m − 1 codes never output (as `fillGaps`, nearest a whole number first, only as many
+   *  as are short), and the codes still short are named past the last code (`not-measured`, without a typed list). */
+  expectedCodes: number | null;
+  /** BL241: visits marked noisy that fill a run's hole exactly are placed there and make the level's value, weighted by
+   *  their own σ (levelsNoisy.ts); off, they stay holes. */
+  useNoisy: boolean;
   /** D20: level values from the runs of every dwell class instead of the dominant one only. */
   allClasses: boolean;
 }
 
 /** The levels stage's defaults (here, not in levels.ts, so the page reads them without the stage's code: B-JS, V6d). */
 export const DEFAULT_LEVEL_SETTINGS: Readonly<LevelSettings> = Object.freeze({
-  threshold: 'auto', longFactor: 0.5, dwellFactor: 3, align: 'auto', firstCode: 0, codeStep: 1, direction: 'up', codes: null, fillGaps: false, allClasses: false,
+  threshold: 'auto', longFactor: 0.5, dwellFactor: 3, align: 'auto', firstCode: 0, codeStep: 1, direction: 'up', codes: null, fillGaps: false, expectedCodes: null, useNoisy: false, allClasses: false,
 } as LevelSettings);
 
 /** The value clustering of the long visits' means (research-steps.md §6). */
@@ -168,6 +175,8 @@ export interface LevelsResult {
   missing: MissingCodes[];
   /** Notes in words (typed list length mismatch, near ties). */
   notes: string[];
+  /** BL240, BL257: the typed code count against the code axis (null when none is typed). */
+  expected?: ExpectedCodes | null;
   /** BL576: what the code axis rests on, for the page's notes in its own words (null without an aligned run). */
   axis?: AxisSupport | null;
   ms: number;
@@ -186,4 +195,14 @@ export interface AxisSupport {
   few: boolean;
   /** Visits that last several dwells at a level where most runs' visits last one, held to one code (BL575). */
   held: number;
+}
+
+/** BL240, BL257: the typed code count against what the runs show (the page says it in its own words). */
+export interface ExpectedCodes {
+  codes: number;
+  /** Positions of the code axis the runs span (before any gap is filled): more than `codes` when the levels found exceed it. */
+  found: number;
+  /** Codes counted inside steps of about m median steps, and codes still short, named past the last code. */
+  filled: number;
+  end: number;
 }

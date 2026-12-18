@@ -12,7 +12,7 @@
 
 import { byteSource, streamWaveform, type StreamControl } from '../waveforms/stream/index';
 import { basenameNoExt, type WaveformDataset } from '../waveforms/types';
-import { type Gap, type GroupReason, type Log, type LogClock, type LogView, MAX_FLAG_BITS, type Part } from './types';
+import { type Gap, type GroupReason, type Log, type LogClock, type LogView, MAX_FLAG_BITS, type Part, type PcClock } from './types';
 import type { GroupEdit } from './worker/protocol';
 
 const DAY_MS = 86_400_000;
@@ -425,6 +425,27 @@ export function groupHeld(parts: readonly Part[], edits: readonly GroupEdit[], m
  * (each one median interval after the previous one) in ms after the log's first reading. Flags are remapped onto the
  * union of the parts' flag texts.
  */
+/** BL577: `#UTC Offset;+01:00` as minutes (null when it is not one). */
+export function utcOffsetMinutes(text: string | undefined): number | null {
+  const m = /^\s*(?:UTC)?\s*([+\-\u2212])\s*(\d{1,2})(?::?(\d{2}))?\s*$/i.exec(text ?? '');
+  if (!m) return null;
+  const v = Number(m[2]) * 60 + Number(m[3] ?? 0);
+  return v > 18 * 60 ? null : m[1] === '+' ? v : -v;
+}
+
+/** BL577: whether a part is Instrument control's own file, stamped by the PC's clock (`#Logged By;… PC clock`). */
+export function isPcClockPart(part: Pick<Part, 'source'>): boolean {
+  const by = part.source.header['Logged By'];
+  return typeof by === 'string' && /\bPC clock\b/i.test(by);
+}
+
+/** BL577: the PC clock of a log whose every part carries it (the UTC offset when all parts give the same), else null. */
+export function pcClockOf(ps: readonly Pick<Part, 'source'>[]): PcClock | null {
+  if (!ps.length || !ps.every(isPcClockPart)) return null;
+  const offs = ps.map((p) => utcOffsetMinutes(p.source.header['UTC Offset']));
+  return { utcOffsetMin: offs.every((o) => o !== null && o === offs[0]) ? offs[0] : null };
+}
+
 export function joinLog(log: Log, parts: Lookup): LogView {
   const map = lookupOf(parts);
   const ps = log.parts.map((id) => partOf(map, id));
@@ -459,7 +480,7 @@ export function joinLog(log: Log, parts: Lookup): LogView {
   const partStarts = new Int32Array(ps.length);
   if (ps.length === 1 && identity && timed) {
     const p = ps[0];
-    return { log: log.id, n, values: p.values, tMs: p.tAbsMs as Float64Array, timed, flags: p.flags, flagNames, partStarts, partIds: [p.id], intervalMs: medianStep(p.tAbsMs as Float64Array) };
+    return { log: log.id, n, values: p.values, tMs: p.tAbsMs as Float64Array, timed, flags: p.flags, flagNames, partStarts, partIds: [p.id], intervalMs: medianStep(p.tAbsMs as Float64Array), pcClock: pcClockOf(ps) };
   }
   const values = new Float64Array(n);
   const tMs = new Float64Array(n);
@@ -487,7 +508,7 @@ export function joinLog(log: Log, parts: Lookup): LogView {
     }
     at += m;
   }
-  return { log: log.id, n, values, tMs, timed, flags, flagNames, partStarts, partIds: ps.map((p) => p.id), intervalMs: medianStep(tMs) };
+  return { log: log.id, n, values, tMs, timed, flags, flagNames, partStarts, partIds: ps.map((p) => p.id), intervalMs: medianStep(tMs), pcClock: timed ? pcClockOf(ps) : null };
 }
 
 /** Time gaps (a step more than `factor` × the median interval, either way) and part boundaries of a view. */

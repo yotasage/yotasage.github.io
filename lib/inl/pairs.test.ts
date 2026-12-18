@@ -331,3 +331,38 @@ test('BL514: the clock fit and the pairing run in slices with progress, and give
   assert.deepStrictEqual(strip(pair.value), strip(one));
   assert.deepStrictEqual(strip(one).fit, { ...once, ms: 0 });
 });
+
+test('K3, BL577: two logs stamped by the PC clock are paired at it with no vote, the UTC offsets apart; the fit is still reported', () => {
+  const { p, n } = synthPair(ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 }));
+  // Instrument control's files: N's stamps are the PC clock as P's (its meter clock corrected), N's header at UTC+02:00.
+  const pv = synthView(p.truth);
+  const nv0 = synthView(n.truth);
+  const t = nv0.tMs;
+  const tN = Float64Array.from(t, (x) => at(x, n.truth.clock, t[0]) + 3_600_000);
+  const sideOf = (view: LogView): PairSide => {
+    const mask = selectionMask(view, defaultSelection());
+    const steps = detectSteps(view, mask);
+    return { view, steps, levels: findLevels(steps), mask };
+  };
+  const ps = sideOf({ ...pv, pcClock: { utcOffsetMin: 60 } });
+  const ns = sideOf({ ...nv0, tMs: tN, pcClock: { utcOffsetMin: 120 } });
+  const r = analysePair(ps, ns);
+  assert.equal(r.fit.known, 'pc-clock');
+  assert.equal(r.fit.vote.peak, 0, 'no vote');
+  assert.deepEqual(r.fit.clock, { offsetMs: -3_600_000, ratePpm: 0, refMs: null, auto: true });
+  assert.equal(r.clock.offsetMs, -3_600_000);
+  assert.equal(r.fit.method, 'edges');
+  assert.ok(r.fit.edges.share > 0.9, `share ${r.fit.edges.share}`);
+  assert.ok(Math.abs(r.fit.diffMs.median - 3_600_000) <= p.truth.intervalMs, `measured ${r.fit.diffMs.median}`);
+  assert.equal(r.fit.rate.kept, false);
+  assert.deepEqual([r.relation.kind, r.relation.constant], ['mirror', 15]);
+  checkWithin3Se(r, p.truth, n.truth, 'PC clock');
+  // Swapped (N's readings then start first): the same clock, turned round.
+  const sw = analysePair(ns, ps);
+  assert.equal(sw.fit.known, 'pc-clock');
+  assert.equal(sw.fit.clock.offsetMs, 3_600_000);
+  // One log from a meter: the vote, as before.
+  const mixed = analysePair(ps, sideOf(nv0));
+  assert.equal(mixed.fit.known, undefined);
+  assert.ok(mixed.fit.vote.peak > 0);
+});

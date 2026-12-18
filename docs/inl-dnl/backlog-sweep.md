@@ -24,9 +24,9 @@ owner").
 | id | verdict | kind | size | step | note (proof for done/obs; what for open) |
 |---|---|---|---|---|---|
 | BL238 | owner | X | M | – | the plotter must receive data (plotter files, its coordinator) |
-| BL239 | open | E | S | K3 | σ_d per provisional visit, not per 1024-reading block (`stepsNoise.ts` still uses `NOISE_BLOCK`) |
-| BL240 | open | E | S | K3 | expected code count gates `fillGaps` (with BL257; levels.ts, after K0) |
-| BL241 | open | E | S | K3 | noisy visits inside a run used, weighted by their σ |
+| BL239 | open, K3 stopped | E | M | later | σ_d per provisional visit, not per 1024-reading block (`stepsNoise.ts` still uses `NOISE_BLOCK`); K3 stopped on it: a step of its own (notes-K3.md) |
+| BL240 | done K3 | E | S | K3 | expected code count gates `fillGaps` (with BL257; levels.ts, after K0) |
+| BL241 | engine done K3 | E+P | S | K3/K10 | noisy visits inside a run used, weighted by their σ (`useNoisy`); the page's toggle in K10 |
 | BL242 | done K1 | E | M | K1 | clocks for groups of more than 2 logs; a log keeps its clock on a P/N swap |
 | BL243 | done K1 | E | S | K1 | linear clock vote (`voteDiffs` in pairs.ts still fills a Map, O(512·E)) |
 | BL244 | open | E | L | K6 | INL covariance across codes / Monte Carlo bars |
@@ -41,7 +41,7 @@ owner").
 | BL254 | open? | P | S | K16 | value axis fitted to the shown span: the Sweep has a y view since V4b-1, but no fit-to-span on x zoom (?) |
 | BL255 | open | E+P | M | K24c | a range per log |
 | BL256 | open | E+P | M | K24c | stage settings per log |
-| BL257 | open | E+P | S | K3/K10 | typed expected code count, names missing end codes (with BL240) |
+| BL257 | engine done K3 | E+P | S | K3/K10 | typed expected code count, names missing end codes (with BL240) |
 | BL258 | open | E+P | S | K5/K10 | differential's ideal line suggested from the sides' |
 | BL259 | open | P | M | K16 | split/merge visits on the Sweep itself |
 | BL260 | open | H | S | K16 | harness log with off-schedule edges and a non-monotonic code |
@@ -171,7 +171,7 @@ owner").
 | BL518 | done K2 | E | M | K2 | settling trims per dwell class |
 | BL519 | done K2 | E | S | K2 | long-dwell rule trims too much at 16–60 readings |
 | BL520 | owner: leave it | E | S | K2 | a reading on an edge within 6 σ_d; ~3·10⁻⁵ LSB on A3/A8 (notes-K2.md); owner 2026-12-18: a known effect |
-| BL577 | open | E | S | K3 | Recognise Instrument control's PC-clock files; pair two by time, no vote (owner 2026-12-18: no note, typed factor is BL581, later) |
+| BL577 | done K3 | E | S | K3 | Recognise Instrument control's PC-clock files; pair two by time, no vote (owner 2026-12-18: no note, typed factor is BL581, later) |
 
 ## Rules for every step
 
@@ -210,7 +210,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `levelTypes.ts` (`resolved` trims). Bar: the synthetic logs of notes-A3-steps.md "Step S4" become tests that fail
   before (4 short + 6 long runs keep 4 of 4 settled readings; 30 a code keeps ≥ 28). A3 and A8 DNL change by
   ≤ 2·10⁻⁴ LSB, numpy agrees. Risk: S4 found a lower bar harms A3's late edges, so look at both readings there.
-- **K3 Levels and time** (E, M; after K0, same files): BL240 + BL257, BL241, BL239, BL577 (Instrument control's PC-clock files: read `#Logged By`/`#UTC Offset`, pair two such logs by time with no vote; no note on the page, owner 2026-12-18).
+- **K3 Levels and time** (E, M; **done 2026-12-18**, [notes-K3.md](notes-K3.md); BL239 stopped on, BL257/BL241 page parts to K10; after K0, same files): BL240 + BL257, BL241, BL239, BL577 (Instrument control's PC-clock files: read `#Logged By`/`#UTC Offset`, pair two such logs by time with no vote; no note on the page, owner 2026-12-18).
   Files: `levels.ts`, `levelTypes.ts`, `stepsNoise.ts`, `lib/inl/logs.ts` (the rate factor and the HMC8012 note on the
   `LogClock`, not in shared `lib/waveforms/`). Bar: the nonmono fixture numbers its skipped code 20 from an expected
   count without `fillGaps`. A factor 1.002342 gives +240 s over A8's 28.5 h. A0/B0/A3/A8 levels unchanged.
@@ -236,7 +236,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K9 Charts** (P+E, M): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
   `lib/inl/chart/results.ts`, `compare.ts`, `lib/inl/plot/`, `pairSweep.ts`. Bar: `npm run check` with the changed
   goldens listed, `ui -- --area plotview`, `compare`, `overview`, `contrast`.
-- **K10 Inspector fields for K3/K5** (P, S): BL582 (each band's trims, K2), BL257, BL240, BL299, BL400, BL258 (page halves). Files:
+- **K10 Inspector fields for K3/K5** (P, S): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves). Files:
   `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
   (old kept settings still read).
 - **K11 Codes and per-code views** (P, M): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area

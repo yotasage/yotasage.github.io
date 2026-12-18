@@ -8,6 +8,7 @@ import { DEFAULT_LEVEL_SETTINGS } from './levelTypes';
 import type {
   AxisSupport, Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
 } from './levelTypes';
+import { noisyWeight, placeNoisy } from './levelsNoisy';
 import { maxOf, median, minOf } from './robust';
 import { effAt, isJunk, typicalStep } from './stepsNoise';
 import { VISIT_CUT, VISIT_EXCLUDED, VISIT_FEW, VISIT_NOISY, type StepsResult, type Visit } from './types';
@@ -471,6 +472,8 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   interface Pos { visit: number; u: number; run: number; shared: boolean }
   const pos: Pos[] = [];
   const aligned = placed.filter((r) => r.align !== 'none');
+  // BL241: noisy visits that fill a run's hole exactly, when asked for.
+  if (set.useNoisy) for (const r of aligned) placeNoisy(r, visits, noisy);
   if (aligned.length) {
     for (const r of aligned) {
       for (let k = 0; k < r.members.length; k++) for (let j = 0; j < r.spans[k]; j++) pos.push({ visit: r.members[k], u: r.o + r.dir * (r.p[k] + j), run: r.run, shared: j > 0 });
@@ -500,11 +503,13 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
     let s2 = 0;
     let lo = Infinity;
     let hi = -Infinity;
+    const ref = set.useNoisy && use.some((i) => noisy[i]) ? med(use.filter((i) => !noisy[i] && visits[i].sigma > 0).map((i) => visits[i].sigma)) : NaN;
     for (const i of use) {
       const v = visits[i];
-      sw += v.n;
-      s += v.n * v.mean;
-      s2 += (v.n * v.se) ** 2;
+      const w = noisyWeight(v, noisy[i], ref);
+      sw += w;
+      s += w * v.mean;
+      s2 += (w * v.se) ** 2;
       lo = Math.min(lo, v.mean);
       hi = Math.max(hi, v.mean);
     }
@@ -516,7 +521,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   for (let u = 1; u < U; u++) if (raw[u].measured && raw[u - 1].measured && !raw[u].shared) diffs.push(raw[u].value - raw[u - 1].value);
   const levelStep = diffs.length ? med(diffs) : edgeStep;
   const extra = new Array<number>(U).fill(0);
-  const gapAt: Array<{ u: number; r: number; m: number; near: boolean }> = [];
+  const gapAt: Array<{ u: number; r: number; m: number; near: boolean; filled: boolean }> = [];
   const down = (u: number) => u >= 1 && u < U && raw[u].measured && raw[u - 1].measured && raw[u].value <= raw[u - 1].value;
   for (let u = 1; u < U; u++) {
     // A step next to a non-monotonic code is no gap (the code sits on the other side of its neighbour).
@@ -525,9 +530,22 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
     if (!(r >= 1.75)) continue;
     const m = Math.round(r);
     const near = Math.abs(r - m) <= 0.25;
-    gapAt.push({ u, r, m, near });
+    gapAt.push({ u, r, m, near, filled: near && set.fillGaps });
     if (near && set.fillGaps) extra[u] = m - 1;
   }
+  // BL240: with a typed code count, only as many codes as the axis is short of it, the steps nearest a whole number first.
+  const want = set.expectedCodes;
+  let filledN = 0;
+  if (want !== null && !set.fillGaps && want > U) {
+    let short = want - U;
+    for (const g of gapAt.filter((q) => q.near).sort((x, y) => Math.abs(x.r - x.m) - Math.abs(y.r - y.m) || x.u - y.u)) {
+      if (g.m - 1 > short) continue;
+      extra[g.u] = g.m - 1;
+      g.filled = true;
+      short -= g.m - 1;
+    }
+  }
+  for (const g of gapAt) if (g.filled) filledN += g.m - 1;
   const kOf = new Array<number>(U);
   let K = 0;
   for (let u = 0; u < U; u++) {
@@ -566,8 +584,16 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
     const below = codeOf(kOf[g.u - 1]);
     const above = codeOf(kOf[g.u]);
     const codes: number[] = [];
-    if (g.near && set.fillGaps) for (let j = 1; j < g.m; j++) codes.push(codeOf(kOf[g.u - 1] + j));
-    missing.push({ kind: 'gap', codes, below, above, steps: g.r, filled: g.near && set.fillGaps });
+    if (g.filled) for (let j = 1; j < g.m; j++) codes.push(codeOf(kOf[g.u - 1] + j));
+    missing.push({ kind: 'gap', codes, below, above, steps: g.r, filled: g.filled });
+  }
+  // BL257: the codes still short of the typed count lie past the last code (the first code is the typed one).
+  const usesList = !!set.codes && set.codes.length === K;
+  const end = want !== null && K > 0 && want > K && !usesList ? want - K : 0;
+  if (end > 0) {
+    const last = set.firstCode + set.codeStep * (K - 1);
+    const codes = Array.from({ length: end }, (_, j) => set.firstCode + set.codeStep * (K + j));
+    missing.push({ kind: 'not-measured', codes, below: set.direction === 'up' ? last : NaN, above: set.direction === 'up' ? NaN : last, steps: NaN, filled: false });
   }
   for (let k = 0; k < levels.length; k++) {
     const l = levels[k];
@@ -646,6 +672,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   for (const r of runs) if (r.ambiguous) notes.push(`A run was placed on the code axis by run position with a near tie (${r.align}); check its codes.`);
   return {
     settings: set, edgeStepV: edgeStep, levelStepV: levelStep, clustering, runs, runClasses: rc.classes, levels, visits: out, nonMonotonic, missing, notes, axis: support,
+    expected: want === null ? null : { codes: want, found: U, filled: filledN, end },
     ms: performance.now() - t0,
   };
 }

@@ -119,6 +119,14 @@ export interface LogView {
   partIds: string[];
   /** Median time between readings, ms. */
   intervalMs: number;
+  /** BL577: every part is Instrument control's own file (`#Logged By;… PC clock`): the stamps are the PC's clock, the
+   *  same for every meter, with the header's `#UTC Offset` in minutes (null when it gives none or the parts differ). */
+  pcClock?: PcClock | null;
+}
+
+/** BL577: a log stamped by a PC's clock (`pcClockOf` in logs.ts). */
+export interface PcClock {
+  utcOffsetMin: number | null;
 }
 
 /** A time gap or a part boundary in a log view. */

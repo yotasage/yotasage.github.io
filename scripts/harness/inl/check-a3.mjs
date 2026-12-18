@@ -6,7 +6,9 @@
 // logs were first opened in (window 6 and 4 levels, INL of ±2.8 LSB, a pair that was not suggested, 294 s).
 // K1: the A8 case (--a A8.CSV --b B8.CSV, notes-A8.md: 513 k readings each, the same sawtooth on −6.07 … 0 V, 28.5 h)
 // with its own values, and the clock to the millisecond against the truth from Instrument control's PC-clock files.
-// Both cases: no "ambiguous" note for an offset whole runs away (BL517).
+// K3: the bench case (--a HMC8012_029970603_5.CSV --b HMC8012_029645241_5.CSV, Instrument control's PC-clock files of
+// the same meters): paired at the PC clock with no vote (BL577), A8/B8's results.
+// Every case: no "ambiguous" note for an offset whole runs away (BL517).
 // Called by check.mjs with --only a3 (npm run a3: 45 s to 1.5 min and 2.5 GB of heap, so not part of npm run check);
 // the files (owner-files.mjs: --a and --b, default A3.CSV and B3.CSV) are read by exact path from --a3-dir, else --dir.
 import { readFileSync, statSync } from 'node:fs';
@@ -30,6 +32,15 @@ const CASES = {
     // The truth from the bench's PC-clock files (notes-A8.md step 3): B 19.039 s ahead at the centre, −1.660 ppm.
     clock: { aheadMs: 19038.6, tolMs: 1, ppm: -1.663, tolPpm: 0.01 },
   },
+  // K3, BL577: Instrument control's own files of the same two meters (notes-A8.md, notes-K0.md), stamped by the PC
+  // clock: paired at that clock with no vote; the results are A8/B8's.
+  bench: {
+    seconds: 90, runs: 1608, full: 1580,
+    A: { edges: 102876, lsbMv: 96.3184, dnl: -0.1721, inl: -0.0871 },
+    B: { edges: 102877, lsbMv: 96.3377, dnl: -0.1688, inl: -0.0861 },
+    diff: { lsbMv: 192.6559, dnl: -0.1705, inl: 0.0857 },
+    clock: { known: true, aheadMs: 0, tolMs: 0, measuredTolMs: 20, ppm: 0, tolPpm: 0.05 },
+  },
 };
 
 export async function checkA3({ build, ok, owner: ownerSet }) {
@@ -37,8 +48,8 @@ export async function checkA3({ build, ok, owner: ownerSet }) {
   const { InlCore } = require(join(build, 'lib', 'inl', 'worker', 'core.js'));
   const owner = ownerSet.all;
   const name0 = owner.map((f) => f.name).join(' ');
-  const C = /A8/i.test(name0) ? CASES.A8 : CASES.A3;
-  const tag = C === CASES.A8 ? 'A8/B8' : 'A3/B3';
+  const C = /HMC8012_/i.test(name0) ? CASES.bench : /A8/i.test(name0) ? CASES.A8 : CASES.A3;
+  const tag = C === CASES.bench ? 'bench files' : C === CASES.A8 ? 'A8/B8' : 'A3/B3';
   console.log(`\nthe owner's ${owner.map((f) => f.name).join(' + ')} through the core, default settings (${ownerSet.dir})`);
   if (ownerSet.missing.length) {
     console.log('  not found on this machine: skipped');
@@ -48,7 +59,10 @@ export async function checkA3({ build, ok, owner: ownerSet }) {
   const core = new InlCore();
   const files = owner.map((f) => ({ name: f.name, data: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs }));
   const opened = await core.open(files);
-  const [a, b] = ['A', 'B'].map((n) => opened.logs.find((l) => l.name === n)?.id);
+  // The bench files' logs are named by their stems: A is the first file's, B the second's.
+  const [a, b] = C === CASES.bench
+    ? owner.map((f) => opened.logs.find((l) => l.parts.some((id) => id.startsWith(f.name)))?.id)
+    : ['A', 'B'].map((n) => opened.logs.find((l) => l.name === n)?.id);
   if (!ok(a && b, `${tag}: logs A and B`)) return;
   const r = await core.analyse({ v: 1, pairs: [{ p: a, n: b }] });
   const s = (performance.now() - t0) / 1000;
@@ -90,6 +104,12 @@ export async function checkA3({ build, ok, owner: ownerSet }) {
   const k = C.clock;
   console.log(`  clock: ${f.method}, edges ${f.relation}, reference ${pr.clocks?.ref}, B ${f.aheadMs.toFixed(1)} ms ahead at the centre, rate ${f.rate.ppm.toFixed(3)} ppm, ${f.edges.matched} of ${f.edges.other} edges matched; the fit's work took ${f.ms.toFixed(0)} ms, the pairs stage ${(st.pairs.ms / 1000).toFixed(2)} s with its longest step ${st.pairs.longestStepMs.toFixed(0)} ms`);
   ok(f.method === 'edges' && f.relation === 'opposite', `${tag}: clock by ${f.method}, edges ${f.relation}, expected edges and opposite`);
+  if (k.known) {
+    // BL577: the PC clock is kept (no vote); the edges' own offset is reported beside it.
+    console.log(`  PC clocks: ${f.known ?? 'not recognised'}, vote peak ${f.vote.peak}; the matched edges put B ${f.diffMs.median.toFixed(1)} ms ahead (median; ${f.diffMs.min.toFixed(0)} … ${f.diffMs.max.toFixed(0)} ms), residual ${f.residual.rmsReadings.toFixed(3)} readings rms`);
+    ok(f.known === 'pc-clock' && f.vote.peak === 0 && f.clock.offsetMs === 0 && f.clock.ratePpm === 0, `${tag}: the PC clocks are not kept with no vote (${f.known}, vote ${f.vote.peak}, clock ${JSON.stringify(f.clock)})`);
+    ok(Math.abs(f.diffMs.median) <= k.measuredTolMs, `${tag}: the matched edges put B ${f.diffMs.median} ms ahead, expected within ${k.measuredTolMs} ms of the PC clocks`);
+  }
   ok(Math.abs(f.aheadMs - k.aheadMs) <= k.tolMs, `${tag}: B ${f.aheadMs.toFixed(1)} ms ahead, expected ${k.aheadMs} ± ${k.tolMs} ms`);
   ok(Math.abs(f.rate.ppm - k.ppm) <= k.tolPpm, `${tag}: rate ${f.rate.ppm.toFixed(3)} ppm, expected ${k.ppm} ± ${k.tolPpm}`);
   console.log(`  clock notes: ${f.notes.length ? f.notes.join(' | ') : 'none'}`);

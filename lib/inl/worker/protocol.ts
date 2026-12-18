@@ -348,7 +348,7 @@ const stepCheck = obj({
 }, true);
 const levelCheck = obj({
   threshold: anyOf(lit('auto'), num(0)), longFactor: num(0, 100), dwellFactor: num(1, 1000), align: lit('auto', 'value', 'position'),
-  firstCode: code, codeStep: int(1, BIG), direction: lit('up', 'down'), codes: nullable(arr(code, PROTOCOL_LIMITS.list)), fillGaps: bool, allClasses: bool,
+  firstCode: code, codeStep: int(1, BIG), direction: lit('up', 'down'), codes: nullable(arr(code, PROTOCOL_LIMITS.list)), fillGaps: bool, expectedCodes: nullable(int(1, BIG)), useNoisy: bool, allClasses: bool,
 }, true);
 const visitEditCheck = obj({ kind: lit('exclude', 'split', 'merge'), atMs: finite });
 const referenceCheck = nullable(obj({ log: str(), mode: lit('ratio', 'difference'), match: lit('interpolate', 'nearest'), clock: nullable(logClock), maxGapS: anyOf(lit('auto'), num(0)) }));

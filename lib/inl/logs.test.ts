@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseHmcLog } from '../waveforms/hmcLog';
 import type { GroupEdit } from './worker/protocol';
-import { alignedTimes, applyEdits, clockTime, groupHeld, groupParts, joinLog, joinLogs, logGaps, movePart, nameParts, partFromDataset, readPart, removeParts, splitLog, viewSummary } from './logs';
+import { alignedTimes, applyEdits, clockTime, groupHeld, groupParts, isPcClockPart, joinLog, joinLogs, logGaps, movePart, nameParts, partFromDataset, readPart, removeParts, splitLog, utcOffsetMinutes, viewSummary } from './logs';
 import { hmcText, ownerPairSpec, synthLog, synthPair, type SynthLogSpec } from './synth';
 import type { Part } from './types';
 
@@ -259,4 +259,23 @@ test('a time gap inside a part is found; clock corrections apply for display onl
   assert.ok(Math.abs(al[9] - (view.tMs[9] - 28_973_000 + 2e-6 * (view.tMs[9] - view.tMs[0]))) < 1e-6);
   assert.equal(view.tMs[0], t0, 'the view keeps its own times');
   assert.equal(alignedTimes(view, { offsetMs: 0, ratePpm: 0, refMs: null, auto: true }), view.tMs);
+});
+
+test('K3, BL577: Instrument control\'s own files are recognised by their header as stamped by the PC clock, with the UTC offset', () => {
+  const pc = (text: string, by: string, off: string | null) =>
+    text.replace('#Mode;Unlimited\r\n', `#Mode;Unlimited\r\n#Logged By;${by}\r\n${off === null ? '' : `#UTC Offset;${off}\r\n`}`);
+  const t0 = at(17, 13, 25, 39, 351);
+  const a = partOf('HMC8012_029970603_5.CSV', pc(hmc(t0, 10), 'Instrument control, FETC? polled, PC clock', '+01:00'));
+  const b = partOf('HMC8012_029970603_6.CSV', pc(hmc(t0 + 10_000, 10), 'Instrument control, MEAS polled, PC clock', '+01:00'));
+  const meter = partOf('A8.CSV', hmc(t0, 10));
+  assert.equal(a.source.header['Logged By'], 'Instrument control, FETC? polled, PC clock');
+  assert.ok(isPcClockPart(a) && isPcClockPart(b) && !isPcClockPart(meter));
+  const view = (ps: Part[]) => joinLog(groupParts(ps)[0], ps);
+  assert.deepEqual(view([a]).pcClock, { utcOffsetMin: 60 });
+  assert.deepEqual(view([a, b]).pcClock, { utcOffsetMin: 60 }, 'two parts of one log');
+  assert.equal(view([meter]).pcClock, null, 'a meter\'s own log keeps the vote');
+  const summer = partOf('HMC8012_029970603_7.CSV', pc(hmc(t0 + 20_000, 10), 'Instrument control, FETC? polled, PC clock', '+02:00'));
+  assert.deepEqual(view([a, summer]).pcClock, { utcOffsetMin: null }, 'parts that differ in offset: the offset is not known');
+  assert.deepEqual(view([partOf('HMC8012_1_1.CSV', pc(hmc(t0, 10), 'Instrument control, FETC? polled, PC clock', null))]).pcClock, { utcOffsetMin: null });
+  assert.deepEqual(['+01:00', '-05:30', '+0545', 'UTC+2', '−03:00', '+19:00', 'x', ''].map(utcOffsetMinutes), [60, -330, 345, 120, -180, null, null, null]);
 });

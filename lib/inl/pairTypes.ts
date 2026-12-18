@@ -45,6 +45,9 @@ export interface ClockCandidate {
 /** D19: the other log's clock onto the reference log's clock, from matched edges or the header clocks. */
 export interface ClockFit {
   method: 'edges' | 'header';
+  /** BL577: both logs are stamped by a PC's clock (Instrument control's own files): `clock` is that clock (the UTC
+   *  offsets' difference, no rate), not a vote's; the edges matched at it are still reported (the page says nothing of it). */
+  known?: 'pc-clock';
   /** For the other log: time on the reference clock = t + offsetMs + ratePpm·1e-6·(t − refMs). */
   clock: LogClock;
   /** Other clock − reference clock (ms) at the matched edges' centre (−clock.offsetMs), for the chip. */

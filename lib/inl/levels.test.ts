@@ -212,3 +212,64 @@ test('run classes: a factor of 3 apart is another class; the one with the most r
   assert.deepEqual(r.of, [0, 1, 1, 0]);
   assert.ok(r.classes[1].dominant && !r.classes[0].dominant);
 });
+
+test('K3, BL240 and BL257: a typed code count numbers the skipped code without fillGaps, and names the codes still short past the last', () => {
+  const t = synthLog(fixtureSpec('nonmono')).truth;
+  const g = levelsOf(t, { expectedCodes: 64 });
+  assert.equal(g.lv.levels.length, 64, 'code 20 counted inside the step of two');
+  assert.deepEqual(codeErrors(g), []);
+  assert.deepEqual(g.lv.missing.filter((m) => m.kind === 'gap').map((m) => [m.codes, m.filled]), [[[20], true]]);
+  assert.deepEqual(g.lv.expected, { codes: 64, found: 63, filled: 1, end: 0 });
+  assert.equal(g.lv.missing.filter((m) => m.kind === 'not-measured').length, 0);
+  // Two codes more than the runs reach: the gap is filled and codes 64 and 65 are named past the last code, 63.
+  const more = levelsOf(t, { expectedCodes: 66 });
+  assert.deepEqual(codeErrors(more), []);
+  assert.deepEqual(more.lv.missing.filter((m) => m.kind === 'not-measured').map((m) => [m.codes, m.below]), [[[64, 65], 63]]);
+  assert.deepEqual(more.lv.expected, { codes: 66, found: 63, filled: 1, end: 2 });
+  // As many codes as the runs reach, or fewer: nothing filled, the step stays a gap (as without a count); fewer is said.
+  for (const n of [63, 60]) {
+    const same = levelsOf(t, { expectedCodes: n });
+    assert.equal(same.lv.levels.length, 63);
+    assert.ok(same.lv.missing.every((m) => !m.filled) && !same.lv.missing.some((m) => m.kind === 'not-measured'));
+    assert.deepEqual(same.lv.expected, { codes: n, found: 63, filled: 0, end: 0 });
+  }
+  assert.equal(levelsOf(t).lv.expected, null);
+});
+
+test('K3, BL241: noisy visits that fill a run\'s hole are placed there with useNoisy, weighted by their own σ; off, they stay holes', () => {
+  const g = make(stairs(16, 1e-3, [{ kind: 'run', dir: 1, dwell: 30 }, { kind: 'run', dir: 1, dwell: 30 }]));
+  assert.deepEqual(codeErrors(g), []);
+  const [r0, r1] = g.lv.runs;
+  // Code 5 of the second run and codes 9 and 10 of both: noisy (σ × 20, the mean 0.02 LSB off).
+  const mark = [r1.members[5], r0.members[9], r0.members[10], r1.members[9], r1.members[10]];
+  const steps: StepsResult = { ...g.steps, visits: g.steps.visits.map((v) => ({ ...v })) };
+  for (const i of mark) {
+    const v = steps.visits[i];
+    v.quality |= VISIT_NOISY;
+    v.sigma *= 20;
+    v.se *= 20;
+    v.mean += 2e-5;
+  }
+  const off = findLevels(steps);
+  for (const i of mark) assert.equal(off.visits[i].role, 'noisy');
+  assert.deepEqual(off.missing.filter((m) => m.kind === 'not-measured').map((m) => m.codes), [[9, 10]], 'codes 9 and 10: holes in both runs');
+  assert.equal(off.levels[5].value, g.steps.visits[r0.members[5]].mean, 'code 5 from the first run only');
+  const on = findLevels(steps, { useNoisy: true });
+  for (const i of mark) assert.equal(on.visits[i].role, 'run');
+  assert.deepEqual(codeErrors({ ...g, steps, lv: on }), []);
+  assert.equal(on.missing.filter((m) => m.kind === 'not-measured').length, 0);
+  assert.ok(on.runs.every((r) => r.full && r.members.length === 16));
+  // Code 5: the clean visit by n, the noisy one by n·(σ_clean/σ_noisy)² = n/400.
+  const a = steps.visits[r0.members[5]];
+  const b = steps.visits[r1.members[5]];
+  const wb = b.n * (a.sigma / b.sigma) ** 2;
+  assert.ok(Math.abs(on.levels[5].value - (a.n * a.mean + wb * b.mean) / (a.n + wb)) < 1e-15, `${on.levels[5].value}`);
+  // Codes 9 and 10 rest on noisy visits only: by n.
+  const c = [r0.members[9], r1.members[9]].map((i) => steps.visits[i]);
+  assert.ok(Math.abs(on.levels[9].value - (c[0].n * c[0].mean + c[1].n * c[1].mean) / (c[0].n + c[1].n)) < 1e-15);
+  // A hole with a visit that is not noisy in it (excluded) stays a hole.
+  steps.visits[r0.members[9]].quality |= VISIT_EXCLUDED;
+  const ex = findLevels(steps, { useNoisy: true });
+  assert.equal(ex.visits[r0.members[10]].role, 'noisy');
+  assert.equal(ex.visits[r1.members[10]].role, 'run');
+});

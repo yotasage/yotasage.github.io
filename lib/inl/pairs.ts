@@ -13,13 +13,15 @@
 // and the pairing linear in the readings (on the owner's A3/B3 1.2–2.5 s and 0.5–1.2 s), so `pairJob` and
 // `fitClockJob` are generators that yield their progress after a bounded amount of work (BL514, as the steps stage's L5
 // slicing) for the worker to drive in slices; `analysePair` and `fitClock` run them to the end.
+// BL577: two logs stamped by a PC's clock (Instrument control's own files, `LogView.pcClock`) keep that clock (`knownClock`):
+// no vote; the edges matched at it are reported as a fit's.
 import type { LevelsResult } from './levelTypes';
 import type {
   ClockCandidate, ClockFit, ClockSettings, LevelRelation, PairCode, PairedVisit, PairProgress, PairResult, PairSettings, PairSide, PairSuggestion,
 } from './pairTypes';
 import { clockReference, flipClockSettings, flipFit, IDENTITY_CLOCK, invertClock } from './pairClocks';
 import { marksMatched, marksOf, nearHeader, wholeRuns } from './pairRepeat';
-import { edgeList, KEY_WORK, refine, voteJob, voteRows, type Matches, type VoteResult } from './pairVote';
+import { edgeList, KEY_WORK, refine, voteJob, voteRows, type EdgeList, type Matches, type VoteResult } from './pairVote';
 import { median, medianSigma } from './robust';
 import { maskBits } from './selection';
 import { VISIT_EXCLUDED, type LogClock, type LogView, type StepsResult } from './types';
@@ -101,6 +103,26 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     fit.notes.push(`${why}: header clocks, typed offset`);
     return finish();
   };
+  // BL577: two logs stamped by a PC's clock (Instrument control's own files) share it: the clock is known, no vote;
+  // the edges matched at it are reported as a fit's would be.
+  const known = knownClock(ref.view, other.view);
+  if (known) {
+    fit.known = 'pc-clock';
+    fit.clock = known;
+    fit.aheadMs = -known.offsetMs;
+    if (minEdges < 3) {
+      fit.notes.push(`too few edges to match (${a.t.length} and ${b.t.length}): the PC clocks`);
+      return yield* finish();
+    }
+    total = cost.work + refineWork;
+    const r = refine(a, b, -known.offsetMs, 0, tol, iv);
+    cost.work += refineWork;
+    yield progress();
+    fit.candidates.push(r.cand);
+    if (r.cand.matched < cs.minMatchShare * minEdges) fit.notes.push(`only ${r.cand.matched} of ${minEdges} edges match at the PC clocks`);
+    else fromMatches(fit, a, b, r.mt, iv, other.view, cs, known);
+    return yield* finish();
+  }
   const sample = voteRows(a.t.length, cs.maxVoteEdges);
   rows = sample.length;
   if (minEdges < 3) return yield* header(`too few edges to match (${a.t.length} and ${b.t.length})`);
@@ -164,7 +186,22 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
   }
 
   // 3. Offset (median) and rate (least squares of t_other − t_ref against t_ref, centred).
-  const { mt } = best;
+  fromMatches(fit, a, b, best.mt, iv, other.view, cs, null);
+  return yield* finish();
+}
+
+/** BL577: the clock of `other` onto `ref` when both are stamped by a PC's clock (the UTC offsets' difference), else null. */
+export function knownClock(ref: LogView, other: LogView): LogClock | null {
+  const a = ref.pcClock;
+  const b = other.pcClock;
+  if (!a || !b || !ref.timed || !other.timed) return null;
+  const offsetMs = a.utcOffsetMin !== null && b.utcOffsetMin !== null ? (a.utcOffsetMin - b.utcOffsetMin) * 60_000 : 0;
+  return { offsetMs, ratePpm: 0, refMs: null, auto: true };
+}
+
+/** Step 3 of the fit: offset (median) and rate (least squares of t_other − t_ref against t_ref, centred) from the
+ *  matched edges, into `fit`; with a `known` clock (BL577) they are reported and the known clock is kept. */
+function fromMatches(fit: ClockFit, a: EdgeList, b: EdgeList, mt: Matches, iv: number, ov: LogView, cs: ClockSettings, known: LogClock | null): void {
   const m = mt.m;
   const x = new Float64Array(m);
   const y = new Float64Array(m);
@@ -207,19 +244,22 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     max1 = Math.max(max1, Math.abs(e));
   }
   const se = m >= 3 && sxx > 0 ? Math.sqrt((ss1 * iv * iv) / (m - 2) / sxx) : NaN;
-  const ov = other.view;
   const span = ov.n > 1 ? ov.tMs[ov.n - 1] - ov.tMs[0] : 0;
   const shift = (Math.abs(s) * span) / iv;
   const significant = se > 0 && Math.abs(s) > 3 * se;
-  const kept = cs.rate === 'auto' && significant && shift > 0.5;
+  const kept = !known && cs.rate === 'auto' && significant && shift > 0.5;
   fit.method = 'edges';
   fit.edges.matched = m;
-  fit.edges.share = m / minEdges;
+  fit.edges.share = m / Math.min(fit.edges.ref, fit.edges.other);
   fit.relation = opposite >= RELATION_SHARE * m ? 'opposite' : m - opposite >= RELATION_SHARE * m ? 'same' : 'mixed';
   fit.diffMs = { median: c0, min: yMin, max: yMax };
   fit.rate = { ppm: s * 1e6, sePpm: se * 1e6, significant, shiftReadings: shift, kept };
   fit.residual = kept ? { rmsReadings: Math.sqrt(ss1 / m), maxReadings: max1, offsetOnlyRms: Math.sqrt(ss0 / m) } : { rmsReadings: Math.sqrt(ss0 / m), maxReadings: max0, offsetOnlyRms: Math.sqrt(ss0 / m) };
-  if (kept) {
+  if (known) {
+    // BL577: the PC clock stays; the measured offset (`diffMs`) and rate are reported only.
+    fit.clock = { ...known };
+    fit.aheadMs = -known.offsetMs;
+  } else if (kept) {
     // t_other = t_ref·(1 + s) + ym − s·xm, inverted about the other clock's time at the centre (xm + ym).
     fit.clock = { offsetMs: -ym, ratePpm: (1 / (1 + s) - 1) * 1e6, refMs: xm + ym, auto: true };
     fit.aheadMs = ym;
@@ -228,7 +268,6 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     fit.aheadMs = c0;
   }
   if (fit.residual.rmsReadings > 1) fit.notes.push(`residual ${fit.residual.rmsReadings.toFixed(2)} readings rms: the logs may not be one staircase, or a meter skipped readings`);
-  return yield* finish();
 }
 
 /** D19 in one call (tests, the harness; the worker drives `fitClockJob` in slices). */
