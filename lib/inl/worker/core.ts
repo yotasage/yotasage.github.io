@@ -12,37 +12,39 @@
  * Slicing: each request runs as a generator of `Tick`s driven by `drive`, which runs steps until `budgetMs` has passed
  * (8 ms by default), then yields to the event loop (`pause`: `setImmediate` in Node, a `MessageChannel` task in a
  * browser), so a `cancel` is seen within one slice. The steps stage yields after at most 65 536 readings of work, the
- * pairs stage (BL514) after 2²⁰ comparisons of the clock vote, each refined peak and 65 536 readings paired; the
- * one-call stages (selection mask, levels, linearity) are one step each and start a fresh slice. Progress goes
+ * pairs stage (BL514) after 2²⁰ comparisons of the clock vote, each refined peak and 65 536 readings paired; since K4
+ * (BL248) the selection mask yields every 2¹⁸ readings and the linearity stage (linearity, bit weights, Allan series,
+ * architecture, drift model: coreTicks.ts over lib/inl/work.ts) every 4 096 records or one run's table, with the
+ * same results to the last bit. The levels stage is still one step and starts a fresh slice. Progress goes
  * to `JobControl.onProgress` at most every `PROGRESS_MS` and whenever the stage or log changes, with the request's share
  * done weighted by the readings each stage still has to go through. Reading a file is sliced by `lib/waveforms`.
  */
 
 import { analyseAdcLog, type AdcPayload, type AdcRequestSettings } from '../adc/analyse';
 import { AdcError } from '../adc/transitions';
-import { allanOf, allanPlan, allanResult, analyseArch, analysePairArch, type AllanCurve, type ArchResult } from '../arch';
 import { applyCodeLog, type CodeLogSpec } from '../codelog';
-import { analyseDrift, DEFAULT_DRIFT_SETTINGS, withTimes, type DriftResult, type DriftSettings } from '../drift';
-import { applyReference, auxiliaryFit, ReferenceError, type AuxResult, type AuxSpec, type ReferenceReport, type ReferenceSpec } from '../reference';
-import { analyseBitWeights, DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightResult, type BitWeightSettings } from '../bitweights';
+import { DEFAULT_DRIFT_SETTINGS, type DriftSettings } from '../drift';
+import { applyReference, ReferenceError, type AuxSpec, type ReferenceReport, type ReferenceSpec } from '../reference';
+import { DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightSettings } from '../bitweights';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
 import { DEFAULT_LEVEL_SETTINGS, findLevels } from '../levels';
-import { analyseLinearity, analysePairLinearity, DEFAULT_PAIR_LINEARITY_SETTINGS, includeFn, levelRecords, pairRecords, runMeta } from '../linearity';
-import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
+import { DEFAULT_PAIR_LINEARITY_SETTINGS } from '../linearity';
+import type { LinearitySettings, PairLinearitySettings } from '../linearityTypes';
 import { groupHeld, joinLog, readPart } from '../logs';
-import type { PairProgress, PairResult, PairSettings, PairSide } from '../pairTypes';
-import { DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS, pairJob } from '../pairs';
-import { defaultSelection, normalizeSelection, selectionMask } from '../selection';
-import { DEFAULT_STEP_SETTINGS, stepsJob } from '../steps';
+import type { PairResult, PairSettings } from '../pairTypes';
+import { DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
+import { defaultSelection, normalizeSelection, selectionMask, selectionMaskJob } from '../selection';
+import { DEFAULT_STEP_SETTINGS } from '../steps';
 import { applyVisitEdits } from '../visitEdits';
 import type * as SynthModule from '../synth';
 import type * as AdcSynth from '../adc/synth';
-import type { Log, LogClock, LogView, Part, SampleMask, Selection, StepSettings, StepsProgress, StepsResult, VisitEdit } from '../types';
+import type { Log, LogClock, LogView, Part, SampleMask, Selection, StepSettings, StepsResult, VisitEdit } from '../types';
 import { LoadCancelledError, type StreamControl } from '../../waveforms/stream/index';
 import {
   STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
   type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type StageName, type StageStats,
 } from './protocol';
+import { linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
 import { OverviewServer } from './coreOverview';
 
 /** The request was cancelled (between two slices). */
@@ -61,18 +63,7 @@ export class InlError extends Error {
   }
 }
 
-/** A step's report: the stage, its log, its count and the share of this stage's work done. */
-export interface Tick {
-  stage: StageName;
-  log: string | null;
-  done: number;
-  of: number;
-  unit: ProgressUnit;
-  /** Share of the current stage's work for this log, 0–1. */
-  frac: number;
-  /** The next step is one indivisible call: start it in a fresh slice. */
-  heavy?: boolean;
-}
+export type { Tick } from './coreTicks';
 
 export interface CoreEnv {
   now?(): number;
@@ -191,69 +182,6 @@ interface JobState {
 }
 
 /** Share done of the steps stage from its own report (passes of the scan take halves of what is left of 0.1–0.7). */
-function stepsFrac(p: StepsProgress): number {
-  const f = p.total > 0 ? Math.min(1, p.done / p.total) : 0;
-  switch (p.stage) {
-    case 'noise': return 0.1 * f;
-    case 'scan': {
-      const k = Math.max(0, p.pass - 1);
-      return 0.1 + 0.6 * (1 - 0.5 ** k) + 0.6 * 0.5 ** (k + 1) * f;
-    }
-    case 'segments': return 0.7 + 0.05 * f;
-    case 'settling': return 0.75 + 0.05 * f;
-    default: return 0.8 + 0.2 * f;
-  }
-}
-
-/** The linearity stage of a log: linearity, bit weights, then the architecture view (L13a) with a tick every 4 Allan
- *  series (each at most `ALLAN_LIMITS.seriesMax` readings), so a long log's averaging-time curves stay sliced. */
-function* linearityTicks(
-  id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null,
-): Generator<Tick, { linearity: LinearityResult; bitWeights: BitWeightResult; arch: ArchResult; drift: DriftResult | null; aux: AuxResult | null }, void> {
-  const { linearity, bitWeights } = yield* once('linearity', id, levels.levels.length, 'items', () => {
-    const res: LinearityResult = analyseLinearity(steps, levels, lin);
-    return { linearity: res, bitWeights: analyseBitWeights(res, bw) as BitWeightResult };
-  });
-  const plan = allanPlan(view, mask, steps, levels);
-  const curves: AllanCurve[] = [];
-  for (let i = 0; i < plan.specs.length; i++) {
-    curves.push(allanOf(view, plan.specs[i]));
-    if (i % 4 === 3) yield { stage: 'linearity', log: id, done: levels.levels.length, of: levels.levels.length, unit: 'items', frac: (i + 1) / plan.specs.length };
-  }
-  const arch = analyseArch({ table: linearity.table, bitWeights, steps, levels, allan: allanResult(curves, plan) });
-  const extra = yield* once('linearity', id, levels.levels.length, 'items', () => logDrift(steps, levels, lin, linearity, drift, aux));
-  return { linearity, bitWeights, arch, ...extra };
-}
-
-/** L12a: the drift model and the auxiliary fit of a log, on the pooled path's records with their visits' times. */
-function logDrift(steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, pooled: LinearityResult, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null): { drift: DriftResult | null; aux: AuxResult | null } {
-  const records = withTimes(levelRecords(steps, levels), (v) => (steps.visits[v].startMs + steps.visits[v].endMs) / 2);
-  const runs = runMeta(levels);
-  const d = records.length ? analyseDrift(records, runs, lin, pooled, drift, levels.settings.codeStep) : null;
-  let a: AuxResult | null = null;
-  if (aux) {
-    const include = includeFn(runs, lin.runs);
-    const seen = new Set<string>();
-    const visits: Array<{ code: number; fromMs: number; toMs: number; mean: number }> = [];
-    for (const r of records) {
-      const k = `${r.visit} ${r.code}`;
-      if (!include(r.run) || seen.has(k)) continue;
-      seen.add(k);
-      const v = steps.visits[r.visit];
-      visits.push({ code: r.code, fromMs: v.startMs, toMs: v.endMs, mean: r.mean });
-    }
-    a = auxiliaryFit(visits, aux.view, aux.spec);
-  }
-  return { drift: d, aux: a };
-}
-
-function* once<T>(stage: StageName, log: string | null, of: number, unit: ProgressUnit, f: () => T): Generator<Tick, T, void> {
-  yield { stage, log, done: 0, of, unit, frac: 0, heavy: true };
-  const v = f();
-  yield { stage, log, done: of, of, unit, frac: 1 };
-  return v;
-}
-
 function partInfo(p: Part): PartInfo {
   return {
     id: p.id, fileName: p.fileName, bytes: p.bytes, lastModified: p.lastModified, channel: p.channel, unit: p.unit, otherChannels: p.otherChannels.slice(),
@@ -626,7 +554,7 @@ export class InlCore {
       const id = lp.log.id;
       const n = lp.n;
       const view0 = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => joinLog(lp.log, this.parts)));
-      const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => once('select', id, n, 'readings', () => selectionMask(view0, lp.selection)));
+      const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => ticksOf('select', id, n, 'readings', selectionMaskJob(view0, lp.selection)));
       const refd = lp.reference
         ? yield* this.stage(st, 'reference', id, lp.keys.reference, WEIGHT.reference * n, () => once('reference', id, n, 'readings', () => this.referenced(view0, mask, lp.reference!)))
         : null;
@@ -657,13 +585,7 @@ export class InlCore {
       const w = pp.p.n + pp.n.n;
       const pair = yield* this.stage(st, 'pairs', slot, pp.keys.pairs, WEIGHT.pairs * w, () => pairTicks(p, n, pp.settings, slot));
       const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, assume: true, ...s.linearity } as PairLinearitySettings;
-      const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => once('linearity', slot, pair.codes.length, 'items', () => {
-        const res: PairLinearity = analysePairLinearity(p, n, pair as PairResult, lin);
-        const bitWeights = res.matched ? analyseBitWeights(res.matched, bw) : null;
-        const recs = res.matched ? withTimes(pairRecords(pair as PairResult, p.levels, 'diff'), (i) => (pair.pairs[i].startMs + pair.pairs[i].endMs) / 2) : [];
-        const drift = res.matched && recs.length ? analyseDrift(recs, runMeta(p.levels), lin, res.matched, driftSet, p.levels.settings.codeStep) : null;
-        return { linearity: res, bitWeights, arch: res.matched ? analysePairArch(res.matched.table, bitWeights, pair as PairResult) : null, drift };
-      }));
+      const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => pairLinearityTicks(slot, p, n, pair as PairResult, lin, bw, driftSet));
       outPairs.push({ p: pp.p.log.id, n: pp.n.log.id, pair: { key: pp.keys.pairs, value: pair }, linearity: { key: pp.keys.linearity, value: linearity } });
     }
     return { logs: out, pairs: outPairs, stats: st.stats };
@@ -711,28 +633,6 @@ export class InlCore {
         sliceStart = this.now();
       }
     }
-  }
-}
-
-function* stepTicks(view: LogView, mask: SampleMask, settings: StepSettings, log: string): Generator<Tick, StepsResult, void> {
-  const job = stepsJob(view, mask, settings);
-  let frac = 0;
-  for (;;) {
-    const r = job.next();
-    if (r.done) return r.value as StepsResult;
-    frac = Math.max(frac, stepsFrac(r.value as StepsProgress));
-    yield { stage: 'steps', log, done: Math.round(frac * view.n), of: view.n, unit: 'readings', frac };
-  }
-}
-
-/** The pairs stage's ticks: the clock vote's reference edges (unit `edges`, a wait of its own on the page), then P's visits paired. */
-function* pairTicks(p: PairSide, n: PairSide, settings: Partial<PairSettings>, log: string): Generator<Tick, PairResult, void> {
-  const job = pairJob(p, n, settings);
-  for (;;) {
-    const r = job.next();
-    if (r.done) return r.value as PairResult;
-    const g = r.value as PairProgress;
-    yield { stage: 'pairs', log, done: g.done, of: g.of, unit: g.phase === 'clock' ? 'edges' : 'visits', frac: g.frac };
   }
 }
 

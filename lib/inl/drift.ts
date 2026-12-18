@@ -17,10 +17,14 @@
  * the same pace) is skipped and listed. The corrected visits (each visit's mean less o(t) + g(t)·(code − c0)) go through
  * `linearityOfRecords` like the pooled ones, so the table and its D23 bars come from the same code; the bars do not
  * include the uncertainty of the model's coefficients (it is reported per code in `levels[].uModel`).
+ *
+ * K4 (BL248): `analyseDriftJob` is the same computation sliced (work.ts), a yield after every `CHUNK` records of each
+ * pass; `analyseDrift` runs it in one call.
  */
 
-import { includeFn, linearityOfRecords, type RunMeta } from './linearity';
+import { includeFn, linearityOfRecordsJob, type RunMeta } from './linearity';
 import type { LinearityRecord, LinearityResult, LinearitySettings } from './linearityTypes';
+import { CHUNK, drain, part, type Work } from './work';
 
 export interface DriftSettings {
   /** Degree of o(t) and g(t) in time (0: none); `auto` picks by cross-validation up to the maxima. */
@@ -113,9 +117,16 @@ const PRESS_SLACK = 0.01;
 
 /** Records the fit uses: each (visit, code) once, of the included runs. */
 export function driftTable(records: ReadonlyArray<DriftRecord>, include: (run: number) => boolean): DriftTable {
+  return drain(driftTableJob(records, include));
+}
+
+function* driftTableJob(records: ReadonlyArray<DriftRecord>, include: (run: number) => boolean): Work<DriftTable> {
   const seen = new Set<string>();
   const t: DriftTable = { code: [], tMs: [], mean: [], se: [] };
-  for (const r of records) {
+  const N = records.length;
+  for (let i = 0; i < N; i++) {
+    const r = records[i];
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield i / N;
     if (!include(r.run) || !Number.isFinite(r.tMs)) continue;
     const k = `${r.visit}\u0000${r.code}`;
     if (seen.has(k)) continue;
@@ -170,13 +181,14 @@ interface Design {
   groups: number;
 }
 
-function design(t: DriftTable, c0: number, tRef: number, half: number, dO: number, dG: number): Design {
+function* design(t: DriftTable, c0: number, tRef: number, half: number, dO: number, dG: number): Work<Design> {
   const n = t.code.length;
   const p = dO + dG;
   const x = new Float64Array(n * p);
   const idx = new Map<number, number>();
   const grp = new Int32Array(n);
   for (let i = 0; i < n; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield i / n;
     const s = (t.tMs[i] - tRef) / half;
     let sj = 1;
     for (let j = 0; j < Math.max(dO, dG); j++) {
@@ -205,12 +217,13 @@ interface Fit {
 }
 
 /** Fixed-effects weighted least squares: centre per code, solve the drift part. */
-function solve(d: Design, y: ArrayLike<number>, w: ArrayLike<number>): Fit {
+function* solve(d: Design, y: ArrayLike<number>, w: ArrayLike<number>): Work<Fit> {
   const { n, p, x, grp, groups } = d;
   const W = new Float64Array(groups);
   const ybar = new Float64Array(groups);
   const xbar = new Float64Array(groups * p);
   for (let i = 0; i < n; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield (0.3 * i) / n;
     const g = grp[i];
     W[g] += w[i];
     ybar[g] += w[i] * y[i];
@@ -224,6 +237,7 @@ function solve(d: Design, y: ArrayLike<number>, w: ArrayLike<number>): Fit {
   const a = new Float64Array(p * p);
   const b = new Float64Array(p);
   for (let i = 0; i < n; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.3 + (0.5 * i) / n;
     const g = grp[i];
     const yc = y[i] - ybar[g];
     for (let j = 0; j < p; j++) xc[i * p + j] = x[i * p + j] - xbar[g * p + j];
@@ -238,6 +252,7 @@ function solve(d: Design, y: ArrayLike<number>, w: ArrayLike<number>): Fit {
   const theta = ok && p ? cholSolve(a, p, b) : new Float64Array(p);
   const resid = new Float64Array(n);
   for (let i = 0; i < n; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.8 + (0.2 * i) / n;
     let r = y[i] - ybar[grp[i]];
     for (let j = 0; j < p; j++) r -= xc[i * p + j] * theta[j];
     resid[i] = r;
@@ -272,20 +287,23 @@ function tauSq(f: Fit, t: DriftTable, d: Design): number {
 }
 
 /** The two passes of a model: equal weights (PRESS, τ²), then w = 1/(se² + τ²). */
-function fitModel(t: DriftTable, c0: number, tRef: number, half: number, dO: number, dG: number): { d: Design; f: Fit; press: number; tau2: number; w: Float64Array } {
-  const d = design(t, c0, tRef, half, dO, dG);
+type ModelFit = { d: Design; f: Fit; press: number; tau2: number; w: Float64Array };
+
+function* fitModel(t: DriftTable, c0: number, tRef: number, half: number, dO: number, dG: number): Work<ModelFit> {
+  const d = yield* part(design(t, c0, tRef, half, dO, dG), 0, 0.1);
   const ones = new Float64Array(d.n).fill(1);
-  const f1 = solve(d, t.mean, ones);
+  const f1 = yield* part(solve(d, t.mean, ones), 0.1, 0.35);
   if (!f1.ok) return { d, f: f1, press: NaN, tau2: NaN, w: ones };
   let press = 0;
   for (let i = 0; i < d.n; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.35 + (0.4 * i) / d.n;
     const h = leverage(f1, d, i, 1);
     if (h < 1 - 1e-9) press += (f1.resid[i] / (1 - h)) ** 2;
   }
   const tau2 = tauSq(f1, t, d);
   const w = new Float64Array(d.n);
   for (let i = 0; i < d.n; i++) w[i] = 1 / Math.max(t.se[i] ** 2 + tau2, 1e-30);
-  return { d, f: solve(d, t.mean, w), press, tau2, w };
+  return { d, f: yield* part(solve(d, t.mean, w), 0.75, 1), press, tau2, w };
 }
 
 function spreadOf(res: LinearityResult): SpreadSummary {
@@ -318,10 +336,18 @@ export function analyseDrift(
   records: ReadonlyArray<DriftRecord>, runs: ReadonlyArray<RunMeta>, lin: Partial<LinearitySettings>, pooled: LinearityResult,
   settings: Partial<DriftSettings> = {}, codeStep = 1,
 ): DriftResult {
+  return drain(analyseDriftJob(records, runs, lin, pooled, settings, codeStep));
+}
+
+/** `analyseDrift` sliced (K4). */
+export function* analyseDriftJob(
+  records: ReadonlyArray<DriftRecord>, runs: ReadonlyArray<RunMeta>, lin: Partial<LinearitySettings>, pooled: LinearityResult,
+  settings: Partial<DriftSettings> = {}, codeStep = 1,
+): Work<DriftResult> {
   const t0 = performance.now();
   const set: DriftSettings = { ...DEFAULT_DRIFT_SETTINGS, ...settings };
   const notes: string[] = [];
-  const t = driftTable(records, includeFn(runs, lin.runs ?? pooled.settings.runs));
+  const t = yield* part(driftTableJob(records, includeFn(runs, lin.runs ?? pooled.settings.runs)), 0, 0.03);
   const n = t.code.length;
   let cMin = Infinity;
   let cMax = -Infinity;
@@ -340,14 +366,17 @@ export function analyseDrift(
 
   const models: DriftModel[] = [];
   let best: { dO: number; dG: number; press: number; params: number } | null = null;
-  const fits = new Map<string, ReturnType<typeof fitModel>>();
-  for (const [dO, dG] of candidates(set)) {
+  const fits = new Map<string, ModelFit>();
+  const cands = candidates(set);
+  const fitShare = (k: number) => 0.03 + (0.72 * k) / cands.length;
+  for (let k = 0; k < cands.length; k++) {
+    const [dO, dG] = cands[k];
     const params = dO + dG;
     if (n - groups - params < 2 && params > 0) {
       models.push({ offsetDegree: dO, gainDegree: dG, params, press: NaN, singular: true });
       continue;
     }
-    const m = fitModel(t, c0, tRef, half, dO, dG);
+    const m = yield* part(fitModel(t, c0, tRef, half, dO, dG), fitShare(k), fitShare(k + 1));
     fits.set(`${dO},${dG}`, m);
     const singular = !m.f.ok;
     models.push({ offsetDegree: dO, gainDegree: dG, params, press: m.press, singular });
@@ -357,8 +386,8 @@ export function analyseDrift(
   if (!best) best = { dO: 0, dG: 0, press: NaN, params: 0 };
   const skipped = models.filter((m) => m.singular && m.params > 0).length;
   if (skipped) notes.push(`${skipped} model(s) left out: their drift cannot be told apart from the INL with these visits (or too few repeated visits).`);
-  const chosen = fits.get(`${best.dO},${best.dG}`) ?? fitModel(t, c0, tRef, half, best.dO, best.dG);
-  const none = fits.get('0,0') ?? fitModel(t, c0, tRef, half, 0, 0);
+  const chosen = fits.get(`${best.dO},${best.dG}`) ?? (yield* part(fitModel(t, c0, tRef, half, best.dO, best.dG), 0.75, 0.75));
+  const none = fits.get('0,0') ?? (yield* part(fitModel(t, c0, tRef, half, 0, 0), 0.75, 0.75));
   const { d, f } = chosen;
   const p = d.p;
 
@@ -428,7 +457,10 @@ export function analyseDrift(
   levels.sort((a, b) => a.code - b.code);
 
   // The corrected visits through the pooled path.
-  const corrected: LinearityRecord[] = records.map((r) => {
+  const corrected: LinearityRecord[] = [];
+  for (let i = 0; i < records.length; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.75 + (0.03 * i) / records.length;
+    const r = records[i];
     const s = (r.tMs - tRef) / half;
     let c = 0;
     let sj = 1;
@@ -437,9 +469,9 @@ export function analyseDrift(
       if (j < best!.dO) c += f.theta[j] * sj;
       if (j < best!.dG) c += f.theta[best!.dO + j] * sj * (r.code - c0);
     }
-    return { row: r.row, code: r.code, visit: r.visit, run: r.run, n: r.n, mean: Number.isFinite(c) ? r.mean - c : r.mean, se: r.se };
-  });
-  const linearity = linearityOfRecords(corrected, runs, { ...pooled.settings, ...lin }, codeStep, pooled.idealUsed);
+    corrected.push({ row: r.row, code: r.code, visit: r.visit, run: r.run, n: r.n, mean: Number.isFinite(c) ? r.mean - c : r.mean, se: r.se });
+  }
+  const linearity = yield* part(linearityOfRecordsJob(corrected, runs, { ...pooled.settings, ...lin }, codeStep, pooled.idealUsed), 0.78, 1);
   if (p === 0) notes.push('No drift term is supported by the repeated visits: the model equals the pooled levels.');
   return {
     settings: set, offsetDegree: best.dO, gainDegree: best.dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(f.theta), cov: Array.from(cov),
@@ -450,5 +482,16 @@ export function analyseDrift(
 
 /** Records of a log with their visit's middle time (`levelRecords` plus `steps.visits[visit]`). */
 export function withTimes(records: ReadonlyArray<LinearityRecord>, timeOf: (visit: number) => number): DriftRecord[] {
-  return records.map((r) => ({ ...r, tMs: timeOf(r.visit) }));
+  return drain(withTimesJob(records, timeOf));
+}
+
+/** `withTimes` sliced (K4). */
+export function* withTimesJob(records: ReadonlyArray<LinearityRecord>, timeOf: (visit: number) => number): Work<DriftRecord[]> {
+  const out: DriftRecord[] = [];
+  for (let i = 0; i < records.length; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield i / records.length;
+    const r = records[i];
+    out.push({ ...r, tMs: timeOf(r.visit) });
+  }
+  return out;
 }

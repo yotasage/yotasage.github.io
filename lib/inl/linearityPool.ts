@@ -3,6 +3,7 @@
 // Welch–Satterthwaite degrees of freedom and t factors, and the run-to-run term of each step between neighbouring codes
 // pooled by carry order. Framework-free; linearity.ts re-exports what it exported before.
 import type { PooledLevel, RunToRunFrom } from './linearityTypes';
+import { CHUNK, drain, type Work } from './work';
 import { maxOf, studentT975 } from './robust';
 
 /** Degrees of freedom of a visit's SE as the steps stage takes it: m − 1 for m = ⌊n/⌈√n⌉⌋ batches from four batches
@@ -122,9 +123,35 @@ export interface BuiltLevels {
 /** D8 and D23: levels from the combined observations, the run-to-run terms of `u` from them and of `uShape` from the
  *  observations after each run's own line (`byCodeShape`, the same visits; pass `byCode` when there is no such fit). */
 export function buildLevels(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, weights: 'readings' | 'visits'): BuiltLevels {
+  return drain(buildLevelsJob(byCode, byCodeShape, weights));
+}
+
+/** `buildLevels` sliced (K4): a yield after every `CHUNK` observations. */
+export function* buildLevelsJob(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, weights: 'readings' | 'visits'): Work<BuiltLevels> {
   const codes = [...byCode.keys()].sort((a, b) => a - b);
-  const sx = codes.map((c) => codeStats(c, byCode.get(c)!, weights));
-  const sz = codes.map((c) => codeStats(c, byCodeShape.get(c) ?? byCode.get(c)!, weights));
+  const sx: CodeStats[] = [];
+  const sz: CodeStats[] = [];
+  let work = 0;
+  for (let i = 0; i < codes.length; i++) {
+    const c = codes[i];
+    const obs = byCode.get(c)!;
+    sx.push(codeStats(c, obs, weights));
+    work += obs.length;
+    if (work >= CHUNK) {
+      work = 0;
+      yield (0.5 * i) / codes.length;
+    }
+  }
+  for (let i = 0; i < codes.length; i++) {
+    const c = codes[i];
+    const obs = byCodeShape.get(c) ?? byCode.get(c)!;
+    sz.push(codeStats(c, obs, weights));
+    work += obs.length;
+    if (work >= CHUNK) {
+      work = 0;
+      yield 0.5 + (0.5 * i) / codes.length;
+    }
+  }
   const level = pooledComponent(sx);
   const shape = pooledComponent(sz);
   const parts = new Map<number, LevelParts>();
@@ -178,9 +205,22 @@ function carryOrder(code: number, codeStep: number): number {
  *  fits (the step d_r = z_r(k) − z_r(k′) of every run holding both codes): the largest of its own estimate, the one
  *  pooled over the steps of its carry order, and a floor, the second smallest of the orders' estimates; a step that no
  *  run holds whole takes the levels' terms. */
-export function stepTerms(codes: number[], runLevels: ReadonlyArray<Map<number, { z: number; s2: number }>>, parts: Map<number, LevelParts>, codeStep: number): { term: (a: number, b: number) => StepRunTerm | null; pool: Component } {
+export function stepTerms(codes: number[], runLevels: ReadonlyArray<Map<number, { z: number; s2: number }>>, parts: Map<number, LevelParts>, codeStep: number): StepTerms {
+  return drain(stepTermsJob(codes, runLevels, parts, codeStep));
+}
+
+export interface StepTerms { term: (a: number, b: number) => StepRunTerm | null; pool: Component }
+
+/** `stepTerms` sliced (K4): a yield after every `CHUNK` run lookups. */
+export function* stepTermsJob(codes: number[], runLevels: ReadonlyArray<Map<number, { z: number; s2: number }>>, parts: Map<number, LevelParts>, codeStep: number): Work<StepTerms> {
   const stats = new Map<string, { v: number; own: number; order: number }>();
+  let work = 0;
   for (let i = 1; i < codes.length; i++) {
+    work += runLevels.length;
+    if (work >= CHUNK) {
+      work = 0;
+      yield i / codes.length;
+    }
     const ds: number[] = [];
     let m = 0;
     for (const rl of runLevels) {

@@ -31,6 +31,7 @@ import { noiseFit, noisePoints, type NoiseFit } from './noise';
 import type { PairResult } from './pairTypes';
 import type { LogView, SampleMask, StepsResult } from './types';
 import { allanCurve, allanGrid, NOISE_FREE_FACTOR } from './allanCore';
+import { drain, type Work } from './work';
 
 export { allanCurve, allanGrid, NOISE_FREE_FACTOR } from './allanCore';
 
@@ -531,16 +532,19 @@ export interface ArchResult {
 
 /** A log's architecture view from its steps, levels, linearity table and bit weights (Allan curves given). */
 export function analyseArch(input: { table: LinearityTable; bitWeights: BitWeightResult | null; steps: StepsResult; levels: LevelsResult; allan: AllanResult | null }): ArchResult {
+  return drain(analyseArchJob(input));
+}
+
+/** `analyseArch` with a yield between its parts (K4): the noise points, the carries, the resolution, the polynomial. */
+export function* analyseArchJob(input: { table: LinearityTable; bitWeights: BitWeightResult | null; steps: StepsResult; levels: LevelsResult; allan: AllanResult | null }): Work<ArchResult> {
   const t0 = performance.now();
   const pts = noisePoints(input.steps, input.levels);
-  const out: ArchResult = {
-    carries: carrySteps(input.table, input.bitWeights, input.bitWeights?.settings ?? {}),
-    resolution: resolution(input.table, pts.codes, pts.codeX, pts.codeSigma),
-    allan: input.allan,
-    poly: polyInl(input.table),
-    hints: [],
-    ms: 0,
-  };
+  yield 0.4;
+  const carries = carrySteps(input.table, input.bitWeights, input.bitWeights?.settings ?? {});
+  yield 0.6;
+  const res = resolution(input.table, pts.codes, pts.codeX, pts.codeSigma);
+  yield 0.8;
+  const out: ArchResult = { carries, resolution: res, allan: input.allan, poly: polyInl(input.table), hints: [], ms: 0 };
   out.hints = archHints(input.bitWeights, out);
   out.ms = performance.now() - t0;
   return out;
@@ -548,16 +552,19 @@ export function analyseArch(input: { table: LinearityTable; bitWeights: BitWeigh
 
 /** A pair's differential: carries and polynomial on the matched table, noise from the paired readings' σ of P − N. */
 export function analysePairArch(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult): ArchResult {
+  return drain(analysePairArchJob(table, bitWeights, pair));
+}
+
+/** `analysePairArch` with a yield between its parts (K4). */
+export function* analysePairArchJob(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult): Work<ArchResult> {
   const t0 = performance.now();
   const nz = pairDiffNoise(pair);
-  const out: ArchResult = {
-    carries: carrySteps(table, bitWeights, bitWeights?.settings ?? {}),
-    resolution: resolution(table, nz.codes, nz.codeX, nz.codeSigma),
-    allan: null,
-    poly: polyInl(table),
-    hints: [],
-    ms: 0,
-  };
+  yield 0.4;
+  const carries = carrySteps(table, bitWeights, bitWeights?.settings ?? {});
+  yield 0.6;
+  const res = resolution(table, nz.codes, nz.codeX, nz.codeSigma);
+  yield 0.8;
+  const out: ArchResult = { carries, resolution: res, allan: null, poly: polyInl(table), hints: [], ms: 0 };
   out.hints = archHints(bitWeights, out);
   out.ms = performance.now() - t0;
   return out;

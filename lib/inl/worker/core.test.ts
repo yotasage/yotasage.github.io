@@ -84,6 +84,30 @@ test('cancel: stops at the next pause, keeps nothing half done, and the next req
   assert.equal(r.pairs.length, 1);
 });
 
+test('K4 (BL248): a cancel during the linearity stage stops at its next pause, keeps no linearity result, and the next request reruns only that stage', async () => {
+  const { core, settings } = await opened(0);
+  const signal = { aborted: false };
+  let after = 0;
+  let seen = 0;
+  await assert.rejects(
+    core.analyse(settings, {
+      signal,
+      onProgress: (p) => {
+        if (signal.aborted) after++;
+        if (p.stage === 'linearity' && ++seen === 1) signal.aborted = true;
+      },
+    }),
+    InlCancelled,
+  );
+  assert.ok(after <= 1, `at most one report after the cancel (${after})`);
+  assert.equal(core.runs.linearity, 0, 'no linearity result kept');
+  assert.equal(core.runs.levels, 1, 'the first log\'s stages before it are kept');
+  const r = await core.analyse(settings);
+  assert.deepEqual([r.stats.stages.steps.hits, r.stats.stages.levels.runs, r.stats.stages.pairs.runs, r.stats.stages.linearity.runs], [1, 1, 1, 3]);
+  // The stage is sliced throughout: many steps, none of them the old one-call kind.
+  assert.ok(r.stats.stages.linearity.steps >= 40, `linearity in many steps (${r.stats.stages.linearity.steps})`);
+});
+
 test('cache: a later stage change reruns only that stage and those after it', async () => {
   const { core, settings, logs } = await opened(Infinity);
   const [a, b] = logs.logs.map((l) => l.id);
@@ -166,6 +190,17 @@ test('W3 (D59): remove edits take parts out after the other edits, keep them hel
   core.group([{ kind: 'remove', parts: [b.parts[0]] }]);
   assert.throws(() => core.group([{ kind: 'remove', parts: ['nope:1:'] }]), (e: unknown) => e instanceof InlError && e.code === 'unknown-part');
   assert.deepEqual(core.currentLogs().map((l) => l.parts.length), [3, 2], 'a failed edit changes nothing');
+  // K4 (BL463): closing a removed log's parts frees them at once; its remove edit goes with them (the page drops it from
+  // its base when no undo entry can bring the log back) and the kept log's results stay.
+  const gone = core.group([{ kind: 'remove', parts: b.parts.slice() }]);
+  assert.deepEqual([gone.parts.length, gone.removed], [6, [b.id]]);
+  await core.analyse({ v: 1 });
+  const freed = core.close(b.parts);
+  ok(freed);
+  assert.deepEqual([freed.parts.length, freed.logs.map((l) => l.id), freed.removed], [3, [a.id], []]);
+  const again = await core.analyse({ v: 1 });
+  assert.deepEqual([again.stats.stages.steps.runs, again.stats.stages.linearity.runs], [0, 0], 'A is not analysed again');
+  assert.throws(() => core.group([{ kind: 'remove', parts: b.parts.slice() }]), (e: unknown) => e instanceof InlError && e.code === 'unknown-part');
   // Close all frees the removed parts too.
   const closed = core.close(null);
   assert.deepEqual([closed.parts.length, closed.logs.length, closed.removed], [0, 0, []]);

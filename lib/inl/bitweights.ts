@@ -4,6 +4,7 @@
 // uncertainty, the residual INL the weights cannot explain, every run's own weights and their change between runs
 // (which bit drifted). Framework-free; O(codes · unknowns²), one call.
 import type { LinearityResult, LinearityTable, PooledLevel } from './linearityTypes';
+import { CHUNK, drain, type Work } from './work';
 
 export interface BitWeightSettings {
   /** Bits of the code; null takes the fewest that hold the largest measured code. */
@@ -229,6 +230,11 @@ export function fitBitWeights(levels: ReadonlyArray<PooledLevel>, line: { lsb: n
 
 /** The bit weights of a linearity result: the combined table, every included run, and their changes between runs. */
 export function analyseBitWeights(res: LinearityResult, settings: Partial<BitWeightSettings> = {}): BitWeightResult {
+  return drain(analyseBitWeightsJob(res, settings));
+}
+
+/** `analyseBitWeights` sliced (K4): a yield after every `CHUNK` levels of run fits and changes. */
+export function* analyseBitWeightsJob(res: LinearityResult, settings: Partial<BitWeightSettings> = {}): Work<BitWeightResult> {
   const t0 = performance.now();
   const set: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...settings };
   const T = res.table.terminal;
@@ -246,8 +252,14 @@ export function analyseBitWeights(res: LinearityResult, settings: Partial<BitWei
   out.combined = combined.fit;
   out.reason = combined.reason;
   const runFit = new Map<number, BitWeightFit>();
-  for (const r of res.runs) {
+  let work = 0;
+  for (let i = 0; i < res.runs.length; i++) {
+    const r = res.runs[i];
     if (!r.included || !r.table.levels.length) continue;
+    if ((work += r.table.levels.length) >= CHUNK) {
+      work = 0;
+      yield (0.8 * i) / res.runs.length;
+    }
     const f = fitBitWeights(r.table.levels, line, model);
     out.runs.push({ run: r.run, fit: f.fit, reason: f.reason });
     if (f.fit) runFit.set(r.run, f.fit);
@@ -264,7 +276,12 @@ export function analyseBitWeights(res: LinearityResult, settings: Partial<BitWei
       w.errorU = w.uV / Math.abs(line.lsb);
     });
   }
-  for (const d of res.differences) {
+  for (let i = 0; i < res.differences.length; i++) {
+    const d = res.differences[i];
+    if ((work += 64) >= CHUNK) {
+      work = 0;
+      yield 0.8 + (0.2 * i) / res.differences.length;
+    }
     const a = runFit.get(d.run);
     const b = runFit.get(d.against);
     if (!a || !b) continue;

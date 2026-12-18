@@ -3,18 +3,20 @@
 // terminal-based, independently based and ideal lines, LSB, offset and gain error, DNL and INL with uncertainties and
 // 95 % coverage factors, monotonicity, the combination of runs (pooled or normalised per run), per-run results, run
 // differences and the spread per code; for a pair the same for P, N and the differential (matched in time or pooled
-// separately) and the common mode against code. Framework-free; one call, O(codes + visits). The per-code pooling
-// (visitDf, buildLevels, poolLevel) and the run-to-run terms of the steps (stepTerms) are in linearityPool.ts.
+// separately) and the common mode against code. Framework-free; O(codes + visits), as one call or sliced (`…Job`,
+// K4: work.ts). The per-code pooling (visitDf, buildLevels, poolLevel) and the run-to-run terms of the steps
+// (stepTerms) are in linearityPool.ts.
 import type {
   CodeSpread, CommonMode, Extreme, IdealErrors, LineResult, LinearityRecord, LinearityResult, LinearitySettings, LinearityTable,
   PairLinearity, PairLinearitySettings, PooledLevel, RunDifference, RunLinearity, RunToRunFrom, RunToRunSummary, StepInfo,
 } from './linearityTypes';
 import { resolveDiffIdeal, resolveIdeal, typedIdeal, type IdealFrom, type ResolvedIdeal } from './fullscale';
 import type { LevelsResult } from './levelTypes';
-import { buildLevels, over, stepTerms, wsDf, type LevelParts, type Obs, type StepRunTerm } from './linearityPool';
+import { buildLevelsJob, over, stepTermsJob, wsDf, type LevelParts, type Obs, type StepRunTerm } from './linearityPool';
 import type { PairResult } from './pairTypes';
 import { maxOf, minOf, studentT975 } from './robust';
 import type { StepsResult } from './types';
+import { CHUNK, drain, part, type Work } from './work';
 
 export { buildLevels, poolLevel, visitDf, type BuiltLevels, type LevelParts, type StepRunTerm } from './linearityPool';
 
@@ -47,25 +49,44 @@ export interface RunMeta {
 }
 
 export function levelRecords(steps: StepsResult, levels: LevelsResult, codeOf?: (level: number) => number): LinearityRecord[] {
+  return drain(levelRecordsJob(steps, levels, codeOf));
+}
+
+/** `levelRecords` sliced (K4): a yield after every `CHUNK` run members or visits. */
+export function* levelRecordsJob(steps: StepsResult, levels: LevelsResult, codeOf?: (level: number) => number): Work<LinearityRecord[]> {
   const runsOf = new Map<number, number[]>();
-  levels.runs.forEach((r, ri) => {
-    for (const m of r.members) {
+  let work = 0;
+  const R = levels.runs.length;
+  for (let ri = 0; ri < R; ri++) {
+    const members = levels.runs[ri].members;
+    for (const m of members) {
       const list = runsOf.get(m);
       if (!list) runsOf.set(m, [ri]);
       else if (!list.includes(ri)) list.push(ri);
     }
-  });
+    work += members.length;
+    if (work >= CHUNK) {
+      work = 0;
+      yield (0.5 * ri) / R;
+    }
+  }
   const out: LinearityRecord[] = [];
-  levels.levels.forEach((lv, row) => {
-    if (!lv.measured) return;
+  const L = levels.levels.length;
+  for (let row = 0; row < L; row++) {
+    const lv = levels.levels[row];
+    if (!lv.measured) continue;
     const code = codeOf ? codeOf(row) : lv.code;
-    if (!Number.isFinite(code)) return;
+    if (!Number.isFinite(code)) continue;
     for (const i of lv.visits) {
       const v = steps.visits[i];
+      if (++work >= CHUNK) {
+        work = 0;
+        yield 0.5 + (0.5 * row) / L;
+      }
       if (!v || !(v.n > 0) || !Number.isFinite(v.mean) || !Number.isFinite(v.se)) continue;
       for (const run of runsOf.get(i) ?? [-1]) out.push({ row, code, visit: i, run, n: v.n, mean: v.mean, se: v.se });
     }
-  });
+  }
   return out;
 }
 
@@ -310,9 +331,16 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
 
 /** Each (visit, code) once, from its first included run; `fit` maps a run's means onto the pooled levels (D9 normalised). */
 function grouped(records: ReadonlyArray<LinearityRecord>, include: (run: number) => boolean, fit?: (run: number) => { a: number; b: number }): Map<number, Obs[]> {
+  return drain(groupedJob(records, include, fit));
+}
+
+function* groupedJob(records: ReadonlyArray<LinearityRecord>, include: (run: number) => boolean, fit?: (run: number) => { a: number; b: number }): Work<Map<number, Obs[]>> {
   const byCode = new Map<number, Obs[]>();
   const seen = new Map<number, Set<number>>();
-  for (const r of records) {
+  const N = records.length;
+  for (let i = 0; i < N; i++) {
+    const r = records[i];
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield i / N;
     if (!include(r.run)) continue;
     let s = seen.get(r.code);
     if (!s) seen.set(r.code, (s = new Set()));
@@ -337,8 +365,8 @@ export function includeFn(runs: ReadonlyArray<RunMeta>, sel: LinearitySettings['
 }
 
 /** Levels and table extras of one set of observations (a run alone, or the included runs). */
-function tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, set: LinearitySettings & { idealFrom?: IdealFrom | null }, codeStep: number, more: TableExtra = {}): LinearityTable {
-  const b = buildLevels(byCode, byCodeShape, set.weights);
+function* tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, set: LinearitySettings & { idealFrom?: IdealFrom | null }, codeStep: number, more: TableExtra = {}): Work<LinearityTable> {
+  const b = yield* buildLevelsJob(byCode, byCodeShape, set.weights);
   return linearityTable(b.levels, set, codeStep, {
     parts: b.parts, poolDf: b.shape.df,
     sd: { levelSdV: b.level.df ? Math.sqrt(b.level.tau2) : NaN, levelDf: b.level.df, shapeSdV: b.shape.df ? Math.sqrt(b.shape.tau2) : NaN, shapeDf: b.shape.df, stepSdV: NaN, stepDf: 0 },
@@ -350,11 +378,19 @@ function tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, se
 export function linearityOfRecords(
   records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,
 ): LinearityResult {
+  return drain(linearityOfRecordsJob(records, runs, settings, codeStep, fixed));
+}
+
+/** `linearityOfRecords` sliced (K4): yields inside the passes over the records, after every run's table and between
+ *  the pooled pieces. `ms` counts the time between the job's first and last piece. */
+export function* linearityOfRecordsJob(
+  records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,
+): Work<LinearityResult> {
   const t0 = performance.now();
   const set0: LinearitySettings = { ...DEFAULT_LINEARITY_SETTINGS, ...settings };
   const include = includeFn(runs, set0.runs);
   const notes: string[] = [];
-  const byCode = grouped(records, include);
+  const byCode = yield* part(groupedJob(records, include), 0, 0.05);
   const pooledAt = new Map<number, number>();
   for (const [code, obs] of byCode) {
     let W = 0;
@@ -377,10 +413,16 @@ export function linearityOfRecords(
 
   // Per run: every run on its own codes (raw means, its own visits only), and its fit onto the pooled levels.
   const byRun = new Map<number, LinearityRecord[]>();
-  for (const r of records) byRun.get(r.run)?.push(r) ?? byRun.set(r.run, [r]);
-  const runResults: RunLinearity[] = runs.map((meta, run) => {
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i];
+    byRun.get(r.run)?.push(r) ?? byRun.set(r.run, [r]);
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.05 + (0.02 * i) / records.length;
+  }
+  const runResults: RunLinearity[] = [];
+  for (let run = 0; run < runs.length; run++) {
+    const meta = runs[run];
     const own = grouped(byRun.get(run) ?? [], () => true);
-    const table = tableOf(own, own, set, codeStep);
+    const table = yield* part(tableOf(own, own, set, codeStep), 0.07 + (0.5 * run) / runs.length, 0.07 + (0.5 * (run + 1)) / runs.length);
     let fit = { a: 0, b: 1, codes: 0, fitted: false };
     const xs: number[] = [];
     const ys: number[] = [];
@@ -402,25 +444,32 @@ export function linearityOfRecords(
       }
       if (sxx > 0) fit = { a: my - (sxy / sxx) * mx, b: sxy / sxx, codes: xs.length, fitted: true };
     } else fit.codes = xs.length;
-    return { run, included: include(run), full: meta.full, dwellClass: meta.dwellClass, table, fit };
-  });
+    runResults.push({ run, included: include(run), full: meta.full, dwellClass: meta.dwellClass, table, fit });
+    yield 0.07 + (0.5 * (run + 1)) / runs.length;
+  }
 
   // D9 and D23: the observations after each run's own line make the normalised combination and the shape terms.
   const fitOf = (run: number) => (run >= 0 && runResults[run]?.fit.fitted ? runResults[run].fit : { a: 0, b: 1 });
-  const byCodeZ = grouped(records, include, fitOf);
+  const byCodeZ = yield* part(groupedJob(records, include, fitOf), 0.57, 0.62);
   const unfitted = runResults.filter((r) => r.included && r.table.levels.length && !r.fit.fitted).length;
   if (set.combine === 'normalised' && unfitted) notes.push(`${unfitted} included run${unfitted === 1 ? '' : 's'} share${unfitted === 1 ? 's' : ''} fewer than 3 codes with the pooled levels and ${unfitted === 1 ? 'is' : 'are'} not normalised.`);
-  const built = buildLevels(set.combine === 'normalised' ? byCodeZ : byCode, byCodeZ, set.weights);
+  const built = yield* part(buildLevelsJob(set.combine === 'normalised' ? byCodeZ : byCode, byCodeZ, set.weights), 0.62, 0.72);
   const inRuns = runResults.filter((r) => r.included && r.table.levels.length);
-  const runLevels = inRuns.map((r) => {
+  const runLevels: Array<Map<number, { z: number; s2: number }>> = [];
+  let work = 0;
+  for (const r of inRuns) {
     const f = fitOf(r.run);
-    return new Map(r.table.levels.map((l) => [l.code, { z: (l.value - f.a) / f.b, s2: (l.seWithin / f.b) ** 2 }]));
-  });
-  const steps = stepTerms(built.levels.map((l) => l.code), runLevels, built.parts, codeStep);
+    runLevels.push(new Map(r.table.levels.map((l) => [l.code, { z: (l.value - f.a) / f.b, s2: (l.seWithin / f.b) ** 2 }])));
+    if ((work += r.table.levels.length) >= CHUNK) {
+      work = 0;
+      yield 0.72;
+    }
+  }
+  const steps = yield* part(stepTermsJob(built.levels.map((l) => l.code), runLevels, built.parts, codeStep), 0.72, 0.8);
   // Pooling runs that hold different codes: offset and gain drift between runs moves some codes and not others.
   const codeSets = inRuns.map((r) => r.table.levels.map((l) => l.code).join(','));
   const drift = set.combine === 'pooled' && inRuns.length >= 2 && inRuns.some((r) => r.fit.fitted) && new Set(codeSets).size > 1;
-  const against = drift ? tableOf(byCodeZ, byCodeZ, set, codeStep) : null;
+  const against = drift ? yield* part(tableOf(byCodeZ, byCodeZ, set, codeStep), 0.8, 0.88) : null;
   const table = linearityTable(built.levels, set, codeStep, {
     parts: built.parts, poolDf: built.shape.df, stepRun: steps.term, against,
     sd: {
@@ -435,6 +484,10 @@ export function linearityOfRecords(
   const order = runResults.filter((r) => r.included).sort((a, b) => runs[a.run].startMs - runs[b.run].startMs);
   const differences: RunDifference[] = [];
   for (let i = 1; i < order.length; i++) {
+    if ((work += order[i].table.levels.length) >= CHUNK) {
+      work = 0;
+      yield 0.9 + (0.08 * i) / order.length;
+    }
     const prev = new Map(order[i - 1].table.levels.map((l) => [l.code, l]));
     const perCode: RunDifference['perCode'] = [];
     for (const l of order[i].table.levels) {
@@ -452,10 +505,16 @@ export function linearityOfRecords(
     });
   }
   const perRun = new Map<number, number[]>();
-  for (const r of order) for (const l of r.table.levels) {
-    const list = perRun.get(l.code);
-    if (list) list.push(l.value);
-    else perRun.set(l.code, [l.value]);
+  for (const r of order) {
+    for (const l of r.table.levels) {
+      const list = perRun.get(l.code);
+      if (list) list.push(l.value);
+      else perRun.set(l.code, [l.value]);
+    }
+    if ((work += r.table.levels.length) >= CHUNK) {
+      work = 0;
+      yield 0.98;
+    }
   }
   const spread: CodeSpread[] = [...perRun.entries()].sort((a, b) => a[0] - b[0]).map(([code, xs]) => {
     const m = xs.reduce((s, x) => s + x, 0) / xs.length;
@@ -473,19 +532,33 @@ export function linearityOfRecords(
 
 /** One log: its codes from the levels stage (D6). */
 export function analyseLinearity(steps: StepsResult, levels: LevelsResult, settings: Partial<LinearitySettings> = {}): LinearityResult {
-  return linearityOfRecords(levelRecords(steps, levels), runMeta(levels), settings, levels.settings.codeStep);
+  return drain(analyseLinearityJob(steps, levels, settings));
+}
+
+/** `analyseLinearity` sliced (K4). */
+export function* analyseLinearityJob(steps: StepsResult, levels: LevelsResult, settings: Partial<LinearitySettings> = {}): Work<LinearityResult> {
+  const records = yield* part(levelRecordsJob(steps, levels), 0, 0.1);
+  return yield* part(linearityOfRecordsJob(records, runMeta(levels), settings, levels.settings.codeStep), 0.1, 1);
 }
 
 /** Records of a pair's paired visits (D18): the differential or the common mode per paired visit, on P's codes (D22). */
 export function pairRecords(pair: PairResult, pLevels: LevelsResult, what: 'diff' | 'cm'): LinearityRecord[] {
+  return drain(pairRecordsJob(pair, pLevels, what));
+}
+
+/** `pairRecords` sliced (K4). */
+export function* pairRecordsJob(pair: PairResult, pLevels: LevelsResult, what: 'diff' | 'cm'): Work<LinearityRecord[]> {
   const out: LinearityRecord[] = [];
-  pair.pairs.forEach((q, i) => {
-    if (!q.consistent || q.pLevel < 0 || !(q.count > 0)) return;
+  const N = pair.pairs.length;
+  for (let i = 0; i < N; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield i / N;
+    const q = pair.pairs[i];
+    if (!q.consistent || q.pLevel < 0 || !(q.count > 0)) continue;
     const mean = what === 'diff' ? q.diff : q.cm;
     const se = what === 'diff' ? q.diffSe : q.cmSe;
-    if (!Number.isFinite(mean) || !Number.isFinite(se)) return;
+    if (!Number.isFinite(mean) || !Number.isFinite(se)) continue;
     out.push({ row: q.pLevel, code: pLevels.levels[q.pLevel].code, visit: i, run: q.pRun, n: q.count, mean, se });
-  });
+  }
   return out;
 }
 
@@ -516,19 +589,28 @@ export function analysePairLinearity(
   p: { steps: StepsResult; levels: LevelsResult }, n: { steps: StepsResult; levels: LevelsResult }, pair: PairResult,
   settings: Partial<PairLinearitySettings> = {},
 ): PairLinearity {
+  return drain(analysePairLinearityJob(p, n, pair, settings));
+}
+
+/** `analysePairLinearity` sliced (K4). */
+export function* analysePairLinearityJob(
+  p: { steps: StepsResult; levels: LevelsResult }, n: { steps: StepsResult; levels: LevelsResult }, pair: PairResult,
+  settings: Partial<PairLinearitySettings> = {},
+): Work<PairLinearity> {
   const t0 = performance.now();
   const set: PairLinearitySettings = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, ...settings };
   const notes: string[] = [];
   const codeStep = p.levels.settings.codeStep;
-  const pRes = analyseLinearity(p.steps, p.levels, set);
-  const nRes = analyseLinearity(n.steps, n.levels, set);
+  const pRes = yield* part(analyseLinearityJob(p.steps, p.levels, set), 0, 0.25);
+  const nRes = yield* part(analyseLinearityJob(n.steps, n.levels, set), 0.25, 0.5);
   // N on P's codes (D22): through the level relation the pair stage found.
   const nCode = new Map<number, number>();
   for (const c of pair.codes) if (c.nLevel >= 0) nCode.set(c.nLevel, c.code);
-  const nOnP = linearityOfRecords(levelRecords(n.steps, n.levels, (j) => nCode.get(j) ?? NaN), runMeta(n.levels), { ...set, ideal: null, assume: false }, codeStep).table;
+  const nRecords = yield* part(levelRecordsJob(n.steps, n.levels, (j) => nCode.get(j) ?? NaN), 0.5, 0.52);
+  const nOnP = (yield* part(linearityOfRecordsJob(nRecords, runMeta(n.levels), { ...set, ideal: null, assume: false }, codeStep), 0.52, 0.7)).table;
 
   const pRuns = runMeta(p.levels);
-  const diffRecords = pairRecords(pair, p.levels, 'diff');
+  const diffRecords = yield* part(pairRecordsJob(pair, p.levels, 'diff'), 0.7, 0.72);
   const pooledLevels = subtractLevels(pRes.table.levels, nOnP.levels);
   // L13c (D25): the differential's ideal line typed whole, or from the sides' lines and the level relation (D22).
   let diffIdealUsed: ResolvedIdeal | null = set.diffIdeal ? typedIdeal(set.diffIdeal) : null;
@@ -544,17 +626,17 @@ export function analysePairLinearity(
     diffIdealUsed = resolveDiffIdeal(pRes.idealUsed, nRes.idealUsed, { kind: pair.relation.kind, constant: K }, pooledLevels, codeStep, set.diffTyped ?? {});
   }
   const diffSet = { ...set, ideal: diffIdealUsed?.spec ?? null, idealFrom: diffIdealUsed?.from ?? null };
-  const matched = diffRecords.length ? linearityOfRecords(diffRecords, pRuns, set, codeStep, diffIdealUsed) : null;
+  const matched = diffRecords.length ? yield* part(linearityOfRecordsJob(diffRecords, pRuns, set, codeStep, diffIdealUsed), 0.72, 0.94) : null;
   if (!matched) notes.push('No paired visits: the differential is pooled separately.');
   const pooled = pooledLevels.length >= 2 ? linearityTable(pooledLevels, diffSet, codeStep) : null;
   if (set.combine === 'normalised') notes.push('Pooled separately subtracts each side\'s normalised levels.');
 
   let commonMode: CommonMode | null = null;
-  const cmRecords = pairRecords(pair, p.levels, 'cm');
+  const cmRecords = yield* part(pairRecordsJob(pair, p.levels, 'cm'), 0.94, 0.96);
   if (cmRecords.length) {
     const include = includeFn(pRuns, set.runs);
-    const cm = grouped(cmRecords, include);
-    const lv = buildLevels(cm, cm, set.weights).levels;
+    const cm = yield* part(groupedJob(cmRecords, include), 0.96, 0.98);
+    const lv = (yield* part(buildLevelsJob(cm, cm, set.weights), 0.98, 1)).levels;
     if (lv.length) {
       const vs = lv.map((l) => l.value).sort((a, b) => a - b);
       const h = vs.length >> 1;

@@ -5,6 +5,8 @@
 // with the page's client (client.js) on this thread, whose event-loop delay is measured with
 // perf_hooks.monitorEventLoopDelay while the worker reads and analyses: B-TASK (≤ 50 ms), B-1M (≤ 2 s from the files),
 // B-10M (≤ 20 s) and cancel at 10M (≤ 200 ms). Called by check.mjs with the compiled modules.
+// K4: with `--text10m` (BL249) the 10M fixture is also written as HMC8012 text (4 files, about 250 MB) and read through
+// the core in this thread (the page's fallback, local.ts) and in the worker, files to result against B-10M.
 import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -176,4 +178,40 @@ export async function checkCore({ build, ok, owner: ownerSet }) {
     console.log(`  cancel at 10M: ${how} ${f1(took)} ms after the cancel (≤ 200 ms)`);
     ok(how === 'InlCancelledError' && took <= 200, `worker synth-10M: cancel ${how} after ${f1(took)} ms`);
   });
+
+  // ── BL249: the 10M fixture as text, read through the core ──
+  if (process.argv.includes('--text10m')) {
+    const text10m = () => {
+      const t = performance.now();
+      const log = S.synthLog({ ...S.fixtureSpec('10M'), noText: false, files: 4 });
+      const files = log.files.map((f) => ({ name: f.name, data: enc.encode(f.text), lastModified: 1 }));
+      const mb = files.reduce((x, f) => x + f.data.byteLength, 0) / 1e6;
+      return { files, mb, n: log.truth.n, madeS: (performance.now() - t) / 1000 };
+    };
+    console.log('\nBL249: synth 10M as HMC8012 text, read through the core');
+    {
+      const { files, mb, n, madeS } = text10m();
+      console.log(`  synth-10M text: ${n} readings in ${files.length} files, ${f1(mb)} MB (made in ${f1(madeS)} s)`);
+      const core = new InlCore();
+      let reports = 0;
+      const opened = await core.open(files, { onProgress: () => reports++ });
+      stageTable('open in this thread (the page\'s fallback)', opened.stats);
+      console.log(`  read ${f1(opened.stats.ms / 1000)} s (${f1(mb / (opened.stats.ms / 1000))} MB/s), ${reports} progress reports, ${opened.logs[0]?.n} readings`);
+      ok(opened.logs.length === 1 && opened.logs[0].n > 9e6, `text 10M: ${opened.logs.length} log(s), ${opened.logs[0]?.n} readings`);
+    }
+    await inWorker(null, async (client) => {
+      const { files, mb } = text10m();
+      let reports = 0;
+      const m = await measured(async () => {
+        const logs = await client.open(files, { onProgress: () => reports++ }).result;
+        const read = performance.now();
+        const v = await client.analyse({ v: 1 }, { onProgress: () => reports++ }).result;
+        return { logs, v, read };
+      });
+      const r = m.v.v;
+      console.log(`  worker: ${f1(mb)} MB files to result ${f1(m.ms / 1000)} s (B-10M ≤ 20 s from the part; read ${f1(m.v.logs.stats.ms / 1000)} s, analyse ${f1(r.stats.ms / 1000)} s), ${reports} progress reports; max event-loop delay here ${f1(m.maxDelay)} ms (B-TASK ≤ 50); worker's longest slice: read ${f1(m.v.logs.stats.longestSliceMs)} ms, analyse ${f1(r.stats.longestSliceMs)} ms`);
+      ok(r.logs[0].levels.value.levels.length === 4096, 'worker text 10M: 4096 levels');
+      ok(m.maxDelay <= 50, `worker text 10M: event-loop delay ${f1(m.maxDelay)} ms over B-TASK`);
+    });
+  }
 }

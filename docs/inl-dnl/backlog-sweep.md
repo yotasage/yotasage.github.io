@@ -33,8 +33,8 @@ owner").
 | BL245 | open | E | S | K5 | `nOnP` has `ideal: null` (linearity.ts:528); per-run pooled-separately results |
 | BL246 | open | H | M | K6 | coverage study: segmented, step > 1, drift with partial runs, > 3 runs |
 | BL247 | open | E | M | K6 | run-to-run bit-weight model for the INL bars |
-| BL248 | open | E | M | K4 | linearity is still one call: on A8/B8 17.2 s, longest slice 8.9 s (notes-A8.md) |
-| BL249 | open | H | S | K4 | time a 10M-sample text log through the core |
+| BL248 | K4 part done | E | M | K4/later | linearity and selection sliced (K4); levels, steps, pairs and 10M per-run tables left (notes-K4.md) |
+| BL249 | done K4 | H | S | K4 | time a 10M-sample text log through the core (`--text10m`) |
 | BL250 | open | P | S | K16 | drag a file between logs (no `draggable` in LogCards/LogsPanel) |
 | BL251 | open | E+P | M | K24c | several P/N pairs on the page |
 | BL253 | done | P | – | – | Sweep pans and pinches through `usePlotInput` (Overview.tsx, usePlotView.ts:18, V4b-1); its check is BL428 |
@@ -139,7 +139,7 @@ owner").
 | BL459 | done | X | – | – | E4d's automatic legend (`freeSpot`, `place_legend`; notes-E4d.md) |
 | BL460 | open | P+X | S | K9 | integer code axis ticks on whole codes (not mentioned by E4c/E4d) |
 | BL461 | owner | P | S | – | `plotter.export.auto` placeholder: a plotter file, through the coordinators |
-| BL463 | open | E | S | K4 | free a removed log's readings once no undo entry needs them |
+| BL463 | engine done K4 | E+P | S | K4/K10 | free a removed log's readings once no undo entry needs them; the page's part in K10 |
 | BL464 | owner | P | L | – | shared studio kit: owner's word, FFT and plotter coordinators |
 | BL465 | owner | P | S | – | plotter's React #185 after 98 key presses: plotter file |
 | BL469 | open | P+H | M | K13 | native selects (SourceSwitch.tsx:22, AdcCodes.tsx:75, …) → `Pick`; `PlSelect` imported unchanged: no plotter file |
@@ -214,7 +214,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   Files: `levels.ts`, `levelTypes.ts`, `stepsNoise.ts`, `lib/inl/logs.ts` (the rate factor and the HMC8012 note on the
   `LogClock`, not in shared `lib/waveforms/`). Bar: the nonmono fixture numbers its skipped code 20 from an expected
   count without `fillGaps`. A factor 1.002342 gives +240 s over A8's 28.5 h. A0/B0/A3/A8 levels unchanged.
-- **K4 Long logs** (E, M): BL248, BL249, BL463. Files: `linearity.ts`, `linearityPool.ts`, `selection.ts`, `pairs.ts`,
+- **K4 Long logs** (E, M; **done 2026-12-18**, [notes-K4.md](notes-K4.md); BL248 narrowed to levels, steps and pairs, BL463's page part to K10): BL248, BL249, BL463. Files: `linearity.ts`, `linearityPool.ts`, `selection.ts`, `pairs.ts`,
   `worker/core.ts` (split first), `removed.ts`, `check-core.mjs`. Bar: `npm run check -- --only core`. A8/B8's longest
   slice drops from 8.9 s to ≤ 50 ms, with byte-identical results, and the cancel during linearity is checked.
   10M: ~10 ms slices.
@@ -236,7 +236,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K9 Charts** (P+E, M): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
   `lib/inl/chart/results.ts`, `compare.ts`, `lib/inl/plot/`, `pairSweep.ts`. Bar: `npm run check` with the changed
   goldens listed, `ui -- --area plotview`, `compare`, `overview`, `contrast`.
-- **K10 Inspector fields for K3/K5** (P, S): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves). Files:
+- **K10 Inspector fields for K3/K5** (P, S): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves), BL463 (the page part: `close` a removed log's parts once its undo entry is gone, the memory held in the Data tab; K4). Files:
   `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
   (old kept settings still read).
 - **K11 Codes and per-code views** (P, M): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area

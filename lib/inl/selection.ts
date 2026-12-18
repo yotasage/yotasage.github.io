@@ -8,6 +8,7 @@
  */
 
 import { ALL_FLAGS, type SampleMask, type Selection } from './types';
+import { drain, type Work } from './work';
 
 /** Everything, flagged readings left out (D11). */
 export function defaultSelection(): Selection {
@@ -58,6 +59,14 @@ function inRanges(ranges: ReadonlyArray<readonly [number, number]>, t: number): 
  * clock)` when the range was chosen on the reference clock. Times need not be in order.
  */
 export function selectionMask(view: { n: number; values: Float64Array; tMs: Float64Array; flags: Uint8Array }, selection: Selection, times: Float64Array = view.tMs): SampleMask {
+  return drain(selectionMaskJob(view, selection, times));
+}
+
+/** Readings between two yields of `selectionMaskJob` (about 1 ms of work). */
+const MASK_CHUNK = 1 << 18;
+
+/** `selectionMask` sliced (K4, BL248): a yield after every `MASK_CHUNK` readings. */
+export function* selectionMaskJob(view: { n: number; values: Float64Array; tMs: Float64Array; flags: Uint8Array }, selection: Selection, times: Float64Array = view.tMs): Work<SampleMask> {
   const sel = normalizeSelection(selection);
   const ex = sel.exclusions;
   const fm = sel.flagMask;
@@ -69,6 +78,7 @@ export function selectionMask(view: { n: number; values: Float64Array; tMs: Floa
   const v = view.values;
   const f = view.flags;
   for (let i = 0; i < n; i++) {
+    if ((i & (MASK_CHUNK - 1)) === MASK_CHUNK - 1) yield i / n;
     const x = v[i];
     const t = times[i];
     let keep = false;
