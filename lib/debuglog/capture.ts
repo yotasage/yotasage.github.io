@@ -7,7 +7,8 @@
 // keeps the captures' stored total under a cap: the first capture of each trigger kind and source is always kept,
 // the rest go lowest severity first, oldest first; past `perHour` captures of a kind and source in an hour its
 // triggers are only counted (a `captures-limited` events line per hour). Framework-free; wiring it to the probes and
-// to OPFS is step G7b, episodes for long faults (G8) build on `window`.
+// to OPFS is step G7b. G8: with episodes on (the default) every hit goes through episode.ts, which keeps a long
+// fault to its opening, a folded middle and its closing, using `trigger` for the opening and `window` for the rest.
 //
 // Formatting runs in slices of `sliceLines` lines, one slice a task (`schedule`, a zero timer by default), so a slice
 // holds the worker a few ms at most; an open capture is formatted as it goes (a pump every `pumpMs`), so the ring
@@ -23,6 +24,7 @@ import { TupleRing } from './captureRing';
 import { SEVERITY_NAMES, TriggerTable, type Hit, type Observation, type Severity } from './captureTriggers';
 import { reasonsText, type CaptureEvents, type CaptureFile, type CaptureInfo, type CaptureKind, type CaptureOptions, type CaptureSink, type CaptureStats, type ObserveResult, type Reason, type WindowRequest } from './captureTypes';
 import { LOCAL_ZONE, TimeWriter } from '../serial/logger/format';
+import { EpisodeKeeper, episodeSettings } from './episode';
 
 export { reasonsText, type CaptureEventKind, type CaptureEvents, type CaptureFile, type CaptureInfo, type CaptureKind, type CaptureOptions, type CaptureSink, type CaptureStats, type ObserveResult, type Reason, type WindowRequest } from './captureTypes';
 
@@ -57,6 +59,8 @@ const s1 = (ms: number): number => Math.round(ms / 100) / 10;
 export class CaptureEngine {
   readonly ring: TupleRing;
   readonly triggers: TriggerTable;
+  /** G8: long faults as episodes (null when off). */
+  readonly episodes: EpisodeKeeper | null;
   private readonly clock: DebugClock;
   private readonly sink: CaptureSink;
   private readonly beforeMs: number;
@@ -104,7 +108,8 @@ export class CaptureEngine {
     this.beforeMs = opts.beforeMs ?? 30_000;
     this.afterMs = opts.afterMs ?? 30_000;
     this.markMs = opts.markMs ?? 300_000;
-    this.maxWindowMs = opts.maxWindowMs ?? 600_000;
+    const ep = opts.episodes === false ? null : episodeSettings(opts.episodes ?? {});
+    this.maxWindowMs = opts.maxWindowMs ?? ep?.openingMs ?? 600_000;
     this.graceMs = opts.closeGraceMs ?? 1000;
     this.pumpMs = opts.pumpMs ?? 1000;
     this.sliceLines = opts.sliceLines ?? 2000;
@@ -116,8 +121,18 @@ export class CaptureEngine {
     this.schedule = opts.schedule ?? ((fn) => void this.clock.timer(0, fn));
     this.events = opts.events ?? null;
     this.header = opts.header ?? null;
-    const keepMs = Math.max(this.markMs, this.beforeMs, 120_000) + 10_000;
+    const keepMs = Math.max(this.markMs, this.beforeMs, 120_000, ep?.closingMs ?? 0, ep?.changeMs ?? 0) + 10_000;
     this.ring = new TupleRing({ keepMs, ...opts.ring });
+    this.episodes = ep === null || !ep.on ? null : new EpisodeKeeper({
+      clock: this.clock,
+      trigger: (hit) => this.trigger(hit),
+      openId: () => (this.auto === null ? null : this.auto.info.id),
+      window: (req) => this.window(req),
+      extendWindow: (id, until) => this.extendWindow(id, until),
+      find: (id) => this.find(id),
+      events: this.events,
+      time: (t) => this.plainTime(t),
+    }, ep);
   }
 
   get isOn(): boolean {
@@ -136,11 +151,13 @@ export class CaptureEngine {
     if (this.on) this.ring.push(u);
   }
 
-  /** What a probe saw: checked against the trigger table, and a capture opened, extended or counted. */
+  /** What a probe saw: checked against the trigger table, and a capture opened, extended or counted; with episodes
+   * (G8) a hit of a long fault's middle is folded. */
   observe(o: Observation): ObserveResult {
     if (!this.on) return null;
     const hit = this.triggers.check(o);
-    return hit === null ? null : this.trigger(hit);
+    if (hit === null) return null;
+    return this.episodes !== null ? this.episodes.hit(hit) : this.trigger(hit);
   }
 
   /** A hit already checked (G8 calls the table itself and hands on what it does not fold). */
@@ -213,6 +230,7 @@ export class CaptureEngine {
   stats(): CaptureStats {
     let stored = 0;
     for (const c of this.keptList) stored += c.stored;
+    const ep = this.episodes?.stats();
     return {
       captures: this.keptList.length,
       open: this.active.length,
@@ -228,12 +246,17 @@ export class CaptureEngine {
       sliceMsMean: this.slices === 0 ? 0 : this.sliceMsSum / this.slices,
       sliceHoldMsMax: this.holdMsMax,
       slowSlices: this.slowSlices,
+      episodes: ep?.episodes ?? 0,
+      episodeOpen: ep?.long ?? false,
+      folded: ep?.folded ?? 0,
     };
   }
 
   /** Ends the open windows now (marked stopped), writes them out, and the hour's counts. */
   async stop(): Promise<void> {
     if (!this.on) return;
+    // G8: an open long episode ends here, its closing ring written, still going.
+    this.episodes?.stop();
     this.on = false;
     const now = this.clock.now();
     for (const c of this.active) {

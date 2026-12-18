@@ -7,6 +7,7 @@ import type { MaybePromise } from './sink';
 import type { TupleRingOptions } from './captureRing';
 import type { Severity, TriggerTable } from './captureTriggers';
 import type { TimeZone } from '../serial/logger/format';
+import type { EpisodeSettings } from './episode';
 
 /** One capture file as it is written. */
 export interface CaptureFile {
@@ -60,13 +61,15 @@ export interface CaptureInfo {
   stopped: boolean;
 }
 
-export type CaptureEventKind = 'capture-begin' | 'capture-end' | 'capture-dropped' | 'captures-limited' | 'capture-failed' | 'capture-slow';
+export type CaptureEventKind = 'capture-begin' | 'capture-end' | 'capture-dropped' | 'captures-limited' | 'capture-failed' | 'capture-slow'
+  | 'episode-begin' | 'episode-minute' | 'episode-change' | 'episode-end';
 /** A line for the events file (G7b: `rec.line(t, 'capture', 'log', kind, details)`). */
 export type CaptureEvents = (t: number, kind: CaptureEventKind, details: Readonly<Record<string, DetailValue>>) => void;
 
 /** What `observe` did with an observation: nothing (no trigger), a new capture, a trigger already in the open window
- * (extends it), a new reason in it, or only counted (its kind and source had `perHour` captures this hour). */
-export type ObserveResult = null | 'opened' | 'extended' | 'joined' | 'counted';
+ * (extends it), a new reason in it, only counted (its kind and source had `perHour` captures this hour), or folded
+ * into a long episode's middle (G8, episode.ts). */
+export type ObserveResult = null | 'opened' | 'extended' | 'joined' | 'counted' | 'folded';
 
 /** A window asked for directly, outside the trigger table and the hourly limit (G8's episodes: a 10 s sample of the
  * full trace, a capture on a change of character, the closing ring's last 2 minutes). */
@@ -87,8 +90,12 @@ export interface CaptureOptions {
   afterMs?: number;
   /** Mark now (default 5 min). */
   markMs?: number;
-  /** A trigger window is extended up to this long after its first trigger (default 10 min, an episode's opening). */
+  /** A trigger window is extended up to this long after its first trigger (default the episodes' `openingMs`, 10 min,
+   * an episode's opening). */
   maxWindowMs?: number;
+  /** G8: long faults as episodes (episode.ts), on by default with EPISODE_DEFAULTS; false (or `on: false`) makes every
+   * hit a trigger window as in G7. */
+  episodes?: Partial<EpisodeSettings> | false;
   /** A window is closed this long after its end, for tuples still on their way (default 1000 ms). */
   closeGraceMs?: number;
   /** An open capture is formatted this often (default 1000 ms). */
@@ -133,6 +140,10 @@ export interface CaptureStats {
   /** G7b: the slowest slice with its write (what held the thread), and the slices over `slowSliceMs`. */
   sliceHoldMsMax: number;
   slowSlices: number;
+  /** G8: long episodes so far, whether one is open now (in its folded middle), hits folded. */
+  episodes: number;
+  episodeOpen: boolean;
+  folded: number;
 }
 
 /** `link-timeout HMC8012:1 x12, worker-late worker x1`. */

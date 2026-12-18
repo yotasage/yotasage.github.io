@@ -25,7 +25,8 @@ function rig(opts: Partial<CaptureOptions> = {}): { clock: FakeDebugClock; sink:
 }
 
 test('a storm of 1 000 timeouts and 50 lag events: 4 captures an hour each, the rest counted, the first kept', async () => {
-  const { clock, sink, engine, events } = rig({ capBytes: 1 });
+  // Episodes off (G8): a timeout every 3 s for 50 minutes is otherwise one episode (episode.test.ts).
+  const { clock, sink, engine, events } = rig({ capBytes: 1, episodes: false });
   const log: TraceTuple[] = [];
   const results = { timeout: new Map<string, number>(), lag: new Map<string, number>() };
   const tally = (m: Map<string, number>, r: string | null): void => void m.set(String(r), (m.get(String(r)) ?? 0) + 1);

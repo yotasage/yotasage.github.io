@@ -249,7 +249,8 @@ test("G7b the page's probes through the relay: late over 1 s while visible, froz
 
 test('G7b a storm: errors every 40 s for two hours and one clock jump; 4 captures an hour of each kind and source, the rest counted, the first of each kept under a tiny cap', async () => {
   const target = new FakeTarget();
-  const r = rig([new ErrorsProbe({ source: 'worker', target }), new ClocksProbe({ source: 'worker' })], [], { engine: { capBytes: 1 } });
+  // Episodes off (G8): errors every 40 s are otherwise one episode of two hours (the test after this one).
+  const r = rig([new ErrorsProbe({ source: 'worker', target }), new ClocksProbe({ source: 'worker' })], [], { engine: { capBytes: 1, episodes: false } });
   start(r, ['scpi']);
   await poll(r, 35_000);
   r.clock.shiftWall(3000);
@@ -275,6 +276,37 @@ test('G7b a storm: errors every 40 s for two hours and one clock jump; 4 capture
   assert.ok(e.list().every((c) => c.first));
   assert.equal(ofKind(ev, 'capture-dropped', 'capture').length, 8);
   assert.equal(r.caps.names().length, 2, 'the dropped files removed');
+});
+
+test('G8 an episode through the log: a meter timing out every second for 12 minutes, then Stop; the episode lines in the events', async () => {
+  const r = rig([]);
+  start(r, ['scpi']);
+  await poll(r, 35_000);
+  const end = r.clock.now() + 12 * 60_000;
+  let sent = NaN;
+  while (r.clock.now() < end) {
+    const t = r.clock.now();
+    if (t % 1000 === 0) {
+      if (!Number.isNaN(sent)) r.bus.add({ t, key: 'M2', kind: 'timeout', cmd: 'FETC?', text: '', ms: t - sent });
+      sent = t;
+      r.bus.add({ t, key: 'M2', kind: 'send', cmd: 'FETC?', text: '', ms: NaN });
+    }
+    await poll(r, 100);
+  }
+  const ev = (await done(r)).events;
+  assert.deepEqual(r.caps.names(), ['capture-0001-link-timeout', 'capture-0002-episode-close']);
+  const begin = ofKind(ev, 'episode-begin', 'capture');
+  const minutes = ofKind(ev, 'episode-minute', 'capture');
+  const fin = ofKind(ev, 'episode-end', 'capture');
+  assert.deepEqual([begin.length, fin.length], [1, 1]);
+  assert.equal(minutes.length, 2, 'one full minute and the part at Stop');
+  assert.deepEqual([minutes[0].trigger, minutes[0].source, minutes[0].n, minutes[0].every_s, minutes[0].min_ms, minutes[0].max_ms], ['link-timeout', 'M2', '60', '1', '1000', '1000']);
+  assert.deepEqual([fin[0].still_going, fin[0].captures, fin[0].capture], ['yes', '2', 'capture-0002-episode-close']);
+  assert.match(fin[0].faults, /^link-timeout M2 x719$/);
+  const close = capture(r, 'capture-0002-episode-close');
+  assert.equal(close.end.span_s, '120');
+  assert.equal(close.times.length, 1200, '2 minutes of 10 polls a second');
+  assert.equal(engine(r).stats().episodes, 1);
 });
 
 test('G7b Mark now writes the last 5 minutes; a slice over the limit says so in the events; the summary line at stop', async () => {

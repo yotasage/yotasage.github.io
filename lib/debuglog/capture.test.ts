@@ -142,7 +142,8 @@ test('a trigger inside an open window extends it and its reasons grow', async ()
 });
 
 test('a window is extended at most 10 minutes past its first trigger; the next trigger opens a new one', async () => {
-  const { clock, sink, engine } = rig({ perHour: 100 });
+  // Episodes off (G8): with them the hits after 10 minutes are an episode's folded middle (episode.test.ts).
+  const { clock, sink, engine } = rig({ perHour: 100, episodes: false });
   await drive(engine, clock, 31_000, { periodMs: 500 });
   const t0 = clock.now();
   engine.observe(obsFor('link-timeout', t0, 'M1'));
