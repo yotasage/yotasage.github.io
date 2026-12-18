@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CATEGORY_IDS, DEFAULT_CATEGORIES, DebugRelay, IdleProbe, pageProbes, realDebugClock, type CategoryId } from '../../lib/debuglog';
+import { CATEGORY_IDS, captureWatch, DEFAULT_CATEGORIES, DEFAULT_TRACE_MODE, DebugRelay, IdleProbe, pageProbes, realDebugClock, type CategoryId } from '../../lib/debuglog';
 import type { IdleDetectorLike } from '../../lib/debuglog/probes/idle';
 import { carriesOver, DEBUG_SESSION_KEY, parseDebugSession, serializeDebugSession } from '../../lib/bench/view/session';
 import { policyText } from '../../lib/bench/log/compressPolicy';
@@ -132,7 +132,8 @@ export function useDebugLog(client: BenchClient | null, view: DebugLogView | nul
     }
     if (relay.current !== null) relay.current.stop();
     relay.current = r;
-    r.start(cats);
+    // G7b: with the SCPI trace ticked the worker keeps capture windows; the page's probes report to their triggers.
+    r.start(cats, captureWatch(cats, DEFAULT_TRACE_MODE));
     since.current = at;
     seen.current = false;
     writeSession(serializeDebugSession(cats, at));
@@ -212,6 +213,7 @@ export function useDebugLog(client: BenchClient | null, view: DebugLogView | nul
             r.add(new IdleProbe({ source: 'page', detector: detector.current }));
             idleAdded.current = true;
           }
+          r.setWatch(captureWatch(next, DEFAULT_TRACE_MODE));
           r.setCategories(next);
         }
         writeSession(serializeDebugSession(next, since.current > 0 ? since.current : Date.now()));

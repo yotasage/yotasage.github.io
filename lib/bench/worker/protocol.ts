@@ -20,8 +20,9 @@ import type { CategoryId, RelayBatch, TraceMode } from '../../debuglog';
  * of "only when it changes") in the same places; 17 since BL557's supplies: `LogPlan.tolerance`'s `absV` and `absA` (a supply's
  * voltage and current; absent, `abs` as before); 18 since BL558: `compress`'s `policy` (per file type, for the
  * browser's storage and the folder copy; absent, `on` and `live` as before); 19 since G6b: `debugStart`'s `trace` (the
- * trace mode), `DebugLogView.traceMode` and `files` (the debug log's events and trace files). */
-export const PROTOCOL = 19;
+ * trace mode), `DebugLogView.traceMode` and `files` (the debug log's events and trace files); 20 since G7b: `debugMark`
+ * (Mark now, answered in `done.mark`), `DebugLogView.captures`, `capturesOpen`, `capturesDropped`, `capturesStored`. */
+export const PROTOCOL = 20;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */
@@ -136,6 +137,10 @@ export type Command =
   | { type: 'debugStop'; req: number }
   /** G2: lines of the page's `DebugRelay` (lib/debuglog/relay.ts) for the worker's file; ignored while it is off. */
   | { type: 'debugRelay'; req: number; batch: RelayBatch }
+  /** G7b: Mark now: the last 5 minutes of the SCPI trace as a capture of its own (a file next to the session's, a
+   * `capture-begin` line in the events). Answered in `done.mark`: the capture's id and name, or none while the debug
+   * log is off or keeps no captures (the SCPI trace not ticked, or its mode `off`). */
+  | { type: 'debugMark'; req: number }
   /** G3: reconnect after a reload of the tab: connects these instruments (keys) and only these, on every source;
    * another instrument found on a port is given its keys back and the port closed (`released`, as after a
    * Disconnect). The automatic looks after it keep to them until "Connect all", Add instrument or the simulated
@@ -159,7 +164,7 @@ export type CommandType = Command['type'];
 export type WorkerMessage =
   | { type: 'state'; state: Snapshot }
   | { type: 'live'; t: number; live: LiveView[] }
-  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply }
+  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply; mark?: DebugMarkReply }
   | { type: 'done'; req: number; ok: false; error: string }
   /** An error nobody caught. The worker goes on where it can; the page shows it. Also in `Snapshot.problems`. */
   | { type: 'fatal'; message: string };
@@ -388,10 +393,24 @@ export interface DebugLogView {
   /** G6b: the present (or last) log's files, each with its own numbers: the events file, then the trace file once it
    * has a part. The sizes above are these together (`capBytes` their caps together). */
   files: DebugFileView[];
+  /** G7b: the capture windows of the present (or last) log: kept (finished), being written, dropped by the budget
+   * (500 MB stored), and the stored bytes of those kept and being written (also in `bytes` and `stored` above, plain
+   * and stored; `files` has the events and trace files alone). */
+  captures: number;
+  capturesOpen: number;
+  capturesDropped: number;
+  capturesStored: number;
   /** The summary as text lines (what was on, lines per category, worst lags, worst values): for Copy debug. */
   summary: string[];
   /** The last storage error of the debug file (writing stops being counted as kept), or null. */
   error: string | null;
+}
+
+/** G7b: a capture Mark now made (`done.mark`). */
+export interface DebugMarkReply {
+  id: number;
+  /** Its stem (`capture-0003-mark`); the file is `<session>_<name>.txt` in the session's debug folder. */
+  name: string;
 }
 
 /** G6b: one file of the debug log (`DebugLogView.files`): sizes as in `DebugLogView`, its cap, its id in `files`. */

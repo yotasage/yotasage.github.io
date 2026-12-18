@@ -6,7 +6,7 @@
 
 import type { ClockPair, TimeZone } from '../../serial/logger/format';
 import type { ActionName } from '../scpi/policy';
-import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply } from './protocol';
+import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply, DebugMarkReply } from './protocol';
 import { Clocks } from './clocks';
 import { Combiner } from './combine';
 import { readPolicy } from '../log/compressPolicy';
@@ -51,6 +51,7 @@ export interface ToolExtra {
   combined?: CombineReply;
   clocks?: ClocksReply;
   stick?: StickReply;
+  mark?: DebugMarkReply;
 }
 
 const NONE: ToolExtra = {};
@@ -198,6 +199,10 @@ export class BenchTools {
       case 'debugRelay':
         this.debug.relay(cmd.batch);
         return NONE;
+      case 'debugMark': {
+        const mark = this.debug.mark();
+        return mark === null ? NONE : { mark };
+      }
       default:
         throw new Error(`Unknown command "${(cmd as { type: string }).type}".`);
     }

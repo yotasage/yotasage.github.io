@@ -39,11 +39,14 @@ export class DebugRelay extends ProbeHost {
     this.everyMs = opts.everyMs ?? 1000;
   }
 
-  /** On with these categories (the same as the DebugLog's). False when on already. */
-  start(categories: Iterable<CategoryId>): boolean {
+  /** On with these categories (the same as the DebugLog's). False when on already. G7b: `watch`, the categories whose
+   * probes run for the worker's capture windows too (`captureWatch`, captureLog.ts): their lines are sent, and the
+   * worker's log sees them for its triggers without writing them unless ticked. */
+  start(categories: Iterable<CategoryId>, watch?: Iterable<LineCategory>): boolean {
     if (this.active) return false;
     this.active = true;
     this.setCats(categories);
+    if (watch !== undefined) this.setWatch(watch);
     this.syncProbes();
     return true;
   }
@@ -57,7 +60,7 @@ export class DebugRelay extends ProbeHost {
   }
 
   line(t: number, source: string, category: LineCategory, kind: string, details?: Details): void {
-    if (!this.active || !this.cats.has(category)) return;
+    if (!this.active || !(this.cats.has(category) || this.watch.has(category))) return;
     this.queue(['line', t, source, category, kind, details === undefined ? '' : detailsText(details)]);
     if (URGENT.has(category)) this.flush();
   }

@@ -60,7 +60,7 @@ export interface CaptureInfo {
   stopped: boolean;
 }
 
-export type CaptureEventKind = 'capture-begin' | 'capture-end' | 'capture-dropped' | 'captures-limited' | 'capture-failed';
+export type CaptureEventKind = 'capture-begin' | 'capture-end' | 'capture-dropped' | 'captures-limited' | 'capture-failed' | 'capture-slow';
 /** A line for the events file (G7b: `rec.line(t, 'capture', 'log', kind, details)`). */
 export type CaptureEvents = (t: number, kind: CaptureEventKind, details: Readonly<Record<string, DetailValue>>) => void;
 
@@ -95,6 +95,9 @@ export interface CaptureOptions {
   pumpMs?: number;
   /** Lines a slice (default 2000). */
   sliceLines?: number;
+  /** G7b: a slice that holds the thread longer than this (formatting and its write) gets a `capture-slow` events line
+   * (default 20 ms). */
+  slowSliceMs?: number;
   /** The captures' stored cap (default CAPTURES_CAP_BYTES, 500 MB). */
   capBytes?: number;
   /** Captures per kind and source an hour (default 4). */
@@ -127,6 +130,9 @@ export interface CaptureStats {
   slices: number;
   sliceMsMax: number;
   sliceMsMean: number;
+  /** G7b: the slowest slice with its write (what held the thread), and the slices over `slowSliceMs`. */
+  sliceHoldMsMax: number;
+  slowSlices: number;
 }
 
 /** `link-timeout HMC8012:1 x12, worker-late worker x1`. */

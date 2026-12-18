@@ -11,5 +11,8 @@ export { DebugRelay, type DebugRelayOptions, type RelayBatch, type RelayOp } fro
 export { CAPTURES_CAP_BYTES, DEFAULT_CAP_BYTES, EVENTS_CAP_BYTES, PartsSink, RingSink, storedSize, TRACE_CAP_BYTES, type DebugSink, type LineSpan, type PartDir, type PartFile, type PartInfo, type PartsOptions } from './sink';
 export { summaryLines, type DebugSummary, type LagStats, type PeakStats, type TraceSummary } from './summary';
 export { CMD_MAX, TEXT_MAX, Trace2Writer, expand, type Trace2Options } from './trace2';
+export { CaptureEngine, reasonsText, type CaptureFile, type CaptureInfo, type CaptureSink, type CaptureStats } from './capture';
+export { CAPTURE_CATEGORIES, captureWatch, capturesOn, observationOf, type DebugCaptureOptions } from './captureLog';
+export { readTriggerSettings, TRIGGERS, TriggerTable, type TriggerSettings } from './captureTriggers';
 export type { TraceKind, TraceTuple } from './tuple';
 export * from './probes/index';

@@ -1,4 +1,4 @@
-// Instrument control, the page in a browser: the checks of step G3 (g1–g12, docs/debug-log/plan.md; g13 since G6b), the opt-in
+// Instrument control, the page in a browser: the checks of step G3 (g1–g12, docs/debug-log/plan.md; g13 since G6b, g14 since G7b), the opt-in
 // debug log's page and "Reconnect after a reload", on the simulated bench. Called by check.mjs after C7b's checks
 // (and alone with `--g3`). Its own recorder (`window.__g3`, wrapping `Worker.prototype.postMessage` before the page's
 // scripts run) keeps the commands these checks are about (`debugStart`, `debugStop`, `connect`, `reconnect`,
@@ -12,6 +12,7 @@ import { OVERFLOW, PANELS, READ_FILES, READ_PANELS } from './dom.mjs';
 
 const RECORD = `(() => { const sent = []; window.__g3 = sent; const post = Worker.prototype.postMessage;
   Worker.prototype.postMessage = function (m, ...rest) {
+    window.__g3worker = this;
     try { if (m !== null && typeof m === 'object' && ['debugStart', 'debugStop', 'connect', 'reconnect', 'simulate'].includes(m.type)) sent.push({ type: m.type, key: m.key ?? null, keys: m.keys ?? null, categories: m.categories ?? null, test: m.test ?? null }); } catch {}
     return post.call(this, m, ...rest); }; })()`;
 const G3 = `(window.__g3 || [])`;
@@ -31,6 +32,13 @@ const KEPT = `(() => { const s = sessionStorage.getItem('bench.debugLog'); retur
 const KEYS = `(() => { const s = sessionStorage.getItem('bench.connected'); return s === null ? null : JSON.parse(s).keys; })()`;
 const DEBUG_DIR = `(async () => { const root = await navigator.storage.getDirectory(); let bench; try { bench = await root.getDirectoryHandle('bench'); } catch { return 'no bench'; }
   try { const d = await bench.getDirectoryHandle('debug'); const names = []; for await (const [n] of d.entries()) names.push(n); return names; } catch { return null; } })()`;
+// G7b: the capture files in the debug folders, and Mark now posted to the bench's worker as its client would (the page
+// does not expose its client; the recorder keeps the worker), answered in its \`done\`.
+const CAPTURES = `(async () => { const root = await navigator.storage.getDirectory(); try { const d = await (await root.getDirectoryHandle('bench')).getDirectoryHandle('debug');
+  const out = []; for await (const [, h] of d.entries()) if (h.kind === 'directory') for await (const [f] of h.entries()) if (f.includes('_capture-')) out.push(f); return out; } catch { return []; } })()`;
+const MARK = `new Promise((resolve) => { const w = window.__g3worker; if (!w) { resolve({ error: 'no worker seen' }); return; } const req = 990001;
+  const on = (e) => { const m = e.data; if (m && m.type === 'done' && m.req === req) { w.removeEventListener('message', on); resolve('error' in m ? { error: m.error } : { mark: m.mark ?? null }); } };
+  w.addEventListener('message', on); w.postMessage({ type: 'debugMark', req }); setTimeout(() => resolve({ error: 'no answer in 5 s' }), 5000); })`;
 const DEBUG_FILES = `${READ_FILES}.filter((f) => /^InstrumentControl_debug_.*\\.txt$/.test(f.name))`;
 const RAIL_FOLDED = `(document.querySelector('[data-act="rail-fold"]') || {}).getAttribute?.('aria-expanded') === 'false'`;
 const LINKED = `${PANELS}.filter((p) => p.dataset.status === 'connected').map((p) => p.querySelector('h3').textContent + ':' + p.querySelector('header b').textContent).sort()`;
@@ -273,6 +281,10 @@ export async function g3Checks(page, { check, boot, shots, browser, errors, base
   await tab.click(`${CARD}.querySelector('[data-act="dlog-start"]')`);
   await until('the chip', 5000, () => tab.eval(`${CHIP} !== null`));
   await sleep(5000);
+  // ---- g14 (G7b): Mark now leaves a capture of its own in the session's folder ----------------------------------------
+  const mark14 = await tab.eval(MARK);
+  let caps14 = [];
+  await until('the capture file', 8000, async () => { caps14 = await tab.eval(CAPTURES); return caps14.some((n) => /_capture-0001-mark\.txt$/.test(n)); }).catch(() => {});
   await toFilesView(tab);
   const live13 = (await tab.eval(DEBUG_FILES)).filter((f) => f.state === 'writing');
   await tab.click(CHIP);
@@ -289,6 +301,11 @@ export async function g3Checks(page, { check, boot, shots, browser, errors, base
       && evText13.startsWith('# Instrument control debug log, format 2, events\n') && !/\t(reply|same|timeout)\t/.test(evText13) && /\tdebuglog\tstop\t/.test(evText13)
       && trText13.startsWith('# Instrument control debug log, format 2, trace\n') && /\treply\tcmd=/.test(trText13) && /\n# trace end: /.test(trText13),
     `files ${live13.map((f) => f.name.slice(24)).join(', ')}; events ${evText13.length} B "${evText13.split('\n')[0]}"; trace ${trText13.length} B "${trText13.split('\n')[0]}", ${(trText13.match(/\treply\t/g) ?? []).length} reply and ${(trText13.match(/\tsame\t/g) ?? []).length} same lines`);
+  const begin14 = /\tcapture\tcapture-begin\tname=capture-0001-mark; reason=mark; source=visitor; severity=mark/.test(evText13);
+  const end14 = /\tcapture\tcapture-end\tname=capture-0001-mark; /.test(evText13);
+  check('g14 Mark now (debugMark posted to the worker) answers with the capture and leaves it as a file of its own in the session\'s debug folder, its begin and end lines in the events',
+    mark14.mark !== undefined && mark14.mark !== null && mark14.mark.name === 'capture-0001-mark' && caps14.some((n) => /_capture-0001-mark\.txt$/.test(n)) && begin14 && end14,
+    `answer ${JSON.stringify(mark14)}; capture files ${JSON.stringify(caps14)}; events begin ${begin14}, end ${end14}`);
   await openSettings(tab);
   if (await tab.eval(`${BOX('scpi')}.checked`)) await tab.click(BOX('scpi'));
   return tab;

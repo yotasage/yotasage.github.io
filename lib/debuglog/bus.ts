@@ -50,7 +50,7 @@ export class TraceBus {
 }
 
 /** The trace modes (retention.md, "Trace modes"; the page's choice is step G9). `off`: no trace. `faults`: around
- * faults only, no rolling trace (the capture windows of G7; until then nothing is written). `folded`: the rolling trace
+ * faults only, no rolling trace (the capture windows of G7b: captureLog.ts, capture files only). `folded`: the rolling trace
  * with repeated replies folded, plus the captures (the default when the SCPI trace is ticked). `every`: every exchange
  * in full, one line each (no fold), plus the captures. */
 export type TraceMode = 'off' | 'faults' | 'folded' | 'every';

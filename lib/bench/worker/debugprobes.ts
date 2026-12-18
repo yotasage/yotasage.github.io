@@ -380,12 +380,13 @@ const hex4 = (n: number): string => n.toString(16).padStart(4, '0');
 // --- the drivers' faults ---------------------------------------------------------------------------------------------
 
 /** A driver's fault (already in the events file and the diagnostics) as a debug line: a `late` (the page held up,
- * R3) under lag as `held-up`, anything else (a timeout, a lost reply) under links as `fault`. */
+ * R3) under lag as `held-up`, anything else (a timeout, a lost reply) under links as `fault`. G7b: also while the
+ * category is only watched for the capture windows' triggers (`wants`; the line is then seen, not written). */
 export function faultLine(rec: DebugRecorder, key: string, e: { kind: string; t: number; code?: string; message?: string; fatal?: boolean; command?: string }): void {
   if (e.kind !== 'fault') return;
   if (e.code === 'late') {
-    if (rec.isOn('lag')) rec.line(e.t, key, 'lag', 'held-up', { command: e.command, message: clip(e.message ?? '', 300) });
+    if (rec.wants('lag')) rec.line(e.t, key, 'lag', 'held-up', { command: e.command, message: clip(e.message ?? '', 300) });
     return;
   }
-  if (rec.isOn('links')) rec.line(e.t, key, 'links', 'fault', { code: e.code, fatal: e.fatal === true, command: e.command, message: clip(e.message ?? '', 300) });
+  if (rec.wants('links')) rec.line(e.t, key, 'links', 'fault', { code: e.code, fatal: e.fatal === true, command: e.command, message: clip(e.message ?? '', 300) });
 }

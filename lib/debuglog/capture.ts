@@ -66,6 +66,7 @@ export class CaptureEngine {
   private readonly graceMs: number;
   private readonly pumpMs: number;
   private readonly sliceLines: number;
+  private readonly slowSliceMs: number;
   private readonly perHour: number;
   private readonly timeText: ((t: number) => string) | null;
   private readonly times: TimeWriter;
@@ -87,6 +88,8 @@ export class CaptureEngine {
   private slices = 0;
   private sliceMsMax = 0;
   private sliceMsSum = 0;
+  private holdMsMax = 0;
+  private slowSlices = 0;
   private scheduled = false;
   private running: Promise<boolean> | null = null;
   private needEvict = false;
@@ -105,6 +108,7 @@ export class CaptureEngine {
     this.graceMs = opts.closeGraceMs ?? 1000;
     this.pumpMs = opts.pumpMs ?? 1000;
     this.sliceLines = opts.sliceLines ?? 2000;
+    this.slowSliceMs = opts.slowSliceMs ?? 20;
     this.capBytes = opts.capBytes ?? CAPTURES_CAP_BYTES;
     this.perHour = opts.perHour ?? 4;
     this.timeText = opts.timeText ?? null;
@@ -194,6 +198,13 @@ export class CaptureEngine {
     this.kick();
   }
 
+  /** A capture by id: being written or kept (null once dropped, failed or unknown). */
+  find(id: number): Readonly<CaptureInfo> | null {
+    for (const c of this.active) if (c.info.id === id) return c.info;
+    for (const c of this.keptList) if (c.id === id) return c;
+    return null;
+  }
+
   /** The captures kept, oldest first. */
   list(): readonly Readonly<CaptureInfo>[] {
     return this.keptList;
@@ -215,6 +226,8 @@ export class CaptureEngine {
       slices: this.slices,
       sliceMsMax: this.sliceMsMax,
       sliceMsMean: this.slices === 0 ? 0 : this.sliceMsSum / this.slices,
+      sliceHoldMsMax: this.holdMsMax,
+      slowSlices: this.slowSlices,
     };
   }
 
@@ -397,11 +410,16 @@ export class CaptureEngine {
           c.info.lines += n;
         }
         if (finishing) text += this.endLine(c);
-        if (n > 0) this.timed(perfNow() - t0);
+        const t1 = perfNow();
+        if (n > 0) this.timed(t1 - t0);
         this.hold();
         if (text !== '') {
           c.info.chars += text.length;
-          await c.file.write(text);
+          // The write is started in the same task (a sync access handle writes before it returns): what the slice
+          // held the thread is the formatting and the start of its write.
+          const w = c.file.write(text);
+          this.held(c, n, t0, t1, perfNow());
+          await w;
         }
         if (finishing) {
           const stored = await c.file.end();
@@ -444,6 +462,15 @@ export class CaptureEngine {
       c.info.tuples++;
     }
     return c.cursor >= end;
+  }
+
+  /** G7b: a slice's hold of the thread (format and write); over `slowSliceMs` a `capture-slow` events line. */
+  private held(c: Live, lines: number, t0: number, t1: number, t2: number): void {
+    const ms = t2 - t0;
+    if (ms > this.holdMsMax) this.holdMsMax = ms;
+    if (ms <= this.slowSliceMs) return;
+    this.slowSlices++;
+    this.events?.(this.clock.now(), 'capture-slow', { name: c.info.name, ms: Math.round(ms * 10) / 10, format_ms: Math.round((t1 - t0) * 10) / 10, write_ms: Math.round((t2 - t1) * 10) / 10, lines, limit_ms: this.slowSliceMs });
   }
 
   private timed(ms: number): void {

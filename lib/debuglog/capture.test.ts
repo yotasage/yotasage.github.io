@@ -108,7 +108,7 @@ test('every trigger kind opens a capture of exactly the 30 s before and the 30 s
     const end = kv(r[r.length - 1][3]);
     assert.equal(end.reasons, `${id} src-${id} x1`);
     assert.equal(end.span_s, '60');
-    assert.deepEqual(events.map((e) => e[1]), ['capture-begin', 'capture-end']);
+    assert.deepEqual(events.map((e) => e[1]).filter((k) => k !== 'capture-slow'), ['capture-begin', 'capture-end']);
     assert.equal(engine.list()[0].first, true);
     await engine.stop();
   }

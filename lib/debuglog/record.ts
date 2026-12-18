@@ -15,8 +15,18 @@
 // `dropped`, `slow-write` and `write-failed` lines of both files, go to the events sink, which keeps them all run long.
 // A trace batch that fills its part ends the fold's references in that part (`Trace2Writer.reset`), so each part
 // reads on its own after the cap removed the one before.
+//
+// G7b (capture windows): with `captures` the log also keeps the trace's tuples in a capture engine's ring
+// (capture.ts) while the SCPI trace is ticked and its mode is not `off` (captureLog.ts `capturesOn`), and every
+// probe's line, ticked or not, is read as an observation for its trigger table (`observationOf`); the probes the
+// triggers need run then even when their category is not ticked (`ProbeHost.watch`: their lines are seen, not
+// written). The engine writes each capture as a file of its own through `captures.sink`; its `capture-begin`,
+// `capture-end`, `capture-dropped`, `captures-limited`, `capture-failed` and `capture-slow` lines go to the events.
 
 import { SELF, type CategoryId, type LineCategory } from './categories';
+import { CaptureEngine, type CaptureInfo, type CaptureStats } from './capture';
+import { CAPTURE_CATEGORIES, capturesOn, observationOf, type DebugCaptureOptions } from './captureLog';
+import { TriggerTable } from './captureTriggers';
 import { DEFAULT_TRACE_MODE, traceRolls, type TraceBus, type TraceMode } from './bus';
 import type { DebugClock } from './clock';
 import { commentText, detailsText, field, headerText, type DetailValue, type Details } from './format';
@@ -37,6 +47,8 @@ export interface DebugTraceOptions {
   mode?: TraceMode;
   /** The writer's thresholds (trace2.ts: slowMs 60, maxFoldMs 5000, holdMs 10 000); `fold` follows the mode. */
   writer?: Omit<Trace2Options, 'fold'>;
+  /** G7b: the capture windows (none: no captures). */
+  captures?: DebugCaptureOptions;
 }
 
 export interface DebugLogOptions {
@@ -140,6 +152,10 @@ export class DebugLog extends ProbeHost {
   private writer: Trace2Writer | null = null;
   private writerFold = true;
   private unlisten: (() => void) | null = null;
+  /** G7b: the capture windows' options, engine (made at the first want) and the bus listener while captures run. */
+  private readonly capOpts: DebugCaptureOptions | null;
+  private engine: CaptureEngine | null = null;
+  private capUnlisten: (() => void) | null = null;
   /** Counts of writers replaced by a change of mode. */
   private readonly oldCounts = { tuples: 0, lines: 0, folded: 0 };
   /** `roll()` asked the trace's file for a new part: done after its next batch. */
@@ -147,6 +163,9 @@ export class DebugLog extends ProbeHost {
   private meta: DebugMeta = {};
   private started = false;
   private offset = 0;
+  /** G7b: the clock pairs' offsets from the monotonic time they were taken (the last few), so a capture's line,
+   * formatted later from the ring, gets the PC's time it had when it happened (a clock jump inside a window). */
+  private readonly offsets: { from: number; offset: number }[] = [];
   private from = 0;
   private to = 0;
   private hours = 0;
@@ -173,6 +192,7 @@ export class DebugLog extends ProbeHost {
     this.bus = opts.trace?.bus ?? null;
     this.mode = opts.trace?.mode ?? DEFAULT_TRACE_MODE;
     this.writerOpts = opts.trace?.writer ?? {};
+    this.capOpts = opts.trace?.captures ?? null;
   }
 
   /** Turns the log on with these categories (the visitor's click). False when it has run already. */
@@ -186,6 +206,7 @@ export class DebugLog extends ProbeHost {
     const wall = this.clock.wall();
     this.from = now;
     this.offset = wall - now;
+    this.offsets.push({ from: now, offset: this.offset });
     this.ev.pending.push(headerText(this.tool, { stamp: now, wall }, this.zone, this.categories(), meta, this.ev.which));
     this.ev.begun = true;
     const cap = this.ev.sink.capBytes;
@@ -205,6 +226,7 @@ export class DebugLog extends ProbeHost {
     if (!this.active) return this.io;
     this.stopProbes();
     this.endTrace();
+    await this.endCaptures();
     for (const c of [this.cancelFlush, this.cancelPair, this.cancelSoon, this.cancelSummary]) c?.();
     this.cancelFlush = this.cancelPair = this.cancelSoon = this.cancelSummary = null;
     const now = this.clock.now();
@@ -227,14 +249,16 @@ export class DebugLog extends ProbeHost {
   }
 
   line(t: number, source: string, category: LineCategory, kind: string, details?: Details): void {
-    if (!this.active || !this.cats.has(category)) return;
+    if (!this.active) return;
+    if (this.capUnlisten !== null) this.see(t, source, category, kind, details);
+    if (!this.cats.has(category)) return;
     const o = category === 'scpi' && this.tr !== null ? this.traceOut() : this.ev;
     this.push(o, t, source, kind, details === undefined ? '' : detailsText(details));
     this.state.countLine(category);
   }
 
   lag(source: string, lateMs: number, t: number): void {
-    if (this.active) this.state.lag(source, lateMs, t);
+    if (this.active && this.cats.has('lag')) this.state.lag(source, lateMs, t);
   }
 
   track(category: LineCategory, key: string, value: number, t: number): void {
@@ -246,6 +270,8 @@ export class DebugLog extends ProbeHost {
     const now = this.clock.now();
     const wall = this.clock.wall();
     this.offset = wall - now;
+    this.offsets.push({ from: now, offset: this.offset });
+    if (this.offsets.length > 64) this.offsets.splice(0, 32);
     const text = clockLine('text', { stamp: now, wall }, this.zone);
     this.ev.pending.push(text);
     // The trace's times are read against the same pair: a reader of that file alone sees it too.
@@ -277,7 +303,7 @@ export class DebugLog extends ProbeHost {
     const now = this.clock.now();
     this.line(now, SOURCE, SELF, 'trace-mode', { mode });
     if (this.tr !== null && this.tr.begun) this.tr.pending.push(commentText([`trace: mode=${mode} from ${this.time(now)}`]));
-    this.syncTrace();
+    this.syncProbes();
   }
 
   /** The trace writer's counts so far (tuples taken, lines written, repeats folded). */
@@ -292,6 +318,33 @@ export class DebugLog extends ProbeHost {
   roll(): void {
     if (this.tr !== null) this.ev.sink.roll?.();
     this.rollAsked = true;
+  }
+
+  // --- the capture windows (G7b) --------------------------------------------------------------------------------
+
+  /** Whether captures run now (on, `captures` given, the SCPI trace ticked and its mode not `off`). */
+  get capturing(): boolean {
+    return this.capUnlisten !== null;
+  }
+
+  /** The capture engine (made at the first time captures ran; null before): its `list`, `stats`, `stored`. */
+  get captures(): CaptureEngine | null {
+    return this.engine;
+  }
+
+  /** Mark now: the last 5 minutes as a capture of its own. Null while captures do not run. */
+  mark(): Readonly<CaptureInfo> | null {
+    const e = this.engine;
+    if (e === null || this.capUnlisten === null) return null;
+    const id = e.mark();
+    if (id === null) return null;
+    this.line(this.clock.now(), 'capture', SELF, 'mark', { id });
+    return e.find(id);
+  }
+
+  /** The engine's counts (null before captures first ran). */
+  captureStats(): CaptureStats | null {
+    return this.engine === null ? null : this.engine.stats();
   }
 
   // --- reading -----------------------------------------------------------------------------------------------------
@@ -347,8 +400,80 @@ export class DebugLog extends ProbeHost {
   // --- inside ------------------------------------------------------------------------------------------------------
 
   protected override syncProbes(): void {
+    // The triggers' probes run while captures do (their lines seen, written only when ticked).
+    const want = this.wantCaptures();
+    this.watch.clear();
+    if (want) for (const c of CAPTURE_CATEGORIES) this.watch.add(c);
     super.syncProbes();
     this.syncTrace();
+    this.syncCaptures(want);
+  }
+
+  private wantCaptures(): boolean {
+    return this.active && this.capOpts !== null && this.bus !== null && capturesOn(this.cats, this.mode);
+  }
+
+  /** G7b: the engine listens to the bus while captures run. It is made once and stays on until `stop` (open windows
+   * close in their time after the trace goes off; nothing new comes). */
+  private syncCaptures(want: boolean): void {
+    const bus = this.bus;
+    const o = this.capOpts;
+    if (bus === null || o === null) return;
+    if (want && this.capUnlisten === null) {
+      if (this.engine === null) {
+        this.engine = new CaptureEngine({
+          ...o.engine, clock: this.clock, sink: o.sink, triggers: new TriggerTable(o.triggers ?? {}),
+          events: (t, kind, d) => this.line(t, 'capture', SELF, kind, d),
+          timeText: (t) => this.timeAt(t),
+          header: (info) => this.captureHeader(info),
+        });
+      }
+      this.engine.start();
+      const e = this.engine;
+      this.capUnlisten = bus.listen((u) => {
+        e.push(u);
+        if (u.kind === 'timeout') e.observe({ trigger: 'link-timeout', source: u.key, t: u.t, details: { command: u.cmd, ms: Math.round(u.ms) } });
+      });
+    } else if (!want && this.capUnlisten !== null) {
+      this.capUnlisten();
+      this.capUnlisten = null;
+    }
+  }
+
+  private async endCaptures(): Promise<void> {
+    this.capUnlisten?.();
+    this.capUnlisten = null;
+    const e = this.engine;
+    if (e === null) return;
+    await e.stop();
+    const st = e.stats();
+    this.line(this.clock.now(), 'capture', SELF, 'captures', {
+      kept: st.captures, dropped: st.dropped, counted: st.counted, stored_bytes: st.storedBytes, dropped_bytes: st.droppedBytes, slices: st.slices, slice_max_ms: Math.round(st.sliceHoldMsMax * 10) / 10, slow_slices: st.slowSlices, overwritten: st.overwritten,
+    });
+  }
+
+  /** A capture line's time: read against the clock pair in effect at `t` (the newest at or before it). */
+  private timeAt(t: number): string {
+    const o = this.offsets;
+    let off = this.offset;
+    for (let i = o.length - 1; i >= 0; i--) {
+      off = o[i].offset;
+      if (o[i].from <= t) break;
+    }
+    return this.times.write(t + off, 0);
+  }
+
+  /** A line seen by the triggers (any category while captures run). */
+  private see(t: number, source: string, category: LineCategory, kind: string, details: Details | undefined): void {
+    const o = observationOf(t, source, category, kind, details);
+    if (o !== null) this.engine?.observe(o);
+  }
+
+  /** A capture file's head: the tool's header (format, columns, clock pair, the log's meta) and what it holds. */
+  private captureHeader(info: Readonly<CaptureInfo>): string {
+    const now = this.clock.now();
+    return headerText(this.tool, { stamp: now, wall: now + this.offset }, this.zone, ['scpi'], this.meta, 'capture') +
+      commentText([`capture: ${info.name}; kind=${info.kind}; every exchange, one line each (format 2 without the fold), between capture-begin and capture-end`]);
   }
 
   /** The trace writer and the bus's listener follow `active`, the scpi tick and the mode. */
@@ -428,6 +553,7 @@ export class DebugLog extends ProbeHost {
 
   /** A line of the log's own (always in the events), written even while stopping. */
   private own(t: number, kind: string, details: Details): void {
+    if (this.capUnlisten !== null) this.see(t, SOURCE, SELF, kind, details);
     this.push(this.ev, t, SOURCE, kind, detailsText(details));
     this.state.countLine(SELF);
   }

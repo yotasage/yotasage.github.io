@@ -1,12 +1,12 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugReport, type DebugStartMeta, type DiagnosticsReply, type FileRef, type LiveView, type PlanLevels, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugMarkReply, type DebugReport, type DebugStartMeta, type DiagnosticsReply, type FileRef, type LiveView, type PlanLevels, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
 import type { CompressPolicy } from '../log/compressPolicy';
 import type { LogPlan } from '../log/plan';
 import type { CategoryId, RelayBatch, TraceMode } from '../../debuglog';
 
-type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply };
+type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply; mark?: DebugMarkReply };
 
 /** What the client needs of a Worker. */
 export interface WorkerLike {
@@ -261,6 +261,12 @@ export class BenchClient {
   /** G2: the debug log off; resolves once its file is closed (then listed `ready` in `files`). */
   debugStop(): Promise<void> {
     return this.send({ type: 'debugStop', req: 0 });
+  }
+  /** G7b: Mark now: the last 5 minutes of the SCPI trace as a capture of its own. Resolves with the capture (its id
+   * and name), or null while the debug log is off or keeps no captures (the SCPI trace not ticked, or its mode `off`). */
+  async debugMark(): Promise<DebugMarkReply | null> {
+    const m = await this.ask({ type: 'debugMark', req: 0 });
+    return m.mark ?? null;
   }
   /** G2: a batch of the page's `DebugRelay` (its `post`): fire and forget; a refusal (the worker ended) is dropped. */
   debugRelay(batch: RelayBatch): void {

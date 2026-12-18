@@ -20,8 +20,14 @@
 // `debug/` and listed as found on load: `ready` when their log was stopped (the events' `stop` line), `interrupted`
 // when the worker ended without (what reached the disk can be downloaded). Folders of format 1 (one file, `_part-`)
 // read as an events file. The debug log has no network access of any kind.
+//
+// G7b: while the SCPI trace is ticked (any mode but `off`) the log keeps capture windows (lib/debuglog/capture.ts):
+// each capture is a small file of its own in the session's folder (debugcaptures.ts), compressed when finished as the
+// closed parts are, counted with the events file in Files (its size and stored size) and in the view (`captures`,
+// `capturesDropped`, `capturesStored`), found again with the session's files after a crash and deleted with them.
+// `mark()` is Mark now (`debugMark`).
 
-import { CATEGORY_IDS, DebugLog, DEFAULT_TRACE_MODE, EnvironmentProbe, EVENTS_CAP_BYTES, isCategory, isTraceMode, PartsSink, TRACE_CAP_BYTES, TRACE_MODES, workerProbes, type CategoryId, type DebugClock, type DebugProbe, type DetailValue, type DebugFileStats, type PartDir, type PartFile, type RelayBatch, type TraceBus, type TraceMode } from '../../debuglog';
+import { CATEGORY_IDS, DebugLog, type DebugCaptureOptions, type TriggerSettings, DEFAULT_TRACE_MODE, EnvironmentProbe, EVENTS_CAP_BYTES, isCategory, isTraceMode, PartsSink, TRACE_CAP_BYTES, TRACE_MODES, workerProbes, type CategoryId, type DebugClock, type DebugProbe, type DetailValue, type DebugFileStats, type PartDir, type PartFile, type RelayBatch, type TraceBus, type TraceMode } from '../../debuglog';
 import type { NavigatorLike } from '../../debuglog/probes/environment';
 import type { ListenerTarget } from '../../debuglog/probes/types';
 import { errName, removeIfThere, syncHandle, type DirLike } from '../../serial/logger/files';
@@ -30,6 +36,7 @@ import type { Clock } from '../clock';
 import { compressFile, GZ, GZ_MIME, gzipPlainSize, openGz, openPlain, settlePair, type PackOptions, type Packed } from '../log/gzip';
 import type { BenchStore } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
+import { captureSizes, foundCaptures, OpfsCaptures, type CaptureEntry } from './debugcaptures';
 import { faultLine, LinksProbe, PortEventsProbe, StorageProbe, Taps, type StorageLike } from './debugprobes';
 import type { RxDetails } from './rxerrors';
 import { PROTOCOL, type DebugFileView, type DebugLogView, type DebugStartMeta, type FileView } from './protocol';
@@ -62,6 +69,10 @@ export interface DebugEnv {
   eventsPartBytes?: number;
   /** G6b: the trace mode when `debugStart` names none (default `folded`). */
   traceMode?: TraceMode;
+  /** G7b: the capture engine's windows, slices, budget and scheduler (tests; defaults as lib/debuglog/capture.ts),
+   * and changes of its trigger table (G9's settings). */
+  captures?: DebugCaptureOptions['engine'];
+  triggers?: TriggerSettings;
 }
 
 /** What it needs of the core (a part of the tools' host). */
@@ -97,6 +108,8 @@ interface DebugFile {
   /** BL552: the parts kept compressed (plain name → bytes of its `.gz`) and, for a found file, each part's plain bytes. */
   gz: Map<string, number>;
   sizes: Map<string, number>;
+  /** G7b: the session's captures by stem (events files only): this worker's as its sink writes them, or found. */
+  caps: Map<string, CaptureEntry>;
 }
 
 /** BL552: a closed part of a debug file that is not compressed yet. */
@@ -205,7 +218,7 @@ function lineCount(log: DebugLog, which?: Which): number {
 /** A debug file's record: `sink` for this worker's (then `current`), null for one found on load. */
 function debugFile(which: Which, session: string, folder: string, sink: PartsSink | null, started: number): DebugFile {
   const base = which === 'trace' ? folder + TRACE_SUFFIX : folder;
-  return { which, id: ID_PREFIX + base, name: `${base}.txt`, session, folder, current: sink !== null, state: 'writing', size: 0, lines: 0, started, ended: 0, parts: [], sink, gz: new Map(), sizes: new Map() };
+  return { which, id: ID_PREFIX + base, name: `${base}.txt`, session, folder, current: sink !== null, state: 'writing', size: 0, lines: 0, started, ended: 0, parts: [], sink, gz: new Map(), sizes: new Map(), caps: new Map() };
 }
 
 const cleanMeta = (meta: unknown): Record<string, DetailValue> => {
@@ -289,9 +302,14 @@ export class BenchDebug {
     const dir = new OpfsParts(store.root, folder, () => this.changed(), (e) => this.failed(e));
     const events = new PartsSink(dir, { capBytes: env.eventsCapBytes ?? EVENTS_CAP_BYTES, partBytes: env.eventsPartBytes, prefix: `${store.session}_part-`, suffix: '.txt' });
     const traced = new PartsSink(dir, { capBytes: env.capBytes ?? TRACE_CAP_BYTES, partBytes: env.partBytes, prefix: `${store.session}_trace-`, suffix: '.txt' });
-    const log = new DebugLog({ tool: DEBUG_TOOL, clock: this.clock, sink: events, trace: { bus: this.taps.bus, sink: traced, mode: mode ?? env.traceMode ?? DEFAULT_TRACE_MODE }, zone: this.host.zone });
+    const caps = new OpfsCaptures(dir, store.session, () => this.changed());
+    const log = new DebugLog({
+      tool: DEBUG_TOOL, clock: this.clock, sink: events, zone: this.host.zone,
+      trace: { bus: this.taps.bus, sink: traced, mode: mode ?? env.traceMode ?? DEFAULT_TRACE_MODE, captures: { sink: caps, triggers: env.triggers, engine: env.captures } },
+    });
     log.add(...this.probes(store, env));
     const ef = debugFile('events', store.session, folder, events, Math.round(wall));
+    ef.caps = caps.entries;
     const tf = debugFile('trace', store.session, folder, traced, Math.round(wall));
     this.mine.push(ef, tf);
     this.cur = ef;
@@ -328,6 +346,15 @@ export class BenchDebug {
     if (this.log !== null && Array.isArray(batch)) this.log.take(batch);
   }
 
+  /** G7b `debugMark` (Mark now): the last 5 minutes of the trace as a capture of its own; null while the log is off
+   * or keeps no captures (the SCPI trace not ticked, or its mode `off`). */
+  mark(): { id: number; name: string } | null {
+    const c = this.log?.mark() ?? null;
+    if (c === null) return null;
+    this.changed();
+    return { id: c.id, name: c.name };
+  }
+
   /** At the worker's shutdown. */
   end(): Promise<void> {
     return this.stop();
@@ -347,7 +374,7 @@ export class BenchDebug {
 
   /** BL556: a receive error on a port, as rxerrors.ts folds them: a `links` line while that category is on. */
   rxError(t: number, source: string, d: RxDetails): void {
-    if (this.log !== null && this.log.isOn('links')) this.log.line(t, source, 'links', 'rx-error', { error: d.error, count: d.count, folded: d.folded, port: d.port, message: d.message.slice(0, 300) });
+    if (this.log !== null && this.log.wants('links')) this.log.line(t, source, 'links', 'rx-error', { error: d.error, count: d.count, folded: d.folded, port: d.port, message: d.message.slice(0, 300) });
   }
 
   // --- files -----------------------------------------------------------------------------------------------------
@@ -391,6 +418,8 @@ export class BenchDebug {
   parts(): DebugPart[] {
     const out: DebugPart[] = [];
     for (const f of [...this.mine, ...this.found]) {
+      // G7b: the session's ended captures not compressed yet (also while the log goes on).
+      for (const e of f.caps.values()) if (e.done && e.stored === null) out.push({ key: f.id, part: e.file, run: (o) => this.packCapture(f, e, o) });
       if (f.sink !== null) {
         // G5: the sink's own record says which parts are compressed (one place, and no search per part).
         const list = f.sink.parts();
@@ -427,6 +456,25 @@ export class BenchDebug {
     }
   }
 
+  /** G7b: a capture compressed; its stored size goes to the engine's budget (this worker's log) and the Files row. */
+  private async packCapture(f: DebugFile, e: CaptureEntry, o: PackOptions): Promise<Packed> {
+    const dir = await this.folderDir(f.folder);
+    this.compressing = f.id;
+    try {
+      const p = await compressFile(dir, e.file, o);
+      // The budget may have dropped it meanwhile, or the session may have been deleted.
+      const kept = f.caps.get(e.stem) === e && (this.mine.includes(f) || this.found.includes(f));
+      if (kept) {
+        e.stored = p.stored;
+        if (f === this.cur) this.last?.captures?.stored(e.stem, p.stored);
+      } else await removeIfThere(dir, e.file + GZ).catch(() => undefined);
+      this.changed();
+      return p;
+    } finally {
+      this.compressing = null;
+    }
+  }
+
   /** Deletes a debug file that is not being written: its parts, or its session's folder when the other file of the
    * session is not listed (any more). */
   async remove(id: string): Promise<void> {
@@ -440,7 +488,8 @@ export class BenchDebug {
       if (other === undefined) await removeIfThere(await store.root.getDirectoryHandle(DEBUG_DIR), f.folder, true);
       else {
         const dir = await this.folderDir(f.folder);
-        for (const name of this.partNames(f)) {
+        // G7b: the events file's captures go with it (they are counted in its row).
+        for (const name of [...this.partNames(f), ...[...f.caps.values()].map((c) => c.file)]) {
           await removeIfThere(dir, name);
           await removeIfThere(dir, name + GZ);
         }
@@ -463,7 +512,7 @@ export class BenchDebug {
     const log = this.last;
     const f = this.cur;
     if (log === null || f === null) {
-      return { on: false, categories: [], since: null, bytes: 0, stored: 0, written: 0, lines: 0, dropped: 0, droppedSpan: null, capBytes: 0, traceMode: DEFAULT_TRACE_MODE, file: null, files: [], summary: [], error: this.error };
+      return { on: false, categories: [], since: null, bytes: 0, stored: 0, written: 0, lines: 0, dropped: 0, droppedSpan: null, capBytes: 0, traceMode: DEFAULT_TRACE_MODE, file: null, files: [], captures: 0, capturesOpen: 0, capturesDropped: 0, capturesStored: 0, summary: [], error: this.error };
     }
     const st = log.stats();
     const files: DebugFileView[] = [fileStats(f, st)];
@@ -487,9 +536,13 @@ export class BenchDebug {
         to = Math.max(to, x.droppedSpan.to);
       }
     }
+    // G7b: the session's captures are part of its size (stored as the budget counts them).
+    const cs = captureSizes(f.caps.values());
+    const ce = log.captureStats();
     return {
-      on: this.log !== null, categories: log.categories(), since: f.started, bytes, stored, written, lines: lineCount(log), dropped,
-      droppedSpan: from <= to ? { from, to } : null, capBytes: cap, traceMode: log.traceMode, file: { session: f.session, id: f.id, name: f.name }, files, summary: log.summaryLines(), error: this.error,
+      on: this.log !== null, categories: log.categories(), since: f.started, bytes: bytes + cs.plain, stored: stored + cs.stored, written, lines: lineCount(log), dropped,
+      droppedSpan: from <= to ? { from, to } : null, capBytes: cap, traceMode: log.traceMode, file: { session: f.session, id: f.id, name: f.name }, files,
+      captures: ce === null ? 0 : ce.captures, capturesOpen: ce === null ? 0 : ce.open, capturesDropped: ce === null ? 0 : ce.dropped, capturesStored: cs.stored, summary: log.summaryLines(), error: this.error,
     };
   }
 
@@ -520,10 +573,16 @@ export class BenchDebug {
   }
 
   private fileView(f: DebugFile): FileView {
-    const size = f.sink !== null ? f.sink.plainBytes : f.size;
+    let size = f.sink !== null ? f.sink.plainBytes : f.size;
     // G5: this worker's file has its stored size in the sink (parts the cap removed no longer count).
     let stored = f.sink !== null ? f.sink.storedBytes : size;
     if (f.sink === null) for (const [name, bytes] of f.gz) stored += bytes - (f.sizes.get(name) ?? 0);
+    // G7b: an events file's row counts its session's captures (the download with them is G9's).
+    if (f.caps.size > 0) {
+      const cs = captureSizes(f.caps.values());
+      size += cs.plain;
+      stored += cs.stored;
+    }
     return {
       session: f.session, id: f.id, name: f.name, kind: 'debug', model: '', serial: '', n: 0,
       size, rows: f.state === 'writing' && this.log !== null && f.current ? lineCount(this.log, f.which) : f.lines, state: f.state,
@@ -643,5 +702,8 @@ async function readFound(dir: DirLike): Promise<DebugFile[]> {
     out.push(f);
   }
   for (const f of out) f.started = started;
+  // G7b: the session's captures, counted with its events file.
+  const ev = out.find((f) => f.which === 'events');
+  if (ev !== undefined) ev.caps = await foundCaptures(dir);
   return out;
 }
