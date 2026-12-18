@@ -20,6 +20,7 @@ recommendations on O11 compared), [review-o11-gemini.md](review-o11-gemini.md) a
 | D97 | **The `/reach` page** (protocol-ws.md A.5, notes-P5.md): when a network seems to refuse WebSockets, the hub offers a link the visitor clicks to a page on the receiver; the hub's CSP gets no `https:` before consent. |
 | D98 | **A loop guard**: the same protocol error at the same file and offset three times in a row stops the link and alerts home. **Dead tokens are tried only while the handshake rate is low.** |
 | D99 | **Left for later**: POST's 6 s back-off step (decided if POST is ever built; 8 s stays); the receivers' own handshake budgets are measured on the Python receiver (step 5), the rehearsal's numbers are a stand-in's. |
+| D100 | **The lab run, set up once until January** (owner, 2026-12-18): four tabs, Edge and Chrome each with one `ws` and one `post` tab, each tab with one route first and the other as its second address (every binding on every route, no binding swap at the lab); about 2.7 GB a day in all (the owner's limit: 4 to 8): each tab at the full 92 kB/s for two hours a day in a window of its own (Edge 10–12 and 14–16, Chrome 22–00 and 02–04, the lab PC's time), one line a minute otherwise (2 B/s, about the old reach test's traffic); the receiver keeps 8 GB (every byte is checked on arrival; the disk is only for reading back). The window is the rehearsal page's `from`, `until` and `light` (feed-gen.mjs). |
 
 ## Points from the reviews kept for their step
 

@@ -17,7 +17,7 @@ only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-
 | `rx-ws.mjs` | Its RFC 6455 framing after the upgrade (fragmented messages, 64 fragments at most, binary only, 65,535 bytes). |
 | `link-core.mjs` | The lab tab's protocol logic, transport and crypto injected (plain ES module, no Node APIs): token form, header, both transports, the link (window, resend from `HAVE`, resume with `S`, fallback to the token, back-off, the route rules for two addresses (the other address at once after a `PING` or stall close, D95), the 30 s `ACK`-stall rule, `PING`, the loop guard after `WELCOME`, every address first (D98, protocol.md §6), rekey, drain and `BYE stop`; its own closes 4000, a protocol error 4400), statistics. N3b's browser worker imports it unchanged. |
 | `noise-wc.mjs` | The initiator's Noise on Web Crypto (`subtle` injected); checked against the published vector. |
-| `feed-gen.mjs` | The feed: 128-byte lines `offset,seq,text`, any range regenerated from (seed, offset); the schedule (rate, bursts); the file name that carries the seed (`feed-<8 hex>`). Plain ES module. |
+| `feed-gen.mjs` | The feed: 128-byte lines `offset,seq,text`, any range regenerated from (seed, offset); the schedule (rate, bursts, a daily window); the file name that carries the seed (`feed-<8 hex>`). Plain ES module. |
 | `test-o1.mjs` | `test.mjs` (o): step O1's checks (below). |
 | `tx.mjs` | The sender in Node: `link-core.mjs` fed by `feed-gen.mjs`; `startSender()` for `test.mjs`. |
 | `test.mjs` | The local checks (0), (a)–(h) below. |
@@ -27,7 +27,7 @@ only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-
 | `feed.html`, `feed.js` | The browser feed's page, served by `rx.mjs` at `/feed` (below). |
 | `feed-run.mjs` | The browser's link driver: `link-core.mjs` with the feed and a results file, `to`/`to2`, the records a period. Runs on the page (context=page) or in the worker (context=worker). |
 | `feed-worker.mjs` | The worker, started from a `blob:` URL: the feed's generator (context=page) or the whole link (context=worker). |
-| `ui.mjs` | The browser feed's headless check in Edge and Firefox (below). |
+| `ui.mjs` | The browser feed's headless check in Edge and Firefox, and in Chrome when named (below). |
 | `public.mjs` | The public run (step N3c, below): rx on 8787 behind the named tunnel and Tailscale Funnel, fed by headless Edge, with outages. |
 | `rx-headers.mjs` | `rx.mjs --header-log`: which headers each route's proxy adds (names; address headers only described). |
 
@@ -126,7 +126,8 @@ Open `http://127.0.0.1:<port>/feed`, type the token from rx's token file, pick t
 | --- | --- | --- |
 | `binding` | `ws` \| `post` | WebSocket or the POST binding. |
 | `context` | `worker` \| `page` | D33's B: the link in a `blob:` module worker, the page does nothing while hidden (status only while visible); or D33's A: the link on the page, fed and clocked by the generator worker's messages every 100 ms (a worker timer is not throttled in a hidden tab), lines kept from the lowest unacknowledged byte up (64 MiB at most; older ranges regenerated). |
-| `rate` | bytes/s, default 92000 | |
+| `rate` | bytes/s, default 92000 | The full rate (all day, or inside the window below). |
+| `from`, `until`, `light` | `HH:MM`, `HH:MM`, bytes/s (default 2) | The daily window of the lab run (2026-12-18): `rate` only from `from` until `until` in the computer's local time (across midnight when `until` is earlier), `light` otherwise (2 B/s is a 128-byte line a minute). Both times empty or equal: no window. The page shows the plan and its bytes a day before Start, and `rate now` in **Now**. The window follows the monotonic clock from Start, so a later change of the computer's zone or clock is not followed. |
 | `to` | address, default the page's own | `host:port`, or with a scheme (`https://`, `wss://`); the scheme follows the page's when left out. |
 | `to2` | address | P4: after `fails` failed opens in a row (closed before `WELCOME`) the tab switches to the other address, and back. |
 | `fails` | default 3 on `ws`, 1 on `post` | The link's route rules (step N4, `link-core.mjs`, notes-N4.md): switch after `fails` failed opens in a row or 20 s of them; the first switch of an outage dials at once, and a `PING` or stall close switches at once (D95); once both addresses failed, one try each; an address that failed in this outage gets a 4 s open limit, every fourth try 15 s; 30 s of the receiver's own closes also switch. |
@@ -165,7 +166,7 @@ the token typed again, starts a fresh table and makes new files at home.
 
 ## ui.mjs
 
-`node ui.mjs [--quick] [--only edge,firefox]`: about 7 minutes (about 2.5 with `--quick`). One `rx.mjs` per run on
+`node ui.mjs [--quick] [--only edge,firefox,chrome]` (Chrome only when named; ports 47880-47893): about 7 minutes (about 2.5 with `--quick`). One `rx.mjs` per run on
 `127.0.0.1` (Edge 47831–47839 with TLS fronts on 47841–47842, Firefox 47860–47865, nothing on 47838 and 47867;
 debugging sockets 47850 and 47851), headless Edge (`--disable-sync --disable-features=msImplicitSignin
 --ignore-certificate-errors`) and Firefox (when at its usual path) with throwaway profiles
@@ -180,6 +181,9 @@ built-ins). Per browser, all runs at once, 180 s at 92 kB/s (45 s with `--quick`
 - Edge only, 60 s: `https ws/worker` and `https post/page` through a local TLS front (`https`/`wss`, X-Forwarded-Proto
   set as the tunnels do, a throwaway self-signed certificate made with Git for Windows' `openssl`), page at
   `https://localhost:<front>` with `to=127.0.0.1:<front>` without a scheme: the CSP must name `wss`/`https`.
+- `window ws/page` and `window post/worker`: the daily window set to the next whole minute that begins at least 40 s
+  away, 2 B/s around it, the run ending 20 s after it: exactly a minute at the full rate arrives (at most 3 % more),
+  nothing lost, duplicated or corrupt.
 
 Each must end `stopped` with 0 lost, duplicated and corrupt bytes (the receiver's files read back against the feed),
 at least 98 % of the scheduled bytes, every record in the results file at home with the final one last, an
