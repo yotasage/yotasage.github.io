@@ -4,6 +4,9 @@
 # Then each against the socket's PT100, the room's PT100 and the board's T6 (minute means, interpolated).
 import sys, datetime as dt, numpy as np
 d, out = sys.argv[1], sys.argv[2]
+# Another run's files as name=file arguments after the folders (A, B, socket, room, T6); the defaults are R4's.
+F = {'A': 'HMC8012_029970603_3.CSV', 'B': 'HMC8012_029645241_3.CSV', 'socket': 'HMC8012_029677825_2.CSV', 'room': 'HMC8012_029781787_2.CSV', 'T6': 'T6-2026-12-17-012250.csv'}
+F.update(a.split('=', 1) for a in sys.argv[3:] if '=' in a)
 
 def hmc(name):
     t, v, day = [], [], None
@@ -49,8 +52,8 @@ def cycles(st, lv):
         if b - a == 64: rows.append((st[a:b].mean(), st[a:b], lv[a:b]))
     return rows
 
-A, B = hmc('HMC8012_029970603_3.CSV'), hmc('HMC8012_029645241_3.CSV')
-temps = {'socket': hmc('HMC8012_029677825_2.CSV'), 'room': hmc('HMC8012_029781787_2.CSV'), 'T6': t6('T6-2026-12-17-012250.csv')}
+A, B = hmc(F['A']), hmc(F['B'])
+temps = {'socket': hmc(F['socket']), 'room': hmc(F['room']), 'T6': t6(F['T6'])}
 def minute(t, v):
     e = np.arange(np.floor(t[0] / 60) * 60, t[-1] + 60, 60)
     i = np.digitize(t, e)

@@ -1,6 +1,9 @@
 # T6 (board sensor near regulators) against the two PT100 meters: 1-minute means, hourly table, noise, correlation and lag.
 import sys, datetime as dt, numpy as np
 d = sys.argv[1]
+# Another run's files as name=file arguments after the folder (socket, room, T6); the defaults are R4's.
+F = {'socket': 'HMC8012_029677825_2.CSV', 'room': 'HMC8012_029781787_2.CSV', 'T6': 'T6-2026-12-17-012250.csv'}
+F.update(a.split('=', 1) for a in sys.argv[2:] if '=' in a)
 def pt(name):
     t, v = [], []
     day = None
@@ -20,7 +23,7 @@ def t6(name):
         a, b = line.strip().split(',')
         t.append(dt.datetime.fromisoformat(a).timestamp()); v.append(float(b))
     return np.array(t), np.array(v)
-S = {'T6 board': t6('T6-2026-12-17-012250.csv'), 'socket 029677825': pt('HMC8012_029677825_2.CSV'), 'room 029781787': pt('HMC8012_029781787_2.CSV')}
+S = {'T6 board': t6(F['T6']), f"socket {F['socket'].split('_')[1] if F['socket'].count('_') >= 2 else F['socket']}": pt(F['socket']), f"room {F['room'].split('_')[1] if F['room'].count('_') >= 2 else F['room']}": pt(F['room'])}
 t0 = max(s[0][0] for s in S.values()); t1 = min(s[0][-1] for s in S.values())
 edges = np.arange(np.ceil(t0 / 60) * 60, t1, 60)
 M = {}
