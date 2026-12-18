@@ -194,12 +194,15 @@ lab. A `health` `source` holds a one-line summary at most; longer records travel
 
   At most one `PING` is unanswered; any sealed message answers it. The time of the last sealed message from the
   receiver is the banner's "last contact" (C5).
-- **Loop guard (D98).** The tab notes where each connection ended with a protocol error (4400 from either end, or the
-  receiver's 1002, 1008 or 1009): the code, and the file id and offset of its last `DATA` (or of its last `FILE` or
-  `EVENT`). Three such ends in a row with the same code at the same id and offset, with no `ACK` past that offset
-  between them, stop the link: the tab shows that the receiver refuses this data, keeps logging locally and does not dial
-  again until the visitor asks. The receiver counts the same per session and alerts home at the third (§8). Without
-  it a bug at either end would loop with back-off for days.
+- **Loop guard (D98).** Counted only after `WELCOME` (before it a portal or the path can send anything): a connection
+  that ends with a protocol error (4400 from either end, or the receiver's 1002, 1008 or 1009). Its place, per file
+  with data unacknowledged: the file id and the offset acknowledged, which the next `HAVE` raises to what the receiver
+  held; with none, the connection. Three such ends in a row with the same error at the same place, with no `ACK` or
+  `HAVE` past what had been sent between them, stop the link once every address has had one (a third on one address
+  first switches): the tab shows that the receiver refuses this data, keeps logging locally and does not dial again
+  until the visitor asks. Other ends neither count nor break the row; a connection that lasts 60 s ends it. The
+  receiver counts per session (code, reason, file and offset of the last `DATA`; `DATA` taken past it ends the row) and
+  alerts home at the third (§8). Without it a bug at either end would loop with back-off for days.
 
 ## 7. Flows
 

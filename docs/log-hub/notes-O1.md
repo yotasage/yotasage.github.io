@@ -2,65 +2,70 @@
 
 The owner's D94, D95 and D98 ([decisions-2.md](decisions-2.md)), built into the link rehearsal before the lab run.
 Code in `scripts/harness/log-hub/rehearsal/` (`rx-state.mjs` new, `rx-store.mjs`, `rx.mjs`, `link-core.mjs`; checks
-in `test-o1.mjs`, `test.mjs` (o)). protocol*.md is not edited here: the rule text below is for the freeze.
+in `test-o1.mjs`, `test.mjs` (o)). Reviewed by Gemini 4 Neon ([review-O1-gemini.md](review-O1-gemini.md)).
 
 ## What was built
 
 - **D94, the log as the point of commit.** Tokens and sessions are records in the receiver's fsynced append-only log
   (`files.log`): `T` token made, `A` spent, `V` revoked, `P` pending session (before `WELCOME`), `M` commit (before
-  `COMMITTED`), `E` session end (`BYE stop`/`end`, pending expired), `G` segment size, beside the old file records.
-  Memory changes after the record is durable, then the answer goes out. `state.json` is a snapshot, written after
-  the answer with its rename retries on timers (3 s, §8's numbers), so a held state file never holds up `WELCOME`,
-  `COMMITTED` or `ACK`. Start-up reads only the log (an older folder's `state.json` is moved into the log once).
-  Kind `A` is now spent at the commit and a revocation exists (`revoke <n>` on rx's stdin).
-- **Close codes (§9).** A text frame from the receiver is now closed with 4400 (was 4000); the POST channel's own
-  sequence limit is reported as 4000 (was 4400). A failed disk write in a session now closes 1013, not 4400.
-- **D95.** A connection closed by the busy or idle `PING` rule or the `ACK` stall, with a second address: the tab
-  switches and dials the other at once (it is always the outage's first switch); the closed address keeps the short
-  open limit.
-- **D98, loop guard.** Tab: the same 4400 three times in a row stops the link, `Ended (loop guard: ...)` on the page
-  and in the report; no further dial. Receiver: an `ALERT` line (JSON `ev: alert, kind: loop`) at the third.
-  **Dead tokens:** applicable once spent and revoked tokens exist: a consent handshake tries the live tokens first and
-  the dead ones only while at most 5 consent handshakes came in 10 s; a dead one that verifies gets 4403, else 4401.
+  `COMMITTED`), `E` session end, `G` segment size, beside the file records. Memory changes after the record is
+  durable, then the answer goes out. `state.json` is a snapshot written after the answer, its rename retries (3 s) on
+  timers. Start-up reads the log; an older folder's `state.json` is moved in by the first compaction. Kind `A` is spent
+  at the commit; `revoke <n>` on rx's stdin revokes.
+- **Close codes (§9).** A text frame from the receiver: 4400 (was 4000); POST's own sequence limit: 4000 (was 4400); a
+  failed disk write in a session: 1013 (was 4400).
+- **D95.** A connection closed by the `PING` or `ACK`-stall rule, with a second address: the other one at once.
+- **D98.** The loop guard (rule 5) on both ends; dead tokens tried only while consent handshakes are few (rule 4).
+- **notes-O3.md's proposals.** rx takes `--hosts`/`--origins` with a scheme and a trailing `/` (as Funnel prints the
+  name); the feed page enables Start again when a run ends (`ui.mjs` checks it), so GUIDE.md's reload steps are gone.
 
 ## Checks
 
-Node 26: `test.mjs` (0), (a)–(h) and (o) **ALL PASS in 760 s**, every link lost 0, dup 0, corrupt 0. Node 22.24:
-(a) and (o) ALL PASS in 229 s. `ui.mjs` (Edge and Firefox, 16 runs): all PASS in 6.4 min, 0 lost/dup/corrupt.
+After the review round: Node 26 `test.mjs` (0), (a)–(h), (o) ALL PASS in 764 s; Node 22.24 (a) and (o) ALL PASS in 254 s;
+`ui.mjs` (Edge and Firefox, 16 runs, Start enabled again after each) all PASS in 6.4 min. Every link lost 0, dup 0, corrupt 0.
 
 | Check | Result |
 | --- | --- |
-| o1 kill before and after the `P` and `M` records, mid-compaction (temporary file written; renamed) | pending session resumed with `S`, `COMMITTED` again without a second commit, 0 rejections, one committed session; lost/dup/corrupt 0 |
-| o1 kill after a `BYE stop`'s `E` record | 0 sessions after the restart, its `S` gets 4401 |
-| o2 kind `B`: newer commit, killed after `M` | the older session stays ended (4401), one committed session |
-| o3 kind `A` commit killed after `M`; `revoke` killed after `V` | `COMMITTED` again, spent token 4403; revoked token 4403, its session 4401 |
-| o4 `state.json` held 6 s without delete sharing (PowerShell, as P6) | `COMMITTED` 12–19 ms after the dial; snapshot retried, caught up after the hold |
-| o5 route 0 black-holed under 92 kB/s (`route-proxy.mjs`) | `PING` close at 14.9–15.0 s, switch in the same tick; resumed on route 1 **15.0–15.2 s** (WS), **17.0–17.2 s** (POST: open and first `ACK` about 2 s) after the cut; N4 without D95: about 20 s |
-| o6 receiver answers `DATA` at ≥ 400,000 with 4400 every time | WS and POST: stopped after 4 closes, no dial in the next 10 s; 2 alert lines |
-
-(h) passes with D95; (b)'s points keep their meaning (`commit` is now right after the `M` record; the old point
-before `COMMITTED` is `committed`).
+| o1 kill before and after the `P` and `M` records, mid-compaction (temporary file written; renamed), after a `BYE stop`'s `E` | pending session resumed with `S`, `COMMITTED` again without a second commit, 0 rejections; the ended session stays ended (4401) |
+| o2 kind `B`: newer commit, killed after `M` | the older session stays ended (4401) |
+| o3 kind `A` commit killed after `M`; two tabs racing on one kind `A` token; 6 consents in 10 s | `COMMITTED` again; one of the two commits (the other 4409, 4401, 4403); the spent token 4401 while busy, 4403 when quiet |
+| o3 kind `B` revoked live, and killed after `V` | "revoked" printed, the tab's connection 4403; token 4403, session 4401 after the restart |
+| o4 `state.json` held 6 s without delete sharing | `COMMITTED` 12–19 ms after the dial; snapshot caught up |
+| o5 route 0 black-holed under 92 kB/s; o5b a muted receiver (8 s stall limit) | `PING` close at 14.8–15.0 s, switch in the same tick, resumed on route 1 **14.9–15.2 s** (WS), **16.9–17.2 s** (POST) after the cut (without D95: about 20 s); stall close at 8.0 s, resumed 1.1 s later |
+| o6 receiver answers `DATA` at ≥ 400,000 with 4400 every time | WS and POST: stopped after exactly 3 closes and 3 dials; 2 alert lines |
+| o7 an older folder (`state.json`, no log), a torn last record, a corrupt `state.json` | migrated (session resumes, revoked token 4403); torn record cut; corrupt snapshot ignored |
 
 ## Rule text for the freeze (where the code chose)
 
 1. **§8 order:** "A change of state is a record appended to the log and fsynced; then memory changes; then the
    answer. A record that cannot be written: no answer, close 1013. The state file is rewritten after the answer, its
-   retries on timers, never waited on; one that gives up is rewritten at the next change or start. Start-up reads the
-   log only." **A compaction runs only after the record that triggered it is in memory** (between a record's fsync
-   and its application it would drop the record).
+   retries on timers; one that gives up is rewritten at the next change or start." A compaction runs only once the
+   record that triggered it is in memory (deferred to the next turn: its rename never holds up an answer).
 2. **Records:** pending replaces the token's other pending session; commit ends the token's other committed session
-   and spends a kind `A` token (no record of their own); revocation ends all its sessions in the same record. A
-   compaction writes committed sessions before pending ones.
-3. **Revocation:** "reported done only once its record is durable; its connections are then closed with 4403."
-4. **Dead tokens (D98):** "Live tokens are tried first; spent, revoked and expired ones only while consent handshakes
-   are few (the stand-in: at most 5 in 10 s, counted over all senders); a dead token that verifies is answered 4403,
-   otherwise 4401." The Python receiver measures its own number (D99).
-5. **Loop guard (D98), tab:** "A protocol error is a close with 4400 from either side. Its place is the oldest data
-   unacknowledged on that connection (file id, acknowledged offset), or none. The same error (the tab's own reason,
-   or the receiver's 4400) at the same place three times in a row stops the link and says why; ends of any other kind
-   in between neither count nor break the row." Measured: four closes (the first one's place is the tab's last `ACK`,
-   which `HAVE` then raises). **Receiver:** "the same reason and last `DATA`
-   (file id, offset) three times in a row for one session: one alert home."
-6. **D95:** "A connection closed by the `PING` or `ACK`-stall rule switches to the other address and dials at once;
-   the closed address gets the short open limit (§7)." Expected after a silent route: about 15 s on WS, 17 s on POST.
-7. **§9:** the tab never sends 4408; its own timeouts and local errors close with 4000, protocol errors with 4400.
+   and spends a kind `A` token; revocation ends all its sessions in the same record. Committed sessions before pending.
+3. **Consent re-checked:** at `HELLO` and `CONFIRM` a consent whose token was spent or revoked since message 1 gets
+   4403; a resume is not refused for a spent token. A revocation is reported done once its record is durable; then
+   every connection of the token, in the handshake too, is closed with 4403.
+4. **Dead tokens:** live tokens first; dead ones only while consent handshakes are few (protocol.md: default 5 a
+   second over 10 s; the stand-in: at most 5 in 10 s); a dead token that verifies gets 4403, otherwise 4401.
+5. **Loop guard:** as protocol.md §6 now says (updated in this round): counted after `WELCOME` only; place per file
+   = acknowledged offset, raised by the next `HAVE`; three in a row, once every address has had one; `ACK` or `HAVE`
+   past what was sent, or 60 s connected, ends the row. Receiver: same code, reason and last `DATA` three times per
+   session, cleared by `DATA` taken past it or the session's end.
+6. **D95:** "A connection closed by the `PING` or `ACK`-stall rule switches to the other address and dials at once."
+
+## Review round (review-O1-gemini.md)
+
+1. Spent/revoked token could still commit (TOCTOU): **right**, fixed (rule 3); the replay ignores `P` of a revoked
+   token. The fix first refused resumes of the session that spent its kind `A` token; check o3 caught it.
+2. Loop guard on unauthenticated or idle 4400s: **right**, fixed (rule 5; a text frame or bad POST reply is the tab's
+   own reason).
+3. Four closes, not three; file 0 only; framing codes: **right**, fixed (the `HAVE` correction, one row per file, 1002,
+   1008, 1009 on both ends; the receiver's row clears on progress).
+4. `state.json` parse and snapshot errors could stop rx: **right**, fixed (read in try/catch, write errors caught).
+5. Migration not atomic, lost spent/revoked: **right**, fixed (into memory before the first compaction, appended if that
+   is refused).
+6. Test gaps: **right**: o3 split (revocation on an unspent token, live and killed), o6 exact, o5b, o7 added; the
+   in-handshake close on revoke is in the code but not timed by a check.
+7–9. Nits: done (`logFd` cleared, compaction deferred, expiry close after its record, `G`/`T`/`P` checked, one row
+   per check).

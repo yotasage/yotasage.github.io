@@ -147,10 +147,10 @@ export function wsTransport(WS, url, opt = {}) {
   let done = false;
   return {
     start(h) {
-      const fin = (code, reason) => {
+      const fin = (code, reason, local = false) => {
         if (done) return;
         done = true;
-        h.onclose({ code, reason });
+        h.onclose({ code, reason, local });
       };
       try {
         ws = new WS(url);
@@ -162,7 +162,7 @@ export function wsTransport(WS, url, opt = {}) {
       ws.onopen = () => h.onopen();
       ws.onmessage = (e) => {
         if (typeof e.data === 'string') {
-          fin(4400, 'text message');
+          fin(4400, 'text message', true); // found by the tab (a portal or proxy can send one): its own reason
           try { ws.close(4400); } catch { /* closed */ } // a protocol error: 4400 from either side (protocol.md §9)
           return;
         }
@@ -223,10 +223,10 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
   let polling = false;
   let closing = false;
   let h = null;
-  const fin = (code, reason) => {
+  const fin = (code, reason, local = false) => {
     if (done) return;
     done = true;
-    h.onclose({ code, reason });
+    h.onclose({ code, reason, local });
   };
   async function attempt(body, retries) {
     for (let i = 0; ; i++) {
@@ -282,7 +282,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
     try {
       units = decodeUnits(reply, 3);
     } catch (e) {
-      return fin(4400, 'bad reply: ' + e.message);
+      return fin(4400, 'bad reply: ' + e.message, true);
     }
     seq++;
     if (h.onalive) h.onalive();
@@ -401,6 +401,7 @@ export function createLink(o) {
     status: 'running',
     stopReason: null,
     catchup: null,
+    loops: new Map(), // the loop guard's rows, per file id ('-': none)
   };
   o.token = null; // the typed form is not kept: only its parsed bytes, zeroed once COMMITTED arrives
   if (L.token) L.kind = L.token.kind;
@@ -563,6 +564,7 @@ export function createLink(o) {
       L.refuseSince = null;
       L.alternate = false;
       L.switchedInOutage = false;
+      c.welcomed = true;
       stats.welcomes++;
       emit({ ev: 'welcome', t: now(), keyType: c.keyType, committed: L.committed });
       if (L.token) {
@@ -636,6 +638,7 @@ export function createLink(o) {
       }
       f.acked = held;
     }
+    loopProgress(id, held, true);
     if (held > f.acked) {
       stats.ackedViaHave += held - f.acked;
       f.acked = held;
@@ -668,6 +671,7 @@ export function createLink(o) {
       if (L.lastAckAt) sample('ackIntervals', t - L.lastAckAt);
       L.lastAckAt = t;
     }
+    loopProgress(id, durable, false);
     f.acked = durable;
     f.ackRun = L.run;
     c.unackedSince = unackedOn(c) > 0 ? t : null;
@@ -745,15 +749,12 @@ export function createLink(o) {
     if (L.status === 'ended' || L.status === 'stopping') return;
     if (o.once) return end('once: ' + e.code);
     if (c.byeReason && c.byeReason !== 'shutdown') return end('receiver said BYE ' + c.byeReason);
-    // D98's loop guard: the same protocol error (4400, either side's) at the same file and offset (the oldest data
-    // unacknowledged on the connection) three times in a row stops the link; other ends in between neither count nor
-    // break the row. Without it a receiver bug loops with back-off for days.
-    if (e.code === 4400) {
-      const f = L.files.find((x) => c.ready.has(x.id) && x.sent > x.acked);
-      const at = f ? `file ${f.id.slice(0, 8)} offset ${f.acked}` : `no data unacknowledged (${c.phase})`;
-      const key = `${e.local ? e.reason : 'receiver'} | ${at}`;
-      L.loop = L.loop && L.loop.key === key ? { key, n: L.loop.n + 1 } : { key, n: 1 };
-      if (L.loop.n >= 3) return end(`loop guard: the same protocol error three times in a row (${e.local ? e.reason : "the receiver's 4400"}, ${at}); the receiver needs a fix, nothing more is sent`);
+    // D98's loop guard (loopGuard below): after the third, try every address before giving up.
+    const loop = loopGuard(c, e);
+    let loopSwitch = false;
+    if (loop && loop.n >= 3) {
+      if (loop.routes.size >= nRoutes) return end(`loop guard: the same protocol error three times in a row (${loop.reason}, ${loop.at}); the receiver needs a fix, nothing more is sent`);
+      loopSwitch = true;
     }
     if (rejected) {
       stats.rejections++;
@@ -785,6 +786,7 @@ export function createLink(o) {
         L.failedRoutes.add(c.route); // a path found dead: its next open gets a short limit
         if (nRoutes > 1) sw = true; // D95: after a PING or stall close, the other address at once
       }
+      if (loopSwitch) sw = true; // the loop guard's third on one address: the other one before the guard stops the link
     } else {
       // N4's route rules: switch after switchAfter failed opens in a row or switchAfterMs since the first of them,
       // at once after an open that timed out (the tab's limit, or the receiver's 4408); once every address has failed
@@ -817,6 +819,40 @@ export function createLink(o) {
     L.attempts++;
     // Between failed opens the gap counts from the failed dial's start; after a drop of an open connection, from now.
     L.nextAt = Math.max(t, (failedOpen ? c.openedAt : t) + d);
+  }
+
+  // D98's loop guard (review-O1-gemini.md 2, 3). Counted: a close after WELCOME (the session authenticated; before it
+  // a portal or the path can send anything) with 4400 or a framing code (1002, 1008, 1009), either side's. Its place,
+  // per file with data unacknowledged on the connection: the file and its acknowledged offset (none: '-'). The same
+  // error at the same place three times in a row stops the link, once every address has had it (else the other one
+  // is tried first). Ends of any other kind neither count nor break the row. The row of a file ends when an ACK or
+  // HAVE goes past what was sent before the error (progress); a HAVE inside that range only moves the place to what
+  // the receiver held (the bytes it had taken before it closed), so the next close at the same point counts.
+  // A connection open for 60 s after WELCOME ends every row.
+  const GUARD_CODES = [4400, 1002, 1008, 1009];
+  function loopGuard(c, e) {
+    if (!c.welcomed || !GUARD_CODES.includes(e.code)) return null;
+    const reason = e.local ? `${e.code} ${e.reason}` : `the receiver's ${e.code}`;
+    const fs = L.files.filter((x) => c.ready.has(x.id) && x.sent > x.acked);
+    const places = fs.length ? fs.map((f) => ({ id: f.id, off: f.acked, sent: f.sent })) : [{ id: '-', off: 0, sent: 0 }];
+    let worst = null;
+    for (const p of places) {
+      const l = L.loops.get(p.id);
+      const v = l && l.reason === reason && l.off === p.off ? { ...l, n: l.n + 1, sent: Math.max(l.sent, p.sent), routes: new Set(l.routes) } : { reason, off: p.off, sent: p.sent, n: 1, routes: new Set() };
+      v.routes.add(c.route);
+      v.at = p.id === '-' ? 'no data unacknowledged' : `file ${p.id.slice(0, 8)} offset ${p.off}`;
+      L.loops.set(p.id, v);
+      if (!worst || v.n > worst.n) worst = v;
+    }
+    return worst;
+  }
+  // progress on a file: an ACK or HAVE at `to`
+  function loopProgress(id, to, fromHave) {
+    const l = L.loops.get(id);
+    if (!fromHave) L.loops.delete('-'); // an ACK that advances is progress
+    if (!l) return;
+    if (to > l.sent || (!fromHave && to > l.off)) L.loops.delete(id);
+    else if (fromHave && to > l.off) l.off = to;
   }
 
   function end(reason) {
@@ -869,6 +905,7 @@ export function createLink(o) {
       return fail(c, 4000, 'no WELCOME / COMMITTED');
     }
     if (c.phase !== 'open') return;
+    if (L.loops.size && t - c.openAt > 60000) L.loops.clear(); // a connection that lasts ends every loop row
     // The ACK-stall rule: data unacknowledged and no ACK advance for stallMs, counted from when data became
     // unacknowledged (an idle link is never stalled).
     if (unackedOn(c) === 0) c.unackedSince = null;

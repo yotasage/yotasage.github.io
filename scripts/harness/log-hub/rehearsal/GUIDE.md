@@ -35,9 +35,9 @@ All commands are in PowerShell. The kit is on the branch `log-hub`, in the workt
    It must say `No serve config`. If it shows anything else, switch it off first (step 3 of "Stopping").
 5. **Switch Funnel on** for port 8787:
    `& "C:\Program Files\Tailscale\tailscale.exe" funnel --bg 8787`
-   It prints the public address, `https://<this PC>.<tailnet>.ts.net/`. Write down the name without `https://` and
-   without the closing `/` (for example `holo.tail1fe6e6.ts.net`): it is called **the Funnel name** below. With the
-   `/` left on, the receiver refuses every request that comes over Funnel (421).
+   It prints the public address, `https://<this PC>.<tailnet>.ts.net/`. Write down the name (for example
+   `holo.tail1fe6e6.ts.net`; the receiver also takes it with `https://` and the closing `/`): it is called **the
+   Funnel name** below.
 6. **Start the receiver** (one line; put your Funnel name in both places):
    `node rx.mjs --public --port 8787 --dir data/lab --results results/lab --token-file secrets/lab.token --tokens 2 --header-log --hosts <Funnel name> --origins https://<Funnel name>`
    The first time it makes two tokens, `secrets\lab.token` and `secrets\lab.token.2.token`, and says so without
@@ -80,8 +80,7 @@ All commands are in PowerShell. The kit is on the branch `log-hub`, in the workt
 8. Write down: the time you started, Edge's version (`edge://version`), and whether the lab PC locks or sleeps when
    idle and after how long. If you are allowed to, set it not to sleep: a sleeping PC stops the run.
 9. **Optional, after a day or more:** to have each binding on each route, bring both windows up, press **Stop and
-   drain** in both and wait for `Ended (stopped)`. Start stays greyed out after a run, so in each window's address bar
-   change `binding=ws` to `binding=post` (tab 1) or `binding=post` to `binding=ws` (tab 2) and press Enter: the page
+   drain** in both and wait for `Ended (stopped)`. Then in each window's address bar change `binding=ws` to `binding=post` (tab 1) or `binding=post` to `binding=ws` (tab 2) and press Enter: the page
    loads again with the new binding. Type the same token, press **Start**, and minimise the window again. At home
    each tab's new run goes into new files (`0003_...`, `0004_...`) in the same folder as its first.
 
@@ -149,10 +148,9 @@ same time.
   on `reachtest.yotasage.com` means cloudflared is not running at home; no answer from the Funnel name means Funnel
   is off or Tailscale is down at home.
 - **`drops` keeps growing with `(last: 4401 ...)` right after Start:** the token is a valid-looking one the receiver
-  does not know (the other tab's, an old one, or the receiver was started with other token files). Start is greyed out
-  once pressed, so reload the page (F5; the address keeps the options), type the right token and press Start.
-- **The tab says "new consent needed"** (only after 10 minutes of nothing but refused keys): reload the page (F5),
-  type the token again and press Start. Nothing already acknowledged is lost; the new run goes into new files at home.
+  does not know (the other tab's, an old one, or the receiver was started with other token files). Press **Stop and
+  drain**, wait for `Ended (...)` (up to a minute), type the right token and press Start again.
+- **The tab says "new consent needed"** (only after 10 minutes of nothing but refused keys): type the token again and press Start. Nothing already acknowledged is lost; the new run goes into new files at home.
 - **The browser threw a tab away or reloaded it:** that is a finding. Write down when, then start it again with its
   token.
 - **The receiver's window is gone** (closed, crashed, or the PC restarted): start the same command again (step 6 of

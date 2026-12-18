@@ -15,7 +15,7 @@ only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-
 | `rx-state.mjs` | Its tokens and sessions as log records (step O1, D94): a token made, spent (kind `A`) or revoked, a pending session before `WELCOME`, the commit before `COMMITTED`, a session's end; memory changes only after the record is durable; `state.json` is a snapshot of them, written after the fact and never waited on. |
 | `rx-post.mjs` | Its POST binding (below). |
 | `rx-ws.mjs` | Its RFC 6455 framing after the upgrade (fragmented messages, 64 fragments at most, binary only, 65,535 bytes). |
-| `link-core.mjs` | The lab tab's protocol logic, transport and crypto injected (plain ES module, no Node APIs): token form, header, both transports, the link (window, resend from `HAVE`, resume with `S`, fallback to the token, back-off, the route rules for two addresses (the other address at once after a `PING` or stall close, D95), the 30 s `ACK`-stall rule, `PING`, the loop guard (D98), rekey, drain and `BYE stop`; its own closes 4000, a protocol error 4400), statistics. N3b's browser worker imports it unchanged. |
+| `link-core.mjs` | The lab tab's protocol logic, transport and crypto injected (plain ES module, no Node APIs): token form, header, both transports, the link (window, resend from `HAVE`, resume with `S`, fallback to the token, back-off, the route rules for two addresses (the other address at once after a `PING` or stall close, D95), the 30 s `ACK`-stall rule, `PING`, the loop guard after `WELCOME`, every address first (D98, protocol.md §6), rekey, drain and `BYE stop`; its own closes 4000, a protocol error 4400), statistics. N3b's browser worker imports it unchanged. |
 | `noise-wc.mjs` | The initiator's Noise on Web Crypto (`subtle` injected); checked against the published vector. |
 | `feed-gen.mjs` | The feed: 128-byte lines `offset,seq,text`, any range regenerated from (seed, offset); the schedule (rate, bursts); the file name that carries the seed (`feed-<8 hex>`). Plain ES module. |
 | `test-o1.mjs` | `test.mjs` (o): step O1's checks (below). |
@@ -68,7 +68,7 @@ there, protocol.md §6). Ctrl+C on `tx.mjs` drains: it waits until all is acknow
 | `--window bytes` | 2 MiB | Sent in `WELCOME`. |
 | `--fsync-ms`, `--fsync-bytes` | 1000, 1 MiB | Durable (fsync data, then the log line, then `ACK`) at least this often. |
 | `--hold-ms` | 1000 | How long a POST poll is held when there is nothing to answer. |
-| `--hosts a,b`, `--origins a,b` | | Added to the `Host` list (`127.0.0.1:<port>`, `localhost:<port>`, `reachtest.yotasage.com`) and the `Origin` list (`https://reachtest.yotasage.com`, `https://yotasage.github.io`, `http://localhost:3000`, `http://localhost:<port>`, `http://127.0.0.1:<port>`). A Funnel name goes here. |
+| `--hosts a,b`, `--origins a,b` | | Added to the `Host` list (`127.0.0.1:<port>`, `localhost:<port>`, `reachtest.yotasage.com`) and the `Origin` list (`https://reachtest.yotasage.com`, `https://yotasage.github.io`, `http://localhost:3000`, `http://localhost:<port>`, `http://127.0.0.1:<port>`). A Funnel name goes here; a host loses a scheme and a trailing `/`, an origin a trailing `/` (and gets `https://` without a scheme), so the name as Funnel prints it works. |
 | `--summary-ms` | 60000 | |
 | `--json` | | JSON lines on stdout (for `test.mjs`). |
 | `--crash-at point:n` | | Kills itself (SIGKILL) the n-th time it reaches `pending-before` / `commit-before` / `end-before` / `revoke-before` (before that record is written), `pending` / `commit` / `end` / `revoke` (record fsynced, nothing said or sent yet), `welcome` (before any `WELCOME`), `committed` (before any `COMMITTED`, a repeated one too), `compact-tmp` (compaction's temporary file written, not renamed; the start-up compaction counts), `compact-renamed`, `durable` (data and count flushed, `ACK` not sent), `data-written` (written, not flushed) or `have` (on `FILE`, before `HAVE`). |
@@ -160,7 +160,8 @@ feed only (the results file is `measure: false` in link-core). Each is appended 
 so the receiver counts its bytes as unverifiable) and sent as an `EVENT health` (`source`: a 64-byte summary; `state`
 `ok`, `gap` when the period had drops, `ended` for the last). The lost, duplicated and corrupt counts are the
 receiver's (`rx.mjs`'s minute lines and summary). `window.feedState` holds the state for `ui.mjs`; Save results
-downloads it.
+downloads it. When a run ends, Start and the form are enabled again (not after a refused `?token=`): a new run, with
+the token typed again, starts a fresh table and makes new files at home.
 
 ## ui.mjs
 
@@ -224,16 +225,20 @@ byte may be unverifiable and no file replaced (unless the check replaces one).
   lock-out); h5 receiver-to-tab bytes held 7 s three times (`PING` answered by `PONG`, no drop); h6 A refuses the
   token (4401), B live (the tab must carry the feed over B). Each link never dials over 20 times in 60 s and loses,
   duplicates and corrupts nothing; the receiver must have answered `PING`s.
-- (o) step O1 (`test-o1.mjs`, about 2 minutes; ports 47870–47889): o1 the receiver killed before and after the
+- (o) step O1 (`test-o1.mjs`, about 3.5 minutes; ports 47870–47889): o1 the receiver killed before and after the
   pending and commit records, during a compaction (temporary file written; renamed) and after a `BYE stop`'s end
   record: the tab resumes its pending session with `S`, gets `COMMITTED` again without a second commit, no
   rejection, one committed session, the ended one refused with 4401; o2 a kind `B` token's newer commit killed after
-  its record: the older session stays ended (4401); o3 kind `A` spent at the commit (a new consent gets 4403) and a
-  revocation killed after its record (token 4403, session 4401); o4 (Windows) `state.json` held open without delete
-  sharing for 6 s: `COMMITTED` within 1.5 s of the dial, the snapshot catches up; o5 route 0 black-holed under a busy
-  link over WS and POST: `PING` closes it and the tab switches to route 1 at once (D95), resumed within 17 s (WS) or
-  19 s (POST) of the cut; o6 a receiver answering the same `DATA` with 4400 every time: the tab ends with
-  `loop guard: ...` after three in a row and dials no more, the receiver prints one `alert` per session (D98).
+  its record: the older session stays ended (4401); o3 kind `A` spent at the commit (a new consent gets 4403), two
+  tabs racing on one kind `A` token (one commits), the spent token after 6 consents in 10 s (4401) and when quiet
+  (4403), a kind `B` token revoked live (`revoked`, its connection 4403) and killed after its record (token 4403,
+  session 4401); o4 (Windows) `state.json` held open without delete sharing for 6 s: `COMMITTED` within 1.5 s of the
+  dial, the snapshot catches up; o5 route 0 black-holed under a busy link over WS and POST: `PING` closes it and the
+  tab switches to route 1 at once (D95), resumed within 17 s (WS) or 19 s (POST) of the cut; o5b a muted receiver:
+  the `ACK`-stall close switches at once too; o6 a receiver answering the same `DATA` with 4400 every time: the tab
+  ends with `loop guard: ...` after exactly three and dials no more, the receiver prints one `alert` per session
+  (D98); o7 start-up with an older folder's `state.json` and no log (migrated), a torn last record, a corrupt
+  `state.json`.
 
 ## public.mjs (step N3c)
 

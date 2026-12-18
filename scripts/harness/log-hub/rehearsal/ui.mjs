@@ -216,6 +216,7 @@ async function runBrowser(key, cdpPort, p0) {
     try {
       r.S = await br.ev(r.target, 'window.feedState', false, 15000);
       r.vis = await br.ev(r.target, 'document.visibilityState', false, 5000);
+      r.startAgain = await br.ev(r.target, `!document.getElementById('bStart').disabled`, false, 5000); // O3: no reload needed
       r.where = await br.ev(r.target, `({ hash: location.hash, href: location.href, nav: (performance.getEntriesByType('navigation')[0] || {}).name || '' })`, false, 5000);
     } catch (e) {
       r.evalError = e.message;
@@ -244,6 +245,7 @@ async function check(r) {
     return;
   }
   const rep = d.report;
+  if (r.startAgain !== true) fails.push('Start not enabled again after the run');
   const s = await r.rx.summary();
   const [feed, res] = rep.files;
   const rf = s.files.find((x) => x.id === feed.id);

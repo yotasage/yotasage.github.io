@@ -21,12 +21,14 @@ export function makeState({ say, crash, writeAtomicAsync, file }) {
   // ---- replay (start-up), the same rules as the live changes below
   function apply(p) {
     const [r, a] = p;
-    if (r === 'T' && p.length === 5 && !tokens.has(a)) tokens.set(a, { kind: p[2], run: p[3], made: Number(p[4]), spent: false, revoked: false });
+    const num = (v) => Number.isSafeInteger(Number(v));
+    if (r === 'T' && p.length === 5 && !tokens.has(a) && 'ABC'.includes(p[2]) && p[2].length === 1 && num(p[4])) tokens.set(a, { kind: p[2], run: p[3], made: Number(p[4]), spent: false, revoked: false });
     else if (r === 'V' && p.length === 2 && tokens.has(a)) {
       tokens.get(a).revoked = true;
       for (const [id, s] of sessions) if (s.token === a) sessions.delete(id);
     } else if (r === 'A' && p.length === 2 && tokens.has(a)) tokens.get(a).spent = true;
-    else if (r === 'P' && p.length === 5 && tokens.has(p[2])) {
+    // a revoked token gets no session (a spent one keeps its committed session: a compaction writes it after A)
+    else if (r === 'P' && p.length === 5 && tokens.has(p[2]) && !tokens.get(p[2]).revoked && num(p[4])) {
       for (const [id, s] of sessions) if (s.token === p[2] && !s.committed) sessions.delete(id);
       sessions.set(a, { token: p[2], resumeKey: p[3], committed: false, made: Number(p[4]) });
     } else if (r === 'M' && p.length === 2 && sessions.has(a)) {
@@ -60,14 +62,19 @@ export function makeState({ say, crash, writeAtomicAsync, file }) {
   async function snapshot() {
     if (snapBusy) return void (snapAgain = true);
     snapBusy = true;
-    do {
-      snapAgain = false;
-      const text = JSON.stringify({ v: 2, note: 'a snapshot of files.log, which start-up reads', segment: store.seg, tokens: Object.fromEntries(tokens), sessions: Object.fromEntries(sessions) });
-      await writeAtomicAsync(file, text);
-    } while (snapAgain);
-    snapBusy = false;
+    try {
+      do {
+        snapAgain = false;
+        const text = JSON.stringify({ v: 2, note: 'a snapshot of files.log, which start-up reads', segment: store.seg, tokens: Object.fromEntries(tokens), sessions: Object.fromEntries(sessions) });
+        await writeAtomicAsync(file, text);
+      } while (snapAgain);
+    } catch (e) {
+      say({ ev: 'snapshot-failed', code: e.code }, `state.json not rewritten (${e.message}); the log holds the state`);
+    } finally {
+      snapBusy = false;
+    }
   }
-  const changed = () => setImmediate(snapshot);
+  const changed = () => setImmediate(() => snapshot().catch(() => {}));
 
   // ---- live changes: record (crash points before and after its fsync), then memory
   function record(point, recs, then) {
@@ -92,19 +99,22 @@ export function makeState({ say, crash, writeAtomicAsync, file }) {
     attach(s) {
       store = s;
     },
-    // Old data folders (state.json before D94): their tokens and sessions become log records once.
-    migrate() {
-      if (sawRecords || !fs.existsSync(file)) return;
-      const old = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const recs = [];
-      for (const [k, t] of Object.entries(old.tokens || {})) recs.push(`T ${k} ${t.kind} ${t.run} ${t.made}`);
-      for (const [id, s] of Object.entries(old.sessions || {})) {
-        recs.push(`P ${id} ${s.token} ${s.resumeKey} ${s.made}`);
-        if (s.committed) recs.push(`M ${id}`);
-      }
-      if (!recs.length) return;
-      store.logRecords(recs, () => recs.forEach((r) => apply(r.split(' '))));
-      say({ ev: 'migrated', records: recs.length }, `state.json's ${recs.length} tokens and sessions moved into the log`);
+    // An older folder (state.json before D94, or a log that lost its state records): its tokens and sessions are put
+    // into memory before the store's first compaction (openStore's beforeCompact), which writes them into the log in
+    // one atomic rewrite. old: the parsed state.json, or null. Returns their records, for an append when that
+    // compaction was refused.
+    migrate(old) {
+      if (sawRecords || !old) return [];
+      for (const [k, t] of Object.entries(old.tokens || {}))
+        if (/^[0-9a-f]{64}$/.test(k) && 'ABC'.includes(t.kind) && t.kind.length === 1) tokens.set(k, { kind: t.kind, run: String(t.run), made: Number(t.made) || 0, spent: !!t.spent, revoked: !!t.revoked });
+      for (const [id, x] of Object.entries(old.sessions || {}))
+        if (tokens.has(x.token) && !tokens.get(x.token).revoked) sessions.set(id, { token: x.token, resumeKey: x.resumeKey, committed: !!x.committed, made: Number(x.made) || 0 });
+      const recs = lines();
+      if (recs.length) say({ ev: 'migrated', records: recs.length }, `state.json's tokens and sessions moved into the log (${recs.length} records)`);
+      return recs;
+    },
+    appendMigrated(recs) {
+      if (recs.length) store.logRecords(recs, () => {});
     },
     addTokens(list) {
       const recs = list.filter((t) => !tokens.has(t.key)).map((t) => `T ${t.key} ${t.kind} ${t.run} ${Date.now()}`);

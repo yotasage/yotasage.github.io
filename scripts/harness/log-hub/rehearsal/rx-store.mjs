@@ -70,7 +70,13 @@ export function makeAtomic({ counts, say }) {
 export function makeAtomicAsync({ counts, say }) {
   return async function writeAtomicAsync(file, text) {
     const tmp = file + '.tmp';
-    writeTmp(tmp, text);
+    try {
+      writeTmp(tmp, text);
+    } catch (e) {
+      counts.renameFailed++;
+      say({ ev: 'snapshot-failed', code: e.code }, `could not write ${path.basename(tmp)} (${e.code}); the log holds the state`);
+      return false;
+    }
     let wait = 5;
     const start = Date.now();
     for (;;) {
@@ -94,7 +100,7 @@ export function makeAtomicAsync({ counts, say }) {
 // onRecord(parts): a log record that is not the store's own (rx-state.mjs: tokens and sessions), at start-up.
 // stateLines(): those records for a compaction, written first. seg: the segment size for a new log; a log that has
 // one (its G record) keeps it. store.seg is the one in use.
-export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, writeAtomic, onDurable, onRecord = () => {}, stateLines = () => [] }) {
+export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, writeAtomic, onDurable, onRecord = () => {}, stateLines = () => [], beforeCompact = () => {} }) {
   const LOG_FILE = path.join(dir, 'files.log');
   const files = new Map();
   const nextIndex = {};
@@ -128,7 +134,7 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
     }
     for (const line of text.slice(0, end).split('\n')) {
       const p = line.split(' ');
-      if (p[0] === 'G' && p.length === 2 && Number(p[1]) >= 4096) {
+      if (p[0] === 'G' && p.length === 2 && Number.isInteger(Number(p[1])) && Number(p[1]) >= 4096) {
         seg = Number(p[1]);
         hadSeg = true;
         continue;
@@ -188,10 +194,12 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
       if (f.held) lines.push(`D ${f.id} ${f.held}`);
     }
     if (logFd !== undefined) fs.closeSync(logFd); // Windows refuses to replace an open file
+    logFd = undefined;
     try {
       writeAtomic(LOG_FILE, lines.join('\n') + '\n', () => crash('compact-tmp'));
       crash('compact-renamed');
       C.compactions = (C.compactions || 0) + 1;
+      compacted = true;
     } catch {
       C.compactFailed = (C.compactFailed || 0) + 1; // the old log is still whole: keep appending to it
     }
@@ -199,10 +207,21 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
     logBytes = fs.fstatSync(logFd).size;
     nextCompactAt = logBytes + compactBytes; // after a refusal too: no 5 s retry on every append
   }
+  let compacted = false;
+  beforeCompact(); // rx-state.mjs moves an older state.json into memory here, so the compaction writes it atomically
   compactLog(); // also gives an old log its G record
+  const firstCompaction = compacted;
   if (!hadSeg) C.newLog = true;
+  // Deferred to the next turn of the event loop: a compaction (its rename may retry for 3 s) never holds up the
+  // answer of the record that triggered it. Everything in memory is durable by then, as at any other moment.
+  let compactQueued = false;
   const maybeCompact = () => {
-    if (logBytes > nextCompactAt) compactLog();
+    if (logBytes <= nextCompactAt || compactQueued) return;
+    compactQueued = true;
+    setImmediate(() => {
+      compactQueued = false;
+      if (logFd !== undefined && logBytes > nextCompactAt) compactLog();
+    });
   };
   function logAppend(lines) {
     const text = lines.join('\n') + '\n';
@@ -350,11 +369,12 @@ export function openStore({ dir, seg, cap, compactBytes, counts: C, say, crash, 
 
   function close() {
     for (const f of files.values()) if (f.fd !== null) fs.closeSync(f.fd);
-    fs.closeSync(logFd);
+    if (logFd !== undefined) fs.closeSync(logFd);
+    logFd = undefined;
   }
 
   return {
-    seg, files, segPath, addFile, logRecords, setClosed, setReplaced, writeData, flush, enforceCap, tailHash, close,
+    seg, files, segPath, addFile, logRecords, firstCompaction, setClosed, setReplaced, writeData, flush, enforceCap, tailHash, close,
     isDirty: (f) => dirty.has(f),
     hasDirty: () => dirty.size > 0,
     dirtyBytes: () => dirtyBytes,

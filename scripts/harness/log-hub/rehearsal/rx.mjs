@@ -79,8 +79,13 @@ const CRASH = (() => {
   const [point, n] = v.split(':');
   return { point, n: Number(n || 1) };
 })();
-const HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`, 'reachtest.yotasage.com', ...String(opt('hosts', '')).split(',').filter(Boolean)].map((h) => h.toLowerCase()));
-const ORIGINS = new Set(['https://reachtest.yotasage.com', 'https://yotasage.github.io', 'http://localhost:3000', `http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, ...String(opt('origins', '')).split(',').filter(Boolean)]);
+// --hosts and --origins as Funnel and a browser print them are taken too (notes-O3.md): a host loses a scheme and a
+// trailing '/', an origin a trailing '/' (and gets https:// when it has no scheme).
+const listOpt = (name) => String(opt(name, '')).split(',').map((v) => v.trim()).filter(Boolean);
+const hostOf = (v) => v.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/\/+$/, '');
+const originOf = (v) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : 'https://' + v).replace(/\/+$/, '').toLowerCase();
+const HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`, 'reachtest.yotasage.com', ...listOpt('hosts').map(hostOf)].map((h) => h.toLowerCase()));
+const ORIGINS = new Set(['https://reachtest.yotasage.com', 'https://yotasage.github.io', 'http://localhost:3000', `http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, ...listOpt('origins').map(originOf)]);
 const MAX_CONNS = 8;
 const MAX_PENDING = 4;
 const T = { HELLO: 1, WELCOME: 2, CONFIRM: 3, COMMITTED: 4, PING: 5, PONG: 6, FILE: 0x10, HAVE: 0x11, DATA: 0x12, ACK: 0x13, EVENT: 0x14, BYE: 0x20 };
@@ -119,8 +124,17 @@ function crash(point) {
 // read at start-up only to move an older folder's state into the log.
 const writeAtomic = makeAtomic({ counts: C, say });
 const STATE_FILE = path.join(DIR, 'state.json');
-const oldState = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : {};
-const SEG_WANT = oldState.segment || Number(opt('segment', String(Math.max(65536, Math.min(64 * 1024 * 1024, Math.floor(CAP / 16 / 65536) * 65536)))));
+// read only for an older folder's migration and segment size; a torn, corrupt or locked snapshot is ignored (the log
+// holds the state)
+const oldState = (() => {
+  try {
+    return fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : null;
+  } catch (e) {
+    say({ ev: 'snapshot-unread', code: e.code || 'parse' }, `state.json not read (${e.message}); the log holds the state`);
+    return null;
+  }
+})();
+const SEG_WANT = (oldState && Number.isInteger(oldState.segment) && oldState.segment) || Number(opt('segment', String(Math.max(65536, Math.min(64 * 1024 * 1024, Math.floor(CAP / 16 / 65536) * 65536)))));
 if (!Number.isInteger(SEG_WANT) || SEG_WANT < 4096) {
   console.error('--segment must be at least 4096 bytes (HAVE hashes the last 4 KiB of a file)');
   process.exit(2);
@@ -156,9 +170,10 @@ for (let i = 1; i <= N_TOKENS; i++) {
 
 let store;
 try {
-  store = openStore({ dir: DIR, seg: SEG_WANT, cap: CAP, compactBytes: COMPACT_BYTES, counts: C, say, crash, writeAtomic, onDurable: sendAck, onRecord: st.apply, stateLines: st.lines });
+  let migrated = [];
+  store = openStore({ dir: DIR, seg: SEG_WANT, cap: CAP, compactBytes: COMPACT_BYTES, counts: C, say, crash, writeAtomic, onDurable: sendAck, onRecord: st.apply, stateLines: st.lines, beforeCompact: () => (migrated = st.migrate(oldState)) });
   st.attach(store);
-  st.migrate();
+  if (!store.firstCompaction) st.appendMigrated(migrated); // the compaction was refused: append them instead
   st.addTokens(tokenList); // T records for new ones, in one append
   st.snapshot();
 } catch (e) {
@@ -216,7 +231,7 @@ function closeConn(c, code, why) {
   if (c.closed) return;
   c.closed = true;
   C.closes[code] = (C.closes[code] || 0) + 1;
-  if (code === 4400) loopGuard(c, why);
+  if (GUARD_CODES.includes(code)) loopGuard(c, code, why);
   leavePending(c);
   conns.delete(c);
   if (c.session && sessionConn.get(c.session) === c) sessionConn.delete(c.session);
@@ -259,15 +274,18 @@ function consentQuiet() {
   while (t - consentTimes[0] > 10000) consentTimes.shift();
   return consentTimes.length <= DEAD_QUIET;
 }
-// D98's loop guard, the receiver's side: the same protocol error (4400) at the same file and offset three times in a
-// row for one session is an alert line (home is told); the tab stops itself (link-core.mjs).
+// D98's loop guard, the receiver's side: the same protocol error (4400, or a framing close 1002/1008/1009) after
+// WELCOME at the same file and offset three times in a row for one session is an alert line (home is told); the tab
+// stops itself (link-core.mjs). DATA accepted past that offset, or the session's end, clears the row.
 const loops = new Map();
-function loopGuard(c, why) {
-  if (!c.session) return;
-  const key = `${why} | ${c.lastData || '-'}`;
+const GUARD_CODES = [4400, 1002, 1008, 1009];
+function loopGuard(c, code, why) {
+  if (!c.session || !['welcomed', 'open'].includes(c.phase)) return;
+  const key = `${code} ${why} | ${c.lastData || '-'}`;
   const l = loops.get(c.session);
   const n = l && l.key === key ? l.n + 1 : 1;
-  loops.set(c.session, { key, n });
+  const [id, off] = (c.lastData || '-@0').split('@');
+  loops.set(c.session, { key, n, id, off: Number(off) });
   if (n === 3) say({ ev: 'alert', kind: 'loop', session: c.session, why, where: c.lastData || null, n }, `ALERT: the same protocol error three times in a row (${why}, at ${c.lastData || '-'}); the tab should stop`);
 }
 function refuse(c, code, why) {
@@ -364,6 +382,9 @@ function onHello(c, type, body) {
   const o = keys(json(body), ['build', 'end_in']);
   if (!shortText(o.build, 64) || !(o.end_in === null || isCount(o.end_in))) throw new Error('HELLO values');
   const tok = st.tokens.get(c.token);
+  // a consent is checked again here and at CONFIRM: the token may have been spent or revoked since message 1
+  // (review-O1-gemini.md 1); a resume is not (the session that spent a kind A token goes on; a revoked token has none)
+  if (!tok || (c.keyType === 1 && st.dead(tok))) return closeConn(c, 4403, tok && tok.revoked ? 'token revoked' : 'token spent');
   let welcome;
   if (c.keyType === 1) {
     // a new pending session replaces this token's pending one
@@ -396,6 +417,8 @@ function onConfirm(c, body) {
   const s = st.sessions.get(c.session);
   if (!s) return closeConn(c, 4401, 'session gone');
   if (!s.committed) {
+    const tok = st.tokens.get(s.token);
+    if (!tok || st.dead(tok)) return closeConn(c, 4403, tok && tok.revoked ? 'token revoked' : 'token spent');
     const ended = st.commit(c.session); // logged before COMMITTED (throws: 1013)
     for (const id of ended) {
       const old = sessionConn.get(id);
@@ -467,6 +490,8 @@ function onOpenMsg(c, type, body) {
       if (bad) say({ ev: 'corrupt', file: f.name, off, bad }, `CORRUPT: ${bad} bytes wrong at ${off} in ${f.name}`);
     } else C.unverified += data.length;
     if (!store.writeData(f, data)) return bye(c, 'disk');
+    const l = loops.get(c.session);
+    if (l && l.id === id && off + data.length > l.off) loops.delete(c.session); // progress past the error
     if (store.dirtyBytes() >= FSYNC_BYTES) store.flush();
     return;
   }
@@ -505,6 +530,7 @@ function onOpenMsg(c, type, body) {
     if (o.reason !== 'rekey') {
       try { st.end([c.session]); } catch { /* not logged: the session stays, as no record says it ended */ }
     }
+    if (o.reason !== 'rekey') loops.delete(c.session);
     return closeConn(c, 1000, 'tab BYE ' + o.reason);
   }
   throw new Error('type ' + type + ' in an open session');
@@ -663,11 +689,13 @@ const liveTimer = setInterval(() => {
   // a pending session not committed within 15 minutes is dropped (protocol.md §7)
   const expired = [...st.sessions].filter(([, s]) => !s.committed && now - s.made > PENDING_MS);
   if (expired.length) {
-    try { st.end(expired.map(([id]) => id)); } catch { /* tried again next second */ }
-    for (const [id] of expired) {
-      const c = sessionConn.get(id);
-      if (c) closeConn(c, 4403, 'pending session expired');
-    }
+    try {
+      st.end(expired.map(([id]) => id));
+      for (const [id] of expired) {
+        const c = sessionConn.get(id);
+        if (c) closeConn(c, 4403, 'pending session expired');
+      }
+    } catch { /* not logged: tried again next second */ }
   }
 }, 1000);
 let lastMinute = { cpu: process.cpuUsage(), rx: 0, durable: 0 };
@@ -748,12 +776,12 @@ process.stdin.on('data', (d) => {
     } else if (cmd === 'revoke' && tokenList[Number(arg) - 1]) {
       // fail-closed: reported done only once its record is durable; then its sessions are closed with 4403
       try {
-        const ended = st.revoke(tokenList[Number(arg) - 1].key);
+        const key = tokenList[Number(arg) - 1].key;
+        const ended = st.revoke(key);
         say({ ev: 'revoked', n: Number(arg), ended: ended.length }, `token ${arg} revoked, ${ended.length} sessions ended`);
-        for (const id of ended) {
-          const c = sessionConn.get(id);
-          if (c) closeConn(c, 4403, 'token revoked');
-        }
+        for (const id of ended) loops.delete(id);
+        // every connection of the token, in the handshake too (review-O1-gemini.md 1)
+        for (const c of [...conns]) if (c.token === key) closeConn(c, 4403, 'token revoked');
       } catch (e) {
         say({ ev: 'revoke-failed', n: Number(arg) }, `token ${arg} NOT revoked: ${e.message}`);
       }

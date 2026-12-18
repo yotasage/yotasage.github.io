@@ -135,6 +135,13 @@ async function start(typed) {
     t0: mono(),
     base: location.origin, // the origin only: nothing of the address's query or fragment
   };
+  // A run after an earlier one in the same page (Start is enabled again when a run ends, notes-O3.md): a fresh table.
+  if (S.done) {
+    S.records = [];
+    S.done = S.status = S.error = null;
+    $('recs').tBodies[0].replaceChildren();
+    $('warn').hidden = true;
+  }
   S.cfg = { ...cfg };
   S.started = true;
   for (const el of document.querySelectorAll('#f input, #f select')) el.disabled = true;
@@ -245,6 +252,11 @@ function onDone(d) {
   worker = null;
   $('bStop').disabled = true;
   $('bSave').disabled = false;
+  // Start again without a reload (a new run makes new files; the token is typed again): not after a refused ?token=.
+  if (!refused) {
+    for (const el of document.querySelectorAll('#f input, #f select')) el.disabled = false;
+    $('bStart').disabled = false;
+  }
   const r = d.report;
   const ok = r.stopReason === 'stopped';
   $('state').className = 'box ' + (ok ? 'good' : 'bad');
