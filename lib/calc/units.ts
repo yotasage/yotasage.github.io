@@ -25,6 +25,8 @@ export interface UnitSpec {
   prefixable?: boolean;
   /** A force × length moment (`N·m`, `in·lbf`): energy's dimension, shown and converted as torque. */
   torque?: boolean;
+  /** An angular frequency (`rad/s`, `deg/s`, `krad/s`): frequency's dimension, related to Hz by 2π. */
+  angularFreq?: boolean;
 }
 
 export const DIM_ZERO: Dim = [0, 0, 0, 0, 0, 0, 0];
@@ -216,8 +218,8 @@ const BASE_UNITS: readonly BaseUnitEntry[] = [
   u('psi', DIM_PRESSURE, 6894.757293168361, ['psi']),
   // Temperature, amount, luminous, angle, ratios, data
   u('K', DIM_TEMP, 1, ['K', 'kelvin'], { prefixable: true }),
-  u('°C', DIM_TEMP, 1, ['degC', '°C', 'degc'], { latex: '^\\circ\\text{C}', tempKind: 'C' }),
-  u('°F', DIM_TEMP, 5 / 9, ['degF', '°F', 'degf'], { latex: '^\\circ\\text{F}', tempKind: 'F' }),
+  u('°C', DIM_TEMP, 1, ['degC', '°C', 'degc', '°c'], { latex: '^\\circ\\text{C}', tempKind: 'C' }),
+  u('°F', DIM_TEMP, 5 / 9, ['degF', '°F', 'degf', '°f'], { latex: '^\\circ\\text{F}', tempKind: 'F' }),
   u('mol', DIM_AMOUNT, 1, ['mol'], { prefixable: true }),
   u('cd', DIM_LUMINOUS, 1, ['cd']),
   u('rad', DIM_ZERO, 1, ['rad', 'radian', 'radians'], { angleKind: 'rad', prefixable: true }),
@@ -458,13 +460,13 @@ export function parseUnitExpr(raw: string): UnitSpec | null {
       if (exp === null) return null;
       if (exp === 1) return base;
       const b = base.spec;
+      if (b.dataKind) return null;
       return {
         spec: {
           symbol: `${b.symbol}${formatSupText(exp)}`,
           latex: `${b.latex}^{${exp}}`,
           dim: dimScale(b.dim, exp),
           scale: Math.pow(b.scale, exp),
-          dataKind: b.dataKind,
         },
         comp: base.comp,
       };
@@ -497,32 +499,60 @@ export function parseUnitExpr(raw: string): UnitSpec | null {
         if (!right) return null;
         const a: UnitSpec = left.spec;
         const b: UnitSpec = right.spec;
-        left = t.text === '*'
-          ? {
+        if (t.text === '*') {
+          if (a.dataKind && b.dataKind) return null;
+          const dim = dimAdd(a.dim, b.dim);
+          const angularFreq = Boolean(
+            !a.dataKind && !b.dataKind && (
+              (a.angleKind && dimEqual(b.dim, DIM_FREQ)) ||
+              (b.angleKind && dimEqual(a.dim, DIM_FREQ)) ||
+              (a.angularFreq && dimIsZero(b.dim) && !b.angleKind) ||
+              (b.angularFreq && dimIsZero(a.dim) && !a.angleKind)
+            ),
+          ) || undefined;
+          left = {
             spec: {
               symbol: `${a.symbol}·${b.symbol}`, latex: `${a.latex}\\cdot ${b.latex}`,
-              dim: dimAdd(a.dim, b.dim), scale: a.scale * b.scale, dataKind: a.dataKind ?? b.dataKind,
-            },
-            comp: true,
-          }
-          : {
-            spec: {
-              symbol: `${a.symbol}/${right.comp ? `(${b.symbol})` : b.symbol}`,
-              latex: `${a.latex}/${right.comp ? `(${b.latex})` : b.latex}`,
-              dim: dimSub(a.dim, b.dim), scale: a.scale / b.scale,
-              dataKind: a.dataKind && b.dataKind ? undefined : (a.dataKind ?? b.dataKind),
+              dim, scale: a.scale * b.scale, dataKind: a.dataKind ?? b.dataKind, angularFreq,
             },
             comp: true,
           };
+        } else {
+          if (!a.dataKind && b.dataKind) return null;
+          const dim = dimSub(a.dim, b.dim);
+          const dataKind = a.dataKind && b.dataKind ? undefined : a.dataKind;
+          const angularFreq = Boolean(
+            !dataKind && !b.dataKind && (
+              (a.angleKind && dimEqual(b.dim, DIM_TIME)) ||
+              (a.angularFreq && dimIsZero(b.dim) && !b.angleKind)
+            ),
+          ) || undefined;
+          left = {
+            spec: {
+              symbol: `${a.symbol}/${right.comp ? `(${b.symbol})` : b.symbol}`,
+              latex: `${a.latex}/${right.comp ? `(${b.latex})` : b.latex}`,
+              dim, scale: a.scale / b.scale, dataKind, angularFreq,
+            },
+            comp: true,
+          };
+        }
       } else if (t.kind === 'id' || t.kind === '(') {
         const right: ParsedNode | null = parsePow();
         if (!right) return null;
         const a: UnitSpec = left.spec;
         const b: UnitSpec = right.spec;
+        if (a.dataKind && b.dataKind) return null;
+        const dim = dimAdd(a.dim, b.dim);
+        const angularFreq = Boolean(
+          !a.dataKind && !b.dataKind && (
+            (a.angleKind && dimEqual(b.dim, DIM_FREQ)) ||
+            (b.angleKind && dimEqual(a.dim, DIM_FREQ))
+          ),
+        ) || undefined;
         left = {
           spec: {
             symbol: `${a.symbol}·${b.symbol}`, latex: `${a.latex}\\cdot ${b.latex}`,
-            dim: dimAdd(a.dim, b.dim), scale: a.scale * b.scale, dataKind: a.dataKind ?? b.dataKind,
+            dim, scale: a.scale * b.scale, dataKind: a.dataKind ?? b.dataKind, angularFreq,
           },
           comp: true,
         };
@@ -585,6 +615,10 @@ const CANONICAL_SI = new Map<string, CanonDef>(
 
 /** Torque is shown in newton metres, prefixed on the newton (`mN·m`, `kN·m`). */
 const TORQUE_CANON: CanonDef = { symbol: 'N·m', latex: '\\text{N}\\cdot\\text{m}', fromSi: 1, range: [-6, 6] };
+/** Angular frequency is shown in rad/s with SI prefixes on rad (`krad/s`, `Mrad/s`). */
+const ANGULAR_FREQ_CANON: CanonDef = { symbol: 'rad/s', latex: '\\text{rad/s}', fromSi: 1, range: [-3, 15] };
+/** Data rate is shown in bit/s with SI prefixes (`bit/s`, `kbit/s`, `Mbit/s`, `Gbit/s`, `Tbit/s`). */
+const DATA_RATE_CANON: CanonDef = { symbol: 'bit/s', latex: '\\text{bit/s}', fromSi: 1, range: [0, 12] };
 
 const SI_STEPS = ([
   [15, 'P'], [12, 'T'], [9, 'G'], [6, 'M'], [3, 'k'], [0, ''],
@@ -649,6 +683,7 @@ export interface SmartFormatOptions {
   tempKind?: TempKind;
   dataKind?: DataKind;
   torque?: boolean;
+  angularFreq?: boolean;
   digits?: number;
 }
 
@@ -708,11 +743,18 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
 
   if (dimIsZero(dim)) return { scale: 1, symbol: '', latex: '' };
 
-  const canon = opts.torque && dimEqual(dim, DIM_ENERGY) ? TORQUE_CANON : CANONICAL_SI.get(dimKey(dim));
+  const canon = opts.dataKind === 'data' && dimEqual(dim, DIM_FREQ)
+    ? DATA_RATE_CANON
+    : opts.angularFreq && dimEqual(dim, DIM_FREQ)
+      ? ANGULAR_FREQ_CANON
+      : opts.torque && dimEqual(dim, DIM_ENERGY)
+        ? TORQUE_CANON
+        : CANONICAL_SI.get(dimKey(dim));
   if (canon) {
     const val = absSi * canon.fromSi;
+    const isMass = dimEqual(dim, DIM_MASS);
     if (!canon.range || val === 0 || !Number.isFinite(val)) {
-      if (dimEqual(dim, DIM_MASS) && val === 0) return { scale: 1, symbol: 'kg', latex: '\\text{kg}' };
+      if (isMass) return { scale: 1, symbol: 'kg', latex: '\\text{kg}' };
       return { scale: 1 / canon.fromSi, symbol: canon.symbol, latex: canon.latex };
     }
     const [minPow, maxPow] = canon.range;
@@ -722,7 +764,8 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
       if (val >= s.scale * 0.9999999) { chosen = s; break; }
     }
     if (val < allowed[allowed.length - 1].scale * 1e-3 || val >= allowed[0].scale * 1e6) {
-      chosen = allowed.find((s) => s.pow === 0) ?? chosen;
+      const fallbackPow = isMass ? 3 : 0;
+      chosen = allowed.find((s) => s.pow === fallbackPow) ?? chosen;
     }
     return {
       scale: chosen.scale / canon.fromSi,
@@ -759,13 +802,19 @@ export function formatRealLatex(n: number, digits = 6): string {
   return `${sign}${mant.replace(/\.?0+$/, '')}\\times 10^{${Number(exp)}}`;
 }
 
+/** Snap affine temperature conversion noise (around ~273 K) to 0 without hiding real values like 0.001 °C. */
+export function snapTempDisplay(disp: number, kelvin: number): number {
+  const scale = Math.max(Math.abs(kelvin), 273.15);
+  return Math.abs(disp) <= 1e-12 * scale ? 0 : disp;
+}
+
 /** Format a real SI value with smart auto-prefixing or area/volume/log/temp formatting. */
 export function formatWithSmartUnit(siValue: number, dim: Dim, opts: SmartFormatOptions = {}): string {
   const choice = chooseSmartUnit(Math.abs(siValue), dim, opts);
   const val = choice.tempKind === 'C'
-    ? siValue - 273.15
+    ? snapTempDisplay(siValue - 273.15, siValue)
     : choice.tempKind === 'F'
-      ? (siValue - 273.15) * (9 / 5) + 32
+      ? snapTempDisplay((siValue - 273.15) * (9 / 5) + 32, siValue)
       : siValue / choice.scale;
   const num = formatRealNumber(val, opts.digits ?? 6);
   if (!choice.symbol) return num;
@@ -805,10 +854,13 @@ export interface SuggestionInput {
   tempKind?: TempKind;
   dataKind?: DataKind;
   torque?: boolean;
+  angularFreq?: boolean;
 }
 
 /** Torque in SI and in the units of tools and datasheets: inch- and foot-pounds, ounce-inches, kilogram-force centimetres. */
 const TORQUE_SUGGESTIONS: readonly string[] = ['mN·m', 'N·m', 'kgf·cm', 'ozf·in', 'in·lbf', 'ft·lbf'];
+const ANGULAR_FREQ_SUGGESTIONS: readonly string[] = ['rad/s', 'krad/s', 'Mrad/s', 'Hz', 'kHz', 'MHz', 'rpm'];
+const DATA_RATE_SUGGESTIONS: readonly string[] = ['bit/s', 'kbit/s', 'Mbit/s', 'Gbit/s', 'B/s', 'kB/s', 'MB/s', 'GB/s'];
 
 const parseList = (list: readonly string[]): UnitSpec[] =>
   list.map(parseUnitExpr).filter((x): x is UnitSpec => x !== null);
@@ -819,8 +871,13 @@ export function suggestConversions(input: SuggestionInput): UnitSpec[] {
   if (input.logKind === 'dBV' || input.logKind === 'dBuV') return parseList(['dBV', 'dBµV', 'µV', 'mV', 'V']);
   if (input.logKind === 'dB') return parseList(['dB', 'Np']);
   if (input.angleKind) return parseList(['rad', 'deg']);
-  if (input.dataKind === 'data' && dimIsZero(input.dim)) return parseList(['bit', 'B', 'kB', 'KiB', 'MB', 'MiB']);
+  if (input.dataKind === 'data') {
+    if (dimIsZero(input.dim)) return parseList(['bit', 'B', 'kB', 'KiB', 'MB', 'MiB']);
+    if (dimEqual(input.dim, DIM_FREQ)) return parseList(DATA_RATE_SUGGESTIONS);
+    return [];
+  }
   if (input.tempKind || dimEqual(input.dim, DIM_TEMP)) return parseList(['K', '°C', '°F']);
+  if (input.angularFreq && dimEqual(input.dim, DIM_FREQ)) return parseList(ANGULAR_FREQ_SUGGESTIONS);
   if (input.torque && dimEqual(input.dim, DIM_ENERGY)) return parseList(TORQUE_SUGGESTIONS);
   const list = SUGGESTIONS_BY_DIM.get(dimKey(input.dim));
   if (list) return parseList(list);

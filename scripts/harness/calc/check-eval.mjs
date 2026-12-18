@@ -698,4 +698,181 @@ check('AST printers produce valid text & LaTeX', () => {
   assert.ok(exprToLatex(ast).includes('\\sqrt'));
 });
 
+// ---------------------------------------------------------------------------
+// 10. Findings 1, 4, 10, 11, 12, 17, 18a-d, 18f
+// ---------------------------------------------------------------------------
+check('complex branch cut: negative reals take upper cut without -0 parts (finding 1)', () => {
+  assert.equal(evaluateInput('sqrt(-1)').text, 'j');
+  assert.equal(evaluateInput('sqrt(-4)').text, 'j 2');
+  const lnNeg1 = evaluateInput('ln(-1)');
+  approx(lnNeg1.value.re, 0, 1e-12, 1e-12);
+  approx(lnNeg1.value.im, Math.PI, 1e-12);
+  assert.equal(lnNeg1.text, 'j 3.14159');
+  assert.equal(evaluateInput('arg(-1) in deg').text, '180°');
+  assert.equal(evaluateInput('(-1)^0.5').text, 'j');
+  const powNeg8 = evaluateInput('(-8)^(1/3)');
+  approx(powNeg8.value.re, 1, 1e-12);
+  approx(powNeg8.value.im, Math.sqrt(3), 1e-12);
+  assert.equal(powNeg8.text, '1 + j 1.73205');
+  assert.equal(evaluateInput('sqrt(conj(-1))').text, 'j');
+  assert.equal(evaluateInput('sqrt((1 + j) - (2 + j))').text, 'j');
+  assert.ok(Object.is(evaluateInput('-0').value.re, 0));
+  assert.ok(Object.is(evaluateInput('-1').value.im, 0));
+});
+
+check('angular frequency: rad/s, deg/s, rad/min, Hz/rpm conversions, hints & chips (finding 4)', () => {
+  const hzToRad = evaluateInput('1 Hz in rad/s');
+  approx(hzToRad.value.re, 2 * Math.PI, 1e-12);
+  assert.equal(hzToRad.text, '6.28319 rad/s');
+  assert.equal(hzToRad.value.angularFreq, true);
+
+  const radToHz = evaluateInput('10 rad/s in Hz');
+  approx(radToHz.value.re, 10 / (2 * Math.PI), 1e-12);
+  assert.equal(radToHz.text, '1.59155 Hz');
+  assert.equal(radToHz.value.angularFreq, undefined);
+
+  const degS = evaluateInput('360 deg/s');
+  approx(degS.value.re, 2 * Math.PI, 1e-12);
+  assert.equal(degS.text, '6.28319 rad/s');
+  assert.equal(evaluateInput('360 deg/s in Hz').text, '1 Hz');
+
+  const kHzToRad = evaluateInput('1 kHz to rad/s');
+  approx(kHzToRad.value.re, 2000 * Math.PI, 1e-12);
+  assert.equal(kHzToRad.text, '6.28319 krad/s');
+
+  assert.equal(evaluateInput('60 rpm in Hz').text, '1 Hz');
+  assert.equal(evaluateInput('60 rpm in rad/s').text, '6.28319 rad/s');
+
+  // 2π times a frequency is ω; another plain number times Hz stays Hz
+  const plain = evaluateInput('2*pi*1 kHz');
+  assert.equal(plain.text, '6.28319 krad/s');
+  assert.equal(plain.value.angularFreq, true);
+  assert.equal(evaluateInput('4*pi*1 kHz').value.angularFreq, undefined);
+
+  // Hints and conversion chips
+  const w10 = evaluateInput('10 rad/s');
+  assert.deepEqual(
+    w10.hints.map((h) => `${h.label}: ${h.text}`),
+    ['Frequency (f): 1.59155 Hz', 'Period (T): 628.319 ms'],
+  );
+  assert.deepEqual(
+    w10.conversions.map((u) => u.symbol),
+    ['rad/s', 'krad/s', 'Mrad/s', 'Hz', 'kHz', 'MHz', 'rpm'],
+  );
+  const f1k = evaluateInput('1 kHz');
+  assert.deepEqual(
+    f1k.hints.map((h) => `${h.label}: ${h.text}`),
+    ['Period (T): 1 ms', 'Angular freq (ω): 6.28319 krad/s'],
+  );
+
+  // Prefixes, rad/min, scaling, add/sub
+  assert.equal(evaluateInput('2 * 5 krad/s').text, '10 krad/s');
+  assert.equal(evaluateInput('3 rad/s + 7 rad/s').text, '10 rad/s');
+  assert.equal(evaluateInput('60 rad/min in rad/s').text, '1 rad/s');
+  assert.equal(evaluateInput('10 rad/s + 1 Hz').text, '11 rad/s'); // both 1/s in SI
+  // f = ω/(2π) is a frequency (not ω/(2π) in rad/s converted again), and 2πf + ω adds as angular frequencies.
+  const wv = { w: evaluateInput('314 rad/s').value, f: evaluateInput('50 Hz').value };
+  assert.equal(evaluateInput('w / (2*pi) in Hz', { vars: wv }).text, '49.9747 Hz');
+  assert.equal(evaluateInput('2*pi*f', { vars: wv }).text, '314.159 rad/s');
+  assert.equal(evaluateInput('2*pi*1 kHz + 1 rad/s').text, '6.28419 krad/s');
+});
+
+check('round, floor, ceil and abs operate in display unit / temperature scale (finding 10)', () => {
+  assert.equal(evaluateInput('round(25.7 degC)').text, '26 °C');
+  assert.equal(evaluateInput('floor(1.7 mm)').text, '1 mm');
+  assert.equal(evaluateInput('ceil(1.2 kOhm)').text, '2 kΩ');
+  assert.equal(evaluateInput('round(45.6 deg)').text, '46°');
+  assert.equal(evaluateInput('round(2.5)').text, '3');
+  assert.equal(evaluateInput('floor(-2.5)').text, '−3');
+  assert.equal(evaluateInput('abs(-10 degC)').text, '10 °C');
+  assert.equal(evaluateInput('abs(-40 degF)').text, '40 °F');
+  assert.equal(evaluateInput('abs(-3 V)').text, '3 V');
+  assert.equal(evaluateInput('abs(3 + j*4)').text, '5');
+  // Forced unit preserved through rounding
+  const nb = evaluateNotebook('x = 1500.7 m to m\nround(x)\nfloor(x)\nceil(x)');
+  assert.equal(nb.lines[1].result?.text, '1501 m');
+  assert.equal(nb.lines[2].result?.text, '1500 m');
+  assert.equal(nb.lines[3].result?.text, '1501 m');
+});
+
+check('data rates, data arithmetic guards, and min/max/atan2/parallel checks (finding 11)', () => {
+  const r1 = evaluateInput('10 MB / 1 s');
+  approx(r1.value.re, 80e6, 1e-12);
+  assert.equal(r1.text, '80 Mbit/s');
+  assert.deepEqual(
+    r1.conversions.map((u) => u.symbol),
+    ['bit/s', 'kbit/s', 'Mbit/s', 'Gbit/s', 'B/s', 'kB/s', 'MB/s', 'GB/s'],
+  );
+  assert.equal(evaluateInput('100 Mb/s').text, '100 Mbit/s');
+  assert.equal(evaluateInput('8 bit * 1000 Hz').text, '8 kbit/s');
+  assert.equal(evaluateInput('1 GB / 8 s').text, '1 Gbit/s');
+  assert.equal(evaluateInput('10 MB/s to Mbit/s').text, '80 Mbit/s');
+  assert.equal(evaluateInput('1 kB / 1 B').text, '1000');
+  assert.equal(evaluateInput('min(1 kB, 600 B)').text, '600 B');
+  assert.throws(() => evaluateInput('1 B * 1 B'), /two data/i);
+  assert.throws(() => evaluateInput('1 / 1 B'), /data/i);
+  assert.throws(() => evaluateInput('min(1 B, 10)'), /mismatch/i);
+  assert.throws(() => evaluateInput('max(1 B, 10)'), /mismatch/i);
+  assert.throws(() => evaluateInput('atan2(1 dBm, 1 dBm)'), /linear/i);
+  assert.throws(() => evaluateInput('parallel(1 B, 1 B)'), /data/i);
+});
+
+check('complex impedance shorthand: no nested product scaling; tiny and zero imag work (finding 12)', () => {
+  assert.throws(() => evaluateInput('50 + j * 1000 * 1 mOhm'), /mismatch/i);
+  const tiny = evaluateInput('50 + j*1 fF');
+  approx(tiny.value.re, 50e-15, 1e-12);
+  approx(tiny.value.im, 1e-15, 1e-12);
+  assert.equal(tiny.text, '50 + j 1 fF');
+
+  const zeroIm = evaluateInput('50 + j*0 Ohm');
+  approx(zeroIm.value.re, 50, 1e-12);
+  approx(zeroIm.value.im, 0, 1e-12, 1e-12);
+  assert.equal(zeroIm.text, '50 Ω');
+
+  assert.equal(evaluateInput('50 + j*30 Ohm').text, '50 + j 30 Ω');
+  const negK = evaluateInput('50 - j*20 kOhm');
+  approx(negK.value.re, 50_000, 1e-12);
+  approx(negK.value.im, -20_000, 1e-12);
+  assert.equal(negK.text, '50 − j 20 kΩ');
+  assert.equal(evaluateInput('50 + 30 j Ohm').text, '50 + j 30 Ω');
+  assert.equal(evaluateInput('50 Ohm + j*30').text, '50 + j 30 Ω');
+  assert.throws(() => evaluateInput('50 + 30 Ohm'), /mismatch/i);
+});
+
+check('affine temp noise, MEG, °c/°f, Np scaling, fromdb/diff errors, extreme masses (17 & 18a-d, 18f)', () => {
+  // 17
+  assert.equal(evaluateInput('0 degF').text, '0 °F');
+  assert.equal(evaluateInput('32 degF in degC').text, '0 °C');
+  assert.equal(evaluateInput('0.001 degC').text, '0.001 °C');
+  // 18a
+  approx(evaluateInput('10 MEG').value.re, 1e7, 1e-12);
+  approx(evaluateInput('10 meg').value.re, 1e7, 1e-12);
+  approx(evaluateInput('10 Meg').value.re, 1e7, 1e-12);
+  // 18b
+  assert.equal(evaluateInput('25 °c').text, '25 °C');
+  assert.equal(evaluateInput('25 °f').text, '25 °F');
+  assert.equal(evaluateInput('25 °c in °f').text, '77 °F');
+  // 18c
+  const twoNp = evaluateInput('2 * 1 Np in dB');
+  approx(twoNp.value.re, 40 / Math.LN10, 1e-12);
+  assert.equal(twoNp.text, '17.3718 dB');
+  assert.equal(evaluateInput('1 Np in dB').text, '8.68589 dB');
+  // 18d
+  assert.throws(() => evaluateInput('fromdb(6 + j*3)'), /real/i);
+  assert.throws(() => evaluateInput('fromdb10(6 + j*3)'), /real/i);
+  assert.throws(() => evaluateInput('fromdb20(6 + j*3)'), /real/i);
+  assert.throws(() => evaluateInput('fromdbm(6 + j*3)'), /real/i);
+  assert.throws(() => evaluateInput('diff(x^3, x, 2 + j)'), /real/i);
+  assert.throws(() => evaluateInput('diff(x^3, x, 1.5)'), /integer/i);
+  assert.throws(() => evaluateInput('diff(x^3, x, -1)'), /integer/i);
+  assert.throws(() => evaluateInput('diff(x^3, x, 2 m)'), /dimensionless/i);
+  // 18f
+  assert.equal(evaluateInput('m_e').text, '9.10938e−31 kg');
+  assert.equal(evaluateInput('m_p').text, '1.67262e−27 kg');
+  assert.equal(evaluateInput('5.97e24 kg').text, '5.97e24 kg');
+  assert.equal(evaluateInput('1.5 kg').text, '1.5 kg');
+  assert.equal(evaluateInput('250 mg').text, '250 mg');
+  assert.equal(evaluateInput('2 g').text, '2 g');
+});
+
 console.log(`check-eval: ${passed} checks passed.`);

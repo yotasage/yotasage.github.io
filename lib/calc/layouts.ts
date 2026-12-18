@@ -223,8 +223,8 @@ export const BUILTIN_LAYOUTS: readonly SmartCalcLayoutV1[] = [
       { symbol: 'f', label: 'Frequency (f)', defaultUnit: 'Hz', example: '1 MHz' },
     ],
     solvers: {
-      omega: { expr: '(2 * pi * f) to rad/s', latex: '\\omega = 2\\pi f' },
-      f: { expr: 'omega / (2 * pi)', latex: 'f = \\frac{\\omega}{2\\pi}' },
+      omega: { expr: 'f to rad/s', latex: '\\omega = 2\\pi f' },
+      f: { expr: 'omega to Hz', latex: 'f = \\frac{\\omega}{2\\pi}' },
     },
   }),
   preset({
@@ -731,16 +731,18 @@ export function solveLayout(
     }
   }
 
-  // If target variable's default unit is a log unit (e.g. dBm) or explicit non-SI unit like rad/s, honor it nicely
+  // If target variable's default unit is a log unit (e.g. dBm) or affine temperature, honor it nicely.
   if (targetVar.defaultUnit && !value.unitForced) {
     const defUnit = parseUnitExpr(targetVar.defaultUnit);
-    if (defUnit && (defUnit.logKind || defUnit.tempKind || defUnit.symbol === 'rad/s')) {
+    if (defUnit && (defUnit.logKind || defUnit.tempKind)) {
       try {
         value = vConvert(value, defUnit);
       } catch {
         // Keep smart auto-prefixed unit
       }
     }
+  } else if (value.unitForced && value.unitHint?.symbol === 'Hz' && targetVar.defaultUnit === 'Hz') {
+    value = { ...value, unitForced: false };
   }
 
   return {
@@ -760,6 +762,7 @@ export function solveLayout(
       tempKind: value.tempKind,
       dataKind: value.dataKind,
       torque: value.torque,
+      angularFreq: value.angularFreq,
     }),
     method,
   };

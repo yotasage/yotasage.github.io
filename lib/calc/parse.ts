@@ -146,9 +146,10 @@ function tokenize(source: string): Token[] {
       continue;
     }
 
-    // Degree-temperature units `°C`, `°F` or standalone `°` / `%`
+    // Degree-temperature units `°C`, `°F`, `°c`, `°f` or standalone `°` / `%`
     if (ch === '°') {
-      if (s[i + 1] === 'C' || s[i + 1] === 'F') {
+      const nextCh = s[i + 1];
+      if ((nextCh === 'C' || nextCh === 'F' || nextCh === 'c' || nextCh === 'f') && !/[A-Za-z0-9_]/.test(s[i + 2] ?? '')) {
         i += 2;
       } else {
         i++;
@@ -264,6 +265,10 @@ export function parseExpression(input: string): Expr {
       return spec;
     }
     if (exp === 1) return spec;
+    if (spec.dataKind) {
+      pos = saved;
+      return spec;
+    }
     const rebuilt = parseUnitExpr(`${spec.symbol}^${exp}`);
     if (rebuilt) return rebuilt;
     return {
@@ -271,7 +276,6 @@ export function parseExpression(input: string): Expr {
       latex: `${spec.latex}^{${exp}}`,
       dim: dimScale(spec.dim, exp),
       scale: Math.pow(spec.scale, exp),
-      dataKind: spec.dataKind,
     };
   };
 
@@ -506,8 +510,8 @@ export function parseExpression(input: string): Expr {
           return attachTorque(atom, scaled) ?? attachNode(atom, scaled);
         }
 
-        // Bare SI engineering multiplier immediately attached (`10k`, `100p`, `4.7M`, `10meg`)
-        if (!t.spaced || t.text === 'meg' || t.text === 'Meg') {
+        // Bare SI engineering multiplier immediately attached (`10k`, `100p`, `4.7M`, `10meg`, `10 MEG`)
+        if (!t.spaced || t.text === 'meg' || t.text === 'Meg' || t.text === 'MEG') {
           const mult = lookupBarePrefix(t.text);
           if (mult !== null && !lookupConstant(t.text)) {
             next();

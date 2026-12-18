@@ -53,6 +53,7 @@ import {
   vDiv,
   vExp,
   vFloor,
+  vFromDb,
   vFromDbm,
   vIm,
   vLn,
@@ -124,15 +125,33 @@ export interface NotebookEvaluation {
 
 const ZERO_EPS = 1e-14;
 const isPurelyImag = (v: CalcValue): boolean =>
-  Math.abs(v.im) > ZERO_EPS * Math.max(1, Math.abs(v.re)) && Math.abs(v.re) <= ZERO_EPS * Math.abs(v.im);
+  v.im !== 0 && Math.abs(v.re) <= ZERO_EPS * Math.abs(v.im);
 const isPurelyReal = (v: CalcValue): boolean =>
-  Math.abs(v.im) <= ZERO_EPS * Math.max(1, Math.abs(v.re));
+  v.im === 0 || Math.abs(v.im) <= ZERO_EPS * Math.abs(v.re);
 
-function extractAttachedUnit(expr: Expr): UnitSpec | null {
-  if (expr.kind === 'attach') return expr.unit;
-  if (expr.kind === 'unary') return extractAttachedUnit(expr.arg);
+const isImagIdent = (e: Expr): boolean =>
+  (e.kind === 'ident' && (e.name === 'j' || e.name === 'i')) ||
+  (e.kind === 'unary' && isImagIdent(e.arg));
+
+const unwrapAttach = (e: Expr): UnitSpec | null =>
+  e.kind === 'attach' ? e.unit : e.kind === 'unary' ? unwrapAttach(e.arg) : null;
+
+function isDirectImagExpr(e: Expr): boolean {
+  if (isImagIdent(e)) return true;
+  if (e.kind === 'unary') return isDirectImagExpr(e.arg);
+  if (e.kind === 'binary' && e.op === '*') {
+    return (isImagIdent(e.left) && !isImagIdent(e.right)) || (isImagIdent(e.right) && !isImagIdent(e.left));
+  }
+  return false;
+}
+
+/** Extract the unit attached directly to an imaginary shorthand term (`j*30 Ohm`, `30 j Ohm`, `(j*30) Ohm`). */
+function extractDirectImagUnit(expr: Expr): UnitSpec | null {
+  if (expr.kind === 'unary') return extractDirectImagUnit(expr.arg);
+  if (expr.kind === 'attach') return isDirectImagExpr(expr.expr) ? expr.unit : null;
   if (expr.kind === 'binary' && expr.op === '*') {
-    return extractAttachedUnit(expr.right) ?? extractAttachedUnit(expr.left);
+    if (isImagIdent(expr.left)) return unwrapAttach(expr.right);
+    if (isImagIdent(expr.right)) return unwrapAttach(expr.left);
   }
   return null;
 }
@@ -207,17 +226,18 @@ export function evalAstNumeric(expr: Expr, env: EvalEnv = {}): CalcValue {
       switch (expr.op) {
         case '+':
         case '-': {
-          // Convenience for complex impedance shorthand: `50 + j*30 Ohm` or `50 - j*20 kOhm`
+          // Convenience for complex impedance shorthand: `50 + j*30 Ohm`, `50 - j*20 kOhm`, `50 + j*0 Ohm`, `50 + j*1 fF`
           if (
             dimIsZero(l.dim) &&
             !l.logKind &&
             !l.dataKind &&
+            !l.angleKind &&
             isPurelyReal(l) &&
             !dimIsZero(r.dim) &&
-            isPurelyImag(r)
+            (isPurelyImag(r) || (r.re === 0 && r.im === 0))
           ) {
-            const unit = r.unitHint ?? extractAttachedUnit(expr.right);
-            if (unit) {
+            const unit = extractDirectImagUnit(expr.right);
+            if (unit && !unit.tempKind && !unit.logKind && dimEqual(unit.dim, r.dim)) {
               const promotedL = applyUnit(l, unit);
               return expr.op === '+' ? vAdd(promotedL, r) : vSub(promotedL, r);
             }
@@ -226,12 +246,13 @@ export function evalAstNumeric(expr: Expr, env: EvalEnv = {}): CalcValue {
             dimIsZero(r.dim) &&
             !r.logKind &&
             !r.dataKind &&
-            isPurelyImag(r) &&
+            !r.angleKind &&
+            (isPurelyImag(r) || (r.re === 0 && r.im === 0 && isDirectImagExpr(expr.right))) &&
             !dimIsZero(l.dim) &&
             isPurelyReal(l)
           ) {
-            const unit = l.unitHint ?? extractAttachedUnit(expr.left);
-            if (unit) {
+            const unit = l.unitHint ?? unwrapAttach(expr.left);
+            if (unit && !unit.tempKind && !unit.logKind && dimEqual(unit.dim, l.dim)) {
               const promotedR = applyUnit(r, unit);
               return expr.op === '+' ? vAdd(l, promotedR) : vSub(l, promotedR);
             }
@@ -321,22 +342,12 @@ function evalFunctionCall(rawName: string, args: readonly Expr[], env: EvalEnv):
     case 'dbm': req(1); return vDbm(evalArgs[0]);
     case 'fromdbm': req(1); return vFromDbm(evalArgs[0]);
     case 'fromdb':
-    case 'fromdb20': {
+    case 'fromdb20':
       req(1);
-      const a = evalArgs[0];
-      if (!dimIsZero(a.dim) || (a.logKind && a.logKind !== 'dB') || a.dataKind) {
-        throw new CalcError(`${rawName}() expects a dB or dimensionless value`);
-      }
-      return makeScalar(Math.pow(10, a.re / 20));
-    }
-    case 'fromdb10': {
+      return vFromDb(evalArgs[0], 20, `${rawName}()`);
+    case 'fromdb10':
       req(1);
-      const a = evalArgs[0];
-      if (!dimIsZero(a.dim) || (a.logKind && a.logKind !== 'dB') || a.dataKind) {
-        throw new CalcError(`${rawName}() expects a dB or dimensionless value`);
-      }
-      return makeScalar(Math.pow(10, a.re / 10));
-    }
+      return vFromDb(evalArgs[0], 10, `${rawName}()`);
     case 'parallel': return vParallel(...evalArgs);
     default:
       throw new CalcError(`Unknown function: "${rawName}()"`);
@@ -439,6 +450,7 @@ function buildNumericResult(
       tempKind: value.tempKind,
       dataKind: value.dataKind,
       torque: value.torque,
+      angularFreq: value.angularFreq,
     }),
     methodNote,
   };
@@ -471,6 +483,12 @@ export function evaluateInput(input: string, env: EvalEnv = {}): EvalResult {
       let order = 1;
       if (target.args.length === 3) {
         const ordVal = evalAstNumeric(target.args[2], env);
+        if (ordVal.im !== 0 && Math.abs(ordVal.im) > ZERO_EPS * Math.abs(ordVal.re)) {
+          throw new CalcError('Derivative order must be a real dimensionless integer');
+        }
+        if (!dimIsZero(ordVal.dim) || ordVal.logKind || ordVal.dataKind || ordVal.angleKind) {
+          throw new CalcError('Derivative order must be a dimensionless integer');
+        }
         order = ordVal.re;
       }
       const derived = simplifyExpr(differentiate(target.args[0], varArg.name, order));
