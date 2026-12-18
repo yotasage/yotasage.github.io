@@ -511,16 +511,27 @@ const STATIC = new Map(
     ['/noise-wc.mjs', 'noise-wc.mjs', 'text/javascript; charset=utf-8'],
   ].map(([route, file, type]) => [route, { body: fs.readFileSync(path.join(HERE, file)), type }]),
 );
-function connectSources(query) {
+// The page's own scheme: https behind a tunnel (X-Forwarded-Proto from this PC, or any Host that is not a loopback
+// name: a public name only ever arrives through cloudflared or Funnel), else http. An address without a scheme
+// takes it, as feed-run.mjs's linkUrl does; only the binding's own schemes are named.
+const LOOPBACK_HOST = /^(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:\d+)?$/i;
+function pageTls(req) {
+  const peer = String((req.socket && req.socket.remoteAddress) || '');
+  const local = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1';
+  if (local && String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https') return true;
+  return !LOOPBACK_HOST.test(String(req.headers.host || ''));
+}
+function connectSources(query, tlsPage) {
   const out = [];
+  const post = query.get('binding') === 'post';
   for (const key of ['to', 'to2']) {
     const v = query.get(key);
     if (!v || v.length > 200) continue;
     try {
-      const u = new URL(/^[a-z]+:\/\//i.test(v) ? v : 'http://' + v);
+      const u = new URL(/^[a-z]+:\/\//i.test(v) ? v : (tlsPage ? 'https://' : 'http://') + v);
       if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(u.host) || !['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol)) continue;
       const tls = u.protocol === 'https:' || u.protocol === 'wss:';
-      out.push(`${tls ? 'wss' : 'ws'}://${u.host}`, `${tls ? 'https' : 'http'}://${u.host}`);
+      out.push(post ? `${tls ? 'https' : 'http'}://${u.host}` : `${tls ? 'wss' : 'ws'}://${u.host}`);
     } catch { /* not an address: left out */ }
   }
   return out;
@@ -536,7 +547,7 @@ function serveStatic(req, res, url, sender) {
       "default-src 'none'",
       "script-src 'self' blob:",
       "worker-src 'self' blob:",
-      `connect-src 'self' ${connectSources(q).join(' ')}`.trim(),
+      `connect-src 'self' ${connectSources(q, pageTls(req)).join(' ')}`.trim(),
       "style-src 'unsafe-inline'",
       'img-src data:',
       "base-uri 'none'",
@@ -560,6 +571,7 @@ const server = http.createServer({ headersTimeout: 10000, requestTimeout: 35000,
   if ((req.method === 'GET' || req.method === 'HEAD') && STATIC.has(url)) return serveStatic(req, res, url, sender);
   if (req.method === 'OPTIONS') {
     C.preflights++;
+    say({ ev: 'preflight', path: url.slice(0, 40), asked: String(req.headers['access-control-request-headers'] || '').slice(0, 80) }, `preflight for ${url.slice(0, 40)} (counted)`);
     stranger(req, sender, 'preflight', { asked: String(req.headers['access-control-request-headers'] || '').slice(0, 80) });
     res.writeHead(204, { 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Max-Age': '600' }).end();
     return;
@@ -635,7 +647,7 @@ function summaryLine(final = false) {
     fsyncs: C.fsyncs, fsync_ms_max: C.fsyncMsMax, post_cache_hits: C.cacheHits, fragmented: C.fragmented || 0, handshakes_ok: C.hsOk,
     refused: C.refused, closes: C.closes, events: C.events, cpu_ms: Math.round((cpu.user + cpu.system) / 1000), disk_bytes: store.disk(),
     segments_deleted: C.segDeleted, compactions: C.compactions || 0, rename_retries: C.renameRetries, rename_failed: C.renameFailed,
-    strangers: strangers.totals.requests,
+    strangers: strangers.totals.requests, preflights: C.preflights, page_gets: C.pageGets,
   };
   lastMinute = { cpu: process.cpuUsage(), rx: C.rxBytes, durable: d };
   try {

@@ -24,12 +24,75 @@ const u64 = (v) => {
 };
 const readU64 = (u, at) => Number(new DataView(u.buffer, u.byteOffset + at, 8).getBigUint64(0));
 const isCount = (v) => Number.isSafeInteger(v) && v >= 0;
-const pollUntil = (cond, ms) =>
+// Clocks. timerClock(): setTimeout and Date.now (Node, tx.mjs). tickClock(): a monotonic now() and timers that fire
+// only from tick(), which the browser feed calls from an unthrottled source (a worker's timer, or the generator
+// worker's messages): in a hidden tab no deadline of the link or its transports waits on a throttled page timer.
+export function timerClock() {
+  return {
+    now: () => Date.now(),
+    after(ms, fn) {
+      const t = setTimeout(fn, ms);
+      return () => clearTimeout(t);
+    },
+    tick() {},
+  };
+}
+export function tickClock(now = () => performance.timeOrigin + performance.now()) {
+  const waits = new Set();
+  return {
+    now,
+    after(ms, fn) {
+      const w = { due: now() + ms, fn };
+      waits.add(w);
+      return () => waits.delete(w);
+    },
+    tick() {
+      const t = now();
+      for (const w of [...waits])
+        if (t >= w.due) {
+          waits.delete(w);
+          w.fn();
+        }
+    },
+  };
+}
+const DEFAULT_CLOCK = timerClock();
+const pollUntil = (cond, ms, clock = DEFAULT_CLOCK) =>
   new Promise((resolve) => {
-    const t0 = Date.now();
-    const step = () => (cond() || Date.now() - t0 >= ms ? resolve() : setTimeout(step, 20));
+    const t0 = clock.now();
+    const step = () => (cond() || clock.now() - t0 >= ms ? resolve() : clock.after(20, step));
     step();
   });
+
+// A bounded sample of a measure (an ACK interval, a latency): p50 and p99 over the last `n` values (65,536: about
+// 18 hours at one a second), the maximum and the count over all. No spread of large arrays.
+export function sampler(n = 65536) {
+  const a = new Float64Array(n);
+  let len = 0;
+  let at = 0;
+  let max = -Infinity;
+  let count = 0;
+  return {
+    add(v) {
+      a[at] = v;
+      at = (at + 1) % n;
+      if (len < n) len++;
+      if (v > max) max = v;
+      count++;
+    },
+    get count() { return count; },
+    spread() {
+      if (!len) return { p50: null, p99: null, max: null, n: 0 };
+      const s = a.slice(0, len).sort();
+      const q = (p) => Math.round(s[Math.min(len - 1, Math.floor(p * len))]);
+      return { p50: q(0.5), p99: q(0.99), max: Math.round(max), n: count };
+    },
+  };
+}
+const capList = (arr, v, n = 1000) => {
+  arr.push(v);
+  if (arr.length > n) arr.shift();
+};
 
 // ---------------------------------------------------------------- token (protocol.md §2)
 
@@ -78,7 +141,8 @@ export function makeHeader(keyType, kind, sessionId) {
 // start({ onopen, onunit(u8), onclose({ code, reason }) }), send(u8), close(code), buffered(), drain(ms): a promise
 // that settles once what was sent has left (or ms passed). onclose fires once.
 
-export function wsTransport(WS, url) {
+export function wsTransport(WS, url, opt = {}) {
+  const clock = opt.clock || DEFAULT_CLOCK;
   let ws = null;
   let done = false;
   return {
@@ -110,7 +174,7 @@ export function wsTransport(WS, url) {
     send(u) { ws.send(u); },
     close(code = 4000) { try { ws.close(code); } catch { /* closed */ } },
     buffered() { return ws ? ws.bufferedAmount : 0; },
-    drain(ms) { return pollUntil(() => done || !ws || ws.bufferedAmount === 0, ms); },
+    drain(ms) { return pollUntil(() => done || !ws || ws.bufferedAmount === 0, ms, clock); },
   };
 }
 
@@ -147,6 +211,10 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
   const maxBody = opt.maxBody || 512 * 1024;
   const retries = opt.retries || [500, 1000, 2000, 4000];
   const timeoutMs = opt.timeoutMs || 15000;
+  const clock = opt.clock || DEFAULT_CLOCK;
+  let ctl = null; // the request in flight, aborted by a hard close
+  let wake = null; // ends a retry's wait early on a hard close
+  let cancelWait = null;
   let seq = 0;
   const queue = [];
   let queuedBytes = 0;
@@ -163,24 +231,29 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
   async function attempt(body) {
     for (let i = 0; ; i++) {
       if (done) return null;
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), timeoutMs);
+      ctl = new AbortController();
+      const cancel = clock.after(timeoutMs, ((c) => () => c.abort())(ctl));
       try {
         const res = await fetchImpl(url, { method: 'POST', body, cache: 'no-store', signal: ctl.signal });
         if (res.status === 200) {
           const buf = new Uint8Array(await res.arrayBuffer());
-          clearTimeout(timer);
+          cancel();
           if (buf.length < 3) throw new Error('reply too short');
           return buf;
         }
-        clearTimeout(timer);
+        cancel();
         try { await res.arrayBuffer(); } catch { /* ignore */ }
         if (res.status === 421 || res.status === 403 || res.status === 404) return { status: res.status };
       } catch {
-        clearTimeout(timer);
+        cancel();
       }
-      if (i >= retries.length) return null;
-      await new Promise((r) => setTimeout(r, retries[i]));
+      ctl = null;
+      if (done || i >= retries.length) return null;
+      await new Promise((r) => {
+        wake = r;
+        cancelWait = clock.after(retries[i], r);
+      });
+      wake = cancelWait = null;
     }
   }
   async function kick() {
@@ -231,9 +304,22 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
       queuedBytes += u.length;
       kick();
     },
-    // A local close still sends what is queued (a BYE waiting behind a held poll), then stops.
-    close() {
-      if (done || closing) return;
+    // A close with 1000 (BYE stop, rekey) still sends what is queued (a BYE waiting behind a held poll), then stops;
+    // any other code stops at once: the request in flight is aborted and no retry follows.
+    close(code = 4000) {
+      if (done) return;
+      if (code !== 1000) {
+        done = true;
+        closing = true;
+        polling = false;
+        queue.length = 0;
+        queuedBytes = 0;
+        if (ctl) ctl.abort();
+        if (cancelWait) cancelWait();
+        if (wake) wake();
+        return;
+      }
+      if (closing) return;
       closing = true;
       polling = false;
       if (!inflight && !queue.length) done = true;
@@ -243,7 +329,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
     setPolling(on) { polling = on; kick(); },
     drain(ms) {
       polling = false;
-      return pollUntil(() => done || (!inflight && !queue.length), ms);
+      return pollUntil(() => done || (!inflight && !queue.length), ms, clock);
     },
   };
 }
@@ -254,15 +340,17 @@ const DEFAULT_BACKOFF = { steps: [1000, 2000, 4000, 8000], flat: 10000, flatFor:
 
 export function createLink(o) {
   const N = makeNoise(o.subtle);
-  const now = o.now || (() => Date.now());
+  const clock = o.clock || DEFAULT_CLOCK;
+  const now = o.now || clock.now;
   const emit = o.onEvent || (() => {});
   const backoff = { ...DEFAULT_BACKOFF, ...(o.backoff || {}) };
   const strictHave = o.strict !== false;
   const stallMs = o.stallMs || 30000;
   const rekeyMs = o.rekeyMs || 24 * 3600000;
-  const cap = (arr, v) => {
-    arr.push(v);
-    if (arr.length > 200000) arr.splice(0, 100000);
+  // A sample of a measure, also handed to o.onSample (the browser feed keeps its own per-period statistics).
+  const sample = (kind, v) => {
+    stats[kind].add(v);
+    if (o.onSample) o.onSample(kind, v);
   };
   const L = {
     token: o.token ? parseToken(o.token) : null,
@@ -272,7 +360,7 @@ export function createLink(o) {
     committed: !!o.session,
     run: null,
     window: 2 * 1024 * 1024,
-    files: o.files.map((f) => ({ id: hex(o.rand(16)), name: f.name, src: f.src, acked: 0, sent: 0, sentMax: 0, closedSize: null, ackRun: null })),
+    files: o.files.map((f) => ({ id: hex(o.rand(16)), name: f.name, src: f.src, measure: f.measure !== false, acked: 0, sent: 0, sentMax: 0, closedSize: null, ackRun: null })),
     conn: null,
     attempts: 0,
     nextAt: 0,
@@ -283,15 +371,22 @@ export function createLink(o) {
     stopReason: null,
     catchup: null,
   };
+  o.token = null; // the typed form is not kept: only its parsed bytes, zeroed once COMMITTED arrives
   if (L.token) L.kind = L.token.kind;
-  const stats = { connects: 0, welcomes: 0, drops: [], resumes: [], catchups: [], lost: 0, replaced: 0, ackedViaHave: 0, resent: 0, ackIntervals: [], latencies: [], rejections: 0, falling: 0, acks: 0, rekeys: 0 };
+  // drops, resumes and catchups: the last 1000 of each; counts and maxima over the whole run.
+  const stats = { connects: 0, welcomes: 0, drops: [], dropCount: 0, dropCodes: {}, resumes: [], catchups: [], lost: 0, replaced: 0, ackedViaHave: 0, resent: 0, ackIntervals: sampler(), latencies: sampler(), latOldest: sampler(), rejections: 0, falling: 0, acks: 0, rekeys: 0 };
+  const wipeToken = () => {
+    if (L.token) L.token.canonical.fill(0);
+    L.token = null;
+  };
   let finished = null;
   const finishedP = new Promise((r) => (finished = r));
   // EVENT health notes (protocol.md §5) waiting for an open connection: the browser feed sends its records this way.
   const notes = [];
 
-  const totalAvail = () => L.files.reduce((s, f) => s + (f.closedSize ?? f.src.available()), 0);
-  const totalAcked = () => L.files.reduce((s, f) => s + f.acked, 0);
+  // Totals over the measured files (the feed; not the browser feed's results file).
+  const totalAvail = () => L.files.reduce((s, f) => s + (f.measure ? f.closedSize ?? f.src.available() : 0), 0);
+  const totalAcked = () => L.files.reduce((s, f) => s + (f.measure ? f.acked : 0), 0);
   const unackedOn = (c) => L.files.reduce((s, f) => s + (c.ready.has(f.id) ? f.sent - f.acked : 0), 0);
   const running = () => L.status === 'running' || L.status === 'draining';
 
@@ -423,7 +518,7 @@ export function createLink(o) {
     if (c.phase === 'confirm') {
       if (type !== T.COMMITTED || body.length) return fail(c, 4400, 'expected COMMITTED');
       L.committed = true;
-      L.token = null; // wiped once COMMITTED arrives (protocol.md §7)
+      wipeToken(); // wiped once COMMITTED arrives (protocol.md §7)
       emit({ ev: 'committed', t: now() });
       return announce(c);
     }
@@ -511,25 +606,33 @@ export function createLink(o) {
     if (durable === f.acked) return;
     const t = now();
     const before = totalAcked();
-    if (L.lastAckAt) cap(stats.ackIntervals, t - L.lastAckAt);
-    L.lastAckAt = t;
+    const from = f.acked;
+    // ACK interval and made-to-ACK only for measured files: a second file's ACK in the same flush is not a new one.
+    if (f.measure) {
+      if (L.lastAckAt) sample('ackIntervals', t - L.lastAckAt);
+      L.lastAckAt = t;
+    }
     f.acked = durable;
     f.ackRun = L.run;
     c.unackedSince = unackedOn(c) > 0 ? t : null;
-    if (f.src.timeOf) cap(stats.latencies, t - f.src.timeOf(durable - 1));
+    if (f.measure && f.src.timeOf) {
+      sample('latencies', t - f.src.timeOf(durable - 1)); // the newest byte this ACK covers
+      sample('latOldest', t - f.src.timeOf(from)); // the oldest: the longest any byte of it waited
+    }
     if (!c.gotAck) {
       c.gotAck = true;
       if (L.downSince !== null) {
-        stats.resumes.push({ at: t, downMs: t - L.downSince });
+        capList(stats.resumes, { at: t, downMs: Math.round(t - L.downSince) });
         emit({ ev: 'resumed', t, downMs: t - L.downSince });
         L.downSince = null;
-        L.catchup = { t, acked: before, backlog: totalAvail() - before };
+        // Catch-up from when the connection opened (FILE sent), so the first ACK's bytes count with their time.
+        L.catchup = { t: c.openAt, acked: before, backlog: totalAvail() - before };
       }
     }
     if (L.catchup && totalAvail() - totalAcked() <= (o.catchupDone || 262144)) {
       const ms = t - L.catchup.t;
       const bytes = totalAcked() - L.catchup.acked;
-      stats.catchups.push({ ms, bytes, backlog: L.catchup.backlog, rate: ms > 0 ? Math.round((bytes * 1000) / ms) : null });
+      capList(stats.catchups, { ms, bytes, backlog: L.catchup.backlog, rate: ms > 0 ? Math.round((bytes * 1000) / ms) : null });
       L.catchup = null;
     }
     pump();
@@ -577,7 +680,9 @@ export function createLink(o) {
     L.conn = null;
     const t = now();
     const rejected = c.rejected || ((c.phase === 'hs' || c.phase === 'hello') && (e.code === 4401 || e.code === 4403));
-    stats.drops.push({ t, code: e.code, reason: e.reason, phase: c.phase, keyType: c.keyType, bye: c.byeReason || null });
+    capList(stats.drops, { t, code: e.code, reason: e.reason, phase: c.phase, keyType: c.keyType, bye: c.byeReason || null });
+    stats.dropCount++;
+    stats.dropCodes[e.code] = (stats.dropCodes[e.code] || 0) + 1;
     emit({ ev: 'drop', t, code: e.code, reason: e.reason, phase: c.phase, rejected, bye: c.byeReason || null });
     if (L.status === 'ended' || L.status === 'stopping') return;
     if (o.once) return end('once: ' + e.code);
@@ -605,6 +710,7 @@ export function createLink(o) {
 
   function end(reason) {
     if (L.status === 'ended') return;
+    wipeToken();
     L.status = 'ended';
     L.stopReason = reason;
     if (L.conn) {
@@ -627,6 +733,7 @@ export function createLink(o) {
   }
 
   function tick() {
+    clock.tick();
     if (L.status === 'ended' || L.status === 'stopping') return;
     const t = now();
     const c = L.conn;
@@ -680,19 +787,14 @@ export function createLink(o) {
     if (L.status === 'running') {
       for (const f of L.files) f.closedSize = f.src.available();
       L.status = 'draining';
-      const t = setTimeout(() => end('drain timed out'), timeoutMs);
-      finishedP.then(() => clearTimeout(t));
+      const cancel = clock.after(timeoutMs, () => end('drain timed out'));
+      finishedP.then(cancel);
       pump();
     }
     return finishedP;
   }
 
   function report() {
-    const pct = (arr, p) => {
-      if (!arr.length) return null;
-      const s = [...arr].sort((a, b) => a - b);
-      return Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]);
-    };
     return {
       status: L.status,
       stopReason: L.stopReason,
@@ -701,10 +803,10 @@ export function createLink(o) {
       files: L.files.map((f) => ({ id: f.id, name: f.name, size: f.closedSize, available: f.closedSize ?? f.src.available(), acked: f.acked, sent: f.sent })),
       connects: stats.connects,
       welcomes: stats.welcomes,
-      drops: stats.drops.length,
-      dropCodes: stats.drops.reduce((m, d) => ((m[d.code] = (m[d.code] || 0) + 1), m), {}),
-      resumes: stats.resumes,
-      catchups: stats.catchups,
+      drops: stats.dropCount,
+      dropCodes: { ...stats.dropCodes },
+      resumes: stats.resumes.slice(),
+      catchups: stats.catchups.slice(),
       lost: stats.lost,
       replaced: stats.replaced,
       ackedViaHave: stats.ackedViaHave,
@@ -713,10 +815,18 @@ export function createLink(o) {
       falling: stats.falling,
       rekeys: stats.rekeys,
       acks: stats.acks,
-      ackInterval: { p50: pct(stats.ackIntervals, 50), p99: pct(stats.ackIntervals, 99), max: stats.ackIntervals.length ? Math.max(...stats.ackIntervals) : null, n: stats.ackIntervals.length },
-      latency: { p50: pct(stats.latencies, 50), p99: pct(stats.latencies, 99), max: stats.latencies.length ? Math.round(Math.max(...stats.latencies)) : null },
+      ackInterval: stats.ackIntervals.spread(),
+      latency: stats.latencies.spread(),
+      latencyOldest: stats.latOldest.spread(),
     };
   }
 
-  return { tick, stop, report, health, done: finishedP, state: L, stats, end };
+  // After a switch to another address (P4): the next attempt at once, the back-off from its start; the outage goes on.
+  function retryNow() {
+    if (L.conn || !running()) return;
+    L.nextAt = 0;
+    L.attempts = 0;
+  }
+
+  return { tick, stop, report, health, retryNow, done: finishedP, state: L, stats, end, clock };
 }

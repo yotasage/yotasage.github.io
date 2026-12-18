@@ -5,8 +5,7 @@
 // window.feedState is what ui.mjs reads.
 
 import { parseToken } from './link-core.mjs';
-import { startRun } from './feed-run.mjs';
-import { bytesAt, makeSchedule } from './feed-gen.mjs';
+import { startRun, pageBuffer, mono } from './feed-run.mjs';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -14,11 +13,23 @@ const TAB = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toStr
 const S = (window.feedState = { tab: TAB, started: false, status: null, records: [], done: null, error: null, lock: 'not asked', visibility: [], cfg: null });
 
 // ---------------------------------------------------------------- the token: form or fragment, never the query
+// The fragment is for headless runs with throwaway profiles only: the browser may keep the first address in its
+// history database and in the navigation timing entry even after replaceState.
 let fragToken = null;
-if (q.has('token')) warn('A token in the address (?token=) is refused: it would reach the server and its logs. Type it instead.');
+let refused = false;
+if (q.has('token')) {
+  q.delete('token');
+  history.replaceState(null, '', location.pathname + (q.size ? '?' + q : ''));
+  refused = true;
+}
 if (location.hash.startsWith('#token=')) {
-  fragToken = decodeURIComponent(location.hash.slice(7));
-  history.replaceState(null, '', location.pathname + location.search); // out of the address bar and the history
+  const raw = location.hash.slice(7);
+  history.replaceState(null, '', location.pathname + location.search); // out of the address bar at once
+  try {
+    fragToken = decodeURIComponent(raw);
+  } catch {
+    fragToken = null;
+  }
 }
 for (const k of ['binding', 'context', 'rate', 'to', 'to2', 'fails', 'run']) if (q.has(k)) $(k).value = q.get(k);
 $('test').checked = q.get('test') === '1';
@@ -28,16 +39,26 @@ function warn(text) {
   $('warn').textContent = text;
   $('warn').className = 'box bad';
 }
+if (refused) {
+  warn('A token was in the address (?token=): it has reached the server, so it is refused and Start stays off. Make a new token, and type it here.');
+  $('bStart').disabled = true;
+}
+// A refused connection (an address the page's CSP does not name) is shown, not only counted as a failed open.
+document.addEventListener('securitypolicyviolation', (e) => fail(`The page's CSP refused ${e.blockedURI} (${e.violatedDirective}).`));
 const fmtB = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' kB' : n + ' B');
 const fmt3 = (s) => (s && s.n ? `${s.p50} / ${s.p99} / ${s.max}` : '');
 
 // ---------------------------------------------------------------- hidden time, the lock
 let hiddenMs = 0;
-let hiddenSince = document.visibilityState === 'hidden' ? Date.now() : null;
-const hiddenNow = () => hiddenMs + (hiddenSince !== null ? Date.now() - hiddenSince : 0);
+let hiddenSince = document.visibilityState === 'hidden' ? mono() : null;
+const hiddenNow = () => hiddenMs + (hiddenSince !== null ? mono() - hiddenSince : 0);
 let worker = null;
 let releaseLock = null;
 
+function dropLock() {
+  if (releaseLock) releaseLock();
+  releaseLock = null;
+}
 function takeLock() {
   if (!(navigator.locks && navigator.locks.request)) {
     S.lock = 'missing in this browser';
@@ -86,19 +107,33 @@ async function start(typed) {
     return fail('That is not a valid token (' + e.message + ').');
   }
   $('token').value = '';
+  // The CSP of /feed names only the addresses and binding of the page's query: a different choice in the form
+  // reloads the page with it in the query (the token is not carried: type it again).
+  const want = { binding: $('binding').value, to: $('to').value.trim(), to2: $('to2').value.trim() };
+  const has = { binding: q.get('binding') || 'ws', to: (q.get('to') || '').trim(), to2: (q.get('to2') || '').trim() };
+  if (want.binding !== has.binding || want.to !== has.to || want.to2 !== has.to2) {
+    for (const k of ['binding', 'context', 'rate', 'to', 'to2', 'fails', 'run']) {
+      const v = $(k).value.trim();
+      if (v) q.set(k, v);
+      else q.delete(k);
+    }
+    if ($('test').checked) q.set('test', '1');
+    location.replace(location.pathname + '?' + q);
+    return;
+  }
   const cfg = {
     binding: $('binding').value === 'post' ? 'post' : 'ws',
     context: $('context').value === 'page' ? 'page' : 'worker',
     rate: Math.max(128, Number($('rate').value) || 92000),
     to: $('to').value.trim(),
     to2: $('to2').value.trim(),
-    fails: Math.max(1, Number($('fails').value) || 3),
+    fails: Math.max(0, Number($('fails').value) || 0), // 0: feed-run's default (3 on ws, 1 on post)
     runSec: Math.max(0, Number($('run').value) || 0),
     periodMs: $('test').checked ? 60000 : 3600000,
     tab: TAB,
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
-    t0: Date.now(),
-    base: location.href,
+    t0: mono(),
+    base: location.origin, // the origin only: nothing of the address's query or fragment
   };
   S.cfg = { ...cfg };
   S.started = true;
@@ -109,14 +144,16 @@ async function start(typed) {
   try {
     worker = await makeWorker();
   } catch (e) {
+    dropLock();
+    $('bStop').disabled = true;
     return fail(e.message);
   }
   worker.onmessage = onWorker;
   if (cfg.context === 'worker') {
-    worker.postMessage({ type: 'start', role: 'link', cfg: { ...cfg, token: typed } });
+    worker.postMessage({ type: 'start', role: 'link', cfg: { ...cfg, t0: undefined, token: typed } }); // t0 on the worker's own clock
     worker.postMessage({ type: 'vis', hidden: document.visibilityState === 'hidden' });
   } else {
-    const buf = pageBuffer(cfg);
+    const buf = pageBuffer({ seed: cfg.seed, rate: cfg.rate, t0: cfg.t0 });
     run = startRun({ ...cfg, token: typed, feedSrc: buf.src }, { hiddenMs: hiddenNow, record: onRecord, done: onDone });
     pageFeed = buf;
     worker.postMessage({ type: 'start', role: 'gen', seed: cfg.seed, rate: cfg.rate, t0: cfg.t0 });
@@ -125,61 +162,22 @@ async function start(typed) {
   $('state').textContent = `Running: ${cfg.binding} in the ${cfg.context === 'page' ? 'page' : 'worker'}, ${fmtB(cfg.rate)}/s.`;
 }
 
-// context=page: the lines the worker made, kept from the lowest acknowledged byte up (at most 64 MiB; anything
-// older is regenerated, which the feed allows).
-let pageFeed = null;
-function pageBuffer(cfg) {
-  const sched = makeSchedule({ rate: cfg.rate });
-  const CAP = 64 * 1024 * 1024;
-  let buf = new Uint8Array(1 << 20);
-  let start = 0;
-  let end = 0;
-  const B = {
-    regenerated: 0,
-    push(off, bytes) {
-      if (off !== end) return void (B.gap = (B.gap || 0) + 1); // never expected: the worker sends in order
-      if (end + bytes.length - start > CAP) {
-        const keep = Math.floor(CAP / 2);
-        const cut = end - start - keep;
-        buf.copyWithin(0, cut, end - start);
-        start += cut;
-      }
-      if (end + bytes.length - start > buf.length) {
-        const nb = new Uint8Array(Math.min(CAP, Math.max(buf.length * 2, end + bytes.length - start)));
-        nb.set(buf.subarray(0, end - start));
-        buf = nb;
-      }
-      buf.set(bytes, end - start);
-      end += bytes.length;
-    },
-    trim(acked) {
-      if (acked > start && acked - start > buf.length / 2) {
-        buf.copyWithin(0, acked - start, end - start);
-        start = acked;
-      }
-    },
-    src: {
-      available: () => end,
-      read(off, len) {
-        if (off >= start && off + len <= end) return buf.slice(off - start, off - start + len);
-        B.regenerated += len;
-        return bytesAt(cfg.seed >>> 0, off, len);
-      },
-      timeOf: (off) => cfg.t0 + sched.timeOf(off),
-    },
-  };
-  return B;
-}
-
+let pageFeed = null; // context=page: feed-run.mjs's pageBuffer
 let lastPaint = 0;
 function onWorker(e) {
-  const m = e.data;
+  try {
+    handle(e.data);
+  } catch (err) {
+    fail('page: ' + ((err && err.message) || err));
+  }
+}
+function handle(m) {
   if (m.type === 'chunk' || m.type === 'tick') {
     if (m.type === 'chunk') pageFeed.push(m.off, new Uint8Array(m.buf));
     if (!run) return;
     run.tick();
     pageFeed.trim(run.link.state.files[0].acked);
-    const t = Date.now();
+    const t = mono();
     if (document.visibilityState === 'visible' && t - lastPaint >= 1000) {
       lastPaint = t;
       paint(run.status());
@@ -241,8 +239,8 @@ function onDone(d) {
   const st = d.status || (run && run.status());
   if (st) paint(st);
   for (const r of d.records || []) onRecord(r);
-  S.done = { report: d.report, records: d.records, switches: d.switches, routes: d.routes, why: d.why, regenerated: pageFeed ? pageFeed.regenerated : null, hiddenMs: hiddenNow() };
-  if (releaseLock) releaseLock();
+  S.done = { report: d.report, records: d.records, switches: d.switches, routes: d.routes, drops: d.drops, why: d.why, regenerated: pageFeed ? pageFeed.regenerated : null, skips: pageFeed ? pageFeed.skips : null, hiddenMs: Math.round(hiddenNow()) };
+  dropLock();
   if (worker) worker.terminate();
   worker = null;
   $('bStop').disabled = true;
@@ -277,9 +275,9 @@ $('bSave').addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => {
   const hidden = document.visibilityState === 'hidden';
   S.visibility.push({ at: new Date().toISOString(), state: document.visibilityState });
-  if (hidden && hiddenSince === null) hiddenSince = Date.now();
+  if (hidden && hiddenSince === null) hiddenSince = mono();
   if (!hidden && hiddenSince !== null) {
-    hiddenMs += Date.now() - hiddenSince;
+    hiddenMs += mono() - hiddenSince;
     hiddenSince = null;
   }
   if (worker && S.cfg && S.cfg.context === 'worker') worker.postMessage({ type: 'vis', hidden });

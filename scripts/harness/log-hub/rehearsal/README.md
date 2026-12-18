@@ -18,7 +18,8 @@ only; listens on `127.0.0.1` only. Results: [notes-N3a.md](../../../../docs/log-
 | `noise-wc.mjs` | The initiator's Noise on Web Crypto (`subtle` injected); checked against the published vector. |
 | `feed-gen.mjs` | The feed: 128-byte lines `offset,seq,text`, any range regenerated from (seed, offset); the schedule (rate, bursts); the file name that carries the seed (`feed-<8 hex>`). Plain ES module. |
 | `tx.mjs` | The sender in Node: `link-core.mjs` fed by `feed-gen.mjs`; `startSender()` for `test.mjs`. |
-| `test.mjs` | The local checks (0), (a)–(f) below. |
+| `test.mjs` | The local checks (0), (a)–(g) below. |
+| `test-feed.mjs` | Check (g): the browser feed's pieces in Node, on fake time. |
 | `rx-child.mjs` | `rx.mjs` as a child process for the checks (its JSON lines, summary, kill, restart) and `verifyDisk`, which reads a file's segments back against the feed. |
 | `feed.html`, `feed.js` | The browser feed's page, served by `rx.mjs` at `/feed` (below). |
 | `feed-run.mjs` | The browser's link driver: `link-core.mjs` with the feed and a results file, `to`/`to2`, the records a period. Runs on the page (context=page) or in the worker (context=worker). |
@@ -101,8 +102,12 @@ handshakes) go to the capped strangers' log with addresses cut to /24 or /48.
 `rx.mjs` serves `/feed` and its modules (`/feed.js`, `/feed-run.mjs`, `/feed-worker.mjs`, `/link-core.mjs`,
 `/noise-wc.mjs`, `/feed-gen.mjs`): public, no token in any of them, `no-store`, 50 GETs a second per sender. `/feed` has
 its own CSP: `script-src 'self' blob:`, `worker-src 'self' blob:`, `connect-src 'self'` plus exactly the addresses of
-its query's `to` and `to2` (`ws://host:port http://host:port`, or `wss`/`https`), as the hub's consent meta will
-(notes-P5.md). An `OPTIONS` request (a preflight) is counted in `counts.preflights` of the summary.
+its query's `to` and `to2` in the query's binding's scheme only (`ws`/`wss` or `http`/`https`), as the hub's consent
+meta will (notes-P5.md). An address without a scheme takes the page's: https when the request came through a tunnel
+(`X-Forwarded-Proto: https` from this PC, or any `Host` that is not a loopback name), else http. A different binding or
+address chosen in the form reloads the page with it in the query (type the token again), so the CSP always names what
+the link dials; a refused connection shows on the page (`securitypolicyviolation`). An `OPTIONS` request (a preflight)
+is counted in `counts.preflights` and in the minute lines, and printed as `{"ev":"preflight"}` with `--json`.
 
 Open `http://127.0.0.1:<port>/feed`, type the token from rx's token file, pick the options and press Start. Options
 (the form, or the query to fill it in):
@@ -114,20 +119,34 @@ Open `http://127.0.0.1:<port>/feed`, type the token from rx's token file, pick t
 | `rate` | bytes/s, default 92000 | |
 | `to` | address, default the page's own | `host:port`, or with a scheme (`https://`, `wss://`); the scheme follows the page's when left out. |
 | `to2` | address | P4: after `fails` failed opens in a row (closed before `WELCOME`) the tab switches to the other address, and back. |
-| `fails` | default 3 | |
+| `fails` | default 3 on `ws`, 1 on `post` | One failed POST open already takes 7.5 s (its retries). The first switch of an outage dials the new address at once with the back-off from its start; a switch back keeps the back-off. |
 | `run` | seconds, 0 = until stopped | Then it stops and drains: everything acknowledged, `EVENT closed`, `BYE stop`. |
 | `test=1` | | A record a minute instead of an hour. |
 | `auto=1` | | Starts at once when the token came in the fragment. |
 
-The token: typed (a password field, cleared at Start), or `#token=` in the fragment for headless runs (the page reads it
-and removes it from the address and history at once). `?token=` is refused. It is handed to the worker by
-`postMessage`, never logged, and link-core wipes it once `COMMITTED` arrives. The page holds a Web Lock
-(`rehearsal-feed-<tab>`) for the whole run.
+The token: typed (a password field, `autocomplete="new-password"`, cleared at Start), or `#token=` in the fragment for
+headless runs with throwaway profiles only (the page removes it from the address at once, but the browser's
+navigation timing entry and history database may keep the first address). `?token=` has reached the server: the page
+strips it, says so and keeps Start off (make a new token). The token goes to the worker by `postMessage`, is never
+logged and not kept: link-core keeps only its parsed bytes, zeroed once `COMMITTED` arrives or the link ends. Saved
+results carry the page's origin only. The page holds a Web Lock (`rehearsal-feed-<tab>`) for the whole run.
+
+Timing: every deadline of the link and its transports (the handshake and `ACK`-stall limits, POST timeouts and
+retries, drains, back-off) runs from `tick()` on a monotonic clock (`performance.timeOrigin + performance.now()`,
+link-core's `tickClock`), ticked every 100 ms by a worker timer (context=worker) or by the generator worker's messages
+(context=page), so no deadline waits on a throttled page timer in a hidden tab and a wall-clock step fakes nothing.
+The generator sends at most 4 MiB a message and, after a long sleep, skips to the newest 32 MiB (the page regenerates
+any skipped range the link reads); the page keeps at most 64 MiB. Statistics stay bounded over days: link-core's
+samplers keep p50/p99 of the last 65,536 values with the maximum and count over all, the lists of drops, resumes and
+catch-ups the last 1000.
 
 Records, one a period (and a final one at the stop): bytes durable and their increase, made, backlog, bytes the tab
 learnt were lost, drops with their close codes and reasons, resume times (drop to the first `ACK` after reopening),
-bytes sent twice and per drop, `ACK` interval and made-to-`ACK` latency p50/p99/max, catch-up rates, route, switches,
-hidden time. Each is appended to a second file on the same link (`results-<binding>-<context>-<tab>.jsonl`, not a feed,
+bytes sent twice and per drop of an open connection, `ACK` interval and made-to-`ACK` latency p50/p99/max (the newest
+byte an `ACK` covers, `genToAck`, and the oldest, `genToAckOldest`: the longest any byte waited), catch-up rates
+(bytes acknowledged after reopening over the time from the connection's opening until the backlog is under 256 KiB),
+route, switches, hidden time; the final record also the reason it stopped. `ACK` intervals and latencies count the
+feed only (the results file is `measure: false` in link-core). Each is appended to a second file on the same link (`results-<binding>-<context>-<tab>.jsonl`, not a feed,
 so the receiver counts its bytes as unverifiable) and sent as an `EVENT health` (`source`: a 64-byte summary; `state`
 `ok`, `gap` when the period had drops, `ended` for the last). The lost, duplicated and corrupt counts are the
 receiver's (`rx.mjs`'s minute lines and summary). `window.feedState` holds the state for `ui.mjs`; Save results
@@ -135,21 +154,28 @@ downloads it.
 
 ## ui.mjs
 
-`node ui.mjs [--quick] [--only edge,firefox]`: about 6.5 minutes (about 2.5 with `--quick`). One `rx.mjs` per run on
-`127.0.0.1` (Edge 47831–47836, Firefox 47840–47845, nothing on 47838 and 47847; debugging sockets 47850 and 47851), headless Edge
-(`--disable-sync --disable-features=msImplicitSignin`) and Firefox (when at its usual path) with throwaway profiles
+`node ui.mjs [--quick] [--only edge,firefox]`: about 7 minutes (about 2.5 with `--quick`). One `rx.mjs` per run on
+`127.0.0.1` (Edge 47831–47839 with TLS fronts on 47841–47842, Firefox 47860–47865, nothing on 47838 and 47867;
+debugging sockets 47850 and 47851), headless Edge (`--disable-sync --disable-features=msImplicitSignin
+--ignore-certificate-errors`) and Firefox (when at its usual path) with throwaway profiles
 in the system temp folder, removed afterwards, driven with `../measure/m1/browsers.mjs` (CDP, WebDriver BiDi; Node
 built-ins). Per browser, all runs at once, 180 s at 92 kB/s (45 s with `--quick`):
 
 - `ws/page` and `post/worker` from `127.0.0.1` to the page's own address; `ws/worker` and `post/page` loaded from
   `localhost` and sending to `127.0.0.1` (cross-origin; no preflight may reach rx), each with the receiver killed and
   restarted once (resume within 10 s);
-- `to2 ws/worker` (`fails=3`) and `to2 post/page` (`fails=1`), 60 s: `to` is a dead port, the tab must switch to `to2`.
+- `to2 ws/worker` (`fails=3`) and `to2 post/page` (`fails=1`), 60 s: `to` is a dead port, the tab must switch to `to2`
+  after exactly that many failed opens;
+- Edge only, 60 s: `https ws/worker` and `https post/page` through a local TLS front (`https`/`wss`, X-Forwarded-Proto
+  set as the tunnels do, a throwaway self-signed certificate made with Git for Windows' `openssl`), page at
+  `https://localhost:<front>` with `to=127.0.0.1:<front>` without a scheme: the CSP must name `wss`/`https`.
 
 Each must end `stopped` with 0 lost, duplicated and corrupt bytes (the receiver's files read back against the feed),
 at least 98 % of the scheduled bytes, every record in the results file at home with the final one last, an
-`EVENT health` per record, `EVENT closed` for both files, the session gone, the Web Lock granted. Prints a table;
-`results/ui-<time>.json`.
+`EVENT health` per record, `EVENT closed` for both files, the session gone, the Web Lock granted, no preflight in any
+of the receiver's processes (counted from its lines, so a kill cannot hide one), no error on the page, and no token in
+the address, the page's state or the results file at home. A browser that cannot start is a failure; Firefox missing
+is reported as skipped. Prints a table; `results/ui-<time>.json`.
 
 ## test.mjs
 
@@ -174,3 +200,8 @@ byte may be unverifiable and no file replaced (unless the check replaces one).
   tab ends, no reconnect); idle gaps longer than a 3 s stall limit (no false stall), then a muted receiver (left after
   the limit, resumed); rekey every 2.5 s over both bindings; a receiver copy whose last bytes differ (`EVENT replaced`,
   the new id sent whole).
+- (g) the browser feed's pieces (`test-feed.mjs`, a few seconds): the sampler over 300,000 values; no array spread into a
+  call in the feed's modules; `pageBuffer` under 200 MiB of pushes, a skip, an overlap and a 40 MiB chunk; a POST
+  transport closed with an error aborts its request and retries no more; 72 fake hours of `startRun` against addresses
+  that never open (72 hourly records on fixed boundaries, bounded lists, the first `to2` switch dialling at once and
+  the second keeping the back-off, `stop()` ending by its own clock-driven drain timeout).

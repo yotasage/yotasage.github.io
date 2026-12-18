@@ -1,0 +1,126 @@
+// test.mjs (g): the browser feed's pieces in Node, on fake time where it matters (review-N3b-gemini.md):
+// sampler over 300,000 values; no spread of an array into a call in link-core.mjs or feed-run.mjs; pageBuffer under
+// a frozen tab's catch-up, skips, overlap and oversize chunks; a POST transport closed with an error aborts its
+// request and retries no more; and 72 fake hours of startRun against addresses that never open: 72 hourly records
+// on fixed boundaries, bounded lists, the to2 switch retrying at once the first time and keeping the back-off the
+// second, and stop() ending by its own clock-driven drain timeout.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sampler, tickClock, postTransport, makeToken } from './link-core.mjs';
+import { startRun, pageBuffer } from './feed-run.mjs';
+import { bytesAt } from './feed-gen.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+export async function testFeed({ log, expect, rows }) {
+  const checks = [];
+  const check = (what, ok) => {
+    checks.push(ok);
+    expect(ok, '(g) ' + what);
+    log(`(g) ${what}: ${ok ? 'yes' : 'NO'}`);
+  };
+
+  // 1. sampler: 300,000 values (83 hours at one a second), no RangeError, max and count over all.
+  const sm = sampler();
+  let max = 0;
+  for (let i = 0; i < 300000; i++) {
+    const v = 900 + ((i * 7919) % 200) + (i === 123456 ? 50000 : 0);
+    if (v > max) max = v;
+    sm.add(v);
+  }
+  const sp = sm.spread();
+  check(`sampler over 300,000 values: p50 ${sp.p50}, p99 ${sp.p99}, max ${sp.max} (want ${max}), n ${sp.n}`, sp.max === max && sp.n === 300000 && sp.p50 >= 900 && sp.p99 < 1100);
+
+  // 2. No `fn(...array)` over a list that can grow (V8 throws RangeError past about 125,000 arguments).
+  const spread = ['link-core.mjs', 'feed-run.mjs', 'feed.js', 'feed-worker.mjs'].filter((f) => /\(\.\.\.(?!a\))/.test(fs.readFileSync(path.join(HERE, f), 'utf8').replace(/\(\.\.\.a\) => fetch\(\.\.\.a\)/g, '')));
+  check(`no array spread into a call in the feed's modules${spread.length ? ' (found in ' + spread.join(', ') + ')' : ''}`, spread.length === 0);
+
+  // 3. pageBuffer: 200 MiB pushed in 4 MiB chunks with nothing acknowledged stays under its cap and reads right;
+  // a skip, an overlap and a 40 MiB chunk do not throw and keep every read equal to the feed.
+  const seed = 0x1234abcd;
+  const pb = pageBuffer({ seed, rate: 92000, t0: 0, cap: 64 * 1024 * 1024 });
+  const MiB = 1024 * 1024;
+  let off = 0;
+  let maxHeld = 0;
+  for (let i = 0; i < 50; i++) {
+    pb.push(off, bytesAt(seed, off, 4 * MiB));
+    off += 4 * MiB;
+    maxHeld = Math.max(maxHeld, pb.held());
+  }
+  const reads = [0, 100 * MiB + 17, off - 4096, off - 70 * MiB].every((o) => same(pb.src.read(o, 4096), bytesAt(seed, o, 4096)));
+  check(`pageBuffer: 200 MiB pushed, at most ${(maxHeld / MiB).toFixed(0)} MiB held, reads right`, maxHeld <= 64 * MiB && reads && pb.src.available() === off);
+  let threw = null;
+  try {
+    pb.push(off + 8 * MiB, bytesAt(seed, off + 8 * MiB, 1 * MiB)); // a skip
+    off += 9 * MiB;
+    pb.push(off - 512 * 1024, bytesAt(seed, off - 512 * 1024, MiB)); // an overlap
+    off += 512 * 1024;
+    pb.push(off, bytesAt(seed, off, 40 * MiB)); // oversize
+    off += 40 * MiB;
+  } catch (e) {
+    threw = e.message;
+  }
+  const reads2 = [off - 4096, off - 41 * MiB, off - 45 * MiB].every((o) => same(pb.src.read(o, 4096), bytesAt(seed, o, 4096)));
+  check(`pageBuffer: skip, overlap and a 40 MiB chunk${threw ? ' threw ' + threw : ''}; ${pb.skips} skips, ${(pb.held() / MiB).toFixed(0)} MiB held, reads right`, !threw && pb.skips >= 1 && pb.held() <= 64 * MiB && reads2 && pb.src.available() === off);
+
+  // 4. A POST transport closed with an error code aborts the request in flight and sends nothing more.
+  let calls = 0;
+  let aborted = false;
+  const hang = (url, init) =>
+    new Promise((_, reject) => {
+      calls++;
+      init.signal.addEventListener('abort', () => {
+        aborted = true;
+        reject(new Error('aborted'));
+      });
+    });
+  const pt = postTransport(hang, 'http://127.0.0.1:1/link', rand);
+  pt.start({ onopen: () => {}, onunit: () => {}, onclose: () => {} });
+  pt.send(new Uint8Array(64));
+  await new Promise((r) => setTimeout(r, 50));
+  pt.close(4000);
+  await new Promise((r) => setTimeout(r, 2500));
+  check(`POST closed with 4000: request aborted (${aborted}), ${calls} request(s) in 2.5 s`, aborted && calls === 1);
+
+  // 5. 72 fake hours against two addresses that never open, ticked every second on a fake monotonic clock.
+  let fake = 1e12;
+  const clock = tickClock(() => fake);
+  const opened = [];
+  const dead = (url) => {
+    opened.push({ t: fake, url });
+    return { start() {}, send() {}, close() {}, buffered: () => 0, drain: () => Promise.resolve() };
+  };
+  let done = null;
+  const run = startRun(
+    { binding: 'ws', context: 'worker', to: '127.0.0.1:1', to2: '127.0.0.1:2', fails: 3, rate: 92000, runSec: 0, periodMs: 3600000, token: makeToken('B', rand), tab: 'test', seed: 7, base: 'http://127.0.0.1:3/feed', clock, makeTransport: dead },
+    { done: (d) => (done = d) },
+  );
+  const H = 72 * 3600;
+  for (let s = 0; s < H; s++) {
+    fake += 1000;
+    run.tick();
+    if (s % 3600 === 0) await new Promise((r) => setImmediate(r)); // let the link's promise chains run
+  }
+  const periods = run.records.filter((r) => r.kind === 'period');
+  const ns = periods.map((r) => r.n);
+  const S = run.link.stats;
+  check(`72 fake hours: ${periods.length} hourly records (n 1..${ns[ns.length - 1]}), each 3600 s apart`, periods.length === 72 && ns.every((n, i) => n === i + 1) && periods.every((r) => Math.abs(r.ms - 3600000) <= 1000));
+  check(`72 fake hours: lists bounded (drops kept ${S.drops.length} of ${S.dropCount}, resumes ${S.resumes.length})`, S.drops.length === Math.min(1000, S.dropCount) && S.dropCount > 100 && periods.every((r) => r.dropList.length <= 50));
+  // The first switch retries at once; the second (back to the first address) keeps the back-off.
+  const sw = opened.map((o, i) => ({ ...o, i })).filter((o, i) => i > 0 && o.url !== opened[i - 1].url);
+  const gap = (k) => (sw[k] ? sw[k].t - opened[sw[k].i - 1].t : null);
+  check(`to2: first switch ${gap(0)} ms after the last open (its 15 s timeout), second after ${gap(1)} ms (+ back-off)`, sw.length >= 2 && gap(0) <= 16000 && gap(1) >= 16000 + 3500);
+  run.stop('test over');
+  for (let s = 0; s < 70 && !done; s++) {
+    fake += 1000;
+    run.tick();
+    await new Promise((r) => setImmediate(r));
+  }
+  check(`stop() without a connection ends by its own drain timeout on the fake clock (${done ? done.report.stopReason : 'not ended'})`, !!done && done.report.stopReason === 'drain timed out');
+  const passed = checks.filter(Boolean).length;
+  rows.push({ test: 'g', binding: 'browser feed units', checks: checks.length, passed, verdict: passed === checks.length ? 'PASS' : 'FAIL' });
+}

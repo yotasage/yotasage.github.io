@@ -2,7 +2,8 @@
 // (0) noise-wc.mjs against the published vector; (a) 2 minutes at 92 kB/s over WS and over POST; (b) the receiver
 // killed and restarted at chosen points, "stored, answer lost" included; (c) connections cut mid-message (a TCP
 // proxy), fragmented, text and oversize frames; (d) a wrong token and a wrong S refused with 4401; (e) the disk cap's
-// rolling window; (f) log compaction, the receiver's BYE, the ACK-stall rule, rekey, EVENT replaced. Every pass needs
+// rolling window; (f) log compaction, the receiver's BYE, the ACK-stall rule, rekey, EVENT replaced; (g) the browser
+// feed's pieces on fake time (test-feed.mjs). Every pass needs
 // 0 lost, duplicated and corrupt bytes, checked from the receiver's counts and by reading its files back against the
 // feed, EVENT closed received and the session gone at home after BYE stop.
 // Ports 47811-47823 on 127.0.0.1 (never 8787). Data in results/test-<time>/ (removed at the end, summaries kept).
@@ -14,6 +15,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { startSender } from './tx.mjs';
 import { makeRx, verifyDisk } from './rx-child.mjs';
+import { testFeed } from './test-feed.mjs';
 import { makeNoise, cat } from './noise-wc.mjs';
 import { parseToken, makeToken, tokenKey, makeHeader } from './link-core.mjs';
 
@@ -22,7 +24,7 @@ const args = process.argv.slice(2);
 const QUICK = args.includes('--quick');
 const ONLY = (() => {
   const i = args.indexOf('--only');
-  return i >= 0 ? args[i + 1].split(',') : ['a', 'b', 'c', 'd', 'e', 'f'];
+  return i >= 0 ? args[i + 1].split(',') : ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
 })();
 const STAMP = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 const TD = path.join(HERE, 'results', `test-${STAMP}`);
@@ -611,6 +613,7 @@ try {
   else if (rxC) await rxC.stop();
   if (ONLY.includes('e')) await testE();
   if (ONLY.includes('f')) await testF();
+  if (ONLY.includes('g')) await testFeed({ log, expect, rows });
 } catch (e) {
   failures++;
   log('FAIL (error) ' + (e.stack || e.message));
