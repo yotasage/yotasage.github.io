@@ -4,8 +4,10 @@
  * reruns the levels and what follows but never the detection. Each edit is keyed by a time on the log's own clock, so
  * it finds its visit again after the steps stage runs with other settings; one that finds none is counted as missed.
  * Split and merged visits are measured as the steps stage measures them (`visitMeasurer`), with its resolved window and
- * trims; dwell classes, the schedule (D21) and its off-schedule marks are worked out again for the edited visits.
+ * trims (K2: those of the band of the new visit's length, settlingBands.ts); dwell classes, the schedule (D21) and its
+ * off-schedule marks are worked out again for the edited visits.
  */
+import { trimsAt } from './settlingBands';
 import { dwellClasses, fitSchedule, visitMeasurer } from './steps';
 import { effAt, noisyAmong, typicalStep } from './stepsNoise';
 import {
@@ -29,7 +31,7 @@ function readingAt(t: Float64Array, ms: number): number {
 export function applyVisitEdits(view: LogView, mask: SampleMask, base: StepsResult, settings: Partial<StepSettings>, edits: readonly VisitEdit[]): StepsResult {
   if (!edits.length) return base;
   const measure = visitMeasurer(view, mask, settings, base.noise.sigma);
-  const { w, leadTrim: lead, trailTrim: trail } = base.resolved;
+  const { w } = base.resolved;
   const t = view.tMs;
   const segs: Segment[] = base.segments.map((s) => ({ ...s }));
   const vOf: Array<Visit | null> = segs.map((s) => (s.visit >= 0 ? { ...base.visits[s.visit] } : null));
@@ -58,6 +60,8 @@ export function applyVisitEdits(view: LogView, mask: SampleMask, base: StepsResu
   const put = (k: number, stepIn: number, excluded: boolean) => {
     const seg = segs[k];
     const at = new Set(edges.map((e) => e.at));
+    // K2 (BL518): the trims of the band of the new visit's length.
+    const [lead, trail] = trimsAt(base.resolved, seg.end - seg.start);
     const v = measure(seg, lead, trail, w, at.has(seg.start), at.has(seg.end), stepIn);
     if (!v.n) {
       seg.kind = 'flagged';

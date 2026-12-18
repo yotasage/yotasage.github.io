@@ -3,7 +3,7 @@
  * D21): the robust edge detector, segments and visits with their statistics, dwell classes, the schedule fit and the
  * settling trims. Framework-free; `stepsJob` is a generator that yields after a bounded amount of work so the worker
  * (L5) can run it in slices with progress, and `detectSteps` runs it to the end. The noise blocks (σ_d) and the jump
- * spacing of `w: 'auto'` are in stepsNoise.ts.
+ * spacing of `w: 'auto'` are in stepsNoise.ts, the trims per band of visit lengths in settlingBands.ts.
  *
  * Detector, in one linear pass per window size:
  *   1. noise σ_d = 1.4826 · MAD(Δx)/√2 per block of 1024 readings (taken again without the differences beyond 5σ
@@ -31,11 +31,11 @@
  */
 import { median, medianSigma, quantile } from './robust';
 import { maskBits } from './selection';
-import { settlingJob, type SettlingSpan } from './settling';
+import { settlingStage, trimsAt, type SettlingStageResult, type Trims } from './settlingBands';
 import { effAt, jumpSpacing, NOISE_BLOCK, noiseBlocks, noisyAmong, swallowedWindow, typicalStep } from './stepsNoise';
 import {
   DEFAULT_STEP_SETTINGS, VISIT_CUT, VISIT_DRIFTING, VISIT_FEW, VISIT_FLAGGED, VISIT_NOISY, VISIT_OFF_SCHEDULE, VISIT_OUTLIERS,
-  type BoundaryKind, type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type SettlingProfile, type StepSchedule, type StepSettings, type StepsProgress,
+  type BoundaryKind, type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type StepSchedule, type StepSettings, type StepsProgress,
   type StepsResult, type Visit,
 } from './types';
 
@@ -792,7 +792,7 @@ function lowerBound(t: Float64Array, v: number): number {
 }
 
 /** Visits with statistics from the segments, plus the noisy-visit flag from each visit's neighbours. */
-function* visitsOf(ctx: Ctx, segments: Segment[], edges: Edge[], lead: number, trail: number, w: number): Generator<StepsProgress, Visit[], void> {
+function* visitsOf(ctx: Ctx, segments: Segment[], edges: Edge[], trims: Trims, w: number): Generator<StepsProgress, Visit[], void> {
   const at = new Map<number, Edge>();
   for (const e of edges) at.set(e.at, e);
   const visits: Visit[] = [];
@@ -805,6 +805,7 @@ function* visitsOf(ctx: Ctx, segments: Segment[], edges: Edge[], lead: number, t
     seg.visit = -1;
     if (seg.kind === 'transitional') continue;
     const ein = at.get(seg.start);
+    const [lead, trail] = trimsAt(trims, seg.end - seg.start);
     const v = visitStats(ctx, seg, lead, trail, w, !!ein, at.has(seg.end), ein ? ein.stepV : NaN);
     if (!v.n) {
       seg.kind = 'flagged';
@@ -877,41 +878,26 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     segments = segmentsOf(domains, res.edges, w);
     lap('detect');
   }
-  // Settling from the edge-aligned visits.
+  // Settling from the edge-aligned visits, per band of visit lengths (K2, settlingBands.ts).
   progress.stage = 'settling';
-  const at = new Map<number, Edge>();
-  for (const e of res.edges) at.set(e.at, e);
-  const spans: SettlingSpan[] = [];
-  for (const s of segments) {
-    if (s.kind !== 'visit') continue;
-    spans.push({ start: s.start, end: s.end, stepIn: at.get(s.start)?.stepV ?? NaN, stepOut: at.get(s.end)?.stepV ?? NaN });
-  }
-  const tolLsb = st.settling.mode === 'auto' ? st.settling.tolLsb : 0.1;
-  const sjob = settlingJob(x, spans, { tolLsb, sigmaFloor: nz.floor, intervalMs: view.intervalMs });
-  let settling: SettlingProfile;
   progress.total = view.n;
+  const sjob = settlingStage(x, segments, res.edges, st.settling, { sigmaFloor: nz.floor, intervalMs: view.intervalMs });
+  let sr: SettlingStageResult;
   for (;;) {
     const r = sjob.next();
     if (r.done) {
-      settling = r.value as SettlingProfile;
+      sr = r.value as SettlingStageResult;
       break;
     }
     progress.done = Math.round((r.value as number) * view.n);
     yield progress;
   }
-  let lead: number;
-  let trail: number;
-  if (st.settling.mode === 'auto') {
-    lead = settling.leadTrim;
-    trail = settling.trailTrim;
-  } else {
-    const iv = view.intervalMs > 0 ? view.intervalMs : 1000;
-    lead = Math.max(0, Math.ceil((st.settling.leadS * 1000) / iv - 1e-9));
-    trail = Math.max(0, Math.ceil((st.settling.trailS * 1000) / iv - 1e-9));
-  }
+  const { settling, trims } = sr;
+  const at = new Map<number, Edge>();
+  for (const e of res.edges) at.set(e.at, e);
   lap('settling');
   yield progress;
-  let visits = yield* visitsOf(ctx, segments, res.edges, lead, trail, w);
+  let visits = yield* visitsOf(ctx, segments, res.edges, trims, w);
   let classes = dwellClasses(visits);
   let schedule = fitSchedule(visits, classes, res.edges, view.intervalMs);
   if (schedule && st.placeOnSchedule && schedule.missingMs.length) {
@@ -925,7 +911,7 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     }
     res.edges.sort((a, b) => a.at - b.at);
     segments = segmentsOf(domains, res.edges, w);
-    visits = yield* visitsOf(ctx, segments, res.edges, lead, trail, w);
+    visits = yield* visitsOf(ctx, segments, res.edges, trims, w);
     classes = dwellClasses(visits);
     const placed = res.edges.filter((e) => e.placed).length;
     schedule = fitSchedule(visits, classes, res.edges, view.intervalMs);
@@ -937,7 +923,7 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   lap('visits');
   const sig = nz.sigma.slice().sort();
   return {
-    resolved: { w, k: st.k, minStep: res.minStep, leadTrim: lead, trailTrim: trail, passes, settling: st.settling.mode },
+    resolved: { w, k: st.k, minStep: res.minStep, ...trims, passes, settling: st.settling.mode },
     noise: { blockSize: NOISE_BLOCK, sigma: nz.sigma, min: sig[0], median: sig[sig.length >> 1], max: sig[sig.length - 1] },
     domains: domains.map((d) => ({ start: d.start, end: d.end, after: d.after })),
     edges: res.edges,

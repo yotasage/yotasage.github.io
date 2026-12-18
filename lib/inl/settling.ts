@@ -40,6 +40,20 @@ const emptyResponse = (J: number): AlignedResponse => ({
  * a visit's σ is at least the visits' median σ, the rule looks at the offsets there are (j … min(j + 2, J)) and counts
  * the share beyond 3σ toward the other level less the share away from it.
  */
+/**
+ * K2 (BL519): the bar of |t| with ν degrees of freedom passed as often as |z| > 3 of a Gaussian (two-sided 0.27 %):
+ * the Cornish–Fisher expansion of Student's t quantile in the normal one, z = 3, to the fourth order in 1/ν (within
+ * 1 % of the exact quantile from ν = 4; ν under 4 is taken as 4). A visit's σ from a few dozen readings is itself
+ * uncertain, so its extrapolated offsets pass 3σ several times as often as 0.27 % (1 % at 16 readings in the fit, 2.4 %
+ * at 8):
+ * against the bar of 3 the long rule took a settled reading for an unsettled one and trimmed 4–7 readings of a visit
+ * of 30.
+ */
+export function tBar(nu: number): number {
+  const v = Math.max(4, nu);
+  return 3 + 7.5 / v + 17.25 / (v * v) + 30.1875 / (v * v * v) + 38.6016 / (v * v * v * v);
+}
+
 /** Readings of work between two yields of `settlingJob` (as the steps job's slices). */
 const SETTLING_SLICE = 65_536;
 
@@ -80,6 +94,8 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
   const S = new Float64Array(V);
   const D = new Float64Array(V);
   const Mn = new Float64Array(V);
+  // K2 (BL519): the bar of |z| a settled reading passes as often as a Gaussian one passes 3 (0.27 %), per visit.
+  const Zb = new Float64Array(V).fill(3);
   let maxLen = 0;
   for (const k of used) maxLen = Math.max(maxLen, spans[k].end - spans[k].start);
   const res = new Float64Array(maxLen);
@@ -126,6 +142,7 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
       }
     }
     if (k2 > 2 && s2 > 0) s = Math.sqrt(s2 / (k2 - 2));
+    if (!short) Zb[u] = tBar(k2 > 2 && s2 > 0 ? k2 - 2 : m);
     A[u] = level;
     B[u] = slope;
     C[u] = c;
@@ -170,7 +187,7 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
         // z against the prediction interval of the extrapolated line.
         const d = i - C[u];
         const z = dev / (S[u] * Math.sqrt(1 + 1 / Mn[u] + (D[u] > 0 ? (d * d) / D[u] : 0)));
-        if (Math.abs(z) > 3) {
+        if (Math.abs(z) > Zb[u]) {
           out++;
           net += z > 0 === toward > 0 ? 1 : -1;
         }

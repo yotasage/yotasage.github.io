@@ -328,9 +328,22 @@ export interface StepsProgress {
   total: number;
 }
 
+/** K2 (BL518): one band of visit lengths, those from `from` readings up (to the next band's `from`), with its own trims. */
+export interface TrimBand {
+  from: number;
+  /** Median length and number of the band's visits (cut ones too). */
+  medianLen: number;
+  visits: number;
+  lead: number;
+  trail: number;
+}
+
 export interface StepsResult {
-  /** Settings with every `auto` resolved. */
-  resolved: { w: number; k: number; minStep: number; leadTrim: number; trailTrim: number; passes: number; settling: 'auto' | 'fixed' };
+  /**
+   * Settings with every `auto` resolved. The trims are those of the band with the most readings; with visits of two
+   * dwells or more (settlingBands.ts) `bands` holds each band's, and a visit takes those of the band of its length.
+   */
+  resolved: { w: number; k: number; minStep: number; leadTrim: number; trailTrim: number; bands?: TrimBand[]; passes: number; settling: 'auto' | 'fixed' };
   /** Noise scale σ_d per block of `blockSize` readings (MAD of first differences). */
   noise: { blockSize: number; sigma: Float64Array; min: number; median: number; max: number };
   /** Detection domains (kept stretches, joined over short flagged gaps) and why each one after the first starts. */
