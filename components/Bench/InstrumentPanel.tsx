@@ -12,7 +12,7 @@ import frame from '../../styles/BenchFrame.module.css';
 import tr from '../../styles/BenchTrend.module.css';
 import ActionSlot, { type SlotGhost } from './ActionSlot';
 import Busy from './Busy';
-import { useCardFlag, useCardLayout, useCardsMode } from './cardsMode';
+import { useCardFlag, useCardSize } from './cardPrefs';
 import CompactFront from './CompactFront';
 import Confirm from './Confirm';
 import Icon from './frame/icons';
@@ -226,16 +226,15 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const stale = useRef({ stale: false });
   const rowsText = useRef<{ n: number; t: unknown; text: string }>({ n: -2, t: null, text: '' });
   const article = useRef<HTMLElement | null>(null);
-  // C7a, C7b, the card experiments (cardsMode.ts): with option Trends or Sizes every card has Fold's strip under the
-  // display and Flip's second side (the owner wanted both, 2026-12-16); Sizes' Compact has a small line instead, and
-  // Detailed its strip always open with the minute's figures. Each panel is drawn by a TrendView of its own from the
-  // page's trend core, on the live path below; without the option the card is as it was.
-  const cards = useCardsMode();
-  const size = useCardLayout();
+  // C7a, C7b, the cards' trends (the experiments' option Sizes, the cards' one design since BL567): a Standard card
+  // has a strip under the display that folds away and a second side of the display it turns to (the owner wanted
+  // both, 2026-12-16); Compact has a small line instead, and Detailed its strip always open with its figures. Each
+  // panel is drawn by a TrendView of its own from the page's trend core, on the live path below.
+  const size = useCardSize();
   const [foldOpen, setFold] = useCardFlag('fold', key);
   const [turned, setTurn] = useCardFlag('flip', key);
   const trendKind = meter !== null ? 'meter' : supply !== null ? 'supply' : null;
-  const trends = trendKind !== null && cards !== 'none';
+  const trends = trendKind !== null;
   const canFlip = trends && size !== 'compact';
   const stripShown = trends && (size !== 'standard' || foldOpen);
   const stripView = useRef<TrendView | null>(null);
@@ -245,18 +244,27 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   // Its own format: the labels' prefixes do not move the display's.
   const trendReading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
   const trendId = useId();
-  // C7c: how much the trend holds (its own length, else its model's or the tool's), and the label's menu to change it.
+  // C7c: how much a trend shows (its own length, else its model's or the tool's), and the label's menu to change it.
+  // BL567: the trend under the display (the strip, Detailed's panel and figures, Compact's line) and the one on the
+  // turned side have a length each, and each label's menu sets its own; the core keeps the longer of the two.
   const minutes = resolve(settings, 'trend', chain).value;
-  const minutesAbove = inherited(settings, 'trend', chain, scope);
-  const lengthMenu = trends ? (
-    <TrendLengthMenu
-      minutes={minutes}
-      value={isSet(settings, 'trend', scope) ? minutes : undefined}
-      above={{ level: minutesAbove.from === TOOL ? t('bench.view.level.tool') : minutesAbove.from.slice(2), minutes: minutesAbove.value }}
-      onChange={(m) => update((s) => setView(s, scope, 'trend', m))}
-      t={t}
-    />
-  ) : null;
+  const backMinutes = resolve(settings, 'trendBack', chain).value;
+  const lenMenu = (name: 'trend' | 'trendBack', m: number): React.ReactNode => {
+    const above = inherited(settings, name, chain, scope);
+    return (
+      <TrendLengthMenu
+        minutes={m}
+        value={isSet(settings, name, scope) ? m : undefined}
+        above={{ level: above.from === TOOL ? t('bench.view.level.tool') : above.from.slice(2), minutes: above.value }}
+        onChange={(v) => update((s) => setView(s, scope, name, v))}
+        heading={t(name === 'trend' ? 'bench.trend.lenUnder' : 'bench.trend.lenBack')}
+        which={name === 'trend' ? 'under' : 'back'}
+        t={t}
+      />
+    );
+  };
+  const lengthMenu = trends && size !== 'compact' ? lenMenu('trend', minutes) : null;
+  const backMenu = trends && size !== 'compact' ? lenMenu('trendBack', backMinutes) : null;
 
   paint.current = () => {
     const w = writer.current as LiveWriter;
@@ -297,7 +305,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
     }
     const bv = sideView.current;
     if (bv !== null) {
-      bv.configure(trendKind ?? 'meter', trendReading, units, t, canFlip && turned, look, minutes * 60_000);
+      bv.configure(trendKind ?? 'meter', trendReading, units, t, canFlip && turned, look, backMinutes * 60_000);
       bv.attach(canFlip && r !== null ? r.querySelector<HTMLElement>('[data-trend-panel][data-side]') : null);
     }
     paint.current();
@@ -499,7 +507,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
             <div className={tr.turner}>
               <div inert={turned}>{look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}</div>
               <div className={tr.back} inert={!turned}>
-                <TrendPanel kind={trendKind} channels={channels} variant="side" look={look} minutes={minutes} menu={lengthMenu} t={t} />
+                <TrendPanel kind={trendKind} channels={channels} variant="side" look={look} minutes={backMinutes} menu={backMenu} t={t} />
               </div>
             </div>
           </div>

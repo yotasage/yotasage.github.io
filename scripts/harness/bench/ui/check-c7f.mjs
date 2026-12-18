@@ -2,7 +2,7 @@
 // on a lost or not-answering instrument's card and front, in BL550's slot (the box Disconnect had while the link was
 // up), with Disconnect in Pause reading's; "Next try 00:20" counting down from `InstrumentView.nextTry`; "Trying to connect…"
 // and a disabled Connect while its port is tried; one press, one `connect` to the worker; the card back with
-// Disconnect in the same box; the Standard look, option Sizes' Compact ⋯ menu, the bench view's front (the countdown
+// Disconnect in the same box; the Standard look, the Compact size's ⋯ menu, the bench view's front (the countdown
 // on its plate), Bokmål and a phone's 390 px. The simulated bench cannot lose a link on the page's command, so the
 // worker's state messages are made to say it (hook.mjs, as check-x4.mjs's x8 does); the worker's own side (the port's
 // tries set back, `connect(key)` trying at once, the retry spacing) is checked by lib/bench/worker/reconnect.test.ts.
@@ -62,10 +62,10 @@ async function shot(page, shots, name, item = null) {
   writeFileSync(path.join(shots, name), Buffer.from(r.data, 'base64'));
 }
 
-async function reload(page, query = '') {
-  // Out of option Sizes: the page as C7e left it (no card option kept for the tab).
-  if (query === '') await page.eval(`(() => { sessionStorage.removeItem('bench.cards'); localStorage.removeItem('bench.cards.size'); return 1; })()`);
-  await page.eval(`(() => { history.replaceState(null, '', location.pathname + ${JSON.stringify(query)} + '#sim'); return 1; })()`);
+/** The page again, at Standard unless `keepSize` (the size switch's choice kept over the reload). */
+async function reload(page, keepSize = false) {
+  if (!keepSize) await page.eval(`(() => { localStorage.removeItem('bench.cards.size'); return 1; })()`);
+  await page.eval(`(() => { history.replaceState(null, '', location.pathname + '#sim'); return 1; })()`);
   await page.send('Page.reload', {}).catch(() => {});
   await sleep(300);
   await until('four connected cards', 12000, () => page.eval(`${PANELS}.length === 4 && ${PANELS}.every((p) => p.dataset.status === 'connected')`));
@@ -141,13 +141,13 @@ export async function c7fChecks(page, { check, shots }) {
   check('rc4 the card comes back: connected, Disconnect in the slot, nothing beside it, no next try',
     came.status === 'connected' && came.link.act === 'disconnect' && came.link.beside === 0 && came.next === '', `status ${came.status}, slot ${came.link.act}, beside ${came.link.beside}, "${came.next}"`);
 
-  // ---- rc5: the Standard look, and option Sizes' Detailed card and Compact ⋯ menu ---------------------------------------
+  // ---- rc5: the Standard look, and the Detailed card and Compact ⋯ menu ----------------------------------------------------
   await page.click(`document.querySelector('[data-act="look-tool"] [data-look="standard"]')`);
   await sleep(500);
   const std = await round(page, CARD);
   await page.click(`document.querySelector('[data-act="look-tool"] [data-look="screen"]')`);
   await sleep(300);
-  await reload(page, '?cards=sizes');
+  await reload(page, true);
   const sizes = {};
   for (const s of ['detailed', 'compact']) {
     await page.click(`document.querySelector('[data-act="card-size"] [data-size="${s}"]')`);
@@ -166,9 +166,9 @@ export async function c7fChecks(page, { check, shots }) {
   }
   await page.click(`document.querySelector('[data-act="card-size"] [data-size="standard"]')`);
   await sleep(300);
-  check('rc5 the same in the Standard look, in option Sizes\' Detailed card and in a Compact card\'s ⋯ menu (Disconnect in the second row, Connect in the third)',
+  check('rc5 the same in the Standard look, in a Detailed card and in a Compact card\'s ⋯ menu (Disconnect in the second row, Connect in the third)',
     std.ok && sizes.detailed.ok && sizes.compact.ok, `Standard: ${std.text}; Detailed: ${sizes.detailed.text}; Compact: ${sizes.compact.text}`);
-  await reload(page, '');
+  await reload(page);
 
   // ---- rc6: a front: the same slot, the countdown on its plate -----------------------------------------------------------
   await page.click(`document.querySelector('[data-act="page-view"] [data-view="bench"]')`);

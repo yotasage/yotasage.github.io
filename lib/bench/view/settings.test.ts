@@ -35,6 +35,7 @@ import {
   stopAfterMs,
   togglePin,
   TOOL,
+  trendKeepMinutes,
   trendMinutes,
   densityFor,
   detailsFor,
@@ -150,7 +151,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
   }));
   assert.deepEqual(odd, {
     v: 1,
-    tool: { units: 'si', pins: [], look: 'screen', plan: { rate: { kind: 'every' }, format: 'hmc' }, trend: 1 },
+    tool: { units: 'si', pins: [], look: 'screen', plan: { rate: { kind: 'every' }, format: 'hmc' }, trend: 1, trendBack: 15 },
     levels: { 'm:HMC8012': { units: 'base', pins: ['rate'] } },
     backs: ['HMC8012:A1'],
     stopAsk: true,
@@ -435,6 +436,37 @@ test('C7c a trend\'s length: older saved settings take one minute, the tool\'s a
   assert.equal(odd.levels['i:X:2'], undefined);
   assert.equal(trendMinutes(odd, 'X:3'), 90);
   assert.deepEqual(overrides(back).map((o) => `${o.key} ${o.name} ${String(o.value)}`), ['HMC8012:A1 look standard', 'HMC8012:A2 trend 120']);
+});
+
+test('BL567 two trend windows: under the display a minute and on the turned side 15 minutes by default, a length saved before BL567 is the one under the display, the core keeps the longer', () => {
+  const fresh = parseSettings(null);
+  assert.equal(trendMinutes(fresh, 'HMC8012:A1'), 1);
+  assert.equal(trendMinutes(fresh, 'HMC8012:A1', 'trendBack'), 15);
+  assert.equal(trendKeepMinutes(fresh, 'HMC8012:A1'), 15);
+  // Saved by C7c: one `trend` for both, at the tool and on an instrument.
+  const old = parseSettings(JSON.stringify({ v: 1, tool: { trend: 5 }, levels: { 'i:HMC8012:A2': { trend: 60 }, 'm:HMC8042': { trend: 30 } } }));
+  assert.equal(old.tool.trend, 5, 'the old length is the one under the display');
+  assert.equal(old.tool.trendBack, 15, 'the turned side takes its default');
+  assert.equal(trendMinutes(old, 'HMC8012:A1'), 5);
+  assert.equal(trendMinutes(old, 'HMC8012:A1', 'trendBack'), 15);
+  assert.equal(trendKeepMinutes(old, 'HMC8012:A1'), 15);
+  assert.equal(trendMinutes(old, 'HMC8012:A2'), 60);
+  assert.equal(trendKeepMinutes(old, 'HMC8012:A2'), 60, 'the longer of its own 60 and the tool\'s 15');
+  assert.equal(trendMinutes(old, 'HMC8042:S1'), 30, 'the model\'s level');
+  // Each window set on its own level; overrides list both; odd values dropped.
+  let s = setView(old, instrumentScope('HMC8012:A1'), 'trendBack', 120);
+  s = setView(s, 'm:HMC8042', 'trendBack', 2);
+  const back = parseSettings(serializeSettings(s));
+  assert.equal(trendMinutes(back, 'HMC8012:A1'), 5);
+  assert.equal(trendMinutes(back, 'HMC8012:A1', 'trendBack'), 120);
+  assert.equal(trendKeepMinutes(back, 'HMC8012:A1'), 120);
+  assert.equal(trendKeepMinutes(back, 'HMC8042:S1'), 30, 'the model\'s 30 under the display against its 2 on the turned side');
+  assert.equal(resolve(back, 'trendBack', chainOf('HMC8012', 'HMC8012:A1')).from, instrumentScope('HMC8012:A1'));
+  assert.deepEqual(overrides(back).map((o) => `${o.key} ${o.name} ${String(o.value)}`), ['HMC8012:A1 trendBack 120', 'HMC8012:A2 trend 60']);
+  const odd = parseSettings(JSON.stringify({ v: 1, tool: { trendBack: 0 }, levels: { 'i:X:1': { trendBack: 1441 }, 'i:X:2': { trendBack: 59.6 } } }));
+  assert.equal(odd.tool.trendBack, 15);
+  assert.equal(odd.levels['i:X:1'], undefined);
+  assert.equal(trendMinutes(odd, 'X:2', 'trendBack'), 60);
 });
 
 test('G3 Reconnect after a reload: on by default and in settings stored before it, off only when stored as false, independent of Connect on load', () => {

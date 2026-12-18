@@ -185,3 +185,35 @@ test('C7c the figures of a long window come from the blocks and match a plain pa
   assert.ok(Math.abs(out[4] - sum / n) < 1e-9);
   assert.ok(Math.abs(out[5] - 5) < 1e-9, `rate ${out[5]}`);
 });
+
+test('BL567 one ring held for the longer window gives a shorter window the same figures, range and columns as a ring of that length', () => {
+  // The turned side's 15 minutes keep the ring; the strip under the display draws its last minute from it.
+  const long = new TrendRing(15 * 60_000);
+  const short = new TrendRing(60_000);
+  for (let t = 1000; t <= 15 * 60_000; t += 200) {
+    const v = Math.sin(t / 7000) + (t % 9000 === 0 ? 5 : 0);
+    long.push(t, v);
+    short.push(t, v);
+  }
+  assert.ok(long.size > 4000 && short.size <= 301, `${long.size} and ${short.size} readings`);
+  const start = long.lastT - 50_000; // inside both rings (the short one may drop the reading exactly a minute back)
+  const a = new Float64Array(6);
+  const b = new Float64Array(6);
+  long.stats(start, a);
+  short.stats(start, b);
+  assert.deepEqual([a[0], a[1], a[2], a[3], a[5]], [b[0], b[1], b[2], b[3], b[5]], 'readings, min, max and rate of the window');
+  assert.ok(Math.abs(a[4] - b[4]) < 1e-12, `mean ${a[4]} and ${b[4]} (summed in other blocks)`);
+  const ra = [0, 0];
+  const rb = [0, 0];
+  assert.equal(long.range(start, ra), short.range(start, rb));
+  assert.deepEqual(ra, rb);
+  const cols = 120;
+  const make = () => ({ lo: new Float64Array(cols), hi: new Float64Array(cols), first: new Float64Array(cols), last: new Float64Array(cols), brk: new Uint8Array(cols) });
+  const ca = make();
+  const cb = make();
+  assert.equal(long.columns(start, long.lastT, cols, ca.lo, ca.hi, ca.first, ca.last, ca.brk), short.columns(start, short.lastT, cols, cb.lo, cb.hi, cb.first, cb.last, cb.brk));
+  for (const k of ['lo', 'hi', 'first', 'last', 'brk'] as const) assert.deepEqual([...ca[k]], [...cb[k]], k);
+  // The whole 15 minutes from the long ring alone.
+  long.stats(long.lastT - 15 * 60_000, a);
+  assert.ok(a[0] > 4000 && a[3] >= 5, `${a[0]} readings, max ${a[3]}`);
+});

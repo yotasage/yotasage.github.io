@@ -57,9 +57,10 @@ async function ready(page) {
   }, 200);
 }
 
-async function reload(page, query = '') {
-  if (query === '') await page.eval(`(() => { sessionStorage.removeItem('bench.cards'); localStorage.removeItem('bench.cards.size'); return 1; })()`);
-  await page.eval(`(() => { history.replaceState(null, '', location.pathname + ${JSON.stringify(query)} + '#sim-sensor'); return 1; })()`);
+/** The page again, at Standard unless `keepSize` (the size switch's choice kept over the reload). */
+async function reload(page, keepSize = false) {
+  if (!keepSize) await page.eval(`(() => { localStorage.removeItem('bench.cards.size'); return 1; })()`);
+  await page.eval(`(() => { history.replaceState(null, '', location.pathname + '#sim-sensor'); return 1; })()`);
   await page.send('Page.reload', {}).catch(() => {});
   await sleep(300);
   await until('four connected cards', 15000, () => page.eval(`${PANELS}.length === 4 && ${PANELS}.every((p) => p.dataset.status === 'connected')`));
@@ -72,7 +73,7 @@ export async function sensorChecks(browser, base, { check, shots, errors, downlo
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: MESSAGE_HOOK });
   await page.size(1366, 768);
   await until('four connected cards', 15000, () => page.eval(`${PANELS}.length === 4 && ${PANELS}.every((p) => p.dataset.status === 'connected')`));
-  await reload(page, '');
+  await reload(page);
 
   // ---- sn1: the Screen look: °F, the marks, SENSOR? ----------------------------------------------------------------
   await page.click(LOOK('screen'));
@@ -109,12 +110,12 @@ export async function sensorChecks(browser, base, { check, shots, errors, downlo
   await page.click(LOOK('screen'));
   await sleep(300);
 
-  // ---- sn4: option Sizes: Detailed's figures in °F, Compact's SENSOR? ------------------------------------------------
-  await reload(page, '?cards=sizes');
+  // ---- sn4: the sizes: Detailed's figures in °F, Compact's SENSOR? ----------------------------------------------------
+  await reload(page, true);
   await page.click(`document.querySelector('[data-act="card-size"] [data-size="detailed"]')`);
   await until('cards detailed', 3000, () => page.eval(`${PANELS}.every((p) => p.dataset.size === 'detailed')`));
   await sleep(3500);
-  const figs = await page.eval(`(() => { const f = ${CARD(M1)}.querySelector('[data-testid="trend-figures"]'); const p = ${CARD(M1)}.querySelector('[data-trend-panel]');
+  const figs = await page.eval(`(() => { const f = ${CARD(M1)}.querySelector('[data-testid="trend-figures"]'); const p = ${CARD(M1)}.querySelector('[data-trend-panel][data-variant="detail"]');
     return { figs: f ? f.innerText.replace(/\\s+/g, ' ') : '', labels: p ? [...p.querySelectorAll('[data-tl]')].map((e) => e.textContent).join('|') : '' }; })()`);
   await page.click(`document.querySelector('[data-act="card-size"] [data-size="compact"]')`);
   await until('cards compact', 3000, () => page.eval(`${PANELS}.every((p) => p.dataset.size === 'compact')`));
@@ -122,10 +123,10 @@ export async function sensorChecks(browser, base, { check, shots, errors, downlo
   const c1 = await page.eval(FACE(CARD(M1)));
   const c2 = await page.eval(FACE(CARD(M2)));
   await page.click(`document.querySelector('[data-act="card-size"] [data-size="standard"]')`);
-  check('sn4 option Sizes: Detailed\'s figures and trend labels of meter 1 in °F (no °C); a Compact card shows meter 1 in °F and meter 2 SENSOR?',
+  check('sn4 the sizes: Detailed\'s figures and trend labels of meter 1 in °F (no °C); a Compact card shows meter 1 in °F and meter 2 SENSOR?',
     /°F/.test(figs.figs) && !/°C/.test(figs.figs + figs.labels) && /\d/.test(c1.value) && c1.unit === '°F' && c2.value === 'SENSOR?' && c2.unit === '',
     `figures "${figs.figs.slice(0, 160)}"; labels "${figs.labels}"; Compact: meter 1 ${brief(c1)}, meter 2 ${brief(c2)}`);
-  await reload(page, '');
+  await reload(page);
 
   // ---- sn5–sn7: the bench view's fronts -----------------------------------------------------------------------------
   await page.click(VIEW('bench'));

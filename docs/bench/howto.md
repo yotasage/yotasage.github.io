@@ -357,14 +357,15 @@ is here and when it was last seen. **Show again** brings it back at the next **C
 drops it from the page's lists (and gives up the port's permission). After a reload the page may open a hidden
 instrument's port for a moment to ask who it is (`*IDN?`), then closes it again at once, with nothing shown or logged.
 
-## Trying other cards
+## The cards' trends and sizes
 
-The cards have a few experiments that are not final, to try them side by side: open the page with `?cards=trends`
-(every card gets a trend strip that folds away and a button that turns its display to its trends) or `?cards=sizes`
-(the same, and a **Size** switch beside **Look**: Compact, Standard, Detailed). A small "Experiment" switcher at the
-lower right of the cards changes between them and back to the page as it is; the choice is kept for the visit. A
-trend holds the last minute by default; its label's menu, the inspector and Settings' Display card choose 1 to 60
-minutes or a length of your own up to 24 hours. A trend is not kept over a reload.
+Every card shows its instrument's recent readings as a trend. On a **Standard** card the row under the display
+(**Last minute**) unfolds a strip, and the trend button before **Details** turns the display to a second side with a
+longer trend, and back. **Size** beside **Look**: Compact (the reading and a small line, the actions behind ⋯),
+Standard, or Detailed (the strip always open, with the lowest, highest and mean reading and the rate). The trend under
+the display shows the last minute and the turned side the last 15 minutes by default; each label's menu, the inspector
+and Settings' Display card choose either from 1 to 60 minutes or a length of your own up to 24 hours. A trend is not
+kept over a reload.
 
 ## The bench view
 
