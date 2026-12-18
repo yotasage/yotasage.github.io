@@ -50,14 +50,14 @@ const mark = (ev, extra = {}) => {
 
 // Every tailscale call is a child of its own: the clean-up kills those in flight (an orphaned `funnel --bg` could
 // switch Funnel on again after the clean-up found it off) before it switches Funnel off.
-const tsChildren = new Set();
+// Each child is kept with a promise of its exit, so the clean-up can wait for them all to be gone.
+const tsChildren = new Map();
 function run(file, a, ms = 30000) {
   return new Promise((resolve) => {
     const p = execFile(file, a, { timeout: ms, windowsHide: true }, (error, stdout, stderr) => {
-      tsChildren.delete(p);
       resolve({ ok: !error, text: String(stdout) + String(stderr), error });
     });
-    tsChildren.add(p);
+    tsChildren.set(p, new Promise((r) => p.once('exit', r).once('error', r)).then(() => tsChildren.delete(p)));
   });
 }
 
@@ -82,7 +82,10 @@ async function funnelOff(port) {
   }
   return st;
 }
+// Never switches Funnel on once the clean-up has begun (review-N4-gemini.md #2): it checks before the call, and the
+// clean-up kills and awaits every tailscale child before its own switch-off, so a call already running cannot win.
 async function funnelOn(port) {
+  if (cleaning) throw new Error('cleaning up: Funnel stays off');
   const r = await run(TAILSCALE, ['funnel', '--bg', String(port)], 30000);
   const st = await funnelStatus(port);
   return { ok: r.ok && st.funnel, st };
@@ -133,27 +136,37 @@ async function cleanUp(why) {
   if (cleaning) return cleaning;
   cleaning = (async () => {
     mark('cleanup', { why });
-    for (const p of tsChildren) try { p.kill('SIGKILL'); } catch { /* gone */ }
+    await killTailscaleChildren();
     if (rx) await rx.stop().catch(() => {});
     for (const p of children) try { p.kill('SIGKILL'); } catch { /* gone */ }
     let profileGone = null;
     if (br) profileGone = await br.quit().catch(() => false);
-    // Off whenever this run may have touched it; an earlier funnelOn's child is dead by now (killed above).
-    await sleep(500);
+    // Off whenever this run may have touched it; any funnelOn child is dead and awaited by now.
+    await killTailscaleChildren();
     const st = funnelTouched ? await funnelOff(PORT) : await funnelStatus(PORT);
     const raw = await run(TAILSCALE, ['funnel', 'status'], 15000);
     const noServe = /No serve config/i.test(raw.text);
     mark('funnel-at-end', { off: confirmedOff(st), noServeConfig: noServe, profileGone });
-    if (!confirmedOff(st) || !noServe) {
+    // Untouched (a start that refused over another serve config): only our port must be unserved.
+    const ok = confirmedOff(st) && (noServe || !funnelTouched);
+    if (!ok) {
       const bar = '!'.repeat(78);
       console.log(`\n${bar}\n!!  TAILSCALE FUNNEL MAY STILL BE ON FOR PORT ${PORT}. Switch it off: "${TAILSCALE}" funnel --https=443 off\n${bar}\n`);
       try { fs.writeFileSync(path.join(TD, 'FUNNEL-STILL-ON'), raw.text); } catch { /* the warning above stands */ }
     }
-    return { funnelOff: confirmedOff(st) && noServe, profileGone };
+    return { funnelOff: ok, profileGone };
   })();
   return cleaning;
 }
-const exitAfter = (why, code) => cleanUp(why).catch(() => ({})).finally(() => process.exit(code));
+async function killTailscaleChildren() {
+  for (const p of tsChildren.keys()) try { p.kill('SIGKILL'); } catch { /* gone */ }
+  await Promise.race([Promise.all([...tsChildren.values()]), sleep(10000)]);
+}
+// A signal, an error or the hard limit: exit 2 when Funnel is not confirmed off.
+const exitAfter = (why, code) => {
+  let c = {};
+  return cleanUp(why).then((r) => (c = r)).catch(() => {}).finally(() => process.exit(c.funnelOff ? code : 2));
+};
 for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129], ['SIGBREAK', 149]]) process.on(sig, () => exitAfter(sig, code));
 process.on('uncaughtException', (e) => {
   console.error(e);
@@ -259,7 +272,7 @@ async function main() {
   // Outages run one after another; status every minute; the end when every tab is done.
   const endBy = t0 + (RUN_S + 240) * 1000;
   let stopped = false;
-  while (Date.now() < endBy) {
+  while (Date.now() < endBy && !cleaning) {
     if (fs.existsSync(STOPFILE) && !stopped) {
       stopped = true;
       mark('stop-file', {});
@@ -346,13 +359,16 @@ async function main() {
       checked = v.checked;
     }
     const pageText = JSON.stringify(S);
+    // The token must be in neither the page's state nor its address (review-N3c-gemini.md #6).
+    const where = await br.ev(t.target, 'location.href', false, 10000).catch(() => '');
+    const tokenInAddress = /token/i.test(String(where)) || tokens.some((tk) => String(where).includes(tk));
     rows.push({
       tab: t.name, binding: t.binding, context: t.context, page: t.page === N ? 'named' : 'funnel', to: t.to === N ? 'named' : 'funnel',
       stopReason: rep.stopReason, bytes: feed.size, held: rf ? rf.held : 0, checkedOnDisk: checked, firstSeg: rf ? rf.firstSeg : null,
       lost, dup, corrupt, resultsHeld: rr ? rr.held : 0, resultsSize: res.size,
       drops: rep.drops, dropCodes: rep.dropCodes, dropList: (d.drops || []).map((x) => ({ at: x.at, route: x.route, phase: x.phase, code: x.code, why: x.reason ?? x.why })),
       resumes: rep.resumes, catchups: rep.catchups, resent: rep.resent, ackInterval: rep.ackInterval, latency: rep.latency, latencyOldest: rep.latencyOldest,
-      switches: d.switches, records: d.records ? d.records.length : null, tokenInState: tokens.some((tk) => pageText.includes(tk)),
+      switches: d.switches, records: d.records ? d.records.length : null, tokenInState: tokens.some((tk) => pageText.includes(tk)), tokenInAddress,
     });
   }
   const events = {};
@@ -380,12 +396,18 @@ async function main() {
   });
   const summary = { stamp: STAMP, runS: RUN_S, plan: PLAN, outageTable, rows, rxEvents: events, corruptEv, preflights, closes: closes.slice(0, 300), minutes, rxCounts: s.counts, sessions: s.sessions, rxStderr: rx.stderr.slice(-2000) };
   let text = JSON.stringify(summary, null, 1);
-  for (const tk of tokens) text = text.split(tk).join('<token>');
+  let masked = 0;
+  for (const tk of tokens) {
+    const parts = text.split(tk);
+    masked += parts.length - 1;
+    text = parts.join('<token>');
+  }
   fs.writeFileSync(path.join(TD, 'summary.json'), text);
   for (const o of outageTable) log(`${o.kind}${o.point ? ' ' + o.point + (o.fired ? ' fired' : ' NOT fired') : ''} (${o.downS} s): ${Object.entries(o.tabs).map(([k, v]) => `${k} ${v.resumeAfterReturnMs} ms`).join(', ')}`);
   // The run passes only with every tab whole: nothing lost, duplicated or corrupt (also by rx's own events), the
   // results file whole, no token in the page.
-  runOk = rows.length === tabs.length && corruptEv === 0 && rows.every((r) => !r.error && r.stopReason === 'stopped' && !r.lost && !r.dup && !r.corrupt && r.resultsHeld === r.resultsSize && !r.tokenInState);
+  runOk = rows.length === tabs.length && corruptEv === 0 && rows.every((r) => !r.error && r.stopReason === 'stopped' && !r.lost && !r.dup && !r.corrupt && r.resultsHeld === r.resultsSize && !r.tokenInState && !r.tokenInAddress) && masked === 0;
+  if (masked) mark('token-in-summary', { masked });
   for (const r of rows) log(r.error ? `${r.tab}: ERROR ${r.error}` : `${r.tab}: ${r.stopReason} ${r.bytes} B lost ${r.lost} dup ${r.dup} corrupt ${r.corrupt} drops ${r.drops} resumes [${r.resumes.map((x) => Math.round(x.downMs)).join(' ')}] switches ${r.switches.length}`);
 }
 

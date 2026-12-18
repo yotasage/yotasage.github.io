@@ -124,7 +124,7 @@ Open `http://127.0.0.1:<port>/feed`, type the token from rx's token file, pick t
 | `rate` | bytes/s, default 92000 | |
 | `to` | address, default the page's own | `host:port`, or with a scheme (`https://`, `wss://`); the scheme follows the page's when left out. |
 | `to2` | address | P4: after `fails` failed opens in a row (closed before `WELCOME`) the tab switches to the other address, and back. |
-| `fails` | default 3 on `ws`, 1 on `post` | The link's route rules (step N4, `link-core.mjs`, notes-N4.md): switch after `fails` failed opens in a row or 20 s of them; the first switch of an outage dials at once; once both addresses failed, one try each; an address that failed in this outage gets a 4 s open limit. |
+| `fails` | default 3 on `ws`, 1 on `post` | The link's route rules (step N4, `link-core.mjs`, notes-N4.md): switch after `fails` failed opens in a row or 20 s of them; the first switch of an outage dials at once; once both addresses failed, one try each; an address that failed in this outage gets a 4 s open limit, every fourth try 15 s; 30 s of the receiver's own closes also switch. |
 | `run` | seconds, 0 = until stopped | Then it stops and drains: everything acknowledged, `EVENT closed`, `BYE stop`. |
 | `test=1` | | A record a minute instead of an hour. |
 | `auto=1` | | Starts at once when the token came in the fragment. |
@@ -209,13 +209,16 @@ byte may be unverifiable and no file replaced (unless the check replaces one).
   call in the feed's modules; `pageBuffer` under 200 MiB of pushes, a skip, an overlap and a 40 MiB chunk; a POST
   transport closed with an error aborts its request and retries no more; 72 fake hours of `startRun` against addresses
   that never open (72 hourly records on fixed boundaries, bounded lists, N4's route rules: the first switch within 3
-  failed opens, then one try each, each address dialled at least every 13 s on 1 s ticks, at most 20 dials in any
+  failed opens, then one try each, each address dialled at least every 24 s on 1 s ticks (a 15 s try one in four), at most 20 dials in any
   60 s, longer gaps after 10 minutes; `stop()` ending by its own clock-driven drain timeout).
-- (h) N4's route rules and `PING` (about 4.5 minutes; ports 47830–47836): one receiver, two `route-proxy.mjs`
-  addresses per case, each case over WS and POST at once: A black-holed 60 s with B answering 530 (the busy `PING`
-  must find the silent connection within 17 s), A reset 60 s with B black-holed, both black-holed 3 min and only B
-  back. Each link must resume within 10 s of its path's return, never dial over 20 times in 60 s, and lose,
-  duplicate and corrupt nothing.
+- (h) N4's route rules and `PING` (about 4.5 minutes; ports 47830–47843): two receivers of six links each and a
+  third that knows no token, `route-proxy.mjs` addresses in front, each case over WS and POST at once: h1 A
+  black-holed 60 s with B answering 530 (the busy `PING` must find the silent connection within 17 s), h2 A reset 60 s
+  with B black-holed, h3 both black-holed 3 min and only B back (resume within 20 s of the return, 25 s for h3; 10 s
+  unless it falls into a black hole's 15 s try); h4 A alive but slow (2 s each way) cut 20 s (resume within 60 s: no
+  lock-out); h5 receiver-to-tab bytes held 7 s three times (`PING` answered by `PONG`, no drop); h6 A refuses the
+  token (4401), B live (the tab must carry the feed over B). Each link never dials over 20 times in 60 s and loses,
+  duplicates and corrupts nothing; the receiver must have answered `PING`s.
 
 ## public.mjs (step N3c)
 

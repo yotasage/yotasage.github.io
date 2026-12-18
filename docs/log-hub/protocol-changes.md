@@ -46,6 +46,7 @@ that night is at the end ("Before 2026-12-18").
 | 35 | B.2: `seq` 0 (message 1) is not retried; its failure is a failed open | notes-N4.md 5 | yes |
 | 36 | §8: Funnel's one `X-Forwarded-For` entry replaces the visitor's; Cloudflare appends, refuses a forged `CF-Connecting-IP` (403), passes `True-Client-IP` (ignored); the tailnet path | notes-N3c.md 1; notes-N4.md 6 | yes (`guards.mjs`) |
 | 37 | "Open at the freeze": item 5 closed, item 2's busy timings settled, item 8 narrowed, item 9 (N4's unbuilt proposals) added | notes-N4.md | n/a |
+| 38 | Review of N4: §4/§7 short limit 4 s with every fourth try 15 s and ≥ 2 s after the open; the tab's timeouts close with 4000, a hung open or the receiver's 4408 switches; 30 s of the receiver's own closes also switches; busy silence counted from when data became unacknowledged, a POST 200 reply counts as contact (and the rehearsal's tab now lets a queued `BYE` leave on a slow POST route, as §5 asks) | review-N4-gemini.md 1, 3–5; notes-N4.md "Review round" | yes (check (h): h4–h6) |
 
 ## Before 2026-12-18 (moved from the core's §11)
 

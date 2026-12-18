@@ -80,7 +80,7 @@ Strangers: the lab's old reach page (111 `OPTIONS /upload`, 5 `POST /results`, 2
 | --- | --- | --- |
 | lost, duplicated, corrupt = 0 | **Pass** | **Pass** |
 | "stored, answer lost" crash | **Pass** (fired, nothing lost) | **Pass** |
-| resume ≤ 10 s after return | 13 of 16 (25.0, 10.2, 10.5 s missed) | **20 of 20** (≤ 6.4 s) |
+| resume ≤ 10 s after return | 12 of 16 (25.0, 10.5, 10.2, 10.1 s missed) | **15 of 15** (≤ 6.4 s); 3 switched, 2 untouched |
 | catch-up ≥ 3× | **Pass** (≥ 4.9×) | **Pass** (≥ 4.3×) |
 | silent path found | 15 s by `PING` (was 30 s) | 14.2 s; on the live route ~20 s |
 
@@ -106,3 +106,37 @@ Strangers: the lab's old reach page (111 `OPTIONS /upload`, 5 `POST /results`, 2
 
 Network adapter off, the PC asleep and woken, a cloudflared restart under load (admin rights), hidden tabs for hours
 (BL506), the lab run (P1). Close the old reach-kit tab at the lab PC.
+
+## Review round (Gemini 4 Neon, [review-N4-gemini.md](review-N4-gemini.md): 3 must-fix, 4 should-fix, 1 nit)
+
+1. **Open limit (must):** a flat 4 s for 10 min could lock a slow live route out. Now 4 s with **every fourth try on
+   that address the full 15 s** (each address starts at another point of the cycle), and at least 2 s after the
+   connection opened. Cost: a return that falls into a black hole's 15 s try waits up to ~15 s more (check (h)'s
+   bounds are now 20 s, 25 s for h3; h3 POST took 21.4 s). A 4/8/15 cycle was tried first and cost more.
+2. **public.mjs race (must):** `funnelOn` refuses once the clean-up began; the clean-up kills **and awaits** every
+   tailscale child before switching Funnel off; the run loop stops on clean-up; every exit is 2 when Funnel is not
+   confirmed off; a refused start over another serve config no longer warns.
+3. **Refusals (must):** 30 s of nothing but the receiver's own closes (rejections included) switches address.
+4. **Busy `PING` (should):** counted from the later of the last sealed message and the moment data became
+   unacknowledged; on POST any 200 reply counts as contact.
+5. **4408 (should):** the tab's own timeouts close with 4000 (`timedOut`); a timed-out open or the receiver's 4408
+   switches.
+6. **Tests (should):** (h) records dial starts, checks `EVENT closed` per link (the receiver holds each file closed at
+   its size) and adds h4 (a live route 2 s each way, cut 20 s: resumed after 46.4 s WS / 30.2 s POST, no lock-out),
+   h5 (receiver bytes held 7 s three times: 3 `PING`s each answered, no drop; rx answered 6) and h6 (A refuses the
+   token, B live: carried over B after 30–37 s). **h4 found a bug:** the link's own close with 1000 was followed by a
+   hard 4000 that threw away a POST `BYE` and `EVENT closed` still queued behind a held poll on a slow route; fixed.
+7. **Counts and N3c leftovers (should):** run 1 had **12 of 16** within 10 s (the crash's post/worker 10.1 s was
+   missed above); run 2 is 15 of 15 returns plus 3 switches and 2 untouched tabs. public.mjs now also fails a run on a
+   token in a tab's address or in summary.json. Not done: the Funnel name's AAAA lookup (the PC has an A record).
+8. **Nits:** `retryNow` removed; route-proxy no longer keeps closed sockets. The 20-dial cap with three addresses or
+   a 6 s step stays a note for the freeze.
+
+Protocol text updated (§4, §6, §7 in protocol.md; protocol-ws.md, protocol-post.md; protocol-changes.md row 38).
+After the round: test.mjs (a)–(g) **ALL PASS** (348 s) and (h) **ALL PASS** (307 s; h1–h3 resumes 1.9–8.6 s WS,
+4.5–21.4 s POST); ui.mjs **14 of 14** (6.4 min). No new public run was needed for the rules; public.mjs's clean-up was checked by a
+10-minute run over both routes (08:26–08:37 local, same faults): 5 × 55.2 MB, 0 lost/dup/corrupt, every return
+resumed within 5.9 s where the outage table found it (it missed three tabs' resumes after the crash, which are in
+their resume lists), Funnel off moved the Funnel tabs to the named route, Funnel off and checked at the end, exit 0. A
+4-minute `--quick` run before it failed only because the two Funnel-served pages did not start their workers within
+10 s of Funnel coming on; its clean-up also left Funnel off and exited 1, as it should.

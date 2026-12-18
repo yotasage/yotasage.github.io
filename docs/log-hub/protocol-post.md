@@ -50,7 +50,8 @@ tested before it is needed (`rx-post.mjs`, `postTransport` in `link-core.mjs`;
   has something to send (an `ACK`), at most a hold time set at home (1 s in the rehearsal; well under the 15 s request
   timeout). The tab polls again at once.
 - A channel with no request for 75 s is closed (1001), as Appendix A's keep-alive. The core's `PING`/`PONG` and
-  `ACK`-stall rule apply unchanged.
+  `ACK`-stall rule apply; for the busy rule any 200 reply, empty or not, counts as a message from the receiver
+  (core §6), so a slow queue of requests is not taken for silence.
 - A tab that closes after `BYE` still sends what it has queued (the `BYE` behind a held poll) and waits for it to
   leave, as core §6 asks of every binding.
 - **The 10 s limits of core §4:** message 1 is `seq` 0's body, so the 10 s from message 2 to `HELLO` (plus the HTTP

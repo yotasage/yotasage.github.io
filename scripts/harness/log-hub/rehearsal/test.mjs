@@ -51,7 +51,12 @@ const rxHandle = (name, port, extra = []) => makeRx({ name, port, extra, base: T
 // chk.replaced: how many replacements the sender must have made (default 0).
 async function finish(name, binding, tx, rx, extra = {}, chk = {}) {
   const r = await tx.stop(60000);
-  const s = await rx.summary();
+  // A slow route: its last bytes reach the receiver after the tab is done; wait (at most settleMs) for EVENT closed.
+  let s = await rx.summary();
+  for (const until = Date.now() + (chk.settleMs || 0); Date.now() < until; s = await rx.summary()) {
+    if (r.files.every((f) => (s.files.find((x) => x.id === f.id) || {}).closedSize === f.size)) break;
+    await sleep(1000);
+  }
   let lost = r.lost;
   let dup = 0;
   let corrupt = 0;
@@ -98,7 +103,11 @@ async function finish(name, binding, tx, rx, extra = {}, chk = {}) {
     ...extra,
   };
   const id = `${name}/${binding}`;
-  const closedEvents = (s.counts.events && s.counts.events.closed) || 0;
+  // EVENT closed for this link's own files: the receiver holds each as closed at its size.
+  const closedEvents = r.files.filter((f) => {
+    const rf = s.files.find((x) => x.id === f.id);
+    return rf && rf.closedSize === f.size;
+  }).length;
   const ok =
     expect(r.stopReason === 'stopped', `${id}: sender ended with "${r.stopReason}"`) &
     expect(lost === 0 && dup === 0 && corrupt === 0, `${id}: lost ${lost}, dup ${dup}, corrupt ${corrupt}`) &
@@ -602,78 +611,123 @@ async function testNoise() {
 }
 
 // ---------------------------------------------------------------- (h) N4's route rules and PING through proxies
-// Three cases at once, each over WS and POST (route-proxy.mjs in front of one receiver, one token per link):
-//   1. silent A, dead B (530): A black-holed 60 s from 20 s (open connections silent), then back. The busy PING
-//      must find the silent connection within 17 s (5 s silence, 10 s to answer, ticks); the link must resume within 10 s of A's return.
-//   2. A reset 60 s (the receiver gone), B black-holed throughout: resume within 10 s of A's return.
-//   3. both black-holed 180 s from 20 s, then only B back: resume within 10 s of B's return.
+// Six cases at once, each over WS and POST (route-proxy.mjs in front of the receivers, one token per link):
+//   h1 silent A, B 530: A black-holed 60 s from 20 s (open connections silent), then back. The busy PING must find
+//      the silent connection within 17 s; the link must resume within 20 s of A's return (10 s unless the return
+//      falls into one of the black hole's full 15 s tries, one in four: review-N4-gemini.md #1).
+//   h2 A reset 60 s (the receiver gone), B black-holed throughout: resume within 20 s of A's return (the same).
+//   h3 both black-holed 180 s from 20 s, then only B back: resume within 25 s of B's return (B's 15 s try, then A's
+//      4 s one, then the open).
+//   h4 A alive but slow (2 s each way), B 530: A reset 20 s from 20 s, then slow again. The open limits' long try
+//      must get through (no lock-out): resume within 60 s of the return.
+//   h5 one live route whose receiver-to-tab bytes are held 7 s three times: PING answered by PONG, no drop.
+//   h6 A leads to another receiver that refuses the token (4401), B live: the tab must try B and carry the feed.
 // Also: never over 20 dials in any 60 s, and lost, duplicated, corrupt 0 (finish()).
 async function testH() {
   log('(h) route rules and PING through proxies (about 4.5 minutes)');
   const rx = rxHandle('h', 47830);
+  const ports = [47831, 47832, 47833, 47834, 47835, 47836, 47837, 47838, 47839, 47842, 47843];
   // The proxies' ports are hosts of their own (rx refuses an unknown Host).
-  await rx.start(['--tokens', '6', '--hosts', [47831, 47832, 47833, 47834, 47835, 47836].map((p) => `127.0.0.1:${p}`).join(',')]);
-  const tokenFile = (i) => (i === 1 ? rx.tokenFile : `${rx.tokenFile}.${i}.token`);
+  const hosts = ['--hosts', ports.map((p) => `127.0.0.1:${p}`).join(',')];
+  // Two receivers of six links each (a receiver holds at most 8 connections), and a third that knows none of the tokens.
+  await rx.start(['--tokens', '6', ...hosts]);
+  const rx2 = rxHandle('h2', 47841);
+  await rx2.start(['--tokens', '6', ...hosts]);
+  const other = rxHandle('h-other', 47840);
+  await other.start(hosts);
+  const tokenFile = (r, i) => (i === 1 ? r.tokenFile : `${r.tokenFile}.${i}.token`);
   const cases = [
-    { name: 'h1 silent A, 530 B', a: 47831, b: 47832, bMode: 'http530', cut: 'blackhole', cutMs: 60000, back: 'a' },
-    { name: 'h2 reset A, silent B', a: 47833, b: 47834, bMode: 'blackhole', cut: 'reset', cutMs: 60000, back: 'a' },
-    { name: 'h3 both silent 3 min', a: 47835, b: 47836, bMode: 'pass', cut: 'blackhole', cutMs: 180000, back: 'b', both: true },
+    { name: 'h1 silent A, 530 B', a: 47831, b: 47832, bMode: 'http530', cut: 'blackhole', cutMs: 60000, back: 'a', ping: true, within: 20000 },
+    { name: 'h2 reset A, silent B', a: 47833, b: 47834, bMode: 'blackhole', cut: 'reset', cutMs: 60000, back: 'a', within: 20000 },
+    { name: 'h3 both silent 3 min', a: 47835, b: 47836, bMode: 'pass', cut: 'blackhole', cutMs: 180000, back: 'b', both: true, ping: true, within: 25000 },
+    { name: 'h4 slow A cut, 530 B', a: 47837, b: 47838, bMode: 'http530', cut: 'reset', cutMs: 20000, back: 'a', slow: 2000, within: 60000, second: true },
+    { name: 'h5 pauses on one route', a: 47839, one: true, holds: [30000, 70000, 110000], second: true },
+    { name: 'h6 A refuses, B live', a: 47842, b: 47843, bMode: 'pass', aTarget: 47840, refuse: true, second: true },
   ];
-  let tok = 0;
+  const tok = new Map([[rx, 0], [rx2, 0]]);
   const links = [];
   for (const k of cases) {
-    k.pa = routeProxy(k.a, 47830);
-    k.pb = routeProxy(k.b, 47830);
+    k.rx = k.second ? rx2 : rx;
+    k.pa = routeProxy(k.a, k.aTarget || k.rx.port, { delayMs: k.slow || 0 });
     await k.pa.listen();
-    await k.pb.listen();
-    k.pb.set(k.bMode);
+    if (!k.one) {
+      k.pb = routeProxy(k.b, k.rx.port);
+      await k.pb.listen();
+      k.pb.set(k.bMode);
+    }
     for (const binding of ['ws', 'post']) {
       const sch = binding === 'ws' ? 'ws' : 'http';
-      const urls = [`${sch}://127.0.0.1:${k.a}/link`, `${sch}://127.0.0.1:${k.b}/link`];
+      const urls = [`${sch}://127.0.0.1:${k.a}/link`];
+      if (!k.one) urls.push(`${sch}://127.0.0.1:${k.b}/link`);
       const dials = [];
-      const tx = sender({ urls, binding, tokenFile: tokenFile(++tok), rate: 92000 });
-      tx.link.stats.dialTimes = dials;
-      links.push({ k, binding, tx });
+      tok.set(k.rx, tok.get(k.rx) + 1);
+      const tx = sender({ urls, binding, tokenFile: tokenFile(k.rx, tok.get(k.rx)), rate: 92000, onDial: () => dials.push(Date.now()) });
+      links.push({ k, binding, tx, dials });
     }
   }
-  await sleep(20000);
-  const cutAt = Date.now();
-  for (const k of cases) {
-    k.pa.set(k.cut);
-    if (k.both) k.pb.set('blackhole');
-  }
-  for (const k of cases) {
-    k.backAt = null;
-    setTimeout(() => {
-      k.backAt = Date.now();
-      (k.back === 'a' ? k.pa : k.pb).set('pass');
-    }, k.cutMs);
-  }
-  await sleep(180000 + 25000);
-  for (const { k, binding, tx } of links) {
+  const t0 = Date.now();
+  setTimeout(() => {
+    k0: for (const k of cases) {
+      if (!k.cut) continue k0;
+      k.cutAt = Date.now();
+      k.pa.set(k.cut);
+      if (k.both) k.pb.set('blackhole');
+      setTimeout(() => {
+        k.backAt = Date.now();
+        (k.back === 'a' ? k.pa : k.pb).set('pass');
+      }, k.cutMs);
+    }
+  }, 20000);
+  for (const k of cases) for (const at of k.holds || []) setTimeout(() => k.pa.holdDown(7000), at);
+  await sleep(180000 + 45000);
+  for (const { k, binding, tx, dials } of links) {
     const id = `${k.name} ${binding}`;
     const ev = tx.events;
-    const pingDrop = ev.find((e) => e.ev === 'drop' && e.t >= cutAt && /PING/.test(e.reason));
-    const firstDrop = ev.find((e) => e.ev === 'drop' && e.t >= cutAt);
-    const res = ev.find((e) => e.ev === 'resumed' && k.backAt && e.t >= k.backAt);
-    const resumeMs = res ? res.t - k.backAt : null;
-    const dialTs = ev.filter((e) => e.ev === 'drop').map((e) => e.t);
+    const S = tx.link.stats;
     let perMin = 0;
-    for (let i = 0, j = 0; i < dialTs.length; i++) {
-      while (dialTs[i] - dialTs[j] >= 60000) j++;
+    for (let i = 0, j = 0; i < dials.length; i++) {
+      while (dials[i] - dials[j] >= 60000) j++;
       perMin = Math.max(perMin, i - j + 1);
     }
-    const detectMs = firstDrop ? firstDrop.t - cutAt : null;
-    let ok = expect(resumeMs !== null && resumeMs <= 10000, `${id}: resumed ${resumeMs} ms after the path returned`) & expect(perMin <= 20, `${id}: ${perMin} failed dials in 60 s`);
-    if (k.cut === 'blackhole') ok &= expect(!!pingDrop && pingDrop.t - cutAt <= 17000, `${id}: silent connection ${pingDrop ? 'found by PING after ' + (pingDrop.t - cutAt) + ' ms' : 'not found by PING (' + (firstDrop && firstDrop.reason) + ')'}`);
-    log(`${id}: cut found after ${detectMs} ms (${firstDrop && firstDrop.reason}), resumed ${resumeMs} ms after the return, ${tx.link.stats.switches} switches, ${perMin} failed dials at most in 60 s`);
-    await finish('h', `${binding} ${k.name.slice(0, 2)}`, tx, rx, { detectMs, resumeMs, switches: tx.link.stats.switches, pings: tx.link.stats.pings, verdict: !!ok });
+    let ok = expect(perMin <= 20, `${id}: ${perMin} dials in 60 s`);
+    const extra = { switches: S.switches, pings: S.pings, perMin };
+    if (k.cut) {
+      const firstDrop = ev.find((e) => e.ev === 'drop' && e.t >= k.cutAt);
+      const pingDrop = ev.find((e) => e.ev === 'drop' && e.t >= k.cutAt && /PING/.test(e.reason));
+      const res = ev.find((e) => e.ev === 'resumed' && e.t >= k.backAt);
+      const resumeMs = res ? res.t - k.backAt : null;
+      extra.detectMs = firstDrop ? firstDrop.t - k.cutAt : null;
+      extra.resumeMs = resumeMs;
+      ok &= expect(resumeMs !== null && resumeMs <= (k.within || 10000), `${id}: resumed ${resumeMs} ms after the path returned`);
+      if (k.ping) ok &= expect(!!pingDrop && pingDrop.t - k.cutAt <= 17000, `${id}: silent connection ${pingDrop ? 'found by PING after ' + (pingDrop.t - k.cutAt) + ' ms' : 'not found by PING (' + (firstDrop && firstDrop.reason) + ')'}`);
+      log(`${id}: cut found after ${extra.detectMs} ms (${firstDrop && firstDrop.reason}), resumed ${resumeMs} ms after the return, ${S.switches} switches, ${S.shortTimeouts} short timeouts, ${perMin} dials at most in 60 s`);
+    }
+    if (k.holds) {
+      const open = ev.filter((e) => e.ev === 'drop' && e.phase === 'open').length;
+      ok &= expect(S.pings >= 1 && S.pingCloses === 0 && open === 0, `${id}: ${S.pings} PINGs answered (${S.pingCloses} closed by PING, ${open} drops of an open connection)`);
+      log(`${id}: ${S.pings} PINGs, ${S.pingCloses} closes by PING, ${open} drops of an open connection`);
+    }
+    if (k.refuse) {
+      const w = ev.find((e) => e.ev === 'welcome');
+      const refusals = ev.filter((e) => e.ev === 'drop' && e.rejected).length;
+      extra.firstWelcomeMs = w ? w.t - t0 : null;
+      ok &= expect(!!w && w.t - t0 <= 45000 && refusals > 0, `${id}: ${refusals} refusals on A, first WELCOME (on B) after ${extra.firstWelcomeMs} ms`);
+      log(`${id}: ${refusals} refusals on A, WELCOME after ${extra.firstWelcomeMs} ms, ${S.switches} switches`);
+    }
+    const fin = finish('h', `${binding} ${k.name.slice(0, 2)}`, tx, k.rx, { ...extra, verdict: !!ok }, { settleMs: k.slow ? 30000 : 0 });
+    if (k.slow) fin.then(() => log(`${id}: last drops ${JSON.stringify(ev.filter((e) => e.ev === 'drop' || e.ev === 'ended').slice(-3).map((e) => [e.ev, e.code, e.phase, e.reason]))}`));
+    await fin;
   }
+  const s = await rx2.summary();
+  expect(s.counts.pings > 0, `(h) the receiver answered ${s.counts.pings} PINGs with PONG`);
+  log(`(h) the second receiver (h4-h6) answered ${s.counts.pings} PINGs`);
   for (const k of cases) {
     await k.pa.close();
-    await k.pb.close();
+    if (k.pb) await k.pb.close();
   }
   await rx.stop();
+  await rx2.stop();
+  await other.stop();
 }
 
 // ---------------------------------------------------------------- run

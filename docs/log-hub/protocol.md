@@ -99,8 +99,8 @@ nonce(n) = 00 00 00 00 || n as 8 bytes
 - After the split each direction counts from 0, with empty associated data.
 - Message 1 must arrive within 10 s of the connection opening, and the tab's first sealed message within 10 s of
   message 2: else the receiver closes with 4408. The tab, on its worker's ticks, closes with 4000 when the connection
-  has not opened within the binding's limit (15 s on WebSocket; 4 s to message 2 on an address that just failed,
-  §7), message 2 has not come within 10 s of message 1, or `WELCOME` (and, after `CONFIRM`, `COMMITTED`) within 15 s
+  has not opened within the binding's limit (15 s on WebSocket; on an address that just failed 4 s to message 2,
+  every fourth try 15 s, §7), message 2 has not come within 10 s of message 1, or `WELCOME` (and, after `CONFIRM`, `COMMITTED`) within 15 s
   of `HELLO`. Each is a failed open (§7), never a rejection.
 
 ## 5. Sealed messages
@@ -181,8 +181,10 @@ lab. A `health` `source` holds a one-line summary at most; longer records travel
   has three rules on its worker's ticks, each closing with 4000 and reconnecting:
   - **`ACK` stall:** data unacknowledged and no `ACK` advance for 30 s, counted from when data became unacknowledged
     and restarted by every advancing `ACK` (an idle link is never stalled).
-  - **Busy silence:** data unacknowledged and no sealed message from the receiver for 5 s: the tab sends `PING`; if
-    no sealed message arrives within 10 s, it closes. A working link never gets there (`ACK`s come every second while
+  - **Busy silence:** data unacknowledged and no sealed message from the receiver for 5 s, counted from the later of
+    the last sealed message and the moment data became unacknowledged: the tab sends `PING`; if no sealed message
+    arrives within 10 s, it closes. On POST any 200 reply counts as a message from the receiver (an empty one too),
+    so a slow queue of requests is not taken for silence. A working link never gets there (`ACK`s come every second while
     bytes arrive); the `PING` may wait behind queued data and is sent however much the tab has buffered (a path that
     stops taking bytes fills that buffer). A silent path (a switched-off Funnel is a black hole, not a refusal) is
     found in about 15 s, not the stall's 30 s (notes-N4.md: 14.2–14.7 s).
@@ -228,7 +230,7 @@ from the drop): 1, 2 and 4 s; then 8 s while the link has been down under 10 min
 further 10 minutes down (16 s, 32 s, …) up to 5 minutes. Each gap is jittered by −10 % to 0, so the bounds hold, and
 the tab dials at most 20 times in any 60 s. A `WELCOME` resets it. A path that returns is used within one gap plus
 the time from the dial to the first `ACK` (about 1 s on WebSocket, 3–5 s on POST over Funnel): within about 10 s for
-the first 10 minutes (P1's goal; notes-N4.md: 20 of 20 resumes within 6.4 s with both routes up).
+the first 10 minutes (P1's goal; notes-N4.md: 15 of 15 resumes within 6.4 s with both routes up).
 
 **A rejected resume** (the receiver closes before `WELCOME`, or message 2 does not verify) looks like a network fault
 and the path can forge it. Only a key rejection counts (D91's "verified rejection"): message 2 that fails to verify,
@@ -243,11 +245,16 @@ retries under the same rule.
 **Failed opens and a second address.** A failed open is a connection that ends before `WELCOME` (while opening, in the
 handshake or before `HELLO` is answered) other than by a close the receiver chose: 4401, 4403, 4409, 4426, 4429 and
 1013 never count and end the row. They are counted in a row; a `WELCOME` or any close after it resets the count.
-**Short open limit:** an address that failed an open in this outage, or whose connection the `ACK`-stall or
-busy-silence rule closed, gets 4 s from the dial to message 2 (instead of §4's limits) for the first 10 minutes down.
+**Short open limits:** an address that failed an open in this outage, or whose connection the `ACK`-stall or
+busy-silence rule closed, gets 4 s from the dial to message 2, and at least 2 s after the connection opened, but
+every fourth try on it the full 15 s (instead of §4's limits), for the first 10 minutes down: a black hole costs
+little, and a slow route that is alive is never locked out (review-N4-gemini.md 1). A path that returns while a
+full try hangs on a black hole may wait up to that try's 15 s.
 If the consent gives a second receiver address (P4, D90: not decided yet), the tab switches to the other one after
 the binding's number of failed opens in a row (A.5, B.3), after 20 s of them, or at once after an open that hit the
-tab's own open limit (a hung open: a black-holed path). The first switch of an outage dials at once; once every
+tab's own open limit or the receiver's 4408 (a hung open: a black-holed path). The receiver's own closes do not count
+as failed opens, but they can be forged on the path or come from one route's own trouble, so 30 s of nothing but them
+(rejections included) also switches. The first switch of an outage dials at once; once every
 address has failed in the outage, the tab tries them in turn, one try each, the gap divided by the number of
 addresses (each keeps the pace of one). The binding's diagnosis (A.5) counts only opens that never reached the
 receiver.
@@ -439,13 +446,13 @@ None changes the handshake's steps or the bytes of an existing message.
 6. **The `/reach` page of A.5** is notes-P5.md's recommendation, not yet the owner's decision.
 7. **The receivers' own handshake budgets** per session, per sender and global (§8): the rehearsal's numbers are a
    stand-in's.
-8. **Whether the log as the point of commit (with token changes) and the tab's open limits closing with 4000 (not
-   4408) enter the rehearsal** before the lab run, so that the freeze rests on tested rules. `PING`/`PONG`, the busy
-   rule and §7's route rules are in since N4.
+8. **Whether the log as the point of commit (with token changes) enters the rehearsal** before the lab run, so that
+   the freeze rests on tested rules. `PING`/`PONG`, the busy rule, §7's route rules and the tab's open limits closing
+   with 4000 (not 4408) are in since N4.
 9. **N4's proposals, not built:** a 6 s back-off step instead of 8 s (POST over Funnel needs 3–5 s to its first `ACK`;
-   two POST resumes took 10.2 and 10.5 s); a switch at once after a `PING` or stall close (a switched-off Funnel:
-   about 14.5 s instead of about 20 s); the short open limit as 4 s then 8 s if the lab sees more opens time out just
-   after a path returns (one WebSocket resume took 25.0 s that way).
+   three POST resumes took 10.1 to 10.5 s); a switch at once after a `PING` or stall close (a switched-off Funnel:
+   about 14.5 s instead of about 20 s). (The short open limit now gives every fourth try 15 s, after one WebSocket
+   resume took 25.0 s behind three 4 s timeouts.)
 
 ### Changes of 2026-12-18
 

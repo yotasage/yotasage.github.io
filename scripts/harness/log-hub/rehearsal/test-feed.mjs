@@ -3,7 +3,7 @@
 // a frozen tab's catch-up, skips, overlap and oversize chunks; a POST transport closed with an error aborts its
 // request and retries no more; and 72 fake hours of startRun against addresses that never open: 72 hourly records
 // on fixed boundaries, bounded lists, N4's route rules (first switch within 3 failed opens, then one try each, each
-// address dialled at least every 13 s on 1 s ticks, at most 20 dials a minute, longer gaps after 10 minutes), and
+// address dialled at least every 24 s on 1 s ticks (a full 15 s try one in four), at most 20 dials a minute, longer gaps after 10 minutes), and
 // stop() ending by its own clock-driven drain timeout.
 
 import fs from 'node:fs';
@@ -112,7 +112,8 @@ export async function testFeed({ log, expect, rows }) {
   check(`72 fake hours: ${periods.length} hourly records (n 1..${ns[ns.length - 1]}), each 3600 s apart`, periods.length === 72 && ns.every((n, i) => n === i + 1) && periods.every((r) => Math.abs(r.ms - 3600000) <= 1000));
   check(`72 fake hours: lists bounded (drops kept ${S.drops.length} of ${S.dropCount}, resumes ${S.resumes.length})`, S.drops.length === Math.min(1000, S.dropCount) && S.dropCount > 100 && periods.every((r) => r.dropList.length <= 50));
   // N4's route rules on two dead addresses (opens that hang; ticks of 1 s): the first switch within 3 failed opens,
-  // then one try each; each address dialled at least every 13 s in the first 10 minutes (a 4 s open limit and a 4 s
+  // then one try each; each address dialled at least every 24 s in the first 10 minutes (4 s open limits with every
+  // fourth try 15 s, and a 4 s
   // gap, plus the ticks); never over 20 dials in any 60 s; after 10 minutes the gaps grow.
   const t00 = opened[0].t;
   const routeOf = (o) => (o.url.includes(':1/') ? 0 : 1);
@@ -131,7 +132,7 @@ export async function testFeed({ log, expect, rows }) {
   }
   const late = opened.filter((o) => o.t - t00 > 3600000);
   const lateGap = late.length > 1 ? Math.min(...late.slice(1).map((o, i) => o.t - late[i].t)) : 0;
-  check(`to2: first switch after ${firstSw} failed opens, then one try each (${alt}), same address at most ${sameGap} ms apart in the first 10 min, at most ${perMin} dials in any 60 s, ${opened.length} dials in 72 h, gaps ≥ ${lateGap} ms after an hour`, firstSw >= 1 && firstSw <= 3 && alt && sameGap > 0 && sameGap <= 13000 && perMin <= 20 && lateGap >= 60000);
+  check(`to2: first switch after ${firstSw} failed opens, then one try each (${alt}), same address at most ${sameGap} ms apart in the first 10 min, at most ${perMin} dials in any 60 s, ${opened.length} dials in 72 h, gaps ≥ ${lateGap} ms after an hour`, firstSw >= 1 && firstSw <= 3 && alt && sameGap > 0 && sameGap <= 24000 && perMin <= 20 && lateGap >= 60000);
   run.stop('test over');
   for (let s = 0; s < 70 && !done; s++) {
     fake += 1000;

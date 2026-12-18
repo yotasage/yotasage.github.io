@@ -60,9 +60,9 @@ Measured in Edge, Chrome and Firefox on `http:` and `https:` pages and their `bl
 ## A.5 Failed opens, and a network that refuses WebSockets (D87)
 
 A second receiver address (core §7) is tried after **3 failed opens in a row**, after 20 s of them, or at once after
-an open that hit the tab's open limit. Windows refuses a connect to a closed local port only after about 2 s, so
+an open that hit the tab's open limit, or after 30 s of nothing but the receiver's own closes. Windows refuses a connect to a closed local port only after about 2 s, so
 three took 8–11 s in the rehearsal. A switched-off Funnel answers nothing: an open hangs until the limit (15 s, or 4 s
-on an address that just failed), which is why a hung open switches at once (notes-N3c.md, notes-N4.md).
+on an address that just failed, every fourth try there 15 s), which is why a hung open switches at once (notes-N3c.md, notes-N4.md).
 
 The hub does not switch binding in version 1. When three opens within 60 s never reach the receiver (no `101`, or
 the socket lost with 1006 before message 2; a close with a receiver's code, such as 4401, 4403, 4426, 4429 or 1013,

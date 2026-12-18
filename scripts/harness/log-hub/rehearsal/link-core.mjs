@@ -285,6 +285,7 @@ export function postTransport(fetchImpl, url, rand, opt = {}) {
       return fin(4400, 'bad reply: ' + e.message);
     }
     seq++;
+    if (h.onalive) h.onalive();
     for (const u of units) h.onunit(u); // the units come first: a closed reply may carry a BYE
     if (reply[0] & 1) return fin((reply[1] << 8) | reply[2], 'closed by receiver');
     inflight = false;
@@ -357,7 +358,11 @@ export function createLink(o) {
   const nRoutes = o.routes || 1;
   const switchAfter = o.switchAfter || 3; // failed opens in a row on one address (POST: 1)
   const switchAfterMs = o.switchAfterMs || 20000; // or this long since the first of them started
-  const shortOpenMs = o.shortOpenMs || 4000; // the open limit of an address that already failed in this outage
+  // The open limits of an address that already failed in this outage, tried in turn (review-N4-gemini.md #1): mostly
+  // short, so a black hole costs little, but every fourth try the full 15 s, so a slow route that is alive is never
+  // locked out.
+  const openLimits = o.openLimits || [4000, 4000, 4000, 15000];
+  const refuseSwitchMs = o.refuseSwitchMs || 30000; // the receiver's own refusals: try the other address after this
   const maxDialsPerMin = o.maxDialsPerMin || 20;
   // Liveness (protocol.md §6 and N4's busy probe): PING after this much silence from the receiver, close if nothing
   // sealed arrives within the answer time.
@@ -386,6 +391,8 @@ export function createLink(o) {
     legFails: 0, // failed opens in a row on the current address
     legSince: null, // when the first of them started
     failedRoutes: new Set(), // addresses that failed an open in this outage
+    limitStep: [], // per address: which of openLimits its next open gets
+    refuseSince: null, // the first of the receiver's refusals in a row on this address
     alternate: false, // both failed: one try each
     switchedInOutage: false,
     dials: [], // the starts of the last maxDialsPerMin dials
@@ -421,7 +428,14 @@ export function createLink(o) {
     L.dials.push(t);
     if (L.dials.length > maxDialsPerMin) L.dials.shift();
     const short = L.failedRoutes.has(L.route) && L.downSince !== null && t - L.downSince < backoff.flatFor;
-    const c = { t: o.makeTransport(L.route), route: L.route, openLimit: short ? shortOpenMs : null, phase: 'open-wait', keyType, sendN: 0, recvN: 0, openedAt: t, q: Promise.resolve(), rq: Promise.resolve(), closed: false, haveWait: new Set(), ready: new Set(), gotAck: false, unackedSince: null, lastInAt: t, pingAt: null, pingBusy: false };
+    let openLimit = null;
+    if (short) {
+      // Each address starts at another point of the cycle, so two black holes never both take their long try in a row.
+      const k = L.limitStep[L.route] ?? L.route * Math.max(1, Math.floor(openLimits.length / nRoutes));
+      openLimit = openLimits[k % openLimits.length];
+      L.limitStep[L.route] = k + 1;
+    }
+    const c = { t: o.makeTransport(L.route), route: L.route, openLimit, phase: 'open-wait', keyType, sendN: 0, recvN: 0, openedAt: t, q: Promise.resolve(), rq: Promise.resolve(), closed: false, haveWait: new Set(), ready: new Set(), gotAck: false, unackedSince: null, lastInAt: t, pingAt: null, pingBusy: false };
     L.conn = c;
     stats.connects++;
     const onErr = (e) => fail(c, 4000, 'error: ' + (e && e.message));
@@ -430,6 +444,8 @@ export function createLink(o) {
       onopen: () => { c.rq = c.rq.then(() => onOpen(c)).catch(onErr); },
       onunit: (u) => { c.rq = c.rq.then(() => onUnit(c, u)).catch(onErr); },
       onclose: (e) => { c.rq = c.rq.then(() => onClosed(c, e)).catch(() => {}); },
+      // POST: an HTTP 200 reply (empty or not) is contact with the receiver, so a slow queue is not taken for silence
+      onalive: () => { c.lastInAt = now(); },
     });
   }
 
@@ -543,6 +559,8 @@ export function createLink(o) {
       L.legFails = 0;
       L.legSince = null;
       L.failedRoutes.clear();
+      L.limitStep = [];
+      L.refuseSince = null;
       L.alternate = false;
       L.switchedInOutage = false;
       stats.welcomes++;
@@ -713,7 +731,9 @@ export function createLink(o) {
     if (c.closedSeen) return;
     c.closedSeen = true;
     c.closed = true;
-    c.t.close(4000);
+    // Our own close with 1000 (BYE stop, rekey) lets the transport send what it queued (on POST the BYE may wait behind
+    // a held poll; a 4000 here threw it away on a slow route: check (h) h4); any other end stops the transport now.
+    if (!(e.local && e.code === 1000)) c.t.close(4000);
     if (L.conn !== c) return;
     L.conn = null;
     const t = now();
@@ -739,32 +759,42 @@ export function createLink(o) {
       return;
     }
     L.downSince ??= t;
-    const failedOpen = FAILED_OPEN.includes(c.phase) && !rejected && !RX_CODES.includes(e.code);
+    // Closes the receiver chose before WELCOME (it answered): no failed open; but with a second address, a run of them
+    // for refuseSwitchMs tries the other one (they can be forged on the path, or come from one route's own trouble).
+    const refused = FAILED_OPEN.includes(c.phase) && (rejected || RX_CODES.includes(e.code));
+    const failedOpen = FAILED_OPEN.includes(c.phase) && !refused;
+    let sw = false;
+    if (refused) {
+      L.refuseSince ??= c.openedAt;
+      if (nRoutes > 1 && t - L.refuseSince >= refuseSwitchMs) sw = true;
+    } else L.refuseSince = null;
     if (!failedOpen) {
       L.legFails = 0;
       L.legSince = null;
-      if (c.silent) L.failedRoutes.add(c.route); // a path found dead: its next open gets the short limit
+      if (c.silent) L.failedRoutes.add(c.route); // a path found dead: its next open gets a short limit
     } else {
-      // N4's route rules: switch after switchAfter failed opens in a row or switchAfterMs since the first of them;
-      // once every address has failed in this outage, one try each. The first switch of an outage dials at once.
+      // N4's route rules: switch after switchAfter failed opens in a row or switchAfterMs since the first of them,
+      // at once after an open that timed out (the tab's limit, or the receiver's 4408); once every address has failed
+      // in this outage, one try each. The first switch of an outage dials at once.
       L.failedRoutes.add(c.route);
       L.legSince ??= c.openedAt;
       L.legFails++;
-      if (e.code === 4408) L.legFails = Math.max(L.legFails, switchAfter); // an open that hung: switch at once
-      const all = L.failedRoutes.size >= nRoutes;
-      if (nRoutes > 1 && (all || L.legFails >= switchAfter || t - L.legSince >= switchAfterMs)) {
-        L.route = (L.route + 1) % nRoutes;
-        L.legFails = 0;
-        L.legSince = null;
-        if (all) L.alternate = true;
-        stats.switches++;
-        emit({ ev: 'switch', t, route: L.route, alternate: L.alternate });
-        if (!L.switchedInOutage) {
-          L.switchedInOutage = true;
-          L.attempts = 0;
-          L.nextAt = t;
-          return;
-        }
+      if (c.timedOut || e.code === 4408) L.legFails = Math.max(L.legFails, switchAfter);
+      if (L.failedRoutes.size >= nRoutes) L.alternate = true;
+      if (nRoutes > 1 && (L.alternate || L.legFails >= switchAfter || t - L.legSince >= switchAfterMs)) sw = true;
+    }
+    if (sw) {
+      L.route = (L.route + 1) % nRoutes;
+      L.legFails = 0;
+      L.legSince = null;
+      L.refuseSince = null;
+      stats.switches++;
+      emit({ ev: 'switch', t, route: L.route, alternate: L.alternate, refused });
+      if (!L.switchedInOutage) {
+        L.switchedInOutage = true;
+        L.attempts = 0;
+        L.nextAt = t;
+        return;
       }
     }
     const downFor = t - L.downSince;
@@ -810,12 +840,21 @@ export function createLink(o) {
       if (t >= L.nextAt && (L.dials.length < maxDialsPerMin || t - L.dials[0] >= 60000)) connect();
       return;
     }
-    if (c.openLimit !== null && (c.phase === 'open-wait' || c.phase === 'hs') && t - c.openedAt > c.openLimit) {
+    // The tab's own timeouts close with 4000 (protocol.md §4, §9: 4408 is the receiver's) and are marked timedOut.
+    // A short limit leaves message 2 at least 2 s after the connection opened.
+    if (c.openLimit !== null && (c.phase === 'open-wait' || (c.phase === 'hs' && t - c.hsAt > 2000)) && t - c.openedAt > c.openLimit) {
       stats.shortTimeouts++;
-      return fail(c, 4408, `open timeout (${c.openLimit / 1000} s: this address failed in this outage)`);
+      c.timedOut = true;
+      return fail(c, 4000, `open timeout (${c.openLimit / 1000} s: this address failed in this outage)`);
     }
-    if ((c.phase === 'open-wait' && t - c.openedAt > 15000) || (c.phase === 'hs' && t - c.hsAt > 10000)) return fail(c, 4408, 'handshake timeout');
-    if ((c.phase === 'hello' || c.phase === 'confirm') && t - c.helloAt > 15000) return fail(c, 4408, 'no WELCOME / COMMITTED');
+    if ((c.phase === 'open-wait' && t - c.openedAt > 15000) || (c.phase === 'hs' && t - c.hsAt > 10000)) {
+      c.timedOut = true;
+      return fail(c, 4000, 'handshake timeout');
+    }
+    if ((c.phase === 'hello' || c.phase === 'confirm') && t - c.helloAt > 15000) {
+      c.timedOut = true;
+      return fail(c, 4000, 'no WELCOME / COMMITTED');
+    }
     if (c.phase !== 'open') return;
     // The ACK-stall rule: data unacknowledged and no ACK advance for stallMs, counted from when data became
     // unacknowledged (an idle link is never stalled).
@@ -835,7 +874,8 @@ export function createLink(o) {
     }
     if (c.pingAt === null) {
       const busy = unackedOn(c) > 0;
-      if (t - c.lastInAt > (busy ? ping.busy : ping.idle)) {
+      // Busy silence counts from the later of the last sealed message and the moment data became unacknowledged.
+      if (busy ? t - Math.max(c.lastInAt, c.unackedSince ?? 0) > ping.busy : t - c.lastInAt > ping.idle) {
         c.pingAt = t;
         c.pingBusy = busy;
         stats.pings++;
@@ -919,12 +959,5 @@ export function createLink(o) {
     };
   }
 
-  // After a switch to another address (P4): the next attempt at once, the back-off from its start; the outage goes on.
-  function retryNow() {
-    if (L.conn || !running()) return;
-    L.nextAt = 0;
-    L.attempts = 0;
-  }
-
-  return { tick, stop, report, health, retryNow, done: finishedP, state: L, stats, end, clock };
+  return { tick, stop, report, health, done: finishedP, state: L, stats, end, clock };
 }

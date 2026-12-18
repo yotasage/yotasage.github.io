@@ -36,7 +36,11 @@ export function startSender(opts) {
   if (token === null && !opts.session) token = fs.readFileSync(opts.tokenFile, 'utf8').trim();
   // opts.urls: two or more addresses for the link's route rules (N4); opts.url: one.
   const urls = opts.urls || [opts.url];
-  const makeTransport = binding === 'post' ? (r = 0) => postTransport(fetch, urls[r], rand, opts.post || {}) : (r = 0) => wsTransport(WebSocket, urls[r]);
+  const make = binding === 'post' ? (r) => postTransport(fetch, urls[r], rand, opts.post || {}) : (r) => wsTransport(WebSocket, urls[r]);
+  const makeTransport = (r = 0) => {
+    if (opts.onDial) opts.onDial(r);
+    return make(r);
+  };
   const link = createLink({
     subtle: crypto.subtle,
     rand,
