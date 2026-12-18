@@ -1,4 +1,4 @@
-// Instrument control, the page in a browser: the checks of step G3 (g1–g12, docs/debug-log/plan.md), the opt-in
+// Instrument control, the page in a browser: the checks of step G3 (g1–g12, docs/debug-log/plan.md; g13 since G6b), the opt-in
 // debug log's page and "Reconnect after a reload", on the simulated bench. Called by check.mjs after C7b's checks
 // (and alone with `--g3`). Its own recorder (`window.__g3`, wrapping `Worker.prototype.postMessage` before the page's
 // scripts run) keeps the commands these checks are about (`debugStart`, `debugStop`, `connect`, `reconnect`,
@@ -265,5 +265,31 @@ export async function g3Checks(page, { check, boot, shots, browser, errors, base
   check('g12 three reloads of a tab that never turned the debug log on: it stays off (no debugStart, nothing in sessionStorage)', kept12 === null && starts12 === 0 && (await tab.eval(`${CHIP} === null`)), `kept ${JSON.stringify(kept12)}, debugStart ${starts12}`);
   await at(tab, '#sim');
   await boot(tab);
+
+  // ---- g13 (G6b): with the SCPI trace ticked a session is two files, the events and the trace, both in Files ----------
+  await openSettings(tab);
+  await until('the debug log card', 3000, () => tab.eval(`${CARD} !== null`));
+  if (!(await tab.eval(`${BOX('scpi')}.checked`))) await tab.click(BOX('scpi'));
+  await tab.click(`${CARD}.querySelector('[data-act="dlog-start"]')`);
+  await until('the chip', 5000, () => tab.eval(`${CHIP} !== null`));
+  await sleep(5000);
+  await toFilesView(tab);
+  const live13 = (await tab.eval(DEBUG_FILES)).filter((f) => f.state === 'writing');
+  await tab.click(CHIP);
+  await chipPanel(tab);
+  await tab.click(`document.querySelector('[data-act="dlog-chip-stop"]')`);
+  await until('the chip gone', 8000, () => tab.eval(`${CHIP} === null`));
+  await until('both files finished', 8000, async () => { const fs = await tab.eval(DEBUG_FILES); return live13.every((l) => fs.some((f) => f.name === l.name && f.state === 'ready')); });
+  const ev13 = live13.map((f) => f.name).find((n) => !n.endsWith('_trace.txt'));
+  const tr13 = live13.map((f) => f.name).find((n) => n.endsWith('_trace.txt'));
+  const evText13 = ev13 === undefined ? '' : await download(tab, ev13);
+  const trText13 = tr13 === undefined ? '' : await download(tab, tr13);
+  check('g13 the SCPI trace ticked: the session is two files in Files, the events (format 2, no trace line) and the trace (format 2: one line per exchange, its own header and end line), both downloadable',
+    live13.length === 2 && ev13 !== undefined && tr13 === ev13.replace(/\.txt$/, '_trace.txt') && live13.every((f) => /^Debug log · /.test(f.meta))
+      && evText13.startsWith('# Instrument control debug log, format 2, events\n') && !/\t(reply|same|timeout)\t/.test(evText13) && /\tdebuglog\tstop\t/.test(evText13)
+      && trText13.startsWith('# Instrument control debug log, format 2, trace\n') && /\treply\tcmd=/.test(trText13) && /\n# trace end: /.test(trText13),
+    `files ${live13.map((f) => f.name.slice(24)).join(', ')}; events ${evText13.length} B "${evText13.split('\n')[0]}"; trace ${trText13.length} B "${trText13.split('\n')[0]}", ${(trText13.match(/\treply\t/g) ?? []).length} reply and ${(trText13.match(/\tsame\t/g) ?? []).length} same lines`);
+  await openSettings(tab);
+  if (await tab.eval(`${BOX('scpi')}.checked`)) await tab.click(BOX('scpi'));
   return tab;
 }

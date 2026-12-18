@@ -2,26 +2,51 @@
 // it keeps the lines in memory and hands them to its sink in one batch every few seconds and at `stop`, timing each
 // write and flush of its own and recording any over 20 ms in its own category (`log`), so it cannot hide a stall it
 // causes. Probes (probes/) are started for the ticked categories only, and stopped at `stop`. One DebugLog is one
-// session with one sink: after `stop` it does not start again (make a new one; probes can be handed to it again).
+// session: after `stop` it does not start again (make a new one; probes can be handed to it again).
 //
 // G5: each batch goes to the sink with the time span of its lines, so a part knows its first and last line and a
 // `dropped` line says which span of time the cap removed (`from`, `to`); every hour a `summary-hour` line and the
 // summary so far as `# summary-hour: ` comment lines are written at once, so a crash (no `stop`) keeps the last hour's.
+//
+// G6b (format 2): with `trace` the SCPI trace comes as tuples from a `TraceBus` (bus.ts) through a `Trace2Writer`
+// (trace2.ts: one line per exchange, repeats folded unless the mode is `every`), listened to only while the log is on,
+// `scpi` is ticked and the mode writes a rolling trace. With `trace.sink` it goes to a file of its own (its own cap,
+// its own header, made at its first line: a log without trace lines creates no trace file); every other line, and the
+// `dropped`, `slow-write` and `write-failed` lines of both files, go to the events sink, which keeps them all run long.
+// A trace batch that fills its part ends the fold's references in that part (`Trace2Writer.reset`), so each part
+// reads on its own after the cap removed the one before.
 
 import { SELF, type CategoryId, type LineCategory } from './categories';
+import { DEFAULT_TRACE_MODE, traceRolls, type TraceBus, type TraceMode } from './bus';
 import type { DebugClock } from './clock';
 import { commentText, detailsText, field, headerText, type DetailValue, type Details } from './format';
 import { ProbeHost, errorText } from './host';
 import type { RelayBatch } from './relay';
 import { storedSize, type DebugSink, type LineSpan } from './sink';
-import { SummaryState, summaryLines, type DebugSummary } from './summary';
+import { SummaryState, summaryLines, type DebugSummary, type TraceSummary } from './summary';
+import { Trace2Writer, type Trace2Kind, type Trace2Options } from './trace2';
+import type { TraceTuple } from './tuple';
 import { LOCAL_ZONE, TimeWriter, clockLine, type TimeZone } from '../serial/logger/format';
+
+/** The SCPI trace (G6b): where the tuples come from, where its lines go, and how they are written. */
+export interface DebugTraceOptions {
+  bus: TraceBus;
+  /** A file of its own; absent, the trace lines go to the events' sink. */
+  sink?: DebugSink;
+  /** Default `folded` (the SCPI trace ticked as it was before G6b). */
+  mode?: TraceMode;
+  /** The writer's thresholds (trace2.ts: slowMs 60, maxFoldMs 5000, holdMs 10 000); `fold` follows the mode. */
+  writer?: Omit<Trace2Options, 'fold'>;
+}
 
 export interface DebugLogOptions {
   /** The tool's name, for the file's first line: `Instrument control`. */
   tool: string;
   clock: DebugClock;
+  /** The events (with no `trace.sink`, everything). */
   sink: DebugSink;
+  /** G6b: the SCPI trace as tuples (none: the trace is whatever `scpi` lines probes write). */
+  trace?: DebugTraceOptions;
   /** The PC's time zone (default the browser's). */
   zone?: TimeZone;
   /** A batch is written this often (default 3000 ms). */
@@ -36,8 +61,8 @@ export interface DebugLogOptions {
   summaryMs?: number;
 }
 
-export interface DebugStats {
-  on: boolean;
+/** One file's numbers. */
+export interface DebugFileStats {
   /** Bytes handed to the sink, and text not written yet. */
   bytes: number;
   pendingChars: number;
@@ -48,14 +73,57 @@ export interface DebugStats {
   droppedBytes: number;
 }
 
+export interface DebugStats extends DebugFileStats {
+  on: boolean;
+  /** G6b: the trace file's, when it has a sink of its own (else null: its lines are in the numbers above). */
+  trace: DebugFileStats | null;
+}
+
 export type DebugMeta = Readonly<Record<string, DetailValue>>;
 
 const ENC = new TextEncoder();
 const SOURCE = 'debuglog';
 
+/** One file of the session: its sink, the lines waiting for it, their time span, and its counts. */
+class Out {
+  pending: string[] = [];
+  chars = 0;
+  /** Unix ms of the earliest and latest line waiting (Infinity and -Infinity when none). */
+  first = Infinity;
+  last = -Infinity;
+  bytes = 0;
+  failed = 0;
+  lastDropped = 0;
+  /** Parts of `sink.droppedParts` already said in a `dropped` line. */
+  seenDropped = 0;
+  /** Its header is written (the events' at start, the trace's at its first line). */
+  begun = false;
+
+  constructor(
+    readonly sink: DebugSink,
+    /** `events` or `trace` in a session of two files; undefined for a log of one. */
+    readonly which: 'events' | 'trace' | undefined,
+  ) {}
+
+  /** What waits, as text with its span, and the waiting list emptied. */
+  take(): { text: string; span: LineSpan | undefined } {
+    const text = this.pending.join('');
+    const span = this.first <= this.last ? { first: this.first, last: this.last } : undefined;
+    this.pending = [];
+    this.chars = 0;
+    this.first = Infinity;
+    this.last = -Infinity;
+    return { text, span };
+  }
+
+  stats(): DebugFileStats {
+    const stored = this.sink.storedBytes ?? this.bytes;
+    return { bytes: this.bytes, pendingChars: this.chars, storedBytes: stored, plainBytes: this.sink.plainBytes ?? stored, droppedBytes: this.sink.droppedBytes ?? 0 };
+  }
+}
+
 export class DebugLog extends ProbeHost {
   readonly tool: string;
-  private readonly sink: DebugSink;
   private readonly zone: TimeZone;
   private readonly flushMs: number;
   private readonly slowMs: number;
@@ -63,20 +131,24 @@ export class DebugLog extends ProbeHost {
   private readonly maxPending: number;
   private readonly summaryMs: number;
   private readonly times: TimeWriter;
+  /** The events (everything, in a log of one file), and the trace's own file or null. */
+  private readonly ev: Out;
+  private readonly tr: Out | null;
+  private readonly bus: TraceBus | null;
+  private readonly writerOpts: Omit<Trace2Options, 'fold'>;
+  private mode: TraceMode;
+  private writer: Trace2Writer | null = null;
+  private writerFold = true;
+  private unlisten: (() => void) | null = null;
+  /** Counts of writers replaced by a change of mode. */
+  private readonly oldCounts = { tuples: 0, lines: 0, folded: 0 };
+  /** `roll()` asked the trace's file for a new part: done after its next batch. */
+  private rollAsked = false;
+  private meta: DebugMeta = {};
   private started = false;
-  private pending: string[] = [];
-  private pendingChars = 0;
   private offset = 0;
   private from = 0;
   private to = 0;
-  private bytes = 0;
-  private failedBytes = 0;
-  private lastDropped = 0;
-  /** Parts of `sink.droppedParts` already said in a `dropped` line. */
-  private seenDropped = 0;
-  /** Unix ms of the earliest and latest line waiting (Infinity and -Infinity when none). */
-  private spanFirst = Infinity;
-  private spanLast = -Infinity;
   private hours = 0;
   private state = new SummaryState();
   private io: Promise<void> = Promise.resolve();
@@ -88,7 +160,6 @@ export class DebugLog extends ProbeHost {
   constructor(opts: DebugLogOptions) {
     super(opts.clock);
     this.tool = opts.tool;
-    this.sink = opts.sink;
     this.zone = opts.zone ?? LOCAL_ZONE;
     this.flushMs = opts.flushMs ?? 3000;
     this.slowMs = opts.slowMs ?? 20;
@@ -96,6 +167,12 @@ export class DebugLog extends ProbeHost {
     this.maxPending = opts.maxPendingChars ?? 1 << 20;
     this.summaryMs = opts.summaryMs ?? 3_600_000;
     this.times = new TimeWriter('iso', this.zone);
+    const tsink = opts.trace?.sink;
+    this.ev = new Out(opts.sink, tsink === undefined ? undefined : 'events');
+    this.tr = tsink === undefined ? null : new Out(tsink, 'trace');
+    this.bus = opts.trace?.bus ?? null;
+    this.mode = opts.trace?.mode ?? DEFAULT_TRACE_MODE;
+    this.writerOpts = opts.trace?.writer ?? {};
   }
 
   /** Turns the log on with these categories (the visitor's click). False when it has run already. */
@@ -103,16 +180,19 @@ export class DebugLog extends ProbeHost {
     if (this.started) return false;
     this.started = true;
     this.active = true;
+    this.meta = meta;
     this.setCats(categories);
     const now = this.clock.now();
     const wall = this.clock.wall();
     this.from = now;
     this.offset = wall - now;
-    this.pending.push(headerText(this.tool, { stamp: now, wall }, this.zone, this.categories(), meta));
-    const cap = this.sink.capBytes;
-    this.line(now, SOURCE, SELF, 'start', {
-      categories: this.categories().join(','), flush_s: this.flushMs / 1000, cap_mb: cap === undefined ? null : Math.round(cap / 1048576),
-    });
+    this.ev.pending.push(headerText(this.tool, { stamp: now, wall }, this.zone, this.categories(), meta, this.ev.which));
+    this.ev.begun = true;
+    const cap = this.ev.sink.capBytes;
+    const d: Record<string, DetailValue> = { categories: this.categories().join(','), flush_s: this.flushMs / 1000, cap_mb: cap === undefined ? null : Math.round(cap / 1048576) };
+    if (this.bus !== null) d.trace = this.mode;
+    if (this.tr !== null) d.trace_cap_mb = this.tr.sink.capBytes === undefined ? null : Math.round(this.tr.sink.capBytes / 1048576);
+    this.line(now, SOURCE, SELF, 'start', d);
     this.armFlush();
     this.armPair();
     this.armSummary();
@@ -120,30 +200,36 @@ export class DebugLog extends ProbeHost {
     return true;
   }
 
-  /** Stops the probes, writes the stop line and the summary, the last batch, and closes the sink. */
+  /** Stops the probes and the trace, writes the stop line and the summary, the last batches, and closes the sinks. */
   async stop(): Promise<void> {
     if (!this.active) return this.io;
     this.stopProbes();
+    this.endTrace();
     for (const c of [this.cancelFlush, this.cancelPair, this.cancelSoon, this.cancelSummary]) c?.();
     this.cancelFlush = this.cancelPair = this.cancelSoon = this.cancelSummary = null;
     const now = this.clock.now();
     let lines = 1;
     for (const k in this.state.lines) lines += this.state.lines[k as LineCategory] ?? 0;
     this.line(now, SOURCE, SELF, 'stop', { lines });
+    // The trace's own last line (a comment): its file reads as finished also without the events'.
+    if (this.tr !== null && this.tr.begun) this.tr.pending.push(commentText([`trace end: ${this.time(now)}; lines=${this.traceCounts().lines}`]));
     this.to = now;
-    this.pending.push(commentText(this.summaryLines()));
+    this.ev.pending.push(commentText(this.summaryLines()));
     this.active = false;
-    for (let i = 0; i < 3 && this.pending.length > 0; i++) await this.flush();
-    try {
-      await this.sink.close?.();
-    } catch {
-      // A sink that cannot close has written what it could; nothing is left to record it in.
+    for (let i = 0; i < 3 && (this.ev.pending.length > 0 || (this.tr !== null && this.tr.pending.length > 0)); i++) await this.flush();
+    for (const o of this.tr === null ? [this.ev] : [this.tr, this.ev]) {
+      try {
+        await o.sink.close?.();
+      } catch {
+        // A sink that cannot close has written what it could; nothing is left to record it in.
+      }
     }
   }
 
   line(t: number, source: string, category: LineCategory, kind: string, details?: Details): void {
     if (!this.active || !this.cats.has(category)) return;
-    this.push(t, source, kind, details === undefined ? '' : detailsText(details));
+    const o = category === 'scpi' && this.tr !== null ? this.traceOut() : this.ev;
+    this.push(o, t, source, kind, details === undefined ? '' : detailsText(details));
     this.state.countLine(category);
   }
 
@@ -160,7 +246,10 @@ export class DebugLog extends ProbeHost {
     const now = this.clock.now();
     const wall = this.clock.wall();
     this.offset = wall - now;
-    this.pending.push(clockLine('text', { stamp: now, wall }, this.zone));
+    const text = clockLine('text', { stamp: now, wall }, this.zone);
+    this.ev.pending.push(text);
+    // The trace's times are read against the same pair: a reader of that file alone sees it too.
+    if (this.tr !== null && this.tr.begun) this.tr.pending.push(text);
   }
 
   /** Lines, lags and values from a DebugRelay in another thread (the page's probes). */
@@ -172,6 +261,40 @@ export class DebugLog extends ProbeHost {
       else if (op[0] === 'pair') this.clockPair();
     }
   }
+
+  // --- the SCPI trace (G6b) --------------------------------------------------------------------------------------
+
+  /** The trace mode now. */
+  get traceMode(): TraceMode {
+    return this.mode;
+  }
+
+  /** Changes the trace mode (also while on: an events line says so, the trace file a comment line). */
+  setTraceMode(mode: TraceMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    if (!this.active) return;
+    const now = this.clock.now();
+    this.line(now, SOURCE, SELF, 'trace-mode', { mode });
+    if (this.tr !== null && this.tr.begun) this.tr.pending.push(commentText([`trace: mode=${mode} from ${this.time(now)}`]));
+    this.syncTrace();
+  }
+
+  /** The trace writer's counts so far (tuples taken, lines written, repeats folded). */
+  traceCounts(): { tuples: number; lines: number; folded: number } {
+    const c = this.oldCounts;
+    const w = this.writer?.counts;
+    return w === undefined ? { ...c } : { tuples: c.tuples + w.tuples, lines: c.lines + w.lines, folded: c.folded + w.folded };
+  }
+
+  /** "Compress while logging" (Instrument control): each file's part closes, so it is compressed while the log goes
+   * on. The events' at once; the trace's after its next batch, with the fold's references ended in it. */
+  roll(): void {
+    if (this.tr !== null) this.ev.sink.roll?.();
+    this.rollAsked = true;
+  }
+
+  // --- reading -----------------------------------------------------------------------------------------------------
 
   /** Local ISO text of a monotonic time, read against the last clock pair. */
   time(t: number): string {
@@ -185,20 +308,31 @@ export class DebugLog extends ProbeHost {
   }
 
   summary(): DebugSummary {
-    return {
+    const ev = this.ev.stats();
+    const s: DebugSummary = {
       tool: this.tool,
       on: this.categories(),
       from: this.from,
       to: this.active ? this.clock.now() : this.to,
       lines: { ...this.state.lines },
-      bytes: this.bytes,
-      droppedBytes: this.sink.droppedBytes ?? 0,
-      keptBytes: this.sink.plainBytes ?? this.sink.storedBytes ?? this.bytes,
-      storedBytes: this.sink.storedBytes ?? this.bytes,
-      failedBytes: this.failedBytes,
+      bytes: ev.bytes,
+      droppedBytes: ev.droppedBytes,
+      keptBytes: ev.plainBytes,
+      storedBytes: ev.storedBytes,
+      failedBytes: this.ev.failed,
       lags: this.state.lags(),
       peaks: this.state.peaks(),
     };
+    if (this.bus !== null) {
+      const c = this.traceCounts();
+      const t: TraceSummary = { mode: this.mode, tuples: c.tuples, lines: c.lines, folded: c.folded };
+      if (this.tr !== null) {
+        const st = this.tr.stats();
+        Object.assign(t, { bytes: st.bytes, keptBytes: st.plainBytes, storedBytes: st.storedBytes, droppedBytes: st.droppedBytes, failedBytes: this.tr.failed });
+      }
+      s.trace = t;
+    }
+    return s;
   }
 
   /** The summary as text lines, for the page and Copy debug. */
@@ -207,25 +341,84 @@ export class DebugLog extends ProbeHost {
   }
 
   stats(): DebugStats {
-    const stored = this.sink.storedBytes ?? this.bytes;
-    return {
-      on: this.active,
-      bytes: this.bytes,
-      pendingChars: this.pendingChars,
-      storedBytes: stored,
-      plainBytes: this.sink.plainBytes ?? stored,
-      droppedBytes: this.sink.droppedBytes ?? 0,
-    };
+    return { on: this.active, ...this.ev.stats(), trace: this.tr === null ? null : this.tr.stats() };
   }
 
-  private push(t: number, source: string, kind: string, details: string): void {
+  // --- inside ------------------------------------------------------------------------------------------------------
+
+  protected override syncProbes(): void {
+    super.syncProbes();
+    this.syncTrace();
+  }
+
+  /** The trace writer and the bus's listener follow `active`, the scpi tick and the mode. */
+  private syncTrace(): void {
+    const bus = this.bus;
+    if (bus === null) return;
+    const want = this.active && this.cats.has('scpi') && traceRolls(this.mode);
+    const fold = this.mode !== 'every';
+    if (this.writer !== null && (!want || this.writerFold !== fold)) this.retireWriter();
+    if (want && this.writer === null) {
+      this.writer = new Trace2Writer(this.emit, { ...this.writerOpts, fold });
+      this.writerFold = fold;
+    }
+    if (want && this.unlisten === null) this.unlisten = bus.listen(this.onTuple);
+    else if (!want && this.unlisten !== null) {
+      this.unlisten();
+      this.unlisten = null;
+    }
+  }
+
+  private endTrace(): void {
+    this.unlisten?.();
+    this.unlisten = null;
+    if (this.writer !== null) this.retireWriter();
+  }
+
+  /** Its open folds and held sends written, its counts kept. */
+  private retireWriter(): void {
+    const w = this.writer!;
+    w.flush();
+    this.oldCounts.tuples += w.counts.tuples;
+    this.oldCounts.lines += w.counts.lines;
+    this.oldCounts.folded += w.counts.folded;
+    this.writer = null;
+  }
+
+  private readonly onTuple = (u: TraceTuple): void => {
+    this.writer?.add(u);
+  };
+
+  /** A format-2 line of the writer (also its last ones after the scpi tick went: not gated by the category). */
+  private readonly emit = (t: number, key: string, kind: Trace2Kind, details: string): void => {
+    this.push(this.traceOut(), t, key, kind, details);
+    this.state.countLine('scpi');
+  };
+
+  /** Where trace lines go: the trace's file (its header first, at its first line) or the events'. */
+  private traceOut(): Out {
+    const o = this.tr;
+    if (o === null) return this.ev;
+    if (!o.begun) {
+      o.begun = true;
+      const now = this.clock.now();
+      const w = this.writerOpts;
+      o.pending.push(
+        headerText(this.tool, { stamp: now, wall: now + this.offset }, this.zone, ['scpi'], this.meta, 'trace') +
+          commentText([`trace: mode=${this.mode}; slow_ms=${w.slowMs ?? 60}; fold_ms=${w.maxFoldMs ?? 5000}; lines as docs/debug-log/notes-G6a.md`]),
+      );
+    }
+    return o;
+  }
+
+  private push(o: Out, t: number, source: string, kind: string, details: string): void {
     const text = `${this.time(t)}\t${field(source)}\t${field(kind)}\t${details}\n`;
     const wall = t + this.offset;
-    if (wall < this.spanFirst) this.spanFirst = wall;
-    if (wall > this.spanLast) this.spanLast = wall;
-    this.pending.push(text);
-    this.pendingChars += text.length;
-    if (this.pendingChars > this.maxPending && this.cancelSoon === null && this.active) {
+    if (wall < o.first) o.first = wall;
+    if (wall > o.last) o.last = wall;
+    o.pending.push(text);
+    o.chars += text.length;
+    if (o.chars > this.maxPending && this.cancelSoon === null && this.active) {
       this.cancelSoon = this.clock.timer(0, () => {
         this.cancelSoon = null;
         void this.flush();
@@ -233,9 +426,9 @@ export class DebugLog extends ProbeHost {
     }
   }
 
-  /** A line of the log's own, written even while stopping. */
+  /** A line of the log's own (always in the events), written even while stopping. */
   private own(t: number, kind: string, details: Details): void {
-    this.push(t, SOURCE, kind, detailsText(details));
+    this.push(this.ev, t, SOURCE, kind, detailsText(details));
     this.state.countLine(SELF);
   }
 
@@ -243,6 +436,7 @@ export class DebugLog extends ProbeHost {
     this.cancelFlush = this.clock.timer(this.flushMs, () => {
       this.cancelFlush = null;
       if (!this.active) return;
+      this.writer?.tick(this.clock.now());
       void this.flush();
       this.armFlush();
     });
@@ -272,72 +466,94 @@ export class DebugLog extends ProbeHost {
     this.own(now, 'summary-hour', { n: ++this.hours, since_s: Math.round((now - this.from) / 1000) });
     const s = this.summary();
     s.to = now;
-    this.pending.push(commentText(summaryLines(s, (t) => this.time(t)).map((l) => `summary-hour: ${l}`)));
+    this.ev.pending.push(commentText(summaryLines(s, (t) => this.time(t)).map((l) => `summary-hour: ${l}`)));
     void this.flush();
   }
 
+  /** The trace's batch first, so its `dropped` and slow lines go with the events' batch after it. */
   private async write(): Promise<void> {
-    if (this.pending.length === 0) return;
-    const text = this.pending.join('');
-    this.pending = [];
-    this.pendingChars = 0;
-    const span: LineSpan | undefined = this.spanFirst <= this.spanLast ? { first: this.spanFirst, last: this.spanLast } : undefined;
-    this.spanFirst = Infinity;
-    this.spanLast = -Infinity;
-    const bytes = ENC.encode(text);
+    if (this.tr !== null) await this.writeOut(this.tr);
+    await this.writeOut(this.ev);
+  }
+
+  private async writeOut(o: Out): Promise<void> {
+    if (o.pending.length === 0) return;
+    let { text, span } = o.take();
+    let bytes = ENC.encode(text);
+    let roll = false;
+    // The file the trace lines are in: when this batch fills its part (or a roll was asked), the writer's open folds
+    // are written into it and its references end, so the next part begins with whole lines.
+    if (o === (this.tr ?? this.ev) && (this.rollAsked || o.sink.fills?.(bytes.length) === true)) {
+      roll = this.rollAsked;
+      this.rollAsked = false;
+      if (this.writer !== null) {
+        this.writer.reset();
+        if (o.pending.length > 0) {
+          const more = o.take();
+          text += more.text;
+          bytes = ENC.encode(text);
+          if (more.span !== undefined) span = span === undefined ? more.span : { first: Math.min(span.first, more.span.first), last: Math.max(span.last, more.span.last) };
+        }
+      }
+    }
+    const file = o.which;
     const clock = this.clock;
     const t0 = clock.now();
     try {
-      await this.sink.write(bytes, span);
+      await o.sink.write(bytes, span);
     } catch (e) {
-      this.failedBytes += bytes.length;
-      this.own(t0, 'write-failed', { bytes: bytes.length, error: errorText(e) });
+      o.failed += bytes.length;
+      this.own(t0, 'write-failed', file === undefined ? { bytes: bytes.length, error: errorText(e) } : { file, bytes: bytes.length, error: errorText(e) });
       return;
     }
+    if (roll) o.sink.roll?.();
     const t1 = clock.now();
-    this.bytes += bytes.length;
+    o.bytes += bytes.length;
     if (t1 - t0 > this.slowMs) {
-      this.own(t0, 'slow-write', { ms: Math.round(t1 - t0), bytes: bytes.length });
+      this.own(t0, 'slow-write', file === undefined ? { ms: Math.round(t1 - t0), bytes: bytes.length } : { file, ms: Math.round(t1 - t0), bytes: bytes.length });
       this.state.track(SELF, 'write_ms', t1 - t0, t0);
     }
     try {
-      await this.sink.flush();
+      await o.sink.flush();
     } catch (e) {
-      this.own(t1, 'flush-failed', { error: errorText(e) });
+      this.own(t1, 'flush-failed', file === undefined ? { error: errorText(e) } : { file, error: errorText(e) });
     }
     const t2 = clock.now();
     if (t2 - t1 > this.slowMs) {
-      this.own(t1, 'slow-flush', { ms: Math.round(t2 - t1) });
+      this.own(t1, 'slow-flush', file === undefined ? { ms: Math.round(t2 - t1) } : { file, ms: Math.round(t2 - t1) });
       this.state.track(SELF, 'flush_ms', t2 - t1, t1);
     }
-    const dropped = this.sink.droppedBytes ?? 0;
-    if (dropped > this.lastDropped) this.dropped(t2, dropped);
+    const dropped = o.sink.droppedBytes ?? 0;
+    if (dropped > o.lastDropped) this.dropped(t2, o, dropped);
   }
 
-  /** The `dropped` line: the plain bytes the cap removed since the last one, and (a sink of parts) what they took on
-   * disk, how many parts, the time span of their lines, and where the kept lines after the first part now begin. */
-  private dropped(t: number, total: number): void {
-    const cap = this.sink.capBytes;
-    const d: Record<string, DetailValue> = { bytes: total - this.lastDropped };
-    const parts = this.sink.droppedParts;
-    if (parts !== undefined && parts.length > this.seenDropped) {
+  /** The `dropped` line (always in the events): the plain bytes the cap removed since the last one, and (a sink of
+   * parts) what they took on disk, how many parts, the time span of their lines, and where the kept lines after the
+   * first part now begin. `file` names the file in a session of two. */
+  private dropped(t: number, o: Out, total: number): void {
+    const cap = o.sink.capBytes;
+    const d: Record<string, DetailValue> = {};
+    if (o.which !== undefined) d.file = o.which;
+    d.bytes = total - o.lastDropped;
+    const parts = o.sink.droppedParts;
+    if (parts !== undefined && parts.length > o.seenDropped) {
       let stored = 0;
       let first = Infinity;
       let last = -Infinity;
-      for (let i = this.seenDropped; i < parts.length; i++) {
+      for (let i = o.seenDropped; i < parts.length; i++) {
         const p = parts[i];
         stored += storedSize(p);
         if (p.first !== null && p.first < first) first = p.first;
         if (p.last !== null && p.last > last) last = p.last;
       }
       d.stored_bytes = stored;
-      d.parts = parts.length - this.seenDropped;
+      d.parts = parts.length - o.seenDropped;
       if (first <= last) {
         d.from = this.times.write(first, 0);
         d.to = this.times.write(last, 0);
         d.span_s = Math.round((last - first) / 1000);
       }
-      this.seenDropped = parts.length;
+      o.seenDropped = parts.length;
     }
     d.total_bytes = total;
     // Parts go oldest first, so all that was dropped is one span from the first dropped part's first line to `to`.
@@ -346,6 +562,6 @@ export class DebugLog extends ProbeHost {
     d.cap_mb = cap === undefined ? null : Math.round(cap / 1048576);
     d.why = 'the oldest part went to keep the cap, counted in stored bytes';
     this.own(t, 'dropped', d);
-    this.lastDropped = total;
+    o.lastDropped = total;
   }
 }

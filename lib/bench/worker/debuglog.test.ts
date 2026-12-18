@@ -8,12 +8,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DebugRelay, type CategoryId, type RelayBatch } from '../../debuglog';
+import { DebugRelay, expand, type CategoryId, type RelayBatch, type TraceMode, type TraceTuple } from '../../debuglog';
 import { FakeTarget } from '../../debuglog/fakes';
 import { MemDir, MemFile } from '../../serial/logger/fakefs';
 import type { BenchStore } from '../log/store';
 import { DEC } from '../log/testrig';
-import { DEBUG_DIR, type BenchDebug, type DebugEnv } from './debuglog';
+import { DEBUG_DIR, TRACE_SUFFIX, type BenchDebug, type DebugEnv } from './debuglog';
 import type { FileView } from './protocol';
 import type { Inst } from './state';
 import type { BenchTools } from './tools';
@@ -35,24 +35,33 @@ function env(): DebugEnv & { serial: FakeTarget } {
   };
 }
 
-/** Every part of every debug file in the root, by folder, joined in order. */
+/** Every part of every debug file in the root, by file (the folder for the events, `<folder>_trace` for the trace:
+ * the names without `.txt`), joined in order. */
 function debugTexts(root: MemDir): Map<string, string> {
   const out = new Map<string, string>();
   const top = root.items.get(DEBUG_DIR);
   if (!(top instanceof MemDir)) return out;
   for (const [name, d] of top.items) {
     if (!(d instanceof MemDir)) continue;
-    const parts = [...d.items.values()].filter((f): f is MemFile => f instanceof MemFile);
-    parts.sort((a, b) => Number(/(\d+)\.txt$/.exec(a.name)![1]) - Number(/(\d+)\.txt$/.exec(b.name)![1]));
-    out.set(name, parts.map((f) => DEC.decode(f.bytes())).join(''));
+    for (const [which, file] of [['part', name], ['trace', name + TRACE_SUFFIX]]) {
+      const parts = [...d.items.values()].filter((f): f is MemFile => f instanceof MemFile && f.name.includes(`_${which}-`));
+      parts.sort((a, b) => Number(/(\d+)\.txt$/.exec(a.name)![1]) - Number(/(\d+)\.txt$/.exec(b.name)![1]));
+      if (parts.length > 0) out.set(file, parts.map((f) => DEC.decode(f.bytes())).join(''));
+    }
   }
   return out;
 }
 
 const onlyText = (r: Rig): string => {
-  const all = [...debugTexts(r.root).values()];
-  assert.equal(all.length, 1, 'one debug file');
-  return all[0];
+  const all = [...debugTexts(r.root)].filter(([k]) => !k.endsWith(TRACE_SUFFIX));
+  assert.equal(all.length, 1, 'one events file');
+  return all[0][1];
+};
+/** G6b: the one trace file ('' when none). */
+const traceText = (r: Rig): string => {
+  const all = [...debugTexts(r.root)].filter(([k]) => k.endsWith(TRACE_SUFFIX));
+  assert.ok(all.length <= 1, 'at most one trace file');
+  return all.length === 0 ? '' : all[0][1];
 };
 
 /** The lines (not `#`) as [time, source, kind, details]. */
@@ -102,7 +111,7 @@ test('G2 off: nothing in storage, no timer, hook or tap, nothing in the snapshot
   const on = await connected({ debug: env() });
   await on.run(on.client.debugStart(['lag', 'clocks', 'storage', 'links', 'errors', 'scpi']));
   const filesOn = await run(on);
-  assert.ok(onlyText(on).includes('\tscpi\t') || rows(onlyText(on)).some((f) => f[2] === 'send'), 'the log recorded the run');
+  assert.ok(rows(traceText(on)).some((f) => f[2] === 'reply'), 'the log recorded the run');
   assert.deepEqual([...filesOn.keys()].sort(), [...filesOff.keys()].sort(), 'the same files');
   for (const [name, text] of filesOff) assert.equal(filesOn.get(name), text, `${name} is the same with the debug log on`);
   await on.end();
@@ -121,7 +130,7 @@ test('G2 started: nothing stored before its first write, then the file with its 
   await r.clock.advance(3100);
   const text = onlyText(r);
   const head = text.split('\n').filter((l) => l.startsWith('#'));
-  assert.equal(head[0], '# Instrument control debug log, format 1');
+  assert.equal(head[0], '# Instrument control debug log, format 2, events');
   assert.ok(head.includes('# categories: lag, storage, links'), head.join('\n'));
   assert.ok(head.includes('# meta: page=/instruments/main'));
   assert.ok(head.includes('# meta: commit=abc1234'));
@@ -211,30 +220,80 @@ test('G2 links: a line per instrument each minute, and a line for each port the 
   await r.end();
 });
 
-test('G2 scpi: the trace only while ticked, each line with its instrument, and the reply with its latency', async () => {
+test('G6b scpi: the trace in a file of its own in format 2, only while ticked and per instrument; none of it in the events; it reads back as the taps\' tuples', async () => {
   const r = await connected({ debug: env() });
+  const bus = dbg(r).traceBus;
   await r.run(r.client.debugStart(['links']));
   await r.clock.advance(5000);
-  assert.equal(rows(onlyText(r)).filter((f) => f[2] === 'send').length, 0, 'none while scpi is off');
+  assert.equal(bus.on, false, 'nobody listens while scpi is off');
+  assert.equal(traceText(r), '', 'no trace file while scpi is off');
+  assert.deepEqual(debugFiles(r).map((f) => f.name), [r.state().debug.file!.name], 'only the events file listed');
+  // A listener of the test's own (as G7's ring will be) sees every tuple the taps make while it listens.
+  const got: TraceTuple[] = [];
+  const off = bus.listen((u) => got.push(u));
   await r.run(r.client.debugStart(['links', 'scpi']));
+  assert.equal(r.state().debug.traceMode, 'folded', 'the tick alone: folded');
   await r.clock.advance(2000);
   await r.run(r.client.debugStart(['links']));
+  off();
+  assert.equal(bus.on, false);
   await r.clock.advance(5000);
   const text = onlyText(r);
-  const all = rows(text);
-  const send = all.filter((f) => f[2] === 'send');
+  const trace = traceText(r);
+  assert.ok(trace.startsWith('# Instrument control debug log, format 2, trace\n'), trace.slice(0, 80));
+  const kinds = new Set(['send', 'reply', 'timeout', 'same']);
+  assert.equal(rows(text).filter((f) => kinds.has(f[2]) || KEYS.includes(f[1]) && f[2] !== 'link-minute' && f[2] !== 'fault').length, 0, 'no trace line in the events');
+  const all = rows(trace);
+  assert.ok(all.every((f) => kinds.has(f[2]) && KEYS.includes(f[1])), 'only trace lines in the trace');
   const reply = all.filter((f) => f[2] === 'reply');
-  assert.ok(send.some((f) => f[1] === M1 && kv(f[3]).cmd === 'FETC?'), 'the meter\'s polls');
-  for (const key of KEYS) assert.ok(send.some((f) => f[1] === key) && reply.some((f) => f[1] === key), key);
+  assert.ok(reply.some((f) => f[1] === M1 && kv(f[3]).cmd === 'FETC?'), 'the meter\'s polls');
+  for (const key of KEYS) assert.ok(reply.some((f) => f[1] === key), key);
   const r1 = reply.find((f) => f[1] === M1)!;
   assert.ok(Number(kv(r1[3]).ms) > 0 && kv(r1[3]).text !== '' && kv(r1[3]).cmd !== '', r1.join(' '));
   // Every trace line lies within the 2 s it was ticked.
-  const cats = all.filter((f) => f[2] === 'categories');
+  const cats = rows(text).filter((f) => f[2] === 'categories');
   assert.equal(cats.length, 2);
-  for (const f of send) assert.ok(f[0] >= cats[0][0] && f[0] <= cats[1][0], `${f.join(' ')} outside the scpi window`);
-  assert.ok(send.length > 20 && send.length < 200, `${send.length} lines sent in 2 s`);
+  for (const f of all) assert.ok(f[0] >= cats[0][0] && f[0] <= cats[1][0], `${f.join(' ')} outside the scpi window`);
+  // The trace's tuples are the taps', per instrument in order, but each folded repeat's own latency and time.
+  const back = expand(trace);
+  assert.deepEqual([back.unplaced, back.other], [0, 0]);
+  assert.ok(back.tuples.length > 40 && back.tuples.length <= got.length, `${back.tuples.length} of ${got.length}`);
+  for (const key of KEYS) {
+    const mine = got.filter((u) => u.key === key);
+    const read = back.tuples.filter((u) => u.key === key);
+    const same = (i: number): boolean => read.every((u, j) => mine[i + j] !== undefined && mine[i + j].kind === u.kind && mine[i + j].cmd === u.cmd && mine[i + j].text === u.text && (u.folded === true || u.kind === 'send' || Math.round(mine[i + j].ms * 10) / 10 === u.ms));
+    let at = -1;
+    for (let i = 0; i + read.length <= mine.length && at < 0; i++) if (same(i)) at = i;
+    assert.ok(read.length > 0 && at >= 0, `${key}: the trace's ${read.length} tuples are a run of the taps' ${mine.length}`);
+  }
+  assert.equal(debugFiles(r).length, 2, 'the trace file listed beside the events file');
+  assert.ok(r.state().debug.files.some((f) => f.which === 'trace' && f.bytes > 0));
   await r.run(r.client.debugStop());
   quiet(r, 'stopped');
+  await r.end();
+});
+
+test('G6b the trace mode through debugStart: every exchange in full; around faults only and off write no trace file', async () => {
+  for (const mode of ['every', 'faults', 'off'] as const) {
+    const r = await connected({ debug: env() });
+    await r.run(r.client.debugStart(['links', 'scpi'], undefined, mode));
+    assert.equal(r.state().debug.traceMode, mode);
+    await r.clock.advance(4000);
+    await r.run(r.client.debugStop());
+    const trace = traceText(r);
+    if (mode === 'every') {
+      assert.ok(rows(trace).length > 40 && !rows(trace).some((f) => f[2] === 'same'), 'every exchange, no fold');
+      assert.equal(expand(trace).tuples.filter((u) => u.folded).length, 0);
+    } else {
+      assert.equal(trace, '', `${mode}: no trace file`);
+      assert.equal(debugFiles(r).length, 1);
+    }
+    assert.match(rows(onlyText(r)).find((f) => f[2] === 'start')![3], new RegExp(`trace=${mode}`));
+    quiet(r, mode);
+    await r.end();
+  }
+  const r = await connected({ debug: env() });
+  await assert.rejects(r.run(r.client.debugStart(['scpi'], undefined, 'loud' as TraceMode)), /Unknown trace mode "loud"/);
   await r.end();
 });
 
@@ -296,22 +355,33 @@ test('G2 stop: the summary is written, the file closed and listed with its size 
   assert.deepEqual(debugFiles(r).map((x) => x.state), ['ready'], 'the shutdown stopped the log and closed its file');
 });
 
-test('G2 restart: a new worker on the same storage (a reload) starts a new file and lists the old one, which can be downloaded', async () => {
+test('G2 restart: a new worker on the same storage (a reload) starts a new file and lists the old one, which can be downloaded (G6b: its events and trace files both)', async () => {
   const root = new MemDir('bench');
   const a = await connected({ root, debug: env() });
-  await a.run(a.client.debugStart(['lag', 'links']));
+  await a.run(a.client.debugStart(['lag', 'links', 'scpi']));
   await a.clock.advance(65_000);
   const old = a.state().debug.file!;
+  const oldTrace = a.state().debug.files.find((f) => f.which === 'trace')!;
+  assert.equal(oldTrace.name, old.name.replace(/\.txt$/, `${TRACE_SUFFIX}.txt`));
   const kept = debugTexts(root).get(old.name.replace(/\.txt$/, ''))!;
-  assert.ok(kept.length > 0);
+  const keptTrace = debugTexts(root).get(oldTrace.name.replace(/\.txt$/, ''))!;
+  assert.ok(kept.length > 0 && keptTrace.length > kept.length);
   root.crash(); // the tab reloads: the worker is gone without a stop, its handles with it
 
   const b = makeRig({ root, start: 2_000_000.25, debug: env() });
   await b.run(b.client.start());
   await b.clock.advance(300);
   const found = debugFiles(b);
-  assert.deepEqual(found.map((f) => [f.name, f.state, f.current, f.size, f.session]), [[old.name, 'interrupted', false, kept.length, old.session]]);
-  assert.ok(found[0].started > 0);
+  assert.deepEqual(found.map((f) => [f.name, f.state, f.current, f.size, f.session]), [[old.name, 'interrupted', false, kept.length, old.session], [oldTrace.name, 'interrupted', false, keptTrace.length, old.session]]);
+  assert.ok(found[0].started > 0 && found[1].started === found[0].started);
+  const gotTrace = await b.run(b.client.download(old.session, oldTrace.id));
+  assert.equal(gotTrace.name, oldTrace.name);
+  assert.equal(await gotTrace.blob.text(), keptTrace);
+  assert.equal(expand(keptTrace).unplaced, 0);
+  // Deleting the trace alone keeps the events file and its folder.
+  await b.run(b.client.remove(old.session, oldTrace.id));
+  assert.deepEqual(debugFiles(b).map((f) => f.name), [old.name]);
+  assert.ok(debugTexts(root).has(old.name.replace(/\.txt$/, '')) && !debugTexts(root).has(oldTrace.name.replace(/\.txt$/, '')));
   await b.clock.advance(1000); // the same second of the PC's clock as the first file's start
   await b.run(b.client.debugStart(['lag']));
   const now = b.state().debug.file!;

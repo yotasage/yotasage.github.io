@@ -33,6 +33,11 @@ export interface DebugSink {
   readonly plainBytes?: number;
   /** The parts removed by the cap, oldest first (a sink of parts). */
   readonly droppedParts?: readonly PartInfo[];
+  /** G6b (a sink of parts): whether a write of `bytes` now leaves the part full, so the write after it begins a new
+   * part. The recorder asks before a trace batch, so the fold's references end in the part they belong to. */
+  fills?(bytes: number): boolean;
+  /** The next write begins a new part (when the present one holds anything). */
+  roll?(): void;
 }
 
 export const MB = 1024 * 1024;
@@ -215,6 +220,13 @@ export class PartsSink implements DebugSink {
       this.droppedParts.push(old);
     }
   }
+  fills(bytes: number): boolean {
+    const cur = this.list[this.list.length - 1];
+    // A write that begins a new part itself (none yet, the present one full, or rolled) fills that one from 0.
+    const starts = this.file === null || cur === undefined || cur.bytes >= this.partBytes || this.rolled;
+    return (starts ? 0 : cur.bytes) + bytes >= this.partBytes;
+  }
+
   /** The next write begins a new part (when the one being written holds anything): Instrument control's "Compress
    * while logging" closes a part every few minutes, so it is compressed while the log goes on. */
   roll(): void {

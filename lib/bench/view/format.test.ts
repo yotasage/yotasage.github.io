@@ -301,10 +301,11 @@ test('debugCsv: key,value rows of the state, an empty line, then the entries wit
 
 test('G3 debugExport: the debug log\'s part (state and summary, never its lines) when ticked and a log was recorded', () => {
   const log = { on: true, categories: ['lag', 'storage'], since: 1_765_000_000_000, bytes: 2_300_000, written: 2_300_000, lines: 9_000, dropped: 0, capBytes: 200 * 1024 * 1024,
-    file: { session: 's-1', id: 'debug:InstrumentControl_debug_20261217_101500', name: 'InstrumentControl_debug_20261217_101500.txt' }, summary: ['# summary', '# lag worker: over50=1'], error: null } as never;
+    file: { session: 's-1', id: 'debug:InstrumentControl_debug_20261217_101500', name: 'InstrumentControl_debug_20261217_101500.txt' }, summary: ['# summary', '# lag worker: over50=1'], error: null,
+    traceMode: 'folded', files: [{ which: 'events', name: 'InstrumentControl_debug_20261217_101500.txt' }, { which: 'trace', name: 'InstrumentControl_debug_20261217_101500_trace.txt' }] } as never;
   const withLog = debugExport(REPORT, DEFAULT_PARTS, PAGE, log);
   assert.deepEqual(withLog.included, ['instruments', 'counters', 'diagnostics', 'session', 'page', 'debugLog']);
-  assert.deepEqual(withLog.debugLog, { on: true, file: 'InstrumentControl_debug_20261217_101500.txt', since: 1_765_000_000_000, categories: ['lag', 'storage'], bytes: 2_300_000, lines: 9_000, dropped: 0, error: null, summary: ['# summary', '# lag worker: over50=1'] });
+  assert.deepEqual(withLog.debugLog, { on: true, file: 'InstrumentControl_debug_20261217_101500.txt', traceFile: 'InstrumentControl_debug_20261217_101500_trace.txt', traceMode: 'folded', since: 1_765_000_000_000, categories: ['lag', 'storage'], bytes: 2_300_000, lines: 9_000, dropped: 0, error: null, summary: ['# summary', '# lag worker: over50=1'] });
   assert.ok(debugCsv(withLog).split('\r\n').includes('debugLog.summary.1,# lag worker: over50=1'));
   const unticked = debugExport(REPORT, { ...DEFAULT_PARTS, debugLog: false }, PAGE, log);
   assert.equal(unticked.debugLog, undefined);

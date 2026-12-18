@@ -43,6 +43,21 @@ export interface DebugSummary {
   storedBytes?: number;
   lags: LagStats[];
   peaks: PeakStats[];
+  /** G6b: the SCPI trace (a log with a trace bus): the mode, the writer's counts, and its file's sizes when it has
+   * one of its own (the sizes above are then the events file's). */
+  trace?: TraceSummary;
+}
+
+export interface TraceSummary {
+  mode: string;
+  tuples: number;
+  lines: number;
+  folded: number;
+  bytes?: number;
+  keptBytes?: number;
+  storedBytes?: number;
+  droppedBytes?: number;
+  failedBytes?: number;
 }
 
 export class SummaryState {
@@ -103,6 +118,13 @@ export function summaryLines(s: DebugSummary, time: (t: number) => string): stri
   for (const k in s.lines) lines += `${lines === '' ? '' : '; '}${k}=${s.lines[k as LineCategory]}`;
   out.push(`lines: ${lines === '' ? 'none' : lines}`);
   out.push(`size: written_mb=${mb(s.bytes)}; dropped_mb=${mb(s.droppedBytes)}${s.failedBytes > 0 ? `; failed_mb=${mb(s.failedBytes)}` : ''}${s.keptBytes !== undefined ? `; kept_mb=${mb(s.keptBytes)}` : ''}${s.storedBytes !== undefined ? `; stored_mb=${mb(s.storedBytes)}` : ''}`);
+  const tr = s.trace;
+  if (tr !== undefined) {
+    let line = `trace: mode=${tr.mode}; tuples=${tr.tuples}; lines=${tr.lines}; folded=${tr.folded}`;
+    if (tr.bytes !== undefined) line += `; written_mb=${mb(tr.bytes)}; dropped_mb=${mb(tr.droppedBytes ?? 0)}; kept_mb=${mb(tr.keptBytes ?? 0)}; stored_mb=${mb(tr.storedBytes ?? 0)}`;
+    if ((tr.failedBytes ?? 0) > 0) line += `; failed_mb=${mb(tr.failedBytes ?? 0)}`;
+    out.push(line);
+  }
   if (s.lags.length === 0) out.push('lag: none recorded');
   for (const l of s.lags) {
     out.push(`lag ${l.source}: over50=${l.over50}; over250=${l.over250}; over1000=${l.over1000}; worst_ms=${numText(Math.round(l.worstMs))}${l.over50 > 0 ? `; worst_at=${time(l.worstAt)}` : ''}`);

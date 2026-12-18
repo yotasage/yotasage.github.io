@@ -99,7 +99,7 @@ test('while off nothing is recorded, written, listened to or timed', async () =>
   assert.equal(clock.live, 0);
   assert.equal(p.listeners(), 0);
   assert.deepEqual(Object.values(p.touched), [0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(log.stats(), { on: false, bytes: 0, pendingChars: 0, storedBytes: 0, plainBytes: 0, droppedBytes: 0 });
+  assert.deepEqual(log.stats(), { on: false, bytes: 0, pendingChars: 0, storedBytes: 0, plainBytes: 0, droppedBytes: 0, trace: null });
   // A relay that is off does nothing either.
   let posts = 0;
   const relay = new DebugRelay({ clock, post: () => posts++ });
@@ -127,7 +127,7 @@ test('the header and the line format, with its escaping', async () => {
   const text = dir.all();
   const lines = text.split('\n');
   assert.deepEqual(lines.slice(0, 6), [
-    '# Test tool debug log, format 1',
+    '# Test tool debug log, format 2',
     '# columns: time\tsource\tkind\tdetails',
     `# clock pair: unix_ms=${T0} stamp_ms=${T0}.000 local=2026-12-15T09:30:00.000+01:00`,
     '# categories: lag, scpi',
@@ -254,7 +254,7 @@ test('the cap drops the oldest part but the first, and the file says how much', 
   assert.equal(sink.droppedParts[0].name, 'part-2');
   assert.deepEqual(sink.parts().map((p) => p.name), [...dir.files.keys()]);
   const text = dir.all();
-  assert.ok(text.startsWith('# Test tool debug log, format 1\n'));
+  assert.ok(text.startsWith('# Test tool debug log, format 2\n'));
   const dropped = kinds(text, 'dropped');
   assert.ok(dropped.length >= 1);
   const total = dropped.map((r) => Number(/total_bytes=(\d+)/.exec(r[3])![1]));

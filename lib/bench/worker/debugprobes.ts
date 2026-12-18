@@ -10,10 +10,13 @@
 // links: per instrument a `link-minute` line (replies, latency median, 95 % and worst, timeouts, bytes in and out, the
 //   longest wait between two chunks read from its port), and a line for each `connect` and `disconnect` event of
 //   `navigator.serial` the worker sees.
-// scpi (off by default): every line sent, every reply (with its latency) and every timeout, per instrument.
+// scpi (off by default): every line sent, every reply (with its latency) and every timeout, per instrument, as raw
+//   tuples (lib/debuglog/tuple.ts) handed to the taps' one `TraceBus` (lib/debuglog/bus.ts, G6b); the recorder's
+//   format-2 writer listens to it while the SCPI trace is on and writes the trace file, and G7's capture ring can
+//   listen beside it with no change here. While nobody listens a tap makes no tuple.
 
 import type { CategoryId, DebugProbe, DebugRecorder } from '../../debuglog';
-import { unavailable } from '../../debuglog';
+import { CMD_MAX, TEXT_MAX, TraceBus, unavailable } from '../../debuglog';
 import { clip, listen, type ListenerTarget } from '../../debuglog/probes/types';
 import type { Journal, JournalOp, JournalTiming } from '../../serial/logger/journal';
 import type { ScpiSession, SessionTap } from '../scpi/session';
@@ -177,7 +180,7 @@ export class StorageProbe implements DebugProbe {
 
 // --- links and the SCPI trace: one tap per instrument -----------------------------------------------------------------
 
-/** One instrument's tap on its present session: counts for the links minute, lines for the SCPI trace. */
+/** One instrument's tap on its present session: counts for the links minute, tuples for the SCPI trace's bus. */
 export class KeyTap implements SessionTap {
   session: ScpiSession;
   sentN = 0;
@@ -201,8 +204,8 @@ export class KeyTap implements SessionTap {
   sent(command: string, bytes: number, t: number): void {
     this.sentN++;
     this.bytesOut += bytes;
-    const rec = this.taps.scpi;
-    if (rec !== null) rec.line(t, this.key, 'scpi', 'send', { cmd: clip(command, 512) });
+    const bus = this.taps.bus;
+    if (bus.on) bus.add({ t, key: this.key, kind: 'send', cmd: clip(command, CMD_MAX), text: '', ms: NaN });
   }
 
   reply(command: string, text: string, tSent: number, t: number): void {
@@ -214,14 +217,14 @@ export class KeyTap implements SessionTap {
       this.lat = grown;
     }
     this.lat[this.nLat++] = ms;
-    const rec = this.taps.scpi;
-    if (rec !== null) rec.line(t, this.key, 'scpi', 'reply', { cmd: clip(command, 128), ms: ms1(ms), text: clip(text, 512) });
+    const bus = this.taps.bus;
+    if (bus.on) bus.add({ t, key: this.key, kind: 'reply', cmd: clip(command, CMD_MAX), text: clip(text, TEXT_MAX), ms });
   }
 
   timeout(command: string, tSent: number, t: number): void {
     this.timeouts++;
-    const rec = this.taps.scpi;
-    if (rec !== null) rec.line(t, this.key, 'scpi', 'timeout', { cmd: clip(command, 128), waited_ms: ms1(t - tSent) });
+    const bus = this.taps.bus;
+    if (bus.on) bus.add({ t, key: this.key, kind: 'timeout', cmd: clip(command, CMD_MAX), text: '', ms: t - tSent });
   }
 
   data(bytes: number, t: number): void {
@@ -247,18 +250,21 @@ export class KeyTap implements SessionTap {
   }
 }
 
-/** The taps of every instrument, set on their sessions while the links or the scpi category is on. */
+/** The taps of every instrument, set on their sessions while the links probe runs or anyone listens to the bus. */
 export class Taps {
   readonly byKey = new Map<string, KeyTap>();
-  /** The recorder while the links probe runs, and while the scpi probe runs; null otherwise. */
+  /** The recorder while the links probe runs; null otherwise. */
   links: DebugRecorder | null = null;
-  scpi: DebugRecorder | null = null;
+  /** G6b: the SCPI trace's tuples go here; the taps follow its listeners (`onChange`). */
+  readonly bus = new TraceBus();
 
   /** `sessions()` gives every instrument's present session (the core's instruments). */
-  constructor(private readonly sessions: () => Iterable<[string, ScpiSession | null]>) {}
+  constructor(private readonly sessions: () => Iterable<[string, ScpiSession | null]>) {
+    this.bus.onChange = () => this.sync();
+  }
 
   get on(): boolean {
-    return this.links !== null || this.scpi !== null;
+    return this.links !== null || this.bus.on;
   }
 
   /** An instrument bound on a new session (the core's `onBound`): its tap moves there while tapping. */
@@ -276,7 +282,8 @@ export class Taps {
     session.tap = tap;
   }
 
-  /** After a probe started or stopped: every session tapped while either category is on, none otherwise. */
+  /** After the links probe started or stopped, or the bus got its first listener or lost its last: every session
+   * tapped while either is on, none otherwise. */
   sync(): void {
     if (this.on) {
       for (const [key, s] of this.sessions()) if (s !== null) this.attach(key, s);
@@ -332,23 +339,6 @@ export class LinksProbe implements DebugProbe {
       this.taps.minute(rec);
       this.arm(rec);
     });
-  }
-}
-
-export class ScpiProbe implements DebugProbe {
-  readonly category = 'scpi' as const;
-  readonly name = 'scpi';
-
-  constructor(private readonly taps: Taps) {}
-
-  start(rec: DebugRecorder): void {
-    this.taps.scpi = rec;
-    this.taps.sync();
-  }
-
-  stop(): void {
-    this.taps.scpi = null;
-    this.taps.sync();
   }
 }
 

@@ -39,6 +39,7 @@ const EXCLUDED: ReadonlyMap<string, string> = new Map([
   ['Say EXT (its USB stick) or INT (its internal memory).', 'the page sends only these places'],
   ['The debug log needs a list of categories.', 'the debug dialog always sends a list'],
   ['Unknown debug log category "${String(bad)}"; known: ${CATEGORY_IDS.join(\', \')}.', 'the debug dialog sends only categories the worker has'],
+  ['Unknown trace mode "${String(trace)}"; known: ${TRACE_MODES.join(\', \')}.', 'the page sends only the trace modes the worker has (G6b; its choice is G9)'],
   ['Name the instruments whose clocks are to be set.', 'Set clocks is off while no instrument is ticked'],
   ['Name the instruments to stop.', 'the page never sends an empty list of keys'],
   ['${key}: ${why}', "a key put before a reason of lib/bench/log/plan.ts (`planRefusal`); the page's plan fields refuse those first"],

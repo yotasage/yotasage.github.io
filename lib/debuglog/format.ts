@@ -1,7 +1,7 @@
 // The debug log's text (docs/debug-log/plan.md, "Readable by a person"): the shape of Instrument control's events file
 // (lib/bench/log/events.ts), one event a line, four fields split by a tab:
 //
-//   # Instrument control debug log, format 1
+//   # Instrument control debug log, format 2, events
 //   # columns: time<TAB>source<TAB>kind<TAB>details
 //   # clock pair: unix_ms=1765787400000 stamp_ms=1765787400000.250 local=2026-12-15T09:30:00.000+01:00
 //   # categories: lag, page, clocks, …
@@ -14,10 +14,16 @@
 // event; a value holding `;`, `"` or a leading or trailing space, or an empty one, is quoted with `"` and `\"`, `\\`
 // inside, so a user agent ("Windows NT 10.0; Win64; x64") stays one value. Numbers are rounded to 3 decimals, a
 // number that is not finite, null and undefined are `?`, booleans `yes` and `no`.
+//
+// Format 2 (G6b): a debug session is two files, `events` (every category but the SCPI trace, and the log's own lines,
+// `dropped` lines of both files among them) and `trace` (the SCPI trace in trace2.ts's lines: one line per exchange,
+// repeats folded), each with this header and its name after the format (`format 2, trace`). A log with one sink writes
+// both in one file (`format 2` alone). Format 1 (before G6b) was one file with `send` and `reply` lines; readers that
+// look only at `reply` lines with `ms=` (scripts/harness/bench/analysis/lat.mjs) read the trace file of format 2 too.
 
 import { clockLine, type ClockPair, type TimeZone } from '../serial/logger/format';
 
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 export type DetailValue = string | number | boolean | null | undefined;
 export type Details = string | Readonly<Record<string, DetailValue>>;
@@ -56,15 +62,16 @@ export function detailsText(d: Details): string {
   return out;
 }
 
-/** The comment lines at the head of a file. */
+/** The comment lines at the head of a file; `which` names the file of a session of two (`events`, `trace`). */
 export function headerText(
   tool: string,
   pair: ClockPair,
   zone: TimeZone,
   categories: readonly string[],
   meta: Readonly<Record<string, DetailValue>>,
+  which?: string,
 ): string {
-  let out = `# ${field(tool)} debug log, format ${FORMAT_VERSION}\n`;
+  let out = `# ${field(tool)} debug log, format ${FORMAT_VERSION}${which === undefined ? '' : `, ${field(which)}`}\n`;
   out += '# columns: time\tsource\tkind\tdetails\n';
   out += clockLine('text', pair, zone);
   out += `# categories: ${categories.join(', ')}\n`;

@@ -5,8 +5,11 @@ export { CATEGORIES, CATEGORY_IDS, DEFAULT_CATEGORIES, SELF, isCategory, type Ca
 export { realDebugClock, type DebugClock } from './clock';
 export { detailsText, type DetailValue, type Details } from './format';
 export { unavailable, type DebugProbe, type DebugRecorder } from './host';
-export { DebugLog, type DebugLogOptions, type DebugMeta, type DebugStats } from './record';
+export { DEFAULT_TRACE_MODE, isTraceMode, TRACE_MODES, TraceBus, traceRolls, type TraceListener, type TraceMode } from './bus';
+export { DebugLog, type DebugFileStats, type DebugLogOptions, type DebugMeta, type DebugStats, type DebugTraceOptions } from './record';
 export { DebugRelay, type DebugRelayOptions, type RelayBatch, type RelayOp } from './relay';
 export { CAPTURES_CAP_BYTES, DEFAULT_CAP_BYTES, EVENTS_CAP_BYTES, PartsSink, RingSink, storedSize, TRACE_CAP_BYTES, type DebugSink, type LineSpan, type PartDir, type PartFile, type PartInfo, type PartsOptions } from './sink';
-export { summaryLines, type DebugSummary, type LagStats, type PeakStats } from './summary';
+export { summaryLines, type DebugSummary, type LagStats, type PeakStats, type TraceSummary } from './summary';
+export { CMD_MAX, TEXT_MAX, Trace2Writer, expand, type Trace2Options } from './trace2';
+export type { TraceKind, TraceTuple } from './tuple';
 export * from './probes/index';

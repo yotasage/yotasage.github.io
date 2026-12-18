@@ -190,7 +190,7 @@ export class BenchTools {
         this.stops.set(cmd.keys, cmd.at === undefined ? null : cmd.at);
         return NONE;
       case 'debugStart':
-        await this.debug.start(cmd.categories, cmd.meta);
+        await this.debug.start(cmd.categories, cmd.meta, cmd.trace);
         return NONE;
       case 'debugStop':
         await this.debug.stop();
