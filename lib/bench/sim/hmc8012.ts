@@ -7,6 +7,13 @@
 // follows the display, which takes the latest conversion every 95.24 ms, so a reading is seen 0 to 95 ms after it
 // was made and the changes come 2 or 3 display ticks apart at SLOW. At FAST the period given is the display's own.
 // HOLD at the panel (`hold`) freezes the display and `FETC?` alike; the conversions go on.
+//
+// SENSOR (BL566a, hmc8012.md "SENSOR, temperature with a PT100"): `input` is then the temperature in °C, shown in
+// steps of 0.1 °C in the unit set (`UNIT:TEMP`), as float32 as the meter prints it, less the SENSOR null. PT type
+// and 2W/4W as set (`pt`, `wires`) against the sensor on the inputs (`sensorPt`, `sensorWires`): a sensor of
+// another type, or 4W on a 2-wire sensor, is SENSOR?: `FETC?` answers 0 °C in the unit and the statistics count
+// (`CALC:AVER:COUN?`, one more per valid conversion) stops. A compound header without a leading colon is taken
+// relative to the branch of the header before it (`TRIG:MODE?;UNIT:TEMP?` asks `TRIG:UNIT:TEMP?`: `-113`).
 
 import type { Clock } from '../clock';
 import type { SimDevice } from '../transport/sim';
@@ -39,6 +46,15 @@ export interface SimMeterOptions {
   fileTiming?: SimFilesOptions;
 }
 
+/** What `set` takes: a change at the front panel. */
+export interface SimMeterChange {
+  func?: string; range?: number; auto?: boolean; rate?: string; nullOn?: boolean; nullValue?: number; trig?: string; logging?: boolean; hold?: boolean;
+  /** SENSOR: PT type and connection set, the unit, its null (in the unit), and the sensor on the inputs. */
+  pt?: string; wires?: 2 | 4; unit?: 'C' | 'F' | 'K'; tempNullOn?: boolean; tempNullValue?: number; sensorPt?: string; sensorWires?: 2 | 4;
+}
+
+const PT_TYPES = new Set(['PT100', 'PT500', 'PT1000']);
+
 /** The display's tick on the owner's meters: change times of `FETC?` fit a lattice of 95.19–95.28 ms (notes-X1.md). */
 export const SIM_DISPLAY_MS = 95.24;
 
@@ -61,6 +77,12 @@ function unit(n: number): number {
 }
 const CONF_NAME: Record<string, string> = { FREQ: 'FREQ:VOLT', SENS: 'TEMP' };
 
+/** A temperature in °C in a unit, in the meter's 0.1 °C steps. */
+function inUnit(c: number, unit: string): number {
+  const r = Math.round(c * 10) / 10;
+  return unit === 'F' ? r * 1.8 + 32 : unit === 'K' ? r + 273.15 : r;
+}
+
 export class SimHmc8012 implements SimDevice {
   emit: ((text: string) => void) | null = null;
   readonly log: string[] = [];
@@ -78,6 +100,15 @@ export class SimHmc8012 implements SimDevice {
   logging = false;
   /** HOLD pressed at the panel: the display and `FETC?` keep the reading on show. */
   hold = false;
+  /** SENSOR (BL566a): the set-up, the null, the sensor on the inputs, and the statistics count. */
+  pt = 'PT100';
+  wires: 2 | 4 = 2;
+  unit: 'C' | 'F' | 'K' = 'C';
+  tempNullOn = false;
+  tempNullValue = 0;
+  sensorPt = 'PT100';
+  sensorWires: 2 | 4 = 2;
+  statCount = 0;
   fileName = '"/USB_FRONT/B0008.CSV"';
   /** The front panel is locked ("Remote"). */
   remote = false;
@@ -124,9 +155,11 @@ export class SimHmc8012 implements SimDevice {
 
   /** A change at the front panel. A change of the measurement starts the conversions again from now; the meter's own
    * logging and HOLD do not. */
-  set(change: { func?: string; range?: number; auto?: boolean; rate?: string; nullOn?: boolean; nullValue?: number; trig?: string; logging?: boolean; hold?: boolean }): void {
+  set(change: SimMeterChange): void {
     const now = this.clock.now();
     this.advance(now);
+    // A SENSOR setting clears the statistics (hmc8012.md); so does a new function.
+    if (change.func !== undefined || change.pt !== undefined || change.wires !== undefined || change.unit !== undefined) this.statCount = 0;
     if (change.hold === true && !this.hold) this.heldText = this.shown(now);
     if (change.logging !== undefined && change.logging !== this.logging && this.logBusyMs > 0) this.busyUntil = now + this.logBusyMs;
     Object.assign(this, change);
@@ -181,6 +214,7 @@ export class SimHmc8012 implements SimDevice {
     this.remote = false;
     this.logging = false;
     this.hold = false;
+    this.statCount = 0;
     this.errors.length = 0;
     this.nextConv = this.clock.now() + this.periodMs;
   }
@@ -203,14 +237,23 @@ export class SimHmc8012 implements SimDevice {
     this.cancelStream = null;
   }
 
+  /** SENSOR? on the screen: the PT type or the connection set does not fit the sensor. */
+  get sensorBad(): boolean {
+    return this.func === 'SENS' && (this.pt !== this.sensorPt || this.wires > this.sensorWires);
+  }
+
   /** The number of conversions made up to `t` (it makes them). */
   advance(t: number): number {
     const period = this.periodMs;
-    const offset = this.nullOn ? this.nullValue : 0;
+    const sens = this.func === 'SENS';
+    const bad = this.sensorBad;
+    const offset = sens ? (this.tempNullOn ? this.tempNullValue : 0) : this.nullOn ? this.nullValue : 0;
     let next = this.nextConv;
     while (next <= t) {
       this.convT.push(next);
-      this.convText.push(sci(this.input(next) - offset, 8));
+      if (!sens) this.convText.push(sci(this.input(next) - offset, 8));
+      else this.convText.push(sci(Math.fround(bad ? inUnit(0, this.unit) : inUnit(this.input(next), this.unit) - offset), 8));
+      if (!bad) this.statCount++;
       next += period;
     }
     this.nextConv = next;
@@ -236,9 +279,17 @@ export class SimHmc8012 implements SimDevice {
     }
     this.remote = true;
     const out: string[] = [];
+    // SCPI's compound rule: a header without a leading colon is relative to the previous header's branch.
+    let branch = '';
     for (const raw of line.split(';')) {
       let p = raw.trim().toUpperCase();
       if (p.startsWith(':')) p = p.slice(1);
+      else if (!p.startsWith('*')) p = branch + p;
+      if (!p.startsWith('*')) {
+        const sp = p.indexOf(' ');
+        const head = sp < 0 ? p : p.slice(0, sp);
+        branch = head.slice(0, head.lastIndexOf(':') + 1);
+      }
       const r = this.one(p, t);
       if (r !== null) out.push(r);
     }
@@ -269,7 +320,31 @@ export class SimHmc8012 implements SimDevice {
       case 'FUNC?':
         return `"${this.func}"`;
       case 'CONF?':
-        return NO_RANGE.has(this.func) ? (this.func === 'SENS' ? '"TEMP, PT100, RTD"' : `"${this.func}"`) : `"${CONF_NAME[this.func] ?? this.func},${sci(this.range, 7)}"`;
+        return NO_RANGE.has(this.func) ? (this.func === 'SENS' ? `"TEMP, ${this.pt}, ${this.wires === 4 ? 'FRTD' : 'RTD'}"` : `"${this.func}"`) : `"${CONF_NAME[this.func] ?? this.func},${sci(this.range, 7)}"`;
+      // SENSOR (BL566a). Whether these answer on another function is not measured: here they do.
+      case 'UNIT:TEMP?':
+        return this.unit;
+      case 'UNIT:TEMP C':
+      case 'UNIT:TEMP F':
+      case 'UNIT:TEMP K':
+        this.set({ unit: p.charAt(10) as 'C' | 'F' | 'K' });
+        return null;
+      case 'TEMP:TRAN:TYPE?':
+        return this.wires === 4 ? 'FRTD' : 'RTD';
+      case 'TEMP:TRAN:TYPE RTD':
+      case 'TEMP:TRAN:TYPE FRTD':
+        this.set({ wires: p.endsWith('FRTD') ? 4 : 2 });
+        return null;
+      case 'TEMP:TRAN:RTD:TYPE?':
+      case 'TEMP:TRAN:FRTD:TYPE?':
+        return this.pt;
+      case 'TEMP:NULL?':
+        return this.tempNullOn ? '1' : '0';
+      case 'TEMP:NULL:VAL?':
+        return sci(this.tempNullValue, 1);
+      case 'CALC:AVER:COUN?':
+        this.advance(t);
+        return String(this.statCount);
       case 'ADCR?':
         return this.rate;
       case 'TRIG:MODE?':
@@ -327,6 +402,13 @@ export class SimHmc8012 implements SimDevice {
           const r = this.files.command(p);
           if (r !== undefined) return r;
         }
+        if (p.startsWith('UNIT:TEMP ')) return this.fail('-101,"Invalid character"');
+        const pt = /^TEMP:TRAN:F?RTD:TYPE (\S+)$/.exec(p);
+        if (pt !== null) {
+          if (!PT_TYPES.has(pt[1])) return this.fail('-101,"Invalid character"');
+          this.set({ pt: pt[1] });
+          return null;
+        }
         if (p.startsWith('SYST:DATE ') || p.startsWith('SYST:TIME ')) {
           const e = this.rtc.set(p, t, this.logging && this.refuseClockWhileLogging);
           return e === null ? null : this.fail(e);
@@ -335,4 +417,11 @@ export class SimHmc8012 implements SimDevice {
       }
     }
   }
+}
+
+/** BL566a: a meter on SENSOR for the checks of BL566b (`SimBench`'s `sensor`, the page's simulated bench): `F`, a
+ * 2-wire PT100 read in °F near 22.8 °C; `invalid`, 4W set on that 2-wire sensor, so the meter shows SENSOR?. */
+export function simSensor(m: SimHmc8012, kind: 'F' | 'invalid'): void {
+  m.input = (t) => 22.8 + 0.3 * Math.sin(t / 60_000);
+  m.set(kind === 'F' ? { func: 'SENS', unit: 'F', wires: 2 } : { func: 'SENS', unit: 'C', wires: 4 });
 }

@@ -11,9 +11,21 @@ const UNITS: Readonly<Record<string, string>> = {
   CAP: 'F', TEMP: '°C', SENS: '°C',
 };
 
-/** The unit of a meter function (`FUNC?` without quotes); '' where it is not known. */
+/** The unit of a meter function (`FUNC?` without quotes); '' where it is not known. SENS/TEMP: °C, whatever the
+ * meter is set to: use `meterUnit` where the state is known. */
 export function unitOf(func: string): string {
   return UNITS[func.toUpperCase()] ?? '';
+}
+
+const TEMP_UNITS: Readonly<Record<string, string>> = { C: '°C', F: '°F', K: 'K' };
+
+/** BL566a (D-S3): the unit of a meter's reading from its state: on SENS the unit it is set to (`°C`, `°F`, `K`;
+ * °C while unknown), else its function's (`unitOf`); '' for no state. */
+export function meterUnit(m: { func: string; sensor?: { unit: string } | null } | null): string {
+  if (m === null) return '';
+  const f = m.func.toUpperCase();
+  if (f === 'SENS' || f === 'TEMP') return TEMP_UNITS[m.sensor?.unit ?? 'C'] ?? '°C';
+  return unitOf(f);
 }
 
 /** Prefixes by exponent / 3 + 4. */

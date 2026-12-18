@@ -6,6 +6,7 @@
 // midnight and daylight saving need nothing special. An off supply channel, a reading that is no number and a
 // value without a reading in the interval are blank, never 0 (D52, D61). Lines end in CR LF, as the HMC files.
 
+import type { SensorSetup } from '../drivers/hmc8012sensor';
 import { EOL, meterColumn, type LocalTime } from './hmcFormat';
 import type { LogRate } from './plan';
 
@@ -44,14 +45,17 @@ export interface CsvMeterHeader {
   nullOn: boolean | null;
   nullValue: number | null;
   trigMode: string;
+  /** BL566a (D-S5): SENS's set-up: said in the settings line, its unit on the column. */
+  sensor?: SensorSetup | null;
 }
 
 /** The header of a meter's plain CSV file up to and with the names line. `keepS` > 0 (BL553, L1): rows only when they
  * change, and one at least that often; `tol` (BL557) the tolerance's words, as `rateLine`. */
 export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTime, keepS = 0, tol = ''): string {
-  const col = meterColumn(h.func);
+  const col = meterColumn(h.func, h.sensor);
   const unit = col.unit ? ` [${col.unit}]` : '';
   const settings = [`# Function: ${col.name}`];
+  if (h.sensor) settings.push(`sensor: ${plain(h.sensor.pt)}`, `connection: ${h.sensor.wires}W`, `unit: ${col.unit}`);
   if (h.range !== null && h.range === h.range) settings.push(`range${unit}: ${h.range}`);
   if (h.autoRange !== null) settings.push(`auto range: ${onOff(h.autoRange)}`);
   settings.push(`ADC rate: ${RATE_NAME[h.rate.toUpperCase()] ?? plain(h.rate)}`);
