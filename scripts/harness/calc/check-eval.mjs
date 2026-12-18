@@ -8,6 +8,7 @@ import { differentiate, integrateNumeric, integrateSymbolic } from '../../../lib
 import { evalAstNumeric, evaluateInput, evaluateNotebook } from '../../../lib/calc/eval.ts';
 import { parseExpression } from '../../../lib/calc/parse.ts';
 import { makeScalar } from '../../../lib/calc/value.ts';
+import { evaluateVariableSet } from '../../../lib/calc/scope.ts';
 
 let passed = 0;
 function check(name, fn) {
@@ -160,7 +161,7 @@ check('CODATA constants: c / (2.4 GHz) and sqrt(mu0 / eps0) == Z0', () => {
   approx(z0.value.re, z0Ref.value.re, 1e-9);
 });
 
-check('user variable overrides constants & single-letter units', () => {
+check('user variable overrides constants, and a unit after a number stays a unit', () => {
   const vars = {
     R: evaluateInput('10 kOhm').value,
     C: evaluateInput('100 pF').value,
@@ -170,9 +171,11 @@ check('user variable overrides constants & single-letter units', () => {
   assert.equal(rc.kind, 'value');
   assert.equal(rc.text, '1 µs');
 
+  // `2 C` is two coulombs even with a variable C; `2 * C` and `2*C` use the variable.
   const twoC = evaluateInput('2 C', { vars });
-  assert.equal(twoC.kind, 'value');
-  approx(twoC.value.re, 200e-12);
+  assert.equal(twoC.text, '2 C');
+  approx(evaluateInput('2 * C', { vars }).value.re, 200e-12);
+  approx(evaluateInput('2*C', { vars }).value.re, 200e-12);
 
   const cOverride = evaluateInput('c + 8', { vars });
   assert.equal(cOverride.kind, 'value');
@@ -326,6 +329,366 @@ check('definite integrals: x^2, sin(x), Gaussian exp(-x^2), reversed bounds', ()
   // Direct G7-K15 check on oscillatory function
   const g = integrateNumeric((x) => Math.sin(10 * x), 0, Math.PI);
   approx(g.value, 0, 1e-10, 1e-10);
+});
+
+// ---------------------------------------------------------------------------
+// 7. Torque: lbf, in·lbf, ft·lbf, ozf·in, kgf·cm against NIST SP 811 factors
+// ---------------------------------------------------------------------------
+// NIST SP 811 Appendix B.8: 1 lbf = 4.448222 N, 1 lbf·in = 0.1129848 N·m, 1 lbf·ft = 1.355818 N·m,
+// 1 ozf·in = 7.061552e-3 N·m, 1 kgf = 9.80665 N (exact). The pound and standard gravity are exact by
+// definition, so the engine must match these to their printed digits.
+const IN_LBF = 0.1129848;
+const FT_LBF = 1.355818;
+
+check('lbf and the other gravitational force units', () => {
+  for (const [input, n] of [['1 lbf', 4.448222], ['1 ozf', 0.2780139], ['1 kgf', 9.80665]]) {
+    const r = evaluateInput(input);
+    assert.equal(r.kind, 'value', input);
+    approx(r.value.re, n, 5e-7);
+    assert.ok(r.conversions.some((u) => u.symbol === 'lbf'), `${input} offers lbf`);
+  }
+  assert.equal(evaluateInput('10 lbf in N').text, '44.4822 N');
+});
+
+check('every way of writing an inch-pound is a torque of 0.1129848 N·m', () => {
+  const forms = [
+    'in*lbf', 'in·lbf', 'in⋅lbf', 'in lbf', 'in-lbf', 'in‐lb', 'lbf*in', 'lbf·in', 'lbf in', 'lbf-in',
+    'in*lb', 'in*lbs', 'inch*lbs', 'inch-lbs', 'in·lb', 'in-lb', 'in lb', 'lb·in', 'lb-in', 'lbs*in', 'inch*pounds',
+  ];
+  for (const f of forms) {
+    const r = evaluateInput(`1 ${f}`);
+    assert.equal(r.kind, 'value', f);
+    approx(r.value.re, IN_LBF, 5e-7);
+    assert.equal(r.value.torque, true, `${f} is a torque`);
+    assert.equal(r.text, '112.985 mN·m', f);
+    const symbols = r.conversions.map((u) => u.symbol);
+    for (const s of ['N·m', 'in·lbf', 'ft·lbf']) assert.ok(symbols.includes(s), `${f} offers ${s}`);
+  }
+});
+
+check('foot-pounds, ounce-inches and kilogram-force centimetres', () => {
+  for (const [input, n] of [
+    ['1 ft*lbf', FT_LBF], ['1 ft-lb', FT_LBF], ['1 lb·ft', FT_LBF], ['1 foot-pounds', FT_LBF],
+    ['1 ozf*in', 7.061552e-3], ['1 oz·in', 7.061552e-3], ['1 kgf*cm', 0.0980665], ['1 N*m', 1], ['1 N·m', 1],
+  ]) {
+    const r = evaluateInput(input);
+    approx(r.value.re, n, 5e-7);
+    assert.equal(r.value.torque, true, `${input} is a torque`);
+  }
+  assert.equal(evaluateInput('5 N*m').text, '5 N·m');
+  assert.equal(evaluateInput('1 kN*m').text, '1 kN·m');
+});
+
+check('torque conversions both ways, with the companion hints', () => {
+  const a = evaluateInput('100 in*lbf in N*m');
+  approx(a.value.re, 100 * IN_LBF, 5e-7);
+  assert.equal(a.text, '11.2985 N·m');
+  const b = evaluateInput('10 N*m to in-lb');
+  approx(b.value.re / IN_LBF, 88.5075, 2e-6);
+  assert.equal(b.text, '88.5075 in·lbf');
+  assert.deepEqual(b.hints.map((h) => h.label), ['Newton metres', 'Foot-pounds']);
+  const lbfFt = evaluateInput('10 N*m -> lbf*ft');
+  assert.equal(lbfFt.text, '7.37562 lbf·ft');
+  assert.deepEqual(lbfFt.hints.map((h) => h.label), ['Newton metres', 'Inch-pounds']);
+  assert.deepEqual(evaluateInput('10 N*m -> ft*lbf').hints.map((h) => h.label), ['Newton metres', 'Inch-pounds']);
+  assert.deepEqual(evaluateInput('10 N*m -> lbf*in').hints.map((h) => h.label), ['Newton metres', 'Foot-pounds']);
+  assert.deepEqual(evaluateInput('10 N*m -> in*lbf').hints.map((h) => h.label), ['Newton metres', 'Foot-pounds']);
+  const c = evaluateInput('12 in*lbf');
+  assert.deepEqual(c.hints.map((h) => `${h.label}: ${h.text}`), ['Inch-pounds: 12 in·lbf', 'Foot-pounds: 1 ft·lbf']);
+  // Torque arithmetic keeps the kind; joules stay energy.
+  assert.equal(evaluateInput('10 in*lbf + 2 N*m').value.torque, true);
+  assert.equal(evaluateInput('3 * 10 in*lbf').value.torque, true);
+  assert.equal(evaluateInput('5 N*m to J').text, '5 J');
+  assert.equal(evaluateInput('5 J').value.torque, undefined);
+  assert.equal(evaluateInput('5 J to N*m').text, '5 N·m');
+});
+
+check('torque words leave pounds, inches and conversions alone', () => {
+  assert.equal(evaluateInput('10 lb').text, '4.53592 kg');
+  assert.equal(evaluateInput('10 lb in kg').text, '4.53592 kg');
+  assert.equal(evaluateInput('10 in in mm').text, '254 mm');
+  assert.equal(evaluateInput('10 in - 2 in').text, '203.2 mm');
+  // kg·m is not read as kilogram-force; N·m² is not a torque.
+  assert.equal(evaluateInput('2 kg*m').value.torque, undefined);
+  assert.equal(evaluateInput('5 N*m^2').value.torque, undefined);
+  // `in - lb` with spaces is a subtraction, as everywhere else.
+  assert.throws(() => evaluateInput('10 in - lb'), /cannot subtract/);
+});
+
+// ---------------------------------------------------------------------------
+// 8. Time units after `/` whose names are also constants (`km/h`, not Planck's h)
+// ---------------------------------------------------------------------------
+check('km/h is kilometres per hour; h with spaces is still Planck', () => {
+  approx(evaluateInput('100 km/h in m/s').value.re, 100000 / 3600, 1e-12);
+  assert.equal(evaluateInput('100 km/h in m/s').text, '27.7778 m/s');
+  approx(evaluateInput('60 mi/h').value.re, 26.8224, 1e-12);
+  approx(evaluateInput('10 km/h^2').value.re, 10000 / 3600 ** 2, 1e-12);
+  approx(evaluateInput('5 m/s/h').value.re, 5 / 3600, 1e-12);
+  // `2 eV / h` is a photon frequency: 2 × 1.602176634e-19 J / 6.62607015e-34 J·s.
+  approx(evaluateInput('2 eV / h').value.re, (2 * 1.602176634e-19) / 6.62607015e-34, 1e-12);
+  approx(evaluateInput('h').value.re, 6.62607015e-34, 1e-12);
+});
+
+check('units win after a number, compound units included; operators with a number or spaces use variables', () => {
+  const vars = {
+    m: evaluateInput('5 kg').value,
+    h: evaluateInput('2 s').value,
+    V: evaluateInput('3 A').value,
+    x: evaluateInput('4').value,
+  };
+  const t = (s) => evaluateInput(s, { vars }).text;
+  assert.equal(t('5 m'), '5 m');
+  assert.equal(t('5 * m'), '25 kg');
+  assert.equal(t('5*m'), '25 kg');
+  assert.equal(t('5 V'), '5 V');
+  assert.equal(t('x L'), '4 L');
+  assert.equal(t('(2 + 3) V'), '5 V');
+  assert.equal(t('9.81 m/s^2'), '9.81 m/s²');
+  // A compound unit written without spaces is units: `km/h` is per hour even with a variable h.
+  approx(evaluateInput('100 km/h', { vars }).value.re, 100000 / 3600, 1e-12);
+  assert.equal(evaluateInput('100 km/h in m/s', { vars }).text, '27.7778 m/s');
+  approx(evaluateInput('10 km/h^2', { vars }).value.re, 10000 / 3600 ** 2, 1e-12);
+  approx(evaluateInput('2 h', { vars }).value.re, 7200, 1e-12);
+  assert.equal(t('9.81 m/s^2'), '9.81 m/s²');
+  assert.equal(t('8.314 J/(mol*K)'), '8.314 J/(mol·K)');
+  assert.equal(t('5 N*m'), '5 N·m');
+  assert.equal(t('5 N·m'), '5 N·m');
+  assert.equal(t('5 N m'), '5 N·m');
+  assert.equal(t('10 in-lb'), '1.12985 N·m');
+  // An operator after the number, or with spaces around it, is arithmetic: the variable wins.
+  assert.equal(t('5 N * m'), '25 kg²·m/s²');
+  assert.equal(t('5 kg * m'), '25 kg²');
+  approx(evaluateInput('100 km / h', { vars }).value.re, 50000, 1e-12);
+  // Without such variables, the spaced forms are ordinary arithmetic (`5 N * m` is 5 J energy, not torque).
+  assert.equal(evaluateInput('5 N * m').text, '5 J');
+  assert.equal(evaluateInput('5 N * m').value.torque, undefined);
+  assert.equal(evaluateInput('3 kOhm*2').text, '6 kΩ');
+});
+
+check('unspaced division/multiplication by 1<unit> stays arithmetic while exponents and 1/s keep working', () => {
+  const r1 = evaluateInput('10V/1A');
+  approx(r1.value.re, 10, 1e-12);
+  assert.equal(r1.text, '10 Ω');
+
+  const r2 = evaluateInput('10V/1mA');
+  approx(r2.value.re, 10_000, 1e-12);
+  assert.equal(r2.text, '10 kΩ');
+
+  const r3 = evaluateInput('10m/1s');
+  approx(r3.value.re, 10, 1e-12);
+  assert.equal(r3.text, '10 m/s');
+
+  const r4 = evaluateInput('10kOhm/1kOhm');
+  approx(r4.value.re, 10, 1e-12);
+  assert.equal(r4.text, '10');
+  assert.deepEqual(r4.value.dim, [0, 0, 0, 0, 0, 0, 0]);
+
+  const r5 = evaluateInput('10V/2A');
+  approx(r5.value.re, 5, 1e-12);
+  assert.equal(r5.text, '5 Ω');
+
+  const r6 = evaluateInput('10m*1m');
+  approx(r6.value.re, 10, 1e-12);
+  assert.equal(r6.text, '10 m²');
+
+  assert.equal(evaluateInput('10 Hz to 1/s').text, '10 1/s');
+  assert.equal(evaluateInput('10 m^-1').text, '10 1/m');
+  assert.equal(evaluateInput('10 m^(-1)').text, '10 1/m');
+  assert.equal(evaluateInput('25 um^2').text, '25 µm²');
+  assert.equal(evaluateInput('9.81 m/s^2').text, '9.81 m/s²');
+  assert.equal(evaluateInput('8.314 J/(mol*K)').text, '8.314 J/(mol·K)');
+});
+
+check('spaced * is arithmetic (no torque join), while space-juxtaposed and unspaced torque keep working', () => {
+  const vars = { m: makeScalar(2) };
+  const a = evaluateInput('10 / 5 N * m', { vars });
+  approx(a.value.re, 4, 1e-12);
+  assert.deepEqual(a.value.dim, [-1, -1, 2, 0, 0, 0, 0]);
+  assert.equal(a.value.torque, undefined);
+
+  const b = evaluateInput('10 / 5 N * m');
+  approx(b.value.re, 2, 1e-12);
+  assert.deepEqual(b.value.dim, [-1, 0, 2, 0, 0, 0, 0]);
+  assert.equal(b.text, '2 s²/kg');
+  assert.equal(b.value.torque, undefined);
+
+  const c = evaluateInput('5 N * m');
+  approx(c.value.re, 5, 1e-12);
+  assert.equal(c.text, '5 J');
+  assert.equal(c.value.torque, undefined);
+
+  const d = evaluateInput('5 N*m', { vars });
+  approx(d.value.re, 5, 1e-12);
+  assert.equal(d.text, '5 N·m');
+  assert.equal(d.value.torque, true);
+
+  // Juxtaposed force-length without operator stays torque.
+  assert.equal(evaluateInput('5 N m', { vars }).text, '5 N·m');
+  assert.equal(evaluateInput('10 in lb').value.torque, true);
+  approx(evaluateInput('10 in lb').value.re, 10 * 0.0254 * 0.45359237 * 9.80665, 1e-12);
+  assert.equal(evaluateInput('10 lbf in').value.torque, true);
+  approx(evaluateInput('10 lbf in').value.re, 10 * 0.0254 * 0.45359237 * 9.80665, 1e-12);
+
+  // Differentiating `5 N * m` w.r.t. `m` sees `m` directly.
+  const dm = evaluateInput('diff(5 N * m, m)');
+  assert.equal(dm.kind, 'symbolic');
+  approx(evalAstNumeric(dm.expr).re, 5, 1e-12);
+});
+
+check('lb/oz are pound-force only when force*length is the whole unit expression', () => {
+  const mass1 = evaluateInput('5 in*lb/ft');
+  approx(mass1.value.re, (5 * 0.0254 * 0.45359237) / 0.3048, 1e-12);
+  assert.equal(mass1.text, '188.997 g');
+  assert.equal(mass1.value.torque, undefined);
+
+  const mass1Spaced = evaluateInput('5 in * lb/ft');
+  approx(mass1Spaced.value.re, (5 * 0.0254 * 0.45359237) / 0.3048, 1e-12);
+  assert.equal(mass1Spaced.text, '188.997 g');
+  assert.equal(mass1Spaced.value.torque, undefined);
+
+  const mass2 = evaluateInput('10 lb*in/in');
+  approx(mass2.value.re, 10 * 0.45359237, 1e-12);
+  assert.equal(mass2.text, '4.53592 kg');
+  assert.equal(mass2.value.torque, undefined);
+
+  const torque = evaluateInput('10 in*lb');
+  approx(torque.value.re, 10 * 0.0254 * 0.45359237 * 9.80665, 1e-12);
+  assert.equal(torque.text, '1.12985 N·m');
+  assert.equal(torque.value.torque, true);
+
+  const power = evaluateInput('10 lbf*in/s');
+  approx(power.value.re, 10 * 0.45359237 * 9.80665 * 0.0254, 1e-12);
+  assert.equal(power.text, '1.12985 W');
+  assert.equal(power.value.torque, undefined);
+});
+
+check('in as inch vs conversion keyword for torque, parenthesized, and variable expressions', () => {
+  const torqueExact = 10 * 0.45359237 * 9.80665 * 0.0254;
+  const a = evaluateInput('10 lbf in in N*m');
+  approx(a.value.re, torqueExact, 1e-12);
+  assert.equal(a.text, '1.12985 N·m');
+  assert.equal(a.value.torque, true);
+
+  const b = evaluateInput('10 lb in in N*m');
+  approx(b.value.re, torqueExact, 1e-12);
+  assert.equal(b.text, '1.12985 N·m');
+  assert.equal(b.value.torque, true);
+
+  const c = evaluateInput('(10 + 5) in in mm');
+  approx(c.value.re, 15 * 0.0254, 1e-12);
+  assert.equal(c.text, '381 mm');
+
+  const d = evaluateInput('x in in mm', { vars: { x: makeScalar(10) } });
+  approx(d.value.re, 10 * 0.0254, 1e-12);
+  assert.equal(d.text, '254 mm');
+
+  // Existing conversion and inch forms stay intact.
+  assert.equal(evaluateInput('10 in in mm').text, '254 mm');
+  assert.equal(evaluateInput('10 lb in kg').text, '4.53592 kg');
+  assert.equal(evaluateInput('100 km/h in m/s').text, '27.7778 m/s');
+  assert.equal(evaluateInput('10 in').text, '254 mm');
+  assert.equal(evaluateInput('25.4 mm in in').text, '1 in');
+  assert.equal(evaluateInput('100 mm^2 in in^2').text, '0.155 in²');
+  assert.equal(evaluateInput('10 N*m in in-lb').text, '88.5075 in·lbf');
+});
+
+check('units-first after any expression even when a constant shares the unit name', () => {
+  const a = evaluateInput('(2 + 3) h');
+  approx(a.value.re, 5 * 3600, 1e-12);
+  assert.equal(a.text, '18000 s');
+
+  const b = evaluateInput('x h', { vars: { x: makeScalar(2) } });
+  approx(b.value.re, 2 * 3600, 1e-12);
+  assert.equal(b.text, '7200 s');
+
+  const c = evaluateInput('(0 + 1) kB');
+  approx(c.value.re, 8000, 1e-12);
+  assert.equal(c.value.dataKind, 'data');
+  assert.equal(c.text, '1 kB');
+
+  // Explicit `*` selects Planck's constant or a variable `h`; `j`/`i` stay imaginary.
+  approx(evaluateInput('2 * h').value.re, 2 * 6.62607015e-34, 1e-12);
+  approx(evaluateInput('2*h').value.re, 2 * 6.62607015e-34, 1e-12);
+  approx(evaluateInput('2 * h', { vars: { h: makeScalar(10) } }).value.re, 20, 1e-12);
+  const imag = evaluateInput('(2 + 3) j');
+  approx(imag.value.re, 0, 1e-12);
+  approx(imag.value.im, 5, 1e-12);
+});
+
+// ---------------------------------------------------------------------------
+// 9. Variables that use each other in any order (the Variables table)
+// ---------------------------------------------------------------------------
+check('stored variables use each other whatever their order', () => {
+  const s = evaluateVariableSet([
+    { name: 'f', expr: '1/(2*pi*tau)' },
+    { name: 'tau', expr: 'R*C' },
+    { name: 'C', expr: '100 pF' },
+    { name: 'R', expr: '10 kOhm' },
+  ]);
+  approx(s.values.tau.re, 1e-6, 1e-12);
+  approx(s.values.f.re, 1 / (2 * Math.PI * 1e-6), 1e-12);
+  assert.deepEqual(s.order, ['R', 'C', 'tau', 'f']);
+  // A unit after a number stays a unit (`2 L` is litres with a variable L); with an operator it is the variable.
+  const u = evaluateVariableSet([
+    { name: 'x', expr: '2 L' }, { name: 'y', expr: '2*L' }, { name: 'L', expr: '10 uH' },
+    { name: 'm', expr: '5 kg' }, { name: 'F', expr: 'm*9.81 m/s^2' },
+  ]);
+  approx(u.values.x.re, 2e-3, 1e-12);
+  assert.equal(u.entries.x.result.text, '2 L');
+  approx(u.values.y.re, 20e-6, 1e-12);
+  assert.equal(u.entries.F.result.text, '49.05 N');
+  assert.deepEqual(u.order, ['x', 'L', 'y', 'm', 'F']);
+  // The variable of diff()/int() is its own.
+  const i = evaluateVariableSet([{ name: 'k', expr: 'int(x*a, x, 0, 2)' }, { name: 'x', expr: '1/0.5' }, { name: 'a', expr: '3' }]);
+  approx(i.values.k.re, 6, 1e-9);
+});
+
+check('stored variables: circular references, itself, and failed variables', () => {
+  const s = evaluateVariableSet([
+    { name: 'a', expr: 'b + 1' },
+    { name: 'b', expr: 'c * 2' },
+    { name: 'c', expr: 'a' },
+    { name: 'd', expr: 'a + 1' },
+    { name: 'e', expr: 'e + 1' },
+    { name: 'g', expr: '1 V + 1 A' },
+    { name: 'k', expr: 'g * 2' },
+    { name: 'ok', expr: '3 m' },
+  ]);
+  assert.match(s.entries.a.error, /^Circular reference: a → b → c → a$/);
+  assert.match(s.entries.b.error, /^Circular reference/);
+  assert.match(s.entries.c.error, /^Circular reference/);
+  assert.equal(s.entries.d.error, 'Uses a, which has an error');
+  assert.equal(s.entries.e.error, 'e uses itself');
+  assert.match(s.entries.g.error, /cannot add/);
+  assert.equal(s.entries.k.error, 'Uses g, which has an error');
+  assert.equal(s.entries.ok.result.text, '3 m');
+  assert.deepEqual(Object.keys(s.values), ['ok']);
+});
+
+check('stored variables work for Object.prototype property names', () => {
+  const s = evaluateVariableSet([
+    { name: 'y', expr: 'constructor * 2' },
+    { name: 'constructor', expr: '5 m' },
+    { name: 'toString', expr: '3 V' },
+    { name: 'valueOf', expr: '4 A' },
+    { name: '__proto__', expr: '2 s' },
+    { name: 'z', expr: 'toString / valueOf' },
+    { name: 'w', expr: '__proto__ * 3' },
+  ]);
+  approx(s.values.constructor.re, 5, 1e-12);
+  approx(s.values.y.re, 10, 1e-12);
+  assert.equal(s.entries.y.result.text, '10 m');
+  approx(s.values.z.re, 0.75, 1e-12);
+  assert.equal(s.entries.z.result.text, '750 mΩ');
+  approx(s.values.w.re, 6, 1e-12);
+  assert.equal(s.entries.w.result.text, '6 s');
+
+  // Returned `values` record works directly as `vars` for evaluateInput.
+  assert.equal(evaluateInput('constructor * 2', { vars: s.values }).text, '10 m');
+  assert.equal(evaluateInput('__proto__ + 1 s', { vars: s.values }).text, '3 s');
+
+  const selfRef = evaluateVariableSet([{ name: 'constructor', expr: 'constructor + 1' }]);
+  assert.equal(selfRef.entries.constructor.error, 'constructor uses itself');
 });
 
 check('AST printers produce valid text & LaTeX', () => {

@@ -149,10 +149,8 @@ export function evalAstNumeric(expr: Expr, env: EvalEnv = {}): CalcValue {
       return fromNumberAndUnit(1, expr.spec);
 
     case 'attach': {
-      // Allow user variables (e.g. `C = 100 pF`) to take precedence over single-letter units in `2 C`.
-      if (expr.implicitName && Object.prototype.hasOwnProperty.call(vars, expr.implicitName)) {
-        return vMul(evalAstNumeric(expr.expr, env), vars[expr.implicitName]);
-      }
+      // A unit written after a number or expression without an operator is that unit, whatever the variables
+      // (`5 m` is metres even with a variable `m`, `100 km/h` per hour with a variable `h`).
       const base = evalAstNumeric(expr.expr, env);
       return applyUnit(base, expr.unit);
     }
@@ -440,6 +438,7 @@ function buildNumericResult(
       logKind: value.logKind,
       tempKind: value.tempKind,
       dataKind: value.dataKind,
+      torque: value.torque,
     }),
     methodNote,
   };

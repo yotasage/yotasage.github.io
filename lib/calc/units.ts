@@ -23,6 +23,8 @@ export interface UnitSpec {
   tempKind?: TempKind;
   dataKind?: DataKind;
   prefixable?: boolean;
+  /** A force × length moment (`N·m`, `in·lbf`): energy's dimension, shown and converted as torque. */
+  torque?: boolean;
 }
 
 export const DIM_ZERO: Dim = [0, 0, 0, 0, 0, 0, 0];
@@ -204,6 +206,10 @@ const BASE_UNITS: readonly BaseUnitEntry[] = [
   u('lb', DIM_MASS, 0.45359237, ['lb', 'lbs', 'pound', 'pounds']),
   u('oz', DIM_MASS, 0.028349523125, ['oz', 'ounce', 'ounces']),
   u('N', DIM_FORCE, 1, ['N', 'newton', 'newtons'], { prefixable: true }),
+  // Gravitational force units: the mass unit times standard gravity (exact by definition).
+  u('lbf', DIM_FORCE, 0.45359237 * 9.80665, ['lbf']),
+  u('ozf', DIM_FORCE, 0.028349523125 * 9.80665, ['ozf']),
+  u('kgf', DIM_FORCE, 9.80665, ['kgf']),
   u('Pa', DIM_PRESSURE, 1, ['Pa', 'pascal', 'pascals'], { prefixable: true }),
   u('bar', DIM_PRESSURE, 1e5, ['bar'], { prefixable: true, allowRestricted: true }),
   u('atm', DIM_PRESSURE, 101325, ['atm']),
@@ -275,6 +281,46 @@ export function parseUnitToken(raw: string): UnitSpec | null {
 }
 
 // ---------------------------------------------------------------------------
+// Torque (force × length)
+// ---------------------------------------------------------------------------
+
+/** `lb` and `oz` written next to `in` or `ft` mean pound-force and ounce-force (`in·lb` is the inch-pound of torque). */
+const FORCE_OF_MASS: Readonly<Record<string, string>> = { lb: 'lbf', oz: 'ozf' };
+const IMPERIAL_LENGTHS: ReadonlySet<string> = new Set(['in', 'ft']);
+
+const asTorqueForce = (s: UnitSpec, other: UnitSpec): UnitSpec | null => {
+  if (dimEqual(s.dim, DIM_FORCE)) return s;
+  const f = FORCE_OF_MASS[s.symbol];
+  return f && dimEqual(s.dim, DIM_MASS) && IMPERIAL_LENGTHS.has(other.symbol) ? parseUnitToken(f) : null;
+};
+
+/**
+ * The torque unit for two simple units written as a product, in the order written (`N·m`, `in·lbf`, `lbf·ft`,
+ * `ozf·in`, `kgf·cm`), or null when the pair is not a force and a length. `in·lb`, `lb·ft` and `oz·in` read the
+ * pound and ounce as pound-force and ounce-force, as torque is written on tools and datasheets.
+ */
+export function torqueProduct(a: UnitSpec, b: UnitSpec): UnitSpec | null {
+  if (a.torque || b.torque || a.logKind || b.logKind || a.tempKind || b.tempKind) return null;
+  let x: UnitSpec | null = null;
+  let y: UnitSpec | null = null;
+  if (dimEqual(b.dim, DIM_LENGTH)) {
+    x = asTorqueForce(a, b);
+    y = b;
+  } else if (dimEqual(a.dim, DIM_LENGTH)) {
+    x = a;
+    y = asTorqueForce(b, a);
+  }
+  if (!x || !y) return null;
+  return {
+    symbol: `${x.symbol}·${y.symbol}`,
+    latex: `${x.latex}\\cdot ${y.latex}`,
+    dim: DIM_ENERGY,
+    scale: x.scale * y.scale,
+    torque: true,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Compound Unit Expression Parser (`um^2`, `m/s`, `J/(mol*K)`, `kg*m/s^2`, `pF/mm`)
 // ---------------------------------------------------------------------------
 
@@ -305,7 +351,7 @@ function normalizeUnitExpr(input: string): string {
       out += input[i++];
     }
   }
-  return out.replace(/[·⋅]/g, '*').replace(/[−–]/g, '-').trim();
+  return out.replace(/[·⋅]/g, '*').replace(/[−–‐‑]/g, '-').trim();
 }
 
 type UTok = { kind: 'id' | 'num' | 'op' | '(' | ')'; text: string };
@@ -318,6 +364,12 @@ function tokenizeUnit(src: string): UTok[] | null {
     if (ch === '(' || ch === ')') { out.push({ kind: ch, text: ch }); i++; continue; }
     if (ch === '*' || ch === '/' || ch === '^') { out.push({ kind: 'op', text: ch }); i++; continue; }
     const prev = out[out.length - 1];
+    // A hyphen between two unit words joins a torque unit (`in-lb`, `lbf-ft`, `N-m`); the parser checks the pair.
+    if (ch === '-' && prev?.kind === 'id' && /[A-Za-z]/.test(src[i + 1] ?? '')) {
+      out.push({ kind: 'op', text: '-' });
+      i++;
+      continue;
+    }
     if ((ch === '-' || ch === '+') && prev && (prev.text === '^' || prev.kind === '(')) {
       const s = i++;
       while (i < src.length && /[0-9.]/.test(src[i])) i++;
@@ -351,6 +403,21 @@ export function parseUnitExpr(raw: string): UnitSpec | null {
 
   const toks = tokenizeUnit(normalizeUnitExpr(trimmed));
   if (!toks || toks.length === 0) return null;
+
+  // Apply the torque reading (including `lb`/`oz` as `lbf`/`ozf`) only when the whole expression is two atoms
+  // joined by `*`, `·` (normalized to `*`), implicit juxtaposition, or the hyphen `-`.
+  if (
+    (toks.length === 2 && toks[0].kind === 'id' && toks[1].kind === 'id') ||
+    (toks.length === 3 && toks[0].kind === 'id' && toks[2].kind === 'id' &&
+      toks[1].kind === 'op' && (toks[1].text === '*' || toks[1].text === '-'))
+  ) {
+    const a = parseUnitToken(toks[0].text);
+    const b = parseUnitToken(toks[toks.length - 1].text);
+    const torque = a && b ? torqueProduct(a, b) : null;
+    if (torque) return torque;
+    if (toks.length === 3 && toks[1].text === '-') return null;
+  }
+
   let pos = 0;
 
   const parseExp = (): number | null => {
@@ -369,7 +436,7 @@ export function parseUnitExpr(raw: string): UnitSpec | null {
     if (!t) return null;
     if (t.kind === '(') {
       pos++;
-      const inner = parseProd();
+      const inner = parseProd(false);
       if (!inner || toks[pos++]?.kind !== ')') return null;
       return inner;
     }
@@ -378,10 +445,6 @@ export function parseUnitExpr(raw: string): UnitSpec | null {
       if (!spec) return null;
       pos++;
       return { spec, comp: false };
-    }
-    if (t.kind === 'num' && t.text === '1') {
-      pos++;
-      return { spec: { symbol: '1', latex: '1', dim: DIM_ZERO, scale: 1 }, comp: false };
     }
     return null;
   };
@@ -409,8 +472,22 @@ export function parseUnitExpr(raw: string): UnitSpec | null {
     return base;
   };
 
-  const parseProd = (): ParsedNode | null => {
-    let left: ParsedNode | null = parsePow();
+  const parseProd = (allowOne: boolean): ParsedNode | null => {
+    let left: ParsedNode | null;
+    // Allow `1` only as a standalone numerator (`1/s`, `1/(m*s)`), never after `*` or `/` or before a unit.
+    if (
+      allowOne &&
+      pos === 0 &&
+      toks[0].kind === 'num' &&
+      toks[0].text === '1' &&
+      toks[1]?.kind === 'op' &&
+      toks[1].text === '/'
+    ) {
+      pos++;
+      left = { spec: { symbol: '1', latex: '1', dim: DIM_ZERO, scale: 1 }, comp: false };
+    } else {
+      left = parsePow();
+    }
     if (!left) return null;
     while (pos < toks.length) {
       const t = toks[pos];
@@ -456,7 +533,7 @@ export function parseUnitExpr(raw: string): UnitSpec | null {
     return left;
   };
 
-  const res = parseProd();
+  const res = parseProd(true);
   return res && pos === toks.length ? res.spec : null;
 }
 
@@ -505,6 +582,9 @@ const CANON_ROWS: ReadonlyArray<readonly [Dim, string, string, number, readonly 
 const CANONICAL_SI = new Map<string, CanonDef>(
   CANON_ROWS.map(([d, symbol, latex, fromSi, range]) => [dimKey(d), { symbol, latex, fromSi, range }]),
 );
+
+/** Torque is shown in newton metres, prefixed on the newton (`mN·m`, `kN·m`). */
+const TORQUE_CANON: CanonDef = { symbol: 'N·m', latex: '\\text{N}\\cdot\\text{m}', fromSi: 1, range: [-6, 6] };
 
 const SI_STEPS = ([
   [15, 'P'], [12, 'T'], [9, 'G'], [6, 'M'], [3, 'k'], [0, ''],
@@ -568,6 +648,7 @@ export interface SmartFormatOptions {
   logKind?: LogKind;
   tempKind?: TempKind;
   dataKind?: DataKind;
+  torque?: boolean;
   digits?: number;
 }
 
@@ -627,7 +708,7 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
 
   if (dimIsZero(dim)) return { scale: 1, symbol: '', latex: '' };
 
-  const canon = CANONICAL_SI.get(dimKey(dim));
+  const canon = opts.torque && dimEqual(dim, DIM_ENERGY) ? TORQUE_CANON : CANONICAL_SI.get(dimKey(dim));
   if (canon) {
     const val = absSi * canon.fromSi;
     if (!canon.range || val === 0 || !Number.isFinite(val)) {
@@ -711,7 +792,7 @@ const SUGGESTIONS_BY_DIM: ReadonlyMap<string, readonly string[]> = new Map([
   [dimKey(DIM_AREA), ['µm²', 'mm²', 'cm²', 'm²', 'mil²', 'in²']],
   [dimKey(DIM_VOLUME), ['mm³', 'cm³', 'mL', 'L', 'm³']],
   [dimKey(DIM_MASS), ['mg', 'g', 'kg', 'oz', 'lb']],
-  [dimKey(DIM_FORCE), ['mN', 'N', 'kN']],
+  [dimKey(DIM_FORCE), ['mN', 'N', 'kN', 'kgf', 'lbf']],
   [dimKey(DIM_PRESSURE), ['Pa', 'kPa', 'bar', 'atm', 'psi']],
   [dimKey(DIM_TEMP), ['K', '°C', '°F']],
   [dimKey(DIM_VELOCITY), ['mm/s', 'm/s', 'km/h']],
@@ -723,7 +804,11 @@ export interface SuggestionInput {
   logKind?: LogKind;
   tempKind?: TempKind;
   dataKind?: DataKind;
+  torque?: boolean;
 }
+
+/** Torque in SI and in the units of tools and datasheets: inch- and foot-pounds, ounce-inches, kilogram-force centimetres. */
+const TORQUE_SUGGESTIONS: readonly string[] = ['mN·m', 'N·m', 'kgf·cm', 'ozf·in', 'in·lbf', 'ft·lbf'];
 
 const parseList = (list: readonly string[]): UnitSpec[] =>
   list.map(parseUnitExpr).filter((x): x is UnitSpec => x !== null);
@@ -736,6 +821,7 @@ export function suggestConversions(input: SuggestionInput): UnitSpec[] {
   if (input.angleKind) return parseList(['rad', 'deg']);
   if (input.dataKind === 'data' && dimIsZero(input.dim)) return parseList(['bit', 'B', 'kB', 'KiB', 'MB', 'MiB']);
   if (input.tempKind || dimEqual(input.dim, DIM_TEMP)) return parseList(['K', '°C', '°F']);
+  if (input.torque && dimEqual(input.dim, DIM_ENERGY)) return parseList(TORQUE_SUGGESTIONS);
   const list = SUGGESTIONS_BY_DIM.get(dimKey(input.dim));
   if (list) return parseList(list);
   return dimIsZero(input.dim) ? parseList(['%', 'ppm', 'ppb']) : [];

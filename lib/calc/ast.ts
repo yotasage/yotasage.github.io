@@ -10,7 +10,7 @@ export type Expr =
   | { kind: 'num'; value: number; raw?: string }
   | { kind: 'ident'; name: string }
   | { kind: 'unit'; spec: UnitSpec }
-  | { kind: 'attach'; expr: Expr; unit: UnitSpec; implicitName?: string }
+  | { kind: 'attach'; expr: Expr; unit: UnitSpec }
   | { kind: 'unary'; op: UnaryOp; arg: Expr }
   | { kind: 'binary'; op: BinaryOp; left: Expr; right: Expr; implicit?: boolean }
   | { kind: 'call'; name: string; args: readonly Expr[] }
@@ -20,12 +20,7 @@ export type Expr =
 export const numNode = (value: number, raw?: string): Expr => ({ kind: 'num', value, raw });
 export const identNode = (name: string): Expr => ({ kind: 'ident', name });
 export const unitNode = (spec: UnitSpec): Expr => ({ kind: 'unit', spec });
-export const attachNode = (expr: Expr, unit: UnitSpec, implicitName?: string): Expr => ({
-  kind: 'attach',
-  expr,
-  unit,
-  implicitName,
-});
+export const attachNode = (expr: Expr, unit: UnitSpec): Expr => ({ kind: 'attach', expr, unit });
 export const unaryNode = (op: UnaryOp, arg: Expr): Expr => ({ kind: 'unary', op, arg });
 export const binaryNode = (
   op: BinaryOp,
@@ -91,7 +86,7 @@ export function substituteVar(expr: Expr, varName: string, replacement: Expr): E
     case 'ident':
       return expr.name === varName ? replacement : expr;
     case 'attach':
-      return attachNode(substituteVar(expr.expr, varName, replacement), expr.unit, expr.implicitName);
+      return attachNode(substituteVar(expr.expr, varName, replacement), expr.unit);
     case 'convert':
       return convertNode(substituteVar(expr.expr, varName, replacement), expr.target);
     case 'assign':

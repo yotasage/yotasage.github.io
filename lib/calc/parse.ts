@@ -15,7 +15,7 @@ import {
   unaryNode,
 } from './ast';
 import { lookupConstant } from './constants';
-import { dimScale, lookupBarePrefix, parseUnitExpr, parseUnitToken, type UnitSpec } from './units';
+import { dimScale, lookupBarePrefix, parseUnitExpr, parseUnitToken, torqueProduct, type UnitSpec } from './units';
 import { CalcError } from './value';
 
 type TokKind = 'num' | 'id' | 'op' | '(' | ')' | ',' | 'arrow' | 'angle' | 'par' | 'eof';
@@ -61,7 +61,7 @@ function tokenize(source: string): Token[] {
   const s = expandSuperscripts(source)
     .replace(/[×·⋅]/g, '*')
     .replace(/÷/g, '/')
-    .replace(/[−–—]/g, '-')
+    .replace(/[−–—‐‑]/g, '-')
     .replace(/∥/g, '||');
 
   const out: Token[] = [];
@@ -219,7 +219,8 @@ export function parseExpression(input: string): Expr {
   const tryParseTrailingUnit = (startIdx: number): UnitSpec | null => {
     if (startIdx >= toks.length - 1) return null;
     const slice = toks.slice(startIdx, toks.length - 1);
-    const raw = slice.map((t) => t.text).join(' ');
+    // Keep the spacing as written, so `in-lb` stays one torque unit while `in - lb` does not.
+    const raw = slice.map((t, i) => (i > 0 && t.spaced ? ` ${t.text}` : t.text)).join('');
     return parseUnitExpr(raw);
   };
 
@@ -227,6 +228,7 @@ export function parseExpression(input: string): Expr {
   const isTopLevelInConversion = (idx: number): boolean => {
     const t = toks[idx];
     if (!t || t.kind !== 'id' || t.text.toLowerCase() !== 'in') return false;
+    if (isTopLevelInConversion(idx + 1)) return false;
     return tryParseTrailingUnit(idx + 1) !== null;
   };
 
@@ -271,6 +273,71 @@ export function parseExpression(input: string): Expr {
       scale: Math.pow(spec.scale, exp),
       dataKind: spec.dataKind,
     };
+  };
+
+  /**
+   * Read the rest of a compound unit written without spaces after the unit word just read (`firstText`):
+   * `km/h`, `N*m`, `N·m`, `m/s^2`, `J/(mol*K)`, `in-lb`, `um^2`. It is read as units, so units win over variables
+   * and constants of the same names (`100 km/h` is per hour even with a variable `h`). The longest run of tokens
+   * that is a valid unit expression is taken; an operator with spaces around it (`5 kg * m`) ends the unit.
+   */
+  const readUnitChain = (first: UnitSpec, firstText: string): UnitSpec => {
+    const start = pos;
+    const isExponentNum = (idx: number): boolean => {
+      let k = idx - 1;
+      if (k >= start && toks[k].kind === 'op' && (toks[k].text === '-' || toks[k].text === '+')) k--;
+      if (k >= start && toks[k].kind === '(') k--;
+      return k >= start && toks[k].kind === 'op' && toks[k].text === '^';
+    };
+    let text = firstText;
+    let best = first;
+    for (let j = start; j < toks.length - 1; j++) {
+      const t = toks[j];
+      if (t.spaced) break;
+      const part = (t.kind === 'op' && '*/^-+'.includes(t.text)) || t.kind === '(' || t.kind === ')' ||
+        t.kind === 'id' || (t.kind === 'num' && isExponentNum(j));
+      if (!part || (t.kind === 'id' && toks[j + 1].kind === '(')) break;
+      text += t.text;
+      if (t.kind === 'id' || t.kind === 'num' || t.kind === ')') {
+        const spec = parseUnitExpr(text);
+        if (spec) {
+          best = spec;
+          pos = j + 1;
+        }
+      }
+    }
+    return best;
+  };
+
+  /** A unit after a number: the compound unit written without spaces, else the unit with a spaced power (`m ^2`). */
+  const readUnit = (unit: UnitSpec, text: string): UnitSpec => {
+    const chained = readUnitChain(unit, text);
+    return chained === unit ? maybeScaleUnitPow(unit) : chained;
+  };
+
+  /**
+   * Join a unit with a second unit word written with a space and no operator into one torque unit when the two are a
+   * force and a length: `in lb`, `lbf in`, `N m`. `lb in kg` stays a conversion, and a second unit raised to a power
+   * (`N m^2`) or starting an unspaced compound (`in lb/ft`) is left to multiplication. Returns `expr` with the torque
+   * attached, or null.
+   */
+  const attachTorque = (expr: Expr, first: UnitSpec): Expr | null => {
+    const t = peek();
+    const after = peek(1);
+    if (
+      t.kind !== 'id' ||
+      after.kind === '(' ||
+      (after.kind === 'op' && (after.text === '^' || (!after.spaced && (after.text === '/' || after.text === '*'))))
+    ) {
+      return null;
+    }
+    const low = t.text.toLowerCase();
+    if (low === 'to' || low === 'as' || (low === 'in' && isTopLevelInConversion(pos))) return null;
+    const second = parseUnitToken(t.text);
+    const torque = second ? torqueProduct(first, second) : null;
+    if (!torque) return null;
+    pos++;
+    return attachNode(expr, torque);
   };
 
   const parseStatement = (): Expr => {
@@ -347,13 +414,15 @@ export function parseExpression(input: string): Expr {
         const right = parsePhasor();
         left = binaryNode(op, left, right);
       } else if (canStartImplicitFactor(t)) {
-        // Attach a trailing unit directly to a parenthesized or complex expression e.g. `(50 + j*30) Ohm`
+        // Attach a trailing unit directly to a parenthesized or complex expression e.g. `(50 + j*30) Ohm`; as after a
+        // number, a unit name written without an operator is the unit even when a variable or constant has its name
+        // (`x L`, `(2 + 3) h`, `(0 + 1) kB`).
         if (t.kind === 'id' && peek(1).kind !== '(') {
           const unit = parseUnitToken(t.text);
-          if (unit && !lookupConstant(t.text) && t.text !== 'j' && t.text !== 'i') {
+          if (unit && t.text !== 'j' && t.text !== 'i') {
             next();
-            const scaled = maybeScaleUnitPow(unit);
-            left = attachNode(left, scaled, t.text);
+            const scaled = readUnit(unit, t.text);
+            left = attachTorque(left, scaled) ?? attachNode(left, scaled);
             continue;
           }
         }
@@ -407,13 +476,21 @@ export function parseExpression(input: string): Expr {
 
       // Special case: `10 in` (inch) vs `10 in in mm` (inch then convert) vs `10 in mm`
       if (low === 'in') {
-        const afterIn = peek(1);
-        const isInchThenConvert = afterIn.kind === 'id' && afterIn.text.toLowerCase() === 'in';
-        const isTopConvert = isTopLevelInConversion(pos) && !isInchThenConvert;
-        if (!isTopConvert) {
+        // `10 in*lbf`, `10 in-lb`, `10 in^2`, `10 in lb`: inches in a unit (an inch-pound of torque, not a
+        // conversion to pounds).
+        const inchUnit = parseUnitToken('in');
+        if (inchUnit) {
+          const saved = pos;
           next();
-          const inchUnit = parseUnitToken('in');
-          if (inchUnit) return attachNode(atom, maybeScaleUnitPow(inchUnit), 'in');
+          const chained = readUnitChain(inchUnit, t.text);
+          if (chained !== inchUnit) return attachTorque(atom, chained) ?? attachNode(atom, chained);
+          const torque = peek().kind === 'op' && peek().text === '^' ? null : attachTorque(atom, inchUnit);
+          if (torque) return torque;
+          pos = saved;
+        }
+        if (!isTopLevelInConversion(pos)) {
+          next();
+          if (inchUnit) return attachNode(atom, maybeScaleUnitPow(inchUnit));
         }
         return atom;
       }
@@ -421,12 +498,12 @@ export function parseExpression(input: string): Expr {
       if (!isConversionKeyword(t) && low !== 'angle') {
         const unit = parseUnitToken(t.text);
         if (unit) {
-          // Single-letter constants (`c`, `h`, `e`) or imaginary (`i`, `j`) should not shadow `2 c`, `2 h`, etc.
-          // Wait: `h` is hours (`2 h` = 2 hours) AND Planck constant (`h * f`). After a number, `2 h` means 2 hours!
-          // `c` is NOT a unit (`parseUnitToken('c')` is null). `e`, `i`, `j` are NOT units.
+          // A unit after a number is that unit, whatever the variables and constants: `5 m` is metres even with a
+          // variable `m`, `2 h` is hours, not Planck's constant (`5 * m` and `2*h` use the variable or constant).
+          // `c`, `e`, `i`, `j` are not units.
           next();
-          const scaled = maybeScaleUnitPow(unit);
-          return attachNode(atom, scaled, t.text);
+          const scaled = readUnit(unit, t.text);
+          return attachTorque(atom, scaled) ?? attachNode(atom, scaled);
         }
 
         // Bare SI engineering multiplier immediately attached (`10k`, `100p`, `4.7M`, `10meg`)

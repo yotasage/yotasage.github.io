@@ -70,6 +70,10 @@ check('symbolic rearranger solves tau = R * C, f = 1/(2*pi*sqrt(L*C)), and P = V
   const invR = solveEquationSymbolic('tau = R * C', 'R');
   assert.ok(invR !== null);
 
+  // Spaced `5 N * m` is arithmetic, so symbolic inversion can isolate `m`.
+  const invM = solveEquationSymbolic('E = 5 N * m', 'm');
+  assert.ok(invM !== null);
+
   const customLC = {
     schemaVersion: 1,
     id: 'custom-lc',
@@ -154,6 +158,55 @@ check('validator rejects malformed JSON, wrong schemaVersion, bad units, and inv
     variables: [{ symbol: 'a', label: 'A' }, { symbol: 'b', label: 'B' }],
   }));
   assert.equal(badEq.ok, false);
+});
+
+// ---------------------------------------------------------------------------
+// Value fields that use other fields and the stored Variables
+// ---------------------------------------------------------------------------
+check('value fields use other fields, in any order, and the stored variables', () => {
+  const divider = BUILTIN_LAYOUTS.find((l) => l.id === 'voltage-divider');
+  // R_1 is written before the field it uses; 2*R_2 with R_2 = 10 kΩ is 20 kΩ, so V_out = 5 V / 3.
+  const a = solveLayout(divider, 'V_out', { V_in: '5 V', R_1: '2*R_2', R_2: '10 kOhm' });
+  approx(a.value.re, 5 / 3, 1e-12);
+  // A bare number gets its field's default unit before another field uses it (R_2 = 10 Ω, R_1 = 30 Ω).
+  const b = solveLayout(divider, 'V_out', { V_in: '4', R_1: 'R_2*3', R_2: '10' });
+  approx(b.value.re, 1, 1e-12);
+  // Stored variables (the Variables table) are available; a field of the same name wins over them.
+  const stored = { R: evaluateInput('4.7 kOhm').value, V_in: evaluateInput('100 V').value };
+  const c = solveLayout(divider, 'V_out', { V_in: '12 V', R_1: 'R', R_2: 'R + 0 Ohm' }, stored);
+  approx(c.value.re, 6, 1e-12);
+  // A field may use the stored variable of its own name (`R_1` in the field R_1).
+  const d = solveLayout(divider, 'V_out', { V_in: '9 V', R_1: 'R_1', R_2: 'R_1*2' }, { R_1: evaluateInput('1 kOhm').value });
+  approx(d.value.re, 6, 1e-12);
+  // A unit after a number stays a unit in a field, even when a field or stored variable has its name (as everywhere).
+  const ohm = BUILTIN_LAYOUTS.find((l) => l.variables.some((v) => v.symbol === 'V') && l.variables.some((v) => v.symbol === 'R'));
+  if (ohm) {
+    const other = ohm.variables.find((v) => v.symbol !== 'V');
+    const inputs = Object.fromEntries(ohm.variables.map((v) => [v.symbol, v.example ?? '1']));
+    const plain = solveLayout(ohm, other.symbol, inputs);
+    const shadowed = solveLayout(ohm, other.symbol, inputs, { V: evaluateInput('7 kOhm').value });
+    approx(shadowed.value.re, plain.value.re, 1e-12);
+  }
+  // Send to Calculator lists each assignment after the ones it uses.
+  assert.ok(a.calculatorExpr.indexOf('R_2 =') < a.calculatorExpr.indexOf('R_1 ='), a.calculatorExpr);
+  const notebook = a.calculatorExpr.split('\n');
+  const vars = {};
+  for (const line of notebook) {
+    const r = evaluateInput(line, { vars });
+    vars[r.assignedName] = r.value;
+  }
+  approx(vars.V_out.re, 5 / 3, 1e-12);
+});
+
+check('value fields: circular references, the solved quantity and failed fields are named', () => {
+  const divider = BUILTIN_LAYOUTS.find((l) => l.id === 'voltage-divider');
+  assert.throws(
+    () => solveLayout(divider, 'V_out', { V_in: '5 V', R_1: 'R_2', R_2: 'R_1 + 1 Ohm' }),
+    /Circular reference: R_1 → R_2 → R_1/,
+  );
+  assert.throws(() => solveLayout(divider, 'V_out', { V_in: '5 V', R_1: 'V_out * 1 Ohm/V', R_2: '1 kOhm' }), /being solved for/);
+  assert.throws(() => solveLayout(divider, 'V_out', { V_in: '5 V', R_1: '1 kOhm', R_2: 'R_1 + 1 V' }), /Bottom resistor.*cannot add/i);
+  assert.throws(() => solveLayout(divider, 'V_out', { V_in: '5 V', R_1: '1 kOhm', R_2: 'nope' }), /Unknown identifier: "nope"/);
 });
 
 console.log(`check-layouts: ${passed} checks passed.`);

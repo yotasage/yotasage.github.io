@@ -43,7 +43,7 @@ export const en = {
   'calc.vars.empty': 'Assign a variable with R = 10 kOhm or add one below.',
   'calc.vars.add': 'Add',
   'calc.vars.namePlaceholder': 'Name (e.g. R)',
-  'calc.vars.exprPlaceholder': 'Value or expr (e.g. 10 kOhm)',
+  'calc.vars.exprPlaceholder': 'Value or expr (e.g. 10 kOhm or 2*R)',
   'calc.vars.copyExcel': 'Copy table (Excel)',
   'calc.vars.copiedExcel': 'Copied TSV',
   'calc.vars.clear': 'Clear variables',
@@ -92,6 +92,7 @@ export const en = {
   'calc.layouts.methodNumeric': 'Numerical solver',
   'calc.layouts.empty': 'No equation layouts match your filter.',
   'calc.layouts.loadExamples': 'Fill examples',
+  'calc.layouts.inputsNote': 'A value may use the other fields and your Variables, e.g. 2*R_1 or R + 1 kOhm.',
 
   // Layout Editor & Import Modal
   'calc.modal.title': 'Custom Equation Layout',
@@ -134,6 +135,7 @@ export const en = {
   'calc.guide.ex.rfWave': 'RF wavelength conversion',
   'calc.guide.ex.velUnit': 'Compound velocity unit',
   'calc.guide.ex.tempConv': 'Affine temperature conversion',
+  'calc.guide.ex.torque': 'Torque: inch-pounds (in·lbf) to newton metres',
   'calc.guide.ex.parallelOp': 'Parallel operator with bare prefix',
   'calc.guide.ex.complexZ': 'Complex impedance with polar & Y hints',
   'calc.guide.ex.phasorMag': 'Phasor magnitude ∠ angle',
@@ -295,7 +297,7 @@ export const nb: Record<keyof typeof en, string> = {
   'calc.vars.empty': 'Lag en variabel med R = 10 kOhm eller legg til under.',
   'calc.vars.add': 'Legg til',
   'calc.vars.namePlaceholder': 'Navn (f.eks. R)',
-  'calc.vars.exprPlaceholder': 'Verdi eller uttrykk (f.eks. 10 kOhm)',
+  'calc.vars.exprPlaceholder': 'Verdi eller uttrykk (f.eks. 10 kOhm eller 2*R)',
   'calc.vars.copyExcel': 'Kopier tabell (Excel)',
   'calc.vars.copiedExcel': 'Kopiert TSV',
   'calc.vars.clear': 'Tøm variabler',
@@ -344,6 +346,7 @@ export const nb: Record<keyof typeof en, string> = {
   'calc.layouts.methodNumeric': 'Numerisk løser',
   'calc.layouts.empty': 'Ingen ligningsmaler passer med filteret.',
   'calc.layouts.loadExamples': 'Fyll eksempler',
+  'calc.layouts.inputsNote': 'En verdi kan bruke de andre feltene og variablene dine, f.eks. 2*R_1 eller R + 1 kOhm.',
 
   // Layout Editor & Import Modal
   'calc.modal.title': 'Egen ligningsmal',
@@ -386,6 +389,7 @@ export const nb: Record<keyof typeof en, string> = {
   'calc.guide.ex.rfWave': 'Bølgelengdekonvertering for RF',
   'calc.guide.ex.velUnit': 'Sammensatt hastighetsenhet',
   'calc.guide.ex.tempConv': 'Affin temperaturkonvertering',
+  'calc.guide.ex.torque': 'Dreiemoment: tommepund (in·lbf) til newtonmeter',
   'calc.guide.ex.parallelOp': 'Parallelloperator med rent prefiks',
   'calc.guide.ex.complexZ': 'Kompleks impedans med polar- og Y-hint',
   'calc.guide.ex.phasorMag': 'Fasor med absoluttverdi ∠ vinkel',

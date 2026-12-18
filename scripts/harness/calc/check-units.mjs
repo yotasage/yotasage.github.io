@@ -174,6 +174,28 @@ ok(kgms2 !== null && dimEqual(kgms2.dim, parseUnitToken('N').dim), 'kg*m/s^2 mat
 const pfPerMm = parseUnitExpr('pF/mm');
 ok(pfPerMm !== null && close(pfPerMm.scale, 1e-9), 'pF/mm = 1e-9 F/m');
 
+// Standalone numerator `1` only (`1/s`, `1/(m*s)`), never after `*` or `/` or before a unit
+const invS = parseUnitExpr('1/s');
+ok(invS !== null && dimEqual(invS.dim, DIM_FREQ) && close(invS.scale, 1), '1/s parses as frequency');
+const invMS = parseUnitExpr('1/(m*s)');
+ok(invMS !== null && close(invMS.scale, 1), '1/(m*s) parses');
+eq(parseUnitExpr('V/1A'), null, 'V/1A rejected as unit expr');
+eq(parseUnitExpr('V/1'), null, 'V/1 rejected as unit expr');
+eq(parseUnitExpr('m*1'), null, 'm*1 rejected as unit expr');
+eq(parseUnitExpr('1A'), null, '1A rejected as unit expr');
+eq(parseUnitExpr('1*A'), null, '1*A rejected as unit expr');
+eq(parseUnitExpr('1'), null, 'bare 1 rejected as unit expr');
+
+// Whole-expression torque rule for lb/oz vs compound expressions
+const inLbPerFt = parseUnitExpr('in*lb/ft');
+ok(inLbPerFt !== null && !inLbPerFt.torque && close(inLbPerFt.scale, (0.0254 * 0.45359237) / 0.3048), 'in*lb/ft is mass, not torque');
+const lbInPerIn = parseUnitExpr('lb*in/in');
+ok(lbInPerIn !== null && !lbInPerIn.torque && close(lbInPerIn.scale, 0.45359237), 'lb*in/in is mass, not torque');
+const lbfInPerS = parseUnitExpr('lbf*in/s');
+ok(lbfInPerS !== null && !lbfInPerS.torque && dimEqual(lbfInPerS.dim, DIM_POWER), 'lbf*in/s is power, not torque');
+const inLb = parseUnitExpr('in*lb');
+ok(inLb !== null && inLb.torque === true && close(inLb.scale, 0.0254 * 0.45359237 * 9.80665), 'in*lb is torque');
+
 // ---------------------------------------------------------------------------
 section('Frequency, Period & RC / LC Electronics');
 // ---------------------------------------------------------------------------

@@ -19,9 +19,11 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
    - **Quick Bar:** Minimal Google-like single bar + large instant readout + conversion chips + compact recent history list.
 2. **Unit-aware arithmetic, electronics/RF units, complex numbers & physical constants:**
    - Dimensional analysis over 7 SI base exponents `[M, L, T, I, Θ, N, J]` + angle (`rad`/`deg`) + logarithmic level tags (`dB`, `dBm`, `dBW`, `dBV`, `dBuV`).
-   - Electronics/RF & everyday units: `Hz, s, Ω/ohm, F, H, V, A, W, J, C, S, Wb, T, N, Pa, m, um/µm, mm, cm, km, mil, in, ft, m^2, um^2, mm^2, rad, deg, °C/degC, °F/degF, K, %, dB, dBm, dBW, bit, B`.
+   - Electronics/RF & everyday units: `Hz, s, Ω/ohm, F, H, V, A, W, J, C, S, Wb, T, N, Pa, m, um/µm, mm, cm, km, mil, in, ft, m^2, um^2, mm^2, lbf, ozf, kgf, rad, deg, °C/degC, °F/degF, K, %, dB, dBm, dBW, bit, B`.
+   - Torque: a force times a length written as one unit (`N*m`, `in*lbf`, `lbf·ft`, `ozf·in`, `kgf·cm`; `in-lb`, `in lb`, `lb·in`, `ft-lb` read the pound as pound-force only when the pair is the whole unit) is shown in `N·m` with torque conversion chips and inch-pound/foot-pound hints; converting to `J` makes it an energy again. Force × length written with a spaced `*` (`5 N * m`, `2 N * 3 m`) is arithmetic and stays an energy in `J` (or uses a variable `m`).
    - Smart SI auto-prefixing (e.g. `1 / (100 MHz)` → `10 ns`, `10 kOhm * 100 pF` → `1 µs`, `25 um * 40 um` → `1000 µm²`), clickable compatible-unit conversion chips, explicit conversion (`in mm^2`, `to ns`, `as dBm`, `-> MHz`), and companion hints (Frequency ↔ Period, Rectangular ↔ Polar).
    - Complex numbers & phasors: `j` (and `i`), `50 + j*30 Ohm`, `1 / (j * 2*pi * 1 MHz * 100 pF)`, polar input `10 ∠ 45 deg` / `10 angle 45 deg` / `polar(10, 45 deg)`, `re`, `im`, `abs`, `arg`, `conj`.
+   - Units and variables of the same name (owner, 2026-12-18): units are matched first and win. A unit written after a number or expression without an operator is that unit (`5 m` is metres, `x L` litres, `2 h` and `(2 + 3) h` hours, even with variables or constants `m`, `L`, `h`), and so is a compound unit written without spaces (`100 km/h`, `5 N*m`, `9.81 m/s^2`, `J/(mol*K)`, `in-lb`; the longest valid unit is taken). An operator straight after the number or with spaces around it is arithmetic, where a variable wins over a constant and a unit (`5 * m`, `5*m`, `5 N * m`, `5 kg * m`, `100 km / h`).
    - Built-in CODATA physical constants (`c`, `k_B`, `q`, `eps0`, `mu0`, `Z0`, `h`, `hbar`, `g0`, `N_A`, `R_gas`, `pi`, `e`) with exact SI units (overridable by user variable assignments).
 3. **Basic calculus in v1** (step-by-step solver deferred to a later phase):
    - Symbolic differentiation: `diff(expr, x)`, `diff(expr, x, n)`, `d/dx(expr)` with algebraic simplification and KaTeX rendering.
@@ -30,6 +32,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 4. **Bidirectional Equation Layouts + Shareable JSON:**
    - Curated built-in presets (`τ = RC`, `T = 1/f`, `ω = 2πf`, `λ = c/f`, `f_c = 1/(2πRC)`, `τ = L/R`, `f_0 = 1/(2π√LC)`, `X_C`, `X_L`, `V = IR`, `P = VI`, `P = V²/R`, Voltage divider, Parallel resistors, `dBm ↔ W`, `dB ↔ voltage ratio`, Rectangle area, Circle area, Volume).
    - Pick any variable to solve for, enter remaining values with any compatible units, inspect KaTeX rearranged formula, and "Send to Calculator".
+   - A value field may use the layout's other fields and the stored Variables (`2*R_1`, `R + 1 kOhm`), in any order; a unit after a number stays a unit there (`5 V` is volts even with a field `V`), and circular references or uses of the quantity being solved for are named in the error. The Variables table resolves its rows the same way (any order), through `lib/calc/scope.ts`.
    - Custom layout builder + **Copy JSON to clipboard**, **Download `.json`**, and **Import JSON** (paste or file upload, single layout or bundle, strict validation).
 
 ## Shareable Layout JSON Schema (`SmartCalcLayoutV1`)
@@ -72,6 +75,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `lib/calc/eval.ts` | Single-expression & multi-line notebook evaluators, variable scopes, `ans` history refs, companion hints |
 | `lib/calc/invert.ts` | Symbolic single-occurrence equation rearranger & numerical root-finding fallback |
 | `lib/calc/layouts.ts` | `SmartCalcLayoutV1` types, JSON validator/serializer, built-in presets, bidirectional `solveLayout()` |
+| `lib/calc/scope.ts` | Named expressions that use each other in any order (Variables table, layout value fields): dependency order, circular-reference and failed-dependency messages |
 | `lib/calc/storage.ts` | Safe `localStorage` persistence for history, notebook text, active workflow tab, and custom layouts |
 | `pages/calculator/main.tsx` | Route entry (`PageHead`, `ToolHeader` with Calculator / Equation Layouts / Guide workspaces) |
 | `components/Calculator/SafeKatex.tsx` | SSR-safe MathML KaTeX wrapper that tolerates user-edited LaTeX without throwing |

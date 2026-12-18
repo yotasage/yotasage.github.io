@@ -5,7 +5,7 @@
 import { cabs, carg, cdiv, cmul, csqrt } from '../complex';
 import {
   type AngleKind, type DataKind, type Dim,
-  DIM_AREA, DIM_CONDUCTANCE, DIM_FREQ, DIM_POWER, DIM_RESISTANCE,
+  DIM_AREA, DIM_CONDUCTANCE, DIM_ENERGY, DIM_FREQ, DIM_POWER, DIM_RESISTANCE,
   DIM_TEMP, DIM_TIME, DIM_VOLTAGE, DIM_VOLUME, DIM_ZERO,
   type LogKind, type TempKind, type UnitSpec,
   chooseSmartUnit, dimAdd, dimEqual, dimIsZero, dimScale, dimSub,
@@ -31,6 +31,8 @@ export interface CalcValue {
   logKind?: LogKind;
   tempKind?: TempKind;
   dataKind?: DataKind;
+  /** A torque (force × length), shown in N·m and converted to torque units instead of joules. */
+  torque?: boolean;
 }
 
 export interface FormatOptions {
@@ -92,7 +94,10 @@ export function fromNumberAndUnit(n: number, unit: UnitSpec): CalcValue {
   if (unit.logKind) return { re: n, im: 0, dim: DIM_ZERO, logKind: unit.logKind, unitHint: unit };
   if (unit.tempKind === 'C') return { re: n + 273.15, im: 0, dim: DIM_TEMP, tempKind: 'C', unitHint: unit };
   if (unit.tempKind === 'F') return { re: (n - 32) * (5 / 9) + 273.15, im: 0, dim: DIM_TEMP, tempKind: 'F', unitHint: unit };
-  return { re: n * unit.scale, im: 0, dim: unit.dim, unitHint: unit, angleKind: unit.angleKind, dataKind: unit.dataKind };
+  return {
+    re: n * unit.scale, im: 0, dim: unit.dim, unitHint: unit, angleKind: unit.angleKind, dataKind: unit.dataKind,
+    torque: unit.torque,
+  };
 }
 
 /** Apply a unit to an existing (possibly complex) CalcValue, e.g. `(50 + j*30) Ohm`. */
@@ -103,7 +108,7 @@ export function applyUnit(v: CalcValue, unit: UnitSpec): CalcValue {
   if (unit.logKind || unit.tempKind) return fromNumberAndUnit(requireReal(v, unit.symbol), unit);
   return {
     re: v.re * unit.scale, im: v.im * unit.scale, dim: unit.dim,
-    unitHint: unit, angleKind: unit.angleKind, dataKind: unit.dataKind,
+    unitHint: unit, angleKind: unit.angleKind, dataKind: unit.dataKind, torque: unit.torque,
   };
 }
 
@@ -144,7 +149,7 @@ export function vAdd(a: CalcValue, b: CalcValue): CalcValue {
   return {
     re: a.re + b.re, im: a.im + b.im, dim: a.dim,
     unitHint: tempKind ? (a.tempKind ? a.unitHint : b.unitHint) : sameHint,
-    angleKind: a.angleKind ?? b.angleKind, tempKind, dataKind: a.dataKind,
+    angleKind: a.angleKind ?? b.angleKind, tempKind, dataKind: a.dataKind, torque: a.torque || b.torque || undefined,
   };
 }
 
@@ -170,7 +175,7 @@ export function vSub(a: CalcValue, b: CalcValue): CalcValue {
   return {
     re: a.re - b.re, im: a.im - b.im, dim: a.dim,
     unitHint: tempKind ? a.unitHint : sameHint,
-    angleKind: a.angleKind ?? b.angleKind, tempKind, dataKind: a.dataKind,
+    angleKind: a.angleKind ?? b.angleKind, tempKind, dataKind: a.dataKind, torque: a.torque || b.torque || undefined,
   };
 }
 
@@ -207,6 +212,8 @@ export function vMul(a: CalcValue, b: CalcValue): CalcValue {
     unitHint: areaOrVolHint(a, b, dim),
     angleKind: dimIsZero(dim) ? (a.angleKind ?? b.angleKind) : undefined,
     dataKind: a.dataKind ?? b.dataKind,
+    // A torque scaled by a plain number stays a torque.
+    torque: (a.torque && dimIsZero(b.dim)) || (b.torque && dimIsZero(a.dim)) || undefined,
   };
 }
 
@@ -225,6 +232,7 @@ export function vDiv(a: CalcValue, b: CalcValue): CalcValue {
     re: snapZero(SCRATCH[0], SCRATCH[1]), im: snapZero(SCRATCH[1], SCRATCH[0]), dim,
     angleKind: dimIsZero(dim) && !b.angleKind ? a.angleKind : undefined,
     dataKind: a.dataKind && b.dataKind ? undefined : (a.dataKind ?? b.dataKind),
+    torque: (a.torque && dimIsZero(b.dim)) || undefined,
   };
 }
 
@@ -332,7 +340,8 @@ export function vConvert(val: CalcValue, target: UnitSpec | string): CalcValue {
   if (val.dataKind !== unit.dataKind || !dimEqual(val.dim, unit.dim)) {
     throw new CalcError(`Dimension mismatch: cannot convert ${describeUnit(val)} to ${unit.symbol}`);
   }
-  return { ...val, unitHint: unit, unitForced: true, tempKind: undefined, angleKind: undefined };
+  // Converting to N·m or in·lbf makes a value a torque; converting to J or eV makes it an energy.
+  return { ...val, unitHint: unit, unitForced: true, tempKind: undefined, angleKind: undefined, torque: unit.torque };
 }
 
 /** Extract the numeric (re, im) value of a CalcValue expressed in `target` unit. */
@@ -376,7 +385,7 @@ export function vPolar(mag: CalcValue, ang: CalcValue): CalcValue {
   return {
     re: snapZero(m * Math.cos(th), Math.abs(m)),
     im: snapZero(m * Math.sin(th), Math.abs(m)),
-    dim: mag.dim, unitHint: mag.unitHint, unitForced: mag.unitForced, dataKind: mag.dataKind,
+    dim: mag.dim, unitHint: mag.unitHint, unitForced: mag.unitForced, dataKind: mag.dataKind, torque: mag.torque,
   };
 }
 
@@ -551,6 +560,7 @@ function toDisplayParts(val: CalcValue) {
   const c = chooseSmartUnit(Math.max(Math.abs(val.re), Math.abs(val.im)), val.dim, {
     unitHint: val.unitHint, unitForced: val.unitForced,
     angleKind: val.angleKind, logKind: val.logKind, tempKind: val.tempKind, dataKind: val.dataKind,
+    torque: val.torque,
   });
   if (c.tempKind === 'C') return { re: val.re - 273.15, im: 0, symbol: c.symbol, latex: c.latex };
   if (c.tempKind === 'F') return { re: (val.re - 273.15) * (9 / 5) + 32, im: 0, symbol: c.symbol, latex: c.latex };
@@ -647,6 +657,12 @@ export function getCompanionHints(val: CalcValue, opts: FormatOptions = {}): Com
     } else if (dimEqual(val.dim, DIM_VOLTAGE)) {
       push('Voltage level', vConvert(val, 'dBV'));
     }
+  }
+  if (val.torque && dimEqual(val.dim, DIM_ENERGY) && !complex) {
+    const shown = val.unitForced ? val.unitHint?.symbol : undefined;
+    if (shown !== undefined && !shown.endsWith('N·m') && shown !== 'm·N') push('Newton metres', vConvert(val, 'N·m'));
+    if (shown !== 'in·lbf' && shown !== 'lbf·in') push('Inch-pounds', vConvert(val, 'in·lbf'));
+    if (shown !== 'ft·lbf' && shown !== 'lbf·ft') push('Foot-pounds', vConvert(val, 'ft·lbf'));
   }
   if (dimEqual(val.dim, DIM_TEMP) && !complex) {
     if (val.tempKind !== 'C') push('Celsius', vConvert(val, 'degC'));

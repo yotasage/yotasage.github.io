@@ -14,6 +14,7 @@ import ToolHeader, { type WorkspaceTab } from '../../components/UI/ToolHeader';
 import { type EvalEnv, type EvalResult, evaluateInput } from '../../lib/calc/eval';
 import { CALC_EXAMPLES } from '../../lib/calc/examples';
 import type { SmartCalcLayoutV1 } from '../../lib/calc/layouts';
+import { evaluateVariableSet } from '../../lib/calc/scope';
 import {
   type CalcWorkflowTab,
   clearHistoryStorage,
@@ -100,44 +101,41 @@ export default function SmartCalculatorPage() {
     saveCustomLayouts(customLayouts);
   }, [customLayouts, hydrated]);
 
-  // Sequentially evaluate stored variables so dependent variables update live when edited
+  // Evaluate stored variables so each may use any other (in any order) and dependents update live when edited
   const { sharedVars, evaluatedVars } = useMemo(() => {
-    const scope: Record<string, CalcValue> = {};
+    const { values, entries } = evaluateVariableSet(variables);
     const infoMap: Record<string, EvaluatedVariableInfo> = {};
 
     for (const v of variables) {
-      try {
-        const res = evaluateInput(v.expr, { vars: scope });
-        if (res.kind !== 'value') {
-          infoMap[v.name] = {
-            numericPart: res.text,
-            unitPart: '',
-            displayText: res.text,
-            baseSI: '',
-          };
-        } else {
-          scope[v.name] = res.value;
-          const { numericPart, unitPart } = splitValueAndUnit(res.text);
-          infoMap[v.name] = {
-            value: res.value,
-            numericPart,
-            unitPart,
-            displayText: res.text,
-            baseSI: res.baseSI,
-          };
-        }
-      } catch (err) {
+      const res = entries[v.name]?.result;
+      if (!res) {
         infoMap[v.name] = {
           numericPart: '',
           unitPart: '',
           displayText: '',
           baseSI: '',
-          error: err instanceof Error ? err.message : String(err),
+          error: entries[v.name]?.error ?? '',
+        };
+      } else if (res.kind !== 'value') {
+        infoMap[v.name] = {
+          numericPart: res.text,
+          unitPart: '',
+          displayText: res.text,
+          baseSI: '',
+        };
+      } else {
+        const { numericPart, unitPart } = splitValueAndUnit(res.text);
+        infoMap[v.name] = {
+          value: res.value,
+          numericPart,
+          unitPart,
+          displayText: res.text,
+          baseSI: res.baseSI,
         };
       }
     }
 
-    return { sharedVars: scope, evaluatedVars: infoMap };
+    return { sharedVars: values, evaluatedVars: infoMap };
   }, [variables]);
 
   // Reconstruct numeric CalcValues for history tape so ans / ans1..ansN work after reloads
@@ -397,6 +395,7 @@ export default function SmartCalculatorPage() {
           aria-label={t('calc.workspace.layouts')}
         >
           <LayoutsView
+            storedVars={sharedVars}
             customLayouts={customLayouts}
             onSaveCustomLayout={handleSaveCustomLayout}
             onImportCustomLayouts={handleImportCustomLayouts}
