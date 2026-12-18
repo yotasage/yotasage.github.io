@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { type Answer, ConsoleMemory, pageRefusal, recall, whyOf } from '../../lib/bench/view/console';
+import { type Answer, ConsoleMemory, pageRefusal, recall, type Why, whyOf } from '../../lib/bench/view/console';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { errorText, type InstrumentView } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
@@ -30,11 +30,15 @@ export default function Console({ inst, client }: { inst: InstrumentView; client
   const key = inst.key;
   const [line, setLine] = useState('');
   const [answers, setAnswers] = useState<readonly Answer[]>(() => MEMORY.shown(key));
-  const [said, setSaid] = useState<{ sent: boolean; text: string } | null>(null);
+  // The reason as word keys, put in words at render (BL526's q8: a refusal shown before a change of language follows it).
+  const [said, setSaid] = useState<{ sent: boolean; why: Why } | null>(null);
   const [asking, setAsking] = useState(false);
   const at = useRef(-1);
   const draft = useRef('');
   const list = useRef<HTMLOListElement | null>(null);
+  const field = useRef<HTMLInputElement | null>(null);
+  // BL526: "Which queries?", the instrument's own list from the worker; a query picked goes into the field, not sent.
+  const [which, setWhich] = useState(false);
   useEffect(() => {
     if (list.current !== null) list.current.scrollTop = list.current.scrollHeight;
   }, [answers]);
@@ -46,8 +50,7 @@ export default function Console({ inst, client }: { inst: InstrumentView; client
     const text = line;
     const why = pageRefusal(text);
     if (why !== null) {
-      const w = whyOf(why);
-      setSaid({ sent: false, text: t('bench.con.refused', { why: t(w.key, w.vars) }) });
+      setSaid({ sent: false, why: whyOf(why) });
       return;
     }
     MEMORY.remember(key, text.trim());
@@ -64,8 +67,7 @@ export default function Console({ inst, client }: { inst: InstrumentView; client
         (err: unknown) => {
           const w = whyOf(errorText(err));
           // The gate's and the worker's known reasons mean nothing was sent; anything else came after sending.
-          const sent = w.key === 'bench.con.why.other';
-          setSaid({ sent, text: t(sent ? 'bench.con.failed' : 'bench.con.refused', { why: t(w.key, w.vars) }) });
+          setSaid({ sent: w.key === 'bench.con.why.other', why: w });
         },
       )
       .finally(() => setAsking(false));
@@ -83,12 +85,21 @@ export default function Console({ inst, client }: { inst: InstrumentView; client
     setLine(next === h.length ? draft.current : h[next]);
   };
 
+  const pick = (q: string): void => {
+    setLine(q);
+    at.current = -1;
+    setSaid(null);
+    setWhich(false);
+    field.current?.focus();
+  };
+
   return (
     <section className={tools.block} data-testid="bench-console" aria-labelledby={`${id}-t`}>
       <h4 className={tools.title} id={`${id}-t`}>{t('bench.con.title')}</h4>
       <HelpNote id={`${id}-help`} about={t('bench.con.title')}>{t('bench.con.help')}</HelpNote>
       <form className={tools.row} onSubmit={send}>
         <input
+          ref={field}
           className={`${tools.field} ${tools.mono}`}
           data-act="console-line"
           value={line}
@@ -108,8 +119,23 @@ export default function Console({ inst, client }: { inst: InstrumentView; client
         />
         <button type="submit" className={bench.btnSmall} data-act="console-send" data-primary="" disabled={!linked || asking}>{t('bench.con.send')}</button>
       </form>
+      {inst.queries.length > 0 && (
+        <button type="button" className={tools.whichBtn} data-act="console-queries" aria-expanded={which} aria-controls={`${id}-q`} onClick={() => setWhich(!which)}>{t('bench.con.which')}</button>
+      )}
+      {which && (
+        <div id={`${id}-q`} className={tools.queries} data-testid="bench-console-queries">
+          <p className={tools.note}>{t('bench.con.whichHelp')}</p>
+          <ul aria-label={t('bench.con.whichList', { name: instName(inst) })}>
+            {inst.queries.map((q) => (
+              <li key={q}>
+                <button type="button" className={tools.mono} data-act="console-pick" data-query={q} title={t('bench.con.pick', { query: q })} onClick={() => pick(q)}>{q}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {!linked && <p className={tools.note} data-said="idle">{t(inst.status === 'paused' ? 'bench.con.paused' : 'bench.con.notLinked')}</p>}
-      {said !== null && <p className={tools.refused} role="alert" data-said={said.sent ? 'failed' : 'refused'}>{said.text}</p>}
+      {said !== null && <p className={tools.refused} role="alert" data-said={said.sent ? 'failed' : 'refused'}>{t(said.sent ? 'bench.con.failed' : 'bench.con.refused', { why: t(said.why.key, said.why.vars) })}</p>}
       {answers.length > 0 && (
         <>
           <ol ref={list} className={tools.answers} role="log" aria-label={t('bench.con.answers')} data-testid="bench-console-log">

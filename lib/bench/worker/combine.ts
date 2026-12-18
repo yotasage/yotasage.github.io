@@ -5,9 +5,9 @@
 // counts the input rows read. Reached from `BenchTools.run` by one `case`.
 
 import type { Clock } from '../clock';
-import { combineFiles, combineRateRefusal, COMBINE_MAX_FILES, type CombineSource } from '../log/combine';
+import { combineFiles, combineRateRefusal, COMBINE_MAX_FILES, type CombineOptions, type CombineSource } from '../log/combine';
 import { combinedName, dataKind, isCombinedName, parseDataName } from '../log/names';
-import { recoveredBlob, type BenchStore, type RecoveredFile } from '../log/store';
+import type { BenchStore, RecoveredFile } from '../log/store';
 import { localFields, offsetText, type TimeZone } from '../../serial/logger/format';
 import type { BusyView, CombineReply } from './protocol';
 
@@ -39,6 +39,10 @@ export function combineNameRefusal(name: string): string {
 export class Combiner {
   private running: Promise<unknown> | null = null;
   private stopping = false;
+  /** BL538: the visitor cancelled the one being made. */
+  private cancelled = false;
+  /** The unit tests' slices (`sliceMs`, `pause`); the defaults otherwise. */
+  slicing: Pick<CombineOptions, 'sliceMs' | 'pause'> = {};
 
   constructor(private readonly host: CombineHost) {}
 
@@ -51,6 +55,7 @@ export class Combiner {
 
   async run(files: unknown, rateMs: unknown): Promise<CombineReply> {
     if (this.running !== null) throw new Error('A combined file is being made: wait for it to finish.');
+    this.cancelled = false;
     const p = this.make(files, rateMs);
     this.running = p;
     try {
@@ -58,6 +63,12 @@ export class Combiner {
     } finally {
       this.running = null;
     }
+  }
+
+  /** BL538: the one being made stops at its next slice; its half-made file is deleted (as a failed one is) and its
+   * `run` rejects with "Cancelled.". Nothing being made: nothing happens. */
+  cancel(): void {
+    if (this.running !== null) this.cancelled = true;
   }
 
   private async make(files: unknown, rateMs: unknown): Promise<CombineReply> {
@@ -96,7 +107,7 @@ export class Combiner {
       if (r === undefined) throw new Error('No such file.');
       const no = combineNameRefusal(r.name);
       if (no !== '') throw new Error(no);
-      picks.push({ name: r.name, rows: r.rows, key: `${r.model}:${r.serial}`, blob: () => recoveredBlob(r) });
+      picks.push({ name: r.name, rows: r.rows, key: `${r.model}:${r.serial}`, blob: () => store.recoveredBlob(r) });
     }
     let total = 0;
     for (const p of picks) total += p.rows;
@@ -116,6 +127,7 @@ export class Combiner {
     try {
       const sources: CombineSource[] = [];
       for (const p of picks) sources.push({ name: p.name, rows: p.rows, nickname: host.nickname(p.key), blob: await p.blob() });
+      if (this.cancelled) throw new Error('Cancelled.');
       const iso = local.toISOString();
       const made = `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC${offsetText(zone.offset(host.wall(t0)))}`;
       let flushed = 0;
@@ -138,7 +150,8 @@ export class Combiner {
           busy.total = all;
           host.touch();
         },
-        stopped: () => this.stopping,
+        stopped: () => this.stopping || this.cancelled,
+        ...this.slicing,
       });
       store.close(file);
       store.flush();
@@ -147,6 +160,8 @@ export class Combiner {
       ok = true;
       if (folder) host.toFolder?.(e.id);
       return { session: store.session, id: e.id, name, rows: res.rows, columns: res.columns, bytes: res.bytes, inputRows: res.inputRows, skipped: res.skipped, first: res.first, last: res.last };
+    } catch (err) {
+      throw this.cancelled ? new Error('Cancelled.') : err;
     } finally {
       if (!ok) {
         // A combined file that failed or was stopped is not kept: half of one would say less than it seems to.

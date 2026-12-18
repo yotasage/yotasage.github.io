@@ -106,6 +106,7 @@ export class PartsSink implements DebugSink {
   private readonly list: PartInfo[] = [];
   private file: PartFile | null = null;
   private n = 0;
+  private rolled = false;
   storedBytes = 0;
   droppedBytes = 0;
   /** Names of the parts removed by the cap. */
@@ -129,7 +130,8 @@ export class PartsSink implements DebugSink {
   async write(bytes: Uint8Array): Promise<void> {
     if (bytes.length === 0) return;
     const cur = this.list[this.list.length - 1];
-    if (this.file === null || cur.bytes >= this.partBytes) await this.next();
+    if (this.file === null || cur.bytes >= this.partBytes || this.rolled) await this.next();
+    this.rolled = false;
     await this.file!.write(bytes);
     this.list[this.list.length - 1].bytes += bytes.length;
     this.storedBytes += bytes.length;
@@ -141,6 +143,13 @@ export class PartsSink implements DebugSink {
       this.droppedBytes += old.bytes;
       this.droppedParts.push(old.name);
     }
+  }
+
+  /** The next write begins a new part (when the one being written holds anything): Instrument control's "Compress
+   * while logging" closes a part every few minutes, so it is compressed while the log goes on. */
+  roll(): void {
+    const cur = this.list[this.list.length - 1];
+    if (this.file !== null && cur !== undefined && cur.bytes > 0) this.rolled = true;
   }
 
   async flush(): Promise<void> {

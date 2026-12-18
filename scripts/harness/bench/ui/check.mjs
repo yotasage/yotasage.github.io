@@ -1,5 +1,5 @@
 // Instrument control: the page on the simulated bench, in the installed Edge over the DevTools protocol.
-//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--g3]
+//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--c7e] [--c7f] [--c9] [--g3] [--looks]
 //     [--serial [--minutes <n>]] [--og]
 // The site must already be served (default http://127.0.0.1:3061). See README.md for what each check asserts.
 
@@ -17,6 +17,9 @@ import { m6aChecks } from './check-m6a.mjs';
 import { m6bChecks } from './check-m6b.mjs';
 import { c6Checks } from './check-c6.mjs';
 import { c7Checks, c7Cost } from './check-c7.mjs';
+import { c7eChecks } from './check-c7e.mjs';
+import { c7fChecks } from './check-c7f.mjs';
+import { c9Checks } from './check-c9.mjs';
 import { g3Checks } from './check-g3.mjs';
 import { serialChecks } from './check-serial.mjs';
 import { lookChecks } from './check-looks.mjs';
@@ -48,6 +51,14 @@ const c6Only = args.includes('--c6');
 if (c6Only) args.splice(args.indexOf('--c6'), 1);
 const c7Only = args.includes('--c7');
 if (c7Only) args.splice(args.indexOf('--c7'), 1);
+const c7eOnly = args.includes('--c7e');
+if (c7eOnly) args.splice(args.indexOf('--c7e'), 1);
+const c7fOnly = args.includes('--c7f');
+if (c7fOnly) args.splice(args.indexOf('--c7f'), 1);
+const c9Only = args.includes('--c9');
+if (c9Only) args.splice(args.indexOf('--c9'), 1);
+const looksOnly = args.includes('--looks');
+if (looksOnly) args.splice(args.indexOf('--looks'), 1);
 const g3Only = args.includes('--g3');
 if (g3Only) args.splice(args.indexOf('--g3'), 1);
 const c7CostOnly = args.includes('--cost');
@@ -138,15 +149,19 @@ async function main() {
     for (const [name, r] of Object.entries(cost)) console.log(`${name}: task ${r.map((x) => x.task.toFixed(1)).join(' and ')} %, script ${r.map((x) => x.script.toFixed(1)).join(' and ')} %, layouts/s ${r.map((x) => x.layouts.toFixed(1)).join(' and ')}`);
     return;
   }
-  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only || c7Only || g3Only) {
+  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only || c7Only || c7eOnly || c7fOnly || c9Only || looksOnly || g3Only) {
     if (deckOnly) await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
     if (k3Only) await k3Checks(page, { check, boot, shots });
     if (k4Only) await k4Checks(page, { check, boot, shots, download });
     if (m2Only) await m2Checks(page, { check, boot, shots, download });
-    if (m6aOnly) await m6aChecks(page, { check, boot, shots, download });
+    if (m6aOnly) await m6aChecks(page, { check, boot, shots, download, downloads: browser.downloads });
     if (m6bOnly) await m6bChecks(page, { check, boot, shots, downloads: browser.downloads });
     if (c6Only) await c6Checks(page, { check, boot, shots });
     if (c7Only) await c7Checks(page, { check, boot, shots });
+    if (c7eOnly) await c7eChecks(page, { check, boot, shots });
+    if (c7fOnly) await c7fChecks(page, { check, boot, shots });
+    if (c9Only) await c9Checks(page, { check, shots, download, downloads: browser.downloads });
+    if (looksOnly) await lookChecks(page, { check, boot });
     // Last: it closes the tab it is given and ends on one of its own.
     if (g3Only) await g3Checks(page, { check, boot, shots, browser, errors, base, download });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
@@ -487,7 +502,7 @@ async function main() {
   await m2Checks(page2, { check, boot, shots, download });
 
   // ---- z. step M6a: the clocks, measured and set, and the combined file ------------------------------------------------
-  await m6aChecks(page2, { check, boot, shots, download });
+  await m6aChecks(page2, { check, boot, shots, download, downloads: browser.downloads });
 
   // ---- mf. step M6b: the files on a meter, and what waits for a read -----------------------------------------------
   await m6bChecks(page2, { check, boot, shots, downloads: browser.downloads });
@@ -498,6 +513,15 @@ async function main() {
   // ---- cx. step C7b: the card experiments (Trends, Sizes, the switcher; no React commit per reading) ------------------------
   await c7Checks(page2, { check, boot, shots });
 
+  // ---- dr. step C7e: the cards and the fronts moved (drag, touch, keys, menus), two orders; BL550's buttons in place -----
+  await c7eChecks(page2, { check, boot, shots });
+
+  // ---- rc. step C7f: Connect on a lost or not-answering card and front, the next try counted down (BL547) ----------
+  await c7fChecks(page2, { check, boot, shots });
+
+  // ---- fl. step C9: the Files view's search, sort and filters (BL548) ----
+  await c9Checks(page2, { check, shots, download, downloads: browser.downloads });
+
   // ---- g. step G3: the opt-in debug log's page, and Reconnect after a reload (closes page2, ends on a tab of its own) ------
   await g3Checks(page2, { check, boot, shots, browser, errors, base, download });
 
@@ -505,8 +529,9 @@ async function main() {
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
 }
 
-/** D54: public/og/instruments.png (1200 × 630): the simulated bench as the page shows it (C5): the rail, the run bar
- * while the four instruments log, the four cards in a row in the Screen look. */
+/** D54: public/og/instruments.png (1200 × 630): the simulated bench as the page shows it: the rail, the run bar while
+ * the four instruments log, the cards in the Screen look and (C8, the owner's wish: four cards in a row left the lower
+ * third of the picture empty) meter 1's inspector open at the right, the cards two and two beside it. */
 async function writeOg() {
   const page = await browser.newPage(URL_SIM, errors);
   // Drawn at 1600 × 840 and taken at three quarters: 1200 × 630 pixels, the words still legible in a preview (at
@@ -516,6 +541,9 @@ async function writeOg() {
   await until('four cards in a row', 5000, () => page.eval(`(() => { const t = [...document.querySelectorAll('[data-testid="bench-panel"]')].map((p) => Math.round(p.getBoundingClientRect().top)); return t.length === 4 && t.every((y) => y === t[0]); })()`));
   await page.click(button(SESSION, 'Start all'));
   await until('four instruments logging', 10000, () => page.eval(`document.querySelectorAll('[data-testid="bench-panel"] [data-live="frows"]').length >= 3 && [...document.querySelectorAll('[data-testid="bench-panel"] [data-live="frows"]')].slice(0, 3).every((e) => /[1-9]/.test(e.textContent ?? ''))`));
+  // Meter 1's Details: its inspector at the stage's right, the four cards two and two beside it.
+  await page.click(`${PANELS}[0].querySelector('[data-act="flip"]')`);
+  await until('meter 1\'s inspector open, the cards two and two', 5000, () => page.eval(`(() => { const p = ${PANELS}; const a = p[0] && p[0].querySelector('aside[data-face="back"]'); const t = p.map((x) => Math.round(x.getBoundingClientRect().top)); return p.length === 4 && p[0].dataset.face === 'back' && a !== null && a.getBoundingClientRect().width > 0 && t[0] === t[1] && t[2] === t[3] && t[2] > t[0]; })()`));
   // No scroll bar, nothing focused, and not the dev server's own badge.
   await page.send('Emulation.setScrollbarsHidden', { hidden: true });
   await page.eval(`(() => { document.activeElement && document.activeElement.blur(); const s = document.createElement('style'); s.textContent = 'nextjs-portal { display: none !important; }'; document.head.append(s); return 1; })()`);

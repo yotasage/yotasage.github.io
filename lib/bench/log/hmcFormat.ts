@@ -98,6 +98,12 @@ const RATE_NAME: Readonly<Record<string, string>> = { SLOW: 'Slow', MED: 'Medium
 const plain = (s: string): string => s.replace(/[\r\n\t;]+/g, ' ').trim() || '------';
 const onOff = (b: boolean): string => (b ? 'On' : 'Off');
 
+/** BL553: what an on-change file adds to its `#Logged By` line (nothing for every reading, so those files stay byte
+ * for byte as before). combine.ts reads the seconds back. BL557: `tol` the tolerance's words (` (tolerance … of the
+ * last row)`, plan.ts `toleranceWords`; no `;` in them) after "changes". */
+const changeWords = (keepS: number | undefined, tol: string | undefined): string =>
+  keepS !== undefined && keepS > 0 ? `, a row only when the reading changes${tol ?? ''} and at least every ${keepS} s` : '';
+
 export interface MeterHeader {
   serial: string;
   firmware: string;
@@ -109,8 +115,13 @@ export interface MeterHeader {
   nullOn: boolean | null;
   nullValue: number | null;
   trigMode: string;
-  /** Seconds between rows as the header says it (0: every reading). */
+  /** Seconds between rows as the header says it (0: every reading; L1: an interval plan's seconds, which
+   * `#Logged By` then says as `FETC? every <s> s` and combine.ts takes as the reading period). */
   intervalS: number;
+  /** BL553: rows only when the reading changes, and one at least every `keepS` seconds (said on `#Logged By`). */
+  keepS?: number;
+  /** BL557: the tolerance's words, ` (tolerance … of the last row)` (with `keepS`). */
+  tol?: string;
 }
 
 /** The header of a meter file up to and with the column line. `local` holds the first row's time. */
@@ -138,7 +149,7 @@ export function meterHeader(h: MeterHeader, local: LocalTime): string {
     '"Logging Settings:"',
     '#Mode;Unlimited',
     `#Logging Interval[s];${h.intervalS.toFixed(3)}`,
-    '#Logged By;Instrument control, FETC? polled, PC clock',
+    `#Logged By;Instrument control, FETC? ${h.intervalS > 0 ? `every ${h.intervalS} s` : 'polled'}, PC clock${changeWords(h.keepS, h.tol)}`,
     `#UTC Offset;${local.offset()}`,
     '',
     `"${col.name}${unit};Flag;Timestamp";`,
@@ -153,8 +164,14 @@ export interface SupplyHeader {
   model: string;
   serial: string;
   firmware: string;
-  /** Seconds between polls. */
+  /** Seconds between polls (L1: an interval plan's seconds). */
   intervalS: number;
+  /** L1: polled once an interval of an interval plan (`#Logged By` says `MEAS every <s> s`). */
+  paced?: boolean;
+  /** BL553: as `MeterHeader.keepS`. */
+  keepS?: number;
+  /** BL557: as `MeterHeader.tol`. */
+  tol?: string;
 }
 
 export const SUPPLY_COLUMNS = 'U1[V];I1[A];U2[V];I2[A];Timestamp';
@@ -170,7 +187,7 @@ export function supplyHeader(h: SupplyHeader, local: LocalTime): string {
     '',
     '#Mode;Unlimited',
     `#Logging Interval[s];${h.intervalS.toFixed(3)}`,
-    '#Logged By;Instrument control, MEAS polled, PC clock',
+    `#Logged By;Instrument control, MEAS ${h.paced === true ? `every ${h.intervalS} s` : 'polled'}, PC clock${changeWords(h.keepS, h.tol)}`,
     `#UTC Offset;${local.offset()}`,
     '',
     `#Start Time;${local.clock()}`,

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import { requestControl } from '../../lib/bench/view/control';
 import { FixedFormat, ReadingFormat, unitOf } from '../../lib/bench/view/format';
-import { type BenchSettings, chainOf, DENSITIES, type Density, densityFor, resolve, setDensity, setShown, shownOf, showsBack } from '../../lib/bench/view/settings';
+import { moveKey } from '../../lib/bench/view/order';
+import { type BenchSettings, chainOf, DENSITIES, type Density, densityFor, resolve, setDensity, setOrder, setShown, shownOf, showsBack } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView, LiveView } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
@@ -17,6 +18,8 @@ import FrontPanel, { type DeckMemory } from './FrontPanel';
 import Inspector from './Inspector';
 import { troubleCount } from './items';
 import { type LiveBus, LiveWriter } from './live';
+import { instName } from './Nickname';
+import { orderWords, useReorder } from './reorder';
 
 interface Props {
   instruments: readonly InstrumentView[];
@@ -36,6 +39,8 @@ interface Props {
   onInspect: (key: string, open: boolean) => void;
   /** "Skip the instruments": on to the Files view. */
   onSkip: () => void;
+  /** C7e: says (aria-live) where a front was moved. */
+  say: (text: string) => void;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -60,7 +65,7 @@ function tabState(inst: InstrumentView): 'on' | 'hold' | 'off' | 'bad' {
  * drawn in the Instruments view's bar (`slot`), and an instrument's details are the inspector the cards use, at the
  * right of the stage: **Details** on a front opens it at any density.
  */
-export default function BenchDeck({ instruments, busy, guard, bus, client, run, settings, update, onAdd, onSim, slot, onInspect, onSkip }: Props) {
+export default function BenchDeck({ instruments, busy, guard, bus, client, run, settings, update, onAdd, onSim, slot, onInspect, onSkip, say }: Props) {
   const { t } = useI18n();
   const memory = useRef<DeckMemory | null>(null);
   if (memory.current === null) memory.current = { views: new Map(), stats: new Map() };
@@ -169,8 +174,23 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
     toFocus.current = false;
     d.focus({ preventScroll: true });
   });
-  const panel = (inst: InstrumentView): React.ReactNode => (
-    <FrontPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} memory={mem} onDetails={onDetails} detailsOpen={null} />
+  // C7e: the fronts have their own order (the cards' is another): moved by dragging a front's head, with
+  // Alt+ArrowUp/Down on a focused front, or its Move earlier and Move later. In single mode the order is the tabs'.
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const words = useMemo(() => orderWords(t), [t]);
+  const reorder = useReorder(box, {
+    keys,
+    axis: 'y',
+    onMove: (key, to) => update((s) => setOrder(s, 'frontOrder', moveKey(s.frontOrder, keys, key, to))),
+    name: (key) => {
+      const i = byKey.get(key);
+      return i !== undefined ? instName(i) : key;
+    },
+    say,
+    words,
+  });
+  const panel = (inst: InstrumentView, place: number): React.ReactNode => (
+    <FrontPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} memory={mem} onDetails={onDetails} detailsOpen={null} place={place} count={instruments.length} onOrder={reorder.step} />
   );
   const pressAllOff = (): void => {
     // Read-only today: the seam refuses, and the bar says so.
@@ -258,11 +278,11 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
       )}
 
       {single && current !== undefined && (
-        <div className={styles.single} role="tabpanel" id={`bench-deck-panel-${current.key}`} aria-labelledby={`bench-deck-tab-${current.key}`}>
-          {panel(current)}
+        <div className={styles.single} ref={setBox} role="tabpanel" id={`bench-deck-panel-${current.key}`} aria-labelledby={`bench-deck-tab-${current.key}`}>
+          {panel(current, keys.indexOf(current.key))}
         </div>
       )}
-      {!single && instruments.length > 0 && <div className={styles.grid} data-count={instruments.length}>{instruments.map(panel)}</div>}
+      {!single && instruments.length > 0 && <div className={styles.grid} ref={setBox} data-count={instruments.length} data-testid="bench-front-grid">{instruments.map(panel)}</div>}
       {inspected !== undefined && (
         <Inspector key={inspected.key} inst={inspected} bus={bus} client={client} settings={settings} update={update} id="bench-deck-details" open onClose={() => onInspect(inspected.key, false)} deck />
       )}

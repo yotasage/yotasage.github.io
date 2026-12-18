@@ -6,13 +6,29 @@ import type { MeterState } from '../drivers/hmc8012';
 import type { SupplyState } from '../drivers/hmc8042';
 import type { SessionStatus } from '../scpi/session';
 import type { DriverId } from '../drivers/identify';
+import type { CompressPolicy } from '../log/compressPolicy';
 import type { LogPlan } from '../log/plan';
 import type { StoredFile } from '../log/store';
 import type { CategoryId, RelayBatch } from '../../debuglog';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
- * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`. */
-export const PROTOCOL = 8;
+ * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
+ * 10 since BL527: `BusyView.session`; 11 since BL530: `plans`; BL538: `combine`'s `action: 'cancel'`; 12 since BL526:
+ * `InstrumentView.queries`; 13 since BL552: `compress`, `download`'s `gz`, `FileView.gz`, `stored` and `compressing`; 14 since BL556: `DiagKind` `rxError`
+ * (and its place in `DiagInstrument.counts`); 15 since L1: `LogPlan.rate` `{ kind: 'interval', intervalS }` (a reading
+ * every x s) and `changes` with every mode, in `log`'s `plan`, `plans`' levels and `InstrumentView.plan`/`logPlan`; 16 since BL557: `LogPlan.tolerance` (`{ abs, relPct }`
+ * of "only when it changes") in the same places; 17 since BL557's supplies: `LogPlan.tolerance`'s `absV` and `absA` (a supply's
+ * voltage and current; absent, `abs` as before); 18 since BL558: `compress`'s `policy` (per file type, for the
+ * browser's storage and the folder copy; absent, `on` and `live` as before). */
+export const PROTOCOL = 18;
+
+/** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
+ * model or an instrument key. */
+export interface PlanLevels {
+  tool: LogPlan;
+  models: Record<string, LogPlan>;
+  keys: Record<string, LogPlan>;
+}
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -34,12 +50,22 @@ export type Command =
    * reading in the HMC format by default). A plan given while it logs applies at its next start (`plan` events
    * line with `applies=next start`). Checked whole before anything starts or stops. */
   | { type: 'log'; req: number; on: boolean; keys?: string[]; plan?: Record<string, LogPlan> }
+  /** BL530: the page's plan settings as levels, sent whenever they change (and once the worker is ready): what an
+   * instrument's next log uses when no `log { plan }` named it since (its key, else its model, else the tool's). An
+   * instrument that first connects during a "Start all" run joins with it. Replaces the plans `log { plan }` gave. */
+  | { type: 'plans'; req: number; levels: PlanLevels }
   /** The front-panel button (D41): pause polling and send `SYST:LOC`, or go on. */
   | { type: 'panel'; req: number; key: string; pause: boolean }
   /** The visitor's note, into the events file. */
   | { type: 'note'; req: number; text: string }
-  /** A finished file as a Blob (in `done`); waits until the journal has released it (D49). */
-  | { type: 'download'; req: number; session: string; id: string }
+  /** A finished file as a Blob (in `done`); waits until the journal has released it (D49). BL552: plain (decompressed
+   * when kept compressed), or with `gz` as gzip (named `<name>.gz`; a file kept plain is compressed for it). */
+  | { type: 'download'; req: number; session: string; id: string; gz?: boolean }
+  /** BL552: the page's "Compress finished files", sent when the worker is ready and at every change (off until then). */
+  /** BL552 `on`: compress finished files; L3 `live`: compress files while they are written, a batch every `batchMs`
+   * (default and for visitors 5 min; the harness's hook shortens it). BL558 `policy`: per file type (log/compressPolicy.ts);
+   * when given it rules, `on` and `live` are then ignored. */
+  | { type: 'compress'; req: number; on: boolean; live?: boolean; batchMs?: number; policy?: CompressPolicy }
   | { type: 'remove'; req: number; session: string; id: string }
   /** Drops a remembered instrument that is not connected. */
   | { type: 'forget'; req: number; key: string }
@@ -86,8 +112,11 @@ export type Command =
    * log) and with the worker (a reload). */
   | { type: 'stopAfter'; req: number; keys?: string[]; at: number | null }
   /** M3 (D73): the combined file of finished data files (every reading) at one row every `rateMs` of the PC clock
-   * (`COMBINE_RATES_MS`, lib/bench/log/combine.ts); answered in `done.combined` once the file is stored. */
-  | { type: 'combine'; req: number; files: FileRef[]; rateMs: number }
+   * (`COMBINE_RATES_MS`, lib/bench/log/combine.ts); answered in `done.combined` once the file is stored. BL538:
+   * `action: 'cancel'` stops the one being made at its next slice; its half-made file is deleted and its `combine`
+   * rejects with "Cancelled." (nothing to cancel is no error). */
+  | { type: 'combine'; req: number; action?: 'make'; files: FileRef[]; rateMs: number }
+  | { type: 'combine'; req: number; action: 'cancel' }
   /** M4 (D74, D75): `measure` the clocks of `keys` (default every connected HMC8012 and HMC8042), or `set` the clocks
    * of `keys` from this computer's clock; a supply is set only when `supplies` names it too (its own log is not read,
    * D36). Answered in `done.clocks`, one result per key. */
@@ -239,6 +268,10 @@ export interface InstrumentView {
   lastSeen: number;
   /** Times its link ended by itself in this session. */
   losses: number;
+  /** BL547: Unix ms of the next automatic try of its port while it is lost or not answering and the port is still
+   * there (soon after the end, then 5 and 10 and 15 minutes apart, `SLOW_MS`); null when none is planned (being tried
+   * now, its port gone, or connected). Connect on its card tries at once. */
+  nextTry: number | null;
   /** The state as last read (the drivers' own shapes, modules.md); null until read. */
   meter: MeterState | null;
   supply: SupplyState | null;
@@ -257,6 +290,9 @@ export interface InstrumentView {
   clock: ClockView | null;
   /** M6b (BL537): its files are being listed or read: Start, Pause reading and Disconnect are refused until done. */
   files?: boolean;
+  /** BL526: the read-only queries its console sends (its driver's `policy.console`, in the driver's order; the
+   * identify list for an instrument without a driver). The page offers them as "Which queries?". */
+  queries: readonly string[];
 }
 
 /** The numbers that move, per instrument with a link or a log. At most about ten messages a second carry them. */
@@ -318,7 +354,9 @@ export interface BusyView {
   /** Unix ms. */
   since: number;
   /** M6b: a `stick` read the visitor cancelled: its bytes go on until the meter has finished sending. */
-  cancelling?: boolean;
+  cancelling?: boolean;  /** BL527: a `copy` wait's file is `session` + `key` (its id): a recovered file may share an id with one of this
+   * session, so the page finds the file by both. Set on `copy` waits only. */
+  session?: string;
 }
 
 /** G2: the debug log as the page shows it (the chip, Settings' card, Copy debug). Always in the snapshot. */
@@ -521,7 +559,7 @@ export interface Snapshot {
 export type LinkReason = 'unplugged' | 'linkLost' | 'noAnswer' | 'stuck';
 
 /** What a diagnostic entry is about (X2). Warnings (counted in `unseen`): `missed`, `fault`, `errorQueue`, `trip`,
- * `lost`, `notAnswering`, `frozen`. */
+ * `lost`, `notAnswering`, `frozen`, `rxError`. */
 export type DiagKind =
   /** Identified and bound for the first time in this worker's life, or again after its link ended. */
   | 'connect'
@@ -554,7 +592,10 @@ export type DiagKind =
   /** Closed by the visitor (Disconnect, Stop all, leaving). */
   | 'disconnect'
   /** K1 (D64): a console query and its reply, or its timeout with the error queue. Not a warning. */
-  | 'console';
+  | 'console'
+  /** BL556: receive errors on its Web Serial port (Break, Framing, Parity, Buffer overrun); the link went on. One
+   * entry stands for one error or for those folded in over 10 s (its `counts` share counts every error). */
+  | 'rxError';
 
 export interface DiagEntry {
   /** Counts up over all instruments in the worker's life: `since` and `upTo` take it. */

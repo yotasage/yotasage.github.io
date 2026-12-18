@@ -18,7 +18,9 @@
 // gets a new one. Events that happen while no file is open are kept with their own times (at most PENDING_MAX)
 // and written at the head of the next file, before its `start` line; after `start` the owner's `head` writes who
 // is connected and in what state, so every file can be read without the one before it. `stop(true)` (leaving)
-// writes kept events into a file of their own.
+// writes kept events into a file of their own. BL524: kept events are also in the session folder's
+// `pending-events.txt` (lib/bench/log/pending.ts, cut when they reach a file), and `adopt` makes a file of its own of
+// one a dead session left.
 
 import type { Clock } from '../clock';
 import type { MeterEvent, MeterState } from '../drivers/hmc8012';
@@ -28,6 +30,7 @@ import type { CloseInfo } from '../transport/transport';
 import { clockLine, isoLocal, localFields, type ClockPair } from '../../serial/logger/format';
 import type { LogFile } from '../../serial/logger/sink';
 import { eventsName } from './names';
+import { parsePending } from './pending';
 import type { BenchStore } from './store';
 
 /** Every kind a line can have. */
@@ -43,6 +46,15 @@ export const KINDS = [
   'clock', 'clock-set',
   // M5: the files on a meter, listed or read (`action=list|read; where=EXT|INT; …; result=…`).
   'stick',
+  // BL525: the folder copy (K2), source `session`: `action=set|reconnected|cleared; name=<folder>` (`; before=<old>`
+  // when another one replaced it), `action=refused|failed|copying; name=…` (`; error=…` on failed) when its state
+  // changes, and `action=save; file=<name>; target=<name in the folder>` (`; session=<earlier session>` for a
+  // recovered file) for each file saved or joined on request.
+  'folder',
+  // BL556: a receive error on a Web Serial port (worker/rxerrors.ts), source the instrument's key or `session` while
+  // the port holds none: `error=<name>; count=<n>; port=<label>; message=<browser's text>`, and `; folded=yes` after
+  // count on the line that counts the errors of that name folded in over the 10 s after the one before.
+  'rx-error',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 
@@ -109,17 +121,7 @@ export class EventLog {
   start(): void {
     if (this.file !== null) return;
     const t = this.options.clock.now();
-    const time = this.store.time;
-    const wall = t + time.offsetMs;
-    // Two files started in the same second are told apart: `…_093000.txt`, `…_093000-2.txt`.
-    let name = eventsName(localFields(wall, time.zone));
-    if (name === this.lastName) name = `${name.slice(0, -4)}-${++this.sameName}.txt`;
-    else {
-      this.lastName = name;
-      this.sameName = 1;
-    }
-    const file = (this.file = this.store.create(name, 'events', 'text', t));
-    this.raw('# Instrument control events, format 1\n# columns: time\tsource\tkind\tdetails\n');
+    const file = (this.file = this.open(t));
     this.clockPair();
     const n = this.pending;
     if (n > 0 || this.dropped > 0) {
@@ -134,10 +136,44 @@ export class EventLog {
       this.keptAt = 0;
       this.pending = 0;
       this.dropped = 0;
+      // In the events file now: never in both (BL524).
+      this.store.pending.clear();
     }
     this.line(t, SESSION, 'start', `session=${this.store.session}`);
     this.options.head?.(t);
     this.arm();
+  }
+
+  /** A new events file at stamp `t` with its two head lines. Two files started in the same second are told apart:
+   * `…_093000.txt`, `…_093000-2.txt`. */
+  private open(t: number): LogFile {
+    const time = this.store.time;
+    let name = eventsName(localFields(t + time.offsetMs, time.zone));
+    if (name === this.lastName) name = `${name.slice(0, -4)}-${++this.sameName}.txt`;
+    else {
+      this.lastName = name;
+      this.sameName = 1;
+    }
+    const file = this.store.create(name, 'events', 'text', t);
+    this.store.write(file, ENC.encode('# Instrument control events, format 1\n# columns: time\tsource\tkind\tdetails\n'));
+    return file;
+  }
+
+  /** BL524: the `pending-events.txt` a dead session left (`text`) becomes an events file of its own, closed at once;
+   * false when it holds no whole line. The lines keep their own times; no clock pair, start or stop line. */
+  adopt(text: string, session: string): boolean {
+    const { lines, dropped } = parsePending(text, PENDING_MAX);
+    if (lines.length === 0 && dropped === 0) return false;
+    const t = this.options.clock.now();
+    const file = this.open(t);
+    const n = lines.length;
+    let head = `# ${n} event${n === 1 ? '' : 's'} kept by session ${field(session)} while no events file was open, recovered after it ended without writing them, with their own times:\n`;
+    if (dropped > 0) head += `# ${dropped} earlier events of it were not kept: more than ${PENDING_MAX} happened while no events file was open\n`;
+    this.store.write(file, ENC.encode(head));
+    file.records += n;
+    for (let at = 0; at < n; at += 500) this.store.write(file, ENC.encode(lines.slice(at, Math.min(at + 500, n)).join('')));
+    this.store.close(file);
+    return true;
   }
 
   /** Writes the last line, stops the hourly clock pair and closes the file. `flush`: events kept while no file
@@ -178,6 +214,8 @@ export class EventLog {
     const text = `${isoLocal(t + time.offsetMs, time.zone)}\t${field(source)}\t${kind}\t${field(details)}\n`;
     if (file === null) {
       this.kept.push(text);
+      const side = this.store.pending;
+      side.append(text);
       if (this.pending === PENDING_MAX) {
         this.dropped++;
         // The oldest goes: the array is cut only now and then, so this stays cheap.
@@ -185,6 +223,8 @@ export class EventLog {
           this.kept = this.kept.slice(this.keptAt);
           this.keptAt = 0;
         }
+        // The side file is appended to; rewritten with the kept lines once it holds twice as many.
+        if (side.lines >= 2 * PENDING_MAX) side.rewrite(this.kept, this.keptAt, this.dropped);
       } else this.pending++;
       return;
     }

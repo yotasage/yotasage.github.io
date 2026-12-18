@@ -48,12 +48,14 @@ const CONTRAST = `(() => {
 })()`;
 
 /** What is left of the Front panel look on the page (nothing may be): a drawn front, a card that says the look,
- * an option or a button that offers it, its name in any text, and anything to focus or press inside a screen. */
+ * an option or a button that offers it, its name in any text, and anything to focus or press inside a screen.
+ * The look's spoken line was a `data-said=""` (empty) in its bezel; every other `data-said` on the page names what a
+ * note says (the log plan's "mode" and "changes" since step L2, a refusal, "made"…), so only the empty one counts. */
 const GONE = `(() => {
   const focusable = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable], [role="button"]';
   const options = [...document.querySelectorAll('option')].filter((o) => o.value === 'panel' || /front ?panel/i.test(o.textContent)).length;
   const buttons = [...document.querySelectorAll('[data-look="panel"]')].length;
-  return { drawn: document.querySelectorAll('[data-testid="bench-bezel"], [data-drawing], [data-said]').length, options, buttons,
+  return { drawn: document.querySelectorAll('[data-testid="bench-bezel"], [data-drawing], [data-said=""]').length, options, buttons,
     named: /front panel look|frontpanel/i.test(document.querySelector('main, body').innerText) ? 1 : 0,
     inScreens: [...document.querySelectorAll('[data-testid="bench-screen"]')].reduce((a, e) => a + e.querySelectorAll(focusable).length, 0),
     offered: [...document.querySelectorAll('[data-act="look-tool"] button')].map((b) => b.textContent.trim()).join('/'),
@@ -245,5 +247,5 @@ export async function lookChecks(page, { check, boot }) {
     left === 0 && gone.every((g) => g.offered === 'Standard/Screen') && gone[0].selects.length === 7 && gone[0].selects.filter((x) => x === 'standard/screen').length === 1 && gone[0].selects.filter((x) => x === '/standard/screen').length === 6
       && shown.tool === 'screen+,screen+,screen+,screen+' && shown.model === 'screen+,screen+,screen+,screen+' && shown.instrument === 'screen+,screen+,screen+,screen+'
       && !/panel/.test(rewritten) && /"i:[^"]+":\{"look":"screen"\}/.test(rewritten) && back === 'screen,screen,screen,screen',
-    `the switch offers ${gone[0].offered}; the look selects of the settings panel and of the four cards' backs offer "standard/screen" for the tool (${gone[0].selects.filter((x) => x === 'standard/screen').length}) and "/standard/screen" under it (${gone[0].selects.filter((x) => x === '/standard/screen').length}); drawn fronts, lights, Front panel options, buttons or mentions on the page, and things to focus in a screen, over four states: ${left}; settings stored with "look":"panel" at the tool: ${shown.tool}; at HMC8012: ${shown.model}; at ${meter2}: ${shown.instrument} (+ a screen on the card, - none; a4 has any error); after the next change the stored text says ${/panel/.test(rewritten) ? 'panel still' : 'screen there'}; the key removed: ${back}`);
+    `the switch offers ${gone[0].offered}; the look selects of the settings panel and of the four cards' backs offer "standard/screen" for the tool (${gone[0].selects.filter((x) => x === 'standard/screen').length}) and "/standard/screen" under it (${gone[0].selects.filter((x) => x === '/standard/screen').length}); drawn fronts, lights, Front panel options, buttons or mentions on the page, and things to focus in a screen, over four states: ${left} (${['drawn', 'options', 'buttons', 'named', 'inScreens'].map((k) => k + ' ' + gone.map((g) => g[k]).join('/')).join(', ')}); settings stored with "look":"panel" at the tool: ${shown.tool}; at HMC8012: ${shown.model}; at ${meter2}: ${shown.instrument} (+ a screen on the card, - none; a4 has any error); after the next change the stored text says ${/panel/.test(rewritten) ? 'panel still' : 'screen there'}; the key removed: ${back}`);
 }

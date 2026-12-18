@@ -30,6 +30,35 @@ button.menuItem:hover:not(:disabled) {
   background: var(--bn-well-2);
 }
 
+/* C7e: Move earlier and Move later, a pair at the menu's head, the keys at their right. */
+.menuMove {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+}
+
+.menuArrow {
+  display: inline-flex;
+}
+
+.menuArrow[data-dir='earlier'] {
+  transform: rotate(90deg);
+}
+
+.menuArrow[data-dir='later'] {
+  transform: rotate(-90deg);
+}
+
+.menuKeys {
+  margin-left: auto;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .menuNote {
   margin: 0;
   color: var(--bn-ink-3);

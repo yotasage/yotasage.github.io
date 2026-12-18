@@ -17,19 +17,21 @@
 import { CATEGORY_IDS, DebugLog, EnvironmentProbe, isCategory, PartsSink, workerProbes, type CategoryId, type DebugClock, type DebugProbe, type DetailValue, type PartDir, type PartFile, type RelayBatch } from '../../debuglog';
 import type { NavigatorLike } from '../../debuglog/probes/environment';
 import type { ListenerTarget } from '../../debuglog/probes/types';
-import { errName, removeIfThere, syncHandle, type DirLike, type FileLike } from '../../serial/logger/files';
+import { errName, removeIfThere, syncHandle, type DirLike } from '../../serial/logger/files';
 import { localFields, type ClockPair, type TimeZone } from '../../serial/logger/format';
 import type { Clock } from '../clock';
+import { compressFile, GZ, GZ_MIME, gzipPlainSize, openGz, openPlain, settlePair, type PackOptions, type Packed } from '../log/gzip';
 import type { BenchStore } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
 import { faultLine, LinksProbe, PortEventsProbe, ScpiProbe, StorageProbe, Taps, type StorageLike } from './debugprobes';
+import type { RxDetails } from './rxerrors';
 import { PROTOCOL, type DebugLogView, type DebugStartMeta, type FileView } from './protocol';
 
 /** The folder of the debug files in the bench root. */
 export const DEBUG_DIR = 'debug';
 export const DEBUG_TOOL = 'Instrument control';
 const ID_PREFIX = 'debug:';
-const PART_RE = /^(.+)_part-(\d+)\.txt$/;
+const PART_RE = /^(.+)_part-(\d+)\.txt(\.gz)?$/;
 const STOP_MARK = '\tdebuglog\tstop\t';
 
 /** What the debug log may take from outside instead of the worker's globals (tests). */
@@ -70,6 +72,17 @@ interface DebugFile {
   /** Part names in order (found on load; for this worker's, from the sink). */
   parts: string[];
   sink: PartsSink | null;
+  /** BL552: the parts kept compressed (plain name → bytes of its `.gz`) and, for a found file, each part's plain bytes. */
+  gz: Map<string, number>;
+  sizes: Map<string, number>;
+}
+
+/** BL552: a closed part of a debug file that is not compressed yet. */
+export interface DebugPart {
+  /** `debug:<folder>`: the file's id, the compressor's gate key. */
+  key: string;
+  part: string;
+  run(o: PackOptions): Promise<Packed>;
 }
 
 /** The DebugLog's clock on the bench's: monotonic and timers from the core's clock, the PC's from `pair()`; counts the
@@ -150,7 +163,10 @@ class OpfsParts implements PartDir {
   }
 
   async remove(name: string): Promise<void> {
-    if (this.dir !== null) await removeIfThere(this.dir, name);
+    if (this.dir !== null) {
+      await removeIfThere(this.dir, name);
+      await removeIfThere(this.dir, name + GZ);
+    }
   }
 }
 
@@ -190,6 +206,9 @@ export class BenchDebug {
   private found: DebugFile[] = [];
   private scanning: Promise<void> | null = null;
   private error: string | null = null;
+  /** BL552: readers wait here first (the compressor's), and the file whose part is being compressed. */
+  gate: (key: string) => Promise<void> = () => Promise.resolve();
+  compressing: string | null = null;
 
   constructor(private readonly host: DebugHost) {
     this.clock = new BenchDebugClock(host.clock, () => host.pair());
@@ -231,7 +250,7 @@ export class BenchDebug {
     });
     const log = new DebugLog({ tool: DEBUG_TOOL, clock: this.clock, sink, zone: this.host.zone });
     log.add(...this.probes(store, env));
-    const file: DebugFile = { session: store.session, folder, current: true, state: 'writing', size: 0, lines: 0, started: Math.round(wall), ended: 0, parts: [], sink };
+    const file: DebugFile = { session: store.session, folder, current: true, state: 'writing', size: 0, lines: 0, started: Math.round(wall), ended: 0, parts: [], sink, gz: new Map(), sizes: new Map() };
     this.mine.push(file);
     this.cur = file;
     this.log = this.last = log;
@@ -279,6 +298,11 @@ export class BenchDebug {
     if (this.log !== null && e.kind === 'fault') faultLine(this.log, key, e);
   }
 
+  /** BL556: a receive error on a port, as rxerrors.ts folds them: a `links` line while that category is on. */
+  rxError(t: number, source: string, d: RxDetails): void {
+    if (this.log !== null && this.log.isOn('links')) this.log.line(t, source, 'links', 'rx-error', { error: d.error, count: d.count, folded: d.folded, port: d.port, message: d.message.slice(0, 300) });
+  }
+
   // --- files -----------------------------------------------------------------------------------------------------
 
   /** Whether a file id is a debug file's. */
@@ -296,14 +320,50 @@ export class BenchDebug {
     return out;
   }
 
-  /** A debug file as a Blob of its parts (file-backed); refused while it is written. */
-  async blob(id: string): Promise<{ blob: Blob; name: string }> {
+  /** A debug file as a Blob of its parts (file-backed; BL552: a compressed part decompressed), or with `gz` as gzip
+   * (one gzip member per part, which gzip readers take as one file); refused while it is written. */
+  async blob(id: string, gz = false): Promise<{ blob: Blob; name: string }> {
     const f = this.file(id);
     if (f.state === 'writing') throw new Error(`${f.folder}.txt is still being written: stop the debug log first.`);
+    await this.gate(ID_PREFIX + f.folder);
     const dir = await this.folderDir(f.folder);
     const blobs: Blob[] = [];
-    for (const name of this.partNames(f)) blobs.push(await (await dir.getFileHandle(name)).getFile());
-    return { blob: new Blob(blobs, { type: 'text/plain' }), name: `${f.folder}.txt` };
+    for (const name of this.partNames(f)) blobs.push(gz ? await openGz(dir, name) : await openPlain(dir, name));
+    return gz ? { blob: new Blob(blobs, { type: GZ_MIME }), name: `${f.folder}.txt.gz` } : { blob: new Blob(blobs, { type: 'text/plain' }), name: `${f.folder}.txt` };
+  }
+
+  /** L3 ("Compress while logging"): the part being written closes at the next line, so it is compressed while the
+   * log goes on (every `LIVE_BATCH_MS` of compress.ts, beside the size of a part). */
+  roll(): void {
+    this.cur?.sink?.roll();
+  }
+
+  /** BL552: the closed parts not compressed yet (all of a file not being written; all but the last of the one that is). */
+  parts(): DebugPart[] {
+    const out: DebugPart[] = [];
+    for (const f of [...this.mine, ...this.found]) {
+      const names = this.partNames(f);
+      const closed = f.state === 'writing' ? names.slice(0, -1) : names;
+      for (const part of closed) {
+        if (f.gz.has(part)) continue;
+        out.push({ key: ID_PREFIX + f.folder, part, run: (o) => this.pack(f, part, o) });
+      }
+    }
+    return out;
+  }
+
+  private async pack(f: DebugFile, part: string, o: PackOptions): Promise<Packed> {
+    const dir = await this.folderDir(f.folder);
+    this.compressing = f.folder;
+    try {
+      const p = await compressFile(dir, part, o);
+      // The cap may have removed the part meanwhile, or the file may have been deleted.
+      if (this.partNames(f).includes(part) && (this.mine.includes(f) || this.found.includes(f))) f.gz.set(part, p.stored);
+      else await removeIfThere(dir, part + GZ).catch(() => undefined);
+      return p;
+    } finally {
+      this.compressing = null;
+    }
   }
 
   /** Deletes a debug file that is not being written. */
@@ -368,10 +428,17 @@ export class BenchDebug {
   }
 
   private fileView(f: DebugFile): FileView {
+    const size = f.sink !== null ? f.sink.storedBytes : f.size;
+    let stored = size;
+    if (f.gz.size > 0) {
+      const plainOf = (name: string): number => (f.sink !== null ? (f.sink.parts().find((p) => p.name === name)?.bytes ?? 0) : (f.sizes.get(name) ?? 0));
+      for (const [name, bytes] of f.gz) stored += bytes - plainOf(name);
+    }
     return {
       session: f.session, id: ID_PREFIX + f.folder, name: `${f.folder}.txt`, kind: 'debug', model: '', serial: '', n: 0,
-      size: f.sink !== null ? f.sink.storedBytes : f.size, rows: f.state === 'writing' && this.log !== null ? lineCount(this.log) : f.lines, state: f.state,
+      size, rows: f.state === 'writing' && this.log !== null ? lineCount(this.log) : f.lines, state: f.state,
       started: f.started, ended: f.ended, error: f.current && f === this.cur ? this.error : null, toFolder: false, target: '', copied: 0, saved: false, current: f.current,
+      gz: f.gz.size > 0, stored, compressing: this.compressing === f.folder,
     };
   }
 
@@ -426,26 +493,36 @@ export class BenchDebug {
 /** A debug file of an earlier worker: its parts in order, their size, its start from the header's clock pair, and
  * whether its log was stopped (the `stop` line near the end of the last part). */
 async function readFound(dir: DirLike): Promise<DebugFile | null> {
-  const parts: { name: string; n: number; file: FileLike }[] = [];
+  // BL552: a part is `<name>` or `<name>.gz`; both there (a compress cut by a crash): the plain one (`settlePair`).
+  const byName = new Map<string, { name: string; n: number }>();
   let session = '';
   for await (const h of dir.values()) {
     const m = h.kind === 'file' ? PART_RE.exec(h.name) : null;
     if (m === null) continue;
     session = m[1];
-    parts.push({ name: h.name, n: Number(m[2]), file: h as FileLike });
+    const name = m[3] === undefined ? h.name : h.name.slice(0, -GZ.length);
+    byName.set(name, { name, n: Number(m[2]) });
   }
+  const parts = [...byName.values()].sort((a, b) => a.n - b.n);
   if (parts.length === 0) return null;
-  parts.sort((a, b) => a.n - b.n);
+  const gz = new Map<string, number>();
+  const sizes = new Map<string, number>();
   let size = 0;
   let ended = 0;
   let head = '';
   let tail = '';
   for (let i = 0; i < parts.length; i++) {
-    const b = await parts[i].file.getFile();
-    size += b.size;
-    if (i === 0) head = await b.slice(0, 1024).text();
+    const name = parts[i].name;
+    const packed = (await settlePair(dir, name)) === 'gz';
+    const b = await (await dir.getFileHandle(packed ? name + GZ : name)).getFile();
+    const plain = packed ? await gzipPlainSize(b) : b.size;
+    if (packed) gz.set(name, b.size);
+    sizes.set(name, plain);
+    size += plain;
+    if (i === 0) head = await (packed ? await openPlain(dir, name) : b).slice(0, 1024).text();
     if (i === parts.length - 1) {
-      tail = await b.slice(Math.max(0, b.size - 65536)).text();
+      const p = packed ? await openPlain(dir, name) : b;
+      tail = await p.slice(Math.max(0, p.size - 65536)).text();
       const lm = (b as Blob & { lastModified?: number }).lastModified;
       ended = typeof lm === 'number' ? lm : 0;
     }
@@ -453,6 +530,6 @@ async function readFound(dir: DirLike): Promise<DebugFile | null> {
   const started = /unix_ms=(\d+)/.exec(head);
   return {
     session, folder: dir.name, current: false, state: tail.includes(STOP_MARK) ? 'ready' : 'interrupted', size, lines: 0,
-    started: started === null ? 0 : Number(started[1]), ended, parts: parts.map((p) => p.name), sink: null,
+    started: started === null ? 0 : Number(started[1]), ended, parts: parts.map((p) => p.name), sink: null, gz, sizes,
   };
 }

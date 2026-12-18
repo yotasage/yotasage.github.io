@@ -106,16 +106,19 @@ export async function againChecks(page2, { check, download, root }) {
     const ran = (Date.now() - tRun) / 1000;
     check('n3 stopped by hand stays stopped', ps[0].status === 'connected' && !ps[0].logging && ps[1].logging && ps[0].buttons.includes('Start logging') && Math.abs(elS - ran) <= 2.5,
       `meter 1 after Stop logging, Disconnect and Connect: ${ps[0].status}, logging ${ps[0].logging}, its Start offered; the run's time ${el} after ${ran.toFixed(1)} s, although its oldest file is closed`);
+    // The run's events file by name, not by its place: the Files view lists the newest first since BL548.
+    const run1Name = (await eventFiles()).find((f) => f.state === 'writing')?.name ?? '?';
     await p2.click(button(SESSION, 'Stop all'));
     await until('events file finished', 5000, async () => { const e = await eventFiles(); return e.length > 0 && e.every((f) => f.state === 'ready'); });
     let evs = await eventFiles();
-    const run1 = await download(p2, evs.at(-1).name);
+    const run1 = await download(p2, run1Name);
     const auto = run1.split('\n').filter((l) => /\tauto-start\t/.test(l));
     // Between two runs: the front panel of supply 1 given back and taken again, with no events file open.
     await p2.click(button(panel(2), 'Pause reading'));
     await until('supply 1 paused', 5000, async () => (await read())[2].status === 'paused');
     await sleep(1200);
-    const between = (await eventFiles()).length;
+    const betweenNames = new Set((await eventFiles()).map((f) => f.name));
+    const between = betweenNames.size;
     await p2.click(button(panel(2), 'Resume reading'));
     await until('supply 1 polled again', 5000, async () => (await read())[2].status === 'connected');
     await p2.click(button(SESSION, 'Start all'));
@@ -124,16 +127,17 @@ export async function againChecks(page2, { check, download, root }) {
     await p2.click(button(SESSION, 'Stop all'));
     await until('second events file finished', 5000, async () => { const e = await eventFiles(); return e.length === between + 1 && e.every((f) => f.state === 'ready'); });
     evs = await eventFiles();
-    const run2 = (await download(p2, evs.at(-1).name)).split('\n');
+    const run2Name = evs.find((f) => !betweenNames.has(f.name))?.name ?? '?';
+    const run2 = (await download(p2, run2Name)).split('\n');
     const startAt = run2.findIndex((l) => /\tsession\tstart\t/.test(l));
     const keptLines = run2.slice(0, startAt).filter((l) => l !== '' && l[0] !== '#');
     const present = run2.slice(startAt + 1).filter((l) => /\tpresent\t/.test(l));
     const states = run2.slice(startAt + 1, startAt + 9).filter((l) => /\tstate\t/.test(l));
-    check('n4 auto-start in the events file', auto.length === 1 && auto[0].includes(ps[1].serial), `${evs.length >= 2 ? evs.at(-2).name : '?'}: ${auto.length} auto-start line, naming meter ${ps[1].serial}`);
+    check('n4 auto-start in the events file', auto.length === 1 && auto[0].includes(ps[1].serial), `${run1Name}: ${auto.length} auto-start line, naming meter ${ps[1].serial}`);
     check('n5 events between two runs are kept, and each events file is self-contained',
       between === evs.length - 1 && /^# clock pair: /.test(run2[2]) && /^# \d+ events? from before this file was opened/.test(run2[3]) && keptLines.some((l) => /\tpanel-pause\t/.test(l)) && keptLines.some((l) => /\tpanel-resume\t/.test(l))
         && present.length === 4 && states.length === 4 && new Set(evs.map((f) => f.name)).size === evs.length,
-      `${evs.at(-1).name}: clock pair on line 3, ${keptLines.length} kept events before "start" (panel-pause and panel-resume of supply 1 among them: no file was opened for them), then ${present.length} "present" and ${states.length} "state" lines; ${evs.length} events files, all names different`);
+      `${run2Name}: clock pair on line 3, ${keptLines.length} kept events before "start" (panel-pause and panel-resume of supply 1 among them: no file was opened for them), then ${present.length} "present" and ${states.length} "state" lines; ${evs.length} events files, all names different`);
   }
   const words = readFileSync(path.join(root, 'lib', 'ui', 'i18n', 'bench.ts'), 'utf8').split('\n');
   const streaming = words.map((l, n) => (/'bench\.port\.streaming':/.test(l) ? `${l} ${words[n + 1]}` : '')).filter((l) => l !== '');

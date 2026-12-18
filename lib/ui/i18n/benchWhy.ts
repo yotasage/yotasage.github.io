@@ -1,0 +1,58 @@
+// Instrument control (BL542): the words of the worker's reasons that had none, so the Bokmål page shows none in
+// English. `whyOf` (lib/bench/view/console.ts) turns each sentence of lib/bench/worker/*.ts into one of these keys;
+// lib/bench/view/whyrules.test.ts reads the worker's source and fails on a sentence it does not know. English and
+// Bokmål in one file.
+
+export const en = {
+  'bench.why.ended': 'The worker has ended: reload the page.',
+  'bench.why.shutDown': 'The worker has shut down: reload the page.',
+  'bench.why.notStarted': 'The worker has not started yet.',
+  'bench.why.storageFailed': 'The storage could not be opened.',
+  'bench.why.protocol': 'The page and its worker are of different versions ({page} and {worker}): reload the page.',
+  'bench.why.noSerial': 'Web Serial is not available in this browser: only the simulated instruments work.',
+  'bench.why.stuck': 'Its USB port is stuck: switch the instrument off and on, then reload the page.',
+  'bench.why.simOff': 'The simulated instruments are switched off.',
+  'bench.why.noAnswer': '{inst} did not answer on a free port: is it plugged in and switched on? "Connect all" looks on every port.',
+  'bench.why.noPort': 'The port is gone.',
+  'bench.why.portBusy': 'The port is busy or has gone.',
+  'bench.why.noDriver': '{inst} has no driver: it cannot be logged.',
+  'bench.why.connected': '{inst} is connected: disconnect it first.',
+  'bench.why.notHidden': '{inst} is not hidden.',
+  'bench.why.debugWriting': '{name} is still being written: stop the debug log first.',
+  'bench.why.noDiag': 'No diagnostics for {inst}: it has not connected in this visit.',
+  'bench.stop.why.notLogging': '{inst} is not logging: a stop time is set for a log that runs.',
+  'bench.stop.why.nothing': 'Nothing is logging: a stop time is set with Start or during a run.',
+  'bench.folder.why.storage': 'The browser storage is not available, so there is nothing to copy.',
+  'bench.folder.why.none': 'No folder is set: pick one first.',
+  'bench.folder.why.copying': '{name} is being copied: it is joined in the folder when its log stops.',
+  'bench.folder.why.join': '{name} could not be joined in the folder.',
+  'bench.folder.why.save': '{name} could not be saved to the folder: {why}',
+  'bench.folder.why.delete': '{name} is being copied to the folder: delete it once the copy is done.',
+};
+
+export const nb: Record<keyof typeof en, string> = {
+  'bench.why.ended': 'Bakgrunnsarbeideren har stoppet: last inn siden på nytt.',
+  'bench.why.shutDown': 'Bakgrunnsarbeideren er avsluttet: last inn siden på nytt.',
+  'bench.why.notStarted': 'Bakgrunnsarbeideren har ikke startet ennå.',
+  'bench.why.storageFailed': 'Lagringen kunne ikke åpnes.',
+  'bench.why.protocol': 'Siden og bakgrunnsarbeideren er av ulike versjoner ({page} og {worker}): last inn siden på nytt.',
+  'bench.why.noSerial': 'Web Serial finnes ikke i denne nettleseren: bare de simulerte instrumentene virker.',
+  'bench.why.stuck': 'USB-porten henger: slå instrumentet av og på, og last så inn siden på nytt.',
+  'bench.why.simOff': 'De simulerte instrumentene er slått av.',
+  'bench.why.noAnswer': '{inst} svarte ikke på noen ledig port: er det koblet til og slått på? «Koble til alle» ser på hver port.',
+  'bench.why.noPort': 'Porten er borte.',
+  'bench.why.portBusy': 'Porten er opptatt eller borte.',
+  'bench.why.noDriver': '{inst} har ingen driver: det kan ikke logges.',
+  'bench.why.connected': '{inst} er tilkoblet: koble det fra først.',
+  'bench.why.notHidden': '{inst} er ikke skjult.',
+  'bench.why.debugWriting': '{name} skrives fortsatt: stopp feilsøkingsloggen først.',
+  'bench.why.noDiag': 'Ingen diagnostikk for {inst}: det har ikke vært tilkoblet i dette besøket.',
+  'bench.stop.why.notLogging': '{inst} logger ikke: et stopptidspunkt settes for en logg som går.',
+  'bench.stop.why.nothing': 'Ingenting logges: et stopptidspunkt settes med Start eller mens en kjøring går.',
+  'bench.folder.why.storage': 'Nettleserens lagring er ikke tilgjengelig, så det er ingenting å kopiere.',
+  'bench.folder.why.none': 'Ingen mappe er valgt: velg en først.',
+  'bench.folder.why.copying': '{name} kopieres: den settes sammen i mappen når loggen stopper.',
+  'bench.folder.why.join': '{name} kunne ikke settes sammen i mappen.',
+  'bench.folder.why.save': '{name} kunne ikke lagres i mappen: {why}',
+  'bench.folder.why.delete': '{name} kopieres til mappen: slett den når kopieringen er ferdig.',
+};

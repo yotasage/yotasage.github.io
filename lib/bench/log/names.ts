@@ -6,7 +6,8 @@
 // session's start in its name and no trailing number.
 //
 // M1 (D71): a plain CSV file of the same instrument takes the same counter, `HMC8012_<serial>_<n>.csv` for every
-// reading and `HMC8012_<serial>_<n>_avg10s.csv` for a mean over 10 s, so no two files share a number.
+// reading and `HMC8012_<serial>_<n>_avg10s.csv` for a mean over 10 s, so no two files share a number; L1:
+// `HMC8012_<serial>_<n>_every10s.csv` (or `_every0.5s.csv`) for one reading every 10 s as plain CSV.
 
 const clean = (s: string): string => s.replace(/[^A-Za-z0-9]+/g, '');
 
@@ -28,7 +29,7 @@ export interface DataName {
   n: number;
 }
 
-const DATA_NAME = /^([A-Za-z0-9]+)_([A-Za-z0-9]+)_(\d{1,9})(?:_avg(\d{1,4})s)?\.CSV$/i;
+const DATA_NAME = /^([A-Za-z0-9]+)_([A-Za-z0-9]+)_(\d{1,9})(?:_avg(\d{1,4})s|_every(\d{1,4}(?:\.5)?)s)?\.CSV$/i;
 
 /** The parts of a data file's name, or null for any other name (the events file). */
 export function parseDataName(name: string): DataName | null {
@@ -39,11 +40,12 @@ export function parseDataName(name: string): DataName | null {
 }
 
 /** M1: what a data file of the bench holds, from its name: `hmc` (`.CSV`) or plain `csv` (`.csv`), and the seconds
- * of its mean (0: every reading); null for any other name. */
-export function dataKind(name: string): { format: 'hmc' | 'csv'; avgS: number } | null {
+ * of its mean (0: none); L1: `everyS` the seconds of a plain CSV file of one reading every x s (0: none; an HMC file
+ * of an interval says it in its header only); null for any other name. */
+export function dataKind(name: string): { format: 'hmc' | 'csv'; avgS: number; everyS: number } | null {
   const m = DATA_NAME.exec(name);
   if (!m) return null;
-  return { format: name.endsWith('.CSV') && m[4] === undefined ? 'hmc' : 'csv', avgS: m[4] === undefined ? 0 : Number(m[4]) };
+  return { format: name.endsWith('.CSV') && m[4] === undefined && m[5] === undefined ? 'hmc' : 'csv', avgS: m[4] === undefined ? 0 : Number(m[4]), everyS: m[5] === undefined ? 0 : Number(m[5]) };
 }
 
 const p2 = (n: number): string => (n < 10 ? `0${n}` : `${n}`);

@@ -30,7 +30,7 @@ const NONE: ReadonlySet<string> = new Set();
  * is shown off with the reason, `combineWhy`); this session's finished files of every reading are ticked by default,
  * earlier sessions' are not (a default the visitor changes in place). A rate from `COMBINE_RATES_MS` (1 s by
  * default), **Make a combined file** (`client.combine`), its `combine` wait after 150 ms with rows and time left,
- * then a sentence on what was made (a file without rows said as such) with Download; the file is also in the list
+ * then a sentence on what was made (a file without rows said as such) with Download and ".gz" (L2: compressed); the file is also in the list
  * above like any other (Download, the folder, Delete).
  */
 export default function CombineFiles({ files, busy, client, onLock }: Props) {
@@ -42,6 +42,8 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
   const [made, setMade] = useState<CombineReply | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [getting, setGetting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const list = files.filter(combineListed);
   if (list.length === 0) {
     return (
@@ -58,17 +60,29 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
   const make = (): void => {
     const keys = new Set(picked.map(fileKey));
     setRunning(true);
+    setCancelling(false);
+    setCancelled(false);
     setError(null);
     setMade(null);
     onLock(keys);
     client.combine(picked.map((f) => ({ session: f.session, id: f.id })), rate).then(
       (r) => setMade(r),
-      (e: unknown) => setError(t('bench.comb.refused', { why: whyText(errorText(e), t) })),
-    ).finally(() => { setRunning(false); onLock(NONE); });
+      (e: unknown) => {
+        const why = errorText(e);
+        if (why === 'Cancelled.') setCancelled(true);
+        else setError(t('bench.comb.refused', { why: whyText(why, t) }));
+      },
+    ).finally(() => { setRunning(false); setCancelling(false); onLock(NONE); });
   };
-  const download = (r: CombineReply): void => {
+  // BL538: stops the file being made at its next slice; the worker deletes the half-made file.
+  const cancel = (): void => {
+    setCancelling(true);
+    client.combineCancel().catch((e: unknown) => { setCancelling(false); setError(errorText(e)); });
+  };
+  // L2 (the owner, 2026-12-17): plain, or compressed as `.gz` as a file of the Files view is (BL552).
+  const download = (r: CombineReply, gz = false): void => {
     setGetting(true);
-    client.download(r.session, r.id).then(({ blob, name }) => offerDownload(blob, name), (e: unknown) => setError(errorText(e))).finally(() => setGetting(false));
+    client.download(r.session, r.id, gz).then(({ blob, name }) => offerDownload(blob, name), (e: unknown) => setError(errorText(e))).finally(() => setGetting(false));
   };
   const at = (ms: number | null): string => (ms === null ? '' : clockText(ms, locale));
   const doneText = (r: CombineReply): string => (r.rows === 0
@@ -111,6 +125,11 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
  <button type="button" className={bench.btnPrimary} data-act="comb-make" disabled={running || picked.length === 0 || picked.length > COMBINE_MAX_FILES} onClick={make}>
           {running ? t('bench.comb.making') : t('bench.comb.make')}
         </button>
+        {running && (
+          <button type="button" className={bench.btnSmall} data-act="comb-cancel" disabled={cancelling} onClick={cancel}>
+            {cancelling ? t('bench.comb.cancelling') : t('bench.comb.cancel')}
+          </button>
+        )}
       </div>
       {picked.length === 0 && <p className={tools.note}>{t('bench.comb.noPick')}</p>}
       {picked.length > COMBINE_MAX_FILES && <p className={tools.refused}>{t('bench.comb.tooMany', { n: String(COMBINE_MAX_FILES) })}</p>}
@@ -118,9 +137,11 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
       {made !== null && (
         <p className={tools.ok} role="status" data-said="made" data-name={made.name} data-rows={made.rows}>
           {doneText(made)}{' '}
-          <button type="button" className={bench.btnSmall} data-act="comb-download" disabled={getting} onClick={() => download(made)}>{t('bench.comb.download')}</button>
+          <button type="button" className={bench.btnSmall} data-act="comb-download" disabled={getting} onClick={() => download(made)}>{t('bench.comb.download')}</button>{' '}
+          <button type="button" className={bench.btnSmall} data-act="comb-download-gz" disabled={getting} title={t('bench.gz.downloadTitle')} aria-label={t('bench.gz.downloadTitle')} onClick={() => download(made, true)}>{t('bench.gz.download')}</button>
         </p>
       )}
+      {cancelled && <p className={tools.note} role="status" data-said="cancelled">{t('bench.comb.cancelled')}</p>}
       {error !== null && <p className={tools.refused} role="alert" data-said="refused">{error}</p>}
       </div>
     </section>

@@ -113,9 +113,11 @@ export default function FolderBar({ folder, busy, files, client, run }: Props) {
 
   const state = folder !== null ? folder.state : asking !== null ? 'ask' : 'none';
   const copies = busy.filter((b) => b.what === 'copy');
-  // A wait's key is the file's id, which a recovered file may share with one of this session: named only when one has it.
-  const nameOf = (key: string | null): string | undefined => {
-    const same = key !== null ? files.filter((x) => x.id === key) : [];
+  // BL527: a wait's file is its session and id (a recovered file may share an id with one of this session).
+  const nameOf = (b: BusyView): string | undefined => {
+    if (b.key === null) return undefined;
+    if (b.session !== undefined) return files.find((x) => x.id === b.key && x.session === b.session)?.name;
+    const same = files.filter((x) => x.id === b.key);
     return same.length === 1 ? same[0].name : undefined;
   };
   const btn = (act: string, label: string, on: () => void, primary = false) => (
@@ -168,7 +170,7 @@ export default function FolderBar({ folder, busy, files, client, run }: Props) {
           {said.k === 'notKept' && t('bench.folder.notKept')}
         </p>
       )}
-      {copies.map((b) => <Busy key={b.id} busy={b} bytes about={nameOf(b.key)} after={SHOW_AFTER_MS} />)}
+      {copies.map((b) => <Busy key={b.id} busy={b} bytes about={nameOf(b)} after={SHOW_AFTER_MS} />)}
     </div>
   );
 }

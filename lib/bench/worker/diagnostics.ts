@@ -16,10 +16,10 @@ import type { DiagEntry, DiagInstrument, DiagKind, DiagnosticsReply, DiagSummary
 export const DIAG_MAX = 2000;
 
 export const DIAG_KINDS: readonly DiagKind[] = [
-  'connect', 'back', 'state', 'settings', 'missed', 'fault', 'hold', 'holdEnd', 'errorQueue', 'trip', 'panel', 'panelEnd', 'lost', 'notAnswering', 'frozen', 'portGone', 'disconnect', 'console',
+  'connect', 'back', 'state', 'settings', 'missed', 'fault', 'hold', 'holdEnd', 'errorQueue', 'trip', 'panel', 'panelEnd', 'lost', 'notAnswering', 'frozen', 'portGone', 'disconnect', 'console', 'rxError',
 ];
 
-const WARNINGS: ReadonlySet<DiagKind> = new Set<DiagKind>(['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen']);
+const WARNINGS: ReadonlySet<DiagKind> = new Set<DiagKind>(['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen', 'rxError']);
 
 export function isWarning(kind: DiagKind): boolean {
   return WARNINGS.has(kind);
@@ -32,6 +32,8 @@ export interface DiagNote {
   message: string;
   raw?: string;
   command?: string | null;
+  /** BL556: how many happenings the entry stands for in `counts` (folded receive errors); 1 when absent. */
+  count?: number;
 }
 
 /** The fault codes of the session (scpi/session.ts `ScpiErrorCode`) in the site's words. */
@@ -188,7 +190,7 @@ export class Diagnostics {
     }
     const warning = WARNINGS.has(note.kind);
     const e: DiagEntry = { seq: ++this.seq, t, key, kind: note.kind, warning, message: note.message, raw: note.raw ?? '', command: note.command ?? null };
-    b.counts[e.kind]++;
+    b.counts[e.kind] += note.count ?? 1;
     b.total++;
     b.last = e.seq;
     if (warning) {

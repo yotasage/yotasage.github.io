@@ -243,7 +243,7 @@ test('D71 the plain CSV headers: # lines the readers skip, names with units, loc
   // Names: the same counter as the HMC files; the store lists them as data files.
   assert.deepEqual(parseDataName('HMC8012_029970603_2_avg2s.csv'), { stem: 'HMC8012_029970603', model: 'HMC8012', serial: '029970603', n: 2 });
   assert.deepEqual([dataKind('HMC8012_029970603_7.CSV'), dataKind('HMC8012_029970603_7.csv'), dataKind('HMC8042_029979958_8_avg60s.csv'), dataKind('x.txt')], [
-    { format: 'hmc', avgS: 0 }, { format: 'csv', avgS: 0 }, { format: 'csv', avgS: 60 }, null,
+    { format: 'hmc', avgS: 0, everyS: 0 }, { format: 'csv', avgS: 0, everyS: 0 }, { format: 'csv', avgS: 60, everyS: 0 }, null,
   ]);
   await b.end();
 });

@@ -7,12 +7,12 @@ import type { DebugInstrument, DebugLogView, DebugReport, DiagEntry, DiagKind } 
 
 /** Every kind, in the order the diagnostics view lists them. */
 export const DIAG_KINDS: readonly DiagKind[] = [
-  'missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen',
+  'missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen', 'rxError',
   'hold', 'holdEnd', 'panel', 'panelEnd', 'portGone', 'connect', 'back', 'state', 'settings', 'disconnect',
 ];
 
 /** The kinds the worker counts as warnings (X2). */
-export const WARNING_KINDS: readonly DiagKind[] = ['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen'];
+export const WARNING_KINDS: readonly DiagKind[] = ['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen', 'rxError'];
 
 /** The worker keeps this many entries per instrument (worker/diagnostics.ts `DIAG_MAX`); the page keeps no more. */
 export const DIAG_KEEP = 2000;

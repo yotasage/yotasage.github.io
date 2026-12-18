@@ -22,6 +22,7 @@ import { LinkRouter, type Bound } from '../links';
 import { EventLog, meterStateText, SESSION, supplyStateText } from '../log/events';
 import { logTime } from '../log/hmcFormat';
 import { MeterLog, SupplyLog } from '../log/instrumentLog';
+import { recoverPending } from '../log/pending';
 import { BenchStore, recoverFiles, tidy, type RecoveredFile } from '../log/store';
 import { REAL_ACTIONS_ALLOWED, type ActionName } from '../scpi/policy';
 import type { CloseInfo } from '../transport/transport';
@@ -130,6 +131,7 @@ export class BenchCore {
       end: (b) => this.end(b),
       hidden: (key) => hiddenRecord(this.remembered.get(key)),
       seenHidden: (rec, id) => this.seenHidden(rec, id),
+      rxDebug: (t, source, d) => this.tools.debug.rxError(t, source, d),
     };
     this.scan = new PortScan(host);
     this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED, pair: cfg.pair, debugEnv: cfg.debug });
@@ -235,7 +237,7 @@ export class BenchCore {
         (this.events as EventLog).note(cmd.text);
         return EMPTY;
       case 'download':
-        return this.download(cmd.session, cmd.id);
+        return this.download(cmd.session, cmd.id, cmd.gz === true);
       case 'remove':
         await this.remove(cmd.session, cmd.id);
         return EMPTY;
@@ -288,18 +290,19 @@ export class BenchCore {
     this.end(b);
     const store = this.store;
     store.onReleased(() => this.touch());
+    const events = (this.events = new EventLog(store, { clock, pair: this.cfg.pair, head: (t) => this.head(t) }));
     b = this.begin('recovering', null, 0);
     try {
       const held = this.cfg.held ? await this.cfg.held() : new Set<string>();
       const alive = (s: string): boolean => s === store.session || held.has(s);
       this.recovered = await recoverFiles(this.root, alive);
+      await recoverPending(this.root, alive, (text, s) => events.adopt(text, s));
       await tidy(this.root, alive, this.wall(clock.now()));
       await this.loadRemembered();
     } catch (e) {
       this.problem(`Files of earlier sessions could not be read: ${errorText(e)}`);
     }
     this.end(b);
-    this.events = new EventLog(store, { clock, pair: this.cfg.pair, head: (t) => this.head(t) });
     this.router = new LinkRouter({ clock, onBound: (bound) => this.onBound(bound), onUnbound: (bound, info, frozen) => this.onUnbound(bound, info, frozen), refuse: (id) => hiddenRecord(this.remembered.get(id.key)) });
     this.boot = 'ready';
     this.touch();
@@ -425,6 +428,9 @@ export class BenchCore {
     i.aT = i.bT = now;
     i.aN = i.bN = i.n;
     rec.key = bound.key;
+    // BL547: `PORT_TRIES` counts tries in a row that did not bind; a bind starts it again, so an instrument that
+    // stops answering now and then is tried afresh after each end (run 5's PT100 meter gave up after its fourth).
+    rec.tries = 0;
     this.scan.set(rec, 'bound', '');
     const events = this.events as EventLog;
     const store = this.store as BenchStore;
@@ -434,6 +440,8 @@ export class BenchCore {
       this.saveRemembered();
     }
     const identity = { model: id.model, serial: id.serial, firmware: id.firmware };
+    // BL553: bound again before the old link's end was settled: the first reading is written all the same.
+    if (i.log !== null) i.log.linkEnded();
     // A driver notices its closed link only at its next poll, perhaps after the instrument is bound again: a fault
     // of an earlier life (`i.session` is another) is written down and closes nothing.
     if (id.driver === 'hmc8012') {
@@ -503,6 +511,7 @@ export class BenchCore {
       i.logging = true;
       events.line(now, i.key, 'auto-start', 'connected while a run started with "Start all" was going: its logging started by itself');
     }
+    this.tools.plans.pace(i.key);
     this.setStatus(i, 'starting');
     void this.startDriver(i);
   }
@@ -549,6 +558,8 @@ export class BenchCore {
     }
     if (i.meterDrv !== null) i.meter = i.meterDrv.state ?? i.meter;
     if (i.supplyDrv !== null) i.supply = i.supplyDrv.state ?? i.supply;
+    // BL553: an on-change log writes the reading it held back and writes the first one after the link whatever it is.
+    if (i.log !== null) i.log.linkEnded();
     i.session = null;
     i.meterDrv = null;
     i.supplyDrv = null;
@@ -610,6 +621,7 @@ export class BenchCore {
         i.log.stop(now);
         i.file = null;
       }
+      this.tools.plans.pace(i.key);
     }
     if (keys === undefined) this.runAll = on && this.logging;
     if (on) this.ensureEvents(); // after the flags, so that a new file's head says who is logging
@@ -693,6 +705,7 @@ export class BenchCore {
   private async shutdown(): Promise<void> {
     const b = this.begin('shutdown', null, 0);
     try {
+      this.scan.rx.flush(); // BL556: folded receive errors, into the run's events file
       await this.stopAll();
       this.scan.dispose();
       this.simSrc = null;
@@ -711,11 +724,11 @@ export class BenchCore {
 
   // --- files -----------------------------------------------------------------------------------------------------
 
-  private async download(session: string, id: string): Promise<Extra> {
+  private async download(session: string, id: string, gz: boolean): Promise<Extra> {
     const store = this.store as BenchStore;
     const b = this.begin('download', id, 0);
     try {
-      return await (this.tools.debug.owns(id) ? this.tools.debug.blob(id) : fileBlob(store, this.recovered, session, id));
+      return await (this.tools.debug.owns(id) ? this.tools.debug.blob(id, gz) : fileBlob(store, this.recovered, session, id, gz));
     } finally {
       this.end(b);
     }
@@ -723,6 +736,9 @@ export class BenchCore {
 
   private async remove(session: string, id: string): Promise<void> {
     const store = this.store as BenchStore;
+    // BL525: not while its copy to the folder runs (the join or save would fail with the file gone).
+    const busy = this.tools.folder.deleteRefusal(session, id);
+    if (busy !== null) throw new Error(busy);
     const b = this.begin('deleting', id, 0);
     try {
       await (this.tools.debug.owns(id) ? this.tools.debug.remove(id) : removeFile(store, this.recovered, session, id, this.wall(this.clock.now())));
@@ -915,7 +931,8 @@ export class BenchCore {
     let logging = false;
     for (const i of this.insts.values()) {
       if (i.logging) logging = true;
-      instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key), this.tools.names.get(i.key)));
+      const next = this.scan.nextTry(i);
+      instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key), this.tools.names.get(i.key), next === null ? null : this.wall(next)));
     }
     for (const r of this.remembered.values()) if (!this.insts.has(r.key) && !hiddenRecord(r) && r.simulated !== true) instruments.push(absentView(r, this.tools.names.get(r.key)));
     const files = fileViews(store !== null && this.boot !== 'ended' ? store.list() : [], this.recovered).concat(this.tools.debug.files());

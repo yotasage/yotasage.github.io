@@ -9,6 +9,8 @@ import type { ActionName } from '../scpi/policy';
 import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply } from './protocol';
 import { Clocks } from './clocks';
 import { Combiner } from './combine';
+import { readPolicy } from '../log/compressPolicy';
+import { Compressor } from './compress';
 import { consoleQuery } from './console';
 import { BenchDebug, type DebugEnv } from './debuglog';
 import { FolderCopy } from './folder';
@@ -69,6 +71,8 @@ export class BenchTools {
   readonly stick: StickFiles;
   /** G2: the opt-in debug log (debuglog.ts). */
   readonly debug: BenchDebug;
+  /** BL552: "Compress finished files" (compress.ts). */
+  readonly compress: Compressor;
 
   constructor(private readonly host: ToolHost) {
     this.folder = new FolderCopy(host);
@@ -84,11 +88,14 @@ export class BenchTools {
     });
     this.stick.toFolder = (id) => void this.folder.whole(id);
     this.debug = new BenchDebug(host);
+    this.compress = new Compressor(host, this.debug);
+    this.folder.gzFor = (kind) => this.compress.folderGz(kind);
   }
 
   /** At shutdown, after the files are closed and before the store is: G2 the debug log stopped (its file closed), M3 a combined file being made is stopped (and
    * dropped), then what the folder copy still has to write. */
   async end(): Promise<void> {
+    await this.compress.end();
     await this.debug.end();
     this.stops.end();
     this.clocks.end();
@@ -106,6 +113,8 @@ export class BenchTools {
 
   /** M1: the snapshot's instrument views get their plans, sizes an hour and stop times; returns the run's. */
   views(list: InstrumentView[]): number | null {
+    // BL552: a file released or a debug part closed since is picked up (after the snapshot is made).
+    if (this.compress.enabled) void Promise.resolve().then(() => this.compress.kick());
     this.plans.views(list);
     const at = this.stops.at();
     for (const v of list) {
@@ -161,7 +170,18 @@ export class BenchTools {
         await this.folder.save(cmd.session, cmd.id);
         return NONE;
       case 'combine':
+        if (cmd.action === 'cancel') {
+          this.combiner.cancel();
+          return NONE;
+        }
         return { combined: await this.combiner.run(cmd.files, cmd.rateMs) };
+      case 'compress':
+        this.compress.set(cmd.on === true, cmd.live === true, typeof cmd.batchMs === 'number' ? cmd.batchMs : undefined, cmd.policy === undefined ? undefined : readPolicy(cmd.policy));
+        return NONE;
+      case 'plans':
+        this.plans.setLevels(cmd.levels);
+        this.host.touch();
+        return NONE;
       case 'clocks':
         return { clocks: cmd.action === 'set' ? await this.clocks.set(cmd.keys, cmd.supplies) : await this.clocks.measure(cmd.keys) };
       case 'stick':

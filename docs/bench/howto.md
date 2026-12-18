@@ -8,12 +8,19 @@ only reads: it never changes a setting or an output. Nothing leaves your compute
 The page is as high as the window and does not scroll; each view scrolls inside itself when it must.
 
 - **The top bar** has the way home, the tool's name with **Read-only** beside it (press it for what the tool does,
-  how it is checked and what is not done yet), and five views as tabs: **Instruments** (the cards or the bench view,
-  and everything about connecting), **Files** (the log files, the copy to a folder, Combine files), **Clocks**,
-  **Diagnostics** (with the count of new warnings on its tab) and **Settings**. The arrow keys move between the tabs.
-- **The run bar** under it is there in every view: whether it logs, for how long and how much, **Start all** and
-  **Stop all**, and three small buttons that open a panel each: **Stop time**, **Note** (a line for the events file)
-  and **i** (about a run). New warnings show there too, and lead to Diagnostics.
+  how it is checked and what is not done yet), and at its right, as in the site's other tools, light, dark or high
+  contrast, EN/NB for English or Norwegian, search (Ctrl K), share and the gear for the site's settings (on a phone,
+  theme and language are in those settings).
+- **The rail** at the left holds the five views: **Instruments** (the cards or the bench view, and everything about
+  connecting), **Files** (the log files, the copy to a folder, Combine files), **Clocks**, **Diagnostics** (with the
+  count of new warnings on it) and **Settings**. The arrow keys move between them. Under the views, the list of your
+  instruments shows each one's state (a green ring while it logs); press one to open its inspector, or use its ⋯
+  (or a right-click) for **Details** and **Remove…**. The rail folds to a strip of icons on narrower windows (up to
+  1366 px); the button at its foot opens or folds it, and choosing what the window would choose goes back to that.
+- **The run bar** across the top of the view is there in every view: whether it logs, for how long and how much, how
+  many instruments are connected or logging, **Start all** and **Stop all**, and three small buttons that open a
+  panel each: **Stop time**, **Note** (a line for the events file) and **i** (about a run). New warnings show there
+  too ("2 new warnings"), and lead to Diagnostics, where the new ones are tinted and marked NEW.
 - **Details** on a card (or on a front in the bench view) opens that instrument's **inspector** at the right of the
   view: its warnings, every counter with a pin, how it logs, its name, units and look, its clock, the console and a
   meter's own files. The cards stay in sight beside it. One inspector is open at a time; its ×, Escape or **Details**
@@ -34,12 +41,17 @@ The page is as high as the window and does not scroll; each view scrolls inside 
 1. **Add instrument**: pick the instrument's USB port in the browser's list. Do this once per instrument; the browser
    and the page remember it.
 2. **Connect all**: opens every remembered instrument that is plugged in. An instrument that is unplugged and
-   plugged in again is found by itself.
+   plugged in again is found by itself. One that stops answering, or whose link ends while its USB port is still
+   there, is tried again by itself: five times in the first seconds, then every 5 minutes, after five of those every
+   10 minutes, after five more every 15 minutes, never given up. **Connect all** tries it at once. Its log goes on in
+   the same file (in a new one after a gap of over an hour).
 3. Each instrument gets a card with its model, serial number, state and live reading. Connecting sends only
    questions. **Disconnect** on a panel closes that instrument; **Connect** on the same panel brings it back.
 4. **Connect on load**: in **Settings**, "Connect all instruments when the page opens" does what **Connect all** does
    each time the page opens, without a click. It is off until you turn it on; when it has connected, the Instruments
    card says "Connected on load (setting)" with **Change**, which opens the setting.
+5. **Reconnect after a reload** (in **Settings**, on unless you turn it off): after a reload of the tab, the
+   instruments that were connected just before connect again, and only those.
 
 A meter left **streaming** (by another program, or an earlier tab, that sent it `DATA:STREAM 1`) sends readings
 without being asked, so the tool cannot identify it. Its port's line says so and offers **Stop the stream**, which
@@ -68,6 +80,10 @@ What the page shows of an instrument's own state:
 - A link that ended says so once ("Lost: waiting for it to come back") with why in plain words (unplugged, the link
   broke, it stopped answering, its port is stuck). The browser's own words are under **Details** ("Last text from
   the link").
+- A lost or not-answering instrument is tried again by itself, and never given up while its USB port is there: under
+  its actions (on a front, across its display) **Next try 04:20** counts down to the next try. **Connect**, where
+  Disconnect was, tries it at once ("Trying to connect…" while it does); **Disconnect** beside it, where Pause reading
+  was, ends its log and stops the tries. The other instruments go on logging meanwhile.
 
 ## Names and the console
 
@@ -83,7 +99,8 @@ In an instrument's inspector (**Details** on its card, or on its front in the Be
   `?`), and the `MEAS`, `READ`, `DATA`, `HCOP` and `LOG` queries are never sent: the page says why and keeps the line
   so you can change it. A query that is not on the instrument's list of read-only queries is refused the same way. A
   query goes ahead of the tool's own questions, so it can be asked while logging. Each query and answer is in the
-  events file and the diagnostics.
+  events file and the diagnostics. **Which queries?** under the field lists the instrument's read-only queries; a
+  query picked from it goes into the field, and Ask sends it.
 
 ## Warnings
 
@@ -115,6 +132,10 @@ clipboard** copies it as JSON, to paste to someone helping you or to an AI; **Do
 save it (the CSV has the state as key,value rows, then the entries as rows). If the browser does not allow the
 clipboard, the text is shown selected to copy by hand.
 
+For a problem that is hard to catch, Settings has a **Debug log** that you start and stop yourself: a record kept on
+this computer, to download from Files and attach to an issue. While it is on, the run bar says so. How it works:
+[the debug log's guide](../debug-log/howto.md).
+
 ## Logging
 
 - **Start logging** on a panel, or **Start all**. **Stop logging** or **Stop all** closes the files. After
@@ -127,9 +148,18 @@ clipboard, the text is shown selected to copy by hand.
 - A meter's file has one row per reading in the meter's own log format; the INL & DNL analyser and the plotter open
   it. A supply's file has a row per poll while any output is on; with every output off nothing is written.
 - The events file says what happened and when: connects, state changes, gaps, your notes (the note field). Each
-  run gets its own; it starts with what happened since the last one and with every instrument's state.
+  run gets its own; it starts with what happened since the last one and with every instrument's state. If the tab
+  closes or crashes before the next run, what happened since the last one is not lost: the next visit puts it in an
+  events file of its own.
 - Files are kept in the browser's private storage until you **Download** or **Delete** them. A file can be downloaded
   once it is finished. Files left by a tab that closed or crashed are listed as recovered when the page loads.
+- The list shows the **newest first**. Above it, **Sort** orders it by date and time, name, size or model or
+  instrument, and the button beside it turns the order round (the sort is kept for your next visit). The search box
+  finds files by name, model, serial number or nickname (case and accents do not matter), and the three lists keep
+  only one kind (data, events, combined, from a meter, debug logs), one model or one instrument, and a time (the
+  last hour, today, the last 7 or 30 days, or between two dates). A filter that is on is drawn in blue, the list's
+  head says how many files it shows ("3 of 12"), and **Show all** brings every file back; the filters last until
+  the page is reloaded. They only change what the list shows: Combine files and the folder copy still see every file.
 - **Save logs to a folder** (top of the Files view; Edge or Chrome on a computer, not Firefox or a phone) copies every log file
   started from then on to a folder you pick, a part every 10 s while it is written, joined into one file under the
   same name when its log stops (`-2` if the name is taken there). The files stay in the browser too, until you
@@ -137,21 +167,66 @@ clipboard, the text is shown selected to copy by hand.
   or recovered file copies it whole. **Change folder** picks another, **Stop copying** stops (with **Undo**). When
   the browser takes the permission away (after it restarts, or as you allow it) the page says so and offers
   **Reconnect folder**: one click, and what is missing is copied. Nothing is lost meanwhile.
+- **Compressing files** (Settings, Logging) is a small table: a row for each type of file as Files names them (data
+  files, events, combined, from a meter, debug logs), a column for the browser and one for the folder (on a phone,
+  a block per type). **Reset to defaults** gives back the defaults: every type compressed when finished in the
+  browser, plain in the folder. Types already compressed stay so when you set one back to Plain.
+  - **In the browser: When finished** (the default) keeps a finished file compressed (gzip): a log once it is
+    stopped, a combined file, a file read from a meter, each closed part of a debug log (also while it is still
+    written). A night's log files then take about a seventh of the room. In Files such a file has a small **gz** mark
+    and both sizes ("4.3 MB → 612 kB"), and "Compressing…" while it is done (a second or two for a large file;
+    readings go on meanwhile). **Download** still gives the plain file, the same bytes as before; **.gz** beside it
+    gives the compressed file, which most programs and `gzip -d` open. Sorting by size goes by the room a file takes.
+  - **While written** (data files, events and debug logs only: a combined file and a file from a meter are written
+    in one go) also compresses a file as it grows: every 5 minutes, what it gained since the last time is compressed
+    once and kept beside it, and only the last minutes stay plain, so a long night takes a seventh of the room as it
+    goes. A crash or a closed tab loses nothing: the plain minutes are kept as before. Files shows the **gz** mark
+    while it grows, its plain size and what it takes now. Compressing in 5-minute pieces takes almost no more room
+    than the whole file at once (0.1–0.3 % more, measured). **Plain** keeps that type as it is written.
+  - A file on its way to a folder stays plain in the browser until it is whole there (the copy reads it as it grows).
+  - **In the folder: Compressed (.gz)** (Plain is the default): the copy is written plain while the file grows, as
+    before, so a crash leaves its rows readable there; once the file is whole in the folder (its log stopped, or Save
+    to the folder, or a combined file made), it becomes `<name>.gz` there. The plain copy is deleted only after the
+    `.gz` was read back and found to hold the same bytes, so a crash meanwhile leaves the plain file whole. A name
+    already taken by another `.gz` gets `-2`. Debug logs are not copied to the folder.
 
 ### Rate, format and size
 
-- **Log it as** (in an instrument's inspector) and **Logs of every instrument** / **Logs of every
+- **Logging mode** (in an instrument's inspector) and **Logs of every instrument** / **Logs of every
   HMC8012** (Settings) choose how a log is written; an instrument takes its model's choice, the model the tool's,
   and **As …** goes back to the level above. **Instruments that differ** in Settings lists the ones with their own.
-  - **Every reading, HMC format** (the default): one row per reading in the instrument's own log format. The INL &
-    DNL analyser needs these files.
-  - **Every reading, plain CSV**: the same rows as comma-separated text with a line of names and units and the local
-    time of each row (`HMC8012_<serial>_<n>.csv`).
-  - **Mean over 1, 2, 5, 10, 30 or 60 s, plain CSV**: one row for each interval of this computer's clock that had a
+  Pick a mode, then set what it needs under it:
+  - **Every reading** (the default): one row per reading the instrument makes. The INL & DNL analyser needs these
+    files, in the HMC format.
+  - **One reading every x s** (0.5 to 3600 s in steps of 0.5; 10 s at first): the instrument is asked for one
+    reading every x seconds, an instantaneous value and not a mean, so far less flows over the link and the files are
+    smaller. While it logs, its card's value updates as often, and the card says so. A plain CSV file is named
+    `…_every10s.csv`; an HMC file keeps `.CSV` and says the interval in its header.
+  - **Mean over x s** (1, 2, 5, 10, 30 or 60 s): one row for each interval of this computer's clock that had a
     reading, stamped at its start, with the mean, min, max and the count of readings in it (a supply: the mean,
     min and max of each channel's voltage and current, a channel that is off left blank). An interval without a
-    reading writes no row. Named `HMC8012_<serial>_<n>_avg10s.csv`; the plotter opens it, the INL & DNL analyser
-    does not.
+    reading writes no row. Always plain CSV (the HMC format has no room for min, max and count), named
+    `HMC8012_<serial>_<n>_avg10s.csv`; the plotter opens it, the INL & DNL analyser does not.
+  - **Format**, for every reading and one reading every x s: **HMC format** (the instrument's own log format) or
+    **Plain CSV** (comma-separated text with a line of names and units and the local time of each row,
+    `HMC8012_<serial>_<n>.csv`).
+  - **Only when it changes**, with any mode: a row only when the reading (or a mean's mean, min and max) differs from
+    the row before (a meter's value or its flag such as Overrange; a supply's voltage or current of either channel,
+    or an output switched on or off), and one at least every minute while it stays the same. Between two rows the
+    reading stood as the row before; no row for more than a minute means the link was lost (the events file says
+    when). The first reading after a start, a new file or a lost link is always written, and so is the last one
+    before a stop. The file's header says it was written this way, and **Combine files** lets each row stand until
+    the next. The size beside Start then says "at most", since a reading that changes every time writes every row.
+    Under the box, a **Tolerance** lets a noisy but steady reading write rows only on a real change: for a meter
+    **Absolute** (in the reading's own unit: V, A, Ω, °C …, as the meter's function), for a supply **Voltage** (V)
+    and **Current** (A) apart, and **Relative** (in % of the last row's value) for both. Under **Settings** the
+    tool's own plan, which reaches every instrument, shows all three absolute fields (**Meter**, **Supply,
+    voltage**, **Supply, current**) with a line saying which applies to which. A reading counts as changed when it is beyond the tolerance, as numpy's
+    `isclose` decides it: |new − last row| > absolute + relative × |last row| (so with both set, their sum is the
+    allowance). Both 0, the default, writes every change of the reading as sent. A flag such as Overrange, or an
+    output switched on or off, always counts; a supply compares each channel's voltage and current, a mean its mean,
+    min and max. A reading left out is the one written when the file closes, as it was taken. The file's header and
+    a combined file's say the tolerance.
 - Beside **Start logging** and **Start all**, "≈ 1.6 MB an hour" says how fast the files will grow with the choice
   made (a supply with every output off writes nothing, so none is shown for it).
 - A change while a log runs applies at its next start; its card says so.
@@ -162,6 +237,9 @@ clipboard, the text is shown selected to copy by hand.
   clock shows it, with the date when it is not today), then **Set**; the button then says "Stops in 1:29:10". The
   same is in each instrument's inspector for that instrument alone. Chosen before a start it is used at the start ("Stops 1:30 after Start all."); during a run it
   is set at once and the time left is shown, ticking. **Cancel** takes it back.
+- While a stop time is set, the time left is also on the line above a logging instrument in the bench view (its own
+  time, or the run's when that comes first) and, on a phone, in the strip at the bottom (a timer mark and the time of
+  the stop that comes first).
 - At its time the logs stop exactly as Stop does, without the question, and the events file has a `scheduled-stop`
   line. The time is kept by the page's worker, so a hidden window does not delay it. At most 7 days ahead.
 - Reloading or closing the page ends the logs and drops the stop time; after a reload the page says so.
@@ -179,10 +257,12 @@ clipboard, the text is shown selected to copy by hand.
   interpolated. It is blank when that reading is older than the interval or 1.5 of the instrument's reading periods,
   after its file ends (until its next file starts), for an off channel or an over-range reading. A row where every
   cell is blank is left out.
+- **Download** beside the sentence on what was made gives the combined file, and **.gz** gives it compressed.
 - The file is listed with the others ("Combined file"), to download, save to the folder or delete; the line under
   the button says how many rows and columns it has and from when to when (or that it has no rows, when none of the
   files had a reading near any row's time). A night of four instruments combines in about a second; a longer wait
   shows its progress and the time left. The files it reads cannot be deleted until it is done.
+- While it is made, **Cancel** beside the button stops it; nothing of it is kept.
 - Checked on simulated instruments and hand-made files only so far.
 
 ## Clocks
@@ -248,9 +328,43 @@ clipboard, the text is shown selected to copy by hand.
   firmware and the rest of what was read from the instrument. The page remembers which instrument's inspector is open.
 - If an instrument missed an answer, gave one that could not be read, or lost its connection, the card's head shows
   a small mark with the count; press it for the details.
+- **⋯** beside **Details** opens the card's menu with **Move earlier**, **Move later** and **Remove…**.
 - In the inspector, the pin beside an item puts it on the card too. Unpin it with its × on the card, or with the pin.
   **Use these on every HMC8012** makes one card's pins the choice for that model; **As HMC8012** takes the model's
   choice again.
+
+## Arranging the cards
+
+Drag a card by its head (its name, not its buttons) to where it should stand; the other cards make room, and the
+order is kept for your next visit. By touch, hold the head still for a moment until the card lifts, then move it.
+Escape while dragging puts it back. Without a mouse: **Move earlier** and **Move later** in the card's **⋯** menu, or
+Alt+← and Alt+→ while something on the card has the focus. The rail's list of instruments follows the cards. The bench
+view's fronts have an order of their own, moved the same way (Alt+↑ and Alt+↓, or the two arrows on a front's line).
+A new instrument goes last; a removed one keeps its place for when it is shown again. On a card, **Connect** and
+**Disconnect** stand in the same place, and so do **Pause reading** and **Resume reading**.
+
+## Removing an instrument
+
+**Remove…** (in the card's ⋯ menu, at the end of the inspector, or in the rail's list) hides an instrument from the
+page: it is no longer listed or connected, also not by **Connect all** or on load, until you show it again. A
+connected one is disconnected first (while it logs a long run, the page asks first); its files are kept. The dialog
+has an option for an instrument taken away for good: forget it completely, with the browser's permission for its
+port. The serial monitor on this site then loses that port too, and the instrument comes back only through **Add
+instrument**.
+
+**Settings → Hidden instruments** lists every hidden instrument, also one that is not plugged in, with whether its port
+is here and when it was last seen. **Show again** brings it back at the next **Connect all**; **Forget completely**
+drops it from the page's lists (and gives up the port's permission). After a reload the page may open a hidden
+instrument's port for a moment to ask who it is (`*IDN?`), then closes it again at once, with nothing shown or logged.
+
+## Trying other cards
+
+The cards have a few experiments that are not final, to try them side by side: open the page with `?cards=trends`
+(every card gets a trend strip that folds away and a button that turns its display to its trends) or `?cards=sizes`
+(the same, and a **Size** switch beside **Look**: Compact, Standard, Detailed). A small "Experiment" switcher at the
+lower right of the cards changes between them and back to the page as it is; the choice is kept for the visit. A
+trend holds the last minute by default; its label's menu, the inspector and Settings' Display card choose 1 to 60
+minutes or a length of your own up to 24 hours. A trend is not kept over a reload.
 
 ## The bench view
 

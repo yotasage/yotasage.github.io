@@ -5,7 +5,7 @@
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 3000",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.strict.json --noEmit",
+    "typecheck": "tsc --noEmit --incremental false && tsc -p tsconfig.strict.json --noEmit --incremental false",
     "test": "node scripts/run-unit-tests.mjs",
     "check:repo": "node scripts/check-repo.mjs",
     "generate:meta": "node scripts/generate-page-meta.mjs",

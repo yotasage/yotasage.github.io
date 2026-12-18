@@ -12,8 +12,8 @@ import type { DebugLogControl } from './debugLog';
 import Icon from './frame/icons';
 import Popover from './frame/Popover';
 import { fmtBytes, fmtDuration, type LiveBus, LiveWriter } from './live';
-import { plansOf, SizeTag, sizeAll } from './LogPlan';
-import { applyPending, clockText, spanText, StopField, stopWhy, useKeptStops, useRunPending } from './StopAfter';
+import { plansOf, SizeTag, sizeAll, sizeAllUpper } from './LogPlan';
+import { applyPending, clockText, spanText, StopField, StopTag, stopWhy, useKeptStops, useRunPending } from './StopAfter';
 
 interface Props {
   logging: boolean;
@@ -177,7 +177,7 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
 
       <span className={frame.runEnd}>
         <span className={tools.start}>
-          {canStart && <SizeTag bytes={sizeAll(settings, instruments)} all />}
+          {canStart && <SizeTag bytes={sizeAll(settings, instruments)} all upper={sizeAllUpper(settings, instruments)} />}
           <button type="button" className={styles.btnGo} disabled={!canStart} onClick={startAll}><Icon name="play" size={13} />{t('bench.session.startAll')}</button>
         </span>
         <Confirm
@@ -203,7 +203,7 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
  * the run is long, as everywhere. Wider windows do not show it (the run bar is in sight there). While it is there,
  * what is scrolled to or focused stops above it.
  */
-export function LogStrip({ since, guard, bus, client, run }: Pick<Props, 'since' | 'guard' | 'bus' | 'client' | 'run'>) {
+export function LogStrip({ since, guard, bus, client, run, stop }: Pick<Props, 'since' | 'guard' | 'bus' | 'client' | 'run'> & { stop: { at: number; name?: string } | null }) {
   const { t } = useI18n();
   const time = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -232,6 +232,7 @@ export function LogStrip({ since, guard, bus, client, run }: Pick<Props, 'since'
         <span className={frame.runMark} aria-hidden="true" />
         {t('bench.session.strip')} <b className={styles.mono} ref={time} />
       </span>
+      {stop !== null && <StopTag at={stop.at} name={stop.name} compact />}
       <Confirm label={t('bench.session.stopAll')} className={styles.btnStop} act="strip-stop" guard={guard} question={(d) => t('bench.guard.stop', { time: d })} yes={t('bench.guard.yesStop')} no={t('bench.guard.no')} onYes={() => run(() => client.stopLog())}>
         <span className={styles.stopMark} aria-hidden="true" />
       </Confirm>

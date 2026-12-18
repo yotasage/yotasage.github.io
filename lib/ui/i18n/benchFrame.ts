@@ -1,6 +1,6 @@
 // Instrument control: the words of the redesigned frame (the top bar's views, the run bar's chips, the inspector, the
 // Files, Clocks and Settings views, the first visit). English and Bokmål in one file; the page's other words are in
-// bench.ts, benchView.ts, benchDeck.ts, benchWarn.ts, benchDiag.ts, benchB1b.ts and benchB2.ts.
+// bench.ts, benchView.ts, benchDeck.ts, benchWarn.ts, benchDiag.ts, benchB1b.ts, benchB2.ts and benchFiles.ts.
 
 export const en = {
   'bench.tab.label': 'Views',
@@ -154,6 +154,13 @@ export const en = {
   'bench.trend.customRange': 'From 1 minute to 24 hours',
   'bench.trend.fills': 'A longer length fills from now on, from what is held.',
   'bench.differ.trend': 'Trend',
+  'bench.order.earlier': 'Move earlier',
+  'bench.order.later': 'Move later',
+  'bench.order.keysX': 'Alt+←, Alt+→',
+  'bench.order.keysY': 'Alt+↑, Alt+↓',
+  'bench.order.moved': '{name} moved to place {n} of {count}.',
+  'bench.order.at': '{name} stays at place {n} of {count}.',
+  'bench.order.lifted': '{name} lifted from place {n} of {count}. Escape puts it back.',
 };
 
 export const nb: typeof en = {
@@ -308,4 +315,11 @@ export const nb: typeof en = {
   'bench.trend.customRange': 'Fra 1 minutt til 24 timer',
   'bench.trend.fills': 'En lengre lengde fylles fra nå av, fra det som holdes.',
   'bench.differ.trend': 'Trend',
+  'bench.order.earlier': 'Flytt fram',
+  'bench.order.later': 'Flytt bak',
+  'bench.order.keysX': 'Alt+←, Alt+→',
+  'bench.order.keysY': 'Alt+↑, Alt+↓',
+  'bench.order.moved': '{name} er flyttet til plass {n} av {count}.',
+  'bench.order.at': '{name} står fortsatt på plass {n} av {count}.',
+  'bench.order.lifted': '{name} er løftet fra plass {n} av {count}. Escape setter den tilbake.',
 };

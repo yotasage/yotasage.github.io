@@ -1,7 +1,8 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugReport, type DebugStartMeta, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugReport, type DebugStartMeta, type DiagnosticsReply, type FileRef, type LiveView, type PlanLevels, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import type { CompressPolicy } from '../log/compressPolicy';
 import type { LogPlan } from '../log/plan';
 import type { CategoryId, RelayBatch } from '../../debuglog';
 
@@ -109,6 +110,16 @@ export class BenchClient {
   startLog(keys?: string[], plan?: Record<string, LogPlan>): Promise<void> {
     return this.send({ type: 'log', req: 0, on: true, keys, plan });
   }
+  /** BL530: the page's plan settings, sent whenever they change: an instrument's next log takes its plan from them
+   * (also one that first connects during a "Start all" run). */
+  plans(levels: PlanLevels): Promise<void> {
+    return this.send({ type: 'plans', req: 0, levels });
+  }
+  /** BL552: "Compress finished files", sent when the worker is ready and at every change; BL558: per file type
+   * (`policy`, which then rules). */
+  compress(on: boolean, live = false, batchMs?: number, policy?: CompressPolicy): Promise<void> {
+    return this.send({ type: 'compress', req: 0, on, live, batchMs, policy });
+  }
   stopLog(keys?: string[]): Promise<void> {
     return this.send({ type: 'log', req: 0, on: false, keys });
   }
@@ -140,9 +151,10 @@ export class BenchClient {
   stopAll(): Promise<void> {
     return this.send({ type: 'stopAll', req: 0 });
   }
-  /** The file's bytes (a Blob backed by the stored file, not a copy in memory) and its name. */
-  async download(session: string, id: string): Promise<{ blob: Blob; name: string }> {
-    const m = await this.ask({ type: 'download', req: 0, session, id });
+  /** The file's bytes (a Blob backed by the stored file, not a copy in memory; BL552: a file kept compressed is
+   * decompressed, in memory) and its name; with `gz` as gzip, named `<name>.gz`. */
+  async download(session: string, id: string, gz = false): Promise<{ blob: Blob; name: string }> {
+    const m = await this.ask({ type: 'download', req: 0, session, id, gz });
     if (!m.blob) throw new Error('The worker sent no file.');
     return { blob: m.blob, name: m.name ?? id };
   }
@@ -199,6 +211,10 @@ export class BenchClient {
     const m = await this.ask({ type: 'combine', req: 0, files, rateMs });
     if (!m.combined) throw new Error('The worker sent no combined file.');
     return m.combined;
+  }
+  /** BL538: stops the combined file being made; its `combine` rejects with "Cancelled." and leaves no file. */
+  combineCancel(): Promise<void> {
+    return this.send({ type: 'combine', req: 0, action: 'cancel' });
   }
   /** M4 (D74): measures the clocks of the instruments named (default every connected HMC8012 and HMC8042), queries
    * only; one result per instrument (`refused` with the reason for one not connected or paused). Busy `clocks`. */

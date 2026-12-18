@@ -2,7 +2,9 @@ import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
 import { connectedKeys, CONNECTED_KEY, parseKeys, serializeKeys } from '../../lib/bench/view/session';
-import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
+import { ordered } from '../../lib/bench/view/order';
+import type { FileSort } from '../../lib/bench/view/fileFilter';
+import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, setFilesSort, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type HiddenView, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
 import { openBenchClient } from '../../lib/bench/worker/spawn';
@@ -25,6 +27,8 @@ import InstrumentsView from './InstrumentsView';
 import { fmtDuration, LiveBus } from './live';
 import { simNames, whyText } from './Nickname';
 import SessionBar, { LogStrip } from './SessionBar';
+import { RunStopContext, soonestStop } from './StopAfter';
+import { useCompressSync, usePlanSync } from './LogPlan';
 import SettingsPanel from './SettingsPanel';
 
 /** The page's own locks (D38): one for the tool's life (a second tab waits: two workers must not share the ports),
@@ -143,6 +147,9 @@ export default function BenchTool() {
       return next;
     });
   }, []);
+
+  // C9: the Files view's sort, kept in the settings.
+  const setFilesSortCb = useCallback((next: FileSort): void => update((s) => setFilesSort(s, next)), [update]);
 
   // G3: the opt-in debug log (off until the visitor's Start; on again after a reload of this tab that had it on).
   const debugLog = useDebugLog(client, snap !== null ? snap.debug : null, settings);
@@ -431,11 +438,16 @@ export default function BenchTool() {
   }, [setTab]);
   const toWarnings = useCallback(() => { setDiagKey((d) => ({ key: null, n: d.n + 1 })); setTab('diagnostics'); }, [setTab]);
   const ready = client !== null && snap !== null && snap.boot === 'ready';
+  usePlanSync(client, ready, settings); // BL530
+  useCompressSync(client, ready, settings.compression); // BL552, L3, BL558
   // Meters before supplies, each by serial: the order stays the same whatever connects first.
   const instruments = useMemo(
     () => (snap !== null ? [...snap.instruments].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : a.serial < b.serial ? -1 : a.serial > b.serial ? 1 : 0)) : []),
     [snap],
   );
+  // C7e: the visitor's two orders, the cards' (the rail's roster follows it) and the bench view's fronts'.
+  const byCards = useMemo(() => ordered(instruments, settings.cardOrder), [instruments, settings.cardOrder]);
+  const byFronts = useMemo(() => ordered(instruments, settings.frontOrder), [instruments, settings.frontOrder]);
   // M6a: the clocks' and the combined file's waits show in their own views (after 150 ms), not in the tray.
   const pageBusy = snap !== null ? snap.busy.filter((b) => (b.key === null && b.what !== 'clocks' && b.what !== 'combine') || b.what === 'deleting' || b.what === 'stream-stop') : [];
   const canStart = instruments.some((i) => !i.logging && i.loggable);
@@ -453,11 +465,12 @@ export default function BenchTool() {
 
   return (
     <DiagOpenContext.Provider value={opener}>
+      <RunStopContext.Provider value={snap !== null ? snap.stopAt : null}>
       <RemoveHost client={client} instruments={instruments} guard={guard}>
       <div className={frame.shell} ref={shell} data-bench-tab={tab}>
         <AppBar tab={tab} note={<BenchNote />} />
         <div className={frame.body}>
-          <Rail tab={tab} onTab={pickTab} unseen={unseen} writing={writing} instruments={instruments} inspected={inspected} onInstrument={toInstrument} />
+          <Rail tab={tab} onTab={pickTab} unseen={unseen} writing={writing} instruments={byCards} inspected={inspected} onInstrument={toInstrument} />
           <div className={frame.main}>
             {client !== null && ready ? (
               <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} unseen={unseen} onWarnings={toWarnings} debugLog={debugLog} onDebugCard={toDebugCard} />
@@ -490,10 +503,10 @@ export default function BenchTool() {
 
             <main className={frame.views} id="main-content">
               <section {...view('instruments')}>
-                <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={instruments} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
+                <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={byCards} fronts={byFronts} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
               </section>
               <section {...view('files')}>
-                {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} />}
+                {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} sort={settings.filesSort} onSort={setFilesSortCb} />}
               </section>
               <section {...view('clocks')}>
                 {client !== null && ready && <ClocksSection instruments={instruments} busy={snap !== null ? snap.busy : NO_BUSY} client={client} />}
@@ -509,10 +522,11 @@ export default function BenchTool() {
           </div>
         </div>
 
-        {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
+        {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} stop={soonestStop(snap !== null ? snap.stopAt : null, instruments)} />}
         {client !== null && debugOpen && <DebugDialog client={client} settings={settings} log={snap !== null ? snap.debug : null} view={{ view: settings.view, diagnosticsOpen: tab === 'diagnostics', simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
       </div>
       </RemoveHost>
+      </RunStopContext.Provider>
     </DiagOpenContext.Provider>
   );
 }

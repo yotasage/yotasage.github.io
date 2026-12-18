@@ -113,6 +113,7 @@ export default function Inspector({ inst, busy, bus, client, settings, update, i
   return (
     <aside
       className={card.inspector}
+      data-no-order=""
       id={id}
       ref={root}
       hidden={!open}

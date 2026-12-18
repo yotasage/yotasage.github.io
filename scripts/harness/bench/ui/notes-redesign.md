@@ -3,8 +3,9 @@
 What was changed in `scripts/harness/bench/ui/` so the checks run against the redesigned page (five views as tabs,
 the run bar with chips, one inspector at a time), and what they still find wrong. Ids and order are unchanged; no
 check was turned into a `skip`: where the old behaviour is gone by design, the check asserts its counterpart.
-`README.md`, `checks.md` and `checks-2.md` still describe the page before the redesign. `--og` (`writeOg`) was
-redrawn in C5: the cards view at 1600 × 840, three quarters' scale, the four instruments logging (README.md says so).
+`README.md`, `checks.md`, `checks-2.md` and `checks-3.md` describe the redesigned page since step C8. `--og`
+(`writeOg`) was redrawn in C5 (the cards view at 1600 × 840, three quarters' scale, the four instruments logging) and
+in C8 with meter 1's inspector open and the cards two and two beside it.
 
 ## Checks changed
 

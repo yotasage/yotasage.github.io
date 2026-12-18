@@ -1,13 +1,25 @@
-// Instrument control, the page in a browser: the checks of step K3 (q1–q6), the console, nicknames, "Stop the
+// Instrument control, the page in a browser: the checks of step K3 (q1–q6, and BL526's q7–q8), the console, nicknames, "Stop the
 // stream" and Connect on load. Called by check.mjs after the bench view's checks (and alone with `--k3`). Its own
 // recorder (`window.__k3`, wrapping `Worker.prototype.postMessage` before the page's scripts run) keeps the commands
 // the page posts that these checks are about, so "nothing reached the worker" is read, not assumed. The simulated
 // bench's two test forms come from the page's hash: `#sim-stream` (the second meter left streaming) and `#sim-idle`
 // (added, not connected). Nothing is sent to a real instrument.
 
+import { readFileSync } from 'node:fs';
 import { sleep, until } from './cdp.mjs';
 import { fill, openSettings } from './check-view.mjs';
-import { OVERFLOW, PANELS } from './dom.mjs';
+import { CONTRAST } from './check-x4.mjs';
+import { LANGUAGE, OVERFLOW, PANELS, THEME_GROUP } from './dom.mjs';
+
+/** BL526: a driver's console list as its source file writes it (the block after `console: new Set([` in the meter's
+ * file, `const CONSOLE … = new Set([` in the supply's), read here so q7 compares the page with the driver, not with
+ * itself. */
+function consoleList(file, start) {
+  const text = readFileSync(new URL(`../../../../lib/bench/drivers/${file}`, import.meta.url), 'utf8');
+  const from = text.indexOf(start);
+  const block = text.slice(from, text.indexOf(']', from));
+  return [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+}
 
 const RECORD = `(() => { const sent = []; window.__k3 = sent; const post = Worker.prototype.postMessage;
   Worker.prototype.postMessage = function (m, ...rest) {
@@ -224,4 +236,72 @@ export async function k3Checks(page, { check, boot, shots }) {
   await sleep(300);
   check('q6 at 390 px the console and the name field fit, every target 44 px high', small.scroll <= small.inner && small.wide === 0 && small.h.every((h) => h >= 44),
     `scrollWidth ${small.scroll} of ${small.inner}, ${small.wide} elements past the edge; heights of the query field, Ask, the name field and Save name: ${small.h.join(', ')} px`);
+
+  // ---- q7 (BL526): "Which queries?" lists the driver's own read-only queries; a pick fills the field, sends nothing ----
+  await at(page, '#sim');
+  await boot(page);
+  const Q = (n) => IN(n, '[data-act="console-queries"]');
+  const LIST = (n) => IN(n, '[data-testid="bench-console-queries"]');
+  const PICKS = (n) => `[...${LIST(n)}.querySelectorAll('[data-act="console-pick"]')].map((b) => b.dataset.query)`;
+  const FIELD = IN(0, '[data-act="console-line"]');
+  await back(page, 0);
+  const shut = await page.eval(`({ exp: ${Q(0)}.getAttribute('aria-expanded'), list: ${LIST(0)} !== null })`);
+  await page.click(Q(0));
+  await until('the meter\'s list', 3000, () => page.eval(`${LIST(0)} !== null`));
+  const meterList = await page.eval(PICKS(0));
+  const openExp = await page.eval(`${Q(0)}.getAttribute('aria-expanded')`);
+  const c0 = (await posted(page, 'console')).length;
+  await fill(page, FIELD, 'half typed');
+  await page.click(`${LIST(0)}.querySelector('[data-query="SYST:VERS?"]')`);
+  await sleep(250);
+  const picked = await page.eval(`({ field: ${FIELD}.value, focus: document.activeElement === ${FIELD}, open: ${LIST(0)} !== null, exp: ${Q(0)}.getAttribute('aria-expanded') })`);
+  const c1 = (await posted(page, 'console')).length;
+  await page.click(IN(0, '[data-act="console-send"]'));
+  await until('the picked query\'s answer', 5000, () => page.eval(`${LAST(0)} !== null`));
+  const asked = await page.eval(`(() => { const li = ${IN(0, '[data-testid="bench-console-log"]')}.lastElementChild; return { kind: li.dataset.kind, sent: li.querySelector('code').textContent }; })()`);
+  const c2 = await posted(page, 'console');
+  await back(page, 2);
+  await page.click(Q(2));
+  await until('the supply\'s list', 3000, () => page.eval(`${LIST(2)} !== null`));
+  const supplyList = await page.eval(PICKS(2));
+  const wantMeter = consoleList('hmc8012.ts', 'console: new Set([');
+  const wantSupply = consoleList('hmc8042.ts', 'const CONSOLE');
+  const never = [...meterList, ...supplyList].filter((q) => /^(MEAS|READ|DATA|HCOP|LOG)/.test(q) || !q.endsWith('?'));
+  check('q7 "Which queries?" shows each instrument\'s own list from its driver; a query picked fills the field and focuses it, nothing is posted until Ask',
+    shut.exp === 'false' && !shut.list && openExp === 'true' && wantMeter.length >= 10 && meterList.join() === wantMeter.join() && supplyList.join() === wantSupply.join() && meterList.join() !== supplyList.join() && never.length === 0
+      && picked.field === 'SYST:VERS?' && picked.focus && !picked.open && picked.exp === 'false' && c1 === c0 && c2.length === c0 + 1 && c2[c2.length - 1].line === 'SYST:VERS?' && asked.kind === 'reply' && asked.sent === 'SYST:VERS?',
+    `closed at first (${shut.exp}); meter's list ${meterList.length} (${meterList.join() === wantMeter.join() ? 'the driver\'s' : `NOT the driver's ${wantMeter.length}`}), supply's ${supplyList.length} (${supplyList.join() === wantSupply.join() ? 'the driver\'s' : `NOT the driver's ${wantSupply.length}`}), never-sent kinds listed: ${never.length}; SYST:VERS? picked over "half typed": field "${picked.field}", focus ${picked.focus}, list ${picked.open ? 'still open' : 'closed'}; posted ${c1 - c0} before Ask, ${c2.length - c1} after; answer ${asked.kind} to "${asked.sent}"`);
+
+  // ---- q8 (BL526, K3's own gap): the console's parts in the dark theme by contrast, in Bokmål, and at 390 px -------------
+  await back(page, 0);
+  await ask(page, 0, 'MEAS:VOLT?');
+  await until('the MEAS refusal', 3000, () => page.eval(`${SAID(0)} !== ''`));
+  await page.click(Q(0));
+  await until('the list again', 3000, () => page.eval(`${LIST(0)} !== null`));
+  const con = {};
+  for (const theme of ['dark', 'light']) {
+    await page.click(`${THEME_GROUP}.querySelectorAll('button')[${theme === 'dark' ? 1 : 0}]`);
+    await sleep(400);
+    con[theme] = await page.eval(CONTRAST('[data-testid="bench-console"]'));
+    if (theme === 'dark') await shot('k3-console-dark');
+  }
+  await page.click(LANGUAGE);
+  await sleep(600);
+  const nb = await page.eval(`(() => { const c = ${IN(0, '[data-testid="bench-console"]')}; return { title: c.querySelector('h4').textContent, which: ${Q(0)}.textContent, help: ${LIST(0)}.querySelector('p').textContent,
+    list: ${LIST(0)}.querySelector('ul').getAttribute('aria-label'), pick: ${LIST(0)}.querySelector('[data-act="console-pick"]').title, field: ${FIELD}.getAttribute('aria-label'), ask: ${IN(0, '[data-act="console-send"]')}.textContent, said: ${SAID(0)} }; })()`);
+  await page.size(390, 844, true);
+  await sleep(500);
+  await page.eval(`${LIST(0)}.scrollIntoView({ block: 'center' })`);
+  await sleep(300);
+  const ph = await page.eval(`({ ...${OVERFLOW}, low: [...${LIST(0)}.querySelectorAll('button'), ${Q(0)}].filter((b) => b.getBoundingClientRect().height < 43.5).length,
+    wide: [...${IN(0, '[data-testid="bench-console"]')}.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5).length })`);
+  await shot('k3-queries-phone-nb');
+  await page.size(1280, 900);
+  await page.click(LANGUAGE);
+  await sleep(500);
+  const cOk = ['dark', 'light'].every((t) => con[t].min >= 4.5 && con[t].n >= 20);
+  check('q8 the console\'s parts (the list, a pick, a refusal, an answer) keep 4.5:1 in both themes, are in Bokmål, and fit at 390 px with 44 px targets',
+    cOk && nb.title === 'Konsoll' && nb.which === 'Hvilke spørringer?' && /^Lesespørringene/.test(nb.help) && /^Lesespørringer for /.test(nb.list) && /^Sett .+ i feltet$/.test(nb.pick) && /^Spørring til /.test(nb.field) && nb.ask === 'Spør'
+      && /^refused: Ikke sendt\. MEAS-spørringer sendes aldri/.test(nb.said) && ph.scroll <= ph.inner && ph.wide === 0 && ph.low === 0,
+    `${['dark', 'light'].map((t) => `${t}: ${con[t].min.toFixed(2)} of ${con[t].n} texts ("${con[t].worst}")`).join('; ')} (4.5 wanted); Bokmål: "${nb.title}", "${nb.which}", "${nb.help.slice(0, 40)}…", the list "${nb.list}", a pick "${nb.pick}", the field "${nb.field}", "${nb.ask}", the refusal shown before the change "${nb.said.slice(0, 60)}"; at 390 px scrollWidth ${ph.scroll} of ${ph.inner}, ${ph.wide} past the edge, ${ph.low} targets under 44 px`);
 }

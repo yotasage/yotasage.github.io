@@ -5,10 +5,12 @@ Everything under `lib/bench/` is framework-free (no React, no DOM, no Web Serial
 clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`. The engine imports nothing of
 `lib/serial/`; `lib/bench/log/` imports `lib/serial/logger/` as it is (D32).
 **The worker, the page↔worker protocol, the state the page renders and the page's client are in
-[modules-worker.md](modules-worker.md)** (step E3: `lib/bench/worker/`, `transport/webserial.ts`, `sim/bench.ts`).
+[modules-worker.md](modules-worker.md)** (step E3: `lib/bench/worker/`, `transport/webserial.ts`, `sim/bench.ts`) with its commands in [modules-worker-commands.md](modules-worker-commands.md).
 **The page** (step P1: `pages/instruments/main.tsx`, `components/Bench/`, `styles/Bench.module.css`, the words in
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 **The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
+**Compressed files** (BL552: `log/gzip.ts`, `worker/compress.ts`, the store's `.gz` files) are in [modules-files.md](modules-files.md).
+**Logging modes** (L1: "every x s", on change in every mode) are in [modules-logplan.md](modules-logplan.md).
 Notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
 (worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-K1.md](notes-K1.md) (console, nicknames, Stop the stream, the action gate), [notes-X1.md](notes-X1.md) (the hold rule, the meter's own
 logging, HOLD, CV/CC; X6: D60, D61), [notes-M4.md](notes-M4.md) (clocks), [notes-M5.md](notes-M5.md) (meter files). The real run: [real-run.md](real-run.md), compared
@@ -150,7 +152,7 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 - `class Hmc8012`: `new Hmc8012(session, { clock, onReading(reading), onEvent?(event), pollHz?, refreshMs? (10000), timeoutMs? (300) })`;
   `readState(): Promise<MeterState>`, `start(): Promise<MeterState>` (state, then polling),
   `pause(): Promise<void>` (D41: stop polling, `SYST:LOC`, gap), `resume(): Promise<MeterState>`,
-  `stop(): Promise<void>` (stop polling, `SYST:LOC`), `setPollHz(hz | undefined)`, `state`, `polling`,
+  `stop(): Promise<void>` (stop polling, `SYST:LOC`), `setPollHz(hz | undefined)`, L1 `setEvery(ms)`, `every`, `state`, `polling`,
   `stats { polls, kept, changed, timeouts, relocks, faults, carried, heldUp, periodMs, pollHz }` (`timeouts`: held rows;
   `carried`: conversions a missed answer or a held-up page hid, kept with the value before (X6, R3); `heldUp`: hold-ups noted (R3); `periodMs`: the learnt period).
 - The tracker (X1): a change bounds its conversion between the previous poll's send less the lag and the reply's
@@ -181,7 +183,7 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
   `trip { channel, what: 'OVP' | 'OPP' | 'fuse', on }`, `selection { from, to }`, `gap { open, reason }`,
   `errors`, `compound { on }`, `probe { command, reply: string | null, errors }`, `fault { code, message, fatal, command? }`; all with `t`.
 - `class Hmc8042`: `new Hmc8042(session, { clock, onReading, onEvent?, pollHz? (1; 1 to 2), slowEvery? (5), staleMs? (700), compound? (true), timeoutMs? (500), probeChannelRead? (false) })`;
-  `readState()`, `start()`, `pause()`, `resume()`, `stop()` as the meter's; `setPollHz`, `state`, `polling`,
+  `readState()`, `start()`, `pause()`, `resume()`, `stop()` as the meter's; `setPollHz`, L1 `setEvery`, `every`, `state`, `polling`,
   `usesCompound`, `stats { polls, faults, restores }`.
 
 ### `links.ts`
@@ -214,6 +216,7 @@ One events file per run (G1): `line` while no file is open keeps the event (its 
 it the oldest go and the next file says how many); `start()` writes the head, the clock pair, the kept events under a
 `#` comment, the `start` line and then calls `head` (the worker writes a `present` line per instrument and its `state`
 line); a second file in the same second gets `-2` before `.txt`; `stop(true)` gives kept events a file of their own.
+BL524: kept events are also in the session folder's `pending-events.txt` (`pending.ts`), so a dead tab loses none.
 
 | File | What it does |
 | --- | --- |
@@ -221,13 +224,14 @@ line); a second file in the same second gets `-2` before `.txt`; `stop(true)` gi
 | `names.ts` | D50 file names and the counter of `<n>`. |
 | `store.ts` | The journal under the root `bench`: files, `released`, listing, recovery. |
 | `events.ts` | The events file of a session and its line format. |
+| `pending.ts` | BL524 (D72): `PendingEvents` (`store.pending`: `append(line)` one sync write per kept line, `clear()` cut to nothing when they reach an events file, `rewrite(lines, from, dropped)` once the file holds 2 × `PENDING_MAX`, flushed at most once per the store's `flushMs`, `close()` at shutdown removes an empty one), `PENDING_FILE`, `parsePending(text, max)`, `recoverPending(root, alive, adopt)` (the worker's boot, before `tidy`: each dead session's file through `EventLog.adopt`, then removed). Tests in `pending.test.ts`. |
 | `instrumentLog.ts` | `MeterLog` and `SupplyLog`: readings and events in, files out; when a new file starts. M1: the plan (rate and format), the mean per interval. |
 | `plan.ts` | M1 (D22, D25, D69–D71): `LogRate`, `DataFormat`, `LogPlan`, checks, file name tails, the size an hour, stop times. Pure; the page uses it too. |
 | `csvFormat.ts` | M1 (D71): the plain CSV files: headers, `CsvRowWriter` (rows without allocation). Pure. |
 | `average.ts` | M1 (D70): `MeanAcc` (mean, min, max and count of one value over an interval), `meanText`. Pure. |
-| `combine.ts` | M3 (D73): the combined file. `combineFiles(sources: CombineSource[] { name, blob, rows, nickname? }, { rateMs, zone, write(bytes, rows), progress?, stopped?, now?, pause?, sliceMs?, made? }): Promise<CombineResult { rows, columns, bytes, inputRows, skipped, first, last }>` streams HMC and plain CSV files of every reading (1 MiB slices per track, output in 256 kB pieces, the event loop given back every 15 ms) into plain CSV; `dataHead(name, bytes)` reads a header; `COMBINE_RATES_MS`, `COMBINE_DEFAULT_MS`, `COMBINE_MAX_FILES`, `combineRateRefusal`. The cell rule and the choices: [notes-M3.md](notes-M3.md). Pure. |
+| `combine.ts` | M3 (D73): the combined file. `combineFiles(sources: CombineSource[] { name, blob, rows, nickname? }, { rateMs, zone, write(bytes, rows), progress?, stopped?, now?, pause?, sliceMs?, made? }): Promise<CombineResult { rows, columns, bytes, inputRows, skipped, first, last }>` streams HMC and plain CSV files of every reading (1 MiB slices per track, output in 256 kB pieces, the event loop given back every 15 ms; `stopped` asked then and, since BL538, after each input read) into plain CSV; `dataHead(name, bytes)` reads a header; `COMBINE_RATES_MS`, `COMBINE_DEFAULT_MS`, `COMBINE_MAX_FILES`, `combineRateRefusal`. The cell rule and the choices: [notes-M3.md](notes-M3.md). BL553: `DataHead.keepMs` from an on-change file's header lets a row stand that much longer. Pure. |
 | `testrig.ts` | The tests' rig (a session on `FakeClock` and fakefs, simulated instruments feeding a log). |
-| `*.test.ts` | 23 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery); M1: `hmcPin` (2: the HMC files byte for byte as before M1), `average` (6), `plan` (5); M3: `combine` (3), `combinePerf` (1: a 10-hour night). |
+| `*.test.ts` | 28 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery); M1: `hmcPin` (2: the HMC files byte for byte as before M1), `average` (6), `plan` (5); M3: `combine` (3), `combinePerf` (1: a 10-hour night); BL553: `changes` (5). |
 
 How the worker (E3) wires it, once per worker life:
 
@@ -258,8 +262,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 ### `plan.ts` (M1)
 
-- `MEAN_INTERVALS` (1, 2, 5, 10, 30, 60), `type MeanInterval`, `type LogRate = { kind: 'every' } | { kind: 'mean'; intervalS }`,
-  `type DataFormat = 'hmc' | 'csv'`, `interface LogPlan { rate; format }`, `DEFAULT_PLAN` (every reading, HMC),
+- `MEAN_INTERVALS` (1, 2, 5, 10, 30, 60), `type MeanInterval`, `type LogRate = { kind: 'every' } | { kind: 'interval'; intervalS } | { kind: 'mean'; intervalS }` (L1),
+  `type DataFormat = 'hmc' | 'csv'`, `interface LogPlan { rate; format; changes? }` (BL553; L1: any mode), `KEEP_ROW_MS` (60 000, the keep-alive row), `DEFAULT_PLAN` (every reading, HMC),
   `samePlan(a, b)`, `planRefusal(p: unknown): string` ('' when usable; a mean is CSV only), `planOf(p)` (a clean
   copy), `planText(p)` (`rate=mean 10 s; format=csv`, the events file's words), `dataTail(p)` (`.CSV`, `.csv`,
   `_avg10s.csv`).
@@ -307,7 +311,7 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `list(): StoredFile[]`, `find(id): JournalEntry | undefined`, `released(entry): Promise<void>`,
   `isReleased(entry): boolean`, `onReleased(fn: (file: StoredFile) => void): () => void` (D49),
   `blob(entry): Promise<Blob>` (throws until released), `remove(entry): Promise<boolean>` (delete; false while held),
-  `namesSaved(): Promise<void>`, `shutdown(): Promise<void>`; K2: `toFolder` (get/set: files created from now on go
+  `namesSaved(): Promise<void>`, `shutdown(): Promise<void>` (BL524: closes `pending` first), `pending: PendingEvents`; K2: `toFolder` (get/set: files created from now on go
   to the folder, the journal's `dest`; set by `worker/folder.ts` while a folder is set).
 - `interface StoredFile { session; id; name; kind: 'data' | 'events' | 'combined' (M3); model; serial; n; size; rows; state: 'writing' | 'closing' | 'ready' | 'interrupted'; started; ended; error; toFolder; target; copied; saved }`
   (`session` + `id` is the key; Download only for `ready` and `interrupted`). K2 (D68): `toFolder` the file goes to
@@ -327,10 +331,13 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `console` (`query=…; ms=…; reply=…` or `query=…; timeout=yes; errors=… | …|empty`), `nickname` (`from=…; to=…`),
   `stream-stop` (source `session`: `port=…; sent=DATA:STREAM 0|nothing; drained=<bytes>; quiet=yes|no` or `drained=none`); M1:
   `plan` (`rate=…; format=…; applies=now|next start`), `stop-after` (`at=<local ISO>` or `at=none`), `scheduled-stop`
-  (`at=<local ISO>; stopped=<keys>`), source `session` for the run or the instrument's key), `type EventKind`, `SESSION` (`'session'`),
+  (`at=<local ISO>; stopped=<keys>`), source `session` for the run or the instrument's key); BL525: `folder` (source `session`:
+  `action=set|reconnected|cleared; name=…` (`; before=…`), `action=refused|failed|copying; name=…`, `action=save; file=…; target=…`); BL556: `rx-error`
+  (source the instrument's key, or `session` while the port holds none: `error=<name>; count=<n>; port=…; message=…`,
+  with `; folded=yes` after `count` on the line counting those folded in over 10 s; worker/rxerrors.ts), `type EventKind`, `SESSION` (`'session'`),
   `meterStateText(state)`, `supplyStateText(state)`, `PENDING_MAX` (20 000).
 - `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
-  `file`, `lines`, `pending`; `start()`, `stop(flush?)`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
+  `file`, `lines`, `pending`; `start()`, `stop(flush?)`, BL524: `adopt(text, session): boolean` (a dead session's `pending-events.txt` as an events file of its own: head lines, a `#` line naming the session, the lines with their own times; no clock pair, start or stop), `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
   `clockPair()`, `connect(t, instrument: Instrument, label, name?)`, `present(t, instrument, label, status, logging, name?)`
   (K1: `; name=<nickname>` between `port=` and `idn=` when it has one),
   `disconnect(t, source, info: CloseInfo, frozen?, gone?)` (`port=gone` when its port went away, X2), a `fault` line
@@ -342,7 +349,7 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 - `interface LogIdentity { model; serial; firmware }`, `LogRate`, `DataFormat`, `LogPlan` (re-exported from
   `plan.ts`), `InstrumentLogOptions { plan?; maxGapMs? }` (M1: `plan` replaced `rate`), `type NewFileReason = 'start' | 'settings' | 'power cycle' | 'gap' | 'utc offset'`,
-  `interface LogStats { rows; bytes; files; fileRows; fileBytes; skipped; backSteps; lastT }`.
+  `interface LogStats { rows; bytes; files; fileRows; fileBytes; skipped; unchanged; thinned (L1); backSteps; lastT }`.
 - `class MeterLog`: `new MeterLog(store, events, identity, { rate?, maxGapMs? (3 600 000) })`;
   `reading(r: MeterReading)`, `event(e: MeterEvent)`, `setState(state: MeterState)`, `state`.
 - `class SupplyLog`: `new SupplyLog(store, events, identity, { rate?, maxGapMs?, intervalS? (1) })`;
@@ -350,7 +357,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 - Both: `source` (`<model>:<serial>`), `identity`, `rate`, `format`, `plan` (M1), `next: LogPlan | null`,
   `setPlan(p): boolean` (M1: at once while no file is open and nothing is gathered, else at the next `stop`),
   `flush()` (M1: writes the interval gathered), `file: LogFile | null`, `entry: JournalEntry | null`,
-  `stats`, `bytesPerHour(): number` (from the rate so far; a pause is a gap over 5 s or 1.5 intervals), `powerCycled(t)`, `stop(t)`.
+  `stats`, `bytesPerHour(): number` (from the rate so far; a pause is a gap over 5 s or 1.5 intervals), `powerCycled(t)`, `stop(t)`;
+  BL553 `linkEnded()` (the core calls it when a link ends or binds: the held reading is written, the next always).
 - M1, a mean (D70): readings are gathered per interval of the PC clock (`floor(row time / interval)`, the row time
   the HMC file would give the reading); its row is written, stamped at the interval's start, when a reading of a
   later interval comes, at `stop`, `powerCycled` and (meter) a new `settingsKey` (under the old header, first); an

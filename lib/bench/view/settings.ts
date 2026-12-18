@@ -12,8 +12,12 @@
 // and its reader in `READ`. `resolve`, `inherited`, `setView`, the storage and the page's level pickers take it
 // from there.
 
+import { type CompressPolicy, DEFAULT_POLICY, policyFromOld, readPolicy, samePolicy } from '../log/compressPolicy';
 import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
+import type { PlanLevels } from '../worker/protocol';
+import { DEFAULT_FILE_SORT, type FileSort, readFileSort } from './fileFilter';
 import type { Units } from './format';
+import { dropKey, readOrder } from './order';
 
 export const SETTINGS_KEY = 'bench.settings';
 export const SETTINGS_VERSION = 1;
@@ -110,6 +114,31 @@ export interface BenchSettings {
    * before (kept in `sessionStorage`, lib/bench/view/session.ts), and only those. On by default; tool level only.
    * With Connect on load on as well, Connect on load's "Connect all" covers it (no second connect). */
   reconnect: boolean;
+  /** C7e: the visitor's order of the cards (the rail's roster follows it) and of the bench view's fronts, by
+   * instrument key (lib/bench/view/order.ts); empty: the page's own order. Settings stored before C7e have none. */
+  cardOrder: readonly string[];
+  frontOrder: readonly string[];
+  /** C9 (BL548): the Files view's sort (lib/bench/view/fileFilter.ts); settings stored before C9: the newest first.
+   * Its filters and search are kept for the visit only. */
+  filesSort: FileSort;
+  /** BL558: how each type of file is compressed, in the browser and in the folder (lib/bench/log/compressPolicy.ts;
+   * the worker's `compress { policy }`). Settings stored before it had BL552's `compressFinished` (on by default) and
+   * L3's `compressLive` (off by default), which `parseSettings` maps into it (`policyFromOld`). */
+  compression: CompressPolicy;
+}
+
+/** C7e: which of the two orders. */
+export type OrderName = 'cardOrder' | 'frontOrder';
+
+export function setOrder(s: BenchSettings, name: OrderName, order: readonly string[]): BenchSettings {
+  return s[name] === order ? s : { ...s, [name]: order };
+}
+
+/** C7e: an instrument forgotten completely leaves both orders. */
+export function dropFromOrders(s: BenchSettings, key: string): BenchSettings {
+  const cards = dropKey(s.cardOrder, key);
+  const fronts = dropKey(s.frontOrder, key);
+  return cards === s.cardOrder && fronts === s.frontOrder ? s : { ...s, cardOrder: cards, frontOrder: fronts };
 }
 
 /** The density a window of this width gets until the visitor chooses one: one instrument at a time on a phone,
@@ -173,6 +202,10 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   details: null,
   connectOnLoad: false,
   reconnect: true,
+  cardOrder: [],
+  frontOrder: [],
+  filesSort: DEFAULT_FILE_SORT,
+  compression: DEFAULT_POLICY,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -210,6 +243,20 @@ export function inherited<K extends ViewName>(s: BenchSettings, name: K, chain: 
 export function isSet(s: BenchSettings, name: ViewName, scope: string): boolean {
   const level = s.levels[scope];
   return level !== undefined && level[name] !== undefined;
+}
+
+/** BL530: the log plans as levels for the worker's `plans` (the tool's, each model's and each instrument's that
+ * says one), so an instrument it has not seen yet takes the visitor's plan when it connects. */
+export function planLevels(s: BenchSettings): PlanLevels {
+  const models: Record<string, LogPlan> = {};
+  const keys: Record<string, LogPlan> = {};
+  for (const [scope, level] of Object.entries(s.levels)) {
+    const p = level.plan;
+    if (p === undefined) continue;
+    if (scope.startsWith('m:')) models[scope.slice(2)] = p;
+    else if (scope.startsWith(INSTRUMENT)) keys[scope.slice(INSTRUMENT.length)] = p;
+  }
+  return { tool: s.tool.plan, models, keys };
 }
 
 /** A setting at one level; `undefined` makes that level take the one above's again (the tool's goes to its default). */
@@ -323,6 +370,16 @@ export function setReconnect(s: BenchSettings, on: boolean): BenchSettings {
   return s.reconnect === on ? s : { ...s, reconnect: on };
 }
 
+/** BL558: the compression table (a cell changed through compressPolicy.ts `setMode`, or Reset to defaults). */
+export function setCompression(s: BenchSettings, p: CompressPolicy): BenchSettings {
+  return samePolicy(s.compression, p) ? s : { ...s, compression: p };
+}
+
+/** C9: the Files view's sort. */
+export function setFilesSort(s: BenchSettings, sort: FileSort): BenchSettings {
+  return s.filesSort.by === sort.by && s.filesSort.desc === sort.desc ? s : { ...s, filesSort: { by: sort.by, desc: sort.desc } };
+}
+
 function readMinutes(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= STOP_MINUTES_MAX ? v : undefined;
 }
@@ -385,6 +442,14 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     connectOnLoad: o.connectOnLoad === true,
     // Settings stored before G3 have no such field: on, the default.
     reconnect: o.reconnect !== false,
+    // C7e: none before it (the page's own order).
+    cardOrder: readOrder(o.cardOrder),
+    frontOrder: readOrder(o.frontOrder),
+    // C9: none before it (the newest first).
+    filesSort: readFileSort(o.filesSort),
+    // BL558: before it, BL552's "Compress finished files" (none before BL552: on) and L3's "Compress while logging"
+    // (none before L3: off); a stored table rules, its missing cells from those.
+    compression: readPolicy(o.compression, policyFromOld(o.compressFinished !== false, o.compressLive === true)),
   };
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { nextClockTime, stopAtRefusal } from '../../lib/bench/log/plan';
 import { droppedStops, parseAfter, parseClock, type PendingStop, pendingAt, readKept, syncKept } from '../../lib/bench/view/logPlan';
 import type { BenchClient } from '../../lib/bench/worker/client';
@@ -7,6 +7,7 @@ import { type TFunc, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
 import HelpNote from './frame/HelpNote';
+import Icon from './frame/icons';
 import { fmtDuration } from './live';
 
 // Step M2 (D25, D69): "Stop after h:mm" and "Stop at hh:mm", for the run (the session bar) and for one instrument
@@ -210,5 +211,50 @@ export function StopField({ inst, active, logging, client }: FieldProps) {
       )}
       {why !== '' && <p className={tools.refused} role="alert" data-said="refused">{why}</p>}
     </div>
+  );
+}
+
+/** BL531: the run's stop time (Unix ms, or null) for the fronts' lines; BenchTool provides it. */
+export const RunStopContext = createContext<number | null>(null);
+
+/** BL531: on a front's line while it logs, the time left of the stop that comes first: its own or the run's. */
+export function FrontStop({ own, logging }: { own: number | null; logging: boolean }) {
+  const run = useContext(RunStopContext);
+  if (!logging || (own === null && run === null)) return null;
+  const self = own !== null && (run === null || own <= run);
+  return <StopTag at={self ? (own as number) : (run as number)} self={self} />;
+}
+
+/** BL531: the stop that comes first of the run's and the logging instruments' own, for the phone's log strip. */
+export function soonestStop(run: number | null, instruments: readonly InstrumentView[]): { at: number; name?: string } | null {
+  let best: { at: number; name?: string } | null = run === null ? null : { at: run };
+  for (const i of instruments) {
+    if (i.logging && i.stopAt !== null && (best === null || i.stopAt < best.at)) best = { at: i.stopAt, name: `${i.model} ${i.serial}` };
+  }
+  return best;
+}
+
+/**
+ * BL531: a stop's time left, ticking, on a front's line and the phone's log strip (set and cancelled with StopField,
+ * on the card's back, in the details and in the run bar). `self`: the instrument's own on its front; `name`: an
+ * instrument's on the strip ("Next stop in"); neither: the run's. The time of the clock is in the title. `compact`
+ * (the phone's strip, which stays one line at 390 px): a timer mark and the time, the words for screen readers.
+ */
+export function StopTag({ at, self = false, name, compact = false }: { at: number; self?: boolean; name?: string; compact?: boolean }) {
+  const { t, locale } = useI18n();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const ms = Math.max(0, at - Date.now());
+  const when = clockText(at, locale);
+  const words = t(name !== undefined ? 'bench.stop.nextIn' : 'bench.run.stopIn', { left: fmtDuration(ms) });
+  const title = self ? t('bench.stop.tagSelf', { at: when }) : name !== undefined ? t('bench.stop.tagInst', { name, at: when }) : t('bench.stop.tagRun', { at: when });
+  return (
+    <span className={tools.stopTag} data-testid="bench-stop-tag" data-scope={self || name !== undefined ? 'inst' : 'run'} data-left={Math.round(ms / 1000)} title={title}>
+      {compact ? <><Icon name="timer" size={13} /><span className={styles.srOnly}>{words}</span><span data-visible="" aria-hidden="true">{fmtDuration(ms)}</span></> : words}
+      <span className={styles.srOnly}> {title}</span>
+    </span>
   );
 }

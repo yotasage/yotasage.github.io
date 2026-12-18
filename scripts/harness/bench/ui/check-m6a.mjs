@@ -1,4 +1,4 @@
-// Instrument control, the page in a browser: the checks of step M6a (z1–z8), the clocks (D74, D75) and the combined
+// Instrument control, the page in a browser: the checks of step M6a (z1–z10; z9: BL538; z10: L2's combined .gz), the clocks (D74, D75) and the combined
 // file (D73). Called by check.mjs after step M2's checks (and alone with `--m6a`). The page is opened on
 // `#sim-ownlog`: the simulated bench with the second meter's own log running, as when the owner starts it at the
 // meter. The simulated clocks start at the owner's four offsets (lib/bench/sim/bench.ts SIM_CLOCKS, copied below).
@@ -19,13 +19,25 @@ const KEYS = ['HMC8012:SIM0001', 'HMC8012:SIM0002', 'HMC8042:SIM0003', 'HMC8042:
 
 const HOOK = `(() => {
   if (window.__m6) return;
-  window.__m6 = { posts: [], delay: 0 };
+  window.__m6 = { posts: [], delay: 0, held: false, after: [] };
   const post = Worker.prototype.postMessage;
   Worker.prototype.postMessage = function (m, ...rest) {
     if (m !== null && typeof m === 'object' && (m.type === 'clocks' || m.type === 'combine')) window.__m6.posts.push(JSON.parse(JSON.stringify(m)));
     if (m !== null && typeof m === 'object' && m.type === 'combine' && window.__m6.delay > 0) {
       const w = this;
-      setTimeout(() => post.call(w, m, ...rest), window.__m6.delay);
+      const k = window.__m6;
+      // BL538: a Cancel posted while a make is held goes right after it, so it reaches a combine that runs.
+      if (m.action === 'cancel' && k.held) {
+        k.after.push(() => post.call(w, m, ...rest));
+        return undefined;
+      }
+      k.held = true;
+      k.after = [];
+      setTimeout(() => {
+        k.held = false;
+        post.call(w, m, ...rest);
+        for (const f of k.after.splice(0)) f();
+      }, k.delay);
       return undefined;
     }
     return post.call(this, m, ...rest);
@@ -108,7 +120,27 @@ function expected(rows, T, keepMs, width) {
   return rows[lo].fields;
 }
 
-export async function m6aChecks(page, { check, boot, shots, download }) {
+// BL538 (z9): the worker's Blob reads take 400 ms more while on, so a Cancel reaches a combine that runs (set over
+// the worker's own DevTools session, as check-k4.mjs's refusal of the folder is).
+const SLOW = (on) => `(() => {
+  if (self.__m6slow === undefined) {
+    self.__m6slow = false;
+    const ab = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = function () { const p = ab.call(this); return self.__m6slow ? p.then((x) => new Promise((ok) => setTimeout(() => ok(x), 400))) : p; };
+  }
+  self.__m6slow = ${on};
+  return true;
+})()`;
+
+async function slowReads(page, on) {
+  let n = 0;
+  for (const w of [...(page.workers ?? [])].reverse()) {
+    try { if (await Promise.race([w.eval(SLOW(on)), sleep(3000).then(() => false)])) n++; } catch { /* a worker of an earlier load */ }
+  }
+  return n;
+}
+
+export async function m6aChecks(page, { check, boot, shots, download, downloads }) {
   const shot = async (name) => { if (shots !== null && shots !== undefined) await page.screenshot(`${shots}/${name}.png`); };
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: MESSAGE_HOOK });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: HOOK });
@@ -288,6 +320,26 @@ export async function m6aChecks(page, { check, boot, shots, download }) {
     `during the run ${writing.length} files off ("${writing[0] ? writing[0].text.slice(0, 80) : ''}"); after: ${mine.filter((f) => f.ticked).length} of the run's ${data.length} ticked (${ready.files.length} listed), rate ${ready.rate}; posted ${JSON.stringify(sent5.map((s) => ({ rateMs: s.rateMs, files: s.files.length })))}; while made "${runningMake}", Delete ${JSON.stringify(locked)}; `
       + `"${made.text.slice(0, 120)}"; list "${row ? row.meta.slice(0, 40) : 'none'}"; ${rows.length} rows (${ticks} ticks the files cover), ${names.length} columns ${JSON.stringify(names)}, ${headAt} # lines, ${blanks} blank cells, ${mismatches} cells differ${firstBad ? `: ${firstBad}` : ''}; off channel 2 on ${offCh2.map((x) => x.serial).join(', ') || 'none'}`);
 
+  // ---- z10 (L2, the owner 2026-12-17): the combined file also downloads compressed, from Combine files ------------------------
+  const gzButton = await page.eval(`(() => { const b = document.querySelector('[data-testid="bench-combine"] [data-act="comb-download-gz"]'); return b ? { text: b.textContent, label: b.getAttribute('aria-label') } : null; })()`);
+  let gzText = null;
+  let gzBytes = 0;
+  if (gzButton !== null && downloads !== undefined) {
+    await page.click(`document.querySelector('[data-testid="bench-combine"] [data-act="comb-download-gz"]')`);
+    const gzPath = await until('the combined .gz', 10000, () => downloads.get(`${made.name}.gz`)).catch(() => null);
+    if (gzPath !== null) {
+      const { readFileSync } = await import('node:fs');
+      const { gunzipSync } = await import('node:zlib');
+      const gz = readFileSync(gzPath);
+      gzBytes = gz.length;
+      gzText = gunzipSync(gz).toString('utf8');
+      downloads.delete(`${made.name}.gz`);
+    }
+  }
+  check('z10 (L2) the combined file is also offered compressed beside its Download (".gz", "Download compressed (.gz)"), and the .gz holds the same bytes',
+    gzButton !== null && gzButton.text === '.gz' && gzButton.label === 'Download compressed (.gz)' && gzText === text && gzBytes > 0 && gzBytes < Buffer.byteLength(text, 'utf8'),
+    `button ${JSON.stringify(gzButton)}; ${made.name}.gz ${gzText === null ? 'not downloaded' : `${gzBytes} B for ${Buffer.byteLength(text, 'utf8')} B, same bytes ${gzText === text}`}`);
+
   // ---- z6: the combine's wait (made longer than it is through the state) in rows with time left, after 150 ms, in its part --
   await page.eval(`window.__m6.extra = []; window.__patch = (m) => { if (m.type === 'state' && window.__m6.extra.length) m.state.busy.push(...window.__m6.extra); }; 1`);
   await page.eval(`window.__m6.extra = [{ id: 990101, what: 'combine', key: null, done: 1000, total: 4000, since: Date.now() - 3000 }]; window.__replay(); 1`);
@@ -319,6 +371,28 @@ export async function m6aChecks(page, { check, boot, shots, download }) {
   check('z7 a file the worker does not know is refused in words ("Not made: One of the files is gone.") and no combined file is added; the rate list offers exactly 0.2, 0.5, 1, 2, 5, 10 and 60 s',
     c7.refused === 'Not made: One of the files is gone.' && c7.made === null && after7 === before7 && rates === '200:0.2 s,500:0.5 s,1000:1 s,2000:2 s,5000:5 s,10000:10 s,60000:60 s',
     `"${c7.refused}"; combined files ${before7} → ${after7}; rates ${rates}`);
+
+  // ---- z9 (BL538): Cancel beside the wait stops the combine; its half-made file is not kept ----------------------------
+  const before9 = (await page.eval(READ_FILES)).filter((f) => /^Combined_/.test(f.name)).length;
+  const slowed = await slowReads(page, true); // a combine of a few kB is over in a moment: its reads take 400 ms each here
+  await page.eval(`window.__m6.delay = 1500; 1`);
+  await page.click(`document.querySelector('[data-act="comb-make"]')`);
+  await sleep(300);
+  const btn9 = `document.querySelector('[data-act="comb-cancel"]')`;
+  const offered = await page.eval(`${btn9} ? ${btn9}.textContent : null`);
+  await page.click(btn9);
+  await sleep(100);
+  const pressed = await page.eval(`${btn9} ? ${btn9}.textContent + (${btn9}.disabled ? ' (off)' : '') : null`);
+  await until('the cancel', 10000, async () => page.eval(`document.querySelector('[data-testid="bench-combine"] [data-said="cancelled"]') !== null`), 100);
+  await page.eval(`window.__m6.delay = 0; 1`);
+  await slowReads(page, false);
+  await sleep(500);
+  const c9 = await page.eval(COMBINE);
+  const after9 = (await page.eval(READ_FILES)).filter((f) => /^Combined_/.test(f.name)).length;
+  const gone9 = await page.eval(`${btn9} === null`);
+  check('z9 (BL538) while a combined file is made a Cancel shows beside Make ("Cancelling…" once pressed); the worker stops it, the page says "Cancelled: no combined file was kept." and no combined file is added',
+    slowed > 0 && offered === 'Cancel' && pressed === 'Cancelling… (off)' && /Cancelled: no combined file was kept\./.test(c9.text) && c9.made === null && c9.refused === null && after9 === before9 && gone9,
+    `reads slowed in ${slowed} worker(s); offered "${offered}", pressed "${pressed}"; made ${JSON.stringify(c9.made)}, refused ${JSON.stringify(c9.refused)}; combined files ${before9} → ${after9}; Cancel gone ${gone9}`);
 
   // ---- z8: 390 px without overflow (the dialog open too), 44 px tick boxes, dark contrast, Bokmål --------------------------
   await page.size(390, 844);

@@ -137,6 +137,23 @@ test('K1 a console query that gets no reply: a timeout with the error queue, and
   await r.end();
 });
 
+test('BL526 each view carries its driver\'s console list, and the worker sends every query on it', async () => {
+  const r = await connected();
+  assert.deepEqual(r.inst(M1).queries, [...HMC8012_POLICY.console]);
+  assert.deepEqual(r.inst(S1).queries, [...HMC8042_POLICY.console]);
+  assert.equal(r.inst(M1).queries, r.inst(M2).queries, 'one list per driver, not one per view');
+  for (const [key, list] of [[M1, HMC8012_POLICY.console], [S1, HMC8042_POLICY.console]] as const) {
+    for (const q of list) {
+      const got = await r.run(r.client.console(key, q));
+      assert.equal(got.sent, q);
+    }
+  }
+  await r.clock.advance(2000);
+  assert.equal(r.inst(M1).status, 'connected');
+  assert.equal(r.inst(S1).status, 'connected');
+  await r.end();
+});
+
 test('K1 nothing outside the allow-lists and the console lists reached a simulated instrument in this file', () => {
   let lines = 0;
   for (const b of BENCHES) {

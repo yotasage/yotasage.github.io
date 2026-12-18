@@ -292,6 +292,25 @@
   margin: 0;
 }
 
+/* C7e: a front is moved by its head, as a card is (reorder.ts). */
+.head {
+  cursor: grab;
+}
+
+.unit[data-lifted] {
+  z-index: 6;
+  box-shadow: var(--bn-shadow-2);
+  cursor: grabbing;
+}
+
+@media (hover: none) {
+  .head {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 .slim {
   display: flex;
   flex: 0 1 auto;
@@ -561,7 +580,7 @@
   background: #ff9a8f;
 }
 
-.plate span {
+.plate > span[aria-hidden] {
   display: inline-block;
   width: 1.3em;
   margin-right: 0.3em;
@@ -569,6 +588,13 @@
   background: #1a1205;
   color: #fbbf24;
   text-align: center;
+}
+
+/* C7f (BL547): the next automatic try ("Next try 04:20") or the wait while the port is tried, on the plate's own line. */
+.plateTry {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .softLabels {
@@ -1454,6 +1480,20 @@
   .state {
     height: auto;
     white-space: normal;
+  }
+
+  /* C7f: the link's words stand under the actions (as on a card since C7e), so a link that ends or comes back moves
+     no button; wrapped, the band grows with them instead of cutting the second line off. */
+  .unit[data-status='paused'] .state,
+  .unit[data-status='lost'] .state,
+  .unit[data-status='notAnswering'] .state,
+  .unit[data-status='frozen'] .state,
+  .unit[data-held] .state {
+    order: 1;
+    height: auto;
+    min-height: 26px;
+    padding-top: 3px;
+    padding-bottom: 3px;
   }
 }
 

@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEFAULT_PLAN, estimateBytesPerHour, type LogPlan, planRefusal } from '../log/plan';
-import { chainOf, DEFAULT_SETTINGS, instrumentScope, modelScope, overrides, parseSettings, resolve, serializeSettings, setView, TOOL } from './settings';
+import { chainOf, DEFAULT_SETTINGS, instrumentScope, modelScope, overrides, parseSettings, planLevels, resolve, serializeSettings, setView, TOOL } from './settings';
 import { droppedStops, parseAfter, parseClock, PLAN_VALUES, planFromValue, planValue, readKept, sizeOf, syncKept } from './logPlan';
 
-test('M2 every choice of the list is a plan the worker takes, and back; a mean is plain CSV', () => {
-  assert.equal(PLAN_VALUES.length, 8);
+test('M2 every choice of the list is a plan the worker takes, and back; a mean is plain CSV; BL553 the two on-change plans', () => {
+  assert.equal(PLAN_VALUES.length, 10, 'BL553: two of every reading only when it changes');
   for (const v of PLAN_VALUES) {
     const p = planFromValue(v) as LogPlan;
     assert.equal(planRefusal(p), '', v);
@@ -65,4 +65,15 @@ test('M2 stop after h:mm and stop at hh:mm are read, and a stop time a reload dr
   assert.deepEqual(droppedStops(kept, 1000), [5000, 7000]);
   assert.deepEqual(droppedStops(kept, 8000), []);
   for (const bad of [null, '', '{', '[]', '{"run":"x","each":[1]}']) assert.deepEqual(droppedStops(readKept(bad), 0), [], String(bad));
+});
+
+test('BL530 planLevels: the tool\'s plan and those set for a model or an instrument, as the worker\'s `plans` takes them', () => {
+  const mean10: LogPlan = { rate: { kind: 'mean', intervalS: 10 }, format: 'csv' };
+  const csv: LogPlan = { rate: { kind: 'every' }, format: 'csv' };
+  assert.deepEqual(planLevels(DEFAULT_SETTINGS), { tool: DEFAULT_PLAN, models: {}, keys: {} });
+  let s = setView(DEFAULT_SETTINGS, TOOL, 'plan', csv);
+  s = setView(s, modelScope('HMC8012'), 'plan', mean10);
+  s = setView(s, instrumentScope('HMC8042:029979958'), 'plan', DEFAULT_PLAN);
+  s = setView(s, instrumentScope('HMC8012:029645241'), 'units', 'base');
+  assert.deepEqual(planLevels(s), { tool: csv, models: { HMC8012: mean10 }, keys: { 'HMC8042:029979958': DEFAULT_PLAN } });
 });

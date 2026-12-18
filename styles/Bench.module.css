@@ -1010,3 +1010,57 @@
     font-weight: 650;
   }
 }
+
+/* ---- BL550 (C7e): two buttons that take turns stand in one place (ActionSlot.tsx) ---------------------------------- */
+.slot {
+  display: inline-grid;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.slot > * {
+  grid-area: 1 / 1;
+  justify-self: stretch;
+}
+
+.ghost {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ghost [data-text]::after {
+  content: attr(data-text);
+}
+
+/* A question in the slot's place (Confirm.tsx) takes the row as it did before the slot. */
+.slot:has(> [role='group']) {
+  display: contents;
+}
+
+.slot:has(> [role='group']) > .ghost {
+  display: none;
+}
+
+/* C7e: a front's Move earlier and Move later (OrderButtons.tsx); the first arrow points up. */
+.order {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.order > button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.order > button:first-child svg {
+  transform: rotate(180deg);
+}
+
+/* A phone: each a touch target of 44 × 44 px. */
+@media (max-width: 759px) {
+  .order > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

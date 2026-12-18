@@ -10,7 +10,6 @@ import { type TFunc, translate, useI18n } from '../../lib/ui/i18n';
 import bench from '../../styles/Bench.module.css';
 import styles from '../../styles/BenchDeck.module.css';
 import Busy from './Busy';
-import Confirm from './Confirm';
 import { paintValues } from './frontPaint';
 import { MeterTerminals, SupplyTerminals } from './FrontTerminals';
 import { StatusWords } from './InstrumentPanel';
@@ -19,7 +18,10 @@ import { type LiveBus, LiveWriter } from './live';
 import ScreenFront from './ScreenFront';
 import { warnLabel } from './Warnings';
 import { Ident, instName } from './Nickname';
-import { StartButton } from './LogPlan';
+import FrontActions from './FrontActions';
+import { NextTry, useConnect } from './LinkRetry';
+import OrderButtons from './OrderButtons';
+import { FrontStop } from './StopAfter';
 
 /** What a panel shows that is the page's own: kept by the bench while it is not drawn, gone with the visit. */
 export interface PanelView {
@@ -50,6 +52,10 @@ interface Props {
   /** Whether its details are open under or beside it (one at a time, where the bench has its own Details toggle),
    * or null where a front has none (two or one per row: its Details button then shows it one at a time with them). */
   detailsOpen: boolean | null;
+  /** C7e: its place among the fronts, their count and the deck's move (OrderButtons, a stable function). */
+  place: number;
+  count: number;
+  onOrder: (key: string, delta: number) => void;
 }
 
 interface Said {
@@ -76,7 +82,6 @@ const KNOB_STEP = 15;
 const NAV_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const LIVE_STATES = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
 const NEW_VIEW: PanelView = { menu: 'main', page: 0, help: false, ch: 1 };
 const STAT_NAMES = ['min', 'max', 'mean', 'sd', 'pk', 'n'] as const;
 const STAT_LABELS = ['Min', 'Max', 'Mean', 'StdDev', 'PktoPk', 'Count'];
@@ -93,7 +98,7 @@ const asShown = (word: string): string => (word === '' ? '' : word.charAt(0).toU
  * instrument. The keys are one tab stop: the arrow keys move among them by where they are drawn (step U5).
  * The numbers go round React as on the cards (`LiveWriter`); a press renders this one panel.
  */
-function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onDetails, detailsOpen }: Props) {
+function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onDetails, detailsOpen, place, count, onOrder }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -106,8 +111,8 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
   const supply = inst.supply;
   const kind: FrontKind = inst.driver === 'hmc8042' || supply !== null ? 'supply' : 'meter';
   const spec = frontOf(kind);
-  const live = LIVE_STATES.has(inst.status);
   const read = inst.status === 'connected' || inst.status === 'starting';
+  const connect = useConnect(client, run, inst, busy); // C7f (BL547)
   const name = instName(inst);
 
   const [view, setViewState] = useState<PanelView>(() => memory.views.get(key) ?? NEW_VIEW);
@@ -507,7 +512,6 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
 
   const mine = busy.filter((b) => b.key === key);
   const errors = meter !== null ? meter.errors : supply !== null ? supply.errors : [];
-  const canLog = !inst.logging && inst.loggable;
   const held = meter !== null && meter.held && read;
   const pill = !inst.logging ? 'off' : !read || held || (supply !== null && !supply.anyLive) ? 'hold' : 'on';
   const pillText = !inst.logging ? 'bench.log.off' : !read || held ? 'bench.log.onPaused' : supply !== null && !supply.anyLive ? 'bench.log.onIdle' : 'bench.log.on';
@@ -515,7 +519,6 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
   // A link that ended: the display says why across it (in the site's words), the state above it the status word;
   // each once (X2). The browser's own text is in the details only.
   const plate = !read && inst.status !== 'paused' && inst.reason !== null && inst.reason !== undefined;
-  const guardMine = (): string | null => (inst.logging ? guard() : null);
   const off = !read;
   const hot = (n: number): boolean => supply !== null && supply.master && supply.channels[n].armed && read;
 
@@ -530,8 +533,9 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
       ref={root}
       aria-label={name}
       data-testid="bench-front"
+      data-order-key={key}
     >
-      <div className={styles.head}>
+      <div className={styles.head} data-drag-handle="">
       <header className={styles.slim}>
         <h3 className={styles.unitName}>{inst.model}</h3>
         {unseen > 0 && (
@@ -546,26 +550,16 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
           <span className={bench.mark} aria-hidden="true" />
           {t(pillText)}
         </span>
+        <FrontStop own={inst.stopAt} logging={inst.logging} />
         {inst.file !== null && <span className={styles.file} title={inst.file}>{inst.file}</span>}
+        <OrderButtons id={key} place={place} count={count} onOrder={onOrder} />
       </header>
       <div className={styles.row2}>
         <p className={styles.state} role="status" title={held ? t('bench.hold.status') : t(`bench.status.${inst.status}`)}>
           <span className={styles.stateMark} aria-hidden="true" />
           <StatusWords inst={inst} held={held} t={t} className={bench.dim} withReason={!plate} />
         </p>
-        <span className={styles.slimEnd}>
-          {inst.logging ? (
-            <Confirm label={t('bench.log.stop')} className={bench.btnSmall} act="stop" guard={guardMine} question={(time) => t('bench.guard.stopOne', { time })} yes={t('bench.guard.yesStop')} no={t('bench.guard.no')} onYes={() => run(() => client.stopLog([key]))} />
-          ) : (
-            <StartButton inst={inst} settings={settings} client={client} run={run} className={bench.btnSmall} act="start" primary disabled={!canLog} label={t('bench.log.start')} />
-          )}
-          {inst.status === 'connected' && <button type="button" className={bench.btnSmall} data-act="give" disabled={inst.files} title={t('bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>}
-          {inst.status === 'paused' && <button type="button" className={bench.btnSmall} data-act="take" data-primary="" onClick={() => run(() => client.panel(key, false))}>{t('bench.panel.take')}</button>}
-          {live && <Confirm label={t('bench.panel.disconnect')} className={bench.btnSmall} act="disconnect" disabled={inst.files} guard={guardMine} question={(time) => t('bench.guard.ends', { time })} yes={t('bench.guard.yes')} no={t('bench.guard.no')} onYes={() => run(() => client.disconnect(key))} />}
-          {inst.status === 'disconnected' && <button type="button" className={bench.btnSmall} data-act="connect" data-primary="" onClick={() => run(() => client.connect(key))}>{t('bench.panel.connect')}</button>}
-          {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && <button type="button" className={bench.btnSmall} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>}
-          {detailsOpen === null && <button type="button" className={bench.btnSmall} data-act="front-details" title={t('bench.deck.toDetailsHelp')} onClick={() => onDetails(key)}>{t('bench.deck.toDetails')}</button>}
-        </span>
+        <FrontActions inst={inst} client={client} run={run} settings={settings} guard={guard} connect={connect} onDetails={onDetails} detailsOpen={detailsOpen} />
       </div>
       </div>
       {mine.map((b) => <Busy key={b.id} busy={b} />)}
@@ -581,7 +575,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
                   <dl>{STAT_NAMES.map((n, i) => <div key={n}><dt>{STAT_LABELS[i]}:</dt><dd data-live={`s:${n}`} /></div>)}</dl>
                 </div>
               )}
-              {plate && <p className={styles.plate} data-reason={inst.reason as string}><span aria-hidden="true">!</span> {t(`bench.reason.${inst.reason as string}`)}</p>}
+              {plate && <p className={styles.plate} data-reason={inst.reason as string}><span aria-hidden="true">!</span> {t(`bench.reason.${inst.reason as string}`)}<NextTry inst={inst} waits={connect.waits} t={t} className={styles.plateTry} /></p>}
             </div>
             <ol className={styles.softLabels} aria-hidden="true">
               {soft.map((sk, i) => (

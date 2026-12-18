@@ -34,10 +34,15 @@ export const READ_FILES = `(() => {
 export const OVERFLOW = `({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth })`;
 export const OPFS = `(async () => {
   const out = [];
+  // BL555: a folder removed while it is walked (a joined \`.parts\` folder of the folder copy) is left out.
   const walk = async (dir, at) => {
-    for await (const [name, h] of dir.entries()) {
-      if (h.kind === 'directory') await walk(h, at + name + '/');
-      else out.push(at + name);
+    try {
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === 'directory') await walk(h, at + name + '/');
+        else out.push(at + name);
+      }
+    } catch (e) {
+      if (!e || e.name !== 'NotFoundError') throw e;
     }
   };
   await walk(await navigator.storage.getDirectory(), '');

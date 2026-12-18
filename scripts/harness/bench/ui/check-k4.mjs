@@ -56,7 +56,16 @@ const RESET = `(async () => {
 const LIST = `(async () => {
   let d; try { d = await (await navigator.storage.getDirectory()).getDirectoryHandle('${FOLDER}'); } catch { return null; }
   const out = {};
-  const walk = async (dir, at) => { for await (const [n, h] of dir.entries()) { if (h.kind === 'directory') await walk(h, at + n + '/'); else out[at + n] = (await h.getFile()).size; } };
+  // BL555: the page joins and removes a \`.parts\` folder while it copies, so an entry listed may be gone by the time
+  // it is read (NotFoundError): what is gone is left out, as a list made a moment later would.
+  const gone = (e) => e && e.name === 'NotFoundError';
+  const walk = async (dir, at) => {
+    try {
+      for await (const [n, h] of dir.entries()) {
+        try { if (h.kind === 'directory') await walk(h, at + n + '/'); else out[at + n] = (await h.getFile()).size; } catch (e) { if (!gone(e)) throw e; }
+      }
+    } catch (e) { if (!gone(e)) throw e; }
+  };
   await walk(d, '');
   return out;
 })()`;

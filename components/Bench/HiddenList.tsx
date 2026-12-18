@@ -12,6 +12,8 @@ import { whyText } from './Nickname';
 interface Props {
   hidden: readonly HiddenView[];
   client: BenchClient | null;
+  /** C7e: an instrument forgotten completely leaves the cards' and the fronts' orders. */
+  onForgotten?: (key: string) => void;
 }
 
 type Doing = { key: string; what: 'show' | 'forget' };
@@ -23,7 +25,7 @@ type Doing = { key: string; what: 'show' | 'forget' };
  * completely** (behind a short question) drops it from the page's lists. Both act at once; the row says it is
  * working while the worker answers (after 150 ms), and why when it refused.
  */
-export default function HiddenList({ hidden, client }: Props) {
+export default function HiddenList({ hidden, client, onForgotten }: Props) {
   const { t, locale } = useI18n();
   const [doing, setDoing] = useState<Doing | null>(null);
   const [failed, setFailed] = useState<{ key: string; why: string } | null>(null);
@@ -46,7 +48,7 @@ export default function HiddenList({ hidden, client }: Props) {
     setDoing({ key: h.key, what });
     setFailed(null);
     (what === 'show' ? client.show(h.key) : client.forgetHidden(h.key)).then(
-      () => { refocus.current = { key: h.key, at }; setDoing(null); },
+      () => { refocus.current = { key: h.key, at }; setDoing(null); if (what === 'forget' && onForgotten !== undefined) onForgotten(h.key); },
       (e: unknown) => { setDoing(null); setFailed({ key: h.key, why: whyText(errorText(e), t) }); },
     );
   };

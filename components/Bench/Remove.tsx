@@ -83,7 +83,14 @@ export function RemoveButton({ inst, className, back, onAsk, fold }: ButtonProps
 }
 
 /** The card's "more" menu (⋯ in its head, beside Details): Remove…, with what it means. `data-act="card-more"`. */
-export function CardMore({ inst, extra }: { inst: InstrumentView; /** A Compact card's actions (C7b), above Remove. */ extra?: React.ReactNode }) {
+/** C7e: the card's place among the cards, for Move earlier and Move later in its menu. */
+export interface CardPlace {
+  place: number;
+  count: number;
+  onOrder: (key: string, delta: number) => void;
+}
+
+export function CardMore({ inst, extra, order }: { inst: InstrumentView; /** A Compact card's actions (C7b), above Remove. */ extra?: React.ReactNode; order?: CardPlace }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const own = useRef<HTMLSpanElement | null>(null);
@@ -106,6 +113,30 @@ export function CardMore({ inst, extra }: { inst: InstrumentView; /** A Compact 
       >
         <div className={rm.menu}>
           {extra}
+          {order !== undefined && order.count > 1 && (
+            <div className={rm.menuMove} role="group" aria-label={`${t('bench.order.earlier')}, ${t('bench.order.later')}`}>
+              {([-1, 1] as const).map((delta) => (
+                <button
+                  key={delta}
+                  type="button"
+                  className={`${bench.btnQuiet} ${rm.menuItem}`}
+                  data-act={delta < 0 ? 'card-earlier' : 'card-later'}
+                  disabled={delta < 0 ? order.place <= 0 : order.place >= order.count - 1}
+                  onClick={() => {
+                    // The menu closes and the focus goes back to ⋯ on the card first, so it stays with the card when it moves.
+                    setOpen(false);
+                    const more = own.current !== null ? own.current.querySelector<HTMLElement>('[data-act="card-more"]') : null;
+                    if (more !== null) more.focus({ preventScroll: true });
+                    order.onOrder(inst.key, delta);
+                  }}
+                >
+                  <span className={rm.menuArrow} data-dir={delta < 0 ? 'earlier' : 'later'} aria-hidden="true"><Icon name="chevron" size={13} /></span>
+                  {t(delta < 0 ? 'bench.order.earlier' : 'bench.order.later')}
+                  <span className={rm.menuKeys} aria-hidden="true">{delta < 0 ? 'Alt+←' : 'Alt+→'}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <RemoveButton
             inst={inst}
             className={`${bench.btnQuiet} ${rm.menuItem}`}

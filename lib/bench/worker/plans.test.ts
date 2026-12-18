@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 
 import { parseDelimitedText } from '../../waveforms/loaders';
 import type { LogPlan } from '../log/plan';
+import type { Inst } from './state';
 import { connected, M1, M2, makeRig, S1, S2, SERIALS } from './testrig';
 
 const every = (format: 'hmc' | 'csv'): LogPlan => ({ rate: { kind: 'every' }, format });
@@ -78,4 +79,69 @@ test('D70 a plan changed during a log applies at the next start; a refused plan 
   await again.clock.advance(1500);
   assert.deepEqual(again.files('data').filter((f) => f.current).map((f) => f.name).sort(), [`HMC8012_${SERIALS[1]}_1.csv`, `HMC8042_${SERIALS[3]}_1_avg10s.csv`]);
   await again.end();
+});
+
+test('BL530 plans: the page\'s levels (instrument, model, tool) reach the worker without a Start, so an instrument first seen during a "Start all" run joins with its plan; a change during a log applies at its next start; a refused one changes nothing', async () => {
+  const r = makeRig();
+  await r.run(r.client.start());
+  r.sim.ports[1].present = false; // M2 is not plugged in when the visit starts
+  r.sim.changed();
+  await r.run(r.client.connect());
+  await r.clock.advance(1500);
+  assert.ok(!r.state().instruments.some((i) => i.key === M2), 'M2 is not known to the worker yet');
+  await r.run(r.client.plans({ tool: every('hmc'), models: { HMC8012: mean10 }, keys: { [S2]: every('csv') } }));
+  assert.deepEqual([r.inst(M1).plan, r.inst(S1).plan, r.inst(S2).plan], [mean10, every('hmc'), every('csv')]);
+  await assert.rejects(r.run(r.client.plans({ tool: every('hmc'), models: { HMC8012: { rate: { kind: 'mean', intervalS: 10 }, format: 'hmc' } }, keys: {} })), /HMC8012: .*plain CSV/);
+  assert.deepEqual(r.inst(M1).plan, mean10, 'a refused one changes nothing');
+  await r.run(r.client.startLog()); // Start all, as an old page would send it: no plan
+  assert.equal(r.state().runAll, true);
+  await r.clock.advance(2000);
+  r.sim.ports[1].present = true;
+  r.sim.changed();
+  await r.clock.advance(3000);
+  assert.deepEqual([r.inst(M2).status, r.inst(M2).logging], ['connected', true], 'M2 joins the run');
+  assert.deepEqual([r.inst(M2).plan, r.inst(M2).logPlan], [mean10, mean10], 'with its model\'s plan, not the default');
+  await r.run(r.client.plans({ tool: every('csv'), models: {}, keys: {} }));
+  assert.deepEqual([r.inst(M2).plan, r.inst(M2).logPlan], [every('csv'), mean10], 'a running log keeps its plan');
+  assert.ok(r.events().some((f) => f[1] === M2 && f[2] === 'plan' && f[3] === 'rate=every; format=csv; applies=next start'));
+  await r.clock.advance(12_000);
+  await r.run(r.client.stopLog());
+  await r.clock.advance(1500);
+  const names = r.files('data').map((f) => f.name).sort();
+  assert.deepEqual(names, [`HMC8012_${SERIALS[0]}_1_avg10s.csv`, `HMC8012_${SERIALS[1]}_1_avg10s.csv`, `HMC8042_${SERIALS[2]}_1.CSV`, `HMC8042_${SERIALS[3]}_1.csv`]);
+  await r.end();
+});
+
+test('L1 an interval plan through the levels: while it logs, the meter and the supply are read once every 10 s (and the cards update as often); a stop reads them as fast as before', async (t) => {
+  const r = await connected();
+  const iv = (format: 'hmc' | 'csv'): LogPlan => ({ rate: { kind: 'interval', intervalS: 10 }, format });
+  await r.run(r.client.plans({ tool: every('hmc'), models: {}, keys: { [M1]: iv('hmc'), [S1]: iv('csv') } }));
+  assert.deepEqual([r.inst(M1).plan, r.inst(S1).plan, r.inst(M2).plan], [iv('hmc'), iv('csv'), every('hmc')]);
+  const m = r.sim.meters[0].log;
+  const s = r.sim.supplies[0].log;
+  const m2 = r.sim.meters[1].log;
+  const minute = async (): Promise<[number, number, number]> => {
+    const at: [number, number, number] = [m.length, s.length, m2.length];
+    await r.clock.advance(60_000);
+    return [m.length - at[0], s.length - at[1], m2.length - at[2]];
+  };
+  const free = await minute();
+  await r.run(r.client.startLog());
+  assert.deepEqual([r.inst(M1).logPlan, r.inst(S1).logPlan], [iv('hmc'), iv('csv')]);
+  await r.clock.advance(5000);
+  const inst = (r.core as unknown as { insts: Map<string, Inst> }).insts.get(M1) as Inst;
+  const n0 = inst.n;
+  const paced = await minute();
+  assert.ok(inst.n - n0 >= 6 && inst.n - n0 <= 7, `the card's value every 10 s: ${inst.n - n0} readings a minute`);
+  await r.run(r.client.stopLog());
+  await r.clock.advance(5000);
+  const again = await minute();
+  t.diagnostic(`lines a minute (meter 1, supply 1, meter 2 logging every reading): before ${free.join(', ')}; logging every 10 s ${paced.join(', ')}; after the stop ${again.join(', ')}`);
+  assert.ok(paced[0] <= 45 && free[0] > 2000 && again[0] > 2000, 'the meter');
+  assert.ok(paced[1] <= 20 && free[1] > 100 && again[1] > 100, 'the supply');
+  assert.ok(paced[2] > 2000, 'an instrument with a plan of every reading is read as before');
+  const names = r.files('data').map((f) => f.name);
+  assert.ok(names.some((n) => /^HMC8042_\d+_\d+_every10s\.csv$/.test(n)) && names.includes(`HMC8012_${SERIALS[0]}_1.CSV`), names.join(' '));
+  assert.ok(r.events().some((f) => f[1] === M1 && f[2] === 'file' && /rate=every 10 s; format=hmc$/.test(f[3])));
+  await r.end();
 });

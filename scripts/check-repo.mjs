@@ -930,6 +930,28 @@ function checkLockfileSync() {
 }
 
 // ---------------------------------------------------------------------------
+// 9. Exact typecheck (BL546): TypeScript 7.0.2's incremental cache (tsconfig.tsbuildinfo) misses changes to
+//    global declarations (`declare global`, script .d.ts files), so a stale cache can hide real errors.
+// ---------------------------------------------------------------------------
+function checkTypecheckCache() {
+  const errors = [];
+  for (const file of ['tsconfig.json', 'tsconfig.strict.json']) {
+    const text = readFileSync(join(root, file), 'utf8');
+    if (/"(incremental|composite)"\s*:\s*true/.test(text)) errors.push(`${file} turns on "incremental" or "composite"`);
+    if (!/"incremental"\s*:\s*false/.test(text)) errors.push(`${file} must set "incremental": false (Next.js would add true)`);
+  }
+  const script = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts?.typecheck ?? '';
+  const calls = script.split('&&').map((part) => part.trim()).filter((part) => /^tsc\b/.test(part));
+  if (calls.length < 2) errors.push('the typecheck script must run tsc for tsconfig.json and tsconfig.strict.json');
+  for (const call of calls) {
+    if (!/--incremental false\b/.test(call) || /\s(-b|--build)\b/.test(call)) {
+      errors.push(`typecheck call "${call}" must pass --incremental false and not --build`);
+    }
+  }
+  return errors;
+}
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 const checks = [
@@ -941,6 +963,7 @@ const checks = [
   ['EN/NB translation parity', checkTranslations],
   ['Generated page metadata', checkPageMeta],
   ['Package lockfile sync', checkLockfileSync],
+  ['Exact typecheck (no incremental cache, BL546)', checkTypecheckCache],
   ['Studio CSS tokens (Plotter*, Inl*, Fft*: no raw colours or --ds-* outside StudioTokens)', plotterCssTokenProblems],
 ];
 

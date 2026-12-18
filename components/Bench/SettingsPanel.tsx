@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Units } from '../../lib/bench/view/format';
-import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL } from '../../lib/bench/view/settings';
+import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL, dropFromOrders } from '../../lib/bench/view/settings';
 import { useI18n } from '../../lib/ui/i18n';
 import { SITE_REPOSITORY } from '../../lib/ui/pageHeadMeta';
 import styles from '../../styles/Bench.module.css';
 import frame from '../../styles/BenchFrame.module.css';
 import views from '../../styles/BenchViews.module.css';
 import { NoteText } from './BenchNote';
+import CompressTable from './CompressTable';
 import Confirm from './Confirm';
 import DebugLogCard from './DebugLogCard';
 import type { DebugLogControl } from './debugLog';
@@ -17,7 +18,7 @@ import { itemLabel } from './items';
 import { useCardsMode } from './cardsMode';
 import { LookSelect, lookWord } from './LookPicker';
 import { TrendLengthPicker, trendShort } from './TrendLength';
-import { PlanSelect, planWord } from './LogPlan';
+import { PlanControl, planWord, tolKindOfModel } from './LogPlan';
 import type { LogPlan } from '../../lib/bench/log/plan';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { HiddenView } from '../../lib/bench/worker/protocol';
@@ -157,15 +158,15 @@ export default function SettingsPanel({ settings, update, models, connected, onD
             <div className={styles.settingsRows} style={{ position: 'relative' }}>
               <p className={styles.h3}>{t('bench.set.plan')}</p>
               <HelpNote about={t('bench.set.plan')}>{t('bench.plan.note')}</HelpNote>
-              <label className={styles.setRow} data-set="plan-tool">
-                <span>{t('bench.plan.tool')}</span>
-                <PlanSelect settings={settings} update={update} scope={TOOL} chain={[]} levelName={() => t('bench.view.level.tool')} className={styles.select} />
-              </label>
+              <div className={styles.setRow} data-set="plan-tool">
+                <span id="bench-plan-tool">{t('bench.plan.tool')}</span>
+                <PlanControl settings={settings} update={update} scope={TOOL} chain={[]} levelName={() => t('bench.view.level.tool')} labelId="bench-plan-tool" />
+              </div>
               {all.map((model) => (
-                <label key={model} className={styles.setRow} data-set={`plan-${model}`}>
-                  <span>{t('bench.plan.model', { model })}</span>
-                  <PlanSelect settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} levelName={() => t('bench.view.level.tool')} className={styles.select} />
-                </label>
+                <div key={model} className={styles.setRow} data-set={`plan-${model}`}>
+                  <span id={`bench-plan-m-${model}`}>{t('bench.plan.model', { model })}</span>
+                  <PlanControl settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} levelName={() => t('bench.view.level.tool')} labelId={`bench-plan-m-${model}`} tolKind={tolKindOfModel(model)} />
+                </div>
               ))}
             </div>
             <div className={styles.settingsRows} style={{ position: 'relative' }}>
@@ -197,6 +198,10 @@ export default function SettingsPanel({ settings, update, models, connected, onD
                   <span aria-hidden="true">{t('bench.view.stopMinutes')}</span>
                 </label>
               </div>
+            </div>
+            <div className={styles.settingsRows} style={{ position: 'relative' }}>
+              <HelpNote about={t('bench.gz.table')}>{t('bench.gz.note')}</HelpNote>
+              <CompressTable settings={settings} update={update} />
             </div>
           </section>
 
@@ -290,7 +295,7 @@ export default function SettingsPanel({ settings, update, models, connected, onD
             )}
           </section>
 
-          <HiddenList hidden={hidden} client={client} />
+          <HiddenList hidden={hidden} client={client} onForgotten={(key) => update((s) => dropFromOrders(s, key))} />
 
           {debugLog !== null && <DebugLogCard ctl={debugLog} onFiles={onFiles} />}
 
