@@ -5,7 +5,7 @@ receivers (Python first, then Rust, [plan](plan.md) D56), and for the reviewers.
 
 **Status: corrected after the night of 2026-12-18; not frozen; waits for the lab run.** Checked by both reviewers on
 2026-12-13 and corrected after their answers (D81); split into a core and bindings and corrected again from the
-night's rehearsal, measurements and reviews (D87, D89; [protocol-changes.md](protocol-changes.md)). It is frozen only
+night's rehearsal, measurements and reviews (D87, D89), then by the owner's decisions D94–D99 ([protocol-changes.md](protocol-changes.md)). It is frozen only
 after the lab part of the rehearsal (two hidden tabs for days) and the fault tests (D89, D93), with the test vectors
 regenerated then. Merged from the two reviewers' third-round specifications, Fable 5.2's as the base, with the owner's
 decisions D71–D74; section 11 says what came from where. A Node stand-in of both ends exists
@@ -92,7 +92,8 @@ nonce(n) = 00 00 00 00 || n as 8 bytes
 - The receiver finds the key and verifies message 1's tag **before** it makes a key pair or does any X25519.
   Key type 2: the session with that id. Key type 1: every live token of that kind (16 at most); if none verifies, also
   the last 16 dead tokens (spent or expired), only to choose the close code: a dead token closes with 4403, no key at
-  all with 4401.
+  all with 4401. Dead tokens are tried only while key type 1 handshakes arrive below the receiver's threshold (§8,
+  D98); above it no key at all closes with 4401 without them (both count as a rejection, §7).
 - Both ends reject an all-zero X25519 result (RFC 7748 §6.1). In a browser a low-order point makes Web Crypto throw
   (`OperationError` in Chromium, `DataError` in Firefox): the tab treats any X25519 error as a failed handshake. The
   tab's ephemeral private key is made not extractable.
@@ -193,6 +194,12 @@ lab. A `health` `source` holds a one-line summary at most; longer records travel
 
   At most one `PING` is unanswered; any sealed message answers it. The time of the last sealed message from the
   receiver is the banner's "last contact" (C5).
+- **Loop guard (D98).** The tab notes where each connection ended with a protocol error (4400 from either end, or the
+  receiver's 1002, 1008 or 1009): the code, and the file id and offset of its last `DATA` (or of its last `FILE` or
+  `EVENT`). Three such ends in a row with the same code at the same id and offset, with no `ACK` past that offset
+  between them, stop the link: the tab shows that the receiver refuses this data, keeps logging locally and does not dial
+  again until the visitor asks. The receiver counts the same per session and alerts home at the third (§8). Without
+  it a bug at either end would loop with back-off for days.
 
 ## 7. Flows
 
@@ -250,9 +257,12 @@ busy-silence rule closed, gets 4 s from the dial to message 2, and at least 2 s 
 every fourth try on it the full 15 s (instead of §4's limits), for the first 10 minutes down: a black hole costs
 little, and a slow route that is alive is never locked out (review-N4-gemini.md 1). A path that returns while a
 full try hangs on a black hole may wait up to that try's 15 s.
-If the consent gives a second receiver address (P4, D90: not decided yet), the tab switches to the other one after
-the binding's number of failed opens in a row (A.5, B.3), after 20 s of them, or at once after an open that hit the
-tab's own open limit or the receiver's 4408 (a hung open: a black-holed path). The receiver's own closes do not count
+**A second address (D96).** The consent dialog may give a second address of the same receiver (another route to it):
+both are shown in the dialog, and the visitor's one approval covers both (the consent meta lists both, A.4); the tab
+uses the first and moves to the other by this rule. It switches after
+the binding's number of failed opens in a row (A.5, B.3), after 20 s of them, at once after an open that hit the
+tab's own open limit or the receiver's 4408 (a hung open: a black-holed path), and at once after a connection that the
+`ACK`-stall, busy-silence or idle rule closed (§6; D95: a dead Funnel costs about 14.5 s, not 20 s). The receiver's own closes do not count
 as failed opens, but they can be forged on the path or come from one route's own trouble, so 30 s of nothing but them
 (rejections included) also switches. The first switch of an outage dials at once; once every
 address has failed in the outage, the tab tries them in turn, one try each, the gap divided by the number of
@@ -324,15 +334,18 @@ expiry, a newer commit for the same token, or revocation at home. It is never ro
 - **Handshake limits (D91).** A key type 2 handshake for a **known** live session id counts only against that
   session's budget and a share of the global ceiling kept for known sessions, never against its sender's, so a flood
   from the same NAT or through Funnel cannot starve a resume. Key type 1 and unknown session ids count per sender and
-  against the rest of the ceiling. Never one global count alone. The rehearsal counts per sender only: 10 handshakes
-  a second. A refusal for load is never a rejection (§7).
+  against the rest of the ceiling. Never one global count alone. The budgets are measured on the Python receiver
+  (step 5, D99); the rehearsal counts per sender only, 10 handshakes a second, a stand-in's number. A refusal for load
+  is never a rejection (§7). **Dead tokens (§4, D98)** are tried only while key type 1 handshakes from all senders stay
+  below a threshold the person at home may set, default 5 a second over the last 10 s (each try costs about 2 ms in
+  pure Python, 16 of them per handshake).
 - **Guards.** `Host` and `Origin` are checked before any unit, request bodies and disk use are capped before they
   are read or written; the codes and numbers are the binding's (A.1, B.1, B.4). Strangers (wrong host, origin or path,
   refused handshakes) go to a capped log with addresses cut to /24 or /48; nothing of a refused handshake is kept.
 - **Alerts at home (D74):** a desktop notification and a line in the receiver's window, and the operator's own
   command if one is set. Sent when a session is committed (every consent), a fresh consent ends an earlier session, a
   session goes silent for N minutes (N set at home), a session ends, a quota or the disk is full, a state could not be
-  saved (another program holds the file open), or a `health` event says a source is not well. The window always shows
+  saved (another program holds the file open), the loop guard trips (§6), or a `health` event says a source is not well. The window always shows
   each token's last use.
 
 ## 9. Outcomes and codes
@@ -344,10 +357,10 @@ browser may send only 1000 and 3000–4999.
 | --- | --- | --- | --- |
 | 1000 | either | after `BYE` | as `BYE` says (§6) |
 | 1001 | receiver | gone: nothing for 75 s, shutting down, an unknown POST channel | retries with back-off |
-| 1002, 1008, 1009 | receiver | the binding's framing broken, a control frame before message 1, a message too big (Appendix A) | retries; a repeat is a bug |
+| 1002, 1008, 1009 | receiver | the binding's framing broken, a control frame before message 1, a message too big (Appendix A) | retries; a repeat is a bug (loop guard, §6) |
 | 1013 | receiver | try later: state could not be saved | retries with back-off |
 | 4000 | tab | its own close: `ACK` stall, no answer to `PING`, an open, message 2, `WELCOME` or `COMMITTED` too late (§4), message 2 did not verify, `HAVE` below an `ACK`, a local error | (its own) |
-| 4400 | either | protocol error | retries; a falling `ACK` stops the link (§6) |
+| 4400 | either | protocol error | retries; a falling `ACK`, or the third at one point (loop guard), stops the link (§6) |
 | 4401 | receiver | no key verifies | counts as a rejection before `WELCOME` (§7) |
 | 4403 | receiver | spent or expired token; pending session dropped | counts as a rejection before `WELCOME` |
 | 4408 | receiver | handshake timeout | retries |
@@ -407,7 +420,8 @@ code** with `scripts/harness/log-hub/protocol/gen-vectors.mjs` (D79); not regene
     `B` token ending the old session; five connections that never finish the handshake, from one sender and from
     several; a 4429 storm and a stranger's flood during a resume, neither of which may end the session; an idle and a
     busy dead link found by `PING`; a black-holed first address beside a second one (the rehearsal's check (h)); a
-    state file whose rename is refused.
+    state file whose rename is refused; the same 4400 at one point three times (loop guard); a dead token above the
+    dead-token threshold (4401).
 
 ## 11. Where it came from
 
@@ -429,30 +443,19 @@ None changes the handshake's steps or the bytes of an existing message.
 
 ### Open at the freeze
 
-1. **A second receiver address** in the consent dialog (P4, D90): the owner's decision. So far the routes' outages
-   have not overlapped (notes-D60.md: Funnel down 10 h 40 min while Cloudflare recovered in seconds; the night of
-   2026-12-18: the named route down 00:21–06:10 while Funnel worked), and with both up the rehearsal's tabs moved off
-   a switched-off Funnel onto the named route in about 20 s, losing nothing (notes-N4.md). §7's switch rule is written
-   for it and tested (the rehearsal's check (h) and public run 2); the lab run adds days of both routes.
-2. **The idle rule's 30 s and 15 s** and the `ACK` stall's 30 s: kept until the lab run shows the network's own
-   pauses (P6 found no disk reason to change them). The busy-silence rule's 5 s and 10 s are settled by notes-N4.md (a
-   silent path found in 14.2–14.7 s on the public routes and in check (h)).
-3. **A loop guard** (review-o11-opus.md §2.6: the same protocol error at the same id and offset three times in a row
-   stops the link and alerts home): not decided; without it a receiver bug loops with back-off for days.
-4. **Dead tokens tried only while the handshake rate is low** (review-o11-opus.md §2.6; each try costs about 2 ms in
-   pure Python): not decided.
-5. **Closed:** the routes' address headers (Funnel's `X-Forwarded-For`, notes-N1.md's question; Cloudflare's), as
-   measured in notes-N3c.md and notes-N4.md and written into §8.
-6. **The `/reach` page of A.5** is notes-P5.md's recommendation, not yet the owner's decision.
-7. **The receivers' own handshake budgets** per session, per sender and global (§8): the rehearsal's numbers are a
-   stand-in's.
-8. **Whether the log as the point of commit (with token changes) enters the rehearsal** before the lab run, so that
-   the freeze rests on tested rules. `PING`/`PONG`, the busy rule, §7's route rules and the tab's open limits closing
-   with 4000 (not 4408) are in since N4.
-9. **N4's proposals, not built:** a 6 s back-off step instead of 8 s (POST over Funnel needs 3–5 s to its first `ACK`;
-   three POST resumes took 10.1 to 10.5 s); a switch at once after a `PING` or stall close (a switched-off Funnel:
-   about 14.5 s instead of about 20 s). (The short open limit now gives every fourth try 15 s, after one WebSocket
-   resume took 25.0 s behind three 4 s timeouts.)
+The status stays **not frozen; it waits for the lab run** (D89). Still open:
+
+- **The idle rule's 30 s and 15 s** and the `ACK` stall's 30 s: kept until the lab run shows the network's own
+  pauses (P6 found no disk reason to change them). The busy-silence rule's 5 s and 10 s are settled by notes-N4.md (a
+  silent path found in 14.2–14.7 s on the public routes and in check (h)).
+- **The second address (D96)** is confirmed again after the lab run's days of both routes.
+
+Closed on 2026-12-18 by the owner's decisions ([decisions-2.md](decisions-2.md)): the second address (D96, §7), the
+loop guard and dead tokens tried only while quiet (D98, §4, §6, §8), the `/reach` page (D97, A.5), the log as the
+point of commit with token changes and the tab's own close code in the rehearsal (D94, being built in O1), the switch
+at once after a `PING` or stall close (D95, §7), POST's 6 s step left for if POST is ever built (D99, B.3) and the
+receivers' handshake budgets measured on the Python receiver (D99, §8); before that, the routes' address headers
+(§8). The items as they stood: [protocol-changes.md](protocol-changes.md), rows 39–45.
 
 ### Changes of 2026-12-18
 

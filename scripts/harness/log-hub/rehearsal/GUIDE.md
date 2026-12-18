@@ -24,9 +24,9 @@ All commands are in PowerShell. The kit is on the branch `log-hub`, in the workt
 1. **Keep this PC awake**: Settings, System, Power, Screen and sleep: sleep **Never** on mains power.
 2. **The named route.** Open an **administrator** PowerShell and check the cloudflared service:
    `Get-Service cloudflared`
-   If it says Stopped: `Start-Service cloudflared`. (It stopped by itself on the night of 2026-12-18 at about 00:21
-   and stayed down until you started it at 06:10; the cause is unknown. To look for it:
-   `Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date '2026-12-18 00:00'); EndTime=(Get-Date '2026-12-18 01:00')} | Where-Object Message -match 'cloudflared' | Format-List TimeCreated, Message`)
+   If it says Stopped: `Start-Service cloudflared`. (It stopped on the night of 2026-12-18 at about 00:21,
+   most likely at your update of it then: a clean stop, which the service's recovery does not restart, and stayed down
+   until you started it at 06:10. Look into it only if it happens again.)
    Close the administrator window afterwards.
 3. Open a normal terminal and go to the kit:
    `cd E:\repos\yotasage-log-hub\scripts\harness\log-hub\rehearsal`

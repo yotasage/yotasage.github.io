@@ -4,7 +4,9 @@ Part of [protocol.md](protocol.md) (the core, version 1), moved here to keep the
 One row per correction made after the night of 2026-12-18 (D87, D89, D91, D93): what changed, why (the source note),
 and whether the rehearsal (`scripts/harness/log-hub/rehearsal/`) already does it. Rows 28–30 and the wording of rows
 9, 14, 18 and 19 come from the review of the first version, [notes-N5.md](notes-N5.md); rows 31–37 from the two public
-runs, [notes-N3c.md](notes-N3c.md) and [notes-N4.md](notes-N4.md), with N4's rule text. The core's history before
+runs, [notes-N3c.md](notes-N3c.md) and [notes-N4.md](notes-N4.md), with N4's rule text; rows 39–45 from the owner's
+decisions D94–D99 ([decisions-2.md](decisions-2.md)), each with the core's "Open at the freeze" item it closes, as it
+stood. The core's history before
 that night is at the end ("Before 2026-12-18").
 
 | # | What changed | Why (source) | Rehearsal |
@@ -47,6 +49,13 @@ that night is at the end ("Before 2026-12-18").
 | 36 | §8: Funnel's one `X-Forwarded-For` entry replaces the visitor's; Cloudflare appends, refuses a forged `CF-Connecting-IP` (403), passes `True-Client-IP` (ignored); the tailnet path | notes-N3c.md 1; notes-N4.md 6 | yes (`guards.mjs`) |
 | 37 | "Open at the freeze": item 5 closed, item 2's busy timings settled, item 8 narrowed, item 9 (N4's unbuilt proposals) added | notes-N4.md | n/a |
 | 38 | Review of N4: §4/§7 short limit 4 s with every fourth try 15 s and ≥ 2 s after the open; the tab's timeouts close with 4000, a hung open or the receiver's 4408 switches; 30 s of the receiver's own closes also switches; busy silence counted from when data became unacknowledged, a POST 200 reply counts as contact (and the rehearsal's tab now lets a queued `BYE` leave on a slow POST route, as §5 asks) | review-N4-gemini.md 1, 3–5; notes-N4.md "Review round" | yes (check (h): h4–h6) |
+| 39 | §7 a second address (D96): both shown in the consent dialog and approved at once, the consent meta lists both (A.4), §7's switch rule applies; confirmed again after the lab run. Item 1: the routes' outages had not overlapped (Funnel down 10 h 40 min while Cloudflare was fine, notes-D60.md; the named route down 00:21–06:10 on 2026-12-18 while Funnel worked), and the switch took about 20 s with nothing lost | D96; P4; notes-N4.md | yes (check (h), public run 2) |
+| 40 | §7, A.5: after a connection the `ACK`-stall, busy-silence or idle rule closed, the tab dials the other address at once, not after the back-off (D95). Item 9, second half: a switched-off Funnel then costs about 14.5 s, not about 20 s | D95; notes-N4.md | built in O1 (notes-O1.md) |
+| 41 | §6 loop guard: three ends in a row with the same protocol error (4400, 1002, 1008, 1009) at the same file id and offset, no `ACK` past it between them, stop the link until the visitor asks; the receiver alerts home at its third (§8, §9). Item 3: without it a receiver bug loops with back-off for days | D98; review-o11-opus.md §2.6 | no |
+| 42 | §4, §8: dead tokens are tried only while key type 1 handshakes stay below a threshold set at home, default 5 a second over 10 s; above it 4401. Item 4: each try costs about 2 ms in pure Python | D98; review-o11-opus.md §2.6 | no |
+| 43 | A.4, A.5: the `/reach` page is decided, a link the visitor clicks; the hub's policy has no `https:` before consent, and only the `wss:` addresses at it. Item 6: it was notes-P5.md's recommendation | D97; notes-P5.md | no (the hub's part) |
+| 44 | The log as the point of commit (with token changes, rows 12 and 29) and the tab's own close code (4000, not 4408, row 28) go into the rehearsal before the lab run, so the freeze rests on tested rules. Item 8 | D94 | being built in O1 (notes-O1.md) |
+| 45 | B.3: N4's 6 s back-off step for POST is left for if POST is ever built; 8 s stands. §8: the receivers' handshake budgets (per session, per sender, global) are measured on the Python receiver (step 5); the rehearsal's are a stand-in's. Items 9, first half, and 7 | D99; notes-N4.md | n/a |
 
 ## Before 2026-12-18 (moved from the core's §11)
 

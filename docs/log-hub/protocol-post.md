@@ -59,7 +59,9 @@ tested before it is needed (`rx-post.mjs`, `postTransport` in `link-core.mjs`;
 - **On POST the switch to a second address follows 1 failed open** (core §7; notes-N3b.md 2): before `seq` 0 lost
   its retries a failed open cost 7.5 s or more, and the first `ACK` after a resume still takes 3–5 s over Funnel (two
   requests of up to 512 KiB), so a POST resume needs a back-off step plus that (notes-N4.md: 1.2–10.5 s after the
-  path's return).
+  path's return). N4 proposed a 6 s back-off step instead of the core's 8 s for POST (three POST resumes took 10.1 to
+  10.5 s); left for if this binding is ever built (D99): until then the core's 8 s stands. The switch at once after a
+  `PING` or stall close (core §7, D95) applies here as on WebSocket.
 
 ## B.4 Limits
 

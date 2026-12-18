@@ -53,27 +53,28 @@ Measured in Edge, Chrome and Firefox on `http:` and `https:` pages and their `bl
 - **The consent meta** narrows to exactly the receiver and repeats what the page still needs:
   `connect-src 'self' blob: data: wss://host:port` (not `'self' wss://host`). The port is exact; no port means 443.
   Chromium does not let `ws://host:port` admit `wss://host:port` (Firefox does), so the address is written with the
-  scheme it is used with.
+  scheme it is used with. With a second address (core §7, D96) the meta lists both, each exact, and nothing else.
 - A `blob:` worker started before the meta keeps the earlier policy (M17); the hub starts any `blob:` worker of its own
   after the meta is in, and the engine's worker strips its network functions in its preamble (decisions-2.md).
 
 ## A.5 Failed opens, and a network that refuses WebSockets (D87)
 
-A second receiver address (core §7) is tried after **3 failed opens in a row**, after 20 s of them, or at once after
-an open that hit the tab's open limit, or after 30 s of nothing but the receiver's own closes. Windows refuses a connect to a closed local port only after about 2 s, so
+A second receiver address (core §7, D96) is tried after **3 failed opens in a row**, after 20 s of them, at once after
+an open that hit the tab's open limit or after a connection the `ACK`-stall, busy-silence or idle rule closed (D95),
+or after 30 s of nothing but the receiver's own closes. Windows refuses a connect to a closed local port only after about 2 s, so
 three took 8–11 s in the rehearsal. A switched-off Funnel answers nothing: an open hangs until the limit (15 s, or 4 s
 on an address that just failed, every fourth try there 15 s), which is why a hung open switches at once (notes-N3c.md, notes-N4.md).
 
 The hub does not switch binding in version 1. When three opens within 60 s never reach the receiver (no `101`, or
 the socket lost with 1006 before message 2; a close with a receiver's code, such as 4401, 4403, 4426, 4429 or 1013,
 does not count), its banner says the link cannot reach the receiver from here and shows a link to
-`https://host:port/reach` that the visitor may click. It opens in a new tab: a navigation, which `connect-src` does
+`https://host:port/reach` that the visitor may click (D97; one per address). It opens in a new tab: a navigation, which `connect-src` does
 not govern, and which the visitor sees. The receiver answers a bodyless `GET` of that path, after its `Host` check,
 with a plain page, "the receiver is reachable over HTTPS, so this network refuses WebSocket connections": `text/plain`,
-`X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, no token, no CORS, rate-limited per sender. Not yet the
-owner's decision (core, "Open at the freeze"). A page `fetch` cannot do this check: the page's policy
-admits no `https:` (A.4), and adding `https:` before consent would let page code fetch any `https:` host in Chromium
-and Firefox (notes-P5.md, correction 1). The receiver logs refused or failed upgrades with the sender's address cut
+`X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, no token, no CORS, rate-limited per sender. The hub
+never fetches it itself: its policy admits **no `https:` before consent** (A.4), nor at consent, where it lists only
+the `wss:` addresses. Adding `https:` before consent would let page code fetch any `https:` host in Chromium and
+Firefox (notes-P5.md, correction 1). The receiver logs refused or failed upgrades with the sender's address cut
 to /24 or /48. That is how evidence for Appendix B would arrive.
 
 ## A.6 What the rehearsal measured on this binding

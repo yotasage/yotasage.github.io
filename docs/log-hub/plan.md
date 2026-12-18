@@ -226,7 +226,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 
 ## Open questions (2026-12-13)
 
-- *O11 is answered by D87 (2026-12-18): WebSocket only, POST reserved; decisions D87–D91 and the order of work before the freeze are in [decisions-2.md](decisions-2.md).*
+- *O11 is answered by D87 (2026-12-18): WebSocket only, POST reserved; decisions D87–D99 and the order of work before the freeze are in [decisions-2.md](decisions-2.md).*
 - *O18 is answered by D85 (2026-12-17); the measurements are in [notes-M2.md](notes-M2.md) and [findings.md](findings.md). Still to measure: a quiet PC, pinned tabs and Edge’s "never put these sites to sleep" list, and discards under memory pressure in every browser.*
 
 ## Notes
