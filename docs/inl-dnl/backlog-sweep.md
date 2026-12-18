@@ -14,6 +14,23 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
+## Status: paused 2026-12-18 (owner), resume at K5
+
+Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
+(0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), each with its `notes-K<n>.md`; the shared docs merged in
+97a5fee3 and faa87e54. After K8, on Node 22 with no agent running: `npm run verify` stopped at `npm test`, 2 211 of
+2 221 passing; the 7 failures are outside the sweep's code or timing only: the 3 known plotter budgets and the
+plotter's F52 (passes alone), two serial-monitor tests in `lib/serial/page/` (captureMigrate "old forms…" and
+exampleModel "the GPS receiver's sentences…"; `lib/serial` is unchanged on this branch and they pass alone), and
+`levels.test.ts`'s 16-bit timing (alone 0.71–1.93 s at HEAD against 0.91–1.80 s at 5af6946e, a 2 s budget missed
+under the whole suite's load, not a slowdown). `check:repo` and `build:export` (71 routes) pass. On this laptop
+Python 3.11 / scipy 1.11.3 gives 10 t-factor differences of 3–4·10⁻⁹ in `npm run check` (the earlier checks used
+scipy 1.17.1). B-JS is 119.9 of 120 kB after K8: the next page step makes room first (BL499).
+
+**Next:** K5 (no question open). K6b and K6c wait for questions 9 and 10 below. Then K7, K9–K20 as planned. The owner
+allowed two agents at once (2026-12-18): an engine step beside a page step, or a research step beside either, with
+the lock `.local/harness.lock` and one agent owning the shared docs.
+
 ## Counts
 
 done 10 · obs 5 · owner 11 · open 123 (some open items also have a part for the owner, listed under "Questions for the
@@ -222,7 +239,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `linearityPool.ts`, `fullscale.ts`, `linearityTypes.ts`, `export/session.ts` (new fields, old files read).
   Bar: the partial-run synth bend falls from 0.05 to < 0.005 LSB; check-linearity against ref.py to 1e-9; coverage
   stays 90–98 %.
-- **K6 Uncertainty** (E, L → K6a research notes, K6b code): BL244, BL247, BL291, BL246. Bar: check-coverage at
+- **K6 Uncertainty** (E, L → K6a research notes (**done**, [notes-K6a.md](notes-K6a.md)), K6b code: BL246 + BL291, K6c: BL247 + BL244, after questions 9–10): BL244, BL247, BL291, BL246. Bar: check-coverage at
   95 % ± 3 on the new cases (segmented, step 2, drift path, 2–4 runs), A0/B0 bars compared before and after.
 - **K7 Noise, Allan, polynomial** (E, M): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
   `allanCore.ts`, `noise.ts`, `linearity.ts`, `ref.py`. Bar: new numbers against numpy/scipy (`ref.py`; χ² bounds) to
@@ -288,3 +305,8 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 6. **BL464, BL479, BL487, BL486**: shared kit, Export shell, poster presets: your word, then the coordinators.
 7. **BL461, BL465, BL498 (shared part), BL238, BL294**: for the plotter's coordinator.
 8. **K21–K24**: confirm before these large features start.
+9. **K6 (notes-K6a.md Q1):** with two runs the run model's honest 95 % interval at A0's code 32 is ±0.033 LSB
+   instead of ±0.0068. Default recommended: the run model by default, with a note that one more run narrows the bars
+   about 3×; or only from three runs.
+10. **K6 (notes-K6a.md Q2):** the drift model's coefficient term (BL291) always in the corrected bars, no switch
+    (recommended), or behind a switch?
