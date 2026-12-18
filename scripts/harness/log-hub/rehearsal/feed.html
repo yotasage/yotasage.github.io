@@ -42,12 +42,16 @@
     <label>Binding <select id="binding"><option value="ws">ws (WebSocket)</option><option value="post">post (POST binding)</option></select></label>
     <label>Context <select id="context"><option value="worker">worker (link in a blob: worker)</option><option value="page">page (link on the page, fed by the worker)</option></select></label>
     <label>Rate, bytes/s <input id="rate" type="number" min="128" step="128" value="92000"></label>
+    <label>Full rate from (this computer's time) <input id="from" type="time" placeholder="all day"></label>
+    <label>Full rate until <input id="until" type="time"></label>
+    <label>Otherwise, bytes/s <input id="light" type="number" min="1" step="any" value="2"></label>
     <label>Receiver address (to) <input id="to" type="text" spellcheck="false" placeholder="this page's own address"></label>
     <label>Second address (to2) <input id="to2" type="text" spellcheck="false" placeholder="none"></label>
     <label>Switch after failed opens <input id="fails" type="number" min="1" placeholder="3 on ws, 1 on post"></label>
     <label>Run, seconds (0: until stopped) <input id="run" type="number" min="0" value="0"></label>
     <label class="chk"><input id="test" type="checkbox"> test scale (a record a minute, not an hour)</label>
   </form>
+  <p class="muted" id="plan"></p>
   <div class="buttons">
     <button id="bStart" type="button">Start</button>
     <button id="bStop" type="button" class="secondary" disabled>Stop and drain</button>

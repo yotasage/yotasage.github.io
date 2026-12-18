@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampler, tickClock, postTransport, makeToken } from './link-core.mjs';
 import { startRun, pageBuffer } from './feed-run.mjs';
-import { bytesAt } from './feed-gen.mjs';
+import { bytesAt, makeSchedule, dailyWindow, dayMs, DAY, LINE } from './feed-gen.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
@@ -140,6 +140,52 @@ export async function testFeed({ log, expect, rows }) {
     await new Promise((r) => setImmediate(r));
   }
   check(`stop() without a connection ends by its own drain timeout on the fake clock (${done ? done.report.stopReason : 'not ended'})`, !!done && done.report.stopReason === 'drain timed out');
+  // The lab run's daily window (2026-12-18): full rate inside [from, until) of the local day, light otherwise.
+  {
+    const H = 3600000;
+    const w1 = dailyWindow(22 * H, 2 * H); // across midnight
+    const w2 = dailyWindow(10 * H, 12 * H);
+    const cumOk = w1.len === 4 * H && w1.cum(DAY) === 4 * H && w1.cum(H) === H && w1.cum(23 * H) === 3 * H && w2.cum(11 * H) === H && w2.cum(DAY + 13 * H) === 4 * H && dailyWindow(5, 5) === null;
+    check(`dailyWindow: lengths and shares, across midnight too (${cumOk})`, cumOk);
+    check(`dayMs: "10:00" ${dayMs('10:00')}, "7:05" ${dayMs('7:05')}, "" ${dayMs('')}, "25:00" ${dayMs('25:00')}`, dayMs('10:00') === 10 * H && dayMs('7:05') === 7 * H + 5 * 60000 && dayMs('') === null && dayMs('25:00') === null);
+    // Started at 09:30 local; window 10:00-12:00 at 92,000 B/s, 2 B/s otherwise: three days of bytes.
+    const rate = 92000;
+    const light = 2;
+    const local0 = 20000 * DAY + 9.5 * H;
+    const sc = makeSchedule({ rate, win: { from: 10 * H, until: 12 * H, light, local0 } });
+    const want = (ms) => {
+      let b = 0;
+      for (let t = 0; t < ms; t += 60000) {
+        const r = ((local0 + t) % DAY) >= 10 * H && ((local0 + t) % DAY) < 12 * H ? rate : light;
+        b += (r * Math.min(60000, ms - t)) / 1000;
+      }
+      return Math.floor(b / LINE) * LINE;
+    };
+    const pts = [0.25 * H, 0.5 * H, 1.5 * H, 2.5 * H, 3 * H, 24 * H, 26.5 * H, 72 * H];
+    const near = pts.every((ms) => sc.bytesBy(ms) === want(ms));
+    const perDay = sc.bytesBy(24.5 * H + 2 * H) - sc.bytesBy(2.5 * H); // one whole day from 12:00
+    let mono = true;
+    for (let ms = 0, prev = 0; ms < 30 * H; ms += 7777) {
+      const b = sc.bytesBy(ms);
+      if (b < prev) mono = false;
+      prev = b;
+    }
+    const offs = [0, 128, 5000 * 128, 600e6, sc.bytesBy(30 * H) - 1];
+    const inv = offs.every((o) => {
+      const t = sc.timeOf(o);
+      return sc.bytesBy(t) > o && sc.bytesBy(t - 1) <= o;
+    });
+    const rates = [sc.rateAt(0), sc.rateAt(0.5 * H + 1), sc.rateAt(2.5 * H), sc.rateAt(24.5 * H + 1)];
+    check(`window schedule: bytes match a minute-by-minute sum (${near}), one day ${(perDay / 1e9).toFixed(3)} GB (want ${((rate * 2 * H + light * 22 * H) / 1e12).toFixed(3)}), never falls (${mono}), timeOf inverts it (${inv}), rates ${rates.join('/')}, perDay ${Math.round(sc.perDay)}`,
+      near && Math.abs(perDay - (rate * 2 * H + light * 22 * H) / 1000) <= LINE && mono && inv && rates.join() === [light, rate, light, rate].join() && Math.round(sc.perDay) === (rate * 2 * H + light * 22 * H) / 1000);
+    const flat = makeSchedule({ rate });
+    check(`no window: the schedule is the flat rate as before (${flat.bytesBy(H)} B in an hour)`, flat.bytesBy(H) === Math.floor((rate * 3600) / LINE) * LINE && flat.rateAt(5) === rate);
+    // A page buffer with a window reads the feed right and dates its bytes inside the window.
+    const pbw = pageBuffer({ seed, rate, win: { from: 10 * H, until: 12 * H, light, local0 }, t0: 1000 });
+    const tIn = pbw.src.timeOf(sc.bytesBy(H)) - 1000;
+    check(`pageBuffer with a window: a byte made at 10:30 is dated ${(tIn / H).toFixed(3)} h after the start`, Math.abs(tIn - H) < 2000);
+  }
+
   const passed = checks.filter(Boolean).length;
   rows.push({ test: 'g', binding: 'browser feed units', checks: checks.length, passed, verdict: passed === checks.length ? 'PASS' : 'FAIL' });
 }

@@ -15,6 +15,8 @@ const te = new TextEncoder();
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 const iso = () => new Date().toISOString();
 export const mono = () => performance.timeOrigin + performance.now();
+// Local time as ms since 1970 (wall ms minus the zone's offset): the daily window's clock (feed-gen.mjs).
+export const localNow = () => Date.now() - new Date().getTimezoneOffset() * 60000;
 const maxOf = (arr) => arr.reduce((m, v) => (v > m ? v : m), 0);
 
 // A receiver address as typed ('', 'host:port', 'https://host', 'wss://host:port/...') to the link URL of a binding.
@@ -50,8 +52,8 @@ export function resultsFile() {
 // context=page: the lines the generator worker made, kept from the lowest unacknowledged byte up, at most `cap` bytes
 // (64 MiB); anything older, or a range the worker skipped after a long sleep, is regenerated when read (the feed is
 // a pure function of seed and offset). push() takes chunks in order; a later offset is a skip, an earlier one overlap.
-export function pageBuffer({ seed, rate, t0, cap = 64 * 1024 * 1024 }) {
-  const sched = makeSchedule({ rate });
+export function pageBuffer({ seed, rate, win = null, t0, cap = 64 * 1024 * 1024 }) {
+  const sched = makeSchedule({ rate, win });
   const half = Math.floor(cap / 2);
   let buf = new Uint8Array(1 << 20);
   let start = 0;
@@ -109,7 +111,8 @@ export function pageBuffer({ seed, rate, t0, cap = 64 * 1024 * 1024 }) {
 }
 
 /**
- * cfg: { binding 'ws'|'post', context, to, to2, fails, rate, runSec, periodMs, token, tab, seed, t0 (mono), base
+ * cfg: { binding 'ws'|'post', context, to, to2, fails, rate, win ({ from, until, light, local0 } or null), runSec,
+ *        periodMs, token, tab, seed, t0 (mono), base
  *        (the page's origin), feedSrc (context=page: pageBuffer's src) }
  * hooks: { record(rec), done({ report, records, ... }), hiddenMs() }
  */
@@ -117,7 +120,9 @@ export function startRun(cfg, hooks = {}) {
   const clock = cfg.clock || tickClock(mono);
   const now = clock.now;
   const t0 = cfg.t0 ?? now();
-  const sched = makeSchedule({ rate: cfg.rate });
+  // The daily window (feed-gen.mjs makeSchedule): its local time at t0 is taken here unless the page gave it with t0.
+  const win = cfg.win ? { ...cfg.win, local0: cfg.win.local0 ?? localNow() } : null;
+  const sched = makeSchedule({ rate: cfg.rate, win });
   const seed = cfg.seed >>> 0;
   const feedSrc = cfg.feedSrc || {
     available: () => sched.bytesBy(now() - t0),
@@ -279,6 +284,7 @@ export function startRun(cfg, hooks = {}) {
       switches: R.switches.length,
       records: R.records.length,
       upMs: Math.round(now() - t0),
+      rateNow: sched.rateAt(now() - t0),
     };
   }
 

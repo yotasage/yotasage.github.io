@@ -23,7 +23,7 @@ const report = (message) => self.postMessage({ type: 'error', message: String(me
 self.addEventListener('securitypolicyviolation', (e) => report(`CSP refused ${e.blockedURI} (${e.violatedDirective})`));
 
 function startGen(m) {
-  const sched = makeSchedule({ rate: m.rate });
+  const sched = makeSchedule({ rate: m.rate, win: m.win || null });
   let sent = 0;
   timer = setInterval(() => {
     const want = sched.bytesBy(mono() - m.t0);

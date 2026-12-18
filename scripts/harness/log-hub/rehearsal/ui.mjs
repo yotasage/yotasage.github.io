@@ -1,5 +1,5 @@
-// The browser feed's headless check (step N3b): node ui.mjs [--quick] [--only edge|firefox]
-// Starts one rx.mjs per run on 127.0.0.1 (Edge 47831-47842, Firefox 47860-47867, debugging 47850-47851; never 8787), opens feed.html in headless Edge (and in
+// The browser feed's headless check (step N3b): node ui.mjs [--quick] [--only edge|firefox|chrome] (Chrome only when named)
+// Starts one rx.mjs per run on 127.0.0.1 (Edge 47831-47844, Firefox 47860-47873, Chrome 47880-47893, debugging 47850-47852; never 8787), opens feed.html in headless Edge (and in
 // headless Firefox when it is installed at its usual path) with throwaway profiles that are deleted afterwards, drives
 // them over the browser's own debugging socket (CDP for Edge, WebDriver BiDi for Firefox; ../measure/m1/browsers.mjs,
 // Node built-ins only), and checks per browser, all runs at once:
@@ -7,6 +7,7 @@
 //   ws/worker and post/page loaded from localhost and sending to 127.0.0.1 (CORS; no preflight may reach rx);
 //   the receiver killed and restarted once during ws/worker and once during post/page: the tab resumes within 10 s;
 //   to2 (P4): to is a dead port, the tab switches to the second address after `fails` failed opens;
+//   the daily window (ws/page, post/worker): full rate for one whole minute only, 2 B/s around it;
 //   Edge only: two runs through a local TLS front (https/wss, a throwaway self-signed certificate made by openssl,
 //   accepted with --ignore-certificate-errors) with `to` given without a scheme, so /feed's CSP must name wss/https;
 //   every run: no token in the address, the page's state or the results file at home, no preflight at any receiver
@@ -65,9 +66,21 @@ process.on('SIGINT', async () => {
   process.exit(130);
 });
 
+// The daily window's runs (the lab run, 2026-12-18): full rate only for the next whole minute that begins at least
+// 40 s from now, 2 B/s before and after it; the run lasts until 20 s after the window. HH:MM in this PC's zone, as
+// the page reads its own (the browser runs here).
+function windowRun() {
+  const now = Date.now();
+  const from = new Date(Math.ceil((now + 40000) / 60000) * 60000);
+  const until = new Date(from.getTime() + 60000);
+  const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return { from: hm(from), until: hm(until), light: 2, run: Math.ceil((until.getTime() + 20000 - now) / 1000), expect: Math.floor((60 * RATE) / 128) * 128 };
+}
+
 // The runs of one browser; ports from p0 (each run its own receiver), `dead` has nothing listening.
 function plan(browser, p0) {
   const dead = p0 + 7;
+  const win = windowRun();
   return [
     { name: 'ws/page', binding: 'ws', context: 'page', port: p0, page: '127.0.0.1' },
     { name: 'ws/worker', binding: 'ws', context: 'worker', port: p0 + 1, page: 'localhost', to: `127.0.0.1:${p0 + 1}`, killAt: Math.round(RUN_S * 0.4) },
@@ -75,6 +88,8 @@ function plan(browser, p0) {
     { name: 'post/worker', binding: 'post', context: 'worker', port: p0 + 3, page: '127.0.0.1' },
     { name: 'to2 ws/worker', binding: 'ws', context: 'worker', port: p0 + 4, page: 'localhost', to: `127.0.0.1:${dead}`, to2: `localhost:${p0 + 4}`, fails: 3, run: 60, switch: true },
     { name: 'to2 post/page', binding: 'post', context: 'page', port: p0 + 5, page: 'localhost', to: `127.0.0.1:${dead}`, to2: `localhost:${p0 + 5}`, fails: 1, run: 60, switch: true },
+    { name: 'window ws/page', binding: 'ws', context: 'page', port: p0 + 12, page: '127.0.0.1', ...win },
+    { name: 'window post/worker', binding: 'post', context: 'worker', port: p0 + 13, page: '127.0.0.1', ...win },
     ...(browser === 'edge' && TLS
       ? [
           { name: 'https ws/worker', binding: 'ws', context: 'worker', port: p0 + 6, front: p0 + 10, page: 'localhost', to: `127.0.0.1:${p0 + 10}`, run: 60 },
@@ -137,6 +152,7 @@ function pageUrl(r) {
   if (r.to) q.set('to', r.to);
   if (r.to2) q.set('to2', r.to2);
   if (r.fails) q.set('fails', String(r.fails));
+  if (r.from) for (const k of ['from', 'until', 'light']) q.set(k, String(r[k]));
   return r.front ? `https://${r.page}:${r.front}/feed?${q}` : `http://${r.page}:${r.port}/feed?${q}`;
 }
 
@@ -277,7 +293,7 @@ async function check(r) {
     }
   } else fails.push(`results file ${rr ? rr.held : 'missing'} of ${res.size} B at the receiver`);
   const periods = recs.filter((x) => x.kind === 'period').length;
-  const expectBytes = Math.floor((r.run * RATE) / 128) * 128;
+  const expectBytes = r.expect ?? Math.floor((r.run * RATE) / 128) * 128;
   const resumes = rep.resumes.map((x) => x.downMs);
   // EVENTs counted from rx's lines over all its processes (a restart begins its counts again).
   const events = {};
@@ -309,6 +325,9 @@ async function check(r) {
   if (rep.stopReason !== 'stopped') fails.push(`ended "${rep.stopReason}"`);
   if (lost || dup || corrupt) fails.push(`lost ${lost}, dup ${dup}, corrupt ${corrupt}`);
   if (feed.size < expectBytes * 0.98) fails.push(`${feed.size} B carried, ${expectBytes} expected`);
+  // The window: the full rate only inside its minute (a page that ignored it, or read another zone, carries about
+  // twice as much, or almost nothing).
+  if (r.expect && feed.size > expectBytes * 1.03) fails.push(`${feed.size} B carried, at most ${Math.round(expectBytes * 1.03)} expected with the window`);
   if (!recs.some((x) => x.kind === 'final')) fails.push('no final record in the results file');
   if (periods !== Math.ceil(r.run / 60) - 1) fails.push(`${periods} period records for ${r.run} s (the final one covers the last minute)`);
   if ((events.health || 0) < recs.length) fails.push(`${events.health || 0} EVENT health for ${recs.length} records`);
@@ -354,6 +373,11 @@ async function main() {
   const started = Date.now();
   TLS = makeCert();
   if (ONLY.includes('edge')) await runBrowser('edge', 47850, 47831);
+  // Chrome only when asked (--only chrome): the lab run's second browser (D100); the same CDP driver as Edge.
+  if (ONLY.includes('chrome')) {
+    if (fs.existsSync(EXE.chrome)) await runBrowser('chrome', 47852, 47880);
+    else notes.push('Chrome is not installed at its usual path: its runs were skipped');
+  }
   if (ONLY.includes('firefox')) {
     if (fs.existsSync(EXE.firefox)) await runBrowser('firefox', 47851, 47860);
     else {
