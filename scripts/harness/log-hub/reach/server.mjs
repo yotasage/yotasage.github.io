@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checksumOk, cleanOldLogs, cutIp, folderUse, groupToken, makeLimiter, makeStrangers, makeToken, normalizeToken, senderOf } from './guards.mjs';
+import { checksumOk, cleanOldLogs, cutIp, folderUse, groupToken, isTailscale, makeLimiter, makeStrangers, makeToken, normalizeToken, senderOf } from './guards.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RESULTS = path.join(HERE, 'results');
@@ -21,8 +21,9 @@ const DEFAULT_PORT = 8787;
 const MAX_BODY = 1024 * 1024; // /upload
 const MAX_FRAME = 1024 * 1024; // one WebSocket frame
 const MAX_RESULTS = 16 * 1024 * 1024; // /results: a long test of a week sends a few MB
-const BODY_TIMEOUT_MS = 30000; // a body that trickles in slower than this is dropped
 const envNum = (name, dflt) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : dflt);
+const BODY_TIMEOUT_MS = envNum('REACH_BODY_TIMEOUT_MS', 30000); // a body that trickles in slower than this is dropped (408)
+const MAX_PENDING_FRAME = 4096; // what a socket may send before its token: the auth message only
 // Disk caps of results/ (every file in it): a request that would pass either is refused with 507 before it is read.
 const RESULTS_MAX_BYTES = envNum('REACH_RESULTS_MAX_BYTES', 500 * 1000 * 1000);
 const RESULTS_MAX_FILES = envNum('REACH_RESULTS_MAX_FILES', 1000);
@@ -45,7 +46,7 @@ const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const CORS_MAX_AGE = Number(process.env.REACH_CORS_MAX_AGE) >= 0 ? Number(process.env.REACH_CORS_MAX_AGE) : 600;
 const CORS_HEADERS = 'content-type, x-reach-auto, x-reach-token, x-reach-tab, x-reach-seq, x-reach-hidden';
 const STRANGER_DAYS = 30; // strangers' log files older than this are deleted at the start
-const STRANGER_LINES_PER_MIN = 100; // lines about strangers written per minute (file and console); the rest are counted
+const STRANGER_LINES_PER_MIN = envNum('REACH_STRANGER_LINES_PER_MIN', 100); // lines about strangers written per minute (file and console); the rest are counted
 
 // The other addresses this one server answers at (live.mjs sets them): the page can test each of them as a receiver.
 const ROUTES = String(process.env.REACH_ROUTES || '')
@@ -171,24 +172,28 @@ function doorOf(req) {
     d = { host, via: 'direct', http: 0, preflights: 0, uploads: 0, sockets: 0, cross: 0 };
     doors.set(host, d);
   }
-  if (h['cf-ray']) d.via = 'cloudflare';
-  else if (h['tailscale-funnel-request']) d.via = 'tailscale funnel';
+  // Tailscale first: a visitor can send a CF-Ray header through Funnel, never a Tailscale one through Cloudflare's
+  // named Host (which is not a *.ts.net name).
+  if (h['tailscale-funnel-request']) d.via = 'tailscale funnel';
   else if (h['tailscale-user-login']) d.via = 'tailscale serve';
+  else if (h['cf-ray']) d.via = 'cloudflare';
   else if (h['x-forwarded-for']) d.via = 'proxy';
   return d;
 }
 
 // Who asked, as the route's proxy names them: the visitor's public address tells one network from another (the lab,
 // a phone on mobile data). Kept in the log on this PC and given back to the page that asked; never sent elsewhere.
-const seen = new Set();
+const seen = { a: new Set(), s: new Set() }; // visitors already logged: with the token, and strangers, apart
 const short = (v, n = 60) => (typeof v === 'string' && v ? v.replace(/[^\x20-\x7e]/g, '?').slice(0, n) : undefined);
 function who(req) {
   const h = req.headers;
-  const fwd = short(Array.isArray(h['x-forwarded-for']) ? h['x-forwarded-for'][0] : h['x-forwarded-for']);
+  const sender = senderOf(req);
+  const peer = String((req.socket && req.socket.remoteAddress) || '').toLowerCase();
+  const cf = !isTailscale(req); // Cloudflare's own headers mean something only when not through Tailscale
   return {
-    ip: short(h['cf-connecting-ip']) ?? (fwd ? fwd.split(',')[0].trim() : undefined),
-    country: short(h['cf-ipcountry'], 8),
-    ray: short(h['cf-ray'], 40),
+    ip: sender !== peer ? sender : undefined,
+    country: cf ? short(h['cf-ipcountry'], 8) : undefined,
+    ray: cf ? short(h['cf-ray'], 40) : undefined,
     proto: short(h['x-forwarded-proto'], 8),
     http: req.httpVersion,
   };
@@ -198,9 +203,10 @@ function sawClient(req, door, authed) {
   const w = who(req);
   if (!authed) w.ip = cutIp(senderOf(req));
   const ua = short(req.headers['user-agent'], 200);
-  const key = (authed ? 'a|' : 's|') + door.host + '|' + w.ip + '|' + ua;
-  if (seen.has(key) || seen.size >= 400) return;
-  seen.add(key);
+  const set = authed ? seen.a : seen.s;
+  const key = door.host + '|' + w.ip + '|' + ua;
+  if (set.has(key) || set.size >= 200) return;
+  set.add(key);
   const rec = { ev: 'client', authed, host: door.host, via: door.via, ...w, ua, lang: short(req.headers['accept-language']), chUa: short(req.headers['sec-ch-ua'], 120), chPlatform: short(req.headers['sec-ch-ua-platform'], 30), chMobile: short(req.headers['sec-ch-ua-mobile'], 4) };
   const line = `CLIENT${authed ? '' : ' (no token)'}  ${w.ip ?? '?'}${w.country ? ' (' + w.country + ')' : ''} via ${door.host}: ${String(ua).slice(0, 70)}`;
   if (authed) log(rec, line);
@@ -243,23 +249,32 @@ function readBody(req, limit) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
-    const timer = setTimeout(() => {
-      reject(Object.assign(new Error('body too slow'), { status: 408 }));
-      req.destroy();
-    }, BODY_TIMEOUT_MS);
-    req.on('close', () => clearTimeout(timer));
+    // A refusal stops reading (the request is paused, not destroyed), so the answer with its status and CORS
+    // headers still reaches the client; the handler closes the connection once the answer is out.
+    const give = (status, text) => {
+      clearTimeout(timer);
+      req.removeAllListeners('data');
+      req.pause();
+      reject(Object.assign(new Error(text), { status, closeAfter: true }));
+    };
+    const timer = setTimeout(() => give(408, 'body too slow'), BODY_TIMEOUT_MS);
     req.on('data', (c) => {
       size += c.length;
-      if (size > limit) {
-        reject(Object.assign(new Error('too large'), { status: 413 }));
-        req.destroy();
-        return;
-      }
+      if (size > limit) return give(413, 'too large');
       chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
-    req.on('aborted', () => reject(new Error('aborted')));
+    req.on('end', () => {
+      clearTimeout(timer);
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    req.on('aborted', () => {
+      clearTimeout(timer);
+      reject(new Error('aborted'));
+    });
   });
 }
 
@@ -334,8 +349,9 @@ const server = http.createServer(async (req, res) => {
     if (method === 'OPTIONS') {
       door.preflights++;
       const pna = header(req, 'access-control-request-private-network') === 'true';
-      log(
-        { ev: 'preflight', path: pathname.slice(0, 80), host: door.host, origin, wants: header(req, 'access-control-request-headers'), privateNetwork: pna },
+      // A preflight never carries the token: its line goes to the strangers' log (capped), its count to the door.
+      strange(
+        { ev: 'preflight', path: pathname.slice(0, 80), host: door.host, origin: short(origin, 100), wants: short(header(req, 'access-control-request-headers'), 200), privateNetwork: pna, from: cutIp(sender) },
         `preflight ${pathname.slice(0, 40)} via ${door.host} from ${String(origin).slice(0, 60)}`,
       );
       res.writeHead(204, {
@@ -440,14 +456,16 @@ const server = http.createServer(async (req, res) => {
         file = path.join(RESULTS, name);
       }
       const textOut = JSON.stringify(parsed, null, 2);
-      let replaced = 0;
+      // Also as written: JSON escapes (\u0041) in the body become plain characters in the file.
+      if (hasToken(textOut)) return sendJson(res, 400, { error: 'the results contain the token: not saved' });
+      let replaced = null; // size of the tab's last automatic send, which this one replaces
       try {
-        replaced = auto ? fs.statSync(file).size : 0;
+        replaced = auto ? fs.statSync(file).size : null;
       } catch {
         /* first one of this tab */
       }
       use = resultsUse();
-      if (capFull(use, Buffer.byteLength(textOut) - replaced, !replaced)) return capRefuse(use);
+      if (capFull(use, Buffer.byteLength(textOut) - (replaced ?? 0), replaced === null)) return capRefuse(use);
       fs.writeFileSync(file, textOut);
       const tab = cleanTab(parsed && parsed.tab);
       const t = tab ? tabRec(tab) : null;
@@ -463,6 +481,11 @@ const server = http.createServer(async (req, res) => {
     else strange({ ev: 'not-found', path: pathname.slice(0, 200), from: cutIp(sender) }, `404 ${method} ${pathname.slice(0, 80)} from ${cutIp(sender)}`);
     return sendJson(res, 404, { error: 'not found' });
   } catch (e) {
+    if (e.closeAfter) {
+      const end = () => req.socket && req.socket.destroy();
+      res.on('finish', () => setTimeout(end, 50).unref());
+      setTimeout(end, 3000).unref();
+    }
     if (!res.headersSent) sendJson(res, e.status || 500, { error: e.status === 413 ? 'too large' : e.status === 408 ? 'too slow' : 'error' }, { connection: 'close' });
     else res.destroy();
     log({ ev: 'http-error', error: String(e && e.message) }, `http error: ${e && e.message}`);
@@ -514,13 +537,15 @@ class Conn {
     });
     socket.on('close', () => this.onClose());
     this.authTimer = setTimeout(() => {
-      if (!this.authed) {
+      if (!this.authed && !this.dead) {
         strangerTotals.authFail++;
         strange({ ev: 'auth', ok: false, via: 'ws', id: this.id, why: 'timeout', from: cutIp(this.sender) }, `AUTH FAIL  ws#${this.id} no token within ${AUTH_TIMEOUT_MS / 1000} s`);
         this.sendClose(4401, 'auth timeout');
       }
     }, AUTH_TIMEOUT_MS);
-    this.pingTimer = setInterval(() => this.ping(), PING_MS);
+    this.pingTimer = null; // Pings start with the token: a socket without it gets nothing but the answer to its auth
+    this.origin = short(req.headers.origin, 100);
+    this.ua = short(req.headers['user-agent'], 120);
     const h = req.headers;
     // The full record goes to the main log once the socket has the token; until then a short one to the strangers'.
     this.connectRec = {
@@ -535,8 +560,6 @@ class Conn {
       ...who(req),
       ext: short(h['sec-websocket-extensions'], 80),
     };
-    strangerTotals.sockets++;
-    strange({ ev: 'connect', id: this.id, host: this.door.host, origin: short(h.origin, 100), ua: short(h['user-agent'], 120), from: cutIp(sender), pending: pending.size }, null);
     const header = h['x-reach-token'];
     if (header !== undefined) this.checkAuth(Array.isArray(header) ? header[0] : header, null, 'header');
   }
@@ -579,6 +602,9 @@ class Conn {
   }
 
   sendClose(code, reason) {
+    // A socket that is being closed no longer holds a place among those waiting for their token.
+    pending.delete(this);
+    clearTimeout(this.authTimer);
     if (this.sentClose || this.socket.destroyed) return;
     this.sentClose = true;
     this.dead = true;
@@ -593,7 +619,9 @@ class Conn {
   }
 
   fail(code, reason) {
-    log({ ev: 'protocol-error', id: this.id, role: this.role, code, reason }, `ws#${this.id} protocol problem: ${reason} (close ${code})`);
+    const rec = { ev: 'protocol-error', id: this.id, role: this.role, code, reason };
+    if (this.authed) log(rec, `ws#${this.id} protocol problem: ${reason} (close ${code})`);
+    else strange({ ...rec, from: cutIp(this.sender) }, null);
     this.sendClose(code, reason);
   }
 
@@ -601,6 +629,8 @@ class Conn {
     if (this.dead) return;
     this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
     this.parse();
+    // Before its token a socket may send one small text frame: more than that waiting is refused.
+    if (!this.authed && !this.dead && this.buf.length > MAX_PENDING_FRAME + 14) this.fail(1009, 'too much before the token');
   }
 
   parse() {
@@ -628,6 +658,7 @@ class Conn {
         off = 10;
       }
       if (len > MAX_FRAME) return this.fail(1009, 'frame too large');
+      if (!this.authed && len > MAX_PENDING_FRAME) return this.fail(1009, 'frame too large before the token');
       if (![0, 1, 2, 8, 9, 10].includes(op)) return this.fail(1002, 'unknown opcode');
       if (op >= 8 && (len > 125 || !fin)) return this.fail(1002, 'bad control frame');
       if (op === 0 || (op <= 2 && !fin)) return this.fail(1003, 'fragmentation not supported');
@@ -702,6 +733,8 @@ class Conn {
         `ws#${this.id} auth ok (${via}, role ${role ?? '?'}, tab ${this.tab ?? '?'}, lock ${lockWord(this.lock)}${this.scale ? `, TEST MODE /${this.scale}` : ''})`,
       );
       this.text({ auth: 'ok', id: this.id, t: Date.now(), pingMs: PING_MS });
+      this.lastPongAt = Date.now(); // the first Pong gap runs from the auth, when the Pings start
+      this.pingTimer = setInterval(() => this.ping(), PING_MS);
       return true;
     }
     const csOk = tokenChecksumOk(supplied);
@@ -713,11 +746,14 @@ class Conn {
   }
 
   onFrame(op, payload) {
+    // Before the token only the auth message (text) and a close are taken; Pings and Pongs then are refused, so a
+    // stranger cannot make the server answer or log anything.
+    if (!this.authed && (op === 9 || op === 10)) return this.fail(1008, 'token required first');
     if (op === 8) {
       const code = payload.length >= 2 ? payload.readUInt16BE(0) : 1005;
       const reason = payload.length > 2 ? payload.subarray(2).toString('utf8') : '';
       if (!this.closeInfo) this.closeInfo = { code, reason, by: 'client' };
-      log({ ev: 'close-frame', id: this.id, role: this.role, code, reason }, `ws#${this.id} close frame from client: ${code} "${reason}"`);
+      if (this.authed) log({ ev: 'close-frame', id: this.id, role: this.role, code, reason: reason.slice(0, 120) }, `ws#${this.id} close frame from client: ${code} "${reason.slice(0, 60)}"`);
       if (!this.sentClose) {
         this.sentClose = true;
         this.dead = true;
@@ -796,7 +832,12 @@ class Conn {
     const ci = this.closeInfo || { code: 1006, reason: '', by: 'connection dropped' };
     const openMs = this.closedAt - this.openedAt;
     const rec = { ev: 'close', id: this.id, role: this.role, code: ci.code, reason: ci.reason, by: ci.by, openMs, acks: this.acks, bytes: this.bytes, pingsSent: this.pings, pongs: this.pongs, authed: this.authed };
-    if (!this.authed) return strange(rec, null);
+    if (!this.authed) {
+      // A socket that never had the token: one line in the strangers' log, counted with what strangers asked for.
+      strangerTotals.sockets++;
+      countAsked('WS', '/ws');
+      return strange({ ...rec, host: this.door.host, origin: this.origin, ua: this.ua, from: cutIp(this.sender) }, null);
+    }
     log(rec, `ws#${this.id} (${this.role ?? '?'}) CLOSED code ${ci.code} "${ci.reason}" by ${ci.by}, open ${(openMs / 1000).toFixed(1)} s, ${this.acks} acks, ${this.pongs}/${this.pings} pongs`);
     this.summarise('close');
   }
@@ -808,8 +849,8 @@ server.on('upgrade', (req, socket) => {
   const origin = header(req, 'origin');
   const withToken = tokenValid(header(req, 'x-reach-token'));
   const raw = req.url || '/';
-  if (!withToken) countAsked('WS', raw.split('?')[0]);
   const refuse = (status, text, ev) => {
+    if (!withToken) countAsked('WS', raw.split('?')[0]);
     strange({ ev: 'upgrade-refused', status, why: ev, from: cutIp(sender) }, `upgrade refused: ${ev}`);
     socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n${origin !== undefined && originOk(origin) ? `Access-Control-Allow-Origin: ${origin}\r\nVary: Origin\r\n` : ''}\r\n`);
   };
@@ -840,9 +881,21 @@ server.on('upgrade', (req, socket) => {
     strange({ ev: 'evicted', id: c.id, why, from: cutIp(c.sender) }, null);
     c.sendClose(4429, 'too many sockets without a token');
   };
+  // When all are taken, the oldest socket of the sender that holds the most goes: a sender with one socket (an owner's
+  // tab between its open and its token) is never chosen while another holds more.
   const mine = [...pending].filter((c) => c.sender === sender);
   if (mine.length >= MAX_PENDING_PER_SENDER) evict(mine[0], 'sender');
-  if (pending.size >= MAX_PENDING) evict(pending.values().next().value, 'all');
+  if (pending.size >= MAX_PENDING) {
+    const per = new Map();
+    for (const c of pending) {
+      const e = per.get(c.sender);
+      if (e) e.n++;
+      else per.set(c.sender, { n: 1, oldest: c });
+    }
+    let pick = null;
+    for (const e of per.values()) if (!pick || e.n > pick.n) pick = e; // the first, oldest, wins a tie
+    evict(pick.oldest, 'all');
+  }
   const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   new Conn(socket, req, sender);
@@ -903,7 +956,8 @@ server.listen(PORT, '127.0.0.1', () => {
   if (process.env.REACH_LIVE === '1') {
     console.log(' Started by live.mjs, which runs the tunnels and lists the addresses.');
   } else {
-    console.log(' Next, in a SECOND terminal, start the tunnel:');
+    console.log(' Next, in a SECOND terminal, start the tunnel (and restart this server with its address in');
+    console.log(' REACH_ROUTES, or it answers 421 to it; live.mjs does both for you):');
     console.log(`   "C:\\Program Files (x86)\\cloudflared\\cloudflared.exe" tunnel --url http://localhost:${PORT}`);
     console.log(' and copy the https://....trycloudflare.com address it prints.');
     console.log(' (Or let live.mjs start the server and every route in one go: see GUIDE.md.)');

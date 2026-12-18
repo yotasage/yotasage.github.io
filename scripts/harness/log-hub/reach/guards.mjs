@@ -62,7 +62,8 @@ export function groupToken(t) {
 // An address cut to its network: /24 for IPv4, /48 for IPv6. Enough to tell one network from another, not a person.
 export function cutIp(ip) {
   if (typeof ip !== 'string') return '?';
-  const v = ip.startsWith('::ffff:') && net.isIPv4(ip.slice(7)) ? ip.slice(7) : ip;
+  const low = ip.toLowerCase();
+  const v = low.startsWith('::ffff:') && net.isIPv4(low.slice(7)) ? low.slice(7) : low;
   if (net.isIPv4(v)) return v.split('.').slice(0, 3).join('.') + '.0/24';
   if (net.isIPv6(v)) {
     const [head, tail = ''] = v.split('::');
@@ -74,40 +75,61 @@ export function cutIp(ip) {
   return '?';
 }
 
-// The sender: the visitor's public address as the route's proxy names it (cf-connecting-ip, else the first
-// x-forwarded-for), believed only when the request came from this PC itself (the tunnel clients); else the peer.
-const IP_TEXT = /^[0-9A-Fa-f:.]{2,45}$/;
+// The sender: the visitor's public address as the route's proxy names it, believed only when the request came from
+// this PC itself (the tunnel clients); else the TCP peer. Cloudflare sets cf-connecting-ip itself (a visitor cannot
+// forge it through Cloudflare). Tailscale Funnel does not touch that header, so on a Funnel request (its
+// Tailscale-Funnel-Request header, a Tailscale serve login header, or a *.ts.net Host) it is ignored, and the
+// rightmost x-forwarded-for is used: the address the last proxy (Funnel, Go's reverse proxy) appended itself, where
+// the leftmost is whatever the visitor sent. Only real IP addresses count (net.isIP), IPv6 in lower case.
 const one = (v) => (Array.isArray(v) ? v[0] : v);
+const ipOf = (v) => {
+  const t = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  return t.length <= 45 && net.isIP(t) ? t : null;
+};
+export function isTailscale(req) {
+  const h = req.headers;
+  const host = String(one(h.host) || '').toLowerCase().replace(/:\d+$/, '');
+  return h['tailscale-funnel-request'] !== undefined || h['tailscale-user-login'] !== undefined || host.endsWith('.ts.net');
+}
 export function senderOf(req) {
-  const peer = req.socket && req.socket.remoteAddress ? String(req.socket.remoteAddress) : '?';
+  const peer = req.socket && req.socket.remoteAddress ? String(req.socket.remoteAddress).toLowerCase() : '?';
   if (peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1') {
-    const cf = one(req.headers['cf-connecting-ip']);
-    if (typeof cf === 'string' && IP_TEXT.test(cf.trim())) return cf.trim();
-    const xff = one(req.headers['x-forwarded-for']);
-    const first = typeof xff === 'string' ? xff.split(',')[0].trim() : '';
-    if (IP_TEXT.test(first)) return first;
+    if (!isTailscale(req)) {
+      const cf = ipOf(one(req.headers['cf-connecting-ip']));
+      if (cf) return cf;
+    }
+    const xff = req.headers['x-forwarded-for'];
+    const all = (Array.isArray(xff) ? xff.join(',') : typeof xff === 'string' ? xff : '').split(',');
+    const last = ipOf(all[all.length - 1]);
+    if (last) return last;
   }
   return peer;
 }
 
-// allow(sender, kind, max): one count a second per sender and kind (open, auth, upgrade).
+// allow(sender, kind, max): one count a second per sender and kind (open, auth, upgrade), each kind in a map of its
+// own, so a flood of senders of one kind (requests without the token) cannot crowd out another (the owner's, with it).
+// Only the current second is kept; a map full of this second's senders refuses new senders of that kind only.
 export function makeLimiter(maxKeys = 20000) {
-  const buckets = new Map();
-  const prune = (sec) => {
-    for (const [k, v] of buckets) if (v.sec < sec - 1) buckets.delete(k);
+  const maps = new Map();
+  const prune = (m, sec) => {
+    for (const [k, v] of m) if (v.sec < sec) m.delete(k);
   };
-  setInterval(() => prune(Math.floor(Date.now() / 1000)), 10000).unref();
+  setInterval(() => {
+    const sec = Math.floor(Date.now() / 1000);
+    for (const m of maps.values()) prune(m, sec);
+  }, 10000).unref();
   return function allow(sender, kind, max) {
     const sec = Math.floor(Date.now() / 1000);
-    const key = kind + '|' + sender;
-    let b = buckets.get(key);
+    let m = maps.get(kind);
+    if (!m) maps.set(kind, (m = new Map()));
+    let b = m.get(sender);
     if (!b || b.sec !== sec) {
-      if (!b && buckets.size >= maxKeys) {
-        prune(sec);
-        if (buckets.size >= maxKeys) return false; // a flood from very many senders: refuse new ones until it passes
+      if (!b && m.size >= maxKeys) {
+        prune(m, sec);
+        if (m.size >= maxKeys) return false;
       }
       b = { sec, n: 0 };
-      buckets.set(key, b);
+      m.set(sender, b);
     }
     if (b.n >= max) return false;
     b.n++;
@@ -202,7 +224,7 @@ export function cleanOldLogs(dir, days) {
           if (e.authed === true || (e.ev !== 'client' && e.ev !== 'connect')) return l;
           const keep = { t: e.t, ev: e.ev, id: e.id, host: e.host, via: e.via, cross: e.cross, country: e.country };
           for (const k of ['ip', 'cfIp']) if (typeof e[k] === 'string') keep[k] = /\/(24|48)$/.test(e[k]) ? e[k] : cutIp(e[k]);
-          if (typeof e.remote === 'string' && e.remote !== '127.0.0.1') keep.remote = cutIp(e.remote);
+          if (typeof e.remote === 'string' && e.remote !== '127.0.0.1') keep.remote = /\/(24|48)$/.test(e.remote) ? e.remote : cutIp(e.remote);
           const again = JSON.stringify(keep);
           if (again !== l) changed = true;
           return again;

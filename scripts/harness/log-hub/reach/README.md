@@ -37,8 +37,13 @@ addresses in `REACH_ROUTES`, and asks each for `/ping` from this PC. It reads `t
 if it is still on), with a line each in `results/funnel.log`; `live.mjs status` shows it too. It waits for the quick tunnel to register and
 looks names up at 1.1.1.1 over HTTPS: the PC's own resolver, asked a moment too early, keeps "no such name" for
 minutes. `live.mjs status` reads the newest log (addresses used, each tab's sockets, Pong gaps and POSTs);
-`live.mjs stop` stops a session in another terminal through `results/live.stop`, and stops what a closed session
-left running by the process ids in `results/live.json`. `REACH_CLOUDFLARED` and `REACH_TAILSCALE` name the programs.
+`live.mjs stop [port]` stops a session in another terminal through `results/live.stop` (written, like
+`results/live.json`, before any route opens), stops what a closed session left running by the process ids in
+`results/live.json`, and then checks Funnel for the session's port (or `port`, default 8787) itself, also when no
+session is recorded: it exits non-zero with a loud warning unless Funnel is confirmed off (a status that cannot be
+read counts as maybe on). A session also refuses to start while Funnel's state for its port cannot be read.
+`REACH_CLOUDFLARED` and `REACH_TAILSCALE` name the programs (`REACH_TAILSCALE` may be a `.mjs` stand-in, as in the
+checks); `REACH_RESULTS_DIR` moves `live.json`, `live.stop` and `funnel.log` elsewhere.
 
 ## Another address as the receiver (cross-origin)
 
@@ -162,11 +167,12 @@ connection), the wake lock.
 (with `tab`, `lock`, `test`), `pong`, `acks`, `text` (the worker's 60 s status), `close-frame`, `close` (code, reason,
 who closed, open time, pongs), `summary` (one per socket), `tab-summary` (one per tab, at the stop), `error`, `upload`
 (with `tab`, `seq`, `hidden` for the worker's POSTs), `results`, `rate-limit`, `bad-path`, `not-found`,
-`upgrade-refused`, `protocol-error`, `preflight`, `door-summary`, `strangers`, `stop`). A short line per event goes
-to the console too. Sockets appear in it (`connect`, `auth`) once they have the token.
+`protocol-error`, `door-summary`, `strangers`, `stop`). A short line per event goes to the console too. Sockets appear
+in it (`connect`, `auth`) once they have the token; nothing a client without the token does writes to it.
 
 `results/strangers-<YYYYMMDD-HHMMSS>.jsonl` (same time as the run's log): everything without a valid token (page
-loads before the token is typed, `/ping`, 404s, refusals, sockets that never send the token, their closes), each with
+loads before the token is typed, `/ping`, preflights, 404s, refusals, `upgrade-refused`, a socket that never had the
+token in one line at its close, with its protocol errors), each with
 `from`, the sender's address cut to /24 (IPv4) or /48 (IPv6), at most 100 lines a minute (the rest counted in the
 `strangers` line at the stop). At the start the server deletes strangers' logs older than 30 days and, in main logs
 older than 30 days (the kit's logs before N1 kept every visitor in full), cuts the address and drops the browser
@@ -177,14 +183,20 @@ guard tests.
 ## Guards and limits (N1, proposal P2)
 
 - **Sender.** Every count is per sender, never one for the whole server: the visitor's address as the route's proxy
-  names it (`cf-connecting-ip`, else the first `x-forwarded-for`), believed only when the TCP peer is this PC
-  (`127.0.0.1`, `::1`: the tunnel clients), else the peer's address.
+  names it, believed only when the TCP peer is this PC (`127.0.0.1`, `::1`: the tunnel clients), else the peer's
+  address. `cf-connecting-ip` (set by Cloudflare itself), except on a Tailscale request (`Tailscale-Funnel-Request`
+  or a Tailscale login header, or a `*.ts.net` Host), where a visitor could send it; then, and without it, the
+  rightmost `x-forwarded-for` (the one the last proxy appended; the leftmost is the visitor's own text). Only real
+  addresses (`net.isIP`), IPv6 in lower case. Each kind of count (without the token, with it, upgrades) has a map
+  of its own, so a flood of senders of one kind cannot crowd out another.
 - **Requests.** 40 a second per sender without the token, 100 a second per sender with it (a count of its own, so a
   stranger on the owner's own network cannot use it up), 20 WebSocket upgrades a second per sender. Over: 429 with
   `retry-after: 1`, logged once a second per sender.
 - **Sockets.** 24 authenticated sockets (a share strangers cannot touch; one more is closed with 1013). Sockets
-  without the token: 16 in all, 8 per sender; a full pool closes its oldest (4429) to let the new one in; each has
-  2 s to send the token (4401).
+  without the token: 16 in all, 8 per sender; a sender's full share closes its own oldest, a full pool the oldest
+  of the sender holding the most (never a sender with one socket while another has more) (4429); each has 2 s to
+  send the token (4401). Before its token a socket may send only its auth message (one text frame of at most 4 KiB)
+  and a close: a Ping or Pong is refused (1008), anything larger (1009); Pings start with the token.
 - **Host** must be one of the server's names: a host of `REACH_ROUTES`, `reachtest.yotasage.com` (D92),
   `localhost:<port>`, `127.0.0.1:<port>`; anything else gets 421 (HTTP and upgrades).
 - **Origin**, when sent, must be one of the routes' origins, `https://reachtest.yotasage.com`,
@@ -192,7 +204,8 @@ guard tests.
   anything else (also `null`) gets 403 without a CORS header, even with the token. CORS headers are set first, so
   every answer to an allowed origin carries them, 4xx and 5xx included.
 - **Bodies.** `/upload` 1 MiB, `/results` 16 MiB, both refused on their `Content-Length` before reading (413) and
-  while reading; a body that takes over 30 s is dropped (408); headers within 10 s. Frames 1 MiB. Upgrades that
+  while reading; a body that takes over 30 s gets 408; both are answered (status and CORS) before the connection is
+  closed; headers within 10 s. Frames 1 MiB. Upgrades that
   say they have a body (`Content-Length`, `Transfer-Encoding`) are refused (400). Paths with `..` rejected.
 - **Disk.** `results/` (every file in it) at most 500 MB and 1,000 files (`REACH_RESULTS_MAX_BYTES`,
   `REACH_RESULTS_MAX_FILES`): a `/results` that would pass either is refused with 507 before its body is read, and
@@ -207,17 +220,25 @@ guard tests.
 - `REACH_STDIN_STOP=1`: the server also stops when `stop` arrives on stdin (a child process on Windows cannot be
   sent Ctrl+C) or stdin ends (the program that started it is gone). `live.mjs` uses it too.
 - `window.reachPure` (`hiddenMsOf`, `judge`): the page's two pure functions, for `ui.mjs`.
+- `REACH_BODY_TIMEOUT_MS`, `REACH_STRANGER_LINES_PER_MIN` (server), `REACH_RESULTS_DIR`, `REACH_FUNNEL_RETRY_MS`
+  and a `.mjs` `REACH_TAILSCALE` (live.mjs): used by `test.mjs`.
 
 ## Checks
 
-- `node scripts/harness/log-hub/reach/test.mjs` (about 12 s, zero dependencies): starts the server on a free port of
+- `node scripts/harness/log-hub/reach/test.mjs` (about 30 s, zero dependencies): starts the server on a free port of
   8790-8799, opens sockets with a minimal client (one answers Pings, one stays silent), posts `/upload` and
   `/results`, a preflight and cross-origin requests, `/routes`, stops the server and checks its summary lines, the
   log and that the token is in no file. Then a second server for the guards: a stranger at 200 requests a second
   and 16 silent sockets from one sender beside an authenticated tab (its socket must open and get every ack, its
   POSTs 200), wrong `Host` (421), foreign and `null` `Origin` (403), CORS on 401/404/429/507, the `results/` file
   cap, the strangers' log (cut addresses, 100 lines a minute, old logs deleted or cut) and the path counts, and the
-  token in none of the answers (headers and bodies), socket reads or files of either server.
+  token in none of the answers (headers and bodies), socket reads or files of either server. The review round's
+  checks: the sender rules, the limiter's maps, Pings, Pongs and large frames before the token, preflights kept out
+  of the main log, one AUTH FAIL per wrong token, two senders churning the pool around an owner's socket that sends
+  its token 300 ms late, 408 and 413 answered with CORS while reading, the byte cap, the token in other spellings
+  and JSON-escaped. Last, `live.mjs` against a Tailscale stand-in in a folder of its own: Funnel switched off with
+  no `live.json`, stuck on (exit non-zero, warning), status unreadable (the same), already off (nothing done), a dead
+  session's `live.json`, and a session that will not start while the state cannot be read.
 - `node scripts/harness/log-hub/reach/ui.mjs` (about 1 minute): the page in headless Edge. It needs `playwright-core`
   from the Smith chart harness (`scripts/harness/smith/node_modules`, after `npm install` there; in a worktree
   without it, `REACH_PLAYWRIGHT=<path to playwright-core/index.mjs>`); nothing is installed here. Quick tests, every

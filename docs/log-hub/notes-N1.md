@@ -67,3 +67,36 @@ emulated hidden tab; BL candidate if it bothers the rehearsal).
   (`127.0.0.1`): strangers through Funnel then share the 40 a second with the owner's requests without the token
   there (page loads, `/ping`); requests and sockets with the token keep their own share. The first public run's
   strangers' log (`from`) shows it.
+
+## Review round (Gemini 4 Neon, [review-N1-gemini.md](review-N1-gemini.md))
+
+Every finding was checked against the code and held; all are fixed. `test.mjs` now has 91 checks (a check per fix,
+and `live.mjs` against a Tailscale stand-in): 91 of 91 in four runs in a row after the last change; `ui.mjs` 43 of 43.
+
+1. **Fixed.** Before its token a socket may send only its auth message (one text frame of at most 4 KiB, checked
+   at the frame header; more waiting is 1009) and a close; a Ping or Pong is 1008; Pings start with the token; its
+   protocol errors and closes go to the strangers' log. Preflights (never with a token) go there too, their asked-for
+   headers cut to 200 characters. Check: 2,000 Pongs, a Ping, an 8 kB frame and 60 preflights with 8 kB headers add
+   0 bytes to the main log.
+2. **Fixed.** `cf-connecting-ip` is ignored on Tailscale requests (Funnel header, login header or `*.ts.net` Host);
+   then the rightmost `x-forwarded-for`; `net.isIP`, IPv6 lower case; a map per kind of count, only this second kept.
+   Funnel's real headers are still to be seen on a public run (none was started in this round).
+3. **Fixed.** A full waiting pool evicts the oldest socket of the sender holding the most. Check: two senders with
+   8 + 8 waiting, an owner whose token comes 300 ms late, 16 more from them: the owner is authenticated, 17 of
+   theirs evicted.
+4. **Fixed.** An unreadable status counts as maybe on; `live.mjs stop [port]` checks Funnel also without
+   `live.json`, does not wait for a dead session, and exits non-zero with a warning unless Funnel is confirmed off;
+   the session's own stop exits 3 then; `live.json` and the stop watch come before any route; `--bg` that fails is
+   still switched off; a session does not start while the state is unreadable. Six checks with the stand-in.
+5. **Fixed.** 408 and 413 while reading pause the request and answer (status, CORS) before closing.
+6. **Fixed.** Closing a socket takes it out of the waiting pool and stops its timer (one AUTH FAIL per socket); a
+   socket counts as a stranger's only when it closes without the token.
+7. **Fixed.** Separate `seen` sets; Tailscale headers before `CF-Ray` for the door; Cloudflare's country and ray
+   are not believed on Tailscale requests.
+8. **Fixed** as listed above; `got101 === 16` and 413 with CORS are now required.
+9. **Fixed.** Cut addresses are not cut again; `::FFFF:` lower-cased; the token check also on the JSON as written
+   (escapes); replacing a 0-byte automatic file is no new file; the standalone banner says the tunnel's address
+   must be in `REACH_ROUTES`.
+
+The test client loses one or two flood requests to a reused keep-alive socket the server had closed (status 0);
+the path count check allows for them.
