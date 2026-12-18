@@ -48,7 +48,7 @@ Step G9 of [plan.md](plan.md), part a: everything G9b's page needs from the work
 - The trace: `client.download(session, traceId, true)` (`…_trace.txt.gz`); without `gz` still plain. G9b's Download of
   a debug session should offer both files (events text, trace `.gz`); Files keeps its two rows.
 - A session found on load downloads the same sections; its contents block says what is missing by part and capture
-  numbers only (BL591).
+  numbers only (BL594).
 
 ## Decisions
 
