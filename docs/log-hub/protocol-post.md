@@ -17,19 +17,24 @@ tested before it is needed (`rx-post.mjs`, `postTransport` in `link-core.mjs`;
   length and the bytes one WebSocket message would carry (message 1, message 2 or one sealed message). `seq` 0 carries
   message 1 alone. Every later request carries the tab's next sealed messages, at most 16 units and 512 KiB; a request
   with none is a poll.
-- **Reply** (200, `application/octet-stream`): `flags` (8 bits; bit 0: closed) | `code` (16 bits, the core's code
-  when closed) | units. The reply to `seq` 0 carries message 2. The units of a closed reply are read before the close
-  is taken (a receiver's `BYE`).
-- The body has a `Content-Length` (an integer, 20 bytes to 1 MiB; under 20 is 400) or is chunked and capped as it is
-  read: a proxy may turn HTTP/2 into chunked HTTP/1.1.
-- `Access-Control-Allow-Origin` for an allowed origin on every answer, refusals included; `Host` and `Origin` as the
-  core's §8.
+- **Reply** (200, `application/octet-stream`, `Cache-Control: no-store`): `flags` (8 bits; bit 0: closed, bits 1–7
+  zero) | `code` (16 bits, the core's code when closed, else 0) | units. The tab closes with 4400 on a reply under 3
+  bytes, a reserved bit set or a cut unit (the rehearsal checks the length and the units only). The reply to `seq` 0
+  carries message 2. The units of a closed reply are read before the close is taken (a receiver's `BYE`).
+- **HTTP answers.** `Host` not in the operator's list 421; `Origin`, when sent, not in the site's list 403 (also
+  `null`); `Access-Control-Allow-Origin` for an allowed origin on every answer, refusals included (here a page reads
+  the answers, unlike a WebSocket upgrade). The body has a `Content-Length` (an integer, 20 bytes to 1 MiB: under 20
+  or not an integer 400, over 1 MiB 413) or is chunked and capped as it is read (a proxy may turn HTTP/2 into chunked
+  HTTP/1.1); neither 411; both 400 (RFC 9112 §6.3; Node's parser refuses it before the receiver sees it). Units cut
+  off or more than 64 in one request 400. A `seq` 0 with other than one unit is answered closed with 4400. Rates over
+  B.4's limits 429 and body caps 503, each with `Retry-After: 1`. No room for a new channel (64 channels, or 8
+  connections all with a session) is answered closed with 4429.
 
 ## B.2 One request in flight
 
 - The tab has one request in flight per connection. A request that fails (a network error, no reply within 15 s, a
   status other than 200) is sent again with **identical bytes** after 0.5, 1, 2 and 4 s; after that the connection is
-  lost (1006 at the tab). 403, 404 and 421 are not retried.
+  lost (1006 at the tab). 403, 404 and 421 are not retried: the connection is lost (1006) at once.
 - **The receiver keeps a one-entry reply cache** per channel: the last `seq` and its reply. A repeat of that `seq` is
   answered from the cache without decrypting, also while the first is still held. Any `seq` other than the next or
   the last closes the channel with 4400. A refused handshake (`seq` 0) is not kept: nothing of it is stored (core §8).
@@ -44,7 +49,8 @@ tested before it is needed (`rx-post.mjs`, `postTransport` in `link-core.mjs`;
   timeout). The tab polls again at once.
 - A channel with no request for 75 s is closed (1001), as Appendix A's keep-alive. The core's `PING`/`PONG` and
   `ACK`-stall rule apply unchanged.
-- A tab that closes still sends what it has queued (a `BYE` behind a held poll) and waits for it to leave.
+- A tab that closes after `BYE` still sends what it has queued (the `BYE` behind a held poll) and waits for it to
+  leave, as core §6 asks of every binding.
 - **The 10 s limits of core §4:** message 1 is `seq` 0's body, so the 10 s from message 2 to `HELLO` (plus the HTTP
   timeouts) is the one that matters.
 - **A failed open costs 7.5 s or more** (the retries at 0.5, 1, 2 and 4 s, plus timeouts), so three would take about
@@ -65,10 +71,11 @@ redirects; notes-P5.md 3). None of this is done while the binding is reserved.
 
 ## B.6 If it is ever built: when to switch
 
-From review-o11-opus.md §2.1, not decided further: **to POST** only for a route where the diagnosis of A.5 applies
-(three failed WebSocket opens in 60 s while the receiver answers over HTTPS); **back to WebSocket** at the next
-reconnect after 30 minutes, or at once after a page load; **never** because an open socket was lost, a 4429 or a
-close after `WELCOME`.
+From review-o11-opus.md §2.1 and review-o11-gemini.md, not decided further: **to POST** only for a route where A.5's
+condition holds (three WebSocket opens in 60 s that never reached the receiver); the POST open itself, an
+authenticated message 1, is the check that HTTPS passes, never an unauthenticated probe; **back to WebSocket** at
+the next reconnect after 30 minutes, or at once after a page load; **never** because an open socket was lost, a 4429
+or a close after `WELCOME`.
 
 ## B.7 What the rehearsal measured
 

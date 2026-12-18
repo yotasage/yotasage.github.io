@@ -5,7 +5,7 @@ receivers (Python first, then Rust, [plan](plan.md) D56), and for the reviewers.
 
 **Status: corrected after the night of 2026-12-18; not frozen; waits for the lab run.** Checked by both reviewers on
 2026-12-13 and corrected after their answers (D81); split into a core and bindings and corrected again from the
-night's rehearsal, measurements and reviews (D87, D89; the table "Changes of 2026-12-18" at the end). It is frozen only
+night's rehearsal, measurements and reviews (D87, D89; [protocol-changes.md](protocol-changes.md)). It is frozen only
 after the lab part of the rehearsal (two hidden tabs for days) and the fault tests (D89, D93), with the test vectors
 regenerated then. Merged from the two reviewers' third-round specifications, Fable 5.2's as the base, with the owner's
 decisions D71–D74; section 11 says what came from where. A Node stand-in of both ends exists
@@ -18,15 +18,17 @@ the alerts at home (D58, D74), and the policy's C4, C7 and C8 ([policy](../conne
 **Parts.** This file is the transport-free core (§1–§11). The bindings carry its units over a connection:
 
 - [protocol-ws.md](protocol-ws.md), **Appendix A: the WebSocket binding**, the only one built in version 1 (D87);
-- [protocol-post.md](protocol-post.md), **Appendix B: the POST binding**, reserved: written, not built in version 1.
+- [protocol-post.md](protocol-post.md), **Appendix B: the POST binding**, reserved: written, not built in version 1;
+- [protocol-changes.md](protocol-changes.md), the table of the changes of 2026-12-18.
 
 ## 1. Conventions
 
 - Integers are big-endian. Numbers in JSON are non-negative integers. Ids and keys in JSON are lower-case hex.
 - **Units and bindings.** The core speaks of units: message 1, message 2, then sealed messages, each at most 65,535
   bytes. A binding carries them over one **connection** in which every unit arrives once and in order, or the
-  connection ends. A binding also says how a connection ends with an outcome code (§9), and checks `Host` and `Origin`
-  before any unit. Nothing in §2–§8 depends on which binding carries the units.
+  connection ends. A binding also says how a connection ends with an outcome code (§9), what its HTTP answers and
+  guards are, how long an open may take and when an open counts as failed. §2–§8 name a binding only where they point
+  to those numbers.
 - Nothing secret is in the address. The receiver's name is not secret either: a name in an own zone may be found by
   anyone who guesses it (D92).
 - Times on the wire are durations in milliseconds, never wall-clock times: a lab PC's clock may be far off. Each end
@@ -41,7 +43,7 @@ the alerts at home (D58, D74), and the policy's C4, C7 and C8 ([policy](../conne
   (120 bits), 1 check. Shown in groups of 5-5-4-4-4-4, as the reach kit shows its token (the kit's own token has no
   kind letter: its `makeToken` is not the receiver's).
 - **Kinds:** `A` one consent, `B` one run, `C` until changed (30 days at most).
-- **Check:** Luhn mod 32 over the first 25 characters, as in `scripts/harness/log-hub/reach/server.mjs`
+- **Check:** Luhn mod 32 over the first 25 characters, as in `scripts/harness/log-hub/reach/guards.mjs`
   (`checkValue`). It catches every single wrong character and every swap of two neighbours except `0` with `Z`.
 - **Normalise what was typed:** upper-case; drop spaces and hyphens; `O` to `0`; `I` and `L` to `1`. Reject a wrong
   length, a character outside the alphabet, a kind other than `A`, `B`, `C`, or a wrong check, before any connection.
@@ -96,8 +98,10 @@ nonce(n) = 00 00 00 00 || n as 8 bytes
   tab's ephemeral private key is made not extractable.
 - After the split each direction counts from 0, with empty associated data.
 - Message 1 must arrive within 10 s of the connection opening, and the tab's first sealed message within 10 s of
-  message 2: else close with 4408. (On POST message 1 is the first request's body, so the second limit is the one
-  that matters there.)
+  message 2: else the receiver closes with 4408. The tab, on its worker's ticks, closes with 4000 when the connection
+  has not opened within the binding's limit (15 s on WebSocket), message 2 has not come within 10 s of message 1, or
+  `WELCOME` (and, after `CONFIRM`, `COMMITTED`) within 15 s of `HELLO`. Each is a failed open (§7), never a
+  rejection.
 
 ## 5. Sealed messages
 
@@ -151,28 +155,32 @@ lab. A `health` `source` holds a one-line summary at most; longer records travel
   `[held − min(held, 4096), held)` differs, it sends `EVENT replaced` and starts a new id from 0 (the receiver keeps
   the old file, marked). If `held` is below an `ACK` the tab has seen for that id **in the same run**, the tab stops
   the link and asks the visitor. The tab keeps the highest `ACK` per file id and run with the file's own journal data,
-  so it survives a reload; a new `run` at home starts from nothing.
+  so it survives a reload; a new `run` at home starts from nothing. A `held` above the tab's highest `ACK` counts as
+  an `ACK`.
 - **`DATA`** is accepted only at `offset == next` for that id, and never beyond a closed file's `size`; anything else
   closes with 4400. The tab sends only flushed bytes up to the end of a whole record: one `DATA` may end anywhere (a
   record longer than 32,768 bytes takes several), but what has been sent in all never runs past the last whole,
   flushed record. A file announced closed still takes `DATA` up to its `size`.
 - **`EVENT closed`** is sent only after every byte up to the `size` has gone out as `DATA`, and only once per file: not
-  again when `FILE` already said closed and `held` equals the size.
+  again when `FILE` already said closed and `held` equals the size. Its `size` must equal `next` (else 4400).
 - **Flow.** The tab keeps at most `window` bytes (default 2 MiB) unacknowledged, over all files. The receiver makes
   data durable and sends `ACK` at least every second, or every 1 MiB, while there is something new. An `ACK` never
-  falls and never deletes anything on the lab side; a falling `ACK` closes with 4400 and the tab stops and asks. Any
+  falls and never deletes anything on the lab side; a falling `ACK` closes with 4400, and `HAVE` below an `ACK` with
+  4000; in both cases the tab stops and asks. Any
   window or deletion at home keeps at least the last 4,096 bytes of each file (the tail hash of `HAVE` needs them).
 - **`BYE`** is the last message of its sender, which then closes with 1000. After the tab's `stop` or `end` the
   session is over and both ends forget `S`. After `rekey` the receiver keeps `S` and the tab reconnects at once.
   After the receiver's `stop` (stopped or revoked at home), `expired`, `quota` or `disk` the tab does not retry, says
-  why, and keeps logging locally. After `shutdown` the tab retries with back-off: the receiver's state is on disk. A
-  closing end lets its `BYE` leave before the connection ends, and reads a `BYE` that arrives before the end.
+  why, and keeps logging locally. After `shutdown` the tab retries with back-off: the receiver's state is on disk. On
+  every binding the sender of `BYE` lets every unit it queued leave before it ends the connection, and the recipient
+  handles every unit that arrived before the end (decrypting them in order) before it handles the end, so an end never
+  overtakes a `BYE` still being decrypted.
 - **New keys.** Keys never change within a connection. The tab sends `BYE rekey` and reconnects when either counter
   reaches 2^31, and after 24 hours on one connection. An end whose counter would reach 2^32 closes with 4400.
 - **Liveness.** The binding lets the receiver find a dead connection within 75 s (Appendix A, Appendix B). The tab
   has two rules on its worker's ticks, each closing with 4000 and reconnecting:
   - **`ACK` stall:** data unacknowledged and no `ACK` advance for 30 s, counted from when data became unacknowledged
-    (an idle link is never stalled).
+    and restarted by every advancing `ACK` (an idle link is never stalled).
   - **Idle:** nothing unacknowledged and no sealed message from the receiver for 30 s: the tab sends `PING`; if no
     sealed message arrives within 15 s, it closes. At most one `PING` is unanswered. A busy link never sends one
     (`ACK`s come every second), and an idle dead link is found within 45 s plus a tick. The time of the last sealed
@@ -215,18 +223,20 @@ jittered by ±10 %. A `WELCOME` resets it. A path that returns is therefore used
 minutes (P1's goal; the rehearsal resumed about 2 s after a cut and 1–5 s after a receiver restart).
 
 **A rejected resume** (the receiver closes before `WELCOME`, or message 2 does not verify) looks like a network fault
-and the path can forge it. Only a verified rejection counts (D91): message 2 that fails to verify, or 4401 or 4403
-before `WELCOME` (in the handshake or after `HELLO`). A refusal for load (4429), a timeout (4408), 1013, 1001, a close
-without a code or a lost connection never counts, and any of them ends the run of rejections. With a pending `S` (no
-`COMMITTED` yet) a rejection makes the tab fall back to the token. The tab keeps trying; after 10 minutes of nothing
-but rejections it stops, shows "new consent needed" and keeps logging locally. A stranger flooding the receiver
-therefore cannot end a run.
+and the path can forge it. Only a key rejection counts (D91's "verified rejection"): message 2 that fails to verify,
+or 4401 or 4403 before `WELCOME` (in the handshake or after `HELLO`). Any other end or loss (4429, 4408, 1013, 1001,
+4400, 4409, a framing code, no code) never counts and ends the run of rejections. With a pending `S` (no `COMMITTED`
+yet) a rejection makes the tab fall back to the token. The tab keeps trying; after 10 minutes of nothing but
+rejections it stops, shows "new consent needed" and keeps logging locally. A stranger flooding the receiver from off
+the path therefore cannot end a run; one on the path can end any link anyway. At a key type 1 handshake (consent)
+the tab shows a 4401 or 4403 to the visitor at once, as what the receiver says ("unknown", "spent or expired"), and
+retries under the same rule.
 
 **Failed opens and a second address.** A failed open is a connection that ends before `WELCOME` (while opening, in the
 handshake or before `HELLO` is answered). They are counted in a row; a `WELCOME` or any close after it resets the
-count. On WebSocket three failed opens within 60 s start the diagnosis of Appendix A. If the consent gives a second
-receiver address (P4, D90: not decided yet), the tab switches to it after 3 failed opens in a row on WebSocket or 1
-on POST (a failed open costs 7.5 s or more there, Appendix B), and back the same way.
+count. If the consent gives a second receiver address (P4, D90: not decided yet), the tab switches to it after the
+binding's number of failed opens in a row (A.5, B.3), and back the same way. Opens that never reached the receiver
+are the binding's diagnosis (A.5), not every failed open: a 4401, 4403, 4426, 4429 or 1013 came from the receiver.
 
 **Fresh consent after a reload.** `S` is gone with the page, so the visitor clicks and types again (C1):
 
@@ -245,6 +255,7 @@ expiry, a newer commit for the same token, or revocation at home. It is never ro
 ## 8. The receiver's state and limits
 
 - **The log is the point of commit.** An append-only log, fsynced at each record, holds every change of state: a
+  token made, revoked, or its expiry or quota changed (revocation fail-closed: not in effect is not reported done), a
   pending session (before `WELCOME`), a commit (before `COMMITTED`: a spent `A`, an ended `B` or `C` session), a
   session's end, a file's first appearance, its durable count (one record per `ACK`, for up to 10,000 files), a
   closed size, a replacement. A record costs 0.3–0.7 ms on the owner's SATA SSD with Defender (P6). Keys are stored as
@@ -255,15 +266,16 @@ expiry, a newer commit for the same token, or revocation at home. It is never ro
   rename while another program (Defender, the indexer, a backup) has the file open, for up to 1.3 s measured (P6):
   retry for 3 s, from 5 ms doubling to at most 200 ms apart, on the raw codes 5 and 32 (Win32 `ERROR_ACCESS_DENIED`
   and `ERROR_SHARING_VIOLATION`: Node's `EPERM`, `EACCES`, `EBUSY`; Python's `PermissionError` with `winerror` 5 or
-  32), never on one runtime's name for them. Rename with `MOVEFILE_WRITE_THROUGH` on Windows (+0.15–0.2 ms; Python
+  32), never on one runtime's name for them. Rename with `MoveFileExW` and
+  `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` (`0x9`) on Windows (+0.15–0.2 ms; Python
   through `ctypes`). Windows has no folder flush (NTFS journals the rename: the name points at the old file or the
   new one, never a mix); on POSIX the folder is flushed. A snapshot that gives up loses nothing: the next change or
   the next start rewrites it from the log. `last use` and the byte and file counts are coalesced.
 - **Write order.** File data flushed (a file kept in parts flushes a finished part before its count is logged), then
   the count logged and flushed, then `ACK`. Any write that fails is fail-closed: no `WELCOME`, `COMMITTED` or `ACK`
   states what is not on disk (1013, or `BYE disk` when the disk is full).
-- **Compaction.** The log may be rewritten as a snapshot of itself, only from counts already durable and in memory
-  (never stale ones), with the same rename; a refused rewrite keeps the old log and is tried again later.
+- **Compaction.** The log may be rewritten as a snapshot of itself, only from state and counts already durable and in
+  memory (never stale ones), with the same rename; a refused rewrite keeps the old log and is tried again later.
 - **At start-up** the receiver ignores and cuts a torn last record, never lets a count fall, trims each file's
   unsaved tail back to its logged count, and fails loudly if a file is shorter than its count.
 - **Limits (D73, D91, changed only at home):** kind `B` ends 7 days after the token was made; kind `C` after 30 days
@@ -274,17 +286,23 @@ expiry, a newer commit for the same token, or revocation at home. It is never ro
   limit of its own: it ends with its one session (`expires_in` is `null` unless the tab's `end_in` or the idle rule
   sets one). A kind that runs out during a session ends it with `BYE expired`.
 - **Connections:** one per session; 8 in all, of which at most 4 before `HELLO` decrypts. A fifth unfinished one
-  closes (4429) the oldest of the sender holding the most, counting the newcomer, so a sender with one never loses it
-  to another's flood. At 8 a pending connection is evicted before a new one is refused.
-- **Guards (D89 P2, D91; [notes-N1.md](notes-N1.md)).** The sender is the tunnel's `cf-connecting-ip` or its
-  `x-forwarded-for`, believed only from loopback, else the peer address. Limits count per sender, and for key type 2
-  also per session id (in the clear header, so a live session has a budget a stranger cannot spend); a global ceiling
-  comes last, with a share kept for known sessions; never one global count alone. Rates per sender and second in the
-  rehearsal: 20 opens and 10 handshakes. `Host` must be in the operator's list (421 otherwise), `Origin`, when sent,
-  in the site's list (403, also for `null`); CORS headers only for allowed origins, on every answer including
-  refusals. Request bodies and disk use are capped before they are read or written. Strangers (wrong host, origin or
-  path, refused handshakes) go to a capped log with addresses cut to /24 or /48; nothing of a refused handshake is
-  kept.
+  closes (4429) the oldest existing unfinished connection of the sender holding the most, counting the newcomer (ties:
+  the oldest; never the newcomer), so a sender with one never loses it to another's flood. At 8 a pending connection
+  is evicted before a new one is refused (A.1, B.1 give the refusal).
+- **The sender (D89 P2; [notes-N1.md](notes-N1.md)).** Headers name the visitor only when the request came from this
+  PC (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`: the tunnel clients); else the sender is the peer address. From
+  loopback: `cf-connecting-ip`, except on a Tailscale request (a `Tailscale-Funnel-Request` or `Tailscale-User-Login`
+  header, or a `*.ts.net` `Host`: Funnel passes that header through untouched, so a visitor could forge it); else the
+  **rightmost** `x-forwarded-for` entry, the one the last proxy appended (the leftmost is the visitor's own). Only a
+  valid IP address counts, IPv6 in lower case.
+- **Handshake limits (D91).** A key type 2 handshake for a **known** live session id counts only against that
+  session's budget and a share of the global ceiling kept for known sessions, never against its sender's, so a flood
+  from the same NAT or through Funnel cannot starve a resume. Key type 1 and unknown session ids count per sender and
+  against the rest of the ceiling. Never one global count alone. The rehearsal counts per sender only: 10 handshakes
+  a second. A refusal for load is never a rejection (§7).
+- **Guards.** `Host` and `Origin` are checked before any unit, request bodies and disk use are capped before they
+  are read or written; the codes and numbers are the binding's (A.1, B.1, B.4). Strangers (wrong host, origin or path,
+  refused handshakes) go to a capped log with addresses cut to /24 or /48; nothing of a refused handshake is kept.
 - **Alerts at home (D74):** a desktop notification and a line in the receiver's window, and the operator's own
   command if one is set. Sent when a session is committed (every consent), a fresh consent ends an earlier session, a
   session goes silent for N minutes (N set at home), a session ends, a quota or the disk is full, a state could not be
@@ -302,8 +320,8 @@ browser may send only 1000 and 3000–4999.
 | 1001 | receiver | gone: nothing for 75 s, shutting down, an unknown POST channel | retries with back-off |
 | 1002, 1008, 1009 | receiver | the binding's framing broken, a control frame before message 1, a message too big (Appendix A) | retries; a repeat is a bug |
 | 1013 | receiver | try later: state could not be saved | retries with back-off |
-| 4000 | tab | its own close: `ACK` stall, no answer to `PING`, message 2 did not verify, a local error | (its own) |
-| 4400 | either | protocol error | retries; stops on a falling `ACK` or `HAVE` below an `ACK` |
+| 4000 | tab | its own close: `ACK` stall, no answer to `PING`, an open, message 2, `WELCOME` or `COMMITTED` too late (§4), message 2 did not verify, `HAVE` below an `ACK`, a local error | (its own) |
+| 4400 | either | protocol error | retries; a falling `ACK` stops the link (§6) |
 | 4401 | receiver | no key verifies | counts as a rejection before `WELCOME` (§7) |
 | 4403 | receiver | spent or expired token; pending session dropped | counts as a rejection before `WELCOME` |
 | 4408 | receiver | handshake timeout | retries |
@@ -403,10 +421,10 @@ both ends then carried a checked feed over both bindings, through receiver crash
 ([notes-N3a.md](notes-N3a.md), [notes-N3b.md](notes-N3b.md), the review [review-N3a-gemini.md](review-N3a-gemini.md));
 the reach kit's guards were rebuilt ([notes-N1.md](notes-N1.md)); CSP's `wss:` was measured against `https:`
 ([notes-P5.md](notes-P5.md)) and the state file's rename and fsync on Windows with Defender
-([notes-P6.md](notes-P6.md)). Each correction they found is a row below. None of them changes §2–§4 or the bytes of
+([notes-P6.md](notes-P6.md)). Each correction they found is a row of [protocol-changes.md](protocol-changes.md). None of them changes §2–§4 or the bytes of
 an existing message.
 
-## Open at the freeze
+### Open at the freeze
 
 1. **A second receiver address** in the consent dialog (P4, D90): decided after the rehearsal shows whether the two
    routes' outages overlap. §7's switch rule is written for it.
@@ -418,37 +436,14 @@ an existing message.
    pure Python): not decided.
 5. **Whether Tailscale Funnel sends `X-Forwarded-For`** (notes-N1.md): if not, every Funnel visitor is one sender for
    the per-sender limits. The first public run's strangers' log shows it.
+6. **The `/reach` page of A.5** is notes-P5.md's recommendation, not yet the owner's decision.
+7. **The receivers' own handshake budgets** per session, per sender and global (§8): the rehearsal's numbers are a
+   stand-in's.
+8. **Whether `PING`/`PONG`, the log as the point of commit and the tab's open limits enter the rehearsal** before the
+   lab run, so that the freeze rests on tested rules.
 
-## Changes of 2026-12-18
+### Changes of 2026-12-18
 
-"Rehearsal": whether `scripts/harness/log-hub/rehearsal/` already does it.
+One row per correction, with its source and whether the rehearsal already does it: [protocol-changes.md](protocol-changes.md).
 
-| # | What changed | Why (source) | Rehearsal |
-| --- | --- | --- | --- |
-| 1 | Split into this core, Appendix A (WebSocket) and Appendix B (POST, reserved); outcomes as codes shared by both | D87; review-o11-opus.md §2.6 | yes, both bindings |
-| 2 | `05 PING` and `06 PONG`, the idle rule (§6 "Liveness") | D87; notes-N3a.md 4 | no |
-| 3 | `durable` and `next` named; `HAVE` states only durable bytes; `DATA` at `next` | notes-N3a.md 1 | yes (flush before `HAVE`) |
-| 4 | Back-off 1, 2, 4, 8 s, then 10 s for 10 minutes, then doubling per 10 minutes to 5 min, ±10 % (was "1 s to 5 min") | notes-N3a.md 2; review-N3a-gemini.md | yes |
-| 5 | Codes: 4000 for the tab's own closes, 1001, 1002, 1008, 1009, 1013; 1005, 1006, 1015 never on the wire; §9 as a table | notes-N3a.md 3 | yes |
-| 6 | A fifth unfinished handshake evicts the oldest of the sender holding the most (was "the oldest") | notes-N3a.md 6; notes-N1.md | yes |
-| 7 | At 8 connections a pending one is evicted before a new one is refused | notes-N3a.md 13 | yes |
-| 8 | Only verified rejections count toward the 10 minutes, in an unbroken run; 4429, 4408, 1013, lost connections never | D91; notes-N3a.md 7 | yes |
-| 9 | "Unfinished file" defined; no second `EVENT closed` | notes-N3a.md 8 | yes |
-| 10 | `EVENT closed` only after all `DATA` up to the size; a closed file takes `DATA` up to its size | decisions-2.md, points kept; review-o11-gemini.md | yes |
-| 11 | A closed `FILE` shorter than `held` is answered with `HAVE`, no `DATA` taken | notes-N3a.md 12 | yes |
-| 12 | Pending sessions and commits are records in the fsynced log; the state file is a snapshot | notes-P6.md 1 | no: commits go through `state.json` |
-| 13 | A state not saved is fail-closed: no `WELCOME`/`COMMITTED`/`ACK`, close 1013, home told | notes-P6.md 2; notes-N3a.md 9 | yes |
-| 14 | Rename retry: 3 s, 5 ms doubling to 200 ms, raw codes 5 and 32; `MOVEFILE_WRITE_THROUGH`; no folder flush on Windows | notes-P6.md | retry yes; write-through no (Node cannot ask for it) |
-| 15 | Log compaction only from durable counts in memory; torn last record cut; counts never fall; parts fsynced before their count | notes-N3a.md 9; decisions-2.md, points kept | yes |
-| 16 | Any window or deletion at home keeps each file's last 4,096 bytes | notes-N3a.md 10 | yes (segments ≥ 4 KiB) |
-| 17 | The byte quota set at home, with a default and a warning | D91 | no (the stand-in has none, D91) |
-| 18 | Handshake limits per sender and per session id, a global ceiling last | D91; review-o11-opus.md §2.6 | per sender only |
-| 19 | Guards in §8: sender, `Host` and `Origin` lists, CORS on refusals, caps, strangers' log | D89 P2; notes-N1.md | yes |
-| 20 | 10 s limits on POST: message 1 is the first request's body | notes-N3a.md 11 | yes |
-| 21 | Failed open defined; second-address switch after 3 (WebSocket) or 1 (POST) | notes-N3b.md 1, 2 | yes (`to2`) |
-| 22 | D87's diagnosis is a link the visitor clicks, not a page fetch (Appendix A) | notes-P5.md 1 | no |
-| 23 | The consent meta is `connect-src 'self' blob: data: wss://host:port`, exact (Appendix A) | notes-P5.md 2 | yes (`/feed`'s CSP) |
-| 24 | POST needs `https:` before consent, `https://host:port` at consent and an E1 exception (Appendix B) | notes-P5.md 3 | reserved |
-| 25 | Appendix B as built: bad `seq` closes, refused `seq` 0 not kept, chunked bodies, `BYE` drained, `seq` 32-bit | notes-N3a.md 5 | yes |
-| 26 | A `health` `source` is a one-line summary; records travel as a file | notes-N3b.md 3 | yes |
-| 27 | Message 1 within 10 s "of the connection opening" (was "of the WebSocket"); tab's ephemeral key not extractable | the split; notes-N3a.md 16–18 | yes |
+The review of these changes, finding by finding: [notes-N5.md](notes-N5.md).
