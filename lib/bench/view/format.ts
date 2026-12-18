@@ -143,6 +143,10 @@ export function fmtQuantity(v: number, unit: string, units: Units): string {
 const KEEP_LOW = 0.95;
 const KEEP_HIGH = 1050;
 
+/** BL566: a temperature is written with the decimals the HMC8012's own screen gives it (`23.2°C`, `73.04°F`,
+ * `295.95K`; its `FETC?` has the same steps), never with a prefix. */
+const TEMP_DECIMALS: Readonly<Record<string, number>> = { '°C': 1, '°F': 2, K: 2 };
+
 /**
  * A meter's large reading. With prefixes and a known range, the prefix is the range's (a meter on its 400 mV range
  * reads millivolts, on 40 V volts, as the instrument itself) and the text is the base-unit text with the point
@@ -160,6 +164,8 @@ export class ReadingFormat {
   private readonly limit: number;
   private readonly decimals: number;
   private e = 0;
+  /** BL566: a temperature's fixed decimals; null for every other unit. */
+  private fixed: number | null = null;
 
   constructor(unit: string, range: number | null, units: Units) {
     this.base = unit;
@@ -167,6 +173,14 @@ export class ReadingFormat {
     this.si = units === 'si';
     this.ranged = range !== null && range > 0 && Number.isFinite(range);
     this.limit = this.ranged ? (range as number) * 100 : 0;
+    const temp = TEMP_DECIMALS[unit];
+    if (temp !== undefined) {
+      // Sign, four whole digits (a PT sensor reaches 1562 °F), the point and the decimals.
+      this.fixed = temp;
+      this.decimals = temp;
+      this.width = 6 + temp;
+      return;
+    }
     if (!this.ranged) {
       this.decimals = 0;
       this.width = 10;
@@ -193,6 +207,7 @@ export class ReadingFormat {
   format(v: number): string {
     const a = v < 0 ? -v : v;
     const sign = v < 0 ? '-' : NBSP;
+    if (this.fixed !== null) return sign + a.toFixed(this.fixed);
     if (this.ranged) {
       if (a < this.limit) {
         const s = a.toFixed(this.decimals);

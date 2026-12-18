@@ -64,3 +64,14 @@ Step 2 of [notes-BL566-R0.md](notes-BL566-R0.md) (D-S3, D-S6 to D-S8), on BL566a
 - The harness's Edge was left running after `check.mjs` ended in every run on this workstation (taskkill by the
   launcher's pid misses the headless process); the step stopped those by their profile path after each run.
 - Real check (step 3): the owner's two temperature meters only, on the built export.
+
+## The coordinator's fix after the step (2026-12-18)
+
+- A temperature is written as the HMC8012's own screen writes it: `°C` with one decimal, `°F` and `K` with two
+  (`23.2 °C`, `73.04 °F`, `295.95 K`; the meter's `FETC?` has the same steps), never with a prefix
+  (`ReadingFormat`'s `TEMP_DECIMALS` in `lib/bench/view/format.ts`; it was seven significant digits, `73.58000 °F`).
+- A meter on SENSOR shows no range: the Screen look's top line leaves the place empty, as the meter does, and the
+  Standard look's settings strip has three cells (`data-norange`).
+- Checks on the export: `--sensor` 13 of 13, `--c7` 15 of 15, `--looks` 10 of 11 (l8, the CPU budget of BL561, 3.2 %
+  and 4.0 % with the laptop busy); format.test.ts 18 of 18 (a new test; the two older °C expectations follow the
+  meter's steps); typecheck and check:repo pass.

@@ -88,9 +88,9 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
             <span className={card.unit} data-live="unit" />
           </p>
           {meter.sensor !== null && meter.sensor !== undefined && <p className={card.stdSensor} data-sensor="">{sensorLine(meter, t, units)}</p>}
-          <dl className={card.strip} data-kind="settings">
+          <dl className={card.strip} data-kind="settings" data-norange={meter.func === 'SENS' ? '' : undefined}>
             <div><dt>{t('bench.panel.function')}</dt><dd>{funcName === funcKey ? meter.func : funcName}</dd></div>
-            <div><dt>{t('bench.panel.range')}</dt><dd>{meter.range !== null ? fmtQuantity(meter.range, unit, units) : '–'}</dd></div>
+            {meter.func !== 'SENS' && <div><dt>{t('bench.panel.range')}</dt><dd>{meter.range !== null ? fmtQuantity(meter.range, unit, units) : '–'}</dd></div>}
             <div><dt>{t('bench.panel.rate')}</dt><dd>{meter.rate}</dd></div>
             <div><dt>{t('bench.panel.null')}</dt><dd>{meter.nullOn === null ? '–' : t(meter.nullOn ? 'bench.panel.on' : 'bench.panel.off')}</dd></div>
           </dl>

@@ -79,7 +79,8 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
         </ul>
         <div className={styles.main}>
           <p className={styles.line}>
-            <span>{t('bench.panel.range')}: <b>{range}</b></span>
+            {/* BL566: a temperature has no range; the meter's own screen leaves the place empty. */}
+            {meter.func === 'SENS' ? <span /> : <span>{t('bench.panel.range')}: <b>{range}</b></span>}
             <span className={styles.func}>
               {short !== undefined ? <><span aria-hidden="true">{short}</span><span className={styles.sr}>{full}</span></> : full}
             </span>

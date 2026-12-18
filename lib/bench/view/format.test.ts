@@ -94,8 +94,8 @@ test('ReadingFormat in base units is the reading as it was before the setting', 
     ['Ω', 4000, 1234.5, `${S}1234.5000`],
     ['A', 0.02, 0.0107, `${S}0.010700000`],
     ['V', null, 0.6234567, `${S}0.6234567`],
-    ['°C', null, 23.456, `${S}23.45600`],
   ];
+  // A temperature (BL566) is written as the HMC8012's screen writes it: its own test below.
   for (const [unit, range, v, text] of table) {
     const f = new ReadingFormat(unit, range, 'base');
     assert.equal(f.format(v), text, `${v} ${unit} on ${range}`);
@@ -124,11 +124,11 @@ test('ReadingFormat without a range: the prefix follows the value and does not f
   const d = new ReadingFormat('V', null, 'si');
   assert.equal(d.format(-0.6234567), '-623.4567');
   assert.equal(d.unit, 'mV');
-  // A temperature and a number without a unit take no prefix.
+  // A temperature takes no prefix, and the HMC8012 screen's one decimal for °C (BL566).
   const c = new ReadingFormat('°C', null, 'si');
-  assert.equal(c.format(-0.25), '-0.2500000');
+  assert.equal(c.format(-0.25), '-0.3');
   assert.equal(c.unit, '°C');
-  assert.equal(c.format(1234.5), `${S}1234.500`);
+  assert.equal(c.format(1234.5), `${S}1234.5`);
   assert.equal(c.unit, '°C');
 });
 
@@ -330,4 +330,22 @@ test('BL566b: a SENSOR meter\'s set-up as the page writes it (marks, Standard li
   assert.deepEqual(['sens.wires', 'sens.null'].map((id) => sensorSoftSub(id, k, 'si')), ['4W', '0.5 K']);
   assert.equal(sensorSoftSub('sens.pt', v, 'si'), '');
   assert.deepEqual([sensorNoteKey(SENSOR_START_NOTE), sensorNoteKey(SENSOR_END_NOTE), sensorNoteKey('State read.')], ['bench.diag.m.sensor', 'bench.diag.m.sensorEnd', null]);
+});
+
+test('ReadingFormat: a temperature has the decimals of the HMC8012\'s own screen and no prefix (BL566)', () => {
+  const nb = '\u00a0';
+  for (const units of ['si', 'base'] as const) {
+    const c = new ReadingFormat('°C', null, units);
+    assert.equal(c.format(23.2000008), `${nb}23.2`);
+    assert.equal(c.format(-192.4000092), '-192.4');
+    assert.equal(c.unit, '°C');
+    const f = new ReadingFormat('°F', null, units);
+    assert.equal(f.format(73.0400009), `${nb}73.04`);
+    assert.equal(f.format(0.004), `${nb}0.00`);
+    assert.equal(f.unit, '°F');
+    const k = new ReadingFormat('K', null, units);
+    assert.equal(k.format(295.950012), `${nb}295.95`);
+    assert.equal(k.unit, 'K');
+    assert.equal(k.width, 8);
+  }
 });

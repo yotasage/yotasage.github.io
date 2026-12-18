@@ -567,6 +567,11 @@
   border-top: var(--bn-bw) solid var(--bn-line);
 }
 
+/* BL566: a meter on SENSOR has no range: three settings. */
+.strip[data-norange] {
+  grid-template-columns: 1.6fr 1fr 0.8fr;
+}
+
 .strip > div {
   display: flex;
   flex-direction: column;
