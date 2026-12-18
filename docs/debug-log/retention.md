@@ -113,3 +113,18 @@ What the build follows beyond the decisions above (the owner's task text of 2026
   `npm run verify` at G9 and G10; the bench's browser harness (`--g3`, `--c9`) for every step that touches the page
   or the files; a `notes-G<n>.md` per step, `modules.md` updated, the step marked done in `plan.md`; work left out
   to the backlog (ids from BL570, see docs/BACKLOG.md).
+
+## The owner's answers on the open points (2026-12-19)
+
+- **BL575, the fold's line:** kept as built: a `same n=…; max_ms=…` line of its own (readable; 6.3 times smaller than
+  format 1, about 5.6 days in the 200 MB trace cap at R4's rate). More history comes from a larger trace cap in
+  Settings (300 MB: about 8 days), not from a denser line.
+- **BL580, overlapping captures:** kept as built: each capture holds its own 30 s before and after, so it explains its
+  fault on its own; the repeat (at most 30 s, about 50 kB) is accepted.
+- **BL585, a fault that ends inside a long episode:** to build: when one kind and source of an episode has been quiet
+  for the quiet time, its last 2 minutes are written as a capture of its own (`…-episode-close-<source>`) with an
+  `episode-part-end` line (about 0.1 MB a recovery, under the captures' budget).
+- **BL586, an episode open at a crash:** to build: the `summary-hour` checkpoint carries the open episode (since,
+  faults, captures), and the next load closes it with `episode-end` marked `cut=yes` and the last time seen.
+- **BL587, samples on month-long faults:** kept as built: hourly samples after the first hour (about 4.3 MB a month,
+  under 1 % of the captures' budget).
