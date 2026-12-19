@@ -147,6 +147,8 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
 
 ## The notes (V5b)
 
+K14: `annotate.ts` (BL432) `textOf` sets `rich` (the plotter's richText.ts `hasRichFormatting`) and `noteTextWidth(text, font, measure)` measures rich text by its runs; CompareBox.tsx, ArchBox.tsx, DriftBox.tsx and AdcBox.tsx (BL433) call `useChartNotes({ key, wrap, markers: false, legendSkip })`, draw notes between the list and the legend, add `nt.skip` to the view hook's skip and draw `nt.overlay` (text boxes and arrows; code markers only on INL, DNL and Transfer). Words `inl.ann.editorHintLines`, `inl.ann.richHint`, `inl.ann.kbSel`, `inl.ann.kbSelMarker` (inlNotes.ts, part `notes`), `inl.view.noMarker`.
+
 What V6 must know is in [notes-V5b.md](notes-V5b.md); the engine (annotate.ts, annotateForm.ts) is in
 [modules-charts.md](modules-charts.md).
 
@@ -177,11 +179,12 @@ What V6 must know is in [notes-V5b.md](notes-V5b.md); the engine (annotate.ts, a
   listeners on the box after the legend's: the note tools create (text, arrow drag, marker via
   `markerAt` over the shown traces of the panel), otherwise a press on a note selects and drags it (`dragNote`, live,
   one `putNoteIn` at the end), a double-click edits. A colour from the popover shows live and is committed after 350 ms
-  of quiet.
+  of quiet. K14 (BL434): keydown/keyup capture, focus and blur on the box: Tab steps through the notes, arrow-key bursts (one `putNoteIn(…, 'move')` each), Enter/F2 edit; `inl-ann-said` (polite live region, InlShell.module.css `srOnly`).
+- [plot/noteKeys.ts](../../lib/inl/plot/noteKeys.ts) (K14, BL434): `NOTE_ARROWS`, `noteStep`, `nextNote(ids, current, back, fresh)` (the plotter's `nextCanvasItem` rule), `stepCode(source, trace, code, dir, n)`; used by ChartNotes.tsx.
 - [NoteParts.tsx](../../components/Inl/NoteParts.tsx) (V5b): `NoteEditor` (`inl-ann-input`, fixed over the chart),
   `NotePopover` (`inl-ann-pop` with `inl-ann-colour`, `inl-ann-size`, `inl-ann-edit`, `inl-ann-delete`), `NoteOrphans`
   (`inl-ann-orphans`, `inl-ann-orphans-delete`, in flow under the chart). Styles `.noteEditor`, `.notePop`,
-  `.notePopName`, `.noteOrphans` in InlResults.module.css.
+  `.notePopName`, `.noteOrphans` in InlResults.module.css. K14: `NoteEditor` is a textarea (`rows` from its lines, Shift+Enter a line except for a marker, title `inl.ann.richHint`).
 - [noteSources.ts](../../components/Inl/noteSources.ts) (V5b; in the part `notes` and the exports since P2):
   `resultsSource(kind, series, colour, style, compare)` (INL `inl` and `compare`, DNL `dnl` by step code, Transfer
   `level`); `resultsMarkers` (not on `hist`) and `resultsUnit` moved to useChartNotes.tsx.

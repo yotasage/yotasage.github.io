@@ -130,9 +130,9 @@ owner").
 | BL428 | open | H | S | K16 | touch gestures through CDP in area `plotview` |
 | BL429 | open | P | S | K9 | panels that ignore y take no y wheel or box |
 | BL431 | open | P | M | K13 | focusable legend overlay |
-| BL432 | open | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
-| BL433 | open | P | M | K14 | notes on the More ▾ and ADC charts |
-| BL434 | open | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
+| BL432 | done K14 | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
+| BL433 | K14: markers left | P | M | K14 | notes on the More ▾ and ADC charts |
+| BL434 | done K14 | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
 | BL435 | open | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
 | BL436 | done? | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
 | BL437 | done K8 | P | S | K8 | warnings cut at the status line's end; fade or "+ n" chip |
@@ -265,7 +265,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   the FFT coordinator whether BL471 is part of BL464. Plotter parts are imported unchanged only; if BL454
   would change `CanvasContextMenu.tsx`, it waits. Bar: `ui -- --area toolbar`, `headline`, `plotlooks`, `a11y`,
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.
-- **K14 Notes** (P, M): BL432, BL433, BL434. Bar: `ui -- --area annotate`, `a11y`.
+- **K14 Notes** (P, M; **done 2026-12-19**, [notes-K14.md](notes-K14.md), 6aadbfed; BL433's code markers left): BL432, BL433, BL434. Bar: `ui -- --area annotate`, `a11y`.
 - **K15 Units and limits** (P+E, M–L): BL264, BL273. Bar: the exports follow the unit; `ui -- --area results`, `headhome`.
 - **K16 Editing on the Sweep, touch, harness** (P+H, M): BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441.
 

@@ -26,7 +26,7 @@ browser area's file of `npm run ui`, in the order ui.mjs runs them, from ui-adc.
   the notes (`data-sel-notes`: INL and DNL 3, the Sweep 2; the tab draws them from E5b), the report HTML (INL and DNL), the INL marker keeping its code and
   moving when the line goes end-point → best fit, the session file's `plots.notes` per chart key read back in a fresh
   browser (one undo takes them out), no notes in the link, and an orphaned marker (code 999999) named under the chart
-  and deleted from there. Screenshots `out/v5b-inl-notes.png` (the marker's popover open) and `v5b-sweep-notes.png`.
+  and deleted from there. Screenshots `out/v5b-inl-notes.png` (the marker's popover open) and `v5b-sweep-notes.png`. K14: area `annotate` also runs [ui-k14.mjs](../../scripts/harness/inl/ui-k14.mjs) (`areaAnnotateK14`): rich text on screen and in the SVG/PNG/PDF, the keyboard, several lines, notes on the More ▾ charts and the ADC chart, screenshots `k14-notes-<theme>.png`, `k14-xt-rich.*`.
 - [ui-shots-w6.mjs](../../scripts/harness/inl/ui-shots-w6.mjs) (W6; area `shots` after the P7 sheets, or alone with
   `npm run ui -- --area shots --w6`, about 4 minutes; `w6Shots`, with ui-shots.mjs' exported `openAs`, `openPair`,
   `settle` and `sheet`, which takes a width limit): phase 8's layout on the owner's A0/B0 (the example when absent) in
