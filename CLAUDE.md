@@ -200,12 +200,16 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   plus the Smith chart's checks on the shared equation modules, as one table of every step's "done when"; about 40
   minutes). openEMS on the owner's PC is for the harness's reference fixtures only.
 - Smart Calculator (`pages/calculator/main.tsx`, plan in [docs/smart-calculator/plan.md](docs/smart-calculator/plan.md)):
-  zero-dependency unit-aware engineering calculator in `lib/calc/` (`units.ts`, `constants.ts`, `value.ts`, `ast.ts`,
-  `parse.ts`, `calculus.ts`, `eval.ts`, `invert.ts`, `layouts.ts`, `storage.ts`) with 7-exponent SI dimensional
-  analysis, complex phasors, symbolic differentiation/integration + Gauss-Kronrod quadrature, 19 bidirectional equation
-  layouts with shareable `SmartCalcLayoutV1` JSON import/export, and editable variables with Excel TSV copy. React UI
-  lives in `components/Calculator/` and styles in `styles/Calculator*.module.css` (EN/NB in `lib/ui/i18n/calculator.ts`).
-  Checks in `scripts/harness/calc/` (`npm run check`, `npm run ui`).
+  zero-dependency unit-aware engineering calculator in `lib/calc/` (`units.ts`, `display.ts` (display units, number
+  format setting), `constants.ts`, `value.ts`, `hints.ts`, `bases.ts`, `rf.ts`, `ast.ts`, `parse.ts`, `calculus.ts`,
+  `eval.ts`, `invert.ts`, `layouts.ts` with `layoutPresets.ts`, `examples.ts`, `guide.ts`, `storage.ts`) with 7-exponent
+  SI dimensional analysis (prefixes atto to peta, resistor code `4k7`/`4R7`, number bases, RF functions, noise
+  densities), complex phasors, symbolic differentiation/integration + Gauss-Kronrod quadrature, 26 bidirectional
+  equation layouts with shareable `SmartCalcLayoutV1` JSON import/export, editable variables with Excel TSV copy, and a
+  display setting (notation, digits). Examples live only in the Examples tab (owner, 2026-12-19: no sample buttons in
+  the workflows), each card showing its input in LaTeX and its live result. Plan and Round 2 (D0–D6) in the plan. React
+  UI lives in `components/Calculator/` and styles in `styles/Calculator*.module.css` (EN/NB in
+  `lib/ui/i18n/calculator.ts` and `calculatorGuide.ts`). Checks in `scripts/harness/calc/` (`npm run check`, `npm run ui`).
 - Plotter & waveform viewer (`pages/plotter/main.tsx`; plan written and answered 2026-12-04; built on branch
   `plotter` through Checkpoint 3): [docs/plotter/plan.md](docs/plotter/plan.md) (goal, decisions, owner answers, open
   questions, status). The "Two runs side by side" comparison is over: on 2026-12-07 the owner chose Claude's run, and

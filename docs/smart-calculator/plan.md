@@ -178,4 +178,4 @@ leaves `docs/smart-calculator/notes-D<n>.md` (what it built, decisions it took, 
 | D4 | R9 layouts; harness checks | Done ([notes-D4.md](notes-D4.md)) |
 | D5a | Page: R1–R2 Examples tab, sample buttons removed; EN/NB | Done ([notes-D5a.md](notes-D5a.md)) |
 | D5b | Guide covers the new features, hint labels translated, results at 320 px | Done ([notes-D5b.md](notes-D5b.md)) |
-| D6 | Verification: `npm run verify`, calc harness, UI smoke, phone width; `CLAUDE.md`; merge into `main` | |
+| D6 | Verification: `npm run verify`, calc harness, UI smoke, phone width; `CLAUDE.md`; merge into `main` | Done (Node 22 unit tests, typecheck, check:repo, static export, calc harness and UI smoke pass; on Node 26 the serial monitor's logger tests fail with a zlib error unrelated to the calculator) |
