@@ -41,4 +41,14 @@ export const en = {
   'inl.hint.averagingFloor': 'At code {c} the Allan deviation is smallest at about {t} ({a}): averaging longer than that does not lower it.',
   'inl.hint.averagingHelps': 'At code {c} the Allan deviation is still falling at {t} ({a}), the longest time its visit allows: averaging longer would still lower it.',
   'inl.hint.slowNoise': 'The noise is slower than white: in blocks of {m} readings the standard error of the mean is {r} times the white-noise value (median of {n} codes).',
+  // K7p (BL287): the INL chart's weighted polynomial in Show ▾, and the undo entries of the K7p choices.
+  'inl.arch.wpoly': 'Weighted polynomial',
+  'inl.arch.wpolyTitle': 'The INL fitted by a polynomial weighted by each code’s INL uncertainty, its order chosen by an F-test (or AICc); its name gives the order and the reduced χ² (near 1: the bars cover what the curve leaves)',
+  'inl.arch.wpolyLabel': 'Weighted polynomial, order {d} ({rule}), reduced χ² {chi}',
+  'inl.arch.ftest': 'F-test',
+  'inl.arch.aicTitle': 'Choose the order by the smallest AICc instead of the F-test',
+  'inl.arch.ends': 'Zero at the end codes',
+  'inl.arch.endsTitle': 'The polynomial is zero at the first and last code, as the terminal line is',
+  'inl.undo.on': '{what}: on',
+  'inl.undo.off': '{what}: off',
 };

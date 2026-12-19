@@ -27,7 +27,7 @@ import { checkRequest, checkSettings, PROTOCOL_LIMITS, type GroupEdit } from '..
 import type { LogClock, VisitEdit } from '../types';
 import type { Limits } from '../limits';
 import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
-import type { IdealDraft, LinearityEdit, StageEdit } from '../../../components/Inl/stageEdit';
+import { ARCH_FLAGS, type ArchEdit, type IdealDraft, type LinearityEdit, type StageEdit } from '../../../components/Inl/stageEdit';
 import type { IdealDraftMore } from '../fullscale';
 import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
@@ -192,6 +192,14 @@ export function readStages(v: unknown, p: string): StageEdit {
     const d = obj(o.drift, `${p}.drift`);
     const deg = (v: unknown, q: string): number | null => nul(v, (x) => int(x, q, 0, 6));
     out.drift = { use: d.use === undefined ? false : bool(d.use, `${p}.drift.use`), offsetDegree: deg(d.offsetDegree, `${p}.drift.offsetDegree`), gainDegree: deg(d.gainDegree, `${p}.drift.gainDegree`) };
+  }
+  // K7p: the Averaging, polynomial, up/down and Noise choices, each only when present.
+  if (o.arch !== undefined) {
+    const a = obj(o.arch, `${p}.arch`);
+    const ar: ArchEdit = {};
+    for (const k of ARCH_FLAGS) if (a[k] !== undefined) ar[k] = bool(a[k], `${p}.arch.${k}`);
+    if (a.polySelect !== undefined) ar.polySelect = a.polySelect === 'aic' || a.polySelect === 'ftest' ? a.polySelect : bad(`${p}.arch.polySelect: ftest or aic expected`);
+    out.arch = ar;
   }
   return out;
 }

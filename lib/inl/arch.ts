@@ -506,8 +506,16 @@ function polyLsq(x: number[], y: number[], d: number): number[] | null {
   return b;
 }
 
+/** K7p (BL286, BL287): the averaging and polynomial choices the page sends (protocol `arch`); each left out is the
+ *  default (no clipping on the Allan series, the F-test, free ends). */
+export interface ArchSettings {
+  allanClip?: boolean;
+  polySelect?: 'ftest' | 'aic';
+  polyEnds?: boolean;
+}
+
 /** 2nd- and 3rd-order fits of the chosen line's INL against code (a fit needs at least degree + 2 codes). */
-export function polyInl(table: LinearityTable): PolyResult {
+export function polyInl(table: LinearityTable, s: ArchSettings = {}): PolyResult {
   const line = table.chosen ?? table.terminal;
   const out: PolyResult = { line: line?.kind ?? null, fits: [], chosen: null };
   if (!line) return out;
@@ -540,7 +548,7 @@ export function polyInl(table: LinearityTable): PolyResult {
     const rmsResidual = Math.sqrt(r2 / y.length);
     out.fits.push({ degree: d, coef, centre, half, rmsResidual, rmsInl, explained: rmsInl > 0 ? 1 - rmsResidual / rmsInl : NaN, residual });
   }
-  out.chosen = polyChoice(table);
+  out.chosen = polyChoice(table, { ...(s.polySelect ? { select: s.polySelect } : {}), ...(s.polyEnds ? { endpoints: true } : {}) });
   return out;
 }
 
@@ -560,12 +568,12 @@ export interface ArchResult {
 }
 
 /** A log's architecture view from its steps, levels, linearity table and bit weights (Allan curves given). */
-export function analyseArch(input: { table: LinearityTable; bitWeights: BitWeightResult | null; steps: StepsResult; levels: LevelsResult; allan: AllanResult | null }): ArchResult {
+export function analyseArch(input: { table: LinearityTable; bitWeights: BitWeightResult | null; steps: StepsResult; levels: LevelsResult; allan: AllanResult | null; settings?: ArchSettings }): ArchResult {
   return drain(analyseArchJob(input));
 }
 
 /** `analyseArch` with a yield between its parts (K4): the noise points, the carries, the resolution, the polynomial. */
-export function* analyseArchJob(input: { table: LinearityTable; bitWeights: BitWeightResult | null; steps: StepsResult; levels: LevelsResult; allan: AllanResult | null }): Work<ArchResult> {
+export function* analyseArchJob(input: { table: LinearityTable; bitWeights: BitWeightResult | null; steps: StepsResult; levels: LevelsResult; allan: AllanResult | null; settings?: ArchSettings }): Work<ArchResult> {
   const t0 = performance.now();
   const pts = noisePoints(input.steps, input.levels);
   yield 0.4;
@@ -573,19 +581,19 @@ export function* analyseArchJob(input: { table: LinearityTable; bitWeights: BitW
   yield 0.6;
   const res = resolution(input.table, pts.codes, pts.codeX, pts.codeSigma);
   yield 0.8;
-  const out: ArchResult = { carries, resolution: res, allan: input.allan, poly: polyInl(input.table), hints: [], ms: 0 };
+  const out: ArchResult = { carries, resolution: res, allan: input.allan, poly: polyInl(input.table, input.settings), hints: [], ms: 0 };
   out.hints = archHints(input.bitWeights, out);
   out.ms = performance.now() - t0;
   return out;
 }
 
 /** A pair's differential: carries and polynomial on the matched table, noise from the paired readings' σ of P − N. */
-export function analysePairArch(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult, diffAllan: AllanResult | null = null): ArchResult {
-  return drain(analysePairArchJob(table, bitWeights, pair, diffAllan));
+export function analysePairArch(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult, diffAllan: AllanResult | null = null, settings: ArchSettings = {}): ArchResult {
+  return drain(analysePairArchJob(table, bitWeights, pair, diffAllan, settings));
 }
 
 /** `analysePairArch` with a yield between its parts (K4). */
-export function* analysePairArchJob(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult, diffAllan: AllanResult | null = null): Work<ArchResult> {
+export function* analysePairArchJob(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult, diffAllan: AllanResult | null = null, settings: ArchSettings = {}): Work<ArchResult> {
   const t0 = performance.now();
   const nz = pairDiffNoise(pair);
   yield 0.4;
@@ -593,7 +601,7 @@ export function* analysePairArchJob(table: LinearityTable, bitWeights: BitWeight
   yield 0.6;
   const res = resolution(table, nz.codes, nz.codeX, nz.codeSigma);
   yield 0.8;
-  const out: ArchResult = { carries, resolution: res, allan: null, diffAllan, poly: polyInl(table), hints: [], ms: 0 };
+  const out: ArchResult = { carries, resolution: res, allan: null, diffAllan, poly: polyInl(table, settings), hints: [], ms: 0 };
   out.hints = archHints(bitWeights, out);
   out.ms = performance.now() - t0;
   return out;

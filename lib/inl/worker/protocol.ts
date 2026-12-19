@@ -17,7 +17,7 @@
  */
 
 import type { AdcPayload, AdcRequestSettings } from '../adc/analyse';
-import type { ArchResult } from '../arch';
+import type { ArchResult, ArchSettings } from '../arch';
 import type { BitWeightResult, BitWeightSettings } from '../bitweights';
 import type { CodeLogSpec } from '../codelog';
 import type { DriftResult, DriftSettings } from '../drift';
@@ -88,6 +88,8 @@ export interface InlSettingsV1 {
   bitWeights?: Partial<BitWeightSettings>;
   /** L12a: the joint drift model's degrees (`drift.ts`). */
   drift?: Partial<DriftSettings>;
+  /** K7p (BL286, BL287): the Allan series' clipping and the weighted polynomial's order rule and ends (`arch.ts`). */
+  arch?: ArchSettings;
 }
 
 /**
@@ -375,6 +377,7 @@ const linearityCheck = obj({
   assume: bool, typed: nullable(idealTyped), diffTyped: nullable(obj({ fullScaleV: nonZero, zeroV: finite }, true)), nTyped: nullable(idealTyped),
 }, true);
 const bitWeightCheck = obj({ bits: nullable(int(1, 32)), thermometerMsbs: int(0, 16) }, true);
+const archCheck = obj({ allanClip: bool, polySelect: lit('ftest', 'aic'), polyEnds: bool }, true);
 const adcSettingsCheck = obj({
   mode: lit('auto', 'histogram', 'stepped'), input: lit('auto', 'ramp', 'sine'), bits: nullable(int(2, 24)), codeMin: nullable(code), line: lit('terminal', 'best-fit'),
   groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog,
@@ -382,7 +385,7 @@ const adcSettingsCheck = obj({
 
 const settingsCheck = obj({
   v: lit(1), only: nullable(arr(str(), PROTOCOL_LIMITS.logs)), defaults: logSettings, logs: record(logSettings, PROTOCOL_LIMITS.logs),
-  pairs: arr(obj({ p: str(), n: str(), settings: pairSettings }, true), PROTOCOL_LIMITS.logs), linearity: linearityCheck, bitWeights: bitWeightCheck, drift: driftCheck,
+  pairs: arr(obj({ p: str(), n: str(), settings: pairSettings }, true), PROTOCOL_LIMITS.logs), linearity: linearityCheck, bitWeights: bitWeightCheck, drift: driftCheck, arch: archCheck,
 }, true);
 // `v` must be there even though the object's other fields are optional.
 const settingsV1: Check = (v, p) => (isObj(v) && v.v === 1 ? settingsCheck(v, p) : `${p}.v: 1 expected`);

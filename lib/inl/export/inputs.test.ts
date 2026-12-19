@@ -109,7 +109,7 @@ test('E2a: the catalogue\'s facts of every source of the session', async () => {
   const pair = avail('dac', 'A − B');
   const a = avail('dac', 'A');
   for (const k of ['transfer', 'inl', 'dnl', 'hist', 'runs', 'updown', 'drift', 'noise', 'logs', 'bits']) assert.equal(pair[k], true, `pair ${k}`);
-  assert.equal(pair.allan, 'inl.exp.why.allan', 'no Allan curves on a log this short');
+  assert.equal(pair.allan, true, 'K7p (BL285): the pair\'s differential has its own Allan curves');
   assert.equal(pair.pair, true);
   assert.equal(a.pair, undefined, 'the Pair chart is the pair\'s alone');
   assert.equal(pair.model, true, 'the drift model is fitted beside the pooled table');

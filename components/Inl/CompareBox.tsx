@@ -34,7 +34,9 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
   const diff = dopt.diff;
   const runsFit = !!dopt.runsFit;
   const mapFixed = !!dopt.mapFixed;
-  return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t, { codes: codesKey ? codesKey.split(',').map(Number) : [], diff, runsFit, mapFixed }), [kind, sources, source, x.result, metas, interval, pick, t, codesKey, diff, runsFit, mapFixed]);
+  // K7p (BL271, BL272).
+  const { udBars, keepOffset, pairNoise, ratio } = dopt;
+  return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t, { codes: codesKey ? codesKey.split(',').map(Number) : [], diff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio }), [kind, sources, source, x.result, metas, interval, pick, t, codesKey, diff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio]);
 }
 
 /** K11 (BL268): reads the picked visit's readings (the overview's request over its span, on the lanes' clock). */
@@ -179,6 +181,10 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.downRuns = data.updown ? String(data.updown.data.downRuns) : '';
     d.hystMax = data.updown ? String(data.updown.data.maxAbs) : '';
     d.hystCode = data.updown ? String(data.updown.data.maxCode) : '';
+    // K7p (BL271, BL272): bars drawn on up − down, and the Noise series' ids (`p|n`, or `diff|cm` for the pair's own).
+    const udDiff = data.updown?.data.lines.find((l) => l.id === 'diff');
+    d.diffBars = udDiff?.bars ? String(Array.from(udDiff.bars).filter((v) => v > 0).length) : '';
+    d.noiseIds = data.noise ? data.noise.series.map((q) => q.id ?? '').join('|') : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
   }, [kind, data, source, guides, diffView, build, pickCode, hoverV, size, t, dsTheme, lg.draw, nt.draw, pickVisit, shownReadings]);
 
@@ -257,12 +263,14 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
         : data.lines;
       for (const l of lines) {
         const i = l.codes.indexOf(code);
-        if (i >= 0 && Number.isFinite(l.values[i])) parts.push(`${l.name} ${signed(l.values[i], 4)}`);
+        // K7p (BL271): Up/down's bar on up − down when shown.
+        if (i >= 0 && Number.isFinite(l.values[i])) parts.push(`${l.name} ${signed(l.values[i], 4)}${kind === 'updown' && l.bars && Number.isFinite(l.bars[i]) ? ` ± ${l.bars[i].toFixed(4)}` : ''}`);
       }
       if (kind === 'noise' && data.noise) {
         for (const q of data.noise.series) {
           const i = q.pts.codes.indexOf(code);
-          if (i >= 0) parts.push(t('inl.noise.read', { name: q.name, v: voltText(q.pts.codeX[i], 7), s: voltText(q.pts.codeSigma[i], 3) }));
+          // K7p (BL272): the code's batch-means ratio (the 1/f part) when asked for.
+          if (i >= 0) parts.push(t('inl.noise.read', { name: q.name, v: voltText(q.pts.codeX[i], 7), s: voltText(q.pts.codeSigma[i], 3) }) + (data.noiseRatio && Number.isFinite(q.pts.codeRatio?.[i]) ? ` (${t('inl.noise.ratioRead', { r: q.pts.codeRatio[i].toFixed(2) })})` : ''));
         }
       }
       readout = kind === 'noise' ? parts.join(' · ') : `${parts.join(' · ')} LSB`;

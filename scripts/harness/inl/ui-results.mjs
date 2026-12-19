@@ -216,4 +216,6 @@ export async function areaResults(browser, base, flags, h) {
   await areaResultsK11b(browser, base, flags, h);
   // K9 (BL290, BL436, BL460, BL425): predicted ticks, P and N Bits, whole-code ticks, zoomed charts (ui-k9.mjs).
   await areaResultsK9(browser, base, flags, h);
+  // K7p (BL287): the weighted polynomial on INL (ui-k7p.mjs).
+  await (await import('./ui-k7p.mjs')).areaResultsK7p(browser, base, flags, h);
 }

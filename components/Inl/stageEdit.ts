@@ -39,7 +39,29 @@ export interface StageEdit {
   /** L12b: the joint drift model (lib/inl/drift.ts) as the way runs are combined, and its degrees (null: automatic by
    *  cross-validation). Left out in a state made before L12b. */
   drift?: DriftEdit;
+  /** K7p: the Averaging, polynomial, up/down and Noise choices (`ArchEdit`). Left out in a state made before K7p. */
+  arch?: ArchEdit;
 }
+
+/** K7p: each left out is off (today's view). `allanClip`, `polySelect` and `polyEnds` go to the engine
+ *  (`InlSettingsV1.arch`); the others are what the charts show. */
+export interface ArchEdit {
+  /** BL286: the Allan deviation's 95 % bounds; leaving out the readings beyond the clipping. */
+  allanCi?: boolean;
+  allanClip?: boolean;
+  /** BL287: the weighted polynomial on the INL chart, its order rule and zero ends. */
+  wpoly?: boolean;
+  polySelect?: 'ftest' | 'aic';
+  polyEnds?: boolean;
+  /** BL271: Up/down's bars on up − down, and each run keeping its offset between directions. */
+  udBars?: boolean;
+  keepOffset?: boolean;
+  /** BL272: the pair's Noise as its differential and common mode; the batch-means ratio (the 1/f part) per code. */
+  pairNoise?: boolean;
+  ratio?: boolean;
+}
+
+export const ARCH_FLAGS = ['allanCi', 'allanClip', 'wpoly', 'polyEnds', 'udBars', 'keepOffset', 'pairNoise', 'ratio'] as const;
 
 export interface DriftEdit {
   use: boolean;
@@ -105,6 +127,14 @@ export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
   const dr = driftOf(st);
   if (dr.use) delete lin.combine;
   if (Object.keys(lin).length) settings.linearity = lin;
+  // K7p: the engine's arch settings, only those set.
+  const ar = st.arch;
+  if (ar && (ar.allanClip || ar.polySelect === 'aic' || ar.polyEnds)) {
+    settings.arch = {};
+    if (ar.allanClip) settings.arch.allanClip = true;
+    if (ar.polySelect === 'aic') settings.arch.polySelect = 'aic';
+    if (ar.polyEnds) settings.arch.polyEnds = true;
+  }
   if (dr.offsetDegree !== null || dr.gainDegree !== null) {
     settings.drift = {};
     if (dr.offsetDegree !== null) settings.drift.offsetDegree = dr.offsetDegree;

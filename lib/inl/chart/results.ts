@@ -505,7 +505,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     T.add('inl', w.inl, 'line', c, 'main');
     T.add('band', `${w.inl} ±`, 'band', c, 'main');
     if (input.compare) T.add('compare', input.compare.label, 'line', th.ink2, 'main');
-    (input.poly ?? []).forEach((p, j) => T.add(`poly:${p.degree}`, p.label, 'line', j ? th.ink : th.ink2, 'main'));
+    (input.poly ?? []).forEach((p, j) => T.add(p.id ?? `poly:${p.degree}`, p.label, 'line', j ? th.ink : th.ink2, 'main'));
     lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.inl} (LSB)`, w.code, false, true, xTicks));
     // The band: each piece's upper edge forward, lower edge back.
     const up = pieces(s.codes, Array.from(s.inl, (v, i) => v + (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y, L.x0, L.x1);
@@ -538,7 +538,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     const pc0 = Math.max(m0, L.x0);
     const pc1 = Math.min(m1, L.x1);
     (input.poly ?? []).forEach((p, j) => {
-      const id = `poly:${p.degree}`;
+      const id = p.id ?? `poly:${p.degree}`;
       const col = j ? th.ink : th.ink2;
       if (pc1 > pc0 || m1 === m0) {
         const xy: number[] = [];
@@ -550,9 +550,9 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
           for (let q = p.coef.length - 1; q >= 0; q--) y = y * x + p.coef[q];
           xy.push(X(code), Y(y));
         }
-        T.put(inner, id, { k: 'path', xy: Float64Array.from(xy), stroke: { color: col, width: 1.5, dash: p.degree === 2 ? [7, 3] : [2, 2] } });
+        T.put(inner, id, { k: 'path', xy: Float64Array.from(xy), stroke: { color: col, width: 1.5, dash: p.id ? [9, 3, 2, 3] : p.degree === 2 ? [7, 3] : [2, 2] } });
       }
-      T.put(inner, id, textItem(`${p.degree === 2 ? '╌' : '┈'} ${p.label}`, L.plotX + 6, L.plotY + 4 + j * 13, font(th.sans, 10.5, '600'), col, 'left', 'top', { maxWidth: L.plotW / 2 }));
+      T.put(inner, id, textItem(`${p.id ? '╍' : p.degree === 2 ? '╌' : '┈'} ${p.label}`, L.plotX + 6, L.plotY + 4 + j * 13, font(th.sans, 10.5, '600'), col, 'left', 'top', { maxWidth: L.plotW / 2 }));
       if (!T.hidden(id)) polys++;
     });
     if (input.pick !== null) {

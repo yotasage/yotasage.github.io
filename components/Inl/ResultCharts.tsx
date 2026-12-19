@@ -41,11 +41,12 @@ import { ChartNote, MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './Cha
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
-import { limitsOf } from './stageEdit';
+import { limitsOf, type ArchEdit } from './stageEdit';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
 
+const NO_ARCH: ArchEdit = {};
 // V6d: the More ▾ charts load on first use. With "module": "node16" TypeScript wants a file extension in import(),
 // which Turbopack does not resolve (CLAUDE.md).
 // @ts-expect-error TS2835, see above.
@@ -90,7 +91,13 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const [runsFitSet, setRunsFit] = useState<boolean | null>(null);
   const runsFit = runsFitSet ?? source?.lin?.settings.combine === 'normalised';
   const [mapFixed, setMapFixed] = useState(false);
-  const driftOpts = useMemo(() => ({ codes: driftCodes, diff: driftDiff, runsFit, mapFixed }), [driftCodes, driftDiff, runsFit, mapFixed]);
+  // K7p (BL286, BL287, BL271, BL272): the choices kept with the stage settings, so each is one undo entry, in the session
+  // and the link; the engine's (clipping, order rule, ends) make the analysis again.
+  const arch: ArchEdit = x.edit.stages.arch ?? NO_ARCH;
+  const setArch = <K extends keyof ArchEdit>(k: K, v: ArchEdit[K], what: string) => x.commit(t(v ? 'inl.undo.on' : 'inl.undo.off', { what }), { ...x.edit, stages: { ...x.edit.stages, arch: { ...arch, [k]: v } } });
+  const { udBars, keepOffset, pairNoise, ratio, allanCi, allanClip } = arch;
+  const driftOpts = useMemo(() => ({ codes: driftCodes, diff: driftDiff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio }), [driftCodes, driftDiff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio]);
+  const allanShown = useMemo(() => ({ ...allanMore, ci: allanCi, clip: allanClip }), [allanMore, allanCi, allanClip]);
   // L12b: the INL after (or, with the drift model shown, before) the drift correction as a faint comparison.
   const [beforeAfter, setBeforeAfter] = useState(false);
   useEffect(() => onChartRequest((g) => {
@@ -168,7 +175,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const auxName = auxLog ? logName(x.edit, auxLog) : t('inl.aux.value');
   // E2a: the words, the series, the comparison, the marks and the fits from export/inputs/ (the figures', the report's
   // and the Export tab's too).
-  const rp = useMemo(() => (source ? resultsParts(source, { interval, poly, beforeAfter }, t) : null), [source, interval, poly, beforeAfter, t]);
+  const wpoly = !!(x.edit.stages.arch?.wpoly);
+  const rp = useMemo(() => (source ? resultsParts(source, { interval, poly, beforeAfter, wpoly }, t) : null), [source, interval, poly, beforeAfter, wpoly, t]);
   const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
   const archKind = (ARCH_KINDS as readonly string[]).includes(kind) ? (kind as ArchKind) : null;
   // V6d: the More ▾ chart shown, from its part (MoreChart.tsx), and the note and one-code choice it hands back.
@@ -272,6 +280,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.codeTicks = c.codeTicks.join('|');
     d.carryLabels = c.carryLabels.join('|');
     d.polys = String(c.polys);
+    d.wpoly = rp?.poly.find((q) => q.id === 'wpoly')?.label ?? '';
     d.compared = String(c.compared);
     d.driftShown = String(!!source?.driftShown);
     // L9a, E7a: the chart button's slot holds this chart (the Export tab builds the figure from its own input).
@@ -391,8 +400,12 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const guidesShown = kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !driftKind && !(kind === 'runs' && diffView);
   const shows = [
     // K9 (B-JS): the More ▾ charts' items come with their part (moreShows.tsx).
-    ...(more.mod?.moreShows?.({ kind, source, t, diffView, setDiffView, runsFit, setRunsFit, mapFixed, setMapFixed, driftCodes, setDriftCodes, driftDiff, setDriftDiff, side, setSide, allanMore, setAllanMore, change, setChange }) ?? []),
+    ...(more.mod?.moreShows?.({ kind, source, t, diffView, setDiffView, runsFit, setRunsFit, mapFixed, setMapFixed, driftCodes, setDriftCodes, driftDiff, setDriftDiff, side, setSide, allanMore, setAllanMore, change, setChange, arch, setArch }) ?? []),
     kind === 'inl' && polyFits.length > 0 && <label key="poly" className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly && !(hiddenHere('poly:2') && hiddenHere('poly:3'))} onChange={(e) => showGuide(['poly:2', 'poly:3'], t('inl.arch.poly'), e.target.checked, setPoly)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>,
+    // K7p (BL287): the weighted polynomial of the chosen order, then its order rule and zero ends.
+    kind === 'inl' && source.arch?.poly.chosen && <label key="wpoly" className={rs.chartField} title={t('inl.arch.wpolyTitle')}><input type="checkbox" checked={!!arch.wpoly} onChange={(e) => setArch('wpoly', e.target.checked, t('inl.arch.wpoly'))} data-testid="inl-chart-wpoly" />{t('inl.arch.wpoly')}</label>,
+    kind === 'inl' && arch.wpoly && <label key="aic" className={rs.chartField} title={t('inl.arch.aicTitle')}><input type="checkbox" checked={arch.polySelect === 'aic'} onChange={(e) => setArch('polySelect', e.target.checked ? 'aic' : undefined, 'AICc')} data-testid="inl-chart-poly-aic" />AICc</label>,
+    kind === 'inl' && arch.wpoly && <label key="ends" className={rs.chartField} title={t('inl.arch.endsTitle')}><input type="checkbox" checked={!!arch.polyEnds} onChange={(e) => setArch('polyEnds', e.target.checked, t('inl.arch.ends'))} data-testid="inl-chart-poly-ends" />{t('inl.arch.ends')}</label>,
     kind === 'inl' && source.other && !source.driftShown && <label key="after" className={rs.chartField} title={t('inl.drift.afterTitle')}><input type="checkbox" checked={beforeAfter} onChange={(e) => setBeforeAfter(e.target.checked)} data-testid="inl-chart-afterdrift" />{t('inl.drift.after')}</label>,
     (kind === 'inl' || kind === 'dnl' || kind === 'transfer') && <label key="readout" className={rs.chartField} title={t('inl.res.readoutTitle')}><input type="checkbox" checked={readoutOn} onChange={(e) => (setReadoutOn(e.target.checked), setViewPref('readout', e.target.checked))} data-testid="inl-chart-readout" />{t('inl.res.readout')}</label>,
     guidesShown && <label key="half" className={rs.chartField}><input type="checkbox" checked={half && !hiddenHere('half')} onChange={(e) => showGuide(['half'], lg.names.half, e.target.checked, (on) => keepGuide('half', on))} data-testid="inl-chart-half" />±0.5 LSB</label>,
@@ -438,7 +451,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       {oneCode && more.mod && <more.mod.CodeSelector choice={oneCode} onCode={pickCodeAt} jumps={codeJumps(oneCode.codes, series)} />}
       {moreOn ? (
         more.mod ? (
-          <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} allanMore={allanMore} drift={driftOpts} onShow={onShow} onInfo={setMoreInfo} />
+          <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} allanMore={allanShown} drift={driftOpts} onShow={onShow} onInfo={setMoreInfo} />
         ) : (
           <PartLoading name="more" failed={more.failed} />
         )

@@ -5,6 +5,9 @@
 import { registerI18n } from '../i18nCore';
 import { en as inlLater } from '../i18n/inlLater';
 import { en as inlLater2 } from '../i18n/inlLater2';
+// K7p: the Averaging, Up/down and Noise choices' words.
+import { en as inlLater4 } from '../i18n/inlLater4';
 
 registerI18n(inlLater, {});
 registerI18n(inlLater2, {});
+registerI18n(inlLater4, {});

@@ -3,7 +3,7 @@
 // weights, the drift model and the records they read yield every few milliseconds (lib/inl/work.ts), so a long log's
 // linearity no longer runs as one call of seconds. The results are the same to the last bit as the one-call forms.
 
-import { allanOf, allanPlan, allanResult, analyseArchJob, analysePairArchJob, type AllanCurve, type AllanResult, type ArchResult } from '../arch';
+import { allanOf, allanPlan, allanResult, analyseArchJob, analysePairArchJob, type AllanCurve, type AllanResult, type ArchResult, type ArchSettings } from '../arch';
 import { analyseBitWeightsJob, type BitWeightResult, type BitWeightSettings } from '../bitweights';
 import { analyseDriftJob, withTimesJob, type DriftResult, type DriftSettings } from '../drift';
 import type { LevelsResult } from '../levelTypes';
@@ -90,7 +90,7 @@ export interface LogLinearity { linearity: LinearityResult; bitWeights: BitWeigh
 /** The linearity stage of a log: linearity, bit weights, the architecture view (L13a) with a tick after every Allan
  *  series (each at most `ALLAN_LIMITS.seriesMax` readings), then the drift model and the auxiliary fit (L12a). */
 export function* linearityTicks(
-  id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null,
+  id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null, archSet: ArchSettings = {},
 ): Generator<Tick, LogLinearity, void> {
   const of = levels.levels.length;
   const linearity = yield* ticksOf('linearity', id, of, 'items', analyseLinearityJob(steps, levels, { ...lin, bitModel: bw }), 0, 0.25);
@@ -99,13 +99,13 @@ export function* linearityTicks(
   yield { stage: 'linearity', log: id, done: Math.round(0.3 * of), of, unit: 'items', frac: 0.3 };
   const curves: AllanCurve[] = [];
   for (let i = 0; i < plan.specs.length; i++) {
-    curves.push(allanOf(view, plan.specs[i]));
+    curves.push(allanOf(view, plan.specs[i], { clip: !!archSet.allanClip }));
     {
       const frac = 0.3 + (0.05 * (i + 1)) / plan.specs.length;
       yield { stage: 'linearity', log: id, done: Math.round(frac * of), of, unit: 'items', frac };
     }
   }
-  const arch = yield* ticksOf('linearity', id, of, 'items', analyseArchJob({ table: linearity.table, bitWeights, steps, levels, allan: allanResult(curves, plan) }), 0.35, 0.36);
+  const arch = yield* ticksOf('linearity', id, of, 'items', analyseArchJob({ table: linearity.table, bitWeights, steps, levels, allan: allanResult(curves, plan), settings: archSet }), 0.35, 0.36);
   const extra = yield* ticksOf('linearity', id, of, 'items', logDrift(steps, levels, lin, linearity, drift, aux), 0.36, 1);
   return { linearity, bitWeights, arch, ...extra };
 }
@@ -151,7 +151,7 @@ export interface PairLinearityValue { linearity: PairLinearity; bitWeights: BitW
 /** The linearity stage of a pair: the pair's linearity, the matched differential's bit weights, drift model and
  *  architecture view, sliced like a log's; K7 (BL285): the differential's Allan curves, a tick after each series. */
 export function* pairLinearityTicks(
-  slot: string, p: PairSide, n: PairSide, pair: PairResult, lin: PairLinearitySettings, bw: BitWeightSettings, driftSet: DriftSettings,
+  slot: string, p: PairSide, n: PairSide, pair: PairResult, lin: PairLinearitySettings, bw: BitWeightSettings, driftSet: DriftSettings, archSet: ArchSettings = {},
 ): Generator<Tick, PairLinearityValue, void> {
   const of = pair.codes.length;
   const res = yield* ticksOf('linearity', slot, of, 'items', analysePairLinearityJob(p, n, pair, { ...lin, bitModel: bw }), 0, 0.6);
@@ -169,13 +169,13 @@ export function* pairLinearityTicks(
     yield { stage: 'linearity', log: slot, done: Math.round(0.97 * of), of, unit: 'items', frac: 0.97 };
     const curves: AllanCurve[] = [];
     for (let i = 0; i < plan.specs.length; i++) {
-      const c = pairAllanOf(ctx, plan.specs[i]);
+      const c = pairAllanOf(ctx, plan.specs[i], { clip: !!archSet.allanClip });
       if (c) curves.push(c);
       const frac = 0.97 + (0.02 * (i + 1)) / plan.specs.length;
       yield { stage: 'linearity', log: slot, done: Math.round(frac * of), of, unit: 'items', frac };
     }
     diffAllan = allanResult(curves, plan);
   }
-  const arch = res.matched ? yield* ticksOf('linearity', slot, of, 'items', analysePairArchJob(res.matched.table, bitWeights, pair, diffAllan), 0.99, 1) : null;
+  const arch = res.matched ? yield* ticksOf('linearity', slot, of, 'items', analysePairArchJob(res.matched.table, bitWeights, pair, diffAllan, archSet), 0.99, 1) : null;
   return { linearity: res, bitWeights, arch, drift };
 }

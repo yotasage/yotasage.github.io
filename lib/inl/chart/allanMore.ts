@@ -170,3 +170,27 @@ export function stripIndexAt(s: AllanStrip, B: StripBox, plotX: number, plotW: n
   for (let i = 0; i < s.level.length; i++) if (best < 0 || Math.abs(s.level[i] - v) < Math.abs(s.level[best] - v)) best = i;
   return best;
 }
+
+/** K7p (BL286): the shown curve's 95 % bounds (`AllanCurve.ci`, by its noise type and equivalent degrees of freedom) as
+ *  a faint band under it, trace `ci`; nothing without bounds. */
+export function drawBounds(T: TraceSink, inner: DisplayItem[], c: AllanCurve, xs: ArrayLike<number>, X: (v: number) => number, Y: (v: number) => number, colour: string): void {
+  const ci = c.ci;
+  if (!ci) return;
+  const up: number[] = [];
+  const dn: number[] = [];
+  for (let i = 0; i < xs.length; i++) {
+    if (!(xs[i] > 0 && ci.lo[i] > 0 && finite(ci.hi[i]))) continue;
+    up.push(X(xs[i]), Y(ci.hi[i]));
+    dn.push(X(xs[i]), Y(ci.lo[i]));
+  }
+  if (up.length < 4) return;
+  const xy: number[] = up.slice();
+  for (let i = dn.length - 2; i >= 0; i -= 2) xy.push(dn[i], dn[i + 1]);
+  T.put(inner, 'ci', { k: 'path', xy: Float64Array.from(xy), close: true, fill: colour, alpha: 0.16 });
+}
+
+/** K7p (BL286): the y range the bounds add (positive values only). */
+export function boundsRange(c: AllanCurve, at: (lo: number, hi: number) => void): void {
+  if (!c.ci) return;
+  for (let i = 0; i < c.ci.lo.length; i++) if (c.ci.lo[i] > 0 && finite(c.ci.hi[i])) at(c.ci.lo[i], c.ci.hi[i]);
+}

@@ -54,6 +54,9 @@ export interface ResultSource {
   chip: string | null;
 }
 
+/** K7p (BL285): the pair's Averaging reads its differential's Allan curves (`diffAllan`, P − N of the paired readings). */
+const diffArch = (a: ArchResult | null): ArchResult | null => (a && !a.allan && a.diffAllan ? { ...a, allan: a.diffAllan } : a);
+
 function readingsOf(table: LinearityTable): number {
   let n = 0;
   for (const lv of table.levels) n += lv.readings;
@@ -92,7 +95,7 @@ export function resultSources(x: InlSession): ResultSource[] {
       drift, driftShown: sw.driftShown, other: sw.other, runList: pLevels?.runs ?? [], aux: null, chip: null,
       runsUsed: lin ? lin.runs.filter((r) => r.included).length : null, runsAll: lin ? lin.runs.length : null, readings: readingsOf(pl.differential),
       spread: spreadOf(lin), matched: pl.settings.differential === 'matched', cm: pl.commonMode?.median, pn: [logName(x.edit, sp.p), logName(x.edit, sp.n)],
-      pairLin: pl, pnColours: [colourOf(sp.p), colourOf(sp.n)], bw: sp.pa.linearity.value?.bitWeights ?? null, arch: sp.pa.linearity.value?.arch ?? null,
+      pairLin: pl, pnColours: [colourOf(sp.p), colourOf(sp.n)], bw: sp.pa.linearity.value?.bitWeights ?? null, arch: diffArch(sp.pa.linearity.value?.arch ?? null),
     });
   }
   for (const la of x.result?.logs ?? []) {

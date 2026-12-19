@@ -14,7 +14,7 @@ import type { BitWeightFit, BitWeightResult } from '../bitweights';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import { axes, hline, inView, padded, range, TICK_PX, vline, xOfValue, type CodeAxis } from './results';
 import { font, runColour, type ChartTheme } from './theme';
-import { drawOthers, drawStrip, STRIP_ROOM, stripBox, stripPanel, type AllanOther, type AllanStrip, type StripBox, type StripWords } from './allanMore';
+import { boundsRange, drawBounds, drawOthers, drawStrip, STRIP_ROOM, stripBox, stripPanel, type AllanOther, type AllanStrip, type StripBox, type StripWords } from './allanMore';
 
 export { ARCH_KINDS, type ArchKind } from './kinds';
 export * from './archMarks';
@@ -341,6 +341,8 @@ export interface AllanData {
   /** K11 (BL289): other codes' curves over it, and every code's minimum against its level (lib/inl/chart/allanMore.ts). */
   others?: AllanOther[];
   strip?: AllanStrip | null;
+  /** K7p (BL286): the first curve's 95 % bounds drawn as a band. */
+  bounds?: boolean;
 }
 
 /** The curves of `code` when it has any, else of the mid-scale code (null without Allan curves). */
@@ -387,6 +389,7 @@ export function allanLayout(d: AllanData, width: number, height: number, view?: 
       for (const v of [c.adev[i], c.bmSe[i], c.sigmaV / Math.sqrt(c.m[i])]) if (v > 0 && finite(v)) (y0 = Math.min(y0, v)), (y1 = Math.max(y1, v));
     }
   }
+  if (d.bounds && d.curves[0]) boundsRange(d.curves[0], (lo, hi) => ((y0 = Math.min(y0, lo)), (y1 = Math.max(y1, hi))));
   if (!(x1 > x0)) (x0 = 1), (x1 = 10);
   if (!(y1 > y0)) (y0 = 1e-6), (y1 = 1e-5);
   const lx0 = Math.log10(x0) - 0.05;
@@ -429,6 +432,8 @@ export interface AllanWords {
   /** K11: the other codes' names (`code:<c>`) and the strip's axes. */
   codeName?: (c: number) => string;
   strip?: StripWords;
+  /** K7p: the bounds' legend name. */
+  ci?: string;
 }
 
 export interface AllanInput extends FrameInput {
@@ -485,6 +490,7 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
   T.add('adev', w.adev, 'line', colour, 'main');
   T.add('bm', w.bm, 'line', colour, 'main');
   T.add('white', w.white, 'guide', th.ink2, 'main');
+  if (d.bounds && d.curves[0]?.ci) T.add('ci', w.ci ?? '95 % bounds', 'band', colour, 'main');
   if (d.curves.length > 1) T.add('visits', 'other visits', 'line', colour, 'main');
   if (d.curves[0] && d.curves[0].min.adev > 0) T.add('min', w.min, 'points', th.accent, 'main');
   for (const o of d.others ?? []) T.add(`code:${o.code}`, w.codeName ? w.codeName(o.code) : `Code ${o.code}`, 'line', o.colour, 'main');
@@ -516,6 +522,7 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
       if (ad.length >= 4) T.put(inner, 'visits', { k: 'path', xy: ad, stroke: { color: colour, width: 1 }, alpha: 0.35 });
       continue;
     }
+    if (d.bounds) drawBounds(T, inner, c, xs, X, Y, colour);
     const white = line(xs, (i) => c.sigmaV / Math.sqrt(c.m[i]));
     if (white.length >= 4) T.put(inner, 'white', { k: 'path', xy: white, stroke: { color: th.ink2, width: 1, dash: [2, 3] } });
     const bm = line(xs, (i) => c.bmSe[i]);

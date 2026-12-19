@@ -8,7 +8,8 @@ import { lineOfSeries, runsData, updownData, type CodeLine, type CompareInput, t
 import { resultsSeries, type Guides } from '../../../../lib/inl/chart/results';
 import type { NoiseData } from '../../../../lib/inl/chart/noise';
 import { OKABE_ITO, type ChartTheme } from '../../../../lib/inl/chart/theme';
-import { noiseFit, noisePoints } from '../../../../lib/inl/noise';
+import { noiseFit, noisePoints, pairNoise } from '../../../../lib/inl/noise';
+import { upDown } from '../../../../lib/inl/updown';
 import { refTime } from '../../../../lib/inl/overview';
 import { studentT975 } from '../../../../lib/inl/robust';
 import type { PooledLevel } from '../../../../lib/inl/linearityTypes';
@@ -23,9 +24,18 @@ import { codeChoice, type CodeChoice } from './choice';
 
 const levelsOf = (x: InlSession, log: string) => x.result?.logs.find((l) => l.log === log)?.levels.value ?? null;
 
-/** The noise chart's series: the source's log, or P and N for the pair. */
-export function noiseOf(x: InlSession, source: ResultSource): NoiseData {
+/** The noise chart's series: the source's log, or P and N for the pair; K7p (BL272): with `cmName`, the pair's
+ *  differential and common mode against the differential's level (lib/inl/noise.ts `pairNoise`, trace ids `diff`, `cm`). */
+export function noiseOf(x: InlSession, source: ResultSource, cmName?: string): NoiseData {
   const sp = source.id === PAIR_SOURCE ? shownPair(x) : null;
+  const pr = sp?.pa.pair.value;
+  if (cmName && pr && source.pn) {
+    const pz = pairNoise(pr);
+    return { series: [
+      { id: 'diff', name: `${source.pn[0]} − ${source.pn[1]}`, colour: source.colour, pts: pz.diff, fit: pz.diffFit },
+      { id: 'cm', name: cmName, colour: OKABE_ITO[5], pts: pz.cm, fit: pz.cmFit },
+    ] };
+  }
   // V4b-2: trace ids `p` and `n` for the pair, `log:<id>` for one log.
   const logs: Array<[string, string, string, string]> = sp && source.pn && source.pnColours
     ? [[sp.p.id, source.pn[0], source.pnColours[0], 'p'], [sp.n.id, source.pn[1], source.pnColours[1], 'n']]
@@ -57,16 +67,56 @@ export interface UpDownView {
   note: string;
 }
 
-/** Up against down for the source's counted runs, with the note (one way only: says so; the pair: not P against N). */
-export function updownOf(t: TFunc, x: InlSession, source: ResultSource, runs: RunsData | null): UpDownView | null {
+/** K7p (BL272): per series its median batch-means ratio over the codes and the largest with its code. */
+export function ratioNote(t: TFunc, d: NoiseData): string {
+  return d.series.map((q) => {
+    const r = q.pts.codeRatio;
+    const ok: number[] = [];
+    let best = -1;
+    for (let i = 0; i < (r?.length ?? 0); i++) {
+      if (!Number.isFinite(r[i])) continue;
+      ok.push(r[i]);
+      if (best < 0 || r[i] > r[best]) best = i;
+    }
+    if (!ok.length) return '';
+    ok.sort((a, b) => a - b);
+    const m = ok.length % 2 ? ok[(ok.length - 1) / 2] : (ok[ok.length / 2 - 1] + ok[ok.length / 2]) / 2;
+    return t('inl.noise.ratioNote', { name: q.name, m: m.toFixed(2), r: r[best].toFixed(2), c: q.pts.codes[best] });
+  }).filter(Boolean).join(' · ');
+}
+
+/** Up against down for the source's counted runs, with the note (one way only: says so; the pair: not P against N).
+ *  K7p (BL271): `udBars` puts the bars of lib/inl/updown.ts on up − down (95 %: k·u with Welch's degrees of freedom, or
+ *  u); `keepOffset` draws its means with each run's offset between the directions kept, and the note gives that offset. */
+export function updownOf(t: TFunc, x: InlSession, source: ResultSource, runs: RunsData | null, interval: '95' | 'u' = '95', o: DriftOptions = {}): UpDownView | null {
   if (!runs) return null;
   const levels = levelsOf(x, source.log);
   const dir = (run: number) => levels?.runs[run]?.codeDirection ?? 0;
   const data = updownData(runs, dir, { up: t('inl.ud.up'), down: t('inl.ud.down'), diff: t('inl.ud.diff') }, [OKABE_ITO[0], OKABE_ITO[1], OKABE_ITO[2]]);
+  const r = (o.udBars || o.keepOffset) && source.lin && data.upRuns && data.downRuns ? upDown(source.lin, dir, { keepOffset: !!o.keepOffset }) : null;
+  let offset = '';
+  if (r) {
+    const at = new Map<number, number>();
+    r.codes.forEach((c, i) => at.set(c, i));
+    const codes = runs.pooled.codes;
+    const on = (a: ArrayLike<number>) => Float64Array.from(codes, (c) => { const i = at.get(c); return i === undefined ? NaN : a[i]; });
+    for (const l of data.lines) {
+      if (o.keepOffset) l.values = on(l.id === 'up' ? r.up.mean : l.id === 'down' ? r.down.mean : r.diff);
+      if (o.udBars && l.id === 'diff') l.bars = on(Float64Array.from(r.diffU, (u, i) => (interval === '95' ? r.diffK[i] * u : u)));
+    }
+    if (o.keepOffset) {
+      const d = data.lines.find((l) => l.id === 'diff');
+      data.maxAbs = 0;
+      if (d) for (let i = 0; i < d.values.length; i++) if (Number.isFinite(d.values[i]) && Math.abs(d.values[i]) > data.maxAbs) [data.maxAbs, data.maxCode] = [Math.abs(d.values[i]), codes[i]];
+      const f = r.offset;
+      const fu = (interval === '95' ? f.k : 1) * f.u;
+      offset = ` · ${Number.isFinite(fu) ? t('inl.ud.offset', { v: voltText(f.diffV, 3), u: voltText(fu, 2) }) : t('inl.ud.offsetOne', { v: voltText(f.diffV, 3) })}`;
+    }
+  }
   const pair = source.id === PAIR_SOURCE ? ` ${t('inl.ud.pairNote')}` : '';
   let note: string;
   if (!runs.runs.length) note = t('inl.cmp.noRuns');
-  else if (data.upRuns && data.downRuns) note = t('inl.ud.both', { up: data.upRuns, down: data.downRuns, v: signed(data.maxAbs, 4), c: data.maxCode }) + pair;
+  else if (data.upRuns && data.downRuns) note = t('inl.ud.both', { up: data.upRuns, down: data.downRuns, v: signed(data.maxAbs, 4), c: data.maxCode }) + offset + pair;
   else note = t('inl.ud.oneWay', { dir: t(data.upRuns ? 'inl.ud.upWord' : 'inl.ud.downWord'), n: data.upRuns + data.downRuns }) + pair;
   return { data, note };
 }
@@ -89,6 +139,8 @@ export interface CompareData {
   /** L8c: Noise's series and Up/down's lines and counts. */
   noise: NoiseData | null;
   updown: UpDownView | null;
+  /** K7p (BL272): the batch-means ratio asked for (the hover gives it per code). */
+  noiseRatio?: boolean;
 }
 
 export const vText = (v: number) => (Math.abs(v) < 1e-3 ? `${(v * 1e6).toFixed(1)} µV` : `${(v * 1e3).toFixed(3)} mV`);
@@ -116,6 +168,12 @@ export interface DriftOptions {
   runsFit?: boolean;
   /** K9 (BL269): the Runs map on the fixed scale `MAP_FIXED` (±0.01 LSB) instead of its own largest difference. */
   mapFixed?: boolean;
+  /** K7p (BL271): Up/down's bars on up − down and each run keeping its offset between directions (lib/inl/updown.ts). */
+  udBars?: boolean;
+  keepOffset?: boolean;
+  /** K7p (BL272): the pair's Noise as its differential and common mode; the batch-means ratio in the note. */
+  pairNoise?: boolean;
+  ratio?: boolean;
 }
 
 /** K9 (BL269): the Runs map's fixed scale (LSB), the same on every source so two maps compare. */
@@ -180,12 +238,13 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
       out.codes = codesOf(out.runs?.pooled ?? null);
       out.note = !source.lin ? t('inl.cmp.noLin') : out.runs && out.runs.runs.length >= 2 ? t('inl.cmp.spread', { v: vText(out.runs.spreadV), c: out.runs.spreadCode }) : t('inl.cmp.oneRun');
     } else if (kind === 'noise') {
-      out.noise = noiseOf(x, source);
+      out.noise = noiseOf(x, source, dopt.pairNoise ? t('inl.noise.cm') : undefined);
+      out.noiseRatio = !!dopt.ratio;
       out.codes = codesOf({ codes: out.noise.series.flatMap((q) => Array.from(q.pts.codes)) });
-      out.note = noiseNote(t, out.noise);
+      out.note = noiseNote(t, out.noise) + (dopt.ratio && out.noise.series.length ? ` · ${ratioNote(t, out.noise)}` : '');
     } else if (kind === 'updown') {
       out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
-      out.updown = updownOf(t, x, source, out.runs);
+      out.updown = updownOf(t, x, source, out.runs, interval, dopt);
       out.lines = out.updown?.data.lines ?? [];
       out.codes = codesOf(out.runs?.pooled ?? null);
       out.note = !source.lin ? t('inl.cmp.noLin') : out.updown?.note ?? '';

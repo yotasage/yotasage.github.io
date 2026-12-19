@@ -152,4 +152,6 @@ export async function areaArch(browser, base, flags, h) {
   await ph.context.close();
   // K11 (BL289): Averaging's other codes and strip (ui-k11.mjs).
   await areaArchK11(browser, base, flags, h);
+  // K7p (BL285, BL286): the pair's Averaging, its bounds and the clipping (ui-k7p.mjs).
+  await (await import('./ui-k7p.mjs')).areaArchK7p(browser, base, flags, h);
 }

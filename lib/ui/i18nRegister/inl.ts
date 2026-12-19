@@ -66,6 +66,8 @@ registerI18nNbLoader(() =>
     // @ts-expect-error TS2835, see above.
     import('../i18n/inlLater3Nb') as Promise<NbModule>,
     // @ts-expect-error TS2835, see above.
+    import('../i18n/inlLater4Nb') as Promise<NbModule>,
+    // @ts-expect-error TS2835, see above.
     import('../i18n/inlReportNb') as Promise<NbModule>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/inlHeadNb') as Promise<NbModule>,

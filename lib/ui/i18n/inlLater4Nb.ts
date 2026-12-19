@@ -1,0 +1,31 @@
+// Norwegian (bokmål) for inlLater4.ts, loaded only when Norwegian is chosen (K7p, lib/ui/i18nRegister/inl.ts).
+import type { en } from './inlLater4';
+
+export const nb: Record<keyof typeof en, string> = {
+  'inl.arch.ci': '95 % grenser',
+  'inl.arch.ciTitle': 'Allan-avvikets 95 % grenser som et bånd, fra støytypen (ved lag-1-autokorrelasjonen) og de ekvivalente frihetsgradene (NIST SP 1065); pekeren gir begge',
+  'inl.arch.clip': 'Utelat avlesninger utenfor klippingen',
+  'inl.arch.clipTitle': 'Utelat avlesningene trinnsteget ville klippe (utenfor 5 robuste σ av serien) som hull; Allan-kurvene regnes ut på nytt',
+  'inl.arch.beyond': '{n} avlesninger utenfor klippingen',
+  'inl.arch.beyondOut': '{n} avlesninger utenfor klippingen utelatt',
+  'inl.arch.diffNote': 'P − N av {n} parede avlesninger (en sammenhengende strekning på {s})',
+  'inl.arch.readCi': '95 % {lo} … {hi}, {type}, {e} frihetsgrader',
+  'inl.arch.alpha.-2': 'tilfeldig vandring',
+  'inl.arch.alpha.-1': 'flimmer (1/f)',
+  'inl.arch.alpha.0': 'hvit',
+  'inl.arch.alpha.1': 'flimmerfase',
+  'inl.arch.alpha.2': 'hvit fase',
+  'inl.ud.bars': 'Stolper på opp − ned',
+  'inl.ud.barsTitle': 'Intervallet for opp − ned fra rundenes egen spredning i hver retning (Welch–Satterthwaite-frihetsgrader, Student t)',
+  'inl.ud.keepOffset': 'Behold forskyvningen mellom retningene',
+  'inl.ud.keepOffsetTitle': 'Behold hver rundes forskyvning mot middelet av alle runder, så en forskyvning mellom stigende og fallende runder vises som opp − ned (forsterkningen fjernes fortsatt)',
+  'inl.ud.offset': 'forskyvning mellom retningene {v} ± {u}',
+  'inl.ud.offsetOne': 'forskyvning mellom retningene {v} (ingen stolpe: én runde i en retning)',
+  'inl.noise.pairShow': 'Differensial og fellesmodus',
+  'inl.noise.pairShowTitle': 'Støyen i P − N og i fellesmodus (P + N)/2 per paret besøk, begge mot differensialens nivå, med tilpasningene, i stedet for P- og N-besøkene',
+  'inl.noise.cm': 'Fellesmodus',
+  'inl.noise.ratio': 'Forhold for gruppegjennomsnitt',
+  'inl.noise.ratioTitle': 'Forhold for gruppegjennomsnitt (1 = hvit støy): per kode, hvor mye mer middelet av avlesningene varierer enn hvit støy ville; over 1 er 1/f-støy eller vandring',
+  'inl.noise.ratioRead': 'forhold {r}',
+  'inl.noise.ratioNote': '{name}: forhold for gruppegjennomsnitt {m} (største {r} ved kode {c})',
+};

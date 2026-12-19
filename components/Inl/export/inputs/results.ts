@@ -20,6 +20,8 @@ export interface ResultsPartsOptions {
   interval: '95' | 'u';
   /** INL: the polynomial fits (degrees 2 and 3) drawn. */
   poly?: boolean;
+  /** K7p (BL287): the weighted polynomial of the chosen order (`PolyResult.chosen`) drawn. */
+  wpoly?: boolean;
   /** INL: the table before (or, with the drift model shown, after) the drift correction drawn faint. With the drift
    *  model shown the pooled table is drawn faint whatever this says. */
   beforeAfter?: boolean;
@@ -53,8 +55,16 @@ export function resultsParts(src: ResultSource, o: ResultsPartsOptions, t: TFunc
   const other = src.other && (src.driftShown || o.beforeAfter) ? resultsSeries(src.other, o.interval) : null;
   return {
     series, compare: other && { series: other, label: compareLabel(t, src.driftShown) }, carries: carryMarks(src.arch?.carries),
-    poly: o.poly ? polyOverlays(src.arch?.poly, [2, 3], (n, e) => polyLabel(t, n, e)) : [],
+    poly: [...(o.poly ? polyOverlays(src.arch?.poly, [2, 3], (n, e) => polyLabel(t, n, e)) : []), ...(o.wpoly ? wpolyOverlay(src, t) : [])],
   };
+}
+
+/** K7p (BL287): the weighted polynomial INL with its order, rule and reduced χ² as its name (none without a fit). */
+function wpolyOverlay(src: ResultSource, t: TFunc): PolyOverlay[] {
+  const c = src.arch?.poly.chosen;
+  if (!c || !c.coef.every(Number.isFinite)) return [];
+  const label = t('inl.arch.wpolyLabel', { d: c.degree, rule: c.settings.select === 'aic' ? 'AICc' : t('inl.arch.ftest'), chi: c.reducedChi2 >= 100 ? c.reducedChi2.toFixed(0) : c.reducedChi2.toPrecision(3) });
+  return [{ id: 'wpoly', degree: c.degree, coef: c.coef, centre: c.centre, half: c.half, label }];
 }
 
 /** Builds the chart's input at a theme and size (no pick, no hover). */

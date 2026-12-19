@@ -19,7 +19,13 @@ export interface AllanMore {
   strip: boolean;
   /** K9 (BL290): the pair's Bits as P and N side by side (the error view). */
   pn?: boolean;
+  /** K7p (BL286): the 95 % bounds drawn, and whether the readings beyond the clipping were left out (for the note). */
+  ci?: boolean;
+  clip?: boolean;
 }
+
+/** K7p (BL286): the noise type of α (S(f) ∝ f^α) as a word. */
+export const noiseType = (t: TFunc, alpha: number): string => t(`inl.arch.alpha.${Math.max(-2, Math.min(2, alpha))}`);
 
 export interface ArchView {
   kind: ArchKind;
@@ -38,7 +44,7 @@ export function allanWords(t: TFunc, d: AllanData): AllanWords {
   const at = d.timed ? secondsText(c.min.tauS) : String(c.min.m);
   return {
     codeName: (k: number) => t('inl.pick.code', { c: k }), strip: { x: t('inl.arch.stripX'), y: t(d.timed ? 'inl.arch.stripTau' : 'inl.arch.stripM') },
-    x: t(d.timed ? 'inl.arch.tau' : 'inl.arch.readings'), y: t('inl.arch.adevY'), adev: t('inl.arch.adev'), bm: t('inl.arch.bm'), white: t('inl.arch.white'),
+    x: t(d.timed ? 'inl.arch.tau' : 'inl.arch.readings'), y: t('inl.arch.adevY'), adev: t('inl.arch.adev'), bm: t('inl.arch.bm'), white: t('inl.arch.white'), ...(d.bounds ? { ci: t('inl.arch.ci') } : {}),
     min: c.min.atEdge ? t('inl.arch.falling', { t: at, v: voltText(c.min.adev, 3) }) : t('inl.arch.min', { v: voltText(c.min.adev, 3), t: at }),
   };
 }
@@ -67,10 +73,11 @@ export function archView(kind: ArchKind | null, source: ResultSource | null, int
       return { kind, bits: d, allan: null, note, choice: null };
     }
     const a0 = allanData(source.arch, pick);
-    const a = a0 && extra && (extra.others || extra.strip) ? {
+    const a = a0 && extra && (extra.others || extra.strip || extra.ci) ? {
       ...a0,
       others: extra.others ? allanOthers(source.arch, a0.code) : undefined,
       strip: extra.strip ? allanStrip(source.arch, levelOf(source), a0.timed) : null,
+      ...(extra.ci ? { bounds: true } : {}),
     } : a0;
     if (!a) return { kind, bits: null, allan: null, note: t('inl.arch.noAllan'), choice: null };
     const c = a.curves[0];
@@ -81,7 +88,12 @@ export function archView(kind: ArchKind | null, source: ResultSource | null, int
     const codes = (al?.codes ?? []).filter((q) => q.curves.some((v) => v.m.length)).map((q) => q.code).sort((x, y) => x - y);
     const mid = al && al.midCode !== null && codes.includes(al.midCode) ? al.midCode : null;
     const choice = codeChoice(a.code, codes, pick, mid ?? codes[0] ?? a.code, mid !== null ? 'mid' : 'first');
-    return { kind, bits: null, allan: a, note: head + t('inl.arch.noteAllan', { c: a.code, n: c.n, run: c.run + 1, more, state: w.min }), choice };
+    // K7p (BL286, BL285): the readings beyond the clipping on the shown series, when bounds or the clipping are asked for;
+    // the pair's differential says which readings it is.
+    const beyond = c.ci?.beyond ?? 0;
+    const tail = (extra?.ci || extra?.clip) && beyond > 0 ? ` · ${t(c.ci?.clipped ? 'inl.arch.beyondOut' : 'inl.arch.beyond', { n: beyond })}` : '';
+    const diff = !source.arch?.allan?.codes.length || source.arch.allan !== source.arch.diffAllan ? '' : ` · ${t('inl.arch.diffNote', { n: c.n, s: c.stretch })}`;
+    return { kind, bits: null, allan: a, note: head + t('inl.arch.noteAllan', { c: a.code, n: c.n, run: c.run + 1, more, state: w.min }) + diff + tail, choice };
 }
 
 

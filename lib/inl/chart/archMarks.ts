@@ -32,6 +32,8 @@ export function carryMarks(car: CarryResult | null | undefined, labelled = 3): C
 }
 
 export interface PolyOverlay {
+  /** K7p (BL287): the trace id when not `poly:<degree>` (`wpoly`, the weighted fit of the chosen order). */
+  id?: string;
   degree: number;
   coef: number[];
   centre: number;

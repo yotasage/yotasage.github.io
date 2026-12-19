@@ -9,7 +9,7 @@ import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { allanIndexAt, allanList, allanLayout, bitsCatAt, bitsLayout, bitsList, type ArchKind } from '../../lib/inl/chart/arch';
 import { secondsText, weightName } from '../../lib/inl/hintWords';
 import { useI18n } from '../../lib/ui/i18n';
-import { archInput, archView, catShort, type AllanMore, type ArchView } from './export/inputs/arch';
+import { archInput, archView, catShort, noiseType, type AllanMore, type ArchView } from './export/inputs/arch';
 import { stripIndexAt } from '../../lib/inl/chart/allanMore';
 import { signed, voltText } from './format';
 import { chartTheme } from './overviewLanes';
@@ -29,7 +29,9 @@ export function useArch(kind: ArchKind | null, source: ResultSource | null, inte
   const others = !!more?.others;
   const strip = !!more?.strip;
   const pn = !!more?.pn;
-  return useMemo(() => archView(kind, source, interval, pick, change, t, { others, strip, pn }), [kind, source, interval, pick, change, t, others, strip, pn]);
+  const ci = !!more?.ci;
+  const clip = !!more?.clip;
+  return useMemo(() => archView(kind, source, interval, pick, change, t, { others, strip, pn, ci, clip }), [kind, source, interval, pick, change, t, others, strip, pn, ci, clip]);
 }
 
 /** K11 (BL289): a click on the Averaging strip picks that code. */
@@ -99,6 +101,7 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
         marks: String(c.points), curves: String(c.curves), falling: String(c.falling), code: String(data.code), minTau: String(c0.min.tauS), minAdev: String(c0.min.adev),
         plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
         others: (data.others ?? []).map((o) => o.code).join('|'), strip: data.strip ? String(data.strip.codes.length) : '',
+        bounds: data.bounds && c0.ci ? String(c0.ci.lo.length) : '', beyond: String(c0.ci?.beyond ?? ''), clipped: c0.ci?.clipped ? '1' : '',
         stripY: L.strip ? String(L.strip.y) : '', stripH: L.strip ? String(L.strip.h) : '', stripX0: L.strip ? String(L.strip.x0) : '', stripX1: L.strip ? String(L.strip.x1) : '',
       });
       setFigure('chart', `${source.name} averaging code ${data.code}`);
@@ -151,6 +154,12 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
     const i = hover.i;
     readout = t('inl.arch.readAllan', { t: a.timed ? secondsText(c.tauS[i]) : String(c.m[i]), m: c.m[i], a: voltText(c.adev[i], 3), b: voltText(c.bmSe[i], 3), r: c.bmRatio[i].toFixed(2) });
     readData = { 'data-m': String(c.m[i]), 'data-adev': String(c.adev[i]) };
+    // K7p (BL286): with the bounds shown, the 95 % bounds, the noise type and the equivalent degrees of freedom.
+    if (a.bounds && c.ci) {
+      readout += ` · ${t('inl.arch.readCi', { lo: voltText(c.ci.lo[i], 3), hi: voltText(c.ci.hi[i], 3), type: noiseType(t, c.ci.alpha[i]), e: c.ci.edf[i] >= 100 ? c.ci.edf[i].toFixed(0) : c.ci.edf[i].toPrecision(2) })}`;
+      readData['data-alpha'] = String(c.ci.alpha[i]);
+      readData['data-edf'] = String(c.ci.edf[i]);
+    }
   }
 
   return (

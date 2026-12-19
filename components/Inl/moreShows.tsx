@@ -8,6 +8,7 @@ import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import rs from '../../styles/InlResults.module.css';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { AllanMore } from './export/inputs/arch';
+import type { ArchEdit } from './stageEdit';
 
 type SetState<T> = (v: T | ((old: T) => T)) => void;
 
@@ -31,6 +32,9 @@ export interface MoreShowState {
   setAllanMore: SetState<AllanMore>;
   change: boolean;
   setChange(on: boolean): void;
+  /** K7p: the choices kept with the stage settings (undo, session, link): `setArch(key, value, what)`. */
+  arch: ArchEdit;
+  setArch<K extends keyof ArchEdit>(k: K, v: ArchEdit[K], what: string): void;
 }
 
 /** A check box of Show ▾ (`inl-chart-<id>`). */
@@ -49,6 +53,8 @@ export function moreShows(s: MoreShowState): ReactNode[] {
   const pair = s.source.id === PAIR_SOURCE;
   const am = (k: keyof AllanMore) => (v: boolean) => s.setAllanMore((m) => ({ ...m, [k]: v }));
   const out: ReactNode[] = [];
+  // K7p: a Show ▾ box of an `ArchEdit` choice; the undo entry names it.
+  const ab = (key: string, k: keyof ArchEdit, label: string, title: string) => box(key, label, title, !!s.arch[k], (v) => s.setArch(k, v, label));
   if (kind === 'runs') {
     out.push(box('diff', t('inl.cmp.diffView'), t('inl.cmp.diffViewTitle'), s.diffView, s.setDiffView));
     out.push(box('diff-fit', t('inl.cmp.diffFit'), t('inl.cmp.diffFitTitle'), s.runsFit, s.setRunsFit));
@@ -61,6 +67,17 @@ export function moreShows(s: MoreShowState): ReactNode[] {
   else if (kind === 'allan') {
     out.push(box('allan-others', t('inl.arch.others'), t('inl.arch.othersTitle'), s.allanMore.others, am('others')));
     out.push(box('allan-strip', t('inl.arch.strip'), t('inl.arch.stripTitle'), s.allanMore.strip, am('strip')));
+    // K7p (BL286): the 95 % bounds and the clipping on the Allan series (an engine setting: the curves are made again).
+    out.push(ab('allan-ci', 'allanCi', t('inl.arch.ci'), t('inl.arch.ciTitle')));
+    out.push(ab('allan-clip', 'allanClip', t('inl.arch.clip'), t('inl.arch.clipTitle')));
+  } else if (kind === 'updown') {
+    // K7p (BL271): the bars on up − down, and each run keeping its offset between the directions.
+    out.push(ab('ud-bars', 'udBars', t('inl.ud.bars'), t('inl.ud.barsTitle')));
+    out.push(ab('ud-offset', 'keepOffset', t('inl.ud.keepOffset'), t('inl.ud.keepOffsetTitle')));
+  } else if (kind === 'noise') {
+    // K7p (BL272): the pair's differential and common mode, and the batch-means ratio (the 1/f part) per code.
+    if (pair) out.push(ab('noise-pair', 'pairNoise', t('inl.noise.pairShow'), t('inl.noise.pairShowTitle')));
+    out.push(ab('noise-ratio', 'ratio', t('inl.noise.ratio'), t('inl.noise.ratioTitle')));
   } else if (kind === 'bits') {
     // K9 (BL290): the pair's Bits as P and N side by side (the error view).
     if (pair) out.push(box('bits-pn', t('inl.arch.pn'), t('inl.arch.pnTitle'), !!s.allanMore.pn && !s.change, am('pn'), s.change));

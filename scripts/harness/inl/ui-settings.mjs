@@ -174,4 +174,6 @@ export async function areaSettings(browser, base, flags, h) {
   await areaSettingsK10(browser, base, flags, h);
   // K12: the link's shown traces, a log's traces by key, each log's choices, its size (ui-k12.mjs).
   await areaSettingsK12(browser, base, flags, h);
+  // K7p: the Averaging, polynomial, Up/down and Noise choices in the settings link (ui-k7p.mjs).
+  await (await import('./ui-k7p.mjs')).areaSettingsK7p(browser, base, flags, h);
 }

@@ -487,6 +487,8 @@ export class InlCore {
     const logLin: LinearitySettings = { combine: lin.combine, weights: lin.weights, runs: lin.runs, line: lin.line, ideal: lin.ideal, assume: lin.assume, typed: lin.typed ?? null };
     const bw: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...s.bitWeights };
     const drift: DriftSettings = { ...DEFAULT_DRIFT_SETTINGS, ...s.drift };
+    // K7p: the arch settings join the linearity key only when some are set, so the keys of a default analysis stay.
+    const ak = s.arch && Object.keys(s.arch).length ? { arch: s.arch } : {};
     const plans = new Map<string, LogPlan>();
     for (const id of want) {
       const log = byId.get(id)!;
@@ -510,7 +512,7 @@ export class InlCore {
       const levels = codeLog ? stageKey('levels', [visits, groupOf(codeLog)!], { levels: set.levels, codeLog: codeLog.spec }) : stageKey('levels', [visits], set.levels);
       // BL299: the log's own typed ideal values in place of the shared ones.
       const ownLin: LinearitySettings = set.typed ? { ...logLin, typed: set.typed } : logLin;
-      const linearity = auxiliary ? stageKey('linearity', [levels, groupOf(auxiliary)!], { logLin: ownLin, bw, drift, aux: auxiliary.spec }) : stageKey('linearity', [levels], { logLin: ownLin, bw, drift });
+      const linearity = auxiliary ? stageKey('linearity', [levels, groupOf(auxiliary)!], { logLin: ownLin, bw, drift, aux: auxiliary.spec, ...ak }) : stageKey('linearity', [levels], { logLin: ownLin, bw, drift, ...ak });
       const n = log.parts.reduce((a, p) => a + (this.parts.get(p)?.values.length ?? 0), 0);
       plans.set(id, {
         log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, visits: set.visits, linearity: ownLin, reference: ref, codeLog, auxiliary,
@@ -525,7 +527,7 @@ export class InlCore {
       const pk = stageKey('pairs', [p.keys.levels, n.keys.levels], settings);
       // BL299: each side's own typed ideal values (P's as `typed`, N's as `nTyped`).
       const pairLin: PairLinearitySettings = { ...lin, typed: p.linearity.typed ?? null, nTyped: n.linearity.typed ?? null };
-      return { p, n, settings, lin: pairLin, keys: { pairs: pk, linearity: stageKey('linearity', [pk], { lin: pairLin, bw, drift }) } };
+      return { p, n, settings, lin: pairLin, keys: { pairs: pk, linearity: stageKey('linearity', [pk], { lin: pairLin, bw, drift, ...ak }) } };
     });
     return { logs: want.map((id) => plans.get(id)!), pairs };
   }
@@ -581,7 +583,7 @@ export class InlCore {
         const r = applyCodeLog(steps, found, joinLog(lp.codeLog.log, this.parts), lp.codeLog.spec, (i) => view.tMs[i]);
         return { ...r.levels, codeLog: r.report };
       }));
-      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: joinLog(lp.auxiliary.log, this.parts) } : null));
+      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: joinLog(lp.auxiliary.log, this.parts) } : null, s.arch));
       sides.set(id, { view, mask, steps, levels });
       out.push({
         log: id, name: lp.log.name, n: view.n,
@@ -596,7 +598,7 @@ export class InlCore {
       const n = sides.get(pp.n.log.id)!;
       const w = pp.p.n + pp.n.n;
       const pair = yield* this.stage(st, 'pairs', slot, pp.keys.pairs, WEIGHT.pairs * w, () => pairTicks(p, n, pp.settings, slot));
-      const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => pairLinearityTicks(slot, p, n, pair as PairResult, pp.lin, bw, driftSet));
+      const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => pairLinearityTicks(slot, p, n, pair as PairResult, pp.lin, bw, driftSet, s.arch));
       outPairs.push({ p: pp.p.log.id, n: pp.n.log.id, pair: { key: pp.keys.pairs, value: pair }, linearity: { key: pp.keys.linearity, value: linearity } });
     }
     return { logs: out, pairs: outPairs, stats: st.stats };

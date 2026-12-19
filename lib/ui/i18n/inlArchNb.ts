@@ -42,4 +42,14 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.hint.averagingFloor': 'Ved kode {c} er Allan-avviket minst ved omtrent {t} ({a}): å midle lenger enn det senker det ikke.',
   'inl.hint.averagingHelps': 'Ved kode {c} faller Allan-avviket fortsatt ved {t} ({a}), den lengste tiden besøket gir: å midle lenger ville senke det mer.',
   'inl.hint.slowNoise': 'Støyen er langsommere enn hvit: i blokker på {m} avlesninger er standardfeilen for middelverdien {r} ganger verdien for hvit støy (median over {n} koder).',
+  // K7p (BL287)
+  'inl.arch.wpoly': 'Vektet polynom',
+  'inl.arch.wpolyTitle': 'INL tilpasset med et polynom vektet med hver kodes INL-usikkerhet, ordenen valgt med en F-test (eller AICc); navnet gir ordenen og redusert χ² (nær 1: stolpene dekker det kurven lar stå igjen)',
+  'inl.arch.wpolyLabel': 'Vektet polynom, orden {d} ({rule}), redusert χ² {chi}',
+  'inl.arch.ftest': 'F-test',
+  'inl.arch.aicTitle': 'Velg ordenen med minst AICc i stedet for F-testen',
+  'inl.arch.ends': 'Null i endekodene',
+  'inl.arch.endsTitle': 'Polynomet er null i første og siste kode, slik endepunktslinjen er',
+  'inl.undo.on': '{what}: på',
+  'inl.undo.off': '{what}: av',
 };

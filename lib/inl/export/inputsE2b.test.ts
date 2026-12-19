@@ -62,7 +62,8 @@ test('E2b: every comparison, architecture, drift, Sweep and settling kind, built
   if (process.env.INL_INPUTS_WRITE === '1') console.log(`inputs-svg-e2b.json: ${differ.join(', ')}`);
   assert.deepEqual(process.env.INL_INPUTS_WRITE === '1' ? [] : differ, [], 'every Default SVG as before the move');
   const none = Object.keys(got).filter((k) => got[k] === 'none');
-  assert.deepEqual(none, ['arch/A − B/allan/plain', 'arch/A − B/allan-5/plain', 'arch/A − B/allan/all', 'arch/A − B/allan-5/all'], 'only the pair has no Averaging chart');
+  // K7p (BL285): the pair's Averaging is its differential's (`diffAllan`), so every case draws (its four hashes recorded then).
+  assert.deepEqual(none, [], 'every source has its Averaging chart');
   assert.deepEqual(progress.slice(0, 4).map((p) => `${p.done}/${p.of}`), ['0/3', '1/3', '2/3', '3/3'], 'the Sweep passes its progress on');
 });
 

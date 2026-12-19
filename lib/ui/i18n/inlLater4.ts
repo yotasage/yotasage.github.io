@@ -1,0 +1,31 @@
+// K7p: the INL & DNL analyser's words for the Averaging bounds and clipping (BL286), the pair's differential on Averaging
+// (BL285), Up/down's bars and offset (BL271) and the pair's Noise and its batch-means ratio (BL272), shown only by the
+// part `more` (and the exports); registered in English by lib/ui/i18nRegister/inlLater.ts. Norwegian in inlLater4Nb.ts.
+export const en = {
+  'inl.arch.ci': '95 % bounds',
+  'inl.arch.ciTitle': 'The Allan deviation’s 95 % bounds as a band, from its noise type (by the lag-1 autocorrelation) and its equivalent degrees of freedom (NIST SP 1065); the hover gives both',
+  'inl.arch.clip': 'Leave out readings beyond the clipping',
+  'inl.arch.clipTitle': 'Leave out the readings the steps stage would clip (beyond 5 robust σ of the series) as gaps; the Allan curves are computed again',
+  'inl.arch.beyond': '{n} readings beyond the clipping',
+  'inl.arch.beyondOut': '{n} readings beyond the clipping left out',
+  'inl.arch.diffNote': 'P − N of {n} paired readings (an unbroken stretch of {s})',
+  'inl.arch.readCi': '95 % {lo} … {hi}, {type}, {e} degrees of freedom',
+  'inl.arch.alpha.-2': 'random walk',
+  'inl.arch.alpha.-1': 'flicker (1/f)',
+  'inl.arch.alpha.0': 'white',
+  'inl.arch.alpha.1': 'flicker phase',
+  'inl.arch.alpha.2': 'white phase',
+  'inl.ud.bars': 'Bars on up − down',
+  'inl.ud.barsTitle': 'The interval of up − down from the runs’ own spread in each direction (Welch–Satterthwaite degrees of freedom, Student t)',
+  'inl.ud.keepOffset': 'Keep the offset between directions',
+  'inl.ud.keepOffsetTitle': 'Keep each run’s offset against the mean of all runs, so an offset between rising and falling runs shows as up − down (the gain is still removed)',
+  'inl.ud.offset': 'offset between directions {v} ± {u}',
+  'inl.ud.offsetOne': 'offset between directions {v} (no bar: one run in a direction)',
+  'inl.noise.pairShow': 'Differential and common mode',
+  'inl.noise.pairShowTitle': 'The noise of P − N and of the common mode (P + N)/2 per paired visit, both against the differential’s level, with their fits, instead of P’s and N’s visits',
+  'inl.noise.cm': 'Common mode',
+  'inl.noise.ratio': 'Batch-means ratio',
+  'inl.noise.ratioTitle': 'Batch-means ratio (1 = white noise): per code, how much more the mean of its readings varies than white noise would; above 1 is 1/f noise or a walk',
+  'inl.noise.ratioRead': 'ratio {r}',
+  'inl.noise.ratioNote': '{name}: batch-means ratio {m} (largest {r} at code {c})',
+};

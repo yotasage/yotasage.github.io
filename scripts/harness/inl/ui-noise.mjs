@@ -188,4 +188,6 @@ export async function areaNoise(browser, base, flags, h) {
   ok(fits.every(Boolean), 'phone 390×844: Noise and Up/down draw without sideways overflow', fits.join(','));
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
+  // K7p (BL271, BL272): Up/down's bars and offset, the pair's differential and common mode noise (ui-k7p.mjs).
+  await (await import('./ui-k7p.mjs')).areaNoiseK7p(browser, base, flags, h);
 }
