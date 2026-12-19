@@ -15,6 +15,7 @@
 // one scale exactly (D20).
 
 import { dateText, offsetText, type ClockPair, type TimeZone } from '../../serial/logger/format';
+import { type SensorSetup, tempAscii } from '../drivers/hmc8012sensor';
 
 export const EOL = '\r\n';
 const DAY_MS = 86_400_000;
@@ -85,9 +86,11 @@ const COLUMNS: Readonly<Record<string, readonly [string, string]>> = {
   CAP: ['CAP', 'F'], DIOD: ['DIODE', 'V'], SENS: ['TEMP', ''], TEMP: ['TEMP', ''],
 };
 
-/** The value column of a function: its name (letters and digits, starting with a letter) and unit ('' unknown). */
-export function meterColumn(func: string): { name: string; unit: string } {
+/** The value column of a function: its name (letters and digits, starting with a letter) and unit ('' unknown).
+ * BL566a (D-S5): SENS/TEMP takes the unit of `sensor` in ASCII (`degC`, `degF`, `K`); none without it. */
+export function meterColumn(func: string, sensor?: SensorSetup | null): { name: string; unit: string } {
   const known = COLUMNS[func.toUpperCase()];
+  if (known && known[0] === 'TEMP' && sensor) return { name: 'TEMP', unit: tempAscii(sensor.unit) };
   if (known) return { name: known[0], unit: known[1] };
   const name = func.replace(/[^A-Za-z0-9]+/g, '').toUpperCase();
   return { name: /^[A-Z]/.test(name) ? name : `F${name}`, unit: '' };
@@ -122,11 +125,13 @@ export interface MeterHeader {
   keepS?: number;
   /** BL557: the tolerance's words, ` (tolerance … of the last row)` (with `keepS`). */
   tol?: string;
+  /** BL566a (D-S5): SENS's PT type, connection and unit: `#Sensor`, `#Connection`, `#Unit` and the column's unit. */
+  sensor?: SensorSetup | null;
 }
 
 /** The header of a meter file up to and with the column line. `local` holds the first row's time. */
 export function meterHeader(h: MeterHeader, local: LocalTime): string {
-  const col = meterColumn(h.func);
+  const col = meterColumn(h.func, h.sensor);
   const unit = col.unit ? `[${col.unit}]` : '';
   const lines = [
     '"Rohde&Schwarz HMC8012 -Log-File"',
@@ -137,6 +142,8 @@ export function meterHeader(h: MeterHeader, local: LocalTime): string {
     `#ADC Rate;${RATE_NAME[h.rate.toUpperCase()] ?? plain(h.rate)}`,
     `#Function;${col.name}`,
   ];
+  const sn = h.sensor;
+  if (sn) lines.push(`#Sensor;${plain(sn.pt)}`, `#Connection;${sn.wires}W`, `#Unit;${tempAscii(sn.unit)}`);
   if (h.range !== null && h.range === h.range) lines.push(`#Range${unit};${h.range}`);
   if (h.autoRange !== null) lines.push(`#Auto Range;${onOff(h.autoRange)}`);
   if (h.nullOn !== null) lines.push(`#Null;${onOff(h.nullOn)}`);

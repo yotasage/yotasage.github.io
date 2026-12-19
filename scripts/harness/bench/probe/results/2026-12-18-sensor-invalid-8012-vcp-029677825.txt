@@ -1,0 +1,38 @@
+﻿idn: HAMEG,HMC8012,029677825,01.207
+-- as found (FRTD)
+  CONF?                  "TEMP, PT100, FRTD" (4 ms)
+  FETC?                  0.00000000E+00 (2 ms)
+  STAT:QUES?             0 (2 ms)
+  STAT:QUES:COND?        0 (3 ms)
+  STAT:QUES:EVEN?        0 (3 ms)
+  STAT:QUES:ENAB?        0 (3 ms)
+  STAT:OPER?             0 (3 ms)
+  STAT:OPER:COND?        0 (2 ms)
+  *ESR?                  164 (4 ms)
+  *STB?                  0 (2 ms)
+  CALC:AVER:COUN?        2.50E+01 (3 ms)
+  CALC:AVER:AVER?        2.31865E+01 (3 ms)
+  CALC:AVER:MIN?         0.00000E+00 (3 ms)
+  CALC:AVER:MAX?         2.31874E+01 (3 ms)
+  READ?                  no reply (6322 ms)   [-410,"Query INTERRUPTED"]
+  MEAS:TEMP?             no reply (6324 ms)   [-410,"Query INTERRUPTED"]
+  DATA:STREAM 1 (1.5 s)  0.0000E+00,0.0000E+00,0.0000E+00,0.0000E+00,0.0000E+00,0.0000E+00,0.0000E+00,0.0000E+00,
+-- TEMP:TRAN:TYPE RTD
+  CONF?                  "TEMP, PT100, RTD" (2 ms)
+  FETC?                  2.32000008E+01 (2 ms)
+  STAT:QUES?             0 (2 ms)
+  STAT:QUES:COND?        0 (3 ms)
+  STAT:QUES:EVEN?        0 (3 ms)
+  STAT:QUES:ENAB?        0 (3 ms)
+  STAT:OPER?             0 (2 ms)
+  STAT:OPER:COND?        16 (3 ms)
+  *ESR?                  4 (2 ms)
+  *STB?                  0 (1 ms)
+  CALC:AVER:COUN?        1.50E+01 (3 ms)
+  CALC:AVER:AVER?        2.31932E+01 (5 ms)
+  CALC:AVER:MIN?         0.00000E+00 (3 ms)
+  CALC:AVER:MAX?         2.31938E+01 (3 ms)
+  READ?                  2.32000000E+01 (2 ms)
+  MEAS:TEMP?             2.32000000E+01 (3 ms)
+  DATA:STREAM 1 (1.5 s)  1.0903E+02,1.0903E+02,1.0903E+02,1.0903E+02,1.0903E+02,1.0903E+02,1.0903E+02,1.0903E+02,1.0903E+02,1.0903E+02,1.0903E+02â€¦
+put back: TEMP:TRAN:TYPE? FRTD

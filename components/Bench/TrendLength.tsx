@@ -5,9 +5,10 @@ import styles from '../../styles/Bench.module.css';
 import tr from '../../styles/BenchTrend.module.css';
 import Popover from './frame/Popover';
 
-// Instrument control, step C7c: how much a card's trend holds. The tool's length in Settings' Display card, an
+// Instrument control, step C7c: how much a card's trend shows. The tool's length in Settings' Display card, an
 // instrument's own in its inspector and from its trend's label (a small menu): 1, 5, 15, 30 or 60 minutes, or a
-// length of one's own from a minute to a day, in minutes or hours. Shown only with the card experiments.
+// length of one's own from a minute to a day, in minutes or hours. BL567: the trend under the display and the one on
+// the card's turned side have a length each (`trend`, `trendBack`); each label's menu sets its own.
 
 /** "15 min", "2 h" (a whole number of hours from 2 h on; 60 stays "60 min", as the choices say it). */
 export function trendShort(minutes: number, t: TFunc): string {
@@ -120,12 +121,13 @@ export function TrendLengthPicker({ value, above, onChange, t, act, label }: Pic
   );
 }
 
-/** The trend's label as a button that opens the same choices for this one instrument (Fable's Popover). */
-export function TrendLengthMenu({ minutes, value, above, onChange, t }: { minutes: number; value: number | undefined; above: { level: string; minutes: number }; onChange: (m: number | undefined) => void; t: TFunc }) {
+/** The trend's label as a button that opens the same choices for this one instrument (Fable's Popover). BL567: `heading` names the window the menu sets (the trend under the display, or on the turned side); `which` gives
+ * the button its `data-testid`, `trend-length-under` or `trend-length-back`. */
+export function TrendLengthMenu({ minutes, value, above, onChange, heading, which, t }: { minutes: number; value: number | undefined; above: { level: string; minutes: number }; onChange: (m: number | undefined) => void; heading: string; which: 'under' | 'back'; t: TFunc }) {
   const word = trendLabel(minutes, t);
   return (
-    <Popover label={word} aria={t('bench.trend.lenMenu', { label: word })} title={t('bench.trend.len')} buttonClass={tr.lenBtn} act="trend-length" heading={t('bench.trend.len')} width={260}>
-      <TrendLengthPicker value={value} above={above} onChange={onChange} t={t} act="trend-length-menu" label={t('bench.trend.len')} />
+    <Popover label={word} aria={t('bench.trend.lenMenu', { label: word, which: heading })} title={heading} buttonClass={tr.lenBtn} act="trend-length" testId={`trend-length-${which}`} heading={heading} width={260}>
+      <TrendLengthPicker value={value} above={above} onChange={onChange} t={t} act="trend-length-menu" label={heading} />
       <p className={tr.lenNote}>{t('bench.trend.fills')}</p>
     </Popover>
   );

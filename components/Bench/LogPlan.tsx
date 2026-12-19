@@ -3,7 +3,7 @@ import { anyLive, anyPacked, type CompressPolicy, policyText } from '../../lib/b
 import { absFor, type DataFormat, type LogPlan, MEAN_INTERVALS, samePlan } from '../../lib/bench/log/plan';
 import { planValue, sizeOf, upperBound } from '../../lib/bench/view/logPlan';
 import { formatChoice, modeSeconds, modeWord, parseSeconds, parseTolAbs, parseTolRel, PLAN_MODES, type PlanMode, planSummary, SECONDS_BOUNDS, secondsOf, secondsText, type TolKind, tolNumber, tolOf, withChanges, withFormat, withMode, withSeconds, withSupplyTolerance, withTolerance } from '../../lib/bench/view/planMode';
-import { unitOf } from '../../lib/bench/view/format';
+import { meterUnit } from '../../lib/bench/view/format';
 import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, planLevels, resolve, setView, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { InstrumentView } from '../../lib/bench/worker/protocol';
@@ -31,7 +31,7 @@ export const planWord = (p: LogPlan, t: TFunc, unit = '', kind?: TolKind): strin
 
 /** BL557: the unit of an absolute tolerance at the instrument level, as the summary says it: a meter's function's
  * ('' where not known, and for a supply, whose U and I have their own fields). */
-export const tolUnitOf = (inst: Pick<InstrumentView, 'meter'>): string => (inst.meter !== null ? unitOf(inst.meter.func) : '');
+export const tolUnitOf = (inst: Pick<InstrumentView, 'meter'>): string => meterUnit(inst.meter);
 
 /** BL557: whose tolerance an instrument shows: a meter's, a supply's, or any while it is not known yet. */
 export const tolKindOf = (inst: Pick<InstrumentView, 'meter' | 'supply'>): TolKind => (inst.meter !== null ? 'meter' : inst.supply !== null ? 'supply' : 'any');

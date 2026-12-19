@@ -9,7 +9,7 @@ import { measuredLatency, SimTransport } from '../transport/sim';
 import type { Transport } from '../transport/transport';
 import type { PortHandle, PortSource } from '../worker/ports';
 import { SIM_FILES, type SimFilesOptions, type SimFileSpec } from './files';
-import { SimHmc8012 } from './hmc8012';
+import { SimHmc8012, simSensor } from './hmc8012';
 import { SimHmc8042 } from './hmc8042';
 import type { SimZone } from './rtc';
 
@@ -91,6 +91,9 @@ export interface SimBenchOptions {
   /** M6a: the second meter's own log runs from the start, as when the owner starts it at the meter (the browser
    * check of "Set clocks from this computer" refusing it). Default false. */
   ownLog?: boolean;
+  /** BL566a: both meters on SENSOR from the start, the first in °F, the second in 4W on a 2-wire PT100 (SENSOR?), for
+   * the browser checks of BL566b. Default false. */
+  sensor?: boolean;
   /** M4: the PC's Unix ms at a stamp (default the stamp itself, as on the computer's clock) and the instruments'
    * zone (default the machine's). */
   wall?: (t: number) => number;
@@ -147,6 +150,10 @@ export class SimBench implements PortSource {
     this.supplies[0].setMaster(true);
     if (options.streaming === true) this.meters[1].startStream();
     if (options.ownLog === true) this.meters[1].logging = true;
+    if (options.sensor === true) {
+      simSensor(this.meters[0], 'F');
+      simSensor(this.meters[1], 'invalid');
+    }
     const word = sim ? 'simulated' : 'test';
     this.ports = [
       new SimPort(clock, 'sim1', `${word} HMC8012 (1)`, this.meters[0], sim, 11),

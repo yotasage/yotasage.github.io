@@ -1,4 +1,4 @@
-// Instrument control: the trend core of the card experiments (step C7a, from the Opus redesign's `trend.ts`).
+// Instrument control: the trend core of the cards' trends (step C7a, from the Opus redesign's `trend.ts`).
 // `TrendCore` keeps the last minute of every instrument's readings (a meter's reading; a supply's U1, I1, U2, I2) from
 // the live values on the `LiveBus`, per instrument and not per canvas, so a card drawn later starts from what is held.
 // `TrendView` draws one card's trend panel (`TrendPanel.tsx`) on canvases with no React render per reading: the card
@@ -8,7 +8,8 @@
 // a panel with figures (Detailed) gets the minute's min, max, mean and rate written on the same draw. C7c: each
 // instrument's rings hold its own length (`setSpans`, from the settings: a minute to a day), and a span with more
 // readings than the plot has pixel columns is drawn as one min–max pair per column (`TrendRing.columns`), so a short
-// drop or spike over an hour still shows.
+// drop or spike over an hour still shows. BL567: a card's two trends (under the display, on the turned side) have a
+// length each; the rings keep the longer and each `TrendView` draws its own window (`configure`'s `spanMs`) from them.
 
 import { FixedFormat, type ReadingFormat, type Units } from '../../lib/bench/view/format';
 import { TREND_GAP_MS, TREND_SPAN_MS, TrendRing } from '../../lib/trend/ring';
@@ -46,8 +47,9 @@ export class TrendCore {
     }
   }
 
-  /** C7c: how long each instrument's readings are kept (ms, by key): its own length or the tool's. A shorter one
-   * drops the older readings at once and frees their memory; a longer one keeps what is held and fills on. */
+  /** C7c: how long each instrument's readings are kept (ms, by key): its own length or the tool's (BL567: the longer
+   * of its two trends', `trendKeepMinutes`). A shorter one drops the older readings at once and frees their memory;
+   * a longer one keeps what is held and fills on. */
   setSpans(spanOf: (key: string) => number): void {
     this.spanOf = spanOf;
     for (const [key, rings] of this.byKey) {

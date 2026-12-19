@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { requestControl } from '../../lib/bench/view/control';
-import { FixedFormat, ReadingFormat, unitOf } from '../../lib/bench/view/format';
+import { FixedFormat, meterUnit, ReadingFormat } from '../../lib/bench/view/format';
+import { SENSOR_TEXT } from '../../lib/bench/view/sensorView';
 import { moveKey } from '../../lib/bench/view/order';
 import { type BenchSettings, chainOf, DENSITIES, type Density, densityFor, resolve, setDensity, setOrder, setShown, shownOf, showsBack } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
@@ -96,7 +97,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
     const m = new Map<string, ReadingFormat | FixedFormat>();
     for (const inst of instruments) {
       const chainUnits = resolve(settings, 'units', chainOf(inst.model, inst.key)).value;
-      if (inst.meter !== null) m.set(inst.key, new ReadingFormat(unitOf(inst.meter.func), inst.meter.func !== 'FREQ' ? inst.meter.range : null, chainUnits));
+      if (inst.meter !== null) m.set(inst.key, new ReadingFormat(meterUnit(inst.meter), inst.meter.func !== 'FREQ' ? inst.meter.range : null, chainUnits));
       else m.set(inst.key, new FixedFormat('V', 3, chainUnits));
     }
     return m;
@@ -105,7 +106,8 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
   const tabText = (inst: InstrumentView, l: LiveView | undefined): string => {
     const f = formats.get(inst.key);
     if (l === undefined || f === undefined) return '–';
-    if (f instanceof ReadingFormat) return l.t === 0 ? '–' : Number.isFinite(l.value) ? `${f.format(l.value)} ${f.unit}` : t('bench.panel.overRange');
+    // BL566b: SENSOR? as the meter writes it, never "over range".
+    if (f instanceof ReadingFormat) return l.t === 0 ? '–' : l.text === SENSOR_TEXT ? SENSOR_TEXT : Number.isFinite(l.value) ? `${f.format(l.value)} ${f.unit}` : t('bench.panel.overRange');
     const ch = l.channels;
     const u1 = ch === null ? null : ch[0];
     const u2 = ch === null ? null : ch[2];

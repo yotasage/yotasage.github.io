@@ -32,7 +32,8 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 | `scpi/policy.ts` | What may be sent: the read-only lists, and since K1 the action gate (D80). |
 | `scpi/session.ts` | One queue per instrument. |
 | `drivers/identify.ts` | Who is on a link. |
-| `drivers/hmc8012.ts` | The meter, read only, with the D34/D45 poller (the display lag of X1), HOLD and its own logging. |
+| `drivers/hmc8012.ts` | The meter, read only, with the D34/D45 poller (the display lag of X1), HOLD and its own logging. BL566a: `MeterState.sensor`, `sensor` events. |
+| `drivers/hmc8012sensor.ts` | BL566a: SENSOR's questions and replies, `SensorWatch` (SENSOR? by the stopped count). |
 | `drivers/hmc8042.ts` | The supply, read only. |
 | `drivers/clock.ts`, `hmc8012files.ts` | M4: clocks (modules-clocks.md); M5: a meter's files (modules-files.md). |
 | `links.ts` | Which bytes go where: binding by serial number. |
@@ -220,7 +221,7 @@ BL524: kept events are also in the session folder's `pending-events.txt` (`pendi
 
 | File | What it does |
 | --- | --- |
-| `hmcFormat.ts` | The text of the data files: headers, rows, stamp to local time. Pure. |
+| `hmcFormat.ts` | The text of the data files: headers, rows, stamp to local time. Pure. BL566a: SENS's `#Sensor`, `#Connection`, `#Unit`, `TEMP[degC]`. |
 | `names.ts` | D50 file names and the counter of `<n>`. |
 | `store.ts` | The journal under the root `bench`: files, `released`, listing, recovery. |
 | `events.ts` | The events file of a session and its line format. |
@@ -378,7 +379,7 @@ each file (`format.test.ts`: tables of expectations written by hand; `settings.t
 
 ### `format.ts`
 
-How a number is written on the page. `Units = 'si' | 'base'`.
+How a number is written on the page. `Units = 'si' | 'base'`. BL566a: `meterUnit(state)` (SENS: its °C, °F, K).
 
 - `unitOf(func)`: the unit of a meter function (`VOLT` V, `CURR` A, `RES`/`FRES`/`CONT` Ω, `DIOD` V, `FREQ` Hz,
   `CAP` F, `SENS`/`TEMP` °C; '' unknown).

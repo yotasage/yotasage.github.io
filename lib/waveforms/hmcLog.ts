@@ -91,12 +91,13 @@ function parseDate(s: string): [number, number, number] | null {
   return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d ? [y, mo, d] : null;
 }
 
-/** `Logging Interval[s]` → name and unit; `Ohm` becomes `Ω`. */
+/** `Logging Interval[s]` → name and unit; `Ohm` becomes `Ω`, and Instrument control's `degC`/`degF` `°C`/`°F`. */
 function nameUnit(raw: string): { name: string; unit: string } {
   const m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(raw);
   if (!m) return { name: raw.trim(), unit: '' };
   let unit = m[2].trim();
   if (/^ohm$/i.test(unit)) unit = 'Ω';
+  else if (/^deg[CF]$/.test(unit)) unit = `°${unit.charAt(3)}`;
   return { name: m[1].trim() || raw.trim(), unit };
 }
 

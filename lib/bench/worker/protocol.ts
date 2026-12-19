@@ -41,7 +41,8 @@ export type Command =
   | { type: 'connect'; req: number; key?: string; added?: boolean }
   /** "Try with simulated instruments": adds (and connects) or removes two simulated meters and two supplies. */
   /** `test` (K3, the browser harness only, from the page's `#sim-stream` and `#sim-idle`): `stream`, the second
-   * simulated meter is left streaming as a dead tab leaves one; `idle`, the bench is added but not connected. */
+   * simulated meter is left streaming as a dead tab leaves one; `idle`, the bench is added but not connected;
+   * `sensor` (BL566a), both meters on SENSOR, the first in °F, the second in 4W showing SENSOR? (sim/bench.ts). */
   | { type: 'simulate'; req: number; on: boolean; test?: SimTest }
   /** Gives the front panel back and closes one instrument's link, or all (no `key`); its file is closed. */
   | { type: 'disconnect'; req: number; key?: string }
@@ -403,7 +404,7 @@ export interface FolderView {
 
 /** K3: the simulated bench as a browser check wants it (`simulate`'s `test`). */
 /** M6a: `own-log`, the second meter's own log runs (the check of Set clocks refusing it). */
-export type SimTest = 'stream' | 'idle' | 'own-log';
+export type SimTest = 'stream' | 'idle' | 'own-log' | 'sensor';
 
 /** K1 (D64): the answer to a console query. */
 export interface ConsoleReply {
