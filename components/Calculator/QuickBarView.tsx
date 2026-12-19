@@ -74,6 +74,9 @@ export default function QuickBarView({
         setHistoryCursor(next);
         onExprChange(history[next].expr);
       }
+    } else if (e.key === 'Escape') {
+      setHistoryCursor(-1);
+      onExprChange('');
     }
   };
 
@@ -139,7 +142,7 @@ export default function QuickBarView({
               className={`${styles.btnDanger} ${styles.btnSmall}`}
               onClick={onClearMemory}
             >
-              {t('calc.history.clear')}
+              {t('calc.history.clearHistory')}
             </button>
           </div>
           <ul className={styles.tapeList}>

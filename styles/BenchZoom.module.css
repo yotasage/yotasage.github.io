@@ -1,0 +1,55 @@
+/* Instrument control: the zoom of the cards and fronts (BL568), in Settings' Display card and behind a small button
+   in the Instruments view's bar. */
+
+.row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.range {
+  width: 180px;
+  max-width: 100%;
+  min-height: 28px;
+  margin: 0;
+  accent-color: var(--bn-ink);
+  cursor: pointer;
+}
+
+.value {
+  min-width: 3.6em;
+  color: var(--bn-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.note {
+  margin: 0 0 10px;
+  color: var(--bn-ink-2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+/* Auto is pressed while Fit is on: drawn as the switches' pressed button. */
+.auto[aria-pressed='true'] {
+  border-color: var(--bn-line);
+  background: var(--bn-well-2);
+  color: var(--bn-ink);
+}
+
+/* The bar's button: the cards stand one under the other on a phone, where the zoom has nothing to do. */
+.bar {
+  display: inline-flex;
+}
+
+@media (max-width: 759px) {
+  .bar {
+    display: none;
+  }
+
+  .range {
+    min-height: 44px;
+  }
+}

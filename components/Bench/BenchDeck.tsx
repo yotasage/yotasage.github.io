@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { requestControl } from '../../lib/bench/view/control';
-import { FixedFormat, ReadingFormat, unitOf } from '../../lib/bench/view/format';
+import { FixedFormat, meterUnit, ReadingFormat } from '../../lib/bench/view/format';
+import { SENSOR_TEXT } from '../../lib/bench/view/sensorView';
 import { moveKey } from '../../lib/bench/view/order';
 import { type BenchSettings, chainOf, DENSITIES, type Density, densityFor, resolve, setDensity, setOrder, setShown, shownOf, showsBack } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
@@ -20,6 +21,8 @@ import { troubleCount } from './items';
 import { type LiveBus, LiveWriter } from './live';
 import { instName } from './Nickname';
 import { orderWords, useReorder } from './reorder';
+import { useConnectedEver, useFit } from './useFit';
+import ZoomControl from './ZoomControl';
 
 interface Props {
   instruments: readonly InstrumentView[];
@@ -46,6 +49,12 @@ interface Props {
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const ATTENTION = new Set(['paused', 'lost', 'notAnswering', 'frozen']);
 const DENSITY_ICON: Readonly<Record<Density, IconName>> = { two: 'row2', one: 'row1', single: 'single' };
+/** BL568: the widest front in One (as before), and the narrowest Fit and the zoom make: under 680 px of its own width
+ * (706 px with its line's padding and border) a front flows, display over keys, and is twice as tall (measured:
+ * 449 px high at 760 px, 871 px at 680 px), so Fit stays above that. In Two per row on a laptop each front has less
+ * than that already: it is left as wide as before. */
+const FRONT_MOST = 1080;
+const FRONT_LO = 720;
 
 /** A tab's state: logging (a filled dot), held up (two bars), not logging (a ring), or in need of attention (a
  * triangle). A shape each, not a colour alone. */
@@ -96,7 +105,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
     const m = new Map<string, ReadingFormat | FixedFormat>();
     for (const inst of instruments) {
       const chainUnits = resolve(settings, 'units', chainOf(inst.model, inst.key)).value;
-      if (inst.meter !== null) m.set(inst.key, new ReadingFormat(unitOf(inst.meter.func), inst.meter.func !== 'FREQ' ? inst.meter.range : null, chainUnits));
+      if (inst.meter !== null) m.set(inst.key, new ReadingFormat(meterUnit(inst.meter), inst.meter.func !== 'FREQ' ? inst.meter.range : null, chainUnits));
       else m.set(inst.key, new FixedFormat('V', 3, chainUnits));
     }
     return m;
@@ -105,7 +114,8 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
   const tabText = (inst: InstrumentView, l: LiveView | undefined): string => {
     const f = formats.get(inst.key);
     if (l === undefined || f === undefined) return '–';
-    if (f instanceof ReadingFormat) return l.t === 0 ? '–' : Number.isFinite(l.value) ? `${f.format(l.value)} ${f.unit}` : t('bench.panel.overRange');
+    // BL566b: SENSOR? as the meter writes it, never "over range".
+    if (f instanceof ReadingFormat) return l.t === 0 ? '–' : l.text === SENSOR_TEXT ? SENSOR_TEXT : Number.isFinite(l.value) ? `${f.format(l.value)} ${f.unit}` : t('bench.panel.overRange');
     const ch = l.channels;
     const u1 = ch === null ? null : ch[0];
     const u2 = ch === null ? null : ch[2];
@@ -189,6 +199,24 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
     say,
     words,
   });
+  // BL568: in One and Two in a row, the fronts no wider than lets the first row be seen whole (Fit), or the tool's
+  // zoom of that width; One at a time fits the window's height in the stylesheet.
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const connectedEver = useConnectedEver(instruments);
+  useFit({
+    scroller,
+    grid: single ? null : box,
+    count: instruments.length,
+    least: 0,
+    fixedCols: density === 'two' ? 2 : 1,
+    lo: FRONT_LO,
+    most: density === 'two' ? Infinity : FRONT_MOST,
+    gap: 12,
+    zoom: settings.zoom,
+    on: !single,
+    order: keys.join(),
+    key: `${instruments.length}|${density}|${connectedEver}|${JSON.stringify(settings.levels)}`,
+  });
   const panel = (inst: InstrumentView, place: number): React.ReactNode => (
     <FrontPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} memory={mem} onDetails={onDetails} detailsOpen={null} place={place} count={instruments.length} onOrder={reorder.step} />
   );
@@ -209,6 +237,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
           </button>
         ))}
       </span>
+      {!single && instruments.length > 0 && <ZoomControl settings={settings} update={update} t={t} bar />}
       {settings.density !== null && settings.density !== fit && (
         <button type="button" className={bench.btnQuiet} data-act="density-auto" title={t('bench.deck.density.autoHelp')} onClick={() => update((s) => setDensity(s, null))}>
           <Icon name="fit" size={14} />
@@ -236,7 +265,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
   );
 
   return (
-    <section className={`${card.cards} ${styles.deck}`} data-density={density} aria-label={t('bench.deck.view.bench')} data-testid="bench-deck">
+    <section ref={setScroller} className={`${card.cards} ${styles.deck}`} data-density={density} aria-label={t('bench.deck.view.bench')} data-testid="bench-deck">
       {slot !== null && createPortal(bar, slot)}
       {instruments.length > 0 && <button type="button" className={styles.skip} data-act="skip-fronts" onClick={onSkip}>{t('bench.deck.skip')}</button>}
 

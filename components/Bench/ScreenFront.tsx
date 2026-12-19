@@ -1,5 +1,6 @@
 import React from 'react';
-import { fmtQuantity, unitOf } from '../../lib/bench/view/format';
+import { fmtQuantity, meterUnit } from '../../lib/bench/view/format';
+import { sensorMarks } from '../../lib/bench/view/sensorView';
 import styles from '../../styles/BenchLooks.module.css';
 import type { FrontFaceProps } from './InstrumentPanel';
 import { itemText } from './items';
@@ -7,7 +8,7 @@ import { itemText } from './items';
 /** The meter's functions as its front names them. */
 const FUNC_SHORT: ReadonlyMap<string, string> = new Map([
   ['VOLT', 'DC V'], ['VOLT:AC', 'AC V'], ['CURR', 'DC I'], ['CURR:AC', 'AC I'], ['RES', 'Ω'], ['FRES', 'Ω 4W'],
-  ['CONT', 'Cont'], ['DIOD', 'Diode'], ['FREQ', 'Hz'], ['CAP', 'Cap'], ['TEMP', 'Temp'],
+  ['CONT', 'Cont'], ['DIOD', 'Diode'], ['FREQ', 'Hz'], ['CAP', 'Cap'], ['TEMP', 'Temp'], ['SENS', 'SENSOR'],
 ]);
 /** The tool reaches an instrument through its USB virtual COM port only (Web Serial). */
 const INTERFACE = 'USB VCP';
@@ -58,7 +59,9 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
   const age = <b data-live="age" className={styles.age} />;
 
   if (meter !== null && reading !== null) {
-    const unit = unitOf(meter.func);
+    const unit = meterUnit(meter);
+    // BL566b (D-S6): on SENSOR the line under the reading has the PT type and the connection where DC V has its null.
+    const marks = sensorMarks(meter);
     const funcKey = `bench.func.${meter.func.toUpperCase()}`;
     const funcName = t(funcKey);
     const short = FUNC_SHORT.get(meter.func.toUpperCase());
@@ -76,7 +79,15 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
         </ul>
         <div className={styles.main}>
           <p className={styles.line}>
-            <span>{t('bench.panel.range')}: <b>{range}</b></span>
+            {/* BL566: a temperature has no range: the PT type and the connection stand in its place, above the null
+                (owner, 2026-12-18). */}
+            {marks !== null ? (
+              <span className={styles.marks} data-sensor="" title={t('bench.sensor.setup')}>
+                <span className={styles.sr}>{t('bench.sensor.setup')}: </span>
+                <b className={styles.mark} data-mark="pt">{marks[0]}</b>
+                <b className={styles.mark} data-mark="wires">{marks[1]}</b>
+              </span>
+            ) : meter.func === 'SENS' ? <span /> : <span>{t('bench.panel.range')}: <b>{range}</b></span>}
             <span className={styles.func}>
               {short !== undefined ? <><span aria-hidden="true">{short}</span><span className={styles.sr}>{full}</span></> : full}
             </span>
@@ -86,8 +97,9 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
             <span data-live="value" className={styles.value} style={{ minWidth: `${reading.width}ch` }} />
             <span data-live="unit" className={styles.unit} />
           </p>
+          {/* The null where every function has it (SENSOR has one too: owner, 2026-12-18). */}
           <p className={styles.line}>
-            <span>{meter.nullOn === null ? '' : <>{t('bench.panel.null')}: <b>{meter.nullOn ? itemText('nullValue', ctx) : t('bench.panel.off')}</b></>}</span>
+            <span data-null={meter.nullOn === null ? undefined : ''}>{meter.nullOn === null ? '' : <>{t('bench.panel.null')}: <b>{meter.nullOn ? itemText('nullValue', ctx) : t('bench.panel.off')}</b></>}</span>
             {age}
           </p>
         </div>
@@ -136,3 +148,4 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
   }
   return <div className={styles.screen} data-screen="none" data-link={link} data-testid="bench-screen"><p className={styles.line}>{linkWord}</p></div>;
 }
+

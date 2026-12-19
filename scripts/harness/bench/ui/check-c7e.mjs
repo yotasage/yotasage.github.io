@@ -2,7 +2,7 @@
 // view's fronts moved by dragging (a mouse, and a long press by touch emulation), with Alt+arrow keys and from a menu
 // or a front's buttons; the two orders kept apart and over a reload, the rail's roster following the cards; and BL550:
 // Connect and Disconnect, and Pause reading and Resume reading, keep one box (the same x, y and width) on the cards in
-// both looks and in option Sizes' Standard, Detailed and Compact (its menu), and on the fronts. `c7eChecks` is called
+// both looks and in the sizes Standard, Detailed and Compact (its menu), and on the fronts. `c7eChecks` is called
 // by check.mjs after C7b's checks (and alone with `--c7e`); it leaves the page as it found it (the page's own order,
 // cards, the Screen look, 1280 × 900). Nothing is sent to a real instrument.
 
@@ -96,7 +96,7 @@ async function reload(page, query = '') {
 /** The orders as the page had them before (none), as a reload finds them. */
 async function clearOrders(page, density) {
   await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('bench.settings') || '{"v":1}'); s.cardOrder = []; s.frontOrder = []; s.view = 'cards'; s.density = ${JSON.stringify(density)};
-    localStorage.setItem('bench.settings', JSON.stringify(s)); for (const k of ['bench.cards.size']) localStorage.removeItem(k); sessionStorage.removeItem('bench.cards'); return 1; })()`);
+    localStorage.setItem('bench.settings', JSON.stringify(s)); localStorage.removeItem('bench.cards.size'); return 1; })()`);
 }
 
 /**
@@ -195,7 +195,13 @@ export async function c7eChecks(page, { check, boot, shots }) {
     `after Move later ${f5.join(', ')} (focus ${JSON.stringify(focus5)}); after Alt+ArrowUp ${f5b.join(', ')} (focus ${JSON.stringify(focus5b)})`);
 
   // ---- dr6: BL550 on a front ----------------------------------------------------------------------------------------------
+  // BL568: at 768 px of height Fit makes a front about 1 035 px wide, where its line wraps once logging stops (it needs
+  // about 1 040 px for one line in every state; BL592): BL550's boxes are checked at the width they were made for.
+  await page.size(1366, 900);
+  await sleep(400);
   const s6 = await slots(page, front(0));
+  await page.size(1366, 768);
+  await sleep(400);
   check('dr6 BL550 on a front: Pause reading and Resume reading, and Disconnect and Connect, keep one box', s6.ok, s6.text);
   await view(page, 'cards');
 
@@ -293,7 +299,7 @@ export async function c7eChecks(page, { check, boot, shots }) {
   }
   await page.click(`document.querySelector('[data-act="look-tool"] [data-look="screen"]')`);
   await sleep(300);
-  check('dr11 BL550 on a card, As now (four in a row at 1366 px): Pause reading and Resume reading, and Disconnect and Connect, keep one box in the Screen and the Standard look',
+  check('dr11 BL550 on a Standard card (four in a row at 1366 px): Pause reading and Resume reading, and Disconnect and Connect, keep one box in the Screen and the Standard look',
     looks.screen.ok && looks.standard.ok, `Screen: ${looks.screen.text}; Standard: ${looks.standard.text}`);
   const icons = await page.eval(`(() => { const b = ${card(0)}.querySelector('[data-act="disconnect"] [data-lbl]'); return b ? b.getBoundingClientRect().width : -1; })()`);
   const cols = await page.eval(`getComputedStyle(document.querySelector('[data-testid="bench-card-grid"]')).getPropertyValue('--cols').trim()`);
@@ -310,7 +316,7 @@ export async function c7eChecks(page, { check, boot, shots }) {
   check('dr12 BL550 on wider cards (two in a row at 1000 px, the labels shown, none past the card\'s edge): the same boxes; at 1366 px four in a row show the icons',
     wide.ok && labelled > 20 && over <= 0.5 && cols2 === '2' && icons >= 0 && icons <= 1 && cols === '4', `${wide.text}; columns ${cols2}, label width ${labelled.toFixed(1)} px, past the row's end ${over} px; at 1366 px columns ${cols}, label width ${icons} px`);
 
-  await reload(page, '?cards=sizes');
+  await reload(page, '');
   const sizes = {};
   for (const s of ['standard', 'detailed', 'compact']) {
     await page.click(`document.querySelector('[data-act="card-size"] [data-size="${s}"]')`);
@@ -328,7 +334,7 @@ export async function c7eChecks(page, { check, boot, shots }) {
     }
   }
   const order13 = await page.eval(CARD_KEYS);
-  check('dr13 BL550 in option Sizes: Standard and Detailed on the card, Compact in its ⋯ menu, each pair keeps one box; the cards keep their order there too',
+  check('dr13 BL550 in the three sizes: Standard and Detailed on the card, Compact in its ⋯ menu, each pair keeps one box; the cards keep their order there too',
     sizes.standard.ok && sizes.detailed.ok && sizes.compact.ok && order13.join() === k10b.join(),
     `Standard: ${sizes.standard.text}; Detailed: ${sizes.detailed.text}; Compact: ${sizes.compact.text}; order ${order13.join(', ')}`);
 

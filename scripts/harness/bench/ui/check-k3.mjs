@@ -13,12 +13,28 @@ import { LANGUAGE, OVERFLOW, PANELS, THEME_GROUP } from './dom.mjs';
 
 /** BL526: a driver's console list as its source file writes it (the block after `console: new Set([` in the meter's
  * file, `const CONSOLE … = new Set([` in the supply's), read here so q7 compares the page with the driver, not with
- * itself. */
+ * itself. A spread of a list of its own (`...SENSOR_CONSOLE`, BL566a) is read from the driver file that exports it
+ * (`export const SENSOR_CONSOLE = [`), in place. */
+const driverText = (file) => readFileSync(new URL(`../../../../lib/bench/drivers/${file}`, import.meta.url), 'utf8');
+function listAt(text, from, files) {
+  let depth = 0;
+  let end = text.indexOf('[', from);
+  for (; end < text.length; end++) {
+    if (text[end] === '[') depth++;
+    else if (text[end] === ']' && --depth === 0) break;
+  }
+  const out = [];
+  for (const m of text.slice(from, end).matchAll(/'([^']+)'|\.\.\.([A-Z_][A-Z0-9_]*)/g)) {
+    if (m[1] !== undefined) { out.push(m[1]); continue; }
+    const at = files.map((f) => [f, driverText(f)]).find(([, t]) => t.includes(`export const ${m[2]} = [`));
+    if (at === undefined) throw new Error(`q7: no list ${m[2]} in the drivers`);
+    out.push(...listAt(at[1], at[1].indexOf(`export const ${m[2]} = [`), files));
+  }
+  return out;
+}
 function consoleList(file, start) {
-  const text = readFileSync(new URL(`../../../../lib/bench/drivers/${file}`, import.meta.url), 'utf8');
-  const from = text.indexOf(start);
-  const block = text.slice(from, text.indexOf(']', from));
-  return [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const text = driverText(file);
+  return listAt(text, text.indexOf(start), [file, file.replace('.ts', 'sensor.ts')].filter((f) => { try { driverText(f); return true; } catch { return false; } }));
 }
 
 const RECORD = `(() => { const sent = []; window.__k3 = sent; const post = Worker.prototype.postMessage;

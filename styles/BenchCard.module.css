@@ -34,18 +34,20 @@
   padding-right: calc(12px - var(--bn-gutter, 0px));
 }
 
+/* A card is at most `--bn-card-w` wide (720 px; BL568: less where Fit or the zoom says, set by useFit.ts on the
+   element), and a row narrower than the stage stands centred. */
 .grid {
   display: grid;
   grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
   gap: 12px;
   align-items: stretch;
-  max-width: calc(var(--cols, 4) * 732px - 12px);
+  max-width: calc(var(--cols, 4) * (var(--bn-card-w, 720px) + 12px) - 12px);
   margin: 0 auto;
 }
 
 /* Option Sizes' Compact cards (C7b, BenchTrend.module.css): more in a row (200 px), never wider than 260 px. */
 .grid[data-size='compact'] {
-  max-width: calc(var(--cols, 4) * 272px - 12px);
+  max-width: calc(var(--cols, 4) * (var(--bn-card-w, 260px) + 12px) - 12px);
 }
 
 /* ---- a card --------------------------------------------------------------------------------------------------------- */
@@ -543,6 +545,21 @@
   font-weight: 500;
 }
 
+/* BL566b (D-S7): a meter on SENSOR, one quiet line under the reading: PT type, connection, unit (and the null while
+   it is on). */
+.stdSensor {
+  flex: 0 0 auto;
+  margin: 0 0 1.2cqw;
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: max(10px, 0.86em);
+  font-weight: 500;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .strip {
   display: grid;
   grid-template-columns: 1.6fr 1fr 1fr 0.8fr;
@@ -550,6 +567,11 @@
   margin: 0;
   padding-top: 2cqw;
   border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+/* BL566: a meter on SENSOR has no range: three settings. */
+.strip[data-norange] {
+  grid-template-columns: 1.6fr 1fr 0.8fr;
 }
 
 .strip > div {

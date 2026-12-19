@@ -53,6 +53,7 @@ import {
   vDiv,
   vExp,
   vFloor,
+  vFromDb,
   vFromDbm,
   vIm,
   vLn,
@@ -78,7 +79,8 @@ import {
 export interface EvalEnv {
   vars?: Readonly<Record<string, CalcValue>>;
   ans?: CalcValue;
-  historyValues?: readonly CalcValue[];
+  /** Committed history values aligned 1:1 with the history tape (`undefined` for symbolic or failed rows). */
+  historyValues?: readonly (CalcValue | undefined)[];
   /** Notebook line values (1-indexed via `line1`, `line2`, ...). */
   lineValues?: readonly (CalcValue | undefined)[];
   prev?: CalcValue;
@@ -124,15 +126,33 @@ export interface NotebookEvaluation {
 
 const ZERO_EPS = 1e-14;
 const isPurelyImag = (v: CalcValue): boolean =>
-  Math.abs(v.im) > ZERO_EPS * Math.max(1, Math.abs(v.re)) && Math.abs(v.re) <= ZERO_EPS * Math.abs(v.im);
+  v.im !== 0 && Math.abs(v.re) <= ZERO_EPS * Math.abs(v.im);
 const isPurelyReal = (v: CalcValue): boolean =>
-  Math.abs(v.im) <= ZERO_EPS * Math.max(1, Math.abs(v.re));
+  v.im === 0 || Math.abs(v.im) <= ZERO_EPS * Math.abs(v.re);
 
-function extractAttachedUnit(expr: Expr): UnitSpec | null {
-  if (expr.kind === 'attach') return expr.unit;
-  if (expr.kind === 'unary') return extractAttachedUnit(expr.arg);
+const isImagIdent = (e: Expr): boolean =>
+  (e.kind === 'ident' && (e.name === 'j' || e.name === 'i')) ||
+  (e.kind === 'unary' && isImagIdent(e.arg));
+
+const unwrapAttach = (e: Expr): UnitSpec | null =>
+  e.kind === 'attach' ? e.unit : e.kind === 'unary' ? unwrapAttach(e.arg) : null;
+
+function isDirectImagExpr(e: Expr): boolean {
+  if (isImagIdent(e)) return true;
+  if (e.kind === 'unary') return isDirectImagExpr(e.arg);
+  if (e.kind === 'binary' && e.op === '*') {
+    return (isImagIdent(e.left) && !isImagIdent(e.right)) || (isImagIdent(e.right) && !isImagIdent(e.left));
+  }
+  return false;
+}
+
+/** Extract the unit attached directly to an imaginary shorthand term (`j*30 Ohm`, `30 j Ohm`, `(j*30) Ohm`). */
+function extractDirectImagUnit(expr: Expr): UnitSpec | null {
+  if (expr.kind === 'unary') return extractDirectImagUnit(expr.arg);
+  if (expr.kind === 'attach') return isDirectImagExpr(expr.expr) ? expr.unit : null;
   if (expr.kind === 'binary' && expr.op === '*') {
-    return extractAttachedUnit(expr.right) ?? extractAttachedUnit(expr.left);
+    if (isImagIdent(expr.left)) return unwrapAttach(expr.right);
+    if (isImagIdent(expr.right)) return unwrapAttach(expr.left);
   }
   return null;
 }
@@ -149,10 +169,8 @@ export function evalAstNumeric(expr: Expr, env: EvalEnv = {}): CalcValue {
       return fromNumberAndUnit(1, expr.spec);
 
     case 'attach': {
-      // Allow user variables (e.g. `C = 100 pF`) to take precedence over single-letter units in `2 C`.
-      if (expr.implicitName && Object.prototype.hasOwnProperty.call(vars, expr.implicitName)) {
-        return vMul(evalAstNumeric(expr.expr, env), vars[expr.implicitName]);
-      }
+      // A unit written after a number or expression without an operator is that unit, whatever the variables
+      // (`5 m` is metres even with a variable `m`, `100 km/h` per hour with a variable `h`).
       const base = evalAstNumeric(expr.expr, env);
       return applyUnit(base, expr.unit);
     }
@@ -174,9 +192,12 @@ export function evalAstNumeric(expr: Expr, env: EvalEnv = {}): CalcValue {
       const ansMatch = /^ans(\d+)$/.exec(name);
       if (ansMatch) {
         const idx = Number(ansMatch[1]) - 1;
-        const found = env.historyValues?.[idx];
+        if (!env.historyValues || idx < 0 || idx >= env.historyValues.length) {
+          throw new CalcError(`History entry "${name}" does not exist`);
+        }
+        const found = env.historyValues[idx];
         if (found) return found;
-        throw new CalcError(`History entry "${name}" does not exist`);
+        throw new CalcError(`History entry "${name}" does not have a numeric value`);
       }
 
       const lineMatch = /^line(\d+)$/.exec(name);
@@ -209,17 +230,18 @@ export function evalAstNumeric(expr: Expr, env: EvalEnv = {}): CalcValue {
       switch (expr.op) {
         case '+':
         case '-': {
-          // Convenience for complex impedance shorthand: `50 + j*30 Ohm` or `50 - j*20 kOhm`
+          // Convenience for complex impedance shorthand: `50 + j*30 Ohm`, `50 - j*20 kOhm`, `50 + j*0 Ohm`, `50 + j*1 fF`
           if (
             dimIsZero(l.dim) &&
             !l.logKind &&
             !l.dataKind &&
+            !l.angleKind &&
             isPurelyReal(l) &&
             !dimIsZero(r.dim) &&
-            isPurelyImag(r)
+            (isPurelyImag(r) || (r.re === 0 && r.im === 0))
           ) {
-            const unit = r.unitHint ?? extractAttachedUnit(expr.right);
-            if (unit) {
+            const unit = extractDirectImagUnit(expr.right);
+            if (unit && !unit.tempKind && !unit.logKind && dimEqual(unit.dim, r.dim)) {
               const promotedL = applyUnit(l, unit);
               return expr.op === '+' ? vAdd(promotedL, r) : vSub(promotedL, r);
             }
@@ -228,12 +250,13 @@ export function evalAstNumeric(expr: Expr, env: EvalEnv = {}): CalcValue {
             dimIsZero(r.dim) &&
             !r.logKind &&
             !r.dataKind &&
-            isPurelyImag(r) &&
+            !r.angleKind &&
+            (isPurelyImag(r) || (r.re === 0 && r.im === 0 && isDirectImagExpr(expr.right))) &&
             !dimIsZero(l.dim) &&
             isPurelyReal(l)
           ) {
-            const unit = l.unitHint ?? extractAttachedUnit(expr.left);
-            if (unit) {
+            const unit = l.unitHint ?? unwrapAttach(expr.left);
+            if (unit && !unit.tempKind && !unit.logKind && dimEqual(unit.dim, l.dim)) {
               const promotedR = applyUnit(r, unit);
               return expr.op === '+' ? vAdd(l, promotedR) : vSub(l, promotedR);
             }
@@ -323,22 +346,12 @@ function evalFunctionCall(rawName: string, args: readonly Expr[], env: EvalEnv):
     case 'dbm': req(1); return vDbm(evalArgs[0]);
     case 'fromdbm': req(1); return vFromDbm(evalArgs[0]);
     case 'fromdb':
-    case 'fromdb20': {
+    case 'fromdb20':
       req(1);
-      const a = evalArgs[0];
-      if (!dimIsZero(a.dim) || (a.logKind && a.logKind !== 'dB') || a.dataKind) {
-        throw new CalcError(`${rawName}() expects a dB or dimensionless value`);
-      }
-      return makeScalar(Math.pow(10, a.re / 20));
-    }
-    case 'fromdb10': {
+      return vFromDb(evalArgs[0], 20, `${rawName}()`);
+    case 'fromdb10':
       req(1);
-      const a = evalArgs[0];
-      if (!dimIsZero(a.dim) || (a.logKind && a.logKind !== 'dB') || a.dataKind) {
-        throw new CalcError(`${rawName}() expects a dB or dimensionless value`);
-      }
-      return makeScalar(Math.pow(10, a.re / 10));
-    }
+      return vFromDb(evalArgs[0], 10, `${rawName}()`);
     case 'parallel': return vParallel(...evalArgs);
     default:
       throw new CalcError(`Unknown function: "${rawName}()"`);
@@ -361,7 +374,7 @@ function evalDefiniteIntegral(
   if (!dimEqual(loVal.dim, hiVal.dim)) {
     throw new CalcError('Integration bounds must have matching dimensions');
   }
-  if (Math.abs(loVal.im) > ZERO_EPS || Math.abs(hiVal.im) > ZERO_EPS) {
+  if (Math.abs(loVal.im) > ZERO_EPS * Math.abs(loVal.re) || Math.abs(hiVal.im) > ZERO_EPS * Math.abs(hiVal.re)) {
     throw new CalcError('Definite integration requires real bounds');
   }
 
@@ -380,7 +393,7 @@ function evalDefiniteIntegral(
   const numResult = integrateNumeric(
     (x) => {
       const v = evalAt(x);
-      if (Math.abs(v.im) > ZERO_EPS * Math.max(1, Math.abs(v.re))) {
+      if (Math.abs(v.im) > ZERO_EPS * Math.abs(v.re)) {
         throw new CalcError('Numerical definite integration requires a real integrand');
       }
       return v.re;
@@ -397,13 +410,15 @@ function evalDefiniteIntegral(
         const fb = evalAstNumeric(anti, { ...env, vars: { ...baseVars, [varName]: hiVal } });
         const fa = evalAstNumeric(anti, { ...env, vars: { ...baseVars, [varName]: loVal } });
         const diff = vSub(fb, fa);
+        const ftcScale = Math.max(numResult.scale, Math.abs(numResult.value));
         if (
           Number.isFinite(diff.re) &&
-          Math.abs(diff.im) <= 1e-9 &&
-          Math.abs(diff.re - numResult.value) <= 1e-5 * Math.max(1, Math.abs(numResult.value))
+          Math.abs(diff.im) <= 1e-12 * Math.max(Math.abs(diff.re), ftcScale) &&
+          Math.abs(diff.re - numResult.value) <= 1e-5 * ftcScale
         ) {
+          const cleanVal = numResult.scale > 0 && Math.abs(diff.re) < 1e-14 * numResult.scale ? 0 : diff.re;
           return {
-            value: makeScalar(Math.abs(diff.re) < 1e-14 ? 0 : diff.re, outDim),
+            value: makeScalar(cleanVal, outDim),
             methodNote: 'Exact FTC (verified numerically)',
           };
         }
@@ -417,6 +432,34 @@ function evalDefiniteIntegral(
     value: makeScalar(numResult.value, outDim),
     methodNote: 'Adaptive Gauss-Kronrod G7-K15',
   };
+}
+
+/** Filter conversion candidates down to units that actually convert cleanly to finite values for `val`. */
+export function filterApplicableConversions(val: CalcValue, candidates: readonly UnitSpec[]): UnitSpec[] {
+  return candidates.filter((unit) => {
+    try {
+      const converted = vConvert(val, unit);
+      return Number.isFinite(converted.re) && Number.isFinite(converted.im);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Suggest only conversion targets that can actually be applied to `val` (e.g. omit dBm/dBW for <= 0 W or complex power). */
+export function suggestValueConversions(val: CalcValue): UnitSpec[] {
+  return filterApplicableConversions(
+    val,
+    suggestConversions({
+      dim: val.dim,
+      angleKind: val.angleKind,
+      logKind: val.logKind,
+      tempKind: val.tempKind,
+      dataKind: val.dataKind,
+      torque: val.torque,
+      angularFreq: val.angularFreq,
+    }),
+  );
 }
 
 function buildNumericResult(
@@ -434,13 +477,7 @@ function buildNumericResult(
     inputLatex,
     assignedName,
     hints: getCompanionHints(value),
-    conversions: suggestConversions({
-      dim: value.dim,
-      angleKind: value.angleKind,
-      logKind: value.logKind,
-      tempKind: value.tempKind,
-      dataKind: value.dataKind,
-    }),
+    conversions: suggestValueConversions(value),
     methodNote,
   };
 }
@@ -472,6 +509,12 @@ export function evaluateInput(input: string, env: EvalEnv = {}): EvalResult {
       let order = 1;
       if (target.args.length === 3) {
         const ordVal = evalAstNumeric(target.args[2], env);
+        if (ordVal.im !== 0 && Math.abs(ordVal.im) > ZERO_EPS * Math.abs(ordVal.re)) {
+          throw new CalcError('Derivative order must be a real dimensionless integer');
+        }
+        if (!dimIsZero(ordVal.dim) || ordVal.logKind || ordVal.dataKind || ordVal.angleKind) {
+          throw new CalcError('Derivative order must be a dimensionless integer');
+        }
         order = ordVal.re;
       }
       const derived = simplifyExpr(differentiate(target.args[0], varArg.name, order));
@@ -521,19 +564,15 @@ export function evaluateInput(input: string, env: EvalEnv = {}): EvalResult {
   return buildNumericResult(value, inputLatex, assignedName);
 }
 
-/** Strip inline `# ...` or `// ...` comments from a notebook line. */
+/** Strip inline `# ...` comments from a notebook line. (`//` is not a comment so `10 // 2` is never silently truncated.) */
 function stripInlineComment(raw: string): string {
   const hashIdx = raw.indexOf('#');
-  const slashIdx = raw.indexOf('//');
-  let cut = raw.length;
-  if (hashIdx >= 0 && hashIdx < cut) cut = hashIdx;
-  if (slashIdx >= 0 && slashIdx < cut) cut = slashIdx;
-  return raw.slice(0, cut).trim();
+  return (hashIdx >= 0 ? raw.slice(0, hashIdx) : raw).trim();
 }
 
 /**
  * Evaluate a multi-line Notebook scratchpad top-to-bottom.
- * Supports `# comments`, `// comments`, variable assignments, `prev`, and `line1`..`lineN`.
+ * Supports `# comments`, variable assignments, `prev`, and `line1`..`lineN`.
  */
 export function evaluateNotebook(
   text: string,
@@ -553,7 +592,7 @@ export function evaluateNotebook(
       results.push({ lineNumber: i + 1, raw, kind: 'empty' });
       continue;
     }
-    if (trimmed.startsWith('#') || trimmed.startsWith('//')) {
+    if (trimmed.startsWith('#')) {
       lineValues.push(undefined);
       results.push({ lineNumber: i + 1, raw, kind: 'comment' });
       continue;

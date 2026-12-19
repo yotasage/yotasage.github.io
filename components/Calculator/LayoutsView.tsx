@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { EvalNumericResult } from '../../lib/calc/eval';
+import type { CalcValue } from '../../lib/calc/value';
 import {
   BUILTIN_LAYOUTS,
   getLayoutEquationLatex,
@@ -21,6 +22,8 @@ import ResultDisplay from './ResultDisplay';
 import SafeKatex from './SafeKatex';
 
 export interface LayoutsViewProps {
+  /** The calculator's stored variables, which the value fields may use. */
+  storedVars: Readonly<Record<string, CalcValue>>;
   customLayouts: readonly SmartCalcLayoutV1[];
   onSaveCustomLayout: (layout: SmartCalcLayoutV1) => void;
   onImportCustomLayouts: (layouts: readonly SmartCalcLayoutV1[]) => void;
@@ -52,6 +55,7 @@ function downloadJsonFile(filename: string, content: string): void {
 }
 
 export default function LayoutsView({
+  storedVars,
   customLayouts,
   onSaveCustomLayout,
   onImportCustomLayouts,
@@ -152,7 +156,7 @@ export default function LayoutsView({
   const solveState = useMemo<{ solved: LayoutSolveResult | null; error: string | null }>(() => {
     if (!activeLayout || !solveFor) return { solved: null, error: null };
     try {
-      const solved = solveLayout(activeLayout, solveFor, currentInputs);
+      const solved = solveLayout(activeLayout, solveFor, currentInputs, storedVars);
       return { solved, error: null };
     } catch (err) {
       return {
@@ -160,7 +164,7 @@ export default function LayoutsView({
         error: err instanceof Error ? err.message : String(err),
       };
     }
-  }, [activeLayout, solveFor, currentInputs]);
+  }, [activeLayout, solveFor, currentInputs, storedVars]);
 
   const displayEvalResult = useMemo<EvalNumericResult | null>(() => {
     if (!solveState.solved) return null;
@@ -430,6 +434,7 @@ export default function LayoutsView({
               );
             })}
           </div>
+          <p className={styles.inputsNote}>{t('calc.layouts.inputsNote')}</p>
 
           <ResultDisplay
             result={displayEvalResult}

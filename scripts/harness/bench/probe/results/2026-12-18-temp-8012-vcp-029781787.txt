@@ -1,0 +1,27 @@
+﻿errors before: none
+*IDN?                    HAMEG,HMC8012,029781787,01.207
+CONF?                    "TEMP, PT100, RTD"
+FUNC?                    "SENS"
+TEMP:TRAN:TYPE?          RTD
+SENS:TEMP:TRAN:TYPE?     RTD
+TEMP:TRAN:RTD:TYPE?      PT100
+TEMP:TRAN:FRTD:TYPE?     PT100
+TEMP:TRAN:RTD:RES?       no reply   [-113,"Undefined header"]
+TEMP:RTD:TYPE?           no reply   [-113,"Undefined header"]
+TEMP:TYPE?               no reply   [-113,"Undefined header"]
+TEMP:SENS?               no reply   [-113,"Undefined header"]
+TEMP:PT?                 no reply   [-113,"Undefined header"]
+TEMP:CONN?               no reply   [-113,"Undefined header"]
+TEMP:WIRE?               no reply   [-113,"Undefined header"]
+TEMP:MODE?               no reply   [-113,"Undefined header"]
+UNIT:TEMP?               F
+TEMP:UNIT?               no reply   [-113,"Undefined header"]
+SENS:TEMP:UNIT?          no reply   [-113,"Undefined header"]
+UNIT?                    no reply   [-113,"Undefined header" | -410,"Query INTERRUPTED"]
+TEMP:NULL?               0
+TEMP:NULL:VAL?           0.0E+00
+SENS:TEMP:NULL?          0
+CALC:FUNC?               NULL
+CALC:STAT?               0
+TEMP:RANG?               no reply   [-113,"Undefined header"]
+TEMP:RANG:AUTO?          no reply   [-113,"Undefined header"]

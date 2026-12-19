@@ -17,6 +17,7 @@ import { type CompressPolicy, DEFAULT_POLICY, policyFromOld, readPolicy, samePol
 import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
 import type { PlanLevels } from '../worker/protocol';
 import { DEFAULT_FILE_SORT, type FileSort, readFileSort } from './fileFilter';
+import { readZoom } from './fit';
 import type { Units } from './format';
 import { dropKey, readOrder } from './order';
 
@@ -40,8 +41,12 @@ export interface ViewSettings {
   look: Look;
   /** M2 (D70, D71): the rate and format a log of it is started with; every reading in the HMC format by default. */
   plan: LogPlan;
-  /** C7c: how much a card's trend holds and shows, in minutes (1 to 1 440: a minute to a day). */
+  /** C7c: how much a card's trend shows, in minutes (1 to 1 440: a minute to a day). BL567: the trend under the
+   * display (Standard's strip, Detailed's panel and its figures, Compact's small line); settings saved before BL567
+   * had this one length for both, and it stays the length under the display. */
   trend: number;
+  /** BL567: how much the trend on the card's turned side shows, in minutes (the same bounds); 15 by default. */
+  trendBack: number;
 }
 
 /** How the instruments are laid out on the page (step U4): the grid of cards, or the bench of whole front
@@ -55,7 +60,7 @@ export type ViewName = keyof ViewSettings;
 export type ViewLevel = { readonly [K in ViewName]?: ViewSettings[K] };
 
 /** Screen is the look a card has until the visitor chooses (the owner's choice with the redesign; it was Standard). */
-export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'screen', plan: DEFAULT_PLAN, trend: 1 };
+export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'screen', plan: DEFAULT_PLAN, trend: 1, trendBack: 15 };
 
 /** C7c: a trend's length, the choices offered and the bounds of a length of one's own (whole minutes). */
 export const TREND_CHOICES: readonly number[] = [1, 5, 15, 30, 60];
@@ -66,10 +71,17 @@ export function trendMinutesOf(v: unknown): number | undefined {
   return m >= 1 && m <= TREND_MINUTES_MAX ? m : undefined;
 }
 
-/** The minutes one instrument's trend holds, from its key alone (`<model>:<serial>`), for the trend core. */
-export function trendMinutes(s: BenchSettings, key: string): number {
+/** The minutes one instrument's trend under the display (`trend`) or on its turned side (`trendBack`) shows, from
+ * its key alone (`<model>:<serial>`). */
+export function trendMinutes(s: BenchSettings, key: string, name: 'trend' | 'trendBack' = 'trend'): number {
   const cut = key.indexOf(':');
-  return resolve(s, 'trend', chainOf(cut < 0 ? key : key.slice(0, cut), key)).value;
+  return resolve(s, name, chainOf(cut < 0 ? key : key.slice(0, cut), key)).value;
+}
+
+/** BL567: the minutes the trend core keeps of one instrument: the longer of its two trends, each view drawing its
+ * own window from the same readings. */
+export function trendKeepMinutes(s: BenchSettings, key: string): number {
+  return Math.max(trendMinutes(s, key, 'trend'), trendMinutes(s, key, 'trendBack'));
 }
 
 const MAX_PINS = 40;
@@ -86,6 +98,7 @@ const READ: { readonly [K in ViewName]: (v: unknown) => ViewSettings[K] | undefi
   look: (v) => (v === 'standard' || v === 'screen' ? v : v === 'panel' ? 'screen' : undefined),
   plan: (v) => (planRefusal(v) === '' ? planOf(v as LogPlan) : undefined),
   trend: trendMinutesOf,
+  trendBack: trendMinutesOf,
 };
 
 const VIEW_NAMES = Object.keys(VIEW_DEFAULTS) as ViewName[];
@@ -130,6 +143,10 @@ export interface BenchSettings {
    * the capture windows and the episodes), sent with each `debugStart` and while it is on. Settings stored before G9
    * have none: the defaults. */
   debug: DebugSettings;
+  /** BL568 (owner, 2026-12-18): the cards' and the bench view's fronts' zoom, a percentage of the width at which the
+   * first row fits the stage's height (lib/bench/view/fit.ts); null is Fit, the default and what settings stored
+   * before it get. Tool level only. */
+  zoom: number | null;
 }
 
 /** C7e: which of the two orders. */
@@ -186,6 +203,12 @@ export function setDensity(s: BenchSettings, density: Density | null): BenchSett
   return s.density === density ? s : { ...s, density };
 }
 
+/** BL568: a zoom in percent, or null for Fit (Auto). */
+export function setZoom(s: BenchSettings, zoom: number | null): BenchSettings {
+  const z = zoom === null ? null : readZoom(zoom);
+  return s.zoom === z ? s : { ...s, zoom: z };
+}
+
 export function setShown(s: BenchSettings, key: string): BenchSettings {
   return s.shown === key ? s : { ...s, shown: key };
 }
@@ -212,6 +235,7 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   filesSort: DEFAULT_FILE_SORT,
   compression: DEFAULT_POLICY,
   debug: debugSettings(),
+  zoom: null,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -464,6 +488,8 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     compression: readPolicy(o.compression, policyFromOld(o.compressFinished !== false, o.compressLive === true)),
     // G9b: none before it (the defaults); each odd value back to its default on its own.
     debug: readDebugSettings(o.debug),
+    // BL568: none before it (Fit).
+    zoom: readZoom(o.zoom),
   };
 }
 

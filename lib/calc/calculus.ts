@@ -3,6 +3,7 @@
 // Framework-free; zero external dependencies; no node:* imports.
 
 import {
+  attachNode,
   binaryNode,
   callNode,
   containsVar,
@@ -13,10 +14,12 @@ import {
 } from './ast';
 import { CalcError } from './value';
 
+export { integrateNumeric, type NumericIntegralResult } from './numeric';
+
 const EPS = 1e-12;
 
 function isZero(e: Expr): boolean {
-  return e.kind === 'num' && Math.abs(e.value) < EPS;
+  return e.kind === 'num' && e.value === 0;
 }
 function isOne(e: Expr): boolean {
   return e.kind === 'num' && Math.abs(e.value - 1) < EPS;
@@ -26,17 +29,21 @@ function isNegOne(e: Expr): boolean {
 }
 function isCleanFloat(x: number): boolean {
   if (!Number.isFinite(x)) return false;
-  if (Number.isInteger(x)) return true;
-  // Fold decimals that terminate cleanly in base-10 (e.g. 0.5, 0.25, 0.125)
-  const scaled = x * 1e6;
-  return Math.abs(scaled - Math.round(scaled)) < 1e-6;
+  if (x === 0 || Number.isInteger(x)) return true;
+  // Scale-invariant check: fold decimals that terminate cleanly in <= 6 significant digits (e.g. 0.5, 0.25, 5e-14)
+  const rounded = Number(x.toPrecision(6));
+  return Math.abs(x - rounded) <= EPS * Math.abs(x);
 }
 
 function exprEqual(a: Expr, b: Expr): boolean {
   if (a.kind !== b.kind) return false;
   switch (a.kind) {
     case 'num':
-      return b.kind === 'num' && Math.abs(a.value - b.value) < EPS;
+      return (
+        b.kind === 'num' &&
+        (a.value === b.value ||
+          Math.abs(a.value - b.value) <= EPS * Math.max(Math.abs(a.value), Math.abs(b.value)))
+      );
     case 'ident':
       return b.kind === 'ident' && a.name === b.name;
     case 'unit':
@@ -75,8 +82,8 @@ function splitCoeff(e: Expr): { coeff: number; base: Expr | null } {
   return { coeff: 1, base: e };
 }
 
-function makeScaled(coeff: number, base: Expr | null): Expr {
-  if (Math.abs(coeff) < EPS) return numNode(0);
+function makeScaled(coeff: number, base: Expr | null, refScale = 0): Expr {
+  if (coeff === 0 || (refScale > 0 && Math.abs(coeff) <= EPS * refScale)) return numNode(0);
   if (!base) return numNode(coeff);
   if (Math.abs(coeff - 1) < EPS) return base;
   if (Math.abs(coeff + 1) < EPS) return unaryNode('-', base);
@@ -88,7 +95,7 @@ function makeScaled(coeff: number, base: Expr | null): Expr {
 export function simplifyExpr(expr: Expr): Expr {
   switch (expr.kind) {
     case 'num':
-      return Math.abs(expr.value) < EPS ? numNode(0) : expr;
+      return expr.value === 0 ? numNode(0) : expr;
     case 'ident':
     case 'unit':
       return expr;
@@ -125,13 +132,17 @@ export function simplifyExpr(expr: Expr): Expr {
 function simplifyAdd(l: Expr, r: Expr): Expr {
   if (isZero(l)) return r;
   if (isZero(r)) return l;
-  if (l.kind === 'num' && r.kind === 'num') return numNode(l.value + r.value);
+  if (l.kind === 'num' && r.kind === 'num') {
+    const sum = l.value + r.value;
+    const ref = Math.max(Math.abs(l.value), Math.abs(r.value));
+    return numNode(Math.abs(sum) <= EPS * ref ? 0 : sum);
+  }
   if (r.kind === 'unary' && r.op === '-') return simplifySub(l, r.arg);
   if (r.kind === 'num' && r.value < 0) return simplifySub(l, numNode(-r.value));
   const sl = splitCoeff(l);
   const sr = splitCoeff(r);
   if (sl.base && sr.base && exprEqual(sl.base, sr.base)) {
-    return simplifyExpr(makeScaled(sl.coeff + sr.coeff, sl.base));
+    return simplifyExpr(makeScaled(sl.coeff + sr.coeff, sl.base, Math.max(Math.abs(sl.coeff), Math.abs(sr.coeff))));
   }
   return binaryNode('+', l, r);
 }
@@ -139,14 +150,18 @@ function simplifyAdd(l: Expr, r: Expr): Expr {
 function simplifySub(l: Expr, r: Expr): Expr {
   if (isZero(r)) return l;
   if (isZero(l)) return simplifyExpr(unaryNode('-', r));
-  if (l.kind === 'num' && r.kind === 'num') return numNode(l.value - r.value);
+  if (l.kind === 'num' && r.kind === 'num') {
+    const diff = l.value - r.value;
+    const ref = Math.max(Math.abs(l.value), Math.abs(r.value));
+    return numNode(Math.abs(diff) <= EPS * ref ? 0 : diff);
+  }
   if (exprEqual(l, r)) return numNode(0);
   if (r.kind === 'unary' && r.op === '-') return simplifyAdd(l, r.arg);
   if (r.kind === 'num' && r.value < 0) return simplifyAdd(l, numNode(-r.value));
   const sl = splitCoeff(l);
   const sr = splitCoeff(r);
   if (sl.base && sr.base && exprEqual(sl.base, sr.base)) {
-    return simplifyExpr(makeScaled(sl.coeff - sr.coeff, sl.base));
+    return simplifyExpr(makeScaled(sl.coeff - sr.coeff, sl.base, Math.max(Math.abs(sl.coeff), Math.abs(sr.coeff))));
   }
   return binaryNode('-', l, r);
 }
@@ -231,7 +246,7 @@ function simplifyDiv(l: Expr, r: Expr): Expr {
     return simplifyExpr(unaryNode('-', simplifyDiv(l, r.arg)));
   }
 
-  if (l.kind === 'num' && r.kind === 'num' && Math.abs(r.value) > EPS) {
+  if (l.kind === 'num' && r.kind === 'num' && r.value !== 0) {
     const q = l.value / r.value;
     if (isCleanFloat(q)) return numNode(q);
     if (Number.isInteger(l.value) && Number.isInteger(r.value)) {
@@ -242,7 +257,7 @@ function simplifyDiv(l: Expr, r: Expr): Expr {
   }
 
   // Reduce integer factors in `(k * expr) / d`
-  if (l.kind === 'binary' && l.op === '*' && l.left.kind === 'num' && r.kind === 'num' && Math.abs(r.value) > EPS) {
+  if (l.kind === 'binary' && l.op === '*' && l.left.kind === 'num' && r.kind === 'num' && r.value !== 0) {
     const q = l.left.value / r.value;
     if (isCleanFloat(q)) return simplifyMul(numNode(q), l.right);
     if (Number.isInteger(l.left.value) && Number.isInteger(r.value)) {
@@ -289,7 +304,10 @@ function diffOnce(expr: Expr, x: string): Expr {
       return numNode(0);
     case 'ident':
       return expr.name === x ? numNode(1) : numNode(0);
-    case 'attach':
+    case 'attach': {
+      const d = diffOnce(expr.expr, x);
+      return isZero(d) ? numNode(0) : attachNode(d, expr.unit);
+    }
     case 'convert':
     case 'assign':
       return diffOnce(expr.expr, x);
@@ -496,27 +514,33 @@ function matchVarPow(e: Expr, x: string): Expr | null {
   return null;
 }
 
-/** Match `c + k^2 * u^2` or `a^2 ± (m*x + b)^2` for arctan / arcsin forms. */
+/** Match `c + u^2`, `c - u^2`, or `u^2 - c` where `u = k*x + b` for arctan / log / arcsin forms. */
 function matchQuadSumOrDiff(
   e: Expr,
   x: string,
-): { sign: '+' | '-'; constTerm: Expr; linear: { a: Expr; b: Expr }; u: Expr } | null {
+): { form: 'sum' | 'constMinusSq' | 'sqMinusConst'; constTerm: Expr; linear: { a: Expr; b: Expr }; u: Expr } | null {
   if (e.kind !== 'binary' || (e.op !== '+' && e.op !== '-')) return null;
 
-  const checkPair = (constPart: Expr, sqPart: Expr, sign: '+' | '-') => {
+  const checkPair = (constPart: Expr, sqPart: Expr, form: 'sum' | 'constMinusSq' | 'sqMinusConst') => {
     if (containsVar(constPart, x)) return null;
     if (sqPart.kind === 'binary' && sqPart.op === '^' && sqPart.right.kind === 'num' && Math.abs(sqPart.right.value - 2) < EPS) {
       const lin = matchAffine(sqPart.left, x);
-      if (lin && !isZero(lin.a)) return { sign, constTerm: constPart, linear: lin, u: sqPart.left };
+      if (lin && !isZero(lin.a)) return { form, constTerm: constPart, linear: lin, u: sqPart.left };
     }
     return null;
   };
 
   if (e.op === '+') {
-    return checkPair(e.left, e.right, '+') ?? checkPair(e.right, e.left, '+');
+    return checkPair(e.left, e.right, 'sum') ?? checkPair(e.right, e.left, 'sum');
   }
-  // `constTerm - (linear)^2`
-  return checkPair(e.left, e.right, '-');
+  // `constTerm - u^2` or `u^2 - constTerm`
+  return checkPair(e.left, e.right, 'constMinusSq') ?? checkPair(e.right, e.left, 'sqMinusConst');
+}
+
+function extractNegativeConst(c: Expr): Expr | null {
+  if (c.kind === 'num' && c.value < 0) return numNode(-c.value);
+  if (c.kind === 'unary' && c.op === '-') return c.arg;
+  return null;
 }
 
 function sqrtConst(c: Expr): Expr {
@@ -728,17 +752,42 @@ function integrateReciprocal(denom: Expr, x: string): Expr | null {
     }
   }
 
-  // 1 / (a^2 + (k*x + b)^2) -> atan((k*x + b)/a) / (a*k)
+  // 1 / (u^2 ± a^2) and 1 / (a^2 - u^2)
   const quad = matchQuadSumOrDiff(denom, x);
-  if (quad && quad.sign === '+') {
-    const a = sqrtConst(quad.constTerm);
-    return binaryNode('/', callNode('atan', [binaryNode('/', quad.u, a)]), binaryNode('*', a, quad.linear.a));
+  if (quad) {
+    const atanForm = (posConst: Expr): Expr => {
+      const a = sqrtConst(posConst);
+      return binaryNode('/', callNode('atan', [binaryNode('/', quad.u, a)]), binaryNode('*', a, quad.linear.a));
+    };
+    const logForm = (posConst: Expr, constMinusSq: boolean): Expr => {
+      const a = sqrtConst(posConst);
+      const ratio = constMinusSq
+        ? binaryNode('/', binaryNode('+', a, quad.u), binaryNode('-', a, quad.u))
+        : binaryNode('/', binaryNode('-', quad.u, a), binaryNode('+', quad.u, a));
+      return binaryNode(
+        '/',
+        callNode('ln', [callNode('abs', [ratio])]),
+        binaryNode('*', binaryNode('*', numNode(2), a), quad.linear.a),
+      );
+    };
+
+    const neg = extractNegativeConst(quad.constTerm);
+    if (quad.form === 'sum') {
+      // (-a^2) + u^2 = u^2 - a^2 -> real log form; (+a^2) + u^2 -> atan form
+      return neg ? logForm(neg, false) : atanForm(quad.constTerm);
+    }
+    if (quad.form === 'sqMinusConst') {
+      // u^2 - (-a^2) = u^2 + a^2 -> atan form; u^2 - a^2 -> real log form
+      return neg ? atanForm(neg) : logForm(quad.constTerm, false);
+    }
+    // constMinusSq: (-a^2) - u^2 = -(a^2 + u^2) -> -atan form; a^2 - u^2 -> real log form
+    return neg ? unaryNode('-', atanForm(neg)) : logForm(quad.constTerm, true);
   }
 
   // 1 / sqrt(a^2 - (k*x + b)^2) -> asin((k*x + b)/a) / k
   if (denom.kind === 'call' && denom.name.toLowerCase() === 'sqrt' && denom.args.length === 1) {
     const innerQuad = matchQuadSumOrDiff(denom.args[0], x);
-    if (innerQuad && innerQuad.sign === '-') {
+    if (innerQuad && innerQuad.form === 'constMinusSq' && !extractNegativeConst(innerQuad.constTerm)) {
       const a = sqrtConst(innerQuad.constTerm);
       return binaryNode('/', callNode('asin', [binaryNode('/', innerQuad.u, a)]), innerQuad.linear.a);
     }
@@ -804,98 +853,4 @@ function tryIntegrateByParts(polyFactor: Expr, transFactor: Expr, x: string): Ex
 /** Attempt symbolic indefinite integration of `expr` with respect to `varName`. Returns `null` if no closed form matches. */
 export function integrateSymbolic(expr: Expr, varName: string): Expr | null {
   return integrateCore(expr, varName, 0);
-}
-
-// ---------------------------------------------------------------------------
-// Adaptive Gauss-Kronrod G7-K15 Numerical Quadrature
-// ---------------------------------------------------------------------------
-
-// Abscissae on [0, 1] (symmetric about 0; index 0 is x=0, odd indices are G7+K15, even > 0 are K15-only)
-const GK_X = [
-  0.0,
-  0.20778495500789848,
-  0.4058451513773972,
-  0.5860872354676911,
-  0.7415311855993945,
-  0.8648644233597691,
-  0.9491079123427585,
-  0.9914553711208126,
-] as const;
-
-// 15-point Kronrod weights
-const GK_W15 = [
-  0.20948214108472782,
-  0.20443294007529889,
-  0.19035057806478541,
-  0.1690047266392679,
-  0.14065325971552592,
-  0.10479001032225018,
-  0.06309209262997856,
-  0.022935322010529224,
-] as const;
-
-// 7-point Gauss weights (applied at indices 0, 2, 4, 6)
-const GK_W7 = [
-  0.41795918367346939,
-  0.38183005050511894,
-  0.27970539148927667,
-  0.12948496616886969,
-] as const;
-
-function gk15Panel(fn: (x: number) => number, a: number, b: number): { value: number; err: number } {
-  const mid = 0.5 * (a + b);
-  const half = 0.5 * (b - a);
-  const f0 = fn(mid);
-  let k15 = GK_W15[0] * f0;
-  let g7 = GK_W7[0] * f0;
-
-  for (let j = 1; j < GK_X.length; j++) {
-    const dx = half * GK_X[j];
-    const fSum = fn(mid - dx) + fn(mid + dx);
-    k15 += GK_W15[j] * fSum;
-    if (j % 2 === 0) {
-      g7 += GK_W7[j / 2] * fSum;
-    }
-  }
-
-  const val = k15 * half;
-  const gVal = g7 * half;
-  return { value: val, err: Math.abs(val - gVal) };
-}
-
-/**
- * Adaptive Gauss-Kronrod G7-K15 numerical integrator over `[a, b]`.
- * Throws `CalcError` if the integrand produces non-finite values or fails to converge.
- */
-export function integrateNumeric(
-  fn: (x: number) => number,
-  a: number,
-  b: number,
-  tol = 1e-10,
-  maxDepth = 18,
-): { value: number; error: number } {
-  if (!Number.isFinite(a) || !Number.isFinite(b)) {
-    throw new CalcError('Definite integration requires finite bounds');
-  }
-  if (a === b) return { value: 0, error: 0 };
-  const sign = b < a ? -1 : 1;
-  const lo = Math.min(a, b);
-  const hi = Math.max(a, b);
-
-  let totalErr = 0;
-  const recurse = (x0: number, x1: number, localTol: number, depth: number): number => {
-    const { value, err } = gk15Panel(fn, x0, x1);
-    if (!Number.isFinite(value)) {
-      throw new CalcError('Integrand is undefined or singular on the integration interval');
-    }
-    if (err <= Math.max(localTol, 1e-13 * Math.abs(value)) || depth >= maxDepth) {
-      totalErr += err;
-      return value;
-    }
-    const mid = 0.5 * (x0 + x1);
-    return recurse(x0, mid, localTol * 0.5, depth + 1) + recurse(mid, x1, localTol * 0.5, depth + 1);
-  };
-
-  const val = recurse(lo, hi, tol, 0) * sign;
-  return { value: Math.abs(val) < 1e-15 ? 0 : val, error: totalErr };
 }

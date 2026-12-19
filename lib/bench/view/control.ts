@@ -19,6 +19,8 @@ export type ControlAction =
   | { kind: 'meter.hold' }
   | { kind: 'meter.trigger' }
   | { kind: 'meter.measure'; what: 'limit' | 'logging' | 'power' }
+  /** BL566b (D-S8): a key of the SENSOR menu: PT type, 2W/4W, unit, null. */
+  | { kind: 'meter.sensor'; what: 'pt' | 'wires' | 'unit' | 'null' }
   | { kind: 'supply.select'; channel: 1 | 2 }
   | { kind: 'supply.voltage'; channel: 1 | 2 }
   | { kind: 'supply.current'; channel: 1 | 2 }

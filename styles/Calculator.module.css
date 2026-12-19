@@ -42,6 +42,7 @@
 
 /* Shared cards & controls */
 .card {
+  min-width: 0;
   background: var(--ds-surface);
   border: var(--ds-border-w) solid var(--ds-border);
   border-radius: var(--ds-radius-card);
@@ -307,6 +308,7 @@
   gap: 0.45rem 0.75rem;
   font-size: 0.8rem;
   color: var(--ds-ink-2);
+  word-break: break-word;
 }
 
 .badge {
@@ -389,8 +391,10 @@
 
 .hintItem {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+  max-width: 100%;
   padding: 0.25rem 0.6rem;
   border-radius: var(--ds-radius-sm);
   background: var(--ds-surface-solid);
@@ -407,6 +411,7 @@
   font-family: var(--ds-font-mono);
   color: var(--ds-ink);
   font-weight: 560;
+  word-break: break-word;
 }
 
 /* Hybrid Grid Layout */
@@ -484,6 +489,7 @@
 
 .tapeActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.3rem;
 }
@@ -500,13 +506,22 @@
   cursor: pointer;
 }
 
-.ansTag:hover {
+.ansTag:hover:not(:disabled) {
   background: var(--ds-accent);
   color: var(--ds-accent-ink);
 }
 
+.ansTag:disabled {
+  border-color: var(--ds-border);
+  background: var(--ds-surface-solid);
+  color: var(--ds-ink-3);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 /* Editable Variable Table */
 .varTableWrap {
+  max-width: 100%;
   overflow-x: auto;
   margin-bottom: 0.75rem;
 }
@@ -589,7 +604,9 @@
 }
 
 .varInput {
+  width: 100%;
   min-width: 0;
+  box-sizing: border-box;
   padding: 0.42rem 0.62rem;
   border-radius: var(--ds-radius-sm);
   border: var(--ds-border-w) solid var(--ds-border-strong);
@@ -604,75 +621,98 @@
   border-color: var(--ds-accent);
 }
 
-/* Notebook Scratchpad */
-.notebookSplit {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(220px, 0.9fr);
+/* Notebook Scratchpad (per-line aligned rows) */
+.notebookSheet {
   border: var(--ds-border-w) solid var(--ds-border-strong);
   border-radius: var(--ds-radius-ctrl);
   overflow: hidden;
   background: var(--ds-surface-solid);
-}
-
-.notebookTextarea {
-  width: 100%;
-  min-height: 360px;
-  padding: 0.85rem 1rem;
-  border: none;
-  resize: vertical;
-  background: transparent;
-  color: var(--ds-ink);
-  font-family: var(--ds-font-mono);
-  font-size: 0.92rem;
-  line-height: 1.75;
-  font-variant-numeric: tabular-nums;
-  white-space: pre;
-  overflow-x: auto;
-}
-
-.notebookTextarea:focus {
-  outline: none;
-}
-
-.notebookGutter {
-  border-left: var(--ds-border-w) solid var(--ds-border);
-  background: var(--ds-well);
-  padding: 0.85rem 0.85rem;
   display: flex;
   flex-direction: column;
-  overflow-x: auto;
 }
 
-.notebookRow {
-  min-height: calc(0.92rem * 1.75);
+.notebookLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(180px, 0.9fr);
+  border-bottom: var(--ds-border-w) solid color-mix(in srgb, var(--ds-border) 55%, transparent);
+}
+
+.notebookLine:last-of-type {
+  border-bottom: none;
+}
+
+.notebookInputCell {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
-  font-family: var(--ds-font-mono);
-  font-size: 0.86rem;
-  line-height: 1.75;
+  padding: 0.34rem 0.75rem;
+  min-width: 0;
 }
 
 .notebookLineNum {
   color: var(--ds-ink-3);
+  font-family: var(--ds-font-mono);
   font-size: 0.72rem;
   user-select: none;
-  min-width: 1.5rem;
+  min-width: 1.4rem;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.notebookLineInput {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0.14rem 0.2rem;
+  border: none;
+  background: transparent;
+  color: var(--ds-ink);
+  font-family: var(--ds-font-mono);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.notebookLineInput:focus {
+  outline: none;
+}
+
+.notebookLine:focus-within .notebookInputCell {
+  background: color-mix(in srgb, var(--ds-accent-soft) 40%, transparent);
+}
+
+.notebookInputComment {
+  color: var(--ds-ink-3);
+  font-style: italic;
+}
+
+.notebookResultCell {
+  border-left: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  padding: 0.34rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  font-family: var(--ds-font-mono);
+  font-size: 0.86rem;
+  line-height: 1.45;
 }
 
 .notebookValBtn {
   background: none;
   border: none;
-  padding: 0 0.25rem;
-  margin-left: auto;
+  padding: 0.08rem 0.25rem;
   text-align: right;
   font-family: var(--ds-font-mono);
   font-size: 0.86rem;
   font-weight: 600;
   color: var(--ds-accent);
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 .notebookValBtn:hover {
@@ -687,13 +727,84 @@
 
 .notebookErr {
   color: var(--ds-bad);
-  font-size: 0.76rem;
-  margin-left: auto;
+  font-size: 0.78rem;
+  line-height: 1.4;
   text-align: right;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.notebookFooter {
+  padding: 0.45rem 0.75rem;
+  border-top: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* Notebook plain-text editor: one text area with a result gutter whose rows line up with its lines */
+.notebookSplit {
+  --nb-row: calc(0.92rem * 1.75);
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(220px, 0.9fr);
+  border: var(--ds-border-w) solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-ctrl);
+  overflow: hidden;
+  background: var(--ds-surface-solid);
+}
+
+.notebookTextarea {
+  width: 100%;
+  min-height: 360px;
+  box-sizing: border-box;
+  padding: 0.85rem 1rem;
+  border: none;
+  resize: vertical;
+  background: transparent;
+  color: var(--ds-ink);
+  font-family: var(--ds-font-mono);
+  font-size: 0.92rem;
+  line-height: var(--nb-row);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+.notebookTextarea:focus {
+  outline: none;
+}
+
+.notebookGutter {
+  min-width: 0;
+  border-left: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  padding: 0.85rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.notebookRow {
+  height: var(--nb-row);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-family: var(--ds-font-mono);
+  font-size: 0.86rem;
+}
+
+.notebookRowVal,
+.notebookRowErr {
+  margin-left: auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 240px;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 /* Quick Bar View */
@@ -735,13 +846,48 @@
     min-height: 38px;
   }
 
-  .notebookSplit {
+  .notebookLine {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .notebookGutter {
+  .notebookInputCell {
+    padding: 0.36rem 0.6rem;
+  }
+
+  .notebookResultCell {
     border-left: none;
-    border-top: var(--ds-border-w) solid var(--ds-border);
+    border-top: var(--ds-border-w) dashed color-mix(in srgb, var(--ds-border) 75%, transparent);
+    justify-content: flex-start;
+    padding: 0.26rem 0.6rem 0.36rem 2.35rem;
+  }
+
+  .notebookResultEmpty {
+    display: none;
+  }
+
+  .notebookValBtn,
+  .notebookErr {
+    text-align: left;
+    padding-left: 0;
+  }
+
+  /* Phones: the result gutter stays beside the text so each result keeps its line; the text area scrolls sideways. */
+  .notebookSplit {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  }
+
+  .notebookTextarea {
+    padding: 0.85rem 0.6rem;
+    font-size: 0.86rem;
+  }
+
+  .notebookGutter {
+    padding: 0.85rem 0.5rem;
+  }
+
+  .notebookRow {
+    font-size: 0.78rem;
+    gap: 0.3rem;
   }
 
   .varAddForm {

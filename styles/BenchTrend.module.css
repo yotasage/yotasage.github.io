@@ -1,5 +1,5 @@
-/* Instrument control: the card experiments (step C7a). A card's last minute as Fold's strip under the display or as
-   Flip's second side of the display, and the experiments' floating switcher. Lines and labels on the page's tokens:
+/* Instrument control: the cards' trends (steps C7a–C7c, BL567). A card's trend as the strip under the display that
+   folds away and as the second side of the display it turns to, each with its own length. Lines and labels on the page's tokens:
    the first series (a meter's reading, a supply's volts) in ink, a supply's amperes in the focus blue, anything not
    live in the third ink, dashed (trend.ts reads `--tr-a`, `--tr-b` and `--tr-s`). */
 
@@ -478,75 +478,6 @@
   clip-path: inset(50%);
 }
 
-/* ---- the experiments' switcher ---------------------------------------------------------------------------------------- */
-.switch {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
-  z-index: 24;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: var(--bn-bw) dashed var(--bn-line-strong);
-  border-radius: 999px;
-  background: var(--bn-surface);
-  box-shadow: var(--bn-shadow-2);
-  font-size: 12px;
-}
-
-.switchTag {
-  padding: 0 8px 0 9px;
-  color: var(--bn-warn);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  cursor: help;
-}
-
-.switch button {
-  min-height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--bn-ink-2);
-  font: inherit;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.switch button:hover:not(:disabled) {
-  background: var(--bn-well);
-  color: var(--bn-ink);
-}
-
-.switch button[aria-pressed='true'] {
-  background: var(--bn-ink);
-  color: var(--bn-on-ink);
-}
-
-.switch button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.switch button:focus-visible {
-  outline: 2px solid var(--bn-focus);
-  outline-offset: 1px;
-}
-
-[data-inspecting] > .switch {
-  right: calc(var(--bn-insp-w, 400px) + 32px);
-}
-
-.switch small {
-  font-weight: 500;
-}
-
-:global(html[data-ds-theme='hc']) .switch button[aria-pressed='true'],
 :global(html[data-ds-theme='hc']) .turnBtn[aria-pressed='true'] {
   outline: 2px solid var(--bn-ink);
 }
@@ -555,20 +486,6 @@
   .turner,
   .foldBtn > svg:last-child {
     transition: none;
-  }
-}
-
-/* A phone: the switcher in the flow above the cards. */
-@media (max-width: 759px) {
-
-  .switch {
-    position: static;
-    order: -1;
-    flex-wrap: wrap;
-    justify-content: center;
-    margin: 0 8px 8px;
-    border-radius: var(--bn-r-card);
-    box-shadow: none;
   }
 }
 

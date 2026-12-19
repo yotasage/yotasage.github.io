@@ -80,3 +80,33 @@ two columns with V over mA).
   tolerance.
 - **BL558, yes, and all configurable:** compression is a setting **per file type** (data, mean, events, debug,
   combined, stick, …), both for the logs stored in the browser and for the folder copy.
+
+## The owner's check-in of 2026-12-18 (nothing built yet: the owner asked for discussion and documents first)
+
+- **The card experiments:** the owner likes what Sizes shows (`?cards=sizes`), the trends included. Not yet said:
+  whether Sizes replaces As now as the cards (the switcher and the `?cards` parameter then go away).
+- **Two trend windows (BL567):** the trend that folds away under the display and the trend on the card's turned side
+  use one length today; each should have its own.
+- **Cards too tall with one or two instruments (BL568):** on the owner's laptop, in Detailed, one or two cards are
+  taller than the screen; three or more fit. The owner's ideas: a zoom slider for the cards (and probably the bench
+  view), and an automatic fit by default that keeps a row within the screen's height.
+  - **The coordinator's proposal, to discuss:** both, as one control. The default is **Fit**: a card's width is
+    capped so the tallest card of the first row fits the stage's height (measured, since Detailed's height depends
+    on what it shows: a card's height is close to a × width + b, so the cap follows from one measurement of a card
+    and is taken again on a resize, a size change or a new instrument). A **Size** slider beside Look (for example
+    50 % to 150 % of the fitted width, or a card width in pixels) overrides it, and an **Auto** button brings Fit back,
+    as the bench view's density already has (the site's "no forced modes" rule). The cards of a narrower row stand
+    centred. The bench view gets the same: its One at a time already fits the height; One and Two in a row would get
+    the fit and the slider. Kept per view in the page's settings (tool level only), or per visit: to ask.
+  - Also to ask: whether a browser zoom (Ctrl + minus) is enough for now; the fit is the part that helps without
+    any action.
+
+## The owner's answers of 2026-12-18 (later the same day)
+
+- **Sizes is the cards' design** (question 6, yes): it replaces As now; the switcher and `?cards` go away.
+- **BL567:** under the display the last minute, on the turned side the last 15 minutes, by default; Detailed's
+  figures and Compact's small line follow the window under the display.
+- **BL568:** the size is a percentage, a tool-level setting in Settings (with the automatic fit as the default and
+  Auto to go back to it, as proposed).
+- **BL566:** to be built now (notes-BL566-R0.md): the meter's SENSOR menu recreated on the bench view, the log files
+  with the set-up, the Screen look's null line showing PT100 and RTD, the Standard look as the coordinator thinks best.

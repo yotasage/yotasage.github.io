@@ -80,6 +80,11 @@ export const en = {
   'bench.differ.askOne': 'Clear the one own setting listed? This cannot be undone.',
   'bench.differ.yes': 'Clear {n}',
   'bench.differ.no': 'Keep them',
+  // BL566b: a temperature meter's SENSOR set-up on the cards and the fronts (D-S6, D-S7).
+  'bench.sensor.wires2': '2-wire',
+  'bench.sensor.wires4': '4-wire',
+  'bench.sensor.setup': 'Sensor',
+  'bench.sensor.invalid': 'No valid reading: check the sensor and the 2W/4W setting.',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -161,4 +166,8 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.differ.askOne': 'Fjerne den ene egne innstillingen i listen? Dette kan ikke angres.',
   'bench.differ.yes': 'Fjern {n}',
   'bench.differ.no': 'Behold dem',
+  'bench.sensor.wires2': '2-leder',
+  'bench.sensor.wires4': '4-leder',
+  'bench.sensor.setup': 'Sensor',
+  'bench.sensor.invalid': 'Ingen gyldig måling: sjekk sensoren og 2W/4W-innstillingen.',
 };

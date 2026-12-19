@@ -455,12 +455,12 @@ export class MeterLog extends InstrumentLog {
     if (this.format === 'csv') {
       return csvMeterHeader({
         serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
-        nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode,
+        nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, sensor: s.sensor,
       }, this.rate, this.local, this.changes ? KEEP_ROW_MS / 1000 : 0, this.tolWords);
     }
     return meterHeader({
       serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
-      nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, intervalS: this.everyMs / 1000, ...(this.changes ? { keepS: KEEP_ROW_MS / 1000, ...(this.tolWords !== '' ? { tol: this.tolWords } : {}) } : {}),
+      nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, sensor: s.sensor, intervalS: this.everyMs / 1000, ...(this.changes ? { keepS: KEEP_ROW_MS / 1000, ...(this.tolWords !== '' ? { tol: this.tolWords } : {}) } : {}),
     }, this.local);
   }
 

@@ -222,14 +222,18 @@
 
 /* Two in a row need the room: under 760 px of window they stand one over the other. */
 @media (min-width: 760px) {
+  /* BL568: two fronts no wider than lets the first row be seen whole (Fit), or the zoom of that (useFit.ts). */
   .deck[data-density='two'] .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: calc(2 * var(--bn-card-w, 100vw) + 12px);
+    margin: 0 auto;
   }
 }
 
 .deck[data-density='one'] .grid {
   width: 100%;
-  max-width: 1080px;
+  max-width: var(--bn-card-w, 1080px);
   margin: 0 auto;
 }
 
@@ -654,6 +658,21 @@
   font-size: max(var(--f), 0.86em);
   font-weight: 500;
   color: #a7b0bc;
+}
+
+/* BL566b (D-S8): the SENSOR menu's Connection writes both, the one set in the reading's yellow as the meter marks it. */
+.softLabels small[data-wires] {
+  display: flex;
+  gap: 0.7em;
+}
+
+.softLabels small[data-wires] b {
+  font-weight: 500;
+}
+
+.softLabels small[data-wires] b[data-on] {
+  color: #ffd43b;
+  font-weight: 700;
 }
 
 /* Keys: a cap with an edge under it that goes when pressed. */
