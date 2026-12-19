@@ -113,7 +113,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 
 The owner asked for all six of Gemini's feature ideas (`review-gemini.md`, "Ranked Feature Suggestions") and for the
 examples to move out of the tools into the Examples tab. Built in steps D1–D6 on branch `calculator` in the worktree
-`E:\repos\yotasage-calculator`, one agent at a time, each step committed and `main` fast-forwarded after it. Each step
+`E:\repos\yotasage-calculator`, one agent at a time, each step committed there; `main` takes it in at D6 (another session works in the main checkout). The owner reviews on a dev server run from the worktree. Each step
 leaves `docs/smart-calculator/notes-D<n>.md` (what it built, decisions it took, anything for later steps).
 
 ### Decisions
