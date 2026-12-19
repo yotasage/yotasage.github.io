@@ -11,7 +11,9 @@
  * V1a (D29): the stage's Sweep tab at the stage's full size; while zoomed, a 28 px minimap under the canvas draws the
  * whole-span envelope with the view's window, and a drag on it pans (K8, BL416: a slider; ←/→, Home and End pan). While the tab is hidden the export figure is kept
  * at the print size, so the Export menu always offers it.
- * K16: a lazy part (InlTool.tsx).
+ * K16: a lazy part (InlTool.tsx). BL254: while zoomed, each lane's value axis spans the readings shown (Show ▾'s "Values
+ * fitted to the view", on by default; a lane's own y zoom wins). BL259: visits are split, merged and their edges moved on
+ * the lanes with Alt and by keys (sweepEdits.ts), each one undo entry of the Visits tab's kind.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
@@ -31,10 +33,11 @@ import s from '../../styles/InlOverview.module.css';
 import { clockText, voltText } from './format';
 import OverviewBar from './OverviewBar';
 import { setFigure } from './figureRegistry';
-import { SWEEP_KEY, absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, lanesKey, laneSteps, pairedVisitOf, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
+import { SWEEP_KEY, absentPairTraces, chartTheme, getBandColour, getFitValues, subscribeBandColour, subscribeFitValues, PAIR_TRACES, laneMetas, lanesKey, laneSteps, pairedVisitOf, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
 import type { ChartTrace } from '../../lib/inl/plot/frame';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
+import { edgeAtPx, editCursor, editableLane, fitLanes, laneOwn, mergeVisit, moveEdge, splitVisit, visitIndexAt, visitKey } from './sweepEdits';
 
 export { SWEEP_KEY };
 const TIME_ONLY = ['x'] as const;
@@ -177,6 +180,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<DragMode>('range');
   const colourBy = useSyncExternalStore(subscribeBandColour, getBandColour, getBandColour);
+  const fitValues = useSyncExternalStore(subscribeFitValues, getFitValues, getFitValues);
+  const fitRef = useRef(fitValues);
+  fitRef.current = fitValues;
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [loaded, setLoaded] = useState(false);
   const [zoomed, setZoomed] = useState(false);
@@ -206,6 +212,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const viewRef = useRef<[number, number] | null>(null);
   const hoverRef = useRef<number | null>(null);
   const dragRef = useRef<{ kind: DragMode; x0: number; t0: number; lane: number; from: number; to: number; view: [number, number]; moved: boolean } | null>(null);
+  // BL259: an Alt press on a lane: a split (edge −1) or an edge's merge or move, decided on release.
+  const editRef = useRef<{ lane: number; edge: number; x0: number; t0: number; moved: boolean } | null>(null);
   const layoutRef = useRef<OverviewLayout | null>(null);
   const themeRef = useRef<ChartTheme | null>(null);
   const frameRef = useRef(0);
@@ -239,8 +247,12 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       canvas.width = W;
       canvas.height = H;
     }
-    const lanes = lanesFor();
+    let lanes = lanesFor();
     const L = overviewLayout(w, h, lanes.length);
+    // BL254: while zoomed, each lane's value axis fitted to the readings shown (unless Show ▾ turned it off).
+    const span1 = held.current.span;
+    const fitted = fitRef.current && !!span1 && v[1] - v[0] < (span1[1] - span1[0]) * MINI_ZOOMED;
+    if (fitted) lanes = fitLanes(lanes, v[0], v[1], Math.max(1, Math.round(L.plotW)));
     layoutRef.current = L;
     const d = dragRef.current;
     const timed = live.current.metas.every((m) => m.timed);
@@ -286,6 +298,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       wrap.dataset.plotX = String(L.plotX);
       wrap.dataset.plotW = String(L.plotW);
       wrap.dataset.lanes = String(lanes.length);
+      wrap.dataset.fitted = fitted ? '1' : '0';
+      wrap.dataset.edits = Object.values(live.current.x.edit.visitEdits).reduce((n, e) => n + e.length, 0).toString();
       wrap.dataset.bands = lanes.map((l) => l.bands?.startMs.length ?? 0).join(',');
       wrap.dataset.runs = lanes.map((l) => l.runs.length).join(',');
       wrap.dataset.marks = lanes.map((l) => (l.bands?.marks ? l.bands.marks.reduce((a, q) => a + (q ? 1 : 0), 0) : 0)).join(',');
@@ -301,7 +315,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   }, [draw]);
   redrawRef.current = schedule;
   // V4b-2: a look changed (hidden, colour, legend place): drawn again.
-  useEffect(() => schedule(), [lg.style, lg.place, lg.names, schedule]);
+  useEffect(() => schedule(), [lg.style, lg.place, lg.names, fitValues, schedule]);
   // V5b: the notes changed (added, moved, selected): drawn again.
   useEffect(() => schedule(), [nt.draw, schedule]);
 
@@ -491,6 +505,19 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const L = layoutRef.current;
     if (!v || !L || e.button !== 0) return;
     const { px, py } = posOf(e);
+    // BL259: Alt on a log's lane edits its visits: on an edge a merge (click) or a move (drag), else a split.
+    if (e.altKey) {
+      const k = laneAt(L, py);
+      const st = live.current.steps[k];
+      if (editableLane(live.current.metas[k]) && st) {
+        const tm = timeOfX(L, v[0], v[1], px);
+        editRef.current = { lane: k, edge: edgeAtPx(st, L, v, px), x0: px, t0: tm, moved: false };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        hideTip();
+        return;
+      }
+    }
     const kind: DragMode = e.shiftKey ? 'exclude' : live.current.mode;
     const t0 = timeOfX(L, v[0], v[1], px);
     dragRef.current = { kind, x0: px, t0, lane: laneAt(L, py), from: t0, to: t0, view: [v[0], v[1]], moved: false };
@@ -502,6 +529,17 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const { px, py } = posOf(e);
     const d = dragRef.current;
     const L = layoutRef.current;
+    const ed = editRef.current;
+    if (ed && L) {
+      if (Math.abs(px - ed.x0) >= 4) ed.moved = true;
+      // The moved edge's place is the hover line.
+      if (ed.edge >= 0) {
+        hoverRef.current = Math.max(L.plotX, Math.min(L.plotX + L.plotW, px));
+        schedule();
+      }
+      return;
+    }
+    edgeCursor(e.currentTarget, e.altKey, px, py);
     if (d && L) {
       if (Math.abs(px - d.x0) >= 4) d.moved = true;
       if (d.kind === 'pan') {
@@ -518,7 +556,13 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     schedule();
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const ed = editRef.current;
+    editRef.current = null;
+    if (ed) {
+      endEdit(ed, posOf(e).px);
+      return;
+    }
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
@@ -531,6 +575,35 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     }
     schedule();
   };
+
+  /** BL259: the Alt press released: a split where it was, an edge merged (no move) or moved to the release. */
+  function endEdit(ed: { lane: number; edge: number; x0: number; t0: number; moved: boolean }, px: number) {
+    const v = viewRef.current;
+    const L = layoutRef.current;
+    const m = live.current.metas[ed.lane];
+    const st = live.current.steps[ed.lane];
+    hoverRef.current = null;
+    schedule();
+    if (!v || !L || !editableLane(m) || !st) return;
+    const xs = live.current.x;
+    if (ed.edge >= 0) {
+      if (!ed.moved) mergeVisit(xs, t, m, st, ed.edge);
+      else moveEdge(xs, t, m, st, ed.edge, laneOwn(m, timeOfX(L, v[0], v[1], Math.max(L.plotX, Math.min(L.plotX + L.plotW, px)))));
+      return;
+    }
+    if (ed.moved) return;
+    const i = visitIndexAt(st, ed.t0);
+    if (i >= 0) splitVisit(xs, t, m, st, i, laneOwn(m, ed.t0));
+  }
+
+  /** BL259: with Alt held, the cursor tells an edge (move or merge) from a visit (split) on a log's lane. */
+  function edgeCursor(c: HTMLCanvasElement, alt: boolean, px: number, py: number) {
+    const v = viewRef.current;
+    const L = layoutRef.current;
+    const k = L ? laneAt(L, py) : -1;
+    const cur = alt && v && L && editableLane(live.current.metas[k]) ? editCursor(live.current.steps[k], L, v, px) : '';
+    if (c.style.cursor !== cur) c.style.cursor = cur;
+  }
 
   /** A click on a lane picks the visit under it and its code (BL252). */
   function pickAt(tm: number, k: number) {
@@ -668,8 +741,18 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
           onPointerCancel={onPointerUp}
           onPointerLeave={onLeave}
           tabIndex={0}
-          aria-keyshortcuts="ArrowLeft ArrowRight Enter Escape"
+          aria-keyshortcuts="ArrowLeft ArrowRight Enter Escape S M [ ]"
           onKeyDown={(e) => {
+            // BL259: with a visit picked on a log's lane, S splits it at its middle, M merges it with the next, [ and ] move its end.
+            if (pick && pick.visitMs !== null && !e.ctrlKey && !e.metaKey && !e.altKey) {
+              const k = live.current.metas.findIndex((m) => m.src === pick.log && editableLane(m));
+              const st = live.current.steps[k];
+              const i = st ? visitAt(st.steps.visits, pick.visitMs) : -1;
+              if (st && i >= 0 && visitKey(live.current.x, t, live.current.metas[k], st, i, e)) {
+                e.preventDefault();
+                return;
+              }
+            }
             // L7b (BL252): with a code picked, the arrow keys step to the next code and Enter opens its visits.
             if (!pick || pick.code === null) return;
             if (e.key === 'Enter') onOpenVisits();

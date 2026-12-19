@@ -235,6 +235,35 @@
   border-top: 1px solid var(--pl-line);
 }
 
+/* K16 (BL250): a file's row is dragged to another log's card (or picked with Space and moved with the arrows). */
+.part[draggable='true'] {
+  cursor: grab;
+}
+
+.part[data-held] {
+  opacity: 0.55;
+}
+
+.log[data-drop] {
+  border-color: var(--pl-accent);
+  outline: 2px dashed var(--pl-accent);
+  outline-offset: -3px;
+}
+
+.partName[tabindex]:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+  border-radius: var(--pl-radius-s);
+}
+
+.moveNote {
+  margin: var(--pl-space-2) 0 0;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-left: 3px solid var(--pl-accent);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-s);
+}
+
 .partName {
   flex: 1 1 auto;
   min-width: 0;

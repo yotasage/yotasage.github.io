@@ -13,7 +13,7 @@ import { IconX } from './InlIcons';
 import css from '../../styles/InlKeys.module.css';
 
 type Group = 'page' | 'overview' | 'charts' | 'view' | 'tables' | 'panels';
-type Word = 'drag' | 'shiftDrag' | 'arrows' | 'spaceDrag' | 'middleDrag' | 'dblClick' | 'twoFingers' | 'rightDrag' | 'axisDrag';
+type Word = 'drag' | 'shiftDrag' | 'arrows' | 'spaceDrag' | 'middleDrag' | 'dblClick' | 'twoFingers' | 'rightDrag' | 'axisDrag' | 'altClick' | 'altClickEdge' | 'altDragEdge';
 /** A key is text as typed, a word to translate (`{ w }`), or a modifier with the wheel (`{ mod, wheel }`). */
 type KeyText = string | { w: Word } | { mod: 'Ctrl' | 'Shift' | 'Ctrl+Shift' | 'Alt'; wheel: true };
 interface KeyRow {
@@ -42,6 +42,10 @@ export const KEY_ROWS: KeyRow[] = [
   { id: 'overview-pan', group: 'overview', label: 'overview-pan', keys: [{ mod: 'Shift', wheel: true }] },
   { id: 'overview-step', group: 'overview', label: 'overview-step', keys: ['←', '→'] },
   { id: 'overview-visits', group: 'overview', label: 'overview-visits', keys: ['Enter'] },
+  // K16 (BL259): visit edits on a log's lane (Overview.tsx, sweepEdits.ts).
+  { id: 'overview-split', group: 'overview', label: 'overview-split', keys: [{ w: 'altClick' }, 'S'] },
+  { id: 'overview-merge', group: 'overview', label: 'overview-merge', keys: [{ w: 'altClickEdge' }, 'M'] },
+  { id: 'overview-edge', group: 'overview', label: 'overview-edge', keys: [{ w: 'altDragEdge' }, '[', ']'] },
   { id: 'chart-step', group: 'charts', label: 'chart-step', keys: ['←', '→'] },
   { id: 'chart-ends', group: 'charts', label: 'chart-ends', keys: ['Home', 'End'] },
   { id: 'chart-code', group: 'charts', label: 'chart-code', keys: ['PgUp', 'PgDn'] },
@@ -78,6 +82,8 @@ export const KEY_ROWS: KeyRow[] = [
   { id: 'splitter-ends', group: 'panels', label: 'splitter-ends', keys: ['Home', 'End'] },
   { id: 'field-apply', group: 'panels', label: 'field-apply', keys: ['Enter'] },
   { id: 'field-revert', group: 'panels', label: 'field-revert', keys: ['Esc'] },
+  // K16 (BL250): a file moved between logs in the Logs panel (LogCards.tsx).
+  { id: 'logs-move', group: 'panels', label: 'logs-move', keys: [{ w: 'drag' }, 'Space', '↑', '↓', 'Enter'] },
 ];
 
 type T = ReturnType<typeof useI18n>['t'];

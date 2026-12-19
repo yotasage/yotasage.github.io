@@ -11,7 +11,7 @@
 import { useRef, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem } from '../Plotter/ToolbarMenu';
-import { getBandColour, setBandColour, subscribeBandColour, type BandColour } from './overviewLanes';
+import { getBandColour, getFitValues, setBandColour, setFitValues, subscribeBandColour, subscribeFitValues, type BandColour } from './overviewLanes';
 import { IconInfo } from './InlIcons';
 import rs from '../../styles/InlResults.module.css';
 
@@ -53,14 +53,20 @@ export function ShowMenu({ children, count }: { children: ReactNode; count: numb
 export function SweepShow() {
   const { t } = useI18n();
   const c = useSyncExternalStore(subscribeBandColour, getBandColour, getBandColour);
+  const fit = useSyncExternalStore(subscribeFitValues, getFitValues, getFitValues);
   return (
-    <ShowMenu count={1}>
+    <ShowMenu count={2}>
       <label className={rs.chartField}>
         <span>{t('inl.ov.colour')}</span>
         <select value={c} onChange={(e) => setBandColour(e.target.value as BandColour)} data-testid="inl-ov-colour">
           <option value="code">{t('inl.ov.byCode')}</option>
           <option value="run">{t('inl.ov.byRun')}</option>
         </select>
+      </label>
+      {/* K16 (BL254): while zoomed, the lanes' value axes span the readings shown; off: the whole log's range. */}
+      <label className={rs.chartField} title={t('inl.ov.fitTitle')}>
+        <input type="checkbox" checked={fit} onChange={(e) => setFitValues(e.target.checked)} data-testid="inl-ov-fit-values" />
+        {t('inl.ov.fit')}
       </label>
     </ShowMenu>
   );

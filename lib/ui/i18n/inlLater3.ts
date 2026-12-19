@@ -91,4 +91,7 @@ export const en = {
   'inl.mem.mayDrop': 'The browser may clear them when it runs short of space.',
   'inl.mem.keepAsk': 'Ask to keep them',
   'inl.mem.keepAskTitle': 'Ask the browser to keep the recent logs until you clear them (it may agree, ask you, or say no)',
+  // K16 (BL250): moving a file between logs by dragging its row, or by keys.
+  'inl.part.grabTitle': 'Drag this file to another log, or press Space and choose the log with ↑/↓',
+  'inl.part.moving': 'Moving {file} to {name}: ↑/↓ chooses the log, Enter or Space moves it there, Esc cancels.',
 };

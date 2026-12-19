@@ -182,6 +182,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.undo.useVisit': 'Bruk {what} igjen',
   'inl.undo.splitVisit': 'Del {what} ved {at}',
   'inl.undo.mergeVisit': 'Slå sammen {what} med besøk {next}',
+  'inl.undo.moveEdge': 'Flytt slutten av {what} til {at}',
   'inl.undo.removeEdit': 'Fjern den manuelle endringen: {what}',
   'inl.runs.title': 'Runder i {log}',
   'inl.runs.count': '{n} runder i {log}',

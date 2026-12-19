@@ -148,7 +148,16 @@ function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; 
 const deleteKey = (ev: KeyboardEvent): boolean =>
   (ev.key === 'Delete' || ev.key === 'Backspace') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !(ev.target as Element).closest('input, select, textarea, [role=menu]');
 
-function LogCard({ x, log, index, selected, onSelect, onLook, onRemove }: { x: InlSession; log: LogInfo; index: number; selected: boolean; onSelect(): void; onLook(name: string): void; onRemove(part: string | null): void }) {
+/** K16 (BL250): a file being moved to another log: by a drag of its row (`keys` false) or picked with Space and moved
+ *  with ↑/↓ (`keys` true); `to` is the log it would go to. */
+interface FileMove {
+  pid: string;
+  from: string;
+  to: string | null;
+  keys: boolean;
+}
+
+function LogCard({ x, log, index, selected, onSelect, onLook, onRemove, move, onMove, onMoveTo }: { x: InlSession; log: LogInfo; index: number; selected: boolean; onSelect(): void; onLook(name: string): void; onRemove(part: string | null): void; move: FileMove | null; onMove(m: FileMove | null): void; onMoveTo(pid: string, to: string): void }) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState<string | null>(null);
   const nameRef = useRef<HTMLButtonElement | null>(null);
@@ -184,7 +193,24 @@ function LogCard({ x, log, index, selected, onSelect, onLook, onRemove }: { x: I
       data-name={name}
       data-parts={log.parts.length}
       aria-current={selected ? 'true' : undefined}
+      data-drop={move && move.to === log.id ? '' : undefined}
       onClick={open}
+      // K16 (BL250): a file's row dropped on another log's card moves it there (one undo entry, as the ⋯ menu's Move to).
+      onDragOver={(ev) => {
+        if (!move || move.keys || move.from === log.id) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = 'move';
+        if (move.to !== log.id) onMove({ ...move, to: log.id });
+      }}
+      onDragLeave={(ev) => {
+        if (move?.to === log.id && !ev.currentTarget.contains(ev.relatedTarget as Node | null)) onMove({ ...move, to: null });
+      }}
+      onDrop={(ev) => {
+        if (!move || move.keys || move.from === log.id) return;
+        ev.preventDefault();
+        onMoveTo(move.pid, log.id);
+        onMove(null);
+      }}
       onKeyDown={(ev) => {
         if (renaming !== null || !deleteKey(ev)) return;
         ev.preventDefault();
@@ -235,10 +261,61 @@ function LogCard({ x, log, index, selected, onSelect, onLook, onRemove }: { x: I
         {log.parts.map((pid, k) => {
           const part = parts.get(pid);
           const file = part?.fileName ?? pid;
+          const held = !!move && move.pid === pid;
+          const movable = others.length > 0 && renaming === null;
           return (
-            <li key={pid} className={s.part} data-testid="inl-part" data-part={file} data-part-id={pid}>
+            <li
+              key={pid}
+              className={s.part}
+              data-testid="inl-part"
+              data-part={file}
+              data-part-id={pid}
+              data-held={held ? '' : undefined}
+              draggable={movable}
+              onDragStart={(ev) => {
+                ev.dataTransfer.setData('text/plain', file);
+                ev.dataTransfer.effectAllowed = 'move';
+                onMove({ pid, from: log.id, to: null, keys: false });
+              }}
+              onDragEnd={() => onMove(null)}
+            >
               <div className={s.partHead}>
-                <span className={s.partName}>{file}</span>
+                <span
+                  className={s.partName}
+                  tabIndex={movable ? 0 : undefined}
+                  role={movable ? 'button' : undefined}
+                  aria-pressed={movable ? held : undefined}
+                  aria-keyshortcuts={movable ? 'Space ArrowUp ArrowDown Enter Escape' : undefined}
+                  title={movable ? t('inl.part.grabTitle') : undefined}
+                  data-testid="inl-part-grab"
+                  onKeyDown={(ev) => {
+                    if (!movable) return;
+                    const keyed = held && move!.keys;
+                    if (ev.key === ' ' || ev.key === 'Enter') {
+                      ev.preventDefault();
+                      ev.stopPropagation();
+                      if (!keyed) onMove({ pid, from: log.id, to: others[0].id, keys: true });
+                      else {
+                        if (move!.to) onMoveTo(pid, move!.to);
+                        onMove(null);
+                      }
+                    } else if (keyed && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+                      ev.preventDefault();
+                      const n = others.length;
+                      const i = others.findIndex((o) => o.id === move!.to);
+                      onMove({ ...move!, to: others[(i + (ev.key === 'ArrowDown' ? 1 : n - 1)) % n].id });
+                    } else if (keyed && ev.key === 'Escape') {
+                      ev.preventDefault();
+                      ev.stopPropagation();
+                      onMove(null);
+                    }
+                  }}
+                  onBlur={() => {
+                    if (held && move!.keys) onMove(null);
+                  }}
+                >
+                  {file}
+                </span>
                 <span className={`${s.muted} ${s.mono}`}>{part ? countText(part.n) : ''}</span>
                 <ToolbarMenu label={t('inl.part.menu', { file })} icon={<IconMore />} testId="inl-part-menu">
                   {others.map((o) => (
@@ -292,15 +369,25 @@ export default function LogCards({ x, selected, onSelect, onAccept, onLook, onPa
   const { t } = useI18n();
   const logs = x.logs?.logs ?? [];
   // W5a: where the focus goes once the remove has regrouped the logs: a log's name, or (W5c) a file's ⋯ by its part id.
-  const refocus = useRef<{ to: string | null; part: string | null; from: LogsPayload | null } | null>(null);
+  const refocus = useRef<{ to: string | null; part: string | null; grab?: boolean; from: LogsPayload | null } | null>(null);
   useEffect(() => {
     const r = refocus.current;
     if (!r || x.logs === r.from) return;
     refocus.current = null;
-    const menu = r.part ? document.querySelector<HTMLElement>(`[data-testid=inl-part][data-part-id="${CSS.escape(r.part)}"] [data-testid=inl-part-menu]`) : null;
+    const menu = r.part ? document.querySelector<HTMLElement>(`[data-testid=inl-part][data-part-id="${CSS.escape(r.part)}"] [data-testid=${r.grab ? 'inl-part-grab' : 'inl-part-menu'}]`) : null;
     const name = r.to ? document.querySelector<HTMLElement>(`[data-testid=inl-log][data-log-id="${CSS.escape(r.to)}"] [data-testid=inl-log-name]`) : null;
     (menu ?? name ?? document.querySelector<HTMLElement>('[data-testid=inl-log] [data-testid=inl-log-name]') ?? openRef.current)?.focus({ preventScroll: false });
   }, [x.logs]);
+  const [move, setMove] = useState<FileMove | null>(null);
+  // K16 (BL250): the drop or the key's move, as the ⋯ menu's Move to; the focus stays on the file's row in its new log.
+  const moveTo = (pid: string, to: string) => {
+    const target = logs.find((l) => l.id === to);
+    const from = logs.find((l) => l.parts.includes(pid));
+    if (!target || !from || from.id === to) return;
+    const file = (x.logs?.parts ?? []).find((q) => q.id === pid)?.fileName ?? pid;
+    refocus.current = { to, part: pid, grab: true, from: x.logs };
+    x.commit(t('inl.undo.move', { part: file, to: logName(x.edit, target) }), { ...x.edit, edits: [...x.edit.edits, { kind: 'move', part: pid, to }] });
+  };
   const remove = (log: LogInfo, i: number, part: string | null) => {
     const whole = part === null || log.parts.length <= 1;
     const next = whole ? (logs[i + 1] ?? logs[i - 1]) : null;
@@ -315,9 +402,14 @@ export default function LogCards({ x, selected, onSelect, onAccept, onLook, onPa
       <PairBlock x={x} onAccept={onAccept} onPair={onPair} />
       <ol className={s.logs}>
         {logs.map((l, i) => (
-          <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} onLook={(n) => onLook(l.id, n)} onRemove={(part) => remove(l, i, part)} />
+          <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} onLook={(n) => onLook(l.id, n)} onRemove={(part) => remove(l, i, part)} move={move} onMove={setMove} onMoveTo={moveTo} />
         ))}
       </ol>
+      {move?.keys && (
+        <p className={s.moveNote} role="status" data-testid="inl-part-moving">
+          {t('inl.part.moving', { file: (x.logs?.parts ?? []).find((q) => q.id === move.pid)?.fileName ?? move.pid, name: logName(x.edit, logs.find((l) => l.id === move.to) ?? logs[0]) })}
+        </p>
+      )}
       <HeldNote logs={x.logs} />
     </>
   );

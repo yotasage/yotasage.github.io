@@ -136,6 +136,23 @@ export const subscribeBandColour = (f: () => void): (() => void) => {
   };
 };
 
+/** K16 (BL254): whether a zoomed Sweep fits each lane's value axis to the readings shown (on) or keeps the whole log's
+ *  range (off), chosen in its Show ▾ (ChartStrip.tsx) and kept while the page is open. */
+let fitValues = true;
+const fitSubs = new Set<() => void>();
+export const getFitValues = (): boolean => fitValues;
+export function setFitValues(on: boolean): void {
+  if (on === fitValues) return;
+  fitValues = on;
+  fitSubs.forEach((f) => f());
+}
+export const subscribeFitValues = (f: () => void): (() => void) => {
+  fitSubs.add(f);
+  return () => {
+    fitSubs.delete(f);
+  };
+};
+
 /** A key that changes when a lane's data must be read again (its parts, readings or clock). */
 export function lanesKey(x: InlSession, metas: readonly LaneMeta[]): string {
   const logs = new Map((x.logs?.logs ?? []).map((l) => [l.id, l]));

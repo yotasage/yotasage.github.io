@@ -183,6 +183,7 @@ export const en = {
   'inl.undo.useVisit': 'Use {what} again',
   'inl.undo.splitVisit': 'Split {what} at {at}',
   'inl.undo.mergeVisit': 'Merge {what} with visit {next}',
+  'inl.undo.moveEdge': 'Move the end of {what} to {at}',
   'inl.undo.removeEdit': 'Remove the hand edit: {what}',
   'inl.runs.title': 'Runs of {log}',
   'inl.runs.count': '{n} runs of {log}',

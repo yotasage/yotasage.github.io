@@ -90,4 +90,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.mem.mayDrop': 'Nettleseren kan slette dem når den får for lite plass.',
   'inl.mem.keepAsk': 'Be om å beholde dem',
   'inl.mem.keepAskTitle': 'Be nettleseren beholde de nylige loggene til du sletter dem (den kan si ja, spørre deg eller si nei)',
+  // K16 (BL250).
+  'inl.part.grabTitle': 'Dra filen til en annen logg, eller trykk mellomrom og velg loggen med ↑/↓',
+  'inl.part.moving': 'Flytter {file} til {name}: ↑/↓ velger loggen, Enter eller mellomrom flytter den dit, Esc avbryter.',
 };
