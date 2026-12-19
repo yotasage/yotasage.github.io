@@ -59,9 +59,11 @@ export interface ChartsProps {
   metas: readonly LaneMeta[];
   /** V1a: the stage's Sweep tab (first in the tab list), whether it is shown, and leaving it for a chart. */
   sweep?: { on: boolean; tab: ReactNode; onLeave(): void };
+  /** K11 (BL268): Show in overview for a visit picked on Drift (the log's own clock). */
+  onShow?(log: string, fromMs: number, toMs: number): void;
 }
 
-export default function ResultCharts({ sources, source, interval, pick, onPick, x, metas, sweep }: ChartsProps) {
+export default function ResultCharts({ sources, source, interval, pick, onPick, x, metas, sweep, onShow }: ChartsProps) {
   const { t } = useI18n();
   const sweepOn = !!sweep?.on;
   const leaveRef = useRef(sweep?.onLeave);
@@ -75,6 +77,10 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const [poly, setPoly] = useState(false);
   // K11 (BL289): Averaging's low, mid and high codes over the shown one, and the strip of every code's minimum τ.
   const [allanMore, setAllanMore] = useState({ others: false, strip: false });
+  // K11 (BL268, BL266): Drift's other codes (typed in Show ▾) and, for the pair, P − N per paired visit or P's visits.
+  const [driftCodes, setDriftCodes] = useState<number[]>([]);
+  const [driftDiff, setDriftDiff] = useState(true);
+  const driftOpts = useMemo(() => ({ codes: driftCodes, diff: driftDiff }), [driftCodes, driftDiff]);
   // L12b: the INL after (or, with the drift model shown, before) the drift correction as a faint comparison.
   const [beforeAfter, setBeforeAfter] = useState(false);
   useEffect(() => onChartRequest((g) => {
@@ -336,6 +342,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const guidesShown = kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !driftKind && !(kind === 'runs' && diffView);
   const shows = [
     kind === 'runs' && <label key="diff" className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>,
+    kind === 'drift' && <DriftCodesField key="dcodes" codes={driftCodes} onCodes={setDriftCodes} />,
+    kind === 'drift' && source.id === PAIR_SOURCE && <label key="ddiff" className={rs.chartField} title={t('inl.cmp.driftDiffTitle')}><input type="checkbox" checked={driftDiff} onChange={(e) => setDriftDiff(e.target.checked)} data-testid="inl-chart-drift-diff" />{t('inl.cmp.driftDiffShow')}</label>,
     kind === 'pair' && <label key="side" className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>,
     kind === 'allan' && <label key="others" className={rs.chartField} title={t('inl.arch.othersTitle')}><input type="checkbox" checked={allanMore.others} onChange={(e) => setAllanMore((m) => ({ ...m, others: e.target.checked }))} data-testid="inl-chart-allan-others" />{t('inl.arch.others')}</label>,
     kind === 'allan' && <label key="strip" className={rs.chartField} title={t('inl.arch.stripTitle')}><input type="checkbox" checked={allanMore.strip} onChange={(e) => setAllanMore((m) => ({ ...m, strip: e.target.checked }))} data-testid="inl-chart-allan-strip" />{t('inl.arch.strip')}</label>,
@@ -385,7 +393,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} jumps={codeJumps(oneCode.codes, series)} />}
       {moreOn ? (
         more.mod ? (
-          <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} allanMore={allanMore} onInfo={setMoreInfo} />
+          <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} allanMore={allanMore} drift={driftOpts} onShow={onShow} onInfo={setMoreInfo} />
         ) : (
           <PartLoading name="more" failed={more.failed} />
         )
@@ -422,5 +430,24 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       {nt.overlay}
       </div>
     </section>
+  );
+}
+
+/** K11 (BL268): Show ▾'s "Also codes" on Drift: whole numbers by commas or spaces, set on Enter or leaving the field. */
+function DriftCodesField({ codes, onCodes }: { codes: readonly number[]; onCodes(c: number[]): void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState(codes.join(', '));
+  useEffect(() => setText(codes.join(', ')), [codes]);
+  const commit = () => {
+    const cs = Array.from(new Set(text.split(/[\s,;]+/).filter(Boolean).map((w) => Number(w.replace('−', '-'))).filter(Number.isSafeInteger))).slice(0, 5);
+    setText(cs.join(', '));
+    if (cs.join(',') !== codes.join(',')) onCodes(cs);
+  };
+  return (
+    <label className={rs.chartField} title={t('inl.cmp.driftCodesTitle')}>
+      {t('inl.cmp.driftCodes')}
+      <input type="text" inputMode="numeric" size={9} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} data-testid="inl-chart-drift-codes" />
+    </label>
   );
 }

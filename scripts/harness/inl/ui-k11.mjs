@@ -1,8 +1,9 @@
 // K11 of the backlog sweep (docs/inl-dnl/notes-K11.md): codes and per-code views. Run by the areas codesel (BL439:
 // Shift+Page steps of ten, the Max |INL| / Max |DNL| jumps), arch (BL289: Averaging's low, mid and high codes and the
-// strip of every code's minimum) and the others named in each function. Saves k11-<what>-<theme>.png (≤ 1 000 px wide).
+// strip of every code's minimum), drift (BL268: a visit picked on Drift, its readings strip, Show in overview, several
+// codes; BL266: the pair's P − N per paired visit) and the others named in each function. Saves k11-<what>-<theme>.png (≤ 1 000 px wide).
 import { chartShow, chartTab, offered } from './ui-strip.mjs';
-import { box, waitBox } from './ui-compare.mjs';
+import { box, sourceId, waitBox } from './ui-compare.mjs';
 
 const THEMES = ['light', 'dark'];
 
@@ -188,5 +189,87 @@ export async function areaArchK11(browser, base, flags, h) {
   r = await waitBox(page, (c) => c.kind === 'allan' && c.others === '' && c.strip === '');
   ok(r.ok, 'K11 Averaging: both off again leaves one code and no strip', r.c && `others "${r.c.others}", strip "${r.c.strip}"`);
   ok(w.o.rec.errors.length === 0, `K11 arch ${w.what}: no page error`, w.o.rec.errors.slice(0, 3).join(' '));
+  await w.o.context.close();
+}
+
+/** Area drift (BL268, BL266): the comparison Drift chart's visits, readings, other codes and the pair's differential. */
+export async function areaDriftK11(browser, base, flags, h) {
+  const { ok } = h;
+  console.log('\n--- K11 drift (BL268, BL266)');
+  const w = await openFor(h, browser, base, ['drift']);
+  if (!w) return;
+  const page = w.o.page;
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await chartTab(page, 'drift');
+  let r = await waitBox(page, (c) => c.kind === 'drift' && +c.visits > 0);
+  ok(r.ok && r.c.pickVisit === '-1' && r.c.readings === '', 'K11 Drift: no visit picked at first, no readings strip', r.c && `pickVisit ${r.c.pickVisit}`);
+  if (!r.ok) return w.o.context.close();
+  // Click the middle visit's point.
+  const ms = r.c.visitMs.split('|').map(Number);
+  const k = Math.floor(ms.length / 2);
+  const bb = await page.locator('[data-testid=inl-chart]').boundingBox();
+  const means = r.c.visitMeans.split('|').map(Number);
+  const px = +r.c.plotX + ((ms[k] - +r.c.x0) / (+r.c.x1 - +r.c.x0)) * +r.c.plotW;
+  // On the point itself (a corner may hold the legend, which takes presses).
+  const yAt = bb.y + +r.c.plotY + +r.c.plotH - ((means[k] - +r.c.y0) / (+r.c.y1 - +r.c.y0)) * +r.c.plotH;
+  const under = await page.evaluate(([x, y]) => {
+    const e = document.elementFromPoint(x, y);
+    return e ? `${e.tagName} ${e.getAttribute('data-testid') ?? ''} ${e.className}` : 'none';
+  }, [bb.x + px, yAt]);
+  await page.mouse.click(bb.x + px, yAt);
+  // The tool the toolbar has (a zoom or pan tool takes presses on the plot): for the record.
+  const tool = await page.evaluate(() => [...document.querySelectorAll('[aria-pressed=true]')].map((b) => b.getAttribute('data-testid')).join(','));
+  r = await waitBox(page, (c) => c.kind === 'drift' && c.pickVisit === String(k) && c.readings !== '', 10000);
+  ok(r.ok, `K11 Drift: a click on visit ${k + 1} of ${ms.length} picks it and draws its readings under the plot`, r.c && `pickVisit ${r.c.pickVisit}, readings ${r.c.readings}, strip at ${r.c.visitY}; under the pointer ${under}; px ${px.toFixed(1)}; pressed ${tool}; pick "${await page.evaluate(() => document.querySelector('[data-testid=inl-pick]')?.textContent ?? '')}"`);
+  if (!r.ok) {
+    ok(w.o.rec.errors.length === 0, `K11 drift ${w.what}: no page error`, w.o.rec.errors.slice(0, 3).join(' '));
+    return w.o.context.close();
+  }
+  const pick = await page.evaluate(() => document.querySelector('[data-testid=inl-pick]')?.textContent ?? '');
+  ok(/visit|besøk|Code|Kode/i.test(pick), 'K11 Drift: the status line names the pick', pick);
+  // Several codes.
+  const field = '[data-testid=inl-chart-drift-codes]';
+  const others = (r.c.driftCode === '1' ? ['2', '3'] : ['1', '2']).join(', ');
+  await page.click('[data-testid=inl-chart-show]');
+  await page.locator(field).fill(others);
+  await page.locator(field).press('Enter');
+  await page.click('[data-testid=inl-chart-show]');
+  let m = await waitBox(page, (c) => c.kind === 'drift' && c.moreCodes === others.replace(/, /g, '|'));
+  ok(m.ok && +m.c.marks > +r.c.marks, `K11 Drift: "Also codes" ${others} adds their visits as level − pooled`, m.c && `moreCodes ${m.c.moreCodes}, marks ${m.c.marks}`);
+  await shots(page, '[data-testid=inl-charts]', 'drift', h);
+  await page.click('[data-testid=inl-chart-show]');
+  await page.locator(field).fill('');
+  await page.locator(field).press('Enter');
+  await page.click('[data-testid=inl-chart-show]');
+  m = await waitBox(page, (c) => c.kind === 'drift' && c.moreCodes === '');
+  ok(m.ok && Math.abs(+m.c.visitMeans.split('|')[0] - means[0]) < 1e-12, 'K11 Drift: an empty field goes back to the code alone on its level', m.c && `means ${m.c.visitMeans.slice(0, 60)}`);
+  // Show in overview.
+  await page.click('[data-testid=inl-drift-show]');
+  const sw = await page.waitForFunction(() => document.querySelector('[data-testid=inl-chart-tab-sweep]')?.getAttribute('aria-selected') === 'true', null, { timeout: 5000 }).then(() => true).catch(() => false);
+  ok(sw, 'K11 Drift: Show in overview opens the Sweep at the visit');
+  await chartTab(page, 'drift');
+  // BL266: the pair's Drift is P − N per paired visit; Show ▾ goes back to P's visits.
+  const acc = page.locator('[data-testid=inl-pair-accept]');
+  if (await acc.count()) {
+    await acc.click();
+    await h.waitSummary(page, { pair: true });
+  }
+  const pid = await sourceId(page, 'pair');
+  if (!pid) console.log('NOTE K11: no pair source: BL266 not checked');
+  else {
+    await chartTab(page, 'drift');
+    await page.selectOption('[data-testid=inl-chart-source]', pid);
+    let q = await waitBox(page, (c) => c.kind === 'drift' && c.source === 'pair' && c.driftDiff === 'true' && +c.visits > 0, 10000);
+    const lvl = q.c ? Math.abs(+q.c.visitMeans.split('|')[0]) : NaN;
+    ok(q.ok && /P − N|−/.test(q.c.note), 'K11 Drift of the pair: P − N per paired visit, the note says so', q.c && `diff ${q.c.driftDiff}, visits ${q.c.visits}, first ${lvl}; "${q.c.note.slice(0, 120)}"`);
+    await chartShow(page, 'drift-diff', false);
+    const q2 = await waitBox(page, (c) => c.kind === 'drift' && c.driftDiff === 'false' && +c.visits > 0);
+    ok(q2.ok && Math.abs(+q2.c.visitMeans.split('|')[0]) !== lvl, 'K11 Drift of the pair: Show ▾ off shows P’s own visits', q2.c && `first ${q2.c.visitMeans.split('|')[0]}`);
+    await chartShow(page, 'drift-diff', true);
+    q = await waitBox(page, (c) => c.kind === 'drift' && c.driftDiff === 'true');
+    ok(q.ok, 'K11 Drift of the pair: and on again P − N');
+    await shots(page, '[data-testid=inl-charts]', 'drift-pair', h);
+  }
+  ok(w.o.rec.errors.length === 0, `K11 drift ${w.what}: no page error`, w.o.rec.errors.slice(0, 3).join(' '));
   await w.o.context.close();
 }

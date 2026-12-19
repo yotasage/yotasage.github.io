@@ -106,7 +106,15 @@ function suggestedCode(source: ResultSource): number | null {
   return best;
 }
 
-function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: number, pooled: PooledLevel | null, interval: '95' | 'u', runName: (n: number) => string): DriftData | null {
+/** K11 (BL268, BL266): what the Drift chart shows beside its code: more codes (as level − pooled) and, for the pair, P − N. */
+export interface DriftOptions {
+  /** Codes shown with the code (typed in Show ▾); none: the code alone on its level. */
+  codes?: readonly number[];
+  /** The pair's differential per paired visit (default), or P's visits. */
+  diff?: boolean;
+}
+
+function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: number, pooled: PooledLevel | null, interval: '95' | 'u', runName: (n: number) => string, pair: boolean): DriftData | null {
   const la = x.result?.logs.find((l) => l.log === log);
   const steps = la?.steps.value;
   const levels = la?.levels.value;
@@ -116,20 +124,45 @@ function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: n
   const vs = steps.visits;
   const points: DriftData['points'] = [];
   const seen = new Set<number>();
-  for (let i = 0; i < vs.length; i++) {
-    const a = levels.visits[i];
-    if (!a || a.level < 0 || levels.levels[a.level]?.code !== code) continue;
-    const v = vs[i];
-    const k = interval === '95' ? studentT975(Math.max(1, v.nEff - 1)) : 1;
-    points.push({ ms: at((v.startMs + v.endMs) / 2), startMs: at(v.startMs), endMs: at(v.endMs), mean: v.mean, bar: k * v.se, run: a.run, used: a.role === 'run' });
-    if (a.run >= 0) seen.add(a.run);
+  // K11 (BL266): the pair's differential, one point per paired visit (P − N over its paired readings).
+  const pp = pair ? shownPair(x)?.pa.pair.value?.pairs ?? null : null;
+  if (pp) {
+    for (const q of pp) {
+      if (q.code !== code || q.pLevel < 0) continue;
+      const v = vs[q.p];
+      const k = interval === '95' ? studentT975(Math.max(1, q.count - 1)) : 1;
+      points.push({ ms: at((q.startMs + q.endMs) / 2), startMs: at(q.startMs), endMs: at(q.endMs), mean: q.diff, bar: k * q.diffSe, run: q.pRun, used: q.dominant && q.consistent, keyMs: v ? (v.startMs + v.endMs) / 2 : undefined, ownFromMs: v?.startMs, ownToMs: v?.endMs });
+      if (q.pRun >= 0) seen.add(q.pRun);
+    }
+  } else {
+    for (let i = 0; i < vs.length; i++) {
+      const a = levels.visits[i];
+      if (!a || a.level < 0 || levels.levels[a.level]?.code !== code) continue;
+      const v = vs[i];
+      const k = interval === '95' ? studentT975(Math.max(1, v.nEff - 1)) : 1;
+      points.push({ ms: at((v.startMs + v.endMs) / 2), startMs: at(v.startMs), endMs: at(v.endMs), mean: v.mean, bar: k * v.se, run: a.run, used: a.role === 'run', keyMs: (v.startMs + v.endMs) / 2, ownFromMs: v.startMs, ownToMs: v.endMs });
+      if (a.run >= 0) seen.add(a.run);
+    }
   }
   const runs = levels.runs.map((r, k) => ({ run: k, name: runName(k + 1), fromMs: at(vs[r.members[0]].startMs), toMs: at(vs[r.members[r.members.length - 1]].endMs) })).filter((r) => seen.has(r.run));
   const pooledBar = pooled ? (interval === '95' ? studentT975(pooled.df) : 1) * pooled.u : NaN;
-  return { code, points, runs, pooled, pooledBar, timed: m.timed };
+  return { code, points, runs, pooled, pooledBar, timed: m.timed, diff: !!pp };
 }
 
-export function compareData(kind: CompareKind | null, sources: readonly ResultSource[], source: ResultSource | null, x: InlSession, metas: readonly LaneMeta[], interval: '95' | 'u', pick: number | null, t: TFunc): CompareData | null {
+/** K11 (BL268): the code with others beside it, every code's visits as level − its pooled level. */
+function relativeDrift(d: DriftData, others: Array<{ code: number; d: DriftData | null }>): DriftData {
+  const shift = (ps: DriftData['points'], by: number) => ps.map((p) => ({ ...p, mean: p.mean - by }));
+  const base = d.pooled?.value ?? NaN;
+  const of = (q: DriftData) => q.pooled?.value ?? (q.points.length ? q.points.reduce((s, p) => s + p.mean, 0) / q.points.length : 0);
+  const more = others.filter((o) => o.d && o.d.points.length).map((o, i) => ({ code: o.code, points: shift(o.d!.points, of(o.d!)), colour: OKABE_ITO[[1, 3, 4, 5, 6][i % 5]] }));
+  const seen = new Set(d.runs.map((r) => r.run));
+  const runs = [...d.runs];
+  for (const o of others) for (const r of o.d?.runs ?? []) if (!seen.has(r.run)) (seen.add(r.run), runs.push(r));
+  runs.sort((a, b) => a.fromMs - b.fromMs);
+  return { ...d, points: shift(d.points, Number.isFinite(base) ? base : of(d)), pooled: d.pooled ? { ...d.pooled, value: 0 } : null, runs, more, relative: true };
+}
+
+export function compareData(kind: CompareKind | null, sources: readonly ResultSource[], source: ResultSource | null, x: InlSession, metas: readonly LaneMeta[], interval: '95' | 'u', pick: number | null, t: TFunc, dopt: DriftOptions = {}): CompareData | null {
     if (!kind || !source) return null;
     const runName = (n: number) => t('inl.cmp.run', { n });
     const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, choice: null, codes: [], note: '', log: null, noise: null, updown: null };
@@ -180,9 +213,20 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
       out.suggested = code !== null && code !== pick;
       if (code !== null) {
         out.choice = codeChoice(code, out.codes, pick, sug ?? out.codes[0], sug !== null ? 'spread' : 'first');
-        out.drift = driftOf(x, metas, source.log, code, own.table.levels.find((lv) => lv.code === code) ?? null, interval, runName);
+        // K11 (BL266): the pair's Drift shows P − N per paired visit on the differential's level (Show ▾ goes back to P's).
+        const pair = source.id === PAIR_SOURCE && dopt.diff !== false && !!shownPair(x)?.pa.pair.value;
+        const tab = pair ? source.table : own.table;
+        const lvOf = (c: number) => tab.levels.find((lv) => lv.code === c) ?? null;
+        out.drift = driftOf(x, metas, source.log, code, lvOf(code), interval, runName, pair);
+        const extra = (dopt.codes ?? []).filter((c) => c !== code && out.codes.includes(c)).slice(0, 5);
+        if (out.drift && extra.length) out.drift = relativeDrift(out.drift, extra.map((c) => ({ code: c, d: driftOf(x, metas, source.log, c, lvOf(c), interval, runName, pair) })));
         const n = out.drift?.points.length ?? 0;
-        out.note = [out.suggested ? t('inl.cmp.driftSuggested', { c: code }) : t('inl.cmp.driftPicked', { c: code }), source.id === PAIR_SOURCE ? t('inl.cmp.driftPair', { p: source.pn?.[0] ?? '' }) : '', n ? '' : t('inl.cmp.driftNone', { c: code })].filter(Boolean).join(' · ');
+        out.note = [
+          out.suggested ? t('inl.cmp.driftSuggested', { c: code }) : t('inl.cmp.driftPicked', { c: code }),
+          source.id === PAIR_SOURCE ? t(pair ? 'inl.cmp.driftDiff' : 'inl.cmp.driftPair', { p: source.pn?.[0] ?? '', n: source.pn?.[1] ?? '' }) : '',
+          extra.length ? t('inl.cmp.driftMore', { codes: extra.join(', ') }) : '',
+          n ? '' : t('inl.cmp.driftNone', { c: code }),
+        ].filter(Boolean).join(' · ');
       }
     }
     return out;
@@ -193,7 +237,10 @@ export function compareWords(t: TFunc, data: CompareData, source: ResultSource, 
   return {
     code: t('inl.res.code'), inl: 'INL', diff: t('inl.cmp.diffAxis'), pooled: t('inl.cmp.pooled'), level: t('inl.res.level'), time: t('inl.cmp.time'), clock: t('inl.cmp.clock'),
     cm: t('inl.cmp.cm'), cmNote: data.cm ? t('inl.cmp.cmNote', { m: voltText(data.cm.median, 6), r: vText(data.cm.max - data.cm.min) }) : '',
-    driftTitle: data.driftCode === null ? '' : t('inl.cmp.driftTitle', { c: data.driftCode, n: data.drift?.points.length ?? 0, log }), map: diffView ? '' : t('inl.cmp.map'), noRuns: t('inl.cmp.noRuns'),
+    driftTitle: data.driftCode === null ? '' : t('inl.cmp.driftTitle', { c: data.driftCode, n: data.drift?.points.length ?? 0, log: data.drift?.diff && source.pn ? `${source.pn[0]} − ${source.pn[1]}` : log }),
+    codeOf: (c: number) => t('inl.pick.code', { c }), visit: t('inl.cmp.visitTrace'), visitAxis: t('inl.cmp.visitAxis'),
+    // K11 (BL268): the axis of several codes.
+    ...(data.drift?.relative ? { level: t('inl.cmp.driftRel') } : {}), map: diffView ? '' : t('inl.cmp.map'), noRuns: t('inl.cmp.noRuns'),
     sigma: t('inl.noise.sigma'), levelV: t('inl.noise.level'), fit: t('inl.noise.fitName'),
   };
 }

@@ -8,6 +8,7 @@
 // absent): the drift model's spread for A is 267 → 113 µV RMS with the honest line, and the chart exports SVG. 390×844
 // has no sideways overflow. Called by ui.mjs with its helpers.
 import { sourceId, tab as tabOf, waitBox } from './ui-compare.mjs';
+import { areaDriftK11 } from './ui-k11.mjs';
 import { chartShow, offered, untilOffered } from './ui-strip.mjs';
 import { figureOk, grabFigure, tiles, untilTiles } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
@@ -206,4 +207,6 @@ export async function areaDrift(browser, base, flags, h) {
   ok(fits, 'phone 390×844: the Drift model tab draws without sideways overflow');
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
+  // K11 (BL268, BL266): the comparison Drift chart's visits, readings, codes and the pair's differential (ui-k11.mjs).
+  await areaDriftK11(browser, base, flags, h);
 }

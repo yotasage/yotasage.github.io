@@ -10,7 +10,8 @@ import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { compareLayout, compareList, driftPointAt, nearestCode, panelAt, runLines, type CodeLine, type CompareInput, type CompareKind, type CompareLayout } from '../../lib/inl/chart/compare';
 import type { Guides } from '../../lib/inl/chart/results';
 import { noiseCodeAt } from '../../lib/inl/chart/noise';
-import { compareData, compareInput, vText, type CompareData } from './export/inputs/compare';
+import { compareData, compareInput, vText, type CompareData, type DriftOptions } from './export/inputs/compare';
+import type { DriftReadings } from '../../lib/inl/chart/compare';
 import { useI18n } from '../../lib/ui/i18n';
 import { clockText, signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
@@ -27,10 +28,15 @@ import { useChartNotes } from './useChartNotes';
 
 export type { CompareData } from './export/inputs/compare';
 
-export function useCompare(kind: CompareKind | null, sources: readonly ResultSource[], source: ResultSource | null, x: InlSession, metas: readonly LaneMeta[], interval: '95' | 'u', pick: number | null): CompareData | null {
+export function useCompare(kind: CompareKind | null, sources: readonly ResultSource[], source: ResultSource | null, x: InlSession, metas: readonly LaneMeta[], interval: '95' | 'u', pick: number | null, dopt: DriftOptions = {}): CompareData | null {
   const { t } = useI18n();
-  return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t), [kind, sources, source, x.result, metas, interval, pick, t]);
+  const codesKey = (dopt.codes ?? []).join(',');
+  const diff = dopt.diff;
+  return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t, { codes: codesKey ? codesKey.split(',').map(Number) : [], diff }), [kind, sources, source, x.result, metas, interval, pick, t, codesKey, diff]);
 }
+
+/** K11 (BL268): reads the picked visit's readings (the overview's request over its span, on the lanes' clock). */
+export type VisitReader = (fromMs: number, toMs: number) => Promise<DriftReadings | null>;
 
 export interface BoxProps {
   kind: CompareKind;
@@ -42,9 +48,12 @@ export interface BoxProps {
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
   interval: '95' | 'u';
+  /** K11 (BL268): the picked visit's readings and the overview at a stretch of a log's own clock. */
+  readVisit?: VisitReader;
+  onShow?(log: string, fromMs: number, toMs: number): void;
 }
 
-export default function CompareBox({ kind, data, source, guides, diffView, side, pick, onPick, interval }: BoxProps) {
+export default function CompareBox({ kind, data, source, guides, diffView, side, pick, onPick, interval, readVisit, onShow }: BoxProps) {
   const { t } = useI18n();
   const dsTheme = useDsTheme();
   const [hover, setHover] = useState<{ x: number; v: number | null } | null>(null);
@@ -55,6 +64,34 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   const down = useRef<{ x: number; y: number } | null>(null);
   const pickCode = kind === 'drift' ? data.driftCode : pick?.code ?? null;
   const hoverV = hover?.v ?? null;
+  // K11 (BL268): the visit picked on this Drift chart (by its key on the log's own clock) and its readings.
+  const dpts = kind === 'drift' ? data.drift?.points ?? null : null;
+  const pickVisit = dpts && pick && pick.visitMs !== null && pick.log === source.log ? dpts.findIndex((p) => p.keyMs === pick.visitMs) : -1;
+  const vp = pickVisit >= 0 && dpts ? dpts[pickVisit] : null;
+  const [readings, setReadings] = useState<{ key: string; r: DriftReadings | null } | null>(null);
+  const [slow, setSlow] = useState(false);
+  const visitKey = vp ? `${vp.startMs}|${vp.endMs}|${vp.mean}|${!!data.drift?.diff}|${!!data.drift?.relative}` : '';
+  useEffect(() => {
+    setSlow(false);
+    if (!vp || !readVisit) return;
+    let live = true;
+    // Every wait is shown: past 150 ms the strip says it is reading.
+    const id = window.setTimeout(() => live && setSlow(true), 150);
+    void readVisit(vp.startMs, vp.endMs).then((r) => {
+      if (!live) return;
+      window.clearTimeout(id);
+      setSlow(false);
+      // The visit's own mean on its level; P − N or level − pooled are not on the readings' scale: their mean then.
+      const raw = !data.drift?.diff && !data.drift?.relative;
+      const avg = r && r.kind === 'points' && r.v.length ? r.v.reduce((a, b) => a + b, 0) / r.v.length : NaN;
+      setReadings({ key: visitKey, r: r ? { ...r, mean: raw ? vp.mean : avg } : null });
+    });
+    return () => {
+      live = false;
+      window.clearTimeout(id);
+    };
+  }, [visitKey, readVisit]);
+  const shownReadings = readings && visitKey && readings.key === visitKey ? readings.r : null;
   // V4b-1: the view of this comparison chart (per kind and source).
   const lg = useChartLegend({ key: chartKey(kind, source.id), kind, wrap });
   // K14 (BL433): text boxes and arrows on this chart too (no code markers: those are on INL, DNL and Transfer).
@@ -83,7 +120,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     cv.height = Math.round(size.h * dpr);
     const ctx = cv.getContext('2d');
     if (!ctx) return;
-    const input: CompareInput = { ...build(chartTheme(el), size.w, size.h), pick: kind === 'drift' ? null : pickCode, hover: hoverV };
+    const input: CompareInput = { ...build(chartTheme(el), size.w, size.h), pick: kind === 'drift' ? null : pickCode, hover: hoverV, pickVisit, driftReadings: shownReadings };
     const L = compareLayout(input);
     layoutRef.current = L;
     const c = compareList(input, L);
@@ -105,6 +142,10 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.plotW = String(P?.plotW ?? 0);
     d.x0 = String(P?.x0 ?? 0);
     d.x1 = String(P?.x1 ?? 1);
+    d.y0 = String(P?.y0 ?? 0);
+    d.y1 = String(P?.y1 ?? 1);
+    d.plotY = String(P?.plotY ?? 0);
+    d.plotH = String(P?.plotH ?? 0);
     d.lines = data.lines.map((l) => l.name).join('|');
     d.runLines = data.runs ? data.runs.runs.map((r) => r.name).join('|') : '';
     d.maxAbs = data.runs ? String(data.runs.maxAbs) : '';
@@ -117,6 +158,13 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.visits = data.drift ? String(data.drift.points.length) : '';
     d.visitMs = data.drift ? data.drift.points.map((p) => Math.round(p.ms)).join('|') : '';
     d.visitRuns = data.drift ? data.drift.points.map((p) => p.run).join('|') : '';
+    // K11 (BL268, BL266): the picked visit, its readings strip, the other codes and the differential.
+    d.pickVisit = String(pickVisit);
+    d.readings = shownReadings ? `${shownReadings.kind}:${shownReadings.kind === 'points' ? shownReadings.t.length : shownReadings.min.length}` : '';
+    d.visitY = L.strip ? String(L.strip.plotY) : '';
+    d.moreCodes = (data.drift?.more ?? []).map((m) => m.code).join('|');
+    d.driftDiff = String(!!data.drift?.diff);
+    d.visitMeans = data.drift ? data.drift.points.map((p) => p.mean).join('|') : '';
     d.cmMedian = data.cm ? String(data.cm.median) : '';
     d.inlMax = data.runs ? String(data.runs.inlMaxAbs) : '';
     d.inlMaxCode = data.runs ? String(data.runs.inlMaxCode) : '';
@@ -128,7 +176,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.hystMax = data.updown ? String(data.updown.data.maxAbs) : '';
     d.hystCode = data.updown ? String(data.updown.data.maxCode) : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
-  }, [kind, data, source, guides, diffView, build, pickCode, hoverV, size, t, dsTheme, lg.draw, nt.draw]);
+  }, [kind, data, source, guides, diffView, build, pickCode, hoverV, size, t, dsTheme, lg.draw, nt.draw, pickVisit, shownReadings]);
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -157,6 +205,16 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     down.current = null;
     if (!d || Math.hypot(p.x - d.x, p.y - d.y) > 4 || kind === 'drift') return;
     pickAt(codeUnder(p.x));
+  };
+  // K11 (BL268): a click on a Drift visit picks it (its code, run and the visit itself, as the overview's click does);
+  // a click event, which the plot view swallows after a drag.
+  const onClick = (e: React.MouseEvent) => {
+    if (kind !== 'drift') return;
+    const p = at(e);
+    const L = layoutRef.current;
+    const i = L && p.y <= L.panels[0].plotY + L.panels[0].plotH ? driftPointAt(L, data.drift, p.x) : -1;
+    const q = i >= 0 ? data.drift!.points[i] : null;
+    if (q && q.keyMs !== undefined && data.driftCode !== null) onPick({ log: source.log, code: data.driftCode, visitMs: q.keyMs, run: q.run >= 0 ? q.run : null });
   };
   const onKey = (e: React.KeyboardEvent) => {
     const cs = data.codes;
@@ -228,10 +286,26 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
       }}
       onPointerMove={onMove}
       onPointerUp={onUp}
+      onClick={onClick}
       onPointerLeave={() => setHover(null)}
       onKeyDown={onKey}
     >
       <canvas ref={canvas} className={rs.chartCanvas} />
+      {vp && (
+        <div className={rs.visitBar} data-testid="inl-drift-visit">
+          {slow && <span role="status" data-testid="inl-drift-reading">{t('inl.cmp.visitReading')}</span>}
+          {onShow && vp.ownFromMs !== undefined && vp.ownToMs !== undefined && (
+            <button type="button" className={rs.codeSuggest} data-testid="inl-drift-show" title={t('inl.cmp.visitShowTitle')}
+              onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
+              onClick={() => {
+                const w = Math.max(1, vp.ownToMs! - vp.ownFromMs!);
+                onShow(source.log, vp.ownFromMs! - w, vp.ownToMs! + w);
+              }}>
+              {t('inl.vis.show')}
+            </button>
+          )}
+        </div>
+      )}
       {readout && (
         <div ref={lg.readout} className={rs.hover} data-testid="inl-chart-hover" {...readData} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
           {readout}

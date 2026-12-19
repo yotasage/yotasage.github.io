@@ -210,6 +210,29 @@ export interface DriftPoint {
   run: number;
   /** Counted in the level (role `run`). */
   used: boolean;
+  /** K11 (BL268): the visit on its log's own clock (its key for a pick, `visitKeyMs`, and its span). */
+  keyMs?: number;
+  ownFromMs?: number;
+  ownToMs?: number;
+}
+
+/** K11 (BL268): another code's visits on a Drift chart of several codes, as level − its pooled level. */
+export interface DriftMore {
+  code: number;
+  points: DriftPoint[];
+  colour: string;
+}
+
+/** K11 (BL268): the picked visit's readings (lib/inl/overview.ts `OverviewLane` in its span: points or an envelope). */
+export interface DriftReadings {
+  fromMs: number;
+  toMs: number;
+  kind: 'points' | 'envelope';
+  t: Float64Array;
+  v: Float64Array;
+  min: Float32Array;
+  max: Float32Array;
+  mean: number;
 }
 
 export interface DriftData {
@@ -219,4 +242,9 @@ export interface DriftData {
   pooled: PooledLevel | null;
   pooledBar: number;
   timed: boolean;
+  /** K11 (BL268): several codes; every code's visits as level − its pooled level (`relative`). */
+  more?: DriftMore[];
+  relative?: boolean;
+  /** K11 (BL266): the pair's differential, P − N per paired visit. */
+  diff?: boolean;
 }

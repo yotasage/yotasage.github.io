@@ -158,7 +158,7 @@ export function compareList(input: CompareInput, L: CompareLayout = compareLayou
   let marks = 0;
   let cells = 0;
   if (input.kind === 'drift') {
-    if (input.drift) marks = drawDrift(input, T, items, L.panels[0], input.drift);
+    if (input.drift) marks = drawDrift(input, T, items, L.panels[0], input.drift, L.strip);
   } else if (input.kind === 'noise') {
     if (input.noise) marks = drawNoise(input, items, L.panels[0], input.noise, T);
   } else {

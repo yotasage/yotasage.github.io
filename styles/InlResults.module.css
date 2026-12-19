@@ -378,6 +378,18 @@
   height: 100%;
 }
 
+/* K11 (BL268): the picked visit's bar on the Drift chart (top right): the wait and Show in overview. */
+.visitBar {
+  position: absolute;
+  top: var(--pl-space-1);
+  right: var(--pl-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
 .hover {
   position: absolute;
   top: var(--pl-space-1);

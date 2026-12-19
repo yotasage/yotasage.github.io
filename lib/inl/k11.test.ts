@@ -7,6 +7,7 @@ import { allanOthers, allanStrip, stripBox, stripIndexAt } from './chart/allanMo
 import { allanData, allanLayout, allanList, allanPanels } from './chart/arch';
 import { LIGHT_THEME } from './chart/theme';
 import type { AllanCurve, ArchResult } from './arch';
+import { compareList, type CompareInput, type DriftData } from './chart/compare';
 
 test('K11 BL439: steps of ten codes with data, clamped at the ends', () => {
   const codes = Array.from({ length: 40 }, (_, i) => i * 2); // 0, 2, … 78
@@ -78,4 +79,49 @@ test('K11 BL289: the chart makes room for the strip, draws it as a panel and the
   const ids = c.traces.map((t) => t.id);
   for (const id of ['code:0', 'code:5', 'code:9', 'strip']) assert.ok(ids.includes(id), id);
   assert.ok(!ids.includes('code:3'), 'not the shown code');
+});
+
+const t0 = Date.UTC(2026, 11, 1, 10, 0, 0);
+const visits = (mean: number) => [0, 1, 2].map((k) => ({ ms: t0 + k * 600e3 + 5e3, startMs: t0 + k * 600e3, endMs: t0 + k * 600e3 + 10e3, mean: mean + (k - 1) * 1e-6, bar: 1e-6, run: k, used: true, keyMs: k * 600e3 + 5e3 }));
+const drift = (extra: Partial<DriftData> = {}): DriftData => ({
+  code: 3, timed: true, pooled: { code: 3, value: 3e-3, u: 1e-6 } as never, pooledBar: 2e-6, points: visits(3e-3),
+  runs: [0, 1, 2].map((k) => ({ run: k, name: `Run ${k + 1}`, fromMs: t0 + k * 600e3, toMs: t0 + k * 600e3 + 20e3 })), ...extra,
+});
+const dIn = (extra: Partial<CompareInput>): CompareInput => ({
+  width: 640, height: 360, kind: 'drift', theme: LIGHT_THEME, guides: { half: false, one: false }, pick: null, hover: null,
+  words: { code: 'Code', inl: 'INL', diff: 'd', pooled: 'Pooled', level: 'Level', time: 'Time', clock: 'Clock time', cm: 'cm', cmNote: '', driftTitle: 'Code 3', map: '', noRuns: '' }, ...extra,
+});
+
+test('K11 BL268: Drift of several codes draws each other code as its own trace, inside the plot', () => {
+  const d = drift({ relative: true, pooled: { code: 3, value: 0, u: 1e-6 } as never, points: visits(0), more: [{ code: 5, points: visits(2e-6), colour: '#D55E00' }, { code: 9, points: visits(-3e-6), colour: '#CC79A7' }] });
+  const c = compareList(dIn({ drift: d }));
+  const ids = c.traces.map((t) => t.id);
+  assert.ok(ids.includes('code:5') && ids.includes('code:9'));
+  assert.equal(c.marks, 9, 'three visits of each code');
+  const P = c.layout.panels[0];
+  assert.ok(P.y0 < -4e-6 && P.y1 > 3e-6, 'the range holds every code');
+});
+
+test('K11 BL268: the picked visit is ringed and its readings get a strip of their own under the plot', () => {
+  const base = compareList(dIn({ drift: drift() }));
+  const r = { fromMs: t0, toMs: t0 + 10e3, kind: 'points' as const, t: Float64Array.from({ length: 50 }, (_, i) => t0 + i * 200), v: Float64Array.from({ length: 50 }, (_, i) => 3e-3 + Math.sin(i) * 1e-6), min: new Float32Array(0), max: new Float32Array(0), mean: 3e-3 };
+  const c = compareList(dIn({ drift: drift(), pickVisit: 0, driftReadings: r }));
+  const S = c.layout.strip!;
+  assert.equal(S.id, 'visit');
+  assert.ok(S.plotY > c.layout.panels[0].plotY + c.layout.panels[0].plotH && S.plotY + S.plotH + 26 <= 360);
+  assert.ok(c.layout.panels[0].plotH < base.layout.panels[0].plotH);
+  assert.deepEqual(c.panels.map((p) => p.id), ['main', 'visit']);
+  assert.equal(c.panels[1].xFrom, undefined, 'the strip has its own time axis');
+  assert.ok(c.traces.some((t) => t.id === 'visit'));
+  // An envelope (a long visit) draws too.
+  const e = { ...r, kind: 'envelope' as const, min: Float32Array.from({ length: 20 }, () => 2.999e-3), max: Float32Array.from({ length: 20 }, () => 3.001e-3) };
+  const ce = compareList(dIn({ drift: drift(), pickVisit: 0, driftReadings: e }));
+  assert.ok(ce.layout.strip && ce.layout.strip.y0 < 2.999e-3 && ce.layout.strip.y1 > 3.001e-3);
+});
+
+test('K11 BL266: the pair’s P − N drift is drawn on its own (small) level', () => {
+  const d = drift({ diff: true, pooled: { code: 3, value: 0.19, u: 1e-6 } as never, points: visits(0.19) });
+  const c = compareList(dIn({ drift: d }));
+  assert.equal(c.marks, 3);
+  assert.ok(c.layout.panels[0].y0 < 0.19 && c.layout.panels[0].y1 > 0.19);
 });

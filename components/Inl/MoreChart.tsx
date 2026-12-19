@@ -5,11 +5,13 @@
  * the code selector; this part hands back the chart's note and its one-code choice (V6c) through `onInfo`.
  */
 import '../../lib/ui/i18nRegister/inlLater';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { ArchKind, CompareKind, DriftKind } from '../../lib/inl/chart/kinds';
 import type { Guides } from '../../lib/inl/chart/results';
 import ArchBox, { useArch } from './ArchBox';
 import type { AllanMore } from './export/inputs/arch';
+import type { DriftOptions } from './export/inputs/compare';
+import type { VisitReader } from './CompareBox';
 import CompareBox, { useCompare } from './CompareBox';
 import DriftBox, { useDriftView } from './DriftBox';
 import type { CodeChoice } from './CodeSelector';
@@ -45,13 +47,26 @@ export interface MoreChartProps {
   auxName: string;
   /** K11 (BL289): Averaging's other codes and strip. */
   allanMore?: AllanMore;
+  /** K11 (BL268, BL266): Drift's other codes and, for the pair, P − N (default) or P's visits. */
+  drift?: DriftOptions;
+  /** K11 (BL268): Show in overview for a picked visit (the log's own clock). */
+  onShow?(log: string, fromMs: number, toMs: number): void;
   onInfo(info: MoreInfo | null): void;
 }
 
 export default function MoreChart(p: MoreChartProps) {
   const code = p.pick?.code ?? null;
   const dview = useDriftView(p.driftKind, p.source, p.interval, code, p.auxName);
-  const cmp = useCompare(p.compareKind, p.sources, p.source, p.x, p.metas, p.interval, code);
+  const cmp = useCompare(p.compareKind, p.sources, p.source, p.x, p.metas, p.interval, code, p.drift);
+  // K11 (BL268): the picked visit's readings, through the overview's request on the lanes' clock (span already on it).
+  const overview = p.x.overview;
+  const meta = p.metas.find((m) => m.id === p.source.log);
+  const clock = meta?.clock ?? null;
+  const readVisit = useCallback<VisitReader>(async (fromMs, toMs) => {
+    const r = await overview(fromMs, toMs, 1024, [{ log: p.source.log, clock }]);
+    const l = r?.lanes[0];
+    return l ? { fromMs, toMs, kind: l.kind, t: l.t, v: l.v, min: l.min, max: l.max, mean: NaN } : null;
+  }, [overview, p.source.log, clock]);
   const arch = useArch(p.archKind, p.source, p.interval, code, p.change, p.allanMore);
   const shown = p.driftKind ? dview : p.archKind ? arch : p.compareKind ? cmp : null;
   const note = shown?.note ?? null;
@@ -69,6 +84,6 @@ export default function MoreChart(p: MoreChartProps) {
   useEffect(() => () => onInfo.current(null), []);
   if (p.driftKind && dview) return <DriftBox view={dview} source={p.source} />;
   if (p.archKind && arch) return <ArchBox view={arch} source={p.source} onCode={(c) => p.onPick({ log: p.source.log, code: c, visitMs: null, run: null })} />;
-  if (p.compareKind && cmp) return <CompareBox kind={p.compareKind} data={cmp} source={p.source} guides={p.guides} diffView={p.diffView} side={p.side} pick={p.pick} onPick={p.onPick} interval={p.interval} />;
+  if (p.compareKind && cmp) return <CompareBox kind={p.compareKind} data={cmp} source={p.source} guides={p.guides} diffView={p.diffView} side={p.side} pick={p.pick} onPick={p.onPick} interval={p.interval} readVisit={readVisit} onShow={p.onShow} />;
   return null;
 }

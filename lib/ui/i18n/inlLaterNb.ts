@@ -261,4 +261,16 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.arch.stripM': 'Minimum ved m (avlesninger)',
   'inl.arch.stripRead': 'Kode {c} ved {v}: minste avvik {a} ved {t}',
   'inl.arch.stripReadEdge': 'Kode {c} ved {v}: faller fortsatt ved {t} ({a})',
+  // K11 (BL268, BL266): Driftens besøk, koder og parets differensial.
+  'inl.cmp.driftDiff': 'P − N for hvert parede besøk i {p} og {n}, på differensialens nivå',
+  'inl.cmp.driftMore': 'med kodene {codes}, hver som nivå − sitt samlede nivå',
+  'inl.cmp.driftRel': 'Nivå − samlet',
+  'inl.cmp.driftCodes': 'Også koder',
+  'inl.cmp.driftCodesTitle': 'Koder som vises ved siden av denne (opptil fem, med komma): da tegnes hver kodes besøk som nivå − sitt samlede nivå. Tomt: denne koden alene på sitt nivå',
+  'inl.cmp.driftDiffShow': 'P − N for de parede besøkene',
+  'inl.cmp.driftDiffTitle': 'På: hvert parede besøks P − N over de parede avlesningene. Av: P sine egne besøk',
+  'inl.cmp.visitTrace': 'Avlesningene i valgt besøk',
+  'inl.cmp.visitAxis': 'Fra besøkets start',
+  'inl.cmp.visitReading': 'Leser avlesningene i besøket …',
+  'inl.cmp.visitShowTitle': 'Vis dette besøket med nabobesøkene i Sveipet',
 };

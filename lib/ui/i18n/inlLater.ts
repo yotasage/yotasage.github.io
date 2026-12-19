@@ -262,4 +262,16 @@ export const en = {
   'inl.arch.stripM': 'Minimum at m (readings)',
   'inl.arch.stripRead': 'Code {c} at {v}: smallest deviation {a} at {t}',
   'inl.arch.stripReadEdge': 'Code {c} at {v}: still falling at {t} ({a})',
+  // K11 (BL268, BL266): Drift's visits, codes and the pair's differential.
+  'inl.cmp.driftDiff': 'P − N of each paired visit of {p} and {n}, on the differential’s level',
+  'inl.cmp.driftMore': 'with codes {codes}, each as its level − its pooled level',
+  'inl.cmp.driftRel': 'Level − pooled',
+  'inl.cmp.driftCodes': 'Also codes',
+  'inl.cmp.driftCodesTitle': 'Codes to show beside this one (up to five, by commas): every code’s visits are then drawn as level − its pooled level. Empty: this code alone on its level',
+  'inl.cmp.driftDiffShow': 'P − N of the paired visits',
+  'inl.cmp.driftDiffTitle': 'On: each paired visit’s P − N over its paired readings. Off: P’s own visits',
+  'inl.cmp.visitTrace': 'Picked visit’s readings',
+  'inl.cmp.visitAxis': 'From the visit’s start',
+  'inl.cmp.visitReading': 'Reading the visit’s readings …',
+  'inl.cmp.visitShowTitle': 'Show this visit with the ones beside it in the Sweep',
 };

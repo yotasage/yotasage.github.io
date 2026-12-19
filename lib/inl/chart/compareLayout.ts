@@ -13,7 +13,7 @@ import { limitOf, padded, range, xOfValue, type CodeAxis, type Guides } from './
 import { noiseLayout, type NoiseData } from './noise';
 import type { ChartTheme } from './theme';
 import { linearPanel, viewDomain, type ChartPanel, type FrameInput, type FrameOutput } from '../plot/frame';
-import { runLines, type CodeLine, type DriftData, type RunsData } from './compareData';
+import { runLines, type CodeLine, type DriftData, type DriftReadings, type RunsData } from './compareData';
 
 import type { CompareKind } from './kinds';
 export { COMPARE_KINDS, type CompareKind } from './kinds';
@@ -33,6 +33,10 @@ export interface CompareWords {
   cmNote: string;
   /** "Code 31" and the like over the drift chart. */
   driftTitle: string;
+  /** K11 (BL268): another code's name, the readings strip's trace and its time axis. */
+  codeOf?: (c: number) => string;
+  visit?: string;
+  visitAxis?: string;
   map: string;
   noRuns: string;
   /** L8c: the noise chart's axes and the fitted line's name. */
@@ -76,6 +80,9 @@ export interface CompareInput extends FrameInput {
   side?: boolean;
   cm?: { levels: PooledLevel[]; median: number; min: number; max: number; colour: string } | null;
   drift?: DriftData | null;
+  /** K11 (BL268): the picked visit (its index in `drift.points`) and its readings, drawn as a strip under the plot. */
+  pickVisit?: number | null;
+  driftReadings?: DriftReadings | null;
   /** L8c: the noise chart's data. */
   noise?: NoiseData | null;
 }
@@ -94,6 +101,10 @@ const RIGHT = 12;
 const TOP = 14;
 const X_AXIS = 34;
 const LEGEND_H = 24;
+/** K11 (BL268): the visit's readings strip under the Drift plot: a gap, the strip and its time axis. */
+const VISIT_GAP = 6;
+const VISIT_H = 58;
+const VISIT_AXIS = 30;
 /** The pair's three panels side by side (or stacked): P, N, the differential. */
 const SIDE_IDS = ['main', 'panel:1', 'panel:2'];
 
@@ -157,16 +168,36 @@ export function compareLayout(input: CompareInput): CompareLayout {
     if (!(t1 > t0)) [t0, t1] = [0, 1000];
     const pad = (t1 - t0) * 0.04;
     // Visits left out (short, outside the runs) can carry bars far wider than the rest: their means count, their bars not.
-    const vals = (d?.points ?? []).map((p) => p.mean);
-    const bars = (d?.points ?? []).map((p) => (p.used ? p.bar : 0));
+    const all = [...(d?.points ?? []), ...(d?.more ?? []).flatMap((m) => m.points)];
+    const vals = all.map((p) => p.mean);
+    const bars = all.map((p) => (p.used ? p.bar : 0));
     if (d?.pooled) {
       vals.push(d.pooled.value);
       bars.push(d.pooledBar);
     }
     const [lo, hi] = range(vals, bars);
     const [y0, y1] = padded(lo, hi, Math.max(Math.abs(lo + hi) * 1e-7, 1e-7));
-    L.panels.push({ id: 'main', plotX, plotW: pw, x0: t0 - pad, x1: t1 + pad, plotY: TOP + 14, plotH: Math.max(10, height - TOP - 14 - X_AXIS), y0, y1 });
+    // K11 (BL268): the picked visit's readings in a strip of their own under the plot (its own time axis).
+    const rd = input.driftReadings;
+    const room = rd ? VISIT_GAP + VISIT_H + VISIT_AXIS : 0;
+    const plotH = Math.max(10, height - TOP - 14 - X_AXIS - room);
+    L.panels.push({ id: 'main', plotX, plotW: pw, x0: t0 - pad, x1: t1 + pad, plotY: TOP + 14, plotH, y0, y1 });
     viewed(L.panels[0], vx, vy('main'));
+    if (rd) {
+      let a = Infinity;
+      let b = -Infinity;
+      const v = rd.kind === 'points' ? rd.v : null;
+      for (let i = 0; i < (v ? v.length : rd.min.length); i++) {
+        const lo2 = v ? v[i] : rd.min[i];
+        const hi2 = v ? v[i] : rd.max[i];
+        if (Number.isFinite(lo2)) a = Math.min(a, lo2);
+        if (Number.isFinite(hi2)) b = Math.max(b, hi2);
+      }
+      if (!(b >= a)) [a, b] = [rd.mean - 1e-6, rd.mean + 1e-6];
+      const [sy0, sy1] = padded(a, b, Math.max(Math.abs(a + b) * 1e-7, 1e-7));
+      L.strip = { id: 'visit', plotX, plotW: pw, x0: rd.fromMs, x1: Math.max(rd.toMs, rd.fromMs + 1), plotY: TOP + 14 + plotH + X_AXIS + VISIT_GAP, plotH: VISIT_H, y0: sy0, y1: sy1 };
+      viewed(L.strip, viewDomain(view, 'visit', 'x'), vy('visit'));
+    }
     return L;
   }
   const groups = panelLines(input);
@@ -213,7 +244,7 @@ function viewed(P: ComparePanel, x: readonly [number, number] | null, y: readonl
 /** V3b: the frame's panels of a comparison layout (ids as the file's header says; `map` and `cm` share `main`'s x). */
 export function comparePanels(L: CompareLayout): ChartPanel[] {
   const out = L.panels.map((P, k) => linearPanel(P.id ?? (k ? SIDE_IDS[k] : 'main'), P.plotX, P.plotY, P.plotW, P.plotH, P.x0, P.x1, P.y0, P.y1, k ? { xFrom: 'main' } : {}));
-  if (L.strip) out.push(linearPanel(L.strip.id ?? 'map', L.strip.plotX, L.strip.plotY, L.strip.plotW, L.strip.plotH, L.strip.x0, L.strip.x1, L.strip.y0, L.strip.y1, { xFrom: 'main' }));
+  if (L.strip) out.push(linearPanel(L.strip.id ?? 'map', L.strip.plotX, L.strip.plotY, L.strip.plotW, L.strip.plotH, L.strip.x0, L.strip.x1, L.strip.y0, L.strip.y1, L.strip.id === 'visit' ? {} : { xFrom: 'main' }));
   return out;
 }
 
