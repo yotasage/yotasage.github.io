@@ -140,9 +140,24 @@ export default function StepsSection({ x, logId, sr, intervalMs }: { x: InlSessi
               [t('inl.steps.used'), <span key="u" className={s.mono} data-testid="inl-steps-used">{t('inl.steps.trims', { lead: r.leadTrim, trail: r.trailTrim })}</span>],
             ]}
           />
+          {/* K10 (BL582): with visits of two dwells or more, each band of lengths has its own trims (settlingBands.ts). */}
+          {r.bands && r.bands.length > 1 && (
+            <>
+              <Facts
+                testid="inl-steps-bands"
+                rows={r.bands.map((b): [string, ReactNode, string] => [
+                  t('inl.steps.band', { len: b.medianLen, n: countText(b.visits) }),
+                  <span key={b.from} className={s.mono} data-from={b.from} data-lead={b.lead} data-trail={b.trail}>{t('inl.steps.trims', { lead: b.lead, trail: b.trail })}</span>,
+                  `band-${b.from}`,
+                ])}
+              />
+              <p className={s.note}>{t('inl.steps.bandsNote')}</p>
+            </>
+          )}
           <SettlingChart profile={sr.settling} lead={r.leadTrim} trail={r.trailTrim} />
         </>
       )}
+      {settling?.mode === 'fixed' && <p className={s.note} data-testid="inl-steps-fixed-all">{t('inl.steps.fixedAll')}</p>}
 
       <h3 className={s.sub}>{t('inl.steps.schedule')}</h3>
       {sch ? (

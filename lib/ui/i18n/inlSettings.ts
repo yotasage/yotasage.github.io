@@ -24,6 +24,8 @@ export const en = {
   'inl.fs.fs.typed': 'the full scale {fs} as typed;',
   'inl.fs.anchor.zero': 'code {c} measures {v}, within 1 % of full scale of 0 V, so it is taken as 0 V.',
   'inl.fs.anchor.first': 'no end is near 0 V, so code {c} is taken at its measured {v} (the offset error is 0 by construction).',
+  'inl.fs.anchor.mid': 'no end is near 0 V but code {c}, the middle of the codes, measures {v}, within 1 % of full scale of 0 V, so it is taken as 0 V (a bipolar output).',
+  'inl.fs.div.span': 'the LSB is full scale / (2ⁿ − 1), which fits the span better than 2ⁿ;',
   'inl.fs.anchor.typed': 'the output at code 0 as typed.',
   'inl.fs.pair.mirror': 'From the two sides’ lines (full scale {p} and {n}) with N mirrored (N’s code = {k} − P’s code).',
   'inl.fs.pair.follow': 'From the two sides’ lines (full scale {p} and {n}) with N following (N’s code = P’s code + {k}).',

@@ -70,7 +70,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.codes.listMismatch': '{typed} koder skrevet for {n} nivåer: listen brukes bare når antallene stemmer.',
   'inl.codes.fill': 'Tell et trinn på omtrent m typiske trinn som m − 1 koder som aldri ble gitt ut',
   'inl.codes.fillHint': 'Fyller hullene i kodenumrene der trappen hoppet over koder.',
-  'inl.codes.expected': 'Nivåene som finnes bestemmer antallet koder; et skrevet kodeantall kommer med kodeloggen (L12).',
   'inl.pairs.none': 'Ingen par vises. Par to logger i loggpanelet.',
   'inl.pairs.candidate': '{p} og {n} prøves som et par; godta det i loggpanelet.',
   'inl.pairs.accepted': '{p} er P og {n} er N.',

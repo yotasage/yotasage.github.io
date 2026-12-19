@@ -3,7 +3,7 @@
  * linearity) as part of `InlEditState`, so each change is one undo entry, and how they become `InlSettingsV1`. A field
  * left out is automatic (the stage's own default or its automatic value); the Inspector shows that value and a way back.
  */
-import type { IdealTyped } from '../../lib/inl/fullscale';
+import type { IdealDraftMore, IdealTyped } from '../../lib/inl/fullscale';
 import type { IdealSpec, PairLinearitySettings } from '../../lib/inl/linearityTypes';
 import type { LevelSettings } from '../../lib/inl/levelTypes';
 import type { StepSettings } from '../../lib/inl/types';
@@ -11,8 +11,10 @@ import type { Limits } from '../../lib/inl/limits';
 import type { InlSettingsV1 } from '../../lib/inl/worker/protocol';
 import { studentT975 } from '../../lib/inl/studentT';
 
-/** The ideal line's typed values (D10); each left out is assumed from the data (L13c, D25), and typing overrides it. */
-export interface IdealDraft {
+/** The ideal line's typed values (D10); each left out is assumed from the data (L13c, D25), and typing overrides it.
+ *  K10: `none` leaves the line out (BL400), `n` holds a pair's N side's own values (BL299; null each where N uses the
+ *  shared one; an object of nulls while the fields are shown with nothing typed). */
+export interface IdealDraft extends IdealDraftMore {
   bits: number | null;
   fullScaleV: number | null;
   /** Nominal output at code 0; without it the offset error is not shown (the gain error does not need it). */
@@ -69,6 +71,18 @@ export function idealTyped(d: IdealDraft): { sides: IdealTyped | null; diff: Pic
   return { sides: Object.keys(sides).length ? sides : null, diff: Object.keys(diff).length ? diff : null };
 }
 
+/** K10 (BL299): N's own typed values (null when none is typed). */
+export function nTypedOf(d: IdealDraft): IdealTyped | null {
+  const n = d.n;
+  if (!n) return null;
+  const out: IdealTyped = {};
+  if (n.bits !== null) out.bits = n.bits;
+  if (n.fullScaleV !== null && n.fullScaleV !== 0) out.fullScaleV = n.fullScaleV;
+  if (n.zeroV !== null) out.zeroV = n.zeroV;
+  if (n.divisor !== null) out.divisor = n.divisor;
+  return Object.keys(out).length ? out : null;
+}
+
 /** Puts the stage settings into `settings` (defaults for every log; linearity for logs and pairs). */
 export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
   const defaults = { ...settings.defaults };
@@ -78,8 +92,15 @@ export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
   const lin: Partial<PairLinearitySettings> = { ...st.linearity };
   if (Array.isArray(lin.runs)) lin.runs = [...lin.runs];
   const { sides, diff } = idealTyped(st.ideal);
-  if (sides) lin.typed = sides;
-  if (diff) lin.diffTyped = diff;
+  if (st.ideal.none) lin.assume = false;
+  else {
+    if (sides) lin.typed = sides;
+    if (diff) lin.diffTyped = diff;
+    // K10 (BL299): N's own values, over the shared ones, as the N log's own `typed` (the core's `nTyped` comes from it).
+    const own = nTypedOf(st.ideal);
+    const nId = settings.pairs?.[0]?.n;
+    if (own && nId) ((settings.logs ??= {})[nId] ??= {}).typed = { ...sides, ...own };
+  }
   // L12b: the drift model is computed beside the pooled table and shown in its place; it fits on the pooled records.
   const dr = driftOf(st);
   if (dr.use) delete lin.combine;

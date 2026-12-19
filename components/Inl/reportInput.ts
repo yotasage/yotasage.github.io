@@ -45,7 +45,11 @@ export function changedSettings(x: InlSession): string[] {
   for (const [group, o] of [['steps', st.steps], ['levels', st.levels], ['linearity', st.linearity]] as const) {
     for (const [k, v] of Object.entries(o)) if (v !== undefined) out.push(`${group}.${k} = ${val(v)}`);
   }
-  for (const [k, v] of Object.entries(st.ideal)) if (v !== null && v !== EMPTY_IDEAL[k as keyof typeof EMPTY_IDEAL]) out.push(`ideal.${k} = ${val(v)}`);
+  for (const [k, v] of Object.entries(st.ideal)) {
+    // K10: N's own values only when one is typed (the tick alone holds an object of nulls).
+    if (k === 'n' && v && Object.values(v).every((x) => x === null)) continue;
+    if (v !== null && v !== undefined && v !== EMPTY_IDEAL[k as keyof typeof EMPTY_IDEAL]) out.push(`ideal.${k} = ${val(v)}`);
+  }
   if (st.interval !== '95') out.push('bars = u');
   const lim = limitsOf(st);
   if (lim.inl !== null) out.push(`INL limit ± ${lim.inl} LSB`);

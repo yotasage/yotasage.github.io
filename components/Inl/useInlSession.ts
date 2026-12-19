@@ -20,7 +20,7 @@ import { applyLinks, linkedLogs, type LogLinks } from './links';
 import type { KindLook, PlotsState } from '../../lib/inl/plot/plotState';
 import type { HeadDoc } from '../../lib/inl/headline/config';
 import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
-import { withoutRemoved } from '../../lib/inl/removed';
+import { dropClosed, finalRemoves, withoutRemoved } from '../../lib/inl/removed';
 
 export interface InlEditState {
   edits: GroupEdit[];
@@ -435,6 +435,39 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     setPast((s) => [...s, { state: cur, label: last.label }]);
     apply(last.state, cur);
   }, [future, apply]);
+
+  // K10 (BL463): once the undo history is full, the parts of the removes no undo step reaches are freed in the core
+  // (`close`), and those removes are dropped from every state (lib/inl/removed.ts `dropClosed`).
+  const freeing = useRef(false);
+  useEffect(() => {
+    if (past.length < UNDO_MAX || freeing.current || !clientRef.current) return;
+    const parts = finalRemoves([...past.map((e) => e.state), ...future.map((e) => e.state), editRef.current]);
+    if (!parts.length) return;
+    freeing.current = true;
+    const before = logsRef.current?.removed ?? [];
+    void (async () => {
+      try {
+        const p = await (await clientRef.current!).close(parts).result;
+        if (!logsRef.current) return; // Close all meanwhile
+        const closed = new Set(parts);
+        const gone = before.filter((id) => !p.removed.includes(id));
+        const drop = (e: UndoEntry): UndoEntry => {
+          const state = dropClosed(e.state, closed, gone);
+          return state === e.state ? e : { ...e, state };
+        };
+        setPast((s) => s.map(drop));
+        setFuture((s) => s.map(drop));
+        const next = dropClosed(editRef.current, closed, gone);
+        editRef.current = next;
+        setEdit(next);
+        setLogs(p);
+      } catch {
+        // The parts stay held until Close all, as before K10.
+      } finally {
+        freeing.current = false;
+      }
+    })();
+  }, [past, future]);
 
   pastLen.current = past.length;
   const setBase = useCallback((stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>) => {

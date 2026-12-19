@@ -25,7 +25,7 @@ import { IconMore, IconTrash } from './InlIcons';
 import { removeFile, removeLog } from './LogRemove';
 import tb from '../../styles/PlotterToolbar.module.css';
 import ClockChip from './ClockChip';
-import { countText, durationText, stampText } from './format';
+import { bytesText, countText, durationText, stampText } from './format';
 import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
 import { swapPair } from './pairSwap';
 import s from '../../styles/InlPanels.module.css';
@@ -318,6 +318,18 @@ export default function LogCards({ x, selected, onSelect, onAccept, onLook, onPa
           <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} onLook={(n) => onLook(l.id, n)} onRemove={(part) => remove(l, i, part)} />
         ))}
       </ol>
+      <HeldNote logs={x.logs} />
     </>
   );
+}
+
+/** K10 (BL463): what the parts of removed logs and files hold in memory until no undo step reaches them (≈ 25 bytes a
+ *  reading in the core: the value, two times and the flags). */
+function HeldNote({ logs }: { logs: LogsPayload | null }) {
+  const { t } = useI18n();
+  if (!logs) return null;
+  const used = new Set(logs.logs.flatMap((l) => l.parts));
+  const n = logs.parts.reduce((a, p) => a + (used.has(p.id) ? 0 : p.n), 0);
+  if (!n) return null;
+  return <p className={s.muted} data-testid="inl-data-held" data-n={n}>{t('inl.mem.held', { n: countText(n), size: bytesText(n * 25) })}</p>;
 }

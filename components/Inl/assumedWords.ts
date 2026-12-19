@@ -24,6 +24,8 @@ export function reasonText(t: TFunc, g: FullScaleGuess): string {
     t(`inl.fs.bits.${r.bitsFrom}`, { codes: r.codes, bits: g.bits }),
     r.lsbFrom === 'typed' ? '' : t(`inl.fs.lsb.${r.lsbFrom}`, { n: r.bit0Steps, lsb: voltText(r.lsbV, 5) }),
     r.fsFrom === 'typed' ? t('inl.fs.fs.typed', { fs: fsText(g.fullScaleV) }) : t(`inl.fs.fs.${r.fsFrom}`, { m, raw: voltText(r.rawV, 5), fs: fsText(g.fullScaleV), pct: signed(r.snapPct, 2, true) }),
+    // K10 (BL299): the divisor 2ⁿ − 1 guessed from a round full scale, and a bipolar DAC anchored at its mid-scale code.
+    r.divisorFrom === 'span' ? t('inl.fs.div.span') : '',
     t(`inl.fs.anchor.${r.anchor}`, { c: r.anchorCode, v: voltText(r.anchorV, 4) }),
   ];
   return parts.filter(Boolean).join(' ');

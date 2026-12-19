@@ -71,7 +71,6 @@ export const en = {
   'inl.codes.listMismatch': '{typed} codes typed for {n} levels: the list is used only when the counts match.',
   'inl.codes.fill': 'Count a step of about m typical steps as m − 1 codes never output',
   'inl.codes.fillHint': 'Fills the gaps in the code numbers where the staircase skipped codes.',
-  'inl.codes.expected': 'The levels found decide the code count; a typed code count comes with the code log (L12).',
   'inl.pairs.none': 'No pair is shown. Pair two logs in the Logs panel.',
   'inl.pairs.candidate': '{p} and {n} are tried as a pair; accept it in the Logs panel.',
   'inl.pairs.accepted': '{p} is P and {n} is N.',

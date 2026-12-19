@@ -10,6 +10,7 @@
 // ui.mjs with its helpers.
 import { tiles, untilTiles } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
+import { areaMemoryK10 } from './ui-k10.mjs';
 
 const DB = 'yotasage_inl_v1';
 const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -224,4 +225,6 @@ export async function areaMemory(browser, base, flags, h) {
   ok(c.ok && blobs === 0 && shown === 0, 'Clear all empties the store and the page shows no recent logs', `${c.v?.length} entries, ${blobs} files`);
   ok(o.rec.errors.length === 0 && o.rec.outside.length === 0, 'area memory: no page errors, no request outside the site', `${o.rec.errors.join('; ')} ${o.rec.outside.join(' ')}`);
   await o.context.close();
+  // K10: the new settings (no ideal line, noisy visits) are kept and read back (ui-k10.mjs).
+  await areaMemoryK10(browser, base, h);
 }

@@ -7,6 +7,7 @@
 // the settling chart draws; the bars switch between the 95 % interval and u; 390×844 has no sideways overflow. Called
 // by ui.mjs with its helpers.
 import { openSection, pickChoice } from './ui-insp.mjs';
+import { areaSettingsK10 } from './ui-k10.mjs';
 
 /** The steps section's numbers (the selected log's) and the summary as the page shows them. */
 const state = (page) =>
@@ -168,4 +169,6 @@ export async function areaSettings(browser, base, flags, h) {
   if (flags.shots) await ph.page.screenshot({ path: join(OUT, 'ui-settings-phone.png') });
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
+  // K10: the Inspector fields of the backlog sweep's engine steps K2–K5 (ui-k10.mjs).
+  await areaSettingsK10(browser, base, flags, h);
 }

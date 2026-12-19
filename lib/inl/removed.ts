@@ -6,6 +6,7 @@
  */
 
 import type { InlEditState } from '../../components/Inl/useInlSession';
+import type { GroupEdit } from './worker/protocol';
 import { parsePairLaneId } from './pairLane';
 
 /** The headline's source id of the shown pair's A − B (components/Inl/resultSources.ts `PAIR_SOURCE`). */
@@ -63,4 +64,48 @@ export function withoutRemoved(edit: InlEditState, removed: Iterable<string>): I
   };
   const same = (Object.keys(out) as Array<keyof InlEditState>).every((k) => out[k] === edit[k]);
   return same ? edit : out;
+}
+
+/**
+ * K10 (BL463): the parts of the removes no undo step can take back, to be closed in the core (`close`): a remove in
+ * every state the undo history can reach (`states`: the undo and redo entries' states and the edit itself). None while
+ * any of those states holds a join, split or move: such an edit names parts or logs by id, and closing parts could make
+ * it name what is no longer open (the core then refuses the whole list), so those removes stay held until Close all.
+ */
+export function finalRemoves(states: readonly InlEditState[]): string[] {
+  if (!states.length || states.some((s) => s.edits.some((e) => e.kind !== 'remove'))) return [];
+  const key = (parts: readonly string[]) => [...parts].sort().join('\u0000');
+  const removesOf = (s: InlEditState): Map<string, readonly string[]> => {
+    const m = new Map<string, readonly string[]>();
+    for (const e of s.edits) if (e.kind === 'remove') m.set(key(e.parts), e.parts);
+    return m;
+  };
+  const common = removesOf(states[0]);
+  for (const s of states.slice(1)) {
+    const here = removesOf(s);
+    for (const k of [...common.keys()]) if (!here.has(k)) common.delete(k);
+    if (!common.size) return [];
+  }
+  return [...common.values()].flat();
+}
+
+/**
+ * K10 (BL463): `edit` once the parts `closed` are freed in the core: the removes of only those parts dropped, the other
+ * removes' `open` lists without them, and what named the logs `gone` (those removes took out whole) left out as
+ * `withoutRemoved` does, so a log opened later under such an id starts afresh. The same object when nothing changes.
+ */
+export function dropClosed(edit: InlEditState, closed: ReadonlySet<string>, gone: Iterable<string>): InlEditState {
+  const base = withoutRemoved(edit, gone);
+  let changed = false;
+  const edits = base.edits.flatMap((e): GroupEdit[] => {
+    if (e.kind !== 'remove') return [e];
+    if (e.parts.every((p) => closed.has(p))) {
+      changed = true;
+      return [];
+    }
+    if (!e.open?.some((p) => closed.has(p))) return [e];
+    changed = true;
+    return [{ ...e, open: e.open.filter((p) => !closed.has(p)) }];
+  });
+  return changed ? { ...base, edits } : base;
 }
