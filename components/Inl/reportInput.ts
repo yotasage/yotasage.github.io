@@ -13,12 +13,16 @@ import type { ScriptInput } from '../../lib/inl/export/script';
 import { clockWords, safeFileName } from '../../lib/inl/export/tables';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/inlNotes';
+import '../../lib/ui/i18nRegister/inlReport';
 import { getPageHeadMeta } from '../../lib/ui/pageHeadMeta';
-import { bytesText, countText } from './format';
+import { bytesText, countText, signed, stampText, voltText } from './format';
+import { missingCodes, missingTile } from './railRows';
+import { linksOf } from './links';
+import { PAIR_SOURCE } from './resultSources';
 import { logName, shownPair } from './LogsPanel';
 import { summaryTiles } from './ResultTiles';
 import type { ResultSource } from './resultSources';
-import { EMPTY_IDEAL, limitsOf } from './stageEdit';
+import { driftOf, EMPTY_IDEAL, limitsOf } from './stageEdit';
 import { assumedNote } from './assumedWords';
 import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
@@ -92,6 +96,51 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
   return [chart('inl', t('inl.rep.inlOf', { name: src.name })), chart('dnl', t('inl.rep.dnlOf', { name: src.name }))];
 }
 
+/** The levels stage's missing-code reports of a source (the pair's: both logs'), as the Results rail reads them. */
+function reportsOf(x: InlSession, src: ResultSource) {
+  const of = (id: string) => x.result?.logs.find((a) => a.log === id)?.levels.value?.missing ?? [];
+  if (src.id !== PAIR_SOURCE) return of(src.log);
+  const sp = shownPair(x);
+  return sp ? [...of(sp.p.id), ...of(sp.n.id)] : of(src.log);
+}
+
+/** K17 (BL298): a source's drift model, reference and auxiliary fit in one sentence each (none when not used); the
+ *  drift model only when its corrected table is the one shown, unless `anyModel` (the longer report's pages). */
+export function linkLines(t: TFunc, x: InlSession, src: ResultSource, anyModel = false): string[] {
+  const out: string[] = [];
+  const name = src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name;
+  const d = src.drift;
+  if (d && (src.driftShown || anyModel)) {
+    out.push(t('inl.rep2.drift', {
+      name, od: d.offsetDegree, gd: d.gainDegree, tref: stampText(d.tRefMs),
+      o: `${voltText(d.oRangeV[0], 3)} … ${voltText(d.oRangeV[1], 3)}`,
+      g: d.gainDegree > 0 ? t('inl.rep2.driftG', { g: `${signed(d.gRangeV[0] * 1e6, 3)} … ${signed(d.gRangeV[1] * 1e6, 3)} µV` }) : '',
+      before: voltText(d.tauNoneV, 3), after: voltText(d.tauV, 3), shown: t(src.driftShown ? 'inl.rep2.driftShown' : 'inl.rep2.driftOther'),
+    }));
+  }
+  if (src.id === PAIR_SOURCE) return out;
+  const la = x.result?.logs.find((a) => a.log === src.log);
+  const logs = x.logs?.logs ?? [];
+  const nameOf = (id: string) => {
+    const l = logs.find((q) => q.id === id);
+    return l ? logName(x.edit, l) : id;
+  };
+  const ref = la?.reference;
+  if (ref && src.chip) {
+    out.push(t('inl.rep2.reference', {
+      name, chip: src.chip, matched: countText(ref.matched), ref: nameOf(ref.log),
+      median: voltText(ref.medianV, 5), min: voltText(ref.minV, 4), max: voltText(ref.maxV, 4),
+    }));
+  }
+  const aux = src.aux;
+  if (aux && linksOf(x.edit.links, src.log).auxiliary) {
+    out.push(t('inl.rep2.aux', {
+      name, aux: nameOf(aux.log), slope: Number.isFinite(aux.slope) ? voltText(aux.slope, 3) : '–', u: Number.isFinite(aux.slopeU) ? voltText(aux.slopeU, 2) : '–', uncovered: String(aux.uncovered),
+    }));
+  }
+  return out;
+}
+
 /** Everything the report shows, as text and chart builders. */
 export function reportInput(x: InlSession, sources: readonly ResultSource[], logs: readonly LogTables[], t: TFunc, lang: string, adc: readonly AdcShown[] = []): ReportInput {
   const st = x.edit.stages;
@@ -120,8 +169,14 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
     const note = assumedNote(t, src.lin?.idealUsed ?? (src.id === 'pair' ? src.pairLin?.diffIdealUsed : null), src.id === 'pair' && !!src.pn);
     if (note) setup.push(`${src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name}: ${note}`);
   }
+  // K17 (BL298): the drift model, the reference and the auxiliary fit each source's results rest on.
+  for (const src of sources) setup.push(...linkLines(t, x, src));
   const repSources: ReportSource[] = sources.map((src) => {
     const tiles = summaryTiles(t, src, st.interval, null, limitsOf(st)).map((q) => ({ k: q.k, label: q.label, value: q.value, sub: q.sub }));
+    // K17 (BL418): the Results rail's missing-codes row, before the monotonicity row.
+    const m = missingTile(t, missingCodes(src.table.steps, reportsOf(x, src)));
+    const at = tiles.findIndex((q) => q.k === 'mono');
+    tiles.splice(at < 0 ? tiles.length : at, 0, { k: m.k, label: m.label, value: m.value, sub: m.sub });
     const name = src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name;
     return { name, colour: src.colour, tiles, charts: chartsOf(t, x, src) };
   });
@@ -160,8 +215,24 @@ export function scriptInput(x: InlSession, stem: string, only?: readonly string[
     return [{ name: log ? logName(x.edit, log) : la.name, runs: lin.runs.filter((r) => r.included).map((r) => r.run + 1) }];
   });
   const set = (x.result?.logs ?? []).map((la) => la.linearity.value?.linearity?.settings).find(Boolean);
+  // K17 (BL298): the drift model, reference and auxiliary log of each log the script covers.
+  const all = x.logs?.logs ?? [];
+  const nameOf = (id: string) => {
+    const l = all.find((q) => q.id === id);
+    return l ? logName(x.edit, l) : id;
+  };
+  const useDrift = driftOf(x.edit.stages).use;
+  const links = (x.result?.logs ?? []).flatMap((la) => {
+    if (only && !only.includes(la.log)) return [];
+    const d = la.linearity.value?.drift ?? null;
+    const lk = linksOf(x.edit.links, la.log);
+    return [{
+      log: nameOf(la.log), drift: d ? { offset: d.offsetDegree, gain: d.gainDegree, shown: useDrift } : null,
+      reference: lk.reference ? { log: nameOf(lk.reference.log), mode: lk.reference.mode } : null, auxiliary: lk.auxiliary ? nameOf(lk.auxiliary) : null,
+    }];
+  });
   return {
-    logs, weights: set?.weights ?? 'readings', line: set?.line ?? 'terminal', combine: set?.combine ?? 'pooled',
+    logs, links, weights: set?.weights ?? 'readings', line: set?.line ?? 'terminal', combine: set?.combine ?? 'pooled',
     written: new Date().toISOString().slice(0, 19) + 'Z', commit: getPageHeadMeta(ROUTE).commitShort,
     url: `${typeof location !== 'undefined' ? location.origin : 'https://yotasage.github.io'}${ROUTE}`,
     visitsFile: safeFileName(`${stem}_visits`, 'csv'),

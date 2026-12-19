@@ -10,6 +10,8 @@
  * STIX Two Text embedded (as L9a's figures). The HTML escapes every text (security.md S5), carries the charts as
  * inline SVG with their font subsets as data URLs, and a Content-Security-Policy that loads nothing from anywhere.
  * Loaded with `await import` from the Export menu on first use.
+ * K17 (BL278): the longer report's pages after the first (`ReportInput.more`, components/Inl/reportMore.ts) in the
+ * PDF (`morePages`) and the HTML; every PDF page's text through figures.ts' `pdfGlyphs` (BL279).
  */
 import type { DisplayItem, DisplayList } from '../../plotter/scene/list';
 import { textItem } from '../../plotter/scene/list';
@@ -18,7 +20,7 @@ import { PdfFonts, writeDisplayListPdf } from '../../plotter/scene/pdf';
 import { SvgPubFonts } from '../../plotter/fonts/svg';
 import { xmlText } from '../../plotter/escape';
 import { font, LIGHT_THEME, type ChartTheme } from '../chart/theme';
-import { PT_PER_UNIT, pubFont, roughMeasure } from './figures';
+import { pdfGlyphs, PT_PER_UNIT, pubFont, roughMeasure } from './figures';
 
 export interface ReportTile {
   /** The tile's key (rows of the summary table line up by it). */
@@ -86,6 +88,18 @@ export interface ReportWords {
   adc?: string;
 }
 
+/**
+ * K17 (BL278, BL288, BL298): a block of the longer report's pages after the first, laid out in order and broken over
+ * as many A4 pages as they need: a heading, a source's name with its colour, a paragraph, charts two to a row, a table
+ * (its head repeated on each page it runs onto).
+ */
+export type ReportBlock =
+  | { k: 'head'; text: string }
+  | { k: 'source'; text: string; colour: string }
+  | { k: 'para'; text: string; muted?: boolean }
+  | { k: 'charts'; charts: ReportChart[] }
+  | { k: 'table'; id: string; head: string[]; rows: string[][]; /** Column widths as shares of the text width. */ widths: number[] };
+
 export interface ReportInput {
   title: string;
   /** The tool, the date and the page's commit, in one line. */
@@ -102,6 +116,10 @@ export interface ReportInput {
   method: string;
   words: ReportWords;
   lang: string;
+  /** K17 (BL278): the longer report's pages after the first (absent or empty: the one page). */
+  more?: ReportBlock[];
+  /** K17: "Page {n} of {of}" for the longer report's pages. */
+  pageOf?: (n: number, of: number) => string;
 }
 
 /** A4 in figure units (595.28 × 841.89 pt at 0.8 pt per unit). */
@@ -286,11 +304,121 @@ export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): Di
   return { width: PAGE_W, height: PAGE_H, items };
 }
 
-/** The report as a one-page A4 PDF with STIX Two Text embedded. */
+/** The longer report's chart rows: height of one row (title and chart) in units. */
+export const MORE_CHART_H = 236;
+const TABLE_LINE = 11.5;
+
+/**
+ * K17 (BL278): the blocks after the first page as A4 pages: each page starts with the report's title (small) and ends
+ * with its number; a heading keeps its next line with it, a chart row and a table row never split, a table's head is
+ * repeated on each page it runs onto.
+ */
+export function morePages(r: ReportInput, th: ChartTheme, measure: Measure): DisplayList[] {
+  const blocks = r.more ?? [];
+  if (!blocks.length) return [];
+  const pages: DisplayItem[][] = [];
+  const sans = th.sans;
+  let items: DisplayItem[] = [];
+  let y = 0;
+  const bottom = PAGE_H - M - 16;
+  const put = (text: string, x: number, yy: number, size = 10, opts: { weight?: string; colour?: string; align?: 'left' | 'right' } = {}) =>
+    items.push(textItem(plainSpaces(text), x, yy, font(sans, size, opts.weight ?? '400'), opts.colour ?? th.ink, opts.align ?? 'left', 'top'));
+  const page = () => {
+    items = [{ k: 'rect', x: 0, y: 0, w: PAGE_W, h: PAGE_H, fill: '#ffffff' }];
+    pages.push(items);
+    put(fit(r.title, CW, css(9, '400', sans), measure), M, M - 22, 9, { colour: th.ink2 });
+    y = M;
+  };
+  const room = (h: number) => {
+    if (y + h > bottom && y > M) page();
+  };
+  page();
+  blocks.forEach((b, bi) => {
+    const next = blocks[bi + 1];
+    // A heading keeps the first line (or chart row) after it on its page.
+    const keep = next ? (next.k === 'charts' ? MORE_CHART_H : next.k === 'table' ? 2 * TABLE_LINE + 4 : LINE) : 0;
+    switch (b.k) {
+      case 'head':
+        room(24 + keep);
+        if (y > M) y += 6;
+        put(b.text, M, y, 12, { weight: '600' });
+        items.push({ k: 'rect', x: M, y: y + 15, w: CW, h: 0.6, fill: th.grid });
+        y += 22;
+        return;
+      case 'source': {
+        room(20 + keep);
+        if (y > M) y += 4;
+        items.push({ k: 'rect', x: M, y: y + 2.5, w: 8, h: 8, fill: /^#[0-9a-fA-F]{3,8}$/.test(b.colour) ? b.colour : th.ink });
+        put(fit(b.text, CW - 14, css(11, '600', sans), measure), M + 13, y, 11, { weight: '600' });
+        y += 17;
+        return;
+      }
+      case 'para':
+        for (const l of wrap(plainSpaces(b.text), CW, css(10, '400', sans), measure)) {
+          room(LINE);
+          put(l, M, y, 10, { colour: b.muted ? th.ink2 : th.ink });
+          y += LINE;
+        }
+        y += 3;
+        return;
+      case 'charts': {
+        const cw = (CW - GAP) / 2;
+        for (let i = 0; i < b.charts.length; i += 2) {
+          room(MORE_CHART_H);
+          b.charts.slice(i, i + 2).forEach((c, j) => {
+            const x = M + j * (cw + GAP);
+            put(fit(c.title, cw, css(10, '600', sans), measure), x, y, 10, { weight: '600' });
+            items.push(...moved(c.build(th, cw, MORE_CHART_H - 14 - GAP).items, x, y + 14));
+          });
+          y += MORE_CHART_H;
+        }
+        return;
+      }
+      case 'table': {
+        const total = b.widths.reduce((s, w) => s + w, 0) || 1;
+        const xs: number[] = [];
+        let acc = 0;
+        for (const w of b.widths) xs.push(M + (acc += (w / total) * CW));
+        const row = (cells: readonly string[], head: boolean) => {
+          cells.forEach((c, i) => {
+            const w = (b.widths[i] / total) * CW;
+            const left = i === 0;
+            put(fit(c, w - 6, css(9, head ? '600' : '400', sans), measure), left ? M : xs[i], y, 9, { weight: head ? '600' : '400', align: left ? 'left' : 'right', colour: head ? th.ink2 : th.ink });
+          });
+          y += TABLE_LINE;
+        };
+        room(2 * TABLE_LINE + 4);
+        row(b.head, true);
+        for (const cells of b.rows) {
+          if (y + TABLE_LINE > bottom) {
+            page();
+            row(b.head, true);
+          }
+          row(cells, false);
+        }
+        y += 6;
+        return;
+      }
+    }
+  });
+  const of = pages.length + 1;
+  return pages.map((p, i) => {
+    const words = r.pageOf ? r.pageOf(i + 2, of) : `${i + 2} / ${of}`;
+    p.push(textItem(plainSpaces(words), PAGE_W - M, PAGE_H - M + 8, font(sans, 9, '400'), th.ink2, 'right', 'top'));
+    return { width: PAGE_W, height: PAGE_H, items: p };
+  });
+}
+
+/** The report's pages: the first, then the longer report's (K17). */
+export function reportPages(r: ReportInput, th: ChartTheme, measure: Measure): DisplayList[] {
+  return [reportList(r, th, measure), ...morePages(r, th, measure)];
+}
+
+/** The report as an A4 PDF (one page, or the longer report's pages) with STIX Two Text embedded. */
 export async function reportPdf(r: ReportInput): Promise<Uint8Array> {
   const set = await pubFont();
   const th: ChartTheme = { ...LIGHT_THEME, sans: set.css, mono: set.css };
-  const list = reportList(r, th, set.measureWith(roughMeasure));
+  const lists = reportPages(r, th, set.measureWith(roughMeasure));
   const lib = await import('@cantoo/pdf-lib');
   const doc = await lib.PDFDocument.create();
   doc.setTitle(r.title.slice(0, 200));
@@ -298,7 +426,8 @@ export async function reportPdf(r: ReportInput): Promise<Uint8Array> {
   doc.setCreator('INL & DNL analyser, yotasage.github.io');
   doc.setProducer('pdf-lib');
   const fonts = new PdfFonts(doc, lib, set);
-  writeDisplayListPdf(doc, list, fonts, PT_PER_UNIT);
+  // BL279: the charts' arrows (carry marks) as glyphs the embedded font has.
+  for (const list of lists) writeDisplayListPdf(doc, { ...list, items: pdfGlyphs(list.items, set) }, fonts, PT_PER_UNIT);
   fonts.finish();
   return doc.save({ useObjectStreams: false });
 }
@@ -329,6 +458,21 @@ ${table(r.sources, 'summary')}` : '')
 ${table(adc, 'adc')}${adc.flatMap((s) => (s.notes ?? []).map((n) => `
 <p class="note" data-k="adc-note">${esc(`${s.name}: ${n}`)}</p>`)).join('')}` : '');
   const charts = [...r.sources, ...adc].filter((s) => s.charts.length).map((s) => s.charts.map((c) => `<figure><figcaption>${esc(c.title)}</figcaption>${svg(c)}</figure>`).join('')).join('');
+  // K17 (BL278): the longer report's blocks after the method, in the same order as its PDF pages.
+  const more = (r.more ?? []).map((b) => {
+    switch (b.k) {
+      case 'head':
+        return `<h2 data-k="more">${esc(b.text)}</h2>`;
+      case 'source':
+        return `<h3>${swatch(b.colour)}${esc(b.text)}</h3>`;
+      case 'para':
+        return `<p${b.muted ? ' class="note"' : ''}>${esc(b.text)}</p>`;
+      case 'charts':
+        return `<div class="charts">${b.charts.map((c) => `<figure><figcaption>${esc(c.title)}</figcaption>${svg(c)}</figure>`).join('')}</div>`;
+      case 'table':
+        return `<table class="more" data-k="${esc(b.id)}"><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    }
+  }).join('\n');
   return `<!DOCTYPE html>
 <html lang="${esc(r.lang)}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
@@ -341,7 +485,7 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-bott
 tr.sha td{color:#526075;padding-bottom:6px}code{font:12px ui-monospace,Consolas,monospace;word-break:break-all}
 .sw{display:inline-block;width:10px;height:10px;margin-right:6px}.sum th{text-align:right;padding-left:12px}.sum td:first-child{color:#526075}.sum td.n{padding-left:12px}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}figure{margin:0}figcaption{font-weight:600}svg{max-width:100%;height:auto}
-.note{color:#526075}@media print{@page{size:A4 portrait;margin:14mm}body{margin:0;max-width:none}}
+.note{color:#526075}table.more{font-size:12px;margin-bottom:8px}table.more th{text-align:right;color:#526075;padding-right:8px}table.more td{text-align:right;padding-right:8px}table.more th:first-child,table.more td:first-child{text-align:left}@media print{@page{size:A4 portrait;margin:14mm}body{margin:0;max-width:none}}
 </style></head><body>
 <h1>${esc(r.title)}</h1>
 <p class="sub">${esc(r.subtitle)}</p>
@@ -356,6 +500,7 @@ ${sources}
 <div class="charts">${charts}</div>
 <h2>${esc(r.words.method)}</h2>
 <p class="note">${esc(r.method)}</p>
+${more}
 </body></html>
 `;
 }

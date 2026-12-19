@@ -135,14 +135,21 @@ export function settingsLink(x: InlSession, logs = false): string | null {
   return hash ? `${location.origin}${location.pathname}${hash}` : null;
 }
 
-/** L9b: the one-page report (A4) as PDF or self-contained HTML, with its wait shown. */
-export async function saveReport(x: InlSession, sources: readonly ResultSource[], adc: readonly AdcShown[], format: 'pdf' | 'html', t: TFunc, lang: string, stem?: string): Promise<string> {
-  const name = safeFileName(`${stem ?? baseName(x)}_report`, format);
+/** L9b: the one-page report (A4) as PDF or self-contained HTML, with its wait shown; K17 (BL278): `long` adds the
+ *  longer report's pages (reportMore.ts, loaded only then). */
+export async function saveReport(x: InlSession, sources: readonly ResultSource[], adc: readonly AdcShown[], format: 'pdf' | 'html', t: TFunc, lang: string, stem?: string, long = false): Promise<string> {
+  const name = safeFileName(`${stem ?? baseName(x)}_report${long ? '_long' : ''}`, format);
   const w = inlWaits.begin({ kind: 'export', name });
   try {
     // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
     const m: typeof import('../../lib/inl/export/report') = await import('../../lib/inl/export/report');
     const input = reportInput(x, sources, logTables(x), t, lang, adc);
+    if (long) {
+      // @ts-expect-error -- as above.
+      const more: typeof import('./reportMore') = await import('./reportMore');
+      input.more = more.reportMore(x, sources, adc, t);
+      input.pageOf = (n, of) => t('inl.rep2.pageOf', { n, of });
+    }
     const blob = format === 'pdf'
       ? new Blob([(await m.reportPdf(input)) as Uint8Array<ArrayBuffer>], { type: MIME.pdf })
       : new Blob([await m.reportHtml(input)], { type: MIME.html });

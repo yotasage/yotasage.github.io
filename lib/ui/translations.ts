@@ -132,6 +132,8 @@ import { en as inlLater2En } from './i18n/inlLater2';
 import { nb as inlLater2Nb } from './i18n/inlLater2Nb';
 import { en as inlLater3En } from './i18n/inlLater3';
 import { nb as inlLater3Nb } from './i18n/inlLater3Nb';
+import { en as inlReportEn } from './i18n/inlReport';
+import { nb as inlReportNb } from './i18n/inlReportNb';
 import { en as inlHeadEn } from './i18n/inlHead';
 import { nb as inlHeadNb } from './i18n/inlHeadNb';
 import { en as inlHeadViewEn } from './i18n/inlHeadView';
@@ -348,6 +350,7 @@ export const en = {
   ...inlLaterEn,
   ...inlLater2En,
   ...inlLater3En,
+  ...inlReportEn,
   ...inlHeadEn,
   ...inlHeadViewEn,
   ...inlLooks2En,
@@ -547,6 +550,7 @@ export const nb: Record<TranslationKey, string> = {
   ...inlLaterNb,
   ...inlLater2Nb,
   ...inlLater3Nb,
+  ...inlReportNb,
   ...inlHeadNb,
   ...inlHeadViewNb,
   ...inlLooks2Nb,

@@ -18,8 +18,21 @@ export interface ScriptLog {
   runs: number[] | null;
 }
 
+/** K17 (BL298): what the analyser did to a log beyond pooling its visits (names are the visitor's: written as data). */
+export interface ScriptLink {
+  log: string;
+  /** The joint drift model: its degrees and whether its corrected table was the one shown. */
+  drift: { offset: number; gain: number; shown: boolean } | null;
+  /** The reference log the readings were divided by (ratio) or had subtracted (difference). */
+  reference: { log: string; mode: 'ratio' | 'difference' } | null;
+  /** The auxiliary log the levels were fitted against. */
+  auxiliary: string | null;
+}
+
 export interface ScriptInput {
   logs: ScriptLog[];
+  /** K17 (BL298): per log, the drift model, reference and auxiliary log the analyser used (absent: none). */
+  links?: ScriptLink[];
   weights: 'readings' | 'visits';
   line: 'terminal' | 'best' | 'ideal';
   combine: 'pooled' | 'normalised';
@@ -53,10 +66,28 @@ COUNTED_RUNS = {
 ${logs}
 }
 `;
+  // K17 (BL298): the drift model, the reference and the auxiliary log per log, as data the script reports on.
+  const pyBool = (b: boolean) => (b ? 'True' : 'False');
+  const int = (n: number) => (Number.isInteger(n) && n >= 0 && n < 100 ? String(n) : '0');
+  const links = (s.links ?? []).filter((l) => l.drift || l.reference || l.auxiliary).map((l) => {
+    const d = l.drift ? `{"offset_degree": ${int(l.drift.offset)}, "gain_degree": ${int(l.drift.gain)}, "shown": ${pyBool(l.drift.shown)}}` : 'None';
+    const r = l.reference ? `{"log": ${pyStr(l.reference.log)}, "mode": ${pyStr(l.reference.mode === 'difference' ? 'difference' : 'ratio')}}` : 'None';
+    return `    ${pyStr(l.log)}: {"drift": ${d}, "reference": ${r}, "auxiliary": ${l.auxiliary === null ? 'None' : pyStr(l.auxiliary)}},`;
+  }).join('\n');
+  const linkPart = `
+# What the analyser did beyond pooling the visits, per log. "drift": its joint drift model o(t), g(t) (fitted on the
+# visits' times); with "shown" True its corrected table was the one shown, and this script's numbers are its pooled
+# table (the faint comparison), not the corrected one. "reference": the visits' means in the CSV are already the
+# readings divided by (ratio) or less (difference) that log, as the analyser's levels are. "auxiliary": the levels'
+# fit against that log is not repeated here.
+ANALYSER_LINKS = {
+${links}
+}
+`;
   const notes: string[] = [];
   if (s.line === 'ideal') notes.push('# The analyser showed the ideal line; this script prints the end-point and best-fit lines (the ideal needs the typed bits and full scale).');
   if (s.combine === 'normalised') notes.push('# The analyser combined runs normalised (D9: each run fitted onto the pooled levels first); this script pools them as they are.');
-  return head + BODY_DOC + settings + (notes.length ? `${notes.join('\n')}\n` : '') + BODY;
+  return head + BODY_DOC + settings + linkPart + (notes.length ? `${notes.join('\n')}\n` : '') + BODY;
 }
 
 const BODY_DOC = String.raw`
@@ -74,7 +105,8 @@ What it leaves out: the error bars. The analyser's bars (D23) add the run-to-run
 of moments on the codes held by two or more visits and pooled by carry order for the steps, to the within-visit
 noise, with Student t coverage factors from Welch-Satterthwaite degrees of freedom; that needs the per-run tables
 and scipy's t distribution, so it is not repeated here. Also left out: the differential of a P/N pair (its visits
-are matched in time first), the ideal line, and normalised combining of runs (D9).
+are matched in time first), the ideal line, normalised combining of runs (D9), and the drift model and auxiliary
+fit (ANALYSER_LINKS below says which logs had them).
 """
 `;
 
@@ -182,6 +214,11 @@ def main():
         T = line(codes, V, "terminal")
         B = line(codes, V, "best")
         print(f"\n{log}: {len(codes)} codes, {sum(visits)} visits, {sum(readings)} readings, weights {a.weights}")
+        link = ANALYSER_LINKS.get(log) or {}
+        if link.get("drift") and link["drift"]["shown"]:
+            print(f"NOTE {log}: the analyser showed its drift-corrected table; these numbers are its pooled table (without the drift model)")
+        if link.get("reference"):
+            print(f"NOTE {log}: the means are the readings as {link['reference']['mode']} to the reference log {link['reference']['log']}, as in the analyser")
         print(f"{'Code':>6} {'Level (V)':>14} {'DNL (LSB)':>10} {'INL end-point':>14} {'INL best fit':>13} {'Visits':>6}")
         for i, c in enumerate(codes):
             d = f"{T[3][i - 1] if a.line == 'terminal' else B[3][i - 1]:10.4f}" if i else " " * 10

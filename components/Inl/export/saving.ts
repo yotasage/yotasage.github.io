@@ -243,8 +243,8 @@ export interface DataEnv {
 const logsOf = (x: InlSession, ref: SourceRef): string[] => (ref.id === PAIR_ID ? (x.pairKey?.split('|') ?? []) : [ref.id]);
 
 /** A data or document row saved with its own source (`ref` null: every log or source); `sep` a tab for the Codes
- *  and ADC tables' TSV. Returns the file's name. */
-export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv, sep: ',' | '	' = ','): Promise<string> {
+ *  and ADC tables' TSV; `long` the longer report (K17). Returns the file's name. */
+export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv, sep: ',' | '	' = ',', long = false): Promise<string> {
   const { x, sources, adc, t, lang } = d;
   const dac = ref && ref.kind === 'dac' ? sources.find((s) => (ref.id === PAIR_ID ? s.id === 'pair' : s.id === ref.id)) : undefined;
   const a = ref && ref.kind === 'adc' ? adc.find((q) => q.id === ref.id) : undefined;
@@ -270,8 +270,9 @@ export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv, 
     case 'report-pdf':
     case 'report-html': {
       const format = kind === 'report-pdf' ? 'pdf' : 'html';
-      if (!ref) return run.saveReport(x, sources, adc, format, t, lang);
-      return run.saveReport(x, dac ? [dac] : [], a ? [a] : [], format, t, lang, dac?.name ?? a?.name ?? ref.name);
+      // K17 (BL278): `long` the longer report, chosen on the report's rows.
+      if (!ref) return run.saveReport(x, sources, adc, format, t, lang, undefined, long);
+      return run.saveReport(x, dac ? [dac] : [], a ? [a] : [], format, t, lang, dac?.name ?? a?.name ?? ref.name, long);
     }
     default:
       throw new Error(`unknown item ${kind}`);

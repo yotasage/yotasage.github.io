@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K7 done 2026-12-19 (engine halves); next K9 (running), then K13, K15–K20
+## Status: K7 done 2026-12-19 (engine halves); K17 done but BL280 (→ K17b); next K9 (running), then K13, K15–K20
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -79,16 +79,16 @@ owner").
 | BL275 | done | X | – | – | Save all ▾ writes the batch ZIP (lib/inl/exportTab/batch.ts); the settling step's field is BL489/BL497 |
 | BL276 | done K12 | P | S | K12 | `SessionView` holds only `source` and `pick` (session.ts:49): add the chart tab, guides, dock tab |
 | BL277 | done K12 | P | S | K12 | per-log choices in the link by `logKey` |
-| BL278 | open | X | M | K17 | a longer report (second page, chosen in a dialog) |
-| BL279 | open? | X | S | K17 | report writes → as – (`plainSpaces`, report.ts:50); figure PDFs unchecked |
-| BL280 | open | X | S | K17 | the numpy script leaves out the D23 bars and the differential (script.ts:73) |
+| BL278 | done K17 | X | M | K17 | a longer report (second page, chosen in a dialog) |
+| BL279 | done K17 | X | S | K17 | report writes → as – (`plainSpaces`, report.ts:50); figure PDFs unchecked |
+| BL280 | open → K17b | X | S | K17 | the numpy script leaves out the D23 bars and the differential (script.ts:73) |
 | BL281 | done K12 | E | S | K12 | an incremental SHA-256 of our own for files over 512 MB (`inl.rep.noHash`) |
 | BL283 | done K12 | P | S | K12 | `navigator.storage.persist()`/`estimate()` (not in the code) |
 | BL284 | K12: units left | H | S | K12 | ui-memory reloads but checks no chart tab, guides or dock tab after it |
 | BL285 | eng K7 | P | S | – | engine `ArchResult.diffAllan` (K7); left: the Averaging tab for the pair |
 | BL286 | eng K7 | P | S | – | engine `AllanCurve.ci` (K7); left: bounds, noise type, clip setting on the page |
 | BL287 | eng K7 | P | S | – | engine `PolyResult.chosen` (K7); left: curve, order and choices on the page |
-| BL288 | open | X | M | K17 | the Bits chart and hints in the report |
+| BL288 | done K17 | X | M | K17 | the Bits chart and hints in the report |
 | BL289 | done K11 | P | S | K11 | code chooser done by V6c (`CodeSelector.tsx`); left: codes overlaid, minimum-τ strip |
 | BL290 | open | P | S | K9 | predicted-DNL tick on carry bars; P and N Bits side by side |
 | BL291 | done (K6b) | E | M | K6 | `DriftLevel.uModel` (drift.ts:63) not in the corrected bars; coverage on the drift path |
@@ -98,7 +98,7 @@ owner").
 | BL295 | open | E | S | K24b | code log relabels single visits, runs' first/last code |
 | BL296 | open | E+P | M | K24b | linked logs: clock fit, nearest match, code log recognised on opening |
 | BL297 | open | E+P | M | K24b | ratio mode's unit through `LinearityResult` |
-| BL298 | open | X | M | K17 | drift model, reference and auxiliary in the report and the script |
+| BL298 | K17: report, script done; CSV, P/N charts left | X | M | K17 | drift model, reference and auxiliary in the report and the script |
 | BL299 | done K10 | E+P | M | K5/K10 | `LogSettings.typed`/`nTyped`, the 2ⁿ − 1 guess, the mid-scale anchor; N's fields and the words in K10 |
 | BL400 | done K10 | E+P | S | K5/K10 | the core's `assume: false` checked; the page's choice (`IdealDraftMore.none`) in K10 |
 | BL401 | open | E | M | K21 | ADC input and code columns in one file |
@@ -117,7 +117,7 @@ owner").
 | BL415 | obs | P | – | – | W4b-1 moved the Inspector to the right panel; Logs no longer share its column |
 | BL416 | done K8 | P | S | K8 | a range chip on the status line; keys on the minimap |
 | BL417 | done K8 | P | S | K8 | chart note readable on touch / narrow widths |
-| BL418 | open | X | S | K17 | missing-codes row in the report (not in reportInput.ts) |
+| BL418 | done K17 | X | S | K17 | missing-codes row in the report (not in reportInput.ts) |
 | BL419 | done K11b | P | S | K11 | selected-code block for ADC logs (ResultsRail's ADC group has none) |
 | BL420 | obs | P | – | – | P3 made the theory a full-width tab (TheoryTab.tsx); there is no panel width any more |
 | BL421 | open | P+T | M | K11 | "i" opens a paragraph per figure; today `tileTopic` opens the topic |
@@ -271,7 +271,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Exports
 
-- **K17 Report and script** (X, M): BL418, BL288, BL278, BL279, BL298, BL280. Bar: `ui -- --area report`, the
+- **K17 Report and script** (X, M): BL418, BL288, BL278, BL279, BL298, BL280. **Done 2026-12-19** but BL280 ([notes-K17.md](notes-K17.md)); **K17b**: BL280 (the script's bars and the pair's differential). Bar: `ui -- --area report`, the
   report's PDF checked with `pdffonts`, and the numpy script run by `check.mjs`.
 - **K18 Export tab writers** (X, M): BL489, BL497, BL493, BL496, BL455, BL452, BL498 (its INL part). Bar: check-py and
   check-tex on every case, `ui -- --area exporttab`.

@@ -21,7 +21,7 @@ import { overviewChart } from '../chart/overview';
 import { resultsList } from '../chart/results';
 import { LIGHT_THEME, type ChartTheme } from '../chart/theme';
 import { goldenCases } from '../plot/goldenCases';
-import { PNG_SCALE, PT_PER_UNIT, figureBlob, figureLayout, pubFont, roughMeasure, scaleLines, widestTrace, type FigureSize, type FigureSource } from './figures';
+import { PNG_SCALE, PT_PER_UNIT, figureBlob, figureLayout, pdfGlyphs, pubFont, roughMeasure, scaleLines, widestTrace, type FigureSize, type FigureSource } from './figures';
 import type { FigureInput } from './pyspec/index';
 
 const root = process.cwd();
@@ -58,7 +58,8 @@ async function legacyPdf(list: DisplayList, set: PubFontSet, title: string): Pro
   doc.setCreator('INL & DNL analyser, yotasage.github.io');
   doc.setProducer('pdf-lib');
   const fonts = new PdfFonts(doc, lib, set);
-  writeDisplayListPdf(doc, list, fonts, 0.8);
+  // K17 (BL279): the one change since, on purpose: a step's arrow the font lacks written as an en dash.
+  writeDisplayListPdf(doc, { ...list, items: pdfGlyphs(list.items, set) }, fonts, 0.8);
   fonts.finish();
   return doc.save({ useObjectStreams: false });
 }
@@ -186,4 +187,13 @@ test('every golden case: the Default\'s SVG and PDF equal the code before P6b-2;
   assert.match(thesis, /font-family="[^"]*CMU Serif/, 'the thesis SVG in CMU Serif');
   assert.ok(svgFacts(thesis).text.some((x) => near(x, 10, 1e-3)), 'the thesis ticks at 10 pt');
   console.log(`figures: ${n} cases, Default SVG and PDF equal; IEEE SVG and PDF 252 × 180 pt, ${texts} text sizes read back, 8 pt ticks, none under 7.6 pt`);
+});
+
+test('K17 (BL279): a carry chart\'s PDF in STIX Two Text has no arrow left to the reader\'s Symbol font, and embeds every font', async () => {
+  const c = sources().find((q) => q.name === 'dnl-owner-carries');
+  assert.ok(c, 'the golden case with carry marks');
+  const pdf = Buffer.from(await bytesOf(await figureBlob(c!.src, 'pdf', 'carries'))).toString('latin1');
+  assert.ok(!/\/BaseFont\s*\/Symbol/.test(pdf), 'no Symbol font');
+  const fonts = [...pdf.matchAll(/\/BaseFont\s*\/([A-Za-z0-9+_-]+)/g)].map((m) => m[1]);
+  assert.ok(fonts.length > 0 && fonts.every((f) => /^[A-Z]{6}\+STIX/.test(f)), fonts.join(', '));
 });

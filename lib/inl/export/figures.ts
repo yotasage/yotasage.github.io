@@ -200,6 +200,39 @@ export function figureSvg(list: DisplayList, set: PubFontSet, k: number): string
   return displayListSvg(list, { measure: set.measureWith(roughMeasure), fonts: new SvgPubFonts(set), idPrefix: 'inl', sizePt: { w: list.width * k, h: list.height * k } });
 }
 
+const ARROW = /\s*\u2192\s*/g;
+const ROOT = /\u221a(\(?[\p{L}\p{N}]+\)?)/gu;
+
+/**
+ * K17 (BL279): the list's text written with glyphs the publication font has, for a PDF: a step's arrow (`31 → 32`, the
+ * carry marks and the Bits chart's notes) as an en dash (`31–32`) and a square root (`σ/√m`, the averaging chart's
+ * white-noise line) as a power (`σ/m^½`), each only when no face of `set` draws it (STIX Two Text's files have
+ * neither; CMU Serif has the arrow). So a PDF embeds every glyph it shows instead of leaving them to the reader's
+ * Symbol font. Other text is unchanged.
+ */
+export function pdfGlyphs(items: readonly DisplayItem[], set: Pick<PubFontSet, 'faceFor'>): DisplayItem[] {
+  const lacks = (cp: number) => !set.faceFor(cp, false) || !set.faceFor(cp, true);
+  const arrow = lacks(0x2192);
+  const root = lacks(0x221a);
+  if (!arrow && !root) return items as DisplayItem[];
+  const fix = (t: string): string => {
+    let out = t;
+    if (arrow && out.includes('\u2192')) out = out.replace(ARROW, '\u2013');
+    if (root && out.includes('\u221a')) out = out.replace(ROOT, '$1^\u00bd');
+    return out;
+  };
+  const walk = (list: readonly DisplayItem[]): DisplayItem[] =>
+    list.map((it): DisplayItem => {
+      if (it.k === 'clip') return { ...it, items: walk(it.items) };
+      if (it.k === 'text') {
+        const text = fix(it.text);
+        return text === it.text ? it : { ...it, text };
+      }
+      return it;
+    });
+  return walk(items);
+}
+
 /** The figure as PDF bytes, `k` points per unit. */
 export async function figurePdf(list: DisplayList, set: PubFontSet, title: string, k: number): Promise<Uint8Array> {
   const lib = await import('@cantoo/pdf-lib');
@@ -208,7 +241,7 @@ export async function figurePdf(list: DisplayList, set: PubFontSet, title: strin
   doc.setCreator('INL & DNL analyser, yotasage.github.io');
   doc.setProducer('pdf-lib');
   const fonts = new PdfFonts(doc, lib, set);
-  writeDisplayListPdf(doc, list, fonts, k);
+  writeDisplayListPdf(doc, { ...list, items: pdfGlyphs(list.items, set) }, fonts, k);
   fonts.finish();
   // Without object streams: the font and page dictionaries stay plain text (a reader or a check finds /FontFile2).
   return doc.save({ useObjectStreams: false });

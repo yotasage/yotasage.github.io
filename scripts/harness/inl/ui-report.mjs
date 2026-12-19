@@ -4,13 +4,60 @@
 // page, embeds the font (FontFile2) and pdf.js extracts from it the file names, their hashes and every source's max
 // |DNL| and max |INL| tile; the report HTML, opened in the browser, has the same text, inline SVG charts and makes no
 // request; the exported script, run with Python on the exported visits CSV, prints the tiles' max |DNL| and |INL| of
-// A and B within 1e-9 relative. Called by ui.mjs with its helpers.
+// A and B within 1e-9 relative. K17: the summary's missing-codes row (BL418) in the PDF and HTML; pdffonts lists
+// every font of the report PDF as embedded (when pdffonts is on PATH); the longer report (BL278, BL288), chosen on the
+// report's row, has more A4 pages with the hints, every other chart (Bits among them), the runs and the Codes table,
+// in the PDF (fonts embedded, no arrow left to a Symbol font, BL279) and the HTML; the one page stays one page.
+// Called by ui.mjs with its helpers.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { grabData, text, tiles, untilTiles } from './ui-exports.mjs';
+import { grabData, text, tiles, toAnalyser, toExport, untilTiles } from './ui-exports.mjs';
 
-const PYTHON = process.env.INL_PYTHON ?? 'C:/Python314/python.exe';
+/** Python for the script: INL_PYTHON, else C:/Python314, else `python` on PATH (null: none). */
+const PYTHON = (() => {
+  for (const p of [process.env.INL_PYTHON, 'C:/Python314/python.exe', 'python']) {
+    if (!p) continue;
+    const r = spawnSync(p, ['-c', 'import numpy'], { encoding: 'utf8', timeout: 30000 });
+    if (r.status === 0) return p;
+  }
+  return null;
+})();
+
+/** `pdffonts` of a PDF file: each font's name and whether it is embedded (null: pdffonts not on PATH). */
+function pdfFonts(path) {
+  const r = spawnSync('pdffonts', [path], { encoding: 'utf8', timeout: 30000 });
+  if (r.status !== 0 || !r.stdout) return null;
+  const rows = r.stdout.split(/\r?\n/).slice(2).filter((l) => l.trim());
+  // name type encoding emb sub uni object ID: the emb column is the third "yes/no" from the end of the line's flags.
+  return rows.map((l) => {
+    const m = /^(\S+)\s+.*?\s(yes|no)\s+(yes|no)\s+(yes|no)\s+\d+\s+\d+\s*$/.exec(l);
+    return { name: m ? m[1] : l.trim().split(/\s+/)[0], emb: m ? m[2] === 'yes' : false };
+  });
+}
+
+/** The PDF's page count and its text, every page. */
+async function readAll(bytes) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), disableFontFace: true, useSystemFonts: false, verbosity: 0, isEvalSupported: false });
+  const doc = await task.promise;
+  const out = [];
+  for (let i = 1; i <= doc.numPages; i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map((it) => it.str).join(' '));
+  const pages = doc.numPages;
+  await task.destroy();
+  return { pages, text: out.join(' ') };
+}
+
+/** Sets the report rows' length (`one` or `long`) on the Export tab. */
+async function reportLength(page, v) {
+  await toExport(page);
+  const sel = '[data-testid=inl-xt-data-row][data-kind="report-pdf"] [data-testid=inl-xt-report-length]';
+  await page.waitForSelector(sel, { timeout: 30000 });
+  await page.click(sel);
+  await page.click(`[data-testid=inl-xt-report-length-list] [role=option][data-value="${v}"]`);
+  await page.waitForFunction((want) => document.querySelector('[data-testid=inl-xt-data-row][data-kind="report-pdf"] [data-long]')?.dataset.long === want, v === 'long' ? 'true' : 'false', { timeout: 5000 });
+  await toAnalyser(page);
+}
 const norm = (s) => s.replace(/\s+/g, ' ');
 
 async function readPdf(bytes) {
@@ -82,6 +129,11 @@ export async function areaReport(browser, base, flags, h) {
     'owner: the report PDF is one A4 page', `${pdf.name}: ${pdf.bytes.length} bytes, ${pr.pages} page, ${pr.w.toFixed(1)} × ${pr.h.toFixed(1)} pt`);
   ok(pdf.bytes.includes('/FontFile2') && /\/BaseFont\s*\/[A-Z]{6}\+/.test(pdf.bytes.toString('latin1')), 'owner: the report PDF embeds a subset of the font', '');
   ok(lostPdf.length === 0, 'owner: the PDF text has the file names, their SHA-256 and every max |DNL| and |INL| tile', lostPdf.length ? `missing: ${lostPdf.slice(0, 3).join(' | ')}` : `${all.length} tile values, 2 hashes, ${pt.length} characters`);
+  // K17 (BL418): the Results rail's missing-codes row is in the summary table.
+  ok(/Missing codes/.test(pt), 'K17 owner: the report\'s summary has the missing-codes row (BL418)', (/Missing codes.{0,40}/.exec(pt) ?? ['none'])[0]);
+  const pf = pdfFonts(join(dir, pdf.name));
+  if (!pf) console.log('NOTE pdffonts is not on PATH: the report\'s fonts were checked by the bytes only');
+  else ok(pf.length > 0 && pf.every((f) => f.emb), 'K17 owner: pdffonts lists every font of the one-page report as embedded', pf.map((f) => `${f.name} ${f.emb ? 'emb' : 'NOT embedded'}`).join(', '));
 
   // The HTML, opened as a page of its own: same text, inline SVG charts, no request.
   const html = await grabData(o.page, 'report-html');
@@ -94,6 +146,7 @@ export async function areaReport(browser, base, flags, h) {
   await hp.close();
   const ht = norm(hv.body);
   const lostHtml = [...Object.keys(bytes), ...Object.values(want), ...all].filter((s) => !ht.includes(s));
+  ok(/<tr data-k="missing">/.test(text(html)), 'K17 owner: the report HTML\'s summary has the missing-codes row (BL418)', '');
   ok(html.name === 'A_B_report.html' && /A, B/.test(hv.title) && hv.svgs >= 6 && hv.scripts === 0 && lostHtml.length === 0 && asked.length === 0,
     'owner: the report HTML parses with the same names, hashes and tiles, inline SVG charts and no request',
     `${html.bytes.length} bytes, ${hv.svgs} SVGs, ${asked.length} requests${lostHtml.length ? `; missing: ${lostHtml.slice(0, 3).join(' | ')}` : ''}`);
@@ -106,7 +159,9 @@ export async function areaReport(browser, base, flags, h) {
   writeFileSync(vPath, visits.bytes);
   writeFileSync(sPath, script.bytes);
   ok(script.name === 'A_B_inl_from_visits.py' && /^#!\/usr\/bin\/env python3/.test(text(script)) && /COUNTED_RUNS = \{\n {4}"A": \[2, 3\],\n {4}"B": \[2, 3\],/.test(text(script)), 'owner: the script is offered with the counted runs written in (A and B: runs 2 and 3, as the tiles\' runs used)', script.name);
-  if (!existsSync(PYTHON)) console.log(`NOTE no Python at ${PYTHON} (INL_PYTHON): the script was not run`);
+  ok(/ANALYSER_LINKS = \{\n {4}"A": \{"drift": \{"offset_degree": \d, "gain_degree": \d, "shown": False\}, "reference": None, "auxiliary": None\},/.test(text(script)),
+    'K17 owner: the script names the drift model the analyser fitted on A and that its pooled table was the one shown (BL298)', (/ANALYSER_LINKS = \{\n.*/.exec(text(script)) ?? ['none'])[0]);
+  if (!PYTHON) console.log('NOTE no Python with numpy (INL_PYTHON, C:/Python314, PATH): the script was not run');
   else {
     const r = spawnSync(PYTHON, [sPath, vPath], { encoding: 'utf8', timeout: 60000 });
     const sum = {};
@@ -116,6 +171,29 @@ export async function areaReport(browser, base, flags, h) {
     ok(r.status === 0 && rows.every((q) => q.dnl <= 1e-9 && q.inl <= 1e-9), 'owner: the script, run with Python on the visits CSV, prints the tiles\' max |DNL| and |INL| (within 1e-9)',
       r.status !== 0 ? (r.stderr || r.error?.message || '').slice(-300) : rows.map((q) => `${q.n}: DNL ${q.py?.dnl} vs ${q.tile[0]} (${q.dnl.toExponential(1)}), INL ${q.py?.inl} vs ${q.tile[1]} (${q.inl.toExponential(1)})`).join('; '));
   }
+  // K17 (BL278, BL288, BL279): the longer report, chosen on the report's row.
+  await reportLength(o.page, 'long');
+  const lp = await grabData(o.page, 'report-pdf');
+  writeFileSync(join(dir, lp.name), lp.bytes);
+  const lr = await readAll(lp.bytes);
+  const lt = norm(lr.text);
+  const wantLong = ['Details by source', 'What stands out', 'drift model', 'Bits', 'Transfer', 'Runs of', 'Codes table of', 'Page 2 of'];
+  const lostLong = wantLong.filter((w) => !lt.includes(w));
+  ok(lp.name === 'A_B_report_long.pdf' && lr.pages >= 3 && lostLong.length === 0 && all.every((v) => lt.includes(v)),
+    'K17 owner: the longer report PDF has more A4 pages with the hints, the drift model, every other chart (Bits among them), the runs and the Codes table (BL278, BL288, BL298)',
+    `${lp.name}: ${lr.pages} pages, ${lp.bytes.length} bytes${lostLong.length ? `; missing: ${lostLong.join(' | ')}` : ''}`);
+  const lb = lp.bytes.toString('latin1');
+  const lf = pdfFonts(join(dir, lp.name));
+  ok(!/\/BaseFont\s*\/Symbol/.test(lb) && (lf ? lf.length > 0 && lf.every((f) => f.emb) : /\/FontFile2/.test(lb)),
+    'K17 owner: the longer report embeds every font it uses, no arrow left to the reader\'s Symbol font (BL279)', lf ? lf.map((f) => `${f.name} ${f.emb ? 'emb' : 'NOT embedded'}`).join(', ') : 'pdffonts not on PATH');
+  const lh = await grabData(o.page, 'report-html');
+  writeFileSync(join(dir, lh.name), lh.bytes);
+  const lht = text(lh);
+  ok(/<h2 data-k="more">/.test(lht) && /<table class="more" data-k="codes">/.test(lht) && /<table class="more" data-k="runs">/.test(lht) && (lht.match(/<svg/g) ?? []).length > 6,
+    'K17 owner: the longer report HTML has the details: the charts, the runs and the Codes table', `${lh.name}: ${(lht.match(/<svg/g) ?? []).length} SVGs`);
+  await reportLength(o.page, 'one');
+  const op = await grabData(o.page, 'report-pdf');
+  ok((await readAll(op.bytes)).pages === 1 && op.name === 'A_B_report.pdf', 'K17 owner: back on One page, the report is one page again', op.name);
   if (flags.shots) await o.page.screenshot({ path: join(OUT, 'ui-report.png') });
   ok(o.rec.outside.length === 0 && o.rec.errors.length === 0, 'owner: no outside request, no page error', [...o.rec.outside, ...o.rec.errors].slice(0, 3).join(' '));
   await o.context.close();
