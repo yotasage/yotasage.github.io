@@ -6,10 +6,11 @@
   "scripts": {
     "check:units": "node --import ./ts-loader.mjs check-units.mjs",
     "check:eval": "node --import ./ts-loader.mjs check-eval.mjs",
+    "check:syntax": "node --import ./ts-loader.mjs check-syntax.mjs",
     "check:numeric": "node --import ./ts-loader.mjs check-numeric.mjs",
     "check:layouts": "node --import ./ts-loader.mjs check-layouts.mjs",
     "check:ui-logic": "node --import ./ts-loader.mjs check-ui-logic.mjs",
-    "check": "npm run check:units && npm run check:eval && npm run check:numeric && npm run check:layouts && npm run check:ui-logic",
+    "check": "npm run check:units && npm run check:eval && npm run check:syntax && npm run check:numeric && npm run check:layouts && npm run check:ui-logic",
     "ui": "node ui.mjs"
   }
 }

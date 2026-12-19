@@ -206,6 +206,9 @@ const FUNC_TEX: Readonly<Record<string, string>> = {
   angle: '\\arg',
 };
 
+/** A literal written in a number base (`0xFF`, `0b1010`, `0o17`), printed as written. */
+const isBaseLiteral = (raw: string | undefined): boolean => raw !== undefined && /^0[xbo]/i.test(raw);
+
 /** Print an AST node as clean, human-readable mathematical plain text. */
 export function exprToText(expr: Expr, parentPrec = 0): string {
   const p = prec(expr);
@@ -213,7 +216,7 @@ export function exprToText(expr: Expr, parentPrec = 0): string {
 
   switch (expr.kind) {
     case 'num':
-      out = formatRealNumber(expr.value, 8);
+      out = isBaseLiteral(expr.raw) ? (expr.raw as string) : formatRealNumber(expr.value, 8);
       break;
     case 'ident':
       out = expr.name === 'pi' ? 'π' : expr.name;
@@ -279,7 +282,7 @@ export function exprToLatex(expr: Expr, parentPrec = 0): string {
 
   switch (expr.kind) {
     case 'num':
-      out = formatRealLatex(expr.value, 8);
+      out = isBaseLiteral(expr.raw) ? `\\texttt{${expr.raw}}` : formatRealLatex(expr.value, 8);
       break;
     case 'ident':
       out = identToLatex(expr.name);

@@ -14,19 +14,19 @@ import {
   integrateSymbolic,
   simplifyExpr,
 } from './calculus';
+import { BASE_CHIPS } from './bases';
 import { lookupConstant } from './constants';
+import { type CompanionHint, getCompanionHints } from './hints';
 import { parseExpression } from './parse';
 import { dimEqual, dimIsZero, parseUnitToken, suggestConversions, type UnitSpec } from './units';
 import {
   applyUnit,
   CalcError,
   type CalcValue,
-  type CompanionHint,
   formatBaseSI,
   formatValueLatex,
   formatValueText,
   fromNumberAndUnit,
-  getCompanionHints,
   makeComplex,
   makeScalar,
   vAbs,
@@ -446,20 +446,24 @@ export function filterApplicableConversions(val: CalcValue, candidates: readonly
   });
 }
 
-/** Suggest only conversion targets that can actually be applied to `val` (e.g. omit dBm/dBW for <= 0 W or complex power). */
+/**
+ * Suggest only conversion targets that can actually be applied to `val` (e.g. omit dBm/dBW for <= 0 W or complex
+ * power). A plain dimensionless number also gets `hex` and `bin`, kept only when it is an integer.
+ */
 export function suggestValueConversions(val: CalcValue): UnitSpec[] {
-  return filterApplicableConversions(
-    val,
-    suggestConversions({
-      dim: val.dim,
-      angleKind: val.angleKind,
-      logKind: val.logKind,
-      tempKind: val.tempKind,
-      dataKind: val.dataKind,
-      torque: val.torque,
-      angularFreq: val.angularFreq,
-    }),
-  );
+  const list = suggestConversions({
+    dim: val.dim,
+    angleKind: val.angleKind,
+    logKind: val.logKind,
+    tempKind: val.tempKind,
+    dataKind: val.dataKind,
+    torque: val.torque,
+    angularFreq: val.angularFreq,
+  });
+  if (dimIsZero(val.dim) && !val.logKind && !val.angleKind && !val.dataKind && (!val.unitHint || val.unitHint.base)) {
+    list.push(...BASE_CHIPS);
+  }
+  return filterApplicableConversions(val, list);
 }
 
 function buildNumericResult(

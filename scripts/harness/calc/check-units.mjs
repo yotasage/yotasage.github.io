@@ -28,6 +28,7 @@ import {
   suggestConversions,
 } from '../../../lib/calc/units.ts';
 import { CONSTANTS, lookupConstant } from '../../../lib/calc/constants.ts';
+import { getCompanionHints } from '../../../lib/calc/hints.ts';
 import {
   CalcError,
   applyUnit,
@@ -37,7 +38,6 @@ import {
   formatValueLatex,
   formatValueText,
   fromNumberAndUnit,
-  getCompanionHints,
   makeComplex,
   makeScalar,
   vAbs,

@@ -1,6 +1,7 @@
 // Tokenizer and recursive-descent parser for the Smart Calculator engine.
-// Supports units, SI/SPICE prefixes, implicit multiplication, `in`/`to`/`as`/`->`
-// conversions, phasor `∠`/`angle`, parallel `||`, assignments, and `d/dx(...)`.
+// Supports units, SI/SPICE prefixes, resistor code (`4k7`, `4R7`), `0x`/`0b`/`0o` literals, implicit multiplication,
+// `in`/`to`/`as`/`->` conversions (also inside brackets and function arguments), phasor `∠`/`angle`, parallel `||`,
+// assignments, and `d/dx(...)`.
 // Framework-free; zero external dependencies; no node:* imports.
 
 import {
@@ -14,6 +15,7 @@ import {
   numNode,
   unaryNode,
 } from './ast';
+import { lookupBaseTarget } from './bases';
 import { lookupConstant } from './constants';
 import { dimScale, lookupBarePrefix, parseUnitExpr, parseUnitToken, torqueProduct, type UnitSpec } from './units';
 import { CalcError } from './value';
@@ -123,6 +125,23 @@ function tokenize(source: string): Token[] {
       continue;
     }
 
+    // Number base literal: `0xFF`, `0b1010`, `0o17` (prefix in any case, `_` separators). A letter or digit straight
+    // after the digits that the base does not have is an error (`0b102`, `0xFG`), not a unit or a multiplier.
+    if (ch === '0' && /[xXbBoO]/.test(s[i + 1] ?? '')) {
+      const p = s[i + 1].toLowerCase();
+      const digit = p === 'x' ? /[0-9A-Fa-f_]/ : p === 'b' ? /[01_]/ : /[0-7_]/;
+      if (digit.test(s[i + 2] ?? '') && s[i + 2] !== '_') {
+        i += 2;
+        while (i < n && digit.test(s[i])) i++;
+        if (i < n && isIdContinue(s[i])) {
+          const kind = p === 'x' ? 'hexadecimal' : p === 'b' ? 'binary' : 'octal';
+          throw new CalcError(`Invalid ${kind} literal "${s.slice(start, i + 1)}"`);
+        }
+        out.push({ kind: 'num', text: s.slice(start, i).replace(/_/g, ''), pos: start, end: i, spaced });
+        continue;
+      }
+    }
+
     // Number literal (integer, decimal, or scientific notation e.g. 1.5e-6)
     if (/[0-9]/.test(ch) || (ch === '.' && i + 1 < n && /[0-9]/.test(s[i + 1]))) {
       while (i < n && /[0-9_]/.test(s[i])) i++;
@@ -195,6 +214,16 @@ export const RESERVED_KEYWORDS: ReadonlySet<string> = new Set([
 
 const RESERVED_INDEXED_RE = /^(?:ans|line)\d+$/;
 
+/**
+ * Resistor code (BS 1852 / IEC 60062 RKM) after an integer, written without a space: the multiplier letter stands for
+ * the decimal point (`4k7` = 4.7k, `2u2`, `4M7`, `1n5`, `3p3`, `1G2`, `6f8`; `K` as well as `k`), and `R` marks
+ * ohms (`4R7`, `0R1`, `10R`). `m` is left out: after a number it is metres here.
+ */
+const RKM_RE = /^([kKMGTPunpfµμR])(\d*)$/;
+const RKM_EXP: Readonly<Record<string, number>> = {
+  k: 3, K: 3, M: 6, G: 9, T: 12, P: 15, u: -6, 'µ': -6, 'μ': -6, n: -9, p: -12, f: -15, R: 0,
+};
+
 /** Valid variable identifier characters (aligned with the parser, excluding unit-only `°` and `%`). */
 export const VARIABLE_NAME_RE = /^[A-Za-z_ΩΩµμπτλθφωΔεηħ][A-Za-z0-9_ΩΩµμπτλθφωΔεηħ]*$/;
 
@@ -241,16 +270,36 @@ export function parseExpression(input: string): Expr {
   const peek = (offset = 0): Token => toks[Math.min(pos + offset, toks.length - 1)];
   const next = (): Token => toks[pos++];
 
-  /** Check if tokens starting at `idx` form a valid unit expression reaching EOF. */
+  /**
+   * Where a conversion target that starts at `idx` ends: at the `)` or `,` that closes the bracket or function
+   * argument it is in, or at the end of the input.
+   */
+  const targetEnd = (idx: number): number => {
+    let depth = 0;
+    for (let j = idx; j < toks.length - 1; j++) {
+      const k = toks[j].kind;
+      if (k === '(') depth++;
+      else if (k === ')' && depth-- === 0) return j;
+      else if (k === ',' && depth === 0) return j;
+    }
+    return toks.length - 1;
+  };
+
+  /** The conversion target (a unit expression or `hex`/`bin`/`oct`) made by the tokens from `idx` to `targetEnd`. */
   const tryParseTrailingUnit = (startIdx: number): UnitSpec | null => {
-    if (startIdx >= toks.length - 1) return null;
-    const slice = toks.slice(startIdx, toks.length - 1);
+    const end = targetEnd(startIdx);
+    if (startIdx >= end) return null;
+    const slice = toks.slice(startIdx, end);
+    if (slice.length === 1 && slice[0].kind === 'id') {
+      const base = lookupBaseTarget(slice[0].text);
+      if (base) return base;
+    }
     // Keep the spacing as written, so `in-lb` stays one torque unit while `in - lb` does not.
     const raw = slice.map((t, i) => (i > 0 && t.spaced ? ` ${t.text}` : t.text)).join('');
     return parseUnitExpr(raw);
   };
 
-  /** Check whether `in` at `idx` is a top-level conversion keyword rather than unit `inch`. */
+  /** Check whether `in` at `idx` is a conversion keyword (a target follows it) rather than the unit inch. */
   const isTopLevelInConversion = (idx: number): boolean => {
     const t = toks[idx];
     if (!t || t.kind !== 'id' || t.text.toLowerCase() !== 'in') return false;
@@ -430,7 +479,7 @@ export function parseExpression(input: string): Expr {
         const rest = toks.slice(pos, toks.length - 1).map((x) => x.text).join(' ');
         throw new CalcError(`Unknown target unit after "${kw}": "${rest || '(empty)'}"`);
       }
-      pos = toks.length - 1;
+      pos = targetEnd(pos);
       return convertNode(lhs, target);
     }
     return lhs;
@@ -567,6 +616,16 @@ export function parseExpression(input: string): Expr {
           return attachTorque(atom, scaled) ?? attachNode(atom, scaled);
         }
 
+        // Resistor code: `4k7`, `2u2`, `4R7` (`10R` is 10 Ω even with a variable `R`; `10 R` and `10*R` use it).
+        const rkm = !t.spaced && atom.raw !== undefined && /^\d+$/.test(atom.raw) ? RKM_RE.exec(t.text) : null;
+        if (rkm && (rkm[2] || rkm[1] === 'R')) {
+          next();
+          const raw = `${atom.raw}${t.text}`;
+          const num = numNode(Number(`${atom.raw}.${rkm[2] || '0'}e${RKM_EXP[rkm[1]]}`), raw);
+          const ohm = rkm[1] === 'R' ? parseUnitToken('Ω') : null;
+          return ohm ? attachNode(num, ohm) : num;
+        }
+
         // Bare SI engineering multiplier immediately attached (`10k`, `100p`, `4.7M`, `10meg`, `10 MEG`)
         if (!t.spaced || t.text === 'meg' || t.text === 'Meg' || t.text === 'MEG') {
           const mult = lookupBarePrefix(t.text);
@@ -612,7 +671,8 @@ export function parseExpression(input: string): Expr {
 
     if (t.kind === '(') {
       next();
-      const inner = parseAdd();
+      // A conversion may be the whole content of a bracket: `(30 dBm in W) + (20 dBm in W) in dBm`.
+      const inner = parseConvert();
       if (peek().kind !== ')') throw new CalcError('Missing closing parenthesis ")"');
       next();
       return inner;
@@ -625,10 +685,10 @@ export function parseExpression(input: string): Expr {
         next(); // consume '('
         const args: Expr[] = [];
         if (peek().kind !== ')') {
-          args.push(parseAdd());
+          args.push(parseConvert());
           while (peek().kind === ',') {
             next();
-            args.push(parseAdd());
+            args.push(parseConvert());
           }
         }
         if (peek().kind !== ')') throw new CalcError(`Missing ")" after arguments of ${t.text}()`);

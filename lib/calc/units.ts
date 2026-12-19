@@ -8,7 +8,9 @@ export type Dim = readonly [
 ];
 
 export type AngleKind = 'rad' | 'deg';
-export type LogKind = 'dB' | 'dBm' | 'dBW' | 'dBV' | 'dBuV';
+export type LogKind = 'dB' | 'dBm' | 'dBW' | 'dBV' | 'dBuV' | 'dBc' | 'dBi';
+/** Relative levels (`dB`, `dBc`, `dBi`): ratios that add to an absolute level (dBm, dBV) and keep its tag. */
+export const isRelLog = (k: LogKind | undefined): boolean => k === 'dB' || k === 'dBc' || k === 'dBi';
 export type TempKind = 'C' | 'F';
 export type DataKind = 'data';
 
@@ -27,6 +29,8 @@ export interface UnitSpec {
   torque?: boolean;
   /** An angular frequency (`rad/s`, `deg/s`, `krad/s`): frequency's dimension, related to Hz by 2π. */
   angularFreq?: boolean;
+  /** A number base (`hex`, `bin`, `oct`): a conversion target that shows a dimensionless integer in that base. */
+  base?: 2 | 8 | 16;
 }
 
 export const DIM_ZERO: Dim = [0, 0, 0, 0, 0, 0, 0];
@@ -66,6 +70,7 @@ export const DIM_ACTION: Dim = [1, 2, -1, 0, 0, 0, 0];
 export const DIM_INV_AMOUNT: Dim = [0, 0, 0, 0, 0, -1, 0];
 export const DIM_DENSITY: Dim = [1, -3, 0, 0, 0, 0, 0];
 export const DIM_IRRADIANCE: Dim = [1, 0, -3, 0, 0, 0, 0];
+export const DIM_THERMAL_RES: Dim = [-1, -2, 3, 0, 1, 0, 0];
 
 const DIM_EPS = 1e-9;
 
@@ -172,6 +177,7 @@ const BASE_UNITS: readonly BaseUnitEntry[] = [
   u('day', DIM_TIME, 86400, ['day', 'days']),
   u('Hz', DIM_FREQ, 1, ['Hz', 'hz', 'HZ'], { prefixable: true }),
   u('rpm', DIM_FREQ, 1 / 60, ['rpm', 'RPM']),
+  u('bps', DIM_FREQ, 1, ['bps'], { dataKind: 'data', prefixable: true }),
   // Electrical & RF
   u('Ω', DIM_RESISTANCE, 1, ['Ω', 'Ω', 'ohm', 'Ohm', 'OHM', 'ohms', 'Ohms'], { latex: '\\Omega', prefixable: true }),
   u('F', DIM_CAPACITANCE, 1, ['F', 'farad', 'farads'], { prefixable: true }),
@@ -193,6 +199,8 @@ const BASE_UNITS: readonly BaseUnitEntry[] = [
   u('dBW', DIM_ZERO, 1, ['dBW', 'dbw'], { logKind: 'dBW' }),
   u('dBV', DIM_ZERO, 1, ['dBV', 'dbv'], { logKind: 'dBV' }),
   u('dBµV', DIM_ZERO, 1, ['dBuV', 'dbuv', 'dBµV', 'dBμV'], { latex: '\\text{dB}\\mu\\text{V}', logKind: 'dBuV' }),
+  u('dBc', DIM_ZERO, 1, ['dBc'], { logKind: 'dBc' }),
+  u('dBi', DIM_ZERO, 1, ['dBi'], { logKind: 'dBi' }),
   u('Np', DIM_ZERO, 1, ['Np', 'neper']),
   // Length & volume
   u('m', DIM_LENGTH, 1, ['m', 'meter', 'metre', 'meters', 'metres'], { prefixable: true, allowRestricted: true }),
@@ -201,6 +209,7 @@ const BASE_UNITS: readonly BaseUnitEntry[] = [
   u('ft', DIM_LENGTH, 0.3048, ['ft', 'foot', 'feet']),
   u('yd', DIM_LENGTH, 0.9144, ['yd', 'yard', 'yards']),
   u('mi', DIM_LENGTH, 1609.344, ['mi', 'mile', 'miles']),
+  u('mph', DIM_VELOCITY, 0.44704, ['mph']),
   u('L', DIM_VOLUME, 1e-3, ['L', 'l', 'liter', 'litre', 'liters', 'litres'], { prefixable: true, allowRestricted: true }),
   // Mass, force, pressure
   u('g', DIM_MASS, 1e-3, ['g', 'gram', 'grams'], { prefixable: true, allowRestricted: true }),
@@ -607,6 +616,7 @@ const CANON_ROWS: ReadonlyArray<readonly [Dim, string, string, number, readonly 
   [DIM_ACTION, 'J·s', '\\text{J}\\cdot\\text{s}', 1, null],
   [DIM_DENSITY, 'kg/m³', '\\text{kg/m}^3', 1, null],
   [DIM_IRRADIANCE, 'W/m²', '\\text{W/m}^2', 1, [-6, 6]],
+  [DIM_THERMAL_RES, 'K/W', '\\text{K/W}', 1, null],
 ];
 
 const CANONICAL_SI = new Map<string, CanonDef>(
@@ -705,7 +715,7 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
   }
   if (opts.tempKind === 'C') return { scale: 1, symbol: '°C', latex: '^\\circ\\text{C}', tempKind: 'C' };
   if (opts.tempKind === 'F') return { scale: 5 / 9, symbol: '°F', latex: '^\\circ\\text{F}', tempKind: 'F' };
-  if (opts.unitForced && opts.unitHint) {
+  if (opts.unitForced && opts.unitHint && !opts.unitHint.base) {
     return { scale: opts.unitHint.scale, symbol: opts.unitHint.symbol, latex: opts.unitHint.latex };
   }
   if (opts.angleKind === 'deg') return { scale: Math.PI / 180, symbol: '°', latex: '^\\circ' };
@@ -838,7 +848,7 @@ const SUGGESTIONS_BY_DIM: ReadonlyMap<string, readonly string[]> = new Map([
   [dimKey(DIM_VOLTAGE), ['µV', 'mV', 'V', 'kV', 'dBV', 'dBµV']],
   [dimKey(DIM_CURRENT), ['µA', 'mA', 'A', 'kA']],
   [dimKey(DIM_POWER), ['dBm', 'dBW', 'µW', 'mW', 'W', 'kW']],
-  [dimKey(DIM_ENERGY), ['eV', 'mJ', 'J', 'kJ', 'Wh']],
+  [dimKey(DIM_ENERGY), ['eV', 'mJ', 'J', 'kJ', 'Wh', 'kWh']],
   [dimKey(DIM_CHARGE), ['nC', 'µC', 'mC', 'C', 'mAh']],
   [dimKey(DIM_CONDUCTANCE), ['µS', 'mS', 'S']],
   [dimKey(DIM_LENGTH), ['µm', 'mm', 'cm', 'm', 'mil', 'in']],
@@ -848,7 +858,8 @@ const SUGGESTIONS_BY_DIM: ReadonlyMap<string, readonly string[]> = new Map([
   [dimKey(DIM_FORCE), ['mN', 'N', 'kN', 'kgf', 'lbf']],
   [dimKey(DIM_PRESSURE), ['Pa', 'kPa', 'bar', 'atm', 'psi']],
   [dimKey(DIM_TEMP), ['K', '°C', '°F']],
-  [dimKey(DIM_VELOCITY), ['mm/s', 'm/s', 'km/h']],
+  [dimKey(DIM_VELOCITY), ['mm/s', 'm/s', 'km/h', 'mph']],
+  [dimKey(DIM_THERMAL_RES), ['K/W', '°C/W']],
 ]);
 
 export interface SuggestionInput {
@@ -874,6 +885,7 @@ export function suggestConversions(input: SuggestionInput): UnitSpec[] {
   if (input.logKind === 'dBm' || input.logKind === 'dBW') return parseList(['dBm', 'dBW', 'µW', 'mW', 'W']);
   if (input.logKind === 'dBV' || input.logKind === 'dBuV') return parseList(['dBV', 'dBµV', 'µV', 'mV', 'V']);
   if (input.logKind === 'dB') return parseList(['dB', 'Np']);
+  if (input.logKind) return [];
   if (input.angleKind) return parseList(['rad', 'deg']);
   if (input.dataKind === 'data') {
     if (dimIsZero(input.dim)) return parseList(['bit', 'B', 'kB', 'KiB', 'MB', 'MiB']);

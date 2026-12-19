@@ -1,16 +1,17 @@
 // Complex, unit-aware quantity arithmetic, mathematical functions, conversions,
-// companion hints, and text / KaTeX formatting for the Smart Calculator engine.
+// and text / KaTeX formatting (companion hints are in `hints.ts`) for the Smart Calculator engine.
 // Framework-free; zero external dependencies; no node:* imports.
 
 import { cabs, carg, cdiv, cmul, csqrt } from '../complex';
 import {
   type AngleKind, type DataKind, type Dim,
-  DIM_AREA, DIM_CONDUCTANCE, DIM_ENERGY, DIM_FREQ, DIM_POWER, DIM_RESISTANCE,
+  DIM_AREA, DIM_FREQ, DIM_POWER,
   DIM_TEMP, DIM_TIME, DIM_VOLTAGE, DIM_VOLUME, DIM_ZERO,
   type LogKind, type TempKind, type UnitSpec,
   chooseSmartUnit, dimAdd, dimEqual, dimIsZero, dimScale, dimSub,
-  formatDimBaseSI, formatRealLatex, formatRealNumber, parseUnitExpr, snapTempDisplay,
+  formatDimBaseSI, formatRealLatex, formatRealNumber, isRelLog, parseUnitExpr, snapTempDisplay,
 } from './units';
+import { baseConversionError, formatInBase } from './bases';
 
 export class CalcError extends Error {
   constructor(message: string) {
@@ -42,13 +43,6 @@ export interface FormatOptions {
   angleUnit?: 'deg' | 'rad';
 }
 
-export interface CompanionHint {
-  label: string;
-  text: string;
-  latex: string;
-  value: CalcValue;
-}
-
 const ZERO_EPS = 1e-14;
 const SCRATCH = new Float64Array(2);
 
@@ -59,7 +53,7 @@ const nz = (x: number): number => (x === 0 ? 0 : x);
 const snapZero = (x: number, ref: number): number =>
   x === 0 || (ref !== 0 && Math.abs(x) <= ZERO_EPS * Math.abs(ref)) ? 0 : x;
 
-const isComplex = (v: CalcValue): boolean =>
+export const isComplex = (v: CalcValue): boolean =>
   v.im !== 0 && Math.abs(v.im) > ZERO_EPS * Math.abs(v.re);
 
 function describeUnit(v: CalcValue): string {
@@ -137,11 +131,16 @@ const logVoltOffset = (k: LogKind): number | null => (k === 'dBV' ? 0 : k === 'd
 
 export function vAdd(a: CalcValue, b: CalcValue): CalcValue {
   if (a.logKind || b.logKind) {
-    if (a.logKind === 'dB' && b.logKind === 'dB') return { re: nz(a.re + b.re), im: 0, dim: DIM_ZERO, logKind: 'dB' };
-    if (a.logKind && a.logKind !== 'dB' && b.logKind === 'dB') {
+    // Relative levels (dB, dBc, dBi) add to each other and to an absolute level (dBm, dBV), which keeps its tag.
+    const ra = isRelLog(a.logKind), rb = isRelLog(b.logKind);
+    if (ra && rb) {
+      const ka = a.logKind as LogKind, kb = b.logKind as LogKind;
+      return { re: nz(a.re + b.re), im: 0, dim: DIM_ZERO, logKind: ka === kb || kb === 'dB' ? ka : ka === 'dB' ? kb : 'dB' };
+    }
+    if (a.logKind && !ra && rb) {
       return { re: nz(a.re + b.re), im: 0, dim: DIM_ZERO, logKind: a.logKind, unitHint: a.unitHint };
     }
-    if (a.logKind === 'dB' && b.logKind && b.logKind !== 'dB') {
+    if (ra && b.logKind && !rb) {
       return { re: nz(a.re + b.re), im: 0, dim: DIM_ZERO, logKind: b.logKind, unitHint: b.unitHint };
     }
     throw new CalcError(`Cannot add ${describeUnit(a)} and ${describeUnit(b)}; add a dB offset or convert to linear units first`);
@@ -164,11 +163,13 @@ export function vAdd(a: CalcValue, b: CalcValue): CalcValue {
 
 export function vSub(a: CalcValue, b: CalcValue): CalcValue {
   if (a.logKind || b.logKind) {
-    if (a.logKind === 'dB' && b.logKind === 'dB') return { re: nz(a.re - b.re), im: 0, dim: DIM_ZERO, logKind: 'dB' };
-    if (a.logKind && a.logKind !== 'dB' && b.logKind === 'dB') {
+    const ra = isRelLog(a.logKind), rb = isRelLog(b.logKind);
+    // 5 dBi − 2 dB is 3 dBi; 5 dBi − 2 dBi is a plain ratio, 3 dB.
+    if (ra && rb) return { re: nz(a.re - b.re), im: 0, dim: DIM_ZERO, logKind: b.logKind === 'dB' ? a.logKind : 'dB' };
+    if (a.logKind && !ra && rb) {
       return { re: nz(a.re - b.re), im: 0, dim: DIM_ZERO, logKind: a.logKind, unitHint: a.unitHint };
     }
-    if (a.logKind && b.logKind && a.logKind !== 'dB' && b.logKind !== 'dB') {
+    if (a.logKind && b.logKind && !ra && !rb) {
       const pa = logPowerOffset(a.logKind), pb = logPowerOffset(b.logKind);
       if (pa !== null && pb !== null) return { re: nz((a.re + pa) - (b.re + pb)), im: 0, dim: DIM_ZERO, logKind: 'dB' };
       const va = logVoltOffset(a.logKind), vb = logVoltOffset(b.logKind);
@@ -213,11 +214,11 @@ const isPlainNumber = (v: CalcValue): boolean =>
 
 export function vMul(a: CalcValue, b: CalcValue): CalcValue {
   if (a.logKind || b.logKind) {
-    if (a.logKind === 'dB' && dimIsZero(b.dim) && !b.logKind && !b.dataKind) {
-      return { re: nz(a.re * requireReal(b, 'dB scaling')), im: 0, dim: DIM_ZERO, logKind: 'dB' };
+    if (isRelLog(a.logKind) && dimIsZero(b.dim) && !b.logKind && !b.dataKind) {
+      return { re: nz(a.re * requireReal(b, 'dB scaling')), im: 0, dim: DIM_ZERO, logKind: a.logKind };
     }
-    if (b.logKind === 'dB' && dimIsZero(a.dim) && !a.logKind && !a.dataKind) {
-      return { re: nz(requireReal(a, 'dB scaling') * b.re), im: 0, dim: DIM_ZERO, logKind: 'dB' };
+    if (isRelLog(b.logKind) && dimIsZero(a.dim) && !a.logKind && !a.dataKind) {
+      return { re: nz(requireReal(a, 'dB scaling') * b.re), im: 0, dim: DIM_ZERO, logKind: b.logKind };
     }
     throw new CalcError(`Cannot multiply ${describeUnit(a)} by ${describeUnit(b)}; convert to linear units first`);
   }
@@ -251,8 +252,8 @@ export function vDiv(a: CalcValue, b: CalcValue): CalcValue {
   if (b.re === 0 && b.im === 0) throw new CalcError('Division by zero');
   if (b.logKind) throw new CalcError(`Cannot divide by ${describeUnit(b)}; convert to linear units first`);
   if (a.logKind) {
-    if (a.logKind === 'dB' && dimIsZero(b.dim) && !b.dataKind) {
-      return { re: nz(a.re / requireReal(b, 'dB division')), im: 0, dim: DIM_ZERO, logKind: 'dB' };
+    if (isRelLog(a.logKind) && dimIsZero(b.dim) && !b.dataKind) {
+      return { re: nz(a.re / requireReal(b, 'dB division')), im: 0, dim: DIM_ZERO, logKind: a.logKind };
     }
     throw new CalcError(`Cannot divide ${describeUnit(a)} by ${describeUnit(b)}; convert to linear units first`);
   }
@@ -359,6 +360,11 @@ function convertLogDomain(
 /** Convert a CalcValue to a target unit (SI scaling, affine °C/°F/K, dBm/dBW/dBV/dBµV ↔ linear, rad/deg, data, Hz ↔ rad/s). */
 export function vConvert(val: CalcValue, target: UnitSpec | string): CalcValue {
   const unit = resolveUnit(target);
+  if (unit.base) {
+    const err = baseConversionError(val, unit);
+    if (err) throw new CalcError(err);
+    return { re: Math.round(val.re), im: 0, dim: DIM_ZERO, unitHint: unit, unitForced: true };
+  }
   const pwr = convertLogDomain(val, unit, DIM_POWER, 10, 'dBm', 30, 'dBW', 0, 'power');
   if (pwr) return pwr;
   const volt = convertLogDomain(val, unit, DIM_VOLTAGE, 20, 'dBuV', 120, 'dBV', 0, 'voltage');
@@ -371,7 +377,7 @@ export function vConvert(val: CalcValue, target: UnitSpec | string): CalcValue {
   if (val.unitHint?.symbol === 'Np' && unit.logKind === 'dB') {
     return { re: nz(requireReal(val, 'Conversion to dB') * DB_PER_NP), im: 0, dim: DIM_ZERO, logKind: 'dB', unitHint: unit, unitForced: true };
   }
-  if (val.logKind === 'dB' && unit.logKind === 'dB') return { ...val, unitHint: unit, unitForced: true };
+  if (val.logKind && val.logKind === unit.logKind) return { ...val, unitHint: unit, unitForced: true };
   if (val.logKind || unit.logKind) throw new CalcError(`Cannot convert ${describeUnit(val)} to ${unit.symbol}`);
 
   if (dimEqual(unit.dim, DIM_TEMP)) {
@@ -665,7 +671,7 @@ export function vDb10(a: CalcValue): CalcValue {
 }
 
 export function vFromDb(a: CalcValue, factor: 10 | 20 = 20, op = 'fromDb()'): CalcValue {
-  if (!dimIsZero(a.dim) || (a.logKind && a.logKind !== 'dB') || a.dataKind || a.angleKind) {
+  if (!dimIsZero(a.dim) || (a.logKind && !isRelLog(a.logKind)) || a.dataKind || a.angleKind) {
     throw new CalcError(`${op} expects a dB or dimensionless value`);
   }
   return makeScalar(Math.pow(10, requireReal(a, op) / factor));
@@ -725,6 +731,8 @@ const attachLatex = (num: string, tex: string, wrap: boolean): string =>
   !tex ? num : (tex === '^\\circ' || tex === '\\%') ? `${num}${tex}` : wrap ? `\\left(${num}\\right)\\,${tex}` : `${num}\\,${tex}`;
 
 export function formatValueText(val: CalcValue, opts: FormatOptions = {}): string {
+  const inBase = formatInBase(val);
+  if (inBase) return inBase;
   const d = opts.digits ?? 6;
   const { re, im, symbol } = toDisplayParts(val);
   const hasIm = im !== 0 && Math.abs(im) > ZERO_EPS * Math.abs(re);
@@ -738,6 +746,8 @@ export function formatValueText(val: CalcValue, opts: FormatOptions = {}): strin
 }
 
 export function formatValueLatex(val: CalcValue, opts: FormatOptions = {}): string {
+  const inBase = formatInBase(val, true);
+  if (inBase) return inBase;
   const d = opts.digits ?? 6;
   const { re, im, latex } = toDisplayParts(val);
   const hasIm = im !== 0 && Math.abs(im) > ZERO_EPS * Math.abs(re);
@@ -780,61 +790,4 @@ export function formatPolarLatex(val: CalcValue, opts: FormatOptions = {}): stri
   const rad = carg(nz(val.re), nz(val.im));
   const ang = u === 'deg' ? `${formatRealLatex(rad * (180 / Math.PI), d)}^\\circ` : `${formatRealLatex(rad, d)}\\,\\text{rad}`;
   return `${mag} \\angle ${ang}`;
-}
-
-export function getCompanionHints(val: CalcValue, opts: FormatOptions = {}): CompanionHint[] {
-  const hints: CompanionHint[] = [];
-  const d = opts.digits ?? 6;
-  const push = (label: string, v: CalcValue) =>
-    hints.push({ label, text: formatValueText(v, { digits: d }), latex: formatValueLatex(v, { digits: d }), value: v });
-
-  const complex = isComplex(val);
-  if (complex) hints.push({ label: 'Polar', text: formatPolar(val, { digits: d }), latex: formatPolarLatex(val, { digits: d }), value: val });
-
-  if (val.logKind === 'dBm' || val.logKind === 'dBW') {
-    const lin = vConvert(val, 'W');
-    push('Linear power', { ...lin, unitForced: false, unitHint: undefined });
-    return hints;
-  }
-  if (val.logKind === 'dBV' || val.logKind === 'dBuV') {
-    const lin = vConvert(val, 'V');
-    push('Linear voltage', { ...lin, unitForced: false, unitHint: undefined });
-    return hints;
-  }
-  if (val.angleKind === 'rad') push('Degrees', vConvert(val, 'deg'));
-  else if (val.angleKind === 'deg') push('Radians', vConvert(val, 'rad'));
-
-  if (!complex && val.re > 0 && !val.dataKind) {
-    if (dimEqual(val.dim, DIM_FREQ)) {
-      if (val.angularFreq) {
-        push('Frequency (f)', makeScalar(val.re / (2 * Math.PI), DIM_FREQ));
-        push('Period (T)', makeScalar((2 * Math.PI) / val.re, DIM_TIME));
-      } else {
-        push('Period (T)', makeScalar(1 / val.re, DIM_TIME));
-        push('Angular freq (ω)', makeScalar(2 * Math.PI * val.re, DIM_FREQ, { angularFreq: true }));
-      }
-    } else if (dimEqual(val.dim, DIM_TIME)) {
-      push('Frequency (f)', makeScalar(1 / val.re, DIM_FREQ));
-    } else if (dimEqual(val.dim, DIM_POWER)) {
-      push('Power level', vConvert(val, 'dBm'));
-    } else if (dimEqual(val.dim, DIM_VOLTAGE)) {
-      push('Voltage level', vConvert(val, 'dBV'));
-    }
-  }
-  if (val.torque && dimEqual(val.dim, DIM_ENERGY) && !complex) {
-    const shown = val.unitForced ? val.unitHint?.symbol : undefined;
-    if (shown !== undefined && !shown.endsWith('N·m') && shown !== 'm·N') push('Newton metres', vConvert(val, 'N·m'));
-    if (shown !== 'in·lbf' && shown !== 'lbf·in') push('Inch-pounds', vConvert(val, 'in·lbf'));
-    if (shown !== 'ft·lbf' && shown !== 'lbf·ft') push('Foot-pounds', vConvert(val, 'ft·lbf'));
-  }
-  if (dimEqual(val.dim, DIM_TEMP) && !complex) {
-    if (val.tempKind !== 'C') push('Celsius', vConvert(val, 'degC'));
-    if (val.tempKind !== 'F') push('Fahrenheit', vConvert(val, 'degF'));
-    if (val.tempKind) push('Kelvin', vConvert(val, 'K'));
-  }
-  if (cabs(val.re, val.im) > 0) {
-    if (dimEqual(val.dim, DIM_RESISTANCE)) push(complex ? 'Admittance (Y)' : 'Conductance (G)', vDiv(makeScalar(1), val));
-    else if (dimEqual(val.dim, DIM_CONDUCTANCE)) push(complex ? 'Impedance (Z)' : 'Resistance (R)', vDiv(makeScalar(1), val));
-  }
-  return hints;
 }

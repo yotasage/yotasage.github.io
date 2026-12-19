@@ -7,16 +7,15 @@ import { evalAstNumeric, suggestValueConversions } from './eval';
 import { parseEquation, solveEquationNumeric, solveEquationSymbolic } from './invert';
 import { parseExpression } from './parse';
 import { evaluateVariableSet } from './scope';
+import { type CompanionHint, getCompanionHints } from './hints';
 import { dimIsZero, parseUnitExpr, type UnitSpec } from './units';
 import {
   applyUnit,
   CalcError,
   type CalcValue,
-  type CompanionHint,
   formatBaseSI,
   formatValueLatex,
   formatValueText,
-  getCompanionHints,
   vConvert,
 } from './value';
 
