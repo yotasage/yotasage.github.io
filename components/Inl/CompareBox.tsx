@@ -33,7 +33,8 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
   const codesKey = (dopt.codes ?? []).join(',');
   const diff = dopt.diff;
   const runsFit = !!dopt.runsFit;
-  return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t, { codes: codesKey ? codesKey.split(',').map(Number) : [], diff, runsFit }), [kind, sources, source, x.result, metas, interval, pick, t, codesKey, diff, runsFit]);
+  const mapFixed = !!dopt.mapFixed;
+  return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t, { codes: codesKey ? codesKey.split(',').map(Number) : [], diff, runsFit, mapFixed }), [kind, sources, source, x.result, metas, interval, pick, t, codesKey, diff, runsFit, mapFixed]);
 }
 
 /** K11 (BL268): reads the picked visit's readings (the overview's request over its span, on the lanes' clock). */
@@ -170,6 +171,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.inlMax = data.runs ? String(data.runs.inlMaxAbs) : '';
     d.inlMaxCode = data.runs ? String(data.runs.inlMaxCode) : '';
     d.runsFit = data.runs ? String(data.runs.afterFit) : '';
+    d.mapScale = data.runs ? String(data.runs.mapScale ?? data.runs.maxAbs) : '';
     d.fitA = data.noise ? data.noise.series.map((q) => (q.fit ? String(q.fit.a) : '')).join('|') : '';
     d.fitB = data.noise ? data.noise.series.map((q) => (q.fit ? String(q.fit.b) : '')).join('|') : '';
     d.noiseVisits = data.noise ? data.noise.series.map((q) => q.pts.x.length).join('|') : '';

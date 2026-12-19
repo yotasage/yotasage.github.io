@@ -508,4 +508,4 @@ export async function areaPlotview(browser, base, flags, h) {
   await phoneTouch(h, browser, base);
 }
 
-export { dom, fitted, GAP, mainOf, panel, panelsOf, pxOf, ready, until };
+export { dom, fitted, GAP, mainOf, panel, panelsOf, pxOf, ready, until, wheelAt };

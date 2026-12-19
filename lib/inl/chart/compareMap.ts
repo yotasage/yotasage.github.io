@@ -10,10 +10,31 @@ import type { CompareInput, ComparePanel } from './compareLayout';
 
 const finite = (v: number) => Number.isFinite(v);
 
-/** Diverging colour of `t` in [−1, 1]: blue below, a light neutral at 0, vermilion above (Okabe–Ito ends). */
-export function divergingColour(t: number): string {
+const LIGHT_MID: readonly number[] = [0xf4, 0xf1, 0xec];
+
+/** `#rgb`, `#rrggbb` or `rgb(a)(r, g, b…)` as [r, g, b] (null otherwise). */
+function rgbOf(c: string): number[] | null {
+  const h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
+  if (h) {
+    const x = h[1].length === 3 ? h[1].replace(/./g, '$&$&') : h[1];
+    return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16));
+  }
+  const r = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(c.trim());
+  return r ? [+r[1], +r[2], +r[3]] : null;
+}
+
+/**
+ * K9 (BL269): the map's middle colour for a look: the fixed light neutral on a light plot; on a dark plot (Dark, High
+ * Contrast) the plot's own colour, so a cell with no difference fades into the plot rather than glowing.
+ */
+export function mapMid(plot: string): readonly number[] {
+  const c = rgbOf(plot);
+  return c && 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 128 ? c : LIGHT_MID;
+}
+
+/** Diverging colour of `t` in [−1, 1]: blue below, a neutral `mid` at 0 (light by default), vermilion above (Okabe–Ito ends). */
+export function divergingColour(t: number, mid: readonly number[] = LIGHT_MID): string {
   const c = Math.max(-1, Math.min(1, t));
-  const mid = [0xf4, 0xf1, 0xec];
   const end = c < 0 ? [0x00, 0x72, 0xb2] : [0xd5, 0x5e, 0x00];
   const f = Math.abs(c);
   const ch = (i: number) => Math.round(mid[i] + (end[i] - mid[i]) * f);
@@ -28,7 +49,9 @@ export function drawMap(input: CompareInput, items: DisplayItem[], S: ComparePan
   const th = input.theme;
   items.push({ k: 'rect', x: S.plotX, y: S.plotY, w: S.plotW, h: S.plotH, fill: th.plot, stroke: { color: th.grid, width: 1 } });
   const rowH = S.plotH / Math.max(1, d.runs.length);
-  const m = Math.max(d.maxAbs, 1e-6);
+  // K9 (BL269): a fixed scale (`mapScale`) when asked, so two sources' maps compare; values past it take the ends.
+  const m = Math.max(d.mapScale ?? d.maxAbs, 1e-6);
+  const mid = mapMid(th.plot);
   const bins: number[][] = Array.from({ length: 2 * MAP_BINS + 1 }, () => []);
   const starts: number[][] = Array.from({ length: 2 * MAP_BINS + 1 }, () => []);
   const X = (v: number) => xOfValue(S, v);
@@ -41,7 +64,7 @@ export function drawMap(input: CompareInput, items: DisplayItem[], S: ComparePan
       const v = r.diff[i];
       if (!finite(v)) continue;
       cells++;
-      const b = Math.round((v / m) * MAP_BINS) + MAP_BINS;
+      const b = Math.max(-MAP_BINS, Math.min(MAP_BINS, Math.round((v / m) * MAP_BINS))) + MAP_BINS;
       const a = X(d.pooled.codes[i] - 0.5);
       const z = X(d.pooled.codes[i] + 0.5);
       starts[b].push(bins[b].length / 2);
@@ -50,7 +73,7 @@ export function drawMap(input: CompareInput, items: DisplayItem[], S: ComparePan
   });
   const inner: DisplayItem[] = [];
   bins.forEach((xy, b) => {
-    if (xy.length) inner.push({ k: 'path', xy: Float64Array.from(xy), starts: starts[b], fill: divergingColour((b - MAP_BINS) / MAP_BINS) });
+    if (xy.length) inner.push({ k: 'path', xy: Float64Array.from(xy), starts: starts[b], fill: divergingColour((b - MAP_BINS) / MAP_BINS, mid) });
   });
   if (input.pick !== null) {
     const a = X(input.pick - 0.5);
@@ -72,7 +95,7 @@ export function drawMap(input: CompareInput, items: DisplayItem[], S: ComparePan
   if (!middle && both > lw) lw = Math.min(Math.max(lw, both), Math.max(lw, S.plotW - 56));
   const lx = S.plotX + S.plotW - lw;
   const n = 2 * MAP_BINS + 1;
-  for (let b = 0; b < n; b++) items.push({ k: 'rect', x: lx + (b * lw) / n, y: ly, w: lw / n + 0.5, h: 8, fill: divergingColour((b - MAP_BINS) / MAP_BINS) });
+  for (let b = 0; b < n; b++) items.push({ k: 'rect', x: lx + (b * lw) / n, y: ly, w: lw / n + 0.5, h: 8, fill: divergingColour((b - MAP_BINS) / MAP_BINS, mid) });
   if (both <= lw) {
     items.push(textItem(ends[0], lx, ly + 10, lf, th.ink2, 'left', 'top'));
     if (middle) items.push(textItem('0', lx + lw / 2, ly + 10, lf, th.ink2, 'center', 'top'));

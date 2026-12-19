@@ -165,7 +165,16 @@ export async function areaSweep(browser, base, flags, h) {
   const tp = await laneAt(page, 0, 0.62);
   await page.mouse.move(tp.x, tp.y);
   const tip = (await page.locator('[data-testid=inl-overview-tip]').textContent().catch(() => '')) ?? '';
-  ok(/ − /.test(tip) && /\d\d:\d\d:\d\d/.test(tip) && /code|between/.test(tip), `${label}: the tip on A − B`, tip.replace(/\n/g, ' | '));
+  ok(/ − /.test(tip) && /\d\d:\d\d:\d\d/.test(tip) && /code|between|not paired/.test(tip), `${label}: the tip on A − B`, tip.replace(/\n/g, ' | '));
+  // K9 (BL424): in a paired visit the tip gives the visit's difference with its SE and its code, not P's level.
+  let pairedTip = '';
+  for (const a of [0.62, 0.3, 0.45, 0.75, 0.15, 0.9]) {
+    const q = await laneAt(page, 0, a);
+    await page.mouse.move(q.x, q.y);
+    pairedTip = (await page.locator('[data-testid=inl-overview-tip]').textContent().catch(() => '')) ?? '';
+    if (/difference/.test(pairedTip)) break;
+  }
+  ok(/visit \d+ · code \d+ · difference \S+ \S*V \(SE \S+ \S*V\)/.test(pairedTip), `${label}: K9 the tip on A − B in a paired visit gives the code, the difference and its SE`, pairedTip.replace(/\n/g, ' | '));
 
   // Zoomed until the lane draws its readings: the drawn A − B against the core's pair:diff.
   for (let k = 0; k < 30; k++) {

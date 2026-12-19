@@ -6,7 +6,7 @@
  * Pairing is the pairs stage's own rule (`pairs.ts` `pairReadings`), over the whole logs instead of one visit pair:
  * N's times corrected by the pair's clock, each P reading paired with N's nearest reading when they are within
  * `pairWithin` × the larger interval, one to one (an N reading already taken leaves the next P reading unpaired), NaN
- * where nothing pairs. Nothing is clipped and no mask applies (it is the raw signal; the pair's analysis keeps its own
+ * where nothing pairs; when N is read more slowly than P, nearest without the one-to-one rule (K9, BL423). Nothing is clipped and no mask applies (it is the raw signal; the pair's analysis keeps its own
  * clipping and selection). Flags are the union of the two readings' flags, N's flag names joined after P's.
  *
  * One merge pass, O(nP + nN). Framework-free.
@@ -24,10 +24,22 @@ export function pairWithinMs(p: LogView, n: LogView, pairWithin: number): number
 }
 
 /**
- * For each P reading, the index of the N reading it pairs with, or −1. `tn` is N's times on P's clock
- * (`correctedTimes`). The same loop as the pairs stage's `pairReadings`, over every reading of both logs.
+ * K9 (BL423): whether the sweep pairs one to one (the pairs stage's rule): when N is read at least as often as P
+ * (within 5 %), or either interval is unknown. When N is slower, each P reading takes N's nearest reading without the
+ * rule, so the A − B line has no holes where N is slower (its visit means then differ from `PairedVisit.diff`).
  */
-export function pairPartners(p: LogView, tn: Float64Array, nN: number, withinMs: number): Int32Array {
+export function oneToOne(p: LogView, n: LogView): boolean {
+  const a = p.intervalMs || 0;
+  const b = n.intervalMs || 0;
+  return !(a > 0 && b > 0) || b <= a * 1.05;
+}
+
+/**
+ * For each P reading, the index of the N reading it pairs with, or −1. `tn` is N's times on P's clock
+ * (`correctedTimes`). The same loop as the pairs stage's `pairReadings`, over every reading of both logs; `unique`
+ * false (K9, BL423) lets several P readings take the same N reading.
+ */
+export function pairPartners(p: LogView, tn: Float64Array, nN: number, withinMs: number, unique = true): Int32Array {
   const tp = p.tMs;
   const nP = p.n;
   const out = new Int32Array(nP).fill(-1);
@@ -39,7 +51,7 @@ export function pairPartners(p: LogView, tn: Float64Array, nN: number, withinMs:
     while (k + 1 < nN && tn[k + 1] <= t) k++;
     let j = k;
     if (j + 1 < nN && Math.abs(tn[j + 1] - t) < Math.abs(tn[j] - t)) j++;
-    if (!(Math.abs(tn[j] - t) <= withinMs) || j <= last) continue;
+    if (!(Math.abs(tn[j] - t) <= withinMs) || (unique && j <= last)) continue;
     last = j;
     out[i] = j;
   }
@@ -87,7 +99,7 @@ export function pairSweepViews(
   p: LogView, n: LogView, clock: LogClock, pairWithin: number, make: 'diff' | 'cm' | 'both' = 'diff', ids?: { diff: string; cm: string },
 ): PairSweep {
   const tn = correctedTimes(n, clock);
-  const partner = pairPartners(p, tn, n.n, pairWithinMs(p, n, pairWithin));
+  const partner = pairPartners(p, tn, n.n, pairWithinMs(p, n, pairWithin), oneToOne(p, n));
   const nP = p.n;
   const pv = p.values;
   const nv = n.values;

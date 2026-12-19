@@ -40,6 +40,7 @@ export const en = {
   'inl.res.residual': 'Residual (LSB)',
   'inl.res.count': 'Steps',
   'inl.res.majorCarry': 'major carry',
+  'inl.res.predicted': 'DNL the bit weights predict',
   'inl.res.binRead': 'DNL {a} … {b} LSB: {n} steps',
   'inl.res.readout': 'Readout box',
   'inl.res.readoutTitle': 'The box beside the pointer with the code, level, INL, DNL and their bars; the code and the value are also on the axes',

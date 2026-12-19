@@ -68,8 +68,8 @@ function drawLines(input: CompareInput, T: TraceSink, items: DisplayItem[], P: C
   // Thin lines first, the bold (pooled) one on top.
   for (const { l, id } of [...lines].sort((a, b) => Number(!!a.l.bold) - Number(!!b.l.bold))) {
     if (l.bars) {
-      const up = pieces(l.codes, Array.from(l.values, (v, i) => v + (finite(l.bars![i]) ? l.bars![i] : 0)), l.breakBefore, X, Y);
-      const dn = pieces(l.codes, Array.from(l.values, (v, i) => v - (finite(l.bars![i]) ? l.bars![i] : 0)), l.breakBefore, X, Y);
+      const up = pieces(l.codes, Array.from(l.values, (v, i) => v + (finite(l.bars![i]) ? l.bars![i] : 0)), l.breakBefore, X, Y, P.x0, P.x1);
+      const dn = pieces(l.codes, Array.from(l.values, (v, i) => v - (finite(l.bars![i]) ? l.bars![i] : 0)), l.breakBefore, X, Y, P.x0, P.x1);
       const n = up.xy.length / 2;
       for (let k = 0; k < up.starts.length && up.starts.length === dn.starts.length; k++) {
         const a = up.starts[k];
@@ -80,11 +80,12 @@ function drawLines(input: CompareInput, T: TraceSink, items: DisplayItem[], P: C
         if (poly.length >= 4) T.put(inner, id, { k: 'path', xy: Float64Array.from(poly), close: true, fill: l.colour, alpha: 0.14 });
       }
     }
-    const p = pieces(l.codes, l.values, l.breakBefore, X, Y);
+    const p = pieces(l.codes, l.values, l.breakBefore, X, Y, P.x0, P.x1);
     const n = p.xy.length / 2;
     if (!n) continue;
     if (!T.hidden(id)) marks++;
     if (n >= 2) T.put(inner, id, { k: 'path', xy: p.xy, starts: p.starts, stroke: { color: l.colour, width: l.bold ? 2.5 : 1.25 } });
+    // K9 (BL426): markers by the points in view (the line itself leaves out those far outside the x domain).
     if (n <= 300) T.put(inner, id, { k: 'markers', shape: 'circle', xy: p.xy, size: l.bold ? 2.5 : 2, color: l.colour });
     if (input.pick !== null) {
       const i = l.codes.indexOf(input.pick);
@@ -116,7 +117,7 @@ function drawCm(input: CompareInput, T: TraceSink, items: DisplayItem[], S: Comp
   T.put(inner, 'cm', hlineItem(S, Y(cm.median), cm.colour, 1, [6, 3]));
   const codes = Float64Array.from(cm.levels, (q) => q.code);
   const vals = Float64Array.from(cm.levels, (q) => q.value);
-  const p = pieces(codes, vals, null, X, Y);
+  const p = pieces(codes, vals, null, X, Y, S.x0, S.x1);
   if (p.xy.length >= 4) T.put(inner, 'cm', { k: 'path', xy: p.xy, starts: p.starts, stroke: { color: cm.colour, width: 1.25 } });
   if (p.xy.length) T.put(inner, 'cm', { k: 'markers', shape: 'circle', xy: p.xy, size: 2, color: cm.colour });
   pickHover(input, inner, S);

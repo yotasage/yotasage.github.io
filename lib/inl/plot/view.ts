@@ -119,6 +119,7 @@ function applyAxes(view: ChartView | null | undefined, panels: readonly ChartPan
   let v = view ?? DEFAULT_VIEW;
   if (!p) return v;
   for (const axis of ['x', 'y'] as const) {
+    if (axis === 'y' && p.yFixed) continue;
     const a = axisOf(p, axis);
     const d = f(a, axis);
     if (d && usable(d, a.log)) v = setDomain(v, panels, panel, axis, d);
@@ -215,7 +216,7 @@ export function padExtent(lo: number, hi: number, log: boolean, pad = FIT_PAD): 
 export function fitY(view: ChartView | null | undefined, panels: readonly ChartPanel[], panel: string, extent: (x0: number, x1: number) => readonly [number, number] | null): ChartView {
   const p = findPanel(panels, panel);
   const v = view ?? DEFAULT_VIEW;
-  if (!p) return v;
+  if (!p || p.yFixed) return v;
   const e = extent(p.x0, p.x1);
   return setDomain(v, panels, panel, 'y', e ? padExtent(e[0], e[1], p.yLog) : null);
 }

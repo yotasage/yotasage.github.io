@@ -4,8 +4,6 @@
 export const en = {
   'inl.arch.tab.bits': 'Bits',
   'inl.arch.tab.allan': 'Averaging',
-  'inl.arch.change': 'Change between runs',
-  'inl.arch.changeTitle': "Each weight's change from one counted run to the next, in volts",
   'inl.arch.bit': 'bit {k}',
   'inl.arch.seg': 'segment {j}',
   'inl.arch.poly': 'Curve fit',

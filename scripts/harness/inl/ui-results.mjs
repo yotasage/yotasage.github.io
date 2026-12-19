@@ -8,6 +8,7 @@
 // 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
 import { openSection, pickChoice } from './ui-insp.mjs';
 import { areaResultsK11b } from './ui-k11b.mjs';
+import { areaResultsK9 } from './ui-k9.mjs';
 
 const KINDS = ['transfer', 'inl', 'dnl', 'hist'];
 
@@ -213,4 +214,6 @@ export async function areaResults(browser, base, flags, h) {
   await ph.context.close();
   // K11b (BL263, BL267): the crosshair's axis badges, the readout box kept, Runs after each run's fit (ui-k11b.mjs).
   await areaResultsK11b(browser, base, flags, h);
+  // K9 (BL290, BL436, BL460, BL425): predicted ticks, P and N Bits, whole-code ticks, zoomed charts (ui-k9.mjs).
+  await areaResultsK9(browser, base, flags, h);
 }

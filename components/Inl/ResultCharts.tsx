@@ -21,9 +21,11 @@ import { onApplyCharts, publishCharts } from './chartView';
 import { boolPref, pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import type MoreChartComponent from './MoreChart';
+import type { moreShows as MoreShows } from './moreShows';
+import type CodeSelectorComponent from './CodeSelector';
 import type { MoreInfo } from './MoreChart';
 import { part, PartLoading, usePart } from './lazyPart';
-import CodeSelector, { codeJumps, keyStep, stepCode } from './CodeSelector';
+import { codeJumps, keyStep, stepCode } from './export/inputs/choice';
 import { linksOf } from './links';
 import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
@@ -47,7 +49,7 @@ import { useDsTheme } from './useDsTheme';
 // V6d: the More ▾ charts load on first use. With "module": "node16" TypeScript wants a file extension in import(),
 // which Turbopack does not resolve (CLAUDE.md).
 // @ts-expect-error TS2835, see above.
-const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent }>);
+const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent; moreShows: typeof MoreShows; CodeSelector: typeof CodeSelectorComponent }>);
 // K11b (BL263): the crosshair's axis badges (the plotter's badge parts) load on the first hover over a chart.
 // @ts-expect-error TS2835, see above.
 const BADGES = part('badges', () => import('../../lib/inl/chart/resultBadges') as Promise<typeof import('../../lib/inl/chart/resultBadges')>);
@@ -80,14 +82,15 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const [change, setChange] = useState(false);
   const [poly, setPoly] = useState(false);
   // K11 (BL289): Averaging's low, mid and high codes over the shown one, and the strip of every code's minimum τ.
-  const [allanMore, setAllanMore] = useState({ others: false, strip: false });
+  const [allanMore, setAllanMore] = useState({ others: false, strip: false, pn: false });
   // K11 (BL268, BL266): Drift's other codes (typed in Show ▾) and, for the pair, P − N per paired visit or P's visits.
   const [driftCodes, setDriftCodes] = useState<number[]>([]);
   const [driftDiff, setDriftDiff] = useState(true);
   // K11b (BL267): Runs' differences after each run's normalised fit; null follows the combination (on when normalised).
   const [runsFitSet, setRunsFit] = useState<boolean | null>(null);
   const runsFit = runsFitSet ?? source?.lin?.settings.combine === 'normalised';
-  const driftOpts = useMemo(() => ({ codes: driftCodes, diff: driftDiff, runsFit }), [driftCodes, driftDiff, runsFit]);
+  const [mapFixed, setMapFixed] = useState(false);
+  const driftOpts = useMemo(() => ({ codes: driftCodes, diff: driftDiff, runsFit, mapFixed }), [driftCodes, driftDiff, runsFit, mapFixed]);
   // L12b: the INL after (or, with the drift model shown, before) the drift correction as a faint comparison.
   const [beforeAfter, setBeforeAfter] = useState(false);
   useEffect(() => onChartRequest((g) => {
@@ -245,7 +248,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       const tid = rkind === 'transfer' ? 'level' : rkind;
       const bc = style.traces[tid]?.colour || colour;
       ctx.font = bm.BADGE_FONT;
-      const bs = bm.resultBadges(L, series, hoverCode, th.ink, bc, { code: (q) => String(q), lsb: (v) => signed(v, 4), volts: (v) => voltText(v, 7) }, (q) => ctx.measureText(q).width);
+      // K9: a hidden trace gives no value badge (the badge is in its colour, and the trace is not drawn).
+      const off = (of: string) => !!style.traces[of === 'residual' ? 'residual' : tid]?.hidden;
+      const bs = bm.resultBadges(L, series, hoverCode, th.ink, bc, { code: (q) => String(q), lsb: (v) => signed(v, 4), volts: (v) => voltText(v, 7) }, (q) => ctx.measureText(q).width, style.traces.residual?.colour || colour).filter((q) => q.axis === 'x' || !off(q.of));
       bm.drawBadges(ctx, bs);
       d.badges = bs.map((b) => `${b.axis}:${b.text}`).join('|');
     } else d.badges = '';
@@ -263,6 +268,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.y1 = String(L.y1);
     d.lsbTicks = c.lsbTicks.join('|');
     d.carries = String(c.carries);
+    d.predicted = String(c.predicted);
+    d.codeTicks = c.codeTicks.join('|');
     d.carryLabels = c.carryLabels.join('|');
     d.polys = String(c.polys);
     d.compared = String(c.compared);
@@ -383,14 +390,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   };
   const guidesShown = kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !driftKind && !(kind === 'runs' && diffView);
   const shows = [
-    kind === 'runs' && <label key="diff" className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>,
-    kind === 'runs' && <label key="dfit" className={rs.chartField} title={t('inl.cmp.diffFitTitle')}><input type="checkbox" checked={runsFit} onChange={(e) => setRunsFit(e.target.checked)} data-testid="inl-chart-diff-fit" />{t('inl.cmp.diffFit')}</label>,
-    kind === 'drift' && <DriftCodesField key="dcodes" codes={driftCodes} onCodes={setDriftCodes} />,
-    kind === 'drift' && source.id === PAIR_SOURCE && <label key="ddiff" className={rs.chartField} title={t('inl.cmp.driftDiffTitle')}><input type="checkbox" checked={driftDiff} onChange={(e) => setDriftDiff(e.target.checked)} data-testid="inl-chart-drift-diff" />{t('inl.cmp.driftDiffShow')}</label>,
-    kind === 'pair' && <label key="side" className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>,
-    kind === 'allan' && <label key="others" className={rs.chartField} title={t('inl.arch.othersTitle')}><input type="checkbox" checked={allanMore.others} onChange={(e) => setAllanMore((m) => ({ ...m, others: e.target.checked }))} data-testid="inl-chart-allan-others" />{t('inl.arch.others')}</label>,
-    kind === 'allan' && <label key="strip" className={rs.chartField} title={t('inl.arch.stripTitle')}><input type="checkbox" checked={allanMore.strip} onChange={(e) => setAllanMore((m) => ({ ...m, strip: e.target.checked }))} data-testid="inl-chart-allan-strip" />{t('inl.arch.strip')}</label>,
-    kind === 'bits' && <label key="change" className={rs.chartField} title={t('inl.arch.changeTitle')}><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} data-testid="inl-chart-change" />{t('inl.arch.change')}</label>,
+    // K9 (B-JS): the More ▾ charts' items come with their part (moreShows.tsx).
+    ...(more.mod?.moreShows?.({ kind, source, t, diffView, setDiffView, runsFit, setRunsFit, mapFixed, setMapFixed, driftCodes, setDriftCodes, driftDiff, setDriftDiff, side, setSide, allanMore, setAllanMore, change, setChange }) ?? []),
     kind === 'inl' && polyFits.length > 0 && <label key="poly" className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly && !(hiddenHere('poly:2') && hiddenHere('poly:3'))} onChange={(e) => showGuide(['poly:2', 'poly:3'], t('inl.arch.poly'), e.target.checked, setPoly)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>,
     kind === 'inl' && source.other && !source.driftShown && <label key="after" className={rs.chartField} title={t('inl.drift.afterTitle')}><input type="checkbox" checked={beforeAfter} onChange={(e) => setBeforeAfter(e.target.checked)} data-testid="inl-chart-afterdrift" />{t('inl.drift.after')}</label>,
     (kind === 'inl' || kind === 'dnl' || kind === 'transfer') && <label key="readout" className={rs.chartField} title={t('inl.res.readoutTitle')}><input type="checkbox" checked={readoutOn} onChange={(e) => (setReadoutOn(e.target.checked), setViewPref('readout', e.target.checked))} data-testid="inl-chart-readout" />{t('inl.res.readout')}</label>,
@@ -434,7 +435,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         </>)}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined} onKeyDown={onBodyKey}>
-      {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} jumps={codeJumps(oneCode.codes, series)} />}
+      {oneCode && more.mod && <more.mod.CodeSelector choice={oneCode} onCode={pickCodeAt} jumps={codeJumps(oneCode.codes, series)} />}
       {moreOn ? (
         more.mod ? (
           <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} allanMore={allanMore} drift={driftOpts} onShow={onShow} onInfo={setMoreInfo} />
@@ -474,24 +475,5 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       {nt.overlay}
       </div>
     </section>
-  );
-}
-
-/** K11 (BL268): Show ▾'s "Also codes" on Drift: whole numbers by commas or spaces, set on Enter or leaving the field. */
-function DriftCodesField({ codes, onCodes }: { codes: readonly number[]; onCodes(c: number[]): void }) {
-  const { t } = useI18n();
-  const [text, setText] = useState(codes.join(', '));
-  useEffect(() => setText(codes.join(', ')), [codes]);
-  const commit = () => {
-    const cs = Array.from(new Set(text.split(/[\s,;]+/).filter(Boolean).map((w) => Number(w.replace('−', '-'))).filter(Number.isSafeInteger))).slice(0, 5);
-    setText(cs.join(', '));
-    if (cs.join(',') !== codes.join(',')) onCodes(cs);
-  };
-  return (
-    <label className={rs.chartField} title={t('inl.cmp.driftCodesTitle')}>
-      {t('inl.cmp.driftCodes')}
-      <input type="text" inputMode="numeric" size={9} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} data-testid="inl-chart-drift-codes" />
-    </label>
   );
 }

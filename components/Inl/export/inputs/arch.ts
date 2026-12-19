@@ -3,7 +3,7 @@
  * note for the code chosen by the caller) and `archInput` (the chart at any theme and size, without hover; Averaging
  * names its code above the plot unless drawn for the screen, where the code selector is the title).
  */
-import { allanData, bitsData, type AllanData, type AllanInput, type AllanWords, type ArchKind, type BitCat, type BitsData, type BitsInput, type BitsWords } from '../../../../lib/inl/chart/arch';
+import { allanData, bitsData, bitsPnData, type AllanData, type AllanInput, type AllanWords, type ArchKind, type BitCat, type BitsData, type BitsInput, type BitsWords } from '../../../../lib/inl/chart/arch';
 import type { ChartTheme } from '../../../../lib/inl/chart/theme';
 import { secondsText, weightName } from '../../../../lib/inl/hintWords';
 import type { ChartStyle, ChartView } from '../../../../lib/inl/plot/frame';
@@ -17,6 +17,8 @@ import { allanOthers, allanStrip } from '../../../../lib/inl/chart/allanMore';
 export interface AllanMore {
   others: boolean;
   strip: boolean;
+  /** K9 (BL290): the pair's Bits as P and N side by side (the error view). */
+  pn?: boolean;
 }
 
 export interface ArchView {
@@ -50,9 +52,11 @@ export function archView(kind: ArchKind | null, source: ResultSource | null, int
     const bars = t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU');
     if (kind === 'bits') {
       const names = { combined: t('inl.arch.combined'), run: (r: number) => runName(t, r), change: (r: number, a: number) => t('inl.arch.runDiff', { a: runName(t, r), b: runName(t, a) }) };
-      const d = bitsData(source.bw, change ? 'change' : 'error', interval, names);
+      const pn = !change && extra?.pn && source.pnBw && source.pn ? bitsPnData(source.pnBw[0], source.pnBw[1], interval, source.pn, source.pnColours ?? ['', '']) : null;
+      const d = pn ?? bitsData(source.bw, change ? 'change' : 'error', interval, names);
       let note = t('inl.arch.noBits');
-      if (d && d.view === 'error') {
+      if (pn && source.pn) note = t('inl.arch.notePn', { p: source.pn[0], n: source.pn[1], bars });
+      else if (d && d.view === 'error') {
         const line = source.bw?.combined ? t(`inl.line.${source.table.chosen?.kind ?? 'terminal'}`) : '';
         note = t('inl.arch.noteError', { line, bars, rms: d.residual ? d.residual.rms.toFixed(4) : '–', pct: d.residual ? (d.residual.explained * 100).toFixed(1) : '–' });
       } else if (d && d.largest) {

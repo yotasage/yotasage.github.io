@@ -39,6 +39,9 @@ export interface ResultSource {
   pnColours?: [string, string];
   /** L13b: the bit weights and the architecture view (the pair's of its differential; null when not computed). */
   bw: BitWeightResult | null;
+  /** Pair only (K9, BL290): P's and N's own bit weights, for the Bits chart's P and N side by side (set by MoreChart.tsx,
+   *  off the first load). */
+  pnBw?: [BitWeightResult | null, BitWeightResult | null];
   arch: ArchResult | null;
   /** L12b: the joint drift model (null when not computed), whether its table is the one shown (`table`, `lin`), the
    *  table it replaced or that replaces it as the faint comparison, the runs on the log's clock (P's for the pair), the

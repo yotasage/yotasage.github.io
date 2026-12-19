@@ -5,7 +5,11 @@
  * the code selector; this part hands back the chart's note and its one-code choice (V6c) through `onInfo`.
  */
 import '../../lib/ui/i18nRegister/inlLater';
-import { useCallback, useEffect, useRef } from 'react';
+
+export { moreShows } from './moreShows';
+// K9 (B-JS): the code selector of Drift, Averaging and Auxiliary comes with this part (ResultCharts.tsx draws it).
+export { default as CodeSelector } from './CodeSelector';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ArchKind, CompareKind, DriftKind } from '../../lib/inl/chart/kinds';
 import type { Guides } from '../../lib/inl/chart/results';
 import ArchBox, { useArch } from './ArchBox';
@@ -16,7 +20,9 @@ import CompareBox, { useCompare } from './CompareBox';
 import DriftBox, { useDriftView } from './DriftBox';
 import type { CodeChoice } from './CodeSelector';
 import type { LaneMeta } from './overviewLanes';
-import type { ResultSource } from './resultSources';
+import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import { shownPair } from './logLook';
+import type { BitWeightResult } from '../../lib/inl/bitweights';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
 
@@ -45,7 +51,7 @@ export interface MoreChartProps {
   side: boolean;
   /** Auxiliary: the linked log's name. */
   auxName: string;
-  /** K11 (BL289): Averaging's other codes and strip. */
+  /** K11 (BL289): Averaging's other codes and strip; K9 (BL290): the pair's Bits as P and N side by side. */
   allanMore?: AllanMore;
   /** K11 (BL268, BL266): Drift's other codes and, for the pair, P − N (default) or P's visits. */
   drift?: DriftOptions;
@@ -67,7 +73,15 @@ export default function MoreChart(p: MoreChartProps) {
     const l = r?.lanes[0];
     return l ? { fromMs, toMs, kind: l.kind, t: l.t, v: l.v, min: l.min, max: l.max, mean: NaN } : null;
   }, [overview, p.source.log, clock]);
-  const arch = useArch(p.archKind, p.source, p.interval, code, p.change, p.allanMore);
+  // K9 (BL290): the pair's P and N bit weights for Bits side by side, found here so the first load carries none of it.
+  const xr = p.x.result;
+  const archSource = useMemo(() => {
+    if (p.source.id !== PAIR_SOURCE || !p.archKind) return p.source;
+    const sp = shownPair(p.x);
+    const bw = (id: string | undefined) => xr?.logs.find((a) => a.log === id)?.linearity.value?.bitWeights ?? null;
+    return { ...p.source, pnBw: [bw(sp?.p.id), bw(sp?.n.id)] as [BitWeightResult | null, BitWeightResult | null] };
+  }, [p.source, p.archKind, p.x, xr]);
+  const arch = useArch(p.archKind, archSource, p.interval, code, p.change, p.allanMore);
   const shown = p.driftKind ? dview : p.archKind ? arch : p.compareKind ? cmp : null;
   const note = shown?.note ?? null;
   const choice = shown?.choice ?? null;

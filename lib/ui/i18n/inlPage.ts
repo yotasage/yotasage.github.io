@@ -140,6 +140,8 @@ export const en = {
   'inl.ov.hoverVisit': 'visit {n}',
   'inl.ov.hoverCode': 'code {code}',
   'inl.ov.hoverNoVisit': 'between visits',
+  'inl.ov.hoverDiff': 'difference {d} (SE {se})',
+  'inl.ov.hoverUnpaired': 'not paired',
   'inl.ov.hoverFlagged': '{n} flagged',
   'inl.ov.badTime': 'Not a time this tool can read.',
   'inl.undo.range': 'range {from} – {to}',

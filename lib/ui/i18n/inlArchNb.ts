@@ -5,8 +5,6 @@ import type { en } from './inlArch';
 export const nb: Record<keyof typeof en, string> = {
   'inl.arch.tab.bits': 'Bit',
   'inl.arch.tab.allan': 'Midling',
-  'inl.arch.change': 'Endring mellom runder',
-  'inl.arch.changeTitle': 'Hver vekts endring fra en talt runde til den neste, i volt',
   'inl.arch.bit': 'bit {k}',
   'inl.arch.seg': 'segment {j}',
   'inl.arch.poly': 'Kurvetilpasning',

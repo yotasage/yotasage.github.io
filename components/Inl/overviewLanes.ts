@@ -9,7 +9,8 @@ import type { BandSet, LaneInput, OverviewInput, RunMark } from '../../lib/inl/c
 import { refTime, type OverviewLane } from '../../lib/inl/overview';
 import type { LevelsResult } from '../../lib/inl/levelTypes';
 import type { LogClock, StepsResult } from '../../lib/inl/types';
-import { pairLaneId } from '../../lib/inl/pairLane';
+import { pairLaneId, parsePairLaneId } from '../../lib/inl/pairLane';
+import type { PairedVisit } from '../../lib/inl/pairTypes';
 import type { ChartStyle, ChartTrace, ChartView } from '../../lib/inl/plot/frame';
 import type { OverviewLaneSpec } from '../../lib/inl/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -167,6 +168,13 @@ export function laneSteps(x: InlSession, m: LaneMeta, colourBy: 'code' | 'run', 
     colour: runColour(k),
   }));
   return { bands: { startMs, endMs, colours }, runs, steps, levels };
+}
+
+/** K9 (BL424): on the pair's A − B lane, the paired visit of P's visit `i` (null on other lanes or when unpaired). */
+export function pairedVisitOf(x: InlSession, laneId: string, i: number): PairedVisit | null {
+  const id = parsePairLaneId(laneId);
+  if (!id || id.kind !== 'diff') return null;
+  return x.result?.pairs.find((q) => q.p === id.p && q.n === id.n)?.pair.value?.pairs.find((q) => q.p === i) ?? null;
 }
 
 /** The lane's selection on the reference clock. */

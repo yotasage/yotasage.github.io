@@ -68,7 +68,9 @@ export function dragZoomAxes(panels: readonly ChartPanel[], start: { x: number; 
   const lo = Math.min(start.y, end.y);
   const hi = Math.max(start.y, end.y);
   const crossed = w.from === 'plot' && !opts.xOnly && column.some((q) => q !== p && hi >= q.y && lo <= q.y + q.h);
-  const mode: DragFrom | 'xy' = opts.xOnly || w.from === 'x' || crossed ? 'x' : w.from === 'y' ? 'y' : 'xy';
+  // K9 (BL429): a panel without a y view takes the x side of a box only, and nothing from its y-axis strip.
+  if (p.yFixed && w.from === 'y') return null;
+  const mode: DragFrom | 'xy' = opts.xOnly || w.from === 'x' || crossed || p.yFixed ? 'x' : w.from === 'y' ? 'y' : 'xy';
   const cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
   const x0 = cl(Math.min(start.x, end.x), p.x, p.x + p.w);
   const x1 = cl(Math.max(start.x, end.x), p.x, p.x + p.w);

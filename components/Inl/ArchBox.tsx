@@ -28,7 +28,8 @@ export function useArch(kind: ArchKind | null, source: ResultSource | null, inte
   const { t } = useI18n();
   const others = !!more?.others;
   const strip = !!more?.strip;
-  return useMemo(() => archView(kind, source, interval, pick, change, t, { others, strip }), [kind, source, interval, pick, change, t, others, strip]);
+  const pn = !!more?.pn;
+  return useMemo(() => archView(kind, source, interval, pick, change, t, { others, strip, pn }), [kind, source, interval, pick, change, t, others, strip, pn]);
 }
 
 /** K11 (BL289): a click on the Averaging strip picks that code. */
@@ -83,6 +84,7 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
         marks: String(c.bars + c.dots), bars: String(c.bars), dots: String(c.dots), intervals: String(c.intervals), strip: String(c.strip), view: data.view,
         cats: data.cats.map(catShort(t)).join('|'), plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
         largest: data.largest ? `${catShort(t)(data.cats[data.largest.cat])}|${data.largest.value}` : '',
+        series: data.series.map((q) => q.id).join('|'),
       });
       setFigure('chart', `${source.name} bits${data.view === 'change' ? ' change' : ''}`);
     } else if (b && 'allan' in b) {

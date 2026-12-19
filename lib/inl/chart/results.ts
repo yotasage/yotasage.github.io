@@ -5,7 +5,7 @@
  * export (L9) writes the same list as SVG or PDF. `resultsSeries` takes a linearity table and the bar choice (95 %
  * interval or u); pieces break at missing codes (no line or band across them), the pick and the hover are marked.
  */
-import { linearTicks, prefixedAxisLabel } from '../../plotter/ticks';
+import { linearTicks, prefixedAxisLabel, type TickSet } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { LinearityTable } from '../linearityTypes';
 import { carryTexts, fitSide, pastLines } from '../plot/fitSide';
@@ -285,6 +285,8 @@ export interface ResultsWords {
   majorCarry: string;
   /** L13b: a carry mark's name ("bit 5", "segment 3"); without it the marks are not labelled. */
   carry?(m: CarryMark): string;
+  /** K9 (BL290): the legend's name of the ticks the bit weights predict on the carry bars. */
+  predicted?: string;
 }
 
 /** V3a: `view`, `style` and `names` of the frame (frame.ts); trace ids in docs/inl-dnl/modules.md. */
@@ -319,15 +321,33 @@ export interface ResultsChart extends FrameOutput {
   polys: number;
   /** L12b: points of the faint comparison INL drawn. */
   compared: number;
+  /** K9: the predicted-DNL ticks drawn (BL290) and the code axis's tick labels (BL460). */
+  predicted: number;
+  codeTicks: string[];
 }
 
-/** Lines through finite points, a new piece after a break or a NaN. */
-export function pieces(xs: ArrayLike<number>, ys: ArrayLike<number>, brk: ArrayLike<number> | null, X: (v: number) => number, Y: (v: number) => number): { xy: Float64Array; starts: number[] } {
+/**
+ * K9 (BL425): whether point `i` of `xs` belongs in a view of x in [lo, hi]: inside it, or the end of a segment to a
+ * neighbour that reaches into it (so lines still run to the plot's edges). Every point is in a view holding them all.
+ */
+export function inView(xs: ArrayLike<number>, i: number, lo: number, hi: number): boolean {
+  const v = xs[i];
+  if (v >= lo && v <= hi) return true;
+  const cross = (j: number) => j >= 0 && j < xs.length && Math.min(v, xs[j]) <= hi && Math.max(v, xs[j]) >= lo;
+  return cross(i - 1) || cross(i + 1);
+}
+
+/**
+ * Lines through finite points, a new piece after a break or a NaN. K9 (BL425): with `lo`, `hi` (the x domain shown)
+ * the points far outside it are left out (`inView`), so a zoomed chart of many codes carries only what it shows.
+ */
+export function pieces(xs: ArrayLike<number>, ys: ArrayLike<number>, brk: ArrayLike<number> | null, X: (v: number) => number, Y: (v: number) => number, lo = -Infinity, hi = Infinity): { xy: Float64Array; starts: number[] } {
   const xy: number[] = [];
   const starts: number[] = [];
   let open = false;
+  const all = lo === -Infinity && hi === Infinity;
   for (let i = 0; i < xs.length; i++) {
-    if (!finite(ys[i]) || !finite(xs[i])) {
+    if (!finite(ys[i]) || !finite(xs[i]) || (!all && !inView(xs, i, lo, hi))) {
       open = false;
       continue;
     }
@@ -338,8 +358,43 @@ export function pieces(xs: ArrayLike<number>, ys: ArrayLike<number>, brk: ArrayL
   return { xy: Float64Array.from(xy), starts };
 }
 
+/** K9 (BL436): a major-carry bar at least this long (px) has its name beside its end rather than at the zero line. */
+export const MAJOR_FAR_PX = 24;
+
+const NICE = [1, 2, 5];
+
+/** The `k`-th nice integer step (1, 2, 5, 10, 20, …). */
+const niceStep = (k: number) => NICE[k % 3] * 10 ** Math.floor(k / 3);
+
+/**
+ * K9 (BL460): a code axis's ticks on whole codes only, at least two when the domain holds two. The plotter's ticks are
+ * kept when they are all whole and at least two; else (a step under 1 or of 2.5, which left one tick labelled "5.0")
+ * the smallest step of 1, 2, 5, 10, … not under the plotter's, made smaller until two ticks fit.
+ */
+export function codeTicks(x0: number, x1: number, xt: Pick<TickSet, 'ticks' | 'minorTicks'>): Pick<TickSet, 'ticks' | 'minorTicks'> {
+  const whole = xt.ticks.filter((t) => Number.isInteger(t.value));
+  if (whole.length === xt.ticks.length && whole.length >= 2) return xt;
+  if (!(x1 > x0) || !Number.isFinite(x0) || !Number.isFinite(x1)) return { ticks: whole, minorTicks: [] };
+  const v = xt.ticks.map((t) => t.value);
+  const raw = v.length >= 2 ? Math.abs(v[1] - v[0]) : x1 - x0;
+  let k = 0;
+  while (niceStep(k) < raw && k < 60) k++;
+  const at = (step: number) => {
+    const out: number[] = [];
+    for (let c = Math.ceil(x0 / step) * step; c <= x1 && out.length < 1000; c += step) out.push(c);
+    return out;
+  };
+  let vals = at(niceStep(k));
+  while (vals.length < 2 && k > 0) vals = at(niceStep(--k));
+  const step = niceStep(k);
+  const sub = step >= 2 ? step / (NICE[k % 3] === 2 ? 2 : 5) : 0;
+  const minorTicks: number[] = [];
+  if (sub >= 1 && Number.isInteger(sub)) for (let c = Math.ceil(x0 / sub) * sub; c <= x1 && minorTicks.length < 5000; c += sub) if (c % step) minorTicks.push(c);
+  return { ticks: vals.map((c) => ({ value: c, label: c < 0 ? `−${-c}` : String(c) })), minorTicks };
+}
+
 /** The plot box, grid, ticks and labels of one Y range over the code axis; returns the Y tick labels (plain for LSB). */
-export function axes(items: DisplayItem[], th: ChartTheme, L: CodeAxis, y0: number, y1: number, top: number, h: number, yLabel: string, xLabel: string | null, prefix: boolean, intX: boolean): string[] {
+export function axes(items: DisplayItem[], th: ChartTheme, L: CodeAxis, y0: number, y1: number, top: number, h: number, yLabel: string, xLabel: string | null, prefix: boolean, intX: boolean, xOut?: string[]): string[] {
   const right = L.plotX + L.plotW;
   const bottom = top + h;
   const tf = font(th.mono, TICK_PX);
@@ -359,12 +414,13 @@ export function axes(items: DisplayItem[], th: ChartTheme, L: CodeAxis, y0: numb
     minor.push(L.plotX, py, L.plotX + 3, py);
   }
   if (xLabel !== null) {
-    const xt = linearTicks(L.x0, L.x1, { lengthPx: L.plotW, fontPx: TICK_PX, fmt: 'plain' });
+    const xt0 = linearTicks(L.x0, L.x1, { lengthPx: L.plotW, fontPx: TICK_PX, fmt: 'plain' });
+    const xt = intX ? codeTicks(L.x0, L.x1, xt0) : xt0;
     for (const t of xt.ticks) {
-      if (intX && !Number.isInteger(t.value)) continue;
       const px = Math.round(xOfValue(L, t.value)) + 0.5;
       grid.push(px, top, px, bottom);
       items.push(textItem(t.label, px, bottom + 3, tf, th.ink2, 'center', 'top'));
+      xOut?.push(t.label);
     }
     for (const v of xt.minorTicks) {
       const px = Math.round(xOfValue(L, v)) + 0.5;
@@ -406,6 +462,8 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
   let polys = 0;
   let compared = 0;
   const carryLabels: string[] = [];
+  const xTicks: string[] = [];
+  let predicted = 0;
   const lim = limitOf(input.guides, input.kind);
   // The guides' traces: ±0.5 and ±1 LSB and the typed limit, listed whenever they are switched on.
   if (L.kind !== 'transfer') {
@@ -426,17 +484,17 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     T.add('line', w.line, 'line', th.ink2, 'main');
     T.add('residual', w.residual, 'line', c, 'res');
     axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.level} (V)`, null, true, true);
-    lsbTicks.push(...axes(items, th, L, L.r0, L.r1, L.resY, L.resH, w.residual, w.code, false, true));
+    lsbTicks.push(...axes(items, th, L, L.r0, L.r1, L.resY, L.resH, w.residual, w.code, false, true, xTicks));
     const lineXY = Float64Array.of(L.plotX, Y(s.offsetV + s.lsb * L.x0), L.plotX + L.plotW, Y(s.offsetV + s.lsb * L.x1));
     T.put(inner, 'line', { k: 'path', xy: lineXY, stroke: { color: th.ink2, width: 1, dash: [6, 3] } });
-    const p = pieces(s.codes, s.levels, s.breakBefore, X, Y);
+    const p = pieces(s.codes, s.levels, s.breakBefore, X, Y, L.x0, L.x1);
     marks = p.xy.length / 2;
     if (marks) T.put(inner, 'level', { k: 'markers', shape: 'circle', xy: p.xy, size: marks > 300 ? 2 : 3, color: c });
     const res = residuals(s);
     const RY = (v: number) => L.resY + L.resH - ((v - L.r0) / (L.r1 - L.r0)) * L.resH;
     const rInner: DisplayItem[] = [];
     hline(rInner, L, RY(0), th.axis, 1.5);
-    const rp = pieces(s.codes, res, s.breakBefore, X, RY);
+    const rp = pieces(s.codes, res, s.breakBefore, X, RY, L.x0, L.x1);
     if (rp.xy.length >= 4) T.put(rInner, 'residual', { k: 'path', xy: rp.xy, starts: rp.starts, stroke: { color: c, width: 1.25 } });
     if (rp.xy.length) T.put(rInner, 'residual', { k: 'markers', shape: 'circle', xy: rp.xy, size: 2, color: c });
     if (pickX !== null) vline(rInner, pickX, L.resY, L.resH, th.accent, 1.5);
@@ -448,10 +506,10 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     T.add('band', `${w.inl} ±`, 'band', c, 'main');
     if (input.compare) T.add('compare', input.compare.label, 'line', th.ink2, 'main');
     (input.poly ?? []).forEach((p, j) => T.add(`poly:${p.degree}`, p.label, 'line', j ? th.ink : th.ink2, 'main'));
-    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.inl} (LSB)`, w.code, false, true));
+    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.inl} (LSB)`, w.code, false, true, xTicks));
     // The band: each piece's upper edge forward, lower edge back.
-    const up = pieces(s.codes, Array.from(s.inl, (v, i) => v + (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y);
-    const dn = pieces(s.codes, Array.from(s.inl, (v, i) => v - (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y);
+    const up = pieces(s.codes, Array.from(s.inl, (v, i) => v + (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y, L.x0, L.x1);
+    const dn = pieces(s.codes, Array.from(s.inl, (v, i) => v - (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y, L.x0, L.x1);
     const n = up.xy.length / 2;
     for (let k = 0; k < up.starts.length && up.starts.length === dn.starts.length; k++) {
       const a = up.starts[k];
@@ -466,12 +524,12 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     // L12b: the other INL (pooled or drift-corrected), faint and dashed under the shown one.
     if (input.compare) {
       const o = input.compare.series;
-      const q = pieces(o.codes, o.inl, o.breakBefore, X, Y);
+      const q = pieces(o.codes, o.inl, o.breakBefore, X, Y, L.x0, L.x1);
       compared = q.xy.length / 2;
       if (compared >= 2) T.put(inner, 'compare', { k: 'path', xy: q.xy, starts: q.starts, stroke: { color: th.ink2, width: 1.25, dash: [5, 3] }, alpha: 0.8 });
       if (compared) T.put(inner, 'compare', textItem(`╌ ${input.compare.label}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
     }
-    const p = pieces(s.codes, s.inl, s.breakBefore, X, Y);
+    const p = pieces(s.codes, s.inl, s.breakBefore, X, Y, L.x0, L.x1);
     marks = p.xy.length / 2;
     if (marks >= 2) T.put(inner, 'inl', { k: 'path', xy: p.xy, starts: p.starts, stroke: { color: c, width: 1.5 } });
     if (marks) T.put(inner, 'inl', { k: 'markers', shape: 'circle', xy: p.xy, size: marks > 300 ? 1.5 : 2.5, color: c });
@@ -506,7 +564,8 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     T.add('bars', `${w.dnl} ±`, 'guide', th.ink, 'main');
     if (s.majorCarry >= 0 && finite(s.dnl[s.majorCarry])) T.add('major', w.majorCarry, 'bars', th.accent, 'main');
     if (input.carries?.length) T.add('carry', 'carry steps', 'points', th.ink2, 'main');
-    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (LSB)`, w.code, false, true));
+    if (input.carries?.some((m) => finite(m.predicted))) T.add('predicted', w.predicted ?? 'predicted DNL', 'guide', th.ink, 'main');
+    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (LSB)`, w.code, false, true, xTicks));
     guides(inner);
     const half = Math.max(0.5, Math.min(0.35 * Math.abs(X(1) - X(0)), 14));
     const bars: number[] = [];
@@ -515,9 +574,11 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     const gapStarts: number[] = [];
     const err: number[] = [];
     const y0 = Y(0);
+    // K9 (BL425): bars more than a code outside the x domain shown are left out (all are in the default view).
+    const shownX = (c: number) => c >= L.x0 - 1 && c <= L.x1 + 1;
     for (let j = 0; j < s.dnl.length; j++) {
       const v = s.dnl[j];
-      if (!finite(v) || j === s.majorCarry) continue;
+      if (!finite(v) || j === s.majorCarry || !shownX(s.stepCode[j])) continue;
       const x = X(s.stepCode[j]);
       const [arr, st] = s.stepGap[j] ? [gapBars, gapStarts] : [bars, barStarts];
       st.push(arr.length / 2);
@@ -527,7 +588,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (gapBars.length) T.put(inner, 'dnl', { k: 'path', xy: Float64Array.from(gapBars), starts: gapStarts, fill: c, alpha: 0.35 });
     for (let j = 0; j < s.dnl.length; j++) {
       const v = s.dnl[j];
-      if (!finite(v)) continue;
+      if (!finite(v) || !shownX(s.stepCode[j])) continue;
       marks++;
       const b = s.dnlBar[j];
       if (!finite(b) || b <= 0) continue;
@@ -557,6 +618,16 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       }
     }
     if (tri.length) T.put(inner, 'carry', { k: 'markers', shape: 'triangle', xy: Float64Array.from(tri), size: 3, color: th.ink2, alpha: 0.75 });
+    // K9 (BL290): what the bit weights predict for each carry step, a short level tick across its bar.
+    const ticks: number[] = [];
+    const tw = half + 2;
+    for (const m of cm) {
+      const x = X(m.code);
+      if (!finite(m.predicted) || x < L.plotX - tw || x > L.plotX + L.plotW + tw) continue;
+      const y = Math.round(Y(m.predicted)) + 0.5;
+      ticks.push(x - tw, y, x + tw, y);
+    }
+    if (!T.hidden('predicted')) predicted = ticks.length / 4;
     if (mc >= 0 && finite(s.dnl[mc])) {
       const x = X(s.stepCode[mc]);
       T.put(inner, 'major', { k: 'rect', x: x - half, y: Math.min(y0, Y(s.dnl[mc])), w: 2 * half, h: Math.abs(Y(s.dnl[mc]) - y0), fill: th.accent, alpha: 0.85 });
@@ -570,9 +641,14 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       const fit = fitSide(carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit), prefer, room, (t) => t.length * 10.5 * 0.62);
       const tx = fit.side === 'left' ? x - half - 3 : x + half + 3;
       const same = fit.side === prefer && fit.text.length === carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit)[0].length;
-      T.put(inner, 'major', textItem(fit.text, tx, below ? y0 - 4 : y0 + 4, font(th.sans, 10.5, '600'), th.accent, fit.side === 'left' ? 'right' : 'left', below ? 'bottom' : 'top', { maxWidth: same ? L.plotW / 2 : Math.max(10, room[fit.side]) }));
+      // K9 (BL436): beside the bar's end, where the plot is free, when the bar is long enough; else over the zero line.
+      const end = Y(s.dnl[mc]);
+      const far = Math.abs(end - y0) >= MAJOR_FAR_PX;
+      const ty = far ? Math.max(L.plotY + 8, Math.min(L.plotY + L.plotH - 8, end)) : below ? y0 - 4 : y0 + 4;
+      T.put(inner, 'major', textItem(fit.text, tx, ty, font(th.sans, 10.5, '600'), th.accent, fit.side === 'left' ? 'right' : 'left', far ? 'middle' : below ? 'bottom' : 'top', { maxWidth: same ? L.plotW / 2 : Math.max(10, room[fit.side]) }));
     }
     hline(inner, L, y0, th.axis, 1.5);
+    if (ticks.length) T.put(inner, 'predicted', { k: 'path', xy: Float64Array.from(ticks), segments: true, stroke: { color: th.ink, width: 2 } });
     if (err.length) T.put(inner, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
   } else {
     T.add('bins', w.count, 'bars', c, 'main');
@@ -609,5 +685,5 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (hoverX !== null) vline(inner, hoverX, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-  return { list: { width: input.width, height: input.height, items }, marks, gaps, lsbTicks, carries, carryLabels, polys, compared, traces: T.traces, panels: resultsPanels(L) };
+  return { list: { width: input.width, height: input.height, items }, marks, gaps, lsbTicks, carries, carryLabels, polys, compared, predicted, codeTicks: xTicks, traces: T.traces, panels: resultsPanels(L) };
 }

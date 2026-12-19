@@ -102,6 +102,8 @@ export interface ChartPanel {
   xFrom?: string;
   /** X is a category index (bits): integers at the category centres. */
   categorical?: boolean;
+  /** K9 (BL429): the panel draws no y view (the Runs map's rows): no y wheel, key zoom, pan or box side changes it. */
+  yFixed?: boolean;
 }
 
 /** Names of the traces by id, from the page's words; a builder's own label is used where none is given. */

@@ -141,6 +141,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.ov.hoverVisit': 'besøk {n}',
   'inl.ov.hoverCode': 'kode {code}',
   'inl.ov.hoverNoVisit': 'mellom besøk',
+  'inl.ov.hoverDiff': 'differanse {d} (SE {se})',
+  'inl.ov.hoverUnpaired': 'ikke paret',
   'inl.ov.hoverFlagged': '{n} flagget',
   'inl.ov.badTime': 'Ikke et tidspunkt verktøyet kan lese.',
   'inl.undo.range': 'område {from} – {to}',

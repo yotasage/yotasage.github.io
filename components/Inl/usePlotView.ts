@@ -194,6 +194,8 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
       lastPanel.current = h.p.id;
       const d = wheelDelta(e);
       const axis: Axis = r.axis === 'x' ? 'x' : 'y';
+      // K9 (BL429): a panel without a y view (the Runs map) records nothing for a y wheel.
+      if (axis === 'y' && h.p.yFixed) return;
       const next = r.kind === 'zoom'
         ? zoomAt(view(), ps, h.p.id, { [axis]: zoomFactor(d) }, p.x, p.y)
         : panBy(view(), ps, h.p.id, { [axis]: -panFraction(d) * (axis === 'x' ? h.p.w : h.p.h) });

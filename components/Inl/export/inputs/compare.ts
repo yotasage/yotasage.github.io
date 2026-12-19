@@ -114,7 +114,12 @@ export interface DriftOptions {
   diff?: boolean;
   /** K11b (BL267): the Runs difference view after each run's normalised fit (`runsData` `afterFit`). */
   runsFit?: boolean;
+  /** K9 (BL269): the Runs map on the fixed scale `MAP_FIXED` (±0.01 LSB) instead of its own largest difference. */
+  mapFixed?: boolean;
 }
+
+/** K9 (BL269): the Runs map's fixed scale (LSB), the same on every source so two maps compare. */
+export const MAP_FIXED = 0.01;
 
 function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: number, pooled: PooledLevel | null, interval: '95' | 'u', runName: (n: number) => string, pair: boolean): DriftData | null {
   const la = x.result?.logs.find((l) => l.log === log);
@@ -171,6 +176,7 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
     const codesOf = (s: { codes: ArrayLike<number> } | null) => (s ? Array.from(new Set(Array.from(s.codes))).sort((a, b) => a - b) : []);
     if (kind === 'runs') {
       out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1), !!dopt.runsFit) : null;
+      if (out.runs && dopt.mapFixed) out.runs.mapScale = MAP_FIXED;
       out.codes = codesOf(out.runs?.pooled ?? null);
       out.note = !source.lin ? t('inl.cmp.noLin') : out.runs && out.runs.runs.length >= 2 ? t('inl.cmp.spread', { v: vText(out.runs.spreadV), c: out.runs.spreadCode }) : t('inl.cmp.oneRun');
     } else if (kind === 'noise') {

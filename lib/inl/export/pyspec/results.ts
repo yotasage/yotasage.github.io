@@ -5,7 +5,7 @@
  * input's own arrays (`src` names them), so the script plots the numbers, not the pixels. Left out as a figure leaves
  * them: the hover line and the pointer's highlights; the pick stays as the chart draws it (a line in the accent).
  */
-import { carryLabelPlace, dnlBins, LIMIT_DASH, limitOf, range, residuals, resultsLayout, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
+import { carryLabelPlace, dnlBins, LIMIT_DASH, MAJOR_FAR_PX, limitOf, range, residuals, resultsLayout, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
 import { breaksOf, frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
 import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline } from './types';
 import { carryTexts } from '../../plot/fitSide';
@@ -136,12 +136,28 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
       const right = s.stepCode[mc] > (main.x0 + main.x1) / 2;
       const texts = carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit);
       const below = s.dnl[mc] < 0;
+      // K9 (BL436): beside the bar's end when it is long enough (chart/results.ts' MAJOR_FAR_PX), else at the zero line.
+      const far = (Math.abs(s.dnl[mc]) / Math.abs(main.y1 - main.y0)) * main.h >= MAJOR_FAR_PX;
+      const yEnd = Math.max(Math.min(main.y0, main.y1), Math.min(Math.max(main.y0, main.y1), s.dnl[mc]));
       sink.add<PyText>(p, 'major', { colour: th.accent }, {
-        kind: 'text', text: texts[0], alt: texts.slice(1), x: s.stepCode[mc] + (right ? -0.35 : 0.35), y: 0, frame: 'data',
-        dx: right ? -3 : 3, dy: below ? 4 : -4, ha: right ? 'right' : 'left', va: below ? 'bottom' : 'top', size: LABEL, bold: true,
+        kind: 'text', text: texts[0], alt: texts.slice(1), x: s.stepCode[mc] + (right ? -0.35 : 0.35), y: far ? yEnd : 0, frame: 'data',
+        dx: right ? -3 : 3, dy: far ? 0 : below ? 4 : -4, ha: right ? 'right' : 'left', va: far ? 'center' : below ? 'bottom' : 'top', size: LABEL, bold: true,
       });
     }
     zeroLine(sink, p, input);
+    // K9 (BL290): the bit weights' predicted DNL, a short level tick across each carry bar (chart/results.ts).
+    const pr = (input.carries ?? []).filter((m) => finite(m.predicted) && m.code >= main.x0 - 1 && m.code <= main.x1 + 1);
+    if (pr.length) {
+      const x: number[] = [];
+      const y: number[] = [];
+      const breaks: number[] = [];
+      for (const m of pr) {
+        if (x.length) breaks.push(x.length);
+        x.push(m.code - 0.45, m.code + 0.45);
+        y.push(m.predicted, m.predicted);
+      }
+      sink.add<PyLine>(p, 'predicted', { colour: th.ink, width: 2 }, { kind: 'line', x, y, breaks });
+    }
     const err = where(s.dnl.length, (j) => finite(s.dnl[j]) && finite(s.dnlBar[j]) && s.dnlBar[j] > 0);
     if (err.length) sink.add<PyErrorbar>(p, 'bars', { colour: th.ink, width: 1 }, { kind: 'errorbar', x: pick(s.stepCode, err), y: pick(s.dnl, err), err: pick(s.dnlBar, err), cap: 4, src: { fields: { x: 'stepCode', y: 'dnl', err: 'dnlBar' }, idx: err } });
     pickLine(sink, p, input);

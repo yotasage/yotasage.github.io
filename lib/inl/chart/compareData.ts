@@ -48,6 +48,8 @@ export interface RunsData {
   runs: RunLine[];
   /** Largest |run − pooled| (LSB) and the largest spread between runs at one code (V), with that code. */
   maxAbs: number;
+  /** K9 (BL269): the map's fixed scale (LSB at the ends); absent: `maxAbs`, each map its own. */
+  mapScale?: number;
   spreadV: number;
   spreadCode: number;
   /** Largest |run − the counted run before it| (V), as the core's `differences`. */

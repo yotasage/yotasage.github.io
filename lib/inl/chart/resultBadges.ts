@@ -26,9 +26,10 @@ export interface BadgeTexts {
 /**
  * The badges at `code` (the pointer's) on `L`: the code under the code axis, centred at its x (kept inside the plot ±
  * 24 px as the plotter's), and each value left of the value axis at its y (none when outside the shown range).
- * `measure(text)` is the text's width in CSS px in `BADGE_FONT`; `ink` the code badge's colour, `colour` the trace's.
+ * `measure(text)` is the text's width in CSS px in `BADGE_FONT`; `ink` the code badge's colour, `colour` the trace's;
+ * K9: `resColour` the Transfer residual's (default `colour`).
  */
-export function resultBadges(L: ResultsLayout, s: ResultsSeries, code: number, ink: string, colour: string, txt: BadgeTexts, measure: (t: string) => number): Badge[] {
+export function resultBadges(L: ResultsLayout, s: ResultsSeries, code: number, ink: string, colour: string, txt: BadgeTexts, measure: (t: string) => number, resColour = colour): Badge[] {
   if (L.kind === 'hist' || !finite(code)) return [];
   const out: Badge[] = [];
   const x = xOfValue(L, code);
@@ -43,7 +44,8 @@ export function resultBadges(L: ResultsLayout, s: ResultsSeries, code: number, i
     const py = top + h - ((v - lo) / (hi - lo)) * h;
     const w = Math.ceil(measure(text)) + 2 * PAD;
     const [cy] = spreadAlong([py], [BADGE_H], top - BADGE_H / 2, top + h + BADGE_H / 2, GAP);
-    out.push({ axis: 'yl', sub, of: sub ? 'residual' : 'value', text, bg: colour, fg: inkOn(colour), x: L.plotX - GAP - w, y: cy - BADGE_H / 2, w, h: BADGE_H });
+    const bg = sub ? resColour : colour;
+    out.push({ axis: 'yl', sub, of: sub ? 'residual' : 'value', text, bg, fg: inkOn(bg), x: L.plotX - GAP - w, y: cy - BADGE_H / 2, w, h: BADGE_H });
   };
   if (L.kind === 'dnl') {
     const si = s.stepCode.indexOf(code);

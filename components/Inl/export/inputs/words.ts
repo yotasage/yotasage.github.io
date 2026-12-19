@@ -11,7 +11,7 @@ import type { TFunc } from '../../../../lib/ui/i18n';
 /** The chart's own words, the line named as the table's line (`ResultsSeries.line`). */
 export const resultsWords = (t: TFunc, line: string): ResultsWords => ({
   code: t('inl.res.code'), level: t('inl.res.level'), residual: t('inl.res.residual'), inl: 'INL', dnl: 'DNL', dnlValue: 'DNL', count: t('inl.res.count'),
-  line: t('inl.res.against', { line: t(`inl.line.${line}`) }), majorCarry: t('inl.res.majorCarry'),
+  line: t('inl.res.against', { line: t(`inl.line.${line}`) }), majorCarry: t('inl.res.majorCarry'), predicted: t('inl.res.predicted'),
   carry: (m) => weightName(t, m.kind === 'segment' ? 'segment' : 'bit', m.index),
 });
 

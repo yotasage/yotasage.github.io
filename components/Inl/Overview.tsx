@@ -25,11 +25,12 @@ import { useChartLegend } from './useChartLegend';
 import { useChartNotes } from './useChartNotes';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/overview';
+import { parsePairLaneId } from '../../lib/inl/pairLane';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, voltText } from './format';
 import OverviewBar from './OverviewBar';
 import { setFigure } from './figureRegistry';
-import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, lanesKey, laneSteps, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
+import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, lanesKey, laneSteps, pairedVisitOf, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
 import type { ChartTrace } from '../../lib/inl/plot/frame';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
@@ -592,6 +593,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       }
     }
     const st: LaneSteps | null = live.current.steps[k];
+    const pairDiff = parsePairLaneId(m.id)?.kind === 'diff';
     if (st) {
       const b = st.bands;
       const i = lowerBound(b.endMs, b.endMs.length, tm);
@@ -599,7 +601,11 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const a = st.levels.visits[i];
         const code = a && a.level >= 0 ? st.levels.levels[a.level]?.code : undefined;
         const vis = st.steps.visits[i];
-        lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${code !== undefined ? ` · ${t('inl.ov.hoverCode', { code })}` : ''} · ${voltText(vis.mean)}`);
+        // K9 (BL424): on A − B, the paired visit's difference, its SE and its code instead of P's visit level.
+        const pv = pairedVisitOf(live.current.x, m.id, i);
+        if (pv) lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${Number.isFinite(pv.code) ? ` · ${t('inl.ov.hoverCode', { code: pv.code })}` : ''} · ${t('inl.ov.hoverDiff', { d: voltText(pv.diff), se: voltText(pv.diffSe) })}`);
+        else if (pairDiff) lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })} · ${t('inl.ov.hoverUnpaired')}`);
+        else lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${code !== undefined ? ` · ${t('inl.ov.hoverCode', { code })}` : ''} · ${voltText(vis.mean)}`);
       } else lines.push(t('inl.ov.hoverNoVisit'));
     }
     tip.textContent = lines.join('\n');

@@ -12,7 +12,7 @@ import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scen
 import type { AllanCurve, ArchResult } from '../arch';
 import type { BitWeightFit, BitWeightResult } from '../bitweights';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
-import { axes, hline, padded, range, TICK_PX, vline, xOfValue, type CodeAxis } from './results';
+import { axes, hline, inView, padded, range, TICK_PX, vline, xOfValue, type CodeAxis } from './results';
 import { font, runColour, type ChartTheme } from './theme';
 import { drawOthers, drawStrip, STRIP_ROOM, stripBox, stripPanel, type AllanOther, type AllanStrip, type StripBox, type StripWords } from './allanMore';
 
@@ -120,6 +120,36 @@ export function bitsData(bw: BitWeightResult | null, view: 'error' | 'change', i
   });
   const residual = fit.codes.length ? { codes: Float64Array.from(fit.codes), lsb: Float64Array.from(fit.residualLsb), rms: fit.rmsResidualLsb, explained: fit.explained } : null;
   return { view, unit: view === 'error' ? 'LSB' : 'V', cats, series, residual, largest };
+}
+
+/**
+ * K9 (BL290): a pair's P and N Bits side by side: each log's own combined weight errors (in its own LSB, bars as
+ * `bitsData`'s) as two bars per bit or segment, P first; no residual strip. Null unless both have a combined fit.
+ */
+export function bitsPnData(p: BitWeightResult | null, n: BitWeightResult | null, interval: '95' | 'u', names: readonly [string, string], colours: readonly [string, string]): BitsData | null {
+  const fits = [p?.combined ?? null, n?.combined ?? null];
+  if (!fits[0]?.weights.length || !fits[1]?.weights.length) return null;
+  const k = kOf(interval);
+  const seen = new Map<string, BitCat>();
+  for (const f of fits) for (const c of catsOf(f!)) seen.set(catKey(c), c);
+  const all = [...seen.values()];
+  const cats = [...all.filter((c) => c.kind === 'bit'), ...all.filter((c) => c.kind === 'segment')].sort((a, b) => (a.kind === b.kind ? a.index - b.index : 0));
+  const at = new Map(cats.map((c, i) => [catKey(c), i]));
+  const series: BitsSeries[] = fits.map((f, j) => {
+    const v = new Float64Array(cats.length).fill(NaN);
+    const b = new Float64Array(cats.length).fill(NaN);
+    for (const w of f!.weights) {
+      const i = at.get(catKey(w))!;
+      v[i] = w.errorLsb;
+      b[i] = (interval === '95' ? (w.k95 ?? k) : k) * w.errorU;
+    }
+    return { id: j ? 'n' : 'p', name: names[j], colour: colours[j], style: 'bar' as const, values: v, bars: b };
+  });
+  let largest: BitsData['largest'] = null;
+  series.forEach((q, si) => {
+    for (let i = 0; i < cats.length; i++) if (finite(q.values[i]) && (!largest || Math.abs(q.values[i]) > Math.abs(largest.value))) largest = { cat: i, series: si, value: q.values[i], bar: q.bars[i] };
+  });
+  return { view: 'error', unit: 'LSB', cats, series, residual: null, largest };
 }
 
 export interface BitsLayout extends CodeAxis {
@@ -290,7 +320,8 @@ export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data
     hline(rInner, R, RY(0), th.axis, 1);
     const xy: number[] = [];
     const r = d.residual;
-    for (let i = 0; i < r.codes.length; i++) if (finite(r.lsb[i])) xy.push(xOfValue(R, r.codes[i]), RY(r.lsb[i]));
+    // K9 (BL425): the codes far outside the strip's x domain are left out (all are in the default view).
+    for (let i = 0; i < r.codes.length; i++) if (finite(r.lsb[i]) && inView(r.codes, i, R.x0, R.x1)) xy.push(xOfValue(R, r.codes[i]), RY(r.lsb[i]));
     strip = xy.length / 2;
     if (strip >= 2) T.put(rInner, 'residual', { k: 'path', xy: Float64Array.from(xy), stroke: { color: input.colour, width: 1.25 } });
     if (strip) T.put(rInner, 'residual', { k: 'markers', shape: 'circle', xy: Float64Array.from(xy), size: 2, color: input.colour });

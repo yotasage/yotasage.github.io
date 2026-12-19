@@ -244,7 +244,7 @@ function viewed(P: ComparePanel, x: readonly [number, number] | null, y: readonl
 /** V3b: the frame's panels of a comparison layout (ids as the file's header says; `map` and `cm` share `main`'s x). */
 export function comparePanels(L: CompareLayout): ChartPanel[] {
   const out = L.panels.map((P, k) => linearPanel(P.id ?? (k ? SIDE_IDS[k] : 'main'), P.plotX, P.plotY, P.plotW, P.plotH, P.x0, P.x1, P.y0, P.y1, k ? { xFrom: 'main' } : {}));
-  if (L.strip) out.push(linearPanel(L.strip.id ?? 'map', L.strip.plotX, L.strip.plotY, L.strip.plotW, L.strip.plotH, L.strip.x0, L.strip.x1, L.strip.y0, L.strip.y1, L.strip.id === 'visit' ? {} : { xFrom: 'main' }));
+  if (L.strip) out.push(linearPanel(L.strip.id ?? 'map', L.strip.plotX, L.strip.plotY, L.strip.plotW, L.strip.plotH, L.strip.x0, L.strip.x1, L.strip.y0, L.strip.y1, L.strip.id === 'visit' ? {} : L.strip.id === 'cm' ? { xFrom: 'main' } : { xFrom: 'main', yFixed: true }));
   return out;
 }
 

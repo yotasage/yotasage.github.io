@@ -183,4 +183,7 @@ export async function areaCompare(browser, base, flags, h) {
   ok(fits.length >= 3 && fits.every(Boolean), `phone 390×844: the comparison tabs (${kinds.join(', ')}) draw without sideways overflow`, fits.join(','));
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
+  // K9 (BL269, BL429, BL426): the Runs map's fixed scale and looks, no y wheel on it (ui-k9.mjs; imported here when
+  // run, as ui-k9.mjs imports this file's helpers).
+  await (await import('./ui-k9.mjs')).areaCompareK9(browser, base, flags, h);
 }
