@@ -3,18 +3,19 @@
 // Framework-free; zero external dependencies; no node:* imports.
 
 import { exprToLatex, exprToText } from './ast';
-import { evalAstNumeric, evaluateInput } from './eval';
+import { evalAstNumeric, suggestValueConversions } from './eval';
 import { parseEquation, solveEquationNumeric, solveEquationSymbolic } from './invert';
 import { parseExpression } from './parse';
-import { dimIsZero, parseUnitExpr, suggestConversions, type UnitSpec } from './units';
+import { evaluateVariableSet } from './scope';
+import { dimIsZero, parseUnitExpr, type UnitSpec } from './units';
 import {
+  applyUnit,
   CalcError,
   type CalcValue,
   type CompanionHint,
   formatBaseSI,
   formatValueLatex,
   formatValueText,
-  fromNumberAndUnit,
   getCompanionHints,
   vConvert,
 } from './value';
@@ -222,8 +223,8 @@ export const BUILTIN_LAYOUTS: readonly SmartCalcLayoutV1[] = [
       { symbol: 'f', label: 'Frequency (f)', defaultUnit: 'Hz', example: '1 MHz' },
     ],
     solvers: {
-      omega: { expr: '(2 * pi * f) to rad/s', latex: '\\omega = 2\\pi f' },
-      f: { expr: 'omega / (2 * pi)', latex: 'f = \\frac{\\omega}{2\\pi}' },
+      omega: { expr: 'f to rad/s', latex: '\\omega = 2\\pi f' },
+      f: { expr: 'omega to Hz', latex: 'f = \\frac{\\omega}{2\\pi}' },
     },
   }),
   preset({
@@ -623,55 +624,94 @@ export function validateLayoutJson(rawText: string): ValidationResult {
 // Bidirectional Layout Solver
 // ---------------------------------------------------------------------------
 
-/** Parse a single variable input string, applying `defaultUnit` if the user gave a bare dimensionless number. */
-function parseVariableInput(raw: string, variable: LayoutVariable): CalcValue {
-  const trimmed = raw.trim();
-  if (!trimmed) throw new CalcError(`Enter a value for ${variable.label}`);
-  const evaluated = evaluateInput(trimmed);
-  if (evaluated.kind !== 'value') {
-    throw new CalcError(`${variable.label} must evaluate to a numeric value`);
-  }
-  const val = evaluated.value;
+/** Give a bare dimensionless number (real or complex) the variable's `defaultUnit`. */
+function withDefaultUnit(val: CalcValue, variable: LayoutVariable): { value: CalcValue; applied: boolean } {
   if (variable.defaultUnit && dimIsZero(val.dim) && !val.logKind && !val.tempKind && !val.dataKind && !val.angleKind) {
     const defUnit = parseUnitExpr(variable.defaultUnit);
-    if (defUnit) {
-      return fromNumberAndUnit(val.re, defUnit);
+    if (defUnit) return { value: applyUnit(val, defUnit), applied: true };
+  }
+  return { value: val, applied: false };
+}
+
+/**
+ * Evaluate the value fields of every variable but `solveFor`. A field may use the other fields (`2*R_1`) and the
+ * stored variables in `storedVars`, in any order; a field of the same name as a stored variable wins.
+ */
+function evaluateLayoutInputs(
+  layout: SmartCalcLayoutV1,
+  solveFor: string,
+  inputs: Readonly<Record<string, string>>,
+  storedVars: Readonly<Record<string, CalcValue>>,
+): { values: Record<string, CalcValue>; order: string[]; defaultApplied: Set<string> } {
+  const known = layout.variables.filter((v) => v.symbol !== solveFor);
+  for (const v of known) {
+    if (!(inputs[v.symbol] ?? '').trim()) throw new CalcError(`Enter a value for ${v.label}`);
+  }
+  const bySymbol = new Map(known.map((v) => [v.symbol, v]));
+  const defaultApplied = new Set<string>();
+  const scope = evaluateVariableSet(
+    known.map((v) => ({ name: v.symbol, expr: inputs[v.symbol].trim() })),
+    {
+      base: storedVars,
+      finish: (name, value) => {
+        const res = withDefaultUnit(value, bySymbol.get(name)!);
+        if (res.applied) defaultApplied.add(name);
+        return res.value;
+      },
+      blocked: new Map([[solveFor, `Uses ${solveFor}, which is being solved for`]]),
+    },
+  );
+  for (const v of known) {
+    const entry = scope.entries[v.symbol];
+    if (entry?.error) throw new CalcError(`${v.label}: ${entry.error}`);
+    if (!Object.prototype.hasOwnProperty.call(scope.values, v.symbol)) {
+      throw new CalcError(`${v.label} must evaluate to a numeric value`);
     }
   }
-  return val;
+  return { values: scope.values, order: scope.order, defaultApplied };
 }
+
+const PLAIN_NUMBER_RE = /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 
 /** Build a human-friendly calculator expression with substituted input values for "Send to Calculator". */
 function buildCalculatorExpr(
-  exprStr: string,
+  targetRhs: string,
   inputs: Readonly<Record<string, string>>,
   variables: readonly LayoutVariable[],
   solveFor: string,
+  order: readonly string[],
+  defaultApplied: ReadonlySet<string>,
 ): string {
+  // Each assignment after the fields it uses, so the lines evaluate top to bottom.
+  const rank = new Map(order.map((name, i) => [name, i]));
   const assignments = variables
     .filter((v) => v.symbol !== solveFor && (inputs[v.symbol] ?? '').trim())
+    .sort((a, b) => (rank.get(a.symbol) ?? 0) - (rank.get(b.symbol) ?? 0))
     .map((v) => {
       const raw = inputs[v.symbol].trim();
-      const needsUnit = v.defaultUnit && /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(raw);
-      return `${v.symbol} = ${needsUnit ? `${raw} ${v.defaultUnit}` : raw}`;
+      if (defaultApplied.has(v.symbol) && v.defaultUnit) {
+        const rhs = PLAIN_NUMBER_RE.test(raw) ? `${raw} ${v.defaultUnit}` : `(${raw}) ${v.defaultUnit}`;
+        return `${v.symbol} = ${rhs}`;
+      }
+      return `${v.symbol} = ${raw}`;
     });
-  return assignments.length > 0 ? `${assignments.join('\n')}\n${solveFor} = ${exprStr}` : `${solveFor} = ${exprStr}`;
+  return assignments.length > 0 ? `${assignments.join('\n')}\n${solveFor} = ${targetRhs}` : `${solveFor} = ${targetRhs}`;
 }
 
-/** Solve any variable `solveFor` in `layout` given string values for the remaining variables. */
+/**
+ * Solve any variable `solveFor` in `layout` given string values for the remaining variables. A value may be an
+ * expression of the other fields and of `storedVars` (the calculator's Variables table).
+ */
 export function solveLayout(
   layout: SmartCalcLayoutV1,
   solveFor: string,
   inputs: Readonly<Record<string, string>>,
+  storedVars: Readonly<Record<string, CalcValue>> = {},
 ): LayoutSolveResult {
   const targetVar = layout.variables.find((v) => v.symbol === solveFor);
   if (!targetVar) throw new CalcError(`Variable "${solveFor}" is not part of layout "${layout.name}"`);
 
-  const knownVars: Record<string, CalcValue> = {};
-  for (const v of layout.variables) {
-    if (v.symbol === solveFor) continue;
-    knownVars[v.symbol] = parseVariableInput(inputs[v.symbol] ?? '', v);
-  }
+  const { values: knownVars, order, defaultApplied } = evaluateLayoutInputs(layout, solveFor, inputs, storedVars);
 
   let value: CalcValue;
   let formulaLatex: string;
@@ -702,17 +742,24 @@ export function solveLayout(
     }
   }
 
-  // If target variable's default unit is a log unit (e.g. dBm) or explicit non-SI unit like rad/s, honor it nicely
+  // If target variable's default unit is a log unit (e.g. dBm) or affine temperature, honor it nicely.
   if (targetVar.defaultUnit && !value.unitForced) {
     const defUnit = parseUnitExpr(targetVar.defaultUnit);
-    if (defUnit && (defUnit.logKind || defUnit.tempKind || defUnit.symbol === 'rad/s')) {
+    if (defUnit && (defUnit.logKind || defUnit.tempKind)) {
       try {
         value = vConvert(value, defUnit);
       } catch {
         // Keep smart auto-prefixed unit
       }
     }
+  } else if (value.unitForced && value.unitHint?.symbol === 'Hz' && targetVar.defaultUnit === 'Hz') {
+    value = { ...value, unitForced: false };
   }
+
+  const targetRhs =
+    method === 'numeric'
+      ? `${formatValueText(value, { digits: 10 })}  # solved numerically from ${layout.equation}`
+      : expressionText;
 
   return {
     solveFor,
@@ -722,17 +769,45 @@ export function solveLayout(
     baseSI: formatBaseSI(value),
     formulaLatex,
     expressionText,
-    calculatorExpr: buildCalculatorExpr(expressionText, inputs, layout.variables, solveFor),
+    calculatorExpr: buildCalculatorExpr(targetRhs, inputs, layout.variables, solveFor, order, defaultApplied),
     hints: getCompanionHints(value),
-    conversions: suggestConversions({
-      dim: value.dim,
-      angleKind: value.angleKind,
-      logKind: value.logKind,
-      tempKind: value.tempKind,
-      dataKind: value.dataKind,
-    }),
+    conversions: suggestValueConversions(value),
     method,
   };
+}
+
+export interface LayoutDraftFields {
+  name: string;
+  category: LayoutCategory;
+  description: string;
+  equation: string;
+  variables: LayoutVariable[];
+}
+
+/**
+ * Build a `SmartCalcLayoutV1` candidate from editor fields.
+ * When editing an existing layout whose `equation` is unchanged, preserve its custom `latex` and `solvers`;
+ * when the equation changes, drop them so the solver rearranges the new equation automatically.
+ */
+export function mergeEditedLayout(
+  existing: SmartCalcLayoutV1 | null,
+  draft: LayoutDraftFields,
+  fallbackId: string,
+): SmartCalcLayoutV1 {
+  const nextEq = draft.equation.trim();
+  const equationUnchanged = Boolean(existing && nextEq === existing.equation.trim());
+  const out: SmartCalcLayoutV1 = {
+    schemaVersion: 1,
+    id: existing?.id ?? fallbackId,
+    name: draft.name.trim(),
+    category: draft.category,
+    description: draft.description.trim(),
+    equation: nextEq,
+    variables: draft.variables,
+  };
+  if (equationUnchanged && existing?.latex) out.latex = existing.latex;
+  if (equationUnchanged && existing?.solvers) out.solvers = existing.solvers;
+  return out;
 }
 
 /** Get the display LaTeX for a layout's equation (falling back to AST-generated LaTeX). */

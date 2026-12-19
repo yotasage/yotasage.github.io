@@ -19,6 +19,7 @@ const UNIT_EXAMPLES: readonly ExampleItem[] = [
   { expr: 'c / 2.4 GHz in mm', noteKey: 'calc.guide.ex.rfWave' },
   { expr: '100 km/h in m/s', noteKey: 'calc.guide.ex.velUnit' },
   { expr: '25 degC in degF', noteKey: 'calc.guide.ex.tempConv' },
+  { expr: '120 in-lb in N*m', noteKey: 'calc.guide.ex.torque' },
   { expr: '4.7k || 4.7k', noteKey: 'calc.guide.ex.parallelOp' },
 ];
 

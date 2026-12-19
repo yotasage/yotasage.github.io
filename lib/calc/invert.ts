@@ -3,6 +3,7 @@
 // Framework-free; zero external dependencies; no node:* imports.
 
 import {
+  attachNode,
   binaryNode,
   callNode,
   containsVar,
@@ -14,6 +15,7 @@ import {
 } from './ast';
 import { simplifyExpr } from './calculus';
 import { evalAstNumeric } from './eval';
+import { findRealRoot, type ResidualSample } from './numeric';
 import { parseExpression } from './parse';
 import { dimEqual, dimIsZero, type UnitSpec } from './units';
 import { CalcError, type CalcValue, fromNumberAndUnit, makeScalar } from './value';
@@ -72,7 +74,22 @@ function isolateSingle(targetSide: Expr, otherSide: Expr, x: string): Expr | nul
     return isolateSingle(targetSide.arg, unaryNode('-', otherSide), x);
   }
 
-  if (targetSide.kind === 'attach' || targetSide.kind === 'convert') {
+  if (targetSide.kind === 'attach') {
+    if (targetSide.unit.tempKind || targetSide.unit.logKind) return null;
+    return isolateSingle(
+      targetSide.expr,
+      binaryNode('/', otherSide, attachNode(numNode(1), targetSide.unit)),
+      x,
+    );
+  }
+
+  if (targetSide.kind === 'convert') {
+    if (targetSide.target.logKind) {
+      if (targetSide.target.logKind === 'dBm') {
+        return isolateSingle(targetSide.expr, callNode('fromDbm', [otherSide]), x);
+      }
+      return null;
+    }
     return isolateSingle(targetSide.expr, otherSide, x);
   }
 
@@ -172,10 +189,20 @@ function isolateSingle(targetSide: Expr, otherSide: Expr, x: string): Expr | nul
       case 'tanh':
         return isolateSingle(arg, callNode('atanh', [otherSide]), x);
       case 'db':
+        return isolateSingle(arg, callNode('fromDb', [otherSide]), x);
       case 'db20':
-        return isolateSingle(arg, binaryNode('^', numNode(10), binaryNode('/', otherSide, numNode(20))), x);
+        return isolateSingle(arg, callNode('fromDb20', [otherSide]), x);
       case 'db10':
-        return isolateSingle(arg, binaryNode('^', numNode(10), binaryNode('/', otherSide, numNode(10))), x);
+        return isolateSingle(arg, callNode('fromDb10', [otherSide]), x);
+      case 'dbm':
+        return isolateSingle(arg, callNode('fromDbm', [otherSide]), x);
+      case 'fromdb':
+      case 'fromdb20':
+        return isolateSingle(arg, callNode('db', [otherSide]), x);
+      case 'fromdb10':
+        return isolateSingle(arg, callNode('db10', [otherSide]), x);
+      case 'fromdbm':
+        return isolateSingle(arg, callNode('dbm', [otherSide]), x);
       default:
         return null;
     }
@@ -217,7 +244,7 @@ export function solveEquationSymbolic(equation: string, targetVar: string): Symb
 }
 
 /**
- * Numerical root-finding fallback (log-spaced bracketing + Brent/secant-bisection refinement)
+ * Scale-invariant numerical root-finding fallback (log-spaced bracketing + Brent-Dekker)
  * for equations where `targetVar` cannot be isolated symbolically.
  */
 export function solveEquationNumeric(
@@ -231,95 +258,22 @@ export function solveEquationNumeric(
   const makeCandidate = (x: number): CalcValue =>
     targetUnit ? fromNumberAndUnit(x, targetUnit) : makeScalar(x);
 
-  const residual = (x: number): number | null => {
+  const residual = (x: number): ResidualSample | null => {
     try {
       const vars = { ...knownVars, [targetVar]: makeCandidate(x) };
       const l = evalAstNumeric(lhs, { vars });
       const r = evalAstNumeric(rhs, { vars });
       if (!dimEqual(l.dim, r.dim) && !(dimIsZero(l.dim) && dimIsZero(r.dim))) return null;
+      const sideScale = Math.max(Math.abs(l.re), Math.abs(r.re));
+      const imagTol = 1e-12 * sideScale;
+      if (Math.abs(l.im) > imagTol || Math.abs(r.im) > imagTol) return null;
       const diff = l.re - r.re;
-      return Number.isFinite(diff) ? diff : null;
+      if (!Number.isFinite(diff) || !Number.isFinite(sideScale)) return null;
+      return { f: diff, sideScale };
     } catch {
       return null;
     }
   };
 
-  // Probe logarithmic grid across positive, zero, and negative ranges to bracket a root
-  const probes: number[] = [0];
-  for (let p = -12; p <= 12; p++) {
-    const base = Math.pow(10, p);
-    probes.push(base, 2 * base, 5 * base);
-    probes.push(-base, -2 * base, -5 * base);
-  }
-  probes.sort((a, b) => a - b);
-
-  let lo = NaN;
-  let hi = NaN;
-  let fLo = NaN;
-  let fHi = NaN;
-
-  let prevX: number | null = null;
-  let prevF: number | null = null;
-
-  for (const x of probes) {
-    const f = residual(x);
-    if (f === null) {
-      prevX = null;
-      prevF = null;
-      continue;
-    }
-    if (Math.abs(f) < 1e-13) return makeCandidate(x);
-    if (prevX !== null && prevF !== null && prevF * f < 0) {
-      // Prefer positive bracket if available; break on first positive bracket
-      lo = prevX;
-      hi = x;
-      fLo = prevF;
-      fHi = f;
-      if (lo >= 0) break;
-    }
-    prevX = x;
-    prevF = f;
-  }
-
-  if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
-    throw new CalcError(`Could not find a real numerical solution for "${targetVar}"`);
-  }
-
-  // Hybrid secant / bisection root polish
-  let a = lo;
-  let b = hi;
-  let fa = fLo;
-  let fb = fHi;
-
-  for (let iter = 0; iter < 120; iter++) {
-    const mid = 0.5 * (a + b);
-    let cand = mid;
-    if (Math.abs(fb - fa) > 1e-18) {
-      const sec = b - (fb * (b - a)) / (fb - fa);
-      if (sec > Math.min(a, b) && sec < Math.max(a, b)) cand = sec;
-    }
-    const fc = residual(cand);
-    if (fc === null) {
-      cand = mid;
-      const fm = residual(mid);
-      if (fm === null) break;
-      if (Math.abs(fm) < 1e-13 || Math.abs(b - a) <= 1e-13 * Math.max(1, Math.abs(mid))) {
-        return makeCandidate(mid);
-      }
-      if (fa * fm <= 0) { b = mid; fb = fm; } else { a = mid; fa = fm; }
-      continue;
-    }
-    if (Math.abs(fc) < 1e-13 || Math.abs(b - a) <= 1e-13 * Math.max(1, Math.abs(cand))) {
-      return makeCandidate(cand);
-    }
-    if (fa * fc <= 0) {
-      b = cand;
-      fb = fc;
-    } else {
-      a = cand;
-      fa = fc;
-    }
-  }
-
-  return makeCandidate(0.5 * (a + b));
+  return makeCandidate(findRealRoot(residual, targetVar));
 }

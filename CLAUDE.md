@@ -4,7 +4,7 @@ A personal collection of browser tools (smart calculator, simulation setup calcu
 converter, text case converter, 3D viewer, PCB viewer, resistor lookup, Smith chart, EM simulation, INL & DNL analyser), so the owner does not have to use other people's sites with ads and bad design. Next.js 16 Pages Router,
 React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 
-> **Before starting multi-step work:** For any feature, phase, or plan work beyond a quick single-file fix, **read [docs/agent-workflow.md](docs/agent-workflow.md) before writing code** and follow it (coordinator + one step subagent at a time, targeted briefs, watchdog schedule, verification bar, and per-step commits). `AGENTS.md`, `GEMINI.md`, and `.agents/rules/agent-workflow.md` all point here so every AI tool follows the same workflow.
+> **Before starting multi-step work:** For any feature, phase, or plan work beyond a quick single-file fix, **read [docs/agent-workflow.md](docs/agent-workflow.md) before writing code** and follow it (coordinator + one step subagent at a time, targeted briefs, watchdog schedule, verification bar, and per-step commits). **First check whether another session or agent is active in this checkout; if one is, work in a worktree of your own** (see "A folder of your own" under Working with Claude). `AGENTS.md`, `GEMINI.md`, and `.agents/rules/agent-workflow.md` all point here so every AI tool follows the same workflow.
 
 ## Hard constraints
 
@@ -340,6 +340,12 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - **Large work in steps by agents** follows [docs/agent-workflow.md](docs/agent-workflow.md): steps sized so one agent
   stays under about 200k tokens of context, heavy steps split into research, code and check, briefs that name the
   files to read and a verification bar, and a watchdog that resumes agents stopped by usage limits or lost connections.
+- **A folder of your own when another agent works in this one** (owner, 2026-12-18): before starting multi-step work,
+  check whether another session or agent is active in this checkout (`git status` and `git log` showing changes or
+  new commits that are not yours, files changing while you work, `git worktree list`). If one is, do not work beside
+  it; make a new worktree in the repos folder
+  (`git worktree add E:\repos\yotasage-<tool> -b <tool>`, as `yotasage-serial` and `yotasage-fft`) and work, run
+  harnesses and commit there, on the branch named after the tool. Merge into `main` when the work is done.
 - **No file over 40 kB is read whole.** Docs are split into parts with an index before they reach 40 kB (as
   `docs/pcb-viewer/` and `docs/backlog/`). For a large code file, list its outline first (`grep -n` for top-level declarations or methods),
   then read only the range needed (`offset`/`limit`). Notable large files now include `styles/PdfTools.module.css`,
@@ -404,6 +410,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).
 - [docs/sharing/plan.md](docs/sharing/plan.md) and [docs/sharing/channels.md](docs/sharing/channels.md): sharing-readiness plan (metadata, Open Graph previews, built-in demo files, home/footer polish) and pre-share / community-posting playbook.
+- [docs/browser-sync-extension.md](docs/browser-sync-extension.md): exploration notes (2026-12-19, not scheduled) on using a Chrome/Firefox Manifest V3 extension with `storage.sync` to sync `localStorage` data across devices without a server.
 - [docs/hygiene/plan.md](docs/hygiene/plan.md) and [docs/hygiene/notes-H4.md](docs/hygiene/notes-H4.md): engineering hygiene and guardrails plan (`npm run verify`, `scripts/check-repo.mjs`, `scripts/build-export.mjs`, 40 kB file-size budget, `tsconfig.strict.json`, and TypeScript strictness audit baseline).
 - [docs/BACKLOG.md](docs/BACKLOG.md): index for wanted-but-unscheduled work across every tool (ids `BL<n>`, never reused; holds the next free ID and links to category files under `docs/backlog/`: `em-sim.md`, `em-sim-2.md`, `pcb-viewer.md`, `smith-chart.md`, `plotter.md`, `python.md`, `other.md`, `inl-dnl.md`, `inl-dnl-2.md`, and `done.md` with `done-2.md` for completed/merged history). Work left out of a step goes here.
 

@@ -26,6 +26,7 @@ const KEY_WORKFLOW = 'smartcalc.v1.workflow';
 const KEY_HISTORY = 'smartcalc.v1.history';
 const KEY_VARS = 'smartcalc.v1.vars';
 const KEY_NOTEBOOK = 'smartcalc.v1.notebook';
+const KEY_NOTEBOOK_MODE = 'smartcalc.v1.notebookMode';
 const KEY_CUSTOM_LAYOUTS = 'smartcalc.v1.customLayouts';
 
 const MAX_HISTORY = 150;
@@ -89,6 +90,27 @@ export function saveWorkflowTab(tab: CalcWorkflowTab): void {
   if (!hasStorage()) return;
   try {
     window.localStorage.setItem(KEY_WORKFLOW, tab);
+  } catch {
+    // ignore
+  }
+}
+
+/** How the notebook is edited: one input per line with its result beside it, or one plain text area with a result gutter. */
+export type NotebookEditorMode = 'lines' | 'text';
+
+export function loadNotebookMode(): NotebookEditorMode {
+  if (!hasStorage()) return 'lines';
+  try {
+    return window.localStorage.getItem(KEY_NOTEBOOK_MODE) === 'text' ? 'text' : 'lines';
+  } catch {
+    return 'lines';
+  }
+}
+
+export function saveNotebookMode(mode: NotebookEditorMode): void {
+  if (!hasStorage()) return;
+  try {
+    window.localStorage.setItem(KEY_NOTEBOOK_MODE, mode);
   } catch {
     // ignore
   }
