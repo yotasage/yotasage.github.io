@@ -112,6 +112,8 @@ export interface DriftOptions {
   codes?: readonly number[];
   /** The pair's differential per paired visit (default), or P's visits. */
   diff?: boolean;
+  /** K11b (BL267): the Runs difference view after each run's normalised fit (`runsData` `afterFit`). */
+  runsFit?: boolean;
 }
 
 function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: number, pooled: PooledLevel | null, interval: '95' | 'u', runName: (n: number) => string, pair: boolean): DriftData | null {
@@ -168,7 +170,7 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
     const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, choice: null, codes: [], note: '', log: null, noise: null, updown: null };
     const codesOf = (s: { codes: ArrayLike<number> } | null) => (s ? Array.from(new Set(Array.from(s.codes))).sort((a, b) => a - b) : []);
     if (kind === 'runs') {
-      out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
+      out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1), !!dopt.runsFit) : null;
       out.codes = codesOf(out.runs?.pooled ?? null);
       out.note = !source.lin ? t('inl.cmp.noLin') : out.runs && out.runs.runs.length >= 2 ? t('inl.cmp.spread', { v: vText(out.runs.spreadV), c: out.runs.spreadCode }) : t('inl.cmp.oneRun');
     } else if (kind === 'noise') {
@@ -235,7 +237,7 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
 export function compareWords(t: TFunc, data: CompareData, source: ResultSource, diffView: boolean): CompareInput['words'] {
   const log = data.log ? (source.id === PAIR_SOURCE ? source.pn?.[0] ?? source.name : source.name) : '';
   return {
-    code: t('inl.res.code'), inl: 'INL', diff: t('inl.cmp.diffAxis'), pooled: t('inl.cmp.pooled'), level: t('inl.res.level'), time: t('inl.cmp.time'), clock: t('inl.cmp.clock'),
+    code: t('inl.res.code'), inl: 'INL', diff: t(data.runs?.afterFit ? 'inl.cmp.diffAxisFit' : 'inl.cmp.diffAxis'), pooled: t('inl.cmp.pooled'), level: t('inl.res.level'), time: t('inl.cmp.time'), clock: t('inl.cmp.clock'),
     cm: t('inl.cmp.cm'), cmNote: data.cm ? t('inl.cmp.cmNote', { m: voltText(data.cm.median, 6), r: vText(data.cm.max - data.cm.min) }) : '',
     driftTitle: data.driftCode === null ? '' : t('inl.cmp.driftTitle', { c: data.driftCode, n: data.drift?.points.length ?? 0, log: data.drift?.diff && source.pn ? `${source.pn[0]} − ${source.pn[1]}` : log }),
     codeOf: (c: number) => t('inl.pick.code', { c }), visit: t('inl.cmp.visitTrace'), visitAxis: t('inl.cmp.visitAxis'),

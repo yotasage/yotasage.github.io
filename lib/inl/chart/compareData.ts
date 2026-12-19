@@ -55,6 +55,8 @@ export interface RunsData {
   /** Largest |run INL − pooled INL| (LSB) of the overlay, and its code. */
   inlMaxAbs: number;
   inlMaxCode: number;
+  /** K11b (BL267): `diff` is after each run's D9 fit, (v − a)/b − pooled (true when asked and a run is fitted). */
+  afterFit: boolean;
 }
 
 /**
@@ -100,19 +102,26 @@ export function runLines(d: RunsData, pooledName: string, ink: string): CodeLine
   ];
 }
 
-/** The included runs of a result against its combined table, `name(run)` naming each. */
-export function runsData(lin: LinearityResult, interval: '95' | 'u', name: (run: number) => string): RunsData | null {
+/**
+ * The included runs of a result against its combined table, `name(run)` naming each. `afterFit` (K11b, BL267): the
+ * difference view after each run's D9 normalised fit (`RunLinearity.fit`, v ≈ a + b·P), ((v − a)/b − P)/LSB, so only
+ * the shape left after its own offset and gain shows; a run that is not fitted keeps its raw difference.
+ */
+export function runsData(lin: LinearityResult, interval: '95' | 'u', name: (run: number) => string, afterFit = false): RunsData | null {
   const pooled = resultsSeries(lin.table, interval);
   if (!pooled) return null;
   const lsb = pooled.lsb;
   const runs: RunLine[] = [];
+  let anyFit = false;
   for (const r of lin.runs) {
     if (!r.included) continue;
     const own = new Map(r.table.levels.map((lv) => [lv.code, lv.value]));
     const diff = new Float64Array(pooled.codes.length);
+    const fit = afterFit && r.fit.fitted && finite(r.fit.a) && finite(r.fit.b) && r.fit.b !== 0 ? r.fit : null;
+    if (fit) anyFit = true;
     for (let i = 0; i < diff.length; i++) {
       const v = own.get(pooled.codes[i]);
-      diff[i] = v === undefined ? NaN : (v - pooled.levels[i]) / lsb;
+      diff[i] = v === undefined ? NaN : ((fit ? (v - fit.a) / fit.b : v) - pooled.levels[i]) / lsb;
     }
     runs.push({ run: r.run, name: name(r.run), colour: runColour(r.run), series: resultsSeries(r.table, interval), inl: runInl(pooled, r), diff });
   }
@@ -149,7 +158,7 @@ export function runsData(lin: LinearityResult, interval: '95' | 'u', name: (run:
       if (finite(d)) step = Math.max(step, Math.abs(d));
     }
   }
-  return { pooled, runs, maxAbs, spreadV: spread * Math.abs(lsb), spreadCode, stepV: step * Math.abs(lsb), inlMaxAbs, inlMaxCode };
+  return { pooled, runs, maxAbs, spreadV: spread * Math.abs(lsb), spreadCode, stepV: step * Math.abs(lsb), inlMaxAbs, inlMaxCode, afterFit: anyFit };
 }
 
 // ---- Up against down (F24) ----

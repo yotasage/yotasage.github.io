@@ -158,10 +158,11 @@ function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore, pins }:
   );
 }
 
-function AdcGroup({ a, open, onPick, onSource, more, setMore, pins }: { a: AdcShown; open: boolean; onPick(p: Omit<InlPick, 'seq'>): void; onSource(id: string): void; more: boolean; setMore(v: boolean): void; pins?: Omit<PinOf, 'kind'> }) {
+function AdcGroup({ a, open, pick, onPick, onSource, more, setMore, pins }: { a: AdcShown; open: boolean; pick: number | null; onPick(p: Omit<InlPick, 'seq'>): void; onSource(id: string): void; more: boolean; setMore(v: boolean): void; pins?: Omit<PinOf, 'kind'> }) {
   const { t } = useI18n();
   const r = a.result;
-  const tiles = r ? adcTiles(t, a) : [];
+  // K11b (BL419): the picked code's block when the pick is on this log.
+  const tiles = r ? adcTiles(t, a, pick) : [];
   const rows = adcRows(tiles);
   const hist = !!r?.histogram;
   const go: Go = (g) => {
@@ -184,6 +185,7 @@ function AdcGroup({ a, open, onPick, onSource, more, setMore, pins }: { a: AdcSh
       )}
       <div className={rs.groupBody} hidden={!open}>
         {rows.common.length > 0 && <dl className={rs.rows} data-testid="inl-adc-tiles">{rows.common.map(row)}</dl>}
+        {rows.pick && <dl className={rs.pick} data-testid="inl-rail-pick" data-adc="">{row(rows.pick)}</dl>}
         {(rows.folded.length > 0 || notes.length > 0) && (
           <More open={more} setOpen={setMore}>
             {rows.folded.length > 0 && <dl className={rs.rows} data-testid="inl-adc-tiles" data-folded="">{rows.folded.map(row)}</dl>}
@@ -248,7 +250,7 @@ export default function ResultsRail({ x, sources, shown, adcAll, adcShown, adcOn
   const common = { onPick, onSource, more, setMore, pins };
   return (
     <div className={rs.rail} data-testid="inl-rail">
-      {adcOpen && <AdcGroup a={adcOpen} open {...common} />}
+      {adcOpen && <AdcGroup a={adcOpen} open pick={pick?.log === adcOpen.id ? pick.code : null} {...common} />}
       {!x.noDac && (
         <div className={rs.summary} data-testid="inl-summary" data-busy={x.busy ? 'true' : 'false'} aria-busy={x.busy}>
           {x.error && <p className={s.failed} role="alert" data-testid="inl-error">{x.error}</p>}
@@ -262,7 +264,7 @@ export default function ResultsRail({ x, sources, shown, adcAll, adcShown, adcOn
           </div>
         </div>
       )}
-      {adcOrdered.filter((a) => a !== adcOpen).map((a) => <AdcGroup key={a.id} a={a} open={false} {...common} />)}
+      {adcOrdered.filter((a) => a !== adcOpen).map((a) => <AdcGroup key={a.id} a={a} open={false} pick={pick?.log === a.id ? pick.code : null} {...common} />)}
     </div>
   );
 }

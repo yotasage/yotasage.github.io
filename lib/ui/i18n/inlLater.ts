@@ -274,4 +274,8 @@ export const en = {
   'inl.cmp.visitAxis': 'From the visit’s start',
   'inl.cmp.visitReading': 'Reading the visit’s readings …',
   'inl.cmp.visitShowTitle': 'Show this visit with the ones beside it in the Sweep',
+  // K11b (BL267): Runs' differences after each run's normalised fit.
+  'inl.cmp.diffFit': 'After each run’s fit',
+  'inl.cmp.diffFitTitle': 'The differences (and the map) after each run’s own offset and gain fitted onto the pooled levels (D9), so only its shape shows. On by default when the runs are combined normalised',
+  'inl.cmp.diffAxisFit': 'Run after its fit − pooled (LSB)',
 };

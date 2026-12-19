@@ -173,6 +173,7 @@ export function adcTarget(q: RailTile, hist: boolean): ChartTarget {
     case 'max-dnl':
       return { chart: first, code: num(d.code) };
     case 'max-inl':
+    case 'pick':
       return { chart: 'adc-trans', code: num(d.code) };
     case 'missing':
       return { chart: first, code: firstOf(d.codes) };

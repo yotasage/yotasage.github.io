@@ -13,6 +13,7 @@
 
 import { chartToTab, figureOk, grab, grabData, saveSelected, text, toAnalyser } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
+import { areaAdcK11b } from './ui-k11b.mjs';
 
 const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
 const logId = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
@@ -410,4 +411,6 @@ export async function areaAdc(browser, base, flags, h) {
   ok(fits, 'phone 390×844: the ADC test draws without sideways overflow');
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
+  // K11b (BL419): the ADC rail's picked-code block (ui-k11b.mjs).
+  await areaAdcK11b(browser, base, flags, h);
 }

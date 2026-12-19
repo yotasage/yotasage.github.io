@@ -47,6 +47,9 @@ import { useDsTheme } from './useDsTheme';
 // which Turbopack does not resolve (CLAUDE.md).
 // @ts-expect-error TS2835, see above.
 const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent }>);
+// K11b (BL263): the crosshair's axis badges (the plotter's badge parts) load on the first hover over a chart.
+// @ts-expect-error TS2835, see above.
+const BADGES = part('badges', () => import('../../lib/inl/chart/resultBadges') as Promise<typeof import('../../lib/inl/chart/resultBadges')>);
 
 export interface ChartsProps {
   sources: readonly ResultSource[];
@@ -80,7 +83,10 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   // K11 (BL268, BL266): Drift's other codes (typed in Show ▾) and, for the pair, P − N per paired visit or P's visits.
   const [driftCodes, setDriftCodes] = useState<number[]>([]);
   const [driftDiff, setDriftDiff] = useState(true);
-  const driftOpts = useMemo(() => ({ codes: driftCodes, diff: driftDiff }), [driftCodes, driftDiff]);
+  // K11b (BL267): Runs' differences after each run's normalised fit; null follows the combination (on when normalised).
+  const [runsFitSet, setRunsFit] = useState<boolean | null>(null);
+  const runsFit = runsFitSet ?? source?.lin?.settings.combine === 'normalised';
+  const driftOpts = useMemo(() => ({ codes: driftCodes, diff: driftDiff, runsFit }), [driftCodes, driftDiff, runsFit]);
   // L12b: the INL after (or, with the drift model shown, before) the drift correction as a faint comparison.
   const [beforeAfter, setBeforeAfter] = useState(false);
   useEffect(() => onChartRequest((g) => {
@@ -98,6 +104,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const [one, setOne] = useState(false);
   const [diffView, setDiffView] = useState(false);
   const [side, setSide] = useState(false);
+  // K11b (BL263): the readout box beside the pointer, kept per browser (the axis badges show the code and the value).
+  const [readoutOn, setReadoutOn] = useState(true);
   // L10: the chart tab and the guides kept per browser (lib/inl/memory/prefs.ts); first run only reads.
   const viewRead = useRef(false);
   useEffect(() => {
@@ -106,6 +114,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     if (k) setKind(k);
     if (boolPref(v.half) !== null) setHalf(v.half as boolean);
     if (boolPref(v.one) !== null) setOne(v.one as boolean);
+    if (boolPref(v.readout) !== null) setReadoutOn(v.readout as boolean);
   }, []);
   useEffect(() => {
     if (!viewRead.current) {
@@ -165,6 +174,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const pv = usePlotView({ key: chartKey(rkind, source?.id ?? ''), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const view = pv.view;
   const shownStyle = useKindLook(kind).style;
+  // K11b (BL263): asked for on the first hover over a results chart.
+  const [badgesAsked, setBadgesAsked] = useState(false);
+  const badges = usePart(BADGES, badgesAsked);
 
   useEffect(() => {
     const el = wrap.current;
@@ -208,6 +220,16 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     const nd = { th, results: { kind: rkind, series, colour, style, compare: cmpIn }, traces: c.traces, style, unit: resultsUnit(rkind) };
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ ...nd, panels: c.panels }), ...lg.draw(c, c.list.items, th)] });
     const d = el.dataset;
+    // K11b (BL263): the crosshair's code and value as badges on the axes, over everything.
+    const bm = badges.mod;
+    if (bm && hoverCode !== null && rkind !== 'hist') {
+      const tid = rkind === 'transfer' ? 'level' : rkind;
+      const bc = style.traces[tid]?.colour || colour;
+      ctx.font = bm.BADGE_FONT;
+      const bs = bm.resultBadges(L, series, hoverCode, th.ink, bc, { code: (q) => String(q), lsb: (v) => signed(v, 4), volts: (v) => voltText(v, 7) }, (q) => ctx.measureText(q).width);
+      bm.drawBadges(ctx, bs);
+      d.badges = bs.map((b) => `${b.axis}:${b.text}`).join('|');
+    } else d.badges = '';
     // Written with the drawing, not in the render: the line kind and the range describe the same frame.
     d.line = series.line;
     d.marks = String(c.marks);
@@ -228,7 +250,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.driftShown = String(!!source?.driftShown);
     // L9a, E7a: the chart button's slot holds this chart (the Export tab builds the figure from its own input).
     setFigure('chart', `${source?.name ?? 'inl'} ${rkind}`);
-  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, rp, dsTheme, view, lg.draw, lg.style, lg.names, nt.draw]);
+  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, rp, dsTheme, view, lg.draw, lg.style, lg.names, nt.draw, badges.mod]);
   useEffect(() => () => setFigure('chart', null), []);
 
   // V1a: before the first result the strip holds the Sweep tab alone.
@@ -263,6 +285,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     if (!L) return;
     const inside = p.x >= L.plotX && p.x <= L.plotX + L.plotW;
     setHover(inside ? { ...p, code: codeAt(L, series, p.x), bin: binAt(L, p.x) } : null);
+    if (inside && !badgesAsked) setBadgesAsked(true);
   };
   const onUp = (e: React.PointerEvent) => {
     const p = at(e);
@@ -342,6 +365,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const guidesShown = kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !driftKind && !(kind === 'runs' && diffView);
   const shows = [
     kind === 'runs' && <label key="diff" className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>,
+    kind === 'runs' && <label key="dfit" className={rs.chartField} title={t('inl.cmp.diffFitTitle')}><input type="checkbox" checked={runsFit} onChange={(e) => setRunsFit(e.target.checked)} data-testid="inl-chart-diff-fit" />{t('inl.cmp.diffFit')}</label>,
     kind === 'drift' && <DriftCodesField key="dcodes" codes={driftCodes} onCodes={setDriftCodes} />,
     kind === 'drift' && source.id === PAIR_SOURCE && <label key="ddiff" className={rs.chartField} title={t('inl.cmp.driftDiffTitle')}><input type="checkbox" checked={driftDiff} onChange={(e) => setDriftDiff(e.target.checked)} data-testid="inl-chart-drift-diff" />{t('inl.cmp.driftDiffShow')}</label>,
     kind === 'pair' && <label key="side" className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>,
@@ -350,6 +374,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     kind === 'bits' && <label key="change" className={rs.chartField} title={t('inl.arch.changeTitle')}><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} data-testid="inl-chart-change" />{t('inl.arch.change')}</label>,
     kind === 'inl' && polyFits.length > 0 && <label key="poly" className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly && !(hiddenHere('poly:2') && hiddenHere('poly:3'))} onChange={(e) => showGuide(['poly:2', 'poly:3'], t('inl.arch.poly'), e.target.checked, setPoly)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>,
     kind === 'inl' && source.other && !source.driftShown && <label key="after" className={rs.chartField} title={t('inl.drift.afterTitle')}><input type="checkbox" checked={beforeAfter} onChange={(e) => setBeforeAfter(e.target.checked)} data-testid="inl-chart-afterdrift" />{t('inl.drift.after')}</label>,
+    (kind === 'inl' || kind === 'dnl' || kind === 'transfer') && <label key="readout" className={rs.chartField} title={t('inl.res.readoutTitle')}><input type="checkbox" checked={readoutOn} onChange={(e) => (setReadoutOn(e.target.checked), setViewPref('readout', e.target.checked))} data-testid="inl-chart-readout" />{t('inl.res.readout')}</label>,
     guidesShown && <label key="half" className={rs.chartField}><input type="checkbox" checked={half && !hiddenHere('half')} onChange={(e) => showGuide(['half'], lg.names.half, e.target.checked, (on) => keepGuide('half', on))} data-testid="inl-chart-half" />±0.5 LSB</label>,
     guidesShown && <label key="one" className={rs.chartField}><input type="checkbox" checked={one && !hiddenHere('one')} onChange={(e) => showGuide(['one'], lg.names.one, e.target.checked, (on) => keepGuide('one', on))} data-testid="inl-chart-one" />±1 LSB</label>,
   ].filter(Boolean);
@@ -419,7 +444,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         onKeyDown={onKey}
       >
         <canvas ref={canvas} className={rs.chartCanvas} />
-        {readout && (
+        {readout && (readoutOn || kind === 'hist') && (
           <div ref={lg.readout} className={rs.hover} data-testid="inl-chart-hover" {...readData} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
             {readout}
           </div>

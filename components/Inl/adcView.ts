@@ -101,7 +101,29 @@ function gainTile(t: TFunc, a: AdcShown, r: AdcResult, bar: (u: number) => strin
   };
 }
 
-export function adcTiles(t: TFunc, a: AdcShown): AdcTile[] {
+/**
+ * K11b (BL419): the picked code's block, as a DAC source has: the transition level into it ± its bar (T[k] in the
+ * result's unit) and its DNL and INL on the shown line ± theirs (LSB), the bars a.k × the standard uncertainties.
+ */
+export function adcPickTile(t: TFunc, a: AdcShown, code: number): AdcTile | null {
+  const tr = a.result?.transitions;
+  if (!tr) return null;
+  const k = code - tr.codeMin;
+  if (!Number.isInteger(k) || k < 0 || k >= tr.m) return null;
+  const line = a.line === 'best-fit' ? tr.bestFit : tr.terminal;
+  const fin = Number.isFinite;
+  const bar = (u: number) => (fin(u) ? (u * a.k).toFixed(3) : '–');
+  const lsb = (v: number, u: number) => (fin(v) ? `${signed(v, 3)} ± ${bar(u)}` : '–');
+  const T = tr.t[k];
+  const tu = tr.tU[k] * a.k;
+  const value = !fin(T) ? '–' : a.unit === 'LSB' ? `${T.toFixed(3)} ± ${fin(tu) ? tu.toFixed(3) : '–'} LSB` : `${levelText(T, a.unit)} ± ${fin(tu) ? levelText(tu, a.unit) : '–'}`;
+  return {
+    k: 'pick', label: t('inl.sum.pick', { c: code }), value, sub: `DNL ${lsb(line.dnl[k], line.dnlU[k])} · INL ${lsb(line.inl[k], line.inlU[k])} LSB`,
+    data: { code: String(code), t: String(T), tu: String(tr.tU[k]), dnl: String(line.dnl[k]), 'dnl-u': String(line.dnlU[k]), inl: String(line.inl[k]), 'inl-u': String(line.inlU[k]) },
+  };
+}
+
+export function adcTiles(t: TFunc, a: AdcShown, pick: number | null = null): AdcTile[] {
   const r = a.result;
   if (!r) return [];
   const tr = r.transitions;
@@ -144,5 +166,7 @@ export function adcTiles(t: TFunc, a: AdcShown): AdcTile[] {
     tiles.push({ k: 'beta', label: t('inl.adc.tile.beta'), value: `± ${h.beta99Lsb.toFixed(3)} LSB`, sub: t('inl.adc.tile.betaSub'), data: { value: String(h.beta99Lsb) } });
     tiles.push({ k: 'samples', label: t('inl.adc.tile.samples'), value: countText(h.total), data: { value: String(h.total) } });
   }
+  const pt = pick === null ? null : adcPickTile(t, a, pick);
+  if (pt) tiles.push(pt);
   return tiles;
 }

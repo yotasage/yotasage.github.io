@@ -273,4 +273,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.cmp.visitAxis': 'Fra besøkets start',
   'inl.cmp.visitReading': 'Leser avlesningene i besøket …',
   'inl.cmp.visitShowTitle': 'Vis dette besøket med nabobesøkene i Sveipet',
+  // K11b (BL267): rundenes avvik etter hver rundes normaliserte tilpasning.
+  'inl.cmp.diffFit': 'Etter hver rundes tilpasning',
+  'inl.cmp.diffFitTitle': 'Avvikene (og kartet) etter at hver rundes egen offset og forsterkning er tilpasset de samlede nivåene (D9), så bare formen vises. På som standard når rundene kombineres normalisert',
+  'inl.cmp.diffAxisFit': 'Runde etter tilpasning − samlet (LSB)',
 };

@@ -41,6 +41,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.res.count': 'Trinn',
   'inl.res.majorCarry': 'største mente',
   'inl.res.binRead': 'DNL {a} … {b} LSB: {n} trinn',
+  'inl.res.readout': 'Avlesningsboks',
+  'inl.res.readoutTitle': 'Boksen ved pekeren med kode, nivå, INL, DNL og usikkerhetsstolpene; koden og verdien står også på aksene',
   'inl.res.zero': 'Linjen ved kode 0',
   'inl.res.rms': 'RMS DNL',
   'inl.res.runsUsed': 'Runder brukt',

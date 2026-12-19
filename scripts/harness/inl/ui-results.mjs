@@ -7,6 +7,7 @@
 // the Codes TSV has a header row and one line per code; the line kind changes the INL chart and undo restores it;
 // 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
 import { openSection, pickChoice } from './ui-insp.mjs';
+import { areaResultsK11b } from './ui-k11b.mjs';
 
 const KINDS = ['transfer', 'inl', 'dnl', 'hist'];
 
@@ -210,4 +211,6 @@ export async function areaResults(browser, base, flags, h) {
   if (flags.shots) await ph.page.screenshot({ path: join(OUT, 'ui-results-phone.png') });
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
+  // K11b (BL263, BL267): the crosshair's axis badges, the readout box kept, Runs after each run's fit (ui-k11b.mjs).
+  await areaResultsK11b(browser, base, flags, h);
 }
