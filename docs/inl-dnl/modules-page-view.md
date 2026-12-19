@@ -79,7 +79,7 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   used by reportInput.ts and adcReport.ts); the inspector's target store `openTrace(key, kind, id, name, colour?)`
   (`TraceTarget` with a `seq` per opening; the focus is given back on `closeTrace`), `useTraceTarget`, `setTraceOpener`
   (InlTool), `shownTrace(key, id)` (that chart's trace as drawn, else any chart's) and `sendLook(change, next)` (a look's
-  change through the page's commit).
+  change through the page's commit). K12: exports `byDefault`; [plotLooksMore.ts](../../components/Inl/plotLooksMore.ts) (`soloTrace`, `resetKind`, `reportLegend`) and [noteMeasure.ts](../../components/Inl/noteMeasure.ts) moved off the first load.
 - [useChartLegend.tsx](../../components/Inl/useChartLegend.tsx) (V4b-2): `useChartLegend({ key, kind, wrap, redraw? })`
   → `style` and `names` for the builder, `place` (the live drag's or the kept one), `draw(c, items, theme)` (the legend's
   items after the chart's list; publishes the traces and writes `data-legend` on the box: box, corner, rows with id,

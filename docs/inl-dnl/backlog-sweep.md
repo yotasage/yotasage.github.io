@@ -77,14 +77,14 @@ owner").
 | BL273 | open | E+P | M | K15 | datasheet limits per code range, in % FS, value-only check |
 | BL274 | done | X | – | – | Export tab: presets, fonts, DPI, preview (lib/inl/exportTab/, notes-E7b.md) |
 | BL275 | done | X | – | – | Save all ▾ writes the batch ZIP (lib/inl/exportTab/batch.ts); the settling step's field is BL489/BL497 |
-| BL276 | open | P | S | K12 | `SessionView` holds only `source` and `pick` (session.ts:49): add the chart tab, guides, dock tab |
-| BL277 | open | P | S | K12 | per-log choices in the link by `logKey` |
+| BL276 | done K12 | P | S | K12 | `SessionView` holds only `source` and `pick` (session.ts:49): add the chart tab, guides, dock tab |
+| BL277 | done K12 | P | S | K12 | per-log choices in the link by `logKey` |
 | BL278 | open | X | M | K17 | a longer report (second page, chosen in a dialog) |
 | BL279 | open? | X | S | K17 | report writes → as – (`plainSpaces`, report.ts:50); figure PDFs unchecked |
 | BL280 | open | X | S | K17 | the numpy script leaves out the D23 bars and the differential (script.ts:73) |
-| BL281 | open | E | S | K12 | an incremental SHA-256 of our own for files over 512 MB (`inl.rep.noHash`) |
-| BL283 | open | P | S | K12 | `navigator.storage.persist()`/`estimate()` (not in the code) |
-| BL284 | open | H | S | K12 | ui-memory reloads but checks no chart tab, guides or dock tab after it |
+| BL281 | done K12 | E | S | K12 | an incremental SHA-256 of our own for files over 512 MB (`inl.rep.noHash`) |
+| BL283 | done K12 | P | S | K12 | `navigator.storage.persist()`/`estimate()` (not in the code) |
+| BL284 | K12: units left | H | S | K12 | ui-memory reloads but checks no chart tab, guides or dock tab after it |
 | BL285 | eng K7 | P | S | – | engine `ArchResult.diffAllan` (K7); left: the Averaging tab for the pair |
 | BL286 | eng K7 | P | S | – | engine `AllanCurve.ci` (K7); left: bounds, noise type, clip setting on the page |
 | BL287 | eng K7 | P | S | – | engine `PolyResult.chosen` (K7); left: curve, order and choices on the page |
@@ -126,14 +126,14 @@ owner").
 | BL424 | open | P | S | K9 | Sweep tip gives `diffSe` and the code |
 | BL425 | open | P | S | K9 | zoomed charts skip points far outside the x domain |
 | BL426 | open | P | S | K9 | the comparison charts' markers drawn by the points in view (same as BL425) |
-| BL427 | open | P | S | K12 | `linkPlots` drops `log:<id>` traces (plotState.ts:188) |
+| BL427 | done K12 | P | S | K12 | `linkPlots` drops `log:<id>` traces (plotState.ts:188) |
 | BL428 | open | H | S | K16 | touch gestures through CDP in area `plotview` |
 | BL429 | open | P | S | K9 | panels that ignore y take no y wheel or box |
 | BL431 | open | P | M | K13 | focusable legend overlay |
 | BL432 | done K14 | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
 | BL433 | K14: markers left | P | M | K14 | notes on the More ▾ and ADC charts |
 | BL434 | done K14 | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
-| BL435 | open | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
+| BL435 | done K12 | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
 | BL436 | done? | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
 | BL437 | done K8 | P | S | K8 | warnings cut at the status line's end; fade or "+ n" chip |
 | BL439 | done K11 | P | S | K11 | Shift+Page step of ten, jump to max \|INL\|/\|DNL\| (CodeSelector.tsx has no PageUp) |
@@ -258,7 +258,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   (old kept settings still read).
 - **K11 Codes and per-code views** (P, M; **done 2026-12-19** in K11 and K11b, [notes-K11.md](notes-K11.md), [notes-K11b.md](notes-K11b.md); BL421 left for a step of its own, BL588 added): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
   codesel`, `drift`, `arch`, `results`, `theory`.
-- **K12 State, link, memory** (P+E, M): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
+- **K12 State, link, memory** (P+E, M; **done 2026-12-19**, [notes-K12.md](notes-K12.md), 100cb424; BL583 with it, BL284's units choice left): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
   `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
   tests; `ui -- --area memory`, `settings`; the link stays ≤ 4 kB; a streamed SHA-256 equals Web Crypto's on A0.
 - **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Before starting, ask
