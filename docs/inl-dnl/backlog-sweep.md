@@ -43,7 +43,7 @@ owner").
 | BL238 | owner | X | M | – | the plotter must receive data (plotter files, its coordinator) |
 | BL239 | open, K3 stopped | E | M | later | σ_d per provisional visit, not per 1024-reading block (`stepsNoise.ts` still uses `NOISE_BLOCK`); K3 stopped on it: a step of its own (notes-K3.md) |
 | BL240 | done K3 | E | S | K3 | expected code count gates `fillGaps` (with BL257; levels.ts, after K0) |
-| BL241 | engine done K3 | E+P | S | K3/K10 | noisy visits inside a run used, weighted by their σ (`useNoisy`); the page's toggle in K10 |
+| BL241 | done K10 | E+P | S | K3/K10 | noisy visits inside a run used, weighted by their σ (`useNoisy`); the page's toggle in K10 |
 | BL242 | done K1 | E | M | K1 | clocks for groups of more than 2 logs; a log keeps its clock on a P/N swap |
 | BL243 | done K1 | E | S | K1 | linear clock vote (`voteDiffs` in pairs.ts still fills a Map, O(512·E)) |
 | BL244 | open | E | L | K6 | INL covariance across codes / Monte Carlo bars |
@@ -58,8 +58,8 @@ owner").
 | BL254 | open? | P | S | K16 | value axis fitted to the shown span: the Sweep has a y view since V4b-1, but no fit-to-span on x zoom (?) |
 | BL255 | open | E+P | M | K24c | a range per log |
 | BL256 | open | E+P | M | K24c | stage settings per log |
-| BL257 | engine done K3 | E+P | S | K3/K10 | typed expected code count, names missing end codes (with BL240) |
-| BL258 | engine done K5 | E+P | S | K5/K10 | `PairLinearity.diffIdealSuggested` always; the fill-in button in K10 |
+| BL257 | done K10 | E+P | S | K3/K10 | typed expected code count, names missing end codes (with BL240) |
+| BL258 | done K10 | E+P | S | K5/K10 | `PairLinearity.diffIdealSuggested` always; the fill-in button in K10 |
 | BL259 | open | P | M | K16 | split/merge visits on the Sweep itself |
 | BL260 | open | H | S | K16 | harness log with off-schedule edges and a non-monotonic code |
 | BL261 | done K8 | P | S | K8 | dock's Notes tab has plain notes (InlDock.tsx:108), not warnings with links |
@@ -99,8 +99,8 @@ owner").
 | BL296 | open | E+P | M | K24b | linked logs: clock fit, nearest match, code log recognised on opening |
 | BL297 | open | E+P | M | K24b | ratio mode's unit through `LinearityResult` |
 | BL298 | open | X | M | K17 | drift model, reference and auxiliary in the report and the script |
-| BL299 | engine done K5 | E+P | M | K5/K10 | `LogSettings.typed`/`nTyped`, the 2ⁿ − 1 guess, the mid-scale anchor; N's fields and the words in K10 |
-| BL400 | engine done K5 | E+P | S | K5/K10 | the core's `assume: false` checked; the page's choice (`IdealDraftMore.none`) in K10 |
+| BL299 | done K10 | E+P | M | K5/K10 | `LogSettings.typed`/`nTyped`, the 2ⁿ − 1 guess, the mid-scale anchor; N's fields and the words in K10 |
+| BL400 | done K10 | E+P | S | K5/K10 | the core's `assume: false` checked; the page's choice (`IdealDraftMore.none`) in K10 |
 | BL401 | open | E | M | K21 | ADC input and code columns in one file |
 | BL402 | open | E | M | K21 | ADC gain/offset against a typed ideal; histograms in volts; sine fit with `lib/dsp/` |
 | BL403 | open | E | M | K21 | stepped ADC: local ½ crossing, hysteresis, correlated levels |
@@ -156,7 +156,7 @@ owner").
 | BL459 | done | X | – | – | E4d's automatic legend (`freeSpot`, `place_legend`; notes-E4d.md) |
 | BL460 | open | P+X | S | K9 | integer code axis ticks on whole codes (not mentioned by E4c/E4d) |
 | BL461 | owner | P | S | – | `plotter.export.auto` placeholder: a plotter file, through the coordinators |
-| BL463 | engine done K4 | E+P | S | K4/K10 | free a removed log's readings once no undo entry needs them; the page's part in K10 |
+| BL463 | K10: narrowed | E+P | S | K4/K10 | free a removed log's readings once no undo entry needs them; the page's part in K10 |
 | BL464 | owner | P | L | – | shared studio kit: owner's word, FFT and plotter coordinators |
 | BL465 | owner | P | S | – | plotter's React #185 after 98 key presses: plotter file |
 | BL469 | open | P+H | M | K13 | native selects (SourceSwitch.tsx:22, AdcCodes.tsx:75, …) → `Pick`; `PlSelect` imported unchanged: no plotter file |
@@ -253,7 +253,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K9 Charts** (P+E, M): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
   `lib/inl/chart/results.ts`, `compare.ts`, `lib/inl/plot/`, `pairSweep.ts`. Bar: `npm run check` with the changed
   goldens listed, `ui -- --area plotview`, `compare`, `overview`, `contrast`.
-- **K10 Inspector fields for K3/K5** (P, S): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves), BL463 (the page part: `close` a removed log's parts once its undo entry is gone, the memory held in the Data tab; K4). Files:
+- **K10 Inspector fields for K3/K5** (P, S; **done 2026-12-19**, [notes-K10.md](notes-K10.md), 3afa95ab; BL585, BL586 added): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves), BL463 (the page part: `close` a removed log's parts once its undo entry is gone, the memory held in the Data tab; K4). Files:
   `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
   (old kept settings still read).
 - **K11 Codes and per-code views** (P, M): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
