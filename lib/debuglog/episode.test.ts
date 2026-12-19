@@ -4,7 +4,8 @@
 // times, a line a minute, a capture when a second meter joins, when lag starts and when it rises, and the recovery's 2
 // minutes with `episode-end`; a short fault is one capture as before; a fault going at Stop ends there, still going;
 // two faults at once share one episode with their own lines, and faults apart are episodes apart; the timings are
-// settings.
+// settings. G8b (BL585): a part of the episode that ends inside it (the second meter after its hour, the lag) gets its
+// own recovery capture and an `episode-part-end` line; one that ends with the episode, or comes back, does not double.
 //
 // The week is simulated sparsely: the healthy meters' polls (114 a second) are pushed only where a capture can read
 // them (while one is open, which a sample is from its start, 40 s before a planned change and 150 s before the
@@ -150,7 +151,11 @@ test('G8 a week-long timeout of one meter: opening, samples, a line a minute, ch
   const { clock, engine } = sim;
   const f = clock.now() + 40 * S;
   const near = (at: number, before: number, after = 5 * S) => (now: number) => now >= at - before && now <= at + after;
-  const plan = [near(f, 40 * S, 11 * MIN), near(f + 3 * H + 5 * MIN, 40 * S), near(f + D + 30 * MIN, 40 * S), near(f + D + 45 * MIN, 40 * S), near(f + 7 * D, 150 * S, 2 * MIN)];
+  // G8b: dense also before the second meter's and the lag's recoveries (their part ends, a minute after the last hit).
+  const plan = [
+    near(f, 40 * S, 11 * MIN), near(f + 3 * H + 5 * MIN, 40 * S), near(f + 4 * H + 5 * MIN, 150 * S, 2 * MIN), near(f + D + 30 * MIN, 40 * S), near(f + D + 45 * MIN, 40 * S),
+    near(f + D + 50 * MIN, 150 * S, 2 * MIN), near(f + 7 * D, 150 * S, 2 * MIN),
+  ];
   const dense = (now: number): boolean => plan.some((p) => p(now));
   const wall0 = performance.now();
 
@@ -240,9 +245,29 @@ test('G8 a week-long timeout of one meter: opening, samples, a line a minute, ch
   const firstReply = ct.findIndex((u) => u.kind === 'reply');
   assert.ok(firstReply > 0 && ct.slice(0, firstReply).some((u) => u.kind === 'timeout'), 'timeouts, then replies');
 
-  // Captures: the opening, 172 samples, 3 changes and the closing; none dropped, none counted.
+  // G8b (BL585): the second meter's and the lag's recoveries, each the ring's 2 minutes to a minute after its last hit,
+  // with its line; M2's own is the episode's closing (no line of its own).
+  const parts = sim.of('episode-part-end');
+  assert.deepEqual(parts.map((e) => [e.d.trigger, e.d.source, e.d.episode]), [['link-timeout', 'M3', 1], ['worker-late', 'worker', 1]]);
+  const m3end = f + 4 * H + 5 * MIN - S + ((Math.floor((f + 4 * H + 5 * MIN - S) / S) + 51) % 4); // its last timeout
+  for (const [e, last, name, n] of [[parts[0], m3end, /^capture-\d{4}-episode-close-m3$/, 3600], [parts[1], Math.floor((f + D + 50 * MIN - S) / (5 * S)) * 5 * S + 7, /^capture-\d{4}-episode-close-worker$/, 240]] as const) {
+    assert.ok(Math.abs(Date.parse(String(e.d.last)) - last) <= 4, `${String(e.d.source)} last ${Date.parse(String(e.d.last)) - f}`);
+    assert.equal(e.t, last + 2 * MIN, 'its capture written a minute after its quiet time ended');
+    assert.match(String(e.d.capture), name);
+    assert.ok(Math.abs(e.d.n as number - n) <= 1, `${String(e.d.source)} n=${String(e.d.n)}`);
+    const c = sim.sink.text(String(e.d.capture));
+    const ce = kv(rows(c).at(-1)![3]);
+    assert.equal(ce.span_s, '120');
+    assert.ok(Math.abs(Date.parse(rows(c).at(-1)![0]) - (last + MIN)) <= 1500, 'ends a minute after the last hit');
+  }
+  const m3t = expand(sim.sink.text(String(parts[0].d.capture)), Date.parse).tuples.filter((u) => u.key === 'M3');
+  const m3reply = m3t.findIndex((u) => u.kind === 'reply');
+  assert.ok(m3reply > 0 && m3t.slice(0, m3reply).some((u) => u.kind === 'timeout') && m3t.length - m3reply > 1000, 'M3: timeouts, then its replies');
+  assert.equal(capsOf(sim, /episode-close/).length, 3, 'two parts and the closing, nothing twice');
+
+  // Captures: the opening, 172 samples, 3 changes, 2 parts' recoveries and the closing; none dropped, none counted.
   const st = engine.stats();
-  assert.equal(st.captures, 1 + want.length + 3 + 1);
+  assert.equal(st.captures, 1 + want.length + 3 + 2 + 1);
   assert.deepEqual([st.dropped, st.counted, st.episodes, st.episodeOpen], [0, 0, 1, false]);
 
   // Sizes: each capture gzipped as the bench stores it, and the events' lines gzipped.
@@ -255,6 +280,7 @@ test('G8 a week-long timeout of one meter: opening, samples, a line a minute, ch
     captures_plain_MB: Math.round((engine.list().reduce((n, c) => n + c.chars, 0) / MB) * 10) / 10,
     opening_MB: Math.round((engine.list()[0].stored / MB) * 100) / 100,
     samples_kB: Math.round(engine.list().filter((c) => c.name.endsWith('episode-sample')).reduce((n, c) => n + c.stored, 0) / 1024),
+    parts_kB: Math.round(engine.list().filter((c) => /episode-close-/.test(c.name)).reduce((n, c) => n + c.stored, 0) / 1024),
     events_kB: Math.round(evBytes / 1024),
     events_plain_kB: Math.round(ev.length / 1024),
     eventLines: sim.events.length,
@@ -347,6 +373,68 @@ test('G8 two faults at once are one episode, each folded on its own lines; fault
   assert.equal(lines.filter((e) => e.d.source === 'page').length, 5);
   assert.ok(lines.filter((e) => e.d.source === 'page').slice(0, -1).every((e) => e.d.n === 30 && e.d.every_s === 2 && e.d.min_ms === 1500), 'every 2 s, 1500 ms late');
   assert.deepEqual(sim.engine.list().map((c) => c.name.replace(/^capture-\d+-/, '')), ['link-timeout', 'episode-close', 'link-timeout', 'episode-close']);
+});
+
+test('G8b a part that ends with the episode is in its closing only; one that comes back gets its recovery then; one that ended in the opening is in the opening', async () => {
+  // Two meters going quiet 30 s apart: the first's recovery would be due a minute after its quiet time, but the
+  // episode ends before that, so its line names the closing and no capture of its own is made.
+  const a = new Sim();
+  const f = a.clock.now() + 40 * S;
+  await a.run(f);
+  a.fault('M1', true);
+  a.fault('M4', true);
+  await a.run(f + 14 * MIN);
+  a.fault('M4', false);
+  await a.run(f + 14 * MIN + 30 * S);
+  a.fault('M1', false);
+  await a.run(f + 18 * MIN);
+  await a.stop();
+  const end = a.of('episode-end');
+  assert.equal(end.length, 1);
+  const parts = a.of('episode-part-end');
+  assert.deepEqual(parts.map((e) => [e.d.source, e.d.capture, e.t]), [['M4', end[0].d.capture, end[0].t]], 'M4 named in the closing, written with it');
+  assert.ok(Math.abs(Number(parts[0].d.n) - 14 * 60) <= 2, String(parts[0].d.n));
+  assert.deepEqual(a.engine.list().map((c) => c.name.replace(/^capture-\d+-/, '')), ['link-timeout', 'episode-close']);
+  assert.equal(a.clock.live, 0, 'no timer left');
+
+  // The page late from 1 to 3 minutes (inside the opening), M4 quiet from 12 to 13.5 minutes, then both meters
+  // until 20 minutes: the page's part is the opening's, M4's recovery is written when it comes back, and at the end
+  // the meter whose last timeout came first is in the closing.
+  const b = new Sim();
+  const g = b.clock.now() + 40 * S;
+  await b.run(g);
+  b.fault('M1', true);
+  b.fault('M4', true);
+  await b.run(g + MIN);
+  b.pageLag = 1500;
+  await b.run(g + 3 * MIN);
+  b.pageLag = null;
+  await b.run(g + 12 * MIN);
+  b.fault('M4', false);
+  await b.run(g + 13 * MIN + 30 * S);
+  b.fault('M4', true);
+  await b.run(g + 20 * MIN);
+  b.fault('M4', false);
+  b.fault('M1', false);
+  await b.run(g + 24 * MIN);
+  await b.stop();
+  const opening = b.engine.list()[0].name;
+  const bp = b.of('episode-part-end');
+  const begin = b.of('episode-begin')[0];
+  const bend = b.of('episode-end')[0];
+  assert.equal(bp.length, 3, JSON.stringify(bp.map((e) => e.d)));
+  assert.deepEqual([bp[0].d.source, bp[0].d.capture, bp[0].t], ['page', opening, begin.t], 'the page: ended in the opening, its line when the episode turned long');
+  assert.equal(bp[1].d.source, 'M4');
+  assert.match(String(bp[1].d.capture), /^capture-\d{4}-episode-close-m4$/);
+  assert.ok(Math.abs(bp[1].t - (g + 13 * MIN + 30 * S)) <= 2 * S, 'written when M4 came back');
+  const m4 = b.sink.text(String(bp[1].d.capture));
+  assert.equal(kv(rows(m4).at(-1)![3]).span_s, '120');
+  assert.ok(Math.abs(Date.parse(String(bp[1].d.last)) - (g + 12 * MIN)) <= S, 'its last timeout before the pause');
+  assert.equal(bp[2].d.capture, bend.d.capture, 'the meter that went quiet first at the end is in the closing');
+  assert.equal(bp[2].t, bend.t);
+  assert.deepEqual(b.engine.list().map((c) => c.name.replace(/^capture-\d+-/, '')), ['link-timeout', 'episode-close-m4', 'episode-sample', 'episode-close'], 'the sample at 20 minutes');
+  assert.match(String(bend.d.faults), /^link-timeout M1 x\d+, link-timeout M4 x\d+, page-late page x60$/);
+  assert.equal(bend.d.captures, 4);
 });
 
 test('G8 the timings are settings: read back checked, and a shorter opening, quiet time, ring and sample period kept', async () => {

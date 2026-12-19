@@ -389,6 +389,8 @@ export class DebugLog extends ProbeHost {
       lags: this.state.lags(),
       peaks: this.state.peaks(),
     };
+    const ep = this.engine?.episodes?.checkpoint() ?? null;
+    if (ep !== null) s.episode = ep;
     if (this.bus !== null) {
       const c = this.traceCounts();
       const t: TraceSummary = { mode: this.mode, tuples: c.tuples, lines: c.lines, folded: c.folded };
@@ -602,7 +604,11 @@ export class DebugLog extends ProbeHost {
 
   private checkpoint(): void {
     const now = this.clock.now();
-    this.own(now, 'summary-hour', { n: ++this.hours, since_s: Math.round((now - this.from) / 1000) });
+    const d: Record<string, DetailValue> = { n: ++this.hours, since_s: Math.round((now - this.from) / 1000) };
+    // G8b (BL586): an open long episode, so a load after a crash can close it (lib/debuglog/episodeCut.ts).
+    const ep = this.engine?.episodes?.checkpoint() ?? null;
+    if (ep !== null) Object.assign(d, { episode: ep.episode, episode_since: this.time(ep.since), episode_faults: ep.faults, episode_captures: ep.captures, episode_samples: ep.samples });
+    this.own(now, 'summary-hour', d);
     const s = this.summary();
     s.to = now;
     this.ev.pending.push(commentText(summaryLines(s, (t) => this.time(t)).map((l) => `summary-hour: ${l}`)));

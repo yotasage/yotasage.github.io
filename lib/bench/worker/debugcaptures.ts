@@ -11,8 +11,9 @@ import type { CaptureFile, CaptureInfo, CaptureSink, PartDir, PartFile } from '.
 import { GZ, gzipPlainSize, settlePair } from '../log/gzip';
 import type { DirLike } from '../../serial/logger/files';
 
-/** A capture file's name: `<session>_capture-<nnnn>-<trigger>.txt`, maybe `.gz`. */
-export const CAPTURE_RE = /^(.+)_(capture-\d+-[a-z-]+)\.txt(\.gz)?$/;
+/** A capture file's name: `<session>_capture-<nnnn>-<trigger>.txt`, maybe `.gz` (G8b: a part's recovery
+ * `…-episode-close-<source>`, the source in lower case letters, digits and hyphens). */
+export const CAPTURE_RE = /^(.+)_(capture-\d+-[a-z0-9-]+)\.txt(\.gz)?$/;
 
 const ENC = new TextEncoder();
 

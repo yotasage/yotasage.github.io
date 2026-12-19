@@ -46,6 +46,8 @@ export interface DebugSummary {
   /** G6b: the SCPI trace (a log with a trace bus): the mode, the writer's counts, and its file's sizes when it has
    * one of its own (the sizes above are then the events file's). */
   trace?: TraceSummary;
+  /** G8b: a long episode open now (episode.ts `checkpoint`; its `since` monotonic). */
+  episode?: { episode: number; since: number; faults: string; captures: number; samples: number };
 }
 
 export interface TraceSummary {
@@ -125,6 +127,8 @@ export function summaryLines(s: DebugSummary, time: (t: number) => string): stri
     if ((tr.failedBytes ?? 0) > 0) line += `; failed_mb=${mb(tr.failedBytes ?? 0)}`;
     out.push(line);
   }
+  const ep = s.episode;
+  if (ep !== undefined) out.push(`episode ${ep.episode}: open since ${time(ep.since)}; faults: ${ep.faults}; captures=${ep.captures}; samples=${ep.samples}`);
   if (s.lags.length === 0) out.push('lag: none recorded');
   for (const l of s.lags) {
     out.push(`lag ${l.source}: over50=${l.over50}; over250=${l.over250}; over1000=${l.over1000}; worst_ms=${numText(Math.round(l.worstMs))}${l.over50 > 0 ? `; worst_at=${time(l.worstAt)}` : ''}`);

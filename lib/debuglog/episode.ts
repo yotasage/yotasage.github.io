@@ -19,6 +19,17 @@
 // One episode at a time: a fault that starts while another is going joins it (in the opening, as a reason of the
 // opening capture; in the middle, as a change with its own capture) and is folded on its own lines; the episode ends
 // when every fault in it has been quiet for `quietMs`. Framework-free; the engine owns the windows and the budget.
+//
+// G8b (BL585): a part of the episode (one kind and source) that has been quiet for `quietMs` while the episode goes on
+// gets its recovery written: the ring's `closingMs` up to its quiet time's end, as a capture of its own
+// (`capture-nnnn-episode-close-<source>`), and an `episode-part-end` line (episode, trigger, source, since, last,
+// length_s, n, capture). The capture waits `closingMs − quietMs` after the part's end: when the episode itself ends in
+// that time, its closing holds the part's last hit and recovery too, so the part gets only its line, naming the
+// closing (the last part's recovery is the episode's own closing; never two captures of the same minutes). A part
+// that ended inside the opening is in the opening's capture (its line names that). A part that comes back is going
+// again (no change capture: a kind and source is new once per episode) and may end again.
+// BL586: `checkpoint()` gives the open long episode for the log's hourly `summary-hour` line, so a load after a crash
+// can close it (episodeCut.ts).
 
 import type { DebugClock } from './clock';
 import type { DetailValue, Details } from './format';
@@ -107,6 +118,13 @@ interface Pair {
   total: number;
   /** The highest value captured in full (the opening's, or the last change's). */
   level: number;
+  /** BL585: this run of the part: its first and last hit, its hits; when it ended (its quiet time's end; 0 while
+   * going) and when its own recovery capture is due (Infinity: none waiting). */
+  since: number;
+  seen: number;
+  run: number;
+  ended: number;
+  due: number;
   // This fold period:
   n: number;
   first: number;
@@ -136,6 +154,17 @@ interface Episode {
   coveredUntil: number;
 }
 
+/** BL586: the open long episode as the hourly checkpoint carries it. */
+export interface EpisodeCheckpoint {
+  episode: number;
+  /** Its first hit (DebugClock ms). */
+  since: number;
+  /** `trigger source xN, …`, counted to the last `episode-minute` lines written (the load adds those after). */
+  faults: string;
+  captures: number;
+  samples: number;
+}
+
 export interface EpisodeStats {
   /** Long episodes so far (ended or open). */
   episodes: number;
@@ -151,6 +180,8 @@ export interface EpisodeStats {
 }
 
 const pairKey = (trigger: string, source: string): string => `${trigger}\u0000${source}`;
+/** A source as a capture name's tail (lower case letters, digits and hyphens: `HMC8012:0296` → `hmc8012-0296`). */
+export const sourceSlug = (source: string): string => source.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'source';
 const s1 = (ms: number): number => Math.round(ms / 100) / 10;
 
 /** A hit's value: its own, or the `ms` of its details (the trace's timeouts: how long the send waited). */
@@ -205,6 +236,13 @@ export class EpisodeKeeper {
     };
   }
 
+  /** BL586: the open long episode for the `summary-hour` line (null when none or still in its opening). */
+  checkpoint(): EpisodeCheckpoint | null {
+    const ep = this.ep;
+    if (ep === null || !ep.long) return null;
+    return { episode: ep.id, since: ep.start, faults: this.countsText(ep, null), captures: ep.captures.length, samples: ep.samples };
+  }
+
   /** When the open long episode's next sample is due (Infinity when none). */
   get nextSampleAt(): number {
     const ep = this.ep;
@@ -220,6 +258,7 @@ export class EpisodeKeeper {
       this.end(ep, ep.last + s.quietMs, false);
       ep = null;
     }
+    if (ep !== null && ep.long && hit.t >= this.armedAt) this.settleParts(ep, hit.t); // a late timer
     if (ep === null) {
       ep = this.ep = {
         id: 0, start: hit.t, last: hit.t, long: false, middle: 0, bucket: 0, nextSample: Infinity, pairs: new Map(), order: [],
@@ -234,11 +273,21 @@ export class EpisodeKeeper {
     let p = ep.pairs.get(key);
     const fresh = p === undefined;
     if (p === undefined) {
-      p = { trigger: hit.trigger, source: hit.source, severity: hit.severity, total: 0, level: 0, n: 0, first: 0, last: 0, vmin: Infinity, vmax: -Infinity };
+      p = {
+        trigger: hit.trigger, source: hit.source, severity: hit.severity, total: 0, level: 0, since: hit.t, seen: hit.t, run: 0, ended: 0, due: Infinity, n: 0, first: 0, last: 0, vmin: Infinity, vmax: -Infinity,
+      };
       ep.pairs.set(key, p);
       ep.order.push(p);
+    } else if (p.ended > 0) {
+      // BL585: it ended and comes back: a recovery still waiting is written now (the episode goes on), then it runs again.
+      if (p.due < Infinity) this.partEnd(ep, p, hit.t, null);
+      p.ended = 0;
+      p.since = hit.t;
+      p.run = 0;
     }
     p.total++;
+    p.run++;
+    if (hit.t > p.seen) p.seen = hit.t;
 
     if (!ep.long && hit.t < ep.start + s.openingMs) {
       // The opening: the engine's trigger windows, as without episodes.
@@ -252,7 +301,10 @@ export class EpisodeKeeper {
       return r;
     }
 
-    if (!ep.long) this.turnLong(ep, hit.t);
+    if (!ep.long) {
+      this.turnLong(ep, hit.t, p);
+      this.settleParts(ep, hit.t);
+    }
     this.folded++;
     // The fold period: a hit of a later one writes the one before.
     const b = Math.max(ep.bucket, Math.floor((hit.t - ep.middle) / s.foldMs));
@@ -293,7 +345,7 @@ export class EpisodeKeeper {
 
   // --- inside ------------------------------------------------------------------------------------------------------
 
-  private turnLong(ep: Episode, t: number): void {
+  private turnLong(ep: Episode, t: number, cur: Pair): void {
     const s = this.settings;
     ep.long = true;
     ep.id = ++this.seq;
@@ -301,7 +353,7 @@ export class EpisodeKeeper {
     ep.bucket = Math.max(0, Math.floor((t - ep.middle) / s.foldMs));
     ep.nextSample = this.sampleAfter(ep, ep.middle);
     this.host.events?.(t, 'episode-begin', {
-      episode: ep.id, since: this.host.time(ep.start), opening_s: s1(ep.middle - ep.start), triggers: ep.triggers - 1, faults: this.pairsText(ep), captures: ep.captures.length,
+      episode: ep.id, since: this.host.time(ep.start), opening_s: s1(ep.middle - ep.start), triggers: ep.triggers - 1, faults: this.countsText(ep, cur), captures: ep.captures.length,
     });
   }
 
@@ -356,10 +408,15 @@ export class EpisodeKeeper {
   private end(ep: Episode, now: number, still: boolean): void {
     const s = this.settings;
     if (ep.long) {
+      // BL585: parts that ended before (a late timer): their own recoveries when due by the episode's end; the rest
+      // waiting are in the closing.
+      this.settleParts(ep, Math.min(now, ep.last + s.quietMs));
       const fold = ep.middle + (ep.bucket + 1) * s.foldMs;
       this.flush(ep, Math.min(fold, now));
       const id = this.host.window({ trigger: 'episode-close', source: ep.order[0].source, severity: ep.severity, from: now - s.closingMs, until: now });
       if (id !== null) ep.captures.push(id);
+      const closing = id === null ? null : this.host.find(id);
+      for (const p of ep.order) if (p.ended > 0 && p.due < Infinity) this.partEnd(ep, p, now, closing?.name ?? '');
       const d: Record<string, DetailValue> = {
         episode: ep.id, since: this.host.time(ep.start), last: this.host.time(ep.last), length_s: s1(ep.last - ep.start), triggers: ep.triggers,
         faults: this.pairsText(ep), captures: ep.captures.length, samples: ep.samples, changes: ep.changes,
@@ -376,6 +433,61 @@ export class EpisodeKeeper {
     return ep.order.map((p) => `${p.trigger} ${p.source} x${p.total}`).join(', ');
   }
 
+  /** The faults counted to the last fold written (`episode-begin`: the opening's hits; the checkpoint): each pair's
+   * hits less those of the fold not written yet, and less the hit being handled (`cur`). */
+  private countsText(ep: Episode, cur: Pair | null): string {
+    return ep.order.map((p) => `${p.trigger} ${p.source} x${p.total - p.n - (p === cur ? 1 : 0)}`).join(', ');
+  }
+
+  // --- parts (BL585) -----------------------------------------------------------------------------------------------
+
+  /** Parts quiet for `quietMs` while another goes on (their last hit before the episode's) end; their own recovery
+   * is written once due (`closingMs − quietMs` after), one that ended in the opening is in the opening's capture. */
+  private settleParts(ep: Episode, now: number): void {
+    const s = this.settings;
+    for (const p of ep.order) {
+      if (p.ended === 0 && p.seen < ep.last && p.seen + s.quietMs <= now) {
+        p.ended = p.seen + s.quietMs;
+        p.due = p.ended + Math.max(0, s.closingMs - s.quietMs);
+        if (p.ended <= ep.middle) {
+          const c = ep.captures.length > 0 ? this.host.find(ep.captures[0]) : null;
+          this.partEnd(ep, p, now, c?.name ?? '');
+          continue;
+        }
+      }
+      if (p.ended > 0 && p.due <= now) this.partEnd(ep, p, now, null);
+    }
+  }
+
+  /** The part's `episode-part-end` line at `t`, with its own recovery capture (`covered` null) or naming the capture
+   * that holds it. */
+  private partEnd(ep: Episode, p: Pair, t: number, covered: string | null): void {
+    const s = this.settings;
+    p.due = Infinity;
+    let name = covered;
+    if (covered === null) {
+      const id = this.host.window({ trigger: `episode-close-${sourceSlug(p.source)}`, source: p.source, severity: p.severity, from: p.ended - s.closingMs, until: p.ended });
+      if (id !== null) ep.captures.push(id);
+      name = id === null ? null : (this.host.find(id)?.name ?? null);
+    }
+    const d: Record<string, DetailValue> = {
+      episode: ep.id, trigger: p.trigger, source: p.source, since: this.host.time(p.since), last: this.host.time(p.seen), length_s: s1(p.seen - p.since), n: p.run,
+    };
+    if (name !== null && name !== '') d.capture = name;
+    this.host.events?.(t, 'episode-part-end', d);
+  }
+
+  /** When the next part ends or its recovery is due (Infinity: none). */
+  private partsDue(ep: Episode): number {
+    const q = this.settings.quietMs;
+    let due = Infinity;
+    for (const p of ep.order) {
+      const at = p.ended === 0 ? (p.seen < ep.last ? p.seen + q : Infinity) : p.due;
+      if (at < due) due = at;
+    }
+    return due;
+  }
+
   // --- the timer ---------------------------------------------------------------------------------------------------
 
   /** One timer at the earliest of: the end of the fold period, the next sample, the quiet time's end. A later hit
@@ -385,7 +497,7 @@ export class EpisodeKeeper {
     if (ep === null) return this.disarm();
     const s = this.settings;
     let due = ep.last + s.quietMs;
-    if (ep.long) due = Math.min(due, ep.middle + (ep.bucket + 1) * s.foldMs, ep.nextSample);
+    if (ep.long) due = Math.min(due, ep.middle + (ep.bucket + 1) * s.foldMs, ep.nextSample, this.partsDue(ep));
     if (this.cancel !== null && this.armedAt <= due) return;
     this.disarm();
     const clock = this.host.clock;
@@ -430,6 +542,7 @@ export class EpisodeKeeper {
       this.end(ep, now, false);
       return this.disarm();
     }
+    if (ep.long) this.settleParts(ep, now);
     this.arm();
   }
 }

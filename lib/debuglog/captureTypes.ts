@@ -62,7 +62,7 @@ export interface CaptureInfo {
 }
 
 export type CaptureEventKind = 'capture-begin' | 'capture-end' | 'capture-dropped' | 'captures-limited' | 'capture-failed' | 'capture-slow'
-  | 'episode-begin' | 'episode-minute' | 'episode-change' | 'episode-end';
+  | 'episode-begin' | 'episode-minute' | 'episode-change' | 'episode-part-end' | 'episode-end';
 /** A line for the events file (G7b: `rec.line(t, 'capture', 'log', kind, details)`). */
 export type CaptureEvents = (t: number, kind: CaptureEventKind, details: Readonly<Record<string, DetailValue>>) => void;
 

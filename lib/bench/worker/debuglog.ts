@@ -37,6 +37,7 @@ import type { NavigatorLike } from '../../debuglog/probes/environment';
 import type { ListenerTarget } from '../../debuglog/probes/types';
 import { errName, removeIfThere, syncHandle, type DirLike, type SyncHandle } from '../../serial/logger/files';
 import { localFields, type ClockPair, type TimeZone } from '../../serial/logger/format';
+import { heldSessions } from '../../serial/logger/recover';
 import type { Clock } from '../clock';
 import { compressFile, GZ, GZ_MIME, gzipBlob, openGz, openPlain, type PackOptions, type Packed } from '../log/gzip';
 import type { BenchStore } from '../log/store';
@@ -80,6 +81,8 @@ export interface DebugEnv {
   /** G10: the quota guard's share and period (tests; defaults debugquota.ts). */
   quotaShare?: number;
   quotaCheckMs?: number;
+  /** G8b: sessions whose lock a tab holds (default `heldSessions`): a load closes no cut episode of theirs. */
+  held?: () => Promise<Set<string>>;
 }
 
 /** What it needs of the core (a part of the tools' host). */
@@ -757,11 +760,13 @@ export class BenchDebug {
       return; // none yet (NotFoundError), or not readable: nothing to list
     }
     const found: DebugFile[] = [];
+    // G8b: an episode a crash left open is closed in a session no tab holds (debugindex.ts).
+    const held = await (this.host.debugEnv?.held ?? heldSessions)().catch(() => new Set<string>());
     try {
       for await (const d of top.values()) {
         if (d.kind !== 'directory') continue;
         // G10: from the folder's index where it holds the parts (rebuilt and written again when missing or stale).
-        found.push(...(await readFound(d, () => Math.round(this.clock.wall()))).files);
+        found.push(...(await readFound(d, () => Math.round(this.clock.wall()), (s) => s !== store.session && !held.has(s))).files);
       }
     } catch {
       // a folder that cannot be read is left out

@@ -168,9 +168,10 @@ export class CaptureEngine {
     }
   }
 
-  /** The time windows read back from the ring, and a margin. */
+  /** The time windows read back from the ring, and a margin (G8b: a part's recovery is read up to `closingMs −
+   * quietMs` after its end, so from `2 closingMs − quietMs` back). */
   private keepMs(ep: Readonly<EpisodeSettings> | null): number {
-    return Math.max(this.markMs, this.beforeMs, 120_000, ep?.closingMs ?? 0, ep?.changeMs ?? 0) + 10_000;
+    return Math.max(this.markMs, this.beforeMs, 120_000, ep?.closingMs ?? 0, ep?.changeMs ?? 0, ep === null ? 0 : 2 * ep.closingMs - ep.quietMs) + 10_000;
   }
 
   private makeKeeper(ep: EpisodeSettings): EpisodeKeeper {

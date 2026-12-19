@@ -23,12 +23,22 @@
 // and so is the last part's tail unless the index is whole and has that part (it then says whether the log was
 // stopped). A missing, damaged or stale index is rebuilt that way and written again, so the next load reads only the
 // index. Rebuilt entries have no first and last time (that would mean reading every line).
+//
+// G8b (BL586): when that tail says the log was not stopped (a crash) and the caller allows it for the session (not
+// this worker's, not one whose lock another tab holds), a long episode open at the end is closed: the events are read
+// back from the last part to the last `summary-hour` line (in 1 MB slices, whole lines; the whole file when there is
+// none, a log of under an hour) and lib/debuglog/episodeCut.ts finds the episode still open; its `episode-end` line
+// (`cut=yes; still_going=unknown`) is written as a new last part of the events, `<session>_part-<n + 1>.txt`, since a
+// part kept `.gz` cannot be appended to and the parts the index lists stay as they are. The index is then rebuilt
+// with that part (whole), so the next load reads no tail and closes nothing again; a load that still reads it finds
+// the episode's end after the checkpoint.
 
 import type { PartInfo, PartsSink } from '../../debuglog';
 import { removeIfThere, type DirLike } from '../../serial/logger/files';
 import type { FileView } from './protocol';
 import { GZ, gzipPlainSize, openPlain, settlePair } from '../log/gzip';
 import { CAPTURE_RE, type CaptureEntry } from './debugcaptures';
+import { CHECKPOINT_MARK, cutText, scanEpisodes } from '../../debuglog/episodeCut';
 
 export const INDEX_FORMAT = 'Instrument control debug index';
 export const INDEX_VERSION = 1;
@@ -244,7 +254,7 @@ interface Listed {
  * order, their size, the start, and whether the log was stopped (the events' `stop` line near the end of its last
  * part, or the trace's end line), from the index where it holds them. `rebuilt` when the index was missing or stale
  * and was written again. */
-export async function readFound(dir: DirLike, wall: () => number = () => Date.now()): Promise<{ files: DebugFile[]; rebuilt: boolean }> {
+export async function readFound(dir: DirLike, wall: () => number = () => Date.now(), cut?: (session: string) => boolean): Promise<{ files: DebugFile[]; rebuilt: boolean }> {
   // BL552: a part is `<name>` or `<name>.gz`; both there (a compress cut by a crash): the plain one (`settlePair`).
   const byName = new Map<string, Listed>();
   const names = new Map<string, number>();
@@ -295,6 +305,7 @@ export async function readFound(dir: DirLike, wall: () => number = () => Date.no
     if (known.size > parts.filter((p) => known.has(p.name)).length) rebuilt = true; // parts the index has are gone
     if (parts.length === 0) continue;
     const f = debugFile(which, session, dir.name, null, 0);
+    let tailRead = false;
     for (let i = 0; i < parts.length; i++) {
       const name = parts[i].name;
       const k = known.get(name);
@@ -327,12 +338,17 @@ export async function readFound(dir: DirLike, wall: () => number = () => Date.no
         const tail = await p.slice(Math.max(0, p.size - 65536)).text();
         if (which === 'events') stopped = tail.includes(STOP_MARK);
         else traceEnded = TRACE_END_RE.test(tail);
+        tailRead = true;
         const lm = (b as Blob & { lastModified?: number }).lastModified;
         f.ended = typeof lm === 'number' ? lm : 0;
       } else if (last) f.ended = idx?.ended ?? 0;
     }
     f.state = (which === 'events' ? stopped : stopped || traceEnded) ? 'ready' : 'interrupted';
     f.parts = parts.map((p) => p.name);
+    if (which === 'events' && tailRead && !stopped && cut?.(session) === true) {
+      const added = await closeCut(dir, f, session, wall()).catch(() => null);
+      if (added !== null) rebuilt = true;
+    }
     out.push(f);
   }
   for (const f of out) f.started = started;
@@ -361,4 +377,57 @@ export async function readFound(dir: DirLike, wall: () => number = () => Date.no
     await removeIfThere(dir, indexName(session)).catch(() => undefined);
   }
   return { files: out, rebuilt };
+}
+
+const CUT_SLICE = 1 << 20;
+const DEC = new TextDecoder();
+
+/** G8b (BL586): closes a long episode the crash left open (see the head): the events from the last `summary-hour`
+ * line on, and the `episode-end` line as a new last part. Returns that part's record, or null when none was open. */
+async function closeCut(dir: DirLike, f: DebugFile, session: string, now: number): Promise<PartInfo | null> {
+  const texts: string[] = [];
+  let found = false;
+  for (let i = f.parts.length - 1; i >= 0 && !found; i--) {
+    const b = await openPlain(dir, f.parts[i]);
+    const pieces: string[] = [];
+    for (let end = b.size; end > 0 && !found; ) {
+      const start = Math.max(0, end - CUT_SLICE);
+      const bytes = new Uint8Array(await b.slice(start, end).arrayBuffer());
+      // From the first whole line: the one the slice cut goes with the slice before.
+      let from = 0;
+      if (start > 0) {
+        const nl = bytes.indexOf(10);
+        if (nl >= 0 && nl + 1 < bytes.length) from = nl + 1;
+      }
+      let text = DEC.decode(bytes.subarray(from));
+      const at = text.lastIndexOf(CHECKPOINT_MARK);
+      if (at >= 0) {
+        text = text.slice(text.lastIndexOf('\n', at) + 1);
+        found = true;
+      }
+      pieces.unshift(text);
+      end = start + from;
+    }
+    texts.unshift(pieces.join(''));
+  }
+  const scan = scanEpisodes(texts.join(''));
+  if (scan.open === null || scan.stopped || scan.last === null) return null;
+  const n = f.infos.reduce((m, p) => Math.max(m, p.n), 0) + 1;
+  const name = `${session}_part-${n}.txt`;
+  const bytes = new TextEncoder().encode(cutText(scan.open, scan.last, now));
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  try {
+    await w.write(bytes);
+    await w.close();
+  } catch (e) {
+    await w.abort().catch(() => undefined);
+    throw e;
+  }
+  const t = Date.parse(scan.last);
+  const info: PartInfo = { name, n, bytes: bytes.length, stored: null, first: Number.isFinite(t) ? t : null, last: Number.isFinite(t) ? t : null };
+  f.infos.push(info);
+  f.parts.push(name);
+  f.sizes.set(name, info.bytes);
+  f.size += info.bytes;
+  return info;
 }
