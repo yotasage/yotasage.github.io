@@ -244,4 +244,21 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.res.col.inlBarTitle': 'Feilstolpen til INL på den valgte linjen',
   'inl.res.col.spread': 'Spredning (µV)',
   'inl.res.col.spreadTitle': 'Standardavviket til nivået over rundene',
+  // K11 (BL439): kodevelgerens hopp.
+  'inl.codesel.max.inl': 'Maks |INL|',
+  'inl.codesel.max.dnl': 'Maks |DNL|',
+  'inl.codesel.max.inlTitle': 'Hopp til kode {c}, største |INL| blant kodene denne grafen har',
+  'inl.codesel.max.dnlTitle': 'Hopp til kode {c}: steget inn til den har største |DNL| blant kodene denne grafen har',
+  'inl.codesel.max.inlNone': 'Ingen INL blant kodene denne grafen har',
+  'inl.codesel.max.dnlNone': 'Ingen DNL blant kodene denne grafen har',
+  // K11 (BL289): Midlingens andre koder og stripen med hver kodes minimum.
+  'inl.arch.others': 'Lav, midtre og høy kode',
+  'inl.arch.othersTitle': 'Tegn Allan-avviket til den laveste, midtre og høyeste koden med serier over koden som vises',
+  'inl.arch.strip': 'Minimum per kode',
+  'inl.arch.stripTitle': 'En stripe under plottet: der hver kodes Allan-avvik er minst, mot nivået (hul: faller fortsatt ved lengste tid). Et klikk velger koden',
+  'inl.arch.stripX': 'Nivå (V)',
+  'inl.arch.stripTau': 'Minimum ved τ (s)',
+  'inl.arch.stripM': 'Minimum ved m (avlesninger)',
+  'inl.arch.stripRead': 'Kode {c} ved {v}: minste avvik {a} ved {t}',
+  'inl.arch.stripReadEdge': 'Kode {c} ved {v}: faller fortsatt ved {t} ({a})',
 };

@@ -6,31 +6,20 @@
  * the reason under it), and a button goes back to the chart's own suggestion (Drift: the largest run-to-run spread;
  * Averaging and Auxiliary: mid-scale). Every change sets the page's one pick, so INL and DNL follow. `codeChoice` says
  * which code a chart shows and why; `codeTitle` is the chart's title; `stepCode` is shared with Page Up / Page Down.
+ * K11 (BL439): Shift+Page Up / Page Down (and Shift+↑/↓ in the field) step ten codes with data, and two buttons jump to
+ * the code of the largest |INL| and the step of the largest |DNL| among the codes the chart has (`jumps`).
  */
 import { useEffect, useState } from 'react';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import rs from '../../styles/InlResults.module.css';
-import type { CodeChoice } from './export/inputs/choice';
+import { codeJumps, keyStep, stepCode, type CodeChoice, type CodeJumps } from './export/inputs/choice';
 
-export type { CodeChoice, CodeWhy } from './export/inputs/choice';
+export type { CodeChoice, CodeJumps, CodeWhy } from './export/inputs/choice';
+export { codeJumps, keyStep, stepCode };
 
 /** "Code 37 · the largest run-to-run spread" (the screen), or "Code 37" with `plain` (a figure export). */
 export function codeTitle(t: TFunc, c: CodeChoice, plain = false): string {
   return plain ? t('inl.pick.code', { c: c.code }) : t('inl.codesel.title', { c: c.code, why: t(`inl.codesel.why.${c.why}`) });
-}
-
-/** The next code with data above (`d` 1) or below (−1) `code`, which need not have data itself; null at the end. */
-export function stepCode(codes: readonly number[], code: number, d: 1 | -1): number | null {
-  let lo = 0;
-  let hi = codes.length;
-  // The first index whose code is above `code` (d 1) or at least `code` (d −1).
-  while (lo < hi) {
-    const m = (lo + hi) >> 1;
-    if (d > 0 ? codes[m] <= code : codes[m] < code) lo = m + 1;
-    else hi = m;
-  }
-  const i = d > 0 ? lo : lo - 1;
-  return i >= 0 && i < codes.length ? codes[i] : null;
 }
 
 /** A typed code: the code, or the reason it is refused. */
@@ -42,7 +31,7 @@ export function parseCode(t: TFunc, text: string, codes: readonly number[]): { c
   return i === v ? { code: v } : { error: t('inl.codesel.noData', { c: v }) };
 }
 
-export default function CodeSelector({ choice, onCode }: { choice: CodeChoice; onCode(code: number): void }) {
+export default function CodeSelector({ choice, onCode, jumps }: { choice: CodeChoice; onCode(code: number): void; jumps?: CodeJumps }) {
   const { t } = useI18n();
   const { code, codes, suggestion, sugWhy } = choice;
   const [text, setText] = useState(String(code));
@@ -102,9 +91,10 @@ export default function CodeSelector({ choice, onCode }: { choice: CodeChoice; o
             e.preventDefault();
             setText(String(code));
             setError(null);
-          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'PageDown') {
             e.preventDefault();
-            go(e.key === 'ArrowUp' ? next : prev);
+            // ↑ and Page Down go up the codes, as ▶ does; Shift steps ten (BL439).
+            go(stepCode(codes, code, e.key === 'ArrowUp' || e.key === 'PageDown' ? 1 : -1, keyStep(e.shiftKey)));
           }
         }}
         data-testid="inl-code-field"
@@ -123,6 +113,15 @@ export default function CodeSelector({ choice, onCode }: { choice: CodeChoice; o
       >
         {sugLabel}
       </button>
+      {jumps && (['inl', 'dnl'] as const).map((k) => {
+        const c = jumps[k];
+        return (
+          <button key={k} type="button" className={rs.codeSuggest} onClick={() => go(c)} disabled={c === null || c === code}
+            title={c === null ? t(`inl.codesel.max.${k}None`) : t(`inl.codesel.max.${k}Title`, { c })} data-testid={`inl-code-max${k}`} data-to={c ?? ''}>
+            {t(`inl.codesel.max.${k}`)}
+          </button>
+        );
+      })}
       {error && (
         <span id="inl-code-error" className={rs.codeError} role="alert" data-testid="inl-code-error">
           {error}

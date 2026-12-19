@@ -9,6 +9,7 @@
 import { chartTab, offered } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
+import { areaCodeselK11 } from './ui-k11.mjs';
 
 const ATTR = { drift: 'driftCode', allan: 'code', aux: 'code' };
 const SUGGEST = { drift: ['spread', /largest run-to-run spread/], allan: ['mid', /mid-scale/], aux: ['mid', /mid-scale/] };
@@ -222,4 +223,6 @@ export async function areaCodesel(browser, base, flags, h) {
     ok(ph.o.rec.errors.length === 0, 'phone: no page error', ph.o.rec.errors.slice(0, 3).join(' '));
     await ph.o.context.close();
   }
+  // K11 (BL439): steps of ten and the Max |INL| / |DNL| jumps (ui-k11.mjs).
+  await areaCodeselK11(browser, base, flags, h);
 }

@@ -22,7 +22,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import type MoreChartComponent from './MoreChart';
 import type { MoreInfo } from './MoreChart';
 import { part, PartLoading, usePart } from './lazyPart';
-import CodeSelector, { stepCode } from './CodeSelector';
+import CodeSelector, { codeJumps, keyStep, stepCode } from './CodeSelector';
 import { linksOf } from './links';
 import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
@@ -73,6 +73,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   // L13b: the Bits tab's change view and the INL chart's polynomial overlay.
   const [change, setChange] = useState(false);
   const [poly, setPoly] = useState(false);
+  // K11 (BL289): Averaging's low, mid and high codes over the shown one, and the strip of every code's minimum τ.
+  const [allanMore, setAllanMore] = useState({ others: false, strip: false });
   // L12b: the INL after (or, with the drift model shown, before) the drift correction as a faint comparison.
   const [beforeAfter, setBeforeAfter] = useState(false);
   useEffect(() => onChartRequest((g) => {
@@ -335,6 +337,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const shows = [
     kind === 'runs' && <label key="diff" className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>,
     kind === 'pair' && <label key="side" className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>,
+    kind === 'allan' && <label key="others" className={rs.chartField} title={t('inl.arch.othersTitle')}><input type="checkbox" checked={allanMore.others} onChange={(e) => setAllanMore((m) => ({ ...m, others: e.target.checked }))} data-testid="inl-chart-allan-others" />{t('inl.arch.others')}</label>,
+    kind === 'allan' && <label key="strip" className={rs.chartField} title={t('inl.arch.stripTitle')}><input type="checkbox" checked={allanMore.strip} onChange={(e) => setAllanMore((m) => ({ ...m, strip: e.target.checked }))} data-testid="inl-chart-allan-strip" />{t('inl.arch.strip')}</label>,
     kind === 'bits' && <label key="change" className={rs.chartField} title={t('inl.arch.changeTitle')}><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} data-testid="inl-chart-change" />{t('inl.arch.change')}</label>,
     kind === 'inl' && polyFits.length > 0 && <label key="poly" className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly && !(hiddenHere('poly:2') && hiddenHere('poly:3'))} onChange={(e) => showGuide(['poly:2', 'poly:3'], t('inl.arch.poly'), e.target.checked, setPoly)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>,
     kind === 'inl' && source.other && !source.driftShown && <label key="after" className={rs.chartField} title={t('inl.drift.afterTitle')}><input type="checkbox" checked={beforeAfter} onChange={(e) => setBeforeAfter(e.target.checked)} data-testid="inl-chart-afterdrift" />{t('inl.drift.after')}</label>,
@@ -342,14 +346,14 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     guidesShown && <label key="one" className={rs.chartField}><input type="checkbox" checked={one && !hiddenHere('one')} onChange={(e) => showGuide(['one'], lg.names.one, e.target.checked, (on) => keepGuide('one', on))} data-testid="inl-chart-one" />±1 LSB</label>,
   ].filter(Boolean);
   // V6c: Drift, Averaging and Auxiliary show one code: the selector in the head above the chart and Page Up / Page Down
-  // on the chart step it, each change the page's one pick.
+  // on the chart step it, each change the page's one pick. K11 (BL439): Shift steps ten codes; the head's jumps.
   const oneCode = sweepOn ? null : (compareKind === 'drift' || archKind === 'allan' || driftKind === 'aux') ? info?.choice ?? null : null;
   const onBodyKey = (e: React.KeyboardEvent) => {
-    if (!oneCode || (e.key !== 'PageUp' && e.key !== 'PageDown') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (!oneCode || (e.key !== 'PageUp' && e.key !== 'PageDown') || e.ctrlKey || e.metaKey || e.altKey) return;
     const el = e.target as HTMLElement;
     if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
     e.preventDefault();
-    const c = stepCode(oneCode.codes, oneCode.code, e.key === 'PageDown' ? 1 : -1);
+    const c = stepCode(oneCode.codes, oneCode.code, e.key === 'PageDown' ? 1 : -1, keyStep(e.shiftKey));
     if (c !== null) pickCodeAt(c);
   };
   const noteText = moreOn ? info?.note ?? '' : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`;
@@ -378,10 +382,10 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         </>)}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined} onKeyDown={onBodyKey}>
-      {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} />}
+      {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} jumps={codeJumps(oneCode.codes, series)} />}
       {moreOn ? (
         more.mod ? (
-          <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} onInfo={setMoreInfo} />
+          <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} allanMore={allanMore} onInfo={setMoreInfo} />
         ) : (
           <PartLoading name="more" failed={more.failed} />
         )

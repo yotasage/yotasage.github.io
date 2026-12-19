@@ -12,8 +12,8 @@ export const en = {
   // V6c: the code selector of the one-code charts (components/Inl/CodeSelector.tsx) and the reason in their titles.
   'inl.codesel.group': 'Code shown',
   'inl.codesel.code': 'Code',
-  'inl.codesel.prev': 'Previous code with data (Page Up)',
-  'inl.codesel.next': 'Next code with data (Page Down)',
+  'inl.codesel.prev': 'Previous code with data (Page Up; Shift: ten codes)',
+  'inl.codesel.next': 'Next code with data (Page Down; Shift: ten codes)',
   'inl.codesel.field': 'Code shown: type a code and press Enter',
   'inl.codesel.spread': 'Largest spread',
   'inl.codesel.spreadTitle': 'Back to the code with the largest run-to-run spread',

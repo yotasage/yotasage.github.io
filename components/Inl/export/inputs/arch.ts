@@ -11,6 +11,13 @@ import type { TFunc } from '../../../../lib/ui/i18n';
 import { signed, voltText } from '../../format';
 import type { ResultSource } from '../../resultSources';
 import { codeChoice, type CodeChoice } from './choice';
+import { allanOthers, allanStrip } from '../../../../lib/inl/chart/allanMore';
+
+/** K11 (BL289): Averaging's other codes over the shown one, and the strip of every code's minimum. */
+export interface AllanMore {
+  others: boolean;
+  strip: boolean;
+}
 
 export interface ArchView {
   kind: ArchKind;
@@ -28,6 +35,7 @@ export function allanWords(t: TFunc, d: AllanData): AllanWords {
   const c = d.curves[0];
   const at = d.timed ? secondsText(c.min.tauS) : String(c.min.m);
   return {
+    codeName: (k: number) => t('inl.pick.code', { c: k }), strip: { x: t('inl.arch.stripX'), y: t(d.timed ? 'inl.arch.stripTau' : 'inl.arch.stripM') },
     x: t(d.timed ? 'inl.arch.tau' : 'inl.arch.readings'), y: t('inl.arch.adevY'), adev: t('inl.arch.adev'), bm: t('inl.arch.bm'), white: t('inl.arch.white'),
     min: c.min.atEdge ? t('inl.arch.falling', { t: at, v: voltText(c.min.adev, 3) }) : t('inl.arch.min', { v: voltText(c.min.adev, 3), t: at }),
   };
@@ -37,7 +45,7 @@ export function bitsWords(t: TFunc, d: BitsData): BitsWords {
   return { y: t(d.view === 'error' ? 'inl.arch.yError' : 'inl.arch.yChange'), cat: catShort(t), residual: t('inl.arch.residual'), code: t('inl.res.code') };
 }
 
-export function archView(kind: ArchKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, change: boolean, t: TFunc): ArchView | null {
+export function archView(kind: ArchKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, change: boolean, t: TFunc, extra?: AllanMore): ArchView | null {
     if (!kind || !source) return null;
     const bars = t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU');
     if (kind === 'bits') {
@@ -54,7 +62,12 @@ export function archView(kind: ArchKind | null, source: ResultSource | null, int
       } else if (d) note = t('inl.arch.noChange');
       return { kind, bits: d, allan: null, note, choice: null };
     }
-    const a = allanData(source.arch, pick);
+    const a0 = allanData(source.arch, pick);
+    const a = a0 && extra && (extra.others || extra.strip) ? {
+      ...a0,
+      others: extra.others ? allanOthers(source.arch, a0.code) : undefined,
+      strip: extra.strip ? allanStrip(source.arch, levelOf(source), a0.timed) : null,
+    } : a0;
     if (!a) return { kind, bits: null, allan: null, note: t('inl.arch.noAllan'), choice: null };
     const c = a.curves[0];
     const w = allanWords(t, a);
@@ -67,6 +80,13 @@ export function archView(kind: ArchKind | null, source: ResultSource | null, int
     return { kind, bits: null, allan: a, note: head + t('inl.arch.noteAllan', { c: a.code, n: c.n, run: c.run + 1, more, state: w.min }), choice };
 }
 
+
+/** A code's pooled level on the source's table (NaN without one). */
+function levelOf(source: ResultSource): (code: number) => number {
+  const m = new Map<number, number>();
+  for (const lv of source.table.levels) m.set(lv.code, lv.value);
+  return (c) => m.get(c) ?? NaN;
+}
 
 export interface ArchOptions {
   view?: ChartView;

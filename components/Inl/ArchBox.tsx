@@ -9,7 +9,8 @@ import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { allanIndexAt, allanList, allanLayout, bitsCatAt, bitsLayout, bitsList, type ArchKind } from '../../lib/inl/chart/arch';
 import { secondsText, weightName } from '../../lib/inl/hintWords';
 import { useI18n } from '../../lib/ui/i18n';
-import { archInput, archView, catShort, type ArchView } from './export/inputs/arch';
+import { archInput, archView, catShort, type AllanMore, type ArchView } from './export/inputs/arch';
+import { stripIndexAt } from '../../lib/inl/chart/allanMore';
 import { signed, voltText } from './format';
 import { chartTheme } from './overviewLanes';
 import { setFigure } from './figureRegistry';
@@ -23,15 +24,19 @@ import { useDsTheme } from './useDsTheme';
 
 export type { ArchView } from './export/inputs/arch';
 
-export function useArch(kind: ArchKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, change: boolean): ArchView | null {
+export function useArch(kind: ArchKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, change: boolean, more?: AllanMore): ArchView | null {
   const { t } = useI18n();
-  return useMemo(() => archView(kind, source, interval, pick, change, t), [kind, source, interval, pick, change, t]);
+  const others = !!more?.others;
+  const strip = !!more?.strip;
+  return useMemo(() => archView(kind, source, interval, pick, change, t, { others, strip }), [kind, source, interval, pick, change, t, others, strip]);
 }
 
-export default function ArchBox({ view, source }: { view: ArchView; source: ResultSource }) {
+/** K11 (BL289): a click on the Averaging strip picks that code. */
+export default function ArchBox({ view, source, onCode }: { view: ArchView; source: ResultSource; onCode?(code: number): void }) {
   const { t } = useI18n();
   const dsTheme = useDsTheme();
-  const [hover, setHover] = useState<{ x: number; i: number } | null>(null);
+  // `s`: the hover is on the Averaging strip (K11), `i` its index there.
+  const [hover, setHover] = useState<{ x: number; i: number; s?: boolean } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -54,7 +59,8 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
   }, []);
   useEffect(() => () => setFigure('chart', null), []);
 
-  const hi = hover?.i ?? null;
+  const hi = hover && !hover.s ? hover.i : null;
+  const shi = hover?.s ? hover.i : null;
   useEffect(() => {
     const el = wrap.current;
     const cv = canvas.current;
@@ -81,7 +87,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
       setFigure('chart', `${source.name} bits${data.view === 'change' ? ' change' : ''}`);
     } else if (b && 'allan' in b) {
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
-      const c = allanList({ ...b.allan(th, size.w, size.h, true), hover: hi });
+      const c = allanList({ ...b.allan(th, size.w, size.h, true), hover: hi, stripHover: shi });
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
       const L = c.layout;
@@ -90,6 +96,8 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
       Object.assign(d, {
         marks: String(c.points), curves: String(c.curves), falling: String(c.falling), code: String(data.code), minTau: String(c0.min.tauS), minAdev: String(c0.min.adev),
         plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
+        others: (data.others ?? []).map((o) => o.code).join('|'), strip: data.strip ? String(data.strip.codes.length) : '',
+        stripY: L.strip ? String(L.strip.y) : '', stripH: L.strip ? String(L.strip.h) : '', stripX0: L.strip ? String(L.strip.x0) : '', stripX1: L.strip ? String(L.strip.x1) : '',
       });
       setFigure('chart', `${source.name} averaging code ${data.code}`);
     } else {
@@ -97,12 +105,21 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, b, source, size, hi, t, dsTheme, lg.draw, nt.draw]);
+  }, [view, b, source, size, hi, shi, t, dsTheme, lg.draw, nt.draw]);
 
+  const stripAt = (e: { clientX: number; clientY: number }): number => {
+    const a = view.allan;
+    if (!a?.strip) return -1;
+    const r = wrap.current!.getBoundingClientRect();
+    const L = allanLayout(a, size.w, size.h, cview, false);
+    return L.strip ? stripIndexAt(a.strip, L.strip, L.plotX, L.plotW, e.clientX - r.left, e.clientY - r.top) : -1;
+  };
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();
     const x = e.clientX - r.left;
     let i = -1;
+    const si = stripAt(e);
+    if (si >= 0) return setHover({ x, i: si, s: true });
     if (view.bits) i = bitsCatAt(bitsLayout(view.bits, size.w, size.h, cview), x);
     else if (view.allan) i = allanIndexAt(allanLayout(view.allan, size.w, size.h, cview), view.allan, x);
     setHover(i >= 0 ? { x, i } : null);
@@ -120,6 +137,12 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         : t('inl.arch.readChange', { name: s.name, v: voltText(s.values[hover.i], 3), b: voltText(s.bars[hover.i], 2) })));
     readout = `${weightName(t, c.kind, c.index)}: ${parts.join(' · ')}`;
     readData = { 'data-cat': catShort(t)(c), 'data-value': String(b.series[0]?.values[hover.i] ?? '') };
+  } else if (hover?.s && view.allan?.strip) {
+    const st = view.allan.strip;
+    const i = hover.i;
+    const at = view.allan.timed ? secondsText(st.at[i]) : String(st.at[i]);
+    readout = t(st.edge[i] ? 'inl.arch.stripReadEdge' : 'inl.arch.stripRead', { c: st.codes[i], v: voltText(st.level[i], 6), t: at, a: voltText(st.adev[i], 3) });
+    readData = { 'data-strip-code': String(st.codes[i]) };
   } else if (hover && view.allan) {
     const a = view.allan;
     const c = a.curves[0];
@@ -141,6 +164,10 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
       data-source={source.id}
       onPointerMove={onMove}
       onPointerLeave={() => setHover(null)}
+      onClick={(e) => {
+        const i = stripAt(e);
+        if (i >= 0 && view.allan?.strip && onCode) onCode(view.allan.strip.codes[i]);
+      }}
     >
       <canvas ref={canvas} className={rs.chartCanvas} />
       {readout && (

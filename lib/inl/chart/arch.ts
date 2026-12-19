@@ -14,6 +14,7 @@ import type { BitWeightFit, BitWeightResult } from '../bitweights';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import { axes, hline, padded, range, TICK_PX, vline, xOfValue, type CodeAxis } from './results';
 import { font, runColour, type ChartTheme } from './theme';
+import { drawOthers, drawStrip, STRIP_ROOM, stripBox, stripPanel, type AllanOther, type AllanStrip, type StripBox, type StripWords } from './allanMore';
 
 export { ARCH_KINDS, type ArchKind } from './kinds';
 export * from './archMarks';
@@ -306,6 +307,9 @@ export interface AllanData {
   curves: AllanCurve[];
   /** Times in seconds (the log has times) or readings averaged. */
   timed: boolean;
+  /** K11 (BL289): other codes' curves over it, and every code's minimum against its level (lib/inl/chart/allanMore.ts). */
+  others?: AllanOther[];
+  strip?: AllanStrip | null;
 }
 
 /** The curves of `code` when it has any, else of the mid-scale code (null without Allan curves). */
@@ -331,6 +335,8 @@ export interface AllanLayout {
   lx1: number;
   ly0: number;
   ly1: number;
+  /** K11: the strip under the plot, when the data has one. */
+  strip: StripBox | null;
 }
 
 /** V3a: `view` sets panel `main` in data units (seconds or readings, volts); both axes are log10. */
@@ -338,12 +344,12 @@ export function allanLayout(d: AllanData, width: number, height: number, view?: 
   const plotX = 58;
   const plotY = titled ? 30 : 14;
   const plotW = Math.max(10, width - plotX - 12);
-  const plotH = Math.max(20, height - plotY - 36);
+  const plotH = Math.max(20, height - plotY - 36 - (d.strip ? STRIP_ROOM : 0));
   let x0 = Infinity;
   let x1 = 0;
   let y0 = Infinity;
   let y1 = 0;
-  for (const c of d.curves) {
+  for (const c of d.others ? [...d.curves, ...d.others.map((o) => o.curve)] : d.curves) {
     const xs = xsOf(d, c);
     for (let i = 0; i < xs.length; i++) {
       if (xs[i] > 0) (x0 = Math.min(x0, xs[i])), (x1 = Math.max(x1, xs[i]));
@@ -355,7 +361,7 @@ export function allanLayout(d: AllanData, width: number, height: number, view?: 
   const lx0 = Math.log10(x0) - 0.05;
   const lx1 = Math.log10(x1) + 0.05;
   const pad = Math.max(0.08, (Math.log10(y1) - Math.log10(y0)) * 0.06);
-  const L = { plotX, plotY, plotW, plotH, lx0, lx1, ly0: Math.log10(y0) - pad, ly1: Math.log10(y1) + pad };
+  const L: AllanLayout = { plotX, plotY, plotW, plotH, lx0, lx1, ly0: Math.log10(y0) - pad, ly1: Math.log10(y1) + pad, strip: d.strip ? stripBox(d.strip, plotY + plotH, view) : null };
   const vx = viewDomain(view, 'main', 'x', true);
   if (vx) [L.lx0, L.lx1] = [Math.log10(vx[0]), Math.log10(vx[1])];
   const vy = viewDomain(view, 'main', 'y', true);
@@ -365,7 +371,8 @@ export function allanLayout(d: AllanData, width: number, height: number, view?: 
 
 /** V3a: the Averaging chart's one log–log panel, its domains in data units. */
 export function allanPanels(L: AllanLayout): ChartPanel[] {
-  return [{ ...linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, 10 ** L.lx0, 10 ** L.lx1, 10 ** L.ly0, 10 ** L.ly1), xLog: true, yLog: true }];
+  const main: ChartPanel = { ...linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, 10 ** L.lx0, 10 ** L.lx1, 10 ** L.ly0, 10 ** L.ly1), xLog: true, yLog: true };
+  return L.strip ? [main, stripPanel(L.strip, L.plotX, L.plotW)] : [main];
 }
 
 /** The grid point of the first curve nearest a pixel (−1 outside). */
@@ -388,6 +395,9 @@ export interface AllanWords {
   min: string;
   /** V6c: the chart's title above the plot (the code shown and why); none leaves the plot where it was. */
   title?: string;
+  /** K11: the other codes' names (`code:<c>`) and the strip's axes. */
+  codeName?: (c: number) => string;
+  strip?: StripWords;
 }
 
 export interface AllanInput extends FrameInput {
@@ -398,6 +408,8 @@ export interface AllanInput extends FrameInput {
   colour: string;
   words: AllanWords;
   hover: number | null;
+  /** K11: the strip's hovered code (its index in `data.strip`). */
+  stripHover?: number | null;
 }
 
 export interface AllanChart extends FrameOutput {
@@ -444,6 +456,8 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
   T.add('white', w.white, 'guide', th.ink2, 'main');
   if (d.curves.length > 1) T.add('visits', 'other visits', 'line', colour, 'main');
   if (d.curves[0] && d.curves[0].min.adev > 0) T.add('min', w.min, 'points', th.accent, 'main');
+  for (const o of d.others ?? []) T.add(`code:${o.code}`, w.codeName ? w.codeName(o.code) : `Code ${o.code}`, 'line', o.colour, 'main');
+  if (d.strip && L.strip) T.add('strip', w.strip?.y ?? 'minimum', 'points', colour, 'strip');
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   items.push({ k: 'rect', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, fill: th.plot, stroke: { color: th.grid, width: 1 } });
   if (w.title) items.push(textItem(w.title, L.plotX, L.plotY - 4, font(th.sans, 11, '600'), th.ink, 'left', 'bottom', { maxWidth: L.plotW }));
@@ -461,6 +475,7 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
     return Float64Array.from(xy);
   };
   let points = 0;
+  if (d.others?.length) drawOthers(T, inner, d.others, (c) => xsOf(d, c), X, Y);
   // Later visits first, faded, so the longest visit's curve is on top.
   for (let j = d.curves.length - 1; j >= 0; j--) {
     const c = d.curves[j];
@@ -496,6 +511,7 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
     if (xs[input.hover] > 0) vline(inner, Math.round(X(xs[input.hover])) + 0.5, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
+  if (d.strip && L.strip) drawStrip(T, items, d.strip, L.strip, L.plotX, L.plotW, th, colour, d.code, w.strip ?? { x: 'level (V)', y: 'minimum' }, input.stripHover ?? null);
   if (input.ownLegend !== false) ([[`● ${w.adev}`, colour, 'adev'], [`■ ${w.bm}`, colour, 'bm'], [`┄ ${w.white}`, th.ink2, 'white']] as const).forEach(([s, col, id], j) => {
     T.put(items, id, textItem(s, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), col, 'right', 'top', { maxWidth: L.plotW / 2 }));
   });

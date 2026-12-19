@@ -245,4 +245,21 @@ export const en = {
   'inl.res.col.inlBarTitle': 'The bar of the INL on the chosen line',
   'inl.res.col.spread': 'Spread (µV)',
   'inl.res.col.spreadTitle': 'Standard deviation of the level over the runs',
+  // K11 (BL439): the code selector's jumps.
+  'inl.codesel.max.inl': 'Max |INL|',
+  'inl.codesel.max.dnl': 'Max |DNL|',
+  'inl.codesel.max.inlTitle': 'Jump to code {c}, the largest |INL| among the codes this chart has',
+  'inl.codesel.max.dnlTitle': 'Jump to code {c}: the step into it has the largest |DNL| among the codes this chart has',
+  'inl.codesel.max.inlNone': 'No INL among the codes this chart has',
+  'inl.codesel.max.dnlNone': 'No DNL among the codes this chart has',
+  // K11 (BL289): Averaging's other codes and the strip of every code's minimum.
+  'inl.arch.others': 'Low, mid and high codes',
+  'inl.arch.othersTitle': 'Draw the Allan deviation of the lowest, mid-scale and highest codes with series over the code shown',
+  'inl.arch.strip': 'Minimum per code',
+  'inl.arch.stripTitle': 'A strip under the plot: where each code’s Allan deviation is smallest, against its level (hollow: still falling at its longest time). A click picks the code',
+  'inl.arch.stripX': 'Level (V)',
+  'inl.arch.stripTau': 'Minimum at τ (s)',
+  'inl.arch.stripM': 'Minimum at m (readings)',
+  'inl.arch.stripRead': 'Code {c} at {v}: smallest deviation {a} at {t}',
+  'inl.arch.stripReadEdge': 'Code {c} at {v}: still falling at {t} ({a})',
 };

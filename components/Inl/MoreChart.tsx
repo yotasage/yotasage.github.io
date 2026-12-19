@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import type { ArchKind, CompareKind, DriftKind } from '../../lib/inl/chart/kinds';
 import type { Guides } from '../../lib/inl/chart/results';
 import ArchBox, { useArch } from './ArchBox';
+import type { AllanMore } from './export/inputs/arch';
 import CompareBox, { useCompare } from './CompareBox';
 import DriftBox, { useDriftView } from './DriftBox';
 import type { CodeChoice } from './CodeSelector';
@@ -42,6 +43,8 @@ export interface MoreChartProps {
   side: boolean;
   /** Auxiliary: the linked log's name. */
   auxName: string;
+  /** K11 (BL289): Averaging's other codes and strip. */
+  allanMore?: AllanMore;
   onInfo(info: MoreInfo | null): void;
 }
 
@@ -49,7 +52,7 @@ export default function MoreChart(p: MoreChartProps) {
   const code = p.pick?.code ?? null;
   const dview = useDriftView(p.driftKind, p.source, p.interval, code, p.auxName);
   const cmp = useCompare(p.compareKind, p.sources, p.source, p.x, p.metas, p.interval, code);
-  const arch = useArch(p.archKind, p.source, p.interval, code, p.change);
+  const arch = useArch(p.archKind, p.source, p.interval, code, p.change, p.allanMore);
   const shown = p.driftKind ? dview : p.archKind ? arch : p.compareKind ? cmp : null;
   const note = shown?.note ?? null;
   const choice = shown?.choice ?? null;
@@ -65,7 +68,7 @@ export default function MoreChart(p: MoreChartProps) {
   }, [key]);
   useEffect(() => () => onInfo.current(null), []);
   if (p.driftKind && dview) return <DriftBox view={dview} source={p.source} />;
-  if (p.archKind && arch) return <ArchBox view={arch} source={p.source} />;
+  if (p.archKind && arch) return <ArchBox view={arch} source={p.source} onCode={(c) => p.onPick({ log: p.source.log, code: c, visitMs: null, run: null })} />;
   if (p.compareKind && cmp) return <CompareBox kind={p.compareKind} data={cmp} source={p.source} guides={p.guides} diffView={p.diffView} side={p.side} pick={p.pick} onPick={p.onPick} interval={p.interval} />;
   return null;
 }

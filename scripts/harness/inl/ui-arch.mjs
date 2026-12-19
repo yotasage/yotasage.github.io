@@ -9,6 +9,7 @@
 import { sourceId, tab, waitBox } from './ui-compare.mjs';
 import { chartShow, offered } from './ui-strip.mjs';
 import { figureOk, grabFigure, tiles } from './ui-exports.mjs';
+import { areaArchK11 } from './ui-k11.mjs';
 
 /** V1c (D32): what stands out is in the Results rail, under the shown source's rows; "All (n)" unfolds the rest. */
 async function railHints(page) {
@@ -149,4 +150,6 @@ export async function areaArch(browser, base, flags, h) {
   ok(fits.length > 0 && fits.every(Boolean), 'phone 390×844: Bits and Averaging draw without sideways overflow', fits.join(','));
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
+  // K11 (BL289): Averaging's other codes and strip (ui-k11.mjs).
+  await areaArchK11(browser, base, flags, h);
 }
