@@ -121,10 +121,10 @@ What the build follows beyond the decisions above (the owner's task text of 2026
   Settings (300 MB: about 8 days), not from a denser line.
 - **BL580, overlapping captures:** kept as built: each capture holds its own 30 s before and after, so it explains its
   fault on its own; the repeat (at most 30 s, about 50 kB) is accepted.
-- **BL585, a fault that ends inside a long episode:** to build: when one kind and source of an episode has been quiet
+- **BL585, a fault that ends inside a long episode:** built in G8b (notes-G8b.md): when one kind and source of an episode has been quiet
   for the quiet time, its last 2 minutes are written as a capture of its own (`…-episode-close-<source>`) with an
   `episode-part-end` line (about 0.1 MB a recovery, under the captures' budget).
-- **BL586, an episode open at a crash:** to build: the `summary-hour` checkpoint carries the open episode (since,
+- **BL586, an episode open at a crash:** built in G8b (notes-G8b.md): the `summary-hour` checkpoint carries the open episode (since,
   faults, captures), and the next load closes it with `episode-end` marked `cut=yes` and the last time seen.
 - **BL587, samples on month-long faults:** kept as built: hourly samples after the first hour (about 4.3 MB a month,
   under 1 % of the captures' budget).
