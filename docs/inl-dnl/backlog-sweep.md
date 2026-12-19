@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K6c done 2026-12-19 (K6 complete); next K7
+## Status: K7 done 2026-12-19 (engine halves); next K9 (running), then K13, K15–K20
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -27,7 +27,7 @@ under the whole suite's load, not a slowdown). `check:repo` and `build:export` (
 Python 3.11 / scipy 1.11.3 gives 10 t-factor differences of 3–4·10⁻⁹ in `npm run check` (the earlier checks used
 scipy 1.17.1). B-JS was 119.9 of 120 kB after K8; K13a (f3e23b38, BL499) brought it to 115.7 kB.
 
-**Next:** K7 (K5's page parts are in K10); K6c (the run model, BL247, BL244, BL584) is done: [notes-K6c.md](notes-K6c.md), with page words left for the coordinator there. Then K9–K20 as planned. The owner
+**K7** (BL285, BL286, BL287, BL271, BL272, engine halves) is done: [notes-K7.md](notes-K7.md), with the page parts left for a page step listed there (rows narrowed). K6c (the run model, BL247, BL244, BL584) is done: [notes-K6c.md](notes-K6c.md), with page words left for the coordinator there. Then K9 (running) to K20 as planned. The owner
 allowed two agents at once (2026-12-18): an engine step beside a page step, or a research step beside either, with
 the lock `.local/harness.lock` and one agent owning the shared docs.
 
@@ -72,8 +72,8 @@ owner").
 | BL268 | done K11 | P | M | K11 | Drift: pick a visit, several codes, readings strip |
 | BL269 | open | P | S | K9 | fixed light middle (`divergingColour(0)`, compare.test.ts:62); fixed-scale choice |
 | BL270 | done K5 | E | S | K5 | `linearityNorm.ts` alternates fits and pool until settled; synth bend 0.077 → 9·10⁻⁶ LSB (notes-K5.md) |
-| BL271 | open | E | S | K7 | up − down bars; option to keep the direction offset |
-| BL272 | open | E+P | M | K7 | noise of the differential and common mode; 1/f part per code |
+| BL271 | eng K7 | P | S | – | engine `updown.ts` (K7); left: bars and the offset choice on the chart |
+| BL272 | eng K7 | P | M | – | engine `pairNoise`, `codeRatio` (K7); left: the Noise tab |
 | BL273 | open | E+P | M | K15 | datasheet limits per code range, in % FS, value-only check |
 | BL274 | done | X | – | – | Export tab: presets, fonts, DPI, preview (lib/inl/exportTab/, notes-E7b.md) |
 | BL275 | done | X | – | – | Save all ▾ writes the batch ZIP (lib/inl/exportTab/batch.ts); the settling step's field is BL489/BL497 |
@@ -85,9 +85,9 @@ owner").
 | BL281 | open | E | S | K12 | an incremental SHA-256 of our own for files over 512 MB (`inl.rep.noHash`) |
 | BL283 | open | P | S | K12 | `navigator.storage.persist()`/`estimate()` (not in the code) |
 | BL284 | open | H | S | K12 | ui-memory reloads but checks no chart tab, guides or dock tab after it |
-| BL285 | open | E | M | K7 | Allan deviation of the paired differential |
-| BL286 | open | E | M | K7 | Allan confidence intervals (EDF, χ²), clipping as the steps stage |
-| BL287 | open | E | S | K7 | weighted polynomial INL, order by F-test/AIC |
+| BL285 | eng K7 | P | S | – | engine `ArchResult.diffAllan` (K7); left: the Averaging tab for the pair |
+| BL286 | eng K7 | P | S | – | engine `AllanCurve.ci` (K7); left: bounds, noise type, clip setting on the page |
+| BL287 | eng K7 | P | S | – | engine `PolyResult.chosen` (K7); left: curve, order and choices on the page |
 | BL288 | open | X | M | K17 | the Bits chart and hints in the report |
 | BL289 | done K11 | P | S | K11 | code chooser done by V6c (`CodeSelector.tsx`); left: codes overlaid, minimum-τ strip |
 | BL290 | open | P | S | K9 | predicted-DNL tick on carry bars; P and N Bits side by side |
@@ -241,7 +241,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   stays 90–98 %.
 - **K6 Uncertainty** (E, L → K6a research notes (**done**, [notes-K6a.md](notes-K6a.md)), K6b code: BL246 + BL291 (**done 2026-12-19**, [notes-K6b.md](notes-K6b.md); BL584 added), K6c: BL247 + BL244 + BL584 (**done 2026-12-19**, [notes-K6c.md](notes-K6c.md)); questions 9–10 answered 2026-12-19: both as recommended): BL244, BL247, BL291, BL246. Bar: check-coverage at
   95 % ± 3 on the new cases (segmented, step 2, drift path, 2–4 runs), A0/B0 bars compared before and after.
-- **K7 Noise, Allan, polynomial** (E, M): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
+- **K7 Noise, Allan, polynomial** (E, M; **done 2026-12-19**, engine halves, [notes-K7.md](notes-K7.md); the page parts of all five left for a page step): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
   `allanCore.ts`, `noise.ts`, `linearity.ts`, `ref.py`. Bar: new numbers against numpy/scipy (`ref.py`; χ² bounds) to
   1e-9 / 1e-6, synth truths.
 
