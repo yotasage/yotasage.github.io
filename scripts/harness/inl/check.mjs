@@ -13,6 +13,7 @@
 //   7. step L4b: the coverage study of the error bars (check-coverage.mjs): `--coverage N` seeds per case (default 24),
 //      K6b's cases (`--cov-cases key,key`: 4 and 6 runs, segmented, code step 2, offset and gain alone, the drift path);
 //   7b. step L13a: the architecture view against `ref.py arch` (numpy), and on the owner's A0/B0 and differential (check-arch.mjs);
+//   7b2. step K7: Allan bounds (EDF, χ²), the differential's Allan curves, weighted polynomial INL, up − down against `ref_k7.py` (check-k7.mjs; `--only k7` alone);
 //   7c. step L12a: the drift model against `ref.py drift` (numpy), on a synth drift and the owner's A0/B0 and differential, and BL300 (check-drift.mjs);
 //   7d. step L11a: the ADC tests against `ref.py adc` (numpy), on synth ADCs with a known transfer, and the owner's A0/B0 mode (check-adc.mjs);
 //   7d2. step T1a: the theory figures' data, `allan` against `ref.py arch` and `ramp` against `ref.py adc` (check-theoryfig.mjs);
@@ -62,7 +63,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'pairSweep.ts', 'overview.ts', 'overviewLane.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'limits.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts', ...THEORY_FIG_FILES].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'pairSweep.ts', 'overview.ts', 'overviewLane.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'limits.ts', 'hints.ts', 'arch.ts', 'pairAllan.ts', 'updown.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts', ...THEORY_FIG_FILES].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -210,6 +211,15 @@ else {
   } else console.log('  not the default A0.CSV and B0.CSV: the numbers of test-files.md are not checked here, and the later owner checks, which hold to A0 and B0\'s figures, may fail');
 }
 
+// K7 alone (npm run check -- --only k7): the Allan bounds, the differential's Allan curves, the weighted polynomial
+// INL and up − down against ref_k7.py.
+if (only === 'k7') {
+  const { checkK7 } = await import('./check-k7.mjs');
+  await checkK7({ build, ok, ownerViews });
+  console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
+  process.exit(failures ? 1 : 0);
+}
+
 // ── 3. Steps (L2) ────────────────────────────────────────────────────────────────────────────────────────────────
 const { checkSteps } = await import('./check-steps.mjs');
 await checkSteps({ build, ok, ownerViews, perf: args.includes('--perf') });
@@ -247,6 +257,9 @@ for (const r of cov) {
 // ── 7b. The DAC architecture view (L13a) ─────────────────────────────────────────────────────────────────────────
 const { checkArch } = await import('./check-arch.mjs');
 await checkArch({ build, ok, ownerViews });
+// K7: the Allan bounds, the differential's Allan curves, the weighted polynomial INL and up − down (ref_k7.py).
+const { checkK7 } = await import('./check-k7.mjs');
+await checkK7({ build, ok, ownerViews });
 
 // ── 7c. The drift model (L12a) and BL300's decimal commas ────────────────────────────────────────────────────────
 const { checkDrift } = await import('./check-drift.mjs');

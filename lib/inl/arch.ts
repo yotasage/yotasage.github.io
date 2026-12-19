@@ -31,6 +31,8 @@ import { noiseFit, noisePoints, type NoiseFit } from './noise';
 import type { PairResult } from './pairTypes';
 import type { LogView, SampleMask, StepsResult } from './types';
 import { allanCurve, allanGrid, NOISE_FREE_FACTOR } from './allanCore';
+import { allanBounds, allanClip, allanCurveKept, allanNoiseId, type AllanCi } from './allanStats';
+import { polyChoice, type PolyChoice } from './polyChoice';
 import { drain, type Work } from './work';
 
 export { allanCurve, allanGrid, NOISE_FREE_FACTOR } from './allanCore';
@@ -313,6 +315,16 @@ export interface AllanCurve {
   bmRatio: Float64Array;
   /** The smallest Allan deviation; `atEdge` when it is at the largest m (averaging still helps there). */
   min: { m: number; tauS: number; adev: number; atEdge: boolean };
+  /** K7 (BL286): noise type, equivalent degrees of freedom and 95 % bounds per m, and the clipping (allanStats.ts). */
+  ci?: AllanCi;
+}
+
+/** K7 (BL286): the steps stage's clipping on the series (`clipSigma`, 5 as its default) is counted always and applied
+ *  only with `clip` (off by default, so the curves are those of L13a); `level` the bounds' coverage (0.95). */
+export interface AllanOptions {
+  clipSigma?: number;
+  clip?: boolean;
+  level?: number;
 }
 
 export interface AllanResult {
@@ -389,11 +401,22 @@ export function allanPlan(view: LogView, mask: SampleMask, steps: StepsResult, l
 }
 
 /** One series' curve. */
-export function allanOf(view: LogView, spec: AllanSeriesSpec): AllanCurve {
-  const y = view.values.subarray(spec.from, spec.to);
+export function allanOf(view: LogView, spec: AllanSeriesSpec, opts: AllanOptions = {}): AllanCurve {
+  return allanOfSeries(view.values.subarray(spec.from, spec.to), spec, view.intervalMs, opts);
+}
+
+/** The curve of a series y read every `intervalMs` (a log's stretch, or a pair's P − N: pairAllan.ts). */
+export function allanOfSeries(y: Float64Array, spec: { code: number; visit: number; run: number; stretch: number }, intervalMs: number, opts: AllanOptions = {}): AllanCurve {
   const ms = allanGrid(y.length);
-  const r = allanCurve(y, ms);
-  const tau0S = view.intervalMs > 0 ? view.intervalMs / 1000 : NaN;
+  const clipSigma = opts.clipSigma ?? 5;
+  const cl = allanClip(y, clipSigma);
+  const keep = opts.clip && cl.beyond > 0 ? cl.keep : null;
+  const r = keep ? allanCurveKept(y, keep, ms) : allanCurve(y, ms);
+  const terms = keep ? (r as ReturnType<typeof allanCurveKept>).terms : Float64Array.from(ms, (m) => y.length - 2 * m + 1);
+  const alpha = allanNoiseId(y, keep, ms);
+  const level = opts.level ?? 0.95;
+  const b = allanBounds(r.adev, ms, alpha, terms, level);
+  const tau0S = intervalMs > 0 ? intervalMs / 1000 : NaN;
   const tauS = Float64Array.from(ms, (m) => m * tau0S);
   let best = 0;
   for (let q = 1; q < ms.length; q++) if (r.adev[q] < r.adev[best]) best = q;
@@ -401,6 +424,7 @@ export function allanOf(view: LogView, spec: AllanSeriesSpec): AllanCurve {
     code: spec.code, visit: spec.visit, run: spec.run, n: y.length, stretch: spec.stretch, tau0S, sigmaV: r.sigma, m: ms, tauS,
     adev: r.adev, bmSe: r.bmSe, bmRatio: r.bmRatio,
     min: ms.length ? { m: ms[best], tauS: tauS[best], adev: r.adev[best], atEdge: best === ms.length - 1 } : { m: NaN, tauS: NaN, adev: NaN, atEdge: false },
+    ci: { alpha, edf: b.edf, lo: b.lo, hi: b.hi, level, beyond: cl.beyond, clipped: keep !== null, clipSigma },
   };
 }
 
@@ -437,6 +461,8 @@ export interface PolyFit {
 export interface PolyResult {
   line: LineResult['kind'] | null;
   fits: PolyFit[];
+  /** K7 (BL287): the fit weighted by each code's INL uncertainty, its order by the F-test (polyChoice.ts). */
+  chosen?: PolyChoice | null;
 }
 
 /** Least squares of y on 1, x, …, x^d by the normal equations in the scaled x (well conditioned for d ≤ 3). */
@@ -483,7 +509,7 @@ function polyLsq(x: number[], y: number[], d: number): number[] | null {
 /** 2nd- and 3rd-order fits of the chosen line's INL against code (a fit needs at least degree + 2 codes). */
 export function polyInl(table: LinearityTable): PolyResult {
   const line = table.chosen ?? table.terminal;
-  const out: PolyResult = { line: line?.kind ?? null, fits: [] };
+  const out: PolyResult = { line: line?.kind ?? null, fits: [], chosen: null };
   if (!line) return out;
   const codes = table.levels.map((l) => l.code);
   let lo = Infinity;
@@ -514,6 +540,7 @@ export function polyInl(table: LinearityTable): PolyResult {
     const rmsResidual = Math.sqrt(r2 / y.length);
     out.fits.push({ degree: d, coef, centre, half, rmsResidual, rmsInl, explained: rmsInl > 0 ? 1 - rmsResidual / rmsInl : NaN, residual });
   }
+  out.chosen = polyChoice(table);
   return out;
 }
 
@@ -522,8 +549,10 @@ export function polyInl(table: LinearityTable): PolyResult {
 export interface ArchResult {
   carries: CarryResult;
   resolution: ResolutionResult;
-  /** Null for a pair's differential (paired readings are not kept as a series: BL285). */
+  /** Null for a pair's differential (its curves are in `diffAllan`, K7). */
   allan: AllanResult | null;
+  /** K7 (BL285): a pair's differential, P − N of its paired readings (pairAllan.ts); absent for a log. */
+  diffAllan?: AllanResult | null;
   poly: PolyResult;
   /** Plain observations as keys with their numbers (lib/inl/hints.ts). */
   hints: Hint[];
@@ -551,12 +580,12 @@ export function* analyseArchJob(input: { table: LinearityTable; bitWeights: BitW
 }
 
 /** A pair's differential: carries and polynomial on the matched table, noise from the paired readings' σ of P − N. */
-export function analysePairArch(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult): ArchResult {
-  return drain(analysePairArchJob(table, bitWeights, pair));
+export function analysePairArch(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult, diffAllan: AllanResult | null = null): ArchResult {
+  return drain(analysePairArchJob(table, bitWeights, pair, diffAllan));
 }
 
 /** `analysePairArch` with a yield between its parts (K4). */
-export function* analysePairArchJob(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult): Work<ArchResult> {
+export function* analysePairArchJob(table: LinearityTable, bitWeights: BitWeightResult | null, pair: PairResult, diffAllan: AllanResult | null = null): Work<ArchResult> {
   const t0 = performance.now();
   const nz = pairDiffNoise(pair);
   yield 0.4;
@@ -564,7 +593,7 @@ export function* analysePairArchJob(table: LinearityTable, bitWeights: BitWeight
   yield 0.6;
   const res = resolution(table, nz.codes, nz.codeX, nz.codeSigma);
   yield 0.8;
-  const out: ArchResult = { carries, resolution: res, allan: null, poly: polyInl(table), hints: [], ms: 0 };
+  const out: ArchResult = { carries, resolution: res, allan: null, diffAllan, poly: polyInl(table), hints: [], ms: 0 };
   out.hints = archHints(bitWeights, out);
   out.ms = performance.now() - t0;
   return out;

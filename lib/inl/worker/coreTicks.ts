@@ -3,13 +3,14 @@
 // weights, the drift model and the records they read yield every few milliseconds (lib/inl/work.ts), so a long log's
 // linearity no longer runs as one call of seconds. The results are the same to the last bit as the one-call forms.
 
-import { allanOf, allanPlan, allanResult, analyseArchJob, analysePairArchJob, type AllanCurve, type ArchResult } from '../arch';
+import { allanOf, allanPlan, allanResult, analyseArchJob, analysePairArchJob, type AllanCurve, type AllanResult, type ArchResult } from '../arch';
 import { analyseBitWeightsJob, type BitWeightResult, type BitWeightSettings } from '../bitweights';
 import { analyseDriftJob, withTimesJob, type DriftResult, type DriftSettings } from '../drift';
 import type { LevelsResult } from '../levelTypes';
 import { analyseLinearityJob, analysePairLinearityJob, includeFn, levelRecordsJob, pairRecordsJob, runMeta } from '../linearity';
 import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
 import type { PairProgress, PairResult, PairSettings, PairSide } from '../pairTypes';
+import { pairAllanContext, pairAllanOf, pairAllanPlan } from '../pairAllan';
 import { pairJob } from '../pairs';
 import { auxiliaryFit, type AuxResult, type AuxSpec } from '../reference';
 import { stepsJob } from '../steps';
@@ -148,9 +149,9 @@ function* logDrift(steps: StepsResult, levels: LevelsResult, lin: LinearitySetti
 export interface PairLinearityValue { linearity: PairLinearity; bitWeights: BitWeightResult | null; arch: ArchResult | null; drift: DriftResult | null }
 
 /** The linearity stage of a pair: the pair's linearity, the matched differential's bit weights, drift model and
- *  architecture view, sliced like a log's. */
+ *  architecture view, sliced like a log's; K7 (BL285): the differential's Allan curves, a tick after each series. */
 export function* pairLinearityTicks(
-  slot: string, p: { steps: StepsResult; levels: LevelsResult }, n: { steps: StepsResult; levels: LevelsResult }, pair: PairResult, lin: PairLinearitySettings, bw: BitWeightSettings, driftSet: DriftSettings,
+  slot: string, p: PairSide, n: PairSide, pair: PairResult, lin: PairLinearitySettings, bw: BitWeightSettings, driftSet: DriftSettings,
 ): Generator<Tick, PairLinearityValue, void> {
   const of = pair.codes.length;
   const res = yield* ticksOf('linearity', slot, of, 'items', analysePairLinearityJob(p, n, pair, { ...lin, bitModel: bw }), 0, 0.6);
@@ -159,8 +160,22 @@ export function* pairLinearityTicks(
   if (res.matched) {
     const raw = yield* ticksOf('linearity', slot, of, 'items', pairRecordsJob(pair, p.levels, 'diff'), 0.62, 0.63);
     const recs = yield* ticksOf('linearity', slot, of, 'items', withTimesJob(raw, (i) => (pair.pairs[i].startMs + pair.pairs[i].endMs) / 2), 0.63, 0.64);
-    if (recs.length) drift = yield* ticksOf('linearity', slot, of, 'items', analyseDriftJob(recs, runMeta(p.levels), lin, res.matched, driftSet, p.levels.settings.codeStep), 0.64, 0.99);
+    if (recs.length) drift = yield* ticksOf('linearity', slot, of, 'items', analyseDriftJob(recs, runMeta(p.levels), lin, res.matched, driftSet, p.levels.settings.codeStep), 0.64, 0.97);
   }
-  const arch = res.matched ? yield* ticksOf('linearity', slot, of, 'items', analysePairArchJob(res.matched.table, bitWeights, pair), 0.99, 1) : null;
+  let diffAllan: AllanResult | null = null;
+  if (res.matched) {
+    const plan = pairAllanPlan(pair);
+    const ctx = pairAllanContext(p, n, pair);
+    yield { stage: 'linearity', log: slot, done: Math.round(0.97 * of), of, unit: 'items', frac: 0.97 };
+    const curves: AllanCurve[] = [];
+    for (let i = 0; i < plan.specs.length; i++) {
+      const c = pairAllanOf(ctx, plan.specs[i]);
+      if (c) curves.push(c);
+      const frac = 0.97 + (0.02 * (i + 1)) / plan.specs.length;
+      yield { stage: 'linearity', log: slot, done: Math.round(frac * of), of, unit: 'items', frac };
+    }
+    diffAllan = allanResult(curves, plan);
+  }
+  const arch = res.matched ? yield* ticksOf('linearity', slot, of, 'items', analysePairArchJob(res.matched.table, bitWeights, pair, diffAllan), 0.99, 1) : null;
   return { linearity: res, bitWeights, arch, drift };
 }

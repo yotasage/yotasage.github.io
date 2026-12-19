@@ -70,7 +70,7 @@ export async function checkA3({ build, ok, owner: ownerSet }) {
   const r = await core.analyse({ v: 1, pairs: [{ p: a, n: b }] });
   const s = (performance.now() - t0) / 1000;
   const st = r.stats.stages;
-  console.log(`  open ${(opened.stats.ms / 1000).toFixed(1)} s, analyse ${(r.stats.ms / 1000).toFixed(1)} s (steps ${(st.steps.ms / 1000).toFixed(1)}, levels ${(st.levels.ms / 1000).toFixed(1)}, pairs ${(st.pairs.ms / 1000).toFixed(1)}, linearity ${(st.linearity.ms / 1000).toFixed(1)}; longest slice ${(r.stats.longestSliceMs / 1000).toFixed(1)} s)`);
+  console.log(`  open ${(opened.stats.ms / 1000).toFixed(1)} s, analyse ${(r.stats.ms / 1000).toFixed(1)} s (steps ${(st.steps.ms / 1000).toFixed(1)}, levels ${(st.levels.ms / 1000).toFixed(1)}, pairs ${(st.pairs.ms / 1000).toFixed(1)}, linearity ${(st.linearity.ms / 1000).toFixed(1)}, its longest step ${st.linearity.longestStepMs.toFixed(0)} ms; longest slice ${(r.stats.longestSliceMs / 1000).toFixed(1)} s)`);
   ok(s <= C.seconds, `${tag}: ${s.toFixed(0)} s from the files to the result, over ${C.seconds} s`);
 
   const line = (name, T, e, tolLsb) => {

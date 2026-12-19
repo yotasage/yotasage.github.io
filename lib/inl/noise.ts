@@ -10,6 +10,7 @@
  * the exports').
  */
 import type { LevelsResult } from './levelTypes';
+import type { PairResult } from './pairTypes';
 import type { StepsResult } from './types';
 
 export interface NoisePoints {
@@ -22,6 +23,10 @@ export interface NoisePoints {
   codes: Float64Array;
   codeX: Float64Array;
   codeSigma: Float64Array;
+  /** K7 (BL272): per visit the batch-means ratio SE·√n/σ (1 for white noise, above 1 with 1/f noise or a walk), and per
+   *  code its median weighted as the σ (NaN without a finite ratio): the 1/f part per code. */
+  ratio: Float64Array;
+  codeRatio: Float64Array;
 }
 
 export interface NoiseFit {
@@ -57,7 +62,8 @@ export function noisePoints(steps: StepsResult, levels: LevelsResult): NoisePoin
   const ss: number[] = [];
   const ns: number[] = [];
   const cs: number[] = [];
-  const byCode = new Map<number, { sx: number; k: number; s: number[]; w: number[] }>();
+  const rs: number[] = [];
+  const byCode = new Map<number, { sx: number; k: number; s: number[]; w: number[]; r: number[]; rw: number[] }>();
   for (let i = 0; i < steps.visits.length; i++) {
     const a = levels.visits[i];
     if (!a || a.level < 0 || a.role === 'excluded' || a.role === 'empty') continue;
@@ -69,11 +75,14 @@ export function noisePoints(steps: StepsResult, levels: LevelsResult): NoisePoin
     ss.push(v.sigma);
     ns.push(v.n);
     cs.push(code);
-    const q = byCode.get(code) ?? { sx: 0, k: 0, s: [], w: [] };
+    const ratio = v.sigma > 0 ? (v.se * Math.sqrt(v.n)) / v.sigma : NaN;
+    rs.push(ratio);
+    const q = byCode.get(code) ?? { sx: 0, k: 0, s: [], w: [], r: [], rw: [] };
     q.sx += v.mean;
     q.k++;
     q.s.push(v.sigma);
     q.w.push(v.n - 1);
+    if (finite(ratio)) (q.r.push(ratio), q.rw.push(v.n - 1));
     byCode.set(code, q);
   }
   const keys = [...byCode.keys()].sort((p, q) => p - q);
@@ -81,6 +90,82 @@ export function noisePoints(steps: StepsResult, levels: LevelsResult): NoisePoin
     x: Float64Array.from(xs), sigma: Float64Array.from(ss), n: Float64Array.from(ns), code: Float64Array.from(cs),
     codes: Float64Array.from(keys), codeX: Float64Array.from(keys, (c) => byCode.get(c)!.sx / byCode.get(c)!.k),
     codeSigma: Float64Array.from(keys, (c) => weightedMedian(byCode.get(c)!.s, byCode.get(c)!.w)),
+    ratio: Float64Array.from(rs), codeRatio: Float64Array.from(keys, (c) => (byCode.get(c)!.r.length ? weightedMedian(byCode.get(c)!.r, byCode.get(c)!.rw) : NaN)),
+  };
+}
+
+export interface PairNoise {
+  /** P − N and (P + N)/2 of each consistent paired visit (≥ 3 paired readings), as `NoisePoints` (σ over its paired
+   *  readings, n the paired readings, the batch-means ratio), per code as a log's. Both against the differential's
+   *  level (x the visit's P − N, `codeX` its code's mean), the pair's own level axis (the common mode stays near one
+   *  value in a mirror pair, so a fit against it says nothing); the common mode's own values in `cmValue` and
+   *  `cmCodeValue`. σ = a + b·|V| fitted on each against the differential's level. `diff.codeSigma` equals arch.ts
+   *  `pairDiffNoise`. */
+  diff: NoisePoints;
+  cm: NoisePoints;
+  cmValue: Float64Array;
+  cmCodeValue: Float64Array;
+  diffFit: NoiseFit | null;
+  cmFit: NoiseFit | null;
+}
+
+/** K7 (BL272): the noise of a pair's differential and common mode against level (see `PairNoise`). */
+export function pairNoise(pair: PairResult): PairNoise {
+  const make = (pick: (q: PairResult['pairs'][number]) => { x: number; s: number; se: number; v: number }): NoisePoints & { v: number[]; cv: number[] } => {
+    const vs: number[] = [];
+    const cvs: number[] = [];
+    const xs: number[] = [];
+    const ss: number[] = [];
+    const ns: number[] = [];
+    const cs: number[] = [];
+    const rs: number[] = [];
+    const codes: number[] = [];
+    const cx: number[] = [];
+    const csg: number[] = [];
+    const cr: number[] = [];
+    for (const pc of pair.codes) {
+      let sx = 0;
+      let sv = 0;
+      const s: number[] = [];
+      const w: number[] = [];
+      const r: number[] = [];
+      const rw: number[] = [];
+      for (const i of pc.pairs) {
+        const q = pair.pairs[i];
+        if (!q || !(q.count >= 3)) continue;
+        const v = pick(q);
+        if (!finite(v.s)) continue;
+        const ratio = v.s > 0 ? (v.se * Math.sqrt(q.count)) / v.s : NaN;
+        xs.push(v.x);
+        ss.push(v.s);
+        ns.push(q.count);
+        cs.push(pc.code);
+        rs.push(ratio);
+        vs.push(v.v);
+        sx += v.x;
+        sv += v.v;
+        s.push(v.s);
+        w.push(q.count - 1);
+        if (finite(ratio)) (r.push(ratio), rw.push(q.count - 1));
+      }
+      if (!s.length) continue;
+      codes.push(pc.code);
+      cx.push(sx / s.length);
+      csg.push(weightedMedian(s, w));
+      cr.push(r.length ? weightedMedian(r, rw) : NaN);
+      cvs.push(sv / s.length);
+    }
+    return {
+      v: vs, cv: cvs,
+      x: Float64Array.from(xs), sigma: Float64Array.from(ss), n: Float64Array.from(ns), code: Float64Array.from(cs), ratio: Float64Array.from(rs),
+      codes: Float64Array.from(codes), codeX: Float64Array.from(cx), codeSigma: Float64Array.from(csg), codeRatio: Float64Array.from(cr),
+    };
+  };
+  const { v: _dv, cv: _dcv, ...diff } = make((q) => ({ x: q.diff, s: q.diffSigma, se: q.diffSe, v: q.diff }));
+  const { v: cmV, cv: cmCv, ...cm } = make((q) => ({ x: q.diff, s: q.cmSigma, se: q.cmSe, v: q.cm }));
+  return {
+    diff, cm, cmValue: Float64Array.from(cmV), cmCodeValue: Float64Array.from(cmCv),
+    diffFit: noiseFit(diff.codeX, diff.codeSigma), cmFit: noiseFit(cm.codeX, cm.codeSigma),
   };
 }
 
