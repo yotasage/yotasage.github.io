@@ -9,24 +9,18 @@ crashes. Docs only; nothing run.
 - **The version:** the run waits for the owner to merge `debug-log` into `main` and push (as R3 and R4 ran on the live
   site). A local build is advised against: a server running for days, and a different origin (own storage, ports
   granted again).
-- **Ticks:** the defaults plus the SCPI trace (captures need it) and Idle (screen locked at a hold-up: R3's suspect).
-- **Folder copy:** Compressed (.gz) advised, Not copied fine for three days or less (the trace's 200 MB holds about
-  five days folded). It also tries G10 on the real disk.
+- **Ticks:** defaults plus the SCPI trace (captures need it) and Idle (screen locked at a hold-up, R3's suspect).
+- **Folder copy:** Compressed (.gz) advised (also tries G10 on the real disk); Not copied fine up to three days.
 - **Window:** its own window advised; G4's background-tab night may be the first night, then the tab dragged out.
-- **Free space:** at least 15 GB on C: (caps 1.7 GB × 4 for the guard's quarter, plus Chromium's share of the disk).
-  This PC had 91 GB free on 2026-12-19.
-- **Optional known fault:** Mark now, then the room meter's cable out for about 15 min on day 1: one episode to
-  check the bar against.
+- **Free space:** at least 15 GB on C: (caps 1.7 GB × 4 for the guard's quarter, plus Chromium's share); 91 GB free today.
+- **Optional known fault:** Mark now, then the room meter's cable out about 15 min on day 1 (one episode to check).
 - Paths for this PC (NTNU09667, user `jonathse`): Node 22 at `C:\Users\jonathse\AppData\Local\Author Software\nvm\installs\v22.24.0\node.exe`,
   downloads to `Downloads\LOGS\Long\G11`, scripts from `C:\repos\yotasage.github.io` once merged.
 
-## Not checked (read from docs and words, not tried)
+## Not tried (read from docs and words only)
 
-- Whether measurement logging goes on by itself after a reload with Reconnect after a reload; the guide says to
-  check "Logging" and press Start all if needed.
-- What Files shows when the folder's permission lapses after an Edge restart (the guide says "Files may ask for the
-  folder again").
-- Whether Edge keeps a page alive when its tab is dragged to a new window during Web Serial use (Chromium normally does).
+Whether logging goes on by itself after a reload (the guide: check "Logging", else Start all); what Files shows when
+the folder's permission lapses after an Edge restart; whether a tab dragged to a new window keeps its serial ports.
 
 ## For the coordinator to merge
 
