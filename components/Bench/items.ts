@@ -4,7 +4,7 @@
 // change with a snapshot only and are rendered by React.
 
 import type { InstrumentView, LiveView } from '../../lib/bench/worker/protocol';
-import { fmtQuantity, type Units, unitOf } from '../../lib/bench/view/format';
+import { fmtQuantity, meterUnit, type Units } from '../../lib/bench/view/format';
 import type { TFunc } from '../../lib/ui/i18n';
 import { fmtBytes, fmtCount, fmtDuration } from './live';
 
@@ -106,7 +106,7 @@ export const ITEMS: readonly Item[] = [
   },
   {
     id: 'nullValue', on: 'meter', live: false, label: key('bench.item.nullValue'),
-    text: (c) => (c.inst.meter === null || c.inst.meter.nullValue === null ? NONE : fmtQuantity(c.inst.meter.nullValue, unitOf(c.inst.meter.func), c.units)),
+    text: (c) => (c.inst.meter === null || c.inst.meter.nullValue === null ? NONE : fmtQuantity(c.inst.meter.nullValue, meterUnit(c.inst.meter), c.units)),
   },
   { id: 'trig', on: 'meter', live: false, label: key('bench.item.trig'), text: (c) => (c.inst.meter === null || c.inst.meter.trigMode === '' ? NONE : c.inst.meter.trigMode) },
   { id: 'ownLog', on: 'meter', live: false, label: key('bench.item.ownLog'), text: (c) => (c.inst.meter === null ? NONE : onOff(c, c.inst.meter.logging)) },

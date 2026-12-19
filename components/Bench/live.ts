@@ -58,6 +58,17 @@ export class LiveWriter {
     else this.root.removeAttribute(attr);
   }
 
+  /** A live element's title (its reason on hover), set or removed only when it changed (BL566b: SENSOR?). */
+  title(name: string, text: string): void {
+    const k = `title:${name}`;
+    if (this.last.get(k) === text) return;
+    const node = this.nodes.get(name);
+    if (node === undefined) return;
+    this.last.set(k, text);
+    if (text === '') node.removeAttribute('title');
+    else node.title = text;
+  }
+
   set(name: string, text: string): void {
     if (this.last.get(name) === text) return;
     const node = this.nodes.get(name);

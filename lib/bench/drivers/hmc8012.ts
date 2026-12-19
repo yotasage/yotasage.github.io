@@ -21,6 +21,7 @@
 import type { Clock } from '../clock';
 import type { ActionName, Policy } from '../scpi/policy';
 import type { ReplySink, ScpiError, ScpiSession } from '../scpi/session';
+import { askCount, readSensor, refreshMsFor, sameSensor, SENSOR_ALLOW, SENSOR_CONSOLE, SENSOR_TEXT, sensorHoldMs, sensorKey, type SensorSetup, SensorWatch, stateLine } from './hmc8012sensor';
 
 export const HMC8012_POLICY: Policy = {
   allow: new Set([
@@ -28,11 +29,13 @@ export const HMC8012_POLICY: Policy = {
     'FETC?', 'CONF?', 'FUNC?', 'ADCR?', 'TRIG:MODE?',
     'VOLT:DC:RANG?', 'VOLT:DC:RANG:AUTO?', 'VOLT:DC:NULL?', 'VOLT:DC:NULL:VAL?',
     'CALC:FUNC?', 'CALC:STAT?', 'DATA:LOG:STAT?', 'DATA:LOG:FNAM?', 'SYST:DATE?', 'SYST:TIME?',
+    ...SENSOR_ALLOW,
   ]),
   // Never MEAS (reconfigures the meter), READ (hangs in some modes), DATA, HCOP or LOG.
   console: new Set([
     '*IDN?', 'SYST:ERR?', 'SYST:VERS?', '*OPC?', '*ESR?', '*STB?', 'FETC?', 'CONF?', 'FUNC?', 'ADCR?', 'TRIG:MODE?',
     'VOLT:DC:RANG?', 'VOLT:DC:RANG:AUTO?', 'VOLT:DC:NULL?', 'VOLT:DC:NULL:VAL?', 'CALC:FUNC?', 'CALC:STAT?', 'SYST:DATE?', 'SYST:TIME?',
+    ...SENSOR_CONSOLE,
   ]),
   // M4 (D75): Set clocks; M5 (D76): the files on the meter. Sent only while their command has opened them (`ON_REQUEST`).
   actions: new Set<ActionName>(['clock-set', 'stick-list', 'stick-read']),
@@ -50,8 +53,11 @@ export interface MeterState {
   /** Known for DC V only (`null` otherwise: the other functions' queries are not measured). */
   autoRange: boolean | null;
   rate: string;
+  /** DC V and SENS (`TEMP:NULL?`, in the unit shown); `null` for the other functions. */
   nullOn: boolean | null;
   nullValue: number | null;
+  /** BL566a (D-S1): PT type, 2W/4W and unit while the function is SENS (`UNIT:TEMP?` is asked only then); else null. */
+  sensor: SensorSetup | null;
   trigMode: string;
   /** The meter writes a log of its own (`DATA:LOG:STAT?`, read again every LOG_STATE_MS while polling, D58). */
   logging: boolean | null;
@@ -60,7 +66,7 @@ export interface MeterState {
   held: boolean;
   /** What was in the error queue when the state was read. */
   errors: string[];
-  /** Changes when function, range or rate changes: a new log file starts (D40). */
+  /** Changes when function, range or rate (SENS: PT type, wires, unit, D-S2) changes: a new log file starts (D40). */
   settingsKey: string;
   /** When the state was read, ms. */
   t: number;
@@ -73,7 +79,7 @@ export interface MeterReading {
   t: number;
   /** `NaN` for over range and for a reply that is no number. */
   value: number;
-  /** The reply as sent. */
+  /** The reply as sent (`SENSOR_TEXT` during SENSOR?, BL566a). */
   text: string;
   /** `changed`: the value differs from the one before. `timeout`: the same value, counted as a conversion of its
    * own because a period went by. */
@@ -90,7 +96,10 @@ export type MeterEvent =
   /** A command failed. `fatal`: polling stopped; the owner reconnects. */
   /** `command`: the line that was asked, when one was (X2). `note`: what is known around it, as that it came soon
    * after the meter's own logging started or stopped (D61: a missed answer like any other, with the fact noted). */
-  | { kind: 'fault'; t: number; code: string; message: string; fatal: boolean; command?: string; note?: string };
+  | { kind: 'fault'; t: number; code: string; message: string; fatal: boolean; command?: string; note?: string }
+  /** BL566a (D-S4, hmc8012sensor.ts): SENSOR? began (`invalid`) or ended; readings meanwhile are `SENSOR_TEXT`, NaN.
+   * `text` the reply ('' when settings ended it), `count` the count's reply (null: none). */
+  | { kind: 'sensor'; t: number; invalid: boolean; text: string; count: number | null };
 
 export interface MeterOptions {
   clock: Clock;
@@ -98,7 +107,8 @@ export interface MeterOptions {
   onEvent?(event: MeterEvent): void;
   /** Polls per second; clamped to 4 to 10 times the ADC rate within 20 to 50. Default: 8 times the ADC rate. */
   pollHz?: number;
-  /** The state is read again this often while polling. Default 10 000; 0 for never. */
+  /** The state is read again this often while polling, whatever the function. Default REFRESH_MS, SENSOR_REFRESH_MS on
+   * SENSOR; 0 for never. */
   refreshMs?: number;
   /** Per command. Default 300. */
   timeoutMs?: number;
@@ -210,6 +220,8 @@ export class Hmc8012 {
   private missed = false;
   /** When the last hold-up was noted. */
   private heldUpAt = -Infinity;
+  /** BL566a: the SENSOR? watch while the function is SENS. */
+  private watch: SensorWatch | null = null;
 
   constructor(
     private readonly session: ScpiSession,
@@ -281,9 +293,11 @@ export class Hmc8012 {
       nullOn = (await s.query('VOLT:DC:NULL?', o)) === '1';
       nullValue = Number(await s.query('VOLT:DC:NULL:VAL?', o));
     }
+    let sensor: SensorSetup | null = null;
+    if (func === 'SENS') ({ sensor, nullOn, nullValue } = await readSensor(s, conf, null, o));
     const logging = (await s.query('DATA:LOG:STAT?', o)) === '1';
     if (this.state !== null && this.state.logging !== logging) this.loggingChangedAt = this.clock.now();
-    return this.take({ func, conf, range, autoRange, rate, nullOn, nullValue, trigMode, logging, held: false, errors, settingsKey: '', t: this.clock.now() });
+    return this.take({ func, conf, range, autoRange, rate, nullOn, nullValue, sensor, trigMode, logging, held: false, errors, settingsKey: '', t: this.clock.now() });
   }
 
   /** Reads the state and starts polling. */
@@ -337,9 +351,10 @@ export class Hmc8012 {
     this.lastText = null;
     this.lastRow = null;
     this.missed = false;
+    if (this.watch !== null) this.watch.rebase();
     const now = this.clock.now();
     this.nextDue = now;
-    const every = this.options.refreshMs ?? 10000;
+    const every = refreshMsFor(this.state, this.options.refreshMs);
     this.refreshDue = every > 0 ? now + every : Infinity;
     this.logDue = now + LOG_STATE_MS;
     this.poll();
@@ -399,6 +414,7 @@ export class Hmc8012 {
         this.missed = false;
         this.keep(text, t, 'changed', (tSent - this.period - this.lag + t) / 2);
         this.lastText = null;
+        if (this.watch !== null) this.sensorSeen(text, t);
         this.next(t);
         return;
       }
@@ -409,10 +425,26 @@ export class Hmc8012 {
         this.missed = late;
         this.stats.carried += this.stats.timeouts - before;
       }
+      if (this.watch !== null) this.sensorSeen(text, t);
       this.next(t);
     },
     fail: (error) => this.failed(error),
   };
+
+  /** BL566a (D-S4): a 0 °C on SENS asks the statistics count (at most one out, one a conversion), outside the poll's
+   * timing; any other value asks nothing. */
+  private sensorSeen(text: string, t: number): void {
+    // Without the meter's own trigger it measures only when triggered (SING, MAN): its count stands still and a 0 °C
+    // says nothing about the sensor (measured 2026-12-18, hmc8012.md "SENSOR").
+    if (this.state === null || this.state.trigMode.toUpperCase() !== 'AUTO') return;
+    const w = this.watch as SensorWatch;
+    const r = w.reading(text === '' ? NaN : Number(text), t);
+    if (r === 'end') this.emit({ kind: 'sensor', t, invalid: false, text, count: null });
+    if (r !== true) return;
+    void askCount(this.session, w, this.timeoutMs, () => this.clock.now()).then((c) => {
+      if (c !== null && this.running && this.watch === w) this.emit({ kind: 'sensor', t: c.t, invalid: c.e === 'start', text, count: c.n });
+    });
+  }
 
   private next(now: number): void {
     // L1: an interval reads these before its reading (`poll`).
@@ -646,13 +678,18 @@ export class Hmc8012 {
       const range = this.range;
       if (abs >= 9.9e37 || (range !== null && abs >= 1.24 * range)) value = NaN;
     }
+    // BL566a (D-S4): a 0 °C during SENSOR? is no reading.
+    const w = this.watch;
+    const shown = w !== null && w.invalid && w.isZero(value) ? SENSOR_TEXT : text;
+    if (shown !== text) value = NaN;
     if (kept === 'timeout' || late) {
       // A held reading (and a late reply's) is stamped at its conversion's expected time, not when the poll noticed it.
       const expected = conv + this.delay;
       t = expected > t ? t : expected < this.keptT ? this.keptT : expected;
     }
     this.keptT = t;
-    this.pass({ t, value, text, kept, conv });
+    this.pass({ t, value, text: shown, kept, conv });
+    this.lastRow = text;
   }
 
   private pass(reading: MeterReading): void {
@@ -695,8 +732,10 @@ export class Hmc8012 {
     const o = { timeoutMs: this.timeoutMs };
     const old = this.state!;
     try {
-      const f = (await s.query('CONF?;ADCR?;TRIG:MODE?', o)).split(';');
-      if (f.length !== 3) throw new Error(`The meter answered "${f.join(';')}" to CONF?;ADCR?;TRIG:MODE?.`);
+      // BL566a (D-S1): with the unit while on SENS; a meter switched away meanwhile may leave it unanswered.
+      const line = stateLine(old.conf);
+      const f = (await s.query(line, o)).split(';');
+      if (f.length !== 3 && !(f.length === 4 && line.endsWith('TEMP?'))) throw new Error(`The meter answered "${f.join(';')}" to ${line}.`);
       const conf = unquote(f[0]);
       const func = confFunc(conf, old);
       // `CONF?` rounds the range differently from the range query (4.0000001E-01), so the range is only read
@@ -712,13 +751,16 @@ export class Hmc8012 {
         nullOn = (await s.query('VOLT:DC:NULL?', o)) === '1';
         nullValue = Number(await s.query('VOLT:DC:NULL:VAL?', o));
       }
+      let sensor: SensorSetup | null = null;
+      // Just switched to SENS: the unit at once, with the null.
+      if (func === 'SENS') ({ sensor, nullOn, nullValue } = await readSensor(s, conf, f.length === 4 ? f[3] : null, o));
       const entry = await s.query('SYST:ERR?', o);
       const errors = NO_ERROR.test(entry) ? [] : [entry].concat(await s.readErrors(o));
       const now = this.clock.now();
       if (errors.length > 0) this.emit({ kind: 'errors', t: now, errors });
       // Logging and HOLD as they are now (they may have changed while this read ran).
       const cur = this.state!;
-      if (this.running) this.take({ func, conf, range, autoRange, rate: f[1], nullOn, nullValue, trigMode: f[2], logging: cur.logging, held: cur.held, errors: cur.errors, settingsKey: '', t: now });
+      if (this.running) this.take({ func, conf, range, autoRange, rate: f[1], nullOn, nullValue, sensor, trigMode: f[2], logging: cur.logging, held: cur.held, errors: cur.errors, settingsKey: '', t: now });
     } catch (error) {
       // A failed poll reports the fault; a refresh that fails on its own says so (with a change of the meter's own
       // logging noted, D61) and is tried again later.
@@ -729,13 +771,14 @@ export class Hmc8012 {
         this.emit({ kind: 'fault', t: now, code: e.code ?? 'reply', message: (error as Error).message, fatal: false, command: e.command, note });
       }
     }
-    const every = this.options.refreshMs ?? 10000;
+    const every = refreshMsFor(this.state, this.options.refreshMs);
     this.refreshDue = this.clock.now() + (every > 0 ? every : Infinity);
     this.refreshing = false;
   }
 
   private take(state: MeterState): MeterState {
-    state.settingsKey = `${state.func}|${state.range === null ? '' : state.range}|${state.rate}`;
+    const sensor = state.sensor;
+    state.settingsKey = `${state.func}|${state.range === null ? '' : state.range}|${state.rate}${sensor !== null ? sensorKey(sensor) : ''}`;
     const previous = this.state;
     const changed: string[] = [];
     if (previous !== null) {
@@ -745,6 +788,7 @@ export class Hmc8012 {
       if (previous.rate !== state.rate) changed.push('rate');
       if (previous.nullOn !== state.nullOn) changed.push('nullOn');
       if (previous.nullValue !== state.nullValue && !(previous.nullValue !== previous.nullValue && state.nullValue !== state.nullValue)) changed.push('nullValue');
+      if (!sameSensor(previous.sensor, sensor)) changed.push('sensor');
       if (previous.trigMode !== state.trigMode) changed.push('trigMode');
       if (previous.logging !== state.logging) changed.push('logging');
       if (previous.held !== state.held) changed.push('held');
@@ -760,6 +804,12 @@ export class Hmc8012 {
       this.missed = false;
     }
     if (previous === null || changed.length > 0) this.emit({ kind: 'state', t: state.t, state, previous, changed });
+    if (fresh || (sensor === null) !== (this.watch === null)) {
+      // A SENSOR? watch per set-up; one that was on ends with the settings.
+      const w = this.watch;
+      this.watch = sensor === null ? null : new SensorWatch(sensor.unit, sensorHoldMs(this.nominal), this.nominal);
+      if (w !== null && w.invalid) this.emit({ kind: 'sensor', t: state.t, invalid: false, text: '', count: null });
+    }
     return state;
   }
 

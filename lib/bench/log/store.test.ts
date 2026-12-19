@@ -53,6 +53,9 @@ test('the events file: every kind of line, a clock pair at the start and every h
   meter.event({ kind: 'gap', t: now(), open: true, reason: 'hold' });
   meter.event({ kind: 'state', t: now(), state: { ...STATE, rate: 'MED', settingsKey: 'VOLT|40|MED', held: true }, previous: { ...STATE, rate: 'MED', settingsKey: 'VOLT|40|MED' }, changed: ['held'] });
   meter.event({ kind: 'gap', t: now(), open: false, reason: 'hold' });
+  // BL566a: SENSOR? began and ended (a meter on SENS; the lines are checked in drivers/hmc8012sensor.test.ts).
+  meter.event({ kind: 'sensor', t: now(), invalid: true, text: '3.20000000E+01', count: 71 });
+  meter.event({ kind: 'sensor', t: now(), invalid: false, text: '7.30400009E+01', count: null });
   meter.event({ kind: 'fault', t: now(), code: 'timeout', message: 'FETC? was not\tanswered\nin 300 ms', fatal: true });
   meter.event({ kind: 'gap', t: now(), open: true, reason: 'fault' });
   ev.disconnect(now(), M, { lost: true, message: 'The device has been lost.' }, false);
@@ -116,6 +119,8 @@ test('the events file: every kind of line, a clock pair at the start and every h
   }
   assert.deepEqual(new Set(rows.map((l) => l.split('\t')[2])), new Set(KINDS), 'every kind was written once');
   const has = (line: string): void => assert.ok(text.includes(`${line}\n`), line);
+  has(`\t${M}\tsensor\tinvalid=yes; reading=3.20000000E+01; count=71`);
+  has(`\t${M}\tsensor\tinvalid=no; reading=7.30400009E+01`);
   has(`2026-12-15T09:30:00.000+01:00\tsession\tstart\tsession=${b.store.session}`);
   has(`\t${M}\tconnect\tserial=029970603; model=HMC8012; firmware=01.207; port=COM7; idn=HAMEG,HMC8012,029970603,01.207`);
   has(`\t${M}\tstate\tfunc=VOLT; conf=VOLT,4.0000000E+01; range=40; autoRange=off; rate=SLOW; null=on; nullValue=0.000393; trigMode=AUTO; logging=off; errors=1`);

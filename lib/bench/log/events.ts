@@ -55,6 +55,9 @@ export const KINDS = [
   // the port holds none: `error=<name>; count=<n>; port=<label>; message=<browser's text>`, and `; folded=yes` after
   // count on the line that counts the errors of that name folded in over the 10 s after the one before.
   'rx-error',
+  // BL566a (D-S4): a meter on SENSOR showed SENSOR? (`invalid=yes; reading=<FETC?>; count=<CALC:AVER:COUN?>`) or no
+  // longer does (`invalid=no; reading=…`, `reading=` empty when a settings change ended it): one line each.
+  'sensor',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 
@@ -72,7 +75,9 @@ const num = (v: number | null): string => (v === null || v !== v ? '?' : String(
 
 /** The meter's state as `key=value` pairs. */
 export function meterStateText(s: MeterState): string {
-  return `func=${s.func}; conf=${s.conf}; range=${num(s.range)}; autoRange=${yes(s.autoRange)}; rate=${s.rate}; null=${yes(s.nullOn)}; nullValue=${num(s.nullValue)}; trigMode=${s.trigMode}; logging=${yes(s.logging)}; errors=${s.errors.length}`;
+  // BL566a (D-S5): SENS adds its set-up (unit C, F or K).
+  const sn = s.sensor ? `; sensor=${s.sensor.pt}; wires=${s.sensor.wires}; unit=${s.sensor.unit}` : '';
+  return `func=${s.func}; conf=${s.conf}${sn}; range=${num(s.range)}; autoRange=${yes(s.autoRange)}; rate=${s.rate}; null=${yes(s.nullOn)}; nullValue=${num(s.nullValue)}; trigMode=${s.trigMode}; logging=${yes(s.logging)}; errors=${s.errors.length}`;
 }
 
 /** The supply's state as `key=value` pairs. */
@@ -289,6 +294,9 @@ export class EventLog {
         break;
       case 'fault':
         this.fault(source, e);
+        break;
+      case 'sensor':
+        this.line(e.t, source, 'sensor', `invalid=${e.invalid ? 'yes' : 'no'}; reading=${e.text}${e.count !== null ? `; count=${e.count}` : ''}`);
         break;
     }
   }

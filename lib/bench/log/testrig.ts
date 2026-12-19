@@ -139,7 +139,7 @@ export const eventLines = (text: string): string[][] => text.split('\n').filter(
 export const kindsOf = (text: string, source?: string): string[] => eventLines(text).filter((f) => source === undefined || f[1] === source).map((f) => f[2]);
 
 export const STATE: MeterState = {
-  func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 3.93e-4, trigMode: 'AUTO',
+  func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 3.93e-4, sensor: null, trigMode: 'AUTO',
   logging: false, held: false, errors: [], settingsKey: 'VOLT|40|SLOW', t: 0,
 };
 export const reading = (t: number, text: string): MeterReading => ({ t, value: Number(text) >= 9.9e37 ? Number.NaN : Number(text), text, kept: 'changed', conv: t });

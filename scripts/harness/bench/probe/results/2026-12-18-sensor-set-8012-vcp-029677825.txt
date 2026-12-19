@@ -1,0 +1,99 @@
+﻿errors before: none
+idn: HAMEG,HMC8012,029677825,01.207
+logging to its own memory: 0
+found: type=FRTD, frtd=PT100, rtd=PT100, unit=C
+-- as found
+  CONF?                      "TEMP, PT100, FRTD"
+  UNIT:TEMP?                 C
+  TEMP:TRAN:TYPE?            FRTD
+  TEMP:TRAN:RTD:TYPE?        PT100
+  TEMP:TRAN:FRTD:TYPE?       PT100
+  FETC?                      0.00000000E+00
+  TEMP:NULL:VAL?             0.0E+00
+> UNIT:TEMP F                *OPC? 1
+-- UNIT:TEMP F
+  CONF?                      "TEMP, PT100, FRTD"
+  UNIT:TEMP?                 F
+  TEMP:TRAN:TYPE?            FRTD
+  TEMP:TRAN:RTD:TYPE?        PT100
+  TEMP:TRAN:FRTD:TYPE?       PT100
+  FETC?                      3.20000000E+01
+  TEMP:NULL:VAL?             0.0E+00
+  shot sensor-unit-F.png
+> UNIT:TEMP K                *OPC? 1
+-- UNIT:TEMP K
+  CONF?                      "TEMP, PT100, FRTD"
+  UNIT:TEMP?                 K
+  TEMP:TRAN:TYPE?            FRTD
+  TEMP:TRAN:RTD:TYPE?        PT100
+  TEMP:TRAN:FRTD:TYPE?       PT100
+  FETC?                      2.73149994E+02
+  TEMP:NULL:VAL?             0.0E+00
+  shot sensor-unit-K.png
+> UNIT:TEMP C                *OPC? 1
+-- UNIT:TEMP C
+  CONF?                      "TEMP, PT100, FRTD"
+  UNIT:TEMP?                 C
+  TEMP:TRAN:TYPE?            FRTD
+  TEMP:TRAN:RTD:TYPE?        PT100
+  TEMP:TRAN:FRTD:TYPE?       PT100
+  FETC?                      0.00000000E+00
+  TEMP:NULL:VAL?             0.0E+00
+> UNIT:TEMP FAR              *OPC? 1   [-101,"Invalid character"]
+  UNIT:TEMP?                 C
+> UNIT:TEMP KELV             *OPC? 1   [-101,"Invalid character"]
+  UNIT:TEMP?                 C
+> UNIT:TEMP CEL              *OPC? 1   [-101,"Invalid character"]
+  UNIT:TEMP?                 C
+> TEMP:TRAN:FRTD:TYPE PT500  *OPC? 1
+-- TEMP:TRAN:FRTD:TYPE PT500
+  CONF?                      "TEMP, PT500, FRTD"
+  UNIT:TEMP?                 C
+  TEMP:TRAN:TYPE?            FRTD
+  TEMP:TRAN:RTD:TYPE?        PT500
+  TEMP:TRAN:FRTD:TYPE?       PT500
+  FETC?                      0.00000000E+00
+  TEMP:NULL:VAL?             0.0E+00
+> TEMP:TRAN:FRTD:TYPE PT1000 *OPC? 1
+-- TEMP:TRAN:FRTD:TYPE PT1000
+  CONF?                      "TEMP, PT1000, FRTD"
+  UNIT:TEMP?                 C
+  TEMP:TRAN:TYPE?            FRTD
+  TEMP:TRAN:RTD:TYPE?        PT1000
+  TEMP:TRAN:FRTD:TYPE?       PT1000
+  FETC?                      0.00000000E+00
+  TEMP:NULL:VAL?             0.0E+00
+> TEMP:TRAN:FRTD:TYPE PT100  *OPC? 1
+-- TEMP:TRAN:FRTD:TYPE PT100
+  CONF?                      "TEMP, PT100, FRTD"
+  UNIT:TEMP?                 C
+  TEMP:TRAN:TYPE?            FRTD
+  TEMP:TRAN:RTD:TYPE?        PT100
+  TEMP:TRAN:FRTD:TYPE?       PT100
+  FETC?                      0.00000000E+00
+  TEMP:NULL:VAL?             0.0E+00
+> TEMP:TRAN:TYPE RTD         *OPC? 1
+-- TEMP:TRAN:TYPE RTD
+  CONF?                      "TEMP, PT100, RTD"
+  UNIT:TEMP?                 C
+  TEMP:TRAN:TYPE?            RTD
+  TEMP:TRAN:RTD:TYPE?        PT100
+  TEMP:TRAN:FRTD:TYPE?       PT100
+  FETC?                      2.32000008E+01
+  TEMP:NULL:VAL?             0.0E+00
+  shot sensor-type-RTD.png
+> TEMP:TRAN:TYPE FRTD        *OPC? 1
+-- TEMP:TRAN:TYPE FRTD (back)
+  CONF?                      "TEMP, PT100, FRTD"
+  UNIT:TEMP?                 C
+  TEMP:TRAN:TYPE?            FRTD
+  TEMP:TRAN:RTD:TYPE?        PT100
+  TEMP:TRAN:FRTD:TYPE?       PT100
+  FETC?                      0.00000000E+00
+  TEMP:NULL:VAL?             0.0E+00
+> TEMP:TRAN:TYPE FRTD        *OPC? 1
+> TEMP:TRAN:FRTD:TYPE PT100  *OPC? 1
+> TEMP:TRAN:RTD:TYPE PT100   *OPC? 1
+> UNIT:TEMP C                *OPC? 1
+put back: type=FRTD, frtd=PT100, rtd=PT100, unit=C (as found)
+  shot sensor-restored.png

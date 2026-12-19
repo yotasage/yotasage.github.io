@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isOutputAction, requestControl } from '../../lib/bench/view/control';
-import { FixedFormat, fmtQuantity, ReadingFormat, unitOf } from '../../lib/bench/view/format';
+import { FixedFormat, fmtQuantity, meterUnit, ReadingFormat } from '../../lib/bench/view/format';
+import { sensorSoftSub } from '../../lib/bench/view/sensorView';
 import { arrowKind, type FrontKey, type FrontKind, frontOf, type FrontState, functionKey, keyAction, type KeyKind, SIDE_KEYS, SOFT_PAGES, type SoftMenu, softKeys } from '../../lib/bench/view/fronts';
 import { type BenchSettings, chainOf, resolve } from '../../lib/bench/view/settings';
 import { RunStats } from '../../lib/bench/view/stats';
@@ -137,7 +138,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
   };
 
   const units = resolve(settings, 'units', useMemo(() => chainOf(inst.model, key), [inst.model, key])).value;
-  const unit = meter !== null ? unitOf(meter.func) : '';
+  const unit = meterUnit(meter);
   const range = meter !== null && meter.func !== 'FREQ' ? meter.range : null;
   const reading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
   // The statistics' own format: the reading's keeps the prefix its last value chose.
@@ -225,7 +226,9 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
     channel: view.ch,
   };
   const menu: SoftMenu = kind === 'meter' ? view.menu : 'main';
-  const soft = softKeys(kind, menu, view.page, read, statsOn);
+  // BL566b (D-S8): a meter on SENSOR has the meter's own SENSOR menu.
+  const sensor = meter !== null && meter.sensor !== null && meter.sensor !== undefined ? meter.sensor : null;
+  const soft = softKeys(kind, menu, view.page, read, statsOn, sensor !== null);
   const litFunction = meter !== null ? functionKey(meter.func) : '';
 
   /** A key's light: '' off, else `on`, `armed` (amber) or `live` (green). Null: the key has no light. The lights
@@ -496,6 +499,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
   /** What a soft-key label says under its name: the instrument's own state, where the driver reads it. */
   const softSub = (id: string): string => {
     if (meter !== null) {
+      if (id.startsWith('sens.')) return sensorSoftSub(id, meter, units);
       if (id === 'rate') return asShown(meter.rate);
       if (id === 'range.auto') return meter.autoRange === null ? '' : meter.autoRange ? 'on' : 'off';
       return '';
@@ -581,7 +585,9 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
               {soft.map((sk, i) => (
                 <li key={i} data-kind={sk !== null ? sk.kind : undefined} data-empty={sk === null ? '' : undefined}>
                   {sk !== null && <span>{sk.label}</span>}
-                  {sk !== null && softSub(sk.id) !== '' && <small>{softSub(sk.id)}</small>}
+                  {sk !== null && sk.id === 'sens.wires' && sensor !== null ? (
+                    <small data-wires="">{([2, 4] as const).map((n) => <b key={n} data-on={sensor.wires === n ? '' : undefined}>{n}W</b>)}</small>
+                  ) : sk !== null && softSub(sk.id) !== '' && <small>{softSub(sk.id)}</small>}
                 </li>
               ))}
             </ol>

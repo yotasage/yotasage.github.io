@@ -301,7 +301,7 @@ test('the state on connect: the queries of the notes, the error queue emptied fi
   assert.deepEqual(
     { ...state, t: 0 },
     {
-      func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 4.41e-4, trigMode: 'AUTO',
+      func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 4.41e-4, sensor: null, trigMode: 'AUTO',
       logging: false, held: false, errors: ['-113,"Undefined header"', '-410,"Query INTERRUPTED"'], settingsKey: 'VOLT|40|SLOW', t: 0,
     },
   );

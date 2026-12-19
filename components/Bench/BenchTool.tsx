@@ -41,8 +41,9 @@ const STARTABLE = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswer
 const TAB_KEY = 'bench.tab';
 /** `#sim` adds the simulated bench on load; K3's two test forms are for the browser harness: `#sim-stream` leaves the
  * second simulated meter streaming, `#sim-idle` adds the bench without connecting it (Connect on load's check);
- * M6a's `#sim-ownlog` has the second meter's own log running (Set clocks refusing it). */
-const SIM_HASH: Readonly<Record<string, SimTest | null>> = { '#sim': null, '#sim-stream': 'stream', '#sim-idle': 'idle', '#sim-ownlog': 'own-log' };
+ * M6a's `#sim-ownlog` has the second meter's own log running (Set clocks refusing it); BL566b's `#sim-sensor` has both
+ * meters on SENSOR (meter 1 in °F, meter 2 in 4W on a 2-wire sensor: SENSOR?). */
+const SIM_HASH: Readonly<Record<string, SimTest | null>> = { '#sim': null, '#sim-stream': 'stream', '#sim-idle': 'idle', '#sim-ownlog': 'own-log', '#sim-sensor': 'sensor' };
 
 /** K3 (D66), G3: the stored settings, read when the worker has started (the settings' state may not be read yet then). */
 function storedSettings(): BenchSettings {

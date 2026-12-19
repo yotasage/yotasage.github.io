@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HMC8012_USB, realRefusal } from '../../lib/bench/scpi/policy';
 import { moveKey } from '../../lib/bench/view/order';
-import { type BenchSettings, setBacks, setOrder, setPageView, showsBack, trendMinutes } from '../../lib/bench/view/settings';
+import { type BenchSettings, setBacks, setOrder, setPageView, showsBack, trendKeepMinutes } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type InstrumentView, type Snapshot } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
@@ -10,8 +10,7 @@ import card from '../../styles/BenchCard.module.css';
 import frame from '../../styles/BenchFrame.module.css';
 import BenchDeck from './BenchDeck';
 import { NoteText } from './BenchNote';
-import CardsSwitch, { SizeSwitch } from './CardsSwitch';
-import { useCardLayout } from './cardsMode';
+import { useCardSize } from './cardPrefs';
 import Confirm from './Confirm';
 import Icon from './frame/icons';
 import Popover from './frame/Popover';
@@ -20,6 +19,7 @@ import type { LiveBus } from './live';
 import { LookSwitch, ViewSwitch } from './LookPicker';
 import { instName, whyText } from './Nickname';
 import { orderWords, useReorder } from './reorder';
+import SizeSwitch from './SizeSwitch';
 import { trendCore } from './trend';
 
 interface Props {
@@ -96,7 +96,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
   const noSerial = serial === false;
   const simulated = snap !== null && snap.simulated;
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
-  const size = useCardLayout();
+  const size = useCardSize();
   const [gridEl, cols] = useColumns(instruments.length, !deck, size === 'compact' ? COMPACT_MIN : CARD_MIN);
   // C7e: the cards move by dragging their heads, Alt+ArrowLeft/Right or their menus; what moved is said here.
   const [said, setSaid] = useState('');
@@ -120,8 +120,9 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
     trendCore(bus);
   }, [bus]);
   // C7c: each instrument's rings hold its trend's length (its own, else the tool's), changed at once when chosen.
+  // BL567: the longer of its two trends' (under the display and on the turned side); each draws its own window.
   useEffect(() => {
-    trendCore(bus).setSpans((key) => trendMinutes(settings, key) * 60_000);
+    trendCore(bus).setSpans((key) => trendKeepMinutes(settings, key) * 60_000);
   }, [bus, settings]);
   // C7c: the browser harness fills an hour of a simulated instrument's trend through the core (check-c7.mjs, cx12);
   // only on the simulated bench (`#sim…`), never with a real instrument on the page.
@@ -293,7 +294,6 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
             </div>
           </div>
         )}
-        <CardsSwitch />
         <p className={styles.srOnly} aria-live="polite" data-testid="bench-order-said">{said}</p>
       </div>
     </>

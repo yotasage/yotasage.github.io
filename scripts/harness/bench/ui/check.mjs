@@ -1,5 +1,5 @@
 // Instrument control: the page on the simulated bench, in the installed Edge over the DevTools protocol.
-//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--c7e] [--c7f] [--c9] [--g3] [--looks]
+//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--c7e] [--c7f] [--c9] [--g3] [--looks] [--sensor]
 //     [--serial [--minutes <n>]] [--og]
 // The site must already be served (default http://127.0.0.1:3061). See README.md for what each check asserts.
 
@@ -22,6 +22,7 @@ import { c7fChecks } from './check-c7f.mjs';
 import { c9Checks } from './check-c9.mjs';
 import { g3Checks } from './check-g3.mjs';
 import { serialChecks } from './check-serial.mjs';
+import { sensorChecks } from './check-sensor.mjs';
 import { lookChecks } from './check-looks.mjs';
 import { stopSettingChecks, viewChecks } from './check-view.mjs';
 import { button, count, fileRow, numberOf, OPFS, OVERFLOW, PANELS, READ_FILES, READ_PANELS, rowsOf, SESSION } from './dom.mjs';
@@ -64,6 +65,8 @@ if (g3Only) args.splice(args.indexOf('--g3'), 1);
 const c7CostOnly = args.includes('--cost');
 if (c7CostOnly) args.splice(args.indexOf('--cost'), 1);
 const minutes = Number(flag('--minutes') ?? '0.5');
+const sensorOnly = args.includes('--sensor');
+if (sensorOnly) args.splice(args.indexOf('--sensor'), 1);
 const serialOnly = args.includes('--serial');
 if (serialOnly) args.splice(args.indexOf('--serial'), 1);
 const ogOnly = args.includes('--og');
@@ -125,6 +128,12 @@ async function main() {
   if (serialOnly) {
     // Step K5: the page over the fake Web Serial (check-serial.mjs), w1–w12, then no errors.
     await serialChecks(browser, base, { check, minutes, errors });
+    check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
+    return;
+  }
+  if (sensorOnly) {
+    // BL566b: both meters on SENSOR (`#sim-sensor`, check-sensor.mjs), sn1–sn11, then no errors.
+    await sensorChecks(browser, base, { check, shots, errors, download });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
     return;
   }
