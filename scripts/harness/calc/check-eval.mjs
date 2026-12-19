@@ -875,4 +875,31 @@ check('affine temp noise, MEG, °c/°f, Np scaling, fromdb/diff errors, extreme 
   assert.equal(evaluateInput('2 g').text, '2 g');
 });
 
+check('atto prefix: units, display, bare multiplier, and `as` as attoseconds or the conversion keyword', () => {
+  assert.equal(evaluateInput('1 aF').text, '1 aF');
+  assert.equal(evaluateInput('0.5 fF').text, '500 aF');
+  assert.equal(evaluateInput('3 aC').text, '3 aC');
+  assert.equal(evaluateInput('2 aA').text, '2 aA');
+  assert.equal(evaluateInput('5 am').text, '5 am');
+  assert.equal(evaluateInput('1 aJ').text, '1 aJ');
+  assert.equal(evaluateInput('1 fs to as').text, '1000 as');
+  assert.equal(evaluateInput('10a').value.re, 1e-17);
+  // Below 1 aX the base unit in scientific notation reads better than a fraction of an atto unit.
+  assert.equal(evaluateInput('q').text, '1.60218e−19 C');
+  assert.equal(evaluateInput('k_B*300 K').text, '4.14195e−21 J');
+  // `as` is attoseconds when no conversion target follows it, else the keyword.
+  assert.equal(evaluateInput('10 as').text, '10 as');
+  assert.equal(evaluateInput('(10 as)').text, '10 as');
+  assert.equal(evaluateInput('10 as + 5 fs').text, '5.01 fs');
+  assert.equal(evaluateInput('10 as in fs').text, '0.01 fs');
+  assert.equal(evaluateInput('10 as as fs').text, '0.01 fs');
+  assert.equal(evaluateInput('10 fs as as').text, '10000 as');
+  assert.equal(evaluateInput('100 mW as dBm').text, '20 dBm');
+  assert.equal(evaluateInput('1 ns as ps').text, '1000 ps');
+  assert.equal(evaluateInput('10 in as mm').text, '254 mm');
+  assert.equal(evaluateInput('10 in in mm').text, '254 mm');
+  const nb = evaluateNotebook('x = 3\nx as');
+  assert.equal(nb.lines[1].result?.text, '3 as');
+});
+
 console.log(`check-eval: ${passed} checks passed.`);

@@ -1,11 +1,17 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { evaluateNotebook } from '../../lib/calc/eval';
-import { DEFAULT_NOTEBOOK_TEXT } from '../../lib/calc/storage';
+import {
+  DEFAULT_NOTEBOOK_TEXT,
+  loadNotebookMode,
+  saveNotebookMode,
+  type NotebookEditorMode,
+} from '../../lib/calc/storage';
 import { formatBaseSIAscii, sanitizeTsvCell } from '../../lib/calc/tsv';
 import type { CalcValue } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
+import PillTabs, { type PillTabItem } from '../UI/PillTabs';
 
 export interface NotebookViewProps {
   text: string;
@@ -43,6 +49,22 @@ export default function NotebookView({
   const [copiedLine, setCopiedLine] = useState<number | null>(null);
   const [copiedSheet, setCopiedSheet] = useState(false);
   const lineRefs = useRef<Array<HTMLInputElement | null>>([]);
+  // Read after mount so the server render and the first client render agree.
+  const [mode, setMode] = useState<NotebookEditorMode>('lines');
+  useEffect(() => {
+    setMode(loadNotebookMode());
+  }, []);
+  const changeMode = (next: NotebookEditorMode) => {
+    setMode(next);
+    saveNotebookMode(next);
+  };
+  const modeTabs = useMemo<PillTabItem<NotebookEditorMode>[]>(
+    () => [
+      { id: 'lines', label: t('calc.notebook.modeLines') },
+      { id: 'text', label: t('calc.notebook.modeText') },
+    ],
+    [t],
+  );
 
   const rawLines = useMemo(() => text.split(/\r?\n/), [text]);
   const evaluation = useMemo(() => evaluateNotebook(text, sharedVars), [text, sharedVars]);
@@ -173,6 +195,13 @@ export default function NotebookView({
         </div>
 
         <div className={styles.btnRow}>
+          <PillTabs<NotebookEditorMode>
+            items={modeTabs}
+            value={mode}
+            onChange={changeMode}
+            ariaLabel={t('calc.notebook.modeAria')}
+            size="sm"
+          />
           <span className={styles.chipsLabel}>{t('calc.notebook.samples')}</span>
           <button
             type="button"
@@ -212,47 +241,29 @@ export default function NotebookView({
         </div>
       </div>
 
-      <div className={styles.notebookSheet} role="region" aria-label={t('calc.notebook.aria')}>
-        {evaluation.lines.map((line, idx) => {
-          const hasResult =
-            ((line.kind === 'value' || line.kind === 'symbolic') && Boolean(line.result)) ||
-            line.kind === 'error';
-          return (
-            <div
-              key={line.lineNumber}
-              className={`${styles.notebookLine} ${hasResult ? styles.notebookLineWithResult : ''}`}
-            >
-              <div className={styles.notebookInputCell}>
-                <span className={styles.notebookLineNum} aria-hidden="true">
-                  {line.lineNumber}
-                </span>
-                <input
-                  ref={(el) => {
-                    lineRefs.current[idx] = el;
-                  }}
-                  type="text"
-                  className={`${styles.notebookLineInput} ${line.kind === 'comment' ? styles.notebookInputComment : ''}`}
-                  value={rawLines[idx] ?? ''}
-                  onChange={(e) => handleLineChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleLineKeyDown(idx, e)}
-                  onPaste={(e) => handleLinePaste(idx, e)}
-                  aria-label={t('calc.notebook.lineAria', { line: line.lineNumber })}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              </div>
+      {mode === 'text' ? (
+        <div className={styles.notebookSplit}>
+          <textarea
+            className={styles.notebookTextarea}
+            value={text}
+            onChange={(e) => onChange(e.target.value)}
+            aria-label={t('calc.notebook.aria')}
+            rows={Math.max(12, evaluation.lines.length + 2)}
+            spellCheck={false}
+            autoComplete="off"
+          />
 
-              <div
-                className={`${styles.notebookResultCell} ${hasResult ? '' : styles.notebookResultEmpty}`}
-                aria-live="polite"
-              >
+          <div className={styles.notebookGutter} aria-live="polite">
+            {evaluation.lines.map((line) => (
+              <div key={line.lineNumber} className={styles.notebookRow}>
+                <span className={styles.notebookLineNum}>{line.lineNumber}</span>
                 {line.kind === 'comment' && (
-                  <span className={styles.notebookComment} aria-hidden="true">#</span>
+                  <span className={styles.notebookComment}>#</span>
                 )}
                 {(line.kind === 'value' || line.kind === 'symbolic') && line.result && (
                   <button
                     type="button"
-                    className={styles.notebookValBtn}
+                    className={`${styles.notebookValBtn} ${styles.notebookRowVal}`}
                     title={t('calc.notebook.clickToCopy')}
                     onClick={() => { void handleCopyLine(line.lineNumber, line.result!.text); }}
                   >
@@ -260,25 +271,83 @@ export default function NotebookView({
                   </button>
                 )}
                 {line.kind === 'error' && (
-                  <span className={styles.notebookErr} role="status">
+                  <span className={`${styles.notebookErr} ${styles.notebookRowErr}`} title={line.error}>
                     {line.error}
                   </span>
                 )}
               </div>
-            </div>
-          );
-        })}
-
-        <div className={styles.notebookFooter}>
-          <button
-            type="button"
-            className={`${styles.btnGhost} ${styles.btnSmall}`}
-            onClick={handleAddLine}
-          >
-            + {t('calc.notebook.addLine')}
-          </button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className={styles.notebookSheet} role="region" aria-label={t('calc.notebook.aria')}>
+          {evaluation.lines.map((line, idx) => {
+            const hasResult =
+              ((line.kind === 'value' || line.kind === 'symbolic') && Boolean(line.result)) ||
+              line.kind === 'error';
+            return (
+              <div
+                key={line.lineNumber}
+                className={`${styles.notebookLine} ${hasResult ? styles.notebookLineWithResult : ''}`}
+              >
+                <div className={styles.notebookInputCell}>
+                  <span className={styles.notebookLineNum} aria-hidden="true">
+                    {line.lineNumber}
+                  </span>
+                  <input
+                    ref={(el) => {
+                      lineRefs.current[idx] = el;
+                    }}
+                    type="text"
+                    className={`${styles.notebookLineInput} ${line.kind === 'comment' ? styles.notebookInputComment : ''}`}
+                    value={rawLines[idx] ?? ''}
+                    onChange={(e) => handleLineChange(idx, e.target.value)}
+                    onKeyDown={(e) => handleLineKeyDown(idx, e)}
+                    onPaste={(e) => handleLinePaste(idx, e)}
+                    aria-label={t('calc.notebook.lineAria', { line: line.lineNumber })}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </div>
+
+                <div
+                  className={`${styles.notebookResultCell} ${hasResult ? '' : styles.notebookResultEmpty}`}
+                  aria-live="polite"
+                >
+                  {line.kind === 'comment' && (
+                    <span className={styles.notebookComment} aria-hidden="true">#</span>
+                  )}
+                  {(line.kind === 'value' || line.kind === 'symbolic') && line.result && (
+                    <button
+                      type="button"
+                      className={styles.notebookValBtn}
+                      title={t('calc.notebook.clickToCopy')}
+                      onClick={() => { void handleCopyLine(line.lineNumber, line.result!.text); }}
+                    >
+                      {copiedLine === line.lineNumber ? t('calc.result.copied') : `= ${line.result.text}`}
+                    </button>
+                  )}
+                  {line.kind === 'error' && (
+                    <span className={styles.notebookErr} role="status">
+                      {line.error}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          <div className={styles.notebookFooter}>
+            <button
+              type="button"
+              className={`${styles.btnGhost} ${styles.btnSmall}`}
+              onClick={handleAddLine}
+            >
+              + {t('calc.notebook.addLine')}
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

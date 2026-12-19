@@ -254,8 +254,36 @@ export function parseExpression(input: string): Expr {
   const isTopLevelInConversion = (idx: number): boolean => {
     const t = toks[idx];
     if (!t || t.kind !== 'id' || t.text.toLowerCase() !== 'in') return false;
-    if (isTopLevelInConversion(idx + 1)) return false;
+    if (isTopLevelInConversion(idx + 1) || isAsConversion(idx + 1)) return false;
     return tryParseTrailingUnit(idx + 1) !== null;
+  };
+
+  /**
+   * Check whether `as` at `idx` is the conversion keyword rather than the unit attosecond. Only a lower-case `as` can
+   * be attoseconds, and it is when nothing that could be a conversion target follows it: the end, an operator, `)`,
+   * `,`, `->`, or a conversion keyword that converts (`10 as`, `10 as + 5 fs`, `10 as in fs`, `10 as as fs`). An
+   * identifier after it makes it the keyword (`100 mW as dBm`, `1 fs as as`).
+   */
+  const isAsConversion = (idx: number): boolean => {
+    const t = toks[idx];
+    if (!t || t.kind !== 'id' || t.text.toLowerCase() !== 'as') return false;
+    if (t.text !== 'as') return true;
+    const nx = toks[idx + 1];
+    if (!nx) return false;
+    if (nx.kind === 'id') {
+      const low = nx.text.toLowerCase();
+      if (low === 'to') return false;
+      if (low === 'as') return !isAsConversion(idx + 1);
+      if (low === 'in') return !isTopLevelInConversion(idx + 1);
+      return true;
+    }
+    return nx.kind === 'num' || nx.kind === '(';
+  };
+
+  /** `as` at `idx` written as the unit attosecond (see `isAsConversion`). */
+  const isAttosecond = (idx: number): boolean => {
+    const t = toks[idx];
+    return Boolean(t) && t.kind === 'id' && t.text === 'as' && !isAsConversion(idx);
   };
 
   /** Parse an optional unit exponent (`^2`, `^-1`, `^(2)`), scaling the UnitSpec. */
@@ -392,7 +420,8 @@ export function parseExpression(input: string): Expr {
     const t = peek();
     if (
       t.kind === 'arrow' ||
-      (t.kind === 'id' && (t.text.toLowerCase() === 'to' || t.text.toLowerCase() === 'as')) ||
+      (t.kind === 'id' && t.text.toLowerCase() === 'to') ||
+      isAsConversion(pos) ||
       isTopLevelInConversion(pos)
     ) {
       const kw = next().text;
@@ -431,7 +460,8 @@ export function parseExpression(input: string): Expr {
     if (tok.kind === '(') return true;
     if (tok.kind !== 'id') return false;
     const low = tok.text.toLowerCase();
-    if (low === 'to' || low === 'as' || low === 'angle') return false;
+    if (low === 'to' || low === 'angle') return false;
+    if (low === 'as') return isAttosecond(pos);
     if (low === 'in' && isTopLevelInConversion(pos)) return false;
     return true;
   };
@@ -526,7 +556,7 @@ export function parseExpression(input: string): Expr {
         return atom;
       }
 
-      if (!isConversionKeyword(t) && low !== 'angle') {
+      if ((!isConversionKeyword(t) || isAttosecond(pos)) && low !== 'angle') {
         const unit = parseUnitToken(t.text);
         if (unit) {
           // A unit after a number is that unit, whatever the variables and constants: `5 m` is metres even with a

@@ -39,7 +39,7 @@ check('definite integral of atto-scale electronics quantities is not snapped to 
   assert.equal(r1.kind, 'value');
   assert.ok(dimEqual(r1.value.dim, DIM_CHARGE), 'expected charge dimension (C)');
   approxRel(r1.value.re, 1e-16, 1e-9);
-  assert.equal(r1.text, '0.1 fC');
+  assert.equal(r1.text, '100 aC');
 
   // Dimensionless tiny constant (verifies exact FTC path also does not absolute-snap)
   const rTiny = evaluateInput('int(1e-16, x, 0, 1)');

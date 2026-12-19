@@ -116,7 +116,7 @@ const pDef = (symbol: string, factor: number, restricted?: boolean): PrefixDef =
 });
 
 const SI_PREFIX_MAP: Readonly<Record<string, PrefixDef>> = {
-  f: pDef('f', 1e-15), p: pDef('p', 1e-12), n: pDef('n', 1e-9),
+  a: pDef('a', 1e-18), f: pDef('f', 1e-15), p: pDef('p', 1e-12), n: pDef('n', 1e-9),
   u: pDef('µ', 1e-6), 'µ': pDef('µ', 1e-6), 'μ': pDef('µ', 1e-6),
   m: pDef('m', 1e-3), c: pDef('c', 1e-2, true), d: pDef('d', 1e-1, true),
   k: pDef('k', 1e3), M: pDef('M', 1e6), meg: pDef('M', 1e6), Meg: pDef('M', 1e6), MEG: pDef('M', 1e6),
@@ -130,11 +130,11 @@ const BINARY_PREFIX_MAP: Readonly<Record<string, PrefixDef>> = {
 
 // Bare SI multipliers excluding single-letter units (m, T, s, A, V, F, H, W, J, N, C, K, S, g, h, l, L, b, B).
 const BARE_PREFIXES: Readonly<Record<string, number>> = {
-  f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6,
+  a: 1e-18, f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6,
   k: 1e3, M: 1e6, meg: 1e6, Meg: 1e6, MEG: 1e6, G: 1e9, P: 1e15,
 };
 
-/** Look up a bare SI engineering multiplier (`k`, `M`, `meg`, `G`, `u`/`µ`, `n`, `p`, `f`, `P`). */
+/** Look up a bare SI engineering multiplier (`k`, `M`, `meg`, `G`, `u`/`µ`, `n`, `p`, `f`, `a`, `P`). */
 export function lookupBarePrefix(token: string): number | null {
   return Object.prototype.hasOwnProperty.call(BARE_PREFIXES, token) ? BARE_PREFIXES[token] : null;
 }
@@ -574,22 +574,22 @@ export function parseUnitExpr(raw: string): UnitSpec | null {
 interface CanonDef { symbol: string; latex: string; fromSi: number; range: readonly [number, number] | null }
 
 const CANON_ROWS: ReadonlyArray<readonly [Dim, string, string, number, readonly [number, number] | null]> = [
-  [DIM_TIME, 's', '\\text{s}', 1, [-15, 0]],
+  [DIM_TIME, 's', '\\text{s}', 1, [-18, 0]],
   [DIM_FREQ, 'Hz', '\\text{Hz}', 1, [-3, 15]],
   [DIM_RESISTANCE, 'Ω', '\\Omega', 1, [-6, 12]],
-  [DIM_CAPACITANCE, 'F', '\\text{F}', 1, [-15, 0]],
+  [DIM_CAPACITANCE, 'F', '\\text{F}', 1, [-18, 0]],
   [DIM_INDUCTANCE, 'H', '\\text{H}', 1, [-12, 3]],
   [DIM_VOLTAGE, 'V', '\\text{V}', 1, [-12, 12]],
-  [DIM_CURRENT, 'A', '\\text{A}', 1, [-15, 9]],
-  [DIM_POWER, 'W', '\\text{W}', 1, [-15, 12]],
-  [DIM_ENERGY, 'J', '\\text{J}', 1, [-15, 12]],
-  [DIM_CHARGE, 'C', '\\text{C}', 1, [-15, 6]],
+  [DIM_CURRENT, 'A', '\\text{A}', 1, [-18, 9]],
+  [DIM_POWER, 'W', '\\text{W}', 1, [-18, 12]],
+  [DIM_ENERGY, 'J', '\\text{J}', 1, [-18, 12]],
+  [DIM_CHARGE, 'C', '\\text{C}', 1, [-18, 6]],
   [DIM_CONDUCTANCE, 'S', '\\text{S}', 1, [-12, 6]],
   [DIM_FLUX, 'Wb', '\\text{Wb}', 1, [-12, 3]],
   [DIM_FLUX_DENSITY, 'T', '\\text{T}', 1, [-12, 3]],
   [DIM_FORCE, 'N', '\\text{N}', 1, [-9, 9]],
   [DIM_PRESSURE, 'Pa', '\\text{Pa}', 1, [-3, 9]],
-  [DIM_LENGTH, 'm', '\\text{m}', 1, [-15, 6]],
+  [DIM_LENGTH, 'm', '\\text{m}', 1, [-18, 6]],
   [DIM_MASS, 'g', '\\text{g}', 1000, [-12, 3]],
   [DIM_TEMP, 'K', '\\text{K}', 1, null],
   [DIM_AMOUNT, 'mol', '\\text{mol}', 1, [-12, 3]],
@@ -600,7 +600,7 @@ const CANON_ROWS: ReadonlyArray<readonly [Dim, string, string, number, readonly 
   [DIM_HFIELD, 'A/m', '\\text{A/m}', 1, [-6, 6]],
   [DIM_RESISTIVITY, 'Ω·m', '\\Omega\\cdot\\text{m}', 1, null],
   [DIM_CONDUCTIVITY, 'S/m', '\\text{S/m}', 1, null],
-  [DIM_PERMITTIVITY, 'F/m', '\\text{F/m}', 1, [-15, 0]],
+  [DIM_PERMITTIVITY, 'F/m', '\\text{F/m}', 1, [-18, 0]],
   [DIM_PERMEABILITY, 'H/m', '\\text{H/m}', 1, [-12, 0]],
   [DIM_ENTROPY, 'J/K', '\\text{J/K}', 1, null],
   [DIM_MOLAR_ENTROPY, 'J/(mol·K)', '\\text{J/(mol}\\cdot\\text{K)}', 1, null],
@@ -622,7 +622,7 @@ const DATA_RATE_CANON: CanonDef = { symbol: 'bit/s', latex: '\\text{bit/s}', fro
 
 const SI_STEPS = ([
   [15, 'P'], [12, 'T'], [9, 'G'], [6, 'M'], [3, 'k'], [0, ''],
-  [-3, 'm'], [-6, 'µ'], [-9, 'n'], [-12, 'p'], [-15, 'f'],
+  [-3, 'm'], [-6, 'µ'], [-9, 'n'], [-12, 'p'], [-15, 'f'], [-18, 'a'],
 ] as const).map(([pow, sym]) => ({
   pow, scale: 10 ** pow, sym, latex: sym === 'µ' ? '\\mu ' : sym ? `\\text{${sym}}` : '',
 }));
@@ -763,7 +763,11 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
     for (const s of allowed) {
       if (val >= s.scale * 0.9999999) { chosen = s; break; }
     }
-    if (val < allowed[allowed.length - 1].scale * 1e-3 || val >= allowed[0].scale * 1e6) {
+    // Below the smallest prefix a few decimals of it are still read (0.5 pV), but a fraction of an atto unit reads
+    // worse than scientific notation in the base unit (q = 1.60218e−19 C, kT = 4.14195e−21 J, not 0.16 aC).
+    const smallest = allowed[allowed.length - 1];
+    const floor = smallest.scale * (smallest.pow <= -18 ? 1 : 1e-3);
+    if (val < floor * 0.9999999 || val >= allowed[0].scale * 1e6) {
       const fallbackPow = isMass ? 3 : 0;
       chosen = allowed.find((s) => s.pow === fallbackPow) ?? chosen;
     }
