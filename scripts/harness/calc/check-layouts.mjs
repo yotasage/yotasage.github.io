@@ -13,6 +13,7 @@ import {
 } from '../../../lib/calc/layouts.ts';
 import { evalAstNumeric, evaluateInput, evaluateNotebook } from '../../../lib/calc/eval.ts';
 import { dimEqual, parseUnitExpr } from '../../../lib/calc/units.ts';
+import { vConvert } from '../../../lib/calc/value.ts';
 
 let passed = 0;
 function check(name, fn) {
@@ -33,7 +34,7 @@ function approx(actual, expected, relTol = 1e-3, absTol = 1e-9) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. All 19 built-in presets solve cleanly for EVERY variable
+// 1. All built-in presets solve cleanly for EVERY variable
 // ---------------------------------------------------------------------------
 check(`all ${BUILTIN_LAYOUTS.length} built-in layouts are valid JSON & solve bidirectionally`, () => {
   assert.ok(BUILTIN_LAYOUTS.length >= 19, `Expected >= 19 presets, got ${BUILTIN_LAYOUTS.length}`);
@@ -55,7 +56,11 @@ check(`all ${BUILTIN_LAYOUTS.length} built-in layouts are valid JSON & solve bid
 
     for (const target of layout.variables) {
       const res = solveLayout(layout, target.symbol, baseInputs);
-      const expectedVal = evaluateInput(baseInputs[target.symbol]).value;
+      let expectedVal = evaluateInput(baseInputs[target.symbol]).value;
+      // A speed typed in rpm or Hz is held in Hz; the solver gives ω in rad/s (mechanical-power's '1000 rpm').
+      if (Boolean(res.value.angularFreq) !== Boolean(expectedVal.angularFreq)) {
+        expectedVal = vConvert(expectedVal, parseUnitExpr('rad/s'));
+      }
       approx(res.value.re, expectedVal.re, 1e-3, 1e-9);
       assert.ok(res.formulaLatex.length > 0);
       assert.ok(res.calculatorExpr.includes(target.symbol));

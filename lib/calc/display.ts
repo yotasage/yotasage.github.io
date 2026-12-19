@@ -46,7 +46,7 @@ const CANON_ROWS: ReadonlyArray<readonly [Dim, string, string, number, readonly 
   [DIM_EFIELD, 'V/m', '\\text{V/m}', 1, [-6, 9]],
   [DIM_HFIELD, 'A/m', '\\text{A/m}', 1, [-6, 6]],
   [DIM_RESISTIVITY, 'Ω·m', '\\Omega\\cdot\\text{m}', 1, null],
-  [DIM_CONDUCTIVITY, 'S/m', '\\text{S/m}', 1, null],
+  [DIM_CONDUCTIVITY, 'S/m', '\\text{S/m}', 1, [-6, 9]],
   [DIM_PERMITTIVITY, 'F/m', '\\text{F/m}', 1, [-18, 0]],
   [DIM_PERMEABILITY, 'H/m', '\\text{H/m}', 1, [-12, 0]],
   [DIM_ENTROPY, 'J/K', '\\text{J/K}', 1, null],

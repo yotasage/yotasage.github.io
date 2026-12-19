@@ -95,6 +95,10 @@ export default function LayoutsView({
 
   const localizeVarLabel = (layout: SmartCalcLayoutV1, symbol: string, fallback: string): string => {
     if (!layout.builtIn) return fallback;
+    // A label of this layout's own (`calc.varLabel.torque.tau`) wins over the shared one of the symbol.
+    const ownKey = `calc.varLabel.${layout.id}.${symbol}`;
+    const own = t(ownKey);
+    if (own !== ownKey) return own;
     let varKey = `calc.varLabel.${symbol}`;
     if (layout.id === 'box-volume' && symbol === 'V') varKey = 'calc.varLabel.V_vol';
     else if (layout.id === 'voltage-divider' && symbol === 'R_1') varKey = 'calc.varLabel.R_1_top';

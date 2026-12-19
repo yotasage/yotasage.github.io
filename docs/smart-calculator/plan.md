@@ -38,7 +38,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
    - Symbolic indefinite integration: `int(expr, x)` / `integrate(expr, x)` for polynomials, power rule, `1/x`, `exp`, `sin/cos/tan/sec^2`, `sinh/cosh`, `1/(a^2+x^2)` (`atan`), `1/(x^2-a^2)` / `1/(a^2-x^2)` (real `ln|...|` form), `1/sqrt(a^2-x^2)`, linear substitution `f(a*x+b)`, linearity, and standard integration-by-parts forms (`x*exp(a*x)`, `x*sin(a*x)`, `x*cos(a*x)`, `x^n*ln(x)`).
    - Definite integration: `int(expr, x, a, b)` / `integrate(expr, x, a, b)` using exact FTC when available (verified numerically) and scale-invariant globally adaptive Gauss-Kronrod G7-K15 quadrature (`lib/calc/numeric.ts`) with L1-relative tolerance/zero-snap and divergence detection.
 4. **Bidirectional Equation Layouts + Shareable JSON:**
-   - Curated built-in presets (`τ = RC`, `T = 1/f`, `ω = 2πf`, `λ = c/f`, `f_c = 1/(2πRC)`, `τ = L/R`, `f_0 = 1/(2π√LC)`, `X_C`, `X_L`, `V = IR`, `P = VI`, `P = V²/R`, Voltage divider, Parallel resistors, `dBm ↔ W`, `dB ↔ voltage ratio`, Rectangle area, Circle area, Volume).
+   - Curated built-in presets (`τ = RC`, `T = 1/f`, `ω = 2πf`, `λ = c/f`, `f_c = 1/(2πRC)`, `τ = L/R`, `f_0 = 1/(2π√LC)`, `X_C`, `X_L`, `V = IR`, `P = VI`, `P = V²/R`, Voltage divider, Parallel resistors, `dBm ↔ W`, `dB ↔ voltage ratio`, Rectangle area, Circle area, Volume), and from Round 2 (R9): junction temperature `T_j = T_a + P·R_th` (°C, W, K/W), thermal noise floor `P_n = k_B·T·B` (in dBm), skin depth `δ = 1/√(π f µ0 µr σ)`, free-space path loss `FSPL = 20·log₁₀(4πdf/c)` (dB), `dBm ↔ V_rms` in a load `R` (50 Ω), torque `τ = F·r` and mechanical power `P = τ·ω` (ω in rpm, Hz or rad/s) in a new Mechanics category: 26 presets in 6 categories, each with a preset solver per variable and its words in English and Bokmål (a variable label of a layout's own, `calc.varLabel.<id>.<symbol>`, wins over the symbol's shared one).
    - Pick any variable to solve for, enter remaining values with any compatible units (bare complex inputs inherit the field's default unit while keeping their imaginary part), inspect KaTeX rearranged formula, and "Send to Calculator" (which wraps non-literal fields that received a default unit as `(raw) unit` and emits a valid commented assignment for numerical solutions so the Notebook reproduces the solved value).
    - A value field may use the layout's other fields and the stored Variables (`2*R_1`, `R + 1 kOhm`), in any order; a unit after a number stays a unit there (`5 V` is volts even with a field `V`), and circular references or uses of the quantity being solved for are named in the error. The Variables table resolves its rows the same way (any order), through `lib/calc/scope.ts`.
    - Custom layout builder (preserving custom `latex` and `solvers` when editing an existing layout with an unchanged equation, dropping them only when the equation changes) + **Copy JSON to clipboard**, **Download `.json`**, and **Import JSON** (paste or file upload, single layout or bundle, strict validation).
@@ -89,7 +89,8 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `lib/calc/history.ts` | 1:1 history replay (`buildHistoryEnv`), full-precision round-trippable value serialization (`serializeValueForStorage`), and committed assignment resolver (`resolveCommittedVariableExpr`) |
 | `lib/calc/tsv.ts` | Display-part splitting (`splitCalcValueParts` in the display format, `splitCalcValueTsvParts`), ASCII `-`/plain-`e` formatting, and Excel-ready Variables TSV export (`formatVariablesTsv`; the page's tables at `TSV_DIGITS` = 15 in Auto, whatever the display format) |
 | `lib/calc/invert.ts` | Symbolic single-occurrence equation rearranger (`db`/`dbm`/units) & scale-invariant numerical root-finding fallback |
-| `lib/calc/layouts.ts` | `SmartCalcLayoutV1` types, JSON validator/serializer, edit metadata merger (`mergeEditedLayout`), built-in presets, bidirectional `solveLayout()` |
+| `lib/calc/layouts.ts` | `SmartCalcLayoutV1` types, categories, JSON validator/serializer, edit metadata merger (`mergeEditedLayout`), bidirectional `solveLayout()`; re-exports `BUILTIN_LAYOUTS` |
+| `lib/calc/layoutPresets.ts` | The 26 built-in presets (`BUILTIN_LAYOUTS`) with their preset solvers and the hand calculation of each R9 example |
 | `lib/calc/scope.ts` | Named expressions that use each other in any order (Variables table, layout value fields): dependency order, circular-reference and failed-dependency messages |
 | `lib/calc/storage.ts` | Safe `localStorage` persistence for history (with each result's exact `CalcValue`, checked by `isStoredCalcValue`), notebook text, active workflow tab, the display format, and custom layouts |
 | `pages/calculator/main.tsx` | Route entry (`PageHead`, `ToolHeader` with Calculator / Equation Layouts / Guide workspaces) |
@@ -106,7 +107,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `styles/Calculator.module.css` | Calculator page & 3 workflow views styles (Design System v2, dark/light, phone-responsive) |
 | `styles/CalculatorLayouts.module.css` | Layouts workspace, modal, and guide styles |
 | `lib/ui/i18n/calculator.ts` | EN + NB translations for Smart Calculator |
-| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-syntax.mjs` (Round 2 syntax and units), `check-rf.mjs` (RF helpers, 50 Ω hints, noise densities), `check-format.mjs` (display precision and notations, full-precision copies, TSV and storage), `check-numeric.mjs`, `check-layouts.mjs`, `check-ui-logic.mjs`, `ui.mjs`) |
+| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-syntax.mjs` (Round 2 syntax and units), `check-rf.mjs` (RF helpers, 50 Ω hints, noise densities), `check-format.mjs` (display precision and notations, full-precision copies, TSV and storage), `check-numeric.mjs`, `check-layouts.mjs`, `check-layouts-2.mjs` (the R9 layouts against hand-worked values, EN/NB words of every preset), `check-ui-logic.mjs`, `ui.mjs`) |
 
 ## Steps & Status
 
@@ -165,6 +166,6 @@ leaves `docs/smart-calculator/notes-D<n>.md` (what it built, decisions it took, 
 | D1 | Engine: R3 resistor code, R4 number bases, R5 conversions in brackets, R8 units; harness checks | Done ([notes-D1.md](notes-D1.md)) |
 | D2 | Engine: R7 RF helpers, 50 Ω hints, noise density display; harness checks | Done ([notes-D2.md](notes-D2.md)) |
 | D3 | R6 display precision: engine formatting option, the setting in the page, every view; harness checks | Done ([notes-D3.md](notes-D3.md)) |
-| D4 | R9 layouts; harness checks | |
+| D4 | R9 layouts; harness checks | Done ([notes-D4.md](notes-D4.md)) |
 | D5 | Page: R1–R2 Examples tab, sample buttons removed, Guide covers the new features; EN/NB | |
 | D6 | Verification: `npm run verify`, calc harness, UI smoke, phone width; `CLAUDE.md`; merge into `main` | |
