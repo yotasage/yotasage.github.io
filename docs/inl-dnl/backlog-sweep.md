@@ -64,12 +64,12 @@ owner").
 | BL260 | open | H | S | K16 | harness log with off-schedule edges and a non-monotonic code |
 | BL261 | done K8 | P | S | K8 | dock's Notes tab has plain notes (InlDock.tsx:108), not warnings with links |
 | BL262 | obs | P | – | – | the studio rework (V1–V2) made the Sweep a tab of its own; charts fill the stage |
-| BL263 | open | P | S | K11 | tab and guides kept since L10 (`inl.view.v1`, lib/inl/memory/prefs.ts); left: crosshair readings as axis badges |
+| BL263 | done K11b | P | S | K11 | tab and guides kept since L10 (`inl.view.v1`, lib/inl/memory/prefs.ts); left: crosshair readings as axis badges |
 | BL264 | open | P | M | K15 | INL/DNL charts and Codes in V or % FS (no unit choice in the code) |
 | BL265 | obs | P | – | – | V0 §2 / H0: a rail row leads to its chart (`dacTarget`, railRows.ts:135), not the Inspector |
-| BL266 | open | E+P | S | K11 | Drift of the differential (paired visits over time) |
-| BL267 | open | P | S | K11 | Runs difference view after the normalised fit |
-| BL268 | open | P | M | K11 | Drift: pick a visit, several codes, readings strip |
+| BL266 | done K11 | E+P | S | K11 | Drift of the differential (paired visits over time) |
+| BL267 | done K11b | P | S | K11 | Runs difference view after the normalised fit |
+| BL268 | done K11 | P | M | K11 | Drift: pick a visit, several codes, readings strip |
 | BL269 | open | P | S | K9 | fixed light middle (`divergingColour(0)`, compare.test.ts:62); fixed-scale choice |
 | BL270 | done K5 | E | S | K5 | `linearityNorm.ts` alternates fits and pool until settled; synth bend 0.077 → 9·10⁻⁶ LSB (notes-K5.md) |
 | BL271 | open | E | S | K7 | up − down bars; option to keep the direction offset |
@@ -89,7 +89,7 @@ owner").
 | BL286 | open | E | M | K7 | Allan confidence intervals (EDF, χ²), clipping as the steps stage |
 | BL287 | open | E | S | K7 | weighted polynomial INL, order by F-test/AIC |
 | BL288 | open | X | M | K17 | the Bits chart and hints in the report |
-| BL289 | open | P | S | K11 | code chooser done by V6c (`CodeSelector.tsx`); left: codes overlaid, minimum-τ strip |
+| BL289 | done K11 | P | S | K11 | code chooser done by V6c (`CodeSelector.tsx`); left: codes overlaid, minimum-τ strip |
 | BL290 | open | P | S | K9 | predicted-DNL tick on carry bars; P and N Bits side by side |
 | BL291 | done (K6b) | E | M | K6 | `DriftLevel.uModel` (drift.ts:63) not in the corrected bars; coverage on the drift path |
 | BL292 | open | E | L | K24a | other drift bases (piecewise, splines, per-run bit-weight term) |
@@ -118,7 +118,7 @@ owner").
 | BL416 | done K8 | P | S | K8 | a range chip on the status line; keys on the minimap |
 | BL417 | done K8 | P | S | K8 | chart note readable on touch / narrow widths |
 | BL418 | open | X | S | K17 | missing-codes row in the report (not in reportInput.ts) |
-| BL419 | open | P | S | K11 | selected-code block for ADC logs (ResultsRail's ADC group has none) |
+| BL419 | done K11b | P | S | K11 | selected-code block for ADC logs (ResultsRail's ADC group has none) |
 | BL420 | obs | P | – | – | P3 made the theory a full-width tab (TheoryTab.tsx); there is no panel width any more |
 | BL421 | open | P+T | M | K11 | "i" opens a paragraph per figure; today `tileTopic` opens the topic |
 | BL422 | done | P | – | – | `shown` kept in `inl.plots.v1` (plotState.ts:100, V6a); "per pair" unchecked |
@@ -136,7 +136,7 @@ owner").
 | BL435 | open | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
 | BL436 | done? | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
 | BL437 | done K8 | P | S | K8 | warnings cut at the status line's end; fade or "+ n" chip |
-| BL439 | open | P | S | K11 | Shift+Page step of ten, jump to max \|INL\|/\|DNL\| (CodeSelector.tsx has no PageUp) |
+| BL439 | done K11 | P | S | K11 | Shift+Page step of ten, jump to max \|INL\|/\|DNL\| (CodeSelector.tsx has no PageUp) |
 | BL441 | open | H | S | K16 | per-module B-JS breakdown from source maps |
 | BL442 | open | P | S | K22 | headline LSB limit in the input's own unit |
 | BL443 | open | E+P | M | K21/K22 | INL/DNL limits verdict on ADC logs |
@@ -256,7 +256,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K10 Inspector fields for K3/K5** (P, S; **done 2026-12-19**, [notes-K10.md](notes-K10.md), 3afa95ab; BL585, BL586 added): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves), BL463 (the page part: `close` a removed log's parts once its undo entry is gone, the memory held in the Data tab; K4). Files:
   `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
   (old kept settings still read).
-- **K11 Codes and per-code views** (P, M): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
+- **K11 Codes and per-code views** (P, M; **done 2026-12-19** in K11 and K11b, [notes-K11.md](notes-K11.md), [notes-K11b.md](notes-K11b.md); BL421 left for a step of its own, BL588 added): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
   codesel`, `drift`, `arch`, `results`, `theory`.
 - **K12 State, link, memory** (P+E, M): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
   `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
