@@ -70,7 +70,7 @@ owner").
 | BL266 | done K11 | E+P | S | K11 | Drift of the differential (paired visits over time) |
 | BL267 | done K11b | P | S | K11 | Runs difference view after the normalised fit |
 | BL268 | done K11 | P | M | K11 | Drift: pick a visit, several codes, readings strip |
-| BL269 | open | P | S | K9 | fixed light middle (`divergingColour(0)`, compare.test.ts:62); fixed-scale choice |
+| BL269 | done K9 | P | S | K9 | fixed light middle (`divergingColour(0)`, compare.test.ts:62); fixed-scale choice |
 | BL270 | done K5 | E | S | K5 | `linearityNorm.ts` alternates fits and pool until settled; synth bend 0.077 → 9·10⁻⁶ LSB (notes-K5.md) |
 | BL271 | eng K7 | P | S | – | engine `updown.ts` (K7); left: bars and the offset choice on the chart |
 | BL272 | eng K7 | P | M | – | engine `pairNoise`, `codeRatio` (K7); left: the Noise tab |
@@ -90,7 +90,7 @@ owner").
 | BL287 | eng K7 | P | S | – | engine `PolyResult.chosen` (K7); left: curve, order and choices on the page |
 | BL288 | done K17 | X | M | K17 | the Bits chart and hints in the report |
 | BL289 | done K11 | P | S | K11 | code chooser done by V6c (`CodeSelector.tsx`); left: codes overlaid, minimum-τ strip |
-| BL290 | open | P | S | K9 | predicted-DNL tick on carry bars; P and N Bits side by side |
+| BL290 | done K9 | P | S | K9 | predicted-DNL tick on carry bars; P and N Bits side by side |
 | BL291 | done (K6b) | E | M | K6 | `DriftLevel.uModel` (drift.ts:63) not in the corrected bars; coverage on the drift path |
 | BL292 | open | E | L | K24a | other drift bases (piecewise, splines, per-run bit-weight term) |
 | BL293 | open | E | M | K24b | fit a reference log's clock |
@@ -122,19 +122,19 @@ owner").
 | BL420 | obs | P | – | – | P3 made the theory a full-width tab (TheoryTab.tsx); there is no panel width any more |
 | BL421 | open | P+T | M | K11 | "i" opens a paragraph per figure; today `tileTopic` opens the topic |
 | BL422 | done | P | – | – | `shown` kept in `inl.plots.v1` (plotState.ts:100, V6a); "per pair" unchecked |
-| BL423 | open | E | S | K9 | Sweep A − B by nearest reading for unequal rates |
-| BL424 | open | P | S | K9 | Sweep tip gives `diffSe` and the code |
-| BL425 | open | P | S | K9 | zoomed charts skip points far outside the x domain |
-| BL426 | open | P | S | K9 | the comparison charts' markers drawn by the points in view (same as BL425) |
+| BL423 | done K9 | E | S | K9 | Sweep A − B by nearest reading for unequal rates |
+| BL424 | done K9 | P | S | K9 | Sweep tip gives `diffSe` and the code |
+| BL425 | done K9 | P | S | K9 | zoomed charts skip points far outside the x domain |
+| BL426 | done K9 | P | S | K9 | the comparison charts' markers drawn by the points in view (same as BL425) |
 | BL427 | done K12 | P | S | K12 | `linkPlots` drops `log:<id>` traces (plotState.ts:188) |
 | BL428 | open | H | S | K16 | touch gestures through CDP in area `plotview` |
-| BL429 | open | P | S | K9 | panels that ignore y take no y wheel or box |
+| BL429 | done K9 | P | S | K9 | panels that ignore y take no y wheel or box |
 | BL431 | open | P | M | K13 | focusable legend overlay |
 | BL432 | done K14 | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
 | BL433 | K14: markers left | P | M | K14 | notes on the More ▾ and ADC charts |
 | BL434 | done K14 | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
 | BL435 | done K12 | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
-| BL436 | done? | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
+| BL436 | done K9 | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
 | BL437 | done K8 | P | S | K8 | warnings cut at the status line's end; fade or "+ n" chip |
 | BL439 | done K11 | P | S | K11 | Shift+Page step of ten, jump to max \|INL\|/\|DNL\| (CodeSelector.tsx has no PageUp) |
 | BL441 | open | H | S | K16 | per-module B-JS breakdown from source maps |
@@ -154,7 +154,7 @@ owner").
 | BL457 | done | X | – | – | `cmNoteCorner` picks the free corner (compare.ts; notes-E4d.md "Builders' texts") |
 | BL458 | done | X | – | – | E4c stacked y labels: two lines, shrink, shared label (notes-E4c.md); remnants are BL496 |
 | BL459 | done | X | – | – | E4d's automatic legend (`freeSpot`, `place_legend`; notes-E4d.md) |
-| BL460 | open | P+X | S | K9 | integer code axis ticks on whole codes (not mentioned by E4c/E4d) |
+| BL460 | done K9 | P+X | S | K9 | integer code axis ticks on whole codes (not mentioned by E4c/E4d) |
 | BL461 | owner | P | S | – | `plotter.export.auto` placeholder: a plotter file, through the coordinators |
 | BL463 | K10: narrowed | E+P | S | K4/K10 | free a removed log's readings once no undo entry needs them; the page's part in K10 |
 | BL464 | owner | P | L | – | shared studio kit: owner's word, FFT and plotter coordinators |
@@ -250,7 +250,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K8 Status line and notes** (P, S–M; **done 2026-12-18**, [notes-K8.md](notes-K8.md)): BL437, BL261, BL416, BL417, BL410. Files: `ShellParts.tsx` (move status out
   of `InlTool.tsx` first), `InlDock.tsx`, `warnings.ts`, styles, `inlPage*.ts`. Bar: `ui -- --area shell`, `tables`,
   `a11y` (no `region`), `studio`; D42 ≥ 60 % at 390 × 844; EN/NB; Light/Dark/HC.
-- **K9 Charts** (P+E, M): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
+- **K9 Charts** (P+E, M; **done 2026-12-19**, [notes-K9.md](notes-K9.md), 4ea44a3a; BL589 added): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
   `lib/inl/chart/results.ts`, `compare.ts`, `lib/inl/plot/`, `pairSweep.ts`. Bar: `npm run check` with the changed
   goldens listed, `ui -- --area plotview`, `compare`, `overview`, `contrast`.
 - **K10 Inspector fields for K3/K5** (P, S; **done 2026-12-19**, [notes-K10.md](notes-K10.md), 3afa95ab; BL585, BL586 added): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves), BL463 (the page part: `close` a removed log's parts once its undo entry is gone, the memory held in the Data tab; K4). Files:
