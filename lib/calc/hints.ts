@@ -9,7 +9,7 @@ import {
   dimEqual,
 } from './units';
 import {
-  type CalcValue, type FormatOptions,
+  type CalcValue, type FormatOptions, formatOf,
   formatPolar, formatPolarLatex, formatValueLatex, formatValueText, isComplex, makeScalar, vConvert, vDiv,
 } from './value';
 
@@ -25,9 +25,9 @@ const R50 = 50;
 
 export function getCompanionHints(val: CalcValue, opts: FormatOptions = {}): CompanionHint[] {
   const hints: CompanionHint[] = [];
-  const d = opts.digits ?? 6;
+  const f = { format: formatOf(opts) };
   const push = (label: string, v: CalcValue) =>
-    hints.push({ label, text: formatValueText(v, { digits: d }), latex: formatValueLatex(v, { digits: d }), value: v });
+    hints.push({ label, text: formatValueText(v, f), latex: formatValueLatex(v, f), value: v });
 
   /** A sine of power `watts` in 50 Ω: its rms and peak-to-peak voltage and its level in dBµV. */
   const push50 = (watts: number) => {
@@ -39,7 +39,7 @@ export function getCompanionHints(val: CalcValue, opts: FormatOptions = {}): Com
   };
 
   const complex = isComplex(val);
-  if (complex) hints.push({ label: 'Polar', text: formatPolar(val, { digits: d }), latex: formatPolarLatex(val, { digits: d }), value: val });
+  if (complex) hints.push({ label: 'Polar', text: formatPolar(val, f), latex: formatPolarLatex(val, f), value: val });
 
   if (val.logKind === 'dBm' || val.logKind === 'dBW') {
     const lin = vConvert(val, 'W');

@@ -10,7 +10,10 @@ import {
   type LogKind, type TempKind, type UnitSpec,
   dimAdd, dimEqual, dimIsZero, dimScale, dimSub, isRelLog, parseUnitExpr,
 } from './units';
-import { chooseSmartUnit, formatDimBaseSI, formatRealLatex, formatRealNumber, snapTempDisplay } from './display';
+import {
+  chooseSmartUnit, FULL_PRECISION_FORMAT, formatDimBaseSI, formatRealLatex, formatRealNumber, type NumberFormat,
+  resolveFormat, snapTempDisplay,
+} from './display';
 import { baseConversionError, formatInBase } from './bases';
 
 export class CalcError extends Error {
@@ -39,9 +42,15 @@ export interface CalcValue {
 }
 
 export interface FormatOptions {
+  /** Significant digits in Auto notation (the engine's own fixed-precision texts); see `format`. */
   digits?: number;
+  /** The number format; by default `digits`, or else the display setting (`setDisplayFormat`). */
+  format?: NumberFormat;
   angleUnit?: 'deg' | 'rad';
 }
+
+/** The number format formatting options ask for: `format`, else `digits` in Auto, else the display setting. */
+export const formatOf = (opts: FormatOptions): NumberFormat => opts.format ?? resolveFormat(opts.digits);
 
 const ZERO_EPS = 1e-14;
 const SCRATCH = new Float64Array(2);
@@ -713,11 +722,11 @@ export function vParallel(...args: CalcValue[]): CalcValue {
 // Formatting & Companion Hints
 // ---------------------------------------------------------------------------
 
-function toDisplayParts(val: CalcValue) {
+function toDisplayParts(val: CalcValue, unprefixed: boolean) {
   const c = chooseSmartUnit(Math.max(Math.abs(val.re), Math.abs(val.im)), val.dim, {
     unitHint: val.unitHint, unitForced: val.unitForced,
     angleKind: val.angleKind, logKind: val.logKind, tempKind: val.tempKind, dataKind: val.dataKind,
-    torque: val.torque, angularFreq: val.angularFreq,
+    torque: val.torque, angularFreq: val.angularFreq, unprefixed,
   });
   if (c.tempKind === 'C') return { re: snapTempDisplay(val.re - 273.15, val.re), im: 0, symbol: c.symbol, latex: c.latex };
   if (c.tempKind === 'F') return { re: snapTempDisplay((val.re - 273.15) * (9 / 5) + 32, val.re), im: 0, symbol: c.symbol, latex: c.latex };
@@ -733,8 +742,8 @@ const attachLatex = (num: string, tex: string, wrap: boolean): string =>
 export function formatValueText(val: CalcValue, opts: FormatOptions = {}): string {
   const inBase = formatInBase(val);
   if (inBase) return inBase;
-  const d = opts.digits ?? 6;
-  const { re, im, symbol } = toDisplayParts(val);
+  const d = formatOf(opts);
+  const { re, im, symbol } = toDisplayParts(val, d.notation === 'sci');
   const hasIm = im !== 0 && Math.abs(im) > ZERO_EPS * Math.abs(re);
   const hasRe = re !== 0 && Math.abs(re) > ZERO_EPS * Math.abs(im);
   if (!hasIm) return attachText(formatRealNumber(re, d), symbol);
@@ -748,8 +757,8 @@ export function formatValueText(val: CalcValue, opts: FormatOptions = {}): strin
 export function formatValueLatex(val: CalcValue, opts: FormatOptions = {}): string {
   const inBase = formatInBase(val, true);
   if (inBase) return inBase;
-  const d = opts.digits ?? 6;
-  const { re, im, latex } = toDisplayParts(val);
+  const d = formatOf(opts);
+  const { re, im, latex } = toDisplayParts(val, d.notation === 'sci');
   const hasIm = im !== 0 && Math.abs(im) > ZERO_EPS * Math.abs(re);
   const hasRe = re !== 0 && Math.abs(re) > ZERO_EPS * Math.abs(im);
   if (!hasIm) return attachLatex(formatRealLatex(re, d), latex, false);
@@ -760,8 +769,9 @@ export function formatValueLatex(val: CalcValue, opts: FormatOptions = {}): stri
   return attachLatex(`${formatRealLatex(re, d)}${im < 0 ? ' - j\\,' : ' + j\\,'}${formatRealLatex(Math.abs(im), d)}`, latex, Boolean(latex));
 }
 
-export function formatBaseSI(val: CalcValue, digits = 6): string {
-  if (val.logKind) return formatValueText(val, { digits });
+export function formatBaseSI(val: CalcValue, digits?: number | NumberFormat): string {
+  const d = resolveFormat(digits);
+  if (val.logKind) return formatValueText(val, { format: d });
   const baseSym = formatDimBaseSI(val.dim).symbol;
   const sym = val.dataKind
     ? dimIsZero(val.dim)
@@ -770,24 +780,30 @@ export function formatBaseSI(val: CalcValue, digits = 6): string {
         ? `bit/${baseSym.slice(2)}`
         : `bit·${baseSym}`
     : baseSym;
-  if (!isComplex(val)) return attachText(formatRealNumber(val.re, digits), sym);
+  if (!isComplex(val)) return attachText(formatRealNumber(val.re, d), sym);
   const hasRe = val.re !== 0 && Math.abs(val.re) > ZERO_EPS * Math.abs(val.im);
-  if (!hasRe) return attachText(`${val.im < 0 ? '−' : ''}j ${formatRealNumber(Math.abs(val.im), digits)}`, sym);
-  return attachText(`${formatRealNumber(val.re, digits)}${val.im < 0 ? ' − j ' : ' + j '}${formatRealNumber(Math.abs(val.im), digits)}`, sym);
+  if (!hasRe) return attachText(`${val.im < 0 ? '−' : ''}j ${formatRealNumber(Math.abs(val.im), d)}`, sym);
+  return attachText(`${formatRealNumber(val.re, d)}${val.im < 0 ? ' − j ' : ' + j '}${formatRealNumber(Math.abs(val.im), d)}`, sym);
 }
 
 export function formatPolar(val: CalcValue, opts: FormatOptions = {}): string {
-  const d = opts.digits ?? 6, u = opts.angleUnit ?? 'deg';
-  const mag = formatValueText({ ...val, re: cabs(val.re, val.im), im: 0 }, { digits: d });
+  const d = formatOf(opts), u = opts.angleUnit ?? 'deg';
+  const mag = formatValueText({ ...val, re: cabs(val.re, val.im), im: 0 }, { format: d });
   const rad = carg(nz(val.re), nz(val.im));
   const ang = u === 'deg' ? `${formatRealNumber(rad * (180 / Math.PI), d)}°` : `${formatRealNumber(rad, d)} rad`;
   return `${mag} ∠ ${ang}`;
 }
 
 export function formatPolarLatex(val: CalcValue, opts: FormatOptions = {}): string {
-  const d = opts.digits ?? 6, u = opts.angleUnit ?? 'deg';
-  const mag = formatValueLatex({ ...val, re: cabs(val.re, val.im), im: 0 }, { digits: d });
+  const d = formatOf(opts), u = opts.angleUnit ?? 'deg';
+  const mag = formatValueLatex({ ...val, re: cabs(val.re, val.im), im: 0 }, { format: d });
   const rad = carg(nz(val.re), nz(val.im));
   const ang = u === 'deg' ? `${formatRealLatex(rad * (180 / Math.PI), d)}^\\circ` : `${formatRealLatex(rad, d)}\\,\\text{rad}`;
   return `${mag} \\angle ${ang}`;
 }
+
+/**
+ * The text a copy gives: the value in the unit Auto shows it in, with 15 significant digits (all a double holds
+ * cleanly), whatever the display setting, so a copied number is never rounded to what is on screen.
+ */
+export const formatValueCopyText = (val: CalcValue): string => formatValueText(val, { format: FULL_PRECISION_FORMAT });

@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 
 import { type EvalEnv, type EvalResult, evaluateInput } from '../../lib/calc/eval';
+import { formatValueCopyText, formatValueText } from '../../lib/calc/value';
 import type { StoredHistoryItem, StoredVariable } from '../../lib/calc/storage';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
@@ -221,7 +222,7 @@ export default function HybridView({
                       >
                         {item.expr}
                       </button>
-                      <div className={styles.tapeRes}>= {item.resultText}</div>
+                      <div className={styles.tapeRes}>= {item.value ? formatValueText(item.value) : item.resultText}</div>
                     </div>
 
                     <div className={styles.tapeActions}>
@@ -237,7 +238,7 @@ export default function HybridView({
                       <button
                         type="button"
                         className={`${styles.btnGhost} ${styles.btnSmall}`}
-                        onClick={() => { void handleCopyTapeResult(item.id, item.resultText); }}
+                        onClick={() => { void handleCopyTapeResult(item.id, item.value ? formatValueCopyText(item.value) : item.resultText); }}
                       >
                         {copiedId === item.id ? t('calc.result.copied') : t('calc.result.copy')}
                       </button>

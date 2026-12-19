@@ -10,6 +10,16 @@ export const en = {
   'calc.workflow.hybrid': 'Hybrid + Tape',
   'calc.workflow.notebook': 'Notebook',
   'calc.workflow.quick': 'Quick Bar',
+  'calc.display.aria': 'How results are shown',
+  'calc.display.help':
+    'How every result is shown in Hybrid, Notebook and Quick Bar. Copies and the Excel tables always keep every digit.',
+  'calc.display.notation': 'Notation',
+  'calc.display.auto': 'Auto',
+  'calc.display.eng': 'Engineering',
+  'calc.display.sci': 'Scientific',
+  'calc.display.fixed': 'Fixed',
+  'calc.display.digits': 'Digits',
+  'calc.display.decimals': 'Decimals',
   'calc.lead':
     'Unit-aware engineering calculator with SI auto-prefixing, complex phasors, editable variables, basic calculus, and bidirectional equation layouts — completely local in your browser.',
 
@@ -274,6 +284,16 @@ export const nb: Record<keyof typeof en, string> = {
   'calc.workflow.hybrid': 'Hybrid + logg',
   'calc.workflow.notebook': 'Notatblokk',
   'calc.workflow.quick': 'Hurtiglinje',
+  'calc.display.aria': 'Slik vises resultatene',
+  'calc.display.help':
+    'Slik vises hvert resultat i Hybrid, Notatblokk og Hurtiglinje. Kopier og Excel-tabellene beholder alltid alle sifrene.',
+  'calc.display.notation': 'Notasjon',
+  'calc.display.auto': 'Auto',
+  'calc.display.eng': 'Teknisk',
+  'calc.display.sci': 'Vitenskapelig',
+  'calc.display.fixed': 'Fast',
+  'calc.display.digits': 'Sifre',
+  'calc.display.decimals': 'Desimaler',
   'calc.lead':
     'Enhetsbevisst ingeniørkalkulator med automatiske SI-prefikser, komplekse fasorer, redigerbare variabler, grunnleggende kalkulus og toveis ligningsmaler — helt lokalt i nettleseren.',
 

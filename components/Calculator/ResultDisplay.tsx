@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { type EvalResult, filterApplicableConversions } from '../../lib/calc/eval';
 import type { UnitSpec } from '../../lib/calc/units';
-import { formatValueLatex, formatValueText, vConvert } from '../../lib/calc/value';
+import { type CalcValue, formatValueCopyText, formatValueLatex, formatValueText, vConvert } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
 import SafeKatex from './SafeKatex';
@@ -80,6 +80,7 @@ export default function ResultDisplay({
         latex: result.latex,
         baseSI: '',
         activeUnit: null as UnitSpec | null,
+        value: null as CalcValue | null,
       };
     }
     if (!selectedUnit) {
@@ -88,6 +89,7 @@ export default function ResultDisplay({
         latex: result.latex,
         baseSI: result.baseSI,
         activeUnit: null as UnitSpec | null,
+        value: result.value as CalcValue | null,
       };
     }
     try {
@@ -100,6 +102,7 @@ export default function ResultDisplay({
         latex: formatValueLatex(converted),
         baseSI: result.baseSI,
         activeUnit: selectedUnit,
+        value: converted as CalcValue | null,
       };
     } catch {
       return {
@@ -107,6 +110,7 @@ export default function ResultDisplay({
         latex: result.latex,
         baseSI: result.baseSI,
         activeUnit: null as UnitSpec | null,
+        value: result.value as CalcValue | null,
       };
     }
   }, [result, selectedUnit]);
@@ -128,7 +132,8 @@ export default function ResultDisplay({
   }
 
   const handleCopy = async (kind: 'text' | 'latex') => {
-    const payload = kind === 'latex' ? displayed.latex : displayed.text;
+    // LaTeX is for a document and copies what is shown; the text copies every digit (`formatValueCopyText`).
+    const payload = kind === 'latex' ? displayed.latex : displayed.value ? formatValueCopyText(displayed.value) : displayed.text;
     const ok = await copyText(payload);
     if (ok) setCopiedKind(kind);
   };

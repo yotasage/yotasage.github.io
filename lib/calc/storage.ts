@@ -2,7 +2,9 @@
 // All data stays strictly on the user's device; SSR-safe with graceful fallbacks.
 // Framework-free; zero external dependencies; no node:* imports.
 
+import { DEFAULT_NUMBER_FORMAT, type NumberFormat, normalizeNumberFormat } from './display';
 import type { SmartCalcLayoutV1 } from './layouts';
+import type { CalcValue } from './value';
 
 export type CalcWorkflowTab = 'hybrid' | 'notebook' | 'quick';
 
@@ -15,6 +17,11 @@ export interface StoredHistoryItem {
   isSymbolic?: boolean;
   assignedName?: string;
   timestamp: number;
+  /**
+   * The exact result (JSON keeps every bit of a double), so the tape shows it in the current display format and copies
+   * it in full. Items saved before it existed show `resultText`.
+   */
+  value?: CalcValue;
 }
 
 export interface StoredVariable {
@@ -28,6 +35,7 @@ const KEY_VARS = 'smartcalc.v1.vars';
 const KEY_NOTEBOOK = 'smartcalc.v1.notebook';
 const KEY_NOTEBOOK_MODE = 'smartcalc.v1.notebookMode';
 const KEY_CUSTOM_LAYOUTS = 'smartcalc.v1.customLayouts';
+const KEY_NUMBER_FORMAT = 'smartcalc.v1.numberFormat';
 
 const MAX_HISTORY = 150;
 
@@ -116,6 +124,36 @@ export function saveNotebookMode(mode: NotebookEditorMode): void {
   }
 }
 
+/** The display format (notation, significant digits, decimals), the same in every workflow. */
+export function loadNumberFormat(): NumberFormat {
+  const raw = readJson<unknown>(KEY_NUMBER_FORMAT, null);
+  return raw === null ? DEFAULT_NUMBER_FORMAT : normalizeNumberFormat(raw);
+}
+
+export function saveNumberFormat(format: NumberFormat): void {
+  writeJson(KEY_NUMBER_FORMAT, format);
+}
+
+const isDim = (d: unknown): boolean =>
+  Array.isArray(d) && d.length === 7 && d.every((x) => typeof x === 'number' && Number.isFinite(x));
+
+const optString = (x: unknown): boolean => x === undefined || typeof x === 'string';
+
+/** A stored result the formatters can read: finite parts, a dimension, and a unit hint with its own dimension and scale. */
+export function isStoredCalcValue(v: unknown): v is CalcValue {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  if (typeof o.re !== 'number' || !Number.isFinite(o.re) || typeof o.im !== 'number' || !Number.isFinite(o.im)) return false;
+  if (!isDim(o.dim)) return false;
+  if (!optString(o.logKind) || !optString(o.angleKind) || !optString(o.tempKind) || !optString(o.dataKind)) return false;
+  if (o.unitHint !== undefined) {
+    const u = o.unitHint as Record<string, unknown> | null;
+    if (!u || typeof u !== 'object' || typeof u.symbol !== 'string' || typeof u.latex !== 'string') return false;
+    if (typeof u.scale !== 'number' || !Number.isFinite(u.scale) || !isDim(u.dim)) return false;
+  }
+  return true;
+}
+
 export function loadHistory(): StoredHistoryItem[] {
   const list = readJson<unknown>(KEY_HISTORY, []);
   if (!Array.isArray(list)) return [];
@@ -124,6 +162,11 @@ export function loadHistory(): StoredHistoryItem[] {
       if (!item || typeof item !== 'object') return false;
       const o = item as Record<string, unknown>;
       return typeof o.id === 'string' && typeof o.expr === 'string' && typeof o.resultText === 'string';
+    })
+    .map((item) => {
+      if (item.value === undefined || isStoredCalcValue(item.value)) return item;
+      const { value: _dropped, ...rest } = item;
+      return rest;
     })
     .slice(-MAX_HISTORY);
 }

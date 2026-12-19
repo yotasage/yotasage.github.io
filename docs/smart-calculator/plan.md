@@ -17,6 +17,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
    - **Variable List (Editable + Excel Copy):** Dedicated interactive variable table where variables can be added inline (accepting the parser's identifier characters including Greek letters and `_`, rejecting reserved keywords/functions/`j`/`i`/`ansN`/`lineN` shared with `parse.ts`, while keeping physical constants overridable), edited in place, deleted, or cleared, synced with `name = expr` assignments in the calculator. Includes one-click **Copy table (Excel)** built directly from `CalcValue` display parts (`lib/calc/tsv.ts`) as clean tab-separated values (`Name`, `Expression`, `Value`, `Unit`, `Base SI`) using ASCII `-`, plain `e` notation, accurate reciprocal/complex splits, and tab/newline sanitization.
    - **Notebook (Scratchpad):** Soulver/Numi-style per-line live editor where each line evaluates live next to its expression on desktop and directly beneath its line on phones (`<= 680 px`) with full wrapped error messages (no clipping or hover-only titles), keyboard line navigation + multi-line paste, `#`-only comments (so `10 // 2` is not silently truncated), variables, and line references (`line1`, `prev`). A **Lines / Plain text** switch (remembered in `localStorage`, key `smartcalc.v1.notebookMode`) offers the earlier editor too: one free text area with a result gutter whose rows line up with its lines (results and errors cut to one line, the full error in a tooltip), for typing and selecting across lines like in any text editor (owner, 2026-12-19: keep both).
    - **Quick Bar:** Minimal Google-like single bar (with Escape-to-clear) + large instant readout + applicable conversion chips (filtering out invalid log/temp targets such as `dBm`/`dBW` for `<= 0 W` or complex power) + compact recent history list.
+   - **Display setting** beside the workflow tabs, for all three workflows and remembered on the device (`smartcalc.v1.numberFormat`): Notation Auto (default, SI prefixes as before), Engineering (exponents a multiple of 3), Scientific (mantissa × 10ⁿ in the unprefixed unit, `4.7e3 Ω`) or Fixed (that many decimals in the auto-chosen unit, never `0.00` for a non-zero value), with 3–15 significant digits (default 6) or 0–12 decimals; results, LaTeX, hints, the tape, Notebook lines, Variables and layout results follow it, while Copy, the Excel tables (15 digits) and stored values keep every digit (`100 MHz + 10 Hz` → `100 MHz` at 6 digits, `100.00001 MHz` at 9).
 2. **Unit-aware arithmetic, electronics/RF units, complex numbers & physical constants:**
    - Dimensional analysis over 7 SI base exponents `[M, L, T, I, Θ, N, J]` + angle (`rad`/`deg`) + angular frequency (`rad/s`, `deg/s`, `rad/min`, with SI prefixes `krad/s`, `Mrad/s`; converted to/from `Hz` and `rpm` by `2π`; a frequency times exactly `2π` is an angular frequency (`2*pi*f`, `2*pi*1 kHz` = 6.28319 krad/s) and an angular frequency divided by `2π` is a frequency in `Hz` (`w/(2*pi)`); other factors keep the kind (`w/2/pi` stays rad/s, so write `w/(2*pi)`); rad/s and Hz add as 1/s and the sum is angular) + data amounts & data rates (`bit`, `B`, `bit/s`..`Tbit/s`, `B/s`..`GB/s`; `bps`, `kbps`, `Mbps`, `Gbps` are bit/s) + logarithmic level tags (`dB`, `dBm`, `dBW`, `dBV`, `dBuV`; the relative levels `dBc` and `dBi` add to an absolute level like `dB` does, `20 dBm + 3 dBi` → `23 dBm`, keep their tag on their own, `3 dBi + 2 dBi` → `5 dBi`, and never convert to dBm or W) + thermal resistance shown as `K/W` (chips `K/W`, `°C/W`).
    - Electronics/RF & everyday units: `Hz, s, Ω/ohm, F, H, V, A, W, J, kWh, C, S, Wb, T, N, Pa, m, um/µm, mm, cm, km, mil, in, ft, mph, m^2, um^2, mm^2, lbf, ozf, kgf, rad, deg, rad/s, deg/s, °C/degC/°c, °F/degF/°f, K, %, dB, dBm, dBW, dBc, dBi, Np, bit, B, bit/s, bps, B/s` (`mph` among the velocity chips, `kWh` among the energy chips).
@@ -74,7 +75,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | File | Responsibility |
 | --- | --- |
 | `lib/calc/units.ts` | 7-tuple SI dimensions, unit registry, prefix parsing, compound unit-expression parser (`√Hz`, `sqrt(Hz)`, `rtHz` as `Hz^0.5`) |
-| `lib/calc/display.ts` | Canonical display unit per dimension (`CANON_ROWS`, noise densities `V/√Hz`, `A/√Hz`), smart SI prefixing (`chooseSmartUnit`), number formatting, compatible-unit suggestions (`suggestConversions`) |
+| `lib/calc/display.ts` | Canonical display unit per dimension (`CANON_ROWS`, noise densities `V/√Hz`, `A/√Hz`), smart SI prefixing (`chooseSmartUnit`, `unprefixed` for Scientific), number formatting in the display format (`NumberFormat`: Auto/Engineering/Scientific/Fixed, the module-level setting `setDisplayFormat` that the page sets, `FULL_PRECISION_FORMAT` for copies), compatible-unit suggestions (`suggestConversions`) |
 | `lib/calc/rf.ts` | RF helpers: `gamma` (Γ, Z0 = 50 Ω default), `vswr`, `vswr2gamma`, `rl` and `ml` (dB) |
 | `lib/calc/constants.ts` | CODATA physical & mathematical constants with dimensions and display metadata |
 | `lib/calc/value.ts` | `CalcValue` (complex + dimension + log/angle/preferred unit), unit-safe ops (relative levels dB/dBc/dBi), conversions, math functions, text & KaTeX formatting |
@@ -86,14 +87,15 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `lib/calc/numeric.ts` | Scale-invariant adaptive Gauss-Kronrod G7-K15 quadrature and Brent-Dekker 1D real root finder |
 | `lib/calc/eval.ts` | Single-expression & multi-line notebook evaluators (`#`-only comments), variable scopes, 1:1 `ansN` history refs, applicable conversion chip filtering, companion hints |
 | `lib/calc/history.ts` | 1:1 history replay (`buildHistoryEnv`), full-precision round-trippable value serialization (`serializeValueForStorage`), and committed assignment resolver (`resolveCommittedVariableExpr`) |
-| `lib/calc/tsv.ts` | Display-part splitting (`splitCalcValueParts`, `splitCalcValueTsvParts`), ASCII `-`/plain-`e` formatting, and Excel-ready Variables TSV export (`formatVariablesTsv`) |
+| `lib/calc/tsv.ts` | Display-part splitting (`splitCalcValueParts` in the display format, `splitCalcValueTsvParts`), ASCII `-`/plain-`e` formatting, and Excel-ready Variables TSV export (`formatVariablesTsv`; the page's tables at `TSV_DIGITS` = 15 in Auto, whatever the display format) |
 | `lib/calc/invert.ts` | Symbolic single-occurrence equation rearranger (`db`/`dbm`/units) & scale-invariant numerical root-finding fallback |
 | `lib/calc/layouts.ts` | `SmartCalcLayoutV1` types, JSON validator/serializer, edit metadata merger (`mergeEditedLayout`), built-in presets, bidirectional `solveLayout()` |
 | `lib/calc/scope.ts` | Named expressions that use each other in any order (Variables table, layout value fields): dependency order, circular-reference and failed-dependency messages |
-| `lib/calc/storage.ts` | Safe `localStorage` persistence for history, notebook text, active workflow tab, and custom layouts |
+| `lib/calc/storage.ts` | Safe `localStorage` persistence for history (with each result's exact `CalcValue`, checked by `isStoredCalcValue`), notebook text, active workflow tab, the display format, and custom layouts |
 | `pages/calculator/main.tsx` | Route entry (`PageHead`, `ToolHeader` with Calculator / Equation Layouts / Guide workspaces) |
 | `components/Calculator/SafeKatex.tsx` | SSR-safe MathML KaTeX wrapper that tolerates user-edited LaTeX without throwing |
-| `components/Calculator/ResultDisplay.tsx` | Shared result readout, KaTeX preview, conversion chips, Freq↔Period / Rect↔Polar companion hints, copy |
+| `components/Calculator/DisplaySettings.tsx` | The display setting beside the workflow tabs: Notation and Digits (Decimals in Fixed) |
+| `components/Calculator/ResultDisplay.tsx` | Shared result readout, KaTeX preview, conversion chips, Freq↔Period / Rect↔Polar companion hints, copy (text at full precision, LaTeX as shown) |
 | `components/Calculator/VariablesPanel.tsx` | Editable variable table (add/edit/delete/clear, live re-evaluation, Excel-ready TSV clipboard copy) |
 | `components/Calculator/HybridView.tsx` | Workflow tab 1: Hybrid expression bar + editable variable list + persistent history tape + Clear memory |
 | `components/Calculator/NotebookView.tsx` | Workflow tab 2: Soulver/Numi-style multi-line scratchpad with live aligned result gutter & sample sheets |
@@ -104,7 +106,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `styles/Calculator.module.css` | Calculator page & 3 workflow views styles (Design System v2, dark/light, phone-responsive) |
 | `styles/CalculatorLayouts.module.css` | Layouts workspace, modal, and guide styles |
 | `lib/ui/i18n/calculator.ts` | EN + NB translations for Smart Calculator |
-| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-syntax.mjs` (Round 2 syntax and units), `check-rf.mjs` (RF helpers, 50 Ω hints, noise densities), `check-numeric.mjs`, `check-layouts.mjs`, `check-ui-logic.mjs`, `ui.mjs`) |
+| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-syntax.mjs` (Round 2 syntax and units), `check-rf.mjs` (RF helpers, 50 Ω hints, noise densities), `check-format.mjs` (display precision and notations, full-precision copies, TSV and storage), `check-numeric.mjs`, `check-layouts.mjs`, `check-ui-logic.mjs`, `ui.mjs`) |
 
 ## Steps & Status
 
@@ -162,7 +164,7 @@ leaves `docs/smart-calculator/notes-D<n>.md` (what it built, decisions it took, 
 | D0 | Notebook Lines / Plain text switch; atto prefix | Done |
 | D1 | Engine: R3 resistor code, R4 number bases, R5 conversions in brackets, R8 units; harness checks | Done ([notes-D1.md](notes-D1.md)) |
 | D2 | Engine: R7 RF helpers, 50 Ω hints, noise density display; harness checks | Done ([notes-D2.md](notes-D2.md)) |
-| D3 | R6 display precision: engine formatting option, the setting in the page, every view; harness checks | |
+| D3 | R6 display precision: engine formatting option, the setting in the page, every view; harness checks | Done ([notes-D3.md](notes-D3.md)) |
 | D4 | R9 layouts; harness checks | |
 | D5 | Page: R1–R2 Examples tab, sample buttons removed, Guide covers the new features; EN/NB | |
 | D6 | Verification: `npm run verify`, calc harness, UI smoke, phone width; `CLAUDE.md`; merge into `main` | |

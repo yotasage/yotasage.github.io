@@ -135,7 +135,12 @@ export interface SmartFormatOptions {
   dataKind?: DataKind;
   torque?: boolean;
   angularFreq?: boolean;
+  /** Significant digits in Auto notation (the engine's own fixed-precision texts); see `format`. */
   digits?: number;
+  /** The number format; by default `digits`, or else the display setting. */
+  format?: NumberFormat;
+  /** The unprefixed unit (`Ω`, `Hz`, `kg`, `m²`) rather than an SI prefix: Scientific notation shows the power of ten. */
+  unprefixed?: boolean;
 }
 
 function pickStep(absSi: number, steps: StepList, zeroDefault: readonly [number, string, string]): SmartUnitChoice {
@@ -173,6 +178,7 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
   }
 
   if (dimEqual(dim, DIM_AREA)) {
+    if (opts.unprefixed) return { scale: 1, symbol: 'm²', latex: '\\text{m}^2' };
     if (opts.unitHint && dimEqual(opts.unitHint.dim, DIM_AREA)) {
       const v = absSi / opts.unitHint.scale;
       if (absSi === 0 || (v >= 1e-3 && v < 1e6)) {
@@ -183,6 +189,7 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
   }
 
   if (dimEqual(dim, DIM_VOLUME)) {
+    if (opts.unprefixed) return { scale: 1, symbol: 'm³', latex: '\\text{m}^3' };
     if (opts.unitHint && dimEqual(opts.unitHint.dim, DIM_VOLUME)) {
       const v = absSi / opts.unitHint.scale;
       if (absSi === 0 || (v >= 1e-3 && v < 1e6)) {
@@ -218,7 +225,7 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
     // worse than scientific notation in the base unit (q = 1.60218e−19 C, kT = 4.14195e−21 J, not 0.16 aC).
     const smallest = allowed[allowed.length - 1];
     const floor = smallest.scale * (smallest.pow <= -18 ? 1 : 1e-3);
-    if (val < floor * 0.9999999 || val >= allowed[0].scale * 1e6) {
+    if (opts.unprefixed || val < floor * 0.9999999 || val >= allowed[0].scale * 1e6) {
       const fallbackPow = isMass ? 3 : 0;
       chosen = allowed.find((s) => s.pow === fallbackPow) ?? chosen;
     }
@@ -233,30 +240,6 @@ export function chooseSmartUnit(absSi: number, dim: Dim, opts: SmartFormatOption
   return { scale: 1, symbol: raw.symbol, latex: raw.latex };
 }
 
-/** Format a finite number cleanly with up to `digits` significant figures and a real minus sign. */
-export function formatRealNumber(n: number, digits = 6): string {
-  if (Number.isNaN(n)) return 'NaN';
-  if (!Number.isFinite(n)) return n < 0 ? '−∞' : '∞';
-  if (n === 0) return '0';
-  const sign = n < 0 ? '−' : '';
-  const abs = Math.abs(n);
-  if (abs >= 1e-4 && abs < 1e9) return `${sign}${Number(abs.toPrecision(digits))}`;
-  const [mant, exp] = abs.toExponential(Math.max(0, digits - 1)).split('e');
-  return `${sign}${mant.replace(/\.?0+$/, '')}e${exp.replace(/^\+/, '').replace('-', '−')}`;
-}
-
-/** Format a finite number as KaTeX (scientific notation rendered with `× 10^{n}`). */
-export function formatRealLatex(n: number, digits = 6): string {
-  if (Number.isNaN(n)) return '\\text{NaN}';
-  if (!Number.isFinite(n)) return n < 0 ? '-\\infty' : '\\infty';
-  if (n === 0) return '0';
-  const sign = n < 0 ? '-' : '';
-  const abs = Math.abs(n);
-  if (abs >= 1e-4 && abs < 1e9) return `${sign}${Number(abs.toPrecision(digits))}`;
-  const [mant, exp] = abs.toExponential(Math.max(0, digits - 1)).split('e');
-  return `${sign}${mant.replace(/\.?0+$/, '')}\\times 10^{${Number(exp)}}`;
-}
-
 /** Snap affine temperature conversion noise (around ~273 K) to 0 without hiding real values like 0.001 °C. */
 export function snapTempDisplay(disp: number, kelvin: number): number {
   const scale = Math.max(Math.abs(kelvin), 273.15);
@@ -265,15 +248,139 @@ export function snapTempDisplay(disp: number, kelvin: number): number {
 
 /** Format a real SI value with smart auto-prefixing or area/volume/log/temp formatting. */
 export function formatWithSmartUnit(siValue: number, dim: Dim, opts: SmartFormatOptions = {}): string {
-  const choice = chooseSmartUnit(Math.abs(siValue), dim, opts);
+  const format = opts.format ?? resolveFormat(opts.digits);
+  const choice = chooseSmartUnit(Math.abs(siValue), dim, { ...opts, unprefixed: opts.unprefixed ?? format.notation === 'sci' });
   const val = choice.tempKind === 'C'
     ? snapTempDisplay(siValue - 273.15, siValue)
     : choice.tempKind === 'F'
       ? snapTempDisplay((siValue - 273.15) * (9 / 5) + 32, siValue)
       : siValue / choice.scale;
-  const num = formatRealNumber(val, opts.digits ?? 6);
+  const num = formatRealNumber(val, format);
   if (!choice.symbol) return num;
   return choice.symbol === '°' || choice.symbol === '%' ? `${num}${choice.symbol}` : `${num} ${choice.symbol}`;
+}
+
+// ---------------------------------------------------------------------------
+// Number Format (display precision setting, R6)
+// ---------------------------------------------------------------------------
+
+/**
+ * How numbers are shown. `auto`: up to `digits` significant digits, plain between 1e-4 and 1e9, otherwise scientific
+ * (values with a unit get an SI prefix first). `eng`: exponents a multiple of 3, none for numbers in [1, 1000).
+ * `sci`: mantissa and exponent always, in the unprefixed unit. `fixed`: `decimals` decimals in the auto-chosen unit.
+ */
+export type Notation = 'auto' | 'eng' | 'sci' | 'fixed';
+
+export interface NumberFormat {
+  readonly notation: Notation;
+  /** Significant digits (auto, eng, sci). */
+  readonly digits: number;
+  /** Decimals after the point (fixed). */
+  readonly decimals: number;
+}
+
+export const DIGITS_MIN = 3;
+export const DIGITS_MAX = 15;
+export const DECIMALS_MIN = 0;
+export const DECIMALS_MAX = 12;
+export const NOTATIONS: readonly Notation[] = ['auto', 'eng', 'sci', 'fixed'];
+
+export const DEFAULT_NUMBER_FORMAT: NumberFormat = Object.freeze({ notation: 'auto', digits: 6, decimals: 2 });
+/** What copies and stored values use whatever the display setting: 15 significant digits (all a double holds cleanly). */
+export const FULL_PRECISION_FORMAT: NumberFormat = Object.freeze({ notation: 'auto', digits: 15, decimals: 2 });
+
+const clampInt = (x: unknown, lo: number, hi: number, fallback: number): number =>
+  typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : fallback;
+
+/** A valid `NumberFormat` from anything (stored JSON, a form): unknown notations become `auto`, counts are clamped. */
+export function normalizeNumberFormat(raw: unknown): NumberFormat {
+  const o = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const notation = NOTATIONS.includes(o.notation as Notation) ? o.notation as Notation : DEFAULT_NUMBER_FORMAT.notation;
+  return {
+    notation,
+    digits: clampInt(o.digits, DIGITS_MIN, DIGITS_MAX, DEFAULT_NUMBER_FORMAT.digits),
+    decimals: clampInt(o.decimals, DECIMALS_MIN, DECIMALS_MAX, DEFAULT_NUMBER_FORMAT.decimals),
+  };
+}
+
+let currentFormat: NumberFormat = DEFAULT_NUMBER_FORMAT;
+
+/**
+ * Set the display format every formatter uses when it is not given one. The page sets it at the top of its render from
+ * its state (so every view below renders with it) and lists the format among the dependencies of every memoised result.
+ */
+export function setDisplayFormat(format: NumberFormat): void {
+  currentFormat = format;
+}
+
+export function getDisplayFormat(): NumberFormat {
+  return currentFormat;
+}
+
+/** A number of significant digits means Auto with that many (the engine's own fixed-precision texts); none, the setting. */
+export type FormatSpec = number | NumberFormat | undefined;
+
+export function resolveFormat(spec?: FormatSpec): NumberFormat {
+  if (spec === undefined) return currentFormat;
+  if (typeof spec === 'number') return spec === 6 ? DEFAULT_NUMBER_FORMAT : { notation: 'auto', digits: spec, decimals: 2 };
+  return spec;
+}
+
+/** Mantissa and power of ten of a positive finite number; `exp` null means the mantissa is the whole number. */
+interface NumParts { mant: string; exp: number | null }
+
+const trimFraction = (m: string): string => (m.includes('.') ? m.replace(/\.?0+$/, '') : m);
+
+function numberParts(abs: number, f: NumberFormat): NumParts {
+  switch (f.notation) {
+    case 'sci': {
+      const [m, e] = abs.toExponential(f.digits - 1).split('e');
+      return { mant: trimFraction(m), exp: Number(e) };
+    }
+    case 'eng': {
+      // Round first (999.9996 at 6 digits is 1.00000e3), then move the point so the exponent is a multiple of 3.
+      const [m, e] = abs.toExponential(f.digits - 1).split('e');
+      const exp = Number(e);
+      const e3 = Math.floor(exp / 3) * 3;
+      const ds = m.replace('.', '');
+      const head = ds.slice(0, exp - e3 + 1).padEnd(exp - e3 + 1, '0');
+      const tail = ds.slice(exp - e3 + 1);
+      return { mant: trimFraction(tail ? `${head}.${tail}` : head), exp: e3 === 0 ? null : e3 };
+    }
+    case 'fixed': {
+      // A non-zero value never shows as 0.00 and a huge one never as a long run of digits: both get a mantissa
+      // with the same number of decimals and an exponent.
+      const s = abs < 1e15 ? abs.toFixed(f.decimals) : '';
+      if (s && Number(s) !== 0) return { mant: s, exp: null };
+      const [m, e] = abs.toExponential(f.decimals).split('e');
+      return { mant: m, exp: Number(e) };
+    }
+    default: {
+      if (abs >= 1e-4 && abs < 1e9) return { mant: String(Number(abs.toPrecision(f.digits))), exp: null };
+      const [m, e] = abs.toExponential(Math.max(0, f.digits - 1)).split('e');
+      return { mant: m.replace(/\.?0+$/, ''), exp: Number(e) };
+    }
+  }
+}
+
+/** Format a finite number with the display format (or `digits` significant digits in Auto) and a real minus sign. */
+export function formatRealNumber(n: number, spec?: FormatSpec): string {
+  if (Number.isNaN(n)) return 'NaN';
+  if (!Number.isFinite(n)) return n < 0 ? '−∞' : '∞';
+  if (n === 0) return resolveFormat(spec).notation === 'fixed' ? (0).toFixed(resolveFormat(spec).decimals) : '0';
+  const { mant, exp } = numberParts(Math.abs(n), resolveFormat(spec));
+  const sign = n < 0 ? '−' : '';
+  return exp === null ? `${sign}${mant}` : `${sign}${mant}e${exp < 0 ? `−${-exp}` : exp}`;
+}
+
+/** Format a finite number as KaTeX, as `formatRealNumber` does, with the exponent as `× 10^{n}`. */
+export function formatRealLatex(n: number, spec?: FormatSpec): string {
+  if (Number.isNaN(n)) return '\\text{NaN}';
+  if (!Number.isFinite(n)) return n < 0 ? '-\\infty' : '\\infty';
+  if (n === 0) return resolveFormat(spec).notation === 'fixed' ? (0).toFixed(resolveFormat(spec).decimals) : '0';
+  const { mant, exp } = numberParts(Math.abs(n), resolveFormat(spec));
+  const sign = n < 0 ? '-' : '';
+  return exp === null ? `${sign}${mant}` : `${sign}${mant}\\times 10^{${exp}}`;
 }
 
 // ---------------------------------------------------------------------------

@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 
 import { type EvalEnv, type EvalResult, evaluateInput } from '../../lib/calc/eval';
 import type { StoredHistoryItem } from '../../lib/calc/storage';
+import { formatValueText } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
 import ResultDisplay from './ResultDisplay';
@@ -159,7 +160,7 @@ export default function QuickBarView({
                   >
                     {item.expr}
                   </button>
-                  <div className={styles.tapeRes}>= {item.resultText}</div>
+                  <div className={styles.tapeRes}>= {item.value ? formatValueText(item.value) : item.resultText}</div>
                 </div>
               </li>
             ))}

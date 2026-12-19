@@ -3,7 +3,7 @@
 // ensuring ASCII minus (`-`), plain `e` scientific notation, and accurate reciprocal/complex splits.
 // Zero external dependencies; no node:* imports.
 
-import { chooseSmartUnit, formatDimBaseSI, formatRealNumber, snapTempDisplay } from './display';
+import { chooseSmartUnit, type FormatSpec, formatDimBaseSI, formatRealNumber, resolveFormat, snapTempDisplay } from './display';
 import { dimIsZero } from './units';
 import type { CalcValue } from './value';
 
@@ -31,6 +31,12 @@ export interface VariableTsvHeaders {
   baseSI: string;
 }
 
+/**
+ * Significant digits of the page's TSV copies (Variables and Notebook tables): all a double holds cleanly and all Excel
+ * keeps. TSV is always in Auto notation with the auto-chosen unit, whatever the display setting.
+ */
+export const TSV_DIGITS = 15;
+
 /** Format a finite real number with ASCII `-` and plain `e` notation so Excel parses it as a number. */
 export function formatAsciiNumber(n: number, digits = 6): string {
   if (Number.isNaN(n)) return 'NaN';
@@ -49,7 +55,7 @@ export function sanitizeTsvCell(raw: string, asciiMinus = false): string {
   return asciiMinus ? flat.replace(/−/g, '-') : flat;
 }
 
-function getScaledDisplay(val: CalcValue): { re: number; im: number; symbol: string } {
+function getScaledDisplay(val: CalcValue, unprefixed = false): { re: number; im: number; symbol: string } {
   const c = chooseSmartUnit(Math.max(Math.abs(val.re), Math.abs(val.im)), val.dim, {
     unitHint: val.unitHint,
     unitForced: val.unitForced,
@@ -59,6 +65,7 @@ function getScaledDisplay(val: CalcValue): { re: number; im: number; symbol: str
     dataKind: val.dataKind,
     torque: val.torque,
     angularFreq: val.angularFreq,
+    unprefixed,
   });
   if (c.tempKind === 'C') {
     return { re: snapTempDisplay(val.re - 273.15, val.re), im: 0, symbol: c.symbol };
@@ -73,31 +80,31 @@ function formatComplexPart(
   re: number,
   im: number,
   hasUnit: boolean,
-  fmt: (n: number, d: number) => string,
+  fmt: (n: number) => string,
   minus: string,
-  digits: number,
 ): string {
   const hasIm = im !== 0 && Math.abs(im) > ZERO_EPS * Math.abs(re);
   const hasRe = re !== 0 && Math.abs(re) > ZERO_EPS * Math.abs(im);
-  if (!hasIm) return fmt(re, digits);
+  if (!hasIm) return fmt(re);
   if (!hasRe) {
     const sign = im < 0 ? minus : '';
     const absIm = Math.abs(im);
-    return absIm === 1 && !hasUnit ? `${sign}j` : `${sign}j ${fmt(absIm, digits)}`;
+    return absIm === 1 && !hasUnit ? `${sign}j` : `${sign}j ${fmt(absIm)}`;
   }
   const sep = im < 0 ? ` ${minus} j ` : ' + j ';
-  return `${fmt(re, digits)}${sep}${fmt(Math.abs(im), digits)}`;
+  return `${fmt(re)}${sep}${fmt(Math.abs(im))}`;
 }
 
 /**
  * Split a `CalcValue` into human-readable display `numericPart` and `unitPart`
- * directly from its chosen smart unit (no string re-parsing).
+ * directly from its chosen smart unit (no string re-parsing), in the display format (or `spec`).
  * Complex values keep their rectangular text in `numericPart` and their shared unit in `unitPart`.
  */
-export function splitCalcValueParts(val: CalcValue, digits = 6): ValueDisplayParts {
-  const { re, im, symbol } = getScaledDisplay(val);
+export function splitCalcValueParts(val: CalcValue, spec?: FormatSpec): ValueDisplayParts {
+  const format = resolveFormat(spec);
+  const { re, im, symbol } = getScaledDisplay(val, format.notation === 'sci');
   return {
-    numericPart: formatComplexPart(re, im, Boolean(symbol), formatRealNumber, '−', digits),
+    numericPart: formatComplexPart(re, im, Boolean(symbol), (n) => formatRealNumber(n, format), '−'),
     unitPart: symbol,
   };
 }
@@ -110,9 +117,16 @@ export function splitCalcValueParts(val: CalcValue, digits = 6): ValueDisplayPar
 export function splitCalcValueTsvParts(val: CalcValue, digits = 6): ValueDisplayParts {
   const { re, im, symbol } = getScaledDisplay(val);
   return {
-    numericPart: formatComplexPart(re, im, Boolean(symbol), formatAsciiNumber, '-', digits),
+    numericPart: formatComplexPart(re, im, Boolean(symbol), (n) => formatAsciiNumber(n, digits), '-'),
     unitPart: symbol,
   };
+}
+
+/** A value as one TSV cell (`159.154943091895 kHz`, `50 - j 30 Ω`), ASCII `-` and plain `e` notation. */
+export function formatValueTsvText(val: CalcValue, digits = 6): string {
+  const { numericPart, unitPart } = splitCalcValueTsvParts(val, digits);
+  if (!unitPart) return numericPart;
+  return unitPart === '°' || unitPart === '%' ? `${numericPart}${unitPart}` : `${numericPart} ${unitPart}`;
 }
 
 /** Format a `CalcValue` in unprefixed base SI using ASCII `-` and plain `e` notation for TSV export. */
@@ -129,7 +143,7 @@ export function formatBaseSIAscii(val: CalcValue, digits = 6): string {
         ? `bit/${baseSym.slice(2)}`
         : `bit·${baseSym}`
     : baseSym;
-  const num = formatComplexPart(val.re, val.im, Boolean(sym), formatAsciiNumber, '-', digits);
+  const num = formatComplexPart(val.re, val.im, Boolean(sym), (n) => formatAsciiNumber(n, digits), '-');
   return sym ? `${num} ${sym}` : num;
 }
 

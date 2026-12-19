@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 
 import { validateVariableName } from '../../lib/calc/parse';
 import type { StoredVariable } from '../../lib/calc/storage';
-import { formatVariablesTsv } from '../../lib/calc/tsv';
+import { formatVariablesTsv, TSV_DIGITS } from '../../lib/calc/tsv';
 import type { CalcValue } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
@@ -119,6 +119,7 @@ export default function VariablesPanel({
         unit: t('calc.vars.colUnit'),
         baseSI: t('calc.vars.colBaseSi'),
       },
+      TSV_DIGITS,
     );
 
     const ok = await copyTsv(tsv);

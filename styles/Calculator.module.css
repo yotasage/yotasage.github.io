@@ -32,6 +32,50 @@
   gap: 0.75rem 1.25rem;
 }
 
+/* Workflow tabs and the display settings, wrapping onto lines of their own on a phone */
+.stripControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  min-width: 0;
+}
+
+.displaySettings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-width: 0;
+}
+
+.displayField {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--ds-ink-2);
+  white-space: nowrap;
+}
+
+.displaySelect {
+  display: inline-block;
+  width: 8.6rem;
+}
+
+.displayNumber {
+  display: inline-block;
+  width: 4.4rem;
+}
+
+.displaySelect select,
+.displayNumber select {
+  min-height: 32px;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  font-size: 0.84rem;
+}
+
 .lead {
   margin: 0;
   color: var(--ds-ink-2);

@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
-import { evaluateNotebook } from '../../lib/calc/eval';
+import { type EvalResult, evaluateNotebook } from '../../lib/calc/eval';
 import {
   DEFAULT_NOTEBOOK_TEXT,
   loadNotebookMode,
   saveNotebookMode,
   type NotebookEditorMode,
 } from '../../lib/calc/storage';
-import { formatBaseSIAscii, sanitizeTsvCell } from '../../lib/calc/tsv';
-import type { CalcValue } from '../../lib/calc/value';
+import { formatBaseSIAscii, formatValueTsvText, sanitizeTsvCell, TSV_DIGITS } from '../../lib/calc/tsv';
+import { type CalcValue, formatValueCopyText } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
 import PillTabs, { type PillTabItem } from '../UI/PillTabs';
@@ -38,6 +38,9 @@ int(3*x^2 + 1/x, x)
 # Definite Integrals (FTC + Gauss-Kronrod)
 int(sin(x), x, 0, pi)
 int(exp(-x^2), x, 0, 1)`;
+
+/** A line's copy: every digit of a value, whatever the display format; a symbolic result as shown. */
+const copyTextOf = (r: EvalResult): string => (r.kind === 'value' ? formatValueCopyText(r.value) : r.text);
 
 export default function NotebookView({
   text,
@@ -165,11 +168,13 @@ export default function NotebookView({
       .map((line) => {
         const res =
           line.result
-            ? sanitizeTsvCell(line.result.text, true)
+            ? line.result.kind === 'value'
+              ? sanitizeTsvCell(formatValueTsvText(line.result.value, TSV_DIGITS))
+              : sanitizeTsvCell(line.result.text, true)
             : line.kind === 'error'
               ? sanitizeTsvCell(`ERROR: ${line.error ?? ''}`, true)
               : '';
-        const base = line.result?.kind === 'value' ? formatBaseSIAscii(line.result.value) : '';
+        const base = line.result?.kind === 'value' ? formatBaseSIAscii(line.result.value, TSV_DIGITS) : '';
         return `${line.lineNumber}\t${sanitizeTsvCell(line.raw)}\t${res}\t${base}`;
       });
     const payload = ['Line\tExpression\tResult\tBase SI', ...rows].join('\n');
@@ -265,7 +270,7 @@ export default function NotebookView({
                     type="button"
                     className={`${styles.notebookValBtn} ${styles.notebookRowVal}`}
                     title={t('calc.notebook.clickToCopy')}
-                    onClick={() => { void handleCopyLine(line.lineNumber, line.result!.text); }}
+                    onClick={() => { void handleCopyLine(line.lineNumber, copyTextOf(line.result!)); }}
                   >
                     {copiedLine === line.lineNumber ? t('calc.result.copied') : `= ${line.result.text}`}
                   </button>
@@ -322,7 +327,7 @@ export default function NotebookView({
                       type="button"
                       className={styles.notebookValBtn}
                       title={t('calc.notebook.clickToCopy')}
-                      onClick={() => { void handleCopyLine(line.lineNumber, line.result!.text); }}
+                      onClick={() => { void handleCopyLine(line.lineNumber, copyTextOf(line.result!)); }}
                     >
                       {copiedLine === line.lineNumber ? t('calc.result.copied') : `= ${line.result.text}`}
                     </button>

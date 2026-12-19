@@ -1,6 +1,7 @@
 import '../../lib/ui/i18nRegister/calculator';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import DisplaySettings from '../../components/Calculator/DisplaySettings';
 import GuideView from '../../components/Calculator/GuideView';
 import HybridView from '../../components/Calculator/HybridView';
 import LayoutsView from '../../components/Calculator/LayoutsView';
@@ -11,6 +12,7 @@ import PageHead from '../../components/PageHead';
 import ExamplesGallery, { type ExampleCardItem } from '../../components/UI/ExamplesGallery';
 import PillTabs, { type PillTabItem } from '../../components/UI/PillTabs';
 import ToolHeader, { type WorkspaceTab } from '../../components/UI/ToolHeader';
+import { DEFAULT_NUMBER_FORMAT, type NumberFormat, setDisplayFormat } from '../../lib/calc/display';
 import { type EvalEnv, type EvalResult } from '../../lib/calc/eval';
 import { CALC_EXAMPLES } from '../../lib/calc/examples';
 import { buildHistoryEnv, resolveCommittedVariableExpr } from '../../lib/calc/history';
@@ -26,11 +28,13 @@ import {
   loadCustomLayouts,
   loadHistory,
   loadNotebookText,
+  loadNumberFormat,
   loadVariables,
   loadWorkflowTab,
   saveCustomLayouts,
   saveHistory,
   saveNotebookText,
+  saveNumberFormat,
   saveVariables,
   saveWorkflowTab,
   type StoredHistoryItem,
@@ -53,7 +57,13 @@ export default function SmartCalculatorPage() {
   const [variables, setVariables] = useState<StoredVariable[]>([]);
   const [notebookText, setNotebookText] = useState<string>(DEFAULT_NOTEBOOK_TEXT);
   const [customLayouts, setCustomLayouts] = useState<SmartCalcLayoutV1[]>([]);
+  const [numberFormat, setNumberFormat] = useState<NumberFormat>(DEFAULT_NUMBER_FORMAT);
   const [hydrated, setHydrated] = useState(false);
+
+  // Every formatter reads the display format set here, before any view below renders; each memoised result lists
+  // `numberFormat` (directly, or through `sharedVars` and `evalEnv`, which it remakes) so its text is made again.
+  setDisplayFormat(numberFormat);
+  useEffect(() => () => setDisplayFormat(DEFAULT_NUMBER_FORMAT), []);
 
   useEffect(() => {
     setWorkflow(loadWorkflowTab());
@@ -61,6 +71,7 @@ export default function SmartCalculatorPage() {
     setVariables(loadVariables());
     setNotebookText(loadNotebookText());
     setCustomLayouts(loadCustomLayouts());
+    setNumberFormat(loadNumberFormat());
     setHydrated(true);
   }, []);
 
@@ -88,6 +99,11 @@ export default function SmartCalculatorPage() {
     if (!hydrated) return;
     saveCustomLayouts(customLayouts);
   }, [customLayouts, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveNumberFormat(numberFormat);
+  }, [numberFormat, hydrated]);
 
   // Evaluate stored variables so each may use any other (in any order) and dependents update live when edited
   const { sharedVars, evaluatedVars } = useMemo(() => {
@@ -124,12 +140,14 @@ export default function SmartCalculatorPage() {
     }
 
     return { sharedVars: values, evaluatedVars: infoMap };
-  }, [variables]);
+    // The texts depend on the display format.
+  }, [variables, numberFormat]);
 
   // Reconstruct numeric CalcValues aligned 1:1 with the history tape so ans / ans1..ansN work after reloads
   const evalEnv = useMemo<EvalEnv>(
     () => buildHistoryEnv(history, sharedVars),
-    [sharedVars, history],
+    // A new env makes Hybrid and Quick bar format their results again.
+    [sharedVars, history, numberFormat],
   );
 
   const upsertVariable = useCallback((name: string, varExpr: string) => {
@@ -156,6 +174,7 @@ export default function SmartCalculatorPage() {
         isSymbolic: result.kind === 'symbolic',
         assignedName: result.assignedName,
         timestamp: Date.now(),
+        value: result.kind === 'value' ? result.value : undefined,
       };
       setHistory((prev) => [...prev, item]);
     },
@@ -302,13 +321,16 @@ export default function SmartCalculatorPage() {
         >
           <div className={styles.topStrip}>
             <p className={styles.lead}>{t('calc.lead')}</p>
-            <PillTabs<CalcWorkflowTab>
-              items={workflowTabs}
-              value={workflow}
-              onChange={setWorkflow}
-              ariaLabel={t('calc.workflow.aria')}
-              size="sm"
-            />
+            <div className={styles.stripControls}>
+              <PillTabs<CalcWorkflowTab>
+                items={workflowTabs}
+                value={workflow}
+                onChange={setWorkflow}
+                ariaLabel={t('calc.workflow.aria')}
+                size="sm"
+              />
+              <DisplaySettings format={numberFormat} onChange={setNumberFormat} />
+            </div>
           </div>
 
           {workflow === 'hybrid' && (
