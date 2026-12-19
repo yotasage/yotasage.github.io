@@ -12,11 +12,16 @@ import type { LogClock, StepsResult } from '../../lib/inl/types';
 import { pairLaneId, parsePairLaneId } from '../../lib/inl/pairLane';
 import type { PairedVisit } from '../../lib/inl/pairTypes';
 import type { ChartStyle, ChartTrace, ChartView } from '../../lib/inl/plot/frame';
+import { chartKey } from '../../lib/inl/plot/view';
 import type { OverviewLaneSpec } from '../../lib/inl/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import { countText } from './format';
 import { logColour, logName } from './logLook';
 import { EMPTY_SELECTION, type InlSession, type LogSelectionEdit } from './useInlSession';
+
+/** V4b-1: the Sweep's chart key; its time domain is the view's `time` x, each lane's y its own panel's (K16: here, so the
+ *  page names it without loading the Sweep's part). */
+export const SWEEP_KEY = chartKey('sweep', 'lanes');
 
 export interface LaneMeta {
   id: string;

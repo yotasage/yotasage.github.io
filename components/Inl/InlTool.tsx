@@ -38,7 +38,7 @@ import InlTitleBar from './InlTitleBar';
 import { SessionBits, SessionItems } from './FileSession';
 import type KeyMapComponent from './KeyMap';
 import FigureButton from './FigureButton';
-import { part, PartLoading, prefetchParts, usePart } from './lazyPart';
+import { part, PartLoading, prefetchPart, prefetchParts, usePart } from './lazyPart';
 import ViewTools from './ViewTools';
 import { SweepShow } from './ChartStrip';
 import { installViewKeys } from './plotViews';
@@ -51,7 +51,7 @@ import { applyCharts, useChartsView } from './chartView';
 import type { SessionView } from '../../lib/inl/export/session';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import LeftPanel, { useLeftTab } from './LeftPanel';
-import Overview, { SWEEP_KEY } from './Overview';
+import type OverviewComponent from './Overview';
 import ResultCharts from './ResultCharts';
 import SourceSwitch from './SourceSwitch';
 import ResultsRail, { RailWarnings } from './ResultsRail';
@@ -70,7 +70,7 @@ import { pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { RIGHT_TABS, useInlLayout, type InlPane, type RightTab } from './useInlLayout';
 import { SheetHead, Splitter } from './ShellParts';
 import { useInlSession, type InlSession, type OpenedListener } from './useInlSession';
-import { laneMetas } from './overviewLanes';
+import { laneMetas, SWEEP_KEY } from './overviewLanes';
 import { inlWarnings, type InlPick, type InlWarning, type OverviewFocus } from './warnings';
 import StatusLine, { StatusNote } from './StatusLine';
 import rs from '../../styles/InlResults.module.css';
@@ -104,6 +104,16 @@ const ADC = part('adc', () => import('./AdcBox') as Promise<{ default: typeof Ad
 function AdcPart(props: Parameters<typeof AdcBoxComponent>[0]) {
   const a = usePart(ADC);
   return a.mod ? <a.mod.default {...props} /> : <PartLoading name="adc" failed={a.failed} />;
+}
+
+// K16 (B-JS): the Sweep (Overview.tsx with its bar and the lanes' chart) loads with the first logs (fetched while the
+// files are read), the wait in its place.
+// @ts-expect-error TS2835, as KEYS.
+const SWEEP = part('sweep', () => import('./Overview') as Promise<{ default: typeof OverviewComponent }>);
+
+function SweepPart(props: Parameters<typeof OverviewComponent>[0]) {
+  const o = usePart(SWEEP);
+  return o.mod ? <o.mod.default {...props} /> : <PartLoading name="sweep" failed={o.failed} />;
 }
 
 function sessionName(x: InlSession): string | null {
@@ -284,6 +294,10 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   };
 
   const empty = x.phase !== 'ready';
+  // K16: the Sweep's part is fetched while the first files are read.
+  useEffect(() => {
+    if (x.phase === 'opening') prefetchPart(SWEEP);
+  }, [x.phase]);
   // W5d (D60): one copy of the recent logs: in the Data tab while it is on screen, else in the start area.
   const memInData = L.leftShown && ltab === 'data';
   // V6d: the parts loaded on first use are fetched while the first files are read, when the page is idle.
@@ -523,7 +537,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                     {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} onShow={(log, fromMs, toMs) => (setFocus({ log, fromMs, toMs, seq: ++seq.current }), showSweep(true))} />}
                     {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /></div></div>}
                     <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
-                      <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
+                      <SweepPart x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
                     </div>
                   </>
                 )}

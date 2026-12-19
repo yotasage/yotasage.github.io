@@ -11,6 +11,7 @@
  * V1a (D29): the stage's Sweep tab at the stage's full size; while zoomed, a 28 px minimap under the canvas draws the
  * whole-span envelope with the view's window, and a drag on it pans (K8, BL416: a slider; ←/→, Home and End pan). While the tab is hidden the export figure is kept
  * at the print size, so the Export menu always offers it.
+ * K16: a lazy part (InlTool.tsx).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
@@ -18,7 +19,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { laneAt, overviewChart, overviewLayout, timeOfX, type LaneInput, type OverviewLayout } from '../../lib/inl/chart/overview';
 import type { ChartView, PanelView } from '../../lib/inl/plot/frame';
-import { chartKey, setDomain, viewOf } from '../../lib/inl/plot/view';
+import { setDomain, viewOf } from '../../lib/inl/plot/view';
 import { changeView, forgetView, getViews, subscribeViews } from './plotViews';
 import { usePlotInput } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
@@ -30,13 +31,12 @@ import s from '../../styles/InlOverview.module.css';
 import { clockText, voltText } from './format';
 import OverviewBar from './OverviewBar';
 import { setFigure } from './figureRegistry';
-import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, lanesKey, laneSteps, pairedVisitOf, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
+import { SWEEP_KEY, absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, lanesKey, laneSteps, pairedVisitOf, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
 import type { ChartTrace } from '../../lib/inl/plot/frame';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
 
-/** V4b-1: the Sweep's chart key; its time domain is the view's `time` x, each lane's y its own panel's. */
-export const SWEEP_KEY = chartKey('sweep', 'lanes');
+export { SWEEP_KEY };
 const TIME_ONLY = ['x'] as const;
 let laneMemo: { v: ChartView; out: ChartView } | null = null;
 /** The view without its time domain (the page draws the clamped span it holds as fromMs/toMs). */

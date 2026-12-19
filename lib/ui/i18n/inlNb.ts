@@ -46,5 +46,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.part.traces': 'sporene',
   'inl.part.lookDraw': 'sporenes utseende',
   'inl.part.badges': 'aksemerkene',
+  'inl.part.sweep': 'sveipet',
   'inl.part.failed': 'Kunne ikke laste {name}. Last inn siden på nytt for å prøve igjen.',
 } as const;
