@@ -47,6 +47,8 @@ import { installNoteKeys, syncNotes, type NoteCommit } from './plotNotes';
 import { NOTES } from './notesPart';
 import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotNote, type PlotWords } from '../../lib/inl/plot/plotState';
 import { useSessionFile } from './useSessionFile';
+import { applyCharts, useChartsView } from './chartView';
+import type { SessionView } from '../../lib/inl/export/session';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import LeftPanel, { useLeftTab } from './LeftPanel';
 import Overview, { SWEEP_KEY } from './Overview';
@@ -331,6 +333,11 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     // E5b (D82): the Export tab's doc waits until the tab reads it.
     if (file.export) exportHold.setPending({ raw: file.export });
     if (v.source) setSourceId(v.source);
+    // K12 (BL276): the chart tab, the chart's switches and the dock's tab (older files have none).
+    if (v.chart) showSweep(v.chart === 'sweep');
+    applyCharts(v);
+    const dt = pickPref(v.dock, DOCK_TABS);
+    if (dt) openDock(dt);
     // L11c: a session's source may be an ADC log; its pick is then on that log.
     const log = sources.find((q) => q.id === v.source)?.log ?? (v.source && x.adc.ids.includes(v.source) ? v.source : sources[0]?.log);
     if (v.pick !== null && log) onPick({ log, code: v.pick, visitMs: null, run: null });
@@ -340,7 +347,9 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const adcOn = !!adcShown && (x.noDac || adcAll.some((a) => a.id === sourceId));
   const viewSource = adcOn && adcShown ? adcShown.id : source?.id ?? null;
   // L10: kept between visits (settings, recent logs, the dock's tab).
-  const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null }, onTheory ? theory.at.topic ?? '' : null, theory.ws === 'export', exportHold.st?.doc ?? exportHold.pending);
+  const cv = useChartsView();
+  const view = useMemo<SessionView>(() => ({ source: viewSource, pick: pick?.code ?? null, ...(cv ? { ...cv, chart: sweep ? 'sweep' : cv.chart } : sweep ? { chart: 'sweep' } : {}), ...(L.dockShown ? { dock: dockTab } : {}) }), [viewSource, pick?.code, cv, sweep, dockTab, L.dockShown]);
+  const mem = useInlMemory(x, ses, view, onTheory ? theory.at.topic ?? '' : null, theory.ws === 'export', exportHold.st?.doc ?? exportHold.pending);
   // H2a, H2b (D43): the headline's config (tiles in the edit, for undo; collapse and the meter view are views).
   const headNote = (text: string) => ses.setMsg({ kind: 'info', text });
   const headline = useHeadDoc(x, headNote);
@@ -438,7 +447,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                     <MenuItem onSelect={x.openExample} testId="inl-menu-example">{t('inl.open.example')}</MenuItem>
                     <MenuSeparator />
                     <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
-                    <SessionItems x={x} view={{ source: viewSource, pick: pick?.code ?? null }} setMsg={ses.setMsg} />
+                    <SessionItems x={x} view={view} setMsg={ses.setMsg} />
                   </ToolbarMenu>
                   <button type="button" className={tb.btn} onClick={openExport} aria-label={t('inl.exp.menu')} title={t('inl.exp.openTitle')} aria-keyshortcuts="Control+E" data-testid="inl-export-open">
                     <IconDownload />

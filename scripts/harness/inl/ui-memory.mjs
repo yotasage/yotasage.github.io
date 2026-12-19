@@ -11,6 +11,7 @@
 import { tiles, untilTiles } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
 import { areaMemoryK10 } from './ui-k10.mjs';
+import { areaMemoryK12 } from './ui-k12.mjs';
 
 const DB = 'yotasage_inl_v1';
 const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -227,4 +228,6 @@ export async function areaMemory(browser, base, flags, h) {
   await o.context.close();
   // K10: the new settings (no ideal line, noisy visits) are kept and read back (ui-k10.mjs).
   await areaMemoryK10(browser, base, h);
+  // K12: the view in the session file and after a reload, the storage line (ui-k12.mjs).
+  await areaMemoryK12(browser, base, h);
 }

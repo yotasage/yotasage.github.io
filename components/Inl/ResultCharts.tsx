@@ -17,6 +17,7 @@ import { resultsInput, resultsParts } from './export/inputs/results';
 import { ARCH_KINDS, COMPARE_KINDS, DRIFT_KINDS, type ArchKind, type CompareKind, type DriftKind } from '../../lib/inl/chart/kinds';
 import { pctText, weightName } from '../../lib/inl/hintWords';
 import { onChartRequest } from './chartLink';
+import { onApplyCharts, publishCharts } from './chartView';
 import { boolPref, pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import type MoreChartComponent from './MoreChart';
@@ -127,6 +128,24 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     (field === 'half' ? setHalf : setOne)(on);
     setViewPref(field, on);
   };
+  // K12 (BL276): the tab and switches for the session file, and a session's put back (a word not a chart is ignored).
+  useEffect(() => publishCharts({ chart: chosenKind, half, one, diff: diffView, side }), [chosenKind, half, one, diffView, side]);
+  useEffect(() => {
+    onApplyCharts((v) => {
+      const k = pickPref(v.chart, [...RESULTS_KINDS, ...COMPARE_KINDS, ...ARCH_KINDS, ...DRIFT_KINDS] as const);
+      if (k) {
+        setKind(k);
+        if (!(RESULTS_KINDS as readonly string[]).includes(k)) setLastExtra(k);
+      }
+      // A file older than K12 has no tab and leaves the switches as they are; a newer one writes only those on.
+      if (typeof v.chart !== 'string') return;
+      for (const f of ['half', 'one'] as const) keepGuide(f, v[f] === true);
+      setDiffView(v.diff === true);
+      setSide(v.side === true);
+    });
+    return () => onApplyCharts(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // L8c: the typed limits (undoable stage settings) are drawn with the guides.
   const limits = limitsOf(x.edit.stages);
   const guidesMemo = useMemo(() => ({ half, one, inlLimit: limits.inl, dnlLimit: limits.dnl }), [half, one, limits.inl, limits.dnl]);

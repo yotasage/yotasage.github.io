@@ -8,10 +8,11 @@ import { INL_PLOTS_KEY, keptLooks, setKeptLooks } from '../memory/prefs';
 import { en } from '../../ui/i18n/inlPage';
 import { nb } from '../../ui/i18n/inlPageNb';
 import {
-  EMPTY_PLOTS, linkPlots, LINK_PLOTS_MAX, looksText, parseLooksText, plotUndoLabel, readLinkPlots, readLooks, readPlots, resetLook, setColour, setHidden,
-  setLegend, styleOf, withLinkLooks, type KindLook, type PlotsState,
+  EMPTY_PLOTS, LINK_PLOTS_MAX, looksText, parseLooksText, plotUndoLabel, readLooks, resetLook, setColour, setHidden,
+  setLegend, styleOf, type KindLook, type PlotsState,
 } from './plotState';
 import { legendOf, setNotes, setPlotView } from './plotEdit';
+import { linkPlots, readLinkPlots, readPlots, withLinkLooks } from './plotForms';
 
 const STAGES = { limits: { inl: 0.5, dnl: 0.15 } } as unknown as SessionV1['edit']['stages'];
 const EDIT = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: STAGES, visitEdits: {} } as unknown as SessionV1['edit'];
@@ -58,7 +59,9 @@ test('V6a: a trace hidden by default kept as shown once shown, hidden again by r
   assert.deepEqual(setHidden(on, 'sweep', 'p', true).looks.sweep.traces.p, { hidden: true }, 'an ordinary hide drops shown');
   assert.deepEqual(parseLooksText(looksText(coloured.looks)), coloured.looks);
   assert.deepEqual(readLooks({ sweep: { traces: { p: { shown: true, hidden: true }, n: { shown: 'yes' } } } }), { sweep: { traces: { p: { hidden: true } } } });
-  assert.equal(linkPlots(on.looks), undefined, 'the link carries hidden traces and colours only');
+  // K12 (BL435): the link carries `shown` too (it read as hidden-by-default before).
+  assert.deepEqual(linkPlots(on.looks), { sweep: { s: ['p'] } });
+  assert.deepEqual(readLinkPlots(linkPlots(coloured.looks)), { sweep: { traces: { p: { shown: true, colour: '#123456' } } } });
 });
 
 test('session file: plots read back exactly; an old file reads as before; bad entries dropped, not refused', () => {

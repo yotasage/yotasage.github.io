@@ -62,7 +62,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.rep.summary': 'Sammendrag',
   'inl.rep.charts': 'INL og DNL',
   'inl.rep.methodHead': 'Metode',
-  'inl.rep.noHash': 'SHA-256 ikke regnet ut (fil over 512 MB)',
+  'inl.rep.noHash': 'SHA-256 ikke regnet ut (denne nettleseren har ikke Web Crypto)',
   'inl.rep.log': 'logg',
   'inl.rep.readings': 'avlesninger',
   'inl.rep.timesHead': 'Klokketider',

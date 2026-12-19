@@ -63,7 +63,7 @@ export const en = {
   'inl.rep.summary': 'Summary',
   'inl.rep.charts': 'INL and DNL',
   'inl.rep.methodHead': 'Method',
-  'inl.rep.noHash': 'SHA-256 not computed (file over 512 MB)',
+  'inl.rep.noHash': 'SHA-256 not computed (this browser has no Web Crypto)',
   'inl.rep.log': 'log',
   'inl.rep.readings': 'readings',
   'inl.rep.timesHead': 'Clock times',

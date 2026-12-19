@@ -10,9 +10,7 @@
  * part `notes` (notesPart.ts); a change is only made once that part is there, so `sendNote` takes the label ready made.
  */
 import { useSyncExternalStore } from 'react';
-import { fontCss } from '../../lib/plotter/scene/font';
-import type { SceneFont } from '../../lib/plotter/scene/font';
-import type { InlNote, NoteMeasure } from '../../lib/inl/plot/annotate';
+import type { InlNote } from '../../lib/inl/plot/annotate';
 import type { PlotNote, PlotsState, PlotWords } from '../../lib/inl/plot/plotState';
 import { NOTES } from './notesPart';
 import { analyserOff } from './useTheoryTab';
@@ -125,23 +123,7 @@ export function useOrphans(key: string): readonly string[] {
   return useSyncExternalStore(subscribeNotes, () => orphans.get(key) ?? NONE_IDS, () => NONE_IDS);
 }
 
-// ── The measure and the keys ──
-
-let measureCtx: CanvasRenderingContext2D | null = null;
-let measureFn: NoteMeasure | undefined;
-/** Text widths in a note's font on a canvas of the page's own (the engine's estimate without one). */
-export function noteMeasure(): NoteMeasure | undefined {
-  if (measureFn) return measureFn;
-  if (typeof document === 'undefined') return undefined;
-  measureCtx ??= document.createElement('canvas').getContext('2d');
-  const ctx = measureCtx;
-  if (!ctx) return undefined;
-  measureFn = (s: string, f: SceneFont) => {
-    ctx.font = fontCss(f);
-    return ctx.measureText(s).width;
-  };
-  return measureFn;
-}
+// ── The keys (K12, BL583: the measure moved to noteMeasure.ts, which only later parts use) ──
 
 const inField = (el: EventTarget | null): boolean =>
   el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || !!el.closest('[role=dialog],[role=menu]'));

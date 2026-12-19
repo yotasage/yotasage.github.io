@@ -9,9 +9,10 @@ import { keptHeadline, setKeptHeadline } from '../memory/prefs';
 import type { InlEditState } from '../../../components/Inl/useInlSession';
 import { EMPTY_STAGES } from '../../../components/Inl/stageEdit';
 import {
-  autoHead, DEFAULT_HEAD, FIG_IDS, FIGS, HEAD_LIMITS, headKeptText, headlineJson, INL_HEADLINE_KEY, limitText, parseHeadKept, plainHead, presetOf, PRESETS,
-  readHeadline, sanitize, unitsOf, withSources, type HeadDoc, type HeadEdit, type HeadWords,
+  autoHead, DEFAULT_HEAD, FIG_IDS, FIGS, HEAD_LIMITS, headKeptText, INL_HEADLINE_KEY, limitText, parseHeadKept, plainHead, presetOf, PRESETS,
+  sanitize, unitsOf, type HeadDoc, type HeadEdit, type HeadWords,
 } from './config';
+import { headlineJson, readHeadline, withSources } from './headSession';
 import { editHead, figOf, headUndoLabel, shownTiles } from './edit';
 
 const words = (loc: Locale): HeadWords => (k, v) => {

@@ -20,7 +20,8 @@ import '../../lib/ui/i18nRegister/inlLooks2';
 import type { ChartTrace, TraceStyle } from '../../lib/inl/plot/frame';
 import { IconEdit, IconEye, IconEyeOff } from '../Plotter/PlotterIcons';
 import { chartName } from './chartName';
-import { getLooks, hideTrace, moveLegend, openTrace, resetKind, soloTrace, useKindLook, useTraceTarget } from './plotLooks';
+import { getLooks, hideTrace, moveLegend, openTrace, useKindLook, useTraceTarget } from './plotLooks';
+import { resetKind, soloTrace } from './plotLooksMore';
 import pl from '../../styles/Plotter.module.css';
 import rs from '../../styles/InlResults.module.css';
 

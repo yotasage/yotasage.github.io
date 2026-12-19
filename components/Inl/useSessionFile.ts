@@ -9,7 +9,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { LinkSettings, SessionV1, SessionView } from '../../lib/inl/export/session';
 import { looksPlots, type InlSession } from './useInlSession';
-import { withLinkLooks } from '../../lib/inl/plot/plotState';
 import { viewsFrom } from '../../lib/inl/plot/view';
 import { setViews } from './plotViews';
 import { setHeadFlags } from './headState';
@@ -88,11 +87,16 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: Ses
     const cur = xRef.current;
     if (!l || cur.phase !== 'ready') return;
     link.current = null;
-    const adc = l.m.adcFromLink(l.adc, cur.logs?.logs.map((q) => q.id) ?? [], cur.edit.adc);
-    // V4b-2: the link's hidden traces and colours over the page's looks (legend places kept).
-    const looks = l.looks ? looksPlots(withLinkLooks(cur.edit.plots?.looks ?? {}, l.looks)) : null;
-    cur.commit(t('inl.exp.undoLink'), { ...cur.edit, stages: l.stages, flagsIn: l.flagsIn, ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}) });
-    setMsg({ kind: 'info', text: t('inl.exp.linkApplied') });
+    const ids = cur.logs?.logs.map((q) => q.id) ?? [];
+    const adc = l.m.adcFromLink(l.adc, ids, cur.edit.adc);
+    // V4b-2: the link's hidden, shown and coloured traces over the page's looks (legend places kept); K12 (BL427): a
+    // log's traces on the opened log of its key.
+    const ll = l.m.linkLooksOn(l.looks, ids);
+    const looks = ll ? looksPlots(l.m.withLinkLooks(cur.edit.plots?.looks ?? {}, ll)) : null;
+    // K12 (BL277): each log's range, left-out stretches and visit edits, on the opened log of its key.
+    const lg = l.logs ? l.m.logsFromLink(l.logs, ids, cur.edit) : null;
+    cur.commit(t('inl.exp.undoLink'), { ...cur.edit, stages: l.stages, flagsIn: l.flagsIn, ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}), ...(lg ? { selections: lg.selections, visitEdits: lg.visitEdits } : {}) });
+    setMsg({ kind: 'info', text: lg?.missed ? t('inl.exp.linkLogsMissed', { n: lg.missed }) : t('inl.exp.linkApplied') });
   };
 
   // Files opened: the link's settings, then a waiting session.

@@ -126,9 +126,12 @@ export function saveSession(x: InlSession, view: SessionView): string {
   return save(text, `${baseName(x)}.inl`, 'json');
 }
 
-/** The settings link of the page's stage settings (null when over 4 kB). */
-export function settingsLink(x: InlSession): string | null {
-  const hash = linkHash({ stages: x.edit.stages, flagsIn: x.edit.flagsIn, adc: x.edit.adc, looks: x.edit.plots?.looks });
+/** The settings link of the page's stage settings (null when over 4 kB); K12 (BL277) with `logs`, each opened log's
+ *  range, left-out stretches and visit edits too (by a hash of its id). */
+export function settingsLink(x: InlSession, logs = false): string | null {
+  const e = x.edit;
+  const choices = logs ? Object.fromEntries((x.logs?.logs ?? []).map((l) => [l.id, { selection: e.selections[l.id], visits: e.visitEdits[l.id] }])) : undefined;
+  const hash = linkHash({ stages: e.stages, flagsIn: e.flagsIn, adc: e.adc, looks: e.plots?.looks, ...(choices ? { logs: choices } : {}) });
   return hash ? `${location.origin}${location.pathname}${hash}` : null;
 }
 

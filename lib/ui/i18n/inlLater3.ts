@@ -85,4 +85,10 @@ export const en = {
   'inl.lin.useSidesHint': 'Fills P − N’s full scale and output at code 0 from the two sides’ lines and the level relation: {fs}, {zero}.',
   'inl.lin.undoSides': 'P − N from the sides’ line',
   'inl.mem.held': 'Removed files hold {n} readings (about {size}) so Undo can bring them back; freed once no undo step reaches them, or on Close all.',
+  // K12 (BL283): the recent logs' storage line, registered with the recent-logs store (useInlMemory.ts).
+  'inl.mem.est': 'The browser lets this site use about {quota}; it uses {usage} now.',
+  'inl.mem.kept': 'The browser keeps them until you clear them.',
+  'inl.mem.mayDrop': 'The browser may clear them when it runs short of space.',
+  'inl.mem.keepAsk': 'Ask to keep them',
+  'inl.mem.keepAskTitle': 'Ask the browser to keep the recent logs until you clear them (it may agree, ask you, or say no)',
 };

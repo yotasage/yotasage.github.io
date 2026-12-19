@@ -9,6 +9,7 @@ import { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { IconX } from './InlIcons';
 import type { InlSession } from './useInlSession';
 import type { ExportMessage } from './useSessionFile';
+import type { SessionView } from '../../lib/inl/export/session';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlShell.module.css';
 
@@ -25,16 +26,17 @@ let sessionInput: HTMLInputElement | null = null;
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** File ▾'s session items, after a separator. `view`: the Analyser's source and code, kept in the session file. */
-export function SessionItems({ x, view, setMsg }: { x: InlSession; view: { source: string | null; pick: number | null }; setMsg(m: ExportMessage | null): void }) {
+/** File ▾'s session items, after a separator. `view`: the Analyser's source, code, chart tab, switches and dock tab,
+ *  kept in the session file. K12 (BL277): Copy settings link with each log's choices, as a second link item. */
+export function SessionItems({ x, view, setMsg }: { x: InlSession; view: SessionView; setMsg(m: ExportMessage | null): void }) {
   const { t } = useI18n();
   const save = () =>
     void exportRun()
       .then((m) => setMsg({ kind: 'info', text: t('inl.exp.saved', { name: m.saveSession(x, view) }) }))
       .catch((e: unknown) => setMsg({ kind: 'error', text: t('inl.exp.failed', { why: why(e) }) }));
-  const copyLink = () =>
+  const copyLink = (logs: boolean) =>
     void exportRun().then(async (m) => {
-      const link = m.settingsLink(x);
+      const link = m.settingsLink(x, logs);
       if (!link) return setMsg({ kind: 'error', text: t('inl.exp.linkTooLong') });
       try {
         await navigator.clipboard.writeText(link);
@@ -48,7 +50,8 @@ export function SessionItems({ x, view, setMsg }: { x: InlSession; view: { sourc
       <MenuSeparator />
       <MenuItem onSelect={save} disabled={x.phase !== 'ready'} title={t('inl.exp.saveSessionTitle')} testId="inl-menu-session-save">{t('inl.exp.saveSession')}</MenuItem>
       <MenuItem onSelect={() => sessionInput?.click()} testId="inl-menu-session-open">{t('inl.exp.openSession')}</MenuItem>
-      <MenuItem onSelect={copyLink} title={t('inl.exp.copyLinkTitle')} testId="inl-menu-link">{t('inl.exp.copyLink')}</MenuItem>
+      <MenuItem onSelect={() => copyLink(false)} title={t('inl.exp.copyLinkTitle')} testId="inl-menu-link">{t('inl.exp.copyLink')}</MenuItem>
+      <MenuItem onSelect={() => copyLink(true)} disabled={x.phase !== 'ready'} title={t('inl.exp.copyLinkLogsTitle')} testId="inl-menu-link-logs">{t('inl.exp.copyLinkLogs')}</MenuItem>
     </>
   );
 }

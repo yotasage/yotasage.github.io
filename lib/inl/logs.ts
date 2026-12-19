@@ -10,7 +10,7 @@
  * `alignedTimes` for display and pairing only; the view keeps the log's own times.
  */
 
-import { byteSource, streamWaveform, type StreamControl } from '../waveforms/stream/index';
+import { byteSource, streamWaveform, type ByteSource, type StreamControl } from '../waveforms/stream/index';
 import { basenameNoExt, type WaveformDataset } from '../waveforms/types';
 import { type Gap, type GroupReason, type Log, type LogClock, type LogView, MAX_FLAG_BITS, type Part, type PcClock } from './types';
 import type { GroupEdit } from './worker/protocol';
@@ -30,6 +30,8 @@ export interface ReadPartOptions {
   channel?: string;
   /** Progress, slices and cancel of the read (`lib/waveforms/stream/source.ts`). */
   control?: StreamControl;
+  /** K12 (BL281): the bytes as the reader sees them (worker/sha256.ts `StreamHash.wrap` hashes each read). */
+  wrap?(src: ByteSource): ByteSource;
 }
 
 /** The default clock: the log's own times. */
@@ -37,7 +39,7 @@ export const DEFAULT_CLOCK: Readonly<LogClock> = Object.freeze({ offsetMs: 0, ra
 
 /** Reads one file into a part through `lib/waveforms` (D3). */
 export async function readPart(input: PartInput, options: ReadPartOptions = {}): Promise<Part> {
-  const src = byteSource(input.data);
+  const src = options.wrap ? options.wrap(byteSource(input.data)) : byteSource(input.data);
   const { ds } = await streamWaveform(src, input.name, { precision: 'f64' }, options.control);
   return partFromDataset(ds, { fileName: input.name, bytes: src.size, lastModified: input.lastModified ?? null }, options.channel);
 }

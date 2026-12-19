@@ -39,7 +39,8 @@ import { applyVisitEdits } from '../visitEdits';
 import type * as SynthModule from '../synth';
 import type * as AdcSynth from '../adc/synth';
 import type { Log, LogClock, LogView, Part, SampleMask, Selection, StepSettings, StepsResult, VisitEdit } from '../types';
-import { LoadCancelledError, type StreamControl } from '../../waveforms/stream/index';
+import { byteSource, LoadCancelledError, type ByteSource, type StreamControl } from '../../waveforms/stream/index';
+import { StreamHash } from './sha256';
 import {
   STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
   type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type StageName, type StageStats,
@@ -193,7 +194,8 @@ function partInfo(p: Part): PartInfo {
   };
 }
 
-/** Files up to this size are hashed (the whole file is held once more while Web Crypto digests it). */
+/** Files up to this size are hashed by Web Crypto (the whole file is held once more while it digests it); K12
+ *  (BL281): larger ones by worker/sha256.ts as they stream. */
 export const HASH_MAX_BYTES = 512 * 1024 * 1024;
 
 /** SHA-256 of a file's bytes as lower-case hex; null over HASH_MAX_BYTES or without Web Crypto. */
@@ -259,9 +261,12 @@ export class InlCore {
       };
       const tr = this.now();
       try {
-        const part = await readPart({ name: f.name, data: f.data, lastModified: f.lastModified }, { control });
-        // L9b: the file's SHA-256 (Web Crypto, in the worker) for the report and the Logs panel.
-        part.sha256 = (await sha256Hex(f.data)) ?? undefined;
+        // K12 (BL281): a file over HASH_MAX_BYTES is hashed by our own SHA-256 as it streams through the reader.
+        const big = sizes[i] > HASH_MAX_BYTES ? new StreamHash() : null;
+        const part = await readPart({ name: f.name, data: f.data, lastModified: f.lastModified }, { control, ...(big ? { wrap: (s: ByteSource) => big.wrap(s) } : {}) });
+        // L9b: the file's SHA-256 (Web Crypto, in the worker) for the report and the Logs panel; K12: a big file's
+        // rest the reader did not read in order is read once more, its wait shown as reading.
+        part.sha256 = big ? await big.finish(byteSource(f.data), control, (done, of) => control.onProgress?.({ bytes: done, total: of, rows: 0 })) : (await sha256Hex(f.data)) ?? undefined;
         this.parts.set(part.id, part);
         this.runs.read++;
         stats.stages.read.runs++;

@@ -12,6 +12,11 @@
  * P3 (D49): the session's optional `workspace` ("theory", with `theoryTopic`), written only while the Theory tab shows
  * and read leniently (any other value is left out), so files saved on the analyser and older files are as before.
  *
+ * K12: the view also keeps the chart tab, the chart's switches that are on and the dock's tab (BL276, read leniently,
+ * older files have none); the link's looks carry the traces shown that the page hides until asked (BL435) and a log's
+ * traces by its `logKey` (BL427, plot/plotForms.ts), and a link asked for with them each log's range, left-out stretches
+ * and visit edits by `logKey` (`g`, BL277, checked as the session's are).
+ *
  * Reading either is strict: JSON under a size cap (256 kB, 4 kB), a kind and a version, every field type- and
  * range-checked (the core's own `checkSettings` for every stage setting, visit edit and clock, `checkRequest` for the
  * grouping edits), unknown fields dropped, and anything wrong refused with the path of the first wrong field.
@@ -27,8 +32,13 @@ import type { IdealDraftMore } from '../fullscale';
 import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
 import { readPlotNote } from '../plot/annotateForm';
-import { linkPlots, plotsJson, readLinkPlots, readPlots, type KindLook, type PlotsState } from '../plot/plotState';
-import { headlineJson, readHeadline, withSources, type HeadDoc } from '../headline/config';
+import type { KindLook, PlotsState } from '../plot/plotState';
+import { linkPlots, logKey, plotsJson, readLinkPlots, readPlots } from '../plot/plotForms';
+import type { HeadDoc } from '../headline/config';
+import { headlineJson, readHeadline, withSources } from '../headline/headSession';
+
+// K12 (BL583): the page applies a link's looks through the session module, so plotForms.ts stays off the first load.
+export { linkLooksOn, logKey, withLinkLooks } from '../plot/plotForms';
 
 export const SESSION_KIND = 'inl-dnl-session';
 export const LINK_KEY = 'inl';
@@ -50,6 +60,15 @@ export interface SessionLog {
 export interface SessionView {
   source: string | null;
   pick: number | null;
+  /** K12 (BL276): the chart tab (`sweep` or a chart kind; the page checks it is one), absent in older files. */
+  chart?: string;
+  /** K12: the chart's ±0.5 and ±1 LSB guides, the Runs difference view and the Pair side by side, when on. */
+  half?: boolean;
+  one?: boolean;
+  diff?: boolean;
+  side?: boolean;
+  /** K12: the dock's tab while the dock shows (the page checks it is one, and shows the dock at it). */
+  dock?: string;
 }
 export interface SessionV1 {
   kind: typeof SESSION_KIND;
@@ -75,8 +94,16 @@ export interface LinkSettings {
   flagsIn: boolean;
   /** L11c: the typed ADC tests, by log id (kept settings) or by `logKey` (link); typed values only. */
   adc?: Record<string, AdcEdit>;
-  /** V4a (D37): hidden traces and colours per chart kind (the link's short form `p`, plot/plotState.ts); left out of a link that would pass 4 kB with it. */
+  /** V4a (D37): hidden traces and colours per chart kind (the link's short form `p`, plot/plotForms.ts); left out of a link that would pass 4 kB with it. */
   looks?: Record<string, KindLook>;
+  /** K12 (BL277): each log's range, left-out stretches and visit edits, by log id (written) or by `logKey` (read from
+   *  the link's `g`); only in a link asked for with them. */
+  logs?: Record<string, LogChoice>;
+}
+/** K12 (BL277): one log's own choices a link may carry. */
+export interface LogChoice {
+  selection?: LogSelectionEdit;
+  visits?: VisitEdit[];
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; why: string };
@@ -186,13 +213,6 @@ export function typedAdc(adc: Readonly<Record<string, AdcEdit>> | undefined): Re
   return Object.keys(out).length ? out : undefined;
 }
 const readAdc = (v: unknown, p: string): Record<string, AdcEdit> | undefined => (v === undefined ? undefined : typedAdc(rec(v, p, adcEdit)));
-
-/** L11c: a log id as the link keeps it: FNV-1a (32 bits) of its UTF-16 units in base 36, so the link names no log. */
-export function logKey(id: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
-  return `k${(h >>> 0).toString(36)}`;
-}
 
 /** L11c: a link's typed ADC tests (by `logKey`) put on the logs opened (by id); a log the link does not name keeps its own. */
 export function adcFromLink(adc: Readonly<Record<string, AdcEdit>> | undefined, logIds: readonly string[], own: Readonly<Record<string, AdcEdit>> | undefined): Record<string, AdcEdit> | undefined {
@@ -307,8 +327,21 @@ export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
   const { adc, plots: _inEdit, head: _head, ...edit } = s.edit;
   const plots = plotsJson(s.plots, readPlotNote);
   const headline = headlineJson(s.headline);
-  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}), ...(headline ? { headline } : {}), ...workspaceJson(s), ...exportOf(s.export) };
+  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: { source: s.view.source, pick: s.view.pick, ...viewMore(s.view) }, ...(plots ? { plots } : {}), ...(headline ? { headline } : {}), ...workspaceJson(s), ...exportOf(s.export) };
   return JSON.stringify(out, null, 1) + '\n';
+}
+
+const WORD = /^[a-z][a-z0-9-]{0,23}$/;
+const VIEW_FLAGS = ['half', 'one', 'diff', 'side'] as const;
+/** K12 (BL276): the view's chart tab, switches and dock tab, written and read leniently: a short word or a switch that
+ *  is on, anything else left out (older files have none; the page checks the words against its own lists). */
+function viewMore(o: object): Omit<SessionView, 'source' | 'pick'> {
+  const v = o as Readonly<Record<string, unknown>>;
+  const out: Omit<SessionView, 'source' | 'pick'> = {};
+  if (typeof v.chart === 'string' && WORD.test(v.chart)) out.chart = v.chart;
+  for (const k of VIEW_FLAGS) if (v[k] === true) out[k] = true;
+  if (typeof v.dock === 'string' && WORD.test(v.dock)) out.dock = v.dock;
+  return out;
 }
 
 /** E5b (D82): the Export tab's doc as given (a plain object; the tab checks it as it reads it). */
@@ -353,7 +386,7 @@ export function parseSession(text: string): Parsed<SessionV1> & { dropped?: stri
         return { id: str(l.id, `${q}.id`, PROTOCOL_LIMITS.name), name: str(l.name, `${q}.name`, PROTOCOL_LIMITS.name), parts: list(l.parts ?? [], `${q}.parts`, MAX_FILES, (y, r) => str(y, r, PROTOCOL_LIMITS.name + 40)) };
       }),
       edit: readEdit(o.edit ?? {}, 'session.edit'),
-      view: { source: nul(view.source, (x) => str(x, 'session.view.source', PROTOCOL_LIMITS.name)), pick: nul(view.pick, (x) => int(x, 'session.view.pick', -(2 ** 31), 2 ** 31)) },
+      view: { source: nul(view.source, (x) => str(x, 'session.view.source', PROTOCOL_LIMITS.name)), pick: nul(view.pick, (x) => int(x, 'session.view.pick', -(2 ** 31), 2 ** 31)), ...viewMore(view) },
       ...(plots ? { plots } : {}),
       ...(head.doc ? { headline: head.doc } : {}),
       ...workspaceJson(o),
@@ -379,11 +412,24 @@ function unb64url(s: string): string {
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 
-/** The hash of a settings link (`#inl=…`), or null when it would pass the 4 kB cap. */
+/** K12 (BL277): the logs' choices worth a link (a range, a left-out stretch or a visit edit), by `logKey`. */
+function linkLogs(logs: Readonly<Record<string, LogChoice>> | undefined): Record<string, { s?: LogSelectionEdit; e?: VisitEdit[] }> | undefined {
+  const out: Record<string, { s?: LogSelectionEdit; e?: VisitEdit[] }> = {};
+  for (const [id, c] of Object.entries(logs ?? {})) {
+    const sel = c.selection && (c.selection.fromMs !== null || c.selection.toMs !== null || c.selection.exclusions.length) ? c.selection : null;
+    const e = c.visits?.length ? c.visits : null;
+    if (sel || e) out[logKey(id)] = { ...(sel ? { s: sel } : {}), ...(e ? { e } : {}) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** The hash of a settings link (`#inl=…`), or null when it would pass the 4 kB cap. K12 (BL277): with `logs`, the
+ *  logs' choices too (`g`), and null when they do not fit; the looks are left out first. */
 export function linkHash(s: LinkSettings): string | null {
   const typed = typedAdc(s.adc);
   const adc = typed ? Object.fromEntries(Object.entries(typed).map(([id, e]) => [logKey(id), e])) : undefined;
-  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc) };
+  const g = linkLogs(s.logs);
+  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(g ? { g } : {}) };
   const p = linkPlots(s.looks);
   const hash = `#${LINK_KEY}=${b64url(JSON.stringify(base))}`;
   if (p) {
@@ -392,6 +438,22 @@ export function linkHash(s: LinkSettings): string | null {
     if (withLooks.length <= LINK_MAX_CHARS) return withLooks;
   }
   return hash.length <= LINK_MAX_CHARS ? hash : null;
+}
+
+/** K12 (BL277): a link's logs' choices (by `logKey`) put on the logs opened (by id): their range and left-out stretches
+ *  and visit edits replaced; `missed` counts the link's logs no opened log matches. */
+export function logsFromLink(logs: Readonly<Record<string, LogChoice>> | undefined, logIds: readonly string[], edit: Pick<InlEditState, 'selections' | 'visitEdits'>): { selections: Record<string, LogSelectionEdit>; visitEdits: Record<string, VisitEdit[]>; missed: number } {
+  const selections = { ...edit.selections };
+  const visitEdits = { ...edit.visitEdits };
+  let hit = 0;
+  for (const id of logIds) {
+    const c = logs?.[logKey(id)];
+    if (!c) continue;
+    hit++;
+    if (c.selection) selections[id] = c.selection;
+    if (c.visits) visitEdits[id] = c.visits;
+  }
+  return { selections, visitEdits, missed: Object.keys(logs ?? {}).length - hit };
 }
 
 /** The settings of a page hash: null when it holds no `inl=`, else the settings or why they are refused. */
@@ -410,7 +472,11 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
     const o = obj(raw, 'link');
     if (o.v !== 1) bad('link.v: version 1 expected');
     const looks = readLinkPlots(o.p);
-    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...(looks ? { looks } : {}) };
+    const logs = o.g === undefined ? undefined : rec(o.g, 'link.g', (x, q): LogChoice => {
+      const c = obj(x, q);
+      return { ...(c.s === undefined ? {} : { selection: selection(c.s, `${q}.s`) }), ...(c.e === undefined ? {} : { visits: visitEdits(c.e, `${q}.e`) }) };
+    });
+    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...(looks ? { looks } : {}), ...(logs && Object.keys(logs).length ? { logs } : {}) };
   });
 }
 

@@ -31,7 +31,8 @@ import {
 import { PLOTS_LIMITS, type PlotWords } from '../../lib/inl/plot/plotState';
 import { getTool, noteTool, setTool, spaceHeld } from './plotViews';
 import { NOTE_ARROWS, nextNote, noteStep, stepCode } from '../../lib/inl/plot/noteKeys';
-import { noteMeasure, selectNote, selectedNote, setOrphans, useNotes, useSelectedNote } from './plotNotes';
+import { selectNote, selectedNote, setOrphans, useNotes, useSelectedNote } from './plotNotes';
+import { noteMeasure } from './noteMeasure';
 import { addNoteTo, putNoteIn } from './noteOps';
 import { resultsSource } from './noteSources';
 import { NoteEditor, NoteOrphans, NotePopover, type Editing } from './NoteParts';

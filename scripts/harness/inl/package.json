@@ -7,6 +7,7 @@
     "check": "node check.mjs",
     "a3": "node --max-old-space-size=8192 check.mjs --only a3",
     "ui": "node ui.mjs",
-    "bench": "node bench.mjs"
+    "bench": "node bench.mjs",
+    "sha": "node check-sha.mjs"
   }
 }

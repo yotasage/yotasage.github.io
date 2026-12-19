@@ -80,6 +80,42 @@ export function evictionPlan(entries: readonly RecentEntry[], keep: string, keep
   return drop;
 }
 
+/** K12 (BL283): past this many bytes of recent logs the page asks the browser once to keep them (`persist()`). */
+export const PERSIST_BYTES = 64 * 2 ** 20;
+
+/** K12 (BL283): what the browser says of the site's storage: kept until cleared (`persisted`; null where it cannot
+ *  say), and its estimate of what the site may use and uses (null each where it gives none). */
+export interface StorageState {
+  persisted: boolean | null;
+  quota: number | null;
+  usage: number | null;
+}
+
+type StorageApi = { persisted?(): Promise<boolean>; persist?(): Promise<boolean>; estimate?(): Promise<{ quota?: number; usage?: number }> };
+const storageApi = (): StorageApi | null => (typeof navigator !== 'undefined' && navigator.storage ? (navigator.storage as StorageApi) : null);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+
+/** K12 (BL283): the storage's state; with `ask` (the recent logs past `PERSIST_BYTES`, not yet kept), the browser is
+ *  asked to keep them first (it may grant at once, ask the visitor, or refuse). Never throws. */
+export async function storageState(ask: boolean): Promise<StorageState> {
+  const api = storageApi();
+  if (!api) return { persisted: null, quota: null, usage: null };
+  let persisted: boolean | null = null;
+  try {
+    persisted = api.persisted ? await api.persisted() : null;
+    if (ask && persisted === false && api.persist) persisted = await api.persist();
+  } catch {
+    /* left unknown */
+  }
+  let est: { quota?: number; usage?: number } = {};
+  try {
+    est = (api.estimate ? await api.estimate() : null) ?? {};
+  } catch {
+    /* none */
+  }
+  return { persisted, quota: num(est.quota), usage: num(est.usage) };
+}
+
 export function newRecentId(now = Date.now()): string {
   return `r${now.toString(36)}${Math.floor(Math.random() * 36 ** 6).toString(36)}`;
 }

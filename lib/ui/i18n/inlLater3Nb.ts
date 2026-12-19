@@ -84,4 +84,10 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.lin.useSidesHint': 'Fyller P − N sitt fulle utslag og utgang ved kode 0 fra de to sidenes linjer og nivårelasjonen: {fs}, {zero}.',
   'inl.lin.undoSides': 'P − N fra sidenes linje',
   'inl.mem.held': 'Fjernede filer holder {n} avlesninger (omtrent {size}) så Angre kan hente dem tilbake; frigjøres når ingen angresteg når dem, eller ved Lukk alle.',
+  // K12 (BL283): the recent logs' storage line, registered with the recent-logs store (useInlMemory.ts).
+  'inl.mem.est': 'Nettleseren lar dette nettstedet bruke omtrent {quota}; det bruker {usage} nå.',
+  'inl.mem.kept': 'Nettleseren beholder dem til du sletter dem.',
+  'inl.mem.mayDrop': 'Nettleseren kan slette dem når den får for lite plass.',
+  'inl.mem.keepAsk': 'Be om å beholde dem',
+  'inl.mem.keepAskTitle': 'Be nettleseren beholde de nylige loggene til du sletter dem (den kan si ja, spørre deg eller si nei)',
 };

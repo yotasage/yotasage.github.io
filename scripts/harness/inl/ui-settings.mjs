@@ -8,6 +8,7 @@
 // by ui.mjs with its helpers.
 import { openSection, pickChoice } from './ui-insp.mjs';
 import { areaSettingsK10 } from './ui-k10.mjs';
+import { areaSettingsK12 } from './ui-k12.mjs';
 
 /** The steps section's numbers (the selected log's) and the summary as the page shows them. */
 const state = (page) =>
@@ -171,4 +172,6 @@ export async function areaSettings(browser, base, flags, h) {
   await ph.context.close();
   // K10: the Inspector fields of the backlog sweep's engine steps K2–K5 (ui-k10.mjs).
   await areaSettingsK10(browser, base, flags, h);
+  // K12: the link's shown traces, a log's traces by key, each log's choices, its size (ui-k12.mjs).
+  await areaSettingsK12(browser, base, flags, h);
 }

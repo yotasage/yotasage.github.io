@@ -9,11 +9,10 @@
  */
 import { useSyncExternalStore } from 'react';
 import { hasLook, lookDrawn, type ChartStyle, type ChartTrace, type TraceNames, type TraceStyle } from '../../lib/inl/plot/frame';
-import { LEGEND, listWithLegend, type LegendPlace, type Measure, type MoreLabel } from '../../lib/inl/plot/legend';
+import { LEGEND, type LegendPlace, type Measure, type MoreLabel } from '../../lib/inl/plot/legend';
 import { fontCss } from '../../lib/plotter/scene/font';
-import type { DisplayList } from '../../lib/plotter/scene/list';
 import { font, type ChartTheme } from '../../lib/inl/chart/theme';
-import { ALL_KINDS, goodColour, resetLook, setColour, setHidden, setLegend, styleOf, type KindLook, type PlotChange, type PlotsState } from '../../lib/inl/plot/plotState';
+import { ALL_KINDS, goodColour, setColour, setHidden, setLegend, styleOf, type KindLook, type PlotChange, type PlotsState } from '../../lib/inl/plot/plotState';
 import type { PlotWords } from '../../lib/inl/plot/plotState';
 import { shownViews } from '../../lib/inl/plot/view';
 import { getViews } from './plotViews';
@@ -63,7 +62,7 @@ const EMPTY: Readonly<Record<string, TraceStyle>> = Object.freeze({});
  * shown, so the legend and the Traces tab are the one place to show them.
  */
 const DEFAULT_HIDDEN: Readonly<Record<string, ReadonlySet<string>>> = { sweep: new Set(['p', 'n', 'cm']) };
-const byDefault = (kind: string, id: string): boolean => !!DEFAULT_HIDDEN[kind]?.has(id);
+export const byDefault = (kind: string, id: string): boolean => !!DEFAULT_HIDDEN[kind]?.has(id);
 /** Whether a trace of a kind is hidden now (a default-hidden one until shown). */
 export function traceHidden(kind: string, id: string): boolean {
   const s = looks[kind]?.traces[id];
@@ -181,19 +180,6 @@ export function hideTraces(kind: string, ids: readonly string[], hidden: boolean
   send({ kind: hidden ? 'hide' : 'show', name }, (p) => todo.reduce((q, id) => setHidden(q, kind, id, hidden, byDefault(kind, id)), p));
 }
 
-/**
- * W5b (D60): an Alt-click on a trace's eye in the Traces tab, as the plotter's: only it shown when another of `ids`
- * shows, else every one shown again; one undo entry ("show only B", "show every trace").
- */
-export function soloTrace(kind: string, id: string, ids: readonly string[], name: string): void {
-  flushColour();
-  const others = ids.some((q) => q !== id && !traceHidden(kind, q));
-  const want = (q: string): boolean => others && q !== id;
-  const todo = ids.filter((q) => traceHidden(kind, q) !== want(q));
-  if (!todo.length) return;
-  send(others ? { kind: 'solo', name } : { kind: 'allTraces' }, (p) => todo.reduce((q, r) => setHidden(q, kind, r, want(r), byDefault(kind, r)), p));
-}
-
 /** A colour picked for a trace: shown at once, committed when the picking pauses (`now`: at once). */
 export function colourTrace(kind: string, id: string, colour: string, name: string, now = false): void {
   if (!goodColour(colour)) return;
@@ -219,25 +205,11 @@ export function flushColour(): void {
   send({ kind: 'colour', name: pv.name }, (p) => setColour(p, pv.kind, pv.id, pv.colour));
 }
 
-/** A trace's own colour again. */
-export function ownColour(kind: string, id: string, name: string): void {
-  flushColour();
-  if (!looks[kind]?.traces[id]?.colour) return;
-  send({ kind: 'ownColour', name }, (p) => setColour(p, kind, id, null));
-}
-
 /** The legend put at `place` (null: back to the emptiest corner). */
 export function moveLegend(kind: string, place: LegendPlace | null): void {
   flushColour();
   if (!place && !looks[kind]?.legend) return;
   send(place ? { kind: 'legend' } : { kind: 'legendAuto' }, (p) => setLegend(p, kind, place));
-}
-
-/** A kind's looks back to their defaults. */
-export function resetKind(kind: string): void {
-  flushColour();
-  if (!looks[kind]) return;
-  send({ kind: 'reset' }, (p) => resetLook(p, kind));
 }
 
 /** The traces a chart drew (emits only when they change). */
@@ -276,11 +248,6 @@ export function legendMeasure(th: ChartTheme): Measure | undefined {
   };
   measures.set(css, m);
   return m;
-}
-
-/** A built chart's list with the kind's looks' legend in its automatic place (the report). */
-export function reportLegend(c: Parameters<typeof listWithLegend>[0], th: ChartTheme, looks: Readonly<Record<string, KindLook>> | undefined, kind: string): DisplayList {
-  return listWithLegend(c, th, { traces: kindTraces(looks, kind) }, null, legendMeasure(th), legendMore());
 }
 
 let namesOf: { t: PlotWords; names: TraceNames; more: MoreLabel } | null = null;

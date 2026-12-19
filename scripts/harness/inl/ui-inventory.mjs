@@ -52,7 +52,7 @@ const ITEMS = [
   ['inl-toggle-dock', 'status', 'start'],
   ...['inl-menu-example', 'inl-menu-close'].map((id) => [id, 'menu', 'file']),
   // E6 (D93): the session items, from the Export menu (gone) to File ▾.
-  ...['inl-menu-session-save', 'inl-menu-session-open', 'inl-menu-link'].map((id) => [id, 'menu', 'file']),
+  ...['inl-menu-session-save', 'inl-menu-session-open', 'inl-menu-link', 'inl-menu-link-logs'].map((id) => [id, 'menu', 'file']),
   // The pair offered, before it is accepted.
   ...['inl-pair', 'inl-pair-accept', 'inl-pair-dismiss'].map((id) => [id, 'left', 'offer']),
   // The example paired, a DNL limit typed, the dock open, every Inspector section and "More figures" open.
@@ -138,6 +138,8 @@ const STATE = {
   'inl-mem-forget': 'logs opened on an earlier visit (area memory)',
   'inl-mem-clear': 'logs opened on an earlier visit (area memory)',
   'inl-mem-usage': 'logs opened on an earlier visit (area memory)',
+  'inl-mem-keep': 'logs opened on an earlier visit, with the browser\'s storage estimate (area memory)',
+  'inl-mem-keep-ask': 'recent logs past 64 MiB the browser did not agree to keep (area memory)',
   'inl-pair-make': 'two logs not paired (area settings)',
   'inl-clock-earlier': 'a clock being set (area settings)',
   'inl-clock-later': 'a clock being set (area settings)',

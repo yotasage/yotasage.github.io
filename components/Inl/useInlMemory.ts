@@ -17,7 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { inlWaits } from '../../lib/inl/waits';
 import { dropItem, INL_SETTINGS_KEY, loadItem, quotaListeners, settingsText, storeItem } from '../../lib/inl/memory/prefs';
-import type { RecentEntry, RecentFileInput, RecentStore } from '../../lib/inl/memory/recent';
+import type { RecentEntry, RecentFileInput, RecentStore, StorageState } from '../../lib/inl/memory/recent';
 import type { FileInput, LogsPayload } from '../../lib/inl/worker/protocol';
 import type { SessionView } from '../../lib/inl/export/session';
 import type { InlSession } from './useInlSession';
@@ -30,8 +30,9 @@ import { sessionExport } from './ExportTab';
 type RecentModule = typeof import('../../lib/inl/memory/recent');
 let storeP: Promise<{ m: RecentModule; st: RecentStore }> | null = null;
 function recentStore(): Promise<{ m: RecentModule; st: RecentStore }> {
+  // K12 (BL283): the storage line's words (inlLater3.ts) come with the store, before its state is shown.
   // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
-  storeP ??= (import('../../lib/inl/memory/recent') as Promise<RecentModule>).then((m) => ({ m, st: new m.RecentStore() }));
+  storeP ??= Promise.all([import('../../lib/inl/memory/recent') as Promise<RecentModule>, import('../../lib/ui/i18nRegister/inlLater3')]).then(([m]) => ({ m, st: new m.RecentStore() }));
   return storeP;
 }
 
@@ -49,6 +50,10 @@ export interface InlMemory {
   onOpened(files: ReadonlyArray<File | FileInput>, payload: LogsPayload): void;
   continueWith(id: string): void;
   forget(id: string | null): void;
+  /** K12 (BL283): the browser's storage state (null until read), and whether the page asked it to keep the logs. */
+  keep: (StorageState & { asked: boolean }) | null;
+  /** K12: ask the browser again to keep the recent logs. */
+  askKeep(): void;
 }
 
 export const entryLabel = (e: RecentEntry): string => e.files.map((f) => f.name).join(', ');
@@ -62,6 +67,8 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
   const [storage, setStorage] = useState(true);
   const [capBytes, setCap] = useState(256 * 2 ** 20);
   const [restoring, setRestoring] = useState<string | null>(null);
+  const [keep, setKeep] = useState<(StorageState & { asked: boolean }) | null>(null);
+  const asked = useRef(false);
   const [tick, setTick] = useState(0);
   const active = useRef<string | null>(null);
   const restore = useRef<RecentEntry | null>(null);
@@ -82,7 +89,12 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
       setCap(m.RECENT_LIMITS.bytes);
       const ok = await st.available();
       setStorage(ok);
-      setEntries(ok ? await st.list() : []);
+      const list = ok ? await st.list() : [];
+      setEntries(list);
+      // K12 (BL283): past a size, the browser is asked once a visit to keep the logs (it may grant, ask or refuse).
+      const ask = !asked.current && list.reduce((n, e) => n + e.bytes, 0) >= m.PERSIST_BYTES;
+      if (ask) asked.current = true;
+      if (list.length) setKeep({ ...(await m.storageState(ask)), asked: asked.current });
     } catch {
       setStorage(false);
       setEntries([]);
@@ -153,7 +165,6 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
   }, [x.edit]);
 
   // The session saved into the workspace's entry after each change.
-  const { source, pick } = view;
   useEffect(() => {
     const id = active.current;
     const logs = x.logs;
@@ -167,7 +178,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
           files: [...new Map(logs.parts.map((p) => [p.fileName, { name: p.fileName, bytes: p.bytes }])).values()],
           logs: logs.logs.map((l) => ({ id: l.id, name: l.name, parts: [...l.parts] })),
           edit,
-          view: { source, pick },
+          view,
           plots: sessionPlots(edit),
           headline: headOf(edit.head),
           export: sessionExport(),
@@ -178,7 +189,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
       })();
     }, SAVE_MS);
     return () => clearTimeout(timer);
-  }, [x.phase, x.logs, x.edit, source, pick, theoryAt, onExport, exportDoc, tick, full]);
+  }, [x.phase, x.logs, x.edit, view, theoryAt, onExport, exportDoc, tick, full]);
 
   const onOpened = useCallback((files: ReadonlyArray<File | FileInput>, payload: LogsPayload) => {
     const r = restore.current;
@@ -267,5 +278,10 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
     })();
   }, [refresh]);
 
-  return { entries, storage, capBytes, restoring, onOpened, continueWith, forget };
+  const askKeep = useCallback(() => {
+    asked.current = true;
+    void recentStore().then(async ({ m }) => setKeep({ ...(await m.storageState(true)), asked: true }));
+  }, []);
+
+  return { entries, storage, capBytes, restoring, onOpened, continueWith, forget, keep, askKeep };
 }
