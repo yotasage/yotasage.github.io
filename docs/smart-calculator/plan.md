@@ -22,10 +22,12 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
    - Electronics/RF & everyday units: `Hz, s, Ω/ohm, F, H, V, A, W, J, kWh, C, S, Wb, T, N, Pa, m, um/µm, mm, cm, km, mil, in, ft, mph, m^2, um^2, mm^2, lbf, ozf, kgf, rad, deg, rad/s, deg/s, °C/degC/°c, °F/degF/°f, K, %, dB, dBm, dBW, dBc, dBi, Np, bit, B, bit/s, bps, B/s` (`mph` among the velocity chips, `kWh` among the energy chips).
    - Resistor code (BS 1852 / IEC 60062 RKM), unspaced after an integer: `4k7`, `2u2`/`2µ2`, `4M7`, `1n5`, `3p3`, `1G2`, `6f8`, `4K7` are dimensionless like `4.7k` (`4k7 Ohm`, `4n7 F` take a unit); `4R7`, `10R`, `0R1` are ohms (`10R` even with a variable `R`; `10 R`, `10*R` use it); no `m` code, as `m` after a number is metres.
    - Number bases: literals `0xFF`, `0b1010`, `0o17` (prefix in any case, `_` separators); `255 in hex` / `to bin` / `as oct` / `-> hex` show `0xFF`, `0b11111111`, `0o377` (negatives as `−0xFF`, LaTeX `\texttt{0xFF}`), only for real dimensionless integers up to 2^53 − 1 (else a clear error); dimensionless integer results get `hex` and `bin` chips.
+   - RF helpers: `gamma(Z, Z0)` (Γ = (Z − Z0)/(Z + Z0), Z0 = 50 Ω by default, a plain number is ohms), `vswr(Γ)`, `vswr2gamma(S)` (|Γ| of a VSWR), `rl(Γ)` and `ml(Γ)` (return and mismatch loss in dB); the names stay free for variables (`RL = 50 Ohm`), and `5 ml` is still millilitres.
+   - Noise densities show as `nV/√Hz`, `pA/√Hz` with SI prefixes on V or A (`sqrt(4*k_B*300 K*1 kOhm)` → `4.07035 nV/√Hz`), typed as `nV/√Hz`, `nV/sqrt(Hz)` or `nV/rtHz`, with `pV`/`nV`/`µV` and `fA`/`pA`/`nA` per √Hz chips; `√2`, `√(x)` are square roots.
    - Conversions inside brackets and function arguments: `(30 dBm in W) + (20 dBm in W) in dBm` → `30.4139 dBm`, `(1 inch in mm) * 2`, `max(1 km in mi, 1 mi)`; the target ends at the bracket or comma, and `(10 in in mm)`, `(10 as)`, `(10 as in fs)` read inches and attoseconds as at the top level.
    - SI prefixes from atto to peta on prefixable units (`a f p n u/µ m c d k M/meg G T P`; `c` and `d` only on `m`, `L`, `g`, `s`, `bar`), and as bare SPICE multipliers after a number (`10k`, `4.7M`, `100p`, `10a`). `as` is attoseconds when no conversion target follows it (`10 as`, `10 as + 5 fs`, `10 as in fs`, `10 as as fs`) and the conversion keyword otherwise (`100 mW as dBm`). Time, capacitance, current, power, energy, charge, length and permittivity are shown down to atto (`0.5 fF` → `500 aF`); below 1 aX the base unit in scientific notation is shown (`q` → `1.60218e−19 C`).
    - Torque: a force times a length written as one unit (`N*m`, `in*lbf`, `lbf·ft`, `ozf·in`, `kgf·cm`; `in-lb`, `in lb`, `lb·in`, `ft-lb` read the pound as pound-force only when the pair is the whole unit) is shown in `N·m` with torque conversion chips and inch-pound/foot-pound hints; converting to `J` makes it an energy again. Force × length written with a spaced `*` (`5 N * m`, `2 N * 3 m`) is arithmetic and stays an energy in `J` (or uses a variable `m`).
-   - Smart SI auto-prefixing (e.g. `1 / (100 MHz)` → `10 ns`, `10 kOhm * 100 pF` → `1 µs`, `25 um * 40 um` → `1000 µm²`, `10 MB / 1 s` → `80 Mbit/s`, masses outside the gram prefix range fall back to `kg`), clickable compatible-unit conversion chips (including angular frequency `rad/s`..`Mrad/s`/`Hz`..`MHz`/`rpm` and data rates `bit/s`..`Gbit/s`/`B/s`..`GB/s`), explicit conversion (`in mm^2`, `to ns`, `as dBm`, `-> MHz`), and companion hints (Frequency ↔ Period & Angular freq `ω`, Angular freq ↔ Frequency `f` & Period `T`, Rectangular ↔ Polar).
+   - Smart SI auto-prefixing (e.g. `1 / (100 MHz)` → `10 ns`, `10 kOhm * 100 pF` → `1 µs`, `25 um * 40 um` → `1000 µm²`, `10 MB / 1 s` → `80 Mbit/s`, masses outside the gram prefix range fall back to `kg`), clickable compatible-unit conversion chips (including angular frequency `rad/s`..`Mrad/s`/`Hz`..`MHz`/`rpm` and data rates `bit/s`..`Gbit/s`/`B/s`..`GB/s`), explicit conversion (`in mm^2`, `to ns`, `as dBm`, `-> MHz`), and companion hints (Frequency ↔ Period & Angular freq `ω`, Angular freq ↔ Frequency `f` & Period `T`, Rectangular ↔ Polar, a power's sine in 50 Ω as V rms, V pp and dBµV, a dBV/dBµV level's power into 50 Ω in dBm).
    - Quantity rounding & magnitude: `round()`, `floor()`, and `ceil()` operate on the displayed unit (smart or forced) and preserve that unit (e.g. `round(25.7 degC)` → `26 °C`, `floor(1.7 mm)` → `1 mm`, `ceil(1.2 kOhm)` → `2 kΩ`, `round(45.6 deg)` → `46°`); `abs()` of an affine temperature operates on its displayed scale (`abs(-10 degC)` → `10 °C`, `abs(-40 degF)` → `40 °F`).
    - Complex numbers & phasors: `j` (and `i`), direct impedance shorthand (`50 + j*30 Ohm`, `50 - j*20 kOhm`, `50 + j*0 Ohm`, `50 + j*1 fF`), `1 / (j * 2*pi * 1 MHz * 100 pF)`, polar input `10 ∠ 45 deg` / `10 angle 45 deg` / `polar(10, 45 deg)`, `re`, `im`, `abs`, `arg`, `conj`, with principal-branch values on the upper side of the negative real axis (`sqrt(-1) = j`, `ln(-1) = jπ`, `arg(-1) = 180°`).
    - Units and variables of the same name (owner, 2026-12-18): units are matched first and win. A unit written after a number or expression without an operator is that unit (`5 m` is metres, `x L` litres, `2 h` and `(2 + 3) h` hours, even with variables or constants `m`, `L`, `h`), and so is a compound unit written without spaces (`100 km/h`, `5 N*m`, `9.81 m/s^2`, `J/(mol*K)`, `in-lb`; the longest valid unit is taken). An operator straight after the number or with spaces around it is arithmetic, where a variable wins over a constant and a unit (`5 * m`, `5*m`, `5 N * m`, `5 kg * m`, `100 km / h`).
@@ -71,13 +73,15 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 
 | File | Responsibility |
 | --- | --- |
-| `lib/calc/units.ts` | 7-tuple SI dimensions, unit registry, prefix parsing, unit conversion, smart SI/area formatting, compatible-unit suggestions |
+| `lib/calc/units.ts` | 7-tuple SI dimensions, unit registry, prefix parsing, compound unit-expression parser (`√Hz`, `sqrt(Hz)`, `rtHz` as `Hz^0.5`) |
+| `lib/calc/display.ts` | Canonical display unit per dimension (`CANON_ROWS`, noise densities `V/√Hz`, `A/√Hz`), smart SI prefixing (`chooseSmartUnit`), number formatting, compatible-unit suggestions (`suggestConversions`) |
+| `lib/calc/rf.ts` | RF helpers: `gamma` (Γ, Z0 = 50 Ω default), `vswr`, `vswr2gamma`, `rl` and `ml` (dB) |
 | `lib/calc/constants.ts` | CODATA physical & mathematical constants with dimensions and display metadata |
 | `lib/calc/value.ts` | `CalcValue` (complex + dimension + log/angle/preferred unit), unit-safe ops (relative levels dB/dBc/dBi), conversions, math functions, text & KaTeX formatting |
-| `lib/calc/hints.ts` | Companion hints under a result (`getCompanionHints`, `CompanionHint`): Polar, linear power/voltage, Period/ω, degrees/radians, torque, temperatures, G ↔ R |
+| `lib/calc/hints.ts` | Companion hints under a result (`getCompanionHints`, `CompanionHint`): Polar, linear power/voltage, Period/ω, degrees/radians, torque, temperatures, G ↔ R, a power's sine in 50 Ω (V rms, V pp, dBµV) and a dBV/dBµV level's power into 50 Ω |
 | `lib/calc/bases.ts` | Number bases: `hex`/`bin`/`oct` targets (`UnitSpec.base`), `BASE_CHIPS`, the integer check behind `vConvert`, `0xFF` text and `\texttt` LaTeX |
 | `lib/calc/ast.ts` | AST node types, AST constructors, AST → TeX & AST → plain-text printers |
-| `lib/calc/parse.ts` | Tokenizer & recursive-descent parser (implicit mul, units, resistor code `4k7`/`4R7`, `0x`/`0b`/`0o` literals, `in`/`to`/`as`/`->` conversion also inside brackets and arguments, phasor `∠`, assignments, `diff`/`int`) |
+| `lib/calc/parse.ts` | Tokenizer & recursive-descent parser (implicit mul, units, `√` as sqrt, resistor code `4k7`/`4R7`, `0x`/`0b`/`0o` literals, `in`/`to`/`as`/`->` conversion also inside brackets and arguments, phasor `∠`, assignments, `diff`/`int`) |
 | `lib/calc/calculus.ts` | Symbolic differentiation, scale-invariant algebraic simplification, symbolic integration (re-exports `integrateNumeric`) |
 | `lib/calc/numeric.ts` | Scale-invariant adaptive Gauss-Kronrod G7-K15 quadrature and Brent-Dekker 1D real root finder |
 | `lib/calc/eval.ts` | Single-expression & multi-line notebook evaluators (`#`-only comments), variable scopes, 1:1 `ansN` history refs, applicable conversion chip filtering, companion hints |
@@ -100,7 +104,7 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `styles/Calculator.module.css` | Calculator page & 3 workflow views styles (Design System v2, dark/light, phone-responsive) |
 | `styles/CalculatorLayouts.module.css` | Layouts workspace, modal, and guide styles |
 | `lib/ui/i18n/calculator.ts` | EN + NB translations for Smart Calculator |
-| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-syntax.mjs` (Round 2 syntax and units), `check-numeric.mjs`, `check-layouts.mjs`, `check-ui-logic.mjs`, `ui.mjs`) |
+| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-syntax.mjs` (Round 2 syntax and units), `check-rf.mjs` (RF helpers, 50 Ω hints, noise densities), `check-numeric.mjs`, `check-layouts.mjs`, `check-ui-logic.mjs`, `ui.mjs`) |
 
 ## Steps & Status
 
@@ -157,7 +161,7 @@ leaves `docs/smart-calculator/notes-D<n>.md` (what it built, decisions it took, 
 | --- | --- | --- |
 | D0 | Notebook Lines / Plain text switch; atto prefix | Done |
 | D1 | Engine: R3 resistor code, R4 number bases, R5 conversions in brackets, R8 units; harness checks | Done ([notes-D1.md](notes-D1.md)) |
-| D2 | Engine: R7 RF helpers, 50 Ω hints, noise density display; harness checks | |
+| D2 | Engine: R7 RF helpers, 50 Ω hints, noise density display; harness checks | Done ([notes-D2.md](notes-D2.md)) |
 | D3 | R6 display precision: engine formatting option, the setting in the page, every view; harness checks | |
 | D4 | R9 layouts; harness checks | |
 | D5 | Page: R1–R2 Examples tab, sample buttons removed, Guide covers the new features; EN/NB | |

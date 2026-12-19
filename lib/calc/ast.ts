@@ -1,7 +1,8 @@
 // AST node types, constructors, and plain-text / KaTeX printers for Smart Calculator.
 // Framework-free; zero external dependencies; no node:* imports.
 
-import { formatRealLatex, formatRealNumber, type UnitSpec } from './units';
+import { formatRealLatex, formatRealNumber } from './display';
+import type { UnitSpec } from './units';
 
 export type BinaryOp = '+' | '-' | '*' | '/' | '^' | '∠' | '||';
 export type UnaryOp = '+' | '-';
@@ -204,6 +205,10 @@ const FUNC_TEX: Readonly<Record<string, string>> = {
   im: '\\operatorname{Im}',
   arg: '\\arg',
   angle: '\\arg',
+  gamma: '\\Gamma',
+  vswr: '\\operatorname{VSWR}',
+  rl: '\\operatorname{RL}',
+  ml: '\\operatorname{ML}',
 };
 
 /** A literal written in a number base (`0xFF`, `0b1010`, `0o17`), printed as written. */
@@ -338,6 +343,8 @@ export function exprToLatex(expr: Expr, parentPrec = 0): string {
         out = `\\left|${exprToLatex(expr.args[0], 0)}\\right|`;
       } else if (fn === 'conj' && expr.args.length === 1) {
         out = `\\overline{${exprToLatex(expr.args[0], 0)}}`;
+      } else if (fn === 'vswr2gamma' && expr.args.length === 1) {
+        out = `\\left|\\Gamma\\right|\\left(\\operatorname{VSWR} = ${exprToLatex(expr.args[0], 0)}\\right)`;
       } else if (fn === 'exp' && expr.args.length === 1) {
         out = `e^{${exprToLatex(expr.args[0], 0)}}`;
       } else if ((fn === 'diff' || fn === 'd') && expr.args.length >= 2) {

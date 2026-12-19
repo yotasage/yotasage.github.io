@@ -8,9 +8,9 @@ import {
   DIM_AREA, DIM_FREQ, DIM_POWER,
   DIM_TEMP, DIM_TIME, DIM_VOLTAGE, DIM_VOLUME, DIM_ZERO,
   type LogKind, type TempKind, type UnitSpec,
-  chooseSmartUnit, dimAdd, dimEqual, dimIsZero, dimScale, dimSub,
-  formatDimBaseSI, formatRealLatex, formatRealNumber, isRelLog, parseUnitExpr, snapTempDisplay,
+  dimAdd, dimEqual, dimIsZero, dimScale, dimSub, isRelLog, parseUnitExpr,
 } from './units';
+import { chooseSmartUnit, formatDimBaseSI, formatRealLatex, formatRealNumber, snapTempDisplay } from './display';
 import { baseConversionError, formatInBase } from './bases';
 
 export class CalcError extends Error {

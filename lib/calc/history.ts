@@ -6,14 +6,8 @@
 import { type EvalEnv, type EvalResult, evaluateInput } from './eval';
 import { parseExpression } from './parse';
 import { referencedNames } from './scope';
-import {
-  chooseSmartUnit,
-  DIM_FREQ,
-  dimEqual,
-  dimIsZero,
-  formatDimBaseSI,
-  snapTempDisplay,
-} from './units';
+import { chooseSmartUnit, formatDimBaseSI, snapTempDisplay } from './display';
+import { DIM_FREQ, dimEqual, dimIsZero } from './units';
 import type { CalcValue } from './value';
 
 const ZERO_EPS = 1e-14;

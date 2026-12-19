@@ -3,13 +3,8 @@
 // ensuring ASCII minus (`-`), plain `e` scientific notation, and accurate reciprocal/complex splits.
 // Zero external dependencies; no node:* imports.
 
-import {
-  chooseSmartUnit,
-  dimIsZero,
-  formatDimBaseSI,
-  formatRealNumber,
-  snapTempDisplay,
-} from './units';
+import { chooseSmartUnit, formatDimBaseSI, formatRealNumber, snapTempDisplay } from './display';
+import { dimIsZero } from './units';
 import type { CalcValue } from './value';
 
 const ZERO_EPS = 1e-14;

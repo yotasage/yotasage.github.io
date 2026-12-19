@@ -1,6 +1,6 @@
 // Companion hints for the Smart Calculator engine: the related values shown under a result (Polar form, linear
 // power or voltage of a level, Period and Angular frequency of a frequency, degrees ↔ radians, torque in other units,
-// temperatures on the other scales, conductance ↔ resistance).
+// temperatures on the other scales, conductance ↔ resistance, and a power's sine in 50 Ω).
 // Framework-free; zero external dependencies; no node:* imports.
 
 import { cabs } from '../complex';
@@ -20,11 +20,23 @@ export interface CompanionHint {
   value: CalcValue;
 }
 
+/** The reference impedance of the 50 Ω hints. */
+const R50 = 50;
+
 export function getCompanionHints(val: CalcValue, opts: FormatOptions = {}): CompanionHint[] {
   const hints: CompanionHint[] = [];
   const d = opts.digits ?? 6;
   const push = (label: string, v: CalcValue) =>
     hints.push({ label, text: formatValueText(v, { digits: d }), latex: formatValueLatex(v, { digits: d }), value: v });
+
+  /** A sine of power `watts` in 50 Ω: its rms and peak-to-peak voltage and its level in dBµV. */
+  const push50 = (watts: number) => {
+    if (!(watts > 0) || !Number.isFinite(watts)) return;
+    const vrms = Math.sqrt(watts * R50);
+    push('V rms in 50 Ω', makeScalar(vrms, DIM_VOLTAGE));
+    push('V pp in 50 Ω', makeScalar(2 * Math.SQRT2 * vrms, DIM_VOLTAGE));
+    push('Level in 50 Ω', vConvert(makeScalar(vrms, DIM_VOLTAGE), 'dBuV'));
+  };
 
   const complex = isComplex(val);
   if (complex) hints.push({ label: 'Polar', text: formatPolar(val, { digits: d }), latex: formatPolarLatex(val, { digits: d }), value: val });
@@ -32,11 +44,14 @@ export function getCompanionHints(val: CalcValue, opts: FormatOptions = {}): Com
   if (val.logKind === 'dBm' || val.logKind === 'dBW') {
     const lin = vConvert(val, 'W');
     push('Linear power', { ...lin, unitForced: false, unitHint: undefined });
+    push50(lin.re);
     return hints;
   }
   if (val.logKind === 'dBV' || val.logKind === 'dBuV') {
     const lin = vConvert(val, 'V');
     push('Linear voltage', { ...lin, unitForced: false, unitHint: undefined });
+    // An RF level in dBV or dBµV is an rms voltage: the power it gives into 50 Ω.
+    if (lin.re > 0) push('Power in 50 Ω', vConvert(makeScalar((lin.re * lin.re) / R50, DIM_POWER), 'dBm'));
     return hints;
   }
   if (val.angleKind === 'rad') push('Degrees', vConvert(val, 'deg'));
@@ -55,6 +70,7 @@ export function getCompanionHints(val: CalcValue, opts: FormatOptions = {}): Com
       push('Frequency (f)', makeScalar(1 / val.re, DIM_FREQ));
     } else if (dimEqual(val.dim, DIM_POWER)) {
       push('Power level', vConvert(val, 'dBm'));
+      push50(val.re);
     } else if (dimEqual(val.dim, DIM_VOLTAGE)) {
       push('Voltage level', vConvert(val, 'dBV'));
     }

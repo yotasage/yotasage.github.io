@@ -21,12 +21,11 @@ import {
   dimKey,
   dimScale,
   dimSub,
-  formatWithSmartUnit,
   lookupBarePrefix,
   parseUnitExpr,
   parseUnitToken,
-  suggestConversions,
 } from '../../../lib/calc/units.ts';
+import { formatWithSmartUnit, suggestConversions } from '../../../lib/calc/display.ts';
 import { CONSTANTS, lookupConstant } from '../../../lib/calc/constants.ts';
 import { getCompanionHints } from '../../../lib/calc/hints.ts';
 import {

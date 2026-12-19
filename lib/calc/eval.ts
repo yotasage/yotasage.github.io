@@ -18,7 +18,9 @@ import { BASE_CHIPS } from './bases';
 import { lookupConstant } from './constants';
 import { type CompanionHint, getCompanionHints } from './hints';
 import { parseExpression } from './parse';
-import { dimEqual, dimIsZero, parseUnitToken, suggestConversions, type UnitSpec } from './units';
+import { vGamma, vMismatchLoss, vReturnLoss, vVswr, vVswrToGamma } from './rf';
+import { suggestConversions } from './display';
+import { dimEqual, dimIsZero, parseUnitToken, type UnitSpec } from './units';
 import {
   applyUnit,
   CalcError,
@@ -353,6 +355,15 @@ function evalFunctionCall(rawName: string, args: readonly Expr[], env: EvalEnv):
       req(1);
       return vFromDb(evalArgs[0], 10, `${rawName}()`);
     case 'parallel': return vParallel(...evalArgs);
+    case 'gamma':
+      if (evalArgs.length < 1 || evalArgs.length > 2) {
+        throw new CalcError(`${rawName}() expects 1 or 2 arguments: Z and optionally Z0 (got ${evalArgs.length})`);
+      }
+      return vGamma(evalArgs[0], evalArgs[1]);
+    case 'vswr': req(1); return vVswr(evalArgs[0]);
+    case 'vswr2gamma': req(1); return vVswrToGamma(evalArgs[0]);
+    case 'rl': req(1); return vReturnLoss(evalArgs[0]);
+    case 'ml': req(1); return vMismatchLoss(evalArgs[0]);
     default:
       throw new CalcError(`Unknown function: "${rawName}()"`);
   }

@@ -64,7 +64,10 @@ function tokenize(source: string): Token[] {
     .replace(/[×·⋅]/g, '*')
     .replace(/÷/g, '/')
     .replace(/[−–—‐‑]/g, '-')
-    .replace(/∥/g, '||');
+    .replace(/∥/g, '||')
+    // `√` is sqrt: `√(2)`, and `√2`, `√x`, `√Hz` take the number or name right after it (`10 nV/√Hz`).
+    .replace(/√\s*([0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?|[A-Za-z_ΩΩµμπτλθφωΔεηħ][A-Za-z0-9_ΩΩµμπτλθφωΔεηħ]*)/g, 'sqrt($1)')
+    .replace(/√/g, 'sqrt');
 
   const out: Token[] = [];
   let i = 0;
@@ -206,7 +209,15 @@ export const KNOWN_FUNCTIONS: ReadonlySet<string> = new Set([
   'floor', 'ceil', 'round', 'min', 'max',
   'db', 'db10', 'db20', 'dbm', 'fromdbm', 'fromdb', 'fromdb10', 'fromdb20', 'parallel',
   'diff', 'int', 'integrate',
+  'gamma', 'vswr', 'vswr2gamma', 'rl', 'ml',
 ]);
+
+/**
+ * Functions whose names stay free as variable names: a name followed by `(` is always the call, so `RL = 50 Ohm`
+ * (a load resistance), `gamma = 0.3` and `ml` (millilitres after a number) keep working beside `rl(0.2)`, `gamma(Z)`,
+ * `ml(0.2)`. The older functions stay reserved as before.
+ */
+export const UNRESERVED_FUNCTIONS: ReadonlySet<string> = new Set(['gamma', 'vswr', 'vswr2gamma', 'rl', 'ml']);
 
 export const RESERVED_KEYWORDS: ReadonlySet<string> = new Set([
   'to', 'as', 'in', 'angle', 'ans', 'prev',
@@ -237,13 +248,15 @@ function isConversionKeyword(tok: Token): boolean {
 /**
  * True when `name` is reserved and cannot be used as a variable name:
  * keywords (`to`, `as`, `in`, `angle`, `ans`, `prev`), indexed history/line refs (`ansN`, `lineN`),
- * imaginary units (`j`, `i` — uppercase `I` remains free for electric current), and known function names.
+ * imaginary units (`j`, `i` — uppercase `I` remains free for electric current), and known function names other than
+ * `UNRESERVED_FUNCTIONS`.
  * Built-in physical constants (`c`, `h`, `q`, `pi`, `e`, ...) remain overridable by design.
  */
 export function isReservedName(name: string): boolean {
   if (name === 'j' || name === 'i') return true;
   const low = name.toLowerCase();
-  return RESERVED_KEYWORDS.has(low) || KNOWN_FUNCTIONS.has(low) || RESERVED_INDEXED_RE.test(low);
+  return RESERVED_KEYWORDS.has(low) || (KNOWN_FUNCTIONS.has(low) && !UNRESERVED_FUNCTIONS.has(low)) ||
+    RESERVED_INDEXED_RE.test(low);
 }
 
 export type VariableNameError = 'invalid' | 'reserved';
@@ -402,7 +415,8 @@ export function parseExpression(input: string): Expr {
       if (t.spaced) break;
       const part = (t.kind === 'op' && '*/^-+'.includes(t.text)) || t.kind === '(' || t.kind === ')' ||
         t.kind === 'id' || (t.kind === 'num' && isExponentNum(j));
-      if (!part || (t.kind === 'id' && toks[j + 1].kind === '(')) break;
+      // A function call ends the unit, except the square root of a unit (`10 nV/sqrt(Hz)`, `10 nV/√Hz`).
+      if (!part || (t.kind === 'id' && toks[j + 1].kind === '(' && t.text !== 'sqrt')) break;
       text += t.text;
       if (t.kind === 'id' || t.kind === 'num' || t.kind === ')') {
         const spec = parseUnitExpr(text);
