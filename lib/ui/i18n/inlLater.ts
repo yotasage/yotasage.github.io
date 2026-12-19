@@ -111,7 +111,7 @@ export const en = {
   'inl.lin.barsHint': 'The 95 % interval (k × u with Student’s t on the degrees of freedom) or the standard uncertainty u.',
   'inl.lin.bars95': '95 % interval',
   'inl.lin.barsU': 'Standard uncertainty',
-  'inl.lin.narrow': 'With few runs the 95 % interval is wide (k is large for few degrees of freedom); another run narrows it.',
+  'inl.lin.narrow': 'With few runs the 95 % interval is wide (k is large for few degrees of freedom): with two runs, one more run narrows the INL bars about 3×.',
   'inl.adv.gap': 'Time gap that ends a stretch (× interval)',
   'inl.adv.gapHint': 'A pause longer than this many reading intervals splits the log for the step finder.',
   'inl.adv.threshold': 'Gap between levels',

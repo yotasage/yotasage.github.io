@@ -49,7 +49,9 @@ test('Bits: six bits with intervals, each run beside them, the residual strip; t
   assert.equal(d.series.filter((s) => s.style === 'dot').length, 2);
   const w5 = O.bw.combined!.weights.find((w) => w.kind === 'bit' && w.index === 5)!;
   assert.equal(d.series[0].values[5], w5.errorLsb);
-  assert.ok(Math.abs(d.series[0].bars[5] - 1.96 * w5.errorU) < 1e-15);
+  // K6c's run model gives each weight its own coverage factor (Student t on runs − 1); 1.96 only without it.
+  assert.ok(Math.abs(d.series[0].bars[5] - (w5.k95 ?? 1.96) * w5.errorU) < 1e-15);
+  assert.ok(Math.abs(bitsData(O.bw, 'error', 'u', names)!.series[0].bars[5] - w5.errorU) < 1e-15);
   const c = bitsList({ width: 640, height: 360, data: d, theme: LIGHT_THEME, colour: '#0072B2', words: bitWords, hover: 2 });
   assert.equal(c.bars, 6);
   assert.equal(c.intervals, 6);

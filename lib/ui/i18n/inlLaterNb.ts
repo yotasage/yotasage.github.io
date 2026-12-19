@@ -110,7 +110,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.lin.barsHint': '95 %-intervallet (k × u med Students t på frihetsgradene) eller standardusikkerheten u.',
   'inl.lin.bars95': '95 %-intervall',
   'inl.lin.barsU': 'Standardusikkerhet',
-  'inl.lin.narrow': 'Med få runder er 95 %-intervallet bredt (k er stor for få frihetsgrader); enda en runde gjør det smalere.',
+  'inl.lin.narrow': 'Med få runder er 95 %-intervallet bredt (k er stor for få frihetsgrader): med to runder gjør én runde til INL-stolpene omtrent 3× smalere.',
   'inl.adv.gap': 'Tidshull som avslutter et strekk (× intervall)',
   'inl.adv.gapHint': 'En pause lengre enn så mange måleintervaller deler loggen for trinnfinneren.',
   'inl.adv.threshold': 'Avstand mellom nivåer',

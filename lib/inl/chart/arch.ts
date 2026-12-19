@@ -84,7 +84,7 @@ export function bitsData(bw: BitWeightResult | null, view: 'error' | 'change', i
     for (const w of fit.weights) {
       const i = at.get(catKey(w))!;
       v[i] = w.errorLsb;
-      b[i] = k * w.errorU;
+      b[i] = (interval === '95' ? (w.k95 ?? k) : k) * w.errorU;
     }
     series.push({ id: 'combined', name: names.combined, colour: '', style: 'bar', values: v, bars: b });
     // Each run's own weights on the combined fit's LSB (their own uncertainties from the levels' terms).
