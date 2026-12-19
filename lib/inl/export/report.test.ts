@@ -43,7 +43,7 @@ test('L9b script: the log names only as Python string literals, the counted runs
   assert.match(py, /"B": None,/);
   assert.match(py, /WEIGHTS = "visits"/);
   assert.match(py, /LINE = "best"/);
-  assert.match(py, /normalised combining|combined runs normalised/);
+  assert.match(py, /COMBINE = "normalised"/);
   assert.ok(!/\n__import__/.test(py), 'no line of the script starts with the name');
   assert.match(py, /import numpy as np/);
   assert.ok(!/scipy/.test(py.replace(/"""[\s\S]*?"""/g, '')), 'numpy alone');
@@ -121,4 +121,16 @@ test('K17 (BL298) script: the drift model, reference and auxiliary log per log a
   assert.ok(!/"B":/.test(py), 'a log with none of them is not listed');
   assert.ok(!/\nimport os/.test(py));
   assert.match(py, /drift-corrected table/);
+});
+
+test('K18 (BL280) script: code step, bit design and the pair per log as data; the bars computed with numpy alone', () => {
+  const py = scriptText({
+    logs: [{ name: 'A', runs: [2, 3], codeStep: 2, bitModel: { bits: 6, thermometerMsbs: 2 } }, { name: 'A − B', runs: [2, 3], codeStep: 1, bitModel: null, pair: { differential: 'pooled' } }],
+    weights: 'readings', line: 'terminal', combine: 'pooled', written: '2026-12-19T10:00:00Z', commit: 'abc', url: '', visitsFile: 'v.csv',
+  });
+  assert.match(py, /ANALYSIS = \{\n {4}"A": \{"code_step": 2, "bit_model": \{"bits": 6, "thermometer_msbs": 2\}\},\n {4}"A − B": \{"code_step": 1, "bit_model": None, "pair": True, "differential": "pooled"\},\n\}/);
+  assert.match(py, /COUNTED_RUNS = \{\n {4}"A": \[2, 3\],\n {4}"A − B": \[2, 3\],/);
+  for (const f of ['def k95(', 'def run_model(', 'def rm_var(', 'def step_terms(', 'def normalise(', 'U95=']) assert.ok(py.includes(f), f);
+  assert.ok(!/scipy/.test(py.replace(/"""[\s\S]*?"""/g, '')), 'numpy alone');
+  assert.ok(!/leaves out: the error bars/.test(py), 'the bars are no longer left out');
 });

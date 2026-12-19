@@ -3,6 +3,7 @@ import test from 'node:test';
 import { ownerPairSpec, synthPair } from '../synth';
 import { InlCore } from '../worker/core';
 import { parseWaveformText } from '../../waveforms/loaders';
+import { pairRecords } from '../linearity';
 import { cell, codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, timeCell, visitColumn, visitsText, type LogTables } from './tables';
 
 /** The owner-like pair analysed by the core (small), as the tables read it. */
@@ -51,7 +52,9 @@ test('tables: codes, visits and runs at full precision with a header of units, c
   const visits = lines(visitsText(tables, ','));
   const nVisits = tables.reduce((s, g) => s + g.steps.visits.length, 0);
   assert.equal(visits.length, nVisits + 1, 'one line per visit of every log');
-  assert.match(visits[0], /Start \(ISO 8601, UTC, own clock\).*reference clock.*,Clock,/);
+  assert.match(visits[0], /Start \(ISO 8601, UTC, own clock\).*reference clock.*,Clock,.*,Role,In runs$/);
+  const runCol = visits.slice(1).map((l) => l.split(',')).filter((c) => c[2] !== '');
+  assert.ok(runCol.length > 0 && runCol.every((c) => c[c.length - 1].split(' ').includes(c[2])), 'K18: every visit in a run lists that run under In runs');
   const nRow = visits.find((l) => l.startsWith(`${tables[1].name},1,`))!;
   assert.match(nRow, /onto .*'s: offset -?[\d.e+-]+ ms/, "N's clock in words");
   const cells = nRow.split(',');
@@ -62,6 +65,24 @@ test('tables: codes, visits and runs at full precision with a header of units, c
   const runs = lines(runsText(tables, ','));
   assert.equal(runs.length, tables.reduce((s, g) => s + g.levels.runs.length, 0) + 1, 'one line per run');
   assert.match(runs[1], /^[^,]+,1,(yes|no),(up|down),/);
+});
+
+test('K18 (BL280): the visits CSV carries the pair\'s matched visits as the analyser\'s matched differential uses them', async () => {
+  const { pa, tables } = await analysed();
+  const pLevels = tables[0].levels;
+  const text = visitsText(tables, ',', [{ name: 'A − B', pairs: pa.pair.value!.pairs, pLevels, timed: tables[0].timed }]);
+  const rows = lines(text).map((l) => l.split(','));
+  const head = (lines(text)[0].match(/"[^"]*"|[^,]+/g) ?? []).map((h) => h.replace(/"/g, ''));
+  const at = (h: string) => head.indexOf(h);
+  const mine = rows.filter((c) => c[0] === 'A − B');
+  assert.equal(mine.length, pa.pair.value!.pairs.length, 'one row per paired visit');
+  const recs = pairRecords(pa.pair.value!, pLevels, 'diff');
+  const matched = mine.filter((c) => c[at('Role')] === 'matched');
+  assert.equal(matched.length, recs.length, 'the matched rows are the records of the matched differential');
+  for (const [i, r] of recs.entries()) {
+    const c = matched[i];
+    assert.deepEqual([+c[at('Code')], +c[at('Readings used')], +c[at('Mean (V)')], +c[at('u (V)')], c[at('Run')]], [r.code, r.n, r.mean, r.se, r.run >= 0 ? String(r.run + 1) : '']);
+  }
 });
 
 test('tables: the levels over time open in the plotter as clock time, one column per log and the differential', async () => {

@@ -7,11 +7,13 @@
 // A and B within 1e-9 relative. K17: the summary's missing-codes row (BL418) in the PDF and HTML; pdffonts lists
 // every font of the report PDF as embedded (when pdffonts is on PATH); the longer report (BL278, BL288), chosen on the
 // report's row, has more A4 pages with the hints, every other chart (Bits among them), the runs and the Codes table,
-// in the PDF (fonts embedded, no arrow left to a Symbol font, BL279) and the HTML; the one page stays one page.
+// in the PDF (fonts embedded, no arrow left to a Symbol font, BL279) and the HTML; the one page stays one page. K18
+// (BL280): the script's own Codes table (--out) equals the analyser's Codes CSV of A, B and the matched A − B, bars too.
 // Called by ui.mjs with its helpers.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { grabData, text, tiles, toAnalyser, toExport, untilTiles } from './ui-exports.mjs';
 
 /** Python for the script: INL_PYTHON, else C:/Python314, else `python` on PATH (null: none). */
@@ -80,6 +82,60 @@ async function partSha(page, file) {
   const shown = await page.locator('[data-testid=inl-part-sha]').first().textContent().catch(() => '');
   await page.keyboard.press('Escape');
   return { sha, shown };
+}
+
+/** K18 (BL280): the script's Codes table (--out) against the analyser's Codes CSV of A, B and the pair A − B: every
+ *  code's DNL, INL and their 95 % bars (the run model's INL bars, D23's DNL bars) within 1e-9 relative. */
+async function scriptBars(page, ok, dir, sPath, vPath, visitsText) {
+  const cells = (l) => {
+    const out = [];
+    let cur = '';
+    let q = false;
+    for (const ch of l) {
+      if (q) { if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  };
+  const table = (t) => {
+    const L = t.replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean).map(cells);
+    return L.slice(1).map((c) => Object.fromEntries(L[0].map((h, i) => [h, c[i]])));
+  };
+  const paired = table(visitsText).filter((r) => r.Log === 'A − B');
+  ok(paired.length > 0 && paired.some((r) => r.Role === 'matched') && table(visitsText).some((r) => r.Log === 'A' && r['In runs']),
+    'K18 owner: the visits CSV carries each visit\'s runs ("In runs") and the pair\'s matched visits as the log "A − B" (BL280)', `${paired.length} paired rows, ${paired.filter((r) => r.Role === 'matched').length} matched`);
+  const outPath = join(dir, 'script_codes.csv');
+  const r = spawnSync(PYTHON, [sPath, vPath, '--out', outPath], { encoding: 'utf8', timeout: 120000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+  ok(r.status === 0, 'K18 owner: the script runs with --out', (r.stderr || '').slice(-300));
+  if (r.status !== 0) return;
+  const mine = table(readFileSync(outPath, 'utf8'));
+  await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
+  const ids = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-testid=inl-chart-source] option')].map((o) => [o.textContent, o.value])));
+  const rel = (a, b) => (a === b ? 0 : Math.abs(a - b) / Math.max(1e-12, Math.abs(b)));
+  const res = [];
+  for (const name of ['A', 'B', 'A − B']) {
+    const id = name === 'A − B' ? 'pair' : ids[name];
+    const codes = table(text(await grabData(page, 'codes-csv', { source: `dac:${id}` })));
+    const head = Object.keys(codes[0] ?? {});
+    const bar = head.find((h) => /^INL (U95|u) \(LSB\)$/.test(h));
+    const u95 = bar === 'INL U95 (LSB)';
+    const py = new Map(mine.filter((q) => q.Log === name).map((q) => [+q.Code, q]));
+    let worst = 0;
+    let worstBar = 0;
+    let n = 0;
+    for (const c of codes) {
+      const q = py.get(+c.Code);
+      if (!q) { worst = Infinity; continue; }
+      n++;
+      worst = Math.max(worst, rel(+q['INL end-point (LSB)'], +c['INL end-point (LSB)']), c['DNL (LSB)'] ? rel(+q['DNL (LSB)'], +c['DNL (LSB)']) : 0);
+      if (u95) worstBar = Math.max(worstBar, rel(+q['INL U95 (LSB)'], +c['INL U95 (LSB)']), c['DNL U95 (LSB)'] ? rel(+q['DNL U95 (LSB)'], +c['DNL U95 (LSB)']) : 0);
+    }
+    res.push({ name, n, all: codes.length, worst, worstBar, u95 });
+  }
+  ok(res.every((q) => q.n === q.all && q.n > 2 && q.u95 && q.worst <= 1e-9 && q.worstBar <= 1e-9),
+    'K18 owner: the script\'s Codes table equals the analyser\'s for A, B and the matched A − B: DNL, INL and their 95 % bars per code within 1e-9 (BL280)',
+    res.map((q) => `${q.name}: ${q.n}/${q.all} codes, values ${q.worst.toExponential(1)}, bars ${q.u95 ? q.worstBar.toExponential(1) : 'not U95'}`).join('; '));
+  await toAnalyser(page).catch(() => {});
 }
 
 export async function areaReport(browser, base, flags, h) {
@@ -165,11 +221,12 @@ export async function areaReport(browser, base, flags, h) {
   else {
     const r = spawnSync(PYTHON, [sPath, vPath], { encoding: 'utf8', timeout: 60000 });
     const sum = {};
-    for (const m of (r.stdout ?? '').matchAll(/^SUMMARY (\S+) end-point: .*maxDNL=(\S+) .*maxINL=(\S+) code=/gm)) sum[m[1]] = { dnl: +m[2], inl: +m[3] };
+    for (const m of (r.stdout ?? '').matchAll(/^SUMMARY (\S+) end-point: .*maxDNL=(\S+) .*maxINL=(\S+) .*code=/gm)) sum[m[1]] = { dnl: +m[2], inl: +m[3] };
     const rel = (a, b) => Math.abs(a - b) / Math.max(1e-300, Math.abs(b));
     const rows = [['A', ta.t], ['B', tb.t]].map(([n, t]) => ({ n, dnl: rel(sum[n]?.dnl, +t?.dnl?.value), inl: rel(sum[n]?.inl, +t?.inl?.value), py: sum[n], tile: [t?.dnl?.value, t?.inl?.value] }));
     ok(r.status === 0 && rows.every((q) => q.dnl <= 1e-9 && q.inl <= 1e-9), 'owner: the script, run with Python on the visits CSV, prints the tiles\' max |DNL| and |INL| (within 1e-9)',
       r.status !== 0 ? (r.stderr || r.error?.message || '').slice(-300) : rows.map((q) => `${q.n}: DNL ${q.py?.dnl} vs ${q.tile[0]} (${q.dnl.toExponential(1)}), INL ${q.py?.inl} vs ${q.tile[1]} (${q.inl.toExponential(1)})`).join('; '));
+    await scriptBars(o.page, ok, dir, sPath, vPath, text(visits));
   }
   // K17 (BL278, BL288, BL279): the longer report, chosen on the report's row.
   await reportLength(o.page, 'long');

@@ -9,7 +9,7 @@
 import { resultsList, type ResultsKind } from '../../lib/inl/chart/results';
 import { resultsInput, resultsParts, type ResultsOptions, type ResultsPartsOptions } from './export/inputs/results';
 import type { ReportInput, ReportSource } from '../../lib/inl/export/report';
-import type { ScriptInput } from '../../lib/inl/export/script';
+import type { ScriptInput, ScriptLog } from '../../lib/inl/export/script';
 import { clockWords, safeFileName } from '../../lib/inl/export/tables';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/inlNotes';
@@ -207,13 +207,27 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
 
 /** What the script needs: each log's counted runs and the analyser's choices. */
 export function scriptInput(x: InlSession, stem: string, only?: readonly string[]): ScriptInput {
-  const logs = (x.result?.logs ?? []).flatMap((la) => {
+  const logs: ScriptLog[] = (x.result?.logs ?? []).flatMap((la) => {
     if (only && !only.includes(la.log)) return [];
     const lin = la.linearity.value?.linearity;
     const log = x.logs?.logs.find((l) => l.id === la.log);
     if (!lin) return [];
-    return [{ name: log ? logName(x.edit, log) : la.name, runs: lin.runs.filter((r) => r.included).map((r) => r.run + 1) }];
+    return [{
+      name: log ? logName(x.edit, log) : la.name, runs: lin.runs.filter((r) => r.included).map((r) => r.run + 1),
+      codeStep: la.levels.value?.settings.codeStep ?? 1, bitModel: lin.settings.bitModel ?? null,
+    }];
   });
+  // K18 (BL280): the shown pair's matched differential, when the script covers both logs (its rows are in the visits CSV).
+  const sp = x.candidate ? null : shownPair(x);
+  const pl = sp?.pa.linearity.value?.linearity;
+  const pairName = sp ? `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}` : '';
+  if (sp && pl?.matched && (!only || (only.includes(sp.p.id) && only.includes(sp.n.id)))) {
+    logs.push({
+      name: pairName, runs: pl.matched.runs.filter((r) => r.included).map((r) => r.run + 1),
+      codeStep: x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value?.settings.codeStep ?? 1, bitModel: pl.matched.settings.bitModel ?? null,
+      pair: { differential: pl.settings.differential },
+    });
+  }
   const set = (x.result?.logs ?? []).map((la) => la.linearity.value?.linearity?.settings).find(Boolean);
   // K17 (BL298): the drift model, reference and auxiliary log of each log the script covers.
   const all = x.logs?.logs ?? [];
@@ -231,6 +245,8 @@ export function scriptInput(x: InlSession, stem: string, only?: readonly string[
       reference: lk.reference ? { log: nameOf(lk.reference.log), mode: lk.reference.mode } : null, auxiliary: lk.auxiliary ? nameOf(lk.auxiliary) : null,
     }];
   });
+  const pd = sp?.pa.linearity.value?.drift ?? null;
+  if (pd && logs.some((l) => l.pair)) links.push({ log: pairName, drift: { offset: pd.offsetDegree, gain: pd.gainDegree, shown: useDrift }, reference: null, auxiliary: null });
   return {
     logs, links, weights: set?.weights ?? 'readings', line: set?.line ?? 'terminal', combine: set?.combine ?? 'pooled',
     written: new Date().toISOString().slice(0, 19) + 'Z', commit: getPageHeadMeta(ROUTE).commitShort,

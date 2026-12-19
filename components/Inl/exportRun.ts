@@ -11,7 +11,7 @@ import '../../lib/ui/i18nRegister/inlLater';
 import '../../lib/inl/plot/restyle';
 import { triggerDownload } from '../../lib/plotter/exportBasics';
 import { inlWaits } from '../../lib/inl/waits';
-import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables } from '../../lib/inl/export/tables';
+import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables, type PairTables } from '../../lib/inl/export/tables';
 import { linkHash, sessionText, type SessionView } from '../../lib/inl/export/session';
 import { sessionPlots } from './plotLooks';
 import { logName, shownPair } from './LogsPanel';
@@ -84,8 +84,18 @@ export function saveAdcHist(a: AdcShown, d: Delimiter): string {
   return save(adcHistText(adcRows(a.result, a.k), d), `${a.name}_code_histogram`, d === ',' ? 'csv' : 'tsv');
 }
 
+/** K18 (BL280): the shown pair's paired visits, when the file holds both of its logs (the script's matched differential). */
+export function pairTables(x: InlSession, only?: LogPick): PairTables[] {
+  const sp = x.candidate ? null : shownPair(x);
+  const pr = sp?.pa.pair.value;
+  const pLevels = sp ? x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value : undefined;
+  if (!sp || !pr || !pLevels || (only && !(only.logs.includes(sp.p.id) && only.logs.includes(sp.n.id)))) return [];
+  const timed = laneMetas(x).find((m) => m.id === sp.p.id)?.timed ?? false;
+  return [{ name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, pairs: pr.pairs, pLevels, timed }];
+}
+
 export function saveVisits(x: InlSession, only?: LogPick): string {
-  return save(visitsText(logTables(x, only), ','), `${only?.stem ?? baseName(x)}_visits`, 'csv');
+  return save(visitsText(logTables(x, only), ',', pairTables(x, only)), `${only?.stem ?? baseName(x)}_visits`, 'csv');
 }
 
 export function saveRuns(x: InlSession, only?: LogPick): string {

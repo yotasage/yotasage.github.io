@@ -131,18 +131,41 @@ export function clockWords(g: LogTables): string {
   return `onto ${g.clockOf}'s: offset ${g.clock.offsetMs} ms, rate ${g.clock.ratePpm} ppm${g.clock.auto ? ' (fitted)' : ' (typed)'}`;
 }
 
+/** K18 (BL280): a P/N pair's paired visits for the visits CSV, so the numpy script pools the matched differential as
+ *  the analyser does (lib/inl/linearity.ts `pairRecordsJob`). */
+export interface PairTables {
+  /** The pair's shown name ("P − N"). */
+  name: string;
+  pairs: readonly PairedVisit[];
+  /** P's levels (the pair's codes and runs are P's). */
+  pLevels: LevelsResult;
+  timed: boolean;
+}
+
 /**
  * Per visit of every log: the Visits table's columns, times on the log's own clock and on the reference clock (the
  * same for a log without a clock; for N of a pair, its fitted or typed clock onto P's applied, as the Clock column says).
+ * K18 (BL280): "In runs" lists every run a visit belongs to (a visit where two runs meet counts in both, as the
+ * analyser's per-run tables count it); with `pairs`, each paired visit of the pair follows as a row of the log named
+ * "P − N": P − N over the readings paired in time (Mean, u and Sigma), on P's code and run, Role "matched" when the
+ * analyser's matched differential uses it.
  */
-export function visitsText(logs: readonly LogTables[], d: Delimiter): string {
+export function visitsText(logs: readonly LogTables[], d: Delimiter, pairs: readonly PairTables[] = []): string {
   const unit = logs.every((g) => g.timed) ? 'ISO 8601, UTC' : 's';
   const head = ['Log', 'Visit', 'Run', 'Code', `Start (${unit}, own clock)`, `End (${unit}, own clock)`, `Start (${unit}, reference clock)`, `End (${unit}, reference clock)`, 'Clock',
-    'First reading', 'Last reading', 'Readings used', 'Clipped', 'Flagged left out', 'Mean (V)', 'Median (V)', 'u (V)', 'Sigma (V)', 'n_eff', 'Slope (V/s)', 'Slope u (V/s)', 'Step in (V)', 'Quality', 'Dwell class', 'Role'];
+    'First reading', 'Last reading', 'Readings used', 'Clipped', 'Flagged left out', 'Mean (V)', 'Median (V)', 'u (V)', 'Sigma (V)', 'n_eff', 'Slope (V/s)', 'Slope u (V/s)', 'Step in (V)', 'Quality', 'Dwell class', 'Role', 'In runs'];
   const out = [head];
   for (const g of logs) {
     const vs = g.steps.visits;
     const cw = clockWords(g);
+    const inRuns = new Map<number, number[]>();
+    g.levels.runs.forEach((r, k) => {
+      for (const m of r.members) {
+        const l = inRuns.get(m);
+        if (!l) inRuns.set(m, [k + 1]);
+        else if (!l.includes(k + 1)) l.push(k + 1);
+      }
+    });
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
       const a = g.levels.visits[i];
@@ -151,9 +174,20 @@ export function visitsText(logs: readonly LogTables[], d: Delimiter): string {
         g.name, String(i + 1), a && a.run >= 0 ? String(a.run + 1) : '', code === null ? '' : String(code), timeCell(v.startMs, g.timed), timeCell(v.endMs, g.timed),
         timeCell(refTime(v.startMs, g.clock, g.firstMs), g.timed), timeCell(refTime(v.endMs, g.clock, g.firstMs), g.timed), cw,
         String(v.start), String(v.end), String(v.n), String(v.clipped), String(v.flaggedOut), numCell(v.mean), numCell(v.median), numCell(v.se), numCell(v.sigma), numCell(v.nEff),
-        numCell(v.slope), numCell(v.sigmaSlope), numCell(v.stepIn), qualityWords(v.quality), String(v.dwellClass + 1), a ? a.role : '',
+        numCell(v.slope), numCell(v.sigmaSlope), numCell(v.stepIn), qualityWords(v.quality), String(v.dwellClass + 1), a ? a.role : '', (inRuns.get(i) ?? []).join(' '),
       ]);
     }
+  }
+  for (const q of pairs) {
+    q.pairs.forEach((v, i) => {
+      const lv = v.pLevel >= 0 ? q.pLevels.levels[v.pLevel] : undefined;
+      const run = v.pRun >= 0 ? String(v.pRun + 1) : '';
+      out.push([
+        q.name, String(i + 1), run, lv ? String(lv.code) : '', timeCell(v.startMs, q.timed), timeCell(v.endMs, q.timed), timeCell(v.startMs, q.timed), timeCell(v.endMs, q.timed), "P's",
+        String(v.pFrom), String(v.pTo), String(v.count), String(v.clipped), '', numCell(v.diff), '', numCell(v.diffSe), numCell(v.diffSigma), '', '', '', '', '', '',
+        v.consistent && lv ? 'matched' : 'not matched', run,
+      ]);
+    });
   }
   return joined(out, d);
 }
