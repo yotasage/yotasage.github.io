@@ -6,6 +6,7 @@ import { en as booleanCompareEn, nb as booleanCompareNb } from './i18n/booleanCo
 import { en as booleanExamplesEn, nb as booleanExamplesNb } from './i18n/booleanExamples';
 import { en as booleanGuideEn, nb as booleanGuideNb } from './i18n/booleanGuide';
 import { en as calculatorEn, nb as calculatorNb } from './i18n/calculator';
+import { en as calculatorExamplesEn, nb as calculatorExamplesNb } from './i18n/calculatorExamples';
 import { en as calculusEn, nb as calculusNb } from './i18n/calculus';
 import { en as calculusIdentitiesEn, nb as calculusIdentitiesNb } from './i18n/calculusIdentities';
 import { en as chmodEn, nb as chmodNb } from './i18n/chmod';
@@ -299,6 +300,7 @@ export const en = {
   ...booleanExamplesEn,
   ...booleanGuideEn,
   ...calculatorEn,
+  ...calculatorExamplesEn,
   ...calculusEn,
   ...calculusIdentitiesEn,
   ...fftEn,
@@ -504,6 +506,7 @@ export const nb: Record<TranslationKey, string> = {
   ...booleanExamplesNb,
   ...booleanGuideNb,
   ...calculatorNb,
+  ...calculatorExamplesNb,
   ...calculusNb,
   ...calculusIdentitiesNb,
   ...fftNb,

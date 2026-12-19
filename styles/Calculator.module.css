@@ -861,12 +861,6 @@
   gap: 1.1rem;
 }
 
-.quickExamples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
 @media (max-width: 920px) {
   .hybridGrid {
     grid-template-columns: minmax(0, 1fr);

@@ -1,12 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { type EvalResult, evaluateNotebook } from '../../lib/calc/eval';
-import {
-  DEFAULT_NOTEBOOK_TEXT,
-  loadNotebookMode,
-  saveNotebookMode,
-  type NotebookEditorMode,
-} from '../../lib/calc/storage';
+import { loadNotebookMode, type NotebookEditorMode, saveNotebookMode } from '../../lib/calc/storage';
 import { formatBaseSIAscii, formatValueTsvText, sanitizeTsvCell, TSV_DIGITS } from '../../lib/calc/tsv';
 import { type CalcValue, formatValueCopyText } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
@@ -19,25 +14,6 @@ export interface NotebookViewProps {
   sharedVars: Readonly<Record<string, CalcValue>>;
   onClear: () => void;
 }
-
-const SAMPLE_PHASOR = `# Complex Impedance & RF Power
-R_s = 50 Ohm
-X_L = j * 2 * pi * 10 MHz * 470 nH
-Z_load = R_s + X_L
-Z_par = Z_load || 100 Ohm
-
-# dBm to Watts and Back
-P_tx = 30 dBm in W
-P_rx = 50 mW in dBm`;
-
-const SAMPLE_CALCULUS = `# Symbolic Derivatives & Integrals
-diff(x^3 + 2*sin(x), x)
-d/dx(exp(-2*x) * cos(3*x))
-int(3*x^2 + 1/x, x)
-
-# Definite Integrals (FTC + Gauss-Kronrod)
-int(sin(x), x, 0, pi)
-int(exp(-x^2), x, 0, 1)`;
 
 /** A line's copy: every digit of a value, whatever the display format; a symbolic result as shown. */
 const copyTextOf = (r: EvalResult): string => (r.kind === 'value' ? formatValueCopyText(r.value) : r.text);
@@ -207,28 +183,6 @@ export default function NotebookView({
             ariaLabel={t('calc.notebook.modeAria')}
             size="sm"
           />
-          <span className={styles.chipsLabel}>{t('calc.notebook.samples')}</span>
-          <button
-            type="button"
-            className={`${styles.btnGhost} ${styles.btnSmall}`}
-            onClick={() => onChange(DEFAULT_NOTEBOOK_TEXT)}
-          >
-            {t('calc.notebook.sampleRc')}
-          </button>
-          <button
-            type="button"
-            className={`${styles.btnGhost} ${styles.btnSmall}`}
-            onClick={() => onChange(SAMPLE_PHASOR)}
-          >
-            {t('calc.notebook.samplePhasor')}
-          </button>
-          <button
-            type="button"
-            className={`${styles.btnGhost} ${styles.btnSmall}`}
-            onClick={() => onChange(SAMPLE_CALCULUS)}
-          >
-            {t('calc.notebook.sampleCalc')}
-          </button>
           <button
             type="button"
             className={`${styles.btn} ${styles.btnSmall}`}

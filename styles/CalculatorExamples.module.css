@@ -1,0 +1,292 @@
+/* Smart Calculator — the Examples tab (components/Calculator/ExamplesView.tsx), Design System v2 */
+
+.wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+  min-width: 0;
+}
+
+.header {
+  background: var(--ds-surface);
+  border: var(--ds-border-w) solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  box-shadow: var(--ds-shadow-card);
+  padding: 1.1rem 1.35rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ds-ink);
+}
+
+.lead {
+  margin: 0.35rem 0 0;
+  max-width: 78ch;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ds-ink-2);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ds-ink-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.gridWide {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.9rem 1rem 0.8rem;
+  background: var(--ds-surface);
+  border: var(--ds-border-w) solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  box-shadow: var(--ds-shadow-card);
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+  /* Cards out of view are not laid out until scrolled to: about 40 cards of MathML cost ~100 ms of layout at once. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 13rem;
+}
+
+.card:hover {
+  border-color: var(--ds-accent-border);
+  box-shadow: var(--ds-shadow-elev);
+}
+
+.card:focus-within {
+  border-color: var(--ds-accent-border);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ds-ink);
+}
+
+.cardDesc {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ds-ink-2);
+}
+
+/* The Quick Bar's readout, smaller and read-only */
+.readout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  background: var(--ds-well);
+  border: var(--ds-border-w) solid var(--ds-border);
+  border-radius: var(--ds-radius-ctrl);
+  cursor: text;
+}
+
+.vars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+  padding-bottom: 0.2rem;
+  margin-bottom: 0.15rem;
+  border-bottom: var(--ds-border-w) dashed var(--ds-border);
+  color: var(--ds-ink-3);
+  font-size: 0.82rem;
+  min-width: 0;
+}
+
+.varLine,
+.inputLine,
+.resultLine,
+.sheetIn,
+.sheetOut {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+}
+
+.inputLine {
+  color: var(--ds-ink-2);
+  font-size: 0.9rem;
+}
+
+.resultLine {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ds-ink);
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.eq {
+  flex-shrink: 0;
+  color: var(--ds-ink-3);
+  font-weight: 500;
+}
+
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+.hint {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.12rem 0.45rem;
+  background: var(--ds-surface-solid);
+  border: var(--ds-border-w) solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  font-size: 0.72rem;
+}
+
+.hintLabel {
+  color: var(--ds-ink-3);
+}
+
+.hintVal {
+  font-family: var(--ds-font-mono);
+  color: var(--ds-ink);
+  font-weight: 560;
+  word-break: break-word;
+}
+
+.err {
+  color: var(--ds-bad);
+  font-size: 0.8rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A Notebook sheet: line by line, scrolling inside the card when long */
+.sheet {
+  gap: 0;
+  max-height: 16.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 0.35rem;
+}
+
+.sheet:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.sheetComment {
+  padding: 0.3rem 0 0.1rem;
+  color: var(--ds-ink-3);
+  font-size: 0.78rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.sheetComment:first-child {
+  padding-top: 0;
+}
+
+.sheetLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  padding: 0.08rem 0;
+  border-bottom: var(--ds-border-w) solid color-mix(in srgb, var(--ds-border) 55%, transparent);
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
+.sheetIn {
+  color: var(--ds-ink-2);
+  flex: 0 1 auto;
+}
+
+.sheetOut {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  color: var(--ds-accent);
+  font-weight: 600;
+  flex: 0 1 auto;
+}
+
+.sheetInlineComment {
+  flex-basis: 100%;
+  color: var(--ds-ink-3);
+  font-size: 0.74rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 0.2rem 0;
+  border: none;
+  background: none;
+  color: var(--ds-accent);
+  font-family: var(--ds-font-ui);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.action:hover {
+  text-decoration: underline;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+  border-radius: var(--ds-radius-sm);
+}
+
+@media (max-width: 680px) {
+  .header {
+    padding: 0.9rem 0.95rem;
+  }
+
+  .card {
+    padding: 0.8rem 0.85rem 0.7rem;
+  }
+}

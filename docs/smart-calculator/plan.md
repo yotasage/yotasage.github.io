@@ -92,22 +92,27 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | `lib/calc/layouts.ts` | `SmartCalcLayoutV1` types, categories, JSON validator/serializer, edit metadata merger (`mergeEditedLayout`), bidirectional `solveLayout()`; re-exports `BUILTIN_LAYOUTS` |
 | `lib/calc/layoutPresets.ts` | The 26 built-in presets (`BUILTIN_LAYOUTS`) with their preset solvers and the hand calculation of each R9 example |
 | `lib/calc/scope.ts` | Named expressions that use each other in any order (Variables table, layout value fields): dependency order, circular-reference and failed-dependency messages |
+| `lib/calc/examples.ts` | The Examples tab's 40 examples (`CALC_EXAMPLES`, `CALC_EXAMPLE_SECTIONS`): section, workflow (Hybrid, Notebook, Quick Bar), expression and variables or Notebook sheet; the single source, also checked by `lib/toolExamples/presets.test.ts` |
+| `lib/calc/exampleReadout.ts` | `evaluateExample`: an example's variables, expression and result (or each Notebook line with its result) typeset by the engine, live, in the display format |
 | `lib/calc/storage.ts` | Safe `localStorage` persistence for history (with each result's exact `CalcValue`, checked by `isStoredCalcValue`), notebook text, active workflow tab, the display format, and custom layouts |
-| `pages/calculator/main.tsx` | Route entry (`PageHead`, `ToolHeader` with Calculator / Equation Layouts / Guide workspaces) |
+| `pages/calculator/main.tsx` | Route entry (`PageHead`, `ToolHeader` with Calculator / Equation Layouts / Examples / Guide workspaces; the Examples tab mounts on its first opening; `handleSelectExample` loads an example into its workflow) |
 | `components/Calculator/SafeKatex.tsx` | SSR-safe MathML KaTeX wrapper that tolerates user-edited LaTeX without throwing |
 | `components/Calculator/DisplaySettings.tsx` | The display setting beside the workflow tabs: Notation and Digits (Decimals in Fixed) |
 | `components/Calculator/ResultDisplay.tsx` | Shared result readout, KaTeX preview, conversion chips, Freq↔Period / Rect↔Polar companion hints, copy (text at full precision, LaTeX as shown) |
 | `components/Calculator/VariablesPanel.tsx` | Editable variable table (add/edit/delete/clear, live re-evaluation, Excel-ready TSV clipboard copy) |
 | `components/Calculator/HybridView.tsx` | Workflow tab 1: Hybrid expression bar + editable variable list + persistent history tape + Clear memory |
-| `components/Calculator/NotebookView.tsx` | Workflow tab 2: Soulver/Numi-style multi-line scratchpad with live aligned result gutter & sample sheets |
+| `components/Calculator/NotebookView.tsx` | Workflow tab 2: Soulver/Numi-style multi-line scratchpad with live aligned result gutter, Lines / Plain text switch, Copy sheet, Clear |
 | `components/Calculator/QuickBarView.tsx` | Workflow tab 3: Minimal Google-like single bar + recent history list + Clear memory |
+| `components/Calculator/ExamplesView.tsx` | The Examples tab: cards in sections, each with a small read-only readout (variables, input → result in KaTeX, a few hints; a Notebook sheet line by line, scrolling inside the card) and "Open in …" |
 | `components/Calculator/LayoutsView.tsx` | Bidirectional equation solver cards, category/search filter, JSON copy/download, send-to-calculator |
 | `components/Calculator/LayoutEditorModal.tsx` | Create/edit custom layout dialog & JSON paste/upload importer with validation |
 | `components/Calculator/GuideView.tsx` | Quick reference for units, constants, phasors, calculus, with one-click "Try in Calculator" chips |
 | `styles/Calculator.module.css` | Calculator page & 3 workflow views styles (Design System v2, dark/light, phone-responsive) |
 | `styles/CalculatorLayouts.module.css` | Layouts workspace, modal, and guide styles |
+| `styles/CalculatorExamples.module.css` | The Examples tab (cards with `content-visibility: auto`, readouts, phone width) |
 | `lib/ui/i18n/calculator.ts` | EN + NB translations for Smart Calculator |
-| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-syntax.mjs` (Round 2 syntax and units), `check-rf.mjs` (RF helpers, 50 Ω hints, noise densities), `check-format.mjs` (display precision and notations, full-precision copies, TSV and storage), `check-numeric.mjs`, `check-layouts.mjs`, `check-layouts-2.mjs` (the R9 layouts against hand-worked values, EN/NB words of every preset), `check-ui-logic.mjs`, `ui.mjs`) |
+| `lib/ui/i18n/calculatorExamples.ts` | EN + NB words of the Examples tab (`ex.calc.*`: sections, every example's title and description, actions) |
+| `scripts/harness/calc/` | Independent engine & browser verification suite (`check-units.mjs`, `check-eval.mjs`, `check-syntax.mjs` (Round 2 syntax and units), `check-rf.mjs` (RF helpers, 50 Ω hints, noise densities), `check-format.mjs` (display precision and notations, full-precision copies, TSV and storage), `check-examples.mjs` (every example and Notebook line evaluates, the former samples and chips are examples, results against hand-worked values), `check-numeric.mjs`, `check-layouts.mjs`, `check-layouts-2.mjs` (the R9 layouts against hand-worked values, EN/NB words of every preset), `check-ui-logic.mjs`, `ui.mjs`) |
 
 ## Steps & Status
 
@@ -167,5 +172,6 @@ leaves `docs/smart-calculator/notes-D<n>.md` (what it built, decisions it took, 
 | D2 | Engine: R7 RF helpers, 50 Ω hints, noise density display; harness checks | Done ([notes-D2.md](notes-D2.md)) |
 | D3 | R6 display precision: engine formatting option, the setting in the page, every view; harness checks | Done ([notes-D3.md](notes-D3.md)) |
 | D4 | R9 layouts; harness checks | Done ([notes-D4.md](notes-D4.md)) |
-| D5 | Page: R1–R2 Examples tab, sample buttons removed, Guide covers the new features; EN/NB | |
+| D5a | Page: R1–R2 Examples tab, sample buttons removed; EN/NB | Done ([notes-D5a.md](notes-D5a.md)) |
+| D5b | Guide covers the new features, hint labels translated, results at 320 px | |
 | D6 | Verification: `npm run verify`, calc harness, UI smoke, phone width; `CLAUDE.md`; merge into `main` | |

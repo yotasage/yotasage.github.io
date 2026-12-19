@@ -16,17 +16,6 @@ export interface QuickBarViewProps {
   onClearMemory: () => void;
 }
 
-const QUICK_EXAMPLES: readonly string[] = [
-  '10 kOhm * 100 pF',
-  '1 / (2 * pi * 10 kOhm * 100 pF)',
-  'c / 2.4 GHz in mm',
-  '50 + j*30 Ohm',
-  '30 dBm in W',
-  'diff(x^3 + sin(2*x), x)',
-  'int(sin(x), x, 0, pi)',
-  '100 km/h in m/s',
-];
-
 export default function QuickBarView({
   expr,
   onExprChange,
@@ -110,22 +99,6 @@ export default function QuickBarView({
             >
               {t('calc.evaluate')}
             </button>
-          </div>
-
-          <div className={styles.quickExamples}>
-            {QUICK_EXAMPLES.map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                className={styles.insertChip}
-                onClick={() => {
-                  onExprChange(sample);
-                  inputRef.current?.focus();
-                }}
-              >
-                {sample}
-              </button>
-            ))}
           </div>
         </form>
 

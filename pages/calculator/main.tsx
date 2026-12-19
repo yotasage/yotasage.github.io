@@ -2,6 +2,7 @@ import '../../lib/ui/i18nRegister/calculator';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import DisplaySettings from '../../components/Calculator/DisplaySettings';
+import ExamplesView from '../../components/Calculator/ExamplesView';
 import GuideView from '../../components/Calculator/GuideView';
 import HybridView from '../../components/Calculator/HybridView';
 import LayoutsView from '../../components/Calculator/LayoutsView';
@@ -9,7 +10,6 @@ import NotebookView from '../../components/Calculator/NotebookView';
 import QuickBarView from '../../components/Calculator/QuickBarView';
 import type { EvaluatedVariableInfo } from '../../components/Calculator/VariablesPanel';
 import PageHead from '../../components/PageHead';
-import ExamplesGallery, { type ExampleCardItem } from '../../components/UI/ExamplesGallery';
 import PillTabs, { type PillTabItem } from '../../components/UI/PillTabs';
 import ToolHeader, { type WorkspaceTab } from '../../components/UI/ToolHeader';
 import { DEFAULT_NUMBER_FORMAT, type NumberFormat, setDisplayFormat } from '../../lib/calc/display';
@@ -40,7 +40,7 @@ import {
   type StoredHistoryItem,
   type StoredVariable,
 } from '../../lib/calc/storage';
-import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
+import { useI18n } from '../../lib/ui/i18n';
 import { useDesignSystemPage } from '../../lib/ui/theme';
 import styles from '../../styles/Calculator.module.css';
 
@@ -59,6 +59,9 @@ export default function SmartCalculatorPage() {
   const [customLayouts, setCustomLayouts] = useState<SmartCalcLayoutV1[]>([]);
   const [numberFormat, setNumberFormat] = useState<NumberFormat>(DEFAULT_NUMBER_FORMAT);
   const [hydrated, setHydrated] = useState(false);
+  // The Examples tab works its examples out only once it is first opened, never on page load.
+  const [examplesOpened, setExamplesOpened] = useState(false);
+  if (workspace === 'examples' && !examplesOpened) setExamplesOpened(true);
 
   // Every formatter reads the display format set here, before any view below renders; each memoised result lists
   // `numberFormat` (directly, or through `sharedVars` and `evalEnv`, which it remakes) so its text is made again.
@@ -256,31 +259,22 @@ export default function SmartCalculatorPage() {
         return next;
       });
     }
-    setExpr(ex.expr);
-    if (ex.notebookText) {
-      setNotebookText(ex.notebookText);
+    if (ex.workflow === 'notebook') {
+      setNotebookText(ex.notebookText ?? '');
+    } else {
+      setExpr(ex.expr);
     }
     setWorkflow(ex.workflow);
     setWorkspace('calculator');
+    // The Examples tab may be scrolled far down; the example opens at the top of the calculator.
+    window.scrollTo({ top: 0 });
   }, []);
-
-  const exampleItems: readonly ExampleCardItem[] = useMemo(
-    () =>
-      CALC_EXAMPLES.map((p) => ({
-        id: p.id,
-        tag: t(p.tagKey as TranslationKey),
-        code: p.code,
-        title: t(p.titleKey as TranslationKey),
-        description: t(p.descKey as TranslationKey),
-      })),
-    [t],
-  );
 
   const workspaces: readonly WorkspaceTab<WorkspaceId>[] = useMemo(
     () => [
       { id: 'calculator', label: t('calc.workspace.calculator') },
       { id: 'layouts', label: t('calc.workspace.layouts') },
-      { id: 'examples', label: t('ex.tab') },
+      { id: 'examples', label: t('ex.calc.tab') },
       { id: 'guide', label: t('calc.workspace.guide') },
     ],
     [t],
@@ -390,15 +384,9 @@ export default function SmartCalculatorPage() {
         <section
           className={styles.workspacePanel}
           hidden={workspace !== 'examples'}
-          aria-label={t('ex.tab')}
+          aria-label={t('ex.calc.tab')}
         >
-          <ExamplesGallery
-            title={t('ex.calc.title')}
-            subtitle={t('ex.calc.lead')}
-            items={exampleItems}
-            defaultActionLabel={t('ex.calc.action')}
-            onSelect={handleSelectExample}
-          />
+          {examplesOpened && <ExamplesView numberFormat={numberFormat} onSelect={handleSelectExample} />}
         </section>
 
         <section
