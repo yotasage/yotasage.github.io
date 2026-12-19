@@ -108,3 +108,52 @@ A fast, ad-free, client-side engineering calculator at `/calculator/main` design
 | C4 | Page: `/calculator/main`, 3 workflow tabs (`HybridView`, `NotebookView`, `QuickBarView`, `ResultDisplay`, `VariablesPanel`), i18n, Home card & icon | Done |
 | C5 | Page: `LayoutsView`, `LayoutEditorModal` (JSON copy/download/import), `GuideView` | Done |
 | C6 | Verification: `scripts/harness/calc/ui.mjs`, `npm run verify`, update `CLAUDE.md` | Done |
+
+## Round 2 (owner, 2026-12-19)
+
+The owner asked for all six of Gemini's feature ideas (`review-gemini.md`, "Ranked Feature Suggestions") and for the
+examples to move out of the tools into the Examples tab. Built in steps D1–D6 on branch `calculator` in the worktree
+`E:\repos\yotasage-calculator`, one agent at a time, each step committed and `main` fast-forwarded after it. Each step
+leaves `docs/smart-calculator/notes-D<n>.md` (what it built, decisions it took, anything for later steps).
+
+### Decisions
+
+- **R1 Examples live only in the Examples tab.** The Notebook's sample buttons (RC & RF filter, Phasors & dBm,
+  Calculus) and the Quick bar's example chips are removed; their content becomes examples in the Examples tab. The
+  Hybrid view's insert chips (`j`, `∠`, `||` and the like) are input helpers, not samples, and stay.
+- **R2 Examples show what the calculator does.** The Examples tab is the calculator's own gallery (not the shared
+  `components/UI/ExamplesGallery.tsx`, which other tools use): each card shows its input typeset in LaTeX and the result
+  it gives, in the Quick bar's style but smaller and read-only, computed live by the engine (so a card can never show a
+  wrong result); a Notebook example shows its lines, each with its result. Clicking a card loads it into its workflow, as
+  before. The examples cover every feature, the new ones included.
+- **R3 Resistor code (BS 1852 / IEC 60062 RKM).** `4k7`, `2u2`, `4M7`, `1n5`, `3p3` are the multiplier written in place
+  of the decimal point: dimensionless like `4.7k`, so `4k7 Ohm` and `4n7 F` take a unit. `4R7` and `10R` are ohms
+  (`R` marks ohms). Like the bare multipliers (`10k`) these are read only unspaced after a number: `10R` is 10 Ω even with
+  a variable `R` (the 2026-12-18 units-first rule), `10 R` and `10*R` use the variable.
+- **R4 Number bases.** `0xFF`, `0b1010`, `0o17` literals (with `_` separators), `255 in hex` / `to bin` / `as oct` show
+  an integer in that base, and dimensionless integer results get hex and bin conversion chips. Non-integers and values
+  with a unit give a clear error.
+- **R5 Conversions inside brackets.** `(30 dBm in W) + (20 dBm in W) in dBm` works: a conversion is allowed as the whole
+  content of a bracket and of a function argument.
+- **R6 Display precision.** A setting for significant digits (default 6, as now) and notation (Auto = today's SI
+  prefixes, Engineering, Scientific, Fixed decimals), remembered on the device and used by every view; copies and the
+  TSV export keep full precision.
+- **R7 RF helpers.** `gamma(Z, Z0)` (Z0 defaults to 50 Ω), `vswr(Γ)`, `rl(Γ)` (return loss, dB), `ml(Γ)` (mismatch
+  loss, dB) and a way from VSWR back to |Γ|; a power result (W or dBm) gets 50 Ω companion hints (V_rms, V_pp of a sine,
+  dBµV), and noise densities show as `nV/√Hz`, `pA/√Hz` with SI prefixes.
+- **R8 Units.** `mph`; `bps`, `kbps`, `Mbps`, `Gbps` for bit/s; `dBc` and `dBi` as relative levels that add to a dBm
+  like `dB` does and keep their tag on their own; thermal resistance shown as `K/W`; `kWh` among the energy chips.
+- **R9 Layouts.** New presets: junction temperature (`T_j = T_a + P * R_th`), thermal noise floor (`P_n = k_B * T * B`),
+  skin depth, free-space path loss, dBm ↔ V_rms in 50 Ω, torque (`τ = F * r`) and mechanical power (`P = τ * ω`).
+
+### Steps
+
+| Step | Scope | Status |
+| --- | --- | --- |
+| D0 | Notebook Lines / Plain text switch; atto prefix | Done |
+| D1 | Engine: R3 resistor code, R4 number bases, R5 conversions in brackets, R8 units; harness checks | |
+| D2 | Engine: R7 RF helpers, 50 Ω hints, noise density display; harness checks | |
+| D3 | R6 display precision: engine formatting option, the setting in the page, every view; harness checks | |
+| D4 | R9 layouts; harness checks | |
+| D5 | Page: R1–R2 Examples tab, sample buttons removed, Guide covers the new features; EN/NB | |
+| D6 | Verification: `npm run verify`, calc harness, UI smoke, phone width; `CLAUDE.md`; merge into `main` | |
