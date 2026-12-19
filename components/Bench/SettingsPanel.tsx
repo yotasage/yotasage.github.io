@@ -297,7 +297,7 @@ export default function SettingsPanel({ settings, update, models, connected, onD
 
           <HiddenList hidden={hidden} client={client} onForgotten={(key) => update((s) => dropFromOrders(s, key))} />
 
-          {debugLog !== null && <DebugLogCard ctl={debugLog} onFiles={onFiles} />}
+          {debugLog !== null && <DebugLogCard ctl={debugLog} onFiles={onFiles} update={update} />}
 
           <section className={styles.setCard} data-wide="" aria-labelledby="bench-set-about">
             <h3 className={styles.setTitle} id="bench-set-about"><Icon name="info" />{t('bench.note.aria')}</h3>

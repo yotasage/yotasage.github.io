@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { sleep, until } from './cdp.mjs';
 import { openSettings } from './check-view.mjs';
-import { OVERFLOW, PANELS, READ_FILES, READ_PANELS } from './dom.mjs';
+import { fileRow, OVERFLOW, PANELS, READ_FILES, READ_PANELS } from './dom.mjs';
 
 const RECORD = `(() => { const sent = []; window.__g3 = sent; const post = Worker.prototype.postMessage;
   Worker.prototype.postMessage = function (m, ...rest) {
@@ -137,7 +137,7 @@ export async function g3Checks(page, { check, boot, shots, browser, errors, base
   const lines4 = text4.split('\n');
   const kept4 = await page.eval(KEPT);
   check('g4 the debug file in Files: "Debug log" tag, Download and Delete off with the reason while written, no Save to folder; Stop in the chip\'s panel; finished, it downloads with its header, the page\'s relayed lines and the summary; sessionStorage cleared',
-    f4 !== undefined && /^Debug log · /.test(f4.meta) && /being written \(Debug log on\)/.test(f4.meta) && /stop the debug log first/.test(f4.meta) && f4.buttons.includes('Download (off)') && f4.buttons.includes('Delete (off)') && !f4.buttons.some((b) => /folder/i.test(b))
+    f4 !== undefined && /^Debug log: events · /.test(f4.meta) && /being written \(Debug log on\)/.test(f4.meta) && /stop the debug log first/.test(f4.meta) && f4.buttons.includes('Download (off)') && f4.buttons.includes('Delete (off)') && !f4.buttons.some((b) => /folder/i.test(b))
       && panel4.file === f4.name && /Stop/.test(panel4.text) && /Open its settings/.test(panel4.text)
       && f4b.state === 'ready' && f4b.buttons.includes('Download') && f4b.buttons.includes('Delete')
       && /^# Instrument control debug log/.test(lines4[0]) && lines4.some((l) => /\tpage\t/.test(l)) && lines4.some((l) => /^# summary/i.test(l) || /^# .*worst/i.test(l)) && kept4 === null,
@@ -295,13 +295,23 @@ export async function g3Checks(page, { check, boot, shots, browser, errors, base
   const ev13 = live13.map((f) => f.name).find((n) => !n.endsWith('_trace.txt'));
   const tr13 = live13.map((f) => f.name).find((n) => n.endsWith('_trace.txt'));
   // G9a: the events file downloads as one text (a contents block, the events, each capture between its own lines).
+  // G9b: the rows' lines grow while their parts are compressed after Stop; a click is aimed once they settle.
+  await until('the debug rows settled', 15000, () => tab.eval(`document.querySelector('[data-testid="bench-files"] li[data-kind="debug"] [data-compressing]') === null`)).catch(() => {});
+  await sleep(500);
   const dl13 = ev13 === undefined ? '' : await download(tab, ev13);
   const evSec = /\n# ----- begin events: [^\n]*\n([\s\S]*?)# ----- end events: /.exec(dl13);
   const evText13 = evSec === null ? '' : evSec[1];
   const capSec13 = /\n# ----- begin capture: \S+_capture-0001-mark\.txt; bytes=\d+ -----\n# Instrument control debug log, format 2, capture\n/.test(dl13);
-  const trText13 = tr13 === undefined ? '' : await download(tab, tr13);
+  // G9b: the trace's Download gives its .gz (check-g9.mjs reads that); its plain text is the row's "Plain".
+  let trText13 = '';
+  if (tr13 !== undefined) {
+    await tab.click(`${fileRow(tr13)}.querySelector('[data-act="download-plain"]')`);
+    const f = await until(`download of ${tr13}`, 10000, () => browser.downloads.get(tr13));
+    browser.downloads.delete(tr13);
+    trText13 = readFileSync(f, 'utf8');
+  }
   check('g13 the SCPI trace ticked: the session is two files in Files, the events (format 2, no trace line; G9a: downloaded in one text with a contents block and its captures) and the trace (format 2: one line per exchange, its own header and end line), both downloadable',
-    live13.length === 2 && ev13 !== undefined && tr13 === ev13.replace(/\.txt$/, '_trace.txt') && live13.every((f) => /^Debug log · /.test(f.meta))
+    live13.length === 2 && ev13 !== undefined && tr13 === ev13.replace(/\.txt$/, '_trace.txt') && live13.every((f) => /^Debug log: (events|SCPI trace) · /.test(f.meta))
       && dl13.startsWith('# Instrument control debug log, format 2, download\n') && /\n# contents: capture capture-0001-mark; /.test(dl13) && capSec13
       && evText13.startsWith('# Instrument control debug log, format 2, events\n') && !/\t(reply|same|timeout)\t/.test(evText13) && /\tdebuglog\tstop\t/.test(evText13)
       && trText13.startsWith('# Instrument control debug log, format 2, trace\n') && /\treply\tcmd=/.test(trText13) && /\n# trace end: /.test(trText13),

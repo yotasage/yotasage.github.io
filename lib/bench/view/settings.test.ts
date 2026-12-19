@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { debugSettings } from '../../debuglog/settings';
 
 import {
   anyLive, anyPacked, canFolder, canLive, COMPRESS_KINDS, DEFAULT_POLICY, isDefaultPolicy, packsFinished, packsLive, policyFromOld, policyText, setMode,
@@ -165,6 +166,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     frontOrder: [],
     filesSort: { by: 'date', desc: true },
     compression: DEFAULT_POLICY,
+    debug: debugSettings(),
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
