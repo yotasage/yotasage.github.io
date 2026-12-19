@@ -30,6 +30,9 @@ export interface LinearitySettings {
    *  in `typed` used in place of their guesses. Off by default here; the core turns it on. */
   assume?: boolean;
   typed?: IdealTyped | null;
+  /** K6c (BL247): the bit model of the run model's design (bitweights.ts settings: bits, thermometer MSBs); binary
+   *  with the bits of the largest code when absent. The core passes the bit-weight settings. */
+  bitModel?: { bits: number | null; thermometerMsbs: number } | null;
 }
 
 /** One observation: a visit's mean at one code (a visit holding two codes gives one per code). */
@@ -101,6 +104,24 @@ export interface RunToRunSummary {
   /** BL291: the drift-corrected table's bars (levels, INL, DNL, ideal line, gain error) carry the drift model's
    *  coefficient uncertainty. */
   modelTerm?: boolean;
+  /** K6c (BL247, BL244): the run model whose bars the measured lines' INL and the bit weights take (runModel.ts);
+   *  absent with fewer than two runs fitted. */
+  runModel?: RunModelSummary;
+}
+
+/** K6c: the run model in numbers: runs fitted (its df is runs − 1), the design's columns kept of the bit model, the
+ *  run-to-run SD of the weights' change (√ of Σβ's diagonal, per kept column), ψ's SD and df, and the bit weights'
+ *  standard uncertainties and df under the model (per weight as bitweights.ts lists them; null when not fitted). */
+export interface RunModelSummary {
+  runs: number;
+  df: number;
+  bits: number;
+  thermometerMsbs: number;
+  columns: number[];
+  columnSdV: number[];
+  psiSdV: number;
+  dfPsi: number;
+  weights: { uV: number[]; df: number[] } | null;
 }
 
 /** Steps between neighbouring measured codes (DNL spread over the codes a step spans, D10). */
@@ -143,6 +164,12 @@ export interface LineResult {
    *  LSB, a term of `dnlU` and `inlU`; null when not used. */
   dnlDrift: Float64Array | null;
   inlDrift: Float64Array | null;
+  /** K6c: with the run model (`RunToRunSummary.runModel`), D23's INL bars as they were before it (per-code terms,
+   *  codes independent), kept for the export and the checks; DNL keeps D23's `dnlU`, its factor `dnlK` joins the
+   *  pooled-minus-normalised term as the INL's does (D23's factor in `dnlKD23`). */
+  inlUD23?: Float64Array;
+  inlKD23?: Float64Array;
+  dnlKD23?: Float64Array;
   maxDnl: Extreme | null;
   maxInl: Extreme | null;
   /** √(mean DNL² over the steps) (IEEE 1241 eq. 45, over every measured step of a DAC). */

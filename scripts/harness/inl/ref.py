@@ -34,7 +34,19 @@ R·Σ_T·Rᵀ), not the engine's running sums. Input: {"cases": [{"name", "kind"
 Input: {"records": [{"code", "visit", "run", "n", "mean", "se"}], "runs": [{"dominant": bool}], "combine":
 "pooled"|"normalised", "weights": "readings"|"visits", "codeStep": int, "ideal": null | {"bits", "fullScaleV",
 "divisor": "codes"|"codes-1", "zeroV", "sign"}, "bitweights": null | {"bits": int|null, "thermometerMsbs": int},
-"model": null | {"dO", "dG", "c0", "tRef", "half", "cov": [p·p], "df"}}. One table per file.
+"model": null | {"dO", "dG", "c0", "tRef", "half", "cov": [p·p], "df"}, "bitModel": null | {"bits", "thermometerMsbs"}}. One
+table per file.
+
+The run model (step K6c, BL247 and BL244; notes-K6a.md), with two or more runs: each run's levels after its own line
+(the shape observations) deviate from the mean over the runs holding a code; per run numpy's least squares of the
+deviations on the bit design (the columns the shared codes can tell apart, by matrix rank) gives β_r, Σβ their sample
+covariance (R − 1 df) and ψ the residuals' Σe² over (N − R·p)(R − 1)/R; W the dense groups × codes matrix of each run's
+(or off-run visit's) share of a pooled level, η per entry ψ or the group's own within variance when larger. For any
+rows C (terminal, I − H, a bit weight's error against the terminal line):
+Var = Σ_g diag((C·diag(W_g)·X)·Σβ·(C·diag(W_g)·X)ᵀ) + (C²)·(Σ_g W_g²·η_g), with t(R − 1) when the first part is the
+larger, else Welch–Satterthwaite. These replace the measured lines' INL bars ("…D23" keep D23's); DNL keeps D23's
+variance. The pooled − normalised term d joins both: (k·u)² = (t·√a)² + (1.96·d)². With
+the drift model (its "dO", "dG"), Legendre columns of degree 2 … max(dO, dG + 1) in the scaled code join the design.
 
 With "model" (step K6b, BL291; the records are a drift model's corrected visits and carry their "tMs"), the model's
 coefficient uncertainty joins every bar: each code's mean model row a_k over its pooled visits (weighted as the levels),
@@ -191,7 +203,121 @@ def den_with(v, den, m, df):
     return np.where(m > 0, np.maximum(plain, keep), den)
 
 
-def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, fs, drift=None, model=None):
+def run_model(by_z, weights, bit_model, smooth=0):
+    """K6c: the run model of the shape observations (see the module's text), or None below two fitted runs; `smooth`
+    adds Legendre columns of degree 2 … smooth in the code scaled to −1 … 1 (the drift-corrected path, BL584)."""
+    codes = sorted(by_z)
+    L = len(codes)
+    if L < 2 or any(c < 0 or c != int(c) for c in codes):
+        return None
+    bits = (bit_model or {}).get("bits") or max(1, math.ceil(math.log2(max(codes) + 1)))
+    if max(codes) >= 2 ** bits:
+        return None
+    s = max(0, min(int((bit_model or {}).get("thermometerMsbs", 0)), 8, bits))
+    B = bits - s
+    ca = np.array(codes, dtype=int)
+    Xf = np.column_stack([np.ones(L)] + [((ca >> i) & 1).astype(float) for i in range(B)] + [(ca // 2 ** B >= j).astype(float) for j in range(1, 2 ** s)])
+    keys, cells = [], {}
+    for k, c in enumerate(codes):
+        for o in by_z[c]:
+            g = o["run"] if o["run"] >= 0 else -1 - o["visit"]
+            if g not in cells:
+                cells[g] = {}
+                keys.append(g)
+            w = o["n"] if weights == "readings" else 1.0
+            e = cells[g].setdefault(k, [0.0, 0.0, 0.0, 0.0, 0.0])
+            ci = (w * o["se"]) ** 2
+            e[0] += w
+            e[1] += w * o["mean"]
+            e[2] += ci
+            e[3] += ci * ci / visit_df(int(o["n"]))
+            e[4] += visit_df(int(o["n"]))
+    G = len(keys)
+    Wn = np.zeros((G, L))
+    Z = np.full((G, L), np.nan)
+    S2 = np.zeros((G, L))
+    DF = np.zeros((G, L))
+    for gi, g in enumerate(keys):
+        for k, e in cells[g].items():
+            Wn[gi, k] = e[0]
+            Z[gi, k] = e[1] / e[0]
+            S2[gi, k] = e[2] / e[0] ** 2
+            DF[gi, k] = e[2] ** 2 / e[3] if e[3] > 0 else e[4]
+    W = Wn / Wn.sum(axis=0)
+    real = np.array([g >= 0 for g in keys])
+    held = ~np.isnan(Z) & real[:, None]
+    holds = held.sum(axis=0)
+    zbar = np.where(holds > 0, np.nansum(np.where(held, Z, 0.0), axis=0) / np.maximum(holds, 1), 0.0)
+    shared = held & (holds >= 2)[None, :]
+    if not shared.any():
+        return None
+    Xbits = Xf
+    if smooth >= 2:
+        # Legendre columns over the codes two or more runs hold, held at ±1 beyond them.
+        sc = ca[holds >= 2]
+        lo, hi = sc.min(), sc.max()
+        mid, half = ((lo + hi) / 2, (hi - lo) / 2) if hi > lo else (0.0, 1.0)
+        u = np.clip((ca - mid) / half, -1, 1)
+        Xf = np.column_stack([Xf] + [np.polynomial.legendre.legval(u, [0] * d + [1]) for d in range(2, smooth + 1)])
+    rows = np.vstack([Xf[shared[gi]] for gi in range(G) if shared[gi].any()])
+    kept = []
+    for j in range(Xf.shape[1]):
+        if np.linalg.matrix_rank(rows[:, kept + [j]]) == len(kept) + 1:
+            kept.append(j)
+    X = Xf[:, kept]
+    p = len(kept)
+    betas, ee, ne = [], 0.0, 0
+    for gi in range(G):
+        m = shared[gi]
+        if not real[gi] or m.sum() < p or np.linalg.matrix_rank(X[m]) < p:
+            continue
+        d = Z[gi, m] - zbar[m]
+        beta, *_ = np.linalg.lstsq(X[m], d, rcond=None)
+        ee += ((d - X[m] @ beta) ** 2).sum()
+        ne += int(m.sum())
+        betas.append(beta)
+    R = len(betas)
+    if R < 2:
+        return None
+    Sig = np.cov(np.array(betas).T, ddof=1).reshape(p, p)
+    df_res = (ne - R * p) * (R - 1) / R
+    psi = ee / df_res if df_res > 0 else 0.0
+    df_psi = df_res if df_res > 0 else 0.0
+    present = Wn > 0
+    use_psi = present & ((psi >= S2) | ~(S2 > 0))
+    eta = np.where(use_psi, psi, S2) * present
+    eta_df = np.where(use_psi, df_psi, DF)
+    return {"W": W, "X": X, "Sig": Sig, "R": R, "psi": psi, "dfPsi": df_psi, "eta": eta, "etaDf": eta_df, "usePsi": use_psi, "present": present,
+            "codes": codes, "bits": bits, "s": s, "B": B, "Xf": Xbits}
+
+
+def rm_var(rm, C):
+    """Rows C (n × L): the run model's variance per row and Σ var²/df of its terms (see the module's text)."""
+    vs = np.zeros(C.shape[0])
+    for gi in range(rm["W"].shape[0]):
+        Ag = (C * rm["W"][gi][None, :]) @ rm["X"]
+        vs += ((Ag @ rm["Sig"]) * Ag).sum(axis=1)
+    vs = np.maximum(0.0, vs)
+    T = (C[:, None, :] * rm["W"][None, :, :]) ** 2 * rm["eta"][None, :, :]
+    vp = (T * rm["usePsi"][None]).sum(axis=(1, 2))
+    tw = T * (~rm["usePsi"] & rm["present"])[None]
+    vw = tw.sum(axis=(1, 2))
+    dw = (tw ** 2 / np.where(rm["etaDf"] > 0, rm["etaDf"], 1)[None]).sum(axis=(1, 2))
+    v = vs + vp + vw
+    den = np.zeros_like(v)
+    for i in range(len(v)):
+        if not v[i] > 0:
+            continue
+        if vs[i] >= vp[i] + vw[i]:
+            df = rm["R"] - 1
+        else:
+            dd = vs[i] ** 2 / (rm["R"] - 1) + (vp[i] ** 2 / rm["dfPsi"] if rm["dfPsi"] > 0 else 0) + dw[i]
+            df = v[i] ** 2 / dd if dd > 0 else math.inf
+        den[i] = v[i] ** 2 / df if math.isfinite(df) else 0.0
+    return v, den
+
+
+def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, fs, drift=None, model=None, rm=None):
     """DNL per step (spread over the codes a step spans), INL with INL[k] = (row_k · V)/Q, variance Σ row² · var and the
     Welch–Satterthwaite df from Σ row⁴ · a and (Σ row² · p)² / df_pool, RMS DNL weighted per code; `model` (M, df):
     the drift model's diag(rows·M·rowsᵀ) added (BL291)."""
@@ -202,6 +328,8 @@ def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, fs, drift
     var = R2 @ T
     pp = R2 @ P
     den = (R2 ** 2) @ A + (pp ** 2 / pool_df if pool_df and math.isfinite(pool_df) else 0)
+    if rm is not None:
+        var, den = rm
     if model is not None:
         mv = np.maximum(0.0, np.diag(rows @ model[0] @ rows.T))
         den = den_with(var, den, mv, model[1])
@@ -212,14 +340,20 @@ def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, fs, drift
     dd = drift[1] if drift else np.zeros_like(dnl)
     inl_u = np.sqrt(inl_a + di ** 2)
     dnl_u = np.sqrt(dnl_a + dd ** 2)
-    inl_k = [k95(ws(inl_a[i] + di[i] ** 2, den[i] / q ** 4)) for i in range(len(c))]
-    dnl_k = [k95(ws(dnl_a[i] + dd[i] ** 2, dnl_den[i] / (span[i] * q) ** 4)) for i in range(len(span))]
+    if rm is None:
+        inl_k = [k95(ws(inl_a[i] + di[i] ** 2, den[i] / q ** 4)) for i in range(len(c))]
+        dnl_k = [k95(ws(dnl_a[i] + dd[i] ** 2, dnl_den[i] / (span[i] * q) ** 4)) for i in range(len(span))]
+    else:
+        # K6c: the pooled − normalised difference joins the run model's interval: (k·u)² = (t·√a)² + (1.96·d)².
+        lin = lambda a_, d_, den_: math.sqrt(k95(ws(a_, den_)) ** 2 * a_ + k95(math.inf) ** 2 * d_ ** 2) / math.sqrt(a_ + d_ ** 2) if d_ and a_ + d_ ** 2 > 0 else k95(ws(a_, den_))
+        inl_k = [lin(inl_a[i], di[i], den[i] / q ** 4) for i in range(len(c))]
+        dnl_k = [lin(dnl_a[i], dd[i], dnl_den[i] / (span[i] * q) ** 4) for i in range(len(span))]
     rms = math.sqrt((span * dnl ** 2).sum() / span.sum())
     return {"lsb": q, "offsetV": a, "dnl": dnl.tolist(), "dnlU": dnl_u.tolist(), "dnlK": dnl_k, "inl": inl.tolist(), "inlU": inl_u.tolist(),
             "inlK": inl_k, "inlPctFs": (100 * inl * abs(q) / fs).tolist(), "rmsDnl": rms}
 
 
-def lines(lv, pool_df, steps, ideal, against=None, model=None):
+def lines(lv, pool_df, steps, ideal, against=None, model=None, rm=None):
     c = np.array([l["code"] for l in lv], dtype=float)
     V = np.array([l["value"] for l in lv])
     L = len(c)
@@ -279,6 +413,10 @@ def lines(lv, pool_df, steps, ideal, against=None, model=None):
         dd_ = np.array([numbers_dnl[i] - ad.get((c[i], c[i + 1]), numbers_dnl[i]) for i in range(L - 1)])
         return di, dd_
     for kind, q, a0, rows in (("terminal", qT, V[0] - c[0] * qT, rowsT), ("best", coef[1], coef[0], eye - H)):
+        if kind == "terminal":
+            rows = rows.copy()
+            rows[0, :] = 0.0
+            rows[-1, :] = 0.0
         base = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, model=mod)
         if kind == "terminal":
             base["inl"][0] = base["inl"][-1] = 0.0
@@ -286,6 +424,13 @@ def lines(lv, pool_df, steps, ideal, against=None, model=None):
         out[kind] = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, d, mod) if d else base
         if kind == "terminal":
             out[kind]["inl"][0] = out[kind]["inl"][-1] = 0.0
+        if rm is not None:
+            out[kind + "D23"] = out[kind]
+            r = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, d, mod, rm_var(rm, rows))
+            if kind == "terminal":
+                r["inl"][0] = r["inl"][-1] = 0.0
+            # DNL keeps D23's variance (dv, dd); its factor joins the drift term as the INL's.
+            out[kind] = r
     if ideal:
         m = 2 ** ideal["bits"]
         sign = ideal["sign"] if ideal.get("sign") else (1 if qT >= 0 else -1)
@@ -437,7 +582,12 @@ def main():
             X = np.column_stack([s ** (j + 1) for j in range(model["dO"])] + [s ** (j + 1) * (code - model["c0"]) for j in range(model["dG"])])
             rows[code] = (w @ X) / w.sum()
         model = {"rows": rows, "cov": np.array(model["cov"], dtype=float).reshape(p, p), "df": model["df"]}
-    out = lines(lv, pool_df, steps, data.get("ideal"), against, model)
+    md = data.get("model")
+    smooth = max(md["dO"], md["dG"] + 1) if md is not None and md["dO"] + md["dG"] > 0 else 0
+    rm = run_model(by_z, weights, data.get("bitModel"), smooth) if len(in_runs) >= 2 else None
+    out = lines(lv, pool_df, steps, data.get("ideal"), against, model, rm)
+    if rm is not None:
+        out["runModel"] = {"runs": rm["R"], "psiSdV": math.sqrt(rm["psi"]), "dfPsi": rm["dfPsi"], "columnSdV": np.sqrt(np.maximum(0.0, np.diag(rm["Sig"]))).tolist()}
     bw = data.get("bitweights")
     if bw is not None:
         q, off = out["terminal"]["lsb"], out["terminal"]["offsetV"]
@@ -452,6 +602,17 @@ def main():
             out["bitweights"]["uV"] = np.maximum(out["bitweights"]["uLevelsV"], u_runs).tolist()
         else:
             out["bitweights"]["uV"] = out["bitweights"]["uLevelsV"]
+        if rm is not None and rm["bits"] == bits and rm["s"] == s:
+            # K6c: each weight's error against the terminal line, row j of (XᵀX)⁻¹Xᵀ less nominal_j·(e_last − e_first)/span.
+            Xf = rm["Xf"]
+            rowsB = np.linalg.inv(Xf.T @ Xf) @ Xf.T
+            nominal = np.array([0.0] + [2.0 ** i for i in range(rm["B"])] + [2.0 ** rm["B"]] * (2 ** s - 1))
+            e = np.zeros(len(codes))
+            e[-1], e[0] = 1.0, -1.0
+            Cb = (rowsB - nominal[:, None] * e[None, :] / (max(codes) - min(codes)))[1:]
+            v, den = rm_var(rm, Cb)
+            out["bitweights"]["uModelV"] = np.sqrt(v).tolist()
+            out["bitweights"]["k95"] = [k95(v[i] ** 2 / den[i] if den[i] > 0 else math.inf) for i in range(len(v))]
     json.dump(out, open(sys.argv[2], "w", encoding="utf-8"))
 
 

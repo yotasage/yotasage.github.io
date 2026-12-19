@@ -15,6 +15,7 @@ import type { LevelsResult } from './levelTypes';
 import type { ModelTerm } from './linearityModel';
 import { buildLevelsJob, over, stepTermsJob, wsDf, type Obs } from './linearityPool';
 import { linearityTable, type TableExtra } from './linearityTable';
+import { bitWeightVariancesJob, fitRunModelJob, runModelLinesJob } from './runModel';
 import { normaliseJob } from './linearityNorm';
 import type { PairResult } from './pairTypes';
 import { maxOf, minOf, studentT975 } from './robust';
@@ -34,16 +35,22 @@ export const DEFAULT_PAIR_LINEARITY_SETTINGS: Readonly<PairLinearitySettings> = 
 
 export const UNCERTAINTY_MODEL =
   'Every bar carries the within-visit noise (batch-means standard errors combined over the visits) and the variation ' +
-  'from run to run (D23). The run-to-run variance per visit is measured on the codes two or more visits hold: on the ' +
-  'levels themselves for the level bars, the ideal line and the offset and gain errors; after each run\'s own line (each ' +
-  'run fitted onto the pooled levels) for INL and DNL against the measured lines, so offset and gain drift between runs ' +
-  'leave those bars alone; and run by run on the steps between neighbouring codes for DNL. A code takes its own ' +
-  'estimate (v − 1 degrees of freedom) when it is the larger, else the one pooled over the codes, which also covers ' +
-  'codes measured once; with one visit per code in the whole table the bar is within-visit noise only. 95 % intervals ' +
-  'use Student t with Welch–Satterthwaite degrees of freedom. Pooling runs that hold different codes adds the ' +
-  'difference from the normalised combination to the INL and DNL bars. With the drift model, the uncertainty of its ' +
-  'fitted o(t) and g(t) is added to the corrected levels, INL and DNL. Not included: the LSB\'s own uncertainty and ' +
-  'covariance between codes beyond what the per-run steps show.';
+  'from run to run. With two or more runs, INL against the measured lines and the bit weights take the run model ' +
+  '(K6c): each run\'s levels, after its own line, differ from the mean of the runs by a change of its bit weights (the ' +
+  'columns of the bit-weight fit: the bits, or the typed thermometer segments) and a residual pooled over the codes; on ' +
+  'the drift-corrected path also by a smooth pattern in the code, as the code follows time within a run. The changes\' ' +
+  'full covariance over the runs moves every code holding a bit together, so the bars carry the covariance between ' +
+  'codes; their 95 % intervals use Student t with runs − 1 degrees of freedom when the runs\' changes are the larger ' +
+  'part (with two runs, one more run narrows them about 3×), else Welch–Satterthwaite. DNL takes each step\'s change ' +
+  'run by run after the runs\' own lines, pooled over the steps of the same carry order. The level bars, the ideal line ' +
+  'and the offset and gain errors take the run-to-run variance per visit measured on the levels themselves (D23): a ' +
+  'code takes its own estimate (v − 1 degrees of freedom) when it is the larger, else the one pooled over the codes, ' +
+  'which also covers codes measured once; with one visit per code in the whole table the bar is within-visit noise ' +
+  'only. Without a run model (one run, or runs sharing too few codes), INL takes the same per-code terms after each ' +
+  'run\'s own line. Pooling runs that hold different codes adds the difference from the normalised combination to the ' +
+  'INL and DNL bars (its 95 % width, 1.96 times it, joins theirs in quadrature). With the drift model, the uncertainty ' +
+  'of its fitted o(t) and g(t) is added to the corrected levels, INL and DNL. The LSB\'s own uncertainty adds under ' +
+  '10⁻⁵ LSB (A0: 4·10⁻⁶ LSB at mid-scale against a bar of 2·10⁻³) and is left out.';
 
 /** What the stage needs of a run: its dwell class and whether that class is dominant (D20), whether it is full, when it starts. */
 export interface RunMeta {
@@ -148,17 +155,18 @@ function* tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, s
 /** The whole stage on a list of records (a log, N on P's codes, or the matched differential). */
 export function linearityOfRecords(
   records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,
-  model?: ModelTerm | null,
+  model?: ModelTerm | null, smooth = 0,
 ): LinearityResult {
-  return drain(linearityOfRecordsJob(records, runs, settings, codeStep, fixed, model));
+  return drain(linearityOfRecordsJob(records, runs, settings, codeStep, fixed, model, smooth));
 }
 
 /** `linearityOfRecords` sliced (K4): yields inside the passes over the records, after every run's table and between
  *  the pooled pieces. `ms` counts the time between the job's first and last piece. `model` (BL291): the drift model
- *  whose corrected visits these are, for the combined table's bars. */
+ *  whose corrected visits these are, for the combined table's bars; `smooth` (K6c, BL584): the highest degree of the
+ *  run model's smooth columns (the drift model's, max(offset degree, gain degree + 1); 0 for none). */
 export function* linearityOfRecordsJob(
   records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,
-  model?: ModelTerm | null,
+  model?: ModelTerm | null, smooth = 0,
 ): Work<LinearityResult> {
   const t0 = performance.now();
   const set0: LinearitySettings = { ...DEFAULT_LINEARITY_SETTINGS, ...settings };
@@ -226,14 +234,23 @@ export function* linearityOfRecordsJob(
   // Pooling runs that hold different codes: offset and gain drift between runs moves some codes and not others.
   const codeSets = inRuns.map((r) => r.table.levels.map((l) => l.code).join(','));
   const drift = set.combine === 'pooled' && inRuns.length >= 2 && inRuns.some((r) => r.fit.fitted) && new Set(codeSets).size > 1;
-  const against = drift ? yield* part(tableOf(byCodeZ, byCodeZ, set, codeStep), 0.8, 0.88) : null;
+  const against = drift ? yield* part(tableOf(byCodeZ, byCodeZ, set, codeStep), 0.8, 0.86) : null;
+  // K6c (BL247): the run model of the shape observations, from two included runs; `smooth` its smooth columns.
+  const runModel = inRuns.length >= 2 ? yield* part(fitRunModelJob(byCodeZ, set.weights, set.bitModel ?? {}, smooth), 0.86, 0.88) : null;
+  const finite = built.levels.filter((l) => Number.isFinite(l.value)).map((l) => l.code).sort((a, b) => a - b);
+  const runLines = runModel ? yield* part(runModelLinesJob(runModel, finite), 0.88, 0.89) : null;
   const table = linearityTable(built.levels, set, codeStep, {
-    parts: built.parts, poolDf: built.shape.df, stepRun: steps.term, against, model,
+    parts: built.parts, poolDf: built.shape.df, stepRun: steps.term, against, model, runModel, runLines,
     sd: {
       levelSdV: built.level.df ? Math.sqrt(built.level.tau2) : NaN, levelDf: built.level.df, shapeSdV: built.shape.df ? Math.sqrt(built.shape.tau2) : NaN,
       shapeDf: built.shape.df, stepSdV: steps.pool.df ? Math.sqrt(steps.pool.tau2) : NaN, stepDf: steps.pool.df,
     },
   });
+  const rs = table.runToRun.runModel;
+  if (rs && runModel) {
+    const bw = yield* part(bitWeightVariancesJob(runModel, rs.bits, rs.thermometerMsbs), 0.89, 0.9);
+    rs.weights = bw ? { uV: bw.map((b) => Math.sqrt(b.variance)), df: bw.map((b) => b.df) } : null;
+  }
   if (table.runToRun.codesWithinOnly === table.levels.length && table.levels.length) notes.push('Every code has one visit: the error bars are within-visit noise only; a second run would show the variation from run to run.');
   const qT = table.terminal ? Math.abs(table.terminal.lsb) : NaN;
 

@@ -63,7 +63,9 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
   // Offset and gain alone: 0.5 mV and 50 ppm.
   const gainShift = (g) => ({ offsetV: 0.5e-3 * g(), gainPpm: 50 * g() });
 
-  const tally = () => ({ inlT: [0, 0, 0], inlB: [0, 0, 0], dnl: [0, 0, 0], one: [0, 0, 0], focus: [0, 0, 0] });
+  // K6c: the run model's INL bars (the stage's inlU) and D23's kept beside them (inlUD23, inlKD23, dnlKD23; the same
+  // bars without a run model), tallied side by side; DNL keeps D23's variance with the drift term joined as for INL.
+  const tally = () => ({ inlT: [0, 0, 0], inlB: [0, 0, 0], dnl: [0, 0, 0], one: [0, 0, 0], focus: [0, 0, 0], d23T: [0, 0, 0], d23B: [0, 0, 0], d23D: [0, 0, 0], d23F: [0, 0, 0] });
   const add = (t, key, err, u, k) => {
     if (!(u > 0)) return;
     t[key][0] += err <= k * u ? 1 : 0;
@@ -80,35 +82,44 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
       const c = lv.code;
       const kT = T.inlK ? T.inlK[i] : 2;
       const e = Math.abs(T.inl[i] - truth.inl.get(c));
+      const eB = Math.abs(B.inl[i] - truth.inlBest.get(c));
       add(tl, 'inlT', e, T.inlU[i], kT);
-      add(tl, 'inlB', Math.abs(B.inl[i] - truth.inlBest.get(c)), B.inlU[i], B.inlK ? B.inlK[i] : 2);
+      add(tl, 'inlB', eB, B.inlU[i], B.inlK ? B.inlK[i] : 2);
+      add(tl, 'd23T', e, (T.inlUD23 ?? T.inlU)[i], (T.inlKD23 ?? T.inlK)[i]);
+      add(tl, 'd23B', eB, (B.inlUD23 ?? B.inlU)[i], (B.inlKD23 ?? B.inlK)[i]);
       if (lv.visits === 1) add(tl, 'one', e, T.inlU[i], kT);
-      if (fset.has(c)) add(tl, 'focus', e, T.inlU[i], kT);
+      if (fset.has(c)) {
+        add(tl, 'focus', e, T.inlU[i], kT);
+        add(tl, 'd23F', e, (T.inlUD23 ?? T.inlU)[i], (T.inlKD23 ?? T.inlK)[i]);
+      }
     }
     for (let i = 0; i < table.steps.length; i++) {
       if (table.steps[i].span !== codeStep) continue;
-      add(tl, 'dnl', Math.abs(T.dnl[i] - truth.dnl.get(table.steps[i].code)), T.dnlU[i], T.dnlK ? T.dnlK[i] : 2);
+      const e = Math.abs(T.dnl[i] - truth.dnl.get(table.steps[i].code));
+      add(tl, 'dnl', e, T.dnlU[i], T.dnlK ? T.dnlK[i] : 2);
+      add(tl, 'd23D', e, T.dnlU[i], (T.dnlKD23 ?? T.dnlK)[i]);
     }
   };
   const share = (x) => (x[2] ? x[0] / x[2] : NaN);
   const share2 = (x) => (x[2] ? x[1] / x[2] : NaN);
 
-  // The owner-like pair with a case's changes. `bounds`: the shares check.mjs asks of 24 seeds (notes-K6b.md has each
-  // case's 200-seed shares; offset and gain alone over-cover and the owner-like drift path under-covers: K6c's baseline).
+  // The owner-like pair with a case's changes. `bounds`: the shares check.mjs asks of 24 seeds (notes-K6b.md and
+  // notes-K6c.md have each case's 200-seed shares; with K6c's run model the owner-like drift path no longer
+  // under-covers, and offset and gain alone, the 2-run drift case and the drift path cover up to 98–99 %).
   const owner = (o) => ({ kind: 'owner', focus: [31, 32], codeStep: 1, ...o });
   const cases = [
-    owner({ key: 'temp2', name: 'drift, 2 long runs', drift: true, runs: 2, shift: 'bits' }),
+    owner({ key: 'temp2', name: 'drift, 2 long runs', drift: true, runs: 2, shift: 'bits', bounds: [0.88, 0.999] }),
     owner({ key: 'temp3', name: 'drift, 3 long runs', drift: true, runs: 3, shift: 'bits' }),
     owner({ key: 'none2', name: 'no drift, 2 long runs', drift: false, runs: 2 }),
     owner({ key: 'none3', name: 'no drift, 3 long runs', drift: false, runs: 3 }),
-    owner({ key: 'runs4', name: '4 long runs', drift: true, runs: 4, shift: 'bits' }),
+    owner({ key: 'runs4', name: '4 long runs', drift: true, runs: 4, shift: 'bits', bounds: [0.88, 0.999] }),
     owner({ key: 'runs6', name: '6 long runs', drift: true, runs: 6, shift: 'bits', bounds: [0.88, 0.999] }),
     owner({ key: 'seg3', name: 'segmented, 3 runs', drift: true, runs: 3, shift: 'segments', segmented: true, focus: [15, 16, 31, 32, 47, 48] }),
     owner({ key: 'step2', name: 'code step 2, 3 runs', drift: true, runs: 3, shift: 'bits', codes: 128, step2: true, focus: [62, 64] }),
     owner({ key: 'gain2', name: 'offset, gain alone, 2 runs', drift: true, runs: 2, shift: 'gain', focus: [], bounds: [0.9, 0.999] }),
     owner({ key: 'gain3', name: 'offset, gain alone, 3 runs', drift: true, runs: 3, shift: 'gain', focus: [], bounds: [0.9, 0.999] }),
     { key: 'path4', kind: 'path', name: 'drift path, 4 short runs', focus: [15, 16], codeStep: 1, bounds: [0.88, 0.999] },
-    owner({ key: 'pathO', kind: 'pathOwner', name: 'drift path, owner 3 runs', drift: true, runs: 3, shift: 'bits', bounds: [0.8, 0.99] }),
+    owner({ key: 'pathO', kind: 'pathOwner', name: 'drift path, owner 3 runs', drift: true, runs: 3, shift: 'bits', bounds: [0.88, 0.999] }),
   ].filter((c) => !only || only.includes(c.key));
 
   // One seed of an owner-like case: P and A − B (matched), or the drift path's corrected tables.
@@ -153,17 +164,19 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
     const sn = side(S.synthView(n.truth), lv);
     const diff = Float64Array.from(p.truth.levels, (v, k) => v - (2 * spec.cmV - n.truth.levels[k]));
     const pair = Pr.analysePair(sp, sn);
+    // K6c: the run model's bit model as the page passes it (typed thermometer MSBs for the segmented DAC).
+    const set = cs.segmented ? { bitModel: { bits: null, thermometerMsbs: 2 } } : {};
     if (cs.kind === 'pathOwner') {
-      const pooled = Li.analyseLinearity(sp.steps, sp.levels);
+      const pooled = Li.analyseLinearity(sp.steps, sp.levels, set);
       const recs = D.withTimes(Li.levelRecords(sp.steps, sp.levels), (v) => (sp.steps.visits[v].startMs + sp.steps.visits[v].endMs) / 2);
       const P = D.analyseDrift(recs, Li.runMeta(sp.levels), {}, pooled, {}, sp.levels.settings.codeStep).linearity.table;
-      const pl = Li.analysePairLinearity(sp, sn, pair);
+      const pl = Li.analysePairLinearity(sp, sn, pair, set);
       const drec = D.withTimes(Li.pairRecords(pair, sp.levels, 'diff'), (i) => (pair.pairs[i].startMs + pair.pairs[i].endMs) / 2);
       const Dt = D.analyseDrift(drec, Li.runMeta(sp.levels), {}, pl.matched, {}, sp.levels.settings.codeStep).linearity.table;
       return [[P, p.truth.levels], [Dt, diff]];
     }
-    const P = Li.analyseLinearity(sp.steps, sp.levels).table;
-    const pl = Li.analysePairLinearity(sp, sn, pair);
+    const P = Li.analyseLinearity(sp.steps, sp.levels, set).table;
+    const pl = Li.analysePairLinearity(sp, sn, pair, set);
     return [[P, p.truth.levels], [pl.matched.table, diff]];
   };
   // The drift path on short runs (check-drift.mjs's synth, but rising runs only: with a run-to-run change, an up and down
@@ -206,7 +219,7 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
     for (const r of results) {
       for (const [who, t] of [['P', r.P], ['A − B matched', r.D]]) {
         if (!t) continue;
-        console.log(`    ${r.name.padEnd(26)} ${who.padEnd(14)} INL terminal ${pct(share(t.inlT))} (${pct(share2(t.inlT))}), best fit ${pct(share(t.inlB))} (${pct(share2(t.inlB))}), DNL ${pct(share(t.dnl))} (${pct(share2(t.dnl))}); at ${r.focus.length ? r.focus.join(', ') : '—'} ${pct(share(t.focus))}; one visit ${pct(share(t.one))} of ${t.one[2]}`);
+        console.log(`    ${r.name.padEnd(26)} ${who.padEnd(14)} INL terminal ${pct(share(t.inlT))} (${pct(share2(t.inlT))}), best fit ${pct(share(t.inlB))} (${pct(share2(t.inlB))}), DNL ${pct(share(t.dnl))} (${pct(share2(t.dnl))}); at ${r.focus.length ? r.focus.join(', ') : '—'} ${pct(share(t.focus))}; one visit ${pct(share(t.one))} of ${t.one[2]}; D23 ${pct(share(t.d23T))}, ${pct(share(t.d23B))}, ${pct(share(t.d23D))}, at the focus ${pct(share(t.d23F))}`);
       }
     }
     console.log(`    ${(ms / 1000).toFixed(1)} s (${results.map((r) => `${r.key} ${r.s.toFixed(0)} s`).join(', ')})`);
@@ -215,5 +228,6 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
     key: r.key, name: r.name, drift: r.drift || r.kind !== 'owner', bounds: r.bounds ?? (r.drift || r.kind !== 'owner' ? [0.88, 0.99] : [0.9, 0.999]),
     shares: [r.P, r.D].filter(Boolean).flatMap((t) => [share(t.inlT), share(t.inlB), share(t.dnl)]),
     focus: [r.P, r.D].filter(Boolean).map((t) => share(t.focus)),
+    d23: [r.P, r.D].filter(Boolean).flatMap((t) => [share(t.d23T), share(t.d23B), share(t.d23D), share(t.d23F)]),
   }));
 }

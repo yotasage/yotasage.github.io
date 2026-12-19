@@ -4,6 +4,7 @@
 // uncertainty, the residual INL the weights cannot explain, every run's own weights and their change between runs
 // (which bit drifted). Framework-free; O(codes · unknowns²), one call.
 import type { LinearityResult, LinearityTable, PooledLevel } from './linearityTypes';
+import { studentT975 } from './studentT';
 import { CHUNK, drain, type Work } from './work';
 
 export interface BitWeightSettings {
@@ -26,6 +27,11 @@ export interface BitWeight {
   errorU: number;
   /** The weight's standard uncertainty: the larger of `uLevelsV` and `uRunsV`. */
   uV: number;
+  /** K6c (BL247): the standard uncertainty of the weight's error against the line (`errorLsb` in volts) under the run
+   *  model (the runs' changes of every weight with their full covariance, and the pooled residual), and its 95 %
+   *  coverage factor; `errorU` is this one in LSB when present. Absent without a run model. */
+  uModelV?: number;
+  k95?: number;
   /** From the levels' INL uncertainties (`uShape`, codes independent). */
   uLevelsV: number;
   /** Standard error of the mean of the runs' own weights (two or more runs fitted; NaN otherwise): the run-to-run change
@@ -81,7 +87,7 @@ export interface BitWeightResult {
 }
 
 /** Columns of the design: 0 is the constant, then binary bits 0 … B − 1, then segments 1 … 2^s − 1. */
-function activeColumns(code: number, B: number, s: number, out: number[]): number {
+export function activeColumns(code: number, B: number, s: number, out: number[]): number {
   let n = 0;
   out[n++] = 0;
   for (let i = 0; i < B; i++) if ((code >> i) & 1) out[n++] = 1 + i;
@@ -91,7 +97,7 @@ function activeColumns(code: number, B: number, s: number, out: number[]): numbe
 }
 
 /** Cholesky factor of a symmetric positive definite p×p matrix (row-major), or the first column that is (nearly) dependent. */
-function cholesky(a: Float64Array, p: number): { l: Float64Array | null; bad: number } {
+export function cholesky(a: Float64Array, p: number): { l: Float64Array | null; bad: number } {
   const l = new Float64Array(p * p);
   let scale = 0;
   for (let i = 0; i < p; i++) scale = Math.max(scale, a[i * p + i]);
@@ -111,7 +117,7 @@ function cholesky(a: Float64Array, p: number): { l: Float64Array | null; bad: nu
 }
 
 /** (LLᵀ)⁻¹ from the Cholesky factor. */
-function inverse(l: Float64Array, p: number): Float64Array {
+export function inverse(l: Float64Array, p: number): Float64Array {
   const inv = new Float64Array(p * p);
   const col = new Float64Array(p);
   for (let c = 0; c < p; c++) {
@@ -274,6 +280,16 @@ export function* analyseBitWeightsJob(res: LinearityResult, settings: Partial<Bi
       w.uRunsV = sd / Math.sqrt(xs.length);
       w.uV = Math.max(w.uLevelsV, w.uRunsV);
       w.errorU = w.uV / Math.abs(line.lsb);
+    });
+  }
+  // K6c: the run model's bars, when the stage fitted it with this bit model (the same columns, in the same order).
+  const rm = res.table.runToRun.runModel;
+  const s = Math.max(0, Math.min(Math.floor(model.thermometerMsbs), 8, model.bits));
+  if (out.combined && rm?.weights && rm.bits === model.bits && rm.thermometerMsbs === s && rm.weights.uV.length === out.combined.weights.length) {
+    out.combined.weights.forEach((w, i) => {
+      w.uModelV = rm.weights!.uV[i];
+      w.k95 = studentT975(rm.weights!.df[i]);
+      w.errorU = w.uModelV / Math.abs(line.lsb);
     });
   }
   for (let i = 0; i < res.differences.length; i++) {

@@ -3,12 +3,13 @@
 // lines, LSBs, DNL and INL with their uncertainties and 95 % coverage factors (D10, D23), offset and gain error and
 // monotonicity. linearity.ts re-exports linearityTable and TableExtra.
 import type {
-  Extreme, IdealErrors, LineResult, LinearitySettings, LinearityTable, PooledLevel, RunToRunFrom, RunToRunSummary, StepInfo,
+  Extreme, IdealErrors, LineResult, LinearitySettings, LinearityTable, PooledLevel, RunModelSummary, RunToRunFrom, RunToRunSummary, StepInfo,
 } from './linearityTypes';
 import type { IdealFrom } from './fullscale';
 import { denWith, modelVariances, type ModelTerm } from './linearityModel';
 import { over, wsDf, type LevelParts, type StepRunTerm } from './linearityPool';
 import { studentT975 } from './robust';
+import { runModelLines, type RunModel, type RunModelLines } from './runModel';
 
 
 
@@ -28,10 +29,21 @@ interface LineVar {
   dnlDen: Float64Array;
 }
 
+/** K6c: the coverage factor when the pooled-minus-normalised difference `d` (the offset and gain of runs holding
+ *  different codes, as this pool shows it) joins the run model's variance `a`: their 95 % half-widths add in
+ *  quadrature, t(df of a)·√a and 1.96·|d|, so the run model keeps its own t factor (Welch–Satterthwaite over the two
+ *  would give `d`'s infinite degrees of freedom to the run model's few). */
+function kJoin(a: number, d: number, den: number): number {
+  const t = studentT975(wsDf(a, den));
+  const u2 = Math.max(0, a) + d * d;
+  return u2 > 0 && d ? Math.sqrt(t * t * Math.max(0, a) + K_INF * K_INF * d * d) / Math.sqrt(u2) : t;
+}
+const K_INF = studentT975(Infinity);
+
 /** INL and DNL of `lv` against a line given by its LSB and its value at code 0, with their uncertainties (`v`); `exact`
  *  lists levels the line passes through by construction (the terminal line's end codes: INL exactly 0); `against`, a
  *  line of the same kind whose INL and DNL are subtracted as a further term of the bars (D23's drift term). */
-function lineResult(kind: LineResult['kind'], lv: PooledLevel[], steps: StepInfo[], lsb: number, offsetV: number, v: LineVar, fullScaleV: number, exact: number[] = [], against: LineResult | null = null, againstTable: LinearityTable | null = null): LineResult {
+function lineResult(kind: LineResult['kind'], lv: PooledLevel[], steps: StepInfo[], lsb: number, offsetV: number, v: LineVar, fullScaleV: number, exact: number[] = [], against: LineResult | null = null, againstTable: LinearityTable | null = null, linear = false): LineResult {
   const q = Math.abs(lsb);
   const dnl = new Float64Array(steps.length);
   const dnlU = new Float64Array(steps.length);
@@ -59,7 +71,7 @@ function lineResult(kind: LineResult['kind'], lv: PooledLevel[], steps: StepInfo
     const a = v.dnl[i] / (sq * sq);
     const d = dnlDrift ? dnlDrift[i] : 0;
     dnlU[i] = Math.sqrt(Math.max(0, a + d * d));
-    dnlK[i] = studentT975(wsDf(a + d * d, v.dnlDen[i] / (sq * sq * sq * sq)));
+    dnlK[i] = linear ? kJoin(a, d, v.dnlDen[i] / (sq * sq * sq * sq)) : studentT975(wsDf(a + d * d, v.dnlDen[i] / (sq * sq * sq * sq)));
   }
   const inlU = new Float64Array(lv.length);
   const inlK = new Float64Array(lv.length);
@@ -68,7 +80,7 @@ function lineResult(kind: LineResult['kind'], lv: PooledLevel[], steps: StepInfo
     const a = Math.max(0, v.inl[i]) / (q * q);
     const d = inlDrift ? inlDrift[i] : 0;
     inlU[i] = Math.sqrt(a + d * d);
-    inlK[i] = studentT975(wsDf(a + d * d, v.inlDen[i] / (q * q * q * q)));
+    inlK[i] = linear ? kJoin(a, d, v.inlDen[i] / (q * q * q * q)) : studentT975(wsDf(a + d * d, v.inlDen[i] / (q * q * q * q)));
     inlPctFs[i] = (100 * inl[i] * q) / fullScaleV;
   }
   return {
@@ -91,6 +103,11 @@ export interface TableExtra {
   against?: LinearityTable | null;
   /** BL291: the drift model's coefficients, whose uncertainty the corrected levels carry (linearityModel.ts). */
   model?: ModelTerm | null;
+  /** K6c (BL247, BL244): the run model of these levels (runModel.ts): the measured lines' INL bars take it in place
+   *  of D23's, which stay in `inlUD23` and `inlKD23`. */
+  runModel?: RunModel | null;
+  /** Its INL variances computed beforehand (sliced, linearity.ts), used when their codes are the table's. */
+  runLines?: RunModelLines | null;
   sd?: Pick<RunToRunSummary, 'levelSdV' | 'levelDf' | 'shapeSdV' | 'shapeDf' | 'stepSdV' | 'stepDf'>;
 }
 
@@ -108,9 +125,13 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
   const ideal = settings.ideal;
   const L = lv.length;
   const count = (f: RunToRunFrom) => lv.filter((l) => l.shapeFrom === f).length;
+  const lvCodes = lv.map((l) => l.code);
+  const pre = extra.runLines && extra.runLines.codes.length === lvCodes.length && extra.runLines.codes.every((c, i) => c === lvCodes[i]) ? extra.runLines : null;
+  const rml = extra.runModel ? pre ?? runModelLines(extra.runModel, lvCodes) : null;
   const runToRun: RunToRunSummary = {
     ...(extra.sd ?? NO_SD), codesOwn: count('between'), codesPooled: count('pooled'), codesWithinOnly: count('within'), driftTerm: !!extra.against,
     ...(extra.model ? { modelTerm: true } : {}),
+    ...(rml && extra.runModel ? { runModel: runModelSummary(extra.runModel) } : {}),
   };
   const empty: LinearityTable = {
     levels: lv, steps, fullScaleV: NaN, fullScaleFrom: 'measured', idealFrom: null, terminal: null, best: null, ideal: null, chosen: null, idealErrors: null,
@@ -180,6 +201,17 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
       v.inl[i] += m[i];
     }
   };
+  // K6c: the run model's INL (both measured lines), with the drift model's part added as to D23's; D23's INL bars are
+  // kept beside them. DNL keeps D23's variance: each step's run-to-run term is already measured run by run
+  // (stepTerms), the run model's own covariance for a step, and the coverage study found it as good (notes-K6c.md).
+  // The run model works after each run's own line; the offset and gain of runs that hold different codes reach the
+  // pool as the pooled-minus-normalised difference, joined to the INL and DNL intervals by kJoin.
+  const byRunModel = (d23: LineResult, inl: { v: Float64Array; den: Float64Array }, m: Float64Array | null, mdf: Float64Array | null, make: (v: LineVar, linear: boolean) => LineResult): LineResult => {
+    const v: LineVar = { inl: Float64Array.from(inl.v), inlDen: Float64Array.from(inl.den), dnl: dnlVar, dnlDen };
+    if (m && mdf) addModel(v, m, mdf);
+    const r = make(v, true);
+    return { ...r, inlUD23: d23.inlU, inlKD23: d23.inlK, dnlKD23: d23.dnlK };
+  };
 
   // Terminal based (end-point): through the end codes exactly.
   const cSpan = last.code - first.code;
@@ -194,7 +226,9 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
   }
   if (mvar) addModel(vT, mvar.terminal, mvar.terminalDf);
   const againstT = extra.against?.terminal ?? null;
-  const terminal = lineResult('terminal', lv, steps, qT, first.value - first.code * qT, vT, fullScaleV, [0, L - 1], againstT, extra.against ?? null);
+  const terminalOf = (v: LineVar, linear = false) => lineResult('terminal', lv, steps, qT, first.value - first.code * qT, v, fullScaleV, [0, L - 1], againstT, extra.against ?? null, linear);
+  let terminal = terminalOf(vT);
+  if (rml) terminal = byRunModel(terminal, rml.terminal, mvar?.terminal ?? null, mvar?.terminalDf ?? null, terminalOf);
 
   // Independently based (least squares, unweighted as IEEE 1241 7.4): its INL variance Σ_i R_ki²·var_i from the hat
   // matrix R = I − H in O(L), with h_i(k) = α + β·d_i (α = 1/L, β = d_k/Sxx); Σ_i R_ki⁴·a_i from the moments of a.
@@ -238,7 +272,9 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
     vB.inlDen[i] = a4 - hkk ** 4 * A[i] + (1 - hkk) ** 4 * A[i] + pooledDen(quad(sp, P[i]));
   }
   if (mvar) addModel(vB, mvar.best, mvar.bestDf);
-  const best = lineResult('best', lv, steps, qI, mv - qI * mc, vB, fullScaleV, [], extra.against?.best ?? null, extra.against ?? null);
+  const bestOf = (v: LineVar, linear = false) => lineResult('best', lv, steps, qI, mv - qI * mc, v, fullScaleV, [], extra.against?.best ?? null, extra.against ?? null, linear);
+  let best = bestOf(vB);
+  if (rml) best = byRunModel(best, rml.best, mvar?.best ?? null, mvar?.bestDf ?? null, bestOf);
 
   // Ideal: typed bits and full scale; the levels as measured (`u`, offset and gain drift included).
   let idealLine: LineResult | null = null;
@@ -269,5 +305,13 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
   return {
     levels: lv, steps, fullScaleV, fullScaleFrom, idealFrom, terminal, best, ideal: idealLine, chosen, idealErrors,
     monotonic: nonMonotonicAt.length ? 'non-monotonic' : dir > 0 ? 'monotonic' : 'monotonic-inverting', nonMonotonicAt, runToRun,
+  };
+}
+
+/** K6c: the run model in numbers for the result (the bit weights' bars are added by linearity.ts). */
+export function runModelSummary(m: RunModel): RunModelSummary {
+  return {
+    runs: m.runs, df: m.df, bits: m.bits, thermometerMsbs: m.thermometerMsbs, columns: m.columns.slice(),
+    columnSdV: m.columns.map((_, i) => Math.sqrt(Math.max(0, m.sigma[i * m.p + i]))), psiSdV: Math.sqrt(m.psi), dfPsi: m.dfPsi, weights: null,
   };
 }

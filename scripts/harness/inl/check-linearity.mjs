@@ -48,6 +48,15 @@ export function compareTable(t, ref, bw) {
     }
     for (const f of ['dnl', 'dnlU', 'dnlK', 'inl', 'inlU', 'inlK', 'inlPctFs']) parts.push([`${k} ${f}`, relDiff(L[f], ref[k][f])]);
     for (const f of ['lsb', 'offsetV', 'rmsDnl']) parts.push([`${k} ${f}`, relDiff([L[f]], [ref[k][f]])]);
+    // K6c: with the run model, D23's bars kept beside its own.
+    const d = ref[`${k}D23`];
+    if (d) for (const [f, g] of [['inlUD23', 'inlU'], ['inlKD23', 'inlK'], ['dnlKD23', 'dnlK']]) parts.push([`${k} ${f}`, L[f] ? relDiff(L[f], d[g]) : Infinity]);
+    else if (L.inlUD23) parts.push([`${k}: a run model numpy does not fit`, Infinity]);
+  }
+  if (ref.runModel) {
+    const m = t.runToRun.runModel;
+    if (!m) parts.push(['run model missing', Infinity]);
+    else for (const f of ['runs', 'psiSdV', 'dfPsi', 'columnSdV']) parts.push([`run model ${f}`, relDiff([m[f]].flat(), [ref.runModel[f]].flat())]);
   }
   if (ref.idealErrors) for (const f of ['offsetV', 'offsetLsb', 'gainV', 'gainLsb', 'gainPctFs', 'offsetU', 'gainU']) parts.push([`ideal ${f}`, relDiff([t.idealErrors[f]], [ref.idealErrors[f]])]);
   if (ref.bitweights && bw) {
@@ -56,6 +65,7 @@ export function compareTable(t, ref, bw) {
     else {
       for (const f of ['weightV', 'errorLsb', 'uLevelsV', 'uV']) parts.push([`bit weights ${f}`, relDiff(c.weights.map((w) => w[f]), ref.bitweights[f])]);
       parts.push(['bit weights residual', relDiff(c.residualLsb, ref.bitweights.residualLsb)]);
+      if (ref.bitweights.uModelV) for (const f of ['uModelV', 'k95']) parts.push([`bit weights ${f}`, relDiff(c.weights.map((w) => w[f] ?? NaN), ref.bitweights[f])]);
       for (const f of ['rmsResidualLsb', 'rmsInlLsb', 'explained']) parts.push([`bit weights ${f}`, relDiff([c[f]], [ref.bitweights[f]])]);
       for (const r of bw.runs) if (r.fit) parts.push([`run ${r.run} bit errors`, relDiff(r.fit.weights.map((w) => w.errorLsb), ref.bitweights.runs[String(r.run)] ?? [])]);
     }
@@ -133,7 +143,7 @@ export async function checkLinearity({ build, ok, ownerViews }) {
     if (!python) return;
     const inPath = join(outDir, `${name}.in.json`);
     const outPath = join(outDir, `${name}.ref.json`);
-    writeFileSync(inPath, JSON.stringify({ records, runs, combine: set.combine ?? 'pooled', weights: set.weights ?? 'readings', codeStep, ideal: set.ideal ?? null, bitweights: bw ? bw.settings : null }));
+    writeFileSync(inPath, JSON.stringify({ records, runs, combine: set.combine ?? 'pooled', weights: set.weights ?? 'readings', codeStep, ideal: set.ideal ?? null, bitweights: bw ? bw.settings : null, bitModel: set.bitModel ?? null }));
     const r = spawnSync(python.py, [join(here, 'ref.py'), inPath, outPath], { encoding: 'utf8' });
     if (!ok(r.status === 0 && existsSync(outPath), `ref.py failed on ${name}: ${r.stderr}`)) return;
     const [what, worst, rest] = compareTable(table, JSON.parse(readFileSync(outPath, 'utf8')), bw);

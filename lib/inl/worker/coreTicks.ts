@@ -92,7 +92,7 @@ export function* linearityTicks(
   id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null,
 ): Generator<Tick, LogLinearity, void> {
   const of = levels.levels.length;
-  const linearity = yield* ticksOf('linearity', id, of, 'items', analyseLinearityJob(steps, levels, lin), 0, 0.25);
+  const linearity = yield* ticksOf('linearity', id, of, 'items', analyseLinearityJob(steps, levels, { ...lin, bitModel: bw }), 0, 0.25);
   const bitWeights = yield* ticksOf('linearity', id, of, 'items', analyseBitWeightsJob(linearity, bw), 0.25, 0.3);
   const plan = allanPlan(view, mask, steps, levels);
   yield { stage: 'linearity', log: id, done: Math.round(0.3 * of), of, unit: 'items', frac: 0.3 };
@@ -153,7 +153,7 @@ export function* pairLinearityTicks(
   slot: string, p: { steps: StepsResult; levels: LevelsResult }, n: { steps: StepsResult; levels: LevelsResult }, pair: PairResult, lin: PairLinearitySettings, bw: BitWeightSettings, driftSet: DriftSettings,
 ): Generator<Tick, PairLinearityValue, void> {
   const of = pair.codes.length;
-  const res = yield* ticksOf('linearity', slot, of, 'items', analysePairLinearityJob(p, n, pair, lin), 0, 0.6);
+  const res = yield* ticksOf('linearity', slot, of, 'items', analysePairLinearityJob(p, n, pair, { ...lin, bitModel: bw }), 0, 0.6);
   const bitWeights = res.matched ? yield* ticksOf('linearity', slot, of, 'items', analyseBitWeightsJob(res.matched, bw), 0.6, 0.62) : null;
   let drift: DriftResult | null = null;
   if (res.matched) {
