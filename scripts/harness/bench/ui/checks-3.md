@@ -1,7 +1,7 @@
 # Instrument control, the page in a browser: the checks (part 3)
 
 Each check by id, continued from [checks-2.md](checks-2.md): steps C6b (Remove an instrument), C7b–C7c (the card
-experiments), C7e (moving the cards and fronts; BL550), C7f (Connect on a lost card; BL547), C9 (the Files view's sort, filters and search; BL548; with BL552's fl13, L3's fl14 and BL558's fl15–fl17) and G3 (the debug log's page). The names used for the page are in [checks.md](checks.md)'s head; how to
+experiments), C7e (moving the cards and fronts; BL550), C7f (Connect on a lost card; BL547), C9 (the Files view's sort, filters and search; BL548; with BL552's fl13, L3's fl14 and BL558's fl15–fl17), G3 (the debug log's page) and BL568 (the cards and fronts fitted to the stage, the zoom). The names used for the page are in [checks.md](checks.md)'s head; how to
 run them is in the [README](README.md), and each part's file in its "Files" table.
 
 | Id | What must hold |
@@ -31,7 +31,7 @@ run them is in the [README](README.md), and each part's file in its "Files" tabl
 | dr3 | The bench view's fronts keep the page's own order and `frontOrder` stays empty. |
 | dr4 | At 1366 × 1100 a front dragged by its head into the next front's place takes it; `frontOrder` is kept and `cardOrder` is unchanged. |
 | dr5 | A front's Move later (`front-later`) moves it one place later and Alt+ArrowUp back; the focus stays on that button, in the moved front. |
-| dr6 | BL550 on a front: Pause reading (`give`) and Resume reading (`take`) have the same x, y and width (relative to the front), and Disconnect, Connect and Disconnect again too. |
+| dr6 | BL550 on a front: Pause reading (`give`) and Resume reading (`take`) have the same x, y and width (relative to the front), and Disconnect, Connect and Disconnect again too. Since BL568 at 1366 × 900, where Fit leaves the front at 1 080 px (at 768 px of height it is about 1 035 px, where its line wraps once logging stops: BL592). |
 | dr7 | Both orders and the roster's are the same after a reload. |
 | dr8 | Alt+ArrowLeft on a card's focused Details moves the card one place earlier ("place 3 of 4"), with the focus kept; its ⋯ menu has Move earlier and Move later on, and Move earlier moves it once more with the focus on its ⋯. |
 | dr9 | In the bench view a front held near the area's lower edge scrolls it by more than 40 px in 600 ms; Escape puts the front back (no change, nothing lifted or translated, "… stays at place 1 of 4."). |
@@ -77,3 +77,13 @@ run them is in the [README](README.md), and each part's file in its "Files" tabl
 | g10 | With Connect on load on as well, a reload connects once (one `connect`, no `reconnect`). |
 | g11 | "Reconnect after a reload" (`#bench-set-reconnect`) beside Connect on load, on by default; off, no keys are kept and a reload connects nothing; on again. |
 | g12 | Three reloads of a tab that never turned the debug log on: it stays off (no `debugStart`, nothing in `sessionStorage`). |
+| fit1 | BL568, four instruments at 1366 × 768 and 1280 × 720 in Standard, Detailed and Compact: the columns as before (as many as fit at 300 or 200 px, evened out); where the first row was whole at the old widths (read in the same frame with the cap taken off) no cap and the old widths; where not, a cap and the row whole (or the card at its narrowest, 280 px). |
+| fit2 | Two instruments (meter 1 and supply 1; the others removed with Remove) at both sizes in Detailed, Standard with its strips open and Compact: every card of the first row ends above the stage's visible bottom, no more than 40 px above it unless the card is at its widest, the row centred; a supply's Detailed card at 1280 × 720 cannot be whole at 280 px (BL591) and is said so. |
+| fit3 | One instrument (meter 1): the same. |
+| fit4 | Standard with strips open, two instruments: Settings' zoom at 70 % gives 70 % of the fitted width (never under 280 px), at 130 % 130 % (within the row); the bar's button says "130 %"; a reload keeps it (`bench.settings`' `zoom`) and the bar's slider shows it; Auto in the bar's panel brings back the fitted width and cap. |
+| fit5 | Over 2 s of readings the card's width is one value in 20 samples and the grid's `style` is not written (a `MutationObserver`): no swinging. |
+| fit6 | The bench view with two instruments at both sizes: One per row's first front whole and centred; Two per row's fronts, which flow under 706 px, left as before; One at 130 % is 130 % of its fitted width, Auto back. |
+| fit7 | The bench view with one instrument: the same. |
+| fit8 | Settings' Display card: the Zoom row (`zoom-tool`) with its range 50–150 % by 5 at 100, "Fit", Auto pressed, a label and a value text. |
+| fit9 | 390 × 844 (Standard): one column at the stage's width, no cap, no sideways scroll, the bar's zoom button hidden. |
+| fit10 | The three shown again and connected: four cards, no cap. |

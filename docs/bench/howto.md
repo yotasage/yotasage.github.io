@@ -367,6 +367,10 @@ the display shows the last minute and the turned side the last 15 minutes by def
 and Settings' Display card choose either from 1 to 60 minutes or a length of your own up to 24 hours. A trend is not
 kept over a reload.
 
+**Zoom** after Size (and in Settings' Display card): with **Fit**, the default, the cards, and the bench view's
+fronts in One and Two per row, are no wider than lets their first row be seen whole; the slider makes them 50 % to
+150 % of that width, and **Auto** goes back to Fit.
+
 ## The bench view
 
 **View: Cards / Bench** at the right of the Instruments view's bar. **Bench** replaces the cards with each instrument's whole front

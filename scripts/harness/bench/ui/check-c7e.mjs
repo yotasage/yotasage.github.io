@@ -195,7 +195,13 @@ export async function c7eChecks(page, { check, boot, shots }) {
     `after Move later ${f5.join(', ')} (focus ${JSON.stringify(focus5)}); after Alt+ArrowUp ${f5b.join(', ')} (focus ${JSON.stringify(focus5b)})`);
 
   // ---- dr6: BL550 on a front ----------------------------------------------------------------------------------------------
+  // BL568: at 768 px of height Fit makes a front about 1 035 px wide, where its line wraps once logging stops (it needs
+  // about 1 040 px for one line in every state; BL592): BL550's boxes are checked at the width they were made for.
+  await page.size(1366, 900);
+  await sleep(400);
   const s6 = await slots(page, front(0));
+  await page.size(1366, 768);
+  await sleep(400);
   check('dr6 BL550 on a front: Pause reading and Resume reading, and Disconnect and Connect, keep one box', s6.ok, s6.text);
   await view(page, 'cards');
 

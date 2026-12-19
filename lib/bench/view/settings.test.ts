@@ -28,6 +28,7 @@ import {
   setBacks,
   setConnectOnLoad,
   setCompression,
+  setZoom,
   setReconnect,
   setStop,
   setView,
@@ -166,6 +167,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     frontOrder: [],
     filesSort: { by: 'date', desc: true },
     compression: DEFAULT_POLICY,
+    zoom: null,
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
@@ -534,4 +536,17 @@ test('BL558 the table offers only what a type can: while written for data, event
   const p = setMode(DEFAULT_POLICY, 'events', 'browser', 'live');
   assert.deepEqual([packsLive(p, 'events'), packsFinished(p, 'events'), anyLive(p), anyLive(DEFAULT_POLICY), anyPacked(policyFromOld(false, false))], [true, true, true, false, false]);
   assert.equal(policyText(p), 'data=finished/plain, events=live/plain, combined=finished/plain, stick=finished/plain, debug=finished/plain');
+});
+
+test('BL568 the zoom: Fit (null) by default and in settings stored before it, a percentage kept over a reload, Auto back to Fit, odd values Fit', () => {
+  assert.equal(DEFAULT_SETTINGS.zoom, null);
+  assert.equal(parseSettings('{"v":1,"view":"bench"}').zoom, null, 'stored before BL568');
+  const s = setZoom(DEFAULT_SETTINGS, 130);
+  assert.equal(s.zoom, 130);
+  assert.equal(setZoom(s, 130), s, 'no change: the same object');
+  assert.equal(parseSettings(serializeSettings(s)).zoom, 130);
+  assert.equal(setZoom(s, null).zoom, null, 'Auto');
+  assert.equal(setZoom(DEFAULT_SETTINGS, 72).zoom, 70, 'a whole step');
+  assert.equal(setZoom(DEFAULT_SETTINGS, 400).zoom, null, 'out of range: Fit');
+  for (const z of ['"130"', '20', '300', 'null', 'true']) assert.equal(parseSettings(`{"v":1,"zoom":${z}}`).zoom, null, z);
 });

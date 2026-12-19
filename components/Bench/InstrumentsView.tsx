@@ -10,7 +10,7 @@ import card from '../../styles/BenchCard.module.css';
 import frame from '../../styles/BenchFrame.module.css';
 import BenchDeck from './BenchDeck';
 import { NoteText } from './BenchNote';
-import { useCardSize } from './cardPrefs';
+import { useCardPrefsVersion, useCardSize } from './cardPrefs';
 import Confirm from './Confirm';
 import Icon from './frame/icons';
 import Popover from './frame/Popover';
@@ -21,6 +21,8 @@ import { instName, whyText } from './Nickname';
 import { orderWords, useReorder } from './reorder';
 import SizeSwitch from './SizeSwitch';
 import { trendCore } from './trend';
+import { useConnectedEver, useFit } from './useFit';
+import ZoomControl from './ZoomControl';
 
 interface Props {
   client: BenchClient | null;
@@ -53,35 +55,18 @@ const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'un
 const NO_BUSY: readonly BusyView[] = [];
 const never = (): null => null;
 const always = (): string => '';
-/** A card is never narrower than this; the row then breaks into rows of equal length. */
+/** A card is never narrower than this when the columns are counted; the row then breaks into rows of equal length. */
 const CARD_MIN = 300;
 /** Option Sizes' Compact cards (C7b): more in a row. */
 const COMPACT_MIN = 200;
+/** The widest card (BL568: the stylesheet's `--bn-card-w` default; before, `--cols` × 732 px less a gap). */
+const CARD_MOST = 720;
+const COMPACT_MOST = 260;
+/** BL568: the narrowest card Fit and the zoom make: its row of actions needs 277 px (narrower, its last button stands
+ * past the card's edge and moves when Disconnect becomes Connect, BL550); Compact's as on a phone. */
+const CARD_LO = 280;
+const COMPACT_LO = 160;
 const CARD_GAP = 12;
-
-/** How many cards go in a row: as many as fit at `CARD_MIN`, then evened out over the rows (four cards that do not
- * fit in one row are two and two, not three and one). Follows the stage's width; a phone's one column is the
- * stylesheet's. */
-function useColumns(count: number, shown: boolean, least = CARD_MIN): [React.RefObject<HTMLDivElement | null>, number] {
-  const el = useRef<HTMLDivElement | null>(null);
-  const [cols, setCols] = useState(Math.max(1, Math.min(count, 4)));
-  useEffect(() => {
-    const e = el.current;
-    if (e === null || count === 0 || !shown) return undefined;
-    const fit = (): void => {
-      const style = getComputedStyle(e);
-      const room = e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const most = Math.max(1, Math.floor((room + CARD_GAP) / (least + CARD_GAP)));
-      const rows = Math.ceil(count / most);
-      setCols(Math.max(1, Math.ceil(count / rows)));
-    };
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(e);
-    return () => watch.disconnect();
-  }, [count, shown, least]);
-  return [el, cols];
-}
 
 /**
  * The Instruments view: its bar (connecting at the left: Add instrument, Connect all, Disconnect all, the simulated
@@ -97,11 +82,31 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
   const simulated = snap !== null && snap.simulated;
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
   const size = useCardSize();
-  const [gridEl, cols] = useColumns(instruments.length, !deck, size === 'compact' ? COMPACT_MIN : CARD_MIN);
   // C7e: the cards move by dragging their heads, Alt+ArrowLeft/Right or their menus; what moved is said here.
   const [said, setSaid] = useState('');
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const cardKeys = useMemo(() => instruments.map((i) => i.key), [instruments]);
+  // BL568: the cards in rows of equal length, the widest no wider than lets the first row be seen whole (Fit), or
+  // the tool's zoom of that width.
+  const compact = size === 'compact';
+  const prefs = useCardPrefsVersion();
+  const connectedEver = useConnectedEver(instruments);
+  const looks = useMemo(() => JSON.stringify([settings.tool, settings.levels]), [settings.tool, settings.levels]);
+  const cols = useFit({
+    scroller,
+    grid,
+    count: instruments.length,
+    least: compact ? COMPACT_MIN : CARD_MIN,
+    fixedCols: null,
+    lo: compact ? COMPACT_LO : CARD_LO,
+    most: compact ? COMPACT_MOST : CARD_MOST,
+    gap: CARD_GAP,
+    zoom: settings.zoom,
+    on: !deck,
+    order: cardKeys.join(),
+    key: `${instruments.length}|${size}|${prefs}|${connectedEver}|${looks}`,
+  });
   const words = useMemo(() => orderWords(t), [t]);
   const reorder = useReorder(deck ? null : grid, {
     keys: cardKeys,
@@ -215,6 +220,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
           <span ref={setSlot} className={frame.toolbarSlot} />
           {!deck && <LookSwitch settings={settings} update={update} t={t} />}
           {!deck && <SizeSwitch t={t} />}
+          {!deck && <ZoomControl settings={settings} update={update} t={t} bar />}
           <ViewSwitch view={settings.view} onChange={(v) => update((s) => setPageView(s, v))} t={t} />
         </span>
       </div>
@@ -270,7 +276,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
         )}
 
         {client !== null && !deck && instruments.length > 0 && (
-          <div className={card.cards} ref={gridEl}>
+          <div className={card.cards} ref={setScroller}>
             <div className={card.grid} ref={setGrid} style={{ '--cols': cols } as React.CSSProperties} data-count={instruments.length} data-size={size !== 'standard' ? size : undefined} data-testid="bench-card-grid">
               {instruments.map((inst, i) => <InstrumentPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} update={update} onInspect={onInspect} place={i} count={instruments.length} onOrder={onOrder} />)}
             </div>
