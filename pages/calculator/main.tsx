@@ -245,6 +245,19 @@ export default function SmartCalculatorPage() {
     [workflow],
   );
 
+  // The Guide's Lines / Plain text entry: its sheet goes below the visitor's own, which is kept.
+  const handleTryNotebook = useCallback((sheet: string) => {
+    setNotebookText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${sheet}` : sheet));
+    setWorkflow('notebook');
+    setWorkspace('calculator');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const handleOpenExamples = useCallback(() => {
+    setWorkspace('examples');
+    window.scrollTo({ top: 0 });
+  }, []);
+
   const handleSelectExample = useCallback((id: string) => {
     const ex = CALC_EXAMPLES.find((p) => p.id === id);
     if (!ex) return;
@@ -394,7 +407,11 @@ export default function SmartCalculatorPage() {
           hidden={workspace !== 'guide'}
           aria-label={t('calc.workspace.guide')}
         >
-          <GuideView onTryExample={handleSendToCalculator} />
+          <GuideView
+            onTryExample={handleSendToCalculator}
+            onTryNotebook={handleTryNotebook}
+            onOpenExamples={handleOpenExamples}
+          />
         </section>
       </main>
     </div>

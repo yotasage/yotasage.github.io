@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { type EvalResult, filterApplicableConversions } from '../../lib/calc/eval';
 import type { UnitSpec } from '../../lib/calc/units';
 import { type CalcValue, formatValueCopyText, formatValueLatex, formatValueText, vConvert } from '../../lib/calc/value';
-import { useI18n } from '../../lib/ui/i18n';
+import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
 import SafeKatex from './SafeKatex';
 
@@ -237,8 +237,8 @@ export default function ResultDisplay({
       {hints.length > 0 && (
         <div className={styles.hintsRow}>
           {hints.map((hint) => (
-            <div key={hint.label} className={styles.hintItem}>
-              <span className={styles.hintLabel}>{hint.label}</span>
+            <div key={hint.key} className={styles.hintItem}>
+              <span className={styles.hintLabel}>{t(`calc.hint.${hint.key}` as TranslationKey)}</span>
               <span className={styles.hintVal}>{hint.text}</span>
             </div>
           ))}

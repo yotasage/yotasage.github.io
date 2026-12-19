@@ -3,6 +3,7 @@
 
 import { type EvalResult, evaluateInput, evaluateNotebook } from './eval';
 import type { CalcExamplePreset } from './examples';
+import type { HintKey } from './hints';
 import { evaluateVariableSet } from './scope';
 
 export interface ExampleMathLine {
@@ -24,6 +25,7 @@ export interface ExampleNotebookLine {
 }
 
 export interface ExampleHint {
+  readonly key: HintKey;
   readonly label: string;
   readonly text: string;
 }
@@ -114,7 +116,7 @@ export function evaluateExample(ex: CalcExamplePreset): ExampleReadout {
     const res = evaluateInput(ex.expr, { vars: scope.values });
     main = mathOf(res);
     if (ex.showHints && res.kind === 'value') {
-      hints = res.hints.slice(0, MAX_HINTS).map((h) => ({ label: h.label, text: h.text }));
+      hints = res.hints.slice(0, MAX_HINTS).map((h) => ({ key: h.key, label: h.label, text: h.text }));
     }
   } catch (err) {
     errors++;

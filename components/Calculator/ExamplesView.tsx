@@ -26,6 +26,7 @@ interface CardProps {
 
 /** The input and its result, typeset, read-only. */
 function MainReadout({ readout, aria }: { readout: ExampleReadout; aria: string }) {
+  const { t } = useI18n();
   const main = readout.main;
   if (!main) return null;
   return (
@@ -53,8 +54,8 @@ function MainReadout({ readout, aria }: { readout: ExampleReadout; aria: string 
       {readout.hints.length > 0 && (
         <div className={styles.hints}>
           {readout.hints.map((h) => (
-            <span key={h.label} className={styles.hint}>
-              <span className={styles.hintLabel}>{h.label}</span>
+            <span key={h.key} className={styles.hint}>
+              <span className={styles.hintLabel}>{t(`calc.hint.${h.key}` as TranslationKey)}</span>
               <span className={styles.hintVal}>{h.text}</span>
             </span>
           ))}

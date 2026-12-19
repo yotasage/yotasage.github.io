@@ -14,7 +14,8 @@
     "check:ui-logic": "node --import ./ts-loader.mjs check-ui-logic.mjs",
     "check:format": "node --import ./ts-loader.mjs check-format.mjs",
     "check:examples": "node --import ./ts-loader.mjs check-examples.mjs",
-    "check": "npm run check:units && npm run check:eval && npm run check:syntax && npm run check:rf && npm run check:numeric && npm run check:layouts && npm run check:layouts-2 && npm run check:ui-logic && npm run check:format && npm run check:examples",
+    "check:guide": "node --import ./ts-loader.mjs check-guide.mjs",
+    "check": "npm run check:units && npm run check:eval && npm run check:syntax && npm run check:rf && npm run check:numeric && npm run check:layouts && npm run check:layouts-2 && npm run check:ui-logic && npm run check:format && npm run check:examples && npm run check:guide",
     "ui": "node ui.mjs"
   }
 }

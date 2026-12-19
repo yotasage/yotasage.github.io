@@ -455,9 +455,14 @@
   overflow-wrap: anywhere;
 }
 
+.tryCode.trySheet {
+  white-space: pre-wrap;
+}
+
 .tryNote {
   font-size: 0.76rem;
   color: var(--ds-ink-3);
+  line-height: 1.45;
 }
 
 .constTable {

@@ -304,7 +304,8 @@
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
-  flex: 1;
+  /* Narrower than this, the Copy buttons go below the value instead of squeezing it. */
+  flex: 1 1 15rem;
 }
 
 .resultPrimary {
@@ -313,7 +314,9 @@
   font-weight: 680;
   color: var(--ds-ink);
   letter-spacing: -0.02em;
-  word-break: break-word;
+  /* Wrap between a number and its unit, never inside a number (only a token wider than the line breaks). */
+  word-break: normal;
+  overflow-wrap: break-word;
   font-variant-numeric: tabular-nums;
 }
 
@@ -343,6 +346,14 @@
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  /* A formula wider than the card scrolls sideways in here; a shade at an edge shows there is more of it. */
+  background:
+    linear-gradient(to right, var(--ds-well) 40%, transparent) left / 1.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--ds-well) 40%, transparent) right / 1.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ds-ink) 24%, transparent), transparent) left / 0.6rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ds-ink) 24%, transparent), transparent) right / 0.6rem 100% no-repeat scroll;
 }
 
 .resultMetaRow {
@@ -455,7 +466,8 @@
   font-family: var(--ds-font-mono);
   color: var(--ds-ink);
   font-weight: 560;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 /* Hybrid Grid Layout */
@@ -503,7 +515,8 @@
   flex-direction: column;
   gap: 0.16rem;
   min-width: 0;
-  flex: 1;
+  /* Narrower than this, the row's actions go below the result instead of squeezing it. */
+  flex: 1 1 11rem;
 }
 
 .tapeExprBtn {
@@ -528,7 +541,8 @@
   font-size: 0.98rem;
   font-weight: 640;
   color: var(--ds-ink);
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .tapeActions {
