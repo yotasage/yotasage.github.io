@@ -15,14 +15,17 @@
  * equal-weight fit, r/(1 − h)): the smallest PRESS wins unless a model with fewer terms is within 1 % of it. A model
  * whose matrix is singular (o or g not separable from the INL, as when every run visits the codes in the same order at
  * the same pace) is skipped and listed. The corrected visits (each visit's mean less o(t) + g(t)·(code − c0)) go through
- * `linearityOfRecords` like the pooled ones, so the table and its D23 bars come from the same code; the bars do not
- * include the uncertainty of the model's coefficients (it is reported per code in `levels[].uModel`).
+ * `linearityOfRecords` like the pooled ones, so the table and its D23 bars come from the same code; BL291 (K6b) adds the
+ * uncertainty of the model's coefficients to those bars (linearityModel.ts: each corrected level's mean model row a_k
+ * as the pooled path weighs its visits, the coefficients' covariance and the fit's residual degrees of freedom), unless
+ * the covariance is not finite or a level's part of it exceeds the levels' span (a near-singular fit: left out, noted).
  *
  * K4 (BL248): `analyseDriftJob` is the same computation sliced (work.ts), a yield after every `CHUNK` records of each
  * pass; `analyseDrift` runs it in one call.
  */
 
 import { includeFn, linearityOfRecordsJob, type RunMeta } from './linearity';
+import type { ModelTerm } from './linearityModel';
 import type { LinearityRecord, LinearityResult, LinearitySettings } from './linearityTypes';
 import { CHUNK, drain, part, type Work } from './work';
 
@@ -456,7 +459,13 @@ export function* analyseDriftJob(
   }
   levels.sort((a, b) => a.code - b.code);
 
-  // The corrected visits through the pooled path.
+  // The corrected visits through the pooled path, and (BL291) each code's mean model row as that path weighs its visits.
+  const lset = { ...pooled.settings, ...lin };
+  const inc = includeFn(runs, lset.runs);
+  const sumW = new Map<number, number>();
+  const sumX = new Map<number, Float64Array>();
+  const seen = new Map<number, Set<number>>();
+  const xr = new Float64Array(p);
   const corrected: LinearityRecord[] = [];
   for (let i = 0; i < records.length; i++) {
     if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.75 + (0.03 * i) / records.length;
@@ -466,12 +475,45 @@ export function* analyseDriftJob(
     let sj = 1;
     for (let j = 0; j < Math.max(best!.dO, best!.dG); j++) {
       sj *= s;
-      if (j < best!.dO) c += f.theta[j] * sj;
-      if (j < best!.dG) c += f.theta[best!.dO + j] * sj * (r.code - c0);
+      if (j < best!.dO) c += f.theta[j] * (xr[j] = sj);
+      if (j < best!.dG) {
+        c += f.theta[best!.dO + j] * sj * (r.code - c0);
+        xr[best!.dO + j] = sj * (r.code - c0);
+      }
     }
-    corrected.push({ row: r.row, code: r.code, visit: r.visit, run: r.run, n: r.n, mean: Number.isFinite(c) ? r.mean - c : r.mean, se: r.se });
+    const fin = Number.isFinite(c);
+    corrected.push({ row: r.row, code: r.code, visit: r.visit, run: r.run, n: r.n, mean: fin ? r.mean - c : r.mean, se: r.se });
+    if (!p || !inc(r.run)) continue;
+    let sv = seen.get(r.code);
+    if (!sv) seen.set(r.code, (sv = new Set()));
+    if (sv.has(r.visit)) continue;
+    sv.add(r.visit);
+    const w = lset.weights === 'readings' ? r.n : 1;
+    let x = sumX.get(r.code);
+    if (!x) sumX.set(r.code, (x = new Float64Array(p)));
+    sumW.set(r.code, (sumW.get(r.code) ?? 0) + w);
+    if (fin) for (let j = 0; j < p; j++) x[j] += w * xr[j];
   }
-  const linearity = yield* part(linearityOfRecordsJob(corrected, runs, { ...pooled.settings, ...lin }, codeStep, pooled.idealUsed), 0.78, 1);
+  let model: ModelTerm | null = null;
+  if (p) {
+    const rows = new Map<number, Float64Array>();
+    for (const [code, x] of sumX) rows.set(code, x.map((v) => v / sumW.get(code)!));
+    model = { rows, cov, p, df: n - d.groups - p };
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const l of levels) {
+      lo = Math.min(lo, l.value);
+      hi = Math.max(hi, l.value);
+    }
+    for (const a of rows.values()) {
+      let q = 0;
+      for (let j = 0; j < p; j++) for (let k = 0; k < p; k++) q += a[j] * cov[j * p + k] * a[k];
+      if (!(Math.sqrt(Math.max(0, q)) <= hi - lo) || !(model.df > 0)) model = null;
+      if (!model) break;
+    }
+    if (!model) notes.push("The drift model's coefficients are too poorly fixed to carry into the error bars; the corrected bars leave them out.");
+  }
+  const linearity = yield* part(linearityOfRecordsJob(corrected, runs, lset, codeStep, pooled.idealUsed, model), 0.78, 1);
   if (p === 0) notes.push('No drift term is supported by the repeated visits: the model equals the pooled levels.');
   return {
     settings: set, offsetDegree: best.dO, gainDegree: best.dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(f.theta), cov: Array.from(cov),

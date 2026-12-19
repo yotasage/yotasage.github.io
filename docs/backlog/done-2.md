@@ -21,3 +21,11 @@ the level relation (`idealOnCodes`), and `PairLinearity.pooledRuns` pairs each P
 paired visits. The engine halves of BL299, BL400 and BL258 were done in the same step; their page parts stay open (K10).
 
 Done: BL499 (INL & DNL analyser: export-only values in first-load modules), done 2026-12-19 in step K13a on `inl-dnl-3`: plotState.ts `setNotes`/`legendOf` (with `setPlotView`) moved to `lib/inl/plot/plotEdit.ts`, headline/config.ts `figOf`/`headUndoLabel` (with `editHead`, `shownTiles`) to `lib/inl/headline/edit.ts`, view.ts `pointsYExtent` (with `fitPanel`, `kindOfKey`) to `lib/inl/plot/viewMore.ts`; with the clock chip and robust.ts no longer pulled in by `aheadWords` and `studentT975`, pairClocks.ts by the log panel, and 47 words that are only shown later, B-JS fell from 119.9 to 115.7 kB with the page unchanged ([../inl-dnl/notes-K13a.md](../inl-dnl/notes-K13a.md)).
+
+Done: BL246 and BL291 (INL & DNL analyser: the coverage study widened; the drift model's coefficient uncertainty in the
+corrected bars), done 2026-12-19 in step K6b on `inl-dnl-3`: check-coverage.mjs has 4 and 6 runs, a segmented DAC, a
+code step of 2, offset and gain alone and the drift path (short runs and owner-like long ones), with the 200-seed table
+in [../inl-dnl/notes-K6b.md](../inl-dnl/notes-K6b.md) (every case 95 ± 3 on average but the owner-like drift path,
+85–87 %, which BL291 does not explain: BL584); `lib/inl/linearityModel.ts` adds gᵀ·Cov·g of the model to every bar of
+the drift-corrected table, never narrowing a 95 % interval (Welch–Satterthwaite guard), checked against `ref.py` to
+1e-9; A0's corrected INL bar at code 31 ±0.0274 → ±0.0288 LSB, A3 and A8 unchanged.

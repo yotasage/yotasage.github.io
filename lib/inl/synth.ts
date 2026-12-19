@@ -15,15 +15,20 @@
  */
 
 import { type LogClock, type LogView, type Part } from './types';
-import { dacLevels, linearityTruth, normal, rng, type DacSpec, type LinearityTruth } from './synthBase';
+import { dacLevels, linearityTruth, normal, rng, segmentsOn, type DacSpec, type LinearityTruth } from './synthBase';
 
-export { dacLevels, linearityTruth, normal, rng } from './synthBase';
+export { dacLevels, linearityTruth, normal, rng, segmentsOn } from './synthBase';
 export type { DacSpec, LinearityTruth } from './synthBase';
 
 /** A change of a run's levels against the DAC's own (a bit weight that moved between runs). */
 export interface LevelShift {
   offsetV?: number;
   bitsV?: number[];
+  /** K6b: a gain change, ppm of each level's distance from code 0's level. */
+  gainPpm?: number;
+  /** K6b: a segmented DAC's unary segments (`thermometerMsbs` of its DacSpec): segment j's change (V). */
+  segmentsV?: number[];
+  thermometerMsbs?: number;
 }
 
 export type SynthStep =
@@ -156,9 +161,12 @@ function shifted(levels: Float64Array, shift: LevelShift | undefined): Float64Ar
   if (!shift) return levels;
   const out = new Float64Array(levels.length);
   const bits = shift.bitsV ?? [];
+  const gain = (shift.gainPpm ?? 0) * 1e-6;
   for (let k = 0; k < levels.length; k++) {
-    let v = levels[k] + (shift.offsetV ?? 0);
+    let v = levels[k] + (shift.offsetV ?? 0) + gain * (levels[k] - levels[0]);
     for (let b = 0; b < bits.length; b++) if ((k >> b) & 1) v += bits[b];
+    const on = segmentsOn(k, levels.length, shift.thermometerMsbs ?? 0);
+    for (let j = 0; j < on; j++) v += shift.segmentsV?.[j] ?? 0;
     out[k] = v;
   }
   return out;

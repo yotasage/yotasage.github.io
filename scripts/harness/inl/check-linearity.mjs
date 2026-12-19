@@ -32,8 +32,8 @@ function relDiff(a, b) {
   return worst;
 }
 
-/** Every number ref.py computes, compared with the TS table. */
-function compareTable(t, ref, bw) {
+/** Every number ref.py computes, compared with the TS table (also check-drift.mjs's corrected tables, K6b). */
+export function compareTable(t, ref, bw) {
   const parts = [];
   parts.push(['codes', relDiff(t.levels.map((l) => l.code), ref.codes)]);
   parts.push(['levels', relDiff(t.levels.map((l) => l.value), ref.value)]);
@@ -49,7 +49,7 @@ function compareTable(t, ref, bw) {
     for (const f of ['dnl', 'dnlU', 'dnlK', 'inl', 'inlU', 'inlK', 'inlPctFs']) parts.push([`${k} ${f}`, relDiff(L[f], ref[k][f])]);
     for (const f of ['lsb', 'offsetV', 'rmsDnl']) parts.push([`${k} ${f}`, relDiff([L[f]], [ref[k][f]])]);
   }
-  if (ref.idealErrors) for (const f of ['offsetV', 'offsetLsb', 'gainV', 'gainLsb', 'gainPctFs']) parts.push([`ideal ${f}`, relDiff([t.idealErrors[f]], [ref.idealErrors[f]])]);
+  if (ref.idealErrors) for (const f of ['offsetV', 'offsetLsb', 'gainV', 'gainLsb', 'gainPctFs', 'offsetU', 'gainU']) parts.push([`ideal ${f}`, relDiff([t.idealErrors[f]], [ref.idealErrors[f]])]);
   if (ref.bitweights && bw) {
     const c = bw.combined;
     if (!c) parts.push(['bit weights missing', Infinity]);

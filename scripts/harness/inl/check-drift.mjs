@@ -3,11 +3,14 @@
 // o(t) and g(t) (recovered within their intervals, corrected INL against the truth) and on the owner's A0/B0 and their
 // differential (degrees, o and g ranges, run-to-run spread per code before and after, corrected max |INL| and |DNL|).
 // Also BL300 of the `fft` branch: space-separated numbers with decimal commas read through the analyser's open path.
+// K6b (BL291): the corrected table's bars with the model's coefficient uncertainty against `ref.py` (its linearity form
+// with "model") within 1e-9, and each case's corrected bars without and with the term.
 // Called by check.mjs with the compiled modules.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compareTable } from './check-linearity.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, 'out', 'drift');
@@ -29,6 +32,40 @@ function relDiff(a, b) {
   let worst = 0;
   for (let i = 0; i < xs.length; i++) worst = Math.max(worst, Math.abs(xs[i] - b[i]) / Math.max(Math.abs(xs[i]), Math.abs(b[i]), 1e-6 * scale));
   return worst;
+}
+
+/** K6b (BL291): a drift result's corrected table without the model's coefficient uncertainty (the same corrected visits
+ *  through `linearityOfRecords` with no model) beside its own, as one line of text: the 95 % half-widths at the largest
+ *  |INL| and |DNL| and how much wider the INL bars got. Also used by check-a3.mjs. */
+export function modelBars({ Li, name, drift: d, recs, runs, lset, fixed }) {
+  const p = d.offsetDegree + d.gainDegree;
+  const corrected = recs.map((r) => {
+    const s = (r.tMs - d.tRefMs) / d.halfSpanMs;
+    let x = 0;
+    let sj = 1;
+    for (let j = 0; j < Math.max(d.offsetDegree, d.gainDegree); j++) {
+      sj *= s;
+      if (j < d.offsetDegree) x += d.coef[j] * sj;
+      if (j < d.gainDegree) x += d.coef[d.offsetDegree + j] * sj * (r.code - d.c0);
+    }
+    return { ...r, mean: Number.isFinite(x) ? r.mean - x : r.mean };
+  });
+  const t1 = d.linearity.table;
+  if (!p || !t1.runToRun.modelTerm) return { text: `${name}: no model term (${p ? 'left out' : 'no drift terms'})`, corrected, before: null };
+  const t0 = Li.linearityOfRecords(corrected, runs, lset, 1, fixed).table;
+  const T0 = t0.terminal;
+  const T1 = t1.terminal;
+  const at = T1.maxInl ? t1.levels.findIndex((l) => l.code === T1.maxInl.code) : -1;
+  const atD = T1.maxDnl ? t1.steps.findIndex((s) => s.code === T1.maxDnl.code) : -1;
+  const hw = (L, i, w) => (i >= 0 ? (L[`${w}K`][i] * L[`${w}U`][i]).toFixed(5) : '—');
+  const ratios = [];
+  for (let i = 1; i < T1.inlU.length - 1; i++) if (T0.inlU[i] > 0) ratios.push(T1.inlU[i] / T0.inlU[i]);
+  ratios.sort((a, b) => a - b);
+  const pc = (x) => `${((x - 1) * 100).toFixed(1)} %`;
+  return {
+    corrected, before: t0, after: t1,
+    text: `${name}: degrees o ${d.offsetDegree}, g ${d.gainDegree}; max |INL| ${T1.maxInl?.value.toFixed(4)} at ${T1.maxInl?.code} ±${hw(T0, at, 'inl')} → ±${hw(T1, at, 'inl')}; max |DNL| ${T1.maxDnl?.value.toFixed(4)} at ${T1.maxDnl?.code} ±${hw(T0, atD, 'dnl')} → ±${hw(T1, atD, 'dnl')}; INL u wider by ${pc(ratios[ratios.length >> 1])} (median), ${pc(ratios[ratios.length - 1])} (largest)`,
+  };
 }
 
 export async function checkDrift({ build, ok, ownerViews }) {
@@ -118,6 +155,15 @@ export async function checkDrift({ build, ok, ownerViews }) {
     console.log('    (the owner\'s run change is mostly bit 5\'s weight, not a smooth offset or gain: o(t) and g(t) take what they can of it; the bit-weight change is in L4b/L13a)');
   }
 
+  // ── K6b: three rising runs, the last partial, so the model's coefficients are less well fixed (BL291's term is ~1 %) ──
+  {
+    const spec2 = {
+      ...spec, seed: 3, noise: { whiteV: 3e-6, ppm: 0, flickerV: 1e-6 },
+      steps: [{ kind: 'run', dir: 1, dwell: 40 }, { kind: 'run', dir: 1, dwell: 40 }, { kind: 'run', dir: 1, dwell: 40, stopAfter: 21 * 40 }],
+    };
+    cases.push({ name: 'synth partial', ...logDrift(side(S.synthView(S.synthLog(spec2).truth)), { runs: 'all' }) });
+  }
+
   // ── numpy ──
   if (!python) console.log('  numpy not found: the comparison is skipped');
   else {
@@ -142,6 +188,35 @@ export async function checkDrift({ build, ok, ownerViews }) {
         ok(worst <= 1e-9, `${c.name}: TS and numpy differ by ${worst.toExponential(2)}`);
       });
     }
+  }
+
+  // ── K6b (BL291): the corrected bars with the model's coefficient uncertainty ──
+  console.log('  K6b: the drift-corrected bars without → with the model\'s coefficient uncertainty (BL291), 95 % half-widths in LSB');
+  for (const c of cases) {
+    const d = c.drift;
+    const p = d.offsetDegree + d.gainDegree;
+    const lset = { ...c.pooled.settings, ...c.lin };
+    const m = modelBars({ Li, name: c.name, drift: d, recs: c.recs, runs: c.runs, lset, fixed: c.pooled.idealUsed });
+    console.log(`    ${m.text}`);
+    if (!m.before) continue;
+    const corrected = m.corrected;
+    const t1 = d.linearity.table;
+    if (!python) continue;
+    const name = `k6b-${c.name.replace(/[^A-Za-z]+/g, '')}`;
+    const inPath = join(outDir, `${name}.in.json`);
+    const outPath = join(outDir, `${name}.ref.json`);
+    const groups = d.levels.length;
+    writeFileSync(inPath, JSON.stringify({
+      records: corrected, runs: c.runs.map((r) => ({ dominant: lset.runs === 'all' ? true : !!r.dominant })), combine: lset.combine, weights: lset.weights,
+      codeStep: 1, ideal: d.linearity.idealUsed?.spec ?? null, bitweights: null,
+      model: { dO: d.offsetDegree, dG: d.gainDegree, c0: d.c0, tRef: d.tRefMs, half: d.halfSpanMs, cov: d.cov, df: d.records - groups - p },
+    }));
+    const r = spawnSync(python, [join(here, 'ref.py'), inPath, outPath], { encoding: 'utf8' });
+    if (!ok(r.status === 0 && existsSync(outPath), `ref.py (model) failed on ${c.name}: ${r.stderr}`)) continue;
+    const [what, worst, rest] = compareTable(t1, JSON.parse(readFileSync(outPath, 'utf8')), null);
+    console.log(`      numpy (ref.py with the model) on ${c.name}: worst relative difference ${worst.toExponential(2)}${what ? ` (${what})` : ''}; without the t factors ${rest[1].toExponential(2)}${rest[0] ? ` (${rest[0]})` : ''}`);
+    // The Student t factors differ by up to 4e-9 between scipy versions (notes-K5.md): 1e-9 for the rest, 1e-8 for them.
+    ok(rest[1] <= 1e-9 && worst <= 1e-8, `${c.name}: corrected bars with the model, TS and numpy differ by ${rest[1].toExponential(2)} in ${rest[0]} (${worst.toExponential(2)} in ${what})`);
   }
 
   // ── BL300: space-separated numbers with decimal commas ──

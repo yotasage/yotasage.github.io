@@ -58,6 +58,17 @@ export interface DacSpec {
   seed?: number;
   /** Added to single codes (a non-monotonic code). */
   tweaks?: Array<{ code: number; deltaV: number }>;
+  /** K6b: a segmented DAC, its top `thermometerMsbs` bits as 2^s − 1 equal unary segments of 2^(bits − s) codes each;
+   *  segment j (0-based, switched on from code (j + 1)·2^(bits − s)) adds `segmentErrorsV[j]`. */
+  thermometerMsbs?: number;
+  segmentErrorsV?: number[];
+}
+
+/** Segments on at code k of a DAC with `codes` codes and `msbs` thermometer bits (0 without segments). */
+export function segmentsOn(k: number, codes: number, msbs: number): number {
+  if (!(msbs > 0)) return 0;
+  const low = Math.round(Math.log2(codes)) - msbs;
+  return k >> low;
 }
 
 export function dacLevels(spec: DacSpec): Float64Array {
@@ -67,6 +78,8 @@ export function dacLevels(spec: DacSpec): Float64Array {
   for (let k = 0; k < spec.codes; k++) {
     let v = spec.zeroV + k * spec.lsbV;
     for (let b = 0; b < be.length; b++) if ((k >> b) & 1) v += be[b];
+    const on = segmentsOn(k, spec.codes, spec.thermometerMsbs ?? 0);
+    for (let j = 0; j < on; j++) v += spec.segmentErrorsV?.[j] ?? 0;
     if (spec.randomLsb) v += spec.randomLsb * spec.lsbV * g();
     out[k] = v;
   }

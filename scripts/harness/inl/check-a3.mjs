@@ -9,11 +9,14 @@
 // K3: the bench case (--a HMC8012_029970603_5.CSV --b HMC8012_029645241_5.CSV, Instrument control's PC-clock files of
 // the same meters): paired at the PC clock with no vote (BL577), A8/B8's results.
 // Every case: no "ambiguous" note for an offset whole runs away (BL517).
+// K6b (BL291): the drift-corrected bars of A, B and A − B without → with the drift model's coefficient uncertainty,
+// printed (check-drift.mjs's modelBars).
 // Called by check.mjs with --only a3 (npm run a3: 45 s to 1.5 min and 2.5 GB of heap, so not part of npm run check);
 // the files (owner-files.mjs: --a and --b, default A3.CSV and B3.CSV) are read by exact path from --a3-dir, else --dir.
 import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { modelBars } from './check-drift.mjs';
 
 const CASES = {
   A3: {
@@ -124,4 +127,24 @@ export async function checkA3({ build, ok, owner: ownerSet }) {
   ok(sg.suggested === true, `${tag}: the pair is not suggested`);
   ok(rel.kind === 'mirror' && rel.constant === 63 && rel.share >= 0.999, `${tag}: levels ${rel.kind} ${rel.constant} in ${rel.share} of the paired visits, expected k ↔ 63 − k in at least 0.999`);
   if (ok(pl.matched, `${tag}: no matched differential`)) line('A − B (matched)', pl.matched.table.terminal, C.diff, 0.02);
+
+  // K6b (BL291): the drift-corrected bars without → with the model's coefficient uncertainty (95 % half-widths, LSB).
+  const Li = require(join(build, 'lib', 'inl', 'linearity.js'));
+  const D = require(join(build, 'lib', 'inl', 'drift.js'));
+  console.log("  K6b: the drift-corrected bars without → with the drift model's coefficient uncertainty (BL291)");
+  for (const [name, id] of [['A', a], ['B', b]]) {
+    const log = r.logs.find((l) => l.log === id);
+    const lin = log.linearity.value;
+    const sr = log.steps.value;
+    const lv = log.levels.value;
+    if (!lin.drift) continue;
+    const recs = D.withTimes(Li.levelRecords(sr, lv), (v) => (sr.visits[v].startMs + sr.visits[v].endMs) / 2);
+    console.log(`    ${modelBars({ Li, name, drift: lin.drift, recs, runs: Li.runMeta(lv), lset: lin.linearity.settings, fixed: lin.linearity.idealUsed }).text}`);
+  }
+  const pd = pair.linearity.value.drift;
+  if (pd && pl.matched) {
+    const pLv = r.logs.find((l) => l.log === a).levels.value;
+    const recs = D.withTimes(Li.pairRecords(pr, pLv, 'diff'), (i) => (pr.pairs[i].startMs + pr.pairs[i].endMs) / 2);
+    console.log(`    ${modelBars({ Li, name: 'A − B', drift: pd, recs, runs: Li.runMeta(pLv), lset: pl.matched.settings, fixed: pl.matched.idealUsed }).text}`);
+  }
 }

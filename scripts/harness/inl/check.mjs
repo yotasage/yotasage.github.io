@@ -10,7 +10,8 @@
 //   6. step L4a: linearity against the numpy reference ref.py, the synth truth, and the owner's A0/B0 and their
 //      differential (check-linearity.mjs; the numpy comparison is skipped with a note without Python and numpy);
 //      step L4b adds the D23 error bars and the bit weights to both, and prints the owner's bars and weights per run;
-//   7. step L4b: the coverage study of the error bars (check-coverage.mjs): `--coverage N` seeds per case (default 24);
+//   7. step L4b: the coverage study of the error bars (check-coverage.mjs): `--coverage N` seeds per case (default 24),
+//      K6b's cases (`--cov-cases key,key`: 4 and 6 runs, segmented, code step 2, offset and gain alone, the drift path);
 //   7b. step L13a: the architecture view against `ref.py arch` (numpy), and on the owner's A0/B0 and differential (check-arch.mjs);
 //   7c. step L12a: the drift model against `ref.py drift` (numpy), on a synth drift and the owner's A0/B0 and differential, and BL300 (check-drift.mjs);
 //   7d. step L11a: the ADC tests against `ref.py adc` (numpy), on synth ADCs with a known transfer, and the owner's A0/B0 mode (check-adc.mjs);
@@ -25,7 +26,7 @@
 //      note when absent. With the default two, the counts and times of docs/inl-dnl/test-files.md are checked; the
 //      figures every later owner check holds to are those of A0 and B0 alone.
 // Usage: npm run check [-- --dir <folder of the owner's logs>] [-- --a A0.CSV[,A1.CSV…]] [-- --b B0.CSV[,…]] [-- --perf]
-//        [-- --coverage N] [-- --only core]; npm run a3 [-- --dir <folder>] [-- --a3-dir <folder>] [-- --a A3.CSV] [-- --b B3.CSV]
+//        [-- --coverage N] [-- --cov-cases key,key] [-- --only core]; npm run a3 [-- --dir <folder>] [-- --a3-dir <folder>] [-- --a A3.CSV] [-- --b B3.CSV]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -229,14 +230,17 @@ await checkSweep({ build, ok, ownerViews, perf: args.includes('--perf') });
 const { checkLinearity } = await import('./check-linearity.mjs');
 await checkLinearity({ build, ok, ownerViews });
 
-// ── 7. Coverage of the error bars (L4b) ────────────────────────────────────────────────────────────────────────────
-// Codes of one seed share its run-to-run changes, so the shares move by a few per cent between seed sets: with drift
-// they must lie in 88–99 % here (the study in notes-L4b.md, with 200 seeds, meets 90–98 %); without drift below 99.9 %.
+// ── 7. Coverage of the error bars (L4b, K6b) ───────────────────────────────────────────────────────────────────────
+// Codes of one seed share its run-to-run changes, so the shares move by a few per cent between seed sets: each case's
+// INL and DNL shares must lie in its `bounds` here (with drift 88–99 %, without below 99.9 %; K6b's cases where D23's
+// bars cover too little, the baseline of K6c's run model, from their 200-seed share less 4 %: notes-K6b.md).
+// `--coverage N` seeds per case, `--cov-cases key,key` some of them (keys in check-coverage.mjs).
 const { checkCoverage } = await import('./check-coverage.mjs');
 const argCov = process.argv.indexOf('--coverage');
-const cov = await checkCoverage({ build, ok, seeds: argCov > 0 ? Number(process.argv[argCov + 1]) : 24 });
+const argCovCases = process.argv.indexOf('--cov-cases');
+const cov = await checkCoverage({ build, ok, seeds: argCov > 0 ? Number(process.argv[argCov + 1]) : 24, only: argCovCases > 0 ? process.argv[argCovCases + 1].split(',') : null });
 for (const r of cov) {
-  const [lo, hi] = r.drift ? [0.88, 0.99] : [0.9, 0.999];
+  const [lo, hi] = r.bounds;
   ok(r.shares.every((x) => x >= lo && x < hi), `coverage ${r.name}: ${r.shares.map((x) => (100 * x).toFixed(1)).join(', ')} % outside ${100 * lo}–${100 * hi} %`);
 }
 

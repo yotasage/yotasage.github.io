@@ -98,6 +98,9 @@ export interface RunToRunSummary {
   /** Pooled combination of runs that hold different codes: the difference from the normalised combination (offset and
    *  gain drift between runs moving some codes and not others) is in the INL and DNL bars. */
   driftTerm: boolean;
+  /** BL291: the drift-corrected table's bars (levels, INL, DNL, ideal line, gain error) carry the drift model's
+   *  coefficient uncertainty. */
+  modelTerm?: boolean;
 }
 
 /** Steps between neighbouring measured codes (DNL spread over the codes a step spans, D10). */

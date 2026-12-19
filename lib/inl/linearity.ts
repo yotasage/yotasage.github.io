@@ -12,6 +12,7 @@ import type {
 } from './linearityTypes';
 import { idealOnCodes, resolveDiffIdeal, resolveIdeal, typedIdeal, type IdealFrom, type ResolvedIdeal } from './fullscale';
 import type { LevelsResult } from './levelTypes';
+import { denWith, modelVariances, type ModelTerm } from './linearityModel';
 import { buildLevelsJob, over, stepTermsJob, wsDf, type LevelParts, type Obs, type StepRunTerm } from './linearityPool';
 import { normaliseJob } from './linearityNorm';
 import type { PairResult } from './pairTypes';
@@ -38,7 +39,8 @@ export const UNCERTAINTY_MODEL =
   'estimate (v − 1 degrees of freedom) when it is the larger, else the one pooled over the codes, which also covers ' +
   'codes measured once; with one visit per code in the whole table the bar is within-visit noise only. 95 % intervals ' +
   'use Student t with Welch–Satterthwaite degrees of freedom. Pooling runs that hold different codes adds the ' +
-  'difference from the normalised combination to the INL and DNL bars. Not included: the LSB\'s own uncertainty and ' +
+  'difference from the normalised combination to the INL and DNL bars. With the drift model, the uncertainty of its ' +
+  'fitted o(t) and g(t) is added to the corrected levels, INL and DNL. Not included: the LSB\'s own uncertainty and ' +
   'covariance between codes beyond what the per-run steps show.';
 
 /** What the stage needs of a run: its dwell class and whether that class is dominant (D20), whether it is full, when it starts. */
@@ -174,6 +176,8 @@ export interface TableExtra {
   stepRun?: (prevCode: number, code: number) => StepRunTerm | null;
   /** The normalised combination's table: its INL and DNL are subtracted as the drift term (pooled runs, D23). */
   against?: LinearityTable | null;
+  /** BL291: the drift model's coefficients, whose uncertainty the corrected levels carry (linearityModel.ts). */
+  model?: ModelTerm | null;
   sd?: Pick<RunToRunSummary, 'levelSdV' | 'levelDf' | 'shapeSdV' | 'shapeDf' | 'stepSdV' | 'stepDf'>;
 }
 
@@ -193,6 +197,7 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
   const count = (f: RunToRunFrom) => lv.filter((l) => l.shapeFrom === f).length;
   const runToRun: RunToRunSummary = {
     ...(extra.sd ?? NO_SD), codesOwn: count('between'), codesPooled: count('pooled'), codesWithinOnly: count('within'), driftTerm: !!extra.against,
+    ...(extra.model ? { modelTerm: true } : {}),
   };
   const empty: LinearityTable = {
     levels: lv, steps, fullScaleV: NaN, fullScaleFrom: 'measured', idealFrom: null, terminal: null, best: null, ideal: null, chosen: null, idealErrors: null,
@@ -240,6 +245,28 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
       dnlDen[i - 1] = A[i] + A[i - 1] + pooledDen(P[i] + P[i - 1]);
     }
   }
+  // BL291: the drift model's part (V²) on top of every bar, with the fit's residual degrees of freedom; the levels' own
+  // u then carries it too (ub, udf: without it, for the ideal line's DNL and the gain error).
+  const mvar = extra.model ? modelVariances(lv.map((l) => l.code), extra.model) : null;
+  const ub = lv.map((l) => l.u);
+  const udf = lv.map((l) => l.df);
+  if (mvar) {
+    for (let i = 0; i < L - 1; i++) {
+      dnlDen[i] = denWith(dnlVar[i], dnlDen[i], mvar.dnl[i], mvar.dnlDf[i]);
+      dnlVar[i] += mvar.dnl[i];
+    }
+    for (let i = 0; i < L; i++) {
+      const u2 = ub[i] ** 2 + mvar.level[i];
+      const df = wsDf(u2, denWith(ub[i] ** 2, over(ub[i] ** 2, udf[i]), mvar.level[i], mvar.levelDf[i]));
+      lv[i] = { ...lv[i], u: Math.sqrt(u2), df, k95: studentT975(df) };
+    }
+  }
+  const addModel = (v: LineVar, m: Float64Array, df: Float64Array) => {
+    for (let i = 0; i < L; i++) {
+      v.inlDen[i] = denWith(v.inl[i], v.inlDen[i], m[i], df[i]);
+      v.inl[i] += m[i];
+    }
+  };
 
   // Terminal based (end-point): through the end codes exactly.
   const cSpan = last.code - first.code;
@@ -252,6 +279,7 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
     vT.inl[i] = T[i] + c0 * T[0] + c1 * T[L - 1];
     vT.inlDen[i] = A[i] + c0 * c0 * A[0] + c1 * c1 * A[L - 1] + pooledDen(P[i] + c0 * P[0] + c1 * P[L - 1]);
   }
+  if (mvar) addModel(vT, mvar.terminal, mvar.terminalDf);
   const againstT = extra.against?.terminal ?? null;
   const terminal = lineResult('terminal', lv, steps, qT, first.value - first.code * qT, vT, fullScaleV, [0, L - 1], againstT, extra.against ?? null);
 
@@ -296,6 +324,7 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
     const a4 = al ** 4 * G[0] + 4 * al ** 3 * be * G[1] + 6 * al * al * be * be * G[2] + 4 * al * be ** 3 * G[3] + be ** 4 * G[4];
     vB.inlDen[i] = a4 - hkk ** 4 * A[i] + (1 - hkk) ** 4 * A[i] + pooledDen(quad(sp, P[i]));
   }
+  if (mvar) addModel(vB, mvar.best, mvar.bestDf);
   const best = lineResult('best', lv, steps, qI, mv - qI * mc, vB, fullScaleV, [], extra.against?.best ?? null, extra.against ?? null);
 
   // Ideal: typed bits and full scale; the levels as measured (`u`, offset and gain drift included).
@@ -307,8 +336,8 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
     const q0 = (sign * Math.abs(ideal.fullScaleV)) / (ideal.divisor === 'codes' ? m : m - 1);
     const vI: LineVar = {
       inl: Float64Array.from(lv, (l) => l.u * l.u), inlDen: Float64Array.from(lv, (l) => over(l.u * l.u, l.df)),
-      dnl: Float64Array.from(steps, (_, i) => lv[i + 1].u ** 2 + lv[i].u ** 2),
-      dnlDen: Float64Array.from(steps, (_, i) => over(lv[i + 1].u ** 2, lv[i + 1].df) + over(lv[i].u ** 2, lv[i].df)),
+      dnl: Float64Array.from(steps, (_, i) => ub[i + 1] ** 2 + ub[i] ** 2 + (mvar ? mvar.dnl[i] : 0)),
+      dnlDen: Float64Array.from(steps, (_, i) => denWith(ub[i + 1] ** 2 + ub[i] ** 2, over(ub[i + 1] ** 2, udf[i + 1]) + over(ub[i] ** 2, udf[i]), mvar ? mvar.dnl[i] : 0, mvar ? mvar.dnlDf[i] : Infinity)),
     };
     idealLine = lineResult('ideal', lv, steps, q0, ideal.zeroV, vI, fullScaleV);
     const offsetV = first.value - (ideal.zeroV + first.code * q0);
@@ -316,8 +345,8 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
     const gainV = sign * ((last.value - first.value) - cSpan * q0);
     const q = Math.abs(q0);
     idealErrors = {
-      atCode: first.code, offsetV, offsetLsb: offsetV / q, offsetPctFs: (100 * offsetV) / fullScaleV, offsetU: first.u,
-      gainV, gainLsb: gainV / q, gainPctFs: (100 * gainV) / fullScaleV, gainU: Math.hypot(first.u, last.u),
+      atCode: first.code, offsetV, offsetLsb: offsetV / q, offsetPctFs: (100 * offsetV) / fullScaleV, offsetU: lv[0].u,
+      gainV, gainLsb: gainV / q, gainPctFs: (100 * gainV) / fullScaleV, gainU: mvar ? Math.sqrt(ub[0] ** 2 + ub[L - 1] ** 2 + mvar.gain) : Math.hypot(first.u, last.u),
     };
   }
 
@@ -378,14 +407,17 @@ function* tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, s
 /** The whole stage on a list of records (a log, N on P's codes, or the matched differential). */
 export function linearityOfRecords(
   records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,
+  model?: ModelTerm | null,
 ): LinearityResult {
-  return drain(linearityOfRecordsJob(records, runs, settings, codeStep, fixed));
+  return drain(linearityOfRecordsJob(records, runs, settings, codeStep, fixed, model));
 }
 
 /** `linearityOfRecords` sliced (K4): yields inside the passes over the records, after every run's table and between
- *  the pooled pieces. `ms` counts the time between the job's first and last piece. */
+ *  the pooled pieces. `ms` counts the time between the job's first and last piece. `model` (BL291): the drift model
+ *  whose corrected visits these are, for the combined table's bars. */
 export function* linearityOfRecordsJob(
   records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,
+  model?: ModelTerm | null,
 ): Work<LinearityResult> {
   const t0 = performance.now();
   const set0: LinearitySettings = { ...DEFAULT_LINEARITY_SETTINGS, ...settings };
@@ -455,7 +487,7 @@ export function* linearityOfRecordsJob(
   const drift = set.combine === 'pooled' && inRuns.length >= 2 && inRuns.some((r) => r.fit.fitted) && new Set(codeSets).size > 1;
   const against = drift ? yield* part(tableOf(byCodeZ, byCodeZ, set, codeStep), 0.8, 0.88) : null;
   const table = linearityTable(built.levels, set, codeStep, {
-    parts: built.parts, poolDf: built.shape.df, stepRun: steps.term, against,
+    parts: built.parts, poolDf: built.shape.df, stepRun: steps.term, against, model,
     sd: {
       levelSdV: built.level.df ? Math.sqrt(built.level.tau2) : NaN, levelDf: built.level.df, shapeSdV: built.shape.df ? Math.sqrt(built.shape.tau2) : NaN,
       shapeDf: built.shape.df, stepSdV: steps.pool.df ? Math.sqrt(steps.pool.tau2) : NaN, stepDf: steps.pool.df,
