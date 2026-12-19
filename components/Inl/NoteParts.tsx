@@ -1,6 +1,7 @@
 /**
  * V5b: the parts of a chart's notes outside its canvas (ChartNotes.tsx renders them beside the chart box, outside its
- * `role=img`): the inline editor over the chart (`inl-ann-input`: Enter keeps, Escape cancels, the focus leaving keeps),
+ * `role=img`): the inline editor over the chart (`inl-ann-input`: Enter keeps, Escape cancels, the focus leaving keeps;
+ * K14: a textarea, Shift+Enter a new line in a text box or an arrow's label, its title the rich-text hint),
  * the selected note's popover (`inl-ann-pop`: colour `inl-ann-colour` with the plotter's ColorSwatchPicker, text size
  * `inl-ann-size`, `inl-ann-edit`, `inl-ann-delete`) and the line naming the orphaned markers (`inl-ann-orphans`, with
  * `inl-ann-orphans-delete`).
@@ -27,9 +28,11 @@ const clampX = (x: number, w: number) => Math.max(4, Math.min(x, (typeof window 
 
 export function NoteEditor({ editing, onDone }: { editing: Editing; onDone(text: string | null): void }) {
   const { t } = useI18n();
-  const ref = useRef<HTMLInputElement | null>(null);
+  const ref = useRef<HTMLTextAreaElement | null>(null);
   const done = useRef(false);
   const [text, setText] = useState(editing.note.text ?? '');
+  // K14 (BL434): a text box's and an arrow's text take several lines (Shift+Enter), as the plotter's editor; a marker's one.
+  const multi = editing.note.kind !== 'marker';
   useEffect(() => {
     ref.current?.focus();
     ref.current?.select();
@@ -40,20 +43,24 @@ export function NoteEditor({ editing, onDone }: { editing: Editing; onDone(text:
     onDone(v);
   };
   const what = t(NOTE_KIND_KEYS[editing.note.kind] as Key);
+  const rows = Math.min(8, text.split('\n').length);
   return (
-    <input
+    <textarea
       ref={ref}
       className={rs.noteEditor}
       style={{ left: clampX(editing.x, 224), top: Math.max(4, editing.y) }}
       value={text}
+      rows={rows}
       maxLength={1000}
       aria-label={t('inl.ann.editor', { what })}
-      placeholder={t('inl.ann.editorHint')}
+      aria-multiline={multi}
+      placeholder={t(multi ? 'inl.ann.editorHintLines' : 'inl.ann.editorHint')}
+      title={t('inl.ann.richHint')}
       data-testid="inl-ann-input"
       data-note={editing.note.id}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => setText(multi ? e.target.value : e.target.value.replace(/\r?\n/g, ' '))}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && !(e.shiftKey && multi)) {
           e.preventDefault();
           end(text);
         } else if (e.key === 'Escape') {

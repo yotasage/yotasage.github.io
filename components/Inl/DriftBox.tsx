@@ -16,6 +16,7 @@ import type { ResultSource } from './resultSources';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
+import { useChartNotes } from './useChartNotes';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
 
@@ -35,7 +36,9 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
   const canvas = useRef<HTMLCanvasElement | null>(null);
   // V4b-1: the view of the drift model or auxiliary chart of this source.
   const lg = useChartLegend({ key: chartKey(view.aux ? 'aux' : 'model', source.id), kind: view.aux ? 'aux' : 'model', wrap });
-  const pv = usePlotView({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, skip: lg.skip });
+  // K14 (BL433): text boxes and arrows on this chart too (no code markers: those are on INL, DNL and Transfer).
+  const nt = useChartNotes({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, markers: false, legendSkip: lg.skip });
+  const pv = usePlotView({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const cview = pv.view;
   const b = useMemo(() => driftInput(view, source.colour, { view: cview, style: lg.style, names: lg.names }, t), [view, source.colour, cview, lg.style, lg.names, t]);
 
@@ -67,7 +70,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       const data = view.model!;
       const c = driftModelList({ ...b.model(th, size.w, size.h), hover: hi });
       pv.drawn(c.panels, c.list.items);
-      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
+      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, {
         marks: String(c.points), bands: String(c.bands), runs: String(c.runs), od: String(data.offsetDegree), gd: String(data.gainDegree),
         plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length),
@@ -79,7 +82,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
       const c = auxList({ ...b.aux(th, size.w, size.h, true), hover: hi });
       pv.drawn(c.panels, c.list.items);
-      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
+      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, { marks: String(c.points), line: String(c.line), code: String(code.code), slope: String(code.slope), slopeU: String(code.slopeU), plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length) });
       setFigure('chart', `${source.name} level against ${view.auxName} code ${code.code}`);
     } else {
@@ -87,7 +90,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, b, source, size, hi, t, dsTheme, lg.draw]);
+  }, [view, b, source, size, hi, t, dsTheme, lg.draw, nt.draw]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -149,6 +152,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       )}
     </div>
     {lg.popover}
+    {nt.overlay}
     </>
   );
 }

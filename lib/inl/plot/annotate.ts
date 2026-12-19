@@ -24,6 +24,7 @@
  */
 import type { SceneFont } from '../../plotter/scene/font';
 import type { DisplayItem, DisplayList, DLText } from '../../plotter/scene/list';
+import { hasRichFormatting, parseScientificRichText } from '../../plotter/richText';
 import { font, type ChartTheme } from '../chart/theme';
 import type { ArrowNote, InlNote, MarkerNote, NoteKind, TextNote } from './annotateForm';
 import { panelX, panelXValue, panelY, panelYValue, plotClip, type ChartPanel } from './frame';
@@ -111,7 +112,22 @@ export function noteNumber(v: number): string {
 /** The default label of a marker: `code: value unit`. */
 export const markerText = (code: number, value: number, unit = ''): string => `${code}: ${noteNumber(value)}${unit ? ` ${unit}` : ''}`;
 
-const textOf = (text: string, x: number, y: number, f: SceneFont, color: string, align: DLText['align']): DLText => ({ k: 'text', text, x, y, font: f, color, align, baseline: 'middle' });
+/** K14 (BL432): a note's text item, rich (the plotter's scientific rich text: `V_{out}`, `x^2`, `\mu`) when it has
+ *  such formatting, so the canvas, the SVG and the PDF draw it as the plotter does (scene/list.ts `textItem`). */
+const textOf = (text: string, x: number, y: number, f: SceneFont, color: string, align: DLText['align']): DLText => {
+  const it: DLText = { k: 'text', text, x, y, font: f, color, align, baseline: 'middle' };
+  if (hasRichFormatting(text)) it.rich = true;
+  return it;
+};
+
+/** A line's width as it is drawn: rich text as its runs, sub- and superscripts at the plotter's smaller size
+ *  (richText.ts `measureRichTextCanvas`: 0.72 of the size, at least 7.5 px). */
+export function noteTextWidth(text: string, f: SceneFont, measure: NoteMeasure = estimate): number {
+  if (!hasRichFormatting(text)) return measure(text, f);
+  let w = 0;
+  for (const r of parseScientificRichText(text)) w += measure(r.text, r.script === 'normal' ? f : { ...f, size: Math.max(7.5, f.size * 0.72) });
+  return w;
+}
 
 function ring(cx: number, cy: number, r: number): Float64Array {
   const n = 24;
@@ -129,7 +145,7 @@ const ok = (...v: number[]): boolean => v.every(Number.isFinite);
 
 function widest(lines: readonly string[], f: SceneFont, min: number, measure: NoteMeasure): number {
   let w = min;
-  for (const l of lines) w = Math.max(w, measure(l, f));
+  for (const l of lines) w = Math.max(w, noteTextWidth(l, f, measure));
   return w;
 }
 
@@ -201,7 +217,7 @@ function markerBox(n: MarkerNote, pt: MarkerPoint, p: ChartPanel, th: ChartTheme
     const f = font(th.sans, n.fontSize ?? M.size);
     const value = o.label ? o.label(n.code, pt.value) : markerText(n.code, pt.value, o.unit);
     const caption = n.text ? `${n.text} · ${value}` : value;
-    const w = (o.measure ?? estimate)(caption, f) + M.padX * 2;
+    const w = noteTextWidth(caption, f, o.measure ?? estimate) + M.padX * 2;
     const h = M.boxH;
     const moved = n.labelDx !== undefined && n.labelDy !== undefined;
     let bx: number;

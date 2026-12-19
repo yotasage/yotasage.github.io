@@ -76,13 +76,17 @@ it (the Sweep, the Logs comparison and Noise); opened from one of those charts y
 instead. Each change is one step of Ctrl+Z; the looks are kept in this browser and saved in a session file (the
 settings link keeps only hidden traces and colours). On a phone the section opens in the Inspector sheet.
 
-You can write on the INL, DNL and Transfer charts and on the Sweep. **Notes ▾** in the toolbar holds three tools, also on keys. **T** (text) and a click place a note,
+You can write on the INL, DNL and Transfer charts, the Sweep, the More ▾ charts and the ADC charts. **Notes ▾** in the toolbar holds three tools, also on keys. **T** (text) and a click place a note,
 **A** and a drag draw an arrow from its tail to its tip, and **M** and a click pin a marker to a code: it shows the
-code and its value and follows that code when a setting changes the values. A marker's label sits beside it on a
+code and its value and follows that code when a setting changes the values (markers go on INL, DNL and Transfer). A marker's label sits beside it on a
 dashed line; drag the label anywhere and the line turns solid, so you can tell a placed label from one put there
 for you. Click a note to select it: drag it, double-click
 to change its text, or use the small box under it for colour, size and Delete (or press Delete). Ctrl+Z undoes each
-step. Notes are saved in a session file and drawn in exported figures and in the report.
+step. A note's text can be written as in the plotter: `V_{out}` gives a subscript, `x^2` a superscript and `\mu`, `\Omega`,
+`\Delta` their symbols, drawn the same way on the chart and in every export; Shift+Enter starts a new line. By keyboard:
+with the chart focused, Tab steps through its notes, the arrow keys move the selected one (Shift: 10 px; a marker
+moves to the next code with Left and Right and its label with Up and Down), Enter edits it. Notes are saved in a
+session file and drawn in exported figures and in the report.
 
 ## The panels and the toolbar
 

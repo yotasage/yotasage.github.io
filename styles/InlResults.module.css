@@ -935,13 +935,16 @@
   box-sizing: border-box;
   width: 14rem;
   min-height: 28px;
-  padding: 0 var(--pl-space-2);
+  padding: 5px var(--pl-space-2);
   border: 1px solid var(--pl-accent);
   border-radius: var(--pl-radius-s);
   background: var(--pl-panel-raised);
   color: var(--pl-ink);
   font: inherit;
   font-size: var(--pl-text-s);
+  line-height: 1.35;
+  resize: none;
+  display: block;
   box-shadow: var(--pl-shadow-hud);
 }
 

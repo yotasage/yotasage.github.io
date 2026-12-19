@@ -17,7 +17,8 @@
  * the notes' boxes and every data point drawn, in display px, and the legend is placed where it covers no data
  * (pyparts.ts' `place_legend`: the chart's place or matplotlib's best when free, else above the top panel).
  */
-import { csvCell, mplText, pyColour, pyNum, pyStr } from '../../plotter/escape';
+import { csvCell, mplRuns, mplText, pyColour, pyNum, pyStr } from '../../plotter/escape';
+import { hasRichFormatting, parseScientificRichText } from '../../plotter/richText';
 import { setupLayout, type ExportSetup } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
@@ -124,6 +125,10 @@ let CMU = false;
 /** A label for matplotlib: `$` kept a dollar; a leading `_` (which hides a legend entry) after a space. */
 const mplLabel = (t: string): string => mplFontText(t.startsWith('_') ? ` ${t}` : t, CMU);
 const pyText = (t: string): string => pyStr(mplLabel(t));
+/** K14 (BL432): a note's text as the chart draws it: the plotter's rich text (`V_{out}`, `\mu`) as mathtext
+ *  sub- and superscripts (escape.ts `mplRuns`), its plain runs in the setup's font; other text as `pyText`. */
+const noteText = (t: string): string =>
+  hasRichFormatting(t) ? pyStr(parseScientificRichText(t).map((r) => (r.script === 'normal' ? mplFontText(r.text, CMU) : mplRuns([r]))).join('')) : pyText(t);
 const r4 = (v: number): string => pyNum(Math.round(v * 1e4) / 1e4);
 
 /** The arrays of a script: names from the series' sources, shared when two series take the same field. */
@@ -317,10 +322,10 @@ function noteLines(n: PyNote, i: number, ax: string, S: Scale, bg: string): stri
   const fs = `fontsize=${r4(n.size * S.k)}`;
   const gid = `gid=${pyStr(`n${i}`)}`;
   if (n.kind === 'text')
-    return [call(`${ax}.text`, [pyNum(n.x), pyNum(n.y), pyText(n.text), `color=${c}`, fs, 'va="center"', `bbox=dict(boxstyle="round,pad=0.3", facecolor=${pyColour(bg, '#ffffff')}, edgecolor=${c}, linewidth=${r4(S.lf)})`, 'clip_on=True', gid])];
+    return [call(`${ax}.text`, [pyNum(n.x), pyNum(n.y), noteText(n.text), `color=${c}`, fs, 'va="center"', `bbox=dict(boxstyle="round,pad=0.3", facecolor=${pyColour(bg, '#ffffff')}, edgecolor=${c}, linewidth=${r4(S.lf)})`, 'clip_on=True', gid])];
   if (n.kind === 'arrow') {
     const tail = n.x2 !== undefined && n.y2 !== undefined ? [`xytext=(${pyNum(n.x2)}, ${pyNum(n.y2)})`] : ['xytext=(20, 20)', 'textcoords="offset points"'];
-    return [call(`${ax}.annotate`, [pyText(n.text), `xy=(${pyNum(n.x)}, ${pyNum(n.y)})`, ...tail, `color=${c}`, fs, `arrowprops=dict(arrowstyle="->", color=${c}, linewidth=${r4(S.lf)})`, 'clip_on=True', gid])];
+    return [call(`${ax}.annotate`, [noteText(n.text), `xy=(${pyNum(n.x)}, ${pyNum(n.y)})`, ...tail, `color=${c}`, fs, `arrowprops=dict(arrowstyle="->", color=${c}, linewidth=${r4(S.lf)})`, 'clip_on=True', gid])];
   }
   return [
     call(`${ax}.plot`, [`[${pyNum(n.x)}]`, `[${pyNum(n.y)}]`, 'linestyle="none"', 'marker="o"', 'markerfacecolor="none"', `markeredgecolor=${c}`, `markersize=${r4(10 * S.k)}`, 'clip_on=True', gid]),
@@ -341,7 +346,7 @@ function markerLabel(n: PyNote, ax: string, S: Scale, bg: string, c: string, fs:
   const lw = r4(M.leader * S.lf);
   const style = dragged ? '"-"' : `(0, (${M.dash.map((d) => r4(d * S.k)).join(', ')}))`;
   return call(`${ax}.annotate`, [
-    pyText(n.text), `(${pyNum(n.x)}, ${pyNum(n.y)})`, `xytext=(${r4((bx + M.padX) * S.k)}, ${r4(-(by + M.boxH / 2) * S.k)})`, 'textcoords="offset points"',
+    noteText(n.text), `(${pyNum(n.x)}, ${pyNum(n.y)})`, `xytext=(${r4((bx + M.padX) * S.k)}, ${r4(-(by + M.boxH / 2) * S.k)})`, 'textcoords="offset points"',
     'ha="left"', 'va="center"', `color=${c}`, fs,
     `bbox=dict(boxstyle="round,pad=0.3", facecolor=${pyColour(bg, '#ffffff')}, edgecolor=${c}, linewidth=${lw})`,
     `arrowprops=dict(arrowstyle="-", color=${c}, linewidth=${lw}, linestyle=${style}, shrinkA=0, shrinkB=0)`, 'clip_on=True', gid,

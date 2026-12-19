@@ -11,6 +11,9 @@
  * - with Select, Pan or Zoom box, a press on a note selects it (its handles drawn) and a drag moves it by the handle hit
  *   (`dragNote`, shown live, one undo entry when let go); a double-click edits its text; the view hook skips a press on
  *   a note (`skip`), so panning and zooming off a note work as before.
+ * K14 (BL434), by keyboard on the focused box (lib/inl/plot/noteKeys.ts, the plotter's rules): Tab and Shift+Tab step
+ * through the notes, the arrow keys move the selected one (one undo entry per burst; a marker steps along its codes
+ * and moves its label), Enter or F2 edit it; a live region says what is selected and which keys act on it.
  * The selected note's popover (NoteParts.tsx) sets its colour and text size, edits and deletes it; markers whose code or
  * trace is gone are named on a line under the chart with a way to delete them. For the harness the box carries
  * `data-notes` (each note's anchor, tail, box and panel, the orphans and the selection, as JSON).
@@ -22,15 +25,17 @@ import type { DisplayItem } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ChartPanel } from '../../lib/inl/plot/frame';
 import {
-  dragNote, markerAt, newNote, nextNoteId, noteHit, noteLayout, noteNumber, onNote,
+  dragNote, markerAt, newNote, nextNoteId, noteHit, noteLayout, noteNumber, onNote, NOTE_KIND_KEYS,
   type InlNote, type MarkerSource, type NoteBox, type NoteHandle, type NoteLayout, type NoteOptions,
 } from '../../lib/inl/plot/annotate';
 import { PLOTS_LIMITS, type PlotWords } from '../../lib/inl/plot/plotState';
 import { getTool, noteTool, setTool, spaceHeld } from './plotViews';
-import { noteMeasure, selectNote, setOrphans, useNotes, useSelectedNote } from './plotNotes';
+import { NOTE_ARROWS, nextNote, noteStep, stepCode } from '../../lib/inl/plot/noteKeys';
+import { noteMeasure, selectNote, selectedNote, setOrphans, useNotes, useSelectedNote } from './plotNotes';
 import { addNoteTo, putNoteIn } from './noteOps';
 import { resultsSource } from './noteSources';
 import { NoteEditor, NoteOrphans, NotePopover, type Editing } from './NoteParts';
+import sh from '../../styles/InlShell.module.css';
 import { onControl, type ChartNotesOptions, type NoteDraw, type NotesImpl } from './useChartNotes';
 
 export { deleteNote } from './noteOps';
@@ -109,6 +114,7 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [pressing, setPressing] = useState(false);
   const [tick, setTick] = useState(0);
+  const [said, setSaid] = useState('');
   const laid = useRef<Laid | null>(null);
   const selSig = useRef('');
   const o = useRef(opts);
@@ -194,6 +200,8 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
 
   const keyRef = useRef(key);
   keyRef.current = key;
+  const tRef = useRef(t);
+  tRef.current = t;
   const redraw = () => o.current.redraw?.();
 
   /** Opens the editor at a point of the box for a note (new: not yet in the state). */
@@ -358,6 +366,95 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
       openEditor(el, note, false, r ? r.x : b.ax, (r ? r.y : b.ay) - 2);
     };
     const onLeave = () => setCursor(false);
+
+    // K14 (BL434): the notes by keyboard while the box has the focus.
+    let fresh = false;
+    let burst: { start: InlNote; box: NoteBox; cur: InlNote; dx: number; dy: number } | null = null;
+    const endBurst = () => {
+      const b = burst;
+      burst = null;
+      if (!b || b.cur === b.start) return;
+      putNoteIn(keyRef.current, b.cur, 'move');
+    };
+    const say = (id: string) => {
+      const ids = laid.current?.NL.boxes.map((q) => q.id) ?? [];
+      const n = shownRef.current.find((q) => q.id === id);
+      if (!n) return;
+      const what = tRef.current(NOTE_KIND_KEYS[n.kind] as 'inl.ann.text');
+      const text = n.kind === 'marker' ? '' : n.text ? ` "${n.text.slice(0, 60)}"` : '';
+      setSaid(tRef.current(n.kind === 'marker' ? 'inl.ann.kbSelMarker' : 'inl.ann.kbSel', { what: `${what}${text}`, i: ids.indexOf(id) + 1, n: ids.length }));
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target !== el || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      const l = laid.current;
+      if (!l) return;
+      const k = keyRef.current;
+      const s = selectedNote();
+      const cur = s && s.key === k ? s.id : null;
+      if (e.key === 'Tab') {
+        const next = nextNote(l.NL.boxes.map((q) => q.id), cur, e.shiftKey, fresh);
+        fresh = false;
+        if (next === undefined) return;
+        e.preventDefault();
+        e.stopPropagation();
+        endBurst();
+        selectNote(k, next);
+        if (next) say(next);
+        else setSaid('');
+        return;
+      }
+      fresh = false;
+      if (!cur) return;
+      const box = l.NL.boxes.find((q) => q.id === cur);
+      const note = shownRef.current.find((q) => q.id === cur);
+      if (!box || !note) return;
+      if (e.key === 'Enter' || e.key === 'F2') {
+        e.preventDefault();
+        e.stopPropagation();
+        endBurst();
+        const r = box.rect;
+        openEditor(el, note, false, r ? r.x : box.ax, (r ? r.y : box.ay) - 2);
+        return;
+      }
+      const dir = NOTE_ARROWS[e.key];
+      if (!dir) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const step = noteStep(e.shiftKey);
+      if (!burst || burst.cur.id !== cur) {
+        endBurst();
+        burst = { start: note, box, cur: note, dx: 0, dy: 0 };
+      }
+      const b = burst;
+      const src = l.d.source;
+      if (b.start.kind === 'marker' && b.cur.kind === 'marker') {
+        if (dir[0]) {
+          const code = src ? stepCode(src, b.cur.trace, b.cur.code, dir[0], step) : null;
+          if (code === null) return;
+          b.cur = { ...b.cur, code };
+        } else {
+          b.dy += dir[1] * step;
+          const lab = dragNote(b.start, 'label', b.box, 0, b.dy, src);
+          b.cur = lab.kind === 'marker' ? { ...lab, code: b.cur.code } : lab;
+        }
+      } else {
+        b.dx += dir[0] * step;
+        b.dy += dir[1] * step;
+        b.cur = dragNote(b.start, 'body', b.box, b.dx, b.dy, src);
+      }
+      setLive(b.cur);
+      redraw();
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (NOTE_ARROWS[e.key]) endBurst();
+    };
+    const onFocus = () => {
+      fresh = true;
+    };
+    const onBlur = () => {
+      fresh = false;
+      endBurst();
+    };
     const cap = { capture: true };
     el.addEventListener('pointerdown', onDown, cap);
     el.addEventListener('pointermove', onMove, cap);
@@ -366,7 +463,16 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
     el.addEventListener('click', onClick, cap);
     el.addEventListener('dblclick', onDbl, cap);
     el.addEventListener('pointerleave', onLeave);
+    el.addEventListener('keydown', onKey, cap);
+    el.addEventListener('keyup', onKeyUp, cap);
+    el.addEventListener('focus', onFocus);
+    el.addEventListener('blur', onBlur);
     return () => {
+      endBurst();
+      el.removeEventListener('keydown', onKey, cap);
+      el.removeEventListener('keyup', onKeyUp, cap);
+      el.removeEventListener('focus', onFocus);
+      el.removeEventListener('blur', onBlur);
       el.removeEventListener('pointerdown', onDown, cap);
       el.removeEventListener('pointermove', onMove, cap);
       el.removeEventListener('pointerup', onUp, cap);
@@ -442,6 +548,7 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
         />
       )}
       <NoteOrphans chartKey={key} />
+      <span className={sh.srOnly} role="status" aria-live="polite" data-testid="inl-ann-said">{selected ? said : ''}</span>
     </>
   );
   return { draw, skip, overlay };

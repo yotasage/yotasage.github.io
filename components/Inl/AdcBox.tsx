@@ -28,6 +28,7 @@ import type { InlPick } from './warnings';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
+import { useChartNotes } from './useChartNotes';
 import { ChartNote, SweepShow } from './ChartStrip';
 import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
@@ -62,7 +63,9 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   const pickCode = pick && pick.log === shown.id ? pick.code : null;
   // V4b-1: the view of the ADC chart shown (code histogram or transition levels of this log).
   const lg = useChartLegend({ key: chartKey(`adc-${kind}`, shown.id), kind: `adc-${kind}`, wrap });
-  const pv = usePlotView({ key: chartKey(`adc-${kind}`, shown.id), wrap, skip: lg.skip });
+  // K14 (BL433): text boxes and arrows on this chart too (no code markers: those are on INL, DNL and Transfer).
+  const nt = useChartNotes({ key: chartKey(`adc-${kind}`, shown.id), wrap, markers: false, legendSkip: lg.skip });
+  const pv = usePlotView({ key: chartKey(`adc-${kind}`, shown.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const view = pv.view;
 
   useEffect(() => {
@@ -99,13 +102,13 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
     if (!input) return;
     const c = adcList({ ...input(th, size.w, size.h), pick: pickCode, hover: hv });
     pv.drawn(c.panels, c.list.items);
-    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
+    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
     const L = c.layout;
     Object.assign(el.dataset, {
       bars: String(c.bars), missingN: String(c.missing), missing: data.missing.join(','), ideal: String(c.ideal), inlPoints: String(c.inlPoints),
       plotX: String(L.plotX), plotW: String(L.plotW), x0: String(L.x0), x1: String(L.x1), items: String(c.list.items.length),
     });
-  }, [data, kind, size, shown.colour, words, pickCode, hv, dsTheme, view, lg.draw, lg.style, lg.names]);
+  }, [data, kind, size, shown.colour, words, pickCode, hv, dsTheme, view, lg.draw, lg.style, lg.names, nt.draw]);
 
   const codeOf = (clientX: number): number | null => {
     if (!data || !wrap.current) return null;
@@ -201,6 +204,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
         </div>
       )}
       {lg.popover}
+    {nt.overlay}
       </div>
     </section>
   );

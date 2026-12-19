@@ -16,7 +16,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.view.text': 'Tekst (T): klikk for å plassere et notat',
   'inl.view.arrow': 'Pil (A): dra fra halen til spissen',
   'inl.view.marker': 'Markør (M): klikk nær et spor for å feste en markør til nærmeste kode',
-  'inl.view.noMarker': 'Markør (M): dette diagrammet har ingen koder å feste en markør til; bruk INL, DNL eller Overføring',
+  'inl.view.noMarker': 'Markør (M): markører festes bare til kodene i INL, DNL og Overføring; bruk en tekstboks eller en pil her',
   'inl.view.noNotes': 'Notater er ikke tilgjengelige i dette diagrammet ennå',
   'inl.view.noFigure': 'Eksporter graf: ingenting å eksportere før denne grafen har et resultat',
   'inl.view.toolbar': 'Diagramverktøy',

@@ -9,6 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { chartToTab, grab, grabData, saveSelected, text, toAnalyser } from './ui-exports.mjs';
 import { chartTab } from './ui-strip.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
+import { areaAnnotateK14 } from './ui-k14.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const SWEEP = '[data-testid=inl-overview-canvas]';
@@ -170,7 +171,7 @@ async function placeEach(h, page, sel, label, markers) {
     await page.waitForTimeout(200);
     const none = ofKind((await notesOf(page, sel)).N, 'marker').length === 0;
     await page.keyboard.press('Escape');
-    ok(off && /no codes|ingen koder/.test(title) && none && tool !== 'marker', `${label}: the Marker tool is off here (Notes ▾ says why) and M with a click pins nothing`, `${title} (tool ${tool})`);
+    ok(off && /INL, DNL/.test(title) && none && tool !== 'marker', `${label}: the Marker tool is off here (Notes ▾ says why) and M with a click pins nothing`, `${title} (tool ${tool})`);
   }
 
   // Edit: a double-click on the text box opens the editor with its text.
@@ -356,4 +357,6 @@ export async function areaAnnotate(browser, base, flags, h) {
   ok(line && !!og && og.N.orphans.includes('n9') && count(og.N) === 0 && cleared, 'a marker whose code is gone is drawn nowhere, named under the chart, and its Delete removes it');
   ok(b.rec.errors.length === 0, 'annotate (session): no page error', b.rec.errors.slice(0, 3).join(' '));
   await b.context.close();
+  // K14: rich text, several lines, the keyboard, notes on the More ▾ and ADC charts (ui-k14.mjs).
+  await areaAnnotateK14(browser, base, flags, h);
 }

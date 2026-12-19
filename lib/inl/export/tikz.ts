@@ -12,7 +12,8 @@
  * shortest that read back to the same double. Fonts are left to the document: pasted into a paper, the figure takes
  * the paper's font at the preset's sizes. Data are inline up to `INLINE_LIMIT` rows, else in `.dat` files beside it.
  */
-import { colourHex6, parseColour, texText } from '../../plotter/escape';
+import { colourHex6, parseColour, texRuns, texText } from '../../plotter/escape';
+import { hasRichFormatting, parseScientificRichText } from '../../plotter/richText';
 import type { SetupLayout } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
@@ -20,6 +21,12 @@ import { cornerText } from '../plot/fitText';
 import { fitSide } from '../plot/fitSide';
 import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
 import { barTick, covered, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
+
+/** K14 (BL432, BL434): a note's text as the chart draws it: each line the plotter's rich text (`V_{out}`, `\mu`) as
+ *  `\textsubscript`/`\textsuperscript` (escape.ts `texRuns`) or plain `texText`, lines joined by `\\` (the node
+ *  then gets `align`). */
+const texNote = (s: string): string => s.split('\n').map((l) => (hasRichFormatting(l) ? texRuns(parseScientificRichText(l)) : texText(l))).join('\\\\');
+const noteAlign = (s: string, a: string): string => (s.includes('\n') ? `, align=${a}` : '');
 
 /** Rows of data a document holds inline; past it every table goes to a `.dat` file (pdflatex's memory). */
 export const INLINE_LIMIT = 20_000;
@@ -430,11 +437,11 @@ function noteText(D: Ctx, n: PyNote, i: number, p: PyPanel): void {
   const box = `draw=${c}, fill=${bg}, rounded corners=${pt(2 * S.k)}, inner sep=${pt(3 * S.k)}, line width=${pt(S.lf)}`;
   const f = `text=${c}, font=${font(n.size * S.k)}`;
   D.texts.push(`% Note ${i + 1}: ${cmt(n.kind)}`);
-  if (n.kind === 'text') D.texts.push(`\\node[anchor=west, ${box}, ${f}] at ${cs(n.x, n.y)} {${texText(n.text)}};`);
+  if (n.kind === 'text') D.texts.push(`\\node[anchor=west, ${box}, ${f}${noteAlign(n.text, 'left')}] at ${cs(n.x, n.y)} {${texNote(n.text)}};`);
   else if (n.kind === 'arrow') {
     const tail = n.x2 !== undefined && n.y2 !== undefined ? cs(n.x2, n.y2) : `([shift={(${pt(20 * S.k)},${pt(20 * S.k)})}]${cs(n.x, n.y)})`;
     D.texts.push(`\\draw[${c}, line width=${pt(S.lf)}, ->] ${tail} -- ${cs(n.x, n.y)};`);
-    if (n.text) D.texts.push(`\\node[anchor=south west, inner sep=${pt(2 * S.k)}, ${f}] at ${tail} {${texText(n.text)}};`);
+    if (n.text) D.texts.push(`\\node[anchor=south west, inner sep=${pt(2 * S.k)}, ${f}${noteAlign(n.text, 'center')}] at ${tail} {${texNote(n.text)}};`);
   } else {
     const M = NOTE_LOOK.marker;
     D.texts.push(`\\node[circle, draw=${c}, line width=${pt(S.lf)}, minimum size=${pt(10 * S.k)}, inner sep=0pt] at ${cs(n.x, n.y)} {};`);
@@ -444,7 +451,7 @@ function noteText(D: Ctx, n: PyNote, i: number, p: PyPanel): void {
       const by = dragged ? (n.dy as number) : -M.boxH - M.gapY;
       const name = `note${i + 1}`;
       D.texts.push(
-        `\\node[anchor=west, ${box.replace(/line width=[^,]+/, `line width=${pt(M.leader * S.lf)}`)}, ${f}, xshift=${pt(bx * S.k)}, yshift=${pt(-(by + M.boxH / 2) * S.k)}] (${name}) at ${cs(n.x, n.y)} {${texText(n.text)}};`,
+        `\\node[anchor=west, ${box.replace(/line width=[^,]+/, `line width=${pt(M.leader * S.lf)}`)}, ${f}, xshift=${pt(bx * S.k)}, yshift=${pt(-(by + M.boxH / 2) * S.k)}] (${name}) at ${cs(n.x, n.y)} {${texNote(n.text)}};`,
         `\\draw[${c}, line width=${pt(M.leader * S.lf)}${dragged ? '' : `, dash pattern=${dashOf(M.dash, S.k)}`}] ${cs(n.x, n.y)} -- (${name}.west);`
       );
     }
