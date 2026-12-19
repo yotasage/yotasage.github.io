@@ -22,8 +22,8 @@ done the row is removed and recorded there too.
 | [backlog/pcb-viewer.md](backlog/pcb-viewer.md) | PCB viewer | 29 |
 | [backlog/smith-chart.md](backlog/smith-chart.md) | Smith chart | 21 |
 | [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, serial monitor, other tools | 65 |
-| [backlog/inl-dnl.md](backlog/inl-dnl.md) | INL & DNL analyser | 55 |
-| [backlog/inl-dnl-2.md](backlog/inl-dnl-2.md) | INL & DNL analyser (BL457 on) | 40 |
+| [backlog/inl-dnl.md](backlog/inl-dnl.md) | INL & DNL analyser | 54 |
+| [backlog/inl-dnl-2.md](backlog/inl-dnl-2.md) | INL & DNL analyser (BL457 on) | 39 |
 | [backlog/python.md](backlog/python.md) | Python playground | 4 |
 | [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL231–BL238, BL300, BL600; BL224 and BL227 done; BL225, BL228–BL230 moved to the FFT plan) | 12 |
 | [backlog/fft.md](backlog/fft.md) | FFT & Spectrum Analyzer (BL225, BL228–BL230 scheduled into its plan; BL300–BL399, next BL348; done rows in [backlog/done.md](backlog/done.md)) | 29 |

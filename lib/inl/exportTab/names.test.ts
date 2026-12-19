@@ -8,7 +8,8 @@ const WINDOWS_BAD = /[<>:"/\\|?*\u0000-\u001f]/;
 
 test('names: the default pattern and every token', () => {
   const v = { session: 'A0_B0', source: 'A − B', chart: 'INL', code: 12, preset: 'IEEE one column', date: '2026-12-10' };
-  assert.equal(fileStem('{session}_{source}_{chart}', v), 'A0_B0_A_−_B_INL');
+  assert.equal(fileStem('{session}_{source}_{chart}', v), 'A0_B0_A-B_INL', 'K18 (BL497): the pair as A-B');
+  assert.equal(safeStem('x – y −z'), 'x-y-z');
   assert.equal(fileStem('{chart}-{code}-{preset}-{date}', v), 'INL-12-IEEE_one_column-2026-12-10');
   assert.equal(fileStem('{session}_{code}_{chart}', { session: 's', chart: 'dnl', code: null }), 's_dnl', 'a missing value leaves its token out');
   assert.equal(fileStem('{nope}{session}', { session: 's' }), 's', 'an unknown token gives nothing');

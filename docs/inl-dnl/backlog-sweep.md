@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K7 done 2026-12-19 (engine halves); K17 done but BL280 (→ K17b); next K9 (running), then K13, K15–K20
+## Status: K7 done 2026-12-19 (engine halves); K17 done (BL280 in K18); K18 part done (BL280, BL493, BL497's `A-B` stems; the rest → K18b); next K9 (running), then K13, K15–K20
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -81,7 +81,7 @@ owner").
 | BL277 | done K12 | P | S | K12 | per-log choices in the link by `logKey` |
 | BL278 | done K17 | X | M | K17 | a longer report (second page, chosen in a dialog) |
 | BL279 | done K17 | X | S | K17 | report writes → as – (`plainSpaces`, report.ts:50); figure PDFs unchecked |
-| BL280 | open → K17b | X | S | K17 | the numpy script leaves out the D23 bars and the differential (script.ts:73) |
+| BL280 | done K18 | X | S | K17 | the numpy script gives the D23 and run-model bars and the pair's matched differential |
 | BL281 | done K12 | E | S | K12 | an incremental SHA-256 of our own for files over 512 MB (`inl.rep.noHash`) |
 | BL283 | done K12 | P | S | K12 | `navigator.storage.persist()`/`estimate()` (not in the code) |
 | BL284 | K12: units left | H | S | K12 | ui-memory reloads but checks no chart tab, guides or dock tab after it |
@@ -177,11 +177,11 @@ owner").
 | BL490 | open | X | M | K19 | notes added and dragged on the preview |
 | BL491 | open? | X | S | K19 | caption through the plotter's caption seam (wait if a plotter file must change) |
 | BL492 | owner | X | M | – | XLSX: E0 found it not worth it (CSV opens everywhere); ask |
-| BL493 | open | X | S | K18 | clock-time ticks in TikZ Sweep and Drift |
+| BL493 | done (found in K18) | X | S | K18 | clock-time ticks in TikZ Sweep and Drift: E4a's `clockTicks` already writes them |
 | BL494 | open | X | S | K19 | Export doc in the link (over 4 kB today) |
 | BL495 | open | X | M | K19 | contact sheet of the batch |
 | BL496 | open | X | S | K18 | texts still on data in TikZ/Python |
-| BL497 | open | X | S | K18 | Sweep From/To, settling step fields; stem clashes; `A-B` stems |
+| BL497 | K18: `A-B` stems done; left → K18b | X | S | K18 | Sweep From/To, settling step fields; stem clashes |
 | BL498 | open | X | S | K18 | name a gone source; the shared page setup's native selects and BL461 via the coordinators |
 | BL499 | done K13a | P | S | K13 | export-only values out of first-load modules (B-JS) |
 | BL517 | K1 done, 0.9 s open | E | M | K1 | whole-run "ambiguous" candidates, triangle staircase, 6 511 paired visits, `NEAR_SLACK`; 0.9 s: owner |
@@ -271,10 +271,12 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Exports
 
-- **K17 Report and script** (X, M): BL418, BL288, BL278, BL279, BL298, BL280. **Done 2026-12-19** but BL280 ([notes-K17.md](notes-K17.md)); **K17b**: BL280 (the script's bars and the pair's differential). Bar: `ui -- --area report`, the
+- **K17 Report and script** (X, M): BL418, BL288, BL278, BL279, BL298, BL280. **Done 2026-12-19** ([notes-K17.md](notes-K17.md)); BL280 done in K18. Bar: `ui -- --area report`, the
   report's PDF checked with `pdffonts`, and the numpy script run by `check.mjs`.
 - **K18 Export tab writers** (X, M): BL489, BL497, BL493, BL496, BL455, BL452, BL498 (its INL part). Bar: check-py and
   check-tex on every case, `ui -- --area exporttab`.
+  **K18 done in part 2026-12-19** ([notes-K18.md](notes-K18.md)): BL280 (from K17), BL493 (found done), BL497's `A-B`
+  stems. **K18b**: BL489, BL497 (Sweep From/To and settling step fields, stem clashes), BL496, BL455, BL452, BL498 (INL part).
 - **K19 Export tab features** (X, L → K19a: BL488, BL495; K19b: BL490, BL494, BL478, BL491). BL491 is shared if the
   plotter's caption seam must change.
 

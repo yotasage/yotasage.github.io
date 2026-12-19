@@ -222,6 +222,7 @@ export async function exportFilesChecks(browser, base, h) {
     await page.click(`[data-testid=inl-xt-row][data-id="${id}"] [data-testid=inl-xt-name]`);
     stems.push((await page.getAttribute('[data-testid=inl-xt-x-example]', 'data-name')).replace(/\.pdf$/, ''));
   }
+  ok(stems.some((s) => /(^|_)A-B_/.test(s)) && stems.every((s) => !/[\u2212\s]/.test(s)), 'K18: the pair\'s files are named with A-B, no minus sign or space (BL497)', stems.join(', '));
   await setFormats(page, FORMATS);
   const zip = await download(page, async () => {
     await page.click('[data-testid=inl-xt-save-all]');

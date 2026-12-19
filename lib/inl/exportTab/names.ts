@@ -4,6 +4,7 @@
  * every system takes (no path separators, no characters Windows refuses, no control characters, no reserved device
  * names such as CON or LPT1, no dot or space at either end, at most 100 characters without splitting a character),
  * and `uniqueNames` keeps the names of one set (a ZIP, a batch) apart, ignoring case as Windows does (`_2`, `_3`, …).
+ * K18 (BL497): a minus sign or en dash with its spaces becomes a plain hyphen (a pair's "A − B" is "A-B").
  * `zipPath` puts a file in its format's folder (`pdf/`, `svg/`, …) or at the top for a flat ZIP.
  * Part of the tab's shell (D95).
  */
@@ -38,7 +39,8 @@ const BAD = new RegExp(`[\\u0000-\\u001f\\u007f-\\u009f<>:"/\\\\|?*${cc(0x2028, 
 
 /** `text` as a safe file stem (see the file's header); `fallback` when nothing is left. */
 export function safeStem(text: string, fallback = 'figure'): string {
-  let s = String(text).normalize('NFC').replace(BAD, '_').replace(/\s+/g, '_').replace(/_+/g, '_');
+  // K18 (BL497): a pair's "A − B" (the minus sign, or an en dash, with its spaces) is written "A-B".
+  let s = String(text).normalize('NFC').replace(/\s*[\u2212\u2013]\s*/g, '-').replace(BAD, '_').replace(/\s+/g, '_').replace(/_+/g, '_');
   s = s.replace(/^[._\-\s]+|[._\s]+$/g, '');
   if (s.length > STEM_MAX) {
     // Cut at a code point (never between a surrogate pair's halves), then tidy the end again.
