@@ -60,6 +60,18 @@
   white-space: nowrap;
 }
 
+/* K13b (BL453): with four modes the segments are a little tighter, so the row keeps one line at 1280 px. */
+.segBtn {
+  padding: 0 6px;
+}
+
+.segIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+}
+
 .segBtn + .segBtn {
   border-left: 1px solid var(--pl-line);
 }
@@ -213,6 +225,10 @@
   height: 100%;
   touch-action: pan-y;
   cursor: crosshair;
+}
+
+.canvas[data-mode='zoom'] {
+  cursor: zoom-in;
 }
 
 .canvas[data-mode='pan'] {

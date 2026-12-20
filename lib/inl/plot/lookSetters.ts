@@ -6,7 +6,7 @@
  */
 import type { LineStyle, MarkerShape } from '../../plotter/types';
 import { LINE_STYLES, LOOK_RANGE, MARKER_SHAPES } from './frame';
-import { goodLabel, putTrace, type PlotNote, type PlotsState } from './plotState';
+import { goodLabel, goodTrace, PLOTS_LIMITS, putTrace, type PlotNote, type PlotsState } from './plotState';
 
 const clamp = (v: number, r: readonly [number, number]): number => Math.min(r[1], Math.max(r[0], v));
 
@@ -51,3 +51,23 @@ export function setLabel<A extends PlotNote>(p: PlotsState<A>, kind: string, id:
 /** P5a: a trace's looks back to its own in a kind (colour, width, dash, markers, opacity, name); hidden or shown kept. */
 export const resetTrace = <A extends PlotNote>(p: PlotsState<A>, kind: string, id: string): PlotsState<A> =>
   putTrace(p, kind, id, (s) => ({ hidden: s.hidden, shown: s.shown }));
+
+/** K13b (BL451): where the trace inspector moves a trace: one up (earlier in the legend, drawn under one more), one
+ * down (later, drawn over one more), or to the front (drawn last, over every other; the legend's last row). */
+export type TraceMove = 'up' | 'down' | 'front';
+
+/**
+ * K13b (BL451): a trace of a chart kind moved in its chart's order (`ids`: the chart's traces as drawn now, the order
+ * already applied); kept as the kind's whole order. A move that changes nothing (the first one up, the last one down or
+ * to the front, an id not in `ids`) returns `p` unchanged.
+ */
+export function moveTrace<A extends PlotNote>(p: PlotsState<A>, kind: string, ids: readonly string[], id: string, how: TraceMove): PlotsState<A> {
+  const i = ids.indexOf(id);
+  if (i < 0 || !goodTrace(id)) return p;
+  const next = ids.filter((q) => q !== id);
+  const j = how === 'up' ? Math.max(0, i - 1) : how === 'down' ? Math.min(next.length, i + 1) : next.length;
+  if (j === i) return p;
+  next.splice(j, 0, id);
+  const look = p.looks[kind] ?? { traces: {} };
+  return { ...p, looks: { ...p.looks, [kind]: { ...look, order: next.filter(goodTrace).slice(0, PLOTS_LIMITS.traces) } } };
+}

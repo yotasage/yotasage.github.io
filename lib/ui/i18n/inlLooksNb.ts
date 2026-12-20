@@ -20,4 +20,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.undo.traceOpacity': 'opasitet for {name}',
   'inl.undo.traceName': 'navn i forklaringen for {name}',
   'inl.undo.traceReset': '{name} med sitt eget utseende',
+  // K13b (BL451)
+  'inl.undo.traceOrder': 'rekkefølgen til {name}',
 };

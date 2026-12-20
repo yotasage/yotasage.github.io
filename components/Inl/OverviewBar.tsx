@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { ownTime } from '../../lib/inl/overview';
-import { IconMaximize, IconMinimize, IconX } from './InlIcons';
+import { IconHand, IconMaximize, IconMinimize, IconSearch, IconX } from './InlIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, parseClock } from './format';
@@ -98,16 +98,19 @@ export default function OverviewBar({ x, metas, mode, onMode, fullscreen, onFull
     x.commit(t('inl.undo.include', { what }), { ...x.edit, selections: { ...x.edit.selections, [m.id]: { ...cur, exclusions: cur.exclusions.filter((_, i) => i !== k) } } });
   };
 
-  const modes: Array<[DragMode, string]> = [['range', t('inl.ov.modeRange')], ['exclude', t('inl.ov.modeExclude')], ['pan', t('inl.ov.modePan')]];
+  const modes: Array<[DragMode, string]> = [['range', t('inl.ov.modeRange')], ['exclude', t('inl.ov.modeExclude')], ['zoom', t('inl.ov.modeZoom')], ['pan', t('inl.ov.modePan')]];
   const exclusions = metas.flatMap((m) => laneSelection(x, m).exclusions.map(([a, b], k) => ({ m, k, what: `${m.name} ${text(a)} – ${text(b)}` })));
 
   return (
     <div className={s.bar}>
       <div className={s.row} role="toolbar" aria-label={t('inl.ov.title')}>
         <div className={s.seg} role="group" aria-label={t('inl.ov.mode')}>
+          {/* K13b (BL453): Zoom and Pan as the toolbar's view tools draw them (their words as name and tooltip), so the
+              row keeps one line at 1280 px with the fourth mode. */}
           {modes.map(([m, label]) => (
-            <button key={m} type="button" className={s.segBtn} aria-pressed={mode === m} onClick={() => onMode(m)} data-testid={`inl-ov-mode-${m}`}>
-              {label}
+            <button key={m} type="button" className={m === 'zoom' || m === 'pan' ? `${s.segBtn} ${s.segIcon}` : s.segBtn} aria-pressed={mode === m} onClick={() => onMode(m)} data-testid={`inl-ov-mode-${m}`}
+              aria-label={m === 'zoom' || m === 'pan' ? label : undefined} title={m === 'zoom' || m === 'pan' ? label : undefined}>
+              {m === 'zoom' ? <IconSearch /> : m === 'pan' ? <IconHand /> : label}
             </button>
           ))}
         </div>

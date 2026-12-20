@@ -66,6 +66,10 @@ export interface DrawnLook {
 
 export interface ChartStyle {
   traces: Readonly<Record<string, TraceStyle>>;
+  /** K13b (BL451): the traces' order, legend top to bottom and drawn first to last (the last on top), as last set;
+   * absent: the builder's own order. Ids not in it keep their place after the trace they follow by default
+   * (restyle.ts `mergeOrder`; drawn by `TraceSink.done` once restyle.ts is imported). */
+  order?: readonly string[];
 }
 
 export const EMPTY_STYLE: ChartStyle = Object.freeze({ traces: Object.freeze({}) });
@@ -82,6 +86,8 @@ export interface ChartTrace {
   panel: string;
   /** P5a: its own look as drawn (`DrawnLook`), set once an item of it is put. */
   drawn?: DrawnLook;
+  /** K13b (BL451): its place in the drawing (0 drawn first), set when its first item is put; with an order, the order's. */
+  z?: number;
 }
 
 export interface ChartPanel {
@@ -199,6 +205,15 @@ export type LineMarks = { into: DisplayItem[]; item: DisplayItem }[] | 'own';
 /** P6c-1 (B-JS): how `TraceSink.put` draws an item of a trace whose style has a look (restyle.ts). */
 export type LookPut = (into: DisplayItem[], id: string, item: DisplayItem, s: TraceStyle, kind: TraceKind, marks: Map<string, LineMarks>) => void;
 let lookPut: LookPut | null = null;
+/** K13b (BL451): how `TraceSink.done` puts the traces in a style's order (restyle.ts `orderTraces`; until it is
+ * imported a chart draws in its own order). */
+export type OrderDone = (traces: ChartTrace[], order: readonly string[], lists: ReadonlySet<DisplayItem[]>, owner: ReadonlyMap<DisplayItem, string>) => ChartTrace[];
+let orderDone: OrderDone | null = null;
+/** Set by restyle.ts when it is imported. */
+export const setOrderDone = (f: OrderDone): void => {
+  orderDone = f;
+};
+
 /** Set by restyle.ts when it is imported. */
 export const setLookPut = (f: LookPut): void => {
   lookPut = f;
@@ -219,9 +234,24 @@ export class TraceSink {
   private readonly byId = new Map<string, ChartTrace>();
   private readonly styled: Readonly<Record<string, TraceStyle>> | null;
   private readonly lineMarks = new Map<string, LineMarks>();
+  /** K13b (BL451): with an order, which trace each item put belongs to and the lists they went into. */
+  private readonly order: readonly string[] | null;
+  private readonly owner = new Map<DisplayItem, string>();
+  private readonly lists = new Set<DisplayItem[]>();
+  private drawnN = 0;
 
   constructor(style: ChartStyle | null | undefined, private readonly names: TraceNames | null | undefined) {
     this.styled = style && Object.keys(style.traces).length ? style.traces : null;
+    this.order = style?.order?.length ? style.order : null;
+  }
+
+  /**
+   * The traces, in the style's order when it has one (K13b, BL451): then every list items were put into has its
+   * traces' items put back into the places they took, in that order (stable within a trace), so the later traces
+   * draw over the earlier ones; the other items (axes, grid, the pick) keep their places. Called once, when built.
+   */
+  done(): ChartTrace[] {
+    return this.order && orderDone ? orderDone(this.traces, this.order, this.lists, this.owner) : this.traces;
   }
 
   add(id: string, label: string, kind: TraceKind, colour: string, panel: string): void {
@@ -236,8 +266,22 @@ export class TraceSink {
   }
 
   put(into: DisplayItem[], id: string, item: DisplayItem): void {
+    if (this.order) {
+      const n = into.length;
+      this.putStyled(into, id, item);
+      this.lists.add(into);
+      for (let i = n; i < into.length; i++) this.owner.set(into[i], id);
+      return;
+    }
+    this.putStyled(into, id, item);
+  }
+
+  private putStyled(into: DisplayItem[], id: string, item: DisplayItem): void {
     const t = this.byId.get(id);
-    if (t) noteDrawn(t, item);
+    if (t) {
+      if (t.z === undefined) t.z = this.drawnN++;
+      noteDrawn(t, item);
+    }
     if (!this.styled) {
       into.push(item);
       return;

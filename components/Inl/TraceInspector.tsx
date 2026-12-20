@@ -17,7 +17,8 @@ import { useI18n } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/inlLooks2';
 import { LINE_STYLES, LOOK_MARKER_SIZE, LOOK_RANGE, MARKER_SHAPES, type TraceStyle } from '../../lib/inl/plot/frame';
 import { ALL_KINDS, EMPTY_PLOTS, type PlotChange, type PlotsState } from '../../lib/inl/plot/plotState';
-import { resetTrace, setDash, setLabel, setMarker, setMarkerSize, setOpacity, setWidth } from '../../lib/inl/plot/lookSetters';
+import { drawOrderOf } from '../../lib/inl/plot/restyle';
+import { moveTrace, resetTrace, setDash, setLabel, setMarker, setMarkerSize, setOpacity, setWidth, type TraceMove } from '../../lib/inl/plot/lookSetters';
 import type { LineStyle, MarkerShape } from '../../lib/plotter/types';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import { Field as PlField, Row, Section } from '../Plotter/inspector/Field';
@@ -70,7 +71,7 @@ function LookField({ id, label, unit, children }: { id: string; label: string; u
 export default function TraceInspector({ x, target }: { x: InlSession; target: TraceTarget }) {
   const { t } = useI18n();
   const { key, kind, id } = target;
-  useShownTraces(key);
+  const chartTraces = useShownTraces(key)?.traces ?? [];
   const kindLook = useKindLook(kind === ALL_KINDS ? '' : kind);
   const tr = shownTrace(key, id);
   const logs = x.logs?.logs ?? [];
@@ -165,6 +166,10 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
       });
     } else send({ kind: 'resetTrace', name }, (p) => resetTrace(p, kind, id));
   };
+  // K13b (BL451): the trace's place in its chart's order (legend top to bottom, drawn first to last), one undo entry a move.
+  const order = drawOrderOf(chartTraces);
+  const orderAt = order.indexOf(id);
+  const move = (how: TraceMove) => send({ kind: 'order', name }, (p) => moveTrace(p, kind, order, id, how));
   const resettable = hasLook(own) || (K === ALL_KINDS && !!log && x.edit.colours[log.id] !== undefined);
 
   const lines = tk === 'line' || tk === 'guide';
@@ -245,6 +250,17 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
         {fromChart && (
           <LookField id="shown" label={t('inl.look.shown')}>
             <input type="checkbox" id="inl-look-shown" className={s.box} checked={!traceHidden(kind, id)} onChange={(e) => hideTrace(kind, id, !e.target.checked, name)} data-testid="inl-look-shown" />
+          </LookField>
+        )}
+        {fromChart && order.length > 1 && orderAt >= 0 && (
+          <LookField id="order" label={t('inl.look.order', { n: orderAt + 1, m: order.length })}>
+            <span className={s.order} role="group" id="inl-look-order" aria-label={t('inl.look.order', { n: orderAt + 1, m: order.length })} data-testid="inl-look-order" data-at={orderAt}>
+              {(['up', 'down', 'front'] as const).map((how) => (
+                <button key={how} type="button" className={s.back} title={t(`inl.look.order.${how}Title`)} disabled={how === 'up' ? orderAt === 0 : orderAt === order.length - 1} onClick={() => move(how)} data-testid={`inl-look-order-${how}`}>
+                  {t(`inl.look.order.${how}`)}
+                </button>
+              ))}
+            </span>
           </LookField>
         )}
         <Row>

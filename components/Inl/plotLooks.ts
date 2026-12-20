@@ -71,7 +71,7 @@ export function traceHidden(kind: string, id: string): boolean {
 /** P5b: a kind's trace styles with a log's looks in every chart (`ALL_KINDS`) under the kind's own (plotState.ts' `styleOf`). */
 export const kindTraces = (lk: Readonly<Record<string, KindLook>> | undefined, kind: string): Readonly<Record<string, TraceStyle>> =>
   styleOf({ views: {}, looks: lk ?? {}, notes: {} }, kind).traces;
-const styles = new Map<string, { traces: unknown; all: unknown; pv: unknown; drawn: boolean; style: ChartStyle }>();
+const styles = new Map<string, { traces: unknown; all: unknown; pv: unknown; drawn: boolean; order: unknown; style: ChartStyle }>();
 /**
  * The builder's style of a kind (stable while nothing changes), with a colour being picked shown and the default-hidden
  * traces hidden. P6c-1: a new style once the looks' drawing arrives (`lookDrawn`), so the charts draw again with it.
@@ -82,13 +82,15 @@ export function styleFor(kind: string): ChartStyle {
   const pv = preview?.kind === kind ? preview : null;
   const c = styles.get(kind);
   const drawn = lookDrawn();
-  if (c && c.traces === own && c.all === all && c.pv === pv && c.drawn === drawn) return c.style;
+  // K13b (BL451): the kind's order (drawn once the part lookDraw is there).
+  const order = looks[kind]?.order;
+  if (c && c.traces === own && c.all === all && c.pv === pv && c.drawn === drawn && c.order === order) return c.style;
   const traces = all ? kindTraces(looks, kind) : own;
   const out: Record<string, TraceStyle> = { ...traces };
   for (const id of DEFAULT_HIDDEN[kind] ?? []) if (!traces[id]?.shown) out[id] = { ...traces[id], hidden: true };
   if (pv) out[pv.id] = { ...out[pv.id], colour: pv.colour };
-  const style: ChartStyle = { traces: out };
-  styles.set(kind, { traces: own, all, pv, drawn, style });
+  const style: ChartStyle = order?.length ? { traces: out, order } : { traces: out };
+  styles.set(kind, { traces: own, all, pv, drawn, order, style });
   return style;
 }
 
@@ -103,7 +105,7 @@ export const placeOf = (kind: string): LegendPlace | undefined => looks[kind]?.l
 export function useKindLook(kind: string): { style: ChartStyle; place: LegendPlace | undefined } {
   useSyncExternalStore(subscribeLooks, snapshot, snapshot);
   const style = styleFor(kind);
-  usePart(LOOK_DRAW, !lookDrawn() && Object.values(style.traces).some(hasLook));
+  usePart(LOOK_DRAW, !lookDrawn() && (!!style.order || Object.values(style.traces).some(hasLook)));
   return { style, place: placeOf(kind) };
 }
 
@@ -214,7 +216,8 @@ export function moveLegend(kind: string, place: LegendPlace | null): void {
 
 /** The traces a chart drew (emits only when they change). */
 export function publishTraces(key: string, kind: string, traces: readonly ChartTrace[]): void {
-  const sig = traces.map((t) => `${t.id}\u0001${t.label}\u0001${t.colour}\u0001${t.kind}`).join('\u0002');
+  // K13b (BL451): with each trace's place in the drawing, which an order can change while the list stays the same.
+  const sig = traces.map((t) => `${t.id}\u0001${t.label}\u0001${t.colour}\u0001${t.kind}\u0001${t.z ?? ''}`).join('\u0002');
   if (shown.get(key)?.sig === sig) return;
   shown.set(key, { kind, traces, sig });
   emit();

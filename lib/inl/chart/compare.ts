@@ -180,5 +180,5 @@ export function compareList(input: CompareInput, L: CompareLayout = compareLayou
     else if (input.kind === 'runs' && input.runs && !input.runs.runs.length) items.push(textItem(w.noRuns, input.width / 2, input.height / 2, font(th.sans, 12), th.ink2, 'center', 'middle'));
     if (input.kind === 'pair' && input.cm && L.strip) drawCm(input, T, items, L.strip);
   }
-  return { list: { width: input.width, height: input.height, items }, layout: L, marks, cells, lsbTicks, traces: T.traces, panels: comparePanels(L) };
+  return { list: { width: input.width, height: input.height, items }, layout: L, marks, cells, lsbTicks, traces: T.done(), panels: comparePanels(L) };
 }

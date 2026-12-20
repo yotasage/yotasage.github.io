@@ -131,7 +131,7 @@ function drawMinimap(canvas: HTMLCanvasElement, L: OverviewLayout, span: [number
   ctx.stroke();
 }
 
-export type DragMode = 'range' | 'exclude' | 'pan';
+export type DragMode = 'range' | 'exclude' | 'zoom' | 'pan';
 
 interface Held {
   key: string;
@@ -571,6 +571,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       const a = Math.min(d.from, d.to);
       const b = Math.max(d.from, d.to);
       if (d.kind === 'range') commitRange(a, b);
+      // K13b (BL453): the Zoom mode's drag is a view of the stretch (Back gives the view before), no edit.
+      else if (d.kind === 'zoom') setView([a, b], { tag: 'ov-zoom', at: e.timeStamp });
       else commitExclusion(a, b, d.lane);
     }
     schedule();

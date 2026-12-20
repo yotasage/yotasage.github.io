@@ -327,7 +327,7 @@ export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data
     if (strip) T.put(rInner, 'residual', { k: 'markers', shape: 'circle', xy: Float64Array.from(xy), size: 2, color: input.colour });
     items.push({ k: 'clip', x: R.plotX, y: L.resY, w: R.plotW, h: L.resH, items: rInner });
   }
-  return { list: { width: input.width, height: input.height, items }, layout: L, bars, dots, intervals, strip, traces: T.traces, panels: bitsPanels(L) };
+  return { list: { width: input.width, height: input.height, items }, layout: L, bars, dots, intervals, strip, traces: T.done(), panels: bitsPanels(L) };
 }
 
 // ---- Averaging time ----
@@ -553,5 +553,5 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
   if (input.ownLegend !== false) ([[`● ${w.adev}`, colour, 'adev'], [`■ ${w.bm}`, colour, 'bm'], [`┄ ${w.white}`, th.ink2, 'white']] as const).forEach(([s, col, id], j) => {
     T.put(items, id, textItem(s, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), col, 'right', 'top', { maxWidth: L.plotW / 2 }));
   });
-  return { list: { width: input.width, height: input.height, items }, layout: L, points, curves: d.curves.length, falling, traces: T.traces, panels: allanPanels(L) };
+  return { list: { width: input.width, height: input.height, items }, layout: L, points, curves: d.curves.length, falling, traces: T.done(), panels: allanPanels(L) };
 }

@@ -86,7 +86,7 @@ export interface OverviewInput extends FrameInput {
   theme: ChartTheme;
   utc?: boolean;
   hoverX?: number | null;
-  drag?: { fromMs: number; toMs: number; kind: 'range' | 'exclude' } | null;
+  drag?: { fromMs: number; toMs: number; kind: 'range' | 'exclude' | 'zoom' } | null;
 }
 
 export interface LaneBox {
@@ -447,12 +447,13 @@ export function overviewChart(input: OverviewInput, L: OverviewLayout = overview
     const a = Math.max(L.plotX, x(Math.min(input.drag.fromMs, input.drag.toMs)));
     const b = Math.min(right, x(Math.max(input.drag.fromMs, input.drag.toMs)));
     const colour = input.drag.kind === 'exclude' ? th.excluded : th.accent;
-    if (b > a) items.push({ k: 'rect', x: a, y: top, w: b - a, h: bottom - top, fill: colour, alpha: 0.16, stroke: { color: colour, width: 1 } });
+    // K13b (BL453): a zoom's stretch in the ink's colour, dashed, as the charts' zoom box.
+    if (b > a) items.push(input.drag.kind === 'zoom' ? { k: 'rect', x: a, y: top, w: b - a, h: bottom - top, fill: th.ink2, alpha: 0.08, stroke: { color: th.ink2, width: 1, dash: [4, 3] } } : { k: 'rect', x: a, y: top, w: b - a, h: bottom - top, fill: colour, alpha: 0.16, stroke: { color: colour, width: 1 } });
   }
   if (input.hoverX != null && input.hoverX >= L.plotX && input.hoverX <= right) {
     const px = Math.round(input.hoverX) + 0.5;
     items.push({ k: 'path', xy: Float64Array.of(px, top, px, bottom), stroke: { color: th.accent, width: 1, dash: [3, 3] } });
   }
-  return { list: { width: input.width, height: input.height, items }, traces: T.traces, panels };
+  return { list: { width: input.width, height: input.height, items }, traces: T.done(), panels };
 }
 

@@ -111,6 +111,8 @@ export const en = {
   'inl.ov.modeRange': 'Range',
   'inl.ov.modeExclude': 'Leave out',
   'inl.ov.modePan': 'Pan',
+  // K13b (BL453): a plain drag zooms the Sweep to the stretch dragged.
+  'inl.ov.modeZoom': 'Zoom',
   'inl.ov.mode': 'What a drag does',
   'inl.ov.whole': 'Whole log',
   'inl.ov.wholeTitle': 'Use every reading of every log again (exclusions stay)',

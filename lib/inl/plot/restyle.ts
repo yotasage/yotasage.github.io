@@ -6,7 +6,7 @@
  * and the report (components/Inl/exportRun.ts) and the tests that draw looks import it themselves.
  */
 import { dashOf, type DisplayItem, type DLMarkers, type DLPath } from '../../plotter/scene/list';
-import { hasLook, LOOK_MARKER_SIZE, recolour, setLookPut, type LineMarks, type TraceKind, type TraceStyle } from './frame';
+import { hasLook, LOOK_MARKER_SIZE, recolour, setLookPut, setOrderDone, type ChartTrace, type LineMarks, type TraceKind, type TraceStyle } from './frame';
 
 const stroked = (kind: TraceKind): boolean => kind === 'line' || kind === 'guide';
 const marked = (kind: TraceKind): boolean => kind === 'line' || kind === 'points';
@@ -92,3 +92,109 @@ function putLook(into: DisplayItem[], id: string, item: DisplayItem, s: TraceSty
 }
 
 setLookPut(putLook);
+
+// ── K13b (BL451): the traces' order (out of the first load with the looks' drawing) ──────────────────────────────
+
+/**
+ * K13b (BL451): the traces' order: those of `stored` that are here, in its order, and each other one put right after
+ * the trace it follows in `defaults` (at the start when it has none before it).
+ */
+export function mergeOrder(defaults: readonly string[], stored: readonly string[] | undefined): string[] {
+  if (!stored?.length) return [...defaults];
+  const here = new Set(defaults);
+  const out = [...new Set(stored)].filter((id) => here.has(id));
+  const known = new Set(out);
+  for (let i = 0; i < defaults.length; i++) {
+    const id = defaults[i];
+    if (known.has(id)) continue;
+    let at = 0;
+    for (let k = i - 1; k >= 0; k--) {
+      const j = out.indexOf(defaults[k]);
+      if (j >= 0) {
+        at = j + 1;
+        break;
+      }
+    }
+    out.splice(at, 0, id);
+    known.add(id);
+  }
+  return out;
+}
+
+/** K13b (BL451): a chart's traces in drawing order (first drawn first; those not drawn after the one they follow in the list). */
+export const drawOrderOf = (traces: readonly ChartTrace[]): string[] =>
+  mergeOrder(traces.map((q) => q.id), traces.filter((q) => q.z !== undefined).sort((a, b) => a.z! - b.z!).map((q) => q.id));
+
+/** K13b (BL451): the indices of the longest increasing run in `ranks` (the traces an order keeps in their drawn order). */
+export function keptInOrder(ranks: readonly number[]): Set<number> {
+  const n = ranks.length;
+  const len = new Array<number>(n).fill(1);
+  const prev = new Array<number>(n).fill(-1);
+  let best = -1;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < i; j++) if (ranks[j] < ranks[i] && len[j] + 1 > len[i]) {
+      len[i] = len[j] + 1;
+      prev[i] = j;
+    }
+    if (best < 0 || len[i] > len[best]) best = i;
+  }
+  const out = new Set<number>();
+  for (let i = best; i >= 0; i = prev[i]) out.add(i);
+  return out;
+}
+
+/**
+ * The traces in a style's order (`TraceSink.done`): the traces the order keeps in their drawn order (the longest run of
+ * them in it) stay as the builder put them, interleaved or not; only the others' items move, each group after the last
+ * item of a trace below it in the order (else before the first trace item). Returns the traces in that order.
+ */
+export function orderTraces(traces: ChartTrace[], order: readonly string[], lists: ReadonlySet<DisplayItem[]>, owner: ReadonlyMap<DisplayItem, string>): ChartTrace[] {
+  const drawn = drawOrderOf(traces);
+  const ids = mergeOrder(drawn, order);
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  // The traces the order keeps in their drawn order (the longest run of them in it) stay as the builder put them,
+  // interleaved or not; only the others' items move, each after the last item of a trace below it in the order.
+  const kept = keptInOrder(drawn.map((id) => rank.get(id) ?? 0));
+  const moved = new Set(drawn.filter((_, i) => !kept.has(i)));
+  for (const t of traces) if (t.z !== undefined) t.z = rank.get(t.id);
+  if (moved.size) for (const list of lists) reorder(list, moved, rank, owner);
+  return [...traces].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+}
+
+function reorder(list: DisplayItem[], moved: ReadonlySet<string>, rank: ReadonlyMap<string, number>, owner: ReadonlyMap<DisplayItem, string>): void {
+  const out: DisplayItem[] = [];
+  const groups = new Map<string, { items: DisplayItem[]; at: number }>();
+  for (const it of list) {
+    const id = owner.get(it);
+    if (id !== undefined && moved.has(id)) {
+      let g = groups.get(id);
+      if (!g) groups.set(id, (g = { items: [], at: out.length }));
+      g.items.push(it);
+    } else out.push(it);
+  }
+  if (!groups.size) return;
+  const rk = (it: DisplayItem): number | undefined => {
+    const id = owner.get(it);
+    return id === undefined ? undefined : rank.get(id);
+  };
+  for (const [id, g] of [...groups].sort((a, b) => (rank.get(a[0]) ?? 0) - (rank.get(b[0]) ?? 0))) {
+    const r = rank.get(id) ?? 0;
+    let at = -1;
+    for (let i = out.length - 1; i >= 0; i--) {
+      const q = rk(out[i]);
+      if (q !== undefined && q < r) {
+        at = i + 1;
+        break;
+      }
+    }
+    if (at < 0) {
+      const first = out.findIndex((it) => rk(it) !== undefined);
+      at = first >= 0 ? first : Math.min(g.at, out.length);
+    }
+    out.splice(at, 0, ...g.items);
+  }
+  list.length = 0;
+  for (const it of out) list.push(it);
+}
+
+setOrderDone(orderTraces);

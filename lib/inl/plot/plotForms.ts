@@ -163,7 +163,7 @@ export function withLinkLooks(own: Readonly<Record<string, KindLook>>, link: Rea
       if (Object.keys(rest).length) traces[id] = rest;
     }
     for (const [id, s] of Object.entries(l.traces)) traces[id] = { ...s, ...traces[id] };
-    out[kind] = { traces, ...(own[kind]?.legend ? { legend: own[kind].legend } : {}) };
+    out[kind] = { traces, ...(own[kind]?.legend ? { legend: own[kind].legend } : {}), ...(own[kind]?.order ? { order: own[kind].order } : {}) };
   }
   return out;
 }

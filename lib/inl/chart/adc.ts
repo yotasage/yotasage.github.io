@@ -307,5 +307,5 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
     items.push(textItem(w.line, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
   }
   if (d.missing.length && input.ownLegend !== false) T.put(items, 'missing', textItem(`▲ ${w.missing}`, L.plotX + 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.excluded, 'left', 'top', { maxWidth: L.plotW / 2 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, bars, missing: d.missing.length, ideal, inlPoints, traces: T.traces, panels: adcPanels(L) };
+  return { list: { width: input.width, height: input.height, items }, layout: L, bars, missing: d.missing.length, ideal, inlPoints, traces: T.done(), panels: adcPanels(L) };
 }

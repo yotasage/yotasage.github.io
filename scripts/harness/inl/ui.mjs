@@ -18,6 +18,7 @@
 // W2: area traceinsp (= plotlooks with ui-rowopen.mjs) a row's press in Logs opens the Inspector (D58).
 // W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
+// K13b: ui-k13b.mjs adds checks to the areas toolbar (BL469), headline (BL446, BL447), plotlooks (BL451), overview (BL453).
 // K16: ui-k16.mjs adds checks to the areas shell (BL250), overview (BL254, BL259), tables (BL260), plotview (BL428),
 // a11y (BL411) and bjs (BL441); `--drops N` times the owner's drop in area shell on N fresh pages (BL412, npm run bench).
 // Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|exporttab|exportfiles|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --files] [-- --og] [-- --shots]
@@ -71,6 +72,7 @@ import { k16A11y, k16Bjs, k16Logs, k16Overview, k16Tables, k16Touch } from './ui
 import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 import { areaK8 } from './ui-k8.mjs';
 import { k20Print } from './ui-k20.mjs';
+import { k13bHeadline, k13bLooks, k13bOverview, k13bToolbar } from './ui-k13b.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -445,6 +447,7 @@ try {
   if (want('bjs')) k16Bjs(ok);
   if (want('parts')) await areaParts(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('headline')) await areaHeadline(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('headline')) await k13bHeadline(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   // H3: the one-home rule over every preset and source kind in EN and NB, D42 at every width, BL449.
   if (want('headhome')) await areaHeadHome(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   // P1 (D50): the toggles' and the headline's contrast in Light, Dark and High Contrast, with the table.
@@ -452,9 +455,11 @@ try {
   if (want('studio')) await areaStudio(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   // W1 (D57): the view tools and the chart's export, one fixed group of the toolbar row on every tab.
   if (want('toolbar')) await areaToolbar(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('toolbar')) await k13bToolbar(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('overview')) await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
   // K16 (BL254, BL259): the Sweep's value axes and visit edits (ui-k16.mjs).
   if (want('overview')) await k16Overview(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('overview')) await k13bOverview(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('settings')) await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('tables')) await areaTables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   // K16 (BL260): a log with an edge off the schedule and a non-monotonic code (ui-k16.mjs).
@@ -490,6 +495,7 @@ try {
   if (want('plotlooks') || want('traceinsp')) {
     await areaPlotLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
     await areaRowOpen(browser, site.base, { ok, openPage, waitSummary, OUT, join });
+    await k13bLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   }
   // W5a (D59, D60): the left panel's tabs and the remove of a log or a file (ui-remove.mjs).
   if (want('remove')) await areaRemove(browser, site.base, { ok, openPage, waitSummary, OUT, join });

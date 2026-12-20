@@ -190,7 +190,7 @@ export function driftModelList(input: DriftModelInput, L: DriftModelLayout = dri
   // The word sits outside the clips: with a set x domain, left out when tRef is outside it.
   const tx = X(d.tRefH);
   if (!viewDomain(input.view, 'o', 'x') || (tx >= L.plotX - 0.5 && tx <= L.plotX + L.plotW + 0.5)) T.put(items, 'tref', textItem(w.tRef, tx + 4, L.oY + L.oH - 4, font(th.sans, 10), th.ink2, 'left', 'bottom', { maxWidth: L.plotW / 3 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, points, bands, runs: d.runs.length, traces: T.traces, panels: driftModelPanels(L) };
+  return { list: { width: input.width, height: input.height, items }, layout: L, points, bands, runs: d.runs.length, traces: T.done(), panels: driftModelPanels(L) };
 }
 
 /** The curve point nearest to `px` (−1 outside the plot). */
@@ -275,7 +275,7 @@ export function auxList(input: AuxInput, L: AuxLayout = auxLayout(input.code, in
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
   if (line) T.put(items, 'fit', textItem(`╌ ${w.fit}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW * 0.7 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, points: xy.length / 2, line, traces: T.traces, panels: [linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, L.x0, L.x1, L.y0, L.y1)] };
+  return { list: { width: input.width, height: input.height, items }, layout: L, points: xy.length / 2, line, traces: T.done(), panels: [linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, L.x0, L.x1, L.y0, L.y1)] };
 }
 
 /** The visit nearest to the pointer (−1 when none is within 12 px). */

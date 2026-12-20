@@ -22,6 +22,8 @@ import type { Corner, LegendPlace } from './legend';
 export interface KindLook {
   traces: Readonly<Record<string, TraceStyle>>;
   legend?: LegendPlace;
+  /** K13b (BL451): the traces' order (legend and drawing), as last set in the trace inspector; restyle.ts `mergeOrder`. */
+  order?: readonly string[];
 }
 
 /** An annotation, opaque here: a plain JSON object with a `kind` (V5a's types and checks: annotateForm.ts). */
@@ -95,6 +97,13 @@ export function readPlace(v: unknown): LegendPlace | null {
   return share(v.fx) && share(v.fy) ? { fx: v.fx as number, fy: v.fy as number } : null;
 }
 
+/** K13b (BL451): a kept order read back: good trace ids, each once, at most `PLOTS_LIMITS.traces`; none: null. */
+export function readOrder(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null;
+  const out = [...new Set(v.filter(goodTrace))].slice(0, PLOTS_LIMITS.traces);
+  return out.length ? out : null;
+}
+
 function readLook(v: unknown): KindLook | null {
   if (!isObj(v)) return null;
   const traces: Record<string, TraceStyle> = {};
@@ -103,7 +112,8 @@ function readLook(v: unknown): KindLook | null {
     if (t) traces[id] = t;
   }
   const legend = readPlace(v.legend);
-  return Object.keys(traces).length || legend ? { traces, ...(legend ? { legend } : {}) } : null;
+  const order = readOrder(v.order);
+  return Object.keys(traces).length || legend || order ? { traces, ...(legend ? { legend } : {}), ...(order ? { order } : {}) } : null;
 }
 
 /** The looks per kind read back (bad kinds, traces, colours and places dropped). */
@@ -140,16 +150,17 @@ export function parseLooksText(text: string | null): Record<string, KindLook> | 
 /** The frame's style of a kind (empty when none): P5a, the looks of `ALL_KINDS` with the kind's own over them, field by field. */
 export function styleOf(p: PlotsState<PlotNote>, kind: string): ChartStyle {
   const own = p.looks[kind]?.traces ?? {};
+  const order = p.looks[kind]?.order;
   const all = kind === ALL_KINDS ? undefined : p.looks[ALL_KINDS]?.traces;
-  if (!all) return { traces: own };
+  if (!all) return order ? { traces: own, order } : { traces: own };
   const traces: Record<string, TraceStyle> = { ...own };
   for (const [id, s] of Object.entries(all)) traces[id] = own[id] ? { ...s, ...own[id] } : s;
-  return { traces };
+  return order ? { traces, order } : { traces };
 }
 
 function putLook<A extends PlotNote>(p: PlotsState<A>, kind: string, look: KindLook): PlotsState<A> {
   const looks = { ...p.looks };
-  if (Object.keys(look.traces).length || look.legend) looks[kind] = look;
+  if (Object.keys(look.traces).length || look.legend || look.order?.length) looks[kind] = look;
   else delete looks[kind];
   return { ...p, looks };
 }
@@ -190,7 +201,8 @@ export function setColour<A extends PlotNote>(p: PlotsState<A>, kind: string, id
 export function setLegend<A extends PlotNote>(p: PlotsState<A>, kind: string, place: LegendPlace | null): PlotsState<A> {
   const look = p.looks[kind] ?? { traces: {} };
   const good = place ? readPlace(place) : null;
-  return putLook(p, kind, good ? { traces: look.traces, legend: good } : { traces: look.traces });
+  const { legend: _, ...rest } = look;
+  return putLook(p, kind, good ? { ...rest, legend: good } : rest);
 }
 
 /** A kind's look back to its default. */
@@ -199,7 +211,7 @@ export const resetLook = <A extends PlotNote>(p: PlotsState<A>, kind: string): P
 // ── Undo labels ────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type PlotChange =
-  | { kind: 'hide' | 'show' | 'colour' | 'ownColour' | 'width' | 'dash' | 'marker' | 'opacity' | 'label' | 'resetTrace'; name: string }
+  | { kind: 'hide' | 'show' | 'colour' | 'ownColour' | 'width' | 'dash' | 'marker' | 'opacity' | 'label' | 'resetTrace' | 'order'; name: string }
   | { kind: 'solo'; name: string }
   | { kind: 'legend' | 'legendAuto' | 'reset' | 'allTraces' };
 
@@ -220,6 +232,7 @@ const UNDO_KEYS: Record<PlotChange['kind'], string> = {
   opacity: 'inl.undo.traceOpacity',
   label: 'inl.undo.traceName',
   resetTrace: 'inl.undo.traceReset',
+  order: 'inl.undo.traceOrder',
   solo: 'inl.undo.soloTrace',
   allTraces: 'inl.undo.allTraces',
 };

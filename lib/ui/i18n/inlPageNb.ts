@@ -112,6 +112,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.ov.modeRange': 'Område',
   'inl.ov.modeExclude': 'Utelat',
   'inl.ov.modePan': 'Panorer',
+  // K13b (BL453): et vanlig dra zoomer Sweep til strekket som dras.
+  'inl.ov.modeZoom': 'Zoom',
   'inl.ov.mode': 'Hva dra gjør',
   'inl.ov.whole': 'Hele loggen',
   'inl.ov.wholeTitle': 'Bruk alle målingene i alle loggene igjen (utelatte strekk blir værende)',

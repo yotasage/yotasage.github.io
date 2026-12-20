@@ -20,4 +20,6 @@ export const en = {
   'inl.undo.traceOpacity': 'opacity of {name}',
   'inl.undo.traceName': 'legend name of {name}',
   'inl.undo.traceReset': '{name} in its own look',
+  // K13b (BL451)
+  'inl.undo.traceOrder': 'order of {name}',
 };
