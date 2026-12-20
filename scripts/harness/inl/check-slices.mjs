@@ -7,7 +7,7 @@
 // (reading indices), `--against <file>` compares with such a file: hashes equal or the stages that differ, and the
 // edges added and removed per log (BL239's edge comparison).
 // Usage: node check-slices.mjs [--owner "<dir>;<A file>;<B file>"]… [--synth owner,nonmono,flags,1M,10M]
-//        [--save file.json] [--against file.json] [--repeat N] [--top N]
+//        [--save file.json] [--against file.json] [--repeat N] [--top N] [--src <tree>]
 // The owner's files are read by exact path (owner-files.mjs's rule), never by listing a folder. Compiles lib/inl's core
 // and synth into out/.build-slices (git-ignored). `--repeat N` runs each case N times and prints the least longest
 // step per stage (timings vary with the machine's load; the hashes must agree between repeats).
@@ -20,7 +20,10 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
-const build = join(here, 'out', '.build-slices');
+// `--src <dir>`: compile lib/inl from another tree (an earlier commit's `git archive` under out/, for a before/after).
+const srcArg = process.argv.includes('--src') ? process.argv[process.argv.indexOf('--src') + 1] : null;
+const src = srcArg ?? root;
+const build = join(here, 'out', srcArg ? '.build-slices-src' : '.build-slices');
 const args = process.argv.slice(2);
 const all = (name) => args.flatMap((a, i) => (a === name && i + 1 < args.length ? [args[i + 1]] : []));
 const opt = (name) => all(name)[0] ?? null;
@@ -35,10 +38,10 @@ mkdirSync(build, { recursive: true });
 writeFileSync(join(build, 'tsconfig.json'), JSON.stringify({
   compilerOptions: {
     lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
-    resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
+    resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: src,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: [join(root, 'lib', 'inl', 'worker', 'core.ts'), join(root, 'lib', 'inl', 'synth.ts')],
+  files: [join(src, 'lib', 'inl', 'worker', 'core.ts'), join(src, 'lib', 'inl', 'synth.ts')],
 }));
 const c = spawnSync(tsc, ['-p', join(build, 'tsconfig.json')], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
