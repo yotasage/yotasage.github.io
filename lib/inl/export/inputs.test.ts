@@ -117,7 +117,8 @@ test('E2a: the catalogue\'s facts of every source of the session', async () => {
   assert.equal(avail('adc', 'adc-sine')['adc-hist'], true);
   assert.equal(avail('adc', 'adc-in')['adc-hist'], 'inl.exp.why.adcHist', 'a stepped test has no code histogram');
   assert.equal(avail('adc', 'adc-in')['adc-trans'], true);
-  assert.equal(of('sweep', 'Sweep').facts.lanes, 6, 'five logs and the pair');
+  // K25a (BL497): the lanes a new Sweep figure draws: the pair's A − B (in place of A and B), then the three other logs.
+  assert.equal(of('sweep', 'Sweep').facts.lanes, 4, 'A − B and the three other logs');
   assert.ok(of('settling', 'A').facts.steps > 10);
   assert.deepEqual(entries.filter((e) => e.ref.kind === 'dac').map((e) => [e.facts.driftModel, e.facts.runs, e.facts.codes, e.facts.sources]), [[true, 4, 16, 3], [true, 4, 16, 3], [true, 4, 16, 3]], 'drift model, runs, codes, sources');
 });

@@ -2,14 +2,15 @@
  * E2a (D83, for E1's catalogue lib/inl/exportTab/catalog.ts): what each source of the session can give, as
  * `SourceFacts`, with the `SourceRef` a figure keeps (kind, id, name and the log's SHA-256 when it is one file), so
  * `kindsFor(facts)` lists every kind available or disabled with its reason. The DAC sources (the pair's differential
- * first, then each log) follow ResultCharts' rules for the tabs it offers, the ADC logs AdcBox's, the Sweep has a lane
- * per log and one for the pair, and each DAC log with found steps a settling chart; K19c (BL478): the theory's figures
+ * first, then each log) follow ResultCharts' rules for the tabs it offers, the ADC logs AdcBox's, the Sweep the lanes a
+ * new Sweep figure draws (K25a), and each DAC log with found steps a settling chart; K19c (BL478): the theory's figures
  * last, always. Plain TypeScript, no React.
  */
 import { NO_FACTS, type SourceFacts } from '../../../../lib/inl/exportTab/catalog';
 import { PAIR_ID, THEORY_ID, type SourceRef } from '../../../../lib/inl/exportTab/doc';
 import type { AdcShown } from '../../adcView';
 import { logName } from '../../logLook';
+import { laneMetas, sweepLanes } from '../../overviewLanes';
 import { PAIR_SOURCE, type ResultSource } from '../../resultSources';
 import type { InlSession } from '../../useInlSession';
 
@@ -20,6 +21,9 @@ export interface SourceEntry {
 
 /** The id and name of the Sweep's and the settling chart's source refs when they are not a log's. */
 export const SWEEP_ID = 'sweep';
+
+/** K25a (BL497): the pair's lanes of a new Sweep figure (figureInput.ts `sweepTraces` of its default options). */
+const FIGURE_LANES = Object.freeze({ diff: true, p: false, n: false, cm: false });
 
 /** K19c (BL478): the theory's figures, one source always there, last (Add figure ▾ lists its group under every source). */
 export const THEORY_ENTRY: SourceEntry = Object.freeze({ ref: Object.freeze({ kind: 'theory', id: THEORY_ID, name: 'Theory', sha256: null }), facts: Object.freeze({ ...NO_FACTS, kind: 'theory' }) }) as SourceEntry;
@@ -52,7 +56,9 @@ export function sourceFacts(x: InlSession, sources: readonly ResultSource[], adc
     out.push({ ref: { kind: 'adc', id: a.id, name: a.name, sha256: shaOf(a.id) }, facts: { ...NO_FACTS, kind: 'adc', codes: r ? r.transitions.m : 0, adcMode: r ? r.mode : null } });
   }
   if (logs.length) {
-    const lanes = logs.length + (sources.some((s) => s.id === PAIR_SOURCE) ? 1 : 0);
+    // K25a (BL497): the lanes a new Sweep figure draws, from the page's own lane list (overviewLanes.ts `sweepLanes`, as
+    // `SweepRequests` asks them): a pair's A − B lane (its default) for P and N, then every other log with readings.
+    const lanes = sweepLanes(x, laneMetas(x), FIGURE_LANES, (p, q) => `${p} ${q}`).filter((m) => m.n > 0).length;
     out.push({ ref: { kind: 'sweep', id: SWEEP_ID, name: 'Sweep', sha256: null }, facts: { ...NO_FACTS, kind: 'sweep', lanes } });
   }
   for (const la of x.result?.logs ?? []) {
