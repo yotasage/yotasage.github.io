@@ -267,7 +267,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.
 - **K14 Notes** (P, M; **done 2026-12-19**, [notes-K14.md](notes-K14.md), 6aadbfed; BL433's code markers left): BL432, BL433, BL434. Bar: `ui -- --area annotate`, `a11y`.
 - **K15 Units and limits** (P+E, M–L): BL264, BL273. Bar: the exports follow the unit; `ui -- --area results`, `headhome`.
-- **K16 Editing on the Sweep, touch, harness** (P+H, M; **done 2026-12-19**, [notes-K16.md](notes-K16.md), 0a2b45f8, 57aea822, 9ddf1f1a; the Sweep made a part of its own first): BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441.
+- **K16 Editing on the Sweep, touch, harness** (P+H, M; **done 2026-12-19**, [notes-K16.md](notes-K16.md), 0a2b45f8, 57aea822, 9ddf1f1a; the Sweep made a part of its own first): BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441. K16 was stopped by the weekly usage limit and finished its last commit after the reset, so the coordinator re-ran its areas (overview, shell, tables, plotview, a11y, bjs) on 2026-12-20 at 6323bdac: 542 PASS, no FAIL, B-JS 110.2 kB; the owner's A0/B0 were skipped (the harness looks under `E:\OneDrive - NTNU\MEAS`, the laptop has them under `C:\Users\jonathse\OneDrive - NTNU\MEAS`; pass `--dir`).
 
 ### Exports
 
