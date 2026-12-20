@@ -4,7 +4,7 @@
  * own), `compareWords` and `compareInput` (the chart at any theme and size, without pick and hover). L8c's Noise and
  * Up/down data (`noiseOf`, `noiseNote`, `updownOf`) moved here from compareMore.ts.
  */
-import { lineOfSeries, runsData, updownData, type CodeLine, type CompareInput, type CompareKind, type DriftData, type RunsData, type UpDownData } from '../../../../lib/inl/chart/compare';
+import { lineOfSeries, pooledRunsSource, runsData, updownData, type CodeLine, type CompareInput, type CompareKind, type DriftData, type RunsData, type UpDownData } from '../../../../lib/inl/chart/compare';
 import { resultsSeries, type Guides } from '../../../../lib/inl/chart/results';
 import type { NoiseData } from '../../../../lib/inl/chart/noise';
 import { OKABE_ITO, type ChartTheme } from '../../../../lib/inl/chart/theme';
@@ -233,10 +233,15 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
     const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, choice: null, codes: [], note: '', log: null, noise: null, updown: null };
     const codesOf = (s: { codes: ArrayLike<number> } | null) => (s ? Array.from(new Set(Array.from(s.codes))).sort((a, b) => a - b) : []);
     if (kind === 'runs') {
-      out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1), !!dopt.runsFit) : null;
+      // K26a (BL585): the pair pooled separately overlays its per-run results (each P run against its paired N run).
+      const pr = !source.lin && source.pairLin ? pooledRunsSource(source.pairLin) : null;
+      const lin = source.lin ?? pr;
+      const name = (r: number) => (pr ? t('inl.cmp.pooledRun', { n: r + 1, m: (pr.nRun.get(r) ?? -1) + 1 }) : runName(r + 1));
+      out.runs = lin ? runsData(lin, interval, name, !!dopt.runsFit) : null;
       if (out.runs && dopt.mapFixed) out.runs.mapScale = MAP_FIXED;
       out.codes = codesOf(out.runs?.pooled ?? null);
-      out.note = !source.lin ? t('inl.cmp.noLin') : out.runs && out.runs.runs.length >= 2 ? t('inl.cmp.spread', { v: vText(out.runs.spreadV), c: out.runs.spreadCode }) : t('inl.cmp.oneRun');
+      out.note = !lin ? t('inl.cmp.noLin') : out.runs && out.runs.runs.length >= 2 ? t('inl.cmp.spread', { v: vText(out.runs.spreadV), c: out.runs.spreadCode }) : t('inl.cmp.oneRun');
+      if (pr) out.note = `${t('inl.cmp.pooledRuns', { p: source.pn?.[0] ?? 'P', n: source.pn?.[1] ?? 'N' })} · ${out.note}`;
     } else if (kind === 'noise') {
       out.noise = noiseOf(x, source, dopt.pairNoise ? t('inl.noise.cm') : undefined);
       out.noiseRatio = !!dopt.ratio;

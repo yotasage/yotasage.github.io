@@ -13,6 +13,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.cmp.spread': 'INL for hver runde som teller på den samlede linjen, med rundens egen offset og forsterkning fjernet med minste kvadraters metode på kodene den deler med resten (så også en delvis runde kan sammenlignes), samlet INL i fet strek; største forskjell mellom rundene er {v} ved kode {c}',
   'inl.cmp.logsNote': 'Hver logg mot sine egne koder og sin egen linje',
   'inl.cmp.nOnP': '{n} på kodene til {p}',
+  'inl.cmp.pooledRun': 'Runde {n} · N runde {m}',
+  'inl.cmp.pooledRuns': 'Samlet hver for seg: hver runde av {p} minus runden av {n} som er parret med den i tid',
   'inl.cmp.pairNote': 'P, N på kodene til P og differansen, hver på sin egen linje; fellesmodus median {m}, spenn {r}',
   'inl.cmp.noPair': 'Godta et P/N-par i loggpanelet for å sammenligne P, N og differansen',
   'inl.cmp.cm': 'Fellesmodus',

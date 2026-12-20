@@ -4,6 +4,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { linkHash, parseLinkHash, parseSession, sessionText, type SessionV1 } from './export/session';
 import { EMPTY_STAGES } from '../../components/Inl/stageEdit';
+import { analysePairLinearity } from './linearity';
+import { analysePair } from './pairs';
+import type { PairSide } from './pairTypes';
+import { defaultSelection, selectionMask } from './selection';
+import { detectSteps } from './steps';
+import { findLevels } from './levels';
+import { ownerPairSpec, synthPair, synthView, type SynthLogTruth } from './synth';
+import { pooledRunsSource, runInl, runsData } from './chart/compareData';
+import { resultsSeries } from './chart/results';
 import type { InlEditState } from '../../components/Inl/useInlSession';
 
 const EDIT = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: EMPTY_STAGES, visitEdits: {} } as InlEditState;
@@ -48,4 +57,42 @@ test('BL589: the link carries the switches that are on (`w`); an older link has 
   const bad2 = parseLinkHash(enc({ v: 1, stages: {}, w: [3] }));
   assert.ok(bad2 && bad2.ok === false);
   assert.match(bad2.why, /^link\.w\[0\]/);
+});
+
+// ---- BL585 ----
+
+function pooledPair() {
+  const spec = ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 });
+  spec.p.drift = undefined;
+  const { p, n } = synthPair(spec);
+  const side = (truth: SynthLogTruth): PairSide => {
+    const view = synthView(truth);
+    const mask = selectionMask(view, defaultSelection());
+    const steps = detectSteps(view, mask);
+    return { view, steps, levels: findLevels(steps), mask };
+  };
+  const sp = side(p.truth);
+  const sn = side(n.truth);
+  return analysePairLinearity(sp, sn, analysePair(sp, sn), { assume: true, differential: 'pooled' });
+}
+
+test('BL585: the pair pooled separately overlays its per-run results on the Runs chart, each P run with its N run', () => {
+  const pl = pooledPair();
+  assert.ok(pl.pooled && pl.pooledRuns.length >= 2, `${pl.pooledRuns.length} pooled runs`);
+  const src = pooledRunsSource(pl)!;
+  assert.ok(src);
+  assert.equal(src.table, pl.pooled);
+  const d = runsData(src, '95', (r) => `Run ${r + 1} · N run ${src.nRun.get(r)! + 1}`)!;
+  const inc = pl.pooledRuns.filter((r) => r.included);
+  assert.equal(d.runs.length, inc.length);
+  assert.deepEqual(d.runs.map((r) => r.run), inc.map((r) => r.pRun));
+  assert.equal(d.runs[0].name, `Run ${inc[0].pRun + 1} · N run ${inc[0].nRun + 1}`);
+  // Each run's line is its own per-run table on the pooled line (runInl), the pooled one being the table shown.
+  const pooled = resultsSeries(pl.pooled!, '95')!;
+  for (const [k, r] of d.runs.entries()) {
+    const want = runInl(pooled, { run: inc[k].pRun, included: true, full: true, dwellClass: 0, table: inc[k].table, fit: { a: 0, b: 1, codes: 0, fitted: false } });
+    assert.deepEqual(Array.from(r.inl), Array.from(want));
+    assert.ok(r.inl.some(Number.isFinite), 'a line drawn');
+  }
+  assert.equal(pooledRunsSource({ pooled: null, pooledRuns: [] }), null);
 });

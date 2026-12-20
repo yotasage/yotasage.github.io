@@ -12,7 +12,7 @@ import { unitDecimals, unitFactor, voltPrefix, type ValueUnit } from '../../lib/
 import { useI18n } from '../../lib/ui/i18n';
 import InlTable, { type TableCol } from './InlTable';
 import { signed, voltText } from './format';
-import type { ResultSource } from './resultSources';
+import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
 import type { Limits } from '../../lib/inl/limits';
 import { NO_LIMITS } from './stageEdit';
@@ -42,7 +42,11 @@ export function codesTsv(rows: readonly CodeRow[], ideal: boolean, interval: '95
 
 const LIMIT_TSV = { '': '', pass: 'pass', inl: 'fail INL', dnl: 'fail DNL', both: 'fail INL and DNL' } as const;
 
-export default function DockCodes({ sources, source, onSource, interval, pick, onPick, limits = NO_LIMITS, unit = 'lsb', more = [] }: {
+/** K26a (BL585): the Codes table's own choice of N on P's codes (the pair's `PairLinearity.nOnP`, with N's ideal line
+ *  carried over by K5), beside the charts' sources; the charts keep showing the pair. */
+const N_ON_P = 'pair:nOnP';
+
+export default function DockCodes({ sources, source: chartSource, onSource, interval, pick, onPick, limits = NO_LIMITS, unit = 'lsb', more = [] }: {
   sources: readonly ResultSource[];
   source: ResultSource | null;
   onSource(id: string): void;
@@ -57,6 +61,18 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
 }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState<string | null>(null);
+  // K26a (BL585): N on P's codes, while the pair is the source.
+  const [nOnP, setNOnP] = useState(false);
+  const pairSrc = sources.find((q) => q.id === PAIR_SOURCE && q.pairLin && q.pn);
+  const nOnPName = pairSrc?.pn ? t('inl.cmp.nOnP', { n: pairSrc.pn[1], p: pairSrc.pn[0] }) : '';
+  const source = useMemo((): ResultSource | null => {
+    if (!nOnP || !chartSource || chartSource.id !== PAIR_SOURCE || !chartSource.pairLin) return chartSource;
+    return { ...chartSource, id: N_ON_P, name: nOnPName, colour: chartSource.pnColours?.[1] ?? chartSource.colour, table: chartSource.pairLin.nOnP, spread: new Map(), aux: null };
+  }, [nOnP, chartSource, nOnPName]);
+  const choose = (id: string) => {
+    setNOnP(id === N_ON_P);
+    onSource(id === N_ON_P ? PAIR_SOURCE : id);
+  };
   const rows = useMemo(() => (source ? codeRows(source, interval, limits, unit) : []), [source, interval, limits, unit]);
   const hasLimits = anyLimit(limits);
   // K15: volts shown with the prefix that makes one LSB 1 to 1000 ("mV"), every unit to 0.0001 LSB.
@@ -116,8 +132,8 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
                 id="inl-codes-source"
                 label={t('inl.res.source')}
                 value={source.id}
-                options={[...sources.map((q): readonly [string, string] => [q.id, q.pn ? t('inl.sum.pairHead', { p: q.pn[0], n: q.pn[1] }) : q.name]), ...more.map((q): readonly [string, string] => [q.id, q.label])]}
-                onChange={onSource}
+                options={[...sources.flatMap((q): Array<readonly [string, string]> => [[q.id, q.pn ? t('inl.sum.pairHead', { p: q.pn[0], n: q.pn[1] }) : q.name], ...(q === pairSrc ? [[N_ON_P, nOnPName] as const] : [])]), ...more.map((q): readonly [string, string] => [q.id, q.label])]}
+                onChange={choose}
               />
             </span>
           </label>

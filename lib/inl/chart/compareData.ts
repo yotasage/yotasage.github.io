@@ -3,7 +3,7 @@
  * run's INL on the pooled line (`runInl`, `runsData`), the runs split by direction (`updownData`) and the visits of one
  * code over time (`DriftData`).
  */
-import type { LinearityResult, PooledLevel, RunLinearity } from '../linearityTypes';
+import type { LinearityResult, PairLinearity, PooledLevel, RunLinearity } from '../linearityTypes';
 import { resultsSeries, type ResultsSeries } from './results';
 import { runColour } from './theme';
 
@@ -104,12 +104,28 @@ export function runLines(d: RunsData, pooledName: string, ink: string): CodeLine
   ];
 }
 
+/** What `runsData` reads of a result: its combined table and its runs. */
+export type RunsSource = Pick<LinearityResult, 'table' | 'runs'>;
+
+/**
+ * K26a (BL585, BL245): the pooled-separately differential's per-run results (`PairLinearity.pooledRuns`, K5: each P run
+ * against the N run paired with it in time) as the Runs overlay's source, against the pooled-separately table; null
+ * when the pair has none. Each run keeps P's run number (`run`); `nRun` gives the N run paired with it. Not fitted
+ * (their D9 fit is the overlay's own, `runInl`).
+ */
+export function pooledRunsSource(pl: Pick<PairLinearity, 'pooled' | 'pooledRuns'>): (RunsSource & { nRun: Map<number, number> }) | null {
+  if (!pl.pooled || !pl.pooledRuns?.length) return null;
+  const nRun = new Map(pl.pooledRuns.map((r) => [r.pRun, r.nRun]));
+  const runs: RunLinearity[] = pl.pooledRuns.map((r) => ({ run: r.pRun, included: r.included, full: r.full, dwellClass: 0, table: r.table, fit: { a: 0, b: 1, codes: 0, fitted: false } }));
+  return { table: pl.pooled, runs, nRun };
+}
+
 /**
  * The included runs of a result against its combined table, `name(run)` naming each. `afterFit` (K11b, BL267): the
  * difference view after each run's D9 normalised fit (`RunLinearity.fit`, v ≈ a + b·P), ((v − a)/b − P)/LSB, so only
  * the shape left after its own offset and gain shows; a run that is not fitted keeps its raw difference.
  */
-export function runsData(lin: LinearityResult, interval: '95' | 'u', name: (run: number) => string, afterFit = false): RunsData | null {
+export function runsData(lin: RunsSource, interval: '95' | 'u', name: (run: number) => string, afterFit = false): RunsData | null {
   const pooled = resultsSeries(lin.table, interval);
   if (!pooled) return null;
   const lsb = pooled.lsb;
