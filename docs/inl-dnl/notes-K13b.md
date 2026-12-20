@@ -67,9 +67,9 @@ later part). No plotter or FFT file changed: the plotter's `PlSelect` is importe
 
 ## Checks
 
-- `npm run ui -- --area bjs,headline,toolbar,overview,plotlooks,a11y` (in runs ui2–ui5 after the fixes, each area's
-  last run): bjs 3 PASS, headline 98 PASS, toolbar 28 PASS, overview 49 + 1 (see below), plotlooks 56 PASS, a11y 60
-  PASS, no FAIL. New checks in `scripts/harness/inl/ui-k13b.mjs` (hooked into the areas as ui-k16.mjs): BL469 (the
+- `npm run ui -- --area bjs,headline,toolbar,overview,plotlooks,a11y` (each area's last run after the fixes): bjs 3
+  PASS, headline 98, toolbar 28, overview 51, plotlooks 56, a11y 60 PASS, no FAIL.
+  New checks in `scripts/harness/inl/ui-k13b.mjs` (hooked into the areas as ui-k16.mjs): BL469 (the
   switch a combobox with its three sources, keys ↓ End Enter switch the chart, the dock's two and Show ▾'s band colour
   PlSelects, no native `<select>` left in the analyser), BL446 (named toolbar; one Tab stop; → End → Home ←: 0 1 11 11
   0 0 of 12; Tab out, Shift+Tab back to the third button; Enter still opens the rail row), BL447 (at 1440×900 light and
@@ -83,7 +83,11 @@ later part). No plotter or FFT file changed: the plotter's `PlSelect` is importe
 - Unit tests (`lib/inl/plot/order.test.ts` new: mergeOrder, keptInOrder, moveTrace, the order kept by storage, session
   forms, a link, the legend's place, a colour and dropped by reset, TraceSink.done on hand-made items, every golden
   case's own and reversed order; `lib/inl/headline/roving.test.ts` new) with looks, looksState, golden, legendChart:
-  23 of 23. Node 22 full run and `npm run check:repo`: see the commit of these notes.
+  23 of 23. Node 22, the whole suite: 2 327 tests, 2 320 pass, 4 fail: `frame.test.ts`' sink check now saw the new
+  `z` (expected value updated; frame and order tests 13 of 13 on Node 22) and three plotter timing budgets under
+  K18c's load (rerun alone: F52 and the export slices pass, the sliced analysis' 10 ms yield fails again under load;
+  no plotter file changed).
+- `npm run check:repo`: 9 checks pass. `npm run typecheck`: both configs pass.
 - The harness's `selectOption` calls on these selects moved to `pickChoice`, and its readings of `<option>`s to
   `choiceOptions` / `sourceOptions` (opening the list, reading it, Escape) and `data-adc` (new in ui-insp.mjs:
   `choiceOptions`, `sourceOptions`, `adcSourceIds`, `firstAdcSource`): ui-a11y, -a11y-keys, -adc, -annotate,
@@ -98,8 +102,10 @@ later part). No plotter or FFT file changed: the plotter's `PlSelect` is importe
   :246–247 (`.options`, `selectOption`); ui-exporttab-c.mjs:140 (`.value`). Each becomes `pickChoice` /
   `choiceOptions` / `[data-testid=inl-source-switch]`'s `data-adc` / the button's `data-value` as in the other areas.
   Until then the areas exports, exportfiles and exporttab fail where they switch the source.
-- Overview's first check of the unpaired example at 1280×900 (EN) asks for one line in the Sweep's row: with the
-  fourth mode it needed the icons and tighter segments; see the last run in the commit of these notes.
+- The Sweep's row at 1280×900 keeps one line only with Zoom and Pan as icons and the segments 6 px a side (the EN
+  check passes at 664 px); a fifth mode would need another layout.
+- A stored order that equals the drawing's own one is kept (the legend then follows the drawing, not the builder's
+  list); back to the chart's own order is the kind's Reset in the Traces tab.
 - The Python and TikZ writers (K18c's) draw from their own spec; whether they follow `KindLook.order` (the figures
   drawn from display lists do) is for the writers' step.
 - BL454, BL431, BL471 (the rest of K13) not started.
