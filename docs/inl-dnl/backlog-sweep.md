@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K7 done 2026-12-19 (engine halves); K17 done (BL280 in K18); K18 and K18b done in part (BL280, BL493, BL489, BL455, BL497, BL498's INL part; BL496 and BL452 → K18c); next K9 (running), then K13, K15–K20
+## Status: K9, K17, K18, K18b, K7p, K16 and K20 done (2026-12-20); next K20b (running, BL475), K18c (BL496, BL452), K15, K13, K19a/b; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -27,7 +27,7 @@ under the whole suite's load, not a slowdown). `check:repo` and `build:export` (
 Python 3.11 / scipy 1.11.3 gives 10 t-factor differences of 3–4·10⁻⁹ in `npm run check` (the earlier checks used
 scipy 1.17.1). B-JS was 119.9 of 120 kB after K8; K13a (f3e23b38, BL499) brought it to 115.7 kB.
 
-**K7** (BL285, BL286, BL287, BL271, BL272, engine halves) is done: [notes-K7.md](notes-K7.md), with the page parts left for a page step listed there (rows narrowed). K6c (the run model, BL247, BL244, BL584) is done: [notes-K6c.md](notes-K6c.md), with page words left for the coordinator there. Then K9 (running) to K20 as planned. The owner
+**K7** (BL285, BL286, BL287, BL271, BL272, engine halves) is done: [notes-K7.md](notes-K7.md), with the page parts left for a page step listed there (rows narrowed). K6c (the run model, BL247, BL244, BL584) is done: [notes-K6c.md](notes-K6c.md), with page words left for the coordinator there. K7's page parts were done in **K7p** (2026-12-19, 828f64d6, [notes-K7p.md](notes-K7p.md); BL592 added for the Inspector's polynomial and the script and report parts). **K16** (2026-12-19, [notes-K16.md](notes-K16.md)) and **K20** (2026-12-20, [notes-K20.md](notes-K20.md); BL475 left for K20b, BL408 narrowed to the owner's parts) are done; K16's agent stopped at a usage limit after its commits, and the coordinator ran its UI areas again afterwards. Their shared docs were merged in one docs step (module maps, backlog, this file). The owner
 allowed two agents at once (2026-12-18): an engine step beside a page step, or a research step beside either, with
 the lock `.local/harness.lock` and one agent owning the shared docs.
 
@@ -52,16 +52,16 @@ owner").
 | BL247 | done (K6c) | E | M | K6 | run-to-run bit-weight model for the INL bars |
 | BL248 | K4 part done | E | M | K4/later | linearity and selection sliced (K4); levels, steps, pairs and 10M per-run tables left (notes-K4.md) |
 | BL249 | done K4 | H | S | K4 | time a 10M-sample text log through the core (`--text10m`) |
-| BL250 | open | P | S | K16 | drag a file between logs (no `draggable` in LogCards/LogsPanel) |
+| BL250 | done (K16) | P | – | – | a file moves between logs by drag and by keys (LogCards.tsx; notes-K16.md) |
 | BL251 | open | E+P | M | K24c | several P/N pairs on the page |
 | BL253 | done | P | – | – | Sweep pans and pinches through `usePlotInput` (Overview.tsx, usePlotView.ts:18, V4b-1); its check is BL428 |
-| BL254 | open? | P | S | K16 | value axis fitted to the shown span: the Sweep has a y view since V4b-1, but no fit-to-span on x zoom (?) |
+| BL254 | done (K16) | P | – | – | lanes fitted to the readings shown, Show ▾ "Values fitted to the view" back (notes-K16.md) |
 | BL255 | open | E+P | M | K24c | a range per log |
 | BL256 | open | E+P | M | K24c | stage settings per log |
 | BL257 | done K10 | E+P | S | K3/K10 | typed expected code count, names missing end codes (with BL240) |
 | BL258 | done K10 | E+P | S | K5/K10 | `PairLinearity.diffIdealSuggested` always; the fill-in button in K10 |
-| BL259 | open | P | M | K16 | split/merge visits on the Sweep itself |
-| BL260 | open | H | S | K16 | harness log with off-schedule edges and a non-monotonic code |
+| BL259 | done (K16) | P | – | – | split, merge and move visits on the Sweep by Alt and by S, M, [ and ] (sweepEdits.ts; notes-K16.md) |
+| BL260 | done (K16) | H | – | – | `offScheduleCsv` in area tables (ui-k16.mjs; notes-K16.md) |
 | BL261 | done K8 | P | S | K8 | dock's Notes tab has plain notes (InlDock.tsx:108), not warnings with links |
 | BL262 | obs | P | – | – | the studio rework (V1–V2) made the Sweep a tab of its own; charts fill the stage |
 | BL263 | done K11b | P | S | K11 | tab and guides kept since L10 (`inl.view.v1`, lib/inl/memory/prefs.ts); left: crosshair readings as axis badges |
@@ -72,8 +72,8 @@ owner").
 | BL268 | done K11 | P | M | K11 | Drift: pick a visit, several codes, readings strip |
 | BL269 | done K9 | P | S | K9 | fixed light middle (`divergingColour(0)`, compare.test.ts:62); fixed-scale choice |
 | BL270 | done K5 | E | S | K5 | `linearityNorm.ts` alternates fits and pool until settled; synth bend 0.077 → 9·10⁻⁶ LSB (notes-K5.md) |
-| BL271 | eng K7 | P | S | – | engine `updown.ts` (K7); left: bars and the offset choice on the chart |
-| BL272 | eng K7 | P | M | – | engine `pairNoise`, `codeRatio` (K7); left: the Noise tab |
+| BL271 | done (K7p) | P | – | – | Show ▾ on Up/down: bars on up − down, keep the offset (notes-K7p.md) |
+| BL272 | done (K7p) | P | – | – | Show ▾ on Noise: the pair's differential and common mode, the batch-means ratio (notes-K7p.md) |
 | BL273 | open | E+P | M | K15 | datasheet limits per code range, in % FS, value-only check |
 | BL274 | done | X | – | – | Export tab: presets, fonts, DPI, preview (lib/inl/exportTab/, notes-E7b.md) |
 | BL275 | done | X | – | – | Save all ▾ writes the batch ZIP (lib/inl/exportTab/batch.ts); the settling step's field is BL489/BL497 |
@@ -85,9 +85,9 @@ owner").
 | BL281 | done K12 | E | S | K12 | an incremental SHA-256 of our own for files over 512 MB (`inl.rep.noHash`) |
 | BL283 | done K12 | P | S | K12 | `navigator.storage.persist()`/`estimate()` (not in the code) |
 | BL284 | K12: units left | H | S | K12 | ui-memory reloads but checks no chart tab, guides or dock tab after it |
-| BL285 | eng K7 | P | S | – | engine `ArchResult.diffAllan` (K7); left: the Averaging tab for the pair |
-| BL286 | eng K7 | P | S | – | engine `AllanCurve.ci` (K7); left: bounds, noise type, clip setting on the page |
-| BL287 | eng K7 | P | S | – | engine `PolyResult.chosen` (K7); left: curve, order and choices on the page |
+| BL285 | done (K7p) | P | – | – | the pair's Averaging chart from `diffAllan` (notes-K7p.md) |
+| BL286 | done (K7p) | P | – | – | Show ▾ on Averaging: 95 % bounds, clipping (notes-K7p.md) |
+| BL287 | done (K7p) | P | – | – | Show ▾ on INL: weighted polynomial, AICc, zero ends; the Inspector's polynomial and the script and report parts are BL592 (notes-K7p.md) |
 | BL288 | done K17 | X | M | K17 | the Bits chart and hints in the report |
 | BL289 | done K11 | P | S | K11 | code chooser done by V6c (`CodeSelector.tsx`); left: codes overlaid, minimum-τ strip |
 | BL290 | done K9 | P | S | K9 | predicted-DNL tick on carry bars; P and N Bits side by side |
@@ -108,11 +108,11 @@ owner").
 | BL405 | open | P | S | K22 | ADC notes as warning chips and in the Notes tab |
 | BL406 | open | P | M | K22 | zoom on the ADC charts by code range |
 | BL407 | open | X | M | K23 | numpy script for ADC tests |
-| BL408 | open | T | S | K20 | web sources S7, S8, S10, S11 to read and cite; IEEE 1241 §6.2 and IEEE 1658 need the owner's copy |
+| BL408 | K20 read S7, S8; owner | T | S | – | left: the owner's exact URLs for S10 and S11, IEEE 1241 §6.2 and IEEE 1658 copies, the Riley & Greenhall venue (notes-K20.md "BL408") |
 | BL409 | obs | T | – | – | figures built in phase 9 (`lib/inl/theory/linesFig.ts`, `bitsFig.ts`); live numbers are BL476 |
 | BL410 | done K8 | P | S | K8 | status note and toolbar row inside a landmark (axe `region`) |
-| BL411 | open | H | S | K16 | stricter focus-ring check; keys and axe in Norwegian |
-| BL412 | open | H | S | K16 | bench on `synth-owner`, median of several page drops (not in bench.mjs) |
+| BL411 | done (K16) | H | – | – | focus rings compared unfocused; keys and axe in Norwegian (notes-K16.md) |
+| BL412 | done (K16) | H | – | – | bench `--synth`, `--drops N` median (notes-K16.md) |
 | BL414 | done | X | – | – | TikZ (E4a, lib/inl/export/tikz.ts) and matplotlib (P6a–P6b, python.ts) |
 | BL415 | obs | P | – | – | W4b-1 moved the Inspector to the right panel; Logs no longer share its column |
 | BL416 | done K8 | P | S | K8 | a range chip on the status line; keys on the minimap |
@@ -120,14 +120,14 @@ owner").
 | BL418 | done K17 | X | S | K17 | missing-codes row in the report (not in reportInput.ts) |
 | BL419 | done K11b | P | S | K11 | selected-code block for ADC logs (ResultsRail's ADC group has none) |
 | BL420 | obs | P | – | – | P3 made the theory a full-width tab (TheoryTab.tsx); there is no panel width any more |
-| BL421 | open | P+T | M | K11 | "i" opens a paragraph per figure; today `tileTopic` opens the topic |
+| BL421 | done (K20) | P+T | – | – | a paragraph per Results figure, the "i" opens it (theoryParts.tsx; notes-K20.md) |
 | BL422 | done | P | – | – | `shown` kept in `inl.plots.v1` (plotState.ts:100, V6a); "per pair" unchecked |
 | BL423 | done K9 | E | S | K9 | Sweep A − B by nearest reading for unequal rates |
 | BL424 | done K9 | P | S | K9 | Sweep tip gives `diffSe` and the code |
 | BL425 | done K9 | P | S | K9 | zoomed charts skip points far outside the x domain |
 | BL426 | done K9 | P | S | K9 | the comparison charts' markers drawn by the points in view (same as BL425) |
 | BL427 | done K12 | P | S | K12 | `linkPlots` drops `log:<id>` traces (plotState.ts:188) |
-| BL428 | open | H | S | K16 | touch gestures through CDP in area `plotview` |
+| BL428 | done (K16) | H | – | – | CDP touch in area plotview (ui-k16.mjs; notes-K16.md) |
 | BL429 | done K9 | P | S | K9 | panels that ignore y take no y wheel or box |
 | BL431 | open | P | M | K13 | focusable legend overlay |
 | BL432 | done K14 | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
@@ -137,7 +137,7 @@ owner").
 | BL436 | done K9 | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
 | BL437 | done K8 | P | S | K8 | warnings cut at the status line's end; fade or "+ n" chip |
 | BL439 | done K11 | P | S | K11 | Shift+Page step of ten, jump to max \|INL\|/\|DNL\| (CodeSelector.tsx has no PageUp) |
-| BL441 | open | H | S | K16 | per-module B-JS breakdown from source maps |
+| BL441 | done (K16) | H | – | – | `check-bjs.mjs --modules` (notes-K16.md) |
 | BL442 | open | P | S | K22 | headline LSB limit in the input's own unit |
 | BL443 | open | E+P | M | K21/K22 | INL/DNL limits verdict on ADC logs |
 | BL444 | open | E+P | S | K21/K22 | typed full scale/bits for ADC gain and offset |
@@ -161,14 +161,14 @@ owner").
 | BL465 | owner | P | S | – | plotter's React #185 after 98 key presses: plotter file |
 | BL469 | open | P+H | M | K13 | native selects (SourceSwitch.tsx:22, AdcCodes.tsx:75, …) → `Pick`; `PlSelect` imported unchanged: no plotter file |
 | BL471 | open | P | M | K13 | notes listed in the Traces tab; one question to the FFT coordinator first (part of BL464?) |
-| BL475 | open | T | M | K20 | drift model figure (o(t), g(t), bands) |
+| BL475 | open → K20b | T | M | K20b | drift model figure (o(t), g(t), bands); what it needs in notes-K20.md |
 | BL476 | owner | T | M | – | more interaction after the owner has used the figures |
-| BL477 | open | T | S | K20 | print stylesheet for the Theory tab (no `@media print` in styles/Inl*) |
+| BL477 | done (K20) | T | – | – | the Theory tab's print stylesheet and Print button (notes-K20.md) |
 | BL478 | open | X+T | M | K19 | theory figures in the Export tab |
 | BL479 | owner | T | M | – | shared theory-figure kit (with BL464; FFT coordinator) |
-| BL480 | open | T | S | K20 | tick word vs axis word, labels over grid lines in `figCheck.ts` |
-| BL481 | open | T | S | K20 | inlTheoryFig2.ts is 28.9 kB: new words go to a part 3 |
-| BL482 | open | T | S | K20 | `beforeprint` requests every lazy figure (with BL477) |
+| BL480 | done (K20) | T | – | – | `tickWordProblems`, `gridProblems` in figCheck.ts; three figures fixed (notes-K20.md) |
+| BL481 | done (K20) | T | – | – | new words in inlTheoryParts.ts; BL475's go to inlTheoryFig3.ts (notes-K20.md) |
+| BL482 | done (K20) | T | – | – | `beforeprint` asks for every figure, Print draws all twenty first (notes-K20.md) |
 | BL485 | owner | X | M | – | EPS only if a journal asks (E0: `pdftops -eps` meanwhile) |
 | BL486 | owner | X | S | – | poster/beamer pages in the shared `EXPORT_PRESETS`: FFT coordinator |
 | BL487 | owner | X | L | – | Export shell to `lib/studio/`: E0 Q7, "later, after the owner's word" |
@@ -195,7 +195,7 @@ owner").
 - Read CLAUDE.md, this file's row and the module map part the step names (`docs/inl-dnl/modules*.md`; `modules.md`
   is 39.9 kB: grep it). Files over 40 kB are never read whole.
 - **Budgets:** `InlTool.tsx` 39.6 kB, `worker/core.ts` 38.9 kB, `steps.ts` 37.3 kB, `pairs.ts` 34.2 kB. Split them
-  before adding to them. B-JS must stay ≤ 120 kB (115.7 kB at K13a, 2026-12-19).
+  before adding to them. B-JS must stay ≤ 120 kB (110.2 kB at K20, 2026-12-20; K16 109.7 kB, K13a 115.7 kB).
 - Owner logs, read by exact path only: `C:\Users\jonathse\OneDrive - NTNU\MEAS\A0.CSV`, `B0.CSV`, `A3.CSV`, `B3.CSV`
   and `C:\Users\jonathse\Downloads\LOGS\Long\2\A8.CSV`, `B8.CSV`. The harness's default folder is `E:\…`, so pass
   `--dir "C:\Users\jonathse\OneDrive - NTNU\MEAS"`. For A8/B8: `npm run a3 -- --a3-dir
@@ -241,7 +241,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   stays 90–98 %.
 - **K6 Uncertainty** (E, L → K6a research notes (**done**, [notes-K6a.md](notes-K6a.md)), K6b code: BL246 + BL291 (**done 2026-12-19**, [notes-K6b.md](notes-K6b.md); BL584 added), K6c: BL247 + BL244 + BL584 (**done 2026-12-19**, [notes-K6c.md](notes-K6c.md)); questions 9–10 answered 2026-12-19: both as recommended): BL244, BL247, BL291, BL246. Bar: check-coverage at
   95 % ± 3 on the new cases (segmented, step 2, drift path, 2–4 runs), A0/B0 bars compared before and after.
-- **K7 Noise, Allan, polynomial** (E, M; **done 2026-12-19**, engine halves, [notes-K7.md](notes-K7.md); the page parts of all five left for a page step): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
+- **K7 Noise, Allan, polynomial** (E, M; **done 2026-12-19**, engine halves, [notes-K7.md](notes-K7.md); the page parts of all five done in **K7p**, 2026-12-19, [notes-K7p.md](notes-K7p.md), BL592 left): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
   `allanCore.ts`, `noise.ts`, `linearity.ts`, `ref.py`. Bar: new numbers against numpy/scipy (`ref.py`; χ² bounds) to
   1e-9 / 1e-6, synth truths.
 
@@ -256,7 +256,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K10 Inspector fields for K3/K5** (P, S; **done 2026-12-19**, [notes-K10.md](notes-K10.md), 3afa95ab; BL585, BL586 added): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves), BL463 (the page part: `close` a removed log's parts once its undo entry is gone, the memory held in the Data tab; K4). Files:
   `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
   (old kept settings still read).
-- **K11 Codes and per-code views** (P, M; **done 2026-12-19** in K11 and K11b, [notes-K11.md](notes-K11.md), [notes-K11b.md](notes-K11b.md); BL421 left for a step of its own, BL588 added): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
+- **K11 Codes and per-code views** (P, M; **done 2026-12-19** in K11 and K11b, [notes-K11.md](notes-K11.md), [notes-K11b.md](notes-K11b.md); BL421 done in K20, BL588 added): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
   codesel`, `drift`, `arch`, `results`, `theory`.
 - **K12 State, link, memory** (P+E, M; **done 2026-12-19**, [notes-K12.md](notes-K12.md), 100cb424; BL583 with it, BL284's units choice left): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
   `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
@@ -267,7 +267,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.
 - **K14 Notes** (P, M; **done 2026-12-19**, [notes-K14.md](notes-K14.md), 6aadbfed; BL433's code markers left): BL432, BL433, BL434. Bar: `ui -- --area annotate`, `a11y`.
 - **K15 Units and limits** (P+E, M–L): BL264, BL273. Bar: the exports follow the unit; `ui -- --area results`, `headhome`.
-- **K16 Editing on the Sweep, touch, harness** (P+H, M): BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441.
+- **K16 Editing on the Sweep, touch, harness** (P+H, M; **done 2026-12-19**, [notes-K16.md](notes-K16.md), 0a2b45f8, 57aea822, 9ddf1f1a; the Sweep made a part of its own first): BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441.
 
 ### Exports
 
@@ -283,7 +283,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Theory
 
-- **K20** (T, M): BL475, BL477 + BL482, BL480, BL481, BL408 (the web pages only). Bar: `check-theoryfig`,
+- **K20** (T, M; **done 2026-12-20** but BL475, [notes-K20.md](notes-K20.md), 845c9afd, 6323bdac; BL421 from K11 with it; BL408's web pages read, the owner's parts left): BL475, BL477 + BL482, BL480, BL481, BL408 (the web pages only). **K20b**: BL475 (the drift model's figure; notes-K20.md "Left: BL475"). Bar: `check-theoryfig`,
   `ui -- --area theoryfig`, `theory`, and a print preview of one page.
 
 ### Large features last (the owner confirms before they start)
