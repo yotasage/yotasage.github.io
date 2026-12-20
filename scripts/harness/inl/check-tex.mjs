@@ -132,6 +132,71 @@ cases.push(datCase);
 ok(datCase.tz.dat.length > 0, `${datCase.name}: no .dat files written`);
 console.log(`tikz figures (E4a): ${cases.length} documents (${new Set(cases.map((k) => k.golden?.name ?? k.look?.golden ?? k.name.split('@')[0])).size} chart kinds), the largest ${largest.name} with ${largest.tz.rows} rows`);
 
+// K18c (BL496): every corner text and point's label the writer placed (TikzFile.placed, its estimated box in panel
+// fractions) lies inside its panel and crosses no data line, point, error bar or bar of the spec (tested here apart
+// from the writer's own search), or is on a backing because no place was free.
+{
+  const frac = (p) => (x, y) => [
+    p.xLog ? (Math.log10(x) - Math.log10(p.xLim[0])) / (Math.log10(p.xLim[1]) - Math.log10(p.xLim[0])) : (x - p.xLim[0]) / (p.xLim[1] - p.xLim[0]),
+    p.yLog ? (Math.log10(y) - Math.log10(p.yLim[0])) / (Math.log10(p.yLim[1]) - Math.log10(p.yLim[0])) : (y - p.yLim[0]) / (p.yLim[1] - p.yLim[0]),
+  ];
+  // A segment against a box by sampling it every 1/400 of the panel (the ends included).
+  const crosses = ([ax, ay], [bx, by], r) => {
+    if (![ax, ay, bx, by].every(Number.isFinite)) return false;
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 400));
+    for (let i = 0; i <= n; i++) {
+      const x = ax + ((bx - ax) * i) / n;
+      const y = ay + ((by - ay) * i) / n;
+      if (x > r[0] && x < r[2] && y > r[1] && y < r[3]) return true;
+    }
+    return false;
+  };
+  const onData = (p, r) => {
+    const F = frac(p);
+    for (const s of p.series) {
+      if (s.kind === 'line') {
+        const br = new Set(s.breaks ?? []);
+        for (let i = 0; i < s.x.length; i++) {
+          const j = i > 0 && !br.has(i) ? i - 1 : i;
+          if (crosses(F(s.x[j], s.y[j]), F(s.x[i], s.y[i]), r)) return `${s.id} near ${s.x[i]}`;
+        }
+      } else if (s.kind === 'points') {
+        for (let i = 0; i < s.x.length; i++) if (crosses(F(s.x[i], s.y[i]), F(s.x[i], s.y[i]), r)) return `${s.id} point ${s.x[i]}`;
+      } else if (s.kind === 'errorbar') {
+        for (let i = 0; i < s.x.length; i++) if (crosses(F(s.x[i], s.y[i] - s.err[i]), F(s.x[i], s.y[i] + s.err[i]), r)) return `${s.id} bar ${s.x[i]}`;
+      } else if (s.kind === 'bars') {
+        for (let i = 0; i < s.x.length; i++) {
+          const x0 = s.align === 'center' ? s.x[i] - s.width / 2 : s.x[i];
+          const [a, b] = [F(x0, p.yLog ? p.yLim[0] : 0), F(x0 + s.width, s.height[i])];
+          if (Math.min(a[0], b[0]) < r[2] && Math.max(a[0], b[0]) > r[0] && Math.min(a[1], b[1]) < r[3] && Math.max(a[1], b[1]) > r[1]) return `${s.id} bar ${s.x[i]}`;
+        }
+      }
+    }
+    return null;
+  };
+  let placed = 0;
+  let backed = 0;
+  let dropped = 0;
+  for (const k of cases) for (const t of k.tz.placed) {
+    placed++;
+    if (t.backed) { backed++; continue; }
+    if (t.dropped) {
+      dropped++;
+      ok(!!k.spec.legend && k.spec.panels.some((p) => p.series.some((s) => s.label === t.text)), `${k.name}: "${t.text}" left out, but the legend does not name it`);
+      continue;
+    }
+    const p = k.spec.panels.find((q) => q.id === t.panel);
+    const r = t.rect;
+    ok(r[0] >= -1e-9 && r[1] >= -1e-9 && r[2] <= 1 + 1e-9 && r[3] <= 1 + 1e-9, `${k.name}: the text "${t.text}" ${r.map((v) => v.toFixed(3))} runs out of its panel`);
+    const hit = onData(p, r);
+    ok(!hit, `${k.name}: the text "${t.text}" ${r.map((v) => v.toFixed(3))} sits on ${hit}`);
+  }
+  // The Allan chart's minimum label: never on a backing (free of data, or left out for the legend's same words).
+  const allan = cases.filter((k) => k.name.startsWith('allan-'));
+  ok(allan.length > 0 && allan.every((k) => k.tz.placed.some((t) => k.spec.panels[0].series.some((s) => s.id === t.id && s.around === 'sides') && !t.backed)), `an Allan chart's minimum label is on a backing`);
+  console.log(`  K18c: ${placed} corner texts and point labels placed, ${placed - backed - dropped} clear of the data, ${backed} on a backing (no free place), ${dropped} left out (the legend names them)`);
+}
+
 /** A table after `from` in the .tex: its header and rows (from the .dat file when it names one). */
 function readTable(k, tex, from) {
   const i = tex.indexOf('table[', from);
@@ -257,6 +322,8 @@ for (const k of cases) {
     if (!pts) continue;
     const next = tex.slice(mark + 1).search(/\n% |\n\\end\{axis\}/);
     const block = tex.slice(mark, mark + 1 + next);
+    // K18c: a label left out (no free place; the legend names its point) is a comment only.
+    if (s.kind === 'text' && s.drop && tex.startsWith('% Left out:', tex.indexOf('\n', mark) + 1)) continue;
     const got = [...block.matchAll(/axis cs:([^,]+),([^)}]+)/g)].map((m) => [Number(m[1] === 'nan' ? NaN : m[1]), Number(m[2] === 'nan' ? NaN : m[2])]);
     const same = got.length === pts.length && pts.every((q, i) => close(got[i][0], q[0]) && close(got[i][1], q[1]));
     ok(same, `${k.name} ${s.id} (${s.kind}): its points ${JSON.stringify(got.slice(0, 4))} differ from the spec ${JSON.stringify(pts.slice(0, 4))}`);

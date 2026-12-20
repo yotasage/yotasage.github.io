@@ -19,8 +19,8 @@ import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
 import { cornerText } from '../plot/fitText';
 import { fitSide } from '../plot/fitSide';
-import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
-import { barTick, covered, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
+import type { PyFigure, PyLook, PyNote, PyPanel, PySeries, PyText } from './pyspec/types';
+import { barTick, covered, fracOf, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
 
 /** K14 (BL432, BL434): a note's text as the chart draws it: each line the plotter's rich text (`V_{out}`, `\mu`) as
  *  `\textsubscript`/`\textsuperscript` (escape.ts `texRuns`) or plain `texText`, lines joined by `\\` (the node
@@ -48,6 +48,19 @@ export interface TikzFile {
   heightPt: number;
   /** Rows of data written. */
   rows: number;
+  /** K18c (BL496): where each corner text and point's label was put (its estimated box in panel fractions, y up) and
+   *  whether it is on a backing (no free place); the checks test the box against the panel's data. */
+  placed: TextPlace[];
+}
+
+export interface TextPlace {
+  panel: string;
+  id: string;
+  text: string;
+  rect: [number, number, number, number];
+  backed: boolean;
+  /** Left out: no place was free and the legend names its point in the same words (`PyText.drop`). */
+  dropped?: boolean;
 }
 
 const MARK: Record<Exclude<MarkerShape, 'none'>, string> = { circle: '*', square: 'square*', triangle: 'triangle*', diamond: 'diamond*', cross: 'x' };
@@ -98,6 +111,8 @@ interface Ctx {
   out: string[];
   /** Texts and notes of the panel, drawn in a scope clipped to it. */
   texts: string[];
+  /** K18c: where the corner texts and points' labels went (`TikzFile.placed`). */
+  placed: TextPlace[];
 }
 
 const opacity = (look: PyLook, a: number): string[] => {
@@ -291,7 +306,8 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
       let dx = s.dx ?? 0;
       let text = s.text;
       const box = D.plan.panels.find((q) => q.p.id === p.id)?.box;
-      if (box && ha !== 'center') {
+      const corner = cornerText(s);
+      if (box && ha !== 'center' && !corner && !s.around) {
         const [a, b] = p.xLim;
         const fx = s.frame === 'axes' ? s.x : p.xLog ? Math.log10(s.x / a) / Math.log10(b / a) : (s.x - a) / (b - a);
         const px = fx * box.w;
@@ -305,33 +321,94 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
         }
       }
       // E4d: a text in a corner of its panel goes to the first corner where it covers no data (as Python's
-      // fit_corner), else stays on a backing of white.
+      // fit_corner), K18c (BL496) then each shorter form in every corner, else stays on a backing of white. K18c: a
+      // point's label (`around`) goes to the first side of its point where it covers no data and stays in the panel
+      // (as Python's fit_point), else stays on a backing.
       let va = s.va;
       let dy = s.dy ?? 0;
       let backed = false;
-      if (box && cornerText(s)) {
-        const tw = (1.15 * textWidth(text, s.size * S.k) * (s.bold ? 1.08 : 1)) / box.w;
-        const th = (1.4 * s.size * S.k) / box.h;
-        const ox = Math.abs(dx * S.k) / box.w;
-        const oy = Math.abs(dy * S.k) / box.h;
-        const rect = (cx: number, cy: number): [number, number, number, number] => {
-          const x0 = cx === 1 ? 1 - ox - tw : ox;
-          const y0 = cy === 1 ? 1 - oy - th : oy;
-          return [x0, y0, x0 + tw, y0 + th];
+      let dropped = false;
+      if (box && (corner || s.around)) {
+        const sized = (t: string): [number, number] => {
+          const ls = t.split('\n');
+          return [(1.15 * Math.max(...ls.map((l) => textWidth(l, s.size * S.k))) * (s.bold ? 1.08 : 1)) / box.w, (1.4 * ls.length * s.size * S.k) / box.h];
         };
-        const order: [number, number][] = [[s.x, s.y], ...([[1, 1], [0, 1], [1, 0], [0, 0]] as [number, number][]).filter(([a, b]) => a !== s.x || b !== s.y)];
-        const free = order.find(([a, b]) => !covered(p, rect(a, b)));
-        if (free) {
-          at = `(rel axis cs:${free[0]},${free[1]})`;
-          ha = free[0] === 1 ? 'right' : 'left';
-          va = free[1] === 1 ? 'top' : 'bottom';
-          dx = (free[0] === 1 ? -1 : 1) * Math.abs(dx);
-          dy = (free[1] === 1 ? -1 : 1) * Math.abs(dy);
-        } else backed = true;
+        let placed: [number, number, number, number] | null = null;
+        if (corner) {
+          const ox = Math.abs(dx * S.k) / box.w;
+          const oy = Math.abs(dy * S.k) / box.h;
+          const rect = (t: string, cx: number, cy: number): [number, number, number, number] => {
+            const [tw, th] = sized(t);
+            const x0 = cx === 1 ? 1 - ox - tw : ox;
+            const y0 = cy === 1 ? 1 - oy - th : oy;
+            return [x0, y0, x0 + tw, y0 + th];
+          };
+          const order: [number, number][] = [[s.x, s.y], ...([[1, 1], [0, 1], [1, 0], [0, 0]] as [number, number][]).filter(([a, b]) => a !== s.x || b !== s.y)];
+          let free: [number, number] | undefined;
+          for (const form of [text, ...(s.alt ?? [])]) {
+            free = order.find(([a, b]) => !covered(p, rect(form, a, b)));
+            if (free) {
+              text = form;
+              break;
+            }
+          }
+          if (free) {
+            at = `(rel axis cs:${free[0]},${free[1]})`;
+            ha = free[0] === 1 ? 'right' : 'left';
+            va = free[1] === 1 ? 'top' : 'bottom';
+            dx = (free[0] === 1 ? -1 : 1) * Math.abs(dx);
+            dy = (free[1] === 1 ? -1 : 1) * Math.abs(dy);
+            placed = rect(text, free[0], free[1]);
+          } else {
+            backed = true;
+            placed = rect(text, s.x, s.y);
+          }
+        } else {
+          // An `xdata` text stands at a height of the panel (y in panel fractions); mirrored up to down it goes to
+          // the panel's other edge.
+          const edge = s.frame === 'xdata';
+          const [fx, fy0] = fracOf(p)(s.x, s.y);
+          let [tw, th] = sized(text);
+          const rect = (h: string, v: string, ddx: number, ddy: number, fy: number): [number, number, number, number] => {
+            const ax = fx + (ddx * S.k) / box.w;
+            const ay = fy + (ddy * S.k) / box.h;
+            const x0 = h === 'right' ? ax - tw : h === 'left' ? ax : ax - tw / 2;
+            const y0 = v === 'top' ? ay - th : v === 'bottom' ? ay : ay - th / 2;
+            return [x0, y0, x0 + tw, y0 + th];
+          };
+          const y = edge ? s.y : fy0;
+          const flipH: Record<string, PyText['ha']> = { left: 'right', right: 'left', center: 'center' };
+          const flipV: Record<string, PyText['va']> = { top: 'bottom', bottom: 'top', center: 'center' };
+          const tries: [PyText['ha'], PyText['va'], number, number, number][] = [[ha, va, dx, dy, y], [flipH[ha], va, -dx, dy, y], [ha, flipV[va], dx, -dy, edge ? 1 - y : y], [flipH[ha], flipV[va], -dx, -dy, edge ? 1 - y : y]];
+          const inside = (r: [number, number, number, number]) => r[0] >= -1e-9 && r[1] >= -1e-9 && r[2] <= 1 + 1e-9 && r[3] <= 1 + 1e-9;
+          // Each form (K18c: the label, then its shorter forms) on every side, as Python's fit_point.
+          let free: (typeof tries)[number] | undefined;
+          for (const form of [text, ...(s.alt ?? [])]) {
+            [tw, th] = sized(form);
+            free = tries.slice(0, s.around === 'stay' ? 1 : 4).find(([h, v, ddx, ddy, fy]) => inside(rect(h, v, ddx, ddy, fy)) && !covered(p, rect(h, v, ddx, ddy, fy)));
+            if (free) {
+              text = form;
+              break;
+            }
+          }
+          if (!free) [tw, th] = sized(text);
+          let fy = y;
+          if (free) [ha, va, dx, dy, fy] = free;
+          else if (s.drop) dropped = true;
+          else backed = true;
+          if (edge && fy !== s.y) at = `({axis cs:${texNum(xOf(s.x))},${texNum(y0)}} |- {rel axis cs:0,${texNum(fy)}})`;
+          placed = rect(ha, va, dx, dy, fy);
+        }
+        D.placed.push({ panel: p.id, id: s.id, text, rect: placed, backed, ...(dropped ? { dropped } : {}) });
+      }
+      // K18c: left out where no place is free and the legend names its point in the same words.
+      if (dropped) {
+        D.texts.push(head, '% Left out: no place is free of the data, and the legend names its point in the same words.');
+        break;
       }
       const shift = [...(dx ? [`xshift=${pt(dx * S.k)}`] : []), ...(dy ? [`yshift=${pt(dy * S.k)}`] : [])];
       const o = [`anchor=${anchorOf(ha, va)}`, backed ? 'inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1' : 'inner sep=0pt', `text=${c.name}`, `font=${font(s.size * S.k, s.bold)}`, ...shift, ...opacity(s.look, c.alpha)];
-      D.texts.push(head, `\\node[${o.join(', ')}] at ${at} {${texText(text)}};`);
+      D.texts.push(head, `\\node[${o.join(', ')}${noteAlign(text, ha === 'center' ? 'center' : ha)}] at ${at} {${text.split('\n').map(texText).join('\\\\')}};`);
       break;
     }
   }
@@ -484,7 +561,7 @@ export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}
   }
   const rows = [...tables.values()].reduce((a, t) => a + t.rows.length, 0);
   const limit = o.inlineLimit ?? INLINE_LIMIT;
-  const D: Ctx = { fig, plan, S, C, tables, dat: rows > limit, stem, out: [], texts: [] };
+  const D: Ctx = { fig, plan, S, C, tables, dat: rows > limit, stem, out: [], texts: [], placed: [] };
   const th = fig.frame;
   const look = fig.look;
 
@@ -580,5 +657,5 @@ export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}
     '',
   ];
   const dat = D.dat ? [...tables.values()].map((t) => ({ name: `${stem}_${t.id}.dat`, text: `${t.cols.join(' ')}\n${t.rows.map((r) => r.map(texNum).join(' ')).join('\n')}\n` })) : [];
-  return { tex: tex.join('\n'), dat, stem, widthPt: W, heightPt: H, rows };
+  return { tex: tex.join('\n'), dat, stem, widthPt: W, heightPt: H, rows, placed: D.placed };
 }

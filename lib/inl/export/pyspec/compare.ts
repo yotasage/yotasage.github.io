@@ -120,7 +120,11 @@ function cmPanel(sink: SeriesSink, p: PyPanel, input: CompareInput, panel: Param
   const at = cmNoteCorner(input, panel).corner;
   const l = at[1] === 'l';
   const t = at[0] === 't';
-  sink.add<PyText>(p, 'cm', { colour: cm.colour }, { kind: 'text', text: input.words.cmNote, x: l ? 0 : 1, y: t ? 1 : 0, frame: 'axes', dx: l ? 6 : -6, dy: t ? -4 : 4, ha: l ? 'left' : 'right', va: t ? 'top' : 'bottom', size: LABEL, bold: true });
+  // K18c (BL496, BL457): Python and TikZ also try the note in two lines ("median …" over "range …") in every corner
+  // before giving it a backing on the levels.
+  const two = input.words.cmNote.split(' · ');
+  const alt = two.length === 2 ? { alt: [two.join('\n')] } : {};
+  sink.add<PyText>(p, 'cm', { colour: cm.colour }, { kind: 'text', text: input.words.cmNote, x: l ? 0 : 1, y: t ? 1 : 0, frame: 'axes', dx: l ? 6 : -6, dy: t ? -4 : 4, ha: l ? 'left' : 'right', va: t ? 'top' : 'bottom', size: LABEL, bold: true, ...alt });
   pickLine(sink, p, input);
 }
 

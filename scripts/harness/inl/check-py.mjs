@@ -236,6 +236,11 @@ for (let i = 0; i < cases.length; i++) {
   tally.bars = (tally.bars ?? 0) + (n.bars ?? 0);
   tally.fitted = (tally.fitted ?? 0) + (n.fitted ?? 0);
   tally.corners = (tally.corners ?? 0) + (n.corners ?? 0);
+  tally.clearTexts = (tally.clearTexts ?? 0) + (n.clearTexts ?? 0);
+  tally.backedTexts = (tally.backedTexts ?? 0) + (n.backedTexts ?? 0);
+  tally.tickPairs = (tally.tickPairs ?? 0) + (n.tickPairs ?? 0);
+  tally.dropped = (tally.dropped ?? 0) + (n.dropped ?? 0);
+  (tally.backedNames ??= []).push(...(n.backedNames ?? []));
   if (n.texts !== undefined) {
     tally.texts = (tally.texts ?? 0) + n.texts;
     tally.legends = (tally.legends ?? 0) + 1;
@@ -246,6 +251,8 @@ console.log(`  ${tally.artists} artists and ${tally.values} values checked again
 console.log(`  ${tally.points} data points drawn, none under a legend; ${tally.notes} note texts inside their figures`);
 console.log(`  E4c: ${tally.ylabels} y labels none touching another and inside their figures, ${tally.bars} colour bars with apart labels, ${tally.fitted} major carry notes inside their panels`);
 console.log(`  E4d: ${tally.legends} automatic legends over none of ${tally.texts} texts (tick and axis labels, titles, the charts' texts, notes); ${tally.corners} corner texts in a corner`);
+console.log(`  K18c: ${tally.clearTexts} chart texts clear of the data drawn, ${tally.backedTexts} on a backing (no free place), ${tally.dropped} left out (the legend names them); ${tally.tickPairs} x/y tick label pairs apart`);
+console.log(`    on a backing: ${[...new Set(tally.backedNames.map((t) => t.replace(/^\S+@\S+ /, '')))].join(', ')} (in ${new Set(tally.backedNames.map((t) => t.split(' ')[0])).size} cases)`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
 {

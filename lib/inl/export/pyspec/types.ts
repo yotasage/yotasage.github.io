@@ -134,8 +134,17 @@ export interface PyText extends SeriesBase {
   va: 'top' | 'center' | 'bottom';
   size: number;
   bold?: boolean;
-  /** E4c: shorter forms, in order, for when `text` fits its panel on neither side of its point (fitText.ts' fitSide). */
+  /** E4c: shorter forms, in order, for when `text` fits its panel on neither side of its point (fitText.ts' fitSide).
+   *  K18c (BL496): of a corner text (fitText.ts `cornerText`), the forms tried in every corner before it is backed. */
   alt?: readonly string[];
+  /** K18c (BL496): a point's label (offset by dx, dy; frame `data`, or `xdata` at an edge): `sides` it may go to the
+   *  point's other sides (mirrored left to right, up to down, both; an `xdata` text to the panel's other edge), the
+   *  first where it covers no data and stays in its panel; `stay` it keeps its place (a run's name). Where none is
+   *  free, a backing (Python's `fit_point`, tikz.ts). */
+  around?: 'sides' | 'stay';
+  /** K18c (BL496): where no place is free the text is left out rather than backed: the legend names its point in the
+   *  same words (the Allan chart's minimum). */
+  drop?: boolean;
 }
 
 /** P6b-1: shaded y ranges across the panel (`y0[i]`…`y1[i]`). */

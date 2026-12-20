@@ -309,8 +309,10 @@ function seriesLines(D: DataSet, s: PySeries, ax: string, S: Scale): string[] {
       const off = s.dx || s.dy ? [`xytext=(${r4((s.dx ?? 0) * S.k)}, ${r4((s.dy ?? 0) * S.k)})`, 'textcoords="offset points"'] : [];
       const note = call(`${ax}.annotate`, [pyText(s.text), `(${pyNum(s.x)}, ${pyNum(s.y)})`, ...coords, ...off, `ha=${pyStr(s.ha)}`, `va=${pyStr(s.va)}`, `fontsize=${r4(s.size * S.k)}`, ...(s.bold ? ['fontweight="bold"'] : []), ...kw(s.look, S), gidKw(s)]);
       // E4c: fit_note puts it on the other side of its point, or a shorter form, when it runs out of its panel.
-      // E4d: a text in a corner of its panel moves to a corner free of data (fit_corner).
-      L.push(s.alt?.length ? `FIT.append((${note}, [${s.alt.map(pyText).join(', ')}]))` : cornerText(s) ? `CORNER.append(${note})` : note);
+      // E4d: a text in a corner of its panel moves to a corner free of data (fit_corner); K18c (BL496): trying its
+      // shorter forms too, and a point's label (`around`) moves to a side of its point free of data (fit_point).
+      const alts = `[${(s.alt ?? []).map(pyText).join(', ')}]`;
+      L.push(cornerText(s) ? `CORNER.append((${note}, ${alts}))` : s.around ? `POINT.append((${note}, ${s.around === 'stay' ? 1 : 4}, ${alts}${s.drop ? ', True' : ''}))` : s.alt?.length ? `FIT.append((${note}, ${alts}))` : note);
       break;
     }
   }
@@ -453,10 +455,12 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
   const look = fig.look;
   // E3: the figure's title over everything, a legend above the panels under it (constrained layout).
   if (look?.title) body.push(`fig.suptitle(${pyText(look.title)}, fontsize=${r4(12 * (look.titleScale ?? 1) * k)})`);
-  const fits = fig.panels.some((p) => p.series.some((s) => s.kind === 'text' && !!s.alt?.length));
-  const corners = fig.panels.some((p) => p.series.some((s) => s.kind === 'text' && !s.alt?.length && cornerText(s)));
+  const fits = fig.panels.some((p) => p.series.some((s) => s.kind === 'text' && !!s.alt?.length && !cornerText(s) && !s.around));
+  const corners = fig.panels.some((p) => p.series.some((s) => s.kind === 'text' && cornerText(s)));
+  const points = fig.panels.some((p) => p.series.some((s) => s.kind === 'text' && !!s.around && !cornerText(s)));
   if (fits) body.push('FIT = []');
   if (corners) body.push('CORNER = []');
+  if (points) body.push('POINT = []');
   for (const p of fig.panels) {
     const ax = axName.get(p.id) as string;
     body.push('', `# Panel ${p.id.replace(/[^A-Za-z0-9_:-]/g, '')}`);
@@ -469,7 +473,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     if (ax) body.push(...noteLines(nt, i, ax, S, th.plot));
   });
   const legendAx = fig.legend ? fig.panels.findIndex((p) => p.id === fig.legend!.panel) : -1;
-  body.push('', `fit_labels(${r4(fig.tickSize * k)})`, ...(fits ? ['for t, alts in FIT:', '    fit_note(t, alts)'] : []), ...(corners ? ['for t in CORNER:', '    fit_corner(t)'] : []), 'LEGEND = None');
+  body.push('', `fit_labels(${r4(fig.tickSize * k)})`, ...(fits ? ['for t, alts in FIT:', '    fit_note(t, alts)'] : []), ...(corners ? ['for t, alts in CORNER:', '    fit_corner(t, alts)'] : []), ...(points ? ['for t, *how in POINT:', '    fit_point(t, *how)'] : []), 'LEGEND = None');
   if (fig.legend && legendAx >= 0) {
     const lg = fig.legend;
     const outside = lg.loc === 'outside right' || lg.loc === 'below';
@@ -485,6 +489,9 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
         ? [`LEGEND = fig.legend(handles, labels, loc=${pyStr(lg.loc === 'below' ? 'outside lower center' : 'outside right upper')}, ncols=${lg.ncols ?? 1}, frameon=${lg.frameon === false ? 'False' : 'True'})`, 'LEGEND.outside = True']
         : [`LEGEND = place_legend(${axes[legendAx]}, handles, labels, ${pyStr(lg.loc)}${more})`])
     );
+    // K18c (BL496): the y labels, the corner texts and the points' labels once more with the legend placed: a legend
+    // above or beside the panels makes them smaller, and the texts keep clear of the legend too.
+    body.push('# The y labels and the texts again, the legend placed (it may have made the panels smaller).', `fit_labels(${r4(fig.tickSize * k)})`, ...(corners ? ['for t, alts in CORNER:', '    fit_corner(t, alts)'] : []), ...(points ? ['for t, *how in POINT:', '    fit_point(t, *how)'] : []));
   }
 
   const all = fig.panels.flatMap((p) => p.series);

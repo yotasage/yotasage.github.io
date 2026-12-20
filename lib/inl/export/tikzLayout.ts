@@ -250,7 +250,7 @@ function legendSize(entries: PySeries[], cols: number, S: TexScale): { w: number
 }
 
 /** Panel fractions of a data point (NaN outside the scale). */
-function fracOf(p: PyPanel): (x: number, y: number) => [number, number] {
+export function fracOf(p: PyPanel): (x: number, y: number) => [number, number] {
   const f = (v: number, [a, b]: readonly [number, number], log: boolean) => (log ? (v > 0 ? (Math.log10(v) - Math.log10(a)) / (Math.log10(b) - Math.log10(a)) : NaN) : (v - a) / (b - a));
   return (x, y) => [f(x, p.xLim, p.xLog), f(y, p.yLim, p.yLog)];
 }

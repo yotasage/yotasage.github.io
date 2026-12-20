@@ -10,6 +10,7 @@ import { auxList, driftModelList, type AuxInput, type DriftModelInput } from '..
 import { noiseCodeX, noiseSeriesId } from '../../chart/noise';
 import { TICK_PX } from '../../chart/results';
 import { runColour } from '../../chart/theme';
+import { twoLines } from '../../plot/fitText';
 import { frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
 import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline, PyVspan } from './types';
 
@@ -162,10 +163,14 @@ export function allanSpec(input: AllanInput, extra: PyExtras = {}): PyFigure {
     if (ai.length) sink.add<PyLine>(p, 'adev', { colour, width: 1.75, marker: 'circle', markerSize: 2.5 }, { kind: 'line', x: pick(xs, ai), y: pick(c0.adev, ai), src: { fields: { x: `curve:0.${xKey}`, y: 'curve:0.adev' }, idx: ai } });
     const mx = d.timed ? c0.min.tauS : c0.min.m;
     if (c0.min.adev > 0 && mx > 0) {
-      sink.add<PyPoints>(p, 'min', { colour: th.accent, marker: 'circle', markerSize: 6, alpha: 0.9 }, { kind: 'points', x: [mx], y: [c0.min.adev] });
+      const ring = sink.add<PyPoints>(p, 'min', { colour: th.accent, marker: 'circle', markerSize: 6, alpha: 0.9 }, { kind: 'points', x: [mx], y: [c0.min.adev] });
       const L = chart.layout;
       const right = (Math.log10(mx) - L.lx0) / (L.lx1 - L.lx0) > 0.6;
-      sink.add<PyText>(p, 'min', { colour: th.accent }, { kind: 'text', text: w.min, x: mx, y: c0.min.adev, frame: 'data', dx: right ? -9 : 9, dy: -9, ha: right ? 'right' : 'left', va: 'top', size: LABEL, bold: true });
+      // K18c (BL496): the label goes to a side of the minimum where it covers no line (Python's fit_point, tikz.ts),
+      // else in two lines; with no free place it is left out when the legend names the ring in the same words.
+      const two = twoLines(w.min);
+      const drop = !extra.noLegend && ring?.label === w.min;
+      sink.add<PyText>(p, 'min', { colour: th.accent }, { kind: 'text', text: w.min, x: mx, y: c0.min.adev, frame: 'data', dx: right ? -9 : 9, dy: -9, ha: right ? 'right' : 'left', va: 'top', size: LABEL, bold: true, around: 'sides', ...(two ? { alt: [two.join('\n')] } : {}), ...(drop ? { drop } : {}) });
     }
   }
   return fig('allan', input.width, input.height, frameOf(th), [p], extra, 'V');
@@ -198,7 +203,8 @@ export function driftModelSpec(input: DriftModelInput, extra: PyExtras = {}): Py
   };
   panel(po, 'o', d.o, d.oBar);
   panel(pg, 'g', d.g, d.gBar);
-  if (d.tRefH >= co.x0 && d.tRefH <= co.x1) sink.add<PyText>(po, 'tref', { colour: th.ink2 }, { kind: 'text', text: w.tRef, x: d.tRefH, y: 0, frame: 'xdata', dx: 4, dy: 4, ha: 'left', va: 'bottom', size: 10 });
+  // K18c (BL496): t_ref's word goes to a side of its line, at the foot or the top, where it covers no data.
+  if (d.tRefH >= co.x0 && d.tRefH <= co.x1) sink.add<PyText>(po, 'tref', { colour: th.ink2 }, { kind: 'text', text: w.tRef, x: d.tRefH, y: 0, frame: 'xdata', dx: 4, dy: 4, ha: 'left', va: 'bottom', size: 10, around: 'sides' });
   return fig('drift-model', input.width, input.height, frameOf(th), [po, pg], extra, 'V');
 }
 

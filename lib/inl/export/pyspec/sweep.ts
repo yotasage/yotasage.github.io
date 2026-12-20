@@ -157,7 +157,8 @@ export function sweepSpec(input: OverviewInput, extra: PyExtras = {}): PyFigure 
       p.yLim = p.yLog ? [10 ** (Math.log10(lo) - ((Math.log10(hi) - Math.log10(lo)) * FOOT.top) / (1 - FOOT.top)), hi] : [lo - ((hi - lo) * FOOT.top) / (1 - FOOT.top), hi];
       for (const [colour, g] of band) sink.add<PyVspan>(p, null, { colour }, { kind: 'vspan', x0: g.x0, x1: g.x1, yAxes: FOOT.band });
       for (const [colour, g] of runs.spans) sink.add<PyVspan>(p, null, { colour }, { kind: 'vspan', x0: g.x0, x1: g.x1, yAxes: FOOT.runs });
-      for (const n of runs.names) sink.add<PyText>(p, null, { colour: th.ink2 }, { kind: 'text', text: n.text, x: n.x, y: 0.98, frame: 'xdata', dx: 3, ha: 'left', va: 'top', size: 9 });
+      // K18c (BL496): a run's name keeps its place at the run's start; on a backing where it covers readings.
+      for (const n of runs.names) sink.add<PyText>(p, null, { colour: th.ink2 }, { kind: 'text', text: n.text, x: n.x, y: 0.98, frame: 'xdata', dx: 3, ha: 'left', va: 'top', size: 9, around: 'stay' });
     }
     const ex = lane.exclusions.filter(([a, b]) => b >= from && a <= to);
     if (ex.length) {

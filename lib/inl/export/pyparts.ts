@@ -138,10 +138,15 @@ def text_boxes():
     return out
 
 
-def covers(e, pad=1.0, texts=False):
+def covers(e, pad=1.0, texts=False, legends=False):
     """Whether the box e (display px) covers a data point, a line, a bar or a note (E4d: with texts, any text of
-    text_boxes too)."""
+    text_boxes too; K18c: with legends, a legend placed)."""
     pts, boxes = drawn_points(True)
+    if legends:
+        for leg in [a.get_legend() for a in PANELS] + list(fig.legends):
+            if leg is not None:
+                b = leg.get_window_extent()
+                boxes.append((b.x0, b.y0, b.x1, b.y1))
     for a in fig.findobj(lambda a: isinstance(a, matplotlib.text.Text) and str(a.get_gid()).startswith("n")):
         b = note_box(a)
         if b is not None:
@@ -158,7 +163,8 @@ def fit_labels(min_size):
     """The y labels of the panels stacked in each column (fitText.ts' fitStack): a panel without a label lends its
     height to the labelled one above it (the top ones to the first below), and each label, centred on its panel, stays
     in that room: one line, else two broken at the space nearest the middle, else shrunk to at least min_size, else
-    shrunk until it fits. Two labels never touch."""
+    shrunk until it fits. Two labels never touch. K18c: run again once the legend is placed (a legend above or beside
+    the panels makes them smaller)."""
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     NL = chr(10)
@@ -176,14 +182,16 @@ def fit_labels(min_size):
         first = next((i for i, t in enumerate(texts) if t), -1)
         owner = [first if o < 0 else o for o in owner]
         for i, q in enumerate(col):
-            t = texts[i]
-            if not t:
+            if not texts[i]:
                 continue
             mine = [boxes[j] for j in range(len(col)) if owner[j] == i]
             c = (boxes[i].y0 + boxes[i].y1) / 2
             room = 2 * min(max(e.y1 for e in mine) - c, c - min(e.y0 for e in mine))
             lab = q.yaxis.label
-            size = lab.get_fontsize()
+            # K18c: run again once the legend is placed, from the label as the chart gave it.
+            if not hasattr(lab, "inl_first"):
+                lab.inl_first = (lab.get_text(), lab.get_fontsize())
+            t, size = lab.inl_first
 
             def long(text):
                 lab.set_text(text)
@@ -226,26 +234,70 @@ def fit_note(t, alts):
     put(last, put(last, True) < put(last, False))
 
 
-def fit_corner(t):
-    """E4d: a text in a corner of its panel goes to the first corner where it covers no data, from where it is, then
-    top right, top left, bottom right, bottom left (fitText.ts' freeCorner); with none free it stays where it was, on a
-    backing of the panel's colour."""
+def fit_corner(t, alts=()):
+    """E4d: a text in a corner of its panel goes to the first corner where it covers no data, from where the chart put
+    it, then top right, top left, bottom right, bottom left (fitText.ts' freeCorner); K18c: then each shorter form of
+    it (alts) in the same corners, clear of a legend too; with none free it stays where it was, on a backing of the
+    panel's colour. Run again once the legend is placed (the panels may have moved)."""
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     off = t.anncoords == "offset points"
-    first = (tuple(t.xy), tuple(t.xyann), t.get_ha(), t.get_va())
-    dx, dy = (abs(t.xyann[0]), abs(t.xyann[1])) if off else (0, 0)
-    for cx, cy in [tuple(t.xy)] + [c for c in [(1, 1), (0, 1), (1, 0), (0, 0)] if c != tuple(t.xy)]:
-        t.xy = (cx, cy)
-        t.xyann = (-dx if cx == 1 else dx, -dy if cy == 1 else dy) if off else (cx, cy)
-        t.set_ha("right" if cx == 1 else "left")
-        t.set_va("top" if cy == 1 else "bottom")
-        if not covers(t.get_window_extent(r)):
-            return
-    t.xy, t.xyann = first[0], first[1]
-    t.set_ha(first[2])
-    t.set_va(first[3])
+    if not hasattr(t, "inl_first"):
+        t.inl_first = ([t.get_text()] + list(alts), tuple(t.xy), tuple(t.xyann), t.get_ha(), t.get_va())
+    forms, xy, xyann, ha, va = t.inl_first
+    t.set_bbox(None)
+    dx, dy = (abs(xyann[0]), abs(xyann[1])) if off else (0, 0)
+    for text in forms:
+        t.set_text(text)
+        for cx, cy in [xy] + [c for c in [(1, 1), (0, 1), (1, 0), (0, 0)] if c != xy]:
+            t.xy = (cx, cy)
+            t.xyann = (-dx if cx == 1 else dx, -dy if cy == 1 else dy) if off else (cx, cy)
+            t.set_ha("right" if cx == 1 else "left")
+            t.set_va("top" if cy == 1 else "bottom")
+            if not covers(t.get_window_extent(r), legends=True):
+                return
+    t.set_text(forms[0])
+    t.xy, t.xyann = xy, xyann
+    t.set_ha(ha)
+    t.set_va(va)
     t.set_bbox(dict(facecolor=t.axes.get_facecolor(), alpha=0.85, edgecolor="none", pad=1))
+
+
+def fit_point(t, sides=4, alts=(), drop=False):
+    """K18c (BL496): a point's label (the Allan chart's minimum, the drift model's t_ref) goes to the first side of its
+    point where it covers no data or legend and stays inside its panel: where the chart put it, then mirrored left to
+    right, up to down (a text on the x axis's line: to the panel's other edge), both, then each shorter form (alts) the
+    same way; sides=1 (a run's name) keeps its place. With none free it stays where it was, on a backing of the
+    panel's colour, or (drop: the legend names its point in the same words) is left out. Run again once the legend
+    is placed."""
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    box = t.axes.get_window_extent(r)
+    if not hasattr(t, "inl_first"):
+        t.inl_first = (tuple(t.xy), tuple(t.xyann), t.get_ha(), t.get_va(), [t.get_text()] + list(alts))
+    xy, (dx, dy), ha, va, forms = t.inl_first
+    edge = t.xycoords != "data"
+    off = t.anncoords == "offset points"
+    t.set_bbox(None)
+    t.set_visible(True)
+    for text in forms:
+        t.set_text(text)
+        for fx, fy in [(False, False), (True, False), (False, True), (True, True)][:sides]:
+            t.xy = (xy[0], 1 - xy[1]) if fy and edge else xy
+            t.xyann = (-dx if fx else dx, -dy if fy else dy) if off else t.xy
+            t.set_ha({"left": "right", "right": "left"}.get(ha, ha) if fx else ha)
+            t.set_va({"top": "bottom", "bottom": "top"}.get(va, va) if fy else va)
+            e = t.get_window_extent(r)
+            if e.x0 >= box.x0 - 0.5 and e.x1 <= box.x1 + 0.5 and e.y0 >= box.y0 - 0.5 and e.y1 <= box.y1 + 0.5 and not covers(e, legends=True):
+                return
+    t.set_text(forms[0])
+    t.xy, t.xyann = xy, (dx, dy) if off else xy
+    t.set_ha(ha)
+    t.set_va(va)
+    if drop:
+        t.set_visible(False)
+    else:
+        t.set_bbox(dict(facecolor=t.axes.get_facecolor(), alpha=0.85, edgecolor="none", pad=1))
 
 
 def place_legend(ax, handles, labels, loc, ncols=1, frameon=True, keep=False):
@@ -296,6 +348,7 @@ if os.environ.get("INL_PY_CHECK") == "1":
     # the legend's and the notes' boxes and every data point drawn, in display px of the figure (origin bottom left).
     import json
     import math
+    import re
     from matplotlib.colors import to_hex
 
     fig.canvas.draw()
@@ -338,6 +391,9 @@ if os.environ.get("INL_PY_CHECK") == "1":
         elif isinstance(a, matplotlib.text.Text):
             xy = a.xy if isinstance(a, matplotlib.text.Annotation) else a.get_position()
             out.update(text=a.get_text(), xy=nums(xy), color=colour(a.get_color()), size=n1(a.get_fontsize()), weight=str(a.get_fontweight()), box=box(note_box(a)))
+            # K18c (BL496): a chart's own text (not a note) is clear of every data point and line drawn, or backed.
+            if a.axes in PANELS and not re.match(r"n[0-9]", str(a.get_gid())):
+                out.update(backed=a.get_bbox_patch() is not None, shown=bool(a.get_visible()), clear=not a.get_visible() or not covers(note_box(a), pad=0.5))
             arrow = getattr(a, "arrow_patch", None)
             if arrow is not None:
                 out.update(leader=str(arrow.get_linestyle()))
@@ -345,6 +401,14 @@ if os.environ.get("INL_PY_CHECK") == "1":
             pts, rects = points_of(a, False)
             out.update(px=[round(float(v), 2) for v in np.ravel(pts)], rects=[[round(float(v), 2) for v in r] for r in rects])
         return out
+
+    def ticks_of(ax):
+        """K18c (BL496): the boxes of the tick labels shown in view, x then y."""
+        b = ax.bbox
+        mid = lambda e, v: (e.x0 + e.x1) / 2 if v else (e.y0 + e.y1) / 2
+        xs = [t.get_window_extent() for t in ax.get_xticklabels() if t.get_visible() and t.get_text().strip()]
+        ys = [t.get_window_extent() for t in ax.get_yticklabels() if t.get_visible() and t.get_text().strip()]
+        return [[box(e) for e in xs if b.x0 - 1 <= mid(e, True) <= b.x1 + 1], [box(e) for e in ys if b.y0 - 1 <= mid(e, False) <= b.y1 + 1]]
 
     def look_of(ax):
         def on(ticks):
@@ -365,7 +429,7 @@ if os.environ.get("INL_PY_CHECK") == "1":
         "axes": [{"xlim": nums(ax.get_xlim()), "ylim": nums(ax.get_ylim()), "xscale": ax.get_xscale(), "yscale": ax.get_yscale(),
                   "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(), "box": box(ax.bbox),
                   "ylabelBox": box(ax.yaxis.label.get_window_extent()) if ax.get_ylabel() else None,
-                  "legend": [t.get_text() for t in ax.get_legend().get_texts()] if ax.get_legend() else None, "look": look_of(ax)} for ax in PANELS],
+                  "legend": [t.get_text() for t in ax.get_legend().get_texts()] if ax.get_legend() else None, "look": look_of(ax), "ticks": ticks_of(ax)} for ax in PANELS],
         "bars": [[box(t.get_window_extent()) for t in a.yaxis.get_ticklabels() if t.get_text()] for a in fig.axes if a not in PANELS],
         "legend": None if leg is None else {"box": box(leg.get_window_extent()), "outside": bool(getattr(leg, "outside", False)), "texts": [t.get_text() for t in leg.get_texts()]},
         "textBoxes": [box(matplotlib.transforms.Bbox.from_extents(*b)) for b in text_boxes()],

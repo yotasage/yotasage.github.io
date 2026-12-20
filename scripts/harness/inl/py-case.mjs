@@ -59,11 +59,27 @@ export function checkCase(k, J, E, hostile) {
   const meet = (a, b) => a[0] < b[2] - 0.5 && b[0] < a[2] - 0.5 && a[1] < b[3] - 0.5 && b[1] < a[3] - 0.5;
   const inFig = (b) => b[0] >= -0.5 && b[1] >= -0.5 && b[2] <= J.figPx[0] + 0.5 && b[3] <= J.figPx[1] + 0.5;
   const yl = J.axes.map((a) => a.ylabelBox).filter(Boolean);
+  // K18c (BL496): 2 px apart at least, and each within the height of its column of panels (a label longer than its
+  // room once a legend above made the panels smaller reached the next one: driftfit-model-styled at IEEE).
+  const within2 = (a, b) => a[0] < b[2] + 2 && b[0] < a[2] + 2 && a[1] < b[3] + 2 && b[1] < a[3] + 2;
   yl.forEach((b, i) => {
     ok(inFig(b), `${k.name}: a y label ${b} is outside the figure`);
-    for (const c of yl.slice(i + 1)) ok(!meet(b, c), `${k.name}: y labels ${b} and ${c} touch`);
+    for (const c of yl.slice(i + 1)) ok(!within2(b, c), `${k.name}: y labels ${b} and ${c} touch`);
+  });
+  J.axes.forEach((a) => {
+    const b = a.ylabelBox;
+    if (!b) return;
+    const col = J.axes.filter((q) => Math.abs(q.box[0] - a.box[0]) < 1).map((q) => q.box);
+    const lo = Math.min(...col.map((q) => q[1]));
+    const hi = Math.max(...col.map((q) => q[3]));
+    ok(b[1] >= lo - 1 && b[3] <= hi + 1, `${k.name}: the y label "${a.ylabel}" ${b} runs past its column of panels ${lo}…${hi}`);
   });
   n.ylabels = yl.length;
+  // K18c (BL496): no x tick label meets a y tick label (hist-owner-all's "−1.0" and "0" at the lower left corner).
+  const xt = J.axes.flatMap((a) => a.ticks?.[0] ?? []);
+  const ytk = J.axes.flatMap((a) => a.ticks?.[1] ?? []);
+  for (const b of xt) for (const c of ytk) ok(!meet(b, c), `${k.name}: an x tick label ${b} meets a y tick label ${c}`);
+  n.tickPairs = xt.length * ytk.length;
   for (const bar of J.bars ?? []) bar.forEach((b, i) => bar.slice(i + 1).forEach((c) => ok(!meet(b, c), `${k.name}: colour bar labels ${b} and ${c} overlap`)));
   n.bars = (J.bars ?? []).length;
   if (spec.panels[0]?.title) ok(J.title === shown(spec.panels[0].title), `${k.name}: title "${J.title}"`);
@@ -213,10 +229,24 @@ export function checkCase(k, J, E, hostile) {
         const forms = [s.text, ...(s.alt ?? [])].map(shown);
         // E4d: a text in a panel corner (fit_corner) may be in any of the four, clear of data.
         const corner = s.frame === 'axes' && [0, 1].includes(s.x) && [0, 1].includes(s.y);
-        const at = corner ? [0, 1].some((v) => close(a.xy[0], v)) && [0, 1].some((v) => close(a.xy[1], v)) : close(a.xy[0], s.x) && close(a.xy[1], s.y);
+        // K18c: a label on the x axis's line (`around` 'sides', frame xdata) may be at the panel's other edge.
+        const flipped = s.around === 'sides' && s.frame === 'xdata' && close(a.xy[1], 1 - s.y);
+        const at = corner ? [0, 1].some((v) => close(a.xy[0], v)) && [0, 1].some((v) => close(a.xy[1], v)) : close(a.xy[0], s.x) && (close(a.xy[1], s.y) || flipped);
         ok(forms.includes(a.text) && at, `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
         if (corner) n.corners = (n.corners ?? 0) + 1;
-        if (s.alt?.length) {
+        // K18c (BL496): every text of the chart's own covers no data point or line drawn (matplotlib's boxes, lines
+        // sampled every 3 px), or has a backing where no place was free.
+        if (a.shown === false) {
+          ok(!!s.drop && gotLegend.includes(a.text), `${what}: "${a.text}" left out, but the legend does not name it`);
+          n.dropped = (n.dropped ?? 0) + 1;
+        }
+        if ('clear' in a) {
+          ok(a.clear || a.backed, `${what}: "${a.text}" ${JSON.stringify(a.box)} sits on data without a backing`);
+          n.clearTexts = (n.clearTexts ?? 0) + (a.clear ? 1 : 0);
+          n.backedTexts = (n.backedTexts ?? 0) + (a.clear ? 0 : 1);
+          if (!a.clear) (n.backedNames ??= []).push(`${k.name} "${a.text.replace(/\n/g, ' / ')}"`);
+        }
+        if (s.alt?.length && a.shown !== false) {
           const ax = J.axes[a.axes]?.box;
           ok(ax && a.box && a.box[0] >= ax[0] - 0.5 && a.box[2] <= ax[2] + 0.5, `${what}: "${a.text}" ${a.box} runs out of its panel ${ax}`);
           n.fitted = (n.fitted ?? 0) + 1;
