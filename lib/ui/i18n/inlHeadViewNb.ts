@@ -87,6 +87,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.head.le.cancel': 'Avbryt',
   'inl.head.le.bad': 'Skriv et tall, den nedre grensen ikke over den øvre.',
   'inl.head.moreHint': 'Flere tall til siden',
+  // K13b (BL446)
+  'inl.head.tiles': 'Tallene (← → mellom dem)',
   // H2c
   'inl.head.limitEachShort': '± {v} LSB',
   'inl.head.deltaShort': 'Δ {d}',

@@ -49,6 +49,11 @@
   scroll-padding: 0 var(--pl-space-2);
 }
 
+/* K13b (BL447): the cells at their own widths for one reading (HeadlineStrip.tsx `fitName`). */
+.row[data-measure] > .cell {
+  flex-grow: 0;
+}
+
 /* H2b: a tile and its ⋮ share a cell, as wide as the tile needs (at least 104 px), sharing what is left. */
 .cell {
   position: relative;

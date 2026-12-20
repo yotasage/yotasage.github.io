@@ -29,6 +29,30 @@
   margin: 0 !important;
 }
 
+/* K13b (BL447): the preset's name under Customize… while the tiles fit with it; the probe measures it unseen. */
+.stack[data-named] {
+  align-items: center;
+}
+
+.preset,
+.probe {
+  flex: 0 0 auto;
+  max-width: 120px;
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font-size: 11px;
+  line-height: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .meterBtn svg {
   fill: none;
   stroke: currentColor;

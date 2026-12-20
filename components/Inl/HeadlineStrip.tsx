@@ -19,12 +19,17 @@
  * (`inl-headline-meter`, a view kept with the strip, no undo entry): the strip lifted over the whole stage, the tiles in
  * near-square cells in the largest type the longest value allows, the shown source and reference named; again or
  * Escape gives the chart back as it was (it stays mounted under it).
+ * K13b (BL446): the tiles' row is one toolbar (`role=toolbar`), one Tab stop: ← and → move between its buttons (each
+ * tile and its ⋮), Home and End to the ends (a roving tabindex set on the buttons, kept on the one last focused).
+ * K13b (BL447): the preset's name (or Custom) under Customize… (`inl-head-preset`) while the tiles still fit the row
+ * with it (lib/inl/headline/roving.ts `presetFits`, the tiles measured at their own widths); else only in its name and tooltip.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react';
 import '../../lib/ui/i18nRegister/inlHeadView';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import type { Limits } from '../../lib/inl/limits';
 import { editHead, figOf, headUndoLabel } from '../../lib/inl/headline/edit';
+import { presetFits, rovingIndex } from '../../lib/inl/headline/roving';
 import { autoHead, DEFAULT_HEAD, presetOf, type FigId, type HeadDoc, type HeadEdit, type SourceKind } from '../../lib/inl/headline/config';
 import type { HeadWords } from '../../lib/inl/headline/config';
 import { DASH, shownTiles, stripView, type HeadRows, type TileView } from '../../lib/inl/headline/view';
@@ -318,6 +323,29 @@ export default function HeadlineStrip({ x, doc, input, phone, openRail, sources,
   const toolsRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState('');
   const [toolsW, setToolsW] = useState(36);
+  // BL447: whether the preset's name shows under Customize… (its width read from `probeRef`, never shown).
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const [named, setNamed] = useState(false);
+  const namedRef = useRef(named);
+  namedRef.current = named;
+  const fitName = useCallback(() => {
+    const r = rowRef.current;
+    const probe = probeRef.current;
+    if (!r || !probe || r.dataset.meter !== undefined) {
+      setNamed(false);
+      return;
+    }
+    // The tiles at their own widths: grown cells set back for one reading.
+    r.setAttribute('data-measure', '');
+    const cs = getComputedStyle(r);
+    const cells = [...r.children] as HTMLElement[];
+    let natural = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + Math.max(0, cells.length - 1) * (parseFloat(cs.columnGap) || 0);
+    for (const c of cells) natural += c.getBoundingClientRect().width;
+    r.removeAttribute('data-measure');
+    const extra = probe.offsetWidth - 28;
+    const fits = presetFits(natural, r.clientWidth, extra, namedRef.current);
+    setNamed((o) => (o === fits ? o : fits));
+  }, []);
   const measure = useCallback(() => {
     const r = rowRef.current;
     if (!r) return;
@@ -331,13 +359,45 @@ export default function HeadlineStrip({ x, doc, input, phone, openRail, sources,
     const r = rowRef.current;
     if (!r) return;
     measure();
-    const ro = new ResizeObserver(measure);
+    fitName();
+    const ro = new ResizeObserver(() => {
+      measure();
+      fitName();
+    });
     ro.observe(r);
     for (const c of r.children) ro.observe(c);
     if (toolsRef.current) ro.observe(toolsRef.current);
     return () => ro.disconnect();
-  }, [measure, views.length]);
+  }, [measure, fitName, views.length]);
   useEffect(measure);
+  const tilesKey = views.map((v) => `${v.fig}\u0000${v.big}${v.rest}\u0000${v.sub ?? ''}`).join('\u0001');
+  useLayoutEffect(fitName, [fitName, tilesKey, preset, meter]);
+
+  // BL446: one Tab stop in the row, kept on the button last focused (the first while none was).
+  const roveAt = useRef<string | null>(null);
+  const roveKey = (b: HTMLElement) => `${b.dataset.fig}:${b.dataset.testid === 'inl-head-menu' ? 'm' : 't'}`;
+  const roveItems = () => [...(rowRef.current?.querySelectorAll<HTMLButtonElement>(':scope > div > button') ?? [])];
+  useLayoutEffect(() => {
+    const items = roveItems();
+    const cur = items.find((b) => roveKey(b) === roveAt.current) ?? items[0];
+    for (const b of items) b.tabIndex = b === cur ? 0 : -1;
+  });
+  const onRowFocus = (e: ReactFocusEvent<HTMLDivElement>) => {
+    const items = roveItems();
+    const b = e.target as unknown as HTMLButtonElement;
+    if (!items.includes(b)) return;
+    roveAt.current = roveKey(b);
+    for (const o of items) o.tabIndex = o === b ? 0 : -1;
+  };
+  const onRowKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const items = roveItems();
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    const j = i < 0 ? null : rovingIndex(items.length, i, e.key);
+    if (j === null) return;
+    e.preventDefault();
+    items[j].focus();
+  };
 
   // H2c: a reference whose source goes away (a log closed, the logs replaced) is dropped once, with a note; read only
   // when the analysis has settled, so a source missing while it runs is not taken for gone.
@@ -436,7 +496,8 @@ export default function HeadlineStrip({ x, doc, input, phone, openRail, sources,
             {refName && <span>{t('inl.head.meterRef', { name: refName })}</span>}
           </div>
         )}
-        <div className={meter ? `${h.row} ${m.grid}` : h.row} ref={rowRef} onScroll={measure} style={gridStyle} data-stack={meter && fit?.stack ? '' : undefined}>
+        <div className={meter ? `${h.row} ${m.grid}` : h.row} ref={rowRef} onScroll={measure} style={gridStyle} data-stack={meter && fit?.stack ? '' : undefined} data-meter={meter ? '' : undefined}
+          role="toolbar" aria-label={t('inl.head.tiles')} onFocus={onRowFocus} onKeyDown={onRowKey} data-testid="inl-head-row">
           {views.map((v) => (
             <Tile key={v.fig} v={v} meter={meter} onOpen={onOpen} menuOpen={open?.what === 'menu' && open.fig === v.fig} onMenu={(fig, anchor) => toggle({ what: 'menu', fig, anchor })} />
           ))}
@@ -449,7 +510,7 @@ export default function HeadlineStrip({ x, doc, input, phone, openRail, sources,
               <span className={m.sr}> ({t('inl.head.refClear', { name: refName })})</span>
             </button>
           )}
-          <div className={m.stack}>
+          <div className={m.stack} data-named={named && !meter ? '' : undefined}>
             <button type="button" className={`${h.customize} ${m.meterBtn}`} aria-pressed={meter} aria-label={meterName} title={meterName} data-testid="inl-headline-meter" onClick={() => setHeadFlags({ meter: !meter })}>
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">{meter ? <path d="M3 3l10 10M13 3L3 13" /> : <path d="M2 4h5v4H2zM9 4h5v4H9zM2 10h5v3H2zM9 10h5v3H9z" />}</svg>
             </button>
@@ -457,6 +518,12 @@ export default function HeadlineStrip({ x, doc, input, phone, openRail, sources,
               aria-haspopup="dialog" aria-expanded={open?.what === 'customize'} data-testid="inl-head-customize" data-preset={preset} onClick={(e) => toggle({ what: 'customize', anchor: e.currentTarget })}>
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h7M13 4h1M2 8h2M8 8h6M2 12h8M14 12h0" /><circle cx="11" cy="4" r="1.6" /><circle cx="6" cy="8" r="1.6" /><circle cx="12" cy="12" r="1.6" /></svg>
             </button>
+            {named && !meter && (
+              <span className={m.preset} aria-hidden="true" title={t('inl.head.customize', { preset: t(`inl.head.preset.${preset}`) })} data-testid="inl-head-preset" onClick={() => document.querySelector<HTMLButtonElement>('[data-testid=inl-head-customize]')?.click()}>
+                {t(`inl.head.preset.${preset}`)}
+              </span>
+            )}
+            <span className={m.probe} ref={probeRef} aria-hidden="true">{t(`inl.head.preset.${preset}`)}</span>
           </div>
         </div>
         {open && !Pop && (

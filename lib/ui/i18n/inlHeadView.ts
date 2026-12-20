@@ -87,6 +87,8 @@ export const en = {
   'inl.head.le.cancel': 'Cancel',
   'inl.head.le.bad': 'Type a number, the lower limit not above the upper one.',
   'inl.head.moreHint': 'More figures to the side',
+  // K13b (BL446): the tiles' row as one toolbar.
+  'inl.head.tiles': 'Figures (← → between them)',
   // H2c: the short forms of the sub-line, the meter view and the comparison.
   'inl.head.limitEachShort': '± {v} LSB',
   'inl.head.deltaShort': 'Δ {d}',
