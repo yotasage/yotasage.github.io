@@ -68,6 +68,9 @@ export interface SessionView {
   one?: boolean;
   diff?: boolean;
   side?: boolean;
+  /** K26a (BL589): K9's Runs map on ±0.01 LSB and the pair's P and N (Bits side by side, the Drift model beside), when on. */
+  map?: boolean;
+  pn?: boolean;
   /** K12: the dock's tab while the dock shows (the page checks it is one, and shows the dock at it). */
   dock?: string;
 }
@@ -100,6 +103,9 @@ export interface LinkSettings {
   /** K12 (BL277): each log's range, left-out stretches and visit edits, by log id (written) or by `logKey` (read from
    *  the link's `g`); only in a link asked for with them. */
   logs?: Record<string, LogChoice>;
+  /** K26a (BL589): the chart's switches that are on (`VIEW_FLAGS`; the link's `w`), absent when none is on or in older
+   *  links (the receiver's switches then stay as they are). */
+  view?: ViewFlag[];
 }
 /** K12 (BL277): one log's own choices a link may carry. */
 export interface LogChoice {
@@ -362,7 +368,9 @@ export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
 }
 
 const WORD = /^[a-z][a-z0-9-]{0,23}$/;
-const VIEW_FLAGS = ['half', 'one', 'diff', 'side'] as const;
+/** K12 (BL276) and K26a (BL589): the chart's switches the session file and the settings link keep when on. */
+export const VIEW_FLAGS = ['half', 'one', 'diff', 'side', 'map', 'pn'] as const;
+export type ViewFlag = (typeof VIEW_FLAGS)[number];
 /** K12 (BL276): the view's chart tab, switches and dock tab, written and read leniently: a short word or a switch that
  *  is on, anything else left out (older files have none; the page checks the words against its own lists). */
 function viewMore(o: object): Omit<SessionView, 'source' | 'pick'> {
@@ -459,7 +467,8 @@ export function linkHash(s: LinkSettings): string | null {
   const typed = typedAdc(s.adc);
   const adc = typed ? Object.fromEntries(Object.entries(typed).map(([id, e]) => [logKey(id), e])) : undefined;
   const g = linkLogs(s.logs);
-  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(g ? { g } : {}) };
+  const w = s.view?.filter((f) => (VIEW_FLAGS as readonly string[]).includes(f));
+  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(g ? { g } : {}), ...(w?.length ? { w } : {}) };
   const p = linkPlots(s.looks);
   const hash = `#${LINK_KEY}=${b64url(JSON.stringify(base))}`;
   if (p) {
@@ -507,7 +516,9 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
       const c = obj(x, q);
       return { ...(c.s === undefined ? {} : { selection: selection(c.s, `${q}.s`) }), ...(c.e === undefined ? {} : { visits: visitEdits(c.e, `${q}.e`) }) };
     });
-    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...(looks ? { looks } : {}), ...(logs && Object.keys(logs).length ? { logs } : {}) };
+    // K26a (BL589): the switches on, short words; a word this page does not know is left out (a newer page's).
+    const w = o.w === undefined ? [] : list(o.w, 'link.w', 16, (x, q) => str(x, q, 24)).filter((f): f is ViewFlag => (VIEW_FLAGS as readonly string[]).includes(f));
+    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...(looks ? { looks } : {}), ...(logs && Object.keys(logs).length ? { logs } : {}), ...(w.length ? { view: [...new Set(w)] } : {}) };
   });
 }
 

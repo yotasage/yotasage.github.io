@@ -13,6 +13,7 @@ import { viewsFrom } from '../../lib/inl/plot/view';
 import { setViews } from './plotViews';
 import { setHeadFlags } from './headState';
 import { PAIR_SOURCE } from './resultSources';
+import { applyCharts } from './chartView';
 
 type SessionModule = typeof import('../../lib/inl/export/session');
 let mod: Promise<SessionModule> | null = null;
@@ -96,6 +97,8 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: Ses
     // K12 (BL277): each log's range, left-out stretches and visit edits, on the opened log of its key.
     const lg = l.logs ? l.m.logsFromLink(l.logs, ids, cur.edit) : null;
     cur.commit(t('inl.exp.undoLink'), { ...cur.edit, stages: l.stages, flagsIn: l.flagsIn, ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}), ...(lg ? { selections: lg.selections, visitEdits: lg.visitEdits } : {}) });
+    // K26a (BL589): the sender's chart switches (an older link has none and leaves the receiver's as they are).
+    if (l.view) applyCharts({ link: true, ...Object.fromEntries(l.view.map((f) => [f, true])) });
     setMsg({ kind: 'info', text: lg?.missed ? t('inl.exp.linkLogsMissed', { n: lg.missed }) : t('inl.exp.linkApplied') });
   };
 

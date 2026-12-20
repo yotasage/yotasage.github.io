@@ -14,6 +14,7 @@ import { inlWaits } from '../../lib/inl/waits';
 import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables, type PairTables } from '../../lib/inl/export/tables';
 import { linkHash, sessionText, type SessionView } from '../../lib/inl/export/session';
 import { sessionPlots } from './plotLooks';
+import { CHART_SWITCHES, chartsNow } from './chartView';
 import { logName, shownPair } from './LogsPanel';
 import { laneMetas } from './overviewLanes';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
@@ -150,7 +151,10 @@ export function saveSession(x: InlSession, view: SessionView): string {
 export function settingsLink(x: InlSession, logs = false): string | null {
   const e = x.edit;
   const choices = logs ? Object.fromEntries((x.logs?.logs ?? []).map((l) => [l.id, { selection: e.selections[l.id], visits: e.visitEdits[l.id] }])) : undefined;
-  const hash = linkHash({ stages: e.stages, flagsIn: e.flagsIn, adc: e.adc, looks: e.plots?.looks, ...(choices ? { logs: choices } : {}) });
+  // K26a (BL589): the chart's switches that are on.
+  const cv = chartsNow();
+  const view = cv ? CHART_SWITCHES.filter((k) => cv[k]) : [];
+  const hash = linkHash({ stages: e.stages, flagsIn: e.flagsIn, adc: e.adc, looks: e.plots?.looks, ...(choices ? { logs: choices } : {}), ...(view.length ? { view } : {}) });
   return hash ? `${location.origin}${location.pathname}${hash}` : null;
 }
 

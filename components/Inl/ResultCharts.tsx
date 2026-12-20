@@ -144,7 +144,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     setViewPref(field, on);
   };
   // K12 (BL276): the tab and switches for the session file, and a session's put back (a word not a chart is ignored).
-  useEffect(() => publishCharts({ chart: chosenKind, half, one, diff: diffView, side }), [chosenKind, half, one, diffView, side]);
+  // K26a (BL589): K9's map scale and the pair's P and N (Bits, Drift model) kept with them.
+  const pnOn = !!allanMore.pn;
+  useEffect(() => publishCharts({ chart: chosenKind, half, one, diff: diffView, side, map: mapFixed, pn: pnOn }), [chosenKind, half, one, diffView, side, mapFixed, pnOn]);
   useEffect(() => {
     onApplyCharts((v) => {
       const k = pickPref(v.chart, [...RESULTS_KINDS, ...COMPARE_KINDS, ...ARCH_KINDS, ...DRIFT_KINDS] as const);
@@ -152,11 +154,14 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         setKind(k);
         if (!(RESULTS_KINDS as readonly string[]).includes(k)) setLastExtra(k);
       }
-      // A file older than K12 has no tab and leaves the switches as they are; a newer one writes only those on.
-      if (typeof v.chart !== 'string') return;
+      // A file older than K12 has no tab and leaves the switches as they are; a newer one writes only those on. K26a
+      // (BL589): a link's switches (`link`) come without a tab.
+      if (typeof v.chart !== 'string' && v.link !== true) return;
       for (const f of ['half', 'one'] as const) keepGuide(f, v[f] === true);
       setDiffView(v.diff === true);
       setSide(v.side === true);
+      setMapFixed(v.map === true);
+      setAllanMore((m) => ({ ...m, pn: v.pn === true }));
     });
     return () => onApplyCharts(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
