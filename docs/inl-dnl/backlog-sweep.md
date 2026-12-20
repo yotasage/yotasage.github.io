@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K19a, K19b, K7p, K16, K20 and K20b done (2026-12-20); next K15 (running), K19c (BL478); BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K7p, K16, K20 and K20b done (2026-12-20); next K19c (running, BL478); BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -65,7 +65,7 @@ owner").
 | BL261 | done K8 | P | S | K8 | dock's Notes tab has plain notes (InlDock.tsx:108), not warnings with links |
 | BL262 | obs | P | – | – | the studio rework (V1–V2) made the Sweep a tab of its own; charts fill the stage |
 | BL263 | done K11b | P | S | K11 | tab and guides kept since L10 (`inl.view.v1`, lib/inl/memory/prefs.ts); left: crosshair readings as axis badges |
-| BL264 | open | P | M | K15 | INL/DNL charts and Codes in V or % FS (no unit choice in the code) |
+| BL264 | done (K15) | P | – | – | values in LSB, V or % FS (units.ts; notes-K15.md) |
 | BL265 | obs | P | – | – | V0 §2 / H0: a rail row leads to its chart (`dacTarget`, railRows.ts:135), not the Inspector |
 | BL266 | done K11 | E+P | S | K11 | Drift of the differential (paired visits over time) |
 | BL267 | done K11b | P | S | K11 | Runs difference view after the normalised fit |
@@ -74,7 +74,7 @@ owner").
 | BL270 | done K5 | E | S | K5 | `linearityNorm.ts` alternates fits and pool until settled; synth bend 0.077 → 9·10⁻⁶ LSB (notes-K5.md) |
 | BL271 | done (K7p) | P | – | – | Show ▾ on Up/down: bars on up − down, keep the offset (notes-K7p.md) |
 | BL272 | done (K7p) | P | – | – | Show ▾ on Noise: the pair's differential and common mode, the batch-means ratio (notes-K7p.md) |
-| BL273 | open | E+P | M | K15 | datasheet limits per code range, in % FS, value-only check |
+| BL273 | done (K15) | E+P | – | – | limits per code range, as a curve, value or interval (limits.ts; notes-K15.md) |
 | BL274 | done | X | – | – | Export tab: presets, fonts, DPI, preview (lib/inl/exportTab/, notes-E7b.md) |
 | BL275 | done | X | – | – | Save all ▾ writes the batch ZIP (lib/inl/exportTab/batch.ts); the settling step's field is BL489/BL497 |
 | BL276 | done K12 | P | S | K12 | `SessionView` holds only `source` and `pick` (session.ts:49): add the chart tab, guides, dock tab |
@@ -195,7 +195,7 @@ owner").
 - Read CLAUDE.md, this file's row and the module map part the step names (`docs/inl-dnl/modules*.md`; `modules.md`
   is 39.9 kB: grep it). Files over 40 kB are never read whole.
 - **Budgets:** `InlTool.tsx` 39.6 kB, `worker/core.ts` 38.9 kB, `steps.ts` 37.3 kB, `pairs.ts` 34.2 kB. Split them
-  before adding to them. B-JS must stay ≤ 120 kB (111.6 kB at K13c, 2026-12-20; K13b and K18c 110.8 kB, K20 110.2 kB, K16 109.7 kB, K13a 115.7 kB).
+  before adding to them. B-JS must stay ≤ 120 kB (112.99 kB at K15, 2026-12-20, near the steps' 113 kB bar: the next step that grows it moves code out first; K13c 111.6 kB, K13b and K18c 110.8 kB, K20 110.2 kB, K16 109.7 kB, K13a 115.7 kB).
 - Owner logs, read by exact path only: `C:\Users\jonathse\OneDrive - NTNU\MEAS\A0.CSV`, `B0.CSV`, `A3.CSV`, `B3.CSV`
   and `C:\Users\jonathse\Downloads\LOGS\Long\2\A8.CSV`, `B8.CSV`. The harness's default folder is `E:\…`, so pass
   `--dir "C:\Users\jonathse\OneDrive - NTNU\MEAS"`. For A8/B8: `npm run a3 -- --a3-dir
@@ -266,7 +266,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   would change `CanvasContextMenu.tsx`, it waits. Bar: `ui -- --area toolbar`, `headline`, `plotlooks`, `a11y`,
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.
 - **K14 Notes** (P, M; **done 2026-12-19**, [notes-K14.md](notes-K14.md), 6aadbfed; BL433's code markers left): BL432, BL433, BL434. Bar: `ui -- --area annotate`, `a11y`.
-- **K15 Units and limits** (P+E, M–L): BL264, BL273. Bar: the exports follow the unit; `ui -- --area results`, `headhome`.
+- **K15 Units and limits** (P+E, M–L; **done 2026-12-20**, [notes-K15.md](notes-K15.md), b085d3a3, 92e30ee3; BL595 new; B-JS 112.99 kB): BL264, BL273. Bar: the exports follow the unit; `ui -- --area results`, `headhome`.
 - **K16 Editing on the Sweep, touch, harness** (P+H, M; **done 2026-12-19**, [notes-K16.md](notes-K16.md), 0a2b45f8, 57aea822, 9ddf1f1a; the Sweep made a part of its own first): BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441. K16 was stopped by the weekly usage limit and finished its last commit after the reset, so the coordinator re-ran its areas (overview, shell, tables, plotview, a11y, bjs) on 2026-12-20 at 6323bdac: 542 PASS, no FAIL, B-JS 110.2 kB; the owner's A0/B0 were skipped (the harness looks under `E:\OneDrive - NTNU\MEAS`, the laptop has them under `C:\Users\jonathse\OneDrive - NTNU\MEAS`; pass `--dir`).
 
 ### Exports
