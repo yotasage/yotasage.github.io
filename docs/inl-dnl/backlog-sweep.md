@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K19a, K7p, K16, K20 and K20b done (2026-12-20); next K13c (running: BL431, BL454; BL471 after the FFT coordinator's answer), K15, K19b; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K19a, K7p, K16, K20 and K20b done (2026-12-20); next K19b (running), K15; BL471 after the FFT coordinator's answer; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -129,7 +129,7 @@ owner").
 | BL427 | done K12 | P | S | K12 | `linkPlots` drops `log:<id>` traces (plotState.ts:188) |
 | BL428 | done (K16) | H | – | – | CDP touch in area plotview (ui-k16.mjs; notes-K16.md) |
 | BL429 | done K9 | P | S | K9 | panels that ignore y take no y wheel or box |
-| BL431 | open | P | M | K13 | focusable legend overlay |
+| BL431 | done (K13c) | P | – | – | legend by keyboard (LegendKeys.tsx; notes-K13c.md) |
 | BL432 | done K14 | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
 | BL433 | K14: markers left | P | M | K14 | notes on the More ▾ and ADC charts |
 | BL434 | done K14 | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
@@ -148,7 +148,7 @@ owner").
 | BL451 | done (K13b) | P | – | – | trace order in the trace inspector (notes-K13b.md) |
 | BL452 | done (K18c) | X | – | – | the session's Python script, one `.py` per source (pySession.ts; notes-K18c.md) |
 | BL453 | done (K13b) | P | – | – | Zoom drag mode on the Sweep (notes-K13b.md) |
-| BL454 | open | P | M | K13 | chart context menu (from the plotter's `CanvasContextMenu.tsx` only if it is used unchanged) |
+| BL454 | done (K13c) | P | – | – | chart context menu, the analyser's own in the plotter's look (ChartMenu.tsx; notes-K13c.md) |
 | BL455 | done (K18b) | X | – | – | the Sweep's band and run bars as spans at each lane's foot (notes-K18b.md) |
 | BL456 | done | X | – | – | legend `outside-right`, `below`, `none` (lib/inl/exportTab/doc.ts:111, E4d) |
 | BL457 | done | X | – | – | `cmNoteCorner` picks the free corner (compare.ts; notes-E4d.md "Builders' texts") |
@@ -195,7 +195,7 @@ owner").
 - Read CLAUDE.md, this file's row and the module map part the step names (`docs/inl-dnl/modules*.md`; `modules.md`
   is 39.9 kB: grep it). Files over 40 kB are never read whole.
 - **Budgets:** `InlTool.tsx` 39.6 kB, `worker/core.ts` 38.9 kB, `steps.ts` 37.3 kB, `pairs.ts` 34.2 kB. Split them
-  before adding to them. B-JS must stay ≤ 120 kB (110.8 kB at K13b and K18c, 2026-12-20; K20 110.2 kB, K16 109.7 kB, K13a 115.7 kB).
+  before adding to them. B-JS must stay ≤ 120 kB (111.6 kB at K13c, 2026-12-20; K13b and K18c 110.8 kB, K20 110.2 kB, K16 109.7 kB, K13a 115.7 kB).
 - Owner logs, read by exact path only: `C:\Users\jonathse\OneDrive - NTNU\MEAS\A0.CSV`, `B0.CSV`, `A3.CSV`, `B3.CSV`
   and `C:\Users\jonathse\Downloads\LOGS\Long\2\A8.CSV`, `B8.CSV`. The harness's default folder is `E:\…`, so pass
   `--dir "C:\Users\jonathse\OneDrive - NTNU\MEAS"`. For A8/B8: `npm run a3 -- --a3-dir
@@ -261,7 +261,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K12 State, link, memory** (P+E, M; **done 2026-12-19**, [notes-K12.md](notes-K12.md), 100cb424; BL583 with it, BL284's units choice left): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
   `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
   tests; `ui -- --area memory`, `settings`; the link stays ≤ 4 kB; a streamed SHA-256 equals Web Crypto's on A0.
-- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Split 2026-12-20: **K13b** (**done 2026-12-20**, [notes-K13b.md](notes-K13b.md), 3d34fec8 … c0db2f17; B-JS 110.8 kB) BL469, BL446, BL447, BL451, BL453; **K13c** BL431, BL454, and BL471 once the FFT coordinator answers. Before starting, ask
+- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Split 2026-12-20: **K13b** (**done 2026-12-20**, [notes-K13b.md](notes-K13b.md), 3d34fec8 … c0db2f17; B-JS 110.8 kB) BL469, BL446, BL447, BL451, BL453; **K13c** (**done 2026-12-20**, [notes-K13c.md](notes-K13c.md), da0a6b3e, c20e2e40; B-JS 111.6 kB) BL431, BL454; BL471 once the FFT coordinator answers. Before starting, ask
   the FFT coordinator whether BL471 is part of BL464. Plotter parts are imported unchanged only; if BL454
   would change `CanvasContextMenu.tsx`, it waits. Bar: `ui -- --area toolbar`, `headline`, `plotlooks`, `a11y`,
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.

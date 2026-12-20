@@ -23,6 +23,13 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
   Returns the stable `drawn(panels, items)` the chart calls after each frame (it writes `data-view-panels`
   `id,x,y,w,h,x0,x1,y0,y1,xLog,yLog;…` on the box for the harness). `usePlotView(opts)` adds `view` (a render when
   this key's view changes).
+- K13c (BL454): usePlotView.ts opens the chart menu on a right click without a drag, a long press, Shift+F10 or the
+  Menu key (`openChartMenu`); the browser's menu stays off the plot areas. New [menuStore.ts](../../components/Inl/menuStore.ts)
+  (`MenuAt`, `openChartMenu`, `closeChartMenu`, `chartMenuOpen`, `useChartMenu`), menuPart.ts / menuParts.ts (the part
+  `chartMenu`, PartName in lazyPart.tsx, `inl.part.chartMenu`), [ChartMenu.tsx](../../components/Inl/ChartMenu.tsx)
+  (`inl-chart-menu` `data-key`, `data-trace`, `data-keyboard`; items `inl-menu-fit|back|props|hide|note|export`; the
+  plotter's menu classes and icons, its own shell: CanvasContextMenu.tsx is tied to the plotter's markers). Words
+  `inl.menu.*` in inlMenu.ts / inlMenuNb.ts. FigureButton.tsx `canExportShown`, `exportShown`.
 - **P4 (D51), drag zoom** in usePlotView.ts ([notes-P4.md](notes-P4.md)): a right-button drag box-zooms in every tool
   (`dragZoomAxes` of lib/inl/plot/drag.ts: from the plot both axes, from an axis strip that axis, across stacked panels x only; Alt
   out; the Sweep's right-drag time only, `xOnly` when its `axes` lack y); in Select a plain left drag on the plot
@@ -92,6 +99,10 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   P5b: a click on a name waits `DBL_MS` (280 ms) for a second; a double-click opens the trace in the Inspector
   (`openTrace`) and neither hides it nor makes an undo entry; the popover is `LegendPop`, which renders the part `look`'s
   `LegendPopover` (nothing until it is there).
+- K13c (BL431): useChartLegend.tsx `LegendKeysStore`, `MenuSlot` in `popover`, `Pop.back`; new
+  [LegendKeys.tsx](../../components/Inl/LegendKeys.tsx) (one Tab stop after each chart: `inl-legend-keys`,
+  `inl-legend-key-<id>` with `data-trace`, `inl-legend-key-more`; arrows, Space hides, Enter the colour, Shift+F10 the
+  menu; words `inl.legendKeys.label`, `.more`).
 - [TracesButton.tsx](../../components/Inl/TracesButton.tsx) (W5b, D60; TracesMenu.tsx, Traces ▾, until then): the
   toolbar's Traces button (`inl-chart-traces`, the layers icon, the plotter's `tb.btn` without a caret; wrapper
   `inl-chart-traces-wrap` with `data-kind`, `data-count`) at the end of `ViewTools`'s chart group; it calls LeftPanel.tsx'
@@ -168,6 +179,7 @@ What V6 must know is in [notes-V5b.md](notes-V5b.md); the engine (annotate.ts, a
   (`setNoteCaps(key, { markers })`, `useNoteCaps`, read by ViewTools), the orphans per key (`setOrphans`, `useOrphans`),
   `noteMeasure()` (canvas widths of a note's font) and `installNoteKeys()` (Delete/Backspace delete the selected note
   through `NOTES.mod.deleteNote`, Escape lets it go; installed by InlTool).
+  K13c: plotNotes.ts `askNoteAt`, `noteAsked`, `takeNoteAsk` (the menu's Add a note here); useChartNotes.tsx asks for `notes` on an ask; ChartNotes.tsx `tryAsk`.
 - [useChartNotes.tsx](../../components/Inl/useChartNotes.tsx) (V5b; P2 the thin first-load hook): `useChartNotes({ key,
   wrap, markers, redraw?, legendSkip?, quiet? })` → `draw(NoteDraw)` (the items between the chart's list and the legend,
   with the selection's handles; writes `data-notes` on the box), `figure(list, NoteDraw)` (an export's list with the
