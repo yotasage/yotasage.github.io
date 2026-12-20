@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K7p, K16, K20 and K20b done (2026-12-20); next K18c (running, BL496, BL452), K15, K13, K19a/b; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K7p, K16, K20 and K20b done (2026-12-20); next K13b (running: BL469, BL446, BL447, BL451, BL453), K15, K13c (BL431, BL454; BL471 after the FFT coordinator's answer), K19a/b; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -146,7 +146,7 @@ owner").
 | BL447 | open | P | S | K13 | preset name under Customize… |
 | BL448 | open | P | S | K22 | Limit… on ADC tiles once BL443 is done |
 | BL451 | open | P | S | K13 | trace draw/legend order in the trace inspector |
-| BL452 | open → K18c | X | S | K18c | the batch already holds a Python script per figure; left: one script or `.ipynb` for the session |
+| BL452 | done (K18c) | X | – | – | the session's Python script, one `.py` per source (pySession.ts; notes-K18c.md) |
 | BL453 | open | P | S | K13 | Zoom drag mode on the Sweep |
 | BL454 | open | P | M | K13 | chart context menu (from the plotter's `CanvasContextMenu.tsx` only if it is used unchanged) |
 | BL455 | done (K18b) | X | – | – | the Sweep's band and run bars as spans at each lane's foot (notes-K18b.md) |
@@ -180,7 +180,7 @@ owner").
 | BL493 | done (found in K18) | X | S | K18 | clock-time ticks in TikZ Sweep and Drift: E4a's `clockTicks` already writes them |
 | BL494 | open | X | S | K19 | Export doc in the link (over 4 kB today) |
 | BL495 | open | X | M | K19 | contact sheet of the batch |
-| BL496 | open → K18c | X | S | K18c | texts still on data in TikZ/Python |
+| BL496 | done (K18c) | X | – | – | the writers' texts placed clear of the data, checked in check-py and check-tex (notes-K18c.md) |
 | BL497 | K18, K18b: stems, Sweep From/To, Readings shown, derived-name clashes done; left: facts.ts' lane count | X | S | – | facts.ts' Sweep lane count stand-in |
 | BL498 | INL part done (K18b); shared part waits | X | S | – | the shared page setup's native selects and BL461 via the coordinators |
 | BL499 | done K13a | P | S | K13 | export-only values out of first-load modules (B-JS) |
@@ -261,7 +261,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K12 State, link, memory** (P+E, M; **done 2026-12-19**, [notes-K12.md](notes-K12.md), 100cb424; BL583 with it, BL284's units choice left): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
   `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
   tests; `ui -- --area memory`, `settings`; the link stays ≤ 4 kB; a streamed SHA-256 equals Web Crypto's on A0.
-- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Before starting, ask
+- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Split 2026-12-20: **K13b** BL469, BL446, BL447, BL451, BL453; **K13c** BL431, BL454, and BL471 once the FFT coordinator answers. Before starting, ask
   the FFT coordinator whether BL471 is part of BL464. Plotter parts are imported unchanged only; if BL454
   would change `CanvasContextMenu.tsx`, it waits. Bar: `ui -- --area toolbar`, `headline`, `plotlooks`, `a11y`,
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.
@@ -277,7 +277,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   check-tex on every case, `ui -- --area exporttab`.
   **K18 done in part 2026-12-19** ([notes-K18.md](notes-K18.md)): BL280 (from K17), BL493 (found done), BL497's `A-B`
   stems. **K18b done 2026-12-20** ([notes-K18b.md](notes-K18b.md)): BL489, BL455, BL497 (Sweep From/To, the settling
-  chart's Readings shown, stem clashes), BL498 (INL part). **K18c**: BL496, BL452.
+  chart's Readings shown, stem clashes), BL498 (INL part). **K18c** (**done 2026-12-20**, [notes-K18c.md](notes-K18c.md), 78d0fe42, 21823286, 2b06de83): BL496, BL452; BL457's writer part; B-JS 110.8 kB.
 - **K19 Export tab features** (X, L → K19a: BL488, BL495; K19b: BL490, BL494, BL478, BL491). BL491 is shared if the
   plotter's caption seam must change.
 
