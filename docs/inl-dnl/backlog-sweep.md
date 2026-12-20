@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20 and K20b done (2026-12-20); next K25a (running: BL284, BL298, BL433, BL497, the leftovers of earlier steps on the page), K25b (BL239, BL248's rest: the engine's leftovers); BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a and K25b done (2026-12-20; K25a and K25b stopped early by the owner with their items committed, their last checks left for the final verify); BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -41,7 +41,7 @@ owner").
 | id | verdict | kind | size | step | note (proof for done/obs; what for open) |
 |---|---|---|---|---|---|
 | BL238 | owner | X | M | – | the plotter must receive data (plotter files, its coordinator) |
-| BL239 | open, K3 stopped | E | M | later | σ_d per provisional visit, not per 1024-reading block (`stepsNoise.ts` still uses `NOISE_BLOCK`); K3 stopped on it: a step of its own (notes-K3.md) |
+| BL239 | open, K3 and K25b stopped | E | M | later | a per-visit σ_d drops real edges on A0, B0, A3 and A8 and finds none missed (notes-K25b.md); waits for a log that shows the fault |
 | BL240 | done K3 | E | S | K3 | expected code count gates `fillGaps` (with BL257; levels.ts, after K0) |
 | BL241 | done K10 | E+P | S | K3/K10 | noisy visits inside a run used, weighted by their σ (`useNoisy`); the page's toggle in K10 |
 | BL242 | done K1 | E | M | K1 | clocks for groups of more than 2 logs; a log keeps its clock on a P/N swap |
@@ -50,7 +50,7 @@ owner").
 | BL245 | done K5 | E | S | K5 | N on P's codes on N's line (`idealOnCodes`), `PairLinearity.pooledRuns` (notes-K5.md) |
 | BL246 | done (K6b) | H | M | K6 | coverage study: segmented, step > 1, drift with partial runs, > 3 runs |
 | BL247 | done (K6c) | E | M | K6 | run-to-run bit-weight model for the INL bars |
-| BL248 | K4 part done | E | M | K4/later | linearity and selection sliced (K4); levels, steps, pairs and 10M per-run tables left (notes-K4.md) |
+| BL248 | K4, K25b part done | E | M | later | levels, steps, pairs and 10M per-run tables sliced (K25b, hashes equal); left: allanPlan, drift model end, run model pieces, clock vote window, GC pauses |
 | BL249 | done K4 | H | S | K4 | time a 10M-sample text log through the core (`--text10m`) |
 | BL250 | done (K16) | P | – | – | a file moves between logs by drag and by keys (LogCards.tsx; notes-K16.md) |
 | BL251 | open | E+P | M | K24c | several P/N pairs on the page |
@@ -84,7 +84,7 @@ owner").
 | BL280 | done K18 | X | S | K17 | the numpy script gives the D23 and run-model bars and the pair's matched differential |
 | BL281 | done K12 | E | S | K12 | an incremental SHA-256 of our own for files over 512 MB (`inl.rep.noHash`) |
 | BL283 | done K12 | P | S | K12 | `navigator.storage.persist()`/`estimate()` (not in the code) |
-| BL284 | K12: units left | H | S | K12 | ui-memory reloads but checks no chart tab, guides or dock tab after it |
+| BL284 | done (K25a) | H | S | K25a | the value unit kept over a reload (ui-k25a.mjs, area memory) |
 | BL285 | done (K7p) | P | – | – | the pair's Averaging chart from `diffAllan` (notes-K7p.md) |
 | BL286 | done (K7p) | P | – | – | Show ▾ on Averaging: 95 % bounds, clipping (notes-K7p.md) |
 | BL287 | done (K7p) | P | – | – | Show ▾ on INL: weighted polynomial, AICc, zero ends; the Inspector's polynomial and the script and report parts are BL592 (notes-K7p.md) |
@@ -98,7 +98,7 @@ owner").
 | BL295 | open | E | S | K24b | code log relabels single visits, runs' first/last code |
 | BL296 | open | E+P | M | K24b | linked logs: clock fit, nearest match, code log recognised on opening |
 | BL297 | open | E+P | M | K24b | ratio mode's unit through `LinearityResult` |
-| BL298 | K17: report, script done; CSV, P/N charts left | X | M | K17 | drift model, reference and auxiliary in the report and the script |
+| BL298 | done (K25a) | X | M | K25a | drift model CSV (data row) and P and N beside the pair's Drift model; BL597 for one figure of all three |
 | BL299 | done K10 | E+P | M | K5/K10 | `LogSettings.typed`/`nTyped`, the 2ⁿ − 1 guess, the mid-scale anchor; N's fields and the words in K10 |
 | BL400 | done K10 | E+P | S | K5/K10 | the core's `assume: false` checked; the page's choice (`IdealDraftMore.none`) in K10 |
 | BL401 | open | E | M | K21 | ADC input and code columns in one file |
@@ -131,7 +131,7 @@ owner").
 | BL429 | done K9 | P | S | K9 | panels that ignore y take no y wheel or box |
 | BL431 | done (K13c) | P | – | – | legend by keyboard (LegendKeys.tsx; notes-K13c.md) |
 | BL432 | done K14 | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
-| BL433 | K14: markers left | P | M | K14 | notes on the More ▾ and ADC charts |
+| BL433 | done (K25a) | P | M | K25a | code markers on Runs, Up/down, Logs, Pair and the ADC charts, in every export; BL598 for charts without a code axis |
 | BL434 | done K14 | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
 | BL435 | done K12 | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
 | BL436 | done K9 | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
@@ -181,7 +181,7 @@ owner").
 | BL494 | done (K19b) | X | – | – | figures in a link, `&inlx=` (figLink.ts; notes-K19b.md) |
 | BL495 | done (K19a) | X | – | – | contact sheet (ContactSheet.tsx; notes-K19a.md) |
 | BL496 | done (K18c) | X | – | – | the writers' texts placed clear of the data, checked in check-py and check-tex (notes-K18c.md) |
-| BL497 | K18, K18b: stems, Sweep From/To, Readings shown, derived-name clashes done; left: facts.ts' lane count | X | S | – | facts.ts' Sweep lane count stand-in |
+| BL497 | done (K25a) | X | S | K25a | the Sweep's lane count from the page's own lane list |
 | BL498 | INL part done (K18b); shared part waits | X | S | – | the shared page setup's native selects and BL461 via the coordinators |
 | BL499 | done K13a | P | S | K13 | export-only values out of first-load modules (B-JS) |
 | BL517 | K1 done, 0.9 s open | E | M | K1 | whole-run "ambiguous" candidates, triangle staircase, 6 511 paired visits, `NEAR_SLACK`; 0.9 s: owner |
@@ -283,10 +283,10 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Leftovers (added 2026-12-20)
 
-- **K25a Page leftovers** (P+X, M): BL284 (the unit kept across reloads, now that K15 gave one; area memory checks it),
+- **K25a Page leftovers** (P+X, M; **done 2026-12-20**, [notes-K25a.md](notes-K25a.md), 414f201d, 028c08ad, 4889d409; stopped early with every item committed: check-py and `--area annotate` after its last fixes, and the Node 22 suite, left for the final verify; BL597, BL598 added; B-JS 112.9 kB): BL284 (the unit kept across reloads, now that K15 gave one; area memory checks it),
   BL298 (the drift model's o(t)/g(t) as CSV; P and N drift charts beside the differential's), BL433 (code markers on
   the More ▾ and ADC charts, with their export), BL497 (the Sweep's lane count asked of the worker in facts.ts).
-- **K25b Engine leftovers** (E, M–L): BL239 (the step detector's noise scale per provisional visit; K3 stopped on it,
+- **K25b Engine leftovers** (E, M–L; **done 2026-12-20** for BL248's levels, steps, pairs and 10M tables, [notes-K25b.md](notes-K25b.md), fb9e73fc–edc379b6; BL239 left open with numbers; stopped early: the full check, a3, ui, bench and check:repo left for the final verify): BL239 (the step detector's noise scale per provisional visit; K3 stopped on it,
   notes-K3.md), BL248's rest (levels, steps, the pairs' pieces and the 10M per-run tables sliced near 10 ms; split
   steps.ts first).
 

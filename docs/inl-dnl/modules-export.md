@@ -60,3 +60,5 @@ Part of [modules.md](modules.md) (split out in step P6c's preparation, 2026-12-0
   built"): the theory's figures from their own `FigData` as display-list items (Kit.tsx's classes as print paints,
   `rolePaint`, `axesItems`), so the figure writers, the preview and the sheet take them; test theoryDraw.test.ts
   (`INL_THEORY_OUT`). figLink.ts: source letter `h` (theory).
+- [export/pyspec/markers.ts](../../lib/inl/export/pyspec/markers.ts) (K25a, BL433): `specMarkers(spec, plain)` → `{ source, unit, panels, traces }`, `markerPanels`, `labelUnit`, `codeIndex` (x = code, else code − 0.5; also used by common.ts `notesOf`), `MARKER_COMPARE` (`runs`, `updown`, `logs`, `pair`). Test markers.test.ts.
+- [export/driftCsv.ts](../../lib/inl/export/driftCsv.ts) (K25a, BL298): `driftCsvText(drift, timed, delimiter)` → `{ text, rows }`, `DRIFT_CSV_HEAD` (time on the log's own clock, hours from t_ref, o, g and their standard uncertainties). Test driftCsv.test.ts.
