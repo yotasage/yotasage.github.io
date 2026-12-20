@@ -107,9 +107,15 @@ export interface FigurePanelProps {
   /** The name a new figure of `ref` and `kind` gets. */
   autoName(ref: SourceRef, kind: string): string;
   edit: EditFn;
+  /** K19b (BL490): the note waiting to be placed by a click on the preview, and the switch of it. */
+  placing?: 'textbox' | 'arrow' | null;
+  onPlace?(kind: 'textbox' | 'arrow' | null): void;
 }
 
-export default function FigurePanel({ fig, look, entries, built, label, autoName, edit }: FigurePanelProps) {
+/** K19b (BL490): a note's place in data units for its fields (6 significant digits). */
+const placeNum = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? null : Number(v.toPrecision(6)));
+
+export default function FigurePanel({ fig, look, entries, built, label, autoName, edit, placing = null, onPlace }: FigurePanelProps) {
   const { t } = useI18n();
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
@@ -314,7 +320,19 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
             {n.kind === 'textbox' ? (
               <TextField label={t('inl.xt.f.noteText', { n: i + 1 })} value={n.text} max={1000} onCommit={(v) => v && setNotes(notes.map((q) => (q.id === n.id ? { ...n, text: v } : q)))} testId="inl-xt-note-text" />
             ) : (
-              <p className={s.note}>{t('inl.xt.f.noteOther', { n: i + 1, kind: t(`inl.ann.${n.kind === 'arrow' ? 'arrow' : 'marker'}`) })}</p>
+              <p className={s.note}>{n.kind === 'arrow' ? t('inl.xt.f.noteArrow', { n: i + 1 }) : t('inl.xt.f.noteOther', { n: i + 1, kind: t('inl.ann.marker') })}</p>
+            )}
+            {n.kind !== 'marker' && (
+              <>
+                <NumField label={t(n.kind === 'arrow' ? 'inl.xt.f.noteTipX' : 'inl.xt.f.noteX')} value={placeNum(n.x)} onCommit={(v) => v !== null && setNotes(notes.map((q) => (q.id === n.id ? { ...n, x: v } : q)))} testId="inl-xt-note-x" data={{ 'data-note': n.id }} />
+                <NumField label={t(n.kind === 'arrow' ? 'inl.xt.f.noteTipY' : 'inl.xt.f.noteY')} value={placeNum(n.y)} onCommit={(v) => v !== null && setNotes(notes.map((q) => (q.id === n.id ? { ...n, y: v } : q)))} testId="inl-xt-note-y" data={{ 'data-note': n.id }} />
+              </>
+            )}
+            {n.kind === 'arrow' && (
+              <>
+                <NumField label={t('inl.xt.f.noteTailX')} value={placeNum(n.x2 ?? n.x)} onCommit={(v) => v !== null && setNotes(notes.map((q) => (q.id === n.id ? { ...n, x2: v, y2: n.y2 ?? n.y } : q)))} testId="inl-xt-note-x2" data={{ 'data-note': n.id }} />
+                <NumField label={t('inl.xt.f.noteTailY')} value={placeNum(n.y2 ?? n.y)} onCommit={(v) => v !== null && setNotes(notes.map((q) => (q.id === n.id ? { ...n, y2: v, x2: n.x2 ?? n.x } : q)))} testId="inl-xt-note-y2" data={{ 'data-note': n.id }} />
+              </>
             )}
             <Buttons>
               <button type="button" className={s.back} aria-label={t('inl.xt.f.noteRemoveOf', { n: i + 1 })} onClick={() => setNotes(notes.filter((q) => q.id !== n.id))} data-testid="inl-xt-note-remove">
@@ -328,6 +346,17 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
             {t('inl.xt.f.noteAdd')}
           </button>
         </Buttons>
+        {onPlace && (
+          <Buttons>
+            <button type="button" className={s.back} disabled={!panels.length} aria-pressed={placing === 'textbox'} title={t('inl.xt.f.placeTextTip')} onClick={() => onPlace(placing === 'textbox' ? null : 'textbox')} data-testid="inl-xt-note-place">
+              {t('inl.xt.f.placeText')}
+            </button>
+            <button type="button" className={s.back} disabled={!panels.length} aria-pressed={placing === 'arrow'} title={t('inl.xt.f.placeArrowTip')} onClick={() => onPlace(placing === 'arrow' ? null : 'arrow')} data-testid="inl-xt-note-place-arrow">
+              {t('inl.xt.f.placeArrow')}
+            </button>
+          </Buttons>
+        )}
+        {notes.length > 0 && <p className={s.note}>{t('inl.xt.f.notesDrag')}</p>}
       </Section>
 
       <Section {...sec('size')}>

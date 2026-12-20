@@ -22,6 +22,7 @@ import { exportSizeChecks } from './ui-exporttab-d.mjs';
 import { exportK18bChecks } from './ui-exporttab-e.mjs';
 import { exportK18cChecks } from './ui-exporttab-f.mjs';
 import { exportK19aChecks } from './ui-exporttab-g.mjs';
+import { exportK19bChecks } from './ui-exporttab-h.mjs';
 
 const VIEW = '[data-testid=inl-export-view]';
 const TAB_A = '[data-testid=inl-ws-analyser]';
@@ -181,6 +182,8 @@ export async function acceptPair(page, waitSummary) {
 export async function areaExportTab(browser, base, flags, h) {
   const { ok, openPage, waitSummary, noOverflow, OUT, join } = h;
   console.log('\n=== area exporttab');
+  // K19b: `INL_XT_ONLY=k19b` runs part 8 alone (`--area k19a` style without touching ui.mjs).
+  if (process.env.INL_XT_ONLY === 'k19b') return exportK19bChecks(browser, base, h);
   const CATALOG_FIGURES = ['transfer', 'inl', 'dnl', 'hist', 'runs', 'updown', 'drift', 'noise', 'pair', 'logs', 'bits', 'allan', 'model', 'aux', 'adc-hist', 'adc-trans', 'sweep', 'settling'];
 
   // ── No logs: the tab by its tab, the hash, the focus, the analyser under it ──
@@ -322,4 +325,5 @@ export async function areaExportTab(browser, base, flags, h) {
   await exportK18bChecks(browser, base, h);
   await exportK18cChecks(browser, base, h);
   await exportK19aChecks(browser, base, h);
+  await exportK19bChecks(browser, base, h);
 }

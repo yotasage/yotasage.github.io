@@ -987,3 +987,22 @@
 .traceLook [data-testid='inl-xt-t-colour'] {
   border-color: var(--pl-ink-3);
 }
+
+/* K19b (BL490): the hint while a note waits to be placed on the preview. */
+.placeHint {
+  position: absolute;
+  bottom: var(--pl-space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--pl-space-3));
+  margin: 0;
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink);
+  pointer-events: none;
+  text-align: center;
+}

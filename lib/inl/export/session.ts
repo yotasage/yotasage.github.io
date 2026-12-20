@@ -469,7 +469,8 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
   const m = /(?:^#|&)inl=([^&]*)/.exec(hash);
   if (!m) return null;
   return guard(() => {
-    if (hash.length > LINK_MAX_CHARS) bad(`the link is longer than ${LINK_MAX_CHARS} characters`);
+    // K19b (BL494): the cap is the settings' own part (`#inl=…`); the Export tab's figures may follow it as `&inlx=`.
+    if (m[1].length + LINK_KEY.length + 2 > LINK_MAX_CHARS) bad(`the link is longer than ${LINK_MAX_CHARS} characters`);
     let raw: unknown;
     try {
       raw = JSON.parse(unb64url(m[1]));

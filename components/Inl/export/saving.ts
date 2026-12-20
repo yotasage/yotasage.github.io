@@ -23,7 +23,8 @@ import { legendMeasure, legendMore } from '../plotLooks';
 import type { ResultSource } from '../resultSources';
 import type { InlSession } from '../useInlSession';
 import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
-import { FORMAT_NAME, nameValues } from './fileNames';
+import { autoNameWith, FORMAT_NAME, nameValues } from './fileNames';
+import { figLinkText, FIG_LINK_KEY, FIG_LINK_MAX_CHARS } from '../../../lib/inl/export/figLink';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
 import { bookCombine, fileJobs, fileSpec, pdfJobs, type FileFigure, type FilesContext } from './files';
 import { SweepRequests } from './inputs/sweep';
@@ -204,7 +205,7 @@ export async function codeText(format: 'python' | 'tikz' | 'csv', se: SaveEnv): 
   return { name: files[0].name, text: textOf(files[0].data), beside: files.slice(1).map((f) => f.name) };
 }
 
-export type CopyKind = 'png' | 'svg' | 'python' | 'tikz' | 'data';
+export type CopyKind = 'png' | 'svg' | 'python' | 'tikz' | 'data' | 'link';
 
 /** What Copy puts on the clipboard: its type and contents, and the file a script reads beside it (null: none). */
 export interface CopyOut {
@@ -212,10 +213,31 @@ export interface CopyOut {
   blob: Blob;
   beside: string | null;
   name: string;
+  /** K19b (BL494): the link's figures part is past `FIG_LINK_MAX_CHARS` (nothing copied). */
+  tooLong?: number;
+}
+
+/**
+ * K19b (BL494): the page's address with the settings link's `#inl=` (when it fits its 4 kB) and the figures as
+ * `&inlx=` (figLink.ts: no log or file name, defaults left out, deflated); `tooLong` past `FIG_LINK_MAX_CHARS`.
+ */
+export async function figuresLink(se: SaveEnv): Promise<{ link: string; chars: number } | { tooLong: number }> {
+  const text = await figLinkText(se.doc, autoNameWith(se.t));
+  if (text.length > FIG_LINK_MAX_CHARS) return { tooLong: text.length };
+  const settings = run.settingsLink(se.env.x);
+  const base = settings ?? `${location.origin}${location.pathname}`;
+  const link = `${base}${settings ? '&' : '#'}${FIG_LINK_KEY}=${text}`;
+  return { link, chars: text.length };
 }
 
 /** The chosen figure as Copy gives it (null: no figure, or one without this kind). */
 export async function copyOut(kind: CopyKind, se: SaveEnv): Promise<CopyOut | null> {
+  if (kind === 'link') {
+    if (!se.doc.figures.length) return null;
+    const l = await figuresLink(se);
+    if ('tooLong' in l) return { type: 'text/plain', blob: new Blob([]), beside: null, name: '', tooLong: l.tooLong };
+    return { type: 'text/plain', blob: new Blob([l.link], { type: 'text/plain' }), beside: null, name: String(se.doc.figures.length) };
+  }
   const ff = await chosenFigure(se);
   if (!ff || (!ff.make && kind !== 'png' && kind !== 'svg')) return null;
   const ctx = filesCtx(se);

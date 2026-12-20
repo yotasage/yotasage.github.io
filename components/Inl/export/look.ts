@@ -22,7 +22,7 @@ import { GREYS, paletteOf, type PaletteId } from '../../../lib/inl/exportTab/pal
 import type { ChartTrace, FrameInput, TraceStyle } from '../../../lib/inl/plot/frame';
 import { lookFigure, type Built, type LookFigure } from '../../../lib/inl/plot/frameLook';
 import type { Measure, MoreLabel } from '../../../lib/inl/plot/legend';
-import { noteLayout, withNotes, type InlNote, type NoteOptions } from '../../../lib/inl/plot/annotate';
+import { noteLayout, withNotes, type InlNote, type NoteLayout, type NoteOptions } from '../../../lib/inl/plot/annotate';
 
 /** The chart of a family's input. */
 export function chartOf(fi: FigureInput): Built {
@@ -116,6 +116,9 @@ export interface LookExtra {
   /** E6m: the markers' source and words (figureInput.ts `FigureMake.notes`); without it a marker is not drawn. */
   noteOpts?: NoteOptions;
   seen?(plain: Built): void;
+  /** K19b (BL490): the panels as drawn with the look and the notes' layout on them (null without notes), in the
+   *  figure's units, each time it is built: the preview's hit tests, drags and placing. */
+  placed?(panels: LookFigure['panels'], notes: NoteLayout | null): void;
 }
 
 /**
@@ -136,7 +139,9 @@ export function lookSource(make: (theme: ChartTheme, width: number, height: numb
         extra.seen?.(plain);
       }
       const lf = lookChart(lookInput(fi, figure, look, traces), s.width, s.height, measure, more);
-      return extra.notes?.length ? withNotes(lf.list, noteLayout(extra.notes, lf.panels, theme, extra.noteOpts)) : lf.list;
+      const nl = extra.notes?.length ? noteLayout(extra.notes, lf.panels, theme, extra.noteOpts) : null;
+      extra.placed?.(lf.panels, nl);
+      return nl ? withNotes(lf.list, nl) : lf.list;
     },
   };
 }

@@ -11,8 +11,13 @@
  * old drawing (kept, dimmed), and the status line has the wait (kind `preview`). A Sweep figure asks the worker for its
  * lanes at the figure's size through its own `SweepRequests` (the Analyser's Sweep never moves), the progress shown. A
  * figure whose source is gone says so, with the sources of its kind to choose from.
+ *
+ * K19b (BL490): the figure's notes are dragged on the preview (annotate.ts' `noteHit` and `dragNote` on the panels as
+ * drawn with the look, in the figure's units; drawn live, one undo entry when let go), and a text note or an arrow is
+ * placed where the preview is clicked while `placing` is armed (the Notes section's buttons; Escape cancels). The
+ * Notes section's fields stay the keyboard's way (they follow each drag).
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { LIGHT_THEME, type ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureLayout, FigureSource } from '../../../lib/inl/export/figures';
 import type { ExportFigure, ExportLook, SourceRef } from '../../../lib/inl/exportTab/doc';
@@ -28,6 +33,8 @@ import { SweepRequests, type SweepProgress } from './inputs/sweep';
 import { lookSource } from './look';
 import type { Built } from '../../../lib/inl/plot/frameLook';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
+import { dragNote, newNote, nextNoteId, noteHit, type NoteBox, type NoteHandle, type NoteLayout, type NoteOptions } from '../../../lib/inl/plot/annotate';
+import type { ChartPanel } from '../../../lib/inl/plot/frame';
 import { sweepRange, sweepTraces } from './figureInput';
 
 type FiguresMod = typeof import('../../../lib/inl/export/figures');
@@ -76,9 +83,37 @@ export interface PreviewProps {
   dpi: number | null;
   /** E5c: a code mode shows instead (the drawing is kept, so the Figure panel keeps its traces). */
   hidden?: boolean;
+  /** K19b (BL490): a drag let go (`move`) or a note placed (`add`): the figure's notes after it. */
+  onNotes?(notes: readonly InlNote[], how: 'move' | 'add'): void;
+  /** K19b: a click on a plot places this kind of note (then `onPlaced`); null: a press on a note drags it. */
+  placing?: 'textbox' | 'arrow' | null;
+  onPlaced?(): void;
+  /** The text of a placed text note. */
+  newText?: string;
 }
 
-export default function Preview({ figure, look, env, zoom, others, onSource, onBuilt, dpi, hidden }: PreviewProps) {
+/** K19b: what the last drawing laid out, for the pointer: its panels and notes in figure units. */
+interface Placed {
+  panels: readonly ChartPanel[];
+  notes: NoteLayout | null;
+  opts: NoteOptions | undefined;
+  widthU: number;
+  heightU: number;
+}
+
+interface Press {
+  id: number;
+  note: InlNote;
+  handle: NoteHandle;
+  box: NoteBox;
+  x0: number;
+  y0: number;
+  moved: boolean;
+}
+
+const insidePanel = (p: ChartPanel, x: number, y: number) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h;
+
+export default function Preview({ figure: given, look, env, zoom, others, onSource, onBuilt, dpi, hidden, onNotes, placing = null, onPlaced, newText = '' }: PreviewProps) {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const roomRef = useRef<HTMLDivElement | null>(null);
@@ -89,6 +124,26 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<SweepProgress | null>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
+  // K19b (BL490): the notes while a drag runs (drawn in place of the figure's), the press, the last layout, the hover.
+  const [live, setLive] = useState<readonly InlNote[] | null>(null);
+  const press = useRef<Press | null>(null);
+  const placed = useRef<Placed | null>(null);
+  const [over, setOver] = useState<NoteHandle | null>(null);
+  const figure = useMemo(() => (given && live ? { ...given, notes: live } : given), [given, live]);
+  useEffect(() => {
+    setLive(null);
+    press.current = null;
+  }, [given]);
+  useEffect(() => {
+    if (!placing) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      onPlaced?.();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [placing, onPlaced]);
 
   // The room the preview has, for Fit.
   useLayoutEffect(() => {
@@ -151,8 +206,18 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
           const clear = look.background === 'none' ? { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' } : {};
           const theme: ChartTheme = { ...LIGHT_THEME, sans: set.css, mono: set.css, ...clear };
           let src: FigureSource;
-          if ('make' in made) src = lookSource(made.make, figure, look, made.size, legendMeasure(theme), legendMore(), { notes: figure.notes as readonly InlNote[], noteOpts: made.notes, seen: (b) => live() && onBuilt(b) });
-          else {
+          if ('make' in made) {
+            const opts = made.notes;
+            src = lookSource(made.make, figure, look, made.size, legendMeasure(theme), legendMore(), {
+              notes: figure.notes as readonly InlNote[],
+              noteOpts: opts,
+              seen: (b) => live() && onBuilt(b),
+              placed: (panels, notes) => {
+                if (live()) placed.current = { panels, notes, opts, widthU: lay.widthU, heightU: lay.heightU };
+              },
+            });
+          } else {
+            placed.current = null;
             onBuilt(null);
             const plain = made.build;
             src = { size: made.size, build: (th, s) => plain(th, s.width, s.height) };
@@ -206,6 +271,67 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
   const pct = Math.round(fit * 100);
   const srcName = figure ? (figure.source.kind === 'sweep' ? t('inl.xt.sweep') : figure.source.name) : '';
 
+  // K19b (BL490): the pointer in the figure's units.
+  const unitsOf = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const pl = placed.current;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!pl || !(r.width > 0) || !(r.height > 0)) return null;
+    return { x: ((e.clientX - r.left) * pl.widthU) / r.width, y: ((e.clientY - r.top) * pl.heightU) / r.height, pl };
+  };
+  const editable = shown && !!onNotes && !!given && !busy;
+  const down = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (!editable || e.button !== 0 || !given) return;
+    const u = unitsOf(e);
+    if (!u) return;
+    const notes = given.notes as readonly InlNote[];
+    if (placing) {
+      const p = u.pl.panels.find((q) => insidePanel(q, u.x, u.y));
+      const n = p ? newNote(placing, p, u.x, u.y, nextNoteId(notes), { text: placing === 'textbox' ? newText : '' }) : null;
+      e.preventDefault();
+      if (!n) return;
+      onNotes?.([...notes, n], 'add');
+      onPlaced?.();
+      return;
+    }
+    const hit = u.pl.notes ? noteHit(u.pl.notes, u.x, u.y) : null;
+    const note = hit && notes.find((n) => n.id === hit.id);
+    const box = hit && u.pl.notes?.boxes.find((b) => b.id === hit.id);
+    if (!hit || !note || !box) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    press.current = { id: e.pointerId, note, handle: hit.handle, box, x0: u.x, y0: u.y, moved: false };
+  };
+  const move = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const u = unitsOf(e);
+    if (!u) return;
+    const pr = press.current;
+    if (!pr || pr.id !== e.pointerId || !given) {
+      if (editable && !placing) {
+        const h = u.pl.notes ? noteHit(u.pl.notes, u.x, u.y) : null;
+        if ((h?.handle ?? null) !== over) setOver(h?.handle ?? null);
+      }
+      return;
+    }
+    const dx = u.x - pr.x0;
+    const dy = u.y - pr.y0;
+    if (!pr.moved && Math.hypot(dx, dy) < 2) return;
+    pr.moved = true;
+    const next = dragNote(pr.note, pr.handle, pr.box, dx, dy, u.pl.opts?.source);
+    setLive((given.notes as readonly InlNote[]).map((n) => (n.id === pr.note.id ? next : n)));
+  };
+  const up = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const pr = press.current;
+    if (!pr || pr.id !== e.pointerId) return;
+    press.current = null;
+    if (pr.moved && live) onNotes?.(live, 'move');
+    else setLive(null);
+  };
+  const cancelDrag = () => {
+    press.current = null;
+    setLive(null);
+  };
+  const cursor = !editable ? undefined : placing ? 'crosshair' : over === 'tip' || over === 'tail' ? 'crosshair' : over ? 'move' : undefined;
+
   return (
     <section className={css.preview} aria-label={figure ? t('inl.xt.previewOf', { name: figure.name }) : t('inl.xt.noSelection')} data-testid="inl-xt-preview" data-state={busy ? 'drawing' : state.k} data-zoom={zoom} hidden={hidden}>
       <div ref={roomRef} className={css.room} data-zoom={zoom}>
@@ -222,6 +348,14 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
             data-height-pt={lay ? fmt(lay.heightPt, 3) : undefined}
             data-dpr={drawn?.dpr}
             data-sig={drawn?.sig}
+            data-placing={placing ?? undefined}
+            data-notes={figure ? (figure.notes as readonly InlNote[]).length : undefined}
+            style={cursor || placing ? { cursor, touchAction: placing ? 'none' : undefined } : undefined}
+            onPointerDown={down}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerCancel={cancelDrag}
+            onLostPointerCapture={(e) => press.current?.id === e.pointerId && up(e as unknown as ReactPointerEvent<HTMLCanvasElement>)}
           />
         </div>
         {!figure && <p className={css.empty}>{t('inl.xt.noSelection')}</p>}
@@ -243,6 +377,11 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
         {figure && state.k === 'failed' && (
           <p className={css.miss} role="alert" data-testid="inl-xt-failed">
             {t('inl.xt.failed', { why: state.why })}
+          </p>
+        )}
+        {placing && shown && (
+          <p className={css.placeHint} role="status" data-testid="inl-xt-place-hint">
+            {t(placing === 'arrow' ? 'inl.xt.placeArrowHint' : 'inl.xt.placeTextHint')}
           </p>
         )}
         {busy && (

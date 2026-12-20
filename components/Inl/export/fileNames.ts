@@ -4,7 +4,7 @@
  * `{source}` the figure's own source (none for the Sweep, whose chart says it), `{chart}` its kind, `{code}` its code,
  * `{preset}` the look's name, `{date}` today's local date. Plain TypeScript; the part `exportTab`.
  */
-import type { ExportDoc, ExportFigure, FormatId } from '../../../lib/inl/exportTab/doc';
+import type { ExportDoc, ExportFigure, FormatId, SourceRef } from '../../../lib/inl/exportTab/doc';
 import { localDate, type NameValues } from '../../../lib/inl/exportTab/names';
 import type { TFunc } from '../../../lib/ui/i18n';
 import { logName } from '../logLook';
@@ -40,3 +40,7 @@ export const FORMAT_END: Readonly<Record<FormatId, string>> = { pdf: '.pdf', svg
 /** The formats' names in the status line and the tooltips. */
 export const FORMAT_NAME: Readonly<Record<FormatId, string>> = { pdf: 'PDF', svg: 'SVG', png: 'PNG', jpg: 'JPG', python: 'Python', tikz: 'TikZ', csv: 'CSV' };
 export const formatList = (fs: readonly FormatId[]): string => fs.map((f) => FORMAT_NAME[f]).join(', ');
+
+/** A new figure's name: the Sweep's "Sweep", any other "<source> · <chart>" (ExportView.tsx; K19b: also the figures
+ *  link's, which leaves such names out). */
+export const autoNameWith = (t: TFunc) => (ref: SourceRef, kind: string): string => (ref.kind === 'sweep' ? t('inl.xt.kind.sweep') : `${ref.name} · ${t(`inl.xt.kind.${kind}`)}`);

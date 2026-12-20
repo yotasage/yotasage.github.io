@@ -27,9 +27,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../../lib/ui/i18nRegister/inlExportTab';
 import { CATALOG, defaultOptions, kindsFor } from '../../../lib/inl/exportTab/catalog';
+import type { InlNote } from '../../../lib/inl/plot/annotateForm';
 import { applyEdit, DEFAULT_LEGEND, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, PAIR_ID, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { canRedo, canUndo, emptyHistory, record, redo, redoLabel, undo, undoLabel } from '../../../lib/inl/exportTab/history';
 import { keptDoc, loadKept, matchFigures, readExport, saveKept } from '../../../lib/inl/exportTab/forms';
+import { resolveFigLink, type FigLink } from '../../../lib/inl/export/figLink';
 import { sameSetup } from '../../../lib/inl/exportTab/presets';
 import { readPlotNote } from '../../../lib/inl/plot/annotateForm';
 import type { Built } from '../../../lib/inl/plot/frameLook';
@@ -61,7 +63,7 @@ import ContactSheet from './ContactSheet';
 import CodeView, { type CodeFormat } from './CodeView';
 import DataRows from './DataRows';
 import FilesPanel from './FilesPanel';
-import { sessionStem } from './fileNames';
+import { autoNameWith, sessionStem } from './fileNames';
 import { OutRow, OutTools, useOutputs } from './Outputs';
 
 /** What a figure copies of the Analyser's chart (D84). */
@@ -201,10 +203,50 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     });
   }, [refs, set]);
 
+  // K19b (BL494): a link's figures whose source was not open yet (a pair not yet accepted, a log not yet opened) join
+  // the list when it opens, after the others (no undo entry, as the kept figures matched again above).
+  const linkRest = useRef<FigLink | null>(null);
+  useEffect(() => {
+    const rest = linkRest.current;
+    if (!rest || !refs.length) return;
+    const l = resolveFigLink(rest, refs, autoNameWith(t));
+    if (l.missed === rest.sources.length) return;
+    linkRest.current = l.rest;
+    const r = readExport(l.raw, READ);
+    if (!r) return;
+    set((c) => {
+      if (!c) return c;
+      let doc = c.doc;
+      for (const f of r.doc.figures) {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { id: _id, ...fig } = f;
+        doc = applyEdit(doc, { kind: 'add', figure: fig });
+      }
+      return { ...c, doc: { ...doc, selected: c.doc.selected } };
+    });
+    setNote({ text: t('inl.xt.figLinkLate', { n: r.doc.figures.length }) });
+  }, [refs, set, t]);
+
   // A session's `export`, read when its sources are open: one undo entry.
   useEffect(() => {
     if (!pending || x.phase !== 'ready') return;
+    // K19b: a link's figures wait for the sources' list (not yet made in the first render once ready).
+    if (pending.link && !refs.length) return;
     setPending(null);
+    // K19b (BL494): a link's figures, put on the sources open now (those whose source is not open are counted).
+    if (pending.bad !== undefined) {
+      setNote({ text: t('inl.xt.figLinkBad', { why: pending.bad }) });
+      return;
+    }
+    if (pending.link) {
+      const l = resolveFigLink(pending.link, refs, autoNameWith(t));
+      linkRest.current = l.rest;
+      const r = readExport(l.raw, READ);
+      if (!r) return;
+      set((c) => ({ doc: r.doc, history: c ? record(c.history, c.doc, t('inl.xt.undo.figLink')) : emptyHistory<ExportDoc>() }));
+      setNote({ text: `${t('inl.xt.figLinkRead', { n: r.doc.figures.length })}${l.missed ? ` ${t('inl.xt.figLinkMissed', { n: l.missed })}` : ''}` });
+      return;
+    }
     const r = readExport(pending.raw, READ);
     if (!r) {
       setNote({ text: t('inl.xt.sessionBad') });
@@ -288,7 +330,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   const env = useMemo<FigureEnv>(() => ({ x: xRef.current, sources, adc: adcAll, t }), [...facts, sources, adcAll, t]);
   const label = useCallback((r: SourceRef) => (r.kind === 'sweep' ? t('inl.xt.sweep') : r.kind === 'settling' ? t('inl.xt.settlingOf', { name: r.name }) : r.name), [t]);
   // The Sweep's figure is "Sweep", a settling chart's "<log> · Settling", any other "<source> · <chart>".
-  const autoName = useCallback((ref: SourceRef, kind: string) => (ref.kind === 'sweep' ? t('inl.xt.kind.sweep') : `${ref.name} · ${t(`inl.xt.kind.${kind}`)}`), [t]);
+  const autoName = useMemo(() => autoNameWith(t), [t]);
   const target = useMemo(() => shownTarget(entries, shown), [entries, shown]);
   const fig = doc ? figureOf(doc, doc.selected) : undefined;
   const showSheet = sheet && !!doc?.figures.length;
@@ -305,6 +347,20 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   useEffect(() => {
     if (ready && link.takeShownAsk()) addShown();
   });
+  // K19b (BL490): a note waiting to be placed by a click on the preview (off when another figure is chosen).
+  const [placing, setPlacing] = useState<'textbox' | 'arrow' | null>(null);
+  useEffect(() => setPlacing(null), [figId]);
+  const donePlacing = useCallback(() => setPlacing(null), []);
+  const onNotes = useCallback(
+    (notes: readonly InlNote[], how: 'move' | 'add') => {
+      const f = stRef.current && figureOf(stRef.current.doc, figId);
+      if (!f) return;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { id: _id, name: _name, ...rest } = f;
+      edit({ kind: 'replace', id: f.id, figure: { ...rest, notes } }, { label: t(how === 'add' ? 'inl.xt.undo.notePlace' : 'inl.xt.undo.noteMove', { name: f.name }) });
+    },
+    [edit, figId, t],
+  );
   if (!doc || !hold.st) return null;
   const history = hold.st.history;
 
@@ -407,7 +463,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
         >
           {pane === 'figure' ? (
             fig ? (
-              <FigurePanel key={fig.id} fig={fig} look={doc.look} entries={entries} built={builtNow} label={label} autoName={autoName} edit={edit} />
+              <FigurePanel key={fig.id} fig={fig} look={doc.look} entries={entries} built={builtNow} label={label} autoName={autoName} edit={edit} placing={placing} onPlace={setPlacing} />
             ) : (
               <p className={`${ps.muted} ${css.pick}`}>{t('inl.xt.pickFigure')}</p>
             )
@@ -504,7 +560,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
               <span className={css.count}>{t('inl.xt.pickerCount', { n: doc.figures.filter((f) => f.inBatch).length, of: doc.figures.length })}</span>
             </div>
           )}
-          <Preview figure={fig} look={doc.look} env={env} zoom={zoom} others={others} onSource={setSource} onBuilt={onBuilt} dpi={doc.files.dpi} hidden={mode !== 'figure' || showSheet} />
+          <Preview figure={fig} look={doc.look} env={env} zoom={zoom} others={others} onSource={setSource} onBuilt={onBuilt} dpi={doc.files.dpi} hidden={mode !== 'figure' || showSheet} onNotes={onNotes} placing={mode === 'figure' && !showSheet ? placing : null} onPlaced={donePlacing} newText={t('inl.xt.f.noteNew')} />
           {mode !== 'figure' && !showSheet && <CodeView format={mode} fig={fig} doc={doc} env={env} session={session} say={out.say} />}
           {showSheet && (
             <ContactSheet

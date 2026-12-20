@@ -17,6 +17,7 @@ import tb from '../../../styles/PlotterToolbar.module.css';
 import css from '../../../styles/InlExportTab.module.css';
 import { bytesText } from '../format';
 import { formatList } from './fileNames';
+import { FIG_LINK_MAX_CHARS } from '../../../lib/inl/export/figLink';
 import type { CopyKind, SaveEnv, SaveProgress, SaveRun } from './saving';
 
 type SavingMod = typeof import('./saving');
@@ -125,7 +126,7 @@ export function useOutputs(se: SaveEnv | null): Outputs {
       const out = loadSaving().then((m) => m.copyOut(kind, cur));
       const type = kind === 'png' ? 'image/png' : 'text/plain';
       const blob = out.then((o) => {
-        if (!o) throw new Error('nothing to copy');
+        if (!o || o.tooLong) throw new Error('nothing to copy');
         return o.blob;
       });
       let wrote: Promise<void>;
@@ -138,9 +139,16 @@ export function useOutputs(se: SaveEnv | null): Outputs {
       }
       void (async () => {
         const o = await out.catch(() => null);
+        if (o?.tooLong) {
+          await wrote.catch(() => undefined);
+          setMsg({ kind: 'failed', text: t('inl.xt.figLinkTooLong', { n: o.tooLong, max: FIG_LINK_MAX_CHARS }) });
+          wait.end();
+          return;
+        }
         try {
           await wrote;
-          if (o?.beside && kind === 'python') setMsg({ kind: 'beside', text: t('inl.xt.copyBeside', { file: o.beside }) });
+          if (kind === 'link' && o) setMsg({ kind: 'copied', text: t('inl.xt.figLinkCopied', { n: o.name }) });
+          else if (o?.beside && kind === 'python') setMsg({ kind: 'beside', text: t('inl.xt.copyBeside', { file: o.beside }) });
           else setMsg({ kind: 'copied', text: t('inl.xt.copied', { what, name }) });
         } catch {
           setMsg({ kind: 'refused', text: t('inl.xt.copyRefused', { what }) });
@@ -184,6 +192,8 @@ export function OutTools({ out, doc, fig }: { out: Outputs; doc: ExportDoc; fig:
         <MenuItem onSelect={() => out.copy('python')} disabled={!fig} testId="inl-xt-copy-python">{t('inl.xt.copy.python')}</MenuItem>
         <MenuItem onSelect={() => out.copy('tikz')} disabled={!fig} testId="inl-xt-copy-tikz">{t('inl.xt.copy.tikz')}</MenuItem>
         <MenuItem onSelect={() => out.copy('data')} disabled={!fig} testId="inl-xt-copy-data">{t('inl.xt.copy.data')}</MenuItem>
+        <MenuSeparator />
+        <MenuItem onSelect={() => out.copy('link')} disabled={!doc.figures.length} title={t('inl.xt.copy.linkTip')} testId="inl-xt-copy-link">{t('inl.xt.copy.link')}</MenuItem>
       </ToolbarMenu>
     </div>
   );

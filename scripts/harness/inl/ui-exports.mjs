@@ -412,7 +412,7 @@ async function figuresFlow(h, page, label, all) {
     return ids;
   });
   const res = await saveEach(h, page, label, [...FMT, 'python', 'tikz']);
-  ok(res.every((r) => r.ok) && items.join(',') === 'png,svg,python,tikz,data', `${label}: the settling chart, added in the Export tab, saves ${res.map((r) => r.fmt.toUpperCase()).join(', ')} and Copy ▾ offers every copy`, `Copy ▾: ${items.join(',')}; ` + res.map((r) => `${r.name}: ${r.what}`).join('; '));
+  ok(res.every((r) => r.ok) && items.join(',') === 'png,svg,python,tikz,data,link', `${label}: the settling chart, added in the Export tab, saves ${res.map((r) => r.fmt.toUpperCase()).join(', ')} and Copy ▾ offers every copy`, `Copy ▾: ${items.join(',')}; ` + res.map((r) => `${r.name}: ${r.what}`).join('; '));
   // K18b (BL497): its Offsets shown field reaches the preview and the Python file's x limits.
   const code = async () => {
     await page.click('[data-testid=inl-xt-mode]');
