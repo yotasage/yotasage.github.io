@@ -58,6 +58,10 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
   `inl-head-why`), values `inl-head-value`, the hint `inl-headline-more`. `openRow(view)`: the shown group
   (`[data-testid=inl-rail] section[data-shown]`), More figures opened when `folded`, the row scrolled into its own
   scrolling panel (never the page), `data-flash` on it alone for 1.6 s, focus on its `inl-rail-go` (else the row).
+- K13b (BL446, BL447): HeadlineStrip.tsx `inl-head-row` (`role=toolbar`, `inl.head.tiles`, roving tabindex: ← → Home
+  End, one Tab stop) and `inl-head-preset` under Customize… shown only while every tile fits (`presetFits`,
+  `.row[data-measure]`, a probe); [lib/inl/headline/roving.ts](../../lib/inl/headline/roving.ts) (`rovingIndex`,
+  `presetFits`), test roving.test.ts.
 - view.ts `shownTiles(doc, kind)`: DAC static as it comes shows ADC static on an ADC log.
 - [styles/InlHeadline.module.css](../../styles/InlHeadline.module.css): the strip and placeholder (76 px, 73 with
   `data-phone`), tiles, fade and hint; the row's flash is `.row[data-flash]` in InlResults.module.css.

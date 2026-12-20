@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K7p, K16, K20 and K20b done (2026-12-20); next K13b (running: BL469, BL446, BL447, BL451, BL453), K15, K13c (BL431, BL454; BL471 after the FFT coordinator's answer), K19a/b; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K7p, K16, K20 and K20b done (2026-12-20); next K19a (running: BL488, BL495, and the export harness's move to `pickChoice`), K15, K13c (BL431, BL454; BL471 after the FFT coordinator's answer), K19a/b; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -142,12 +142,12 @@ owner").
 | BL443 | open | E+P | M | K21/K22 | INL/DNL limits verdict on ADC logs |
 | BL444 | open | E+P | S | K21/K22 | typed full scale/bits for ADC gain and offset |
 | BL445 | open | E+P | S | K21/K22 | histogram gain from a typed input amplitude |
-| BL446 | open | P | S | K13 | headline strip as one Tab stop with arrows |
-| BL447 | open | P | S | K13 | preset name under Customize… |
+| BL446 | done (K13b) | P | – | – | headline strip one toolbar Tab stop (roving.ts; notes-K13b.md) |
+| BL447 | done (K13b) | P | – | – | preset name under Customize… while the tiles fit (notes-K13b.md) |
 | BL448 | open | P | S | K22 | Limit… on ADC tiles once BL443 is done |
-| BL451 | open | P | S | K13 | trace draw/legend order in the trace inspector |
+| BL451 | done (K13b) | P | – | – | trace order in the trace inspector (notes-K13b.md) |
 | BL452 | done (K18c) | X | – | – | the session's Python script, one `.py` per source (pySession.ts; notes-K18c.md) |
-| BL453 | open | P | S | K13 | Zoom drag mode on the Sweep |
+| BL453 | done (K13b) | P | – | – | Zoom drag mode on the Sweep (notes-K13b.md) |
 | BL454 | open | P | M | K13 | chart context menu (from the plotter's `CanvasContextMenu.tsx` only if it is used unchanged) |
 | BL455 | done (K18b) | X | – | – | the Sweep's band and run bars as spans at each lane's foot (notes-K18b.md) |
 | BL456 | done | X | – | – | legend `outside-right`, `below`, `none` (lib/inl/exportTab/doc.ts:111, E4d) |
@@ -159,7 +159,7 @@ owner").
 | BL463 | K10: narrowed | E+P | S | K4/K10 | free a removed log's readings once no undo entry needs them; the page's part in K10 |
 | BL464 | owner | P | L | – | shared studio kit: owner's word, FFT and plotter coordinators |
 | BL465 | owner | P | S | – | plotter's React #185 after 98 key presses: plotter file |
-| BL469 | open | P+H | M | K13 | native selects (SourceSwitch.tsx:22, AdcCodes.tsx:75, …) → `Pick`; `PlSelect` imported unchanged: no plotter file |
+| BL469 | done (K13b) | P+H | – | – | native selects → `Pick` (LazyPick.tsx, the part `pick`; notes-K13b.md) |
 | BL471 | open | P | M | K13 | notes listed in the Traces tab; one question to the FFT coordinator first (part of BL464?) |
 | BL475 | done (K20b) | T | – | – | drift model figure, Figure 11 (driftFig.ts, FigDrift.tsx; notes-K20b.md) |
 | BL476 | owner | T | M | – | more interaction after the owner has used the figures |
@@ -195,7 +195,7 @@ owner").
 - Read CLAUDE.md, this file's row and the module map part the step names (`docs/inl-dnl/modules*.md`; `modules.md`
   is 39.9 kB: grep it). Files over 40 kB are never read whole.
 - **Budgets:** `InlTool.tsx` 39.6 kB, `worker/core.ts` 38.9 kB, `steps.ts` 37.3 kB, `pairs.ts` 34.2 kB. Split them
-  before adding to them. B-JS must stay ≤ 120 kB (110.2 kB at K20, 2026-12-20; K16 109.7 kB, K13a 115.7 kB).
+  before adding to them. B-JS must stay ≤ 120 kB (110.8 kB at K13b and K18c, 2026-12-20; K20 110.2 kB, K16 109.7 kB, K13a 115.7 kB).
 - Owner logs, read by exact path only: `C:\Users\jonathse\OneDrive - NTNU\MEAS\A0.CSV`, `B0.CSV`, `A3.CSV`, `B3.CSV`
   and `C:\Users\jonathse\Downloads\LOGS\Long\2\A8.CSV`, `B8.CSV`. The harness's default folder is `E:\…`, so pass
   `--dir "C:\Users\jonathse\OneDrive - NTNU\MEAS"`. For A8/B8: `npm run a3 -- --a3-dir
@@ -261,7 +261,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K12 State, link, memory** (P+E, M; **done 2026-12-19**, [notes-K12.md](notes-K12.md), 100cb424; BL583 with it, BL284's units choice left): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
   `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
   tests; `ui -- --area memory`, `settings`; the link stays ≤ 4 kB; a streamed SHA-256 equals Web Crypto's on A0.
-- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Split 2026-12-20: **K13b** BL469, BL446, BL447, BL451, BL453; **K13c** BL431, BL454, and BL471 once the FFT coordinator answers. Before starting, ask
+- **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Split 2026-12-20: **K13b** (**done 2026-12-20**, [notes-K13b.md](notes-K13b.md), 3d34fec8 … c0db2f17; B-JS 110.8 kB) BL469, BL446, BL447, BL451, BL453; **K13c** BL431, BL454, and BL471 once the FFT coordinator answers. Before starting, ask
   the FFT coordinator whether BL471 is part of BL464. Plotter parts are imported unchanged only; if BL454
   would change `CanvasContextMenu.tsx`, it waits. Bar: `ui -- --area toolbar`, `headline`, `plotlooks`, `a11y`,
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.

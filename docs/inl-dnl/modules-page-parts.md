@@ -14,6 +14,7 @@ The numbers are in [notes-V6d.md](notes-V6d.md), the check in [performance.md](p
   components ask for it (P2, `beginWait`). `prefetchParts()` loads every part on
   idle once the first files are opened (InlTool's effect on `phase !== 'empty'`), without a wait, so a first opening
   seldom waits; a part made with `part(name, load, false)` is left out of it (P3: `theory`, which brings KaTeX). `?inlSlowParts=<ms>` (at most 10 s) delays each load and turns the prefetch off, for area `parts`.
+- K13b: lazyPart.tsx `PartName` `pick` (`inl.part.pick`; LazyPick.tsx, pickPart.tsx).
 - A dynamic import of our own file needs `// @ts-expect-error` (TS2835, CLAUDE.md "tsconfig uses module node16").
 
 ## The parts

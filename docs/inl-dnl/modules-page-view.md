@@ -128,6 +128,9 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   Words `inl.look.*` (and Traces ▾'s rows' and the popover's `inl.looks.*`) in lib/ui/i18n/inlLooks2.ts /
   inlLooks2Nb.ts, registered by lib/ui/i18nRegister/inlLooks2.ts; styles `.trace`, `.traceHead`, `.traceTitle`,
   `.traceClose`, `.scope`, `.text` in InlSettings.module.css.
+- K13b (BL451): TraceInspector's Order field (`inl-look-order`, `-up`, `-down`, `-front`, `data-at`; undo
+  `inl.undo.traceOrder`); plotLooks.ts `styleFor` with the order, `useKindLook` asks for lookDraw on an order,
+  `publishTraces` with `z`.
 - **The charts** (V4b-2): ResultCharts, CompareBox, ArchBox, DriftBox, AdcBox and Overview call `useChartLegend` with
   the chart key and its kind (the Sweep's kind is `sweep`), pass `skip` to `usePlotView`/`usePlotInput`, `style`,
   `names` and (Bits, Averaging, the comparisons, Noise) `ownLegend: false` to the builders, draw `lg.draw(…)` after the
