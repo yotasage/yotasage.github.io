@@ -292,6 +292,12 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   notes-K3.md), BL248's rest (levels, steps, the pairs' pieces and the 10M per-run tables sliced near 10 ms; split
   steps.ts first).
 
+### Items found during the sweep (added 2026-12-20, after K25a and K25b)
+
+- **K26a Page** (P, M): BL585 (the Runs view's overlay of the pooled-separately differential's per-run results, `PairLinearity.pooledRuns`; the ideal columns of N on P's codes in the Codes table), BL586 (% FS of the measured span said in the unit or its tooltip when the ideal line is None), BL589 (K9's chart switches and K25a's "P and N beside" in the session file and the link), BL595 (the comparison charts in V or % FS, a per-range limit drawn, its legend name). Bar: `ui -- --area` of the touched charts, memory, results, bjs (≤ 113 kB), a11y.
+- **K26b Export** (X, M): BL597 (the pair's Drift model with P and N as one Export tab figure), BL596 (the theory's figures as Python and TikZ with the look applied; offered with no log open), BL592 (K7p's results in the Inspector, the Python script and the report). Bar: check-py, check-tex, `ui -- --area exporttab,exports,report,drift`, bjs.
+- **K27** (after K26a and K26b): BL593 (more composed figures), BL594 (notes placed by touch), BL598 (markers by visit or time), BL591 (settling per step or band), BL581 (a typed time correction per log), BL587 (DNL bars under temperature drift: research first), BL463 (removed readings freed with joins in undo reach). BL588 and BL590 wait for the owner's choice.
+
 ### Theory
 
 - **K20** (T, M; **done 2026-12-20** but BL475, [notes-K20.md](notes-K20.md), 845c9afd, 6323bdac; BL421 from K11 with it; BL408's web pages read, the owner's parts left): BL475, BL477 + BL482, BL480, BL481, BL408 (the web pages only). **K20b** (**done 2026-12-20**, [notes-K20b.md](notes-K20b.md), fd7a1d23, bf2db90d): BL475 (the drift model's figure, Figure 11; 21 figures; B-JS unchanged at 110.2 kB, the figure a lazy chunk of 18.2 kB). Bar: `check-theoryfig`,
