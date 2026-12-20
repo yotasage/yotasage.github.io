@@ -101,3 +101,13 @@ Test support in `lib/inl/export/`: [sessionFixture.ts](../../lib/inl/export/sess
   opens by itself once a link's files are open; saving.ts `CopyKind` `link`, `figuresLink(se)`, `CopyOut.tooLong`;
   Outputs.tsx Copy ▾ `inl-xt-copy-link`. Words `inl.xt.f.place*`, `inl.xt.place*Hint`, `inl.xt.f.note*`,
   `inl.xt.undo.note*`, `inl.xt.copy*.link`, `inl.xt.figLink*`, `inl.xt.undo.figLink` (inlExportTab3.ts, Nb).
+- K19c (BL478): doc.ts `SourceKind` `theory`, `THEORY_ID`; catalog.ts group `theory`, `THEORY_IDS`, 21 kinds
+  `theory-<id>` (`formats: 'drawn'`: PDF, SVG, PNG, JPG; options `delta`, `pos` for the two slider figures); facts.ts
+  `THEORY_ENTRY`; new [theory.ts](../../components/Inl/export/theory.ts) (`theoryLoad`, `theoryReady`, `theoryFigData`,
+  `theoryWords`, `theoryMake`, `makeFigure`, `figureSetup`, `figureSize`; Preview.tsx, thumbs.ts and saving.ts ask it,
+  to be folded into figureInput.ts when that file is next edited, notes-K19c.md); ExportView.tsx `AddPanel` (groups
+  `data-group`, the theory's under every source); FigurePanel.tsx `inl-xt-th-delta`, `inl-xt-th-samples`,
+  `inl-xt-th-note` (Axes, Traces, Notes and legend fields hidden for a theory figure); Outputs.tsx Copy ▾'s code items
+  off for a `drawn` kind; fileNames.ts `{source}` for the theory; lib/ui/i18nRegister/inlTheoryFigs.ts (the figures'
+  words alone). Words `inl.xt.group.theory`, `inl.xt.theory`, `inl.xt.th.*`, `inl.xt.w.theory`,
+  `inl.xt.kind.theory-<id>` (inlExportTab.ts, Nb).

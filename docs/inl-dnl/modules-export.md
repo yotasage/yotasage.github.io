@@ -56,3 +56,7 @@ Part of [modules.md](modules.md) (split out in step P6c's preparation, 2026-12-0
   autoName)` → `{ raw, missed, rest }`, `figLinkText(doc, autoName, compress?)` (`z` + deflate-raw by the browser's
   CompressionStream, or `j` + JSON; base64url), `figLinkPart`, `readFigLink`, `figLinkSizes` (283, 695, 971 characters
   for 1, 8, 32 figures). Test figLink.test.ts. session.ts `parseLinkHash` caps only the `#inl=` part.
+- [export/theoryDraw.ts](../../lib/inl/export/theoryDraw.ts) (K19c, BL478; [notes-K19c.md](notes-K19c.md), "How it is
+  built"): the theory's figures from their own `FigData` as display-list items (Kit.tsx's classes as print paints,
+  `rolePaint`, `axesItems`), so the figure writers, the preview and the sheet take them; test theoryDraw.test.ts
+  (`INL_THEORY_OUT`). figLink.ts: source letter `h` (theory).
