@@ -70,6 +70,7 @@ import { checkBjs } from './check-bjs.mjs';
 import { k16A11y, k16Bjs, k16Logs, k16Overview, k16Tables, k16Touch } from './ui-k16.mjs';
 import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 import { areaK8 } from './ui-k8.mjs';
+import { k20Print } from './ui-k20.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -472,6 +473,8 @@ try {
   if (want('theory')) await areaTheory(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, dropFiles, ownerDir, join, existsSync, readFileSync });
   // T2 (D72): the theory's figures: numbering, words against the engine, links, the slider, contrast, the part's size.
   if (want('theoryfig')) await areaTheoryFig(browser, site.base, flags, { ok, openPage, OUT, join });
+  // K20 (BL477, BL482): printing the theory, every figure drawn first; BL421's paragraphs in Light and Dark.
+  if (want('theoryfig')) await k20Print(browser, site.base, flags, { ok, openPage, OUT, join });
   // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.
   if (want('exporttab')) await areaExportTab(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, join });
   // E5c: the Export tab's files alone (part of `exporttab`; named only, never in a full run).

@@ -7,5 +7,7 @@ import * as inlTheory2 from '../i18n/inlTheory2';
 // T2: the theory figures' words.
 import * as inlTheoryFig from '../i18n/inlTheoryFig';
 import * as inlTheoryFig2 from '../i18n/inlTheoryFig2';
+// K20 (BL421): each Results figure's own paragraph.
+import * as inlTheoryParts from '../i18n/inlTheoryParts';
 
-registerI18nModules([inlTheory, inlTheory2, inlTheoryFig, inlTheoryFig2]);
+registerI18nModules([inlTheory, inlTheory2, inlTheoryFig, inlTheoryFig2, inlTheoryParts]);

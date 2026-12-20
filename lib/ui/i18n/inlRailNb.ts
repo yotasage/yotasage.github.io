@@ -18,6 +18,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.rail.foldTitle': 'Vis {name} i diagrammet og her',
   'inl.rail.goTitle': 'Vis i diagrammet',
   'inl.rail.info': 'i',
+  'inl.rail.infoFig': 'Hva «{name}» er og hvordan det regnes ut',
   'inl.rail.adcName': '{name} (ADC)',
   'inl.ws.nav': 'Arbeidsflate',
   'inl.ws.analyser': 'Analysator',

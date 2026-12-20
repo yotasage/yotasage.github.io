@@ -56,12 +56,13 @@ export default function TheoryTab({ tab, references }: { tab: TheoryTabState; re
       data-testid="inl-theory-view"
       data-theory-body=""
       data-topic={at.topic ?? ''}
+      data-part={at.part ?? undefined}
     >
       {/* The page's main landmark while Theory shows (the analyser's `main` is hidden and inert under it); K8 (BL410): the
           tab panel inside it, so its name is not content outside a landmark. */}
       <div id="inl-ws-panel-theory" role="tabpanel" aria-labelledby="inl-ws-tab-theory">
         {th.mod ? (
-          <th.mod.default references={references} at={at.topic} seq={at.seq} focus={at.focus} head={head} />
+          <th.mod.default references={references} at={at.topic} part={at.part} seq={at.seq} focus={at.focus} head={head} />
         ) : (
           <div className={css.waiting}>
             {head}

@@ -17,7 +17,7 @@
  * analyser's key handlers while either other tab shows.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { THEORY_ID, THEORY_TOPICS, type TheoryTopic } from './theoryTopics';
+import { THEORY_ID, THEORY_PARTS, THEORY_TOPICS, type TheoryTopic } from './theoryTopics';
 
 export type InlWorkspace = 'analyser' | 'theory' | 'export';
 export const THEORY_HASH = '#theory';
@@ -26,6 +26,8 @@ export const EXPORT_HASH = '#export';
 export interface TheoryAt {
   /** The topic to show, or null for the top of the theory. */
   topic: TheoryTopic | null;
+  /** K20 (BL421): a figure's own paragraph in the topic (THEORY_PARTS), or null for the topic's heading. */
+  part: string | null;
   /** Counts the openings, so the same topic asked for again scrolls to it again. */
   seq: number;
   /** Whether the opening moves the focus to the heading (a link, a hash, a session; not the tabs). */
@@ -45,7 +47,7 @@ export interface TheoryTabState {
   /** The tabs' choice: the hash replaced, the focus left on the tab. */
   select(ws: InlWorkspace): void;
   /** Opens the tab at a topic as a link does (one history entry pushed; `from` gets the focus back). */
-  show(topic: TheoryTopic | null, from?: HTMLElement | null): void;
+  show(topic: TheoryTopic | null, from?: HTMLElement | null, part?: string | null): void;
   /** Opens the tab as a saved session asks (the hash replaced, the heading focused). */
   restore(topic: TheoryTopic | null): void;
   /** Escape and "← Back to the analyser": the analyser with the focus on the opener. */
@@ -57,6 +59,7 @@ export interface TheoryTabState {
 let shown = false;
 let exShown = false;
 let shownTopic: TheoryTopic | null = null;
+let shownPart: string | null = null;
 
 export const theoryShown = (): boolean => shown;
 /** E5a: the Export tab shows. */
@@ -73,12 +76,21 @@ export function sessionWorkspace(): { workspace: 'theory' | 'export'; theoryTopi
 
 const isTopic = (s: string): s is TheoryTopic => (THEORY_TOPICS as readonly string[]).includes(s);
 
-/** `#theory` and `#inl-theory` → null (the top), `#inl-theory-<topic>` → the topic, anything else → undefined. */
-export function theoryHash(hash: string): TheoryTopic | null | undefined {
+/** `#theory` and `#inl-theory` → null (the top), `#inl-theory-<topic>` → the topic, K20 (BL421)
+ *  `#inl-theory-<topic>-<part>` → the topic and a figure's paragraph in it, anything else → undefined. */
+export function theoryTarget(hash: string): { topic: TheoryTopic; part: string | null } | null | undefined {
   if (hash === THEORY_HASH || hash === `#${THEORY_ID}`) return null;
   if (!hash.startsWith(`#${THEORY_ID}-`)) return undefined;
-  const topic = hash.slice(THEORY_ID.length + 2);
-  return isTopic(topic) ? topic : undefined;
+  const rest = hash.slice(THEORY_ID.length + 2);
+  if (isTopic(rest)) return { topic: rest, part: null };
+  const i = rest.indexOf('-');
+  const topic = rest.slice(0, i);
+  const part = rest.slice(i + 1);
+  return i > 0 && isTopic(topic) && THEORY_PARTS[topic].includes(part) ? { topic, part } : undefined;
+}
+export function theoryHash(hash: string): TheoryTopic | null | undefined {
+  const at = theoryTarget(hash);
+  return at === undefined ? undefined : at ? at.topic : null;
 }
 
 /** A topic named in a session file, if it is one. */
@@ -89,7 +101,7 @@ const setHash = (hash: string) => {
   const url = `${here()}${hash}`;
   if (`${here()}${window.location.hash}` !== url) window.history.replaceState(window.history.state, '', url);
 };
-const topicHash = (topic: TheoryTopic | null) => (topic ? `#${THEORY_ID}-${topic}` : THEORY_HASH);
+const topicHash = (topic: TheoryTopic | null, part: string | null = null) => (topic ? `#${THEORY_ID}-${topic}${part ? `-${part}` : ''}` : THEORY_HASH);
 const VIEW = '[data-testid=inl-theory-view]';
 const inDialog = (e: Event) => e.target instanceof Element && !!e.target.closest('[role=dialog], [aria-modal=true]');
 const ANALYSER_TAB = '[data-testid=inl-ws-analyser]';
@@ -102,7 +114,7 @@ const nextRouter = () => (window as unknown as { next?: { router?: { beforePopSt
 
 export function useTheoryTab(): TheoryTabState {
   const [ws, setWs] = useState<InlWorkspace>('analyser');
-  const [at, setAt] = useState<TheoryAt>({ topic: null, seq: 0, focus: false });
+  const [at, setAt] = useState<TheoryAt>({ topic: null, part: null, seq: 0, focus: false });
   const [ex, setEx] = useState<ExportAt>({ seq: 0, focus: false });
   const opener = useRef<HTMLElement | null>(null);
   // The entry pushed by a link in this document (Back returns through it), and how the coming return was asked for.
@@ -111,23 +123,24 @@ export function useTheoryTab(): TheoryTabState {
   // After a return: the element to focus once the analyser is back (null: leave the focus where it is).
   const focusBack = useRef<HTMLElement | 'tab' | null>(null);
 
-  const open = useCallback((topic: TheoryTopic | null, how: How, from?: HTMLElement | null) => {
+  const open = useCallback((topic: TheoryTopic | null, how: How, from?: HTMLElement | null, part: string | null = null) => {
     const was = shown;
     shown = true;
     exShown = false;
     shownTopic = topic;
+    shownPart = topic ? part : null;
     if (!was) {
       // A link's opener gets the focus back; the tabs, a hash and a session leave it to the Analyser tab.
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const src = how === 'link' ? from ?? active : null;
       opener.current = src && !src.closest(VIEW) ? src : null;
     }
-    setAt((a) => ({ topic, seq: a.seq + 1, focus: how !== 'tab' }));
+    setAt((a) => ({ topic, part: shownPart, seq: a.seq + 1, focus: how !== 'tab' }));
     setWs('theory');
     if (how === 'link' && !was) {
-      window.history.pushState({ ...(window.history.state ?? {}), inlTheory: true }, '', `${here()}${topicHash(topic)}`);
+      window.history.pushState({ ...(window.history.state ?? {}), inlTheory: true }, '', `${here()}${topicHash(topic, shownPart)}`);
       pushed.current = true;
-    } else if (how !== 'hash') setHash(topicHash(topic));
+    } else if (how !== 'hash') setHash(topicHash(topic, shownPart));
   }, []);
 
   /** E5a: the Export tab (from the analyser or the theory; a theory entry pushed by a link is left as it is: its hash
@@ -136,6 +149,7 @@ export function useTheoryTab(): TheoryTabState {
     if (!exShown) {
       shown = false;
       shownTopic = null;
+      shownPart = null;
       pushed.current = false;
       opener.current = null;
       exShown = true;
@@ -164,6 +178,7 @@ export function useTheoryTab(): TheoryTabState {
     closing.current = null;
     shown = false;
     shownTopic = null;
+    shownPart = null;
     pushed.current = false;
     if (how !== 'pop') setHash('');
     // The Analyser tab keeps the focus when the tabs opened Theory; a link's opener gets it back every way.
@@ -184,11 +199,11 @@ export function useTheoryTab(): TheoryTabState {
 
   useEffect(() => {
     const fromHash = () => {
-      const topic = theoryHash(window.location.hash);
+      const to = theoryTarget(window.location.hash);
       if (window.location.hash === EXPORT_HASH) {
         if (!exShown) openExport('hash');
-      } else if (topic !== undefined) {
-        if (!shown || topic !== shownTopic) open(topic, 'hash');
+      } else if (to !== undefined) {
+        if (!shown || (to?.topic ?? null) !== shownTopic || (to?.part ?? null) !== shownPart) open(to?.topic ?? null, 'hash', null, to?.part ?? null);
         pushed.current = pushed.current || !!(window.history.state as { inlTheory?: boolean } | null)?.inlTheory;
       } else if (shown || exShown) close('pop');
     };
@@ -198,10 +213,10 @@ export function useTheoryTab(): TheoryTabState {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element).closest?.<HTMLAnchorElement>(`a[href^="#${THEORY_ID}"], a[href="${THEORY_HASH}"]`);
-      const topic = link ? theoryHash(link.getAttribute('href') ?? '') : undefined;
-      if (!link || topic === undefined) return;
+      const to = link ? theoryTarget(link.getAttribute('href') ?? '') : undefined;
+      if (!link || to === undefined) return;
       event.preventDefault();
-      open(topic, 'link', link);
+      open(to?.topic ?? null, 'link', link, to?.part ?? null);
     };
     const onKey = (e: KeyboardEvent) => {
       // E5a: Ctrl+E opens the Export tab from anywhere but a dialog (Edge's own Ctrl+E is the address bar's search).
@@ -233,7 +248,7 @@ export function useTheoryTab(): TheoryTabState {
   }, [open, openExport, close]);
 
   const select = useCallback((w: InlWorkspace) => (w === 'theory' ? open(null, 'tab') : w === 'export' ? openExport('tab') : close('tab')), [open, openExport, close]);
-  const show = useCallback((topic: TheoryTopic | null, from?: HTMLElement | null) => open(topic, 'link', from), [open]);
+  const show = useCallback((topic: TheoryTopic | null, from?: HTMLElement | null, part?: string | null) => open(topic, 'link', from, part ?? null), [open]);
   const restore = useCallback((topic: TheoryTopic | null) => open(topic, 'session'), [open]);
   const back = useCallback(() => close('key'), [close]);
   const showExport = useCallback(() => openExport('session'), [openExport]);

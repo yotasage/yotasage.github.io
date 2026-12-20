@@ -10,7 +10,9 @@
 // focused and one history entry pushed, and Escape, the browser's Back, the Analyser tab and "← Back to the analyser"
 // (in turn) each return with the focus on the link; a round trip keeps the Sweep's view, the chart tab, the rail's and
 // the dock's scroll, the pick and the undo label, and the worker gets no message. The ADC fixture's "i"s open `adc`.
-// A reload on `#theory` and on `#inl-theory-bits` opens the tab there. A session file with `workspace` opens the tab,
+// A reload on `#theory` and on `#inl-theory-bits` opens the tab there. K20 (BL421): every "i" opens its figure's own
+// paragraph (`#inl-theory-<topic>-<part>`, its title focused), `#inl-theory-adc-beta` on a reload too, and the 30
+// paragraphs have their words in EN and NB and their formulas drawn. A session file with `workspace` opens the tab,
 // one saved on the analyser has none and opens the analyser, saved again byte for byte (but its time); the recent
 // logs' session kept on the tab continues on it. At 1440, 1024, 390 and 360 px in EN and NB the tabs fit the title
 // bar on one row beside the title and the controls (centred from 1024 px up) and the column is at most 760 px.
@@ -30,6 +32,12 @@ const TAB_T = '[data-testid=inl-ws-theory]';
 export async function openTheory(page, { ms = 15000 } = {}) {
   if (!(await page.locator(VIEW).count())) await page.click(TAB_T);
   await page.waitForSelector(`${VIEW} #inl-theory [data-testid=inl-theory-refs] li`, { timeout: ms });
+}
+
+/** K20: English or Norwegian by the title bar's language button (`html[lang]` says which is on). */
+async function setLang(page, lang) {
+  if (!(await page.evaluate(() => document.documentElement.lang)).startsWith(lang)) await page.click('[data-testid=inl-lang]');
+  await page.waitForFunction((l) => document.documentElement.lang.startsWith(l), lang, { timeout: 5000 }).catch(() => {});
 }
 
 /** Back to the analyser by its tab. */
@@ -78,6 +86,8 @@ const state = () => {
     focus: document.activeElement?.dataset?.testid ?? document.activeElement?.tagName ?? '',
     focusTopic: document.activeElement?.tagName === 'SUMMARY' ? document.activeElement.parentElement?.dataset.topic ?? '' : '',
     focusTitle: document.activeElement?.id === 'inl-theory-title',
+    // K20 (BL421): a Results figure's own paragraph's title focused: "<topic>-<part>".
+    focusPart: document.activeElement?.tagName === 'H5' && document.activeElement.parentElement?.dataset.part ? `${document.activeElement.closest('details')?.dataset.topic}-${document.activeElement.parentElement.dataset.part}` : '',
     pushed: !!window.history.state?.inlTheory,
     pageY: window.scrollY,
   };
@@ -146,15 +156,19 @@ async function eachLink(page, sel, ways = WAYS) {
   const bad = [];
   const seen = new Set();
   const used = {};
+  const parts = new Set();
   let k = 0;
   for (let i = 0; i < n; i++) {
     const link = page.locator(sel).nth(i);
     if (!(await link.isVisible())) continue;
     const topic = await link.getAttribute('data-topic');
+    // K20 (BL421): an "i" with `data-part` opens the figure's own paragraph, its title focused.
+    const part = await link.getAttribute('data-part');
+    const where = part ? `${topic}-${part}` : topic;
     await link.click();
-    const opened = await page.waitForFunction((tp) => document.querySelector('[data-testid=inl-theory-view]')?.dataset.topic === tp && document.getElementById(`inl-theory-${tp}`), topic, { timeout: 15000 }).then(() => true, () => false);
-    const v = opened ? await inView(page, `inl-theory-${topic}`) : { ok: false };
-    await page.waitForFunction((tp) => document.activeElement?.parentElement?.dataset?.topic === tp, topic, { timeout: 2000 }).catch(() => {});
+    const opened = await page.waitForFunction((tp) => document.querySelector('[data-testid=inl-theory-view]')?.dataset.topic === tp.topic && document.getElementById(`inl-theory-${tp.where}`), { topic, where }, { timeout: 15000 }).then(() => true, () => false);
+    const v = opened ? await inView(page, `inl-theory-${where}`) : { ok: false };
+    await page.waitForFunction((tp) => (tp.part ? document.activeElement?.parentElement?.dataset?.part === tp.part : document.activeElement?.parentElement?.dataset?.topic === tp.topic), { topic, part }, { timeout: 2000 }).catch(() => {});
     const s = await page.evaluate(state);
     const way = ways[k++ % ways.length];
     used[way] = (used[way] ?? 0) + 1;
@@ -164,10 +178,11 @@ async function eachLink(page, sel, ways = WAYS) {
       return { closed: !document.querySelector('[data-testid=inl-theory-view]'), focus: document.activeElement === links[i.i], hash: window.location.hash, pushed: !!window.history.state?.inlTheory };
     }, { sel, i });
     seen.add(topic);
-    const good = opened && v.ok && s.focusTopic === topic && s.hash === `#inl-theory-${topic}` && s.pushed && back.closed && back.focus && back.hash === '' && !back.pushed;
-    if (!good) bad.push(`${i}:${topic}:${way} ${JSON.stringify({ opened, view: v.ok, focusTopic: s.focusTopic, hash: s.hash, pushed: s.pushed, ...back })}`);
+    if (part) parts.add(where);
+    const good = opened && v.ok && (part ? s.focusPart === where : s.focusTopic === topic) && s.hash === `#inl-theory-${where}` && s.pushed && back.closed && back.focus && back.hash === '' && !back.pushed;
+    if (!good) bad.push(`${i}:${where}:${way} ${JSON.stringify({ opened, view: v.ok, focusTopic: s.focusTopic, focusPart: s.focusPart, hash: s.hash, pushed: s.pushed, ...back })}`);
   }
-  return { n, bad, topics: [...seen], used };
+  return { n, bad, topics: [...seen], parts: [...parts], used };
 }
 
 /** Counts the messages the page posts to its worker (patched on the prototype, so the worker already made counts). */
@@ -296,15 +311,17 @@ export async function areaTheory(browser, base, flags, h) {
   ok(links.some((l) => l.k === 'dnl' && l.topic === 'lines') && links.some((l) => l.k === 'runs' && l.topic === 'runs'), 'Max |DNL| links to INL and DNL, Runs to runs and drift');
   const off = links.find((l) => l.k === 'offset');
   ok(!off || off.topic === (off.assumed ? 'fullscale' : 'lines'), 'the offset row links to the full scale when its line is assumed', JSON.stringify(off ?? 'no offset row'));
-  const infos = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-results] [data-shown] [data-testid=inl-rail-info]')].map((a) => ({ topic: a.dataset.topic, label: a.closest('[data-k]')?.querySelector('[data-testid=inl-theory-link]')?.dataset.topic })));
-  ok(infos.length >= 5 && infos.every((l) => TOPICS.includes(l.topic) && l.topic === l.label), 'each rail row’s "i" goes to its label’s theory topic', `${infos.length} rows`);
+  const infos = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-results] [data-shown] [data-testid=inl-rail-info]')].map((a) => ({ topic: a.dataset.topic, part: a.dataset.part, href: a.getAttribute('href'), name: a.getAttribute('aria-label') ?? '', label: a.closest('[data-k]')?.querySelector('[data-testid=inl-theory-link]')?.dataset.topic })));
+  // K20 (BL421): the "i" goes to the figure's own paragraph in its label's topic (the picked code and the common mode have
+  // no term link, only the "i"), and says which figure.
+  ok(infos.length >= 5 && infos.every((l) => TOPICS.includes(l.topic) && (!l.label || l.topic === l.label) && l.part && l.href === `#inl-theory-${l.topic}-${l.part}` && l.name.includes('“')), 'each rail row’s "i" goes to its figure’s own paragraph in its label’s theory topic, named in its label', `${infos.length} rows: ${[...new Set(infos.map((l) => `${l.topic}-${l.part}`))].join(', ')}`);
   // The hints in the shown group, all unfolded, so their "More on …" links are on screen too.
   await page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-results] [data-shown] [data-testid=inl-hints] li').length > 0, null, { timeout: 15000 }).catch(() => {});
   const allBtn = page.locator('[data-testid=inl-results] [data-shown] [data-testid=inl-hints-all][aria-expanded=false]');
   if (await allBtn.count()) await allBtn.click();
   await page.click('[data-testid=inl-results] [data-shown] [data-testid=inl-rail-more] > summary').catch(() => {});
   const iRes = await eachLink(page, '[data-testid=inl-results] [data-shown] [data-testid=inl-rail-info]');
-  ok(iRes.n >= 5 && iRes.bad.length === 0 && Object.keys(iRes.used).length === 4, 'every "i" opens the tab at its topic, in view, its heading focused, one history entry pushed; Escape, Back, the Analyser tab and "← Back" each return with the focus on the "i"', iRes.bad.slice(0, 3).join('; ') || `${iRes.n} "i"s: ${iRes.topics.join(', ')}; ways ${JSON.stringify(iRes.used)}`);
+  ok(iRes.n >= 5 && iRes.bad.length === 0 && Object.keys(iRes.used).length === 4, 'every "i" opens the tab at its figure’s own paragraph, in view, its title focused, one history entry pushed; Escape, Back, the Analyser tab and "← Back" each return with the focus on the "i"', iRes.bad.slice(0, 3).join('; ') || `${iRes.n} "i"s: ${iRes.parts.join(', ')}; ways ${JSON.stringify(iRes.used)}`);
   const tRes = await eachLink(page, '[data-testid=inl-results] [data-shown] [data-testid=inl-theory-link]');
   ok(tRes.n >= 5 && tRes.bad.length === 0 && tRes.topics.includes('bits') && Object.keys(tRes.used).length === 4, 'every TermLink (rows and hints, "More on …") opens the tab at its topic with its heading focused; each way back returns the focus to the link', tRes.bad.slice(0, 3).join('; ') || `${tRes.n} links: ${tRes.topics.join(', ')}; ways ${JSON.stringify(tRes.used)}`);
 
@@ -397,7 +414,7 @@ export async function areaTheory(browser, base, flags, h) {
   if (v0) await ad.page.selectOption('[data-testid=inl-chart-source]', v0);
   await ad.page.waitForSelector('[data-testid=inl-adc-rail][data-shown] [data-testid=inl-rail-info]', { timeout: 30000 }).catch(() => {});
   const aRes = await eachLink(ad.page, '[data-testid=inl-adc-rail][data-shown] [data-testid=inl-rail-info]', ['escape']);
-  ok(aRes.n > 0 && aRes.bad.length === 0 && aRes.topics.every((x) => x === 'adc'), 'an ADC log’s "i"s open the tab at the ADC topic', aRes.bad.slice(0, 3).join('; ') || `${aRes.n} "i"s`);
+  ok(aRes.n > 0 && aRes.bad.length === 0 && aRes.topics.every((x) => x === 'adc') && aRes.parts.length >= 5, 'an ADC log’s "i"s open the tab at their own paragraphs in the ADC topic', aRes.bad.slice(0, 3).join('; ') || `${aRes.n} "i"s: ${aRes.parts.join(', ')}`);
   await ad.context.close();
 
   // A reload on the hash.
@@ -410,6 +427,37 @@ export async function areaTheory(browser, base, flags, h) {
     await hs.page.waitForTimeout(150);
     const q = await hs.page.evaluate(state);
     ok(q.view && q.topic === topic && q.selected === 'true' && v.ok && (topic ? q.focusTopic === topic : q.focusTitle) && q.hash === hash, `${hash} on load and on a reload opens the tab ${topic ? 'at bit weights with its heading' : 'at its top with its title'} focused`, JSON.stringify({ view: q.view, topic: q.topic, inView: v.ok, focus: q.focusTopic || q.focusTitle, hash: q.hash }));
+    await hs.context.close();
+  }
+  // K20 (BL421): a figure's own paragraph by its hash, on load and on a reload; then every paragraph of every topic in
+  // English and Norwegian: its title and words there (no word key shown), its formula drawn without a KaTeX error.
+  {
+    const hash = '#inl-theory-adc-beta';
+    const hs = await openPage(browser, base, { viewport: { width: 1280, height: 800 } }, hash);
+    await openTheory(hs.page).catch(() => {});
+    await hs.page.reload({ waitUntil: 'load' });
+    await openTheory(hs.page).catch(() => {});
+    const v = await inView(hs.page, 'inl-theory-adc-beta');
+    await hs.page.waitForFunction(() => document.activeElement?.tagName === 'H5', null, { timeout: 3000 }).catch(() => {});
+    const q = await hs.page.evaluate(state);
+    ok(q.view && q.topic === 'adc' && v.ok && q.focusPart === 'adc-beta' && q.hash === hash, `${hash} on load and on a reload opens the tab at the ADC topic's "DNL known to" paragraph with its title focused`, JSON.stringify({ view: q.view, topic: q.topic, inView: v, focusPart: q.focusPart, hash: q.hash }));
+    const words = {};
+    for (const lang of ['en', 'nb']) {
+      await setLang(hs.page, lang);
+      await hs.page.waitForTimeout(300);
+      words[lang] = await hs.page.evaluate(() => [...document.querySelectorAll('#inl-theory [data-testid=inl-theory-parts]')].map((sec) => ({
+        topic: sec.closest('details')?.dataset.topic,
+        head: sec.querySelector('h4')?.textContent ?? '',
+        parts: [...sec.querySelectorAll('section[data-part]')].map((p) => ({ id: p.id, t: p.querySelector('h5')?.textContent ?? '', p: p.querySelector('p')?.textContent ?? '', eq: !!p.querySelector('[data-testid=inl-theory-part-eq] .katex'), err: p.querySelectorAll('.katex-error, merror').length })),
+      })));
+    }
+    await setLang(hs.page, 'en');
+    const flat = (l) => words[l].flatMap((g) => g.parts);
+    const en = flat('en');
+    const nb = flat('nb');
+    const raw = [...en, ...nb].filter((p) => !p.t || p.p.length < 40 || /inl\.th\./.test(p.t + p.p) || p.err);
+    const same = en.filter((p, i) => nb[i]?.p === p.p);
+    ok(en.length === 30 && nb.length === 30 && raw.length === 0 && same.length === 0 && en.filter((p) => p.eq).length >= 20 && words.en.every((g) => g.head && g.head !== words.nb[0].head), 'every Results figure has its own paragraph (30, in six topics) with a title, its words in English and in Norwegian and, for most, a formula drawn without a KaTeX error', JSON.stringify({ en: en.length, nb: nb.length, raw: raw.slice(0, 2), same: same.slice(0, 2).map((p) => p.id), eqs: en.filter((p) => p.eq).length }));
     await hs.context.close();
   }
 

@@ -5,7 +5,7 @@
  * 0.22 LSB") whose click shows it. An open group holds its common rows in a datasheet's order (railRows.ts), the
  * selected code's block, "More figures ▸" with the folded rows (open state kept in `inl.view.v1`), and "What stands
  * out" (HintList, moved from the dock's Notes: the first three, then "All (n)"). Each value is a button that opens its
- * chart with its code picked (chartLink.ts), each label a TermLink to its theory topic and each "i" a link to it.
+ * chart with its code picked (chartLink.ts), each label a TermLink to its theory topic and each "i" a link to it (K20, BL421: to the figure's own paragraph there).
  * A folded group keeps its rows in the page, hidden, so nothing of a source is lost. The warnings count is
  * `RailWarnings`, in the rail's head. While an analysis runs the DAC groups are dimmed with "Updating…". V1d: each "i"
  * and TermLink opens the theory at its topic (P3: the Theory tab, useTheoryTab.ts). H2a: the headline strip (HeadlineStrip.tsx)
@@ -25,7 +25,7 @@ import { adcRows, adcTarget, dacRows, dacTarget, foldText, missingCodes, missing
 import { limitsOf } from './stageEdit';
 import HintList from './HintList';
 import TermLink from './TermLink';
-import { adcTileTopic, theoryHref, tileTopic, type TheoryTopic } from './theoryTopics';
+import { adcTilePart, adcTileTopic, partHref, tilePart, tileTopic, type TheoryPart, type TheoryTopic } from './theoryTopics';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
 import type { HeadDoc, SourceKind } from '../../lib/inl/headline/config';
@@ -47,14 +47,14 @@ interface PinOf {
   kind: SourceKind;
 }
 
-function Row({ q, topic, target, go, pin }: { q: RailTile; topic: TheoryTopic | null; target: ChartTarget | null; go: Go; pin?: PinOf }) {
+function Row({ q, topic, part, target, go, pin }: { q: RailTile; topic: TheoryTopic | null; part: TheoryPart | null; target: ChartTarget | null; go: Go; pin?: PinOf }) {
   const { t } = useI18n();
   return (
     <div className={rs.row} data-k={q.k} {...dataAttrs(q.data)}>
       <dt className={rs.rowLabel}>
         {topic ? <TermLink topic={topic}>{q.label}</TermLink> : q.label}
-        {topic && (
-          <a className={rs.info} href={theoryHref(topic)} data-testid="inl-rail-info" data-topic={topic} aria-label={t('inl.th.topicLink', { topic: t(`inl.th.short.${topic}`) })} title={t('inl.th.topicLink', { topic: t(`inl.th.short.${topic}`) })}>
+        {part && (
+          <a className={rs.info} href={partHref(part)} data-testid="inl-rail-info" data-topic={part.topic} data-part={part.part} aria-label={t('inl.rail.infoFig', { name: q.label })} title={t('inl.rail.infoFig', { name: q.label })}>
             {t('inl.rail.info')}
           </a>
         )}
@@ -125,7 +125,7 @@ function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore, pins }:
     requestChart(g);
   };
   const pin = open && pins ? { ...pins, kind: 'dac' as const } : undefined;
-  const row = (q: RailTile) => <Row key={q.k} q={q} topic={q.k === 'missing' ? 'lines' : tileTopic(q.k, q.data?.assumed === 'true')} target={dacTarget(q)} go={go} pin={pin} />;
+  const row = (q: RailTile) => <Row key={q.k} q={q} topic={q.k === 'missing' ? 'lines' : tileTopic(q.k, q.data?.assumed === 'true')} part={tilePart(q.k, q.data?.assumed === 'true')} target={dacTarget(q)} go={go} pin={pin} />;
   const notes = (
     <>
       {src.matched !== undefined && <span className={rs.groupNote}>{t(src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
@@ -170,7 +170,7 @@ function AdcGroup({ a, open, pick, onPick, onSource, more, setMore, pins }: { a:
     requestChart(g);
   };
   const pin = open && pins ? { ...pins, kind: 'adc' as const } : undefined;
-  const row = (q: RailTile) => <Row key={q.k} q={q} topic={adcTileTopic()} target={adcTarget(q, hist)} go={go} pin={pin} />;
+  const row = (q: RailTile) => <Row key={q.k} q={q} topic={adcTileTopic()} part={adcTilePart(q.k)} target={adcTarget(q, hist)} go={go} pin={pin} />;
   const notes = r?.notes ?? [];
   if (!tiles.length && !notes.length && open) return null;
   return (

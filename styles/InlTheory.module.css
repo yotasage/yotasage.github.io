@@ -299,3 +299,130 @@
 .figRef {
   white-space: nowrap;
 }
+
+/* K20 (BL421): each Results figure's own paragraph at the end of its topic (theoryParts.tsx), reached by the rail's "i". */
+.parts {
+  margin: var(--pl-space-3) 0 var(--pl-space-2);
+  padding: var(--pl-space-2) var(--pl-space-3);
+  border-left: 3px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.parts h4 {
+  margin: 0 0 var(--pl-space-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.part {
+  margin: 0 0 var(--pl-space-2);
+  scroll-margin-top: var(--pl-space-3);
+}
+
+.part h5 {
+  margin: 0 0 var(--pl-space-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.part p {
+  margin: 0;
+}
+
+/* K20 (BL477, BL482): "Print" under the contents (it first draws every figure; the count while they come). */
+.print {
+  margin-top: var(--pl-space-2);
+  padding: 4px 12px;
+  border: 1px solid var(--pl-line-control);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.print:hover {
+  border-color: var(--pl-accent);
+}
+
+.print:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.printWait {
+  margin: var(--pl-space-1) 0 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+/* K20 (BL477): printing while the Theory tab shows gives the theory alone: everything but the view and its ancestors is
+   left out, the ancestors (the shell's fixed-height rows) let it run over pages, the view stops scrolling, and the
+   contents, Back and Print stay on screen. The light look comes from Theory.tsx (beforeprint), the figures with it. */
+@media print {
+  :global(html:has([data-theory-body]) body *:not(:has([data-theory-body])):not([data-theory-body]):not([data-theory-body] *)) {
+    display: none !important;
+  }
+
+  :global(html:has([data-theory-body]) body *:has([data-theory-body])),
+  :global(html:has([data-theory-body])),
+  :global(html:has([data-theory-body]) body) {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    background: var(--pl-canvas) !important;
+  }
+
+  .view {
+    position: static;
+    overflow: visible;
+    background: var(--pl-canvas);
+  }
+
+  .theory {
+    display: block;
+    padding: 0;
+  }
+
+  .contents,
+  .back,
+  .print,
+  .printWait {
+    display: none !important;
+  }
+
+  .column {
+    max-width: none;
+  }
+
+  .topic > summary {
+    list-style: none;
+  }
+
+  .topic > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .topic > summary h3,
+  .parts h4,
+  .part h5 {
+    break-after: avoid;
+  }
+
+  .eq,
+  .part,
+  .theory figure {
+    break-inside: avoid;
+  }
+
+  .theory a {
+    color: inherit;
+  }
+}

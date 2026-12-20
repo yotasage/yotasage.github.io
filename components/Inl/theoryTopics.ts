@@ -57,3 +57,36 @@ const HINT_TOPIC: Record<HintKey, TheoryTopic> = {
 };
 
 export const hintTopic = (key: HintKey): TheoryTopic => HINT_TOPIC[key];
+
+/** K20 (BL421): each figure of the Results rail has a paragraph of its own at the end of its topic (what it is, its
+ *  formula, how to read it), `#inl-theory-<topic>-<part>`; the rail's "i" links there, its label to the topic. */
+export const THEORY_PARTS: Record<TheoryTopic, readonly string[]> = {
+  lines: ['lsb', 'zero', 'offset', 'gain', 'dnl', 'inl', 'rms', 'mono', 'limits', 'missing', 'pick', 'cm'],
+  pooling: ['readings', 'levels'],
+  runs: ['runs'],
+  bits: [],
+  allan: ['resolution'],
+  adc: ['input', 'dnl', 'inl', 'missing', 'sine', 'overdrive', 'range', 'lsb', 'rms', 'beta', 'samples', 'gain', 'pick'],
+  fullscale: ['assumed'],
+};
+export interface TheoryPart {
+  topic: TheoryTopic;
+  part: string;
+}
+export const partId = (p: TheoryPart): string => `${theoryId(p.topic)}-${p.part}`;
+export const partHref = (p: TheoryPart): string => `#${partId(p)}`;
+
+/** A summary tile's own paragraph (offset and gain against an assumed line: the full-scale topic's), or null. */
+export function tilePart(k: string, assumed: boolean): TheoryPart | null {
+  if (assumed && (k === 'offset' || k === 'gain')) return { topic: 'fullscale', part: 'assumed' };
+  if (k === 'cm') return { topic: 'lines', part: 'cm' };
+  const topic = TILE_TOPIC[k] ?? (k === 'missing' || k === 'pick' ? 'lines' : null);
+  return topic && THEORY_PARTS[topic].includes(k) ? { topic, part: k } : null;
+}
+
+const ADC_PART: Record<string, string> = { 'max-dnl': 'dnl', 'max-inl': 'inl', amplitude: 'sine', offset: 'sine', steps: 'range' };
+/** An ADC tile's own paragraph (every one is in the ADC topic). */
+export function adcTilePart(k: string): TheoryPart | null {
+  const part = ADC_PART[k] ?? k;
+  return THEORY_PARTS.adc.includes(part) ? { topic: 'adc', part } : null;
+}

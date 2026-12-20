@@ -18,6 +18,7 @@ export const en = {
   'inl.rail.foldTitle': 'Show {name} on the chart and here',
   'inl.rail.goTitle': 'Show it on its chart',
   'inl.rail.info': 'i',
+  'inl.rail.infoFig': 'What “{name}” is and how it is worked out',
   'inl.rail.adcName': '{name} (ADC)',
   'inl.ws.nav': 'Workspace',
   'inl.ws.analyser': 'Analyser',
