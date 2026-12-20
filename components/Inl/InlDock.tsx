@@ -7,7 +7,7 @@
  */
 import '../../lib/ui/i18nRegister/inlLater';
 import '../../lib/ui/i18nRegister/inlLater3';
-import { limitsOf } from './stageEdit';
+import { limitsOf, unitOf } from './stageEdit';
 import { useI18n } from '../../lib/ui/i18n';
 import DockCodes from './DockCodes';
 import AdcCodes from './AdcCodes';
@@ -149,7 +149,7 @@ export default function InlDock(props: DockProps) {
           props.adcCodes ? (
             <AdcCodes shown={props.adcCodes} adcAll={props.adcAll ?? []} sources={props.sources} onSource={props.onSource} pick={props.pick} onPick={props.onPick} />
           ) : (
-            <DockCodes sources={props.sources} source={props.source} onSource={props.onSource} interval={x.edit.stages.interval} pick={props.pick} onPick={props.onPick} limits={limitsOf(x.edit.stages)}
+            <DockCodes sources={props.sources} source={props.source} onSource={props.onSource} interval={x.edit.stages.interval} pick={props.pick} onPick={props.onPick} limits={limitsOf(x.edit.stages)} unit={unitOf(x.edit.stages)}
               more={(props.adcAll ?? []).map((a) => ({ id: a.id, label: t('inl.adc.source', { name: a.name }) }))} />
           )
         ) : (

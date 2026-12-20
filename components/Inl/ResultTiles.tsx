@@ -15,6 +15,7 @@ import { countText, signed, voltText } from './format';
 import type { ResultSource } from './resultSources';
 import { dfOfK } from './stageEdit';
 import { checkLimits, type Limits } from '../../lib/inl/limits';
+import { limitsText } from './limitWords';
 import { voltForm, withVolt, type VoltForm } from '../../lib/inl/headline/volt';
 
 type Tile = { k: string; label: string; value: string; sub?: string; title?: string; data?: Record<string, string> };
@@ -70,11 +71,12 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
   // L8c (F26): the typed limits, each code's whole 95 % interval inside them.
   const chk = checkLimits(table, limits);
   if (chk) {
-    const what = [limits.inl !== null ? `INL ± ${limits.inl}` : '', limits.dnl !== null ? `DNL ± ${limits.dnl}` : ''].filter(Boolean).join(', ');
+    // K15 (BL273): each limit in its unit and form.
+    const what = limitsText(t, limits);
     const shown = chk.failCodes.slice(0, 6).join(', ') + (chk.failCodes.length > 6 ? ', …' : '');
     out.push({
-      k: 'limits', label: t('inl.lim.tile', { what }), value: chk.failCodes.length ? t('inl.lim.fail', { n: chk.failCodes.length }) : t('inl.lim.pass'),
-      sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }), title: t('inl.lim.title'),
+      k: 'limits', label: t('inl.lim.tile2', { what }), value: chk.failCodes.length ? t('inl.lim.fail', { n: chk.failCodes.length }) : t('inl.lim.pass'),
+      sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }), title: t(limits.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title'),
       // V1c: the chart of the first failing code (INL when its INL fails, else the DNL of the step into it).
       data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails), checked: String(chk.checked), chart: chk.inl.find((q, i) => q === 'fail' || chk.dnl[i] === 'fail') === 'fail' ? 'inl' : 'dnl' },
     });

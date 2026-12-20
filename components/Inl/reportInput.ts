@@ -22,7 +22,10 @@ import { PAIR_SOURCE } from './resultSources';
 import { logName, shownPair } from './LogsPanel';
 import { summaryTiles } from './ResultTiles';
 import type { ResultSource } from './resultSources';
-import { driftOf, EMPTY_IDEAL, limitsOf } from './stageEdit';
+import { driftOf, EMPTY_IDEAL, limitsOf, unitOf } from './stageEdit';
+import { chartLimits, limitNumberText, limitUnitText } from './limitWords';
+import { limitGuides } from '../../lib/inl/limitPath';
+import { formOf } from '../../lib/inl/limits';
 import { assumedNote } from './assumedWords';
 import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
@@ -57,8 +60,15 @@ export function changedSettings(x: InlSession): string[] {
   }
   if (st.interval !== '95') out.push('bars = u');
   const lim = limitsOf(st);
-  if (lim.inl !== null) out.push(`INL limit ± ${lim.inl} LSB`);
-  if (lim.dnl !== null) out.push(`DNL limit ± ${lim.dnl} LSB`);
+  // K15 (BL273): each limit in its unit and form, and the check when it is the value alone.
+  for (const k of ['inl', 'dnl'] as const) {
+    const n = limitNumberText(lim, k);
+    const f = formOf(lim, k);
+    const rows = f.rows?.length ? `${f.rows.length} ${f.curve ? 'curve points' : 'code ranges'} (${limitUnitText(f.unit)})` : '';
+    if (n || rows) out.push(`${k.toUpperCase()} limit ${[n, rows].filter(Boolean).join(', ')}`);
+  }
+  if (lim.check === 'value') out.push('limits checked on the value alone');
+  if (st.unit) out.push(`units = ${st.unit === 'v' ? 'V' : '% FS'}`);
   if (x.edit.flagsIn) out.push('flagged readings kept');
   const typed = Object.keys(x.edit.clocks).length;
   if (typed) out.push(`typed clocks: ${typed}`);
@@ -72,7 +82,8 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
   const st = x.edit.stages;
   const lim = limitsOf(st);
   // E2a: the plain chart of export/inputs/results.ts (no carry marks, fits or faint comparison), as before.
-  const base: ResultsOptions & ResultsPartsOptions = { interval: st.interval, guides: { half: false, one: false, inlLimit: lim.inl, dnlLimit: lim.dnl }, poly: false, beforeAfter: false, plain: true };
+  // K15: in the charts' unit, the limits as the charts draw them.
+  const base: ResultsOptions & ResultsPartsOptions = { interval: st.interval, guides: { half: false, one: false, ...chartLimits(lim, src.table, limitGuides) }, poly: false, beforeAfter: false, plain: true, unit: unitOf(st) };
   const parts = resultsParts(src, base, t);
   if (!parts) return [];
   const { series } = parts;
@@ -85,7 +96,7 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
     build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) => {
       const style = { traces: kindTraces(looks, kind) };
       const c = resultsList(resultsInput(src, kind, { ...base, style, names }, t, parts)(theme, width, height));
-      const unit = resultsUnit(kind);
+      const unit = kind === 'inl' || kind === 'dnl' ? series.unitLabel ?? 'LSB' : resultsUnit(kind);
       const NL = noteLayout(notesOf(x.edit.plots ?? EMPTY_PLOTS, chartKey(kind, src.id)), c.panels, theme, {
         measure: noteMeasure(), source: resultsSource(kind, series, src.colour, style), unit, placeholder: t('inl.ann.placeholder'),
         label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)} ${unit}` }),

@@ -17,7 +17,7 @@ import { sessionPlots } from './plotLooks';
 import { logName, shownPair } from './LogsPanel';
 import { laneMetas } from './overviewLanes';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
-import { limitsOf } from './stageEdit';
+import { limitsOf, unitOf } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import { reportInput, scriptInput } from './reportInput';
 import { scriptText } from '../../lib/inl/export/script';
@@ -70,8 +70,9 @@ function save(text: string | Blob, stem: string, ext: string): string {
 
 export function saveCodes(x: InlSession, src: ResultSource, d: Delimiter): string {
   const st = x.edit.stages;
-  const rows = codeRows(src.table, src.spread, st.interval, limitsOf(st));
-  return save(codesText(rows, src.table.ideal ? (tableAssumed(src.table) ? 'assumed' : true) : false, st.interval, d), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
+  // K15 (BL264): the INL and DNL in the charts' unit (V in volts).
+  const rows = codeRows(src.table, src.spread, st.interval, limitsOf(st), unitOf(st));
+  return save(codesText(rows, src.table.ideal ? (tableAssumed(src.table) ? 'assumed' : true) : false, st.interval, d, unitOf(st), limitsOf(st).check), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
 }
 
 /** L11c: an ADC log's Codes (transition levels, DNL, INL, state; samples and ideal counts of a histogram test). */

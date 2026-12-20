@@ -239,3 +239,39 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* K15 (BL273): a limit's unit beside its field, its rows' text box, and the disclosure of the richer forms. */
+.limUnit {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 4.6em;
+}
+
+/* The number keeps room for "0.005" beside its unit and Clear. */
+.input:has(+ .limUnit) {
+  min-width: 4.2em;
+}
+
+.limRows {
+  min-height: calc(3 * var(--pl-ctrl-h));
+  padding: var(--pl-space-1) var(--pl-space-2);
+  resize: vertical;
+  white-space: pre;
+}
+
+.limMore > summary {
+  cursor: pointer;
+  padding: var(--pl-space-1) 0;
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+.limMore > summary:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.limMore[open] > summary {
+  margin-bottom: var(--pl-space-2);
+}

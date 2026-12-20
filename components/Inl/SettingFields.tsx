@@ -29,9 +29,11 @@ export interface NumFieldProps {
   noAuto?: boolean;
   /** The words beside the label in place of "auto {v}" (L13c: "assumed {v}"). */
   autoText?: string;
+  /** K15: a control after the field (the limits' unit). */
+  after?: ReactNode;
 }
 
-export function NumField({ id, label, hint, value, auto, show = String, parse, valid, onSet, noAuto, autoText }: NumFieldProps) {
+export function NumField({ id, label, hint, value, auto, show = String, parse, valid, onSet, noAuto, autoText, after }: NumFieldProps) {
   const { t } = useI18n();
   const [text, setText] = useState(value === undefined ? '' : show(value));
   const [bad, setBad] = useState(false);
@@ -86,6 +88,7 @@ export function NumField({ id, label, hint, value, auto, show = String, parse, v
           if (e.key === 'Escape') setText(value === undefined ? '' : show(value));
         }}
       />
+      {after}
       {value !== undefined && (
         <button type="button" className={s.back} data-testid={`inl-set-${id}-reset`} onClick={() => onSet(undefined)} title={noAuto ? t('inl.set.clear') : t('inl.set.backAuto')}>
           {noAuto ? t('inl.set.clear') : t('inl.set.backAutoShort')}

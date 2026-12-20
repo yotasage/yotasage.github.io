@@ -116,7 +116,7 @@ function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null,
         : kind === 'transfer'
           ? seriesSource({ level: { codes: s.codes, y: s.levels, colour: col('level') } })
           : null;
-  const unit = kind === 'transfer' ? 'V' : kind === 'hist' ? '' : 'LSB';
+  const unit = kind === 'transfer' ? 'V' : kind === 'hist' ? '' : s.unitLabel ?? 'LSB';
   return { source, unit, placeholder: t('inl.ann.placeholder'), label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }) };
 }
 
@@ -126,6 +126,8 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
   const size = ownSize(fig);
   const names = traceNames(t);
   const interval = x.edit.stages.interval;
+  // K15 (BL264): the results charts in the Analyser's unit.
+  const unit = x.edit.stages.unit;
   const pick = typeof fig.code === 'number' ? fig.code : null;
   const look = (make: (theme: ChartTheme, w: number, h: number) => FigureInput): FigureMake => ({ look: true, size, make });
   switch (fig.source.kind) {
@@ -156,7 +158,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
   if (!src) return 'gone';
   if (isStackKind(fig.kind)) {
     // K19a (BL488): the results charts of the stack, each from the same parts (one table, one interval).
-    const parts = resultsParts(src, { interval }, t);
+    const parts = resultsParts(src, { interval, unit }, t);
     if (!parts) return 'empty';
     const kinds = STACKS[fig.kind];
     const builds = kinds.map((k) => resultsInput(src, k as 'inl', { guides: { half: false, one: false } }, t, parts));
@@ -172,7 +174,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     };
   }
   if (RESULTS.has(fig.kind)) {
-    const parts = resultsParts(src, { interval }, t);
+    const parts = resultsParts(src, { interval, unit }, t);
     if (!parts) return 'empty';
     const b = resultsInput(src, fig.kind as 'inl', { guides: { half: false, one: false } }, t, parts);
     return { look: true, size, make: (th: ChartTheme, w: number, h: number): FigureInput => ({ family: 'results', input: b(th, w, h) }), notes: resultsNotes(fig.kind, parts.series, parts.compare?.series ?? null, src.colour, fig.looks, t) };

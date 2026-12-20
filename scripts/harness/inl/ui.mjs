@@ -19,6 +19,7 @@
 // W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
 // K13c: ui-k13c.mjs adds checks to the areas plotlooks (BL431), plotview, annotate, toolbar (BL454) and a11y.
+// K15: ui-k15.mjs adds checks to the areas results, tables, exports (BL264), headline (BL273), headhome and bjs.
 // K13b: ui-k13b.mjs adds checks to the areas toolbar (BL469), headline (BL446, BL447), plotlooks (BL451), overview (BL453).
 // K16: ui-k16.mjs adds checks to the areas shell (BL250), overview (BL254, BL259), tables (BL260), plotview (BL428),
 // a11y (BL411) and bjs (BL441); `--drops N` times the owner's drop in area shell on N fresh pages (BL412, npm run bench).
@@ -69,7 +70,8 @@ import { areaPlotLooks } from './ui-traceinsp.mjs';
 import { areaRowOpen } from './ui-rowopen.mjs';
 import { areaToolbar } from './ui-toolbar.mjs';
 import { areaRemove } from './ui-remove.mjs';
-import { checkBjs } from './check-bjs.mjs';
+import { checkBjs, measureBjs } from './check-bjs.mjs';
+import { k15Bjs, k15Exports, k15HeadHome, k15Limits, k15Results, k15Tables } from './ui-k15.mjs';
 import { k16A11y, k16Bjs, k16Logs, k16Overview, k16Tables, k16Touch } from './ui-k16.mjs';
 import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 import { areaK8 } from './ui-k8.mjs';
@@ -448,10 +450,15 @@ try {
   // V6d: B-JS on the build just made (a given URL has no build here to measure).
   if (!given && (want('bjs'))) checkBjs(ROOT, ok, {});
   if (want('bjs')) k16Bjs(ok);
+  // K15: B-JS within the step's budget.
+  if (!given && want('bjs')) k15Bjs(ok, measureBjs, ROOT);
   if (want('parts')) await areaParts(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('headline')) await areaHeadline(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('headline')) await k13bHeadline(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  // K15 (BL273): datasheet limits in % FS, per code range, as a curve, the value alone (ui-k15.mjs).
+  if (want('headline')) await k15Limits(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   // H3: the one-home rule over every preset and source kind in EN and NB, D42 at every width, BL449.
+  if (want('headhome')) await k15HeadHome(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('headhome')) await areaHeadHome(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   // P1 (D50): the toggles' and the headline's contrast in Light, Dark and High Contrast, with the table.
   if (want('contrast')) await areaContrast(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
@@ -468,9 +475,12 @@ try {
   if (want('tables')) await areaTables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   // K16 (BL260): a log with an edge off the schedule and a non-monotonic code (ui-k16.mjs).
   if (want('tables')) await k16Tables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles });
+  if (want('tables')) await k15Tables(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('results')) await k15Results(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('results')) await areaResults(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('compare')) await areaCompare(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('noise')) await areaNoise(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('exports')) await k15Exports(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('exports')) await areaExports(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
   if (want('report')) await areaReport(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
   if (want('memory')) await areaMemory(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, join, existsSync, readFileSync });
@@ -513,6 +523,11 @@ try {
   // K16 (BL411): the key map and axe in Norwegian (ui-k16.mjs; the stricter focus check is in ui-a11y-keys.mjs).
   if (want('a11y')) await k16A11y(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('a11y')) await k13cA11y(browser, site.base, flags, { ok, openPage, waitSummary });
+  // K15: its checks alone (named only, never in a full run; each also runs in its own area).
+  if (areas?.has('k15')) {
+    const hk = { ok, openPage, waitSummary, OUT, join };
+    for (const f of [k15Results, k15Tables, k15Exports, k15Limits, k15HeadHome]) await f(browser, site.base, flags, hk);
+  }
   // K13c: its checks alone (named only, never in a full run; each also runs in its own area).
   if (areas?.has('k13c')) {
     const hk = { ok, openPage, waitSummary, OUT, join };

@@ -22,9 +22,10 @@ import { en as inlRail } from '../i18n/inlRail';
 import { en as inlView } from '../i18n/inlView';
 import { en as inlLooks } from '../i18n/inlLooks';
 import { en as inlHead } from '../i18n/inlHead';
+import { en as inlUnits } from '../i18n/inlUnits';
 import type * as InlNb from '../i18n/inlNb';
 
-for (const en of [inl, inlPage, inlSettings, inlTables, inlCompare, inlNoise, inlExport, inlMemory, inlArch, inlDrift, inlAdc, inlKeys, inlRail, inlView, inlLooks, inlHead]) registerI18n(en, {});
+for (const en of [inl, inlPage, inlSettings, inlTables, inlCompare, inlNoise, inlExport, inlMemory, inlArch, inlDrift, inlAdc, inlKeys, inlRail, inlView, inlLooks, inlHead, inlUnits]) registerI18n(en, {});
 
 type NbModule = typeof InlNb;
 registerI18nNbLoader(() =>
@@ -79,5 +80,9 @@ registerI18nNbLoader(() =>
     import('../i18n/inlNotesNb') as Promise<NbModule>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/inlMenuNb') as Promise<NbModule>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/inlUnitsNb') as Promise<NbModule>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/inlUnits2Nb') as Promise<NbModule>,
   ]).then((mods) => mods.map((m) => m.nb as Readonly<Record<string, string>>)),
 );

@@ -11,6 +11,7 @@
 
 import { studentT975 } from '../robust';
 import { checkLimits, type Limits } from '../limits';
+import { unitFactor, unitText, type ValueUnit } from '../units';
 import { refTime } from '../overview';
 import type { LinearityResult, LinearityTable, CodeSpread } from '../linearityTypes';
 import type { LevelsResult, Run } from '../levelTypes';
@@ -40,17 +41,27 @@ export interface CodeRow {
 
 export const NO_LIMITS_TABLE: Limits = { inl: null, dnl: null };
 
-export function codeRows(tb: LinearityTable, spread: ReadonlyMap<number, CodeSpread>, interval: '95' | 'u', limits: Limits = NO_LIMITS_TABLE): CodeRow[] {
+/** K15 (BL264): the factor taking a line's LSB to `unit` (V: |LSB| volts, % FS: IEEE 1241 eq. 39); 1 for LSB. */
+const factorOf = (line: { lsb: number } | null, unit: ValueUnit, fs: number): number => (line ? unitFactor(unit, line.lsb, fs) : NaN);
+
+/** The rows of the Codes table; K15 (BL264): the DNL, the INL columns and their bars in `unit`, each INL column on
+ *  its own line's LSB (V in volts, never prefixed), the limits checked as typed. */
+export function codeRows(tb: LinearityTable, spread: ReadonlyMap<number, CodeSpread>, interval: '95' | 'u', limits: Limits = NO_LIMITS_TABLE, unit: ValueUnit = 'lsb'): CodeRow[] {
   const chk = checkLimits(tb, limits);
   const ch = tb.chosen;
+  const fs = tb.fullScaleV;
+  const kc = factorOf(ch, unit, fs);
+  const kT = factorOf(tb.terminal, unit, fs);
+  const kB = factorOf(tb.best, unit, fs);
+  const kI = factorOf(tb.ideal, unit, fs);
   const stepOf = new Map(tb.steps.map((q, j) => [q.code, j]));
   const bar = (u: number, k: number) => (interval === '95' ? k * u : u);
   return tb.levels.map((lv, i) => {
     const j = stepOf.get(lv.code);
     return {
       code: lv.code, level: lv.value, levelBar: bar(lv.u, studentT975(lv.df)),
-      dnl: ch && j !== undefined ? ch.dnl[j] : NaN, dnlBar: ch && j !== undefined ? bar(ch.dnlU[j], ch.dnlK[j]) : NaN,
-      inlT: tb.terminal?.inl[i] ?? NaN, inlB: tb.best?.inl[i] ?? NaN, inlI: tb.ideal?.inl[i] ?? NaN, inlBar: ch ? bar(ch.inlU[i], ch.inlK[i]) : NaN,
+      dnl: ch && j !== undefined ? ch.dnl[j] * kc : NaN, dnlBar: ch && j !== undefined ? bar(ch.dnlU[j], ch.dnlK[j]) * kc : NaN,
+      inlT: (tb.terminal?.inl[i] ?? NaN) * kT, inlB: (tb.best?.inl[i] ?? NaN) * kB, inlI: (tb.ideal?.inl[i] ?? NaN) * kI, inlBar: ch ? bar(ch.inlU[i], ch.inlK[i]) * kc : NaN,
       visits: lv.visits, readings: lv.readings, spread: spread.get(lv.code)?.sd ?? NaN,
       limit: !chk ? '' : chk.inl[i] === 'fail' ? (chk.dnl[i] === 'fail' ? 'both' : 'inl') : chk.dnl[i] === 'fail' ? 'dnl' : 'pass',
     };
@@ -81,16 +92,22 @@ export function joined(rows: readonly string[][], d: Delimiter): string {
 
 /** The Codes table: a header row with units, then one row per code (the limits column when limits are typed). The
  *  ideal line's column says "assumed" when its line was assumed from the data (L13c, D25). */
-export function codesText(rows: readonly CodeRow[], ideal: boolean | 'assumed', interval: '95' | 'u', d: Delimiter): string {
-  const bar = interval === '95' ? 'U95' : 'u';
-  const head = ['Code', 'Level (V)', `Level ${bar} (V)`, 'DNL (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', 'INL best fit (LSB)', ...(ideal ? [ideal === 'assumed' ? 'INL ideal assumed from the data (LSB)' : 'INL ideal (LSB)'] : []), `INL ${bar} (LSB)`, 'Visits', 'Readings', 'Spread over runs (V)'];
+export function codesText(rows: readonly CodeRow[], ideal: boolean | 'assumed', interval: '95' | 'u', d: Delimiter, unit: ValueUnit = 'lsb', check?: 'value'): string {
+  const head = codesHead(ideal, interval, unit);
   const lim = rows.some((r) => r.limit !== '');
-  if (lim) head.push('Limits (95 % interval inside)');
+  if (lim) head.push(check === 'value' ? 'Limits (value inside)' : 'Limits (95 % interval inside)');
   const out = [head];
   for (const r of rows) {
     out.push([String(r.code), numCell(r.level), numCell(r.levelBar), numCell(r.dnl), numCell(r.dnlBar), numCell(r.inlT), numCell(r.inlB), ...(ideal ? [numCell(r.inlI)] : []), numCell(r.inlBar), String(r.visits), String(r.readings), numCell(r.spread), ...(lim ? [LIMIT_TEXT[r.limit]] : [])]);
   }
   return joined(out, d);
+}
+
+/** K15: the Codes table's header row (without the limits column), the INL and DNL in `unit`. */
+export function codesHead(ideal: boolean | 'assumed', interval: '95' | 'u', unit: ValueUnit = 'lsb'): string[] {
+  const bar = interval === '95' ? 'U95' : 'u';
+  const u = unitText(unit);
+  return ['Code', 'Level (V)', `Level ${bar} (V)`, `DNL (${u})`, `DNL ${bar} (${u})`, `INL end-point (${u})`, `INL best fit (${u})`, ...(ideal ? [ideal === 'assumed' ? `INL ideal assumed from the data (${u})` : `INL ideal (${u})`] : []), `INL ${bar} (${u})`, 'Visits', 'Readings', 'Spread over runs (V)'];
 }
 
 // ── Visits and runs ─────────────────────────────────────────────────────────────────────────────────────────────

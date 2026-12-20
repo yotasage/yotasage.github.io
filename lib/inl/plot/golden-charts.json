@@ -15,6 +15,8 @@
   "bits-error": "aab81ec8e37a9210369859d11f56a8f28acfee3a274972c3d9f95d9ea17ae1c4",
   "bits-change": "47dd60b36b3eff113a8295ad23c0be1187790cad4594972c01e1c701ace84457",
   "allan-mid": "4dde5fa92febfd8cb7b0642f440adf34255633a625696756eb1cbcad518d2a8c",
+  "inl-owner-volts-ranges": "d557d379e212a0a9db69c485bdc2fe95091e563746ce7f8b76155d2c8598387a",
+  "dnl-owner-pctfs-curve": "689d106caa3b48973b0d07a55e4e7850720eed8c7244b91aab0cf12bb7ba99c5",
   "compare-runs-overlay": "697ff95a34ffeb6739b879e3742dc63e03ff788bb5398c6db6e8b23ef63a7705",
   "compare-runs-diff": "001a2e30f241e7e2d88a97045bad4331477ecbf1bc79e542aa4759df16af7083",
   "compare-updown-both": "f653bd53baf1c8a62bb2c1e24280b690e74c1791bfbd2a4b1760d73e49fcf857",

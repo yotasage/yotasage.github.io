@@ -8,6 +8,7 @@ import type { IdealSpec, PairLinearitySettings } from '../../lib/inl/linearityTy
 import type { LevelSettings } from '../../lib/inl/levelTypes';
 import type { StepSettings } from '../../lib/inl/types';
 import type { Limits } from '../../lib/inl/limits';
+import type { ValueUnit } from '../../lib/inl/units';
 import type { InlSettingsV1 } from '../../lib/inl/worker/protocol';
 import { studentT975 } from '../../lib/inl/studentT';
 
@@ -34,8 +35,11 @@ export interface StageEdit {
   ideal: IdealDraft;
   /** The bars shown: the 95 % interval (default, notes-CPE.md) or the standard uncertainty. */
   interval: '95' | 'u';
-  /** L8c (F26): typed INL and DNL limits (± LSB), checked against each code's 95 % interval; display only. */
+  /** L8c (F26): typed INL and DNL limits (± LSB), checked against each code's 95 % interval; display only. K15
+   *  (BL273): in % FS or V, per code range or a curve, the value alone checked (lib/inl/limits.ts). */
   limits: Limits;
+  /** K15 (BL264): the unit of the INL and DNL charts and the Codes table (absent: LSB); display only. */
+  unit?: 'v' | 'pctfs';
   /** L12b: the joint drift model (lib/inl/drift.ts) as the way runs are combined, and its degrees (null: automatic by
    *  cross-validation). Left out in a state made before L12b. */
   drift?: DriftEdit;
@@ -74,6 +78,8 @@ export const EMPTY_DRIFT: DriftEdit = { use: false, offsetDegree: null, gainDegr
 export const driftOf = (st: StageEdit): DriftEdit => st.drift ?? EMPTY_DRIFT;
 
 export const NO_LIMITS: Limits = { inl: null, dnl: null };
+/** K15: the unit the INL and DNL are shown in (LSB in a state made before K15). */
+export const unitOf = (st: StageEdit): ValueUnit => st.unit ?? 'lsb';
 /** The typed limits (none in a state made before L8c). */
 export const limitsOf = (st: StageEdit): Limits => st.limits ?? NO_LIMITS;
 

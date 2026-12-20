@@ -23,7 +23,8 @@ import { noiseNote, noiseOf } from './export/inputs/compare';
 import { lookSource } from './export/look';
 import { linkLines } from './reportInput';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
-import { limitsOf } from './stageEdit';
+import { limitsOf, unitOf } from './stageEdit';
+import { unitDecimals, unitFactor, unitText, voltPrefix } from '../../lib/inl/units';
 import type { InlSession } from './useInlSession';
 
 /** The DAC charts of the longer report, in the order of the chart tabs (INL and DNL are on the first page). */
@@ -102,13 +103,19 @@ export function reportMore(x: InlSession, sources: readonly ResultSource[], adc:
     // The Codes table of the line shown.
     const tb = src.table;
     const kind = tb.chosen?.kind ?? 'terminal';
-    const rows = codeRows(tb, src.spread ?? new Map(), st.interval, limitsOf(st));
+    // K15 (BL264): the INL and DNL in the charts' unit (volts with the prefix of the Codes tab).
+    const unit = unitOf(st);
+    const rows = codeRows(tb, src.spread ?? new Map(), st.interval, limitsOf(st), unit);
+    const lsbV = tb.chosen?.lsb ?? NaN;
+    const [vf, vp] = unit === 'v' ? voltPrefix(lsbV) : [1, ''];
+    const dd = unit === 'lsb' ? 4 : unitDecimals(unitFactor(unit, lsbV, tb.fullScaleV) * vf);
+    const U = (head: string) => head.replace('(LSB)', `(${unit === 'v' ? `${vp}V` : unitText(unit)})`);
     if (rows.length) {
       out.push({ k: 'para', text: t('inl.rep2.codesHead', { name }), muted: false });
       out.push({
         k: 'table', id: 'codes', widths: [0.8, 1.6, 1.1, 1.1, 1.1, 1.1, 0.8],
-        head: [t('inl.rep2.code'), t('inl.rep2.level'), t('inl.rep2.dnl'), t('inl.rep2.bar', { bar }), t('inl.rep2.inl'), t('inl.rep2.bar', { bar }), t('inl.rep2.visits')],
-        rows: rows.slice(0, CODES_MAX).map((r) => [String(r.code), sig(r.level, 9), fix(r.dnl, 4), fix(r.dnlBar, 4), fix(kind === 'best' ? r.inlB : kind === 'ideal' ? r.inlI : r.inlT, 4), fix(r.inlBar, 4), String(r.visits)]),
+        head: [t('inl.rep2.code'), t('inl.rep2.level'), U(t('inl.rep2.dnl')), U(t('inl.rep2.bar', { bar })), U(t('inl.rep2.inl')), U(t('inl.rep2.bar', { bar })), t('inl.rep2.visits')],
+        rows: rows.slice(0, CODES_MAX).map((r) => [String(r.code), sig(r.level, 9), fix(r.dnl * vf, dd), fix(r.dnlBar * vf, dd), fix((kind === 'best' ? r.inlB : kind === 'ideal' ? r.inlI : r.inlT) * vf, dd), fix(r.inlBar * vf, dd), String(r.visits)]),
       });
       if (rows.length > CODES_MAX) out.push({ k: 'para', text: t('inl.rep2.codesCut', { n: CODES_MAX, all: rows.length }), muted: true });
     }

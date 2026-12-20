@@ -1,0 +1,25 @@
+// K15 (BL273): the words of the Inspector's limits editor (components/Inl/LimitFields.tsx), registered in English by
+// lib/ui/i18nRegister/inlUnits2.ts when the editor loads; Norwegian in inlUnits2Nb.ts.
+export const en = {
+  'inl.lim.inlOne': 'INL limit ±',
+  'inl.lim.dnlOne': 'DNL limit ±',
+  'inl.lim.unitOf': 'Unit of the {what}',
+  'inl.lim.more': 'Per code range, curve, check',
+  'inl.lim.moreHint': 'Limits as a datasheet gives them: per code range or as a curve over the codes, and whether a code passes on its value alone.',
+  'inl.lim.form': '{what} limit',
+  'inl.lim.form.one': 'One number',
+  'inl.lim.form.ranges': 'Per code range',
+  'inl.lim.form.curve': 'Curve',
+  'inl.lim.rows': '{what} rows',
+  'inl.lim.rowsHint.ranges': 'One range per line, "from–to limit" in the unit above, e.g. "64–4031 1". Codes outside every range take the one number above, or are not checked without one.',
+  'inl.lim.rowsHint.curve': 'One point per line, "code limit" in the unit above; straight between the points. Outside them the one number above, or no check without one.',
+  'inl.lim.read': '{n} rows read, codes {a}–{b}.',
+  'inl.lim.readNone': 'No rows read yet.',
+  'inl.lim.bad': 'Line {lines} not read.',
+  'inl.lim.cut': 'Only the first {n} rows are kept.',
+  'inl.lim.undoRows': '{what} rows set',
+  'inl.lim.check': 'A code passes when',
+  'inl.lim.check.interval': 'its whole 95 % interval is inside',
+  'inl.lim.check.value': 'its value alone is inside',
+  'inl.lim.checkHint': 'The 95 % interval (value ± k·u) is the stricter test: a code passes only when the measurement shows it inside. A datasheet\'s limit is usually checked on the value alone.',
+} as const;

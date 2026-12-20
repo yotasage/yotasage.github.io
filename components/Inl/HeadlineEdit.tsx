@@ -18,6 +18,8 @@ import { useI18n } from '../../lib/ui/i18n';
 import { FIG_IDS, FIGS, goodLimit, PRESET_IDS, unitsOf, type FigId, type HeadDoc, type HeadLimit, type HeadUnit } from '../../lib/inl/headline/config';
 import { tileView, type HeadRows, type TileView } from '../../lib/inl/headline/view';
 import { limitsOf } from './stageEdit';
+import { limitUnitText } from './limitWords';
+import { formOf } from '../../lib/inl/limits';
 import { commitStages, parseNumber } from './stageOps';
 import type { HeadEditFn, HeadOpen, RefSource } from './HeadlineStrip';
 import type { InlSession } from './useInlSession';
@@ -285,8 +287,10 @@ function LimitForm({ p, fig, back }: { p: HeadPopProps; fig: FigId; back(): void
   const what = t(`inl.head.fig.${fig}`);
   const cur = tile?.limit && !('mono' in tile.limit) ? tile.limit : null;
   const unit = cur?.unit ?? unitShown(p.shown, fig, kind) ?? 'n';
-  const uw = unit === 'n' ? '' : t(`inl.head.unit.${unit}`);
   const insp = lk === 'inspector' && (fig === 'inl' || fig === 'dnl') ? fig : null;
+  // K15 (BL273): the Inspector's INL and DNL limits are in their own unit (LSB, % FS or V).
+  const iu = insp ? limitUnitText(formOf(limitsOf(p.x.edit.stages), insp).unit) : '';
+  const uw = insp ? iu : unit === 'n' ? '' : t(`inl.head.unit.${unit}`);
   const [lo, setLo] = useState(cur?.lo !== undefined ? String(cur.lo) : '');
   const [hi, setHi] = useState(insp ? String(limitsOf(p.x.edit.stages)[insp] ?? '') : cur?.hi !== undefined ? String(cur.hi) : '');
   const [mono, setMono] = useState(!!tile?.limit && 'mono' in tile.limit);
@@ -294,7 +298,7 @@ function LimitForm({ p, fig, back }: { p: HeadPopProps; fig: FigId; back(): void
   const setInspector = (v: number | null) => {
     const k = insp!;
     const name = t(`inl.lim.${k}`);
-    commitStages(p.x, v === null ? t('inl.lim.undoClear', { what: name }) : t('inl.undo.setTo', { what: name, to: `± ${v} LSB` }), { limits: { ...limitsOf(p.x.edit.stages), [k]: v } });
+    commitStages(p.x, v === null ? t('inl.lim.undoClear', { what: name }) : t('inl.undo.setTo', { what: name, to: `± ${v} ${iu}` }), { limits: { ...limitsOf(p.x.edit.stages), [k]: v } });
   };
   const num = (s: string): number | undefined | null => (s.trim() === '' ? undefined : parseNumber(s));
   const set = () => {

@@ -8,6 +8,8 @@
 import { linearTicks, prefixedAxisLabel, type TickSet } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { LinearityTable } from '../linearityTypes';
+import type { LimitPath } from '../limits';
+import { unitFactor, voltPrefix, type ValueUnit } from '../units';
 import { carryTexts, fitSide, pastLines } from '../plot/fitSide';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import type { CarryMark, PolyOverlay } from './arch';
@@ -36,6 +38,23 @@ export interface ResultsSeries {
   lsb: number;
   offsetV: number;
   line: 'terminal' | 'best' | 'ideal';
+  /** K15 (BL264): the unit of `inl`, `dnl` and their bars (absent: LSB), the factor from LSB and the unit as the axes
+   *  write it (volts with the prefix that makes one LSB 1 to 1000: "mV"). */
+  unit?: ValueUnit;
+  k?: number;
+  unitLabel?: string;
+}
+
+/** K15: the factor from LSB and the label of `unit` on a line of LSB `lsbV` V and full scale `fs` V (LSB when the
+ *  unit cannot be had). Volts are scaled to the prefix of `voltPrefix`. */
+export function seriesUnit(unit: ValueUnit, lsbV: number, fs: number): { unit: ValueUnit; k: number; unitLabel: string } {
+  const k = unitFactor(unit, lsbV, fs);
+  if (unit === 'lsb' || !finite(k)) return { unit: 'lsb', k: 1, unitLabel: 'LSB' };
+  if (unit === 'v') {
+    const [f, p] = voltPrefix(lsbV);
+    return { unit, k: k * f, unitLabel: `${p}V` };
+  }
+  return { unit, k, unitLabel: '% FS' };
 }
 
 function bitsChanged(a: number, b: number): number {
@@ -49,15 +68,17 @@ function bitsChanged(a: number, b: number): number {
   return n;
 }
 
-export function resultsSeries(table: LinearityTable, interval: '95' | 'u'): ResultsSeries | null {
+export function resultsSeries(table: LinearityTable, interval: '95' | 'u', unit: ValueUnit = 'lsb'): ResultsSeries | null {
   const line = table.chosen;
   if (!line) return null;
   const n = table.levels.length;
   const m = table.steps.length;
+  const su = seriesUnit(unit, line.lsb, table.fullScaleV);
+  const k = su.k;
   const s: ResultsSeries = {
     codes: new Float64Array(n), levels: new Float64Array(n), inl: new Float64Array(n), inlBar: new Float64Array(n), breakBefore: new Uint8Array(n),
     stepCode: new Float64Array(m), stepPrev: new Float64Array(m), dnl: new Float64Array(m), dnlBar: new Float64Array(m), stepGap: new Uint8Array(m),
-    majorCarry: -1, lsb: line.lsb, offsetV: line.offsetV, line: line.kind,
+    majorCarry: -1, lsb: line.lsb, offsetV: line.offsetV, line: line.kind, ...su,
   };
   const stepInto = new Map<number, number>();
   let most = 1;
@@ -65,8 +86,8 @@ export function resultsSeries(table: LinearityTable, interval: '95' | 'u'): Resu
     const st = table.steps[j];
     s.stepCode[j] = st.code;
     s.stepPrev[j] = st.prevCode;
-    s.dnl[j] = line.dnl[j];
-    s.dnlBar[j] = interval === '95' ? line.dnlK[j] * line.dnlU[j] : line.dnlU[j];
+    s.dnl[j] = line.dnl[j] * k;
+    s.dnlBar[j] = (interval === '95' ? line.dnlK[j] * line.dnlU[j] : line.dnlU[j]) * k;
     s.stepGap[j] = st.gap ? 1 : 0;
     stepInto.set(st.code, j);
     const b = st.gap ? 0 : bitsChanged(st.prevCode, st.code);
@@ -79,8 +100,8 @@ export function resultsSeries(table: LinearityTable, interval: '95' | 'u'): Resu
     const lv = table.levels[i];
     s.codes[i] = lv.code;
     s.levels[i] = lv.value;
-    s.inl[i] = line.inl[i];
-    s.inlBar[i] = interval === '95' ? line.inlK[i] * line.inlU[i] : line.inlU[i];
+    s.inl[i] = line.inl[i] * k;
+    s.inlBar[i] = (interval === '95' ? line.inlK[i] * line.inlU[i] : line.inlU[i]) * k;
     const j = stepInto.get(lv.code);
     s.breakBefore[i] = i > 0 && (j === undefined || s.stepGap[j] === 1) ? 1 : 0;
   }
@@ -114,7 +135,21 @@ export interface Guides {
   /** L8c (F26): typed ± limits in LSB for the INL and the DNL (null or absent: none), drawn beside the guides. */
   inlLimit?: number | null;
   dnlLimit?: number | null;
+  /** K15 (BL273): a limit per code range or a curve, a ± path in LSB (lib/inl/limits.ts `limitGuides`), drawn on the
+   *  INL and DNL charts (not the histogram) with its legend name; the number above is then null. */
+  inlPath?: LimitNamed | null;
+  dnlPath?: LimitNamed | null;
 }
+
+export type LimitNamed = LimitPath;
+
+/** K15: the limit path a results chart of `kind` draws, or null. */
+export const limitPathOf = (guides: Guides, kind: string): LimitNamed | null => (kind === 'inl' ? guides.inlPath : kind === 'dnl' ? guides.dnlPath : null) ?? null;
+
+/** K15: a path's largest value (0 without one). */
+
+/** K15: the legend name of a typed limit of `lim` LSB in the series' unit ("±0.5 LSB", "±48.83 mV"). */
+export const limitName = (lim: number, s: Pick<ResultsSeries, 'k' | 'unitLabel'>): string => `±${+(lim * (s.k ?? 1)).toPrecision(4)} ${s.unitLabel ?? 'LSB'}`;
 
 /** The typed limit a chart of `kind` draws (the histogram the DNL's), or NaN. */
 export function limitOf(guides: Guides, kind: string): number {
@@ -128,9 +163,9 @@ export function limitOf(guides: Guides, kind: string): number {
  * hangs the name from the line itself, 3 px or pt clear of it), within the plot's half. The Python and TikZ specs ask
  * the same.
  */
-export function carryLabelPlace(L: Pick<ResultsLayout, 'plotH' | 'y0' | 'y1'>, guides: Guides, kind: string, up: boolean): { off: number; line: number | null } {
-  const lim = limitOf(guides, kind);
-  const vals = [...(guides.half ? [0.5, -0.5] : []), ...(guides.one ? [1, -1] : []), ...(Number.isFinite(lim) ? [lim, -lim] : [])].filter((g) => g > L.y0 && g < L.y1);
+export function carryLabelPlace(L: Pick<ResultsLayout, 'plotH' | 'y0' | 'y1'>, guides: Guides, kind: string, up: boolean, k = 1): { off: number; line: number | null } {
+  const lim = limitOf(guides, kind) * k;
+  const vals = [...(guides.half ? [0.5 * k, -0.5 * k] : []), ...(guides.one ? [k, -k] : []), ...(Number.isFinite(lim) ? [lim, -lim] : [])].filter((g) => g > L.y0 && g < L.y1);
   const dist = (g: number) => ((up ? g - L.y0 : L.y1 - g) / (L.y1 - L.y0)) * L.plotH;
   const off = pastLines(11, 12, vals.map(dist), 3, L.plotH / 2);
   const line = off === 11 ? null : (vals.find((g) => Math.abs(dist(g) + 3 - off) < 1e-9) ?? null);
@@ -191,7 +226,7 @@ export function resultsLayout(kind: ResultsKind, width: number, height: number, 
   L.x0 = c0 - 0.75;
   L.x1 = c1 + 0.75;
   const lim = limitOf(guides, kind);
-  const g = Math.max(guides.one ? 1 : guides.half ? 0.5 : 0, Number.isFinite(lim) ? lim : 0);
+  const g = (s.k ?? 1) * Math.max(guides.one ? 1 : guides.half ? 0.5 : 0, Number.isFinite(lim) ? lim : 0, limitPathOf(guides, kind)?.max ?? 0);
   if (kind === 'transfer') {
     [L.y0, L.y1] = padded(...range(s.levels), Math.abs(s.lsb) || 1e-6);
     L.plotH = Math.max(10, Math.round(full * 0.7));
@@ -199,12 +234,12 @@ export function resultsLayout(kind: ResultsKind, width: number, height: number, 
     L.resH = Math.max(8, full - L.plotH - 10);
     const r = residuals(s);
     const [a, b] = range(r);
-    const m = Math.max(Math.abs(a), Math.abs(b), 0.05) * 1.15;
+    const m = Math.max(Math.abs(a), Math.abs(b), 0.05 * (s.k ?? 1)) * 1.15;
     L.r0 = -m;
     L.r1 = m;
   } else if (kind === 'inl' || kind === 'dnl') {
     const [a, b] = kind === 'inl' ? range(s.inl, s.inlBar) : range(s.dnl, s.dnlBar);
-    [L.y0, L.y1] = padded(Math.min(a, 0, -g), Math.max(b, 0, g), 0.02);
+    [L.y0, L.y1] = padded(Math.min(a, 0, -g), Math.max(b, 0, g), 0.02 * (s.k ?? 1));
   } else {
     const bins = dnlBins(s.dnl);
     L.binLo = bins.lo;
@@ -235,7 +270,8 @@ export function resultsPanels(L: ResultsLayout): ChartPanel[] {
 /** Level minus the chosen line, in that line's LSB. */
 export function residuals(s: ResultsSeries): Float64Array {
   const out = new Float64Array(s.codes.length);
-  for (let i = 0; i < out.length; i++) out[i] = (s.levels[i] - s.offsetV - s.lsb * s.codes[i]) / s.lsb;
+  const k = s.k ?? 1;
+  for (let i = 0; i < out.length; i++) out[i] = ((s.levels[i] - s.offsetV - s.lsb * s.codes[i]) / s.lsb) * k;
   return out;
 }
 
@@ -464,17 +500,24 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
   const carryLabels: string[] = [];
   const xTicks: string[] = [];
   let predicted = 0;
+  // K15 (BL264): the guides and limits are in LSB; drawn where they fall in the series' unit (`k`), still named in LSB.
+  const k = s.k ?? 1;
+  const ul = s.unitLabel ?? 'LSB';
   const lim = limitOf(input.guides, input.kind);
+  const lpath = limitPathOf(input.guides, input.kind);
   // The guides' traces: ±0.5 and ±1 LSB and the typed limit, listed whenever they are switched on.
   if (L.kind !== 'transfer') {
     if (input.guides.half) T.add('half', '±0.5 LSB', 'guide', th.ink2, 'main');
     if (input.guides.one) T.add('one', '±1 LSB', 'guide', th.ink, 'main');
-    if (finite(lim)) T.add('limit', `±${lim} LSB`, 'guide', th.excluded, 'main');
+    if (finite(lim)) T.add('limit', limitName(lim, s), 'guide', th.excluded, 'main');
+    else if (lpath) T.add('limit', lpath.name ?? 'limit', 'guide', th.excluded, 'main');
   }
   const guides = (into: DisplayItem[]) => {
-    if (input.guides.half) for (const g of [0.5, -0.5]) if (g > L.y0 && g < L.y1) T.put(into, 'half', hlineItem(L, Y(g), th.ink2, 1, [4, 3]));
-    if (input.guides.one) for (const g of [1, -1]) if (g > L.y0 && g < L.y1) T.put(into, 'one', hlineItem(L, Y(g), th.ink, 1, [7, 3]));
-    if (finite(lim)) for (const g of [lim, -lim]) if (g > L.y0 && g < L.y1) T.put(into, 'limit', hlineItem(L, Y(g), th.excluded, 1.5, LIMIT_DASH));
+    if (input.guides.half) for (const g of [0.5 * k, -0.5 * k]) if (g > L.y0 && g < L.y1) T.put(into, 'half', hlineItem(L, Y(g), th.ink2, 1, [4, 3]));
+    if (input.guides.one) for (const g of [k, -k]) if (g > L.y0 && g < L.y1) T.put(into, 'one', hlineItem(L, Y(g), th.ink, 1, [7, 3]));
+    if (finite(lim)) {
+      for (const g of [lim * k, -lim * k]) if (g > L.y0 && g < L.y1) T.put(into, 'limit', hlineItem(L, Y(g), th.excluded, 1.5, LIMIT_DASH));
+    } else if (lpath?.draw) T.put(into, 'limit', lpath.draw(X, Y, k, th.excluded) as DisplayItem);
   };
   const pickX = hl(input.pick);
   const hoverX = hl(input.hover);
@@ -484,7 +527,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     T.add('line', w.line, 'line', th.ink2, 'main');
     T.add('residual', w.residual, 'line', c, 'res');
     axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.level} (V)`, null, true, true);
-    lsbTicks.push(...axes(items, th, L, L.r0, L.r1, L.resY, L.resH, w.residual, w.code, false, true, xTicks));
+    lsbTicks.push(...axes(items, th, L, L.r0, L.r1, L.resY, L.resH, w.residual.replace('(LSB)', `(${ul})`), w.code, false, true, xTicks));
     const lineXY = Float64Array.of(L.plotX, Y(s.offsetV + s.lsb * L.x0), L.plotX + L.plotW, Y(s.offsetV + s.lsb * L.x1));
     T.put(inner, 'line', { k: 'path', xy: lineXY, stroke: { color: th.ink2, width: 1, dash: [6, 3] } });
     const p = pieces(s.codes, s.levels, s.breakBefore, X, Y, L.x0, L.x1);
@@ -506,7 +549,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     T.add('band', `${w.inl} ±`, 'band', c, 'main');
     if (input.compare) T.add('compare', input.compare.label, 'line', th.ink2, 'main');
     (input.poly ?? []).forEach((p, j) => T.add(p.id ?? `poly:${p.degree}`, p.label, 'line', j ? th.ink : th.ink2, 'main'));
-    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.inl} (LSB)`, w.code, false, true, xTicks));
+    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.inl} (${ul})`, w.code, false, true, xTicks));
     // The band: each piece's upper edge forward, lower edge back.
     const up = pieces(s.codes, Array.from(s.inl, (v, i) => v + (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y, L.x0, L.x1);
     const dn = pieces(s.codes, Array.from(s.inl, (v, i) => v - (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y, L.x0, L.x1);
@@ -548,7 +591,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
           const x = (code - p.centre) / (p.half || 1);
           let y = 0;
           for (let q = p.coef.length - 1; q >= 0; q--) y = y * x + p.coef[q];
-          xy.push(X(code), Y(y));
+          xy.push(X(code), Y(y * k));
         }
         T.put(inner, id, { k: 'path', xy: Float64Array.from(xy), stroke: { color: col, width: 1.5, dash: p.id ? [9, 3, 2, 3] : p.degree === 2 ? [7, 3] : [2, 2] } });
       }
@@ -565,7 +608,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (s.majorCarry >= 0 && finite(s.dnl[s.majorCarry])) T.add('major', w.majorCarry, 'bars', th.accent, 'main');
     if (input.carries?.length) T.add('carry', 'carry steps', 'points', th.ink2, 'main');
     if (input.carries?.some((m) => finite(m.predicted))) T.add('predicted', w.predicted ?? 'predicted DNL', 'guide', th.ink, 'main');
-    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (LSB)`, w.code, false, true, xTicks));
+    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (${ul})`, w.code, false, true, xTicks));
     guides(inner);
     const half = Math.max(0.5, Math.min(0.35 * Math.abs(X(1) - X(0)), 14));
     const bars: number[] = [];
@@ -612,7 +655,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       if (m.label && w.carry) {
         if (showCarries) carryLabels.push(`${m.code}:${w.carry(m)}`);
         if (m === mcMark) continue;
-        const at = carryLabelPlace(L, input.guides, input.kind, up);
+        const at = carryLabelPlace(L, input.guides, input.kind, up, k);
         const ty = at.line !== null ? Y(at.line) + (up ? -3 : 3) : up ? L.plotY + L.plotH - at.off : L.plotY + at.off;
         T.put(inner, 'carry', textItem(w.carry(m), x, ty, font(th.sans, 10, '600'), th.ink2, 'center', up ? 'bottom' : 'top'));
       }
@@ -624,7 +667,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     for (const m of cm) {
       const x = X(m.code);
       if (!finite(m.predicted) || x < L.plotX - tw || x > L.plotX + L.plotW + tw) continue;
-      const y = Math.round(Y(m.predicted)) + 0.5;
+      const y = Math.round(Y(m.predicted * k)) + 0.5;
       ticks.push(x - tw, y, x + tw, y);
     }
     if (!T.hidden('predicted')) predicted = ticks.length / 4;
@@ -652,7 +695,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (err.length) T.put(inner, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
   } else {
     T.add('bins', w.count, 'bars', c, 'main');
-    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, w.count, `${w.dnlValue} (LSB)`, false, false);
+    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, w.count, `${w.dnlValue} (${ul})`, false, false);
     const bars: number[] = [];
     const starts: number[] = [];
     const y0 = Y(0);
@@ -667,9 +710,9 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (bars.length) T.put(inner, 'bins', { k: 'path', xy: Float64Array.from(bars), starts, fill: c, alpha: 0.85 });
     for (const g of [input.guides.half ? 0.5 : NaN, input.guides.one ? 1 : NaN]) {
       if (!finite(g)) continue;
-      for (const v of [g, -g]) if (v > L.x0 && v < L.x1) T.put(inner, g === 1 ? 'one' : 'half', vlineItem(Math.round(X(v)) + 0.5, L.plotY, L.plotH, g === 1 ? th.ink : th.ink2, 1, g === 1 ? [7, 3] : [4, 3]));
+      for (const v of [g * k, -g * k]) if (v > L.x0 && v < L.x1) T.put(inner, g === 1 ? 'one' : 'half', vlineItem(Math.round(X(v)) + 0.5, L.plotY, L.plotH, g === 1 ? th.ink : th.ink2, 1, g === 1 ? [7, 3] : [4, 3]));
     }
-    if (finite(lim)) for (const v of [lim, -lim]) if (v > L.x0 && v < L.x1) T.put(inner, 'limit', vlineItem(Math.round(X(v)) + 0.5, L.plotY, L.plotH, th.excluded, 1.5, LIMIT_DASH));
+    if (finite(lim)) for (const v of [lim * k, -lim * k]) if (v > L.x0 && v < L.x1) T.put(inner, 'limit', vlineItem(Math.round(X(v)) + 0.5, L.plotY, L.plotH, th.excluded, 1.5, LIMIT_DASH));
     vline(inner, Math.round(X(0)) + 0.5, L.plotY, L.plotH, th.axis, 1.5);
     // The picked code's step: its bin outlined.
     const j = input.pick === null ? -1 : s.stepCode.indexOf(input.pick);

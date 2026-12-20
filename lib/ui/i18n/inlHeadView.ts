@@ -45,7 +45,7 @@ export const en = {
   'inl.head.why.rampStep': 'Only a ramp or stepped test',
   'inl.head.why.noUnit': 'This row has no value in {u}',
   'inl.head.limit': 'Limit {lim}',
-  'inl.head.limitEach': 'Limit ± {v} LSB at every code',
+  'inl.head.limitEach': 'Limit {v} at every code',
   'inl.head.delta': 'Δ to {name}: {d}',
   'inl.head.deltaMag': 'Δ |{what}| to {name}: {d}',
   'inl.head.refNone': '{name} has none',

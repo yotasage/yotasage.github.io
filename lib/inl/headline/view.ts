@@ -7,7 +7,8 @@
  * the verdict row's fails), and the Δ to a reference source's rows. Loaded with the strip (D46); its words are
  * lib/ui/i18n/inlHeadView.ts, registered by lib/ui/i18nRegister/inlHeadView.ts.
  */
-import type { Limits } from '../limits';
+import { limitHasRows, type Limits } from '../limits';
+import { limitText as typedLimitText } from '../../../components/Inl/limitWords';
 import { adcRows, dacRows, type RailTile } from '../../../components/Inl/railRows';
 import { signed } from '../../../components/Inl/format';
 import { FIGS, limitText, unitsOf, type FigId, type HeadDoc, type HeadTile, type HeadUnit, type HeadWords, type SourceKind } from './config';
@@ -202,12 +203,14 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
   const lim = tile.limit;
   const fk = FIGS[fig].limit;
   if (fk === 'inspector') {
-    const typed = rows.limits[fig as 'inl' | 'dnl'];
+    // K15 (BL273): the limit in its unit and form ("± 0.05 % FS", "per code range (LSB)").
+    const k = fig as 'inl' | 'dnl';
+    const typed = typedLimitText(t, rows.limits, k);
     const fails = num(rows.tiles.find((q) => q.k === 'limits')?.data?.[`${fig}-fails`]);
     if (typed !== null && fails !== null) {
       out.state = fails > 0 ? 'fail' : 'pass';
-      out.limit = t('inl.head.limitEach', { v: String(typed) });
-      out.limitShort = t('inl.head.limitEachShort', { v: String(typed) });
+      out.limit = limitHasRows(rows.limits, k) ? t('inl.head.limit', { lim: typed }) : t('inl.head.limitEach', { v: typed });
+      out.limitShort = typed;
     }
   } else if (fk === 'own') {
     out.state = row.data?.state === 'fail' ? 'fail' : row.data?.state === 'pass' ? 'pass' : null;

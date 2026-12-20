@@ -45,7 +45,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.head.why.rampStep': 'Bare en rampe- eller trinnvis test',
   'inl.head.why.noUnit': 'Denne raden har ingen verdi i {u}',
   'inl.head.limit': 'Grense {lim}',
-  'inl.head.limitEach': 'Grense ± {v} LSB ved hver kode',
+  'inl.head.limitEach': 'Grense {v} ved hver kode',
   'inl.head.delta': 'Δ til {name}: {d}',
   'inl.head.deltaMag': 'Δ |{what}| til {name}: {d}',
   'inl.head.refNone': '{name} har ingen',

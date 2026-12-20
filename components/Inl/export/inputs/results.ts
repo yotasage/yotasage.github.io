@@ -12,6 +12,7 @@ import type { ChartTheme } from '../../../../lib/inl/chart/theme';
 import type { ChartStyle, ChartView, TraceNames } from '../../../../lib/inl/plot/frame';
 import type { ResultSource } from '../../resultSources';
 import type { TFunc } from '../../../../lib/ui/i18n';
+import type { ValueUnit } from '../../../../lib/inl/units';
 import { compareLabel, polyLabel, resultsWords } from './words';
 
 /** What the series and the extras depend on. */
@@ -27,6 +28,8 @@ export interface ResultsPartsOptions {
   beforeAfter?: boolean;
   /** The report's chart: no carry marks, fits or comparison. */
   plain?: boolean;
+  /** K15 (BL264): the unit of the INL and DNL (absent: LSB). */
+  unit?: ValueUnit;
 }
 
 /** The chart's own options over its parts. */
@@ -50,9 +53,9 @@ export interface ResultsParts {
 
 /** The series and the extras of `src` with `o`, or null when its table has no codes to draw. */
 export function resultsParts(src: ResultSource, o: ResultsPartsOptions, t: TFunc): ResultsParts | null {
-  const series = resultsSeries(src.table, o.interval);
+  const series = resultsSeries(src.table, o.interval, o.unit);
   if (!series || o.plain) return series && { series, compare: null, poly: [] };
-  const other = src.other && (src.driftShown || o.beforeAfter) ? resultsSeries(src.other, o.interval) : null;
+  const other = src.other && (src.driftShown || o.beforeAfter) ? resultsSeries(src.other, o.interval, o.unit) : null;
   return {
     series, compare: other && { series: other, label: compareLabel(t, src.driftShown) }, carries: carryMarks(src.arch?.carries),
     poly: [...(o.poly ? polyOverlays(src.arch?.poly, [2, 3], (n, e) => polyLabel(t, n, e)) : []), ...(o.wpoly ? wpolyOverlay(src, t) : [])],

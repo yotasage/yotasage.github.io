@@ -5,7 +5,7 @@
  * input's own arrays (`src` names them), so the script plots the numbers, not the pixels. Left out as a figure leaves
  * them: the hover line and the pointer's highlights; the pick stays as the chart draws it (a line in the accent).
  */
-import { carryLabelPlace, dnlBins, LIMIT_DASH, MAJOR_FAR_PX, limitOf, range, residuals, resultsLayout, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
+import { carryLabelPlace, dnlBins, LIMIT_DASH, MAJOR_FAR_PX, limitOf, limitPathOf, range, residuals, resultsLayout, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
 import { breaksOf, frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
 import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline } from './types';
 import { carryTexts } from '../../plot/fitSide';
@@ -30,9 +30,18 @@ function guides(sink: SeriesSink, p: PyPanel, input: ResultsInput, vertical: boo
     if (vertical) sink.add<PyVline>(p, trace, look, { kind: 'vline', x: [v, -v] });
     else sink.add<PyHline>(p, trace, look, { kind: 'hline', y: [v, -v] });
   };
-  if (input.guides.half) put('half', 0.5, th.ink2, 1, [4, 3]);
-  if (input.guides.one) put('one', 1, th.ink, 1, [7, 3]);
-  if (finite(lim)) put('limit', lim, th.excluded, 1.5, LIMIT_DASH);
+  // K15 (BL264, BL273): in the series' unit; a limit per code range or curve as a ± path (not on the histogram).
+  const k = input.series.k ?? 1;
+  if (input.guides.half) put('half', 0.5 * k, th.ink2, 1, [4, 3]);
+  if (input.guides.one) put('one', k, th.ink, 1, [7, 3]);
+  const path = vertical ? null : limitPathOf(input.guides, input.kind);
+  if (finite(lim)) put('limit', lim * k, th.excluded, 1.5, LIMIT_DASH);
+  else if (path) {
+    const n = path.x.length;
+    const starts = [0, ...path.breaks];
+    const breaks = [...path.breaks, ...starts.map((b) => b + n)];
+    sink.add<PyLine>(p, 'limit', { colour: th.excluded, width: 1.5, dash: LIMIT_DASH }, { kind: 'line', x: [...path.x, ...path.x], y: [...path.y.map((v) => v * k), ...path.y.map((v) => -v * k)], breaks });
+  }
 }
 
 const zeroLine = (sink: SeriesSink, p: PyPanel, input: ResultsInput, vertical = false) =>
@@ -59,7 +68,7 @@ function polyCurve(s: ResultsSeries, x0: number, x1: number, p: { coef: readonly
     let v = 0;
     for (let q = p.coef.length - 1; q >= 0; q--) v = v * u + p.coef[q];
     x.push(code);
-    y.push(v);
+    y.push(v * (s.k ?? 1));
   }
   return { x, y };
 }
@@ -78,7 +87,7 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
     const res = P.get('res')!;
     const yl = prefixed(`${w.level} (V)`, main.y0, main.y1, main.h, TICK_PX);
     const top = panelOf(main, null, yl.label, { yExp: yl.exp, xInteger: true });
-    const low = panelOf(res, w.code, w.residual, { xInteger: true });
+    const low = panelOf(res, w.code, w.residual.replace('(LSB)', `(${s.unitLabel ?? 'LSB'})`), { xInteger: true });
     panels.push(top, low);
     sink.add<PyPoints>(top, 'level', { colour: c, marker: 'circle', markerSize: s.codes.length > 300 ? 2 : 3 }, { kind: 'points', x: pick(s.codes), y: pick(s.levels), src: { fields: { x: 'codes', y: 'levels' } } });
     sink.add<PyLine>(top, 'line', { colour: th.ink2, width: 1, dash: [6, 3] }, { kind: 'line', x: [main.x0, main.x1], y: [s.offsetV + s.lsb * main.x0, s.offsetV + s.lsb * main.x1] });
@@ -87,7 +96,7 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
     sink.add<PyLine>(low, 'residual', { colour: c, width: 1.25, marker: 'circle', markerSize: 2 }, { kind: 'line', x: pick(s.codes), y: Array.from(residuals(s)), breaks: brk, src: { fields: { x: 'codes', y: 'residual' } } });
     pickLine(sink, low, input);
   } else if (input.kind === 'inl') {
-    const p = panelOf(main, w.code, `${w.inl} (LSB)`, { xInteger: true });
+    const p = panelOf(main, w.code, `${w.inl} (${s.unitLabel ?? 'LSB'})`, { xInteger: true });
     panels.push(p);
     sink.add<PyBand>(p, 'band', { colour: c, alpha: 0.18 }, { kind: 'band', x: pick(s.codes), y: pick(s.inl), err: pick(s.inlBar), breaks: brk, src: { fields: { x: 'codes', y: 'inl', err: 'inlBar' } } });
     guides(sink, p, input, false);
@@ -103,7 +112,7 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
     });
     pickLine(sink, p, input);
   } else if (input.kind === 'dnl') {
-    const p = panelOf(main, w.code, `${w.dnl} (LSB)`, { xInteger: true });
+    const p = panelOf(main, w.code, `${w.dnl} (${s.unitLabel ?? 'LSB'})`, { xInteger: true });
     panels.push(p);
     guides(sink, p, input, false);
     const mc = s.majorCarry;
@@ -124,7 +133,7 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
         if (!m.label || m.code === mcCode) continue;
         const up = m.dnl >= 0;
         // E4d: hung from the guide line it would sit on, 3 pt clear of it (chart/results.ts' carryLabelPlace).
-        const at = carryLabelPlace(lay, input.guides, input.kind, up);
+        const at = carryLabelPlace(lay, input.guides, input.kind, up, s.k ?? 1);
         const place = at.line !== null ? { y: at.line, frame: 'data' as const, dy: up ? 3 : -3 } : { y: up ? fy(at.off) : 1 - fy(at.off), frame: 'xdata' as const };
         sink.add<PyText>(p, 'carry', { colour: th.ink2 }, { kind: 'text', text: w.carry(m), x: m.code, ...place, ha: 'center', va: up ? 'bottom' : 'top', size: 10, bold: true });
       }
@@ -154,7 +163,7 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
       for (const m of pr) {
         if (x.length) breaks.push(x.length);
         x.push(m.code - 0.45, m.code + 0.45);
-        y.push(m.predicted, m.predicted);
+        y.push(m.predicted * (s.k ?? 1), m.predicted * (s.k ?? 1));
       }
       sink.add<PyLine>(p, 'predicted', { colour: th.ink, width: 2 }, { kind: 'line', x, y, breaks });
     }
@@ -162,7 +171,7 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
     if (err.length) sink.add<PyErrorbar>(p, 'bars', { colour: th.ink, width: 1 }, { kind: 'errorbar', x: pick(s.stepCode, err), y: pick(s.dnl, err), err: pick(s.dnlBar, err), cap: 4, src: { fields: { x: 'stepCode', y: 'dnl', err: 'dnlBar' }, idx: err } });
     pickLine(sink, p, input);
   } else {
-    const p = panelOf(main, `${w.dnlValue} (LSB)`, w.count);
+    const p = panelOf(main, `${w.dnlValue} (${s.unitLabel ?? 'LSB'})`, w.count);
     panels.push(p);
     const bins = dnlBins(s.dnl);
     const edges = Array.from({ length: bins.counts.length + 1 }, (_, b) => bins.lo + b * bins.width);
@@ -175,6 +184,6 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
     zeroLine(sink, p, input, true);
   }
   const legend = legendOf(panels, extra.legend, extra.noLegend);
-  return { kind: input.kind, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? 'LSB', extra), legend };
+  return { kind: input.kind, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? s.unitLabel ?? 'LSB', extra), legend };
 }
 

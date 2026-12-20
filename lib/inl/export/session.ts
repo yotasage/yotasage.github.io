@@ -25,7 +25,8 @@
 
 import { checkRequest, checkSettings, PROTOCOL_LIMITS, type GroupEdit } from '../worker/protocol';
 import type { LogClock, VisitEdit } from '../types';
-import type { Limits } from '../limits';
+import type { LimitForm, Limits } from '../limits';
+import { LIMIT_ROWS_MAX } from '../limitRows';
 import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
 import { ARCH_FLAGS, type ArchEdit, type IdealDraft, type LinearityEdit, type StageEdit } from '../../../components/Inl/stageEdit';
 import type { IdealDraftMore } from '../fullscale';
@@ -175,6 +176,22 @@ function ideal(v: unknown, p: string): IdealDraft & IdealDraftMore {
   return out;
 }
 
+/** K15 (BL273): a limit's form, checked: its unit, its rows (codes `from` ≤ `to`, ± `v` > 0) and whether they are a curve. */
+function limitForm(v: unknown, p: string): LimitForm {
+  const o = obj(v, p);
+  const f: LimitForm = {};
+  if (o.unit !== undefined) f.unit = o.unit === 'pctfs' || o.unit === 'v' ? o.unit : bad(`${p}.unit: pctfs or v expected`);
+  if (o.rows !== undefined)
+    f.rows = list(o.rows, `${p}.rows`, LIMIT_ROWS_MAX, (r, q) => {
+      const x = obj(r, q);
+      const from = int(x.from, `${q}.from`, -(2 ** 31) + 1, 2 ** 31 - 1);
+      const to = int(x.to, `${q}.to`, from, 2 ** 31 - 1);
+      return { from, to, v: fin(x.v, `${q}.v`, 1e-12, 1e6) };
+    });
+  if (o.curve !== undefined && bool(o.curve, `${p}.curve`)) f.curve = true;
+  return f;
+}
+
 /** The stage settings (steps, levels, linearity, the ideal line, the bars and the limits), checked. */
 export function readStages(v: unknown, p: string): StageEdit {
   const o = obj(v, p);
@@ -187,7 +204,12 @@ export function readStages(v: unknown, p: string): StageEdit {
   if (interval !== '95' && interval !== 'u') bad(`${p}.interval: 95 or u expected`);
   const lo = o.limits === undefined ? {} : obj(o.limits, `${p}.limits`);
   const limits: Limits = { inl: LIMIT(lo.inl, `${p}.limits.inl`), dnl: LIMIT(lo.dnl, `${p}.limits.dnl`) };
+  // K15 (BL273): a limit's unit, rows and curve, and the check of the value alone, each only when present.
+  for (const k of ['inlForm', 'dnlForm'] as const) if (lo[k] !== undefined) limits[k] = limitForm(lo[k], `${p}.limits.${k}`);
+  if (lo.check !== undefined) limits.check = lo.check === 'value' ? 'value' : bad(`${p}.limits.check: value expected`);
   const out: StageEdit = { steps, levels, linearity, ideal: ideal(o.ideal ?? {}, `${p}.ideal`), interval: interval as '95' | 'u', limits };
+  // K15 (BL264): the unit of the INL and DNL shown (LSB when absent).
+  if (o.unit !== undefined) out.unit = o.unit === 'v' || o.unit === 'pctfs' ? o.unit : bad(`${p}.unit: v or pctfs expected`);
   if (o.drift !== undefined) {
     const d = obj(o.drift, `${p}.drift`);
     const deg = (v: unknown, q: string): number | null => nul(v, (x) => int(x, q, 0, 6));

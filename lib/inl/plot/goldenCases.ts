@@ -23,6 +23,7 @@ import { adcChartData, adcList, type AdcChartInput } from '../chart/adc';
 import { allanData, allanList, bitsData, bitsList, carryMarks, polyOverlays, type AllanInput, type BitsInput } from '../chart/arch';
 import { resultsList, resultsSeries, type ResultsInput, type ResultsKind } from '../chart/results';
 import { LIGHT_THEME } from '../chart/theme';
+import { limitGuides } from '../limitPath';
 import type { ChartStyle, ChartView } from './frame';
 import { goldenCasesB } from './goldenCasesB';
 import type { FigureInput } from '../export/pyspec/index';
@@ -99,6 +100,11 @@ export function goldenCases(): GoldenCase[] {
   const ov = polyOverlays(O.arch.poly, [2, 3], (n, e) => `${n}: ${(e * 100).toFixed(1)} %`);
   const none = { half: false, one: false };
   const all = { half: true, one: true, inlLimit: 0.3, dnlLimit: 0.25 };
+  const soV = resultsSeries(O.res.table, '95', 'v')!;
+  const soP = resultsSeries(O.res.table, 'u', 'pctfs')!;
+  const gR = limitGuides({ inl: null, dnl: null, inlForm: { unit: 'pctfs', rows: [{ from: 0, to: 20, v: 0.15 }, { from: 40, to: 63, v: 0.4 }] } }, O.res.table);
+  const kRanges = { ...gR, inlPath: gR.inlPath && { ...gR.inlPath, name: 'INL limit per code range (% FS)' } };
+  const kCurve = limitGuides({ inl: null, dnl: null, dnlForm: { curve: true, rows: [{ from: 1, to: 1, v: 0.3 }, { from: 32, to: 32, v: 0.26 }, { from: 63, to: 63, v: 0.35 }] } }, O.res.table);
   const resIn = (kind: ResultsKind, s: typeof so, extra: Record<string, unknown>, w: number, h: number, f?: object): ResultsInput =>
     ({ width: w, height: h, kind, series: s, theme: LIGHT_THEME, colour: BLUE, guides: none, pick: null, hover: null, words: RW, ...extra, ...(f ?? {}) }) as ResultsInput;
   const res = (name: string, kind: ResultsKind, s: typeof so, extra: Record<string, unknown>, w = 640, h = 320): GoldenCase => ({
@@ -145,6 +151,9 @@ export function goldenCases(): GoldenCase[] {
     bits('error', bErr, 2),
     bits('change', bChg, null),
     { name: 'allan-mid', kind: 'allan', build: (f) => allanList(alIn(f)), input: (f) => ({ family: 'allan', input: alIn(f) }) },
+    // K15 (BL264, BL273): the INL in mV with a limit per code range in % FS, the DNL in % FS with a curve limit.
+    res('owner-volts-ranges', 'inl', soV, { guides: { half: true, one: true, ...kRanges }, pick: soV.codes[10] }),
+    res('owner-pctfs-curve', 'dnl', soP, { guides: { half: true, one: false, ...kCurve }, words: RW_CARRY, carries: marks }),
     ...goldenCasesB(),
   ];
   return cached;

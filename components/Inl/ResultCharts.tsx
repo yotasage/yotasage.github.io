@@ -41,7 +41,12 @@ import { ChartNote, MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './Cha
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
-import { limitsOf, type ArchEdit } from './stageEdit';
+import { limitsOf, unitOf, type ArchEdit } from './stageEdit';
+import { chartLimits } from './limitWords';
+import { limitHasRows } from '../../lib/inl/limits';
+import type { limitGuides as LimitGuidesFn } from '../../lib/inl/limitPath';
+import { unitDecimals, unitText, VALUE_UNITS, type ValueUnit } from '../../lib/inl/units';
+import LazyPick from './LazyPick';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
@@ -50,7 +55,7 @@ const NO_ARCH: ArchEdit = {};
 // V6d: the More ▾ charts load on first use. With "module": "node16" TypeScript wants a file extension in import(),
 // which Turbopack does not resolve (CLAUDE.md).
 // @ts-expect-error TS2835, see above.
-const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent; moreShows: typeof MoreShows; CodeSelector: typeof CodeSelectorComponent }>);
+const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent; moreShows: typeof MoreShows; CodeSelector: typeof CodeSelectorComponent; limitGuides: typeof LimitGuidesFn }>);
 // K11b (BL263): the crosshair's axis badges (the plotter's badge parts) load on the first hover over a chart.
 // @ts-expect-error TS2835, see above.
 const BADGES = part('badges', () => import('../../lib/inl/chart/resultBadges') as Promise<typeof import('../../lib/inl/chart/resultBadges')>);
@@ -157,8 +162,14 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // L8c: the typed limits (undoable stage settings) are drawn with the guides.
+  // K15 (BL273): in LSB of the shown source's line, a limit per code range or curve as its path (limits.ts).
   const limits = limitsOf(x.edit.stages);
-  const guidesMemo = useMemo(() => ({ half, one, inlLimit: limits.inl, dnlLimit: limits.dnl }), [half, one, limits.inl, limits.dnl]);
+  // K15: the paths come with the part `more`, asked for when a limit has rows.
+  const lp = usePart(MORE, limitHasRows(limits, 'inl') || limitHasRows(limits, 'dnl')).mod;
+  const guidesMemo = useMemo(() => ({ half, one, ...chartLimits(limits, source?.table, lp?.limitGuides) }), [half, one, limits, source?.table, lp]);
+  // K15 (BL264): the unit of the results charts and the Codes table (an undoable stage setting, in the link).
+  const unit = unitOf(x.edit.stages);
+  const setUnit = (u: ValueUnit) => x.commit(t('inl.undo.setTo', { what: t('inl.unit.label'), to: unitText(u) }), { ...x.edit, stages: { ...x.edit.stages, unit: u === 'lsb' ? undefined : u } });
   // L8b: the comparison tabs a source offers (Runs with per-run results, Logs with any, Pair with an accepted pair).
   const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' || k === 'updown' ? !!source?.lin : k === 'pair' ? sources.some((q) => q.id === PAIR_SOURCE && q.pairLin) : sources.length > 0)), [sources, source]);
   // L13b: Bits with bit weights, Averaging with Allan curves.
@@ -176,7 +187,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   // E2a: the words, the series, the comparison, the marks and the fits from export/inputs/ (the figures', the report's
   // and the Export tab's too).
   const wpoly = !!(x.edit.stages.arch?.wpoly);
-  const rp = useMemo(() => (source ? resultsParts(source, { interval, poly, beforeAfter, wpoly }, t) : null), [source, interval, poly, beforeAfter, wpoly, t]);
+  const rp = useMemo(() => (source ? resultsParts(source, { interval, poly, beforeAfter, wpoly, unit }, t) : null), [source, interval, poly, beforeAfter, wpoly, unit, t]);
   const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
   const archKind = (ARCH_KINDS as readonly string[]).includes(kind) ? (kind as ArchKind) : null;
   // V6d: the More ▾ chart shown, from its part (MoreChart.tsx), and the note and one-code choice it hands back.
@@ -247,7 +258,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     pv.drawn(c.panels, c.list.items);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const colour = input.colour;
-    const nd = { th, results: { kind: rkind, series, colour, style, compare: cmpIn }, traces: c.traces, style, unit: resultsUnit(rkind) };
+    const nd = { th, results: { kind: rkind, series, colour, style, compare: cmpIn }, traces: c.traces, style, unit: rkind === 'inl' || rkind === 'dnl' ? series.unitLabel ?? 'LSB' : resultsUnit(rkind) };
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ ...nd, panels: c.panels }), ...lg.draw(c, c.list.items, th)] });
     const d = el.dataset;
     // K11b (BL263): the crosshair's code and value as badges on the axes, over everything.
@@ -258,7 +269,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       ctx.font = bm.BADGE_FONT;
       // K9: a hidden trace gives no value badge (the badge is in its colour, and the trace is not drawn).
       const off = (of: string) => !!style.traces[of === 'residual' ? 'residual' : tid]?.hidden;
-      const bs = bm.resultBadges(L, series, hoverCode, th.ink, bc, { code: (q) => String(q), lsb: (v) => signed(v, 4), volts: (v) => voltText(v, 7) }, (q) => ctx.measureText(q).width, style.traces.residual?.colour || colour).filter((q) => q.axis === 'x' || !off(q.of));
+      const bs = bm.resultBadges(L, series, hoverCode, th.ink, bc, { code: (q) => String(q), lsb: (v) => signed(v, unitDecimals(series.k ?? 1)), volts: (v) => voltText(v, 7) }, (q) => ctx.measureText(q).width, style.traces.residual?.colour || colour).filter((q) => q.axis === 'x' || !off(q.of));
       bm.drawBadges(ctx, bs);
       d.badges = bs.map((b) => `${b.axis}:${b.text}`).join('|');
     } else d.badges = '';
@@ -267,6 +278,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.marks = String(c.marks);
     d.gaps = String(c.gaps);
     d.limit = String(limitOf(guides, rkind));
+    d.unit = series.unitLabel ?? 'LSB';
     d.items = String(c.list.items.length);
     d.plotX = String(L.plotX);
     d.plotW = String(L.plotW);
@@ -363,15 +375,17 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     const li = series.codes.indexOf(hover.code);
     const si = series.stepCode.indexOf(hover.code);
     const parts = [t('inl.pick.code', { c: hover.code })];
+    // K15 (BL264): in the chart's unit, to 0.0001 LSB.
+    const dd = unitDecimals(series.k ?? 1);
     if (li >= 0) {
       parts.push(voltText(series.levels[li], 7));
-      parts.push(`INL ${signed(series.inl[li], 4)} ± ${series.inlBar[li].toFixed(4)}`);
+      parts.push(`INL ${signed(series.inl[li], dd)} ± ${series.inlBar[li].toFixed(dd)}`);
     }
-    if (si >= 0) parts.push(`DNL ${series.stepPrev[si]}→${hover.code} ${signed(series.dnl[si], 4)} ± ${series.dnlBar[si].toFixed(4)}`);
-    readout = `${parts.join(' · ')} LSB`;
+    if (si >= 0) parts.push(`DNL ${series.stepPrev[si]}→${hover.code} ${signed(series.dnl[si], dd)} ± ${series.dnlBar[si].toFixed(dd)}`);
+    readout = `${parts.join(' · ')} ${series.unitLabel ?? 'LSB'}`;
     // L13b: a major carry's bit and what the bit weights predict for it.
     const cm = kind === 'dnl' ? rp?.carries?.find((m) => m.code === hover.code) : undefined;
-    if (cm) readout += ` · ${t('inl.arch.carryRead', { bit: weightName(t, cm.kind === 'segment' ? 'segment' : 'bit', cm.index), p: `${signed(cm.predicted, 4)} LSB` })}`;
+    if (cm) readout += ` · ${t('inl.arch.carryRead', { bit: weightName(t, cm.kind === 'segment' ? 'segment' : 'bit', cm.index), p: `${signed(cm.predicted * (series.k ?? 1), dd)} ${series.unitLabel ?? 'LSB'}` })}`;
     readData = { 'data-code': String(hover.code), 'data-inl': li >= 0 ? String(series.inl[li]) : '', 'data-dnl': si >= 0 ? String(series.dnl[si]) : '' };
   }
   const tip = (() => {
@@ -444,6 +458,11 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         {sweepOn && <SweepShow />}
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
+        {!moreOn && (
+          <span className={rs.stripItem} data-testid="inl-chart-unit-wrap">
+            <LazyPick<ValueUnit> id="inl-chart-unit" label={t('inl.unit.label')} value={unit} options={VALUE_UNITS.map((u) => [u, unitText(u)] as const)} onChange={setUnit} />
+          </span>
+        )}
         <ChartNote id="inl-chart-note" testId="inl-chart-note" text={noteText} />
         </>)}
       </div>

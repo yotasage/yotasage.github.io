@@ -18,7 +18,8 @@ import { logName, shownPair } from './LogsPanel';
 import { swapPair } from './pairSwap';
 import { CheckField, ChoiceField, Facts, Line, NumField } from './SettingFields';
 import { Row } from '../Plotter/inspector/Field';
-import { driftOf, limitsOf, type IdealDraft, type LinearityEdit } from './stageEdit';
+import { driftOf, type IdealDraft, type LinearityEdit } from './stageEdit';
+import LimitFields from './LimitFields';
 import { commitStages, idealLsb, parseCodes, parseNumber, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
@@ -289,11 +290,8 @@ export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSes
       <ChoiceField id="interval" label={t('inl.lin.bars')} hint={t('inl.lin.barsHint')} value={st.interval} def="95"
         choices={[{ value: '95', label: t('inl.lin.bars95') }, { value: 'u', label: t('inl.lin.barsU') }]}
         onSet={(v) => commitStages(x, t('inl.undo.setTo', { what: t('inl.lin.bars'), to: v === '95' ? t('inl.lin.bars95') : t('inl.lin.barsU') }), { interval: v })} />
-      {(['inl', 'dnl'] as const).map((k) => (
-        <NumField key={k} id={`limit-${k}`} label={t(`inl.lim.${k}`)} hint={t('inl.lim.hint')} value={limitsOf(st)[k] ?? undefined} auto="" noAuto
-          parse={parseNumber} valid={(v) => v > 0}
-          onSet={(v) => commitStages(x, v === undefined ? t('inl.lim.undoClear', { what: t(`inl.lim.${k}`) }) : t('inl.undo.setTo', { what: t(`inl.lim.${k}`), to: `± ${v} LSB` }), { limits: { ...limitsOf(st), [k]: v ?? null } })} />
-      ))}
+      {/* K15 (BL273): the limits in their unit, per code range or a curve, and the check (LimitFields.tsx). */}
+      <LimitFields x={x} />
       {lin && <p className={s.note}>{t('inl.lin.narrow')}</p>}
     </div>
   );

@@ -16,9 +16,9 @@ const specOf = (g: ReturnType<typeof cases>[number], f?: Parameters<NonNullable<
 const series = (fig: PyFigure) => fig.panels.flatMap((p) => p.series);
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((v, i) => Object.is(v, b[i]) || v === b[i]);
 
-test('every golden case (P6b-1: all 29): each spec array is the input array its src names, limits the chart\'s panels', () => {
+test('every golden case (P6b-1, K15: all 31): each spec array is the input array its src names, limits the chart\'s panels', () => {
   const list = cases();
-  assert.equal(list.length, 29);
+  assert.equal(list.length, 31);
   let n = 0;
   for (const g of list) {
     const { k, spec } = specOf(g);

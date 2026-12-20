@@ -231,6 +231,11 @@
   flex: 0 0 auto;
 }
 
+/* K15 (BL264): the unit of the INL and DNL (LSB · V · % FS), the plotter's select (in a .stripItem) as wide as "% FS". */
+.chartBar [data-testid='inl-chart-unit-wrap'] {
+  min-width: 5.5em;
+}
+
 /* V6c: the head of Drift, Averaging and Auxiliary (components/Inl/CodeSelector.tsx), a 28 px row above the chart: its
    title with the code selector in it; the reason shrinks to an ellipsis on a phone, the refusal of a typed code hangs
    under the field without moving anything. */
