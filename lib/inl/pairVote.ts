@@ -118,6 +118,8 @@ export interface VoteResult {
 /** Comparisons between two yields (13–25 ms on A3/B3) and keys ranked between two yields (about 16 ms). */
 export const VOTE_SLICE = 1 << 21;
 export const KEY_SLICE = 1 << 20;
+/** Keys scanned, empty or not, between two yields (K25b). */
+export const SCAN_SLICE = 1 << 20;
 /** Keys counted at a time (two per bin): 2²² (16 MB of counts, 32 MB of first-seen order) covers 4.8 days of two logs at
  *  200 ms in one window (A3/B3 need 2.6 M keys); farther apart, the same counts window by window. */
 export const VOTE_WINDOW = 1 << 22;
@@ -169,6 +171,8 @@ export function* voteJob(a: EdgeList, b: EdgeList, rows: Int32Array, iv: number,
   let keys = 0;
   let since = 0;
   let sinceKeys = 0;
+  // K25b (BL248): the empty keys scanned count too, a yield every `SCAN_SLICE` (a window of 2²² keys took 20–40 ms).
+  let scanned = 0;
   for (let k0 = lo; k0 < hi; k0 += W) {
     if (k0 > lo) cnt.fill(0);
     const base = k0 - 2;
@@ -209,6 +213,10 @@ export function* voteJob(a: EdgeList, b: EdgeList, rows: Int32Array, iv: number,
     // Rank the window's own keys: merged count, then first seen.
     const c = (key: number) => cnt[key - base];
     for (let key = k0; key < k0 + W && key < hi; key++) {
+      if (++scanned >= SCAN_SLICE) {
+        scanned = 0;
+        yield;
+      }
       const v = cnt[key - base];
       if (v === 0) continue;
       keys++;

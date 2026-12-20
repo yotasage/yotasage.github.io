@@ -49,7 +49,7 @@ const REFINE_WORK = 3;
 /** Share of the pairs stage's work that is the clock fit (A3/B3: 1.8–2.5 s of 2.4–3.3 s), and readings paired between
  *  two yields. */
 const CLOCK_SHARE = 0.7;
-const PAIR_SLICE = 1 << 16;
+const PAIR_SLICE = 1 << 14;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -164,6 +164,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
   // 2b. A staircase that repeats: the pairing nearest the header clocks when it is as good (pairRepeat.ts).
   const ma = marksOf(a);
   const mb = marksOf(b);
+  yield progress();
   const near = nearHeader(a, ma, b, mb, best, -cs.fallbackOffsetMs, tol, iv);
   cost.work += refineWork;
   yield progress();
@@ -184,6 +185,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
   if (rival) {
     fit.notes.push(`ambiguous: an offset ${((rival.cand.aheadMs - best.cand.aheadMs) / 1000).toFixed(1)} s away matches ${rival.cand.matched} edges against ${best.cand.matched}`);
   }
+  yield progress();
 
   // 3. Offset (median) and rate (least squares of t_other − t_ref against t_ref, centred).
   fromMatches(fit, a, b, best.mt, iv, other.view, cs, null);
@@ -442,10 +444,16 @@ export function* pairJob(p: PairSide, n: PairSide, settings: Partial<PairSetting
     : { ref: 'p' as const, p: { ...IDENTITY_CLOCK }, n: clock };
   const notes: string[] = [];
   if (st.useClock) notes.push('N\'s clock is typed, not the fit');
+  // K25b (BL248): yields between the pieces of the setup and the end, each about a pass over one log.
+  const at = (frac: number): PairProgress => ({ phase: 'visits', done: 0, of: p.steps.visits.length, frac });
+  yield at(CLOCK_SHARE);
   const tn = correctedTimes(n.view, clock);
+  yield at(CLOCK_SHARE);
   const keep = (side: PairSide) => (side.mask ? maskBits(side.mask) : new Uint8Array(side.view.n).fill(1));
   const keepP = keep(p);
+  yield at(CLOCK_SHARE);
   const keepN = keep(n);
+  yield at(CLOCK_SHARE);
   const iv = Math.max(p.view.intervalMs || 0, n.view.intervalMs || 0) || 1000;
   const within = st.pairWithin * iv;
   const pv = p.steps.visits;
@@ -487,6 +495,7 @@ export function* pairJob(p: PairSide, n: PairSide, settings: Partial<PairSetting
     }
   }
 
+  yield { phase: 'visits', done: pv.length, of: pv.length, frac: 1 };
   const relation: LevelRelation = st.relation === 'auto'
     ? levelRelation(pairs, n.levels.levels.length)
     : { kind: st.relation.kind, constant: st.relation.constant, pairs: 0, share: NaN, from: 'typed' };
@@ -537,6 +546,7 @@ export function* pairJob(p: PairSide, n: PairSide, settings: Partial<PairSetting
     };
   });
 
+  yield { phase: 'visits', done: pv.length, of: pv.length, frac: 1 };
   const coincide = fit.method === 'edges' ? fit.edges.share : 0;
   const reasons: string[] = [];
   if (fit.method !== 'edges') reasons.push('the edges do not match');
@@ -554,6 +564,7 @@ export function* pairJob(p: PairSide, n: PairSide, settings: Partial<PairSetting
     pairedReadings += q.count;
   }
   const countUnpaired = (vs: StepsResult['visits'], flags: Uint8Array, lv: LevelsResult) => vs.reduce((s, v, k) => s + (!flags[k] && v.n > 0 && (lv.visits[k]?.level ?? -1) >= 0 ? 1 : 0), 0);
+  yield { phase: 'visits', done: pv.length, of: pv.length, frac: 1 };
   const res: PairResult = {
     settings: st, fit, clock, clocks, relation, suggestion, pairs, codes, pairedReadings,
     unpairedP: countUnpaired(pv, pairedP, p.levels), unpairedN: countUnpaired(nv, pairedN, n.levels), notes, ms: now() - t0,

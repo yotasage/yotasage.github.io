@@ -325,7 +325,8 @@ test('BL514: the clock fit and the pairing run in slices with progress, and give
   const pair = drain(pairJob(ps, ns));
   const one = analysePair(ps, ns);
   const visits = pair.ticks.filter((t) => t.phase === 'visits');
-  assert.ok(visits.length >= 3 && visits[0].frac >= 0.75 && pair.ticks.some((t) => t.phase === 'clock' && t.frac > 0 && t.frac < 0.75), `${visits.length} pairing ticks`);
+  // The pairing's ticks start at the clock's share (0.7; K25b yields there before the first visits are paired).
+  assert.ok(visits.length >= 3 && visits[0].frac >= 0.7 && pair.ticks.some((t) => t.phase === 'clock' && t.frac > 0 && t.frac < 0.75), `${visits.length} pairing ticks`);
   checkTicks(pair.ticks, 'pair');
   const strip = (r: PairResult) => ({ ...r, ms: 0, fit: { ...r.fit, ms: 0 } });
   assert.deepStrictEqual(strip(pair.value), strip(one));
