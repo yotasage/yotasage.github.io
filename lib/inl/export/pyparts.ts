@@ -393,7 +393,8 @@ if os.environ.get("INL_PY_CHECK") == "1":
             out.update(text=a.get_text(), xy=nums(xy), color=colour(a.get_color()), size=n1(a.get_fontsize()), weight=str(a.get_fontweight()), box=box(note_box(a)))
             # K18c (BL496): a chart's own text (not a note) is clear of every data point and line drawn, or backed.
             if a.axes in PANELS and not re.match(r"n[0-9]", str(a.get_gid())):
-                out.update(backed=a.get_bbox_patch() is not None, shown=bool(a.get_visible()), clear=not a.get_visible() or not covers(note_box(a), pad=0.5))
+                nb = note_box(a)
+                out.update(backed=a.get_bbox_patch() is not None, shown=bool(a.get_visible()) and nb is not None, clear=not a.get_visible() or nb is None or not covers(nb, pad=0.5))
             arrow = getattr(a, "arrow_patch", None)
             if arrow is not None:
                 out.update(leader=str(arrow.get_linestyle()))
@@ -429,7 +430,7 @@ if os.environ.get("INL_PY_CHECK") == "1":
         "axes": [{"xlim": nums(ax.get_xlim()), "ylim": nums(ax.get_ylim()), "xscale": ax.get_xscale(), "yscale": ax.get_yscale(),
                   "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(), "box": box(ax.bbox),
                   "ylabelBox": box(ax.yaxis.label.get_window_extent()) if ax.get_ylabel() else None,
-                  "legend": [t.get_text() for t in ax.get_legend().get_texts()] if ax.get_legend() else None, "look": look_of(ax), "ticks": ticks_of(ax)} for ax in PANELS],
+                  "legend": [t.get_text() for t in ax.get_legend().get_texts()] if ax.get_legend() else None, "look": look_of(ax), "ticks": ticks_of(ax), "title": ax.get_title(loc="left")} for ax in PANELS],
         "bars": [[box(t.get_window_extent()) for t in a.yaxis.get_ticklabels() if t.get_text()] for a in fig.axes if a not in PANELS],
         "legend": None if leg is None else {"box": box(leg.get_window_extent()), "outside": bool(getattr(leg, "outside", False)), "texts": [t.get_text() for t in leg.get_texts()]},
         "textBoxes": [box(matplotlib.transforms.Bbox.from_extents(*b)) for b in text_boxes()],

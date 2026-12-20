@@ -66,6 +66,8 @@ export interface CatalogKind {
   formats: FormatFamily;
   /** The file's extension for a data or document item. */
   ext?: string;
+  /** K19a (BL488): several charts in one figure (stack.ts); the session script draws its charts on their own. */
+  composed?: boolean;
   /** Options of the kind (on the pair, every figure kind also gets `PAIR_LAYOUT`). */
   options?: readonly OptionSpec[];
 }
@@ -82,6 +84,11 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'inl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
   { kind: 'dnl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
   { kind: 'hist', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
+  // K19a (BL488): INL over DNL as (a) and (b) on one code axis (lib/inl/export/stack.ts); not in the session script.
+  {
+    kind: 'inl-dnl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure', composed: true,
+    options: [{ key: 'letters', type: 'choice', values: ['on', 'off'], default: 'on' }, { key: 'sharex', type: 'choice', values: ['on', 'off'], default: 'on' }],
+  },
   { kind: 'runs', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure' },
   { kind: 'updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure' },
   { kind: 'drift', group: 'compare', sources: DAC, oneCode: true, needs: ['codes'], formats: 'figure' },

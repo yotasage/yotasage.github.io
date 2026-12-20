@@ -53,7 +53,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -166,6 +166,10 @@ const Fg = lib('lib/inl/export/figures.js');
 const Look = lib('lib/inl/export/lookCases.js');
 for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'), golden: null, look: lk, fi: lk.fi, input: lk.fi.input, extra: {}, preset: lk.preset, opts: {} });
 
+// K19a (BL488): the stacked figures (INL over DNL as (a) and (b) on one code axis), run and checked as look cases.
+const Stack = lib('lib/inl/export/stackCases.js');
+for (const sc of Stack.stackCases()) cases.push({ name: sc.name, golden: null, look: sc, stack: true, fi: sc.fi, input: sc.fi.input, extra: {}, preset: sc.preset, opts: {} });
+
 // ── 1. Spec against the input ─────────────────────────────────────────────────────────────────────────────────────
 console.log(`python figures (P6a, P6b-1): ${cases.length} cases, ${new Set(cases.map((k) => k.golden).filter(Boolean)).size} golden kinds`);
 let srcArrays = 0;
@@ -198,7 +202,7 @@ rmSync(outDir, { recursive: true, force: true });
 for (const k of cases) {
   const dir = join(outDir, k.preset);
   mkdirSync(dir, { recursive: true });
-  k.setup = k.tab ? Fg.codeSetup(P.presetSetup(k.preset), { width: k.input.width, height: k.input.height }, null, k.spec.tickSize) : P.presetSetup(k.preset);
+  k.setup = k.tab ? Fg.codeSetup(P.presetSetup(k.preset), { width: k.input.width, height: k.input.height }, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), 2) : P.presetSetup(k.preset);
   if (k.setup.pubFont === 'cmu') k.textOf = W.cmuText;
   k.stem = k.name.replace(/@.*/, '');
   k.file = W.pythonScript(k.spec, k.setup, { stem: k.stem, title: `golden case ${k.name}`, ...k.opts });
@@ -228,6 +232,18 @@ for (let i = 0; i < cases.length; i++) {
   }
   const n = checkCase(k, J, E, HOSTILE);
   if (k.look) tally.looks += checkLook(k, J, E);
+  if (k.stack) {
+    // K19a (BL488): the two charts as (a) over (b): one x range, the top one's x tick labels and label left out, each
+    // letter at its axes' left above it, the axes apart and in order.
+    const [ta, tb] = J.axes;
+    const shared = k.spec.panels[1].xFrom === k.spec.panels[0].id;
+    const letters = k.spec.panels.map((p) => p.title ?? '');
+    ok(J.axes.length === 2 && ta.box[1] >= tb.box[3] - 0.5, `${k.name}: the axes ${ta.box} over ${tb.box}`);
+    ok(J.axes.map((a) => a.title).join('|') === letters.join('|'), `${k.name}: titles ${J.axes.map((a) => a.title).join('|')}, expected ${letters.join('|')}`);
+    if (shared) ok(JSON.stringify(ta.xlim) === JSON.stringify(tb.xlim) && ta.ticks[0].length === 0 && !ta.xlabel && !!tb.xlabel && tb.ticks[0].length >= 3, `${k.name}: shared x ${ta.xlim} / ${tb.xlim}, top x labels ${ta.ticks[0].length} "${ta.xlabel}"`);
+    else ok(ta.ticks[0].length >= 3 && !!ta.xlabel, `${k.name}: apart, the top axes keeps its x labels`);
+    tally.stacks = (tally.stacks ?? 0) + 1;
+  }
   tally.artists += n.artists;
   tally.values += n.values;
   tally.points += n.points;
@@ -255,6 +271,7 @@ console.log(`  K18c: ${tally.clearTexts} chart texts clear of the data drawn, ${
 console.log(`    on a backing: ${[...new Set(tally.backedNames.map((t) => t.replace(/^\S+@\S+ /, '')))].join(', ')} (in ${new Set(tally.backedNames.map((t) => t.split(' ')[0])).size} cases)`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
+console.log(`  K19a: ${tally.stacks ?? 0} stacked figures (INL over DNL) checked: axes in order, letters, the shared x axis`);
 {
   // E7a: the Export tab's script has the drawn files' size and DPI, and its marker labels in the page's words.
   const k = cases.find((q) => q.tab);

@@ -59,6 +59,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.kind.inl': 'INL',
   'inl.xt.kind.dnl': 'DNL',
   'inl.xt.kind.hist': 'DNL-histogram',
+  'inl.xt.kind.inl-dnl': 'INL over DNL',
   'inl.xt.kind.runs': 'Runder',
   'inl.xt.kind.updown': 'Opp/ned',
   'inl.xt.kind.drift': 'Drift',

@@ -42,7 +42,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -66,6 +66,8 @@ for (const g of G.goldenCases()) {
   for (const preset of ['screen', 'ieee-single', 'thesis-a4']) cases.push({ name: `${g.name}@${preset}`, golden: g, spec: X.figureSpec(fi), preset });
 }
 for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'), look: lk, spec: X.figureSpec(lk.fi), preset: lk.preset });
+// K19a (BL488): the stacked figures (stackCases.ts), as look cases.
+for (const sc of lib('lib/inl/export/stackCases.js').stackCases()) cases.push({ name: sc.name, look: sc, stack: true, spec: X.figureSpec(sc.fi), preset: sc.preset });
 {
   const g = G.goldenCases().find((q) => q.name === 'inl-owner-all');
   const fi = g.input({ style: { traces: { inl: { label: HOSTILE } } } });
@@ -106,7 +108,7 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 const dirOf = (name) => join(outDir, name.replace(/[^\w@.-]+/g, '_'));
 function write(k, opts = {}) {
-  const setup = k.tab ? Fg0.codeSetup(P.presetSetup(k.preset), k.tab, null, k.spec.tickSize) : P.presetSetup(k.preset);
+  const setup = k.tab ? Fg0.codeSetup(P.presetSetup(k.preset), k.tab, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), 2) : P.presetSetup(k.preset);
   const lay = P.setupLayout(setup, k.spec.width / k.spec.height);
   k.lay = lay;
   k.tz = T.tikzFile(k.spec, lay, { stem: 'f', title: k.name, ...opts });

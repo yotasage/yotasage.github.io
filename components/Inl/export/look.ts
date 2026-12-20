@@ -16,6 +16,7 @@ import type { ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureSize, FigureSource } from '../../../lib/inl/export/figures';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
 import { settlingBuilt } from '../../../lib/inl/export/pyspec/settling';
+import { stackBuilt } from '../../../lib/inl/export/stackDraw';
 import type { ExportFigure, LookFields } from '../../../lib/inl/exportTab/doc';
 import { GREYS, paletteOf, type PaletteId } from '../../../lib/inl/exportTab/palettes';
 import type { ChartTrace, FrameInput, TraceStyle } from '../../../lib/inl/plot/frame';
@@ -44,6 +45,8 @@ export function chartOf(fi: FigureInput): Built {
       return overviewChart(fi.input);
     case 'settling':
       return settlingBuilt(fi.input);
+    case 'stack':
+      return stackBuilt(fi.input, chartOf);
   }
 }
 

@@ -16,6 +16,7 @@ import type { ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureSize } from '../../../lib/inl/export/figures';
 import type { ExportSetup } from '../../../lib/plotter/exportPresets';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
+import { isStackKind, stackPage, STACKS, type StackPart } from '../../../lib/inl/export/stack';
 import { PAIR_ID, type ExportFigure } from '../../../lib/inl/exportTab/doc';
 import type { TFunc } from '../../../lib/ui/i18n';
 import type { AdcShown } from '../adcView';
@@ -45,7 +46,12 @@ export const OWN_SIZE: Readonly<Record<string, FigureSize>> = Object.freeze({
   chart: { width: 760, height: 440 },
   stacked: { width: 315, height: 440 },
   settling: { width: 560, height: 220 },
+  /** K19a (BL488): two charts over each other. */
+  stack: { width: 760, height: 640 },
 });
+
+/** K19a (BL488): a stack's options: the letters (a), (b) and one shared code axis, both on unless set `off`. */
+export const stackOn = (options: Readonly<Record<string, unknown>>, key: 'letters' | 'sharex'): boolean => options[key] !== 'off';
 
 export type FigureMake =
   | { look: true; size: FigureSize; make(theme: ChartTheme, width: number, height: number): FigureInput; notes?: NoteOptions }
@@ -82,14 +88,17 @@ export function sweepTraces(options: Readonly<Record<string, unknown>>): Record<
   return { diff: on.includes('diff'), p: on.includes('p'), n: on.includes('n'), cm: on.includes('cm') };
 }
 
-/** E5c: the page a figure is drawn on: the look's, or its own size as a Custom setup (the preview and the files). */
-export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'>): ExportSetup {
-  return fig.size ? { ...setup, preset: 'custom', widthPt: fig.size.widthPt, heightPt: fig.size.heightPt } : setup;
+/** E5c: the page a figure is drawn on: the look's, or its own size as a Custom setup (the preview and the files);
+ *  K19a (BL488): a stack on the look's page is taller (stack.ts `stackPage`). */
+export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'> & Partial<Pick<ExportFigure, 'kind'>>): ExportSetup {
+  if (fig.size) return { ...setup, preset: 'custom', widthPt: fig.size.widthPt, heightPt: fig.size.heightPt };
+  return fig.kind && isStackKind(fig.kind) ? stackPage(setup, STACKS[fig.kind].length) : setup;
 }
 
 /** The figure's own size: a pair stacked is narrow, the settling chart wide and low. */
 export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'>): FigureSize {
   if (fig.kind === 'settling') return OWN_SIZE.settling;
+  if (isStackKind(fig.kind)) return OWN_SIZE.stack;
   return fig.options.layout === 'stacked' ? OWN_SIZE.stacked : OWN_SIZE.chart;
 }
 
@@ -145,6 +154,23 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
   }
   const src = dacOf(fig, sources);
   if (!src) return 'gone';
+  if (isStackKind(fig.kind)) {
+    // K19a (BL488): the results charts of the stack, each from the same parts (one table, one interval).
+    const parts = resultsParts(src, { interval }, t);
+    if (!parts) return 'empty';
+    const kinds = STACKS[fig.kind];
+    const builds = kinds.map((k) => resultsInput(src, k as 'inl', { guides: { half: false, one: false } }, t, parts));
+    const shareX = stackOn(fig.options, 'sharex');
+    const letters = stackOn(fig.options, 'letters');
+    return {
+      look: true,
+      size,
+      make: (th: ChartTheme, w: number, h: number): FigureInput => {
+        const stack: StackPart[] = kinds.map((k, i) => ({ id: k, letter: String.fromCharCode(97 + i), share: 1, make: (pw: number, ph: number): FigureInput => ({ family: 'results', input: builds[i](th, pw, ph) }) }));
+        return { family: 'stack', input: { kind: fig.kind, theme: th, width: w, height: h, parts: stack, shareX, letters } };
+      },
+    };
+  }
   if (RESULTS.has(fig.kind)) {
     const parts = resultsParts(src, { interval }, t);
     if (!parts) return 'empty';

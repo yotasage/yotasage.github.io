@@ -28,7 +28,8 @@ import s from '../../../styles/InlSettings.module.css';
 import css from '../../../styles/InlExportTab.module.css';
 import { getViews } from '../plotViews';
 import { Buttons, CheckField, ChoiceField, fmt, NumField, TextField } from './fields';
-import { SWEEP_LANES, sweepTraces } from './figureInput';
+import { SWEEP_LANES, stackOn, sweepTraces } from './figureInput';
+import { isStackKind } from '../../../lib/inl/export/stack';
 import type { SourceEntry } from './inputs/facts';
 import { paletteLooks } from './look';
 
@@ -226,6 +227,12 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
           <>
             <NumField label={t('inl.xt.f.sweepFrom')} unit="s" value={optNum('from')} placeholder={t('inl.xt.f.sweepStart')} nullable min={0} onCommit={(v) => numOption('from', v)} testId="inl-xt-f-sweep-from" />
             <NumField label={t('inl.xt.f.sweepTo')} unit="s" value={optNum('to')} placeholder={t('inl.xt.f.sweepEnd')} nullable min={0} onCommit={(v) => numOption('to', v)} testId="inl-xt-f-sweep-to" />
+          </>
+        )}
+        {isStackKind(fig.kind) && (
+          <>
+            <CheckField label={t('inl.xt.f.letters')} checked={stackOn(fig.options, 'letters')} onChange={(on) => option('letters', on ? 'on' : 'off')} testId="inl-xt-f-letters" />
+            <CheckField label={t('inl.xt.f.sharex')} checked={stackOn(fig.options, 'sharex')} onChange={(on) => option('sharex', on ? 'on' : 'off')} testId="inl-xt-f-sharex" />
           </>
         )}
         {fig.kind === 'settling' && (

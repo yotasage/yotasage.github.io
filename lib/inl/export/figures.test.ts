@@ -41,6 +41,7 @@ function listOf(k: FigureInput, theme: ChartTheme, s: FigureSize): DisplayList {
     case 'aux': return auxList(at(k.input)).list;
     case 'sweep': return overviewChart(at(k.input)).list;
     case 'settling': return settlingBuilt(at(k.input)).list;
+    case 'stack': throw new Error('no stack among the golden cases');
   }
 }
 

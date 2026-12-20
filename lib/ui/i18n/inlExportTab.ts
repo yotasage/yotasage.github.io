@@ -60,6 +60,7 @@ export const en = {
   'inl.xt.kind.inl': 'INL',
   'inl.xt.kind.dnl': 'DNL',
   'inl.xt.kind.hist': 'DNL histogram',
+  'inl.xt.kind.inl-dnl': 'INL over DNL',
   'inl.xt.kind.runs': 'Runs',
   'inl.xt.kind.updown': 'Up/down',
   'inl.xt.kind.drift': 'Drift',

@@ -9,6 +9,7 @@
  * Cancel stops at the next step and nothing is saved. The data and documents rows save through exportRun.ts with the
  * row's own source (`saveData`), never the Analyser's.
  */
+import { isStackKind } from '../../../lib/inl/export/stack';
 import { runBatch, type BatchProgress, type BatchRun } from '../../../lib/inl/exportTab/batch';
 import { batchOf, figureOf, PAIR_ID, type ExportDoc, type ExportFigure, type FormatId, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { fileStem, localDate, safeStem, zipName } from '../../../lib/inl/exportTab/names';
@@ -103,7 +104,7 @@ export function filesCtx(se: SaveEnv): FilesContext {
 export function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof figureMake>[2], date: string): FileFigure | null {
   const made = figureMake(fig, se.env, lanes);
   if (typeof made === 'string') return null;
-  const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size ? ownSetup(se.doc.look.setup, fig) : undefined };
+  const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size || isStackKind(fig.kind) ? ownSetup(se.doc.look.setup, fig) : undefined };
   // E7a: the notes and the marker words for the Python and TikZ specs too, as the drawn files have them.
   const n = 'make' in made ? made.notes : undefined;
   const extra = { notes: fig.notes as readonly InlNote[], ...(n ? { unit: n.unit, label: n.label, placeholder: n.placeholder } : {}) };

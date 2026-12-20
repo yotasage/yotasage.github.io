@@ -16,6 +16,7 @@ import { allanField, allanSpec, auxField, auxSpec, bitsField, bitsSpec, driftMod
 import { resultsField, resultsSpec } from './results';
 import { settlingField, settlingSpec, type SettlingFigureInput } from './settling';
 import { sweepField, sweepSpec } from './sweep';
+import { stackField, stackSpec, type StackInput } from '../stack';
 import type { PyFigure } from './types';
 
 /** A chart's input with its family. */
@@ -28,7 +29,9 @@ export type FigureInput =
   | { family: 'drift-model'; input: DriftModelInput }
   | { family: 'aux'; input: AuxInput }
   | { family: 'sweep'; input: OverviewInput }
-  | { family: 'settling'; input: SettlingFigureInput };
+  | { family: 'settling'; input: SettlingFigureInput }
+  /** K19a (BL488): charts stacked as (a), (b), … (stack.ts). */
+  | { family: 'stack'; input: StackInput };
 
 export type FigureFamily = FigureInput['family'];
 
@@ -57,6 +60,8 @@ function familySpec(k: FigureInput, extra: PyExtras): PyFigure {
       return sweepSpec(k.input, extra);
     case 'settling':
       return settlingSpec(k.input, extra);
+    case 'stack':
+      return stackSpec(k.input, extra, (fi) => figureSpec(fi, { noLegend: true }));
   }
 }
 
@@ -81,5 +86,7 @@ export function figureField(k: FigureInput, name: string): ArrayLike<number> {
       return sweepField(k.input, name);
     case 'settling':
       return settlingField(k.input, name);
+    case 'stack':
+      return stackField(k.input, name, figureField);
   }
 }

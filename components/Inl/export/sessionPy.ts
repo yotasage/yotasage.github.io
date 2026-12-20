@@ -22,7 +22,7 @@ const MIME = 'text/x-python;charset=utf-8';
 
 /** The chart kinds the source has now, in the catalogue's order (the data rows and the Sweep left out). */
 export function sessionKinds(entry: SourceEntry): string[] {
-  return kindsFor(entry.facts).filter((k) => k.available && catalogKind(k.kind)?.formats === 'figure').map((k) => k.kind);
+  return kindsFor(entry.facts).filter((k) => k.available && catalogKind(k.kind)?.formats === 'figure' && !catalogKind(k.kind)?.composed).map((k) => k.kind);
 }
 
 /** The report's numbers of the source as plain text. */

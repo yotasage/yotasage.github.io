@@ -472,8 +472,10 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
   } else if (n === 1) body.push(`fig, ${axes[0]} = plt.subplots(figsize=(W_IN, H_IN), layout="constrained")`);
   else body.push(`fig, (${axes.join(', ')}) = plt.subplots(${n}, 1, sharex=${shared ? 'True' : 'False'}, height_ratios=[${shares.join(', ')}], figsize=(W_IN, H_IN), layout="constrained")`);
   body.push(`PANELS = [${axes.join(', ')}]`);
-  const title = fig.panels[0]?.title;
-  if (title) body.push(`${axes[0]}.set_title(${pyText(title)}, loc="left", fontsize=${r4(11 * k)}, fontweight="bold")`);
+  // K19a (BL488): every panel's title (a stack's letters (a), (b) over each of its charts), at its left.
+  fig.panels.forEach((p, i) => {
+    if (p.title) body.push(`${axes[i]}.set_title(${pyText(p.title)}, loc="left", fontsize=${r4(11 * k)}, fontweight="bold")`);
+  });
   const look = fig.look;
   // E3: the figure's title over everything, a legend above the panels under it (constrained layout).
   if (look?.title) body.push(`fig.suptitle(${pyText(look.title)}, fontsize=${r4(12 * (look.titleScale ?? 1) * k)})`);
