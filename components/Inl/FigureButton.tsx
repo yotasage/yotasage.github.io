@@ -28,11 +28,25 @@ export function takeShownAsk(): boolean {
   return a;
 }
 
+/** K13c (BL454): the button shown (one, in the toolbar), so the chart menu's "Export the figure…" does what it does. */
+let shownBtn: { slot: FigureSlot; onOpen(): void } | null = null;
+
+/** Whether the chart shown has a figure to export (the toolbar's export button is enabled). */
+export const canExportShown = (): boolean => !!shownBtn && !!figureOf(shownBtn.slot);
+
+/** The toolbar export button's press: the Export tab opens with the chart shown. */
+export function exportShown(): void {
+  if (!shownBtn || !figureOf(shownBtn.slot)) return;
+  askShown();
+  shownBtn.onOpen();
+}
+
 /** `testId` names the button (`inl-chart-export`; the Sweep's `inl-sweep-export`, the ADC box's `inl-adc-export`). */
 export default function FigureButton({ slot, testId = 'inl-chart-export', onOpen }: { slot: FigureSlot; testId?: string; onOpen(): void }) {
   const { t } = useI18n();
   const has = useSyncExternalStore(onFigures, () => !!figureOf(slot), () => false);
   const tip = has ? t('inl.exp.figureTitle') : t('inl.view.noFigure');
+  shownBtn = { slot, onOpen };
   return (
     <span className={rs.chartField} data-testid={`${testId}-wrap`} title={tip}>
       <button

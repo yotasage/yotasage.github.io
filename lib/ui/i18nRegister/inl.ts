@@ -77,5 +77,7 @@ registerI18nNbLoader(() =>
     import('../i18n/inlLooks2Nb') as Promise<NbModule>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/inlNotesNb') as Promise<NbModule>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/inlMenuNb') as Promise<NbModule>,
   ]).then((mods) => mods.map((m) => m.nb as Readonly<Record<string, string>>)),
 );

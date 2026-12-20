@@ -11,8 +11,11 @@
  * (`readout`) moves under the legend where it would cover it.
  * P5b (D52): a double-click on a name opens the trace in the Inspector's section Trace (a name's single click waits
  * `DBL_MS` for a second, so a double-click never hides and shows it), and the popover's "More…" (`inl-legend-more`) does too.
+ * K13c (BL431, BL454): `popover` also holds the chart's slot of the part `chartMenu` (fetched, without a wait, once a legend
+ * is drawn): the legend's keys (LegendKeys.tsx, one Tab stop over the drawn legend) and, while open on this chart, its
+ * context menu (ChartMenu.tsx, opened by usePlotView.ts through menuStore.ts).
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { DisplayItem } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
@@ -20,6 +23,8 @@ import type { ChartStyle, FrameOutput, TraceNames } from '../../lib/inl/plot/fra
 import { chartLegend, draggedPlace, legendHit, legendItems, legendRoom, onLegend, type Corner, type LegendLayout, type LegendPlace, type Rect } from '../../lib/inl/plot/legend';
 import { usePart } from './lazyPart';
 import { LOOK } from './lookPart';
+import { MENU } from './menuPart';
+import { useChartMenu } from './menuStore';
 import { openTracesTab } from './LeftPanel';
 import { flushColour, hideTrace, legendMeasure, legendMore, moveLegend, openTrace, publishTraces, traceNames, useKindLook } from './plotLooks';
 
@@ -65,6 +70,34 @@ export interface Pop {
   /** Viewport position of the entry's swatch. */
   x: number;
   y: number;
+  /** K13c: opened from the legend's keys: the focus goes back to this entry when it closes. */
+  back?: HTMLElement;
+}
+
+/** K13c: the legend as last laid out, for its keys (a new value only when the JSON of `data-legend` changes). */
+export interface LegendKeysStore {
+  get(): LegendLayout | null;
+  sub(f: () => void): () => void;
+  set(L: LegendLayout | null, sig: string): void;
+}
+
+function keysStore(): LegendKeysStore {
+  let L: LegendLayout | null = null;
+  let sig = '';
+  const subs = new Set<() => void>();
+  return {
+    get: () => L,
+    sub: (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    set: (next, s) => {
+      if (s === sig) return;
+      sig = s;
+      L = next;
+      for (const f of [...subs]) f();
+    },
+  };
 }
 
 export function useChartLegend(opts: { key: string; kind: string; wrap: RefObject<HTMLElement | null>; redraw?: () => void }): ChartLegend {
@@ -74,6 +107,8 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
   const [live, setLive] = useState<LegendPlace | null>(null);
   const [pop, setPop] = useState<Pop | null>(null);
   const laid = useRef<{ L: LegendLayout; room: Rect } | null>(null);
+  const keys = useRef<LegendKeysStore | null>(null);
+  keys.current ??= keysStore();
   const auto0 = useRef<{ sig: string; corner: Corner } | null>(null);
   const o = useRef(opts);
   o.current = opts;
@@ -95,15 +130,15 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
     const room = legendRoom(c.panels);
     laid.current = L && room ? { L, room } : null;
     const el = o.current.wrap.current;
-    if (el) {
-      el.dataset.legend = L
-        ? JSON.stringify({
-            x: L.x, y: L.y, w: L.w, h: L.h, corner: L.corner,
-            rows: L.rows.map((r) => ({ id: r.id, label: r.label, hidden: r.hidden, colour: r.colour, kind: r.kind, swatch: r.swatch, name: r.name })),
-            more: L.more ?? null,
-          })
-        : '';
-    }
+    const json = L
+      ? JSON.stringify({
+          x: L.x, y: L.y, w: L.w, h: L.h, corner: L.corner,
+          rows: L.rows.map((r) => ({ id: r.id, label: r.label, hidden: r.hidden, colour: r.colour, kind: r.kind, swatch: r.swatch, name: r.name })),
+          more: L.more ?? null,
+        })
+      : '';
+    if (el) el.dataset.legend = json;
+    keys.current!.set(L ?? null, json);
     return L ? legendItems(L, th) : [];
   }, [key, kind, look.style, place]);
 
@@ -252,8 +287,43 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
     };
   }
 
-  const popover = pop ? <LegendPop key={`${pop.id}@${pop.x},${pop.y}`} pop={pop} chartKey={key} kind={kind} onClose={() => setPop(null)} /> : null;
+  const closePop = () => {
+    const back = pop?.back;
+    setPop(null);
+    // K13c: opened from the legend's keys: the focus back on its entry (the picker's own button is gone).
+    if (back) window.setTimeout(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body || !a.isConnected) back.focus();
+    }, 0);
+  };
+  const popover = (
+    <>
+      {pop ? <LegendPop key={`${pop.id}@${pop.x},${pop.y}`} pop={pop} chartKey={key} kind={kind} onClose={closePop} /> : null}
+      <MenuSlot chartKey={key} kind={kind} wrap={opts.wrap} keys={keys.current!} laid={laid} onColour={setPop} />
+    </>
+  );
   return { style: look.style, names: traceNames(t), place, draw, skip, popover, readout };
+}
+
+/**
+ * K13c: the chart's slot of the part `chartMenu`: the legend's keys once a legend is drawn (the part fetched without a wait,
+ * nobody waits for it), the context menu while open on this chart (the part asked for with its wait shown).
+ */
+function MenuSlot(props: { chartKey: string; kind: string; wrap: RefObject<HTMLElement | null>; keys: LegendKeysStore; laid: MutableRefObject<{ L: LegendLayout } | null>; onColour(p: Pop): void }) {
+  const L = useSyncExternalStore(props.keys.sub, props.keys.get, () => null);
+  const at = useChartMenu(props.chartKey);
+  const p = usePart(MENU, !!at);
+  useEffect(() => {
+    if (L && !MENU.mod) MENU.load().catch(() => {});
+  }, [L]);
+  const m = p.mod;
+  if (!m) return null;
+  return (
+    <>
+      {L && <m.LegendKeys L={L} chartKey={props.chartKey} kind={props.kind} wrap={props.wrap} onColour={props.onColour} />}
+      {at && <m.ChartMenu at={at} chartKey={props.chartKey} kind={props.kind} legend={props.laid.current?.L ?? null} />}
+    </>
+  );
 }
 
 /** P5b (B-JS): the legend's popover, in the part `look` (LegendPopover.tsx); nothing until it is there (the wait on the status line). */

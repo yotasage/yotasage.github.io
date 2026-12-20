@@ -61,6 +61,28 @@ export function useNotes(key: string): readonly InlNote[] {
   return useSyncExternalStore(subscribeNotes, () => notesFor(key), () => NONE);
 }
 
+// ── K13c (BL454): "Add a note here" from the chart menu, taken by that chart's notes (ChartNotes.tsx) once there ──
+
+let ask: { key: string; px: number; py: number } | null = null;
+
+/** A text note asked for at a point of a chart's box (its px); the chart's notes load if they are not there yet. */
+export function askNoteAt(key: string, px: number, py: number): void {
+  ask = { key, px, py };
+  emit();
+}
+
+/** Whether a note is asked for on `key` (useChartNotes asks for the part then). */
+export const noteAsked = (key: string): boolean => ask?.key === key;
+
+/** The ask on `key`, forgotten once taken. */
+export function takeNoteAsk(key: string): { px: number; py: number } | null {
+  if (ask?.key !== key) return null;
+  const a = ask;
+  ask = null;
+  emit();
+  return a;
+}
+
 // ── The selection ──
 
 export function selectNote(key: string, id: string | null): void {

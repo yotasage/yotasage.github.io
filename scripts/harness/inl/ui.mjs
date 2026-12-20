@@ -18,6 +18,7 @@
 // W2: area traceinsp (= plotlooks with ui-rowopen.mjs) a row's press in Logs opens the Inspector (D58).
 // W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
+// K13c: ui-k13c.mjs adds checks to the areas plotlooks (BL431), plotview, annotate, toolbar (BL454) and a11y.
 // K13b: ui-k13b.mjs adds checks to the areas toolbar (BL469), headline (BL446, BL447), plotlooks (BL451), overview (BL453).
 // K16: ui-k16.mjs adds checks to the areas shell (BL250), overview (BL254, BL259), tables (BL260), plotview (BL428),
 // a11y (BL411) and bjs (BL441); `--drops N` times the owner's drop in area shell on N fresh pages (BL412, npm run bench).
@@ -53,8 +54,8 @@ import { areaTheoryFig } from './ui-theoryfig.mjs';
 import { areaExportTab } from './ui-exporttab.mjs';
 import { exportFilesChecks } from './ui-exporttab-c.mjs';
 import { exportSizeChecks } from './ui-exporttab-d.mjs';
-import { areaA11y } from './ui-a11y.mjs';
 import { exportK19aChecks } from './ui-exporttab-g.mjs';
+import { areaA11y } from './ui-a11y.mjs';
 import { areaStudio } from './ui-studio.mjs';
 import { areaInventory } from './ui-inventory.mjs';
 import { areaPlotview } from './ui-plotview.mjs';
@@ -74,6 +75,7 @@ import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 import { areaK8 } from './ui-k8.mjs';
 import { k20Print } from './ui-k20.mjs';
 import { k13bHeadline, k13bLooks, k13bOverview, k13bToolbar } from './ui-k13b.mjs';
+import { k13cA11y, k13cExport, k13cLegend, k13cMenu, k13cNote } from './ui-k13c.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -457,6 +459,7 @@ try {
   // W1 (D57): the view tools and the chart's export, one fixed group of the toolbar row on every tab.
   if (want('toolbar')) await areaToolbar(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('toolbar')) await k13bToolbar(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('toolbar')) await k13cExport(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('overview')) await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
   // K16 (BL254, BL259): the Sweep's value axes and visit edits (ui-k16.mjs).
   if (want('overview')) await k16Overview(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
@@ -488,24 +491,33 @@ try {
     await exportFilesChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
     await exportSizeChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
   }
+  // K19a (BL488, BL495): INL over DNL and the contact sheet alone (part of `exporttab`; named only).
+  if (areas?.has('k19a') && !areas.has('exporttab')) await exportK19aChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
   if (want('plotview')) await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   // K16 (BL428): pinch, double tap and the Pan and Zoom box tools by touch on a phone (ui-k16.mjs).
   if (want('plotview')) await k16Touch(browser, site.base, flags, { ok, openPage, waitSummary });
-  // K19a (BL488, BL495): INL over DNL and the contact sheet alone (part of `exporttab`; named only).
-  if (areas?.has('k19a') && !areas.has('exporttab')) await exportK19aChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
+  if (want('plotview')) await k13cMenu(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   // P5b (D52): the trace inspector, its four openings, every look on screen, in the exports and the report, kept and in a session.
   // W2 (D58): a row's press in Logs opens the Inspector (ui-rowopen.mjs); `--area traceinsp` runs both.
   if (want('plotlooks') || want('traceinsp')) {
     await areaPlotLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
     await areaRowOpen(browser, site.base, { ok, openPage, waitSummary, OUT, join });
     await k13bLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+    await k13cLegend(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   }
   // W5a (D59, D60): the left panel's tabs and the remove of a log or a file (ui-remove.mjs).
   if (want('remove')) await areaRemove(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   if (want('annotate')) await areaAnnotate(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('annotate')) await k13cNote(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('a11y')) await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
   // K16 (BL411): the key map and axe in Norwegian (ui-k16.mjs; the stricter focus check is in ui-a11y-keys.mjs).
   if (want('a11y')) await k16A11y(browser, site.base, flags, { ok, openPage, waitSummary });
+  if (want('a11y')) await k13cA11y(browser, site.base, flags, { ok, openPage, waitSummary });
+  // K13c: its checks alone (named only, never in a full run; each also runs in its own area).
+  if (areas?.has('k13c')) {
+    const hk = { ok, openPage, waitSummary, OUT, join };
+    for (const f of [k13cLegend, k13cMenu, k13cNote, k13cExport, k13cA11y]) await f(browser, site.base, flags, hk);
+  }
   // V6b: the screenshots and contact sheets, only when asked for (`--area shots`).
   if (areas?.has('shots')) await areaShots(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (args.includes('--og')) await og(browser, site.base);

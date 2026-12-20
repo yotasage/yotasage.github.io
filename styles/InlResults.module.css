@@ -1036,3 +1036,64 @@
 .menuOn.menuOn:hover:not(:disabled) {
   color: var(--pl-accent);
 }
+
+/* K13c (BL454): the charts' context menu (ChartMenu.tsx): the plotter's canvas menu (Plotter.module.css `contextMenu`,
+   `contextMenuItem`), fixed at the pointer, with the toolbar menu's focus and disabled looks for its keys. */
+.ctxMenu {
+  position: fixed;
+  z-index: 60;
+  max-width: min(20rem, calc(100vw - 16px));
+}
+
+.ctxItem:focus {
+  background: var(--pl-accent-soft);
+  outline: none;
+}
+
+.ctxItem:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.ctxItem:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ctxItem:disabled:hover {
+  background: transparent;
+}
+
+.ctxItem > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* K13c (BL431): the legend's keys (LegendKeys.tsx): one button over each drawn entry, seen only while focused; the
+   pointer goes through to the canvas (the drawn legend keeps its clicks and drags). */
+.legendKeys {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.legendKey {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pl-radius-s, 3px);
+  background: transparent;
+  pointer-events: none;
+}
+
+.legendKey:focus {
+  outline: none;
+}
+
+.legendKey:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--pl-focus) 12%, transparent);
+}

@@ -146,6 +146,8 @@ import { en as inlLooks2En } from './i18n/inlLooks2';
 import { nb as inlLooks2Nb } from './i18n/inlLooks2Nb';
 import { en as inlNotesEn } from './i18n/inlNotes';
 import { nb as inlNotesNb } from './i18n/inlNotesNb';
+import { en as inlMenuEn } from './i18n/inlMenu';
+import { nb as inlMenuNb } from './i18n/inlMenuNb';
 import { en as serialEn } from './i18n/serial';
 import { nb as serialNb } from './i18n/serialNb';
 import { en as serialPortsEn } from './i18n/serialPorts';
@@ -362,6 +364,7 @@ export const en = {
   ...inlHeadViewEn,
   ...inlLooks2En,
   ...inlNotesEn,
+  ...inlMenuEn,
   ...serialEn,
   ...serialPortsEn,
   ...serialSendEn,
@@ -565,6 +568,7 @@ export const nb: Record<TranslationKey, string> = {
   ...inlHeadViewNb,
   ...inlLooks2Nb,
   ...inlNotesNb,
+  ...inlMenuNb,
   ...serialNb,
   ...serialPortsNb,
   ...serialSendNb,

@@ -13,6 +13,10 @@
  *   from the y-axis strip y only, across stacked panels x only; Alt zooms out. A Select press stays the chart's until
  *   it moves `DRAG_PX`, so a click still picks its code. One history entry per box; the first of a visit shows the hint.
  *   The browser's menu is suppressed over the plot areas and their axis strips only.
+ * - **Context menu** (K13c, BL454): a right click there without a drag (under `DRAG_PX`) opens the chart's menu
+ *   (menuStore.ts, drawn by the part `chartMenu`) at the pointer, on release; a right drag still zooms and opens none. A long
+ *   press (touch, the browser's menu event) opens it in Select, Shift+F10 or the Menu key on the focused chart at the
+ *   centre of the panel last under the pointer. Outside the plot areas and their strips the browser's menu stays.
  * - **Pan**: the Pan tool, Space held or the middle button (one entry per drag); in Select a left drag on an axis
  *   strip pans that axis.
  * - **Double-click** (a double tap) fits; **touch**: two fingers pan and pinch, one finger is the tool (in Select the
@@ -28,6 +32,8 @@ import { panFraction, wheelDelta, wheelRule, zoomFactor, type WheelOver } from '
 import type { ChartPanel, ChartView } from '../../lib/inl/plot/frame';
 import { boxZoom, fitAll, MERGE_GAP_MS, ownerOf, panBy, usable, viewOf, zoomAt, type Axis } from '../../lib/inl/plot/view';
 import { DRAG_PX, dragFrom, dragZoomAxes } from '../../lib/inl/plot/drag';
+import { isMenuKey, keyMenuPoint } from '../../lib/inl/plot/menuKeys';
+import { chartMenuOpen, openChartMenu } from './menuStore';
 import { changeView, dragHint, dropActive, getTool, noteTool, getViews, setActive, showHint, spaceHeld, subscribeViews, useChartView, type ActiveChart } from './plotViews';
 
 const XY: readonly Axis[] = ['x', 'y'];
@@ -78,6 +84,10 @@ function hit(ps: readonly ChartPanel[], px: number, py: number): { p: ChartPanel
   }
   return best ? { p: best, over: 'plot' } : null;
 }
+
+/** The panel a keyboard menu points at (its centre is inside it). */
+const keyMenuPanel = (ps: readonly ChartPanel[], px: number, py: number): ChartPanel | null =>
+  ps.find((p) => px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h) ?? null;
 
 const onControl = (t: EventTarget | null) => t instanceof Element && !!t.closest('button,input,select,textarea,a,[role=button]');
 
@@ -147,6 +157,8 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     let drag: Drag | null = null;
     let taken = false;
     let menuHold = false;
+    /** K13c: a right press on a plot area or strip, until let go: a click opens the menu, a drag zooms. */
+    let right: { id: number; x0: number; y0: number; moved: boolean } | null = null;
     const touches = new Map<number, { x: number; y: number }>();
     let pinch: { d: number; cx: number; cy: number; panel: string; tag: string } | null = null;
     let tap = { t: -Infinity, x: 0, y: 0 };
@@ -234,6 +246,11 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
       taken = false;
       menuHold = false;
       const p = pos(e);
+      right = null;
+      if (e.button === 2 && e.pointerType !== 'touch' && dragFrom(drawnRef.current.panels, p.x, p.y)) {
+        right = { id: e.pointerId, x0: p.x, y0: p.y, moved: false };
+        menuHold = true;
+      }
       if (o.current.skip?.(p.x, p.y)) return;
       const mouse = e.pointerType !== 'touch';
       if (!mouse) {
@@ -323,6 +340,7 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
           return;
         }
       }
+      if (right && e.pointerId === right.id && !right.moved && Math.hypot(p.x - right.x0, p.y - right.y0) >= DRAG_PX) right.moved = true;
       if (!drag || e.pointerId !== drag.id) {
         if (!drag) {
           const h = hit(drawnRef.current.panels, p.x, p.y);
@@ -370,6 +388,18 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
           return;
         }
       }
+      const r = right;
+      if (r && e.pointerId === r.id) {
+        right = null;
+        const q = pos(e);
+        if (e.type === 'pointerup' && !r.moved && Math.hypot(q.x - r.x0, q.y - r.y0) < DRAG_PX) {
+          // A right click: the chart's menu, no zoom.
+          e.stopPropagation();
+          if (drag?.id === e.pointerId) endDrag();
+          menuAt(e.clientX, e.clientY, q.x, q.y, false);
+          return;
+        }
+      }
       if (!drag || e.pointerId !== drag.id) return;
       if (drag.pending) {
         // Under the drag threshold: a click, the chart's.
@@ -406,10 +436,33 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     };
     // The browser's menu: not over the plot areas and their axis strips (a right-drag zooms there), nor after a
     // right-drag let go elsewhere (Windows opens it on release); everywhere else it stays.
+    // K13c: a menu event with no right press before it (a long press, Ctrl+click on a Mac, the keyboard's menu key
+    // where its keydown was not seen) opens the chart's menu, unless a drag or a pinch is under way.
     const onMenu = (e: MouseEvent) => {
       const q = pos(e);
-      if (menuHold || dragFrom(drawnRef.current.panels, q.x, q.y)) e.preventDefault();
+      const over = dragFrom(drawnRef.current.panels, q.x, q.y);
+      const held = menuHold;
       menuHold = false;
+      if (held || over) e.preventDefault();
+      const m = chartMenuOpen();
+      if (held || !over || (m && m.key === key() && performance.now() - m.at < 1000)) return;
+      if (pinch || touches.size > 1 || (drag && !drag.pending)) return;
+      menuAt(e.clientX, e.clientY, q.x, q.y, false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!isMenuKey(e) || e.defaultPrevented || onControl(e.target)) return;
+      const pt = keyMenuPoint(panels(), lastPanel.current);
+      if (!pt) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const b = el.getBoundingClientRect();
+      menuAt(b.left + pt.px, b.top + pt.py, pt.px, pt.py, true);
+    };
+    const menuAt = (x: number, y: number, px: number, py: number, keyboard: boolean) => {
+      const ps = panels();
+      const w = dragFrom(ps, px, py);
+      const back = document.activeElement instanceof HTMLElement && el.contains(document.activeElement) ? document.activeElement : el;
+      openChartMenu({ key: key(), x, y, px, py, panel: w?.panel ?? keyMenuPanel(ps, px, py), keyboard, back });
     };
 
     // The chart shown is the one whose box has a size (a hidden tab's box has none).
@@ -431,6 +484,7 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     el.addEventListener('dblclick', onDbl, cap);
     el.addEventListener('mousedown', noAutoscroll, cap);
     el.addEventListener('contextmenu', onMenu, cap);
+    el.addEventListener('keydown', onKey);
     return () => {
       ro.disconnect();
       unsub();
@@ -445,6 +499,7 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
       el.removeEventListener('dblclick', onDbl, cap);
       el.removeEventListener('mousedown', noAutoscroll, cap);
       el.removeEventListener('contextmenu', onMenu, cap);
+      el.removeEventListener('keydown', onKey);
     };
   }
 

@@ -31,7 +31,7 @@ import {
 import { PLOTS_LIMITS, type PlotWords } from '../../lib/inl/plot/plotState';
 import { getTool, noteTool, setTool, spaceHeld } from './plotViews';
 import { NOTE_ARROWS, nextNote, noteStep, stepCode } from '../../lib/inl/plot/noteKeys';
-import { selectNote, selectedNote, setOrphans, useNotes, useSelectedNote } from './plotNotes';
+import { noteAsked, selectNote, selectedNote, setOrphans, subscribeNotes, takeNoteAsk, useNotes, useSelectedNote } from './plotNotes';
 import { noteMeasure } from './noteMeasure';
 import { addNoteTo, putNoteIn } from './noteOps';
 import { resultsSource } from './noteSources';
@@ -155,6 +155,8 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
       selSig.current = sig;
       setTick((n) => n + 1);
     }
+    // K13c: a note asked for by the chart menu before this frame was laid out is placed once it is.
+    if (noteAsked(key)) queueMicrotask(() => tryAsk.current());
     return [...NL.items, ...selection(NL, selected, d.th)];
   }, [shown, options, key, selected]);
 
@@ -210,6 +212,23 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
     const r = el.getBoundingClientRect();
     setEditing({ note, isNew, x: r.left + px, y: r.top + py });
   };
+
+  // K13c (BL454): the chart menu's "Add a note here": a text box at the point with its editor open, as the Text tool's click.
+  const tryAsk = useRef<() => void>(() => {});
+  tryAsk.current = () => {
+    const l = laid.current;
+    const el = o.current.wrap.current;
+    if (!l || !el || !noteAsked(keyRef.current)) return;
+    const a = takeNoteAsk(keyRef.current);
+    if (!a || storedRef.current.length >= PLOTS_LIMITS.notes) return;
+    const panel = l.d.panels.find((q) => q.w > 0 && q.h > 0 && inRect(q, a.px, a.py));
+    const n = panel ? newNote('textbox', panel, a.px, a.py, nextNoteId(storedRef.current)) : null;
+    if (!n) return;
+    setPending(n);
+    redraw();
+    openEditor(el, n, true, a.px, a.py - 14);
+  };
+  useEffect(() => subscribeNotes(() => tryAsk.current()), []);
 
   function attach(el: HTMLElement): () => void {
     type Press =

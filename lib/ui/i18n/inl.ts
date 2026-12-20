@@ -48,5 +48,6 @@ export const en = {
   'inl.part.badges': 'the axis badges',
   'inl.part.sweep': 'the Sweep',
   'inl.part.pick': 'the list',
+  'inl.part.chartMenu': 'the chart menu',
   'inl.part.failed': 'Could not load {name}. Reload the page to try again.',
 } as const;

@@ -48,5 +48,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.part.badges': 'aksemerkene',
   'inl.part.sweep': 'sveipet',
   'inl.part.pick': 'listen',
+  'inl.part.chartMenu': 'diagrammenyen',
   'inl.part.failed': 'Kunne ikke laste {name}. Last inn siden på nytt for å prøve igjen.',
 } as const;

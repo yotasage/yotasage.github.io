@@ -17,7 +17,7 @@ import type { ChartPanel, ChartStyle, ChartTrace } from '../../lib/inl/plot/fram
 import type { MarkerSource } from '../../lib/inl/plot/annotate';
 import { usePart } from './lazyPart';
 import { NOTES } from './notesPart';
-import { dropNoteCaps, setNoteCaps, setOrphans, useNotes } from './plotNotes';
+import { dropNoteCaps, noteAsked, setNoteCaps, setOrphans, subscribeNotes, useNotes } from './plotNotes';
 import { getTool, noteTool, subscribeViews } from './plotViews';
 
 /** A results chart's data for its marker source, made in the part (noteSources.ts' `resultsSource`). */
@@ -82,7 +82,9 @@ export function useChartNotes(opts: ChartNotesOptions): ChartNotes {
   o.current = opts;
   const has = useNotes(key).length > 0;
   const toolOn = useSyncExternalStore(subscribeViews, () => noteTool(getTool()), () => false);
-  const { mod } = usePart(NOTES, has || toolOn);
+  // K13c (BL454): the chart menu's "Add a note here" asks for the part too (its wait shown).
+  const asked = useSyncExternalStore(subscribeNotes, () => noteAsked(key), () => false);
+  const { mod } = usePart(NOTES, has || toolOn || asked);
 
   useEffect(() => {
     setNoteCaps(key, { markers });
