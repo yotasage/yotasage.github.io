@@ -82,6 +82,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.kind.report-pdf': 'Rapport på én side',
   'inl.xt.kind.report-html': 'Rapport på én side',
   'inl.xt.kind.numpy-script': 'Python-skript for besøks-CSV-en',
+  'inl.xt.kind.session-python': 'Python-skript med alle figurene og tallene',
   'inl.exp.why.codes': 'Kilden har ingen koder med et nivå.',
   'inl.exp.why.codes2': 'Kilden trenger minst to koder med et nivå.',
   'inl.exp.why.runs': 'Kilden har ingen runder med egne resultater.',

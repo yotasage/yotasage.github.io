@@ -5,7 +5,9 @@
  * the first choice) and a Save button, saved through exportRun.ts (saving.ts `saveData`). The Analyser's selection is
  * never read. An item no source gives yet is shown disabled with why. E6m: the Codes and ADC tables also save as TSV
  * (`inl-xt-data-save-tsv`), as the Analyser's Export ▾ did. K17 (BL278): the report's rows choose its length, one page
- * (the default) or the longer report (`inl-xt-report-length`, shared by the PDF and HTML rows).
+ * (the default) or the longer report (`inl-xt-report-length`, shared by the PDF and HTML rows). K18c (BL452): the
+ * session script of one source (`session-python`, sessionPy.ts by `await import`) draws every chart the source has as
+ * the tab's Python files do, with the report's numbers.
  */
 import { useState } from 'react';
 import { CATALOG, kindsFor } from '../../../lib/inl/exportTab/catalog';
@@ -19,6 +21,12 @@ import type { ResultSource } from '../resultSources';
 import type { InlSession } from '../useInlSession';
 import type { SourceEntry } from './inputs/facts';
 import { loadSaving, type Outputs } from './Outputs';
+import type { SaveEnv } from './saving';
+
+/** sessionPy.ts, loaded on the first save of the session script. */
+const loadSession = (): Promise<typeof import('./sessionPy')> =>
+  // @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).
+  import('./sessionPy');
 
 /** Items of the whole session: their first choice is every log (the report: every source). */
 const WIDE = new Set(['visits-csv', 'runs-csv', 'levels-csv', 'numpy-script', 'report-pdf', 'report-html']);
@@ -29,7 +37,7 @@ const keyOf = (r: SourceRef) => `${r.kind}:${r.id}`;
 /** K17: the report's length as last chosen in this visit (the rows unmount when the Analyser is shown). */
 let longChosen = false;
 
-export default function DataRows({ entries, x, sources, adc, label, say }: { entries: readonly SourceEntry[]; x: InlSession; sources: readonly ResultSource[]; adc: readonly AdcShown[]; label(r: SourceRef): string; say: Outputs['say'] }) {
+export default function DataRows({ entries, x, sources, adc, label, say, se }: { entries: readonly SourceEntry[]; x: InlSession; sources: readonly ResultSource[]; adc: readonly AdcShown[]; label(r: SourceRef): string; say: Outputs['say']; se: SaveEnv | null }) {
   const { t, locale } = useI18n();
   const [picks, setPicks] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -42,7 +50,8 @@ export default function DataRows({ entries, x, sources, adc, label, say }: { ent
   return (
     <ul className={css.dataList} data-testid="inl-xt-data">
       {items.map((k) => {
-        const refs = entries.filter((e) => kindsFor(e.facts).some((q) => q.kind === k.kind && q.available)).map((e) => e.ref);
+        const session = k.kind === 'session-python';
+        const refs = entries.filter((e) => kindsFor(e.facts).some((q) => q.kind === k.kind && q.available) && (!session || (!!se && kindsFor(e.facts).some((q) => q.available && CATALOG.find((c) => c.kind === q.kind)?.formats === 'figure')))).map((e) => e.ref);
         const opts: (readonly [string, string])[] = [
           ...(WIDE.has(k.kind) && refs.length ? [[ALL, t(k.kind.startsWith('report') ? 'inl.xt.dataAllSources' : 'inl.xt.dataAll')] as const] : []),
           ...refs.map((r) => [keyOf(r), label(r)] as const),
@@ -53,8 +62,8 @@ export default function DataRows({ entries, x, sources, adc, label, say }: { ent
         const ext = (k.ext ?? '').toUpperCase();
         const save = (sep: ',' | '	' = ',') => {
           setBusy(k.kind);
-          void loadSaving()
-            .then((m) => m.saveData(k.kind, ref, { x, sources, adc, t, lang: locale }, sep, long))
+          const entry = session ? entries.find((e) => ref && keyOf(e.ref) === keyOf(ref)) : undefined;
+          void (session && entry && se ? loadSession().then((m) => m.saveSessionPython(entry, se, locale)) : loadSaving().then((m) => m.saveData(k.kind, ref, { x, sources, adc, t, lang: locale }, sep, long)))
             .then((file) => say('saved', t('inl.xt.saved', { name: file })))
             .catch((e: unknown) => say('failed', t('inl.xt.saveFailed', { why: e instanceof Error ? e.message : String(e) })))
             .finally(() => setBusy(null));

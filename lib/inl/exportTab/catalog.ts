@@ -108,6 +108,8 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'report-pdf', group: 'data', sources: ['dac', 'adc'], needs: [], formats: 'file', ext: 'pdf' },
   { kind: 'report-html', group: 'data', sources: ['dac', 'adc'], needs: [], formats: 'file', ext: 'html' },
   { kind: 'numpy-script', group: 'data', sources: DAC, needs: ['codes2'], formats: 'file', ext: 'py' },
+  // K18c (BL452): one matplotlib script drawing every chart of the source, with the report's numbers.
+  { kind: 'session-python', group: 'data', sources: ['dac', 'adc'], needs: [], formats: 'file', ext: 'py' },
 ] as CatalogKind[]);
 
 const BY_KIND: ReadonlyMap<string, CatalogKind> = new Map(CATALOG.map((k) => [k.kind, k]));

@@ -474,7 +474,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
                 )}
               </p>
             )}
-            <FiguresPanel doc={doc} edit={edit} sourceName={sourceName} gone={gone} dataRows={<DataRows entries={entries} x={x} sources={sources} adc={adcAll} label={label} say={out.say} />} empty={empty} />
+            <FiguresPanel doc={doc} edit={edit} sourceName={sourceName} gone={gone} dataRows={<DataRows entries={entries} x={x} sources={sources} adc={adcAll} label={label} say={out.say} se={se} />} empty={empty} />
           </div>
         </section>
         <div className={css.stage}>

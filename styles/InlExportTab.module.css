@@ -121,7 +121,7 @@
 
 /* K18b (BL498): a figure whose source is closed. */
 .gone {
-  color: var(--pl-danger, #b42318);
+  color: var(--pl-danger);
   font-style: italic;
 }
 

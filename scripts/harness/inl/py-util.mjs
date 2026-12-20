@@ -67,14 +67,14 @@ export function findPython() {
   return null;
 }
 
-export function runPy(python, script, cwd, env = {}) {
+export function runPy(python, script, cwd, env = {}, limitMs = TIME_LIMIT_MS, args = []) {
   return new Promise((resolve) => {
-    const child = spawn(python.py, [...python.flags, script], { cwd, env: { ...process.env, MPLBACKEND: 'Agg', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(python.py, [...python.flags, script, ...args], { cwd, env: { ...process.env, MPLBACKEND: 'Agg', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (err += d));
-    const timer = setTimeout(() => child.kill(), TIME_LIMIT_MS);
+    const timer = setTimeout(() => child.kill(), limitMs);
     child.on('close', (code) => {
       clearTimeout(timer);
       resolve({ code, out, err });

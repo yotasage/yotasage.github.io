@@ -83,6 +83,7 @@ export const en = {
   'inl.xt.kind.report-pdf': 'One-page report',
   'inl.xt.kind.report-html': 'One-page report',
   'inl.xt.kind.numpy-script': 'Python script for the visits CSV',
+  'inl.xt.kind.session-python': 'Python script of every chart, with the numbers',
   'inl.exp.why.codes': 'The source has no codes with a level.',
   'inl.exp.why.codes2': 'The source needs at least two codes with a level.',
   'inl.exp.why.runs': 'The source has no runs with results of their own.',

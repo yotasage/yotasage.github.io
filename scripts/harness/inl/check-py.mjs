@@ -53,7 +53,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -263,6 +263,50 @@ console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).
   ok(Math.abs(k.file.widthIn * 72 - lay.widthPt) < 1e-6 && Math.abs(k.file.heightIn * 72 - lay.heightPt) < 1e-6 && k.file.dpi === lay.dpi && k.file.pngW === lay.pngW && k.file.pngH === lay.pngH && labels.length === 2 && labels.every((t) => / · code \d+: /.test(t)),
     `${k.name}: the script at ${k.file.widthIn * 72} × ${k.file.heightIn * 72} pt, ${k.file.dpi} dpi, ${k.file.pngW} × ${k.file.pngH} px, against the drawn ${lay.widthPt} × ${lay.heightPt} pt at ${lay.dpi} (${lay.pngW} × ${lay.pngH}); markers ${labels.join(' | ')}`);
   console.log(`  E7a: ${k.name} at the drawn ${lay.widthPt} × ${lay.heightPt} pt and ${lay.dpi} dpi, its ${k.spec.notes.length} notes read back`);
+}
+// K18c (BL452): the session scripts, one per source as the Export tab writes them (pySession.ts): the golden cases at
+// the thesis page, the converter's charts in one and the ADC's in another. Each prints its numbers and every chart's
+// check line, which must equal the line of that chart's own script run above; each chart's PDF and PNG are written;
+// --list names them all and --only draws one.
+{
+  const Se = lib('lib/inl/export/pySession.js');
+  const numbers = (source) => ({
+    title: 'INL & DNL report', subtitle: 'INL & DNL analyser · 2026-12-20 · K18c', url: 'https://yotasage.github.io/inl-dnl/main', source,
+    files: [{ name: 'A0.CSV', log: source, size: '1.2 MB', readings: '9 000 readings', times: '09:00 → 10:00', sha256: null }],
+    setup: ['Line: end-point', HOSTILE], summary: [['Max |INL|', '−0.106 ± 0.032 LSB at 32'], ['Noise', '1 µV']], notes: ['an "ADC" note \\ $x$'],
+    interval: '95 % bars', method: 'D23', words: { files: 'Files', setup: 'Setup', summary: 'Summary', method: 'Method', noHash: 'no SHA-256' },
+  });
+  const gold = cases.filter((k) => k.golden && k.preset === 'thesis-a4');
+  const groups = [['A', gold.filter((k) => !k.golden.startsWith('adc-'))], ['ADC', gold.filter((k) => k.golden.startsWith('adc-'))]];
+  const t0 = performance.now();
+  let charts = 0;
+  for (const [source, ks] of groups) {
+    const dir = join(outDir, 'session', source);
+    mkdirSync(dir, { recursive: true });
+    const list = ks.map((k) => ({ kind: k.golden, title: `${source} · ${k.golden}`, file: W.pythonScript(k.spec, k.setup, { stem: `${source}_${k.golden}_matplotlib`, title: k.golden, embedLimit: Number.MAX_SAFE_INTEGER }) }));
+    const stem = `${source}_all_charts_matplotlib`;
+    writeFileSync(join(dir, `${stem}.py`), Se.sessionScript(list, numbers(source), stem));
+    const r = await runPy(python, join(dir, `${stem}.py`), dir, { INL_PY_CHECK: '1' }, 600_000);
+    if (!ok(r.code === 0, `session ${source}: the script stopped (${r.code}): ${r.err.trim().split('\n').slice(-3).join(' | ')}`)) continue;
+    const lines = r.out.split(/\r?\n/).filter((l) => l.startsWith('INL_PY_CHECK '));
+    ok(lines.length === ks.length, `session ${source}: ${lines.length} check lines for ${ks.length} charts`);
+    ks.forEach((k, j) => {
+      const own = runs[cases.indexOf(k)].out.split(/\r?\n/).find((l) => l.startsWith('INL_PY_CHECK '));
+      ok(lines[j] === own, `session ${source} ${k.golden}: its check line differs from its own script's (${(lines[j] ?? '').length} and ${(own ?? '').length} characters)`);
+      for (const ext of ['pdf', 'png']) ok(existsSync(join(dir, `${source}_${k.golden}_matplotlib.${ext}`)), `session ${source} ${k.golden}: no ${ext}`);
+    });
+    ok(r.out.includes('Max |INL|') && r.out.includes('−0.106 ± 0.032 LSB at 32') && r.out.includes('A0.CSV'), `session ${source}: the report's numbers are not printed`);
+    const glyph = GLYPH_WARNING.exec(r.err);
+    ok(!glyph, `session ${source}: ${glyph?.[0]}`);
+    const ls = await runPy(python, join(dir, `${stem}.py`), dir, {}, 60_000, ['--list']);
+    ok(ls.code === 0 && ks.every((k) => ls.out.includes(`${k.golden}: ${source} · ${k.golden}`)), `session ${source}: --list does not name every chart`);
+    const one = await runPy(python, join(dir, `${stem}.py`), dir, { INL_PY_CHECK: '1' }, 120_000, ['--only', ks[0].golden]);
+    ok(one.code === 0 && one.out.split(/\r?\n/).filter((l) => l.startsWith('INL_PY_CHECK ')).length === 1, `session ${source}: --only ${ks[0].golden} drew ${one.out.split('INL_PY_CHECK ').length - 1} charts`);
+    const bad = await runPy(python, join(dir, `${stem}.py`), dir, {}, 60_000, ['--only', 'nothing']);
+    ok(bad.code === 2, `session ${source}: --only nothing exits ${bad.code}`);
+    charts += ks.length;
+  }
+  console.log(`  K18c session scripts: ${charts} charts in ${groups.length} scripts, each chart's check line equal to its own script's, PDF and PNG written, --list and --only (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 }
 const csvCase = cases.find((q) => q.opts.embedLimit === 0);
 ok(csvCase.file.csv && csvCase.file.script.includes(`read_data(os.path.join(HERE, "${csvCase.file.csvName}"))`) && !/^\w+ = np\.array\(/m.test(csvCase.file.script), 'the CSV form does not read its data from the CSV');

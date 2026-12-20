@@ -100,7 +100,7 @@ export function filesCtx(se: SaveEnv): FilesContext {
 }
 
 /** `fig` as a file figure (null when its source is gone or gives nothing), with the Sweep's `lanes` when it is one. */
-function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof figureMake>[2], date: string): FileFigure | null {
+export function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof figureMake>[2], date: string): FileFigure | null {
   const made = figureMake(fig, se.env, lanes);
   if (typeof made === 'string') return null;
   const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size ? ownSetup(se.doc.look.setup, fig) : undefined };

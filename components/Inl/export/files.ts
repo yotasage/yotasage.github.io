@@ -31,7 +31,7 @@ import { withDpi } from '../../../lib/inl/export/pngDpi';
 import type { PyExtras } from '../../../lib/inl/export/pyspec/common';
 import { figureSpec, type FigureInput } from '../../../lib/inl/export/pyspec/index';
 import type { PyFigure } from '../../../lib/inl/export/pyspec/types';
-import { pythonScript } from '../../../lib/inl/export/python';
+import { pythonScript, type PythonFile } from '../../../lib/inl/export/python';
 import { tikzFile } from '../../../lib/inl/export/tikz';
 import type { BatchFile, BatchJob, BatchOut } from '../../../lib/inl/exportTab/batch';
 import type { ExportFigure, ExportFiles, ExportLook, FormatId } from '../../../lib/inl/exportTab/doc';
@@ -94,6 +94,13 @@ export function fileSpec(f: FileFigure, look: ExportLook): PyFigure {
     throw new Error('This figure has no data spec');
   }
   return figureSpec(lookInput(f.make(LIGHT_THEME, lay.widthU, lay.heightU), f.figure, look), f.extra ?? {});
+}
+
+/** K18c (BL452): the figure's Python file as its Python job writes it (`<stem>_matplotlib`, the drawn files' page, text
+ *  and DPI), its data always embedded: a chart of the session script (sessionPy.ts). */
+export function pythonFile(f: FileFigure, ctx: FilesContext, stem: string): PythonFile {
+  const fig = fileSpec(f, ctx.look);
+  return pythonScript(fig, codeSetup(f.setup ?? ctx.look.setup, f.size, ctx.files.dpi, fig.tickSize), { stem: `${stem}_matplotlib`, title: f.title, embedLimit: Number.MAX_SAFE_INTEGER });
 }
 
 /** The points a spec draws (for `embedPoints`). */

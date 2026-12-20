@@ -57,6 +57,28 @@ export interface PythonFile {
   /** Points per chart unit for text, markers, dashes and gaps, and for line widths. */
   ptPerUnit: number;
   linePt: number;
+  /** K18c (BL452): the script's parts. */
+  parts: PyParts;
+}
+
+/** K18c (BL452): a script's parts, for the session script (pySession.ts) that draws every figure in one file. */
+export interface PyParts {
+  /** The four comment lines naming the figure and its preset. */
+  intro: string[];
+  /** `W_IN, H_IN = …` and `DPI = …`. */
+  consts: string[];
+  /** `plt.rcParams.update({ … })`. */
+  rc: string[];
+  /** The helpers the figure uses beside the shared ones. */
+  uses: { time: boolean; mesh: boolean };
+  /** `DATA = {…}`: the artists that are data. */
+  dataLine: string;
+  /** The data, embedded. */
+  data: string[];
+  /** The figure's statements, from the panels to the legend. */
+  body: string[];
+  /** The file stem the figure saves (`<stem>.pdf`, `.png`). */
+  stem: string;
 }
 
 const MARKERS: Record<Exclude<MarkerShape, 'none'>, string> = { circle: 'o', square: 's', triangle: '^', diamond: 'D', cross: 'x' };
@@ -497,11 +519,14 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
   const all = fig.panels.flatMap((p) => p.series);
   const uses = { time: fig.panels.some((p) => !!p.xTime), mesh: all.some((s) => s.kind === 'mesh') };
   const dataIds = all.filter((s) => DATA_KINDS.has(s.kind)).map((s) => s.id);
-  const head = [
+  // K18c (BL452): the script in parts, so the session script (pySession.ts) can put every figure in one file.
+  const intro = [
     `# ${o.title ? mplLabelComment(o.title) : `INL & DNL analyser: the ${fig.kind} chart`}, as matplotlib code.`,
     `# Preset: ${r4(widthIn)} x ${r4(heightIn)} in, text ${r4(fig.tickSize * k)} pt, ${font.name}, PNG at ${lay.dpi} DPI.`,
     `# Made by the INL & DNL analyser (https://yotasage.github.io/inl-dnl/main). Needs Python 3 with numpy and matplotlib;`,
     `# saves ${stem}.pdf and ${stem}.png beside this file.`,
+  ];
+  const imports = [
     'import os',
     '',
     'import matplotlib',
@@ -509,10 +534,12 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     'import numpy as np',
     'from matplotlib import ticker',
     '',
-    'HERE = os.path.dirname(os.path.abspath(__file__))',
+  ];
+  const consts = [
     `W_IN, H_IN = ${pyNum(widthIn)}, ${pyNum(heightIn)}`,
     `DPI = ${lay.dpi}`,
-    '',
+  ];
+  const rc = [
     'plt.rcParams.update({',
     '    "font.family": "serif",',
     `    "font.serif": [${pyStr(font.serif)}, "DejaVu Serif"],`,
@@ -556,8 +583,8 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     '    "pdf.fonttype": 42,',
     '    "svg.fonttype": "none",',
     '})',
-    '',
-    '',
+  ];
+  const helpers = [
     'def split(breaks, *cols):',
     '    """The columns with NaN put before each break (a missing code), so lines and bands do not cross it."""',
     '    i = np.asarray(breaks, dtype=int)',
@@ -578,21 +605,19 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     ...(uses.time ? [TIME_HELPER.trimEnd(), ''] : []),
     ...(uses.mesh ? [MESH_HELPER.trimEnd(), ''] : []),
     LEGEND_HELPER.trimEnd(),
-    '',
-    '',
-    '# The artists that are data (the legend keeps clear of them).',
-    `DATA = {${dataIds.map((id) => pyStr(id)).join(', ')}}`,
-    '',
   ];
+  const dataLine = `DATA = {${dataIds.map((id) => pyStr(id)).join(', ')}}`;
+  const head = [...intro, ...imports, 'HERE = os.path.dirname(os.path.abspath(__file__))', ...consts, '', ...rc, '', '', ...helpers, '', '', '# The artists that are data (the legend keeps clear of them).', dataLine, ''];
 
   const tail = ['', 'fig.savefig(os.path.join(HERE, ' + pyStr(`${stem}.pdf`) + '))', 'fig.savefig(os.path.join(HERE, ' + pyStr(`${stem}.png`) + '), dpi=DPI)', CHECK.trimEnd(), ''];
 
   const embedded = D.cols.map((c) => `${c.name} = np.array(${numList(c.values, '')})`);
+  const parts: PyParts = { intro, consts, rc, uses, dataLine, data: embedded, body, stem };
   const csvName = `${stem}_data.csv`;
   const limit = o.embedLimit ?? EMBED_LIMIT;
   const text = (data: string[]) => [...head, '', '# The data', ...data, '', ...body, ...tail].join('\n');
   const inline = text(embedded);
-  if (limit > 0 && new TextEncoder().encode(inline).length < limit) return { script: inline, csv: null, csvName: null, stem, widthIn, heightIn, dpi: lay.dpi, pngW: lay.pngW, pngH: lay.pngH, ptPerUnit: k, linePt: lf };
+  if (limit > 0 && new TextEncoder().encode(inline).length < limit) return { script: inline, csv: null, csvName: null, stem, widthIn, heightIn, dpi: lay.dpi, pngW: lay.pngW, pngH: lay.pngH, ptPerUnit: k, linePt: lf, parts };
   const fromCsv = [
     '',
     'def read_data(path):',
@@ -606,7 +631,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     `D = read_data(os.path.join(HERE, ${pyStr(csvName)}))`,
     ...D.cols.map((c) => `${c.name} = D[${pyStr(c.name)}]`),
   ];
-  return { script: text(fromCsv), csv: csvOf(D), csvName, stem, widthIn, heightIn, dpi: lay.dpi, pngW: lay.pngW, pngH: lay.pngH, ptPerUnit: k, linePt: lf };
+  return { script: text(fromCsv), csv: csvOf(D), csvName, stem, widthIn, heightIn, dpi: lay.dpi, pngW: lay.pngW, pngH: lay.pngH, ptPerUnit: k, linePt: lf, parts };
 }
 
 /** A title in a `#` comment: one line, no control characters. */
