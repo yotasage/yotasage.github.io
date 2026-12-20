@@ -3,6 +3,7 @@
 // the schedule fit, the visits of a set of segments as a sliced job, and `visitMeasurer` for visitEdits.ts. steps.ts
 // re-exports `dwellClasses`, `fitSchedule` and `visitMeasurer`. Framework-free.
 import { median, medianSigma } from './robust';
+import { CHUNK, drain, type Work } from './work';
 import { maskBits } from './selection';
 import { trimsAt, type Trims } from './settlingBands';
 import { effAt, noisyAmong, typicalStep } from './stepsNoise';
@@ -11,8 +12,8 @@ import {
   type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type StepSchedule, type StepSettings, type StepsProgress, type Visit,
 } from './types';
 
-/** Work between two yields of the job. */
-export const SLICE = 1 << 16;
+/** Work between two yields of the job (K25b: 2¹⁵, about 8 ms of the detector's work on a day-long log). */
+export const SLICE = 1 << 15;
 
 export interface Ctx {
   view: LogView;
@@ -251,6 +252,11 @@ export function dwellClasses(visits: Visit[]): DwellClass[] {
 
 /** D21: period and phase of the dominant class's edges when ≥ 80 % of its whole visits share one length (± 1 reading). */
 export function fitSchedule(visits: Visit[], classes: DwellClass[], edges: Edge[], intervalMs: number): StepSchedule | null {
+  return drain(fitScheduleJob(visits, classes, edges, intervalMs));
+}
+
+/** `fitSchedule` as a sliced job (K25b, BL248): a yield between its passes over the visits and edges. */
+export function* fitScheduleJob(visits: Visit[], classes: DwellClass[], edges: Edge[], intervalMs: number): Work<StepSchedule | null> {
   const dom = classes.findIndex((c) => c.dominant);
   if (dom < 0 || !(intervalMs > 0)) return null;
   const vs = visits.filter((v) => v.dwellClass === dom && !(v.quality & VISIT_CUT));
@@ -268,14 +274,16 @@ export function fitSchedule(visits: Visit[], classes: DwellClass[], edges: Edge[
   }
   const share = best / vs.length;
   if (share < 0.8) return null;
+  yield 0.1;
   // Edges that start the class's visits (cut ones included when they start at an edge).
   const starts = visits.filter((v) => v.dwellClass === dom && Number.isFinite(v.stepIn)).map((v) => v.startMs);
   if (starts.length < 3) return null;
+  yield 0.2;
   let P = L * intervalMs;
   const t0 = starts[0];
   let phase = t0;
-  let use = starts.map(() => true);
-  let ks = starts.map((t) => Math.round((t - t0) / P));
+  const use = starts.map(() => true);
+  const ks = starts.map((t) => Math.round((t - t0) / P));
   for (let it = 0; it < 4; it++) {
     let n = 0;
     let sk = 0;
@@ -296,12 +304,21 @@ export function fitSchedule(visits: Visit[], classes: DwellClass[], edges: Edge[
     if (n < 2 || den <= 0) return null;
     P = (n * skt - sk * st) / den;
     phase = t0 + (st - P * sk) / n;
-    ks = starts.map((t) => Math.round((t - phase) / P));
-    const r = starts.map((t, i) => t - phase - ks[i] * P);
-    const abs = Float64Array.from(r, Math.abs);
-    const mad = abs.length ? median(abs.slice(), abs.length) : 0;
+    // K25b: the passes over the starts in pieces of `CHUNK` (the same values as the maps they replace).
+    const r = new Array<number>(starts.length);
+    const abs = new Float64Array(starts.length);
+    for (let i = 0; i < starts.length; i++) {
+      if (i % CHUNK === CHUNK - 1) yield 0.2 + 0.15 * (it + (0.5 * i) / starts.length);
+      ks[i] = Math.round((starts[i] - phase) / P);
+      r[i] = starts[i] - phase - ks[i] * P;
+      abs[i] = Math.abs(r[i]);
+    }
+    yield 0.2 + 0.15 * (it + 0.5);
+    const mad = abs.length ? median(abs, abs.length) : 0;
+    yield 0.2 + 0.15 * (it + 0.75);
     const tol = Math.max(1.5 * intervalMs, 4.5 * 1.4826 * mad);
-    use = r.map((x) => Math.abs(x) <= tol);
+    for (let i = 0; i < starts.length; i++) use[i] = Math.abs(r[i]) <= tol;
+    yield 0.2 + 0.15 * (it + 1);
   }
   const res = starts.map((t, i) => t - phase - ks[i] * P);
   const tol = Math.max(1.5 * intervalMs, 4 * Math.sqrt(res.reduce((a, r, i) => a + (use[i] ? r * r : 0), 0) / Math.max(1, use.filter(Boolean).length)));
@@ -321,6 +338,7 @@ export function fitSchedule(visits: Visit[], classes: DwellClass[], edges: Edge[
   let on = 0;
   let sr = 0;
   for (let e = 0; e < edges.length; e++) {
+    if (e % CHUNK === 0) yield 0.8 + (0.2 * e) / edges.length;
     const ed = edges[e];
     if (ed.tMs < lo || ed.tMs > hi) continue;
     const k = Math.round((ed.tMs - phase) / P);
@@ -381,9 +399,14 @@ export function* visitsOf(ctx: Ctx, segments: Segment[], edges: Edge[], trims: T
       yield ctx.progress;
     }
   }
+  ctx.progress.done = segments.length;
+  yield ctx.progress;
   const sig = new Float64Array(4);
   const step = typicalStep(edges);
-  for (let i = 0; i < visits.length; i++) if (noisyAmong(visits, i, step, ctx.eff[visits[i].settledStart >> 10], sig)) visits[i].quality |= VISIT_NOISY;
+  for (let i = 0; i < visits.length; i++) {
+    if (noisyAmong(visits, i, step, ctx.eff[visits[i].settledStart >> 10], sig)) visits[i].quality |= VISIT_NOISY;
+    if ((i + 1) % CHUNK === 0) yield ctx.progress;
+  }
   return visits;
 }
 

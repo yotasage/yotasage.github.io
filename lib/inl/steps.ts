@@ -34,10 +34,10 @@ import { median, medianSigma, quantile } from './robust';
 import { maskBits } from './selection';
 import { settlingStage, type SettlingStageResult } from './settlingBands';
 import { jumpSpacing, NOISE_BLOCK, noiseBlocks, swallowedWindow } from './stepsNoise';
-import { dwellClasses, filled, fitSchedule, grow, lowerBound, SLICE, visitMeasurer, visitsOf, type Ctx } from './stepsVisits';
+import { dwellClasses, filled, fitSchedule, fitScheduleJob, grow, lowerBound, SLICE, visitMeasurer, visitsOf, type Ctx } from './stepsVisits';
 import {
   DEFAULT_STEP_SETTINGS, VISIT_OFF_SCHEDULE,
-  type BoundaryKind, type Edge, type LogView, type SampleMask, type Segment, type StepSettings, type StepsProgress, type StepsResult,
+  type BoundaryKind, type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type StepSchedule, type StepSettings, type StepsProgress, type StepsResult, type Visit,
 } from './types';
 
 export { DEFAULT_STEP_SETTINGS, dwellClasses, fitSchedule, NOISE_BLOCK, visitMeasurer };
@@ -482,9 +482,11 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     passes++;
     progress.pass = passes;
     domains = buildDomains(view, mask, 3 * w, st.gapFactor);
+    yield progress;
     res = yield* pass(ctx, domains, w);
     segments = segmentsOf(domains, res.edges, w);
     lap('detect');
+    yield progress;
     if (st.w !== 'auto' || passes >= 3) break;
     const lens: number[] = [];
     for (const s of segments) if (s.kind === 'visit') lens.push(s.end - s.start);
@@ -496,13 +498,16 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   }
   // S4: a staircase of a shorter dwell than the rest of the log is one long visit at this window: once more at its own.
   const ws = st.w === 'auto' ? swallowedWindow(ctx, segments, w) : 0;
+  yield progress;
   if (ws) {
     w = ws;
     progress.pass = ++passes;
     domains = buildDomains(view, mask, 3 * w, st.gapFactor);
+    yield progress;
     res = yield* pass(ctx, domains, w);
     segments = segmentsOf(domains, res.edges, w);
     lap('detect');
+    yield progress;
   }
   // Settling from the edge-aligned visits, per band of visit lengths (K2, settlingBands.ts).
   progress.stage = 'settling';
@@ -525,7 +530,8 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   yield progress;
   let visits = yield* visitsOf(ctx, segments, res.edges, trims, w);
   let classes = dwellClasses(visits);
-  let schedule = fitSchedule(visits, classes, res.edges, view.intervalMs);
+  yield progress;
+  let schedule = yield* scheduleOf(visits, classes, res.edges, view.intervalMs, progress);
   if (schedule && st.placeOnSchedule && schedule.missingMs.length) {
     // D21: place the expected edges the detector did not find, then segment and measure again.
     for (const ms of schedule.missingMs) {
@@ -535,12 +541,15 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
       res.edges.push(e);
       at.set(i, e);
     }
+    yield progress;
     res.edges.sort((a, b) => a.at - b.at);
     segments = segmentsOf(domains, res.edges, w);
+    yield progress;
     visits = yield* visitsOf(ctx, segments, res.edges, trims, w);
     classes = dwellClasses(visits);
+    yield progress;
     const placed = res.edges.filter((e) => e.placed).length;
-    schedule = fitSchedule(visits, classes, res.edges, view.intervalMs);
+    schedule = yield* scheduleOf(visits, classes, res.edges, view.intervalMs, progress);
     if (schedule) schedule.placed = placed;
   }
   if (schedule) {
@@ -560,6 +569,16 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     settling,
     timings,
   };
+}
+
+/** `fitScheduleJob` as the steps job's progress (K25b). */
+function* scheduleOf(visits: Visit[], classes: DwellClass[], edges: Edge[], intervalMs: number, progress: StepsProgress): Generator<StepsProgress, StepSchedule | null, void> {
+  const job = fitScheduleJob(visits, classes, edges, intervalMs);
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value;
+    yield progress;
+  }
 }
 
 /** Runs the steps stage to the end (tests, the harness; the worker drives `stepsJob` in slices). */

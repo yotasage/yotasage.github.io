@@ -10,6 +10,7 @@
  */
 import { settlingJob, type SettlingSpan } from './settling';
 import type { Edge, Segment, SettlingProfile, SettlingSetting, TrimBand } from './types';
+import { CHUNK } from './work';
 
 /** Whole visits (an edge at both ends) a band needs for a profile of its own. */
 export const MIN_BAND = 32;
@@ -80,16 +81,24 @@ export interface SettlingStageResult {
 export function* settlingStage(
   x: Float64Array, segments: readonly Segment[], edges: readonly Edge[], setting: SettlingSetting, opts: { sigmaFloor: number; intervalMs: number },
 ): Generator<number, SettlingStageResult, void> {
+  // K25b (BL248): a yield every `CHUNK` edges and segments.
   const at = new Map<number, Edge>();
-  for (const e of edges) at.set(e.at, e);
+  for (let k = 0; k < edges.length; k++) {
+    if (k % CHUNK === CHUNK - 1) yield 0;
+    at.set(edges[k].at, edges[k]);
+  }
   const spans: SettlingSpan[] = [];
-  for (const s of segments) {
+  for (let k = 0; k < segments.length; k++) {
+    if (k % CHUNK === CHUNK - 1) yield 0;
+    const s = segments[k];
     if (s.kind !== 'visit') continue;
     spans.push({ start: s.start, end: s.end, stepIn: at.get(s.start)?.stepV ?? NaN, stepOut: at.get(s.end)?.stepV ?? NaN });
   }
+  yield 0;
   const auto = setting.mode === 'auto';
   const so = { tolLsb: auto ? setting.tolLsb : 0.1, sigmaFloor: opts.sigmaFloor, intervalMs: opts.intervalMs };
   const from = auto ? lengthBands(spans) : [0];
+  yield 0;
   const parts: SettlingSpan[][] = from.map(() => []);
   for (const sp of spans) {
     let k = 0;
