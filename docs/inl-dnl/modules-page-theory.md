@@ -77,9 +77,12 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
   frames paint between them), while `[data-label=busy]` "Counting {n} samples … {pct}%" (and ", about {left} s left"
   past a second, from the rate so far; words `busy`, `busyLeft`) fades in after 150 ms over the stale readout (CSS
   `.wait`, `.stale`; opacity only). T4: `FigSine`, `FigStepped`.
+- [theoryFig/FigDrift.tsx](../../components/Inl/theoryFig/FigDrift.tsx) (K20b, BL475): `FigDrift` (static, from
+  `driftFig()`), the lazy group `driftFig` of its own; placed by Theory.tsx's `{ fig: 'drift' }` after runs.p3's equation
+  (topic 3), Figure 11.
 - [theoryFig/figViews.ts](../../components/Inl/theoryFig/figViews.ts) (T2; T4 lazy): `FIG_DRAWN` (the ids with a view)
   and `FIG_GROUPS`, per `FigModule` an `import()` of its Fig*.tsx (with `@ts-expect-error` TS2835) giving its views by
-  id: linesFig → FigLines, poolFig → FigPool, bitsFig → FigBits, noiseFig → FigNoise, adcFig → FigAdc, fullscaleFig → FigFullScale (T5). T5: all twenty figures drawn. Each group is its own chunk with its data module and the engine it reaches.
+  id: linesFig → FigLines, poolFig → FigPool, bitsFig → FigBits, noiseFig → FigNoise, adcFig → FigAdc, fullscaleFig → FigFullScale (T5), driftFig → FigDrift (K20b). T5: all twenty figures drawn; K20b: `drift` in `FIG_DRAWN`, seven groups, 21 figures. Each group is its own chunk with its data module and the engine it reaches.
 - [styles/InlTheoryFig.module.css](../../styles/InlTheoryFig.module.css) (T2): `.fig`, `.panels` (wrap, centred,
   12 px gap), `.panel` (flex 1 1 300 px, at most 400 px), `.panelTitle`, `.svg` (--pl-canvas, --pl-line border),
   `.cap`, `.no`, the axes' `.frame .grid .tickMark .tick .axisLabel`, one class per role, `.muted`, and the controls
@@ -90,5 +93,7 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
   T3), registered with the theory's words by
   lib/ui/i18nRegister/inlTheory.ts and listed in lib/ui/translations.ts. T4: part 2,
   [inlTheoryFig2.ts](../../lib/ui/i18n/inlTheoryFig2.ts) (`inl.th.fig.drawing`, `.failed`, and nonMono, runTerm, topBit,
-  weights, sine, stepped; T5: dacAdc, blocks, normalise, resolution, bit0, lsbDef; 29 kB after T5), registered and listed the same way. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
+  weights, sine, stepped; T5: dacAdc, blocks, normalise, resolution, bit0, lsbDef; 29 kB after T5), registered and listed the same way. K20b: part 3,
+  [inlTheoryFig3.ts](../../lib/ui/i18n/inlTheoryFig3.ts) (drift: `cap`, `altA`, `altB`, `titleA`, `titleB`, `time`, `oAxis`,
+  `gAxis`, `runUp`, `runDown`, `tRef`), registered and listed the same way; runs.p3 in inlTheory.ts ends with `{fig:drift}`. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
   drawn figure uses is there with the same `{name}`s.

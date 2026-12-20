@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K7p, K16 and K20 done (2026-12-20); next K20b (running, BL475), K18c (BL496, BL452), K15, K13, K19a/b; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K7p, K16, K20 and K20b done (2026-12-20); next K18c (running, BL496, BL452), K15, K13, K19a/b; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -161,7 +161,7 @@ owner").
 | BL465 | owner | P | S | – | plotter's React #185 after 98 key presses: plotter file |
 | BL469 | open | P+H | M | K13 | native selects (SourceSwitch.tsx:22, AdcCodes.tsx:75, …) → `Pick`; `PlSelect` imported unchanged: no plotter file |
 | BL471 | open | P | M | K13 | notes listed in the Traces tab; one question to the FFT coordinator first (part of BL464?) |
-| BL475 | open → K20b | T | M | K20b | drift model figure (o(t), g(t), bands); what it needs in notes-K20.md |
+| BL475 | done (K20b) | T | – | – | drift model figure, Figure 11 (driftFig.ts, FigDrift.tsx; notes-K20b.md) |
 | BL476 | owner | T | M | – | more interaction after the owner has used the figures |
 | BL477 | done (K20) | T | – | – | the Theory tab's print stylesheet and Print button (notes-K20.md) |
 | BL478 | open | X+T | M | K19 | theory figures in the Export tab |
@@ -283,7 +283,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Theory
 
-- **K20** (T, M; **done 2026-12-20** but BL475, [notes-K20.md](notes-K20.md), 845c9afd, 6323bdac; BL421 from K11 with it; BL408's web pages read, the owner's parts left): BL475, BL477 + BL482, BL480, BL481, BL408 (the web pages only). **K20b**: BL475 (the drift model's figure; notes-K20.md "Left: BL475"). Bar: `check-theoryfig`,
+- **K20** (T, M; **done 2026-12-20** but BL475, [notes-K20.md](notes-K20.md), 845c9afd, 6323bdac; BL421 from K11 with it; BL408's web pages read, the owner's parts left): BL475, BL477 + BL482, BL480, BL481, BL408 (the web pages only). **K20b** (**done 2026-12-20**, [notes-K20b.md](notes-K20b.md), fd7a1d23, bf2db90d): BL475 (the drift model's figure, Figure 11; 21 figures; B-JS unchanged at 110.2 kB, the figure a lazy chunk of 18.2 kB). Bar: `check-theoryfig`,
   `ui -- --area theoryfig`, `theory`, and a print preview of one page.
 
 ### Large features last (the owner confirms before they start)

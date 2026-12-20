@@ -100,6 +100,10 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   0.27 LSB; normalised (each run fitted onto the pooled levels by least squares, `runInl`'s rule), within 0.01 LSB —
   computed; what normalising per run takes away (each run's offset and gain) — T (runs.p2, D9).
 
+- Figure **drift** (K20b; driftFig.ts `DRIFT_SPEC`: a made-up 4-bit DAC in four runs over 2.9 h; Figure 11): o(t) and
+  g(t) with their 95 % bands, the visits, L taken at the middle of the span — computed by the drift model
+  (lib/inl/drift.ts) on a made-up log; its numbers are the engine's — T (p3); no source.
+
 ## 4 Bit weights and major carries
 
 - p1 and its equation: superposition, least squares for the weights, bit errors w_i/Q − 2^i — G (research-methods.md
