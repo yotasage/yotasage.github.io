@@ -6,7 +6,8 @@
 import { allanOf, allanPlan, allanResult, analyseArchJob, analysePairArchJob, type AllanCurve, type AllanResult, type ArchResult, type ArchSettings } from '../arch';
 import { analyseBitWeightsJob, type BitWeightResult, type BitWeightSettings } from '../bitweights';
 import { analyseDriftJob, withTimesJob, type DriftResult, type DriftSettings } from '../drift';
-import type { LevelsResult } from '../levelTypes';
+import type { LevelSettings, LevelsResult } from '../levelTypes';
+import { findLevelsJob } from '../levels';
 import { analyseLinearityJob, analysePairLinearityJob, includeFn, levelRecordsJob, pairRecordsJob, runMeta } from '../linearity';
 import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
 import type { PairProgress, PairResult, PairSettings, PairSide } from '../pairTypes';
@@ -72,6 +73,12 @@ export function* stepTicks(view: LogView, mask: SampleMask, settings: StepSettin
     frac = Math.max(frac, stepsFrac(r.value as StepsProgress));
     yield { stage: 'steps', log, done: Math.round(frac * view.n), of: view.n, unit: 'readings', frac };
   }
+}
+
+/** K25b (BL248): the levels stage's ticks, the sliced `findLevelsJob` in unit `visits`, then `then` (the code log) in one call. */
+export function* levelTicks(log: string, steps: StepsResult, settings: Partial<LevelSettings>, then: (found: LevelsResult) => LevelsResult): Generator<Tick, LevelsResult, void> {
+  const found = yield* ticksOf('levels', log, steps.visits.length, 'visits', findLevelsJob(steps, settings));
+  return then(found);
 }
 
 /** The pairs stage's ticks: the clock vote's reference edges (unit `edges`, a wait of its own on the page), then P's visits paired. */

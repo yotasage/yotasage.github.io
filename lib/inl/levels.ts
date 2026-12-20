@@ -3,7 +3,9 @@
 // classes), the runs placed on one code axis (by the levels their visits fall in, or by run position with least squares
 // over the visit means where the clustering is ambiguous), codes (D6: first code, step, direction or a typed list) and
 // the non-monotonic and missing-code reports (research-steps.md §6–8, D6, D9, D20). Works on the visit table of
-// `StepsResult`: O(V log V) plus the alignment, a few ms for the owner's logs and for 8 000 visits, so it runs in one call.
+// `StepsResult`: O(V log V) plus the alignment, a few ms for the owner's logs and for 8 000 visits, half a second for the
+// 100 000 of a day-long log: since K25b (BL248) `findLevelsJob` is a sliced job (work.ts) that yields every few
+// thousand visits, so the worker runs it in slices; `findLevels` drains it. Inserting the yields changed no arithmetic.
 import { DEFAULT_LEVEL_SETTINGS } from './levelTypes';
 import type {
   AxisSupport, Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
@@ -12,6 +14,8 @@ import { noisyWeight, placeNoisy } from './levelsNoisy';
 import { maxOf, median, minOf } from './robust';
 import { effAt, isJunk, typicalStep } from './stepsNoise';
 import { VISIT_CUT, VISIT_EXCLUDED, VISIT_FEW, VISIT_NOISY, type StepsResult, type Visit } from './types';
+import { sortByKeyJob } from './sortJob';
+import { CHUNK, drain, part, type Work } from './work';
 
 export { DEFAULT_LEVEL_SETTINGS };
 
@@ -57,10 +61,17 @@ interface Placed {
 
 /** Clusters the long visits' means at the natural break (or a typed threshold) and matches the short visits after. */
 export function clusterVisits(visits: Visit[], usable: boolean[], minLen: number, edgeStep: number, threshold: 'auto' | number): { clustering: LevelClustering; cluster: Int32Array } {
+  return drain(clusterVisitsJob(visits, usable, minLen, edgeStep, threshold));
+}
+
+/** `clusterVisits` as a sliced job (K25b). */
+export function* clusterVisitsJob(visits: Visit[], usable: boolean[], minLen: number, edgeStep: number, threshold: 'auto' | number): Work<{ clustering: LevelClustering; cluster: Int32Array }> {
   const cluster = new Int32Array(visits.length).fill(-1);
   const long: number[] = [];
   for (let i = 0; i < visits.length; i++) if (usable[i] && len(visits[i]) >= minLen) long.push(i);
-  long.sort((a, b) => visits[a].mean - visits[b].mean);
+  const mean = new Float64Array(visits.length);
+  for (const i of long) mean[i] = visits[i].mean;
+  yield* part(sortByKeyJob(long, mean), 0.1, 0.5);
   const gapsOrdered = new Float64Array(Math.max(0, long.length - 1));
   for (let i = 1; i < long.length; i++) gapsOrdered[i - 1] = visits[long[i]].mean - visits[long[i - 1]].mean;
   const gaps = gapsOrdered.slice().sort();
@@ -86,19 +97,27 @@ export function clusterVisits(visits: Visit[], usable: boolean[], minLen: number
     // No within-level gaps (one visit per level): every long visit is a level of its own.
     else t = gaps.length ? 0.5 * gaps[0] : 0.5 * edgeStep;
   }
+  yield 0.6;
   const centres: number[] = [];
   let from = 0;
+  let work = 0;
   for (let i = 1; i <= long.length; i++) {
     if (i < long.length && gapsOrdered[i - 1] <= t) continue;
     const id = centres.length;
     for (let k = from; k < i; k++) cluster[long[k]] = id;
     centres.push(med(long.slice(from, i).map((k) => visits[k].mean)));
+    work += i - from;
     from = i;
+    if (work >= CHUNK) {
+      work = 0;
+      yield 0.6 + (0.3 * i) / long.length;
+    }
   }
   // Short visits: the nearest level within half the smallest gap between levels (§6.1).
   let minGap = Infinity;
   for (let k = 1; k < centres.length; k++) minGap = Math.min(minGap, centres[k] - centres[k - 1]);
   const reach = Number.isFinite(minGap) ? 0.5 * minGap : 0.5 * edgeStep;
+  yield 0.9;
   for (let i = 0; i < visits.length; i++) {
     if (!usable[i] || cluster[i] >= 0 || !centres.length) continue;
     const k = nearest(centres, visits[i].mean);
@@ -121,6 +140,11 @@ function nearest(sorted: ArrayLike<number>, x: number): number {
 
 /** Splits the usable visits (time order) into runs: a run ends at a time gap, a dwell change, a jump, a reset or a reversal (§7). */
 export function segmentRuns(visits: Visit[], seq: number[], gapBetween: (a: number, b: number) => boolean, edgeStep: number, dwellFactor: number): Segment[] {
+  return drain(segmentRunsJob(visits, seq, gapBetween, edgeStep, dwellFactor));
+}
+
+/** `segmentRuns` as a sliced job (K25b): a yield every `CHUNK` visits. */
+function* segmentRunsJob(visits: Visit[], seq: number[], gapBetween: (a: number, b: number) => boolean, edgeStep: number, dwellFactor: number): Work<Segment[]> {
   const segs: Segment[] = [];
   if (!seq.length) return segs;
   const s = edgeStep;
@@ -177,6 +201,7 @@ export function segmentRuns(visits: Visit[], seq: number[], gapBetween: (a: numb
     return Math.abs(dv) > 2.5 * s ? 'reset' : 'reversal';
   };
   for (let t = 1; t < seq.length; t++) {
+    if (t % CHUNK === 0) yield t / seq.length;
     const c = cause(t);
     if (c === null) {
       cur.members.push(seq[t]);
@@ -334,6 +359,11 @@ export function runClasses(dwells: number[], readings: number[], dwellFactor: nu
 
 /** The levels stage on a steps result: levels, runs, codes and the reports (D6, D9, D20). */
 export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> = {}): LevelsResult {
+  return drain(findLevelsJob(steps, settings));
+}
+
+/** `findLevels` as a sliced job (K25b, BL248): yields its share done every `CHUNK` visits or so. */
+export function* findLevelsJob(steps: StepsResult, settings: Partial<LevelSettings> = {}): Work<LevelsResult> {
   const t0 = performance.now();
   const set: LevelSettings = { ...DEFAULT_LEVEL_SETTINGS, ...settings };
   const visits = steps.visits;
@@ -341,8 +371,14 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   // A junk visit the steps result does not mark (an older stage, an edit) is noisy here too (BL516).
   const firstStep = typicalStep(steps.edges);
   const sigmaD = steps.noise?.sigma ?? [];
-  const noisy = visits.map((v) => !!(v.quality & VISIT_NOISY) || isJunk(v.sigma, v.n, firstStep, effAt(sigmaD, v.settledStart >> 10)));
-  const usable = visits.map((v, i) => Number.isFinite(v.mean) && v.n > 0 && !noisy[i] && !(v.quality & VISIT_EXCLUDED));
+  const noisy = new Array<boolean>(nv);
+  const usable = new Array<boolean>(nv);
+  for (let i = 0; i < nv; i++) {
+    if (i % CHUNK === 0) yield 0.05 * (i / nv);
+    const v = visits[i];
+    noisy[i] = !!(v.quality & VISIT_NOISY) || isJunk(v.sigma, v.n, firstStep, effAt(sigmaD, v.settledStart >> 10));
+    usable[i] = Number.isFinite(v.mean) && v.n > 0 && !noisy[i] && !(v.quality & VISIT_EXCLUDED);
+  }
   // Runs are read from visits with at least 3 settled readings (the warm-up's 2-reading pieces are no staircase).
   const seq: number[] = [];
   for (let i = 0; i < nv; i++) if (usable[i] && !(visits[i].quality & VISIT_FEW)) seq.push(i);
@@ -355,7 +391,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
 
   const dom = steps.classes.find((c) => c.dominant);
   const minLen = Math.max(1, Math.ceil(set.longFactor * (dom ? dom.medianLen : 1)));
-  const { clustering, cluster } = clusterVisits(visits, usable, minLen, edgeStep, set.threshold);
+  const { clustering, cluster } = yield* part(clusterVisitsJob(visits, usable, minLen, edgeStep, set.threshold), 0.05, 0.2);
 
   // Runs.
   const domainStarts = steps.domains.map((d) => d.start);
@@ -376,14 +412,21 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
     for (let d = da + 1; d <= db; d++) if (steps.domains[d].after === 'gap') return true;
     return false;
   };
-  const segs = segmentRuns(visits, seq, gapBetween, edgeStep, set.dwellFactor);
+  const segs = yield* part(segmentRunsJob(visits, seq, gapBetween, edgeStep, set.dwellFactor), 0.2, 0.4);
   const placed: Placed[] = [];
+  let work = 0;
   for (const seg of segs) {
+    if ((work += seg.members.length) >= CHUNK) {
+      work = 0;
+      yield 0.45;
+    }
     if (!isStaircase(visits, seg.members, edgeStep)) continue;
     const pos = positions(visits, seg.members, edgeStep, seg.sharedStart);
     placed.push({ run: placed.length, members: seg.members, ...pos, seg, o: 0, align: 'none', agreement: NaN, ambiguous: false, conflicts: 0 });
   }
+  yield 0.5;
   const stretched = codesByConsensus(visits, placed, cluster, clustering.clear, edgeStep);
+  yield 0.55;
   const runReadings = placed.map((r) => r.members.reduce((s, i) => s + len(visits[i]), 0));
   const rc = runClasses(placed.map((r) => r.dwell), runReadings, set.dwellFactor);
 
@@ -425,8 +468,13 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
     return db - da || extent(placed[b]) - extent(placed[a]) || a - b;
   });
   let refStart = 0;
+  work = 0;
   for (let q = 0; q < order.length; q++) {
     const r = placed[order[q]];
+    if ((work += r.members.length) >= CHUNK) {
+      work = 0;
+      yield 0.55 + (0.15 * q) / order.length;
+    }
     if (q === 0) {
       r.o = r.dir > 0 ? 0 : extent(r) - 1;
       r.align = 'reference';
@@ -492,7 +540,17 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   for (const q of pos) atU[q.u - umin].push(q);
   const included = (run: number) => run < 0 || set.allClasses || rc.classes[rc.of[run]].dominant;
   interface Raw { value: number; se: number; spread: number; visits: number[]; runs: number[]; used: number; measured: boolean; shared: boolean }
-  const raw: Raw[] = atU.map((list) => {
+  yield 0.7;
+  const raw: Raw[] = new Array<Raw>(U);
+  work = 0;
+  for (let u = 0; u < U; u++) {
+    if ((work += atU[u].length) >= CHUNK) {
+      work = 0;
+      yield 0.7 + (0.1 * u) / U;
+    }
+    raw[u] = rawLevel(atU[u]);
+  }
+  function rawLevel(list: Pos[]): Raw {
     const vs = [...new Set(list.map((q) => q.visit))];
     const runs = [...new Set(list.map((q) => q.run).filter((r) => r >= 0))];
     const inc = new Set(list.filter((q) => included(q.run)).map((q) => q.visit));
@@ -514,7 +572,8 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
       hi = Math.max(hi, v.mean);
     }
     return { value: sw > 0 ? s / sw : NaN, se: sw > 0 ? Math.sqrt(s2) / sw : NaN, spread: use.length ? hi - lo : NaN, visits: vs, runs, used: use.length, measured: vs.length > 0, shared: list.length > 0 && list.every((q) => q.shared) };
-  });
+  }
+  yield 0.8;
 
   // The median step between neighbouring measured levels; gaps of about m steps (§8).
   const diffs: number[] = [];
@@ -607,7 +666,9 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
 
   // Visits: roles and levels.
   const levelOfU = (u: number): number => kOf[u - umin];
+  yield 0.85;
   const out: VisitAssignment[] = visits.map((v, i) => ({ role: v.quality & VISIT_EXCLUDED ? 'excluded' : !(Number.isFinite(v.mean) && v.n > 0) ? 'empty' : noisy[i] ? 'noisy' : 'unmatched', level: -1, run: -1, cluster: cluster[i] }));
+  yield 0.9;
   for (const r of placed) {
     for (let k = 0; k < r.members.length; k++) {
       const a = out[r.members[k]];
@@ -642,6 +703,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   }
 
   // Runs in the result.
+  yield 0.95;
   const runs: Run[] = placed.map((r) => {
     const us = r.members.map((_, k) => r.o + r.dir * r.p[k]);
     const firstU = us[0];

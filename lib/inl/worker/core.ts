@@ -27,7 +27,7 @@ import { DEFAULT_DRIFT_SETTINGS, type DriftSettings } from '../drift';
 import { applyReference, ReferenceError, type AuxSpec, type ReferenceReport, type ReferenceSpec } from '../reference';
 import { DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightSettings } from '../bitweights';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
-import { DEFAULT_LEVEL_SETTINGS, findLevels } from '../levels';
+import { DEFAULT_LEVEL_SETTINGS } from '../levels';
 import { DEFAULT_PAIR_LINEARITY_SETTINGS } from '../linearity';
 import type { LinearitySettings, PairLinearitySettings } from '../linearityTypes';
 import { groupHeld, joinLog, readPart } from '../logs';
@@ -45,7 +45,7 @@ import {
   STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
   type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type StageName, type StageStats,
 } from './protocol';
-import { linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
+import { levelTicks, linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
 import { OverviewServer } from './coreOverview';
 
 /** The request was cancelled (between two slices). */
@@ -577,8 +577,7 @@ export class InlCore {
       const steps = lp.visits.length
         ? yield* this.stage(st, 'visits', id, lp.keys.visits, WEIGHT.visits * n, () => once('visits', id, raw.visits.length, 'visits', () => applyVisitEdits(view, mask, raw, lp.steps, lp.visits)))
         : raw;
-      const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => once('levels', id, steps.visits.length, 'visits', () => {
-        const found = findLevels(steps, lp.levels);
+      const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => levelTicks(id, steps, lp.levels, (found) => {
         if (!lp.codeLog) return found;
         const r = applyCodeLog(steps, found, joinLog(lp.codeLog.log, this.parts), lp.codeLog.spec, (i) => view.tMs[i]);
         return { ...r.levels, codeLog: r.report };
