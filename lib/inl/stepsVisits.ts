@@ -33,9 +33,15 @@ export const grow = (ctx: Ctx, len: number): Float64Array => {
 
 /** The values with every NaN replaced by the reading before it (the first finite one at the start); the view's own array when there is none. */
 export function filled(v: Float64Array): Float64Array {
+  return drain(filledJob(v));
+}
+
+/** `filled` as a sliced job (K25b): a yield every 2¹⁸ readings scanned and 2¹⁶ copied. */
+export function* filledJob(v: Float64Array): Work<Float64Array> {
   let first = -1;
   let any = false;
   for (let i = 0; i < v.length; i++) {
+    if ((i & 0x3ffff) === 0x3ffff) yield 0;
     if (v[i] !== v[i]) any = true;
     else if (first < 0) first = i;
     if (any && first >= 0) break;
@@ -44,6 +50,7 @@ export function filled(v: Float64Array): Float64Array {
   const x = new Float64Array(v.length);
   let last = first >= 0 ? v[first] : 0;
   for (let i = 0; i < v.length; i++) {
+    if ((i & 0xffff) === 0xffff) yield 0;
     const y = v[i];
     if (y === y) last = y;
     x[i] = last;

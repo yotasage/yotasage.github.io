@@ -5,6 +5,7 @@
  */
 import { median, medianSigma } from './robust';
 import type { Edge, StepsProgress, Visit } from './types';
+import type { Work } from './work';
 
 /** Readings per noise block (σ_d); the block of reading i is i >> 10. */
 export const NOISE_BLOCK = 1024;
@@ -134,7 +135,7 @@ export function* noiseBlocks(x: Float64Array, progress: StepsProgress): Generato
  * The dwell in readings as the first differences show it: the median spacing of the jumps (differences beyond
  * k·√2·σ_d; neighbouring ones are one jump, an edge that fell inside a reading). 0 when there are too few to tell.
  */
-export function jumpSpacing(ctx: JumpCtx, domains: ReadonlyArray<{ start: number; end: number }>): number {
+export function* jumpSpacingJob(ctx: JumpCtx, domains: ReadonlyArray<{ start: number; end: number }>): Work<number> {
   const { x, eff, kept } = ctx;
   const kq = ctx.st.k * Math.SQRT2;
   const hist = new Int32Array(66);
@@ -143,6 +144,8 @@ export function jumpSpacing(ctx: JumpCtx, domains: ReadonlyArray<{ start: number
     let prev = -1;
     let last = -2;
     for (let i = d.start + 1; i < d.end; i++) {
+      // K25b (BL248): a sliced job, a yield every 2¹⁶ readings.
+      if ((i & 0xffff) === 0) yield 0;
       const df = x[i] - x[i - 1];
       if ((df < 0 ? -df : df) <= kq * eff[i >> 10] || !kept[i] || !kept[i - 1]) continue;
       if (i - last > 1) {
@@ -179,13 +182,19 @@ interface Span {
  * jump both ways). With eight such jumps in all, a median spacing d under 15 and clamp(⌊d/3⌋, 2, 32) under `w`, that
  * window; 0 otherwise.
  */
-export function swallowedWindow(ctx: JumpCtx, segments: readonly Span[], w: number): number {
+export function* swallowedWindowJob(ctx: JumpCtx, segments: readonly Span[], w: number): Work<number> {
   const { x, eff, kept } = ctx;
   const kq = ctx.st.k * Math.SQRT2;
   const hist = new Int32Array(66);
   let count = 0;
   const gaps: number[] = [];
+  let work = 0;
   for (const s of segments) {
+    // K25b (BL248): a sliced job, a yield every 2¹⁵ readings of the segments.
+    if ((work += s.end - s.start) >= 1 << 15) {
+      work = 0;
+      yield 0;
+    }
     if (s.kind !== 'visit' || s.end - s.start < 12) continue;
     gaps.length = 0;
     let prev = -1;

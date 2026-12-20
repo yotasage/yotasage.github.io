@@ -33,11 +33,12 @@
 import { median, medianSigma, quantile } from './robust';
 import { maskBits } from './selection';
 import { settlingStage, type SettlingStageResult } from './settlingBands';
-import { jumpSpacing, NOISE_BLOCK, noiseBlocks, swallowedWindow } from './stepsNoise';
-import { dwellClasses, filled, fitSchedule, fitScheduleJob, grow, lowerBound, SLICE, visitMeasurer, visitsOf, type Ctx } from './stepsVisits';
+import { jumpSpacingJob, NOISE_BLOCK, noiseBlocks, swallowedWindowJob } from './stepsNoise';
+import type { Work } from './work';
+import { dwellClasses, filledJob, fitSchedule, fitScheduleJob, grow, lowerBound, SLICE, visitMeasurer, visitsOf, type Ctx } from './stepsVisits';
 import {
   DEFAULT_STEP_SETTINGS, VISIT_OFF_SCHEDULE,
-  type BoundaryKind, type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type StepSchedule, type StepSettings, type StepsProgress, type StepsResult, type Visit,
+  type BoundaryKind, type Edge, type LogView, type SampleMask, type Segment, type StepSettings, type StepsProgress, type StepsResult,
 } from './types';
 
 export { DEFAULT_STEP_SETTINGS, dwellClasses, fitSchedule, NOISE_BLOCK, visitMeasurer };
@@ -54,12 +55,16 @@ const now = () => globalThis.performance.now();
 const clampW = (w: number) => Math.max(2, Math.min(MAX_W, Math.floor(w)));
 
 /** Detection domains: the mask's kept ranges joined over short all-flagged gaps, split at part starts and time gaps. */
-function buildDomains(view: LogView, mask: SampleMask, maxFlaggedGap: number, gapFactor: number): Domain[] {
+function* buildDomains(view: LogView, mask: SampleMask, maxFlaggedGap: number, gapFactor: number): Work<Domain[]> {
   const { n, values: v, flags: f, tMs: t } = view;
   const splits: Array<{ at: number; kind: BoundaryKind }> = [];
   for (let k = 0; k < view.partStarts.length; k++) if (view.partStarts[k] > 0) splits.push({ at: view.partStarts[k], kind: 'part' });
   const lim = view.intervalMs > 0 ? gapFactor * view.intervalMs : Infinity;
-  for (let i = 1; i < n; i++) if (t[i] - t[i - 1] > lim) splits.push({ at: i, kind: 'gap' });
+  for (let i = 1; i < n; i++) {
+    // K25b (BL248): a yield every 2¹⁶ readings.
+    if ((i & 0xffff) === 0) yield 0;
+    if (t[i] - t[i - 1] > lim) splits.push({ at: i, kind: 'gap' });
+  }
   splits.sort((a, b) => a.at - b.at);
   const splitIn = (a: number, b: number): BoundaryKind | null => {
     // A split at an index in (a, b].
@@ -464,14 +469,16 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     t = t2;
   };
   const progress: StepsProgress = { stage: 'noise', pass: 0, done: 0, total: view.n };
-  const x = filled(view.values);
+  const x = yield* withProgress(filledJob(view.values), progress);
+  yield progress;
   const kept = maskBits(mask);
+  yield progress;
   const nz = yield* noiseBlocks(x, progress);
   lap('noise');
   const ctx: Ctx = { view, x, kept, eff: nz.eff, floor: nz.floor, st, progress, scratch: new Float64Array(4096) };
   let w = st.w === 'auto' ? 5 : clampW(st.w);
   if (st.w === 'auto') {
-    const sp = jumpSpacing(ctx, buildDomains(view, mask, 3 * w, st.gapFactor));
+    const sp = yield* withProgress(jumpSpacingJob(ctx, yield* withProgress(buildDomains(view, mask, 3 * w, st.gapFactor), progress)), progress);
     if (sp > 0 && sp < 15) w = clampW(sp / 3);
   }
   let passes = 0;
@@ -481,7 +488,7 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   for (;;) {
     passes++;
     progress.pass = passes;
-    domains = buildDomains(view, mask, 3 * w, st.gapFactor);
+    domains = yield* withProgress(buildDomains(view, mask, 3 * w, st.gapFactor), progress);
     yield progress;
     res = yield* pass(ctx, domains, w);
     segments = segmentsOf(domains, res.edges, w);
@@ -497,12 +504,12 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     w = w2;
   }
   // S4: a staircase of a shorter dwell than the rest of the log is one long visit at this window: once more at its own.
-  const ws = st.w === 'auto' ? swallowedWindow(ctx, segments, w) : 0;
+  const ws = st.w === 'auto' ? yield* withProgress(swallowedWindowJob(ctx, segments, w), progress) : 0;
   yield progress;
   if (ws) {
     w = ws;
     progress.pass = ++passes;
-    domains = buildDomains(view, mask, 3 * w, st.gapFactor);
+    domains = yield* withProgress(buildDomains(view, mask, 3 * w, st.gapFactor), progress);
     yield progress;
     res = yield* pass(ctx, domains, w);
     segments = segmentsOf(domains, res.edges, w);
@@ -531,7 +538,7 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   let visits = yield* visitsOf(ctx, segments, res.edges, trims, w);
   let classes = dwellClasses(visits);
   yield progress;
-  let schedule = yield* scheduleOf(visits, classes, res.edges, view.intervalMs, progress);
+  let schedule = yield* withProgress(fitScheduleJob(visits, classes, res.edges, view.intervalMs), progress);
   if (schedule && st.placeOnSchedule && schedule.missingMs.length) {
     // D21: place the expected edges the detector did not find, then segment and measure again.
     for (const ms of schedule.missingMs) {
@@ -549,7 +556,7 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     classes = dwellClasses(visits);
     yield progress;
     const placed = res.edges.filter((e) => e.placed).length;
-    schedule = yield* scheduleOf(visits, classes, res.edges, view.intervalMs, progress);
+    schedule = yield* withProgress(fitScheduleJob(visits, classes, res.edges, view.intervalMs), progress);
     if (schedule) schedule.placed = placed;
   }
   if (schedule) {
@@ -571,9 +578,8 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   };
 }
 
-/** `fitScheduleJob` as the steps job's progress (K25b). */
-function* scheduleOf(visits: Visit[], classes: DwellClass[], edges: Edge[], intervalMs: number, progress: StepsProgress): Generator<StepsProgress, StepSchedule | null, void> {
-  const job = fitScheduleJob(visits, classes, edges, intervalMs);
+/** A sliced job (work.ts) inside the steps job: each of its yields is one of the steps job's, with its progress (K25b). */
+function* withProgress<T>(job: Work<T>, progress: StepsProgress): Generator<StepsProgress, T, void> {
   for (;;) {
     const r = job.next();
     if (r.done) return r.value;

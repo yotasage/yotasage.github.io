@@ -10,6 +10,7 @@ import { denWith, modelVariances, type ModelTerm } from './linearityModel';
 import { over, wsDf, type LevelParts, type StepRunTerm } from './linearityPool';
 import { studentT975 } from './robust';
 import { runModelLines, type RunModel, type RunModelLines } from './runModel';
+import { drain, type Work } from './work';
 
 
 
@@ -115,6 +116,12 @@ const NO_SD = { levelSdV: NaN, levelDf: 0, shapeSdV: NaN, shapeDf: 0, stepSdV: N
 
 /** D10 and D23: the lines, LSBs, DNL, INL, offset and gain error and monotonicity of a table of pooled levels. */
 export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: Pick<LinearitySettings, 'line' | 'ideal'> & { idealFrom?: IdealFrom | null }, codeStep = 1, extra: TableExtra = {}): LinearityTable {
+  return drain(linearityTableJob(levelsIn, settings, codeStep, extra));
+}
+
+/** `linearityTable` as a sliced job (K25b, BL248): a yield after the steps and after each line (terminal, best, ideal),
+ *  each a few passes over the levels (25–35 ms for a run of 4 096 codes in one call). */
+export function* linearityTableJob(levelsIn: ReadonlyArray<PooledLevel>, settings: Pick<LinearitySettings, 'line' | 'ideal'> & { idealFrom?: IdealFrom | null }, codeStep = 1, extra: TableExtra = {}): Work<LinearityTable> {
   const lv = levelsIn.filter((l) => Number.isFinite(l.value)).sort((a, b) => a.code - b.code);
   const step = Math.max(1, Math.abs(codeStep));
   const steps: StepInfo[] = [];
@@ -122,6 +129,7 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
     const span = lv[i].code - lv[i - 1].code;
     steps.push({ code: lv[i].code, prevCode: lv[i - 1].code, span, gap: span > step, deltaV: lv[i].value - lv[i - 1].value });
   }
+  yield 0.2;
   const ideal = settings.ideal;
   const L = lv.length;
   const count = (f: RunToRunFrom) => lv.filter((l) => l.shapeFrom === f).length;
@@ -229,6 +237,7 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
   const terminalOf = (v: LineVar, linear = false) => lineResult('terminal', lv, steps, qT, first.value - first.code * qT, v, fullScaleV, [0, L - 1], againstT, extra.against ?? null, linear);
   let terminal = terminalOf(vT);
   if (rml) terminal = byRunModel(terminal, rml.terminal, mvar?.terminal ?? null, mvar?.terminalDf ?? null, terminalOf);
+  yield 0.5;
 
   // Independently based (least squares, unweighted as IEEE 1241 7.4): its INL variance Σ_i R_ki²·var_i from the hat
   // matrix R = I − H in O(L), with h_i(k) = α + β·d_i (α = 1/L, β = d_k/Sxx); Σ_i R_ki⁴·a_i from the moments of a.
@@ -275,6 +284,7 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
   const bestOf = (v: LineVar, linear = false) => lineResult('best', lv, steps, qI, mv - qI * mc, v, fullScaleV, [], extra.against?.best ?? null, extra.against ?? null, linear);
   let best = bestOf(vB);
   if (rml) best = byRunModel(best, rml.best, mvar?.best ?? null, mvar?.bestDf ?? null, bestOf);
+  yield 0.8;
 
   // Ideal: typed bits and full scale; the levels as measured (`u`, offset and gain drift included).
   let idealLine: LineResult | null = null;

@@ -14,7 +14,7 @@ import { idealOnCodes, resolveDiffIdeal, resolveIdeal, typedIdeal, type IdealFro
 import type { LevelsResult } from './levelTypes';
 import type { ModelTerm } from './linearityModel';
 import { buildLevelsJob, over, stepTermsJob, wsDf, type Obs } from './linearityPool';
-import { linearityTable, type TableExtra } from './linearityTable';
+import { linearityTable, linearityTableJob, type TableExtra } from './linearityTable';
 import { bitWeightVariancesJob, fitRunModelJob, runModelLinesJob } from './runModel';
 import { normaliseJob } from './linearityNorm';
 import type { PairResult } from './pairTypes';
@@ -144,12 +144,12 @@ export function includeFn(runs: ReadonlyArray<RunMeta>, sel: LinearitySettings['
 
 /** Levels and table extras of one set of observations (a run alone, or the included runs). */
 function* tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, set: LinearitySettings & { idealFrom?: IdealFrom | null }, codeStep: number, more: TableExtra = {}): Work<LinearityTable> {
-  const b = yield* buildLevelsJob(byCode, byCodeShape, set.weights);
-  return linearityTable(b.levels, set, codeStep, {
+  const b = yield* part(buildLevelsJob(byCode, byCodeShape, set.weights), 0, 0.6);
+  return yield* part(linearityTableJob(b.levels, set, codeStep, {
     parts: b.parts, poolDf: b.shape.df,
     sd: { levelSdV: b.level.df ? Math.sqrt(b.level.tau2) : NaN, levelDf: b.level.df, shapeSdV: b.shape.df ? Math.sqrt(b.shape.tau2) : NaN, shapeDf: b.shape.df, stepSdV: NaN, stepDf: 0 },
     ...more,
-  });
+  }), 0.6, 1);
 }
 
 /** The whole stage on a list of records (a log, N on P's codes, or the matched differential). */
@@ -239,13 +239,13 @@ export function* linearityOfRecordsJob(
   const runModel = inRuns.length >= 2 ? yield* part(fitRunModelJob(byCodeZ, set.weights, set.bitModel ?? {}, smooth), 0.86, 0.88) : null;
   const finite = built.levels.filter((l) => Number.isFinite(l.value)).map((l) => l.code).sort((a, b) => a - b);
   const runLines = runModel ? yield* part(runModelLinesJob(runModel, finite), 0.88, 0.89) : null;
-  const table = linearityTable(built.levels, set, codeStep, {
+  const table = yield* part(linearityTableJob(built.levels, set, codeStep, {
     parts: built.parts, poolDf: built.shape.df, stepRun: steps.term, against, model, runModel, runLines,
     sd: {
       levelSdV: built.level.df ? Math.sqrt(built.level.tau2) : NaN, levelDf: built.level.df, shapeSdV: built.shape.df ? Math.sqrt(built.shape.tau2) : NaN,
       shapeDf: built.shape.df, stepSdV: steps.pool.df ? Math.sqrt(steps.pool.tau2) : NaN, stepDf: steps.pool.df,
     },
-  });
+  }), 0.89, 0.89);
   const rs = table.runToRun.runModel;
   if (rs && runModel) {
     const bw = yield* part(bitWeightVariancesJob(runModel, rs.bits, rs.thermometerMsbs), 0.89, 0.9);
@@ -391,7 +391,8 @@ function* pooledRunsJob(
     if (!pr || !nr) continue;
     const levels = subtractLevels(pr.table.levels, nr.table.levels);
     if (levels.length < 2) continue;
-    out.push({ pRun, nRun, paired, included: pr.included && nr.included, full: pr.full && nr.full, table: linearityTable(levels, set, codeStep) });
+    const table = yield* part(linearityTableJob(levels, set, codeStep), 0.2 + (0.8 * k) / pRuns.length, 0.2 + (0.8 * k) / pRuns.length);
+    out.push({ pRun, nRun, paired, included: pr.included && nr.included, full: pr.full && nr.full, table });
     yield 0.2 + (0.8 * (k + 1)) / pRuns.length;
   }
   return out;
