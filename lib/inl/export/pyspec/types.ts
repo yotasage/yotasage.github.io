@@ -103,11 +103,13 @@ export interface PyVline extends SeriesBase {
   x: readonly number[];
 }
 
-/** Shaded x ranges across the panel (`x0[i]`…`x1[i]`). */
+/** Shaded x ranges across the panel (`x0[i]`…`x1[i]`); K18b: `yAxes`, from and to as fractions of the panel's height
+ *  (0 the bottom; absent: all of it). */
 export interface PyVspan extends SeriesBase {
   kind: 'vspan';
   x0: readonly number[];
   x1: readonly number[];
+  yAxes?: readonly [number, number];
 }
 
 /** Markers alone; `yAxes`: y is a fraction of the panel's height (0 the bottom), x in data. */

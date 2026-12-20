@@ -28,13 +28,15 @@ export interface FiguresPanelProps {
   edit(e: ExportEdit): void;
   /** The source's name as the page shows it (the Sweep's in the page's words). */
   sourceName(f: ExportFigure): string;
+  /** K18b (BL498): true when the figure's source is no longer in the session. */
+  gone?(f: ExportFigure): boolean;
   /** Data kinds the sources at hand give, each with its file extension. */
   /** E5c: the Data and documents rows (DataRows.tsx). */
   dataRows: ReactNode;
   empty: ReactNode;
 }
 
-export default function FiguresPanel({ doc, edit, sourceName, dataRows, empty }: FiguresPanelProps) {
+export default function FiguresPanel({ doc, edit, sourceName, gone, dataRows, empty }: FiguresPanelProps) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState<string | null>(null);
   const n = doc.figures.length;
@@ -64,6 +66,7 @@ export default function FiguresPanel({ doc, edit, sourceName, dataRows, empty }:
           {doc.figures.map((f, i) => {
             const sel = f.id === doc.selected;
             const group = groupOf(f.kind);
+            const lost = !!gone?.(f);
             return (
               <div
                 key={f.id}
@@ -77,6 +80,7 @@ export default function FiguresPanel({ doc, edit, sourceName, dataRows, empty }:
                 data-kind={f.kind}
                 data-source={f.source.id}
                 data-selected={sel ? 'true' : undefined}
+                data-gone={lost ? 'true' : undefined}
               >
                 <input
                   type="checkbox"
@@ -118,7 +122,9 @@ export default function FiguresPanel({ doc, edit, sourceName, dataRows, empty }:
                     <span className={pl.traceLabel} title={f.name}>
                       {f.name}
                     </span>
-                    <span className={`${pl.runMeta} ${css.src}`}>{sourceName(f)}</span>
+                    <span className={`${pl.runMeta} ${css.src} ${lost ? css.gone : ''}`} data-testid="inl-xt-row-source" title={lost ? t('inl.xt.goneTip', { name: sourceName(f) }) : undefined}>
+                      {lost ? t('inl.xt.goneSource', { name: sourceName(f) }) : sourceName(f)}
+                    </span>
                   </button>
                 )}
                 {f.size ? <span className={css.sizeChip}>{t('inl.xt.ownSize')}</span> : null}

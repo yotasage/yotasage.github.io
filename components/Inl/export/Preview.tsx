@@ -28,7 +28,7 @@ import { SweepRequests, type SweepProgress } from './inputs/sweep';
 import { lookSource } from './look';
 import type { Built } from '../../../lib/inl/plot/frameLook';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
-import { sweepTraces } from './figureInput';
+import { sweepRange, sweepTraces } from './figureInput';
 
 type FiguresMod = typeof import('../../../lib/inl/export/figures');
 let figuresMod: Promise<FiguresMod> | null = null;
@@ -128,6 +128,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
             setProgress({ done: 0, of: 3 });
             lanes = await sweep.current.lanes(env.x, {
               traces: sweepTraces(figure.options),
+              range: sweepRange(figure.options),
               width: lay.widthU,
               height: lay.heightU,
               t,

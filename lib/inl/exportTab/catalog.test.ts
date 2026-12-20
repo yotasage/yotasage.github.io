@@ -79,7 +79,9 @@ test('catalog: the Sweep and the settling chart, each one kind with its options'
   assert.deepEqual(defaultOptions('sweep', false), { lanes: '', from: 0, to: 0 });
   const se = kindsFor({ ...NO_FACTS, kind: 'settling', steps: 0 });
   assert.deepEqual(se.map((k) => [k.kind, k.available, k.reason]), [['settling', false, 'inl.exp.why.steps']]);
-  assert.equal(catalogKind('settling')!.formats, 'drawn');
-  assert.deepEqual(checkOptions('settling', false, { step: 'x' }), { step: 0 });
+  assert.equal(catalogKind('settling')!.formats, 'figure');
+  assert.deepEqual(checkOptions('settling', false, { offsets: 'x' }), { offsets: 0 });
+  // K18b: the old `step` option (never drawn) is dropped.
+  assert.deepEqual(checkOptions('settling', false, { step: 3, offsets: 12 }), { offsets: 12 });
   assert.deepEqual(defaultOptions('nope', false), {});
 });

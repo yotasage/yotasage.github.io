@@ -163,7 +163,6 @@ export function OutTools({ out, doc, fig }: { out: Outputs; doc: ExportDoc; fig:
   const { t } = useI18n();
   const n = batchOf(doc).length;
   const formats = formatList(doc.files.formats);
-  const drawnOnly = fig?.kind === 'settling';
   return (
     <div className={tb.group} role="group" aria-label={t('inl.xt.filesGroup')}>
       <button type="button" className={tb.btn} onClick={() => out.save('save')} disabled={!fig || out.busy} title={fig ? t('inl.xt.saveTip', { name: fig.name, formats }) : t('inl.xt.saveNone')} aria-label={fig ? t('inl.xt.saveTip', { name: fig.name, formats }) : t('inl.xt.save')} data-testid="inl-xt-save">
@@ -182,9 +181,9 @@ export function OutTools({ out, doc, fig }: { out: Outputs; doc: ExportDoc; fig:
         <MenuItem onSelect={() => out.copy('png')} disabled={!fig} testId="inl-xt-copy-png">{t('inl.xt.copy.png')}</MenuItem>
         <MenuItem onSelect={() => out.copy('svg')} disabled={!fig} testId="inl-xt-copy-svg">{t('inl.xt.copy.svg')}</MenuItem>
         <MenuSeparator />
-        <MenuItem onSelect={() => out.copy('python')} disabled={!fig || drawnOnly} testId="inl-xt-copy-python">{t('inl.xt.copy.python')}</MenuItem>
-        <MenuItem onSelect={() => out.copy('tikz')} disabled={!fig || drawnOnly} testId="inl-xt-copy-tikz">{t('inl.xt.copy.tikz')}</MenuItem>
-        <MenuItem onSelect={() => out.copy('data')} disabled={!fig || drawnOnly} testId="inl-xt-copy-data">{t('inl.xt.copy.data')}</MenuItem>
+        <MenuItem onSelect={() => out.copy('python')} disabled={!fig} testId="inl-xt-copy-python">{t('inl.xt.copy.python')}</MenuItem>
+        <MenuItem onSelect={() => out.copy('tikz')} disabled={!fig} testId="inl-xt-copy-tikz">{t('inl.xt.copy.tikz')}</MenuItem>
+        <MenuItem onSelect={() => out.copy('data')} disabled={!fig} testId="inl-xt-copy-data">{t('inl.xt.copy.data')}</MenuItem>
       </ToolbarMenu>
     </div>
   );

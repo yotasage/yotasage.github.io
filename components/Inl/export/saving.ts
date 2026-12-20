@@ -21,7 +21,7 @@ import * as run from '../exportRun';
 import { legendMeasure, legendMore } from '../plotLooks';
 import type { ResultSource } from '../resultSources';
 import type { InlSession } from '../useInlSession';
-import { figureMake, ownSetup, ownSize, sweepTraces, type FigureEnv } from './figureInput';
+import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
 import { FORMAT_NAME, nameValues } from './fileNames';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
 import { bookCombine, fileJobs, fileSpec, pdfJobs, type FileFigure, type FilesContext } from './files';
@@ -107,14 +107,14 @@ function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof fig
   // E7a: the notes and the marker words for the Python and TikZ specs too, as the drawn files have them.
   const n = 'make' in made ? made.notes : undefined;
   const extra = { notes: fig.notes as readonly InlNote[], ...(n ? { unit: n.unit, label: n.label, placeholder: n.placeholder } : {}) };
-  return 'make' in made ? { ...base, make: made.make, noteOpts: n, extra } : { ...base, plain: made.build };
+  return 'make' in made ? { ...base, make: made.make, noteOpts: n, extra } : { ...base, plain: made.build, code: made.code, extra };
 }
 
 /** The Sweep's lanes of a Sweep figure at its size (its own request; null for any other figure or when cancelled). */
 async function lanesOf(fig: ExportFigure, se: SaveEnv, req: () => SweepRequests) {
   if (fig.source.kind !== 'sweep' || !se.env.x.logs?.logs.length) return null;
   const lay = figureLayout(ownSetup(se.doc.look.setup, fig), ownSize(fig));
-  return req().lanes(se.env.x, { traces: sweepTraces(fig.options), width: lay.widthU, height: lay.heightU, t: se.t });
+  return req().lanes(se.env.x, { traces: sweepTraces(fig.options), range: sweepRange(fig.options), width: lay.widthU, height: lay.heightU, t: se.t });
 }
 
 /**
@@ -197,7 +197,7 @@ export interface CodeText {
 export async function codeText(format: 'python' | 'tikz' | 'csv', se: SaveEnv): Promise<CodeText | 'plain' | null> {
   const ff = await chosenFigure(se);
   if (!ff) return null;
-  if (!ff.make) return 'plain';
+  if (!ff.make && !ff.code) return 'plain';
   const [job] = fileJobs([ff], filesCtx(se), [format]);
   const files = await job.run(fileStem(se.doc.files.namePattern, ff.values));
   return { name: files[0].name, text: textOf(files[0].data), beside: files.slice(1).map((f) => f.name) };

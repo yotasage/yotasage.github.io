@@ -53,7 +53,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -139,6 +139,16 @@ cases.push({ ...inlCase, name: 'inl-owner-all-csv@ieee-single', golden: null, op
   for (const kind of ['hist', 'trans']) {
     const input = { width: 900, height: 360, kind, data, theme: Theme.LIGHT_THEME, colour: '#0072B2', words, pick: null, hover: null };
     cases.push({ name: `adc-${kind}-11bit@ieee-single`, golden: null, fi: { family: 'adc', input }, input, extra: {}, preset: 'ieee-single', opts: {} });
+  }
+}
+
+// K18b (BL489): the settling chart, its own range and 12 offsets shown (BL455's band and run bars: the golden
+// overview cases, whose lanes have both).
+{
+  const Sc = lib('lib/inl/export/settlingCases.js');
+  for (const [nm, o, preset] of [['settling', {}, 'ieee-single'], ['settling', {}, 'screen'], ['settling-12', { shown: 12 }, 'thesis-a4']]) {
+    const input = Sc.settlingCase(o);
+    cases.push({ name: `${nm}@${preset}`, golden: null, fi: { family: 'settling', input }, input, extra: {}, preset, opts: {} });
   }
 }
 

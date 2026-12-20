@@ -14,6 +14,7 @@ import { withLook, type PyExtras } from './common';
 import { compareField, compareSpec } from './compare';
 import { allanField, allanSpec, auxField, auxSpec, bitsField, bitsSpec, driftModelField, driftModelSpec } from './more';
 import { resultsField, resultsSpec } from './results';
+import { settlingField, settlingSpec, type SettlingFigureInput } from './settling';
 import { sweepField, sweepSpec } from './sweep';
 import type { PyFigure } from './types';
 
@@ -26,7 +27,8 @@ export type FigureInput =
   | { family: 'allan'; input: AllanInput }
   | { family: 'drift-model'; input: DriftModelInput }
   | { family: 'aux'; input: AuxInput }
-  | { family: 'sweep'; input: OverviewInput };
+  | { family: 'sweep'; input: OverviewInput }
+  | { family: 'settling'; input: SettlingFigureInput };
 
 export type FigureFamily = FigureInput['family'];
 
@@ -53,6 +55,8 @@ function familySpec(k: FigureInput, extra: PyExtras): PyFigure {
       return auxSpec(k.input, extra);
     case 'sweep':
       return sweepSpec(k.input, extra);
+    case 'settling':
+      return settlingSpec(k.input, extra);
   }
 }
 
@@ -75,5 +79,7 @@ export function figureField(k: FigureInput, name: string): ArrayLike<number> {
       return auxField(k.input, name);
     case 'sweep':
       return sweepField(k.input, name);
+    case 'settling':
+      return settlingField(k.input, name);
   }
 }

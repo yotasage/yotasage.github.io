@@ -282,7 +282,7 @@ function seriesLines(D: DataSet, s: PySeries, ax: string, S: Scale): string[] {
     }
     case 'vspan': {
       L.push(`for a, b in zip(${numList(s.x0, '')}, ${numList(s.x1, '')}):`);
-      L.push(`    ${call(`${ax}.axvspan`, ['a', 'b', 'linewidth=0', ...kw(s.look, S), ...labelKw(s), gidKw(s)])}`);
+      L.push(`    ${call(`${ax}.axvspan`, ['a', 'b', ...(s.yAxes ? [`ymin=${pyNum(s.yAxes[0])}`, `ymax=${pyNum(s.yAxes[1])}`] : []), 'linewidth=0', ...kw(s.look, S), ...labelKw(s), gidKw(s)])}`);
       break;
     }
     case 'hspan': {

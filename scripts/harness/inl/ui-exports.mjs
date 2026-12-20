@@ -5,7 +5,7 @@
 // exact path, skipped with a note when absent): the Codes CSV has a header and one line per code (65 for the owner's
 // 64) and its largest |DNL| is the tile's; the Visits and Runs CSVs have the dock's counts per log; the levels-over-time
 // CSV is read by the plotter's own reader (lib/waveforms/loaders.ts compiled here) with every row and its clock time;
-// every chart tab and the Sweep (their buttons) and the settling chart (added in the tab) save SVG (XML with text,
+// every chart tab and the Sweep (their buttons) and the settling chart (added in the tab; K18b: also Python and TikZ, and its Offsets shown field) save SVG (XML with text,
 // paths and the embedded font), PNG (not blank) and PDF (%PDF with an embedded FontFile2), the INL also JPG, Python and
 // TikZ; a session saved, the page opened again, the session and the files opened give the same tiles; a settings link
 // opened gives the same settings on the files opened next; malformed sessions and links are refused with a message.
@@ -403,7 +403,7 @@ async function figuresFlow(h, page, label, all) {
   await page.waitForSelector(`[data-testid=inl-xt-add-panel][data-source="${key}"]`, { timeout: 5000 });
   await page.click('[data-testid=inl-xt-kind][data-kind="settling"]');
   await page.waitForFunction(() => document.querySelector('[data-testid=inl-xt]')?.dataset.selKind === 'settling', null, { timeout: 10000 }).catch(() => {});
-  // E5c: the settling chart has the drawn formats only; Copy ▾ offers its image and SVG, not Python, TikZ or data.
+  // K18b (BL489): the settling chart is written in every figure format; Copy ▾ offers its image, SVG, Python, TikZ and data.
   const items = await page.evaluate(async () => {
     document.querySelector('[data-testid=inl-xt-copy]')?.click();
     await new Promise((r) => setTimeout(r, 200));
@@ -411,9 +411,29 @@ async function figuresFlow(h, page, label, all) {
     document.querySelector('[data-testid=inl-xt-copy]')?.click();
     return ids;
   });
-  const res = await saveEach(h, page, label, FMT);
+  const res = await saveEach(h, page, label, [...FMT, 'python', 'tikz']);
+  ok(res.every((r) => r.ok) && items.join(',') === 'png,svg,python,tikz,data', `${label}: the settling chart, added in the Export tab, saves ${res.map((r) => r.fmt.toUpperCase()).join(', ')} and Copy ▾ offers every copy`, `Copy ▾: ${items.join(',')}; ` + res.map((r) => `${r.name}: ${r.what}`).join('; '));
+  // K18b (BL497): its Offsets shown field reaches the preview and the Python file's x limits.
+  const code = async () => {
+    await page.click('[data-testid=inl-xt-mode]');
+    await page.click('[data-testid=inl-xt-mode-python]');
+    await page.waitForFunction(() => document.querySelector('[data-testid=inl-xt-code]')?.dataset.state === 'text', null, { timeout: 20000 }).catch(() => {});
+    const text = await page.evaluate(() => document.querySelector('[data-testid=inl-xt-code-text]')?.textContent ?? '');
+    await page.click('[data-testid=inl-xt-mode]');
+    await page.click('[data-testid=inl-xt-mode-figure]');
+    return /set_xlim\(([^,]+), ([^)]+)\)/.exec(text)?.slice(1).map(Number) ?? null;
+  };
+  const before = await code();
+  const sig0 = await page.evaluate(() => document.querySelector('[data-testid=inl-xt-canvas]')?.dataset.sig);
+  await page.click('[data-testid=inl-xt-tab-figure]');
+  const field = page.locator('input[data-testid=inl-xt-f-offsets]');
+  await field.waitFor({ timeout: 10000 }).catch(() => {});
+  await field.fill('6');
+  await field.press('Enter');
+  await page.waitForFunction((s) => { const c = document.querySelector('[data-testid=inl-xt-canvas]'); return c?.dataset.sig && c.dataset.sig !== s; }, sig0, { timeout: 10000 }).catch(() => {});
+  const after = await code();
+  ok(!!before && !!after && after[0] === -0.5 && after[1] === 6.5 && before[1] !== 6.5, `${label}: the settling chart's Offsets shown (6) sets its x range in the preview and the Python file`, `x limits ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
   await toAnalyser(page);
-  ok(res.every((r) => r.ok) && items.join(',') === 'png,svg', `${label}: the settling chart, added in the Export tab, saves ${res.map((r) => r.fmt.toUpperCase()).join(', ')} and Copy ▾ offers only its drawn copies`, `Copy ▾: ${items.join(',')}; ` + res.map((r) => `${r.name}: ${r.what}`).join('; '));
 }
 
 /** Session saved with changed settings; a new page, the session and the files: the same tiles. */

@@ -24,6 +24,8 @@ export interface SweepProgress {
 export interface SweepAsk {
   /** The pair's traces given a lane (A − B's lane stays when none is shown). */
   traces: Readonly<Record<PairTrace, boolean>>;
+  /** K18b (BL497): the figure's From and To in seconds from the span's start (to 0: its end); absent: the whole span. */
+  range?: { from: number; to: number };
   /** The bands' colours: by code (the Analyser's default) or by run. */
   colourBy?: 'code' | 'run';
   /** The figure's size in units: the view's columns are asked at its plot width. */
@@ -31,6 +33,14 @@ export interface SweepAsk {
   height: number;
   t: TFunc;
   onProgress?(p: SweepProgress): void;
+}
+
+/** K18b (BL497): the window of a Sweep figure in the span (ms): From and To in seconds from its start, kept inside it. */
+export function sweepWindow(span: readonly [number, number], range?: { from: number; to: number }): [number, number] {
+  if (!range) return [span[0], span[1]];
+  const a = Math.min(span[1], span[0] + Math.max(0, range.from) * 1000);
+  const b = range.to > range.from ? Math.min(span[1], span[0] + range.to * 1000) : span[1];
+  return b > a ? [a, b] : [span[0], span[1]];
 }
 
 const byLog = (p: OverviewPayload | null): Map<string, OverviewLane> => new Map(p ? p.lanes.map((l) => [l.log, l]) : []);
@@ -62,10 +72,11 @@ export class SweepRequests {
     if (gen !== this.gen || !full) return null;
     o.onProgress?.({ done: 2, of });
     const L = overviewLayout(o.width, o.height, ms.length);
-    const view = await x.overview(span[0], span[1], Math.max(1, Math.min(8192, Math.round(L.plotW))), specs);
+    const [a, b] = sweepWindow(span, o.range);
+    const view = await x.overview(a, b, Math.max(1, Math.min(8192, Math.round(L.plotW))), specs);
     if (gen !== this.gen) return null;
     o.onProgress?.({ done: 3, of });
-    return { fromMs: span[0], toMs: span[1], timed: ms.every((m) => m.timed), lanes: sweepLaneInputs(x, ms, st, byLog(full), byLog(view), t) };
+    return { fromMs: a, toMs: b, timed: ms.every((m) => m.timed), lanes: sweepLaneInputs(x, ms, st, byLog(full), byLog(view), t) };
   }
 
   /** Drops the ask in flight: its reply is never used. */

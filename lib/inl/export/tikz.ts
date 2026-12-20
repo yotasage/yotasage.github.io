@@ -274,7 +274,12 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
     case 'hspan': {
       const o = [c.name, ...opacity(s.look, c.alpha)].join(', ');
       D.out.push(head);
-      if (s.kind === 'vspan') s.x0.forEach((a, i) => D.out.push(`\\fill[${o}] ${cs(a, y0)} rectangle ${cs(s.x1[i], y1)};`));
+      if (s.kind === 'vspan') {
+        // K18b: a span over part of the panel's height (the Sweep's band and run bars) at its fractions.
+        const [f0, f1] = s.yAxes ?? [0, 1];
+        const at = (f: number) => (s.yAxes ? (p.yLog ? 10 ** (Math.log10(y0) + f * (Math.log10(y1) - Math.log10(y0))) : y0 + f * (y1 - y0)) : f ? y1 : y0);
+        s.x0.forEach((a, i) => D.out.push(`\\fill[${o}] ${cs(a, at(f0))} rectangle ${cs(s.x1[i], at(f1))};`));
+      }
       else s.y0.forEach((a, i) => D.out.push(`\\fill[${o}] ${cs(x0, a)} rectangle ${cs(x1, s.y1[i])};`));
       break;
     }

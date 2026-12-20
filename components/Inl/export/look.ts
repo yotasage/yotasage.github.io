@@ -15,6 +15,7 @@ import { resultsList } from '../../../lib/inl/chart/results';
 import type { ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureSize, FigureSource } from '../../../lib/inl/export/figures';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
+import { settlingBuilt } from '../../../lib/inl/export/pyspec/settling';
 import type { ExportFigure, LookFields } from '../../../lib/inl/exportTab/doc';
 import { GREYS, paletteOf, type PaletteId } from '../../../lib/inl/exportTab/palettes';
 import type { ChartTrace, FrameInput, TraceStyle } from '../../../lib/inl/plot/frame';
@@ -41,6 +42,8 @@ export function chartOf(fi: FigureInput): Built {
       return auxList(fi.input);
     case 'sweep':
       return overviewChart(fi.input);
+    case 'settling':
+      return settlingBuilt(fi.input);
   }
 }
 

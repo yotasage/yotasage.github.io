@@ -338,6 +338,8 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     edit({ kind: 'replace', id, figure: { ...rest, source: ref } });
   };
   const sourceName = (f: ExportFigure) => label(f.source);
+  // K18b (BL498): a figure whose source is no longer in the session (its log closed) is marked in the list.
+  const gone = (f: ExportFigure) => !entries.some((e) => keyOf(e.ref) === keyOf(f.source));
   const start = target ? keyOf(target.entry.ref) : null;
   const shownBtn = (
     <button type="button" className={tb.btn} onClick={addShown} disabled={!target} title={target ? t('inl.xt.addShown') : t('inl.xt.addShownNone')} aria-label={t('inl.xt.addShownShort')} data-testid="inl-xt-add-shown">
@@ -472,7 +474,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
                 )}
               </p>
             )}
-            <FiguresPanel doc={doc} edit={edit} sourceName={sourceName} dataRows={<DataRows entries={entries} x={x} sources={sources} adc={adcAll} label={label} say={out.say} />} empty={empty} />
+            <FiguresPanel doc={doc} edit={edit} sourceName={sourceName} gone={gone} dataRows={<DataRows entries={entries} x={x} sources={sources} adc={adcAll} label={label} say={out.say} />} empty={empty} />
           </div>
         </section>
         <div className={css.stage}>

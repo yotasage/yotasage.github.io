@@ -97,4 +97,15 @@ export const en = {
   'inl.xt.dataSave': 'Save {ext}',
   'inl.xt.dataSaveTip': 'Save {name} of {source}',
   'inl.xt.dataNone': 'No source gives this yet',
+  // K18b: the settling chart's legend words, the Sweep's From and To, the settling chart's offsets, a closed source.
+  'inl.xt.settling.suggested': 'suggested trim',
+  'inl.xt.settling.used': 'trim used',
+  'inl.xt.f.sweepFrom': 'From',
+  'inl.xt.f.sweepTo': 'To',
+  'inl.xt.f.sweepStart': 'start',
+  'inl.xt.f.sweepEnd': 'end',
+  'inl.xt.f.offsets': 'Readings shown',
+  'inl.xt.f.offsetsAuto': 'auto',
+  'inl.xt.goneSource': '{name} (closed)',
+  'inl.xt.goneTip': '{name} is no longer open in the session: choose another source or open it again',
 } as const;

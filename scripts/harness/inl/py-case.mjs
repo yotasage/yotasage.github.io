@@ -128,6 +128,12 @@ export function checkCase(k, J, E, hostile) {
       const a0 = a.type === 'Rectangle' ? (v ? a.x : a.y) : num(a.xy[0][v ? 0 : 1]);
       const a1 = a.type === 'Rectangle' ? (v ? a.x + a.w : a.y + a.h) : num(a.xy[2][v ? 0 : 1]);
       ok(close(a0, lo[j]) && close(a1, hi[j]), `${what}[${j}]: ${a0}…${a1}, expected ${lo[j]}…${hi[j]}`);
+      // K18b (BL455): a span over part of the height (the Sweep's band and run bars) at its fractions of the axes.
+      if (v && s.yAxes) {
+        const f0 = a.type === 'Rectangle' ? a.y : num(a.xy[0][1]);
+        const f1 = a.type === 'Rectangle' ? a.y + a.h : num(a.xy[1][1]);
+        ok(close(f0, s.yAxes[0]) && close(f1, s.yAxes[1]), `${what}[${j}]: height ${f0}…${f1}, expected ${s.yAxes[0]}…${s.yAxes[1]}`);
+      }
     });
     if (rs[0]) lookOk(s, rs[0], what);
     return 2 * rs.length;

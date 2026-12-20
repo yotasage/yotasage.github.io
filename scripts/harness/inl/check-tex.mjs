@@ -42,7 +42,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -91,6 +91,15 @@ for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'),
   ];
   cases.push({ name: 'inl-notes-tab@screen', golden: g, spec: X.figureSpec(tfi, { notes: tnotes, unit: 'LSB', label: (c, v) => `code ${c}: ${v.toFixed(3)} LSB` }), preset: 'screen', tab: { width: tfi.input.width, height: tfi.input.height } });
 }
+// K18b (BL489): the settling chart (its own range and 12 offsets shown), drawn for the contact sheet by its own list.
+{
+  const Sc = lib('lib/inl/export/settlingCases.js');
+  const Ss = lib('lib/inl/export/pyspec/settling.js');
+  for (const [nm, o, preset] of [['settling', {}, 'ieee-single'], ['settling', {}, 'screen'], ['settling-12', { shown: 12 }, 'thesis-a4']]) {
+    const input = Sc.settlingCase(o);
+    cases.push({ name: `${nm}@${preset}`, spec: X.figureSpec({ family: 'settling', input }), preset, list: () => Ss.settlingBuilt(input).list });
+  }
+}
 
 // ── 1. Write and read back ────────────────────────────────────────────────────────────────────────────────────────
 rmSync(outDir, { recursive: true, force: true });
@@ -121,7 +130,7 @@ const datCase = { ...largest, name: `${largest.name.split('@')[0]}-dat@${largest
 write(datCase, { inlineLimit: 0 });
 cases.push(datCase);
 ok(datCase.tz.dat.length > 0, `${datCase.name}: no .dat files written`);
-console.log(`tikz figures (E4a): ${cases.length} documents (${new Set(cases.map((k) => k.golden?.name ?? k.look?.golden)).size} chart kinds), the largest ${largest.name} with ${largest.tz.rows} rows`);
+console.log(`tikz figures (E4a): ${cases.length} documents (${new Set(cases.map((k) => k.golden?.name ?? k.look?.golden ?? k.name.split('@')[0])).size} chart kinds), the largest ${largest.name} with ${largest.tz.rows} rows`);
 
 /** A table after `from` in the .tex: its header and rows (from the .dat file when it names one). */
 function readTable(k, tex, from) {
@@ -188,7 +197,12 @@ function expectedPoints(s, p) {
   switch (s.kind) {
     case 'hline': return s.y.flatMap((v) => [[x0, v], [x1, v]]);
     case 'vline': return s.x.flatMap((v) => [[v, y0], [v, y1]]);
-    case 'vspan': return s.x0.flatMap((a, i) => [[a, y0], [s.x1[i], y1]]);
+    case 'vspan': {
+      // K18b (BL455): a span over part of the height at its fractions of the (linear or log) y range.
+      const at = (f) => (p.yLog ? 10 ** (Math.log10(y0) + f * (Math.log10(y1) - Math.log10(y0))) : y0 + f * (y1 - y0));
+      const [a0, a1] = s.yAxes ? [at(s.yAxes[0]), at(s.yAxes[1])] : [y0, y1];
+      return s.x0.flatMap((a, i) => [[a, a0], [s.x1[i], a1]]);
+    }
     case 'hspan': return s.y0.flatMap((a, i) => [[x0, a], [x1, s.y1[i]]]);
     case 'text': return s.frame === 'data' ? [[s.x, s.y]] : null;
     default: return null;
@@ -346,7 +360,7 @@ async function sheets() {
   for (let s = 0; s < rows.length; s += 8) {
     const items = [];
     for (const k of rows.slice(s, s + 8)) {
-      const list = k.look ? k.look.draw(null, measure).list : k.hostile ? k.golden.build().list : drawnAt(k);
+      const list = k.list ? k.list() : k.look ? k.look.draw(null, measure).list : k.hostile ? k.golden.build().list : drawnAt(k);
       const drawn = await loadImage(Buffer.from(Sv.displayListSvg(list, { measure, idPrefix: 'c' })));
       const task = pdfjs.getDocument({ data: new Uint8Array(k.pdf), disableFontFace: true, verbosity: 0, isEvalSupported: false });
       const doc = await task.promise;

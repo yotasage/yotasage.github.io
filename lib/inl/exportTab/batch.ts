@@ -126,15 +126,32 @@ const asciiStem = (s: string): string => s.replace(/[^A-Za-z0-9._-]+/g, '_').rep
  */
 export function batchStems(figures: readonly BatchFigure[], pattern: string): string[] {
   const used = new Set<string>();
-  const taken = (s: string): boolean => used.has(s.toLowerCase()) || used.has(`\u0000${asciiStem(s).toLowerCase()}`);
+  const asciis: string[] = [];
+  const taken = (s: string): boolean => {
+    const a = asciiStem(s).toLowerCase();
+    return used.has(s.toLowerCase()) || used.has(`\u0000${a}`) || asciis.some((t) => derivedOf(t, a) || derivedOf(a, t));
+  };
   return figures.map((f) => {
     const base = fileStem(pattern, f.values);
     let s = base;
     for (let k = 2; taken(s); k++) s = `${base}_${k}`;
     used.add(s.toLowerCase());
     used.add(`\u0000${asciiStem(s).toLowerCase()}`);
+    asciis.push(asciiStem(s).toLowerCase());
     return s;
   });
+}
+
+/**
+ * K18b (BL497): true when `b` is a name the writers derive from the stem `a` (lower-case ASCII forms): the Python
+ * script's `<a>_matplotlib` (its PDF and PNG) and `<a>_matplotlib_data` (its CSV) or a TikZ table `<a>_<id>` (`s0`, `s1`, …). Such a stem is
+ * renamed `_2` before the jobs run, so the scripts inside use the unique name (a file renamed at its path only would
+ * leave the script reading the other figure's data).
+ */
+function derivedOf(a: string, b: string): boolean {
+  if (!b.startsWith(`${a}_`)) return false;
+  const rest = b.slice(a.length + 1);
+  return rest === 'matplotlib' || rest === 'matplotlib_data' || /^s\d+$/.test(rest);
 }
 
 /** The steps a plan takes: each job, then the ZIP or the combined file. */

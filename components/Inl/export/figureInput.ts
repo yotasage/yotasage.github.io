@@ -1,8 +1,8 @@
 /**
  * E5a (D83, D92): what draws a figure of the Export tab: its kind and source (E1's `ExportFigure`) resolved against the
  * session, then E2's input builder for the family, never the Analyser's selection, zoom or looks. `figureMake` gives a
- * `make(theme, w, h)` for the look (E3's `lookSource`) or, for the settling chart (formats `drawn`, no look yet: BL489),
- * a plain `build`; or why it cannot: `gone` (the source is no longer in the session) or `empty` (the chart has nothing
+ * `make(theme, w, h)` for the look (E3's `lookSource`) or, for the settling chart (no look yet), a plain `build` with
+ * K18b's `code` for its Python, TikZ and CSV (BL489); or why it cannot: `gone` (the source is no longer in the session) or `empty` (the chart has nothing
  * for it now). The Sweep's lanes come from the worker first (`SweepRequests`, Preview.tsx), handed in as `lanes`.
  * Plain TypeScript, no React; the part `exportTab`.
  */
@@ -11,7 +11,7 @@ import '../../../lib/ui/i18nRegister/inlNotes';
 import { noteNumber, seriesSource, type NoteOptions } from '../../../lib/inl/plot/annotate';
 import type { ResultsSeries } from '../../../lib/inl/chart/results';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
-import { settlingList } from '../../../lib/inl/chart/settling';
+import { settlingBuilt, type SettlingFigureInput } from '../../../lib/inl/export/pyspec/settling';
 import type { ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureSize } from '../../../lib/inl/export/figures';
 import type { ExportSetup } from '../../../lib/plotter/exportPresets';
@@ -49,7 +49,7 @@ export const OWN_SIZE: Readonly<Record<string, FigureSize>> = Object.freeze({
 
 export type FigureMake =
   | { look: true; size: FigureSize; make(theme: ChartTheme, width: number, height: number): FigureInput; notes?: NoteOptions }
-  | { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList };
+  | { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList; code?(theme: ChartTheme, width: number, height: number): FigureInput };
 
 export type FigureMiss = 'gone' | 'empty';
 
@@ -59,6 +59,19 @@ const COMPARE = new Set(['runs', 'updown', 'drift', 'noise', 'pair', 'logs']);
 /** The DAC source a figure names (the pair by `PAIR_ID`), or undefined. */
 export const dacOf = (fig: Pick<ExportFigure, 'source'>, sources: readonly ResultSource[]): ResultSource | undefined =>
   sources.find((s) => (fig.source.id === PAIR_ID ? s.id === PAIR_SOURCE : s.id === fig.source.id));
+
+/** K18b (BL497): the Sweep's From and To (`options.from`, `options.to`) in seconds from the start of its span; to 0 (or
+ *  not after from): the span's end; both 0: the whole span (undefined). */
+export function sweepRange(options: Readonly<Record<string, unknown>>): { from: number; to: number } | undefined {
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+  const from = num(options.from);
+  const to = num(options.to);
+  return from || to ? { from, to: to > from ? to : 0 } : undefined;
+}
+
+/** K18b (BL497): the settling chart's offsets shown (`options.offsets`, readings from the edge); 0: the chart's own. */
+export const settlingOffsets = (options: Readonly<Record<string, unknown>>): number =>
+  typeof options.offsets === 'number' && Number.isFinite(options.offsets) && options.offsets > 0 ? Math.round(options.offsets) : 0;
 
 /** E5b: the Sweep's pair lanes a figure shows (`options.lanes`, a comma list of `diff`, `p`, `n`, `cm`; empty: A − B
  *  alone, the lane the Sweep always keeps). */
@@ -121,7 +134,11 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     case 'settling': {
       if (!x.logs?.logs.some((l) => l.id === fig.source.id)) return 'gone';
       const b = settlingInput(stepsOf(x, fig.source.id), t);
-      return b ? { look: false, size, build: (th, w, h) => settlingList(b(th, w, h)) } : 'empty';
+      if (!b) return 'empty';
+      const shown = settlingOffsets(fig.options);
+      const trims = { suggested: t('inl.xt.settling.suggested'), used: t('inl.xt.settling.used') };
+      const input = (th: ChartTheme, w: number, h: number): SettlingFigureInput => ({ ...b(th, w, h), shown, trims });
+      return { look: false, size, build: (th, w, h) => settlingBuilt(input(th, w, h)).list, code: (th, w, h) => ({ family: 'settling', input: input(th, w, h) }) };
     }
     case 'dac':
       break;

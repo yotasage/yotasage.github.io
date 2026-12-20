@@ -18,7 +18,7 @@
  * as a Custom setup), its notes (look.ts `LookExtra.notes`), the legend measured on the canvas with the publication
  * font (`FilesContext.measureFor`, after `registerCanvasFaces`), and with the look's background none the paper and the
  * plots left clear in PDF, SVG and PNG (a JPG is always on white). A figure drawn without the look (the settling
- * chart, `plain`) has the drawn formats only. E7a: the Python and TikZ files too are at the drawn files' size, text, line
+ * chart, `plain`) has the drawn formats, and (K18b, BL489) the code formats from its `code` input without the look. E7a: the Python and TikZ files too are at the drawn files' size, text, line
  * width, font and DPI (figures.ts `codeSetup`), and draw the figure's notes with the page's marker words (`FileFigure.extra`).
  */
 import { setupLayout, type ExportSetup } from '../../../lib/plotter/exportPresets';
@@ -58,6 +58,8 @@ export interface FileFigure {
   noteOpts?: NoteOptions;
   /** E5c: a figure drawn without the look (the settling chart): its display list; drawn formats only. */
   plain?(theme: ChartTheme, width: number, height: number): DisplayList;
+  /** K18b (BL489): a plain figure's family input for its Python, TikZ and CSV (no look; figureInput.ts `FigureMake.code`). */
+  code?(theme: ChartTheme, width: number, height: number): FigureInput;
   /** E5c: the figure's own page (its own size as a Custom setup; absent: the look's). */
   setup?: ExportSetup;
   /** The notes and the legend's place for the Python and TikZ figures. */
@@ -86,8 +88,11 @@ const CLEAR = { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' };
 
 /** The figure's Python/TikZ/CSV spec with the look, at its page's size (the print colours; fonts play no part). */
 export function fileSpec(f: FileFigure, look: ExportLook): PyFigure {
-  if (!f.make) throw new Error('This figure has no data spec');
   const lay = figureLayout(f.setup ?? look.setup, f.size);
+  if (!f.make) {
+    if (f.code) return figureSpec(f.code(LIGHT_THEME, lay.widthU, lay.heightU), f.extra ?? {});
+    throw new Error('This figure has no data spec');
+  }
   return figureSpec(lookInput(f.make(LIGHT_THEME, lay.widthU, lay.heightU), f.figure, look), f.extra ?? {});
 }
 
@@ -154,7 +159,7 @@ export function fileJobs(figures: readonly FileFigure[], ctx: FilesContext, form
   figures.forEach((f, i) => {
     const make = figureMaker(f, ctx);
     for (const format of formats) {
-      if (!f.make && !DRAWN.has(format)) continue;
+      if (!f.make && !f.code && !DRAWN.has(format)) continue;
       jobs.push({
         figure: i,
         format,

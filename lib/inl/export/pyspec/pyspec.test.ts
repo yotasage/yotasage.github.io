@@ -5,6 +5,7 @@ import { goldenCases } from '../../plot/goldenCases';
 import { LOOK_MARKER_SIZE } from '../../plot/frame';
 import { legendOf, lookOf, notesOf } from './common';
 import { figureField, figureSpec } from './index';
+import { FOOT } from './sweep';
 import type { PyFigure, PyLine, PyPanel } from './types';
 
 const cases = () => goldenCases().filter((g) => g.input);
@@ -25,7 +26,10 @@ test('every golden case (P6b-1: all 29): each spec array is the input array its 
     assert.deepEqual(spec.panels.map((p) => p.id), (chart.panels as { id: string }[]).map((p) => p.id), g.name);
     spec.panels.forEach((p, i) => {
       const c = (chart.panels as { x0: number; x1: number; y0: number; y1: number }[])[i];
-      assert.deepEqual([p.xLim, p.yLim], [[c.x0, c.x1], [c.y0, c.y1]], `${g.name} ${p.id}`);
+      // K18b (BL455): a Sweep panel with a band or run bars is widened below by sweep.ts' FOOT for them.
+      const foot = k.family === 'sweep' && p.series.some((s) => s.kind === 'vspan' && !!s.yAxes);
+      const y0 = foot ? c.y0 - ((c.y1 - c.y0) * FOOT.top) / (1 - FOOT.top) : c.y0;
+      assert.deepEqual([p.xLim, p.yLim], [[c.x0, c.x1], [y0, c.y1]], `${g.name} ${p.id}`);
     });
     for (const s of series(spec)) {
       if (!s.src) continue;

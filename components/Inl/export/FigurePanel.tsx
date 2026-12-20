@@ -133,6 +133,9 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
     edit({ kind: 'replace', id, figure: { ...rest, kind, source: fig.source, options: defaultOptions(kind, pair), code: null, view: FIT_VIEW, looks: {}, notes: [], labels: {} } }, { label: t('inl.xt.undo.kind', { name: fig.name }), also: renamed(fig.source, kind) });
   };
   const option = (key: string, v: string) => edit({ kind: 'options', id, options: { ...fig.options, [key]: v } });
+  // K18b (BL497): a number option; empty (null) is 0, the chart's own choice.
+  const numOption = (key: string, v: number | null) => edit({ kind: 'options', id, options: { ...fig.options, [key]: v === null || !(v > 0) ? 0 : v } });
+  const optNum = (key: string) => (typeof fig.options[key] === 'number' && (fig.options[key] as number) > 0 ? (fig.options[key] as number) : null);
 
   // Axes: the drawn domains are the fields' placeholders; a set end keeps the other where it is drawn.
   const panels: readonly ChartPanel[] = built?.panels ?? [];
@@ -190,7 +193,7 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
   return (
     <div className={css.panelBody} data-testid="inl-xt-figure-panel" data-id={id}>
       <Section {...sec('chart')}>
-        <ChoiceField label={t('inl.xt.source')} value={keyOf(fig.source)} options={(sources.length ? sources : [{ ref: fig.source }]).map((e) => [keyOf(e.ref), label(e.ref)] as const)} onChange={setSource} testId="inl-xt-f-source" />
+        <ChoiceField label={t('inl.xt.source')} value={keyOf(fig.source)} options={[...sources, ...(sources.some((e) => keyOf(e.ref) === keyOf(fig.source)) ? [] : [{ ref: fig.source }])].map((e) => [keyOf(e.ref), entry || e.ref !== fig.source ? label(e.ref) : t('inl.xt.goneSource', { name: label(e.ref) })] as const)} onChange={setSource} testId="inl-xt-f-source" />
         <ChoiceField label={t('inl.xt.f.kind')} value={fig.kind} options={(kinds.length ? kinds.map((k) => k.kind) : [fig.kind]).map((k) => [k, t(`inl.xt.kind.${k}`)] as const)} onChange={setKind} testId="inl-xt-f-kind" />
         {pair && spec?.formats !== 'file' && fig.source.kind === 'dac' && (
           <ChoiceField label={t('inl.xt.f.layout')} value={String(fig.options.layout ?? 'overlay')} options={(['overlay', 'side', 'stacked'] as const).map((v) => [v, t(`inl.xt.f.layout.${v}`)] as const)} onChange={(v) => option('layout', v)} testId="inl-xt-f-layout" />
@@ -218,6 +221,15 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
               ))}
             </span>
           </Field>
+        )}
+        {fig.kind === 'sweep' && (
+          <>
+            <NumField label={t('inl.xt.f.sweepFrom')} unit="s" value={optNum('from')} placeholder={t('inl.xt.f.sweepStart')} nullable min={0} onCommit={(v) => numOption('from', v)} testId="inl-xt-f-sweep-from" />
+            <NumField label={t('inl.xt.f.sweepTo')} unit="s" value={optNum('to')} placeholder={t('inl.xt.f.sweepEnd')} nullable min={0} onCommit={(v) => numOption('to', v)} testId="inl-xt-f-sweep-to" />
+          </>
+        )}
+        {fig.kind === 'settling' && (
+          <NumField label={t('inl.xt.f.offsets')} value={optNum('offsets')} placeholder={t('inl.xt.f.offsetsAuto')} nullable min={1} max={100000} step={1} onCommit={(v) => numOption('offsets', v === null ? null : Math.round(v))} testId="inl-xt-f-offsets" />
         )}
       </Section>
 

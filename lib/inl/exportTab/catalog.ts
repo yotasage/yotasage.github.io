@@ -41,7 +41,8 @@ export type Need = 'codes' | 'codes2' | 'runs' | 'sources' | 'pair' | 'drift' | 
 
 export type CatalogGroup = 'results' | 'compare' | 'arch' | 'drift' | 'adc' | 'sweep' | 'settling' | 'data';
 
-/** Which formats an item is written in: every figure format, the drawn ones only (no Python or TikZ yet: BL489), or
+/** Which formats an item is written in: every figure format, the drawn ones only (none since K18b gave the settling
+ *  chart its Python and TikZ, BL489), or
  *  a data or document item's own file. */
 export type FormatFamily = 'figure' | 'drawn' | 'file';
 
@@ -97,7 +98,7 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
     kind: 'sweep', group: 'sweep', sources: ['sweep'], needs: ['lanes'], formats: 'figure',
     options: [{ key: 'lanes', type: 'text', default: '' }, { key: 'from', type: 'number', default: 0 }, { key: 'to', type: 'number', default: 0 }],
   },
-  { kind: 'settling', group: 'settling', sources: ['settling'], needs: ['steps'], formats: 'drawn', options: [{ key: 'step', type: 'number', default: 0 }] },
+  { kind: 'settling', group: 'settling', sources: ['settling'], needs: ['steps'], formats: 'figure', options: [{ key: 'offsets', type: 'number', default: 0 }] },
   { kind: 'codes-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
   { kind: 'adc-codes-csv', group: 'data', sources: ADC, needs: ['adc'], formats: 'file', ext: 'csv' },
   { kind: 'adc-hist-csv', group: 'data', sources: ADC, needs: ['adcHist'], formats: 'file', ext: 'csv' },

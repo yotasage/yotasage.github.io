@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K7 done 2026-12-19 (engine halves); K17 done (BL280 in K18); K18 part done (BL280, BL493, BL497's `A-B` stems; the rest → K18b); next K9 (running), then K13, K15–K20
+## Status: K7 done 2026-12-19 (engine halves); K17 done (BL280 in K18); K18 and K18b done in part (BL280, BL493, BL489, BL455, BL497, BL498's INL part; BL496 and BL452 → K18c); next K9 (running), then K13, K15–K20
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -146,10 +146,10 @@ owner").
 | BL447 | open | P | S | K13 | preset name under Customize… |
 | BL448 | open | P | S | K22 | Limit… on ADC tiles once BL443 is done |
 | BL451 | open | P | S | K13 | trace draw/legend order in the trace inspector |
-| BL452 | open | X | S | K18 | the batch already holds a Python script per figure; left: one script or `.ipynb` for the session |
+| BL452 | open → K18c | X | S | K18c | the batch already holds a Python script per figure; left: one script or `.ipynb` for the session |
 | BL453 | open | P | S | K13 | Zoom drag mode on the Sweep |
 | BL454 | open | P | M | K13 | chart context menu (from the plotter's `CanvasContextMenu.tsx` only if it is used unchanged) |
-| BL455 | open | X | S | K18 | Sweep's Python figure: colour band and run bars (pyspec/sweep.ts:8 still leaves them out) |
+| BL455 | done (K18b) | X | – | – | the Sweep's band and run bars as spans at each lane's foot (notes-K18b.md) |
 | BL456 | done | X | – | – | legend `outside-right`, `below`, `none` (lib/inl/exportTab/doc.ts:111, E4d) |
 | BL457 | done | X | – | – | `cmNoteCorner` picks the free corner (compare.ts; notes-E4d.md "Builders' texts") |
 | BL458 | done | X | – | – | E4c stacked y labels: two lines, shrink, shared label (notes-E4c.md); remnants are BL496 |
@@ -173,16 +173,16 @@ owner").
 | BL486 | owner | X | S | – | poster/beamer pages in the shared `EXPORT_PRESETS`: FFT coordinator |
 | BL487 | owner | X | L | – | Export shell to `lib/studio/`: E0 Q7, "later, after the owner's word" |
 | BL488 | open | X | M | K19 | composed figures (INL over DNL, (a)/(b)) |
-| BL489 | open | X | M | K18 | settling chart's Python and TikZ, its step field |
+| BL489 | done (K18b) | X | – | – | settling chart's Python, TikZ and CSV; its field is Readings shown (BL591: a profile per step) |
 | BL490 | open | X | M | K19 | notes added and dragged on the preview |
 | BL491 | open? | X | S | K19 | caption through the plotter's caption seam (wait if a plotter file must change) |
 | BL492 | owner | X | M | – | XLSX: E0 found it not worth it (CSV opens everywhere); ask |
 | BL493 | done (found in K18) | X | S | K18 | clock-time ticks in TikZ Sweep and Drift: E4a's `clockTicks` already writes them |
 | BL494 | open | X | S | K19 | Export doc in the link (over 4 kB today) |
 | BL495 | open | X | M | K19 | contact sheet of the batch |
-| BL496 | open | X | S | K18 | texts still on data in TikZ/Python |
-| BL497 | K18: `A-B` stems done; left → K18b | X | S | K18 | Sweep From/To, settling step fields; stem clashes |
-| BL498 | open | X | S | K18 | name a gone source; the shared page setup's native selects and BL461 via the coordinators |
+| BL496 | open → K18c | X | S | K18c | texts still on data in TikZ/Python |
+| BL497 | K18, K18b: stems, Sweep From/To, Readings shown, derived-name clashes done; left: facts.ts' lane count | X | S | – | facts.ts' Sweep lane count stand-in |
+| BL498 | INL part done (K18b); shared part waits | X | S | – | the shared page setup's native selects and BL461 via the coordinators |
 | BL499 | done K13a | P | S | K13 | export-only values out of first-load modules (B-JS) |
 | BL517 | K1 done, 0.9 s open | E | M | K1 | whole-run "ambiguous" candidates, triangle staircase, 6 511 paired visits, `NEAR_SLACK`; 0.9 s: owner |
 | BL518 | done K2 | E | M | K2 | settling trims per dwell class |
@@ -276,7 +276,8 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K18 Export tab writers** (X, M): BL489, BL497, BL493, BL496, BL455, BL452, BL498 (its INL part). Bar: check-py and
   check-tex on every case, `ui -- --area exporttab`.
   **K18 done in part 2026-12-19** ([notes-K18.md](notes-K18.md)): BL280 (from K17), BL493 (found done), BL497's `A-B`
-  stems. **K18b**: BL489, BL497 (Sweep From/To and settling step fields, stem clashes), BL496, BL455, BL452, BL498 (INL part).
+  stems. **K18b done 2026-12-20** ([notes-K18b.md](notes-K18b.md)): BL489, BL455, BL497 (Sweep From/To, the settling
+  chart's Readings shown, stem clashes), BL498 (INL part). **K18c**: BL496, BL452.
 - **K19 Export tab features** (X, L → K19a: BL488, BL495; K19b: BL490, BL494, BL478, BL491). BL491 is shared if the
   plotter's caption seam must change.
 

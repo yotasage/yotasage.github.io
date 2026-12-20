@@ -4,17 +4,79 @@
  * whole view is drawn from those readings (the ones in view and one either side, at most `SWEEP_READINGS`; the writer
  * puts them in the CSV beside the script past its embed limit); any other lane as the envelope the chart draws: the
  * min and max of each pixel column of the view (`composeColumns`), filled with its edges drawn. Kept: the flagged
- * readings, gaps, part starts, the range left out and the exclusions. Left out as a figure leaves them: the visits'
- * colour band and the run bars under each lane (the legend names the lanes), the drag and the hover.
+ * readings, gaps, part starts, the range left out and the exclusions. K18b (BL455): the visits' colour band and the run
+ * bars as spans at the foot of each panel, whose y range is widened
+ * below by `FOOT` so they cover no data, the runs' names at its top left as the chart writes them; left out as a figure leaves them: the pick's marks, the drag and the hover.
  */
 import { composeColumns, laneId, overviewChart, overviewLayout, overviewSpan, type LaneInput, type OverviewInput } from '../../chart/overview';
 import { frameOf, legendOf, notesOf, panelOf, SeriesSink, type PyExtras } from './common';
-import type { PyFigure, PyFill, PyLine, PyPanel, PyPoints, PyVline, PyVspan } from './types';
+import type { BandSet, RunMark } from '../../chart/overview';
+import type { PyFigure, PyFill, PyLine, PyPanel, PyPoints, PyText, PyVline, PyVspan } from './types';
 
 /** The most readings a lane is drawn from; past it the lane is drawn as its envelope. */
 export const SWEEP_READINGS = 200_000;
 const TICK = 10;
 const LABEL = 10.5;
+
+/** K18b (BL455): the band's and the run bars' share of a panel's height at its foot: band 0–4.5 %, bars 5–7.5 %. */
+export const FOOT = { band: [0, 0.045] as const, runs: [0.05, 0.075] as const, top: 0.09 };
+
+/** A colour as `#rrggbb` when it is `hsl(h, s%, l%)` (chart/theme.ts `codeColour`), which the writers' colour reader
+ *  (the plotter's `colourHex`) does not read; any other colour as it is. */
+export function hslHex(c: string): string {
+  const m = /^hsl\(\s*([-\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)$/.exec(c);
+  if (!m) return c;
+  const h = ((Number(m[1]) % 360) + 360) % 360;
+  const sat = Number(m[2]) / 100;
+  const l = Number(m[3]) / 100;
+  const a = sat * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * The visits of `b` in [from, to] grouped by colour, as the chart draws them: a visit narrower than a pixel column of
+ * the view (`w` px wide) only when it starts a new column. Each group's spans in time order.
+ */
+export function bandSpans(b: BandSet, from: number, to: number, w: number): Map<string, { x0: number[]; x1: number[] }> {
+  const out = new Map<string, { x0: number[]; x1: number[] }>();
+  const px = (t: number) => Math.round(((t - from) / (to - from)) * w);
+  let last = -Infinity;
+  for (let i = 0; i < b.startMs.length; i++) {
+    if (b.endMs[i] < from || b.startMs[i] >= to) continue;
+    const p0 = px(b.startMs[i]);
+    const p1 = px(b.endMs[i]);
+    if (p0 < last && p1 <= last) continue;
+    last = Math.max(p0, last) + Math.max(1, p1 - Math.max(p0, last));
+    const colour = hslHex(b.colours[i]);
+    let g = out.get(colour);
+    if (!g) out.set(colour, (g = { x0: [], x1: [] }));
+    g.x0.push(Math.max(from, b.startMs[i]));
+    g.x1.push(Math.min(to, b.endMs[i]));
+  }
+  return out;
+}
+
+/** The run bars in [from, to] grouped by colour, with the names the chart writes (bars over 36 px of `w`). */
+export function runSpans(runs: readonly RunMark[], from: number, to: number, w: number): { spans: Map<string, { x0: number[]; x1: number[] }>; names: Array<{ x: number; text: string }> } {
+  const spans = new Map<string, { x0: number[]; x1: number[] }>();
+  const names: Array<{ x: number; text: string }> = [];
+  for (const r of runs) {
+    if (r.endMs < from || r.startMs > to) continue;
+    const a = Math.max(from, r.startMs);
+    const b = Math.min(to, r.endMs);
+    const colour = hslHex(r.colour);
+    let g = spans.get(colour);
+    if (!g) spans.set(colour, (g = { x0: [], x1: [] }));
+    g.x0.push(a);
+    g.x1.push(b);
+    if (((b - a) / (to - from)) * w > 36) names.push({ x: a, text: r.label });
+  }
+  return { spans, names };
+}
 
 /** The readings of a lane drawn as readings (indices into its first source), or null when the envelope is drawn. */
 export function sweepReadings(lane: LaneInput, from: number, to: number): number[] | null {
@@ -87,6 +149,16 @@ export function sweepSpec(input: OverviewInput, extra: PyExtras = {}): PyFigure 
     if (lane.range.fromMs > from) out.push([from, Math.min(to, lane.range.fromMs)]);
     if (lane.range.toMs < to) out.push([Math.max(from, lane.range.toMs), to]);
     if (out.length) sink.add<PyVspan>(p, null, { colour: th.outside, alpha: 0.28 }, { kind: 'vspan', x0: out.map((r) => r[0]), x1: out.map((r) => r[1]) });
+    // K18b (BL455): the band of visits and the run bars at the panel's foot, below the data.
+    const band = lane.bands ? bandSpans(lane.bands, from, to, w) : new Map();
+    const runs = runSpans(lane.runs, from, to, w);
+    if (band.size || runs.spans.size) {
+      const [lo, hi] = p.yLim;
+      p.yLim = p.yLog ? [10 ** (Math.log10(lo) - ((Math.log10(hi) - Math.log10(lo)) * FOOT.top) / (1 - FOOT.top)), hi] : [lo - ((hi - lo) * FOOT.top) / (1 - FOOT.top), hi];
+      for (const [colour, g] of band) sink.add<PyVspan>(p, null, { colour }, { kind: 'vspan', x0: g.x0, x1: g.x1, yAxes: FOOT.band });
+      for (const [colour, g] of runs.spans) sink.add<PyVspan>(p, null, { colour }, { kind: 'vspan', x0: g.x0, x1: g.x1, yAxes: FOOT.runs });
+      for (const n of runs.names) sink.add<PyText>(p, null, { colour: th.ink2 }, { kind: 'text', text: n.text, x: n.x, y: 0.98, frame: 'xdata', dx: 3, ha: 'left', va: 'top', size: 9 });
+    }
     const ex = lane.exclusions.filter(([a, b]) => b >= from && a <= to);
     if (ex.length) {
       sink.add<PyVspan>(p, null, { colour: th.excluded, alpha: 0.18 }, { kind: 'vspan', x0: ex.map((r) => Math.max(from, r[0])), x1: ex.map((r) => Math.min(to, r[1])) });

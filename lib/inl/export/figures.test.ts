@@ -23,6 +23,7 @@ import { LIGHT_THEME, type ChartTheme } from '../chart/theme';
 import { goldenCases } from '../plot/goldenCases';
 import { PNG_SCALE, PT_PER_UNIT, figureBlob, figureLayout, pdfGlyphs, pubFont, roughMeasure, scaleLines, widestTrace, type FigureSize, type FigureSource } from './figures';
 import type { FigureInput } from './pyspec/index';
+import { settlingBuilt } from './pyspec/settling';
 
 const root = process.cwd();
 setFontFileLoader(async (f) => new Uint8Array(readFileSync(join(root, 'node_modules', ...f.pkg.split('/'), 'files', f.file))));
@@ -39,6 +40,7 @@ function listOf(k: FigureInput, theme: ChartTheme, s: FigureSize): DisplayList {
     case 'drift-model': return driftModelList(at(k.input)).list;
     case 'aux': return auxList(at(k.input)).list;
     case 'sweep': return overviewChart(at(k.input)).list;
+    case 'settling': return settlingBuilt(at(k.input)).list;
   }
 }
 

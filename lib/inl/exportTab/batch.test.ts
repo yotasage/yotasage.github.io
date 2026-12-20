@@ -122,5 +122,12 @@ test('figures.tex escapes the captions; make_all.py lists the scripts as Python 
 
 test('stems are unique in any case and in the ASCII form of the code files', () => {
   const fig = (source: string): BatchFigure => ({ values: { source }, title: source });
-  assert.deepEqual(batchStems([fig('A−B'), fig('A+B'), fig('a−b'), fig('C')], '{source}'), ['A−B', 'A+B_2', 'a−b_3', 'C']);
+  // K18 writes the minus sign as `-` (names.ts), so A − B no longer meets A + B's ASCII form `A_B`; a − b still meets A − B.
+  assert.deepEqual(batchStems([fig('A−B'), fig('A+B'), fig('a−b'), fig('C')], '{source}'), ['A-B', 'A+B', 'a-b_2', 'C']);
+  assert.deepEqual(batchStems([fig('A×B'), fig('A+B')], '{source}'), ['A×B', 'A+B_2']);
+});
+
+test('K18b (BL497): a stem that is another\'s derived name (its script\'s `_matplotlib` files, its TikZ tables) is renamed before the jobs', () => {
+  const fig = (source: string): BatchFigure => ({ values: { source }, title: source });
+  assert.deepEqual(batchStems([fig('a'), fig('a_matplotlib'), fig('A_s3'), fig('b_matplotlib_data'), fig('b'), fig('a_smooth')], '{source}'), ['a', 'a_matplotlib_2', 'A_s3_2', 'b_matplotlib_data', 'b_2', 'a_smooth']);
 });
