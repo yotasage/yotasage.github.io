@@ -16,7 +16,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tab, waitBox } from './ui-compare.mjs';
 import { chartTab, offered, stripKinds } from './ui-strip.mjs';
-import { openSection, openTraces, pickChoice } from './ui-insp.mjs';
+import { choiceOptions, firstAdcSource, openSection, openTraces, pickChoice } from './ui-insp.mjs';
 
 const KINDS = ['transfer', 'inl', 'dnl', 'hist', 'runs', 'drift', 'logs', 'pair', 'noise', 'updown'];
 
@@ -273,7 +273,7 @@ export async function figureOk(page, fmt, d) {
 async function dockCount(page, kind, logName) {
   if (!(await page.locator('[data-testid=inl-dock-body]').count())) await page.click('[data-testid=inl-toggle-dock]');
   await page.click(`[data-testid=inl-dock-tab-${kind}]`);
-  if (await page.locator('[data-testid=inl-dock-log]').count()) await page.selectOption('[data-testid=inl-dock-log]', `log:${logName}`).catch(() => {});
+  if (await page.locator('[data-testid=inl-dock-log]').count()) await pickChoice(page, 'inl-dock-log', `log:${logName}`).catch(() => {});
   try {
     const h = await page.waitForFunction(({ kind, id }) => {
       const e = document.querySelector(`[data-testid=inl-${kind}][data-log="${id}"]`);
@@ -290,8 +290,8 @@ async function tablesFlow(h, page, label, owner) {
   const names = owner ? ['A', 'B'] : await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-log]')].map((l) => l.dataset.name));
   // Codes of the first log: header + one line per code, the largest |DNL| exactly the tile's.
   await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
-  const srcId = await page.evaluate((n) => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].find((o) => o.textContent === n)?.value ?? null, names[0]);
-  if (srcId) await page.selectOption('[data-testid=inl-chart-source]', srcId);
+  const srcId = (await choiceOptions(page, 'inl-chart-source')).find((o) => o.text === names[0])?.value ?? null;
+  if (srcId) await pickChoice(page, 'inl-chart-source', srcId);
   const t = await untilTiles(page, names[0], (q) => q.dnl && q.dnl.value);
   const codes = await grabData(page, 'codes-csv', { stay: true, source: srcId ? `dac:${srcId}` : null });
   const L = csvLines(codes);
@@ -488,7 +488,7 @@ async function sessionFlow(h, browser, base, label, open) {
 }
 
 const MAGENTA = '#ff00ff';
-const sourceNow = (page) => page.evaluate(() => document.querySelector('[data-testid=inl-chart-source]')?.value ?? null);
+const sourceNow = (page) => page.evaluate(() => document.querySelector('[data-testid=inl-chart-source]')?.dataset.value ?? null);
 /** The main (else first) panel's x domain as the chart box last drew it (`data-view-panels`). */
 const xDomain = (page, sel) =>
   page.evaluate((sel) => {
@@ -602,9 +602,8 @@ async function chartButtons(h, browser, base) {
   // The ADC fixture: the box's two kinds.
   const a = await openPage(browser, base, {}, '?inlFixture=adc');
   const ap = a.page;
-  await ap.waitForSelector('[data-testid=inl-chart-source] option[data-adc]', { state: 'attached', timeout: 90000 });
-  const adcId = await ap.evaluate(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]').value);
-  await ap.selectOption('[data-testid=inl-chart-source]', adcId);
+  const adcId = await firstAdcSource(ap);
+  if (adcId) await pickChoice(ap, 'inl-chart-source', adcId);
   const abad = [];
   for (const kind of ['hist', 'trans']) {
     const t = ap.locator(`[data-testid=inl-charts][data-adc] [data-testid=inl-adc-tab-${kind}]`);

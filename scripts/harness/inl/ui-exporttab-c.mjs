@@ -137,7 +137,7 @@ export async function exportFilesChecks(browser, base, h) {
   await page.click('[data-testid=inl-start-example]');
   await waitSummary(page, { logs: 2 });
   await acceptPair(page, waitSummary);
-  const analyser = await page.evaluate(() => document.querySelector('[data-testid=inl-chart-source]')?.value ?? '');
+  const analyser = await page.evaluate(() => document.querySelector('[data-testid=inl-chart-source]')?.dataset.value ?? '');
   await openExport(page);
   await page.click('[data-testid=inl-xt-add-shown]');
   await waitDrawn(page);

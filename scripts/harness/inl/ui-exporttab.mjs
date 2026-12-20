@@ -14,6 +14,7 @@
 // (`--area exportfiles` runs that part alone). E7a: one size per figure and the Files tab by keyboard in
 // ui-exporttab-d.mjs, last (with part 3 under `--area exportfiles`).
 
+import { choiceOptions, pickChoice } from './ui-insp.mjs';
 import { barFit } from './ui-theory.mjs';
 import { exportSettingsChecks } from './ui-exporttab-b.mjs';
 import { exportFilesChecks } from './ui-exporttab-c.mjs';
@@ -55,7 +56,7 @@ export const analyserState = () => {
     tab: document.querySelector('[data-testid^=inl-chart-tab-][aria-selected=true]')?.dataset.testid ?? '',
     pick: document.querySelector('[data-testid=inl-pick]')?.dataset.code ?? null,
     undo: document.querySelector('[data-testid=inl-undo]')?.getAttribute('aria-label') ?? '',
-    source: document.querySelector('[data-testid=inl-chart-source]')?.value ?? '',
+    source: document.querySelector('[data-testid=inl-chart-source]')?.dataset.value ?? '',
     canvases: [...an.querySelectorAll('canvas')].map((c) => `${c.width}x${c.height}`).join(' '),
   };
 };
@@ -244,8 +245,8 @@ export async function areaExportTab(browser, base, flags, h) {
   const a1 = await p.evaluate(analyserState);
   ok(JSON.stringify(a0) === JSON.stringify(a1), 'a round trip through the Export tab keeps the analyser\'s views, chart tab, pick, undo label, source and canvases', JSON.stringify(a0) === JSON.stringify(a1) ? '' : JSON.stringify({ a0, a1 }));
   // The Analyser's source, chart tab and zoom changed: the tab's figures and the drawn preview stay.
-  const opts = await p.evaluate(() => [...(document.querySelector('[data-testid=inl-chart-source]')?.options ?? [])].map((q) => q.value));
-  if (opts.length > 1) await p.selectOption('[data-testid=inl-chart-source]', opts[opts.length - 1]);
+  const opts = (await choiceOptions(p, 'inl-chart-source', { timeout: 3000 })).map((q) => q.value);
+  if (opts.length > 1) await pickChoice(p, 'inl-chart-source', opts[opts.length - 1]);
   await p.click('[data-testid=inl-chart-tab-dnl]').catch(() => {});
   await p.waitForTimeout(300);
   await p.locator('[data-testid=inl-chart]').focus().catch(() => {});
