@@ -18,6 +18,8 @@
 //   whole there (joined at its close, saved, or made whole in the browser) it is compressed into `<target>.gz` in the
 //   folder, read back whole and only then the plain file deleted (BL552's commit, `compressAs`): a crash or a failure
 //   before that leaves the plain file whole. The journal's `target` then names the `.gz`.
+// - G10: the debug log's closed parts and captures, when its folder cell says so, are copied by debugfolder.ts
+//   (`debugCopy`), which is handed the same folder.
 
 import type { Clock } from '../clock';
 import { DiskCopy, joinLog, partsDirName, pickTarget, type CopyProgress, type JoinResult } from '../../serial/logger/copy';
@@ -28,6 +30,7 @@ import { SESSION, type EventLog } from '../log/events';
 import type { CompressKind } from '../log/compressPolicy';
 import { compressAs, GZ, SLICE_BYTES, type PackOptions } from '../log/gzip';
 import { entryKind, recoveredFile, type BenchStore, type RecoveredFile } from '../log/store';
+import type { DebugFolderCopy } from './debugfolder';
 import type { BusyView, FolderView } from './protocol';
 
 export interface FolderHost {
@@ -97,6 +100,8 @@ export class FolderCopy {
   gzFor: (kind: CompressKind) => boolean = () => false;
   /** BL558, tests: what every compress in the folder is given (slice, pause, a stop as a crash would). */
   packOptions: PackOptions = {};
+  /** G10: the debug log's copy (tools.ts), handed the folder with every change. */
+  debugCopy: DebugFolderCopy | null = null;
   private dir: DirLike | null = null;
   private copy: DiskCopy | null = null;
   private state: FolderView['state'] = 'copying';
@@ -173,6 +178,8 @@ export class FolderCopy {
   /** At shutdown, after every file was closed: the joins of the files just closed are written, then the copy stops. */
   async end(): Promise<void> {
     await this.queue.catch(() => undefined);
+    // G10: the debug log's last parts (it was stopped before this).
+    await this.debugCopy?.end();
     const c = this.copy;
     if (c === null) return;
     c.stop();
@@ -222,6 +229,7 @@ export class FolderCopy {
       }
     }
     this.dir = dir;
+    this.debugCopy?.set(dir);
     store.toFolder = dir !== null;
     this.state = 'copying';
     this.error = null;

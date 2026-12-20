@@ -1,5 +1,5 @@
 // Instrument control: the page on the simulated bench, in the installed Edge over the DevTools protocol.
-//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--c7e] [--c7f] [--c9] [--g3] [--looks] [--sensor]
+//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--c7e] [--c7f] [--c9] [--g3] [--g9] [--looks] [--sensor] [--fit]
 //     [--serial [--minutes <n>]] [--og]
 // The site must already be served (default http://127.0.0.1:3061). See README.md for what each check asserts.
 
@@ -19,8 +19,10 @@ import { c6Checks } from './check-c6.mjs';
 import { c7Checks, c7Cost } from './check-c7.mjs';
 import { c7eChecks } from './check-c7e.mjs';
 import { c7fChecks } from './check-c7f.mjs';
+import { fitChecks } from './check-fit.mjs';
 import { c9Checks } from './check-c9.mjs';
 import { g3Checks } from './check-g3.mjs';
+import { g9Checks } from './check-g9.mjs';
 import { serialChecks } from './check-serial.mjs';
 import { sensorChecks } from './check-sensor.mjs';
 import { lookChecks } from './check-looks.mjs';
@@ -60,8 +62,12 @@ const c9Only = args.includes('--c9');
 if (c9Only) args.splice(args.indexOf('--c9'), 1);
 const looksOnly = args.includes('--looks');
 if (looksOnly) args.splice(args.indexOf('--looks'), 1);
+const fitOnly = args.includes('--fit');
+if (fitOnly) args.splice(args.indexOf('--fit'), 1);
 const g3Only = args.includes('--g3');
 if (g3Only) args.splice(args.indexOf('--g3'), 1);
+const g9Only = args.includes('--g9');
+if (g9Only) args.splice(args.indexOf('--g9'), 1);
 const c7CostOnly = args.includes('--cost');
 if (c7CostOnly) args.splice(args.indexOf('--cost'), 1);
 const minutes = Number(flag('--minutes') ?? '0.5');
@@ -158,7 +164,7 @@ async function main() {
     for (const [name, r] of Object.entries(cost)) console.log(`${name}: task ${r.map((x) => x.task.toFixed(1)).join(' and ')} %, script ${r.map((x) => x.script.toFixed(1)).join(' and ')} %, layouts/s ${r.map((x) => x.layouts.toFixed(1)).join(' and ')}`);
     return;
   }
-  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only || c7Only || c7eOnly || c7fOnly || c9Only || looksOnly || g3Only) {
+  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only || c7Only || c7eOnly || c7fOnly || c9Only || looksOnly || g3Only || g9Only || fitOnly) {
     if (deckOnly) await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
     if (k3Only) await k3Checks(page, { check, boot, shots });
     if (k4Only) await k4Checks(page, { check, boot, shots, download });
@@ -171,6 +177,9 @@ async function main() {
     if (c7fOnly) await c7fChecks(page, { check, boot, shots });
     if (c9Only) await c9Checks(page, { check, shots, download, downloads: browser.downloads });
     if (looksOnly) await lookChecks(page, { check, boot });
+    if (fitOnly) await fitChecks(page, { check, shots });
+    // G9b: the debug log's settings, chip, Files rows, download and folder copy (before G3's, which closes the tab).
+    if (g9Only) await g9Checks(page, { check, boot, shots, browser });
     // Last: it closes the tab it is given and ends on one of its own.
     if (g3Only) await g3Checks(page, { check, boot, shots, browser, errors, base, download });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
@@ -530,6 +539,9 @@ async function main() {
 
   // ---- fl. step C9: the Files view's search, sort and filters (BL548) ----
   await c9Checks(page2, { check, shots, download, downloads: browser.downloads });
+
+  // ---- g9. step G9b: the debug log's settings, chip, Files rows, download and folder copy --------------------------------
+  await g9Checks(page2, { check, boot, shots, browser });
 
   // ---- g. step G3: the opt-in debug log's page, and Reconnect after a reload (closes page2, ends on a tab of its own) ------
   await g3Checks(page2, { check, boot, shots, browser, errors, base, download });

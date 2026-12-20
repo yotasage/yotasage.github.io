@@ -9,7 +9,10 @@ import type { DriverId } from '../drivers/identify';
 import type { CompressPolicy } from '../log/compressPolicy';
 import type { LogPlan } from '../log/plan';
 import type { StoredFile } from '../log/store';
-import type { CategoryId, RelayBatch } from '../../debuglog';
+import type { CategoryId, DebugSettings, RelayBatch, TraceMode } from '../../debuglog';
+import type { DebugLogView, DebugMarkReply, DebugStartMeta } from './protocolDebug';
+
+export type { DebugFileView, DebugLogView, DebugMarkReply, DebugRateView, DebugRetentionView, DebugStartMeta } from './protocolDebug';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
  * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
@@ -19,8 +22,12 @@ import type { CategoryId, RelayBatch } from '../../debuglog';
  * every x s) and `changes` with every mode, in `log`'s `plan`, `plans`' levels and `InstrumentView.plan`/`logPlan`; 16 since BL557: `LogPlan.tolerance` (`{ abs, relPct }`
  * of "only when it changes") in the same places; 17 since BL557's supplies: `LogPlan.tolerance`'s `absV` and `absA` (a supply's
  * voltage and current; absent, `abs` as before); 18 since BL558: `compress`'s `policy` (per file type, for the
- * browser's storage and the folder copy; absent, `on` and `live` as before). */
-export const PROTOCOL = 18;
+ * browser's storage and the folder copy; absent, `on` and `live` as before); 19 since G6b: `debugStart`'s `trace` (the
+ * trace mode), `DebugLogView.traceMode` and `files` (the debug log's events and trace files); 20 since G7b: `debugMark`
+ * (Mark now, answered in `done.mark`), `DebugLogView.captures`, `capturesOpen`, `capturesDropped`, `capturesStored`; 21
+ * since G9a: `debugStart`'s `settings` (lib/debuglog/settings.ts), `DebugLogView.retention`, the events file's download
+ * as one text with its captures (protocolDebug.ts). */
+export const PROTOCOL = 21;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */
@@ -128,21 +135,26 @@ export type Command =
   /** G2 (docs/debug-log/plan.md): the visitor turned the debug log on (or, while on, changed its categories; `meta`
    * is then written as a `meta` line). `categories` from `CATEGORY_IDS` (lib/debuglog), an unknown one refused; `meta`
    * the page's own (`page`: its URL path, `commit`, `settings`: compact text), written in the file's header. Nothing
-   * is recorded or stored before it. Starts a new file (`InstrumentControl_debug_<date>_<time>.txt`). */
-  | { type: 'debugStart'; req: number; categories: CategoryId[]; meta?: DebugStartMeta }
+   * is recorded or stored before it. Starts a new file (`InstrumentControl_debug_<date>_<time>.txt`). G6b: `trace`, the
+   * SCPI trace's mode (`off`, `faults`, `folded`, `every`; absent: `folded` at a start, unchanged while on); it writes
+   * only while `scpi` is ticked, to a file of its own (`…_trace.txt`). G9a: `settings`, the debug log's settings
+   * (`DebugSettings`, read with `readDebugSettings`: what does not fit is left at its default): at a start the log's,
+   * while on its changes (caps, triggers, windows, episodes; its `trace` when `trace` is absent), a `settings` line. */
+  | { type: 'debugStart'; req: number; categories: CategoryId[]; meta?: DebugStartMeta; trace?: TraceMode; settings?: DebugSettings }
   /** G2: the debug log off: its probes stop, the summary is written, the file closed (then downloadable). */
   | { type: 'debugStop'; req: number }
   /** G2: lines of the page's `DebugRelay` (lib/debuglog/relay.ts) for the worker's file; ignored while it is off. */
   | { type: 'debugRelay'; req: number; batch: RelayBatch }
+  /** G7b: Mark now: the last 5 minutes of the SCPI trace as a capture of its own (a file next to the session's, a
+   * `capture-begin` line in the events). Answered in `done.mark`: the capture's id and name, or none while the debug
+   * log is off or keeps no captures (the SCPI trace not ticked, or its mode `off`). */
+  | { type: 'debugMark'; req: number }
   /** G3: reconnect after a reload of the tab: connects these instruments (keys) and only these, on every source;
    * another instrument found on a port is given its keys back and the port closed (`released`, as after a
    * Disconnect). The automatic looks after it keep to them until "Connect all", Add instrument or the simulated
    * bench. Read-only as every connect. */
   | { type: 'reconnect'; req: number; keys: string[] };
 
-/** G2: what the page tells the debug log about itself, written as `# meta:` lines of the header. Keys are plain
- * words; values are clipped to 2000 characters. */
-export type DebugStartMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 /** A stored file: this session's or one found on load. */
 export interface FileRef {
@@ -157,7 +169,7 @@ export type CommandType = Command['type'];
 export type WorkerMessage =
   | { type: 'state'; state: Snapshot }
   | { type: 'live'; t: number; live: LiveView[] }
-  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply }
+  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply; mark?: DebugMarkReply }
   | { type: 'done'; req: number; ok: false; error: string }
   /** An error nobody caught. The worker goes on where it can; the page shows it. Also in `Snapshot.problems`. */
   | { type: 'fatal'; message: string };
@@ -360,28 +372,6 @@ export interface BusyView {
   session?: string;
 }
 
-/** G2: the debug log as the page shows it (the chip, Settings' card, Copy debug). Always in the snapshot. */
-export interface DebugLogView {
-  /** On now. */
-  on: boolean;
-  /** The ticked categories (of the present log, or of the last one after a stop). */
-  categories: CategoryId[];
-  /** Unix ms of the start of the present (or last) log; null before any. */
-  since: number | null;
-  /** Bytes in the file now (the chip's size: kept parts, after the cap), bytes written in all, lines recorded. */
-  bytes: number;
-  written: number;
-  lines: number;
-  /** Bytes the 200 MB cap has removed (the oldest parts but the first), and the cap. */
-  dropped: number;
-  capBytes: number;
-  /** The file of the present (or last) log, as in `files` (kind `debug`); null before any. */
-  file: { session: string; id: string; name: string } | null;
-  /** The summary as text lines (what was on, lines per category, worst lags, worst values): for Copy debug. */
-  summary: string[];
-  /** The last storage error of the debug file (writing stops being counted as kept), or null. */
-  error: string | null;
-}
 
 /** K2 (D68): the folder of the live copy. */
 export interface FolderView {

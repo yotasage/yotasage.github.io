@@ -180,26 +180,29 @@ test('BL552 a debug file: its closed parts are compressed while it is written, t
   const dir = [...((r.root.items.get('debug') as MemDir).items.values())][0] as MemDir;
   const names = dir.names();
   assert.ok(names.filter((n) => n.endsWith('.txt.gz')).length >= 1, names.join(', '));
-  assert.equal(names.filter((n) => n.endsWith('.txt')).length, 1, `the part being written stays plain: ${names.join(', ')}`);
-  const d = r.state().files.find((x) => x.kind === 'debug') as FileView;
+  // G6b: two files (events and trace), each with the part being written plain.
+  assert.equal(names.filter((n) => n.endsWith('.txt')).length, 2, `the part being written stays plain: ${names.join(', ')}`);
+  const d = r.state().files.find((x) => x.kind === 'debug' && x.name.endsWith('_trace.txt')) as FileView;
   assert.deepEqual([d.state, d.gz], ['writing', true]);
   assert.ok(d.stored < d.size);
   await r.run(r.client.debugStop());
   await r.run(r.client.stopLog());
   await r.clock.advance(1500);
   await drain(r);
-  assert.ok(dir.names().every((n) => n.endsWith('.txt.gz')), dir.names().join(', '));
+  assert.ok(dir.names().every((n) => n.endsWith('.txt.gz') || n.endsWith('_index.json')), dir.names().join(', '));
   const e = find(r, d.id);
   const got = await r.run(r.client.download(e.session, e.id));
   const text = await got.blob.text();
   assert.equal(ENC.encode(text).length, e.size);
-  assert.ok(text.startsWith('# ') && text.includes('\tdebuglog\tstop\t'));
+  assert.ok(text.startsWith('# Instrument control debug log, format 2, trace\n') && text.includes('\n# trace end: '));
+  const ev = r.state().files.find((x) => x.kind === 'debug' && x.id === d.id.replace(/_trace$/, '')) as FileView;
+  assert.ok((await (await r.run(r.client.download(ev.session, ev.id))).blob.text()).includes('\tdebuglog\tstop\t'), 'the events file has the stop line');
   const gz = await r.run(r.client.download(e.session, e.id, true));
   assert.equal(gz.name, `${e.name}.gz`);
   assert.equal(await (await gunzipBlob(gz.blob)).text(), text, 'one gzip member per part reads as the whole file');
   await r.end();
   // The next load finds it with its parts compressed (a half-made .gz beside a plain part is deleted, the part kept).
-  const first = dir.names()[0];
+  const first = dir.names().filter((n) => n.endsWith('.txt.gz'))[0];
   const plain = (await dir.getFileHandle(first.slice(0, -3), { create: true })) as MemFile;
   const pw = await plain.createWritable();
   await pw.write(await (await gunzipBlob(await (await dir.getFileHandle(first)).getFile())).arrayBuffer().then((b) => new Uint8Array(b)));
@@ -208,11 +211,11 @@ test('BL552 a debug file: its closed parts are compressed while it is written, t
   await b.run(b.client.start());
   await b.clock.advance(300);
   // Reading the parts back takes real time (decompression in slices), not the fake clock's.
-  for (let k = 0; k < 200 && !b.state().files.some((x) => x.kind === 'debug'); k++) {
+  for (let k = 0; k < 200 && !b.state().files.some((x) => x.id === e.id); k++) {
     await new Promise((done) => setTimeout(done, 5));
     await b.clock.advance(100);
   }
-  const again = b.state().files.find((x) => x.kind === 'debug') as FileView;
+  const again = b.state().files.find((x) => x.id === e.id) as FileView;
   assert.deepEqual([again.name, again.state, again.size, again.gz, again.stored < again.size], [e.name, 'ready', e.size, true, true]);
   assert.ok(!dir.items.has(first) && dir.items.has(first.slice(0, -3)), 'the plain part counts');
   assert.equal(await (await b.run(b.client.download(again.session, again.id))).blob.text(), text);

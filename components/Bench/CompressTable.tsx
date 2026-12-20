@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  BROWSER_MODES, type BrowserMode, canFolder, canLive, COMPRESS_KINDS, type CompressKind, DEFAULT_POLICY, FOLDER_MODES, type FolderMode,
+  BROWSER_MODES, type BrowserMode, canFolder, canLive, COMPRESS_KINDS, type CompressKind, DEFAULT_POLICY, folderModes, type FolderMode,
   isDefaultPolicy, setMode,
 } from '../../lib/bench/log/compressPolicy';
 import { type BenchSettings, setCompression } from '../../lib/bench/view/settings';
@@ -94,11 +94,11 @@ export default function CompressTable({ settings, update }: { settings: BenchSet
                     data-col="folder"
                     value={p[k].folder}
                     onChange={(e) => {
-                      const m = FOLDER_MODES.find((x) => x === e.target.value);
+                      const m = folderModes(k).find((x) => x === e.target.value);
                       if (m !== undefined) update((s) => setCompression(s, setMode(s.compression, k, 'folder', m as FolderMode)));
                     }}
                   >
-                    {FOLDER_MODES.map((m) => (
+                    {folderModes(k).map((m) => (
                       <option key={m} value={m}>{t(`bench.gz.f.${m}`)}</option>
                     ))}
                   </select>

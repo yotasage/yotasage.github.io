@@ -34,18 +34,20 @@
   padding-right: calc(12px - var(--bn-gutter, 0px));
 }
 
+/* A card is at most `--bn-card-w` wide (720 px; BL568: less where Fit or the zoom says, set by useFit.ts on the
+   element), and a row narrower than the stage stands centred. */
 .grid {
   display: grid;
   grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
   gap: 12px;
   align-items: stretch;
-  max-width: calc(var(--cols, 4) * 732px - 12px);
+  max-width: calc(var(--cols, 4) * (var(--bn-card-w, 720px) + 12px) - 12px);
   margin: 0 auto;
 }
 
 /* Option Sizes' Compact cards (C7b, BenchTrend.module.css): more in a row (200 px), never wider than 260 px. */
 .grid[data-size='compact'] {
-  max-width: calc(var(--cols, 4) * 272px - 12px);
+  max-width: calc(var(--cols, 4) * (var(--bn-card-w, 260px) + 12px) - 12px);
 }
 
 /* ---- a card --------------------------------------------------------------------------------------------------------- */

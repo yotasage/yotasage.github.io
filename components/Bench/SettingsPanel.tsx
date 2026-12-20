@@ -17,6 +17,7 @@ import Icon from './frame/icons';
 import { itemLabel } from './items';
 import { LookSelect, lookWord } from './LookPicker';
 import { TrendLengthPicker, trendShort } from './TrendLength';
+import ZoomControl from './ZoomControl';
 import { PlanControl, planWord, tolKindOfModel } from './LogPlan';
 import type { LogPlan } from '../../lib/bench/log/plan';
 import type { BenchClient } from '../../lib/bench/worker/client';
@@ -137,6 +138,14 @@ export default function SettingsPanel({ settings, update, models, connected, onD
                   <LookSelect settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} className={styles.select} levelName={() => t('bench.view.level.tool')} t={t} />
                 </label>
               ))}
+            </div>
+            <div className={styles.settingsRows} style={{ position: 'relative' }}>
+              <p className={styles.h3}>{t('bench.zoom.label')}</p>
+              <HelpNote about={t('bench.zoom.label')}>{t('bench.zoom.note')}</HelpNote>
+              <div className={styles.setRow} data-set="zoom-tool">
+                <span>{t('bench.zoom.row')}</span>
+                <ZoomControl settings={settings} update={update} t={t} />
+              </div>
             </div>
             <div className={styles.settingsRows} style={{ position: 'relative' }}>
               <p className={styles.h3}>{t('bench.trend.len')}</p>
@@ -296,7 +305,7 @@ export default function SettingsPanel({ settings, update, models, connected, onD
 
           <HiddenList hidden={hidden} client={client} onForgotten={(key) => update((s) => dropFromOrders(s, key))} />
 
-          {debugLog !== null && <DebugLogCard ctl={debugLog} onFiles={onFiles} />}
+          {debugLog !== null && <DebugLogCard ctl={debugLog} onFiles={onFiles} update={update} />}
 
           <section className={styles.setCard} data-wide="" aria-labelledby="bench-set-about">
             <h3 className={styles.setTitle} id="bench-set-about"><Icon name="info" />{t('bench.note.aria')}</h3>

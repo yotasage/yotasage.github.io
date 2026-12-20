@@ -126,3 +126,236 @@
     margin-top: 0;
   }
 }
+
+/* G9b: the debug log's settings in its card (components/Bench/DebugLogSettings.tsx): the trace's mode, the caps,
+   Advanced (triggers, windows, episodes). */
+.opts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 52rem;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  margin-bottom: 2px;
+  padding: 0;
+  color: var(--bn-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.note {
+  margin: 0 0 4px;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.help {
+  color: var(--bn-ink-2);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 2px 10px;
+  min-width: 0;
+  padding: 5px 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
+  cursor: pointer;
+}
+
+.choice input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--bn-ink);
+}
+
+.capRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+  padding: 6px 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.capRow .numLabel {
+  min-width: 6.5em;
+}
+
+.capSaid {
+  flex: 1 1 14em;
+  min-width: 0;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.num {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.group > .num {
+  padding: 4px 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.numLabel {
+  flex: 1 1 12em;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.capRow .numLabel {
+  flex: 0 0 auto;
+}
+
+.numBox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.numInput {
+  width: 6.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.num[data-bad] .numInput {
+  border-color: var(--bn-warn-line);
+  background: var(--bn-warn-soft);
+}
+
+.unit {
+  min-width: 2em;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+}
+
+.bad {
+  flex: 1 0 100%;
+  color: var(--bn-ink);
+  font-size: 0.75rem;
+}
+
+.adv {
+  min-width: 0;
+  padding: 8px 10px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-ctrl);
+}
+
+.adv > summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.adv[open] > summary {
+  margin-bottom: 8px;
+}
+
+.adv .group + .group {
+  margin-top: 12px;
+}
+
+.trig {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 4px 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.trigTick {
+  display: grid;
+  flex: 1 1 14em;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 2px 10px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.trigTick input {
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--bn-ink);
+}
+
+.trig .num {
+  flex: 0 0 auto;
+}
+
+.optFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.optFoot .note {
+  margin: 0;
+}
+
+/* A label read by screen readers only (a trigger's threshold, whose words are the row's). */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 759px) {
+  .choice,
+  .trigTick {
+    min-height: 44px;
+  }
+
+  .choice input,
+  .trigTick input {
+    width: 22px;
+    height: 22px;
+    margin-top: 0;
+  }
+
+  .numInput {
+    min-height: 44px;
+  }
+
+  .adv > summary {
+    min-height: 44px;
+    line-height: 44px;
+  }
+}

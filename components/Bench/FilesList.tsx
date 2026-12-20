@@ -2,7 +2,7 @@ import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, 
 import { fileMatches, type FileFilter, type FileSort, filterOn, NO_FILTER, sortFiles } from '../../lib/bench/view/fileFilter';
 import { readsFiles } from '../../lib/bench/view/stick';
 import type { BenchClient } from '../../lib/bench/worker/client';
-import type { BusyView, FileView, FolderView, InstrumentView } from '../../lib/bench/worker/protocol';
+import type { BusyView, DebugLogView, FileView, FolderView, InstrumentView } from '../../lib/bench/worker/protocol';
 import { offerDownload } from '../../lib/serial/logger/download';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
@@ -10,6 +10,7 @@ import frame from '../../styles/BenchFrame.module.css';
 import tools from '../../styles/BenchTools.module.css';
 import views from '../../styles/BenchViews.module.css';
 import CombineFiles from './CombineFiles';
+import { keptWords, retentionWords } from './DebugLogSettings';
 import FilesBar from './FilesBar';
 import FolderBar from './FolderBar';
 import Icon from './frame/icons';
@@ -32,10 +33,14 @@ interface Props {
   /** C9 (BL548): the list's sort, kept in the bench's settings. */
   sort: FileSort;
   onSort: (next: FileSort) => void;
+  /** G9b: the debug log's view (`Snapshot.debug`): its session's rows say what they keep. */
+  debug: DebugLogView | null;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const fileKey = (f: FileView): string => `${f.session}/${f.id}`;
+/** G6b/G9b: a debug session's trace file (`debug:<folder>_trace`, lib/bench/worker/debugindex.ts). */
+const isTrace = (f: FileView): boolean => f.kind === 'debug' && f.id.endsWith('_trace');
 
 /**
  * The Files view, arranged as Gemini's (C3): the copy to a folder (FolderBar) as a card across the top; under it at
@@ -58,7 +63,7 @@ const fileKey = (f: FileView): string => `${f.session}/${f.id}`;
  * BL552: a file kept compressed has `data-gz`, `data-stored` (its bytes in storage), the mark `[data-gz-mark]` and
  * "plain → stored" in its line; `[data-compressing]` while it is compressed; `data-act="download-gz"` gives the .gz.
  */
-function FilesList({ files, logging, bus, client, run, folder, busy, instruments, onMeterFiles, sort, onSort }: Props) {
+function FilesList({ files, logging, bus, client, run, folder, busy, instruments, onMeterFiles, sort, onSort, debug: dv }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -110,7 +115,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
   // The kind as a tag that is also the first words of the line (a data file: its model, then its serial).
   const kind = (f: FileView): React.ReactNode => {
     if (f.kind === 'data') return <><span className={views.kind} data-kind="data">{f.model}</span> {f.serial}</>;
-    const words = f.kind === 'events' ? t('bench.files.events') : f.kind === 'combined' ? t('bench.files.combined') : f.kind === 'debug' ? t('bench.files.debug') : t('bench.files.stick', { model: f.model, serial: f.serial });
+    const words = f.kind === 'events' ? t('bench.files.events') : f.kind === 'combined' ? t('bench.files.combined') : f.kind === 'debug' ? t(isTrace(f) ? 'bench.files.debugTrace' : 'bench.files.debugEvents') : t('bench.files.stick', { model: f.model, serial: f.serial });
     return <span className={views.kind} data-kind={f.kind}>{words}</span>;
   };
 
@@ -120,9 +125,20 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
     const free = f.state === 'ready' || f.state === 'interrupted';
     // An events file is open from the page's start; while nothing logs it is not "being written".
     const idle = f.kind === 'events' && f.state === 'writing' && f.current && !logging;
-    // G3: the debug log's file is refused by the worker while it is written; it says why. Never copied to the folder.
+    // G3: the debug log's file is refused by the worker while it is written; it says why. G10: copied to the folder
+    // only as its folder cell says (closed parts and captures), never saved there whole from here.
     const debug = f.kind === 'debug';
+    const trace = isTrace(f);
     const why = free ? undefined : debug ? t('bench.files.debugWriting') : t('bench.files.notYet');
+    // G9b: the rows of the debug log's present (or last) session say what they keep: the events row the whole line
+    // ("events: whole run · trace: last 9 d · 12 captures (3 dropped)"), the trace row its own part.
+    const mine = debug && dv !== null && dv.retention !== null && dv.file !== null && dv.file.session === f.session;
+    const until = f.ended > 0 ? f.ended : Date.now();
+    let kept: string | null = null;
+    if (mine) {
+      const tr = trace ? dv.retention!.files.find((x) => x.which === 'trace') : undefined;
+      kept = trace ? (tr !== undefined ? keptWords(t, tr, until) : null) : retentionWords(t, dv, until);
+    }
     return (
       <li key={k} className={`${styles.file} ${views.file}`} data-state={f.state} data-kind={f.kind} data-started={f.started} data-size={f.size} data-stored={f.stored} data-gz={f.gz ? '' : undefined} data-model={f.model} data-serial={f.serial}>
         <span className={styles.fileName}>{f.name}</span>
@@ -144,6 +160,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
           <span className={styles.fileState}>{t(idle ? 'bench.files.open' : debug && f.state === 'writing' ? 'bench.files.debugOn' : `bench.files.${f.state}`)}</span>
           {idle && <span className={styles.fileNote}> · {t('bench.files.openHelp')}</span>}
           {debug && !free && <span className={styles.fileNote} data-why="debug-writing"> · {t('bench.files.debugWriting')}</span>}
+          {kept !== null && kept !== '' && <span className={styles.fileNote} data-dlog-kept=""> · {kept}</span>}
           {where(f)}
           {f.compressing && <span className={styles.fileNote} data-compressing=""> · {t('bench.gz.compressing')}</span>}
           {f.error !== null && <span className={styles.trip}> {f.error}</span>}
@@ -157,10 +174,15 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
             </>
           ) : (
             <>
-              <button type="button" className={styles.btn} disabled={!free || pending.has(k)} title={why} onClick={() => download(f)}>
+              <button type="button" className={styles.btn} data-act="download" disabled={!free || pending.has(k)} title={why ?? (trace ? t('bench.files.debugTraceTitle') : debug ? t('bench.files.debugEventsTitle') : undefined)} onClick={() => download(f, trace)}>
                 {pending.has(k) ? t('bench.files.preparing') : t('bench.files.download')}
               </button>
-              <button type="button" className={styles.btnQuiet} data-act="download-gz" disabled={!free || pending.has(k)} title={why ?? t('bench.gz.downloadTitle')} aria-label={t('bench.gz.downloadTitle')} onClick={() => download(f, true)}>{t('bench.gz.download')}</button>
+              {trace ? (
+                // G9b: the trace downloads compressed (it may be gigabytes as text); plain stays offered.
+                <button type="button" className={styles.btnQuiet} data-act="download-plain" disabled={!free || pending.has(k)} title={why ?? t('bench.files.plainTitle')} onClick={() => download(f, false)}>{t('bench.files.plain')}</button>
+              ) : (
+                <button type="button" className={styles.btnQuiet} data-act="download-gz" disabled={!free || pending.has(k)} title={why ?? t('bench.gz.downloadTitle')} aria-label={t('bench.gz.downloadTitle')} onClick={() => download(f, true)}>{t('bench.gz.download')}</button>
+              )}
               {copying && free && !f.saved && !debug && (
                 <button type="button" className={styles.btn} data-act="folder-save" disabled={pending.has(`s:${k}`)} onClick={() => save(f)}>
                   {pending.has(`s:${k}`) ? t('bench.folder.saving') : t('bench.folder.save')}
@@ -176,7 +198,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
 
   // C9: the files the search and filters keep, in the sort's order. The search also finds the nickname and the kind's words.
   const now = Date.now();
-  const kindWords = (f: FileView): string => (f.kind === 'data' ? '' : f.kind === 'stick' ? t('bench.files.stick', { model: f.model, serial: f.serial }) : t(`bench.files.${f.kind}`));
+  const kindWords = (f: FileView): string => (f.kind === 'data' ? '' : f.kind === 'stick' ? t('bench.files.stick', { model: f.model, serial: f.serial }) : f.kind === 'debug' ? t(isTrace(f) ? 'bench.files.debugTrace' : 'bench.files.debugEvents') : t(`bench.files.${f.kind}`));
   const shown = sortFiles(filterOn(filter) ? files.filter((f) => fileMatches(f, filter, now, `${nickOf(`${f.model}:${f.serial}`)} ${kindWords(f)} ${t(`bench.ff.kind.${f.kind}`)}`)) : files, sort);
   const filtered = shown.length < files.length;
   const current = shown.filter((f) => f.current);

@@ -81,3 +81,50 @@ Rough sizes (gzip): a few seconds ~0.1 MB, 10 minutes ~1–1.5 MB, a day ~2 MB, 
 6. A new log format (version 2: one line per exchange, fold lines, capture files) is fine; the R4-era analysis
    scripts (`scripts/harness/bench/analysis/`) are adapted.
 7. Long faults are folded as episodes, as above.
+
+## Details of the owner's brief for G5–G11 (2026-12-18)
+
+What the build follows beyond the decisions above (the owner's task text of 2026-12-18):
+
+- **Caps:** a part not yet compressed counts at its plain size (the count errs on the safe side); each cap is shown
+  with how many hours or days it holds at the current rate.
+- **Triggers** (each a tick box with a threshold the visitor can change): the worker 250 ms or more late, or held up;
+  a link fault, a timeout or a receive error; a storage operation over 200 ms; the log's own write over 200 ms, or a
+  write that failed; a clock jump over 1 s; an uncaught error or a rejected promise; a USB port added or removed; the
+  page frozen or discarded, or the page more than 1 s late **while visible** (a hidden page's lateness is the
+  browser's normal throttling and is no trigger).
+- **Captures:** `capture-begin` and `capture-end` lines name the reason; a trigger while a window is open extends that
+  window; **each capture is a small file of its own**, so dropping one never deletes a 10 MB file. The budget: the
+  first capture of each kind and source is always kept; the lowest severity is dropped first, oldest first; a limit
+  of captures per kind and source an hour, the rest only counted in the events. "Mark now" is on the chip's panel.
+- **Format 2:** the send time is the reply time minus `ms` (lossless, 1.75 times smaller). The fold
+  (`same n=37; max_ms=4.1`) is written when the reply changes, a reply is slow, the command changes, a timeout
+  happens, **or every few seconds**. R4's analysis scripts (`scripts/harness/bench/analysis/`) are adapted.
+- **Saying what was kept:** `dropped` lines give the time span lost ("trace from 02:00 to 11:00 dropped"), each part
+  records its first and last time; the chip reads like "Debug log on · 41 MB · 12 captures"; the Files view like
+  "events: whole run · trace: last 9 d · 12 captures (3 dropped)"; a `summary-hour` checkpoint goes into the events,
+  so a crash keeps the summary.
+- **Quota guard:** every cap held within a share of the free OPFS quota; on a `QuotaExceededError` the trace goes
+  first, then captures, never the events, with an events line saying so; an index file per debug folder, so a load
+  does not touch every part.
+- **Build rules:** off still costs nothing (G1–G3's tests pass); the worker never stalls (the log measures its own
+  writes, captures are formatted in slices of about 2 000 lines a task); every wait is shown and nothing is a forced
+  mode (CLAUDE.md); unit tests on Node 22 as in CI; `npm run typecheck` and `npm run check:repo` before each commit,
+  `npm run verify` at G9 and G10; the bench's browser harness (`--g3`, `--c9`) for every step that touches the page
+  or the files; a `notes-G<n>.md` per step, `modules.md` updated, the step marked done in `plan.md`; work left out
+  to the backlog (ids from BL570, see docs/BACKLOG.md).
+
+## The owner's answers on the open points (2026-12-19)
+
+- **BL575, the fold's line:** kept as built: a `same n=…; max_ms=…` line of its own (readable; 6.3 times smaller than
+  format 1, about 5.6 days in the 200 MB trace cap at R4's rate). More history comes from a larger trace cap in
+  Settings (300 MB: about 8 days), not from a denser line.
+- **BL580, overlapping captures:** kept as built: each capture holds its own 30 s before and after, so it explains its
+  fault on its own; the repeat (at most 30 s, about 50 kB) is accepted.
+- **BL585, a fault that ends inside a long episode:** built in G8b (notes-G8b.md): when one kind and source of an episode has been quiet
+  for the quiet time, its last 2 minutes are written as a capture of its own (`…-episode-close-<source>`) with an
+  `episode-part-end` line (about 0.1 MB a recovery, under the captures' budget).
+- **BL586, an episode open at a crash:** built in G8b (notes-G8b.md): the `summary-hour` checkpoint carries the open episode (since,
+  faults, captures), and the next load closes it with `episode-end` marked `cut=yes` and the last time seen.
+- **BL587, samples on month-long faults:** kept as built: hourly samples after the first hour (about 4.3 MB a month,
+  under 1 % of the captures' budget).

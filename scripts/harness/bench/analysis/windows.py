@@ -1,10 +1,14 @@
 # Cold window (02:00-05:30, socket ~29.5 °C) against warm (08:30-10:30, ~30.5 °C, before the 10:45 event): each parameter's
 # change with its standard error (cycles averaged), and the change per °C of the socket; plus the 10:40-11:20 event.
+# Another run: dut.py's name=file arguments, and date=YYYY-MM-DD cold=HH:MM-HH:MM warm=… event=… (defaults R4's).
 import sys, datetime as dt, numpy as np
 import os
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dut.py'), encoding='utf-8').read().split('# Figure.')[0].split("print('\\nhourly medians:')")[0])
-ts = lambda h, m: dt.datetime(2026, 12, 17, h, m).timestamp()
-W = {'cold': (ts(2, 0), ts(5, 30)), 'warm': (ts(8, 30), ts(10, 30)), 'event': (ts(10, 40), ts(11, 20))}
+O = {'date': '2026-12-17', 'cold': '02:00-05:30', 'warm': '08:30-10:30', 'event': '10:40-11:20'}
+O.update(a.split('=', 1) for a in sys.argv[3:] if '=' in a)
+day = dt.date.fromisoformat(O['date'])
+ts = lambda hm: dt.datetime(day.year, day.month, day.day, *map(int, hm.split(':'))).timestamp()
+W = {w: tuple(ts(x) for x in O[w].split('-')) for w in ('cold', 'warm', 'event')}
 def win(tc, y, w): m = (tc >= W[w][0]) & (tc < W[w][1]); return y[m]
 Ts = {w: np.mean(win(TM['socket'][0], TM['socket'][1], w)) for w in W}
 Tr = {w: np.mean(win(TM['room'][0], TM['room'][1], w)) for w in W}

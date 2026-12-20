@@ -507,7 +507,7 @@ export default function BenchTool() {
                 <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={byCards} fronts={byFronts} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
               </section>
               <section {...view('files')}>
-                {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} sort={settings.filesSort} onSort={setFilesSortCb} />}
+                {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} sort={settings.filesSort} onSort={setFilesSortCb} debug={snap !== null ? snap.debug : null} />}
               </section>
               <section {...view('clocks')}>
                 {client !== null && ready && <ClocksSection instruments={instruments} busy={snap !== null ? snap.busy : NO_BUSY} client={client} />}

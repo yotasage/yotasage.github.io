@@ -6,13 +6,14 @@
 
 import type { ClockPair, TimeZone } from '../../serial/logger/format';
 import type { ActionName } from '../scpi/policy';
-import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply } from './protocol';
+import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply, DebugMarkReply } from './protocol';
 import { Clocks } from './clocks';
 import { Combiner } from './combine';
-import { readPolicy } from '../log/compressPolicy';
+import { packsFinished, readPolicy } from '../log/compressPolicy';
 import { Compressor } from './compress';
 import { consoleQuery } from './console';
 import { BenchDebug, type DebugEnv } from './debuglog';
+import { DebugFolderCopy } from './debugfolder';
 import { FolderCopy } from './folder';
 import { cleanNickname, nicknameRefusal, Nicknames } from './names';
 import { LogPlans } from './plans';
@@ -51,6 +52,7 @@ export interface ToolExtra {
   combined?: CombineReply;
   clocks?: ClocksReply;
   stick?: StickReply;
+  mark?: DebugMarkReply;
 }
 
 const NONE: ToolExtra = {};
@@ -90,6 +92,13 @@ export class BenchTools {
     this.debug = new BenchDebug(host);
     this.compress = new Compressor(host, this.debug);
     this.folder.gzFor = (kind) => this.compress.folderGz(kind);
+    // G10: the debug log's closed parts to the folder, as its folder cell says.
+    const copy = new DebugFolderCopy({
+      clock: host.clock, debug: this.debug, mode: () => this.compress.current.debug.folder, packs: () => packsFinished(this.compress.current, 'debug'),
+      problem: (text) => host.problem(text), touch: () => host.touch(),
+    });
+    this.folder.debugCopy = copy;
+    this.debug.folderState = (id, folder, writing) => copy.fileState(id, folder, writing);
   }
 
   /** At shutdown, after the files are closed and before the store is: G2 the debug log stopped (its file closed), M3 a combined file being made is stopped (and
@@ -115,6 +124,8 @@ export class BenchTools {
   views(list: InstrumentView[]): number | null {
     // BL552: a file released or a debug part closed since is picked up (after the snapshot is made).
     if (this.compress.enabled) void Promise.resolve().then(() => this.compress.kick());
+    // G10: a debug part closed since is copied to the folder (when set and chosen).
+    void Promise.resolve().then(() => this.folder.debugCopy?.kick());
     this.plans.views(list);
     const at = this.stops.at();
     for (const v of list) {
@@ -190,7 +201,7 @@ export class BenchTools {
         this.stops.set(cmd.keys, cmd.at === undefined ? null : cmd.at);
         return NONE;
       case 'debugStart':
-        await this.debug.start(cmd.categories, cmd.meta);
+        await this.debug.start(cmd.categories, cmd.meta, cmd.trace, cmd.settings);
         return NONE;
       case 'debugStop':
         await this.debug.stop();
@@ -198,6 +209,10 @@ export class BenchTools {
       case 'debugRelay':
         this.debug.relay(cmd.batch);
         return NONE;
+      case 'debugMark': {
+        const mark = this.debug.mark();
+        return mark === null ? NONE : { mark };
+      }
       default:
         throw new Error(`Unknown command "${(cmd as { type: string }).type}".`);
     }

@@ -44,7 +44,10 @@ function flagSet(f: Flag): Set<string> {
   return s;
 }
 
+let version = 0;
+
 function emit(): void {
+  version++;
   for (const fn of fns) fn();
 }
 
@@ -92,4 +95,12 @@ export function useCardFlag(f: Flag, key: string): [boolean, (on: boolean) => vo
     emit();
   }, [f, key]);
   return [on, set];
+}
+
+const zero = (): number => 0;
+const getVersion = (): number => version;
+
+/** BL568: a number that changes with every choice here (the size, a strip, a turn): the cards' fit is taken again. */
+export function useCardPrefsVersion(): number {
+  return useSyncExternalStore(subscribe, getVersion, zero);
 }

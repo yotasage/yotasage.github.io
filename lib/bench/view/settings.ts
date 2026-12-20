@@ -12,10 +12,12 @@
 // and its reader in `READ`. `resolve`, `inherited`, `setView`, the storage and the page's level pickers take it
 // from there.
 
+import { type DebugSettings, debugSettings, readDebugSettings, writeDebugSettings } from '../../debuglog/settings';
 import { type CompressPolicy, DEFAULT_POLICY, policyFromOld, readPolicy, samePolicy } from '../log/compressPolicy';
 import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
 import type { PlanLevels } from '../worker/protocol';
 import { DEFAULT_FILE_SORT, type FileSort, readFileSort } from './fileFilter';
+import { readZoom } from './fit';
 import type { Units } from './format';
 import { dropKey, readOrder } from './order';
 
@@ -137,6 +139,14 @@ export interface BenchSettings {
    * the worker's `compress { policy }`). Settings stored before it had BL552's `compressFinished` (on by default) and
    * L3's `compressLive` (off by default), which `parseSettings` maps into it (`policyFromOld`). */
   compression: CompressPolicy;
+  /** G9b: the debug log's settings (lib/debuglog/settings.ts: the SCPI trace's mode, the three caps, the triggers,
+   * the capture windows and the episodes), sent with each `debugStart` and while it is on. Settings stored before G9
+   * have none: the defaults. */
+  debug: DebugSettings;
+  /** BL568 (owner, 2026-12-18): the cards' and the bench view's fronts' zoom, a percentage of the width at which the
+   * first row fits the stage's height (lib/bench/view/fit.ts); null is Fit, the default and what settings stored
+   * before it get. Tool level only. */
+  zoom: number | null;
 }
 
 /** C7e: which of the two orders. */
@@ -193,6 +203,12 @@ export function setDensity(s: BenchSettings, density: Density | null): BenchSett
   return s.density === density ? s : { ...s, density };
 }
 
+/** BL568: a zoom in percent, or null for Fit (Auto). */
+export function setZoom(s: BenchSettings, zoom: number | null): BenchSettings {
+  const z = zoom === null ? null : readZoom(zoom);
+  return s.zoom === z ? s : { ...s, zoom: z };
+}
+
 export function setShown(s: BenchSettings, key: string): BenchSettings {
   return s.shown === key ? s : { ...s, shown: key };
 }
@@ -218,6 +234,8 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   frontOrder: [],
   filesSort: DEFAULT_FILE_SORT,
   compression: DEFAULT_POLICY,
+  debug: debugSettings(),
+  zoom: null,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -387,6 +405,12 @@ export function setCompression(s: BenchSettings, p: CompressPolicy): BenchSettin
   return samePolicy(s.compression, p) ? s : { ...s, compression: p };
 }
 
+/** G9b: the debug log's settings (read back through readDebugSettings, so an odd value never reaches the worker). */
+export function setDebug(s: BenchSettings, d: DebugSettings): BenchSettings {
+  const next = readDebugSettings(writeDebugSettings(d));
+  return JSON.stringify(next) === JSON.stringify(s.debug) ? s : { ...s, debug: next };
+}
+
 /** C9: the Files view's sort. */
 export function setFilesSort(s: BenchSettings, sort: FileSort): BenchSettings {
   return s.filesSort.by === sort.by && s.filesSort.desc === sort.desc ? s : { ...s, filesSort: { by: sort.by, desc: sort.desc } };
@@ -462,6 +486,10 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     // BL558: before it, BL552's "Compress finished files" (none before BL552: on) and L3's "Compress while logging"
     // (none before L3: off); a stored table rules, its missing cells from those.
     compression: readPolicy(o.compression, policyFromOld(o.compressFinished !== false, o.compressLive === true)),
+    // G9b: none before it (the defaults); each odd value back to its default on its own.
+    debug: readDebugSettings(o.debug),
+    // BL568: none before it (Fit).
+    zoom: readZoom(o.zoom),
   };
 }
 

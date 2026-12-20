@@ -1,4 +1,4 @@
-// Instrument control, the page in a browser: the checks of step G3 (g1–g12, docs/debug-log/plan.md), the opt-in
+// Instrument control, the page in a browser: the checks of step G3 (g1–g12, docs/debug-log/plan.md; g13 since G6b, g14 since G7b), the opt-in
 // debug log's page and "Reconnect after a reload", on the simulated bench. Called by check.mjs after C7b's checks
 // (and alone with `--g3`). Its own recorder (`window.__g3`, wrapping `Worker.prototype.postMessage` before the page's
 // scripts run) keeps the commands these checks are about (`debugStart`, `debugStop`, `connect`, `reconnect`,
@@ -8,10 +8,11 @@
 import { readFileSync } from 'node:fs';
 import { sleep, until } from './cdp.mjs';
 import { openSettings } from './check-view.mjs';
-import { OVERFLOW, PANELS, READ_FILES, READ_PANELS } from './dom.mjs';
+import { fileRow, OVERFLOW, PANELS, READ_FILES, READ_PANELS } from './dom.mjs';
 
 const RECORD = `(() => { const sent = []; window.__g3 = sent; const post = Worker.prototype.postMessage;
   Worker.prototype.postMessage = function (m, ...rest) {
+    window.__g3worker = this;
     try { if (m !== null && typeof m === 'object' && ['debugStart', 'debugStop', 'connect', 'reconnect', 'simulate'].includes(m.type)) sent.push({ type: m.type, key: m.key ?? null, keys: m.keys ?? null, categories: m.categories ?? null, test: m.test ?? null }); } catch {}
     return post.call(this, m, ...rest); }; })()`;
 const G3 = `(window.__g3 || [])`;
@@ -31,6 +32,13 @@ const KEPT = `(() => { const s = sessionStorage.getItem('bench.debugLog'); retur
 const KEYS = `(() => { const s = sessionStorage.getItem('bench.connected'); return s === null ? null : JSON.parse(s).keys; })()`;
 const DEBUG_DIR = `(async () => { const root = await navigator.storage.getDirectory(); let bench; try { bench = await root.getDirectoryHandle('bench'); } catch { return 'no bench'; }
   try { const d = await bench.getDirectoryHandle('debug'); const names = []; for await (const [n] of d.entries()) names.push(n); return names; } catch { return null; } })()`;
+// G7b: the capture files in the debug folders, and Mark now posted to the bench's worker as its client would (the page
+// does not expose its client; the recorder keeps the worker), answered in its \`done\`.
+const CAPTURES = `(async () => { const root = await navigator.storage.getDirectory(); try { const d = await (await root.getDirectoryHandle('bench')).getDirectoryHandle('debug');
+  const out = []; for await (const [, h] of d.entries()) if (h.kind === 'directory') for await (const [f] of h.entries()) if (f.includes('_capture-')) out.push(f); return out; } catch { return []; } })()`;
+const MARK = `new Promise((resolve) => { const w = window.__g3worker; if (!w) { resolve({ error: 'no worker seen' }); return; } const req = 990001;
+  const on = (e) => { const m = e.data; if (m && m.type === 'done' && m.req === req) { w.removeEventListener('message', on); resolve('error' in m ? { error: m.error } : { mark: m.mark ?? null }); } };
+  w.addEventListener('message', on); w.postMessage({ type: 'debugMark', req }); setTimeout(() => resolve({ error: 'no answer in 5 s' }), 5000); })`;
 const DEBUG_FILES = `${READ_FILES}.filter((f) => /^InstrumentControl_debug_.*\\.txt$/.test(f.name))`;
 const RAIL_FOLDED = `(document.querySelector('[data-act="rail-fold"]') || {}).getAttribute?.('aria-expanded') === 'false'`;
 const LINKED = `${PANELS}.filter((p) => p.dataset.status === 'connected').map((p) => p.querySelector('h3').textContent + ':' + p.querySelector('header b').textContent).sort()`;
@@ -129,7 +137,7 @@ export async function g3Checks(page, { check, boot, shots, browser, errors, base
   const lines4 = text4.split('\n');
   const kept4 = await page.eval(KEPT);
   check('g4 the debug file in Files: "Debug log" tag, Download and Delete off with the reason while written, no Save to folder; Stop in the chip\'s panel; finished, it downloads with its header, the page\'s relayed lines and the summary; sessionStorage cleared',
-    f4 !== undefined && /^Debug log · /.test(f4.meta) && /being written \(Debug log on\)/.test(f4.meta) && /stop the debug log first/.test(f4.meta) && f4.buttons.includes('Download (off)') && f4.buttons.includes('Delete (off)') && !f4.buttons.some((b) => /folder/i.test(b))
+    f4 !== undefined && /^Debug log: events · /.test(f4.meta) && /being written \(Debug log on\)/.test(f4.meta) && /stop the debug log first/.test(f4.meta) && f4.buttons.includes('Download (off)') && f4.buttons.includes('Delete (off)') && !f4.buttons.some((b) => /folder/i.test(b))
       && panel4.file === f4.name && /Stop/.test(panel4.text) && /Open its settings/.test(panel4.text)
       && f4b.state === 'ready' && f4b.buttons.includes('Download') && f4b.buttons.includes('Delete')
       && /^# Instrument control debug log/.test(lines4[0]) && lines4.some((l) => /\tpage\t/.test(l)) && lines4.some((l) => /^# summary/i.test(l) || /^# .*worst/i.test(l)) && kept4 === null,
@@ -265,5 +273,55 @@ export async function g3Checks(page, { check, boot, shots, browser, errors, base
   check('g12 three reloads of a tab that never turned the debug log on: it stays off (no debugStart, nothing in sessionStorage)', kept12 === null && starts12 === 0 && (await tab.eval(`${CHIP} === null`)), `kept ${JSON.stringify(kept12)}, debugStart ${starts12}`);
   await at(tab, '#sim');
   await boot(tab);
+
+  // ---- g13 (G6b): with the SCPI trace ticked a session is two files, the events and the trace, both in Files ----------
+  await openSettings(tab);
+  await until('the debug log card', 3000, () => tab.eval(`${CARD} !== null`));
+  if (!(await tab.eval(`${BOX('scpi')}.checked`))) await tab.click(BOX('scpi'));
+  await tab.click(`${CARD}.querySelector('[data-act="dlog-start"]')`);
+  await until('the chip', 5000, () => tab.eval(`${CHIP} !== null`));
+  await sleep(5000);
+  // ---- g14 (G7b): Mark now leaves a capture of its own in the session's folder ----------------------------------------
+  const mark14 = await tab.eval(MARK);
+  let caps14 = [];
+  await until('the capture file', 8000, async () => { caps14 = await tab.eval(CAPTURES); return caps14.some((n) => /_capture-0001-mark\.txt$/.test(n)); }).catch(() => {});
+  await toFilesView(tab);
+  const live13 = (await tab.eval(DEBUG_FILES)).filter((f) => f.state === 'writing');
+  await tab.click(CHIP);
+  await chipPanel(tab);
+  await tab.click(`document.querySelector('[data-act="dlog-chip-stop"]')`);
+  await until('the chip gone', 8000, () => tab.eval(`${CHIP} === null`));
+  await until('both files finished', 8000, async () => { const fs = await tab.eval(DEBUG_FILES); return live13.every((l) => fs.some((f) => f.name === l.name && f.state === 'ready')); });
+  const ev13 = live13.map((f) => f.name).find((n) => !n.endsWith('_trace.txt'));
+  const tr13 = live13.map((f) => f.name).find((n) => n.endsWith('_trace.txt'));
+  // G9a: the events file downloads as one text (a contents block, the events, each capture between its own lines).
+  // G9b: the rows' lines grow while their parts are compressed after Stop; a click is aimed once they settle.
+  await until('the debug rows settled', 15000, () => tab.eval(`document.querySelector('[data-testid="bench-files"] li[data-kind="debug"] [data-compressing]') === null`)).catch(() => {});
+  await sleep(500);
+  const dl13 = ev13 === undefined ? '' : await download(tab, ev13);
+  const evSec = /\n# ----- begin events: [^\n]*\n([\s\S]*?)# ----- end events: /.exec(dl13);
+  const evText13 = evSec === null ? '' : evSec[1];
+  const capSec13 = /\n# ----- begin capture: \S+_capture-0001-mark\.txt; bytes=\d+ -----\n# Instrument control debug log, format 2, capture\n/.test(dl13);
+  // G9b: the trace's Download gives its .gz (check-g9.mjs reads that); its plain text is the row's "Plain".
+  let trText13 = '';
+  if (tr13 !== undefined) {
+    await tab.click(`${fileRow(tr13)}.querySelector('[data-act="download-plain"]')`);
+    const f = await until(`download of ${tr13}`, 10000, () => browser.downloads.get(tr13));
+    browser.downloads.delete(tr13);
+    trText13 = readFileSync(f, 'utf8');
+  }
+  check('g13 the SCPI trace ticked: the session is two files in Files, the events (format 2, no trace line; G9a: downloaded in one text with a contents block and its captures) and the trace (format 2: one line per exchange, its own header and end line), both downloadable',
+    live13.length === 2 && ev13 !== undefined && tr13 === ev13.replace(/\.txt$/, '_trace.txt') && live13.every((f) => /^Debug log: (events|SCPI trace) · /.test(f.meta))
+      && dl13.startsWith('# Instrument control debug log, format 2, download\n') && /\n# contents: capture capture-0001-mark; /.test(dl13) && capSec13
+      && evText13.startsWith('# Instrument control debug log, format 2, events\n') && !/\t(reply|same|timeout)\t/.test(evText13) && /\tdebuglog\tstop\t/.test(evText13)
+      && trText13.startsWith('# Instrument control debug log, format 2, trace\n') && /\treply\tcmd=/.test(trText13) && /\n# trace end: /.test(trText13),
+    `files ${live13.map((f) => f.name.slice(24)).join(', ')}; download ${dl13.length} B, mark's section ${capSec13}; events ${evText13.length} B "${evText13.split('\n')[0]}"; trace ${trText13.length} B "${trText13.split('\n')[0]}", ${(trText13.match(/\treply\t/g) ?? []).length} reply and ${(trText13.match(/\tsame\t/g) ?? []).length} same lines`);
+  const begin14 = /\tcapture\tcapture-begin\tname=capture-0001-mark; reason=mark; source=visitor; severity=mark/.test(evText13);
+  const end14 = /\tcapture\tcapture-end\tname=capture-0001-mark; /.test(evText13);
+  check('g14 Mark now (debugMark posted to the worker) answers with the capture and leaves it as a file of its own in the session\'s debug folder, its begin and end lines in the events',
+    mark14.mark !== undefined && mark14.mark !== null && mark14.mark.name === 'capture-0001-mark' && caps14.some((n) => /_capture-0001-mark\.txt$/.test(n)) && begin14 && end14,
+    `answer ${JSON.stringify(mark14)}; capture files ${JSON.stringify(caps14)}; events begin ${begin14}, end ${end14}`);
+  await openSettings(tab);
+  if (await tab.eval(`${BOX('scpi')}.checked`)) await tab.click(BOX('scpi'));
   return tab;
 }

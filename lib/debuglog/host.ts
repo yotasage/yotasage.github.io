@@ -1,8 +1,8 @@
 // What a probe records into, and the part of a recorder that starts and stops probes by category. Two recorders
 // implement it: DebugLog (record.ts), which writes the file, and DebugRelay (relay.ts), which hands lines to the
 // DebugLog in another thread (the page's probes to the worker's file). A probe is started only while the log is on
-// and its category is ticked, and stopped when either goes; until then it holds references and nothing else (no
-// listener, no timer).
+// and its category is ticked (G7b: or watched for the capture windows' triggers), and stopped when either goes; until
+// then it holds references and nothing else (no listener, no timer).
 
 import { CATEGORY_IDS, SELF, type CategoryId, type LineCategory } from './categories';
 import type { DebugClock } from './clock';
@@ -12,6 +12,9 @@ export interface DebugRecorder {
   readonly clock: DebugClock;
   /** Cheap: whether a line of this category is recorded now (false whenever the log is off). */
   isOn(category: LineCategory): boolean;
+  /** G7b: whether a probe of this category runs now (ticked, or watched for the capture windows' triggers: its lines
+   * are then seen by the triggers but not written). A probe that skips work while its category is off asks this. */
+  wants(category: LineCategory): boolean;
   /** One line at monotonic time `t`. Nothing happens while the category is off. */
   line(t: number, source: string, category: LineCategory, kind: string, details?: Details): void;
   /** A heartbeat tick `lateMs` late at `t` (for the summary's worst lags; the lag probe writes the line). */
@@ -48,6 +51,9 @@ export function errorText(e: unknown): string {
 export abstract class ProbeHost implements DebugRecorder {
   protected active = false;
   protected readonly cats = new Set<LineCategory>();
+  /** G7b: categories whose probes run for the capture windows' triggers, ticked or not (their lines are not written
+   * unless ticked). */
+  protected readonly watch = new Set<LineCategory>();
   private readonly probes: DebugProbe[] = [];
   private readonly running = new Set<DebugProbe>();
 
@@ -68,6 +74,20 @@ export abstract class ProbeHost implements DebugRecorder {
 
   isOn(category: LineCategory): boolean {
     return this.active && this.cats.has(category);
+  }
+
+  wants(category: LineCategory): boolean {
+    return this.active && (this.cats.has(category) || this.watch.has(category));
+  }
+
+  /** G7b: the categories whose probes run for the triggers of the capture windows besides the ticked ones (none: only
+   * the ticked). No line says so: what is written follows the ticks alone. */
+  setWatch(categories: Iterable<LineCategory>): void {
+    const next = new Set(categories);
+    if (next.size === this.watch.size && [...next].every((c) => this.watch.has(c))) return;
+    this.watch.clear();
+    for (const c of next) this.watch.add(c);
+    if (this.active) this.syncProbes();
   }
 
   /** The ticked categories, in the order of CATEGORY_IDS. */
@@ -91,7 +111,7 @@ export abstract class ProbeHost implements DebugRecorder {
 
   protected syncProbes(): void {
     for (const p of this.probes) {
-      const want = this.active && this.cats.has(p.category);
+      const want = this.wants(p.category);
       if (want && !this.running.has(p)) this.startProbe(p);
       else if (!want && this.running.has(p)) this.stopProbe(p);
     }

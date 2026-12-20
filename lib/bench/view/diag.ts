@@ -144,7 +144,9 @@ export function debugExport(report: DebugReport, parts: DebugParts, page: PageIn
   if (parts.page) out.page = page;
   if (withLog) {
     const l = log as DebugLogView;
-    out.debugLog = { on: l.on, file: (l.file as { name: string }).name, since: l.since, categories: l.categories, bytes: l.bytes, lines: l.lines, dropped: l.dropped, error: l.error, summary: l.summary };
+    // G6b: the session's trace file (its own, format 2) and the trace mode beside the events file.
+    const trace = (l.files ?? []).find((f) => f.which === 'trace');
+    out.debugLog = { on: l.on, file: (l.file as { name: string }).name, traceFile: trace === undefined ? null : trace.name, traceMode: l.traceMode ?? null, since: l.since, categories: l.categories, bytes: l.bytes, lines: l.lines, dropped: l.dropped, error: l.error, summary: l.summary };
   }
   return out;
 }
