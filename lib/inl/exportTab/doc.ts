@@ -67,8 +67,11 @@ const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 
 // ── Types ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type SourceKind = 'dac' | 'adc' | 'sweep' | 'settling';
-export const SOURCE_KINDS: readonly SourceKind[] = ['dac', 'adc', 'sweep', 'settling'];
+/** K19c (BL478): `theory`, the theory's figures, one fixed source (`THEORY_ID`) always there, no file needed. */
+export type SourceKind = 'dac' | 'adc' | 'sweep' | 'settling' | 'theory';
+export const SOURCE_KINDS: readonly SourceKind[] = ['dac', 'adc', 'sweep', 'settling', 'theory'];
+/** K19c: the theory's source id and name (the same in every language, so links and sessions match it). */
+export const THEORY_ID = 'theory';
 /** The id of the differential pair's source. */
 export const PAIR_ID = 'pair';
 

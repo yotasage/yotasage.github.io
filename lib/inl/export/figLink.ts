@@ -22,8 +22,8 @@ export const FIG_LINK_MAX_CHARS = 16_384;
 /** The longest text a link's figures decompress to (a bomb stops here). */
 export const FIG_LINK_MAX_TEXT = 256 * 1024;
 
-const KIND_CHAR: Readonly<Record<SourceKind, string>> = { dac: 'd', adc: 'a', sweep: 's', settling: 't' };
-const CHAR_KIND: Readonly<Record<string, SourceKind>> = { d: 'dac', a: 'adc', s: 'sweep', t: 'settling' };
+const KIND_CHAR: Readonly<Record<SourceKind, string>> = { dac: 'd', adc: 'a', sweep: 's', settling: 't', theory: 'h' };
+const CHAR_KIND: Readonly<Record<string, SourceKind>> = { d: 'dac', a: 'adc', s: 'sweep', t: 'settling', h: 'theory' };
 
 /** The automatic name of a figure (ExportView.tsx `autoName`), passed in with the page's words. */
 export type AutoName = (ref: SourceRef, kind: string) => string;

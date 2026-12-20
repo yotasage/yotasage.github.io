@@ -102,7 +102,7 @@ test('E2a: the catalogue\'s facts of every source of the session', async () => {
   const entries = sourceFacts(fx.x, fx.sources, fx.adc);
   const of = (kind: string, name: string) => entries.find((e) => e.ref.kind === kind && e.ref.name === name)!;
   const avail = (kind: string, name: string) => Object.fromEntries(kindsFor(of(kind, name).facts).map((k) => [k.kind, k.available ? true : k.reason]));
-  assert.deepEqual(entries.map((e) => `${e.ref.kind}:${e.ref.name}`), ['dac:A − B', 'dac:A', 'dac:B', 'adc:adc-sine', 'adc:adc-in', 'sweep:Sweep', 'settling:A', 'settling:B']);
+  assert.deepEqual(entries.map((e) => `${e.ref.kind}:${e.ref.name}`), ['dac:A − B', 'dac:A', 'dac:B', 'adc:adc-sine', 'adc:adc-in', 'sweep:Sweep', 'settling:A', 'settling:B', 'theory:Theory']);
   assert.equal(of('dac', 'A − B').ref.id, 'pair');
   assert.equal(of('dac', 'A − B').ref.sha256, null);
   assert.match(of('dac', 'A').ref.sha256 ?? '', /^[0-9a-f]{64}$/, 'a log of one file keeps its SHA-256');

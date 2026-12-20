@@ -1,7 +1,7 @@
 /**
  * E5c (D90): the name tokens of a figure's files, light enough for the Files panel's live example (FilesPanel.tsx)
  * and used by the files themselves (saving.ts): `{session}` the logs' shown names joined (as exportRun.ts `baseName`),
- * `{source}` the figure's own source (none for the Sweep, whose chart says it), `{chart}` its kind, `{code}` its code,
+ * `{source}` the figure's own source (none for the Sweep and the theory's figures, whose chart says it), `{chart}` its kind, `{code}` its code,
  * `{preset}` the look's name, `{date}` today's local date. Plain TypeScript; the part `exportTab`.
  */
 import type { ExportDoc, ExportFigure, FormatId, SourceRef } from '../../../lib/inl/exportTab/doc';
@@ -27,7 +27,7 @@ export function presetName(doc: ExportDoc, t: TFunc): string {
 export function nameValues(fig: ExportFigure, doc: ExportDoc, session: string, t: TFunc, date = localDate(new Date())): NameValues {
   return {
     session,
-    source: fig.source.kind === 'sweep' ? null : fig.source.name,
+    source: fig.source.kind === 'sweep' || fig.source.kind === 'theory' ? null : fig.source.name,
     chart: fig.kind,
     code: typeof fig.code === 'number' ? fig.code : null,
     preset: presetName(doc, t),
@@ -41,6 +41,7 @@ export const FORMAT_END: Readonly<Record<FormatId, string>> = { pdf: '.pdf', svg
 export const FORMAT_NAME: Readonly<Record<FormatId, string>> = { pdf: 'PDF', svg: 'SVG', png: 'PNG', jpg: 'JPG', python: 'Python', tikz: 'TikZ', csv: 'CSV' };
 export const formatList = (fs: readonly FormatId[]): string => fs.map((f) => FORMAT_NAME[f]).join(', ');
 
-/** A new figure's name: the Sweep's "Sweep", any other "<source> · <chart>" (ExportView.tsx; K19b: also the figures
- *  link's, which leaves such names out). */
-export const autoNameWith = (t: TFunc) => (ref: SourceRef, kind: string): string => (ref.kind === 'sweep' ? t('inl.xt.kind.sweep') : `${ref.name} · ${t(`inl.xt.kind.${kind}`)}`);
+/** A new figure's name: the Sweep's "Sweep", a theory figure's its number and title (K19c), any other "<source> ·
+ *  <chart>" (ExportView.tsx; K19b: also the figures link's, which leaves such names out). */
+export const autoNameWith = (t: TFunc) => (ref: SourceRef, kind: string): string =>
+  ref.kind === 'sweep' ? t('inl.xt.kind.sweep') : ref.kind === 'theory' ? t(`inl.xt.kind.${kind}`) : `${ref.name} · ${t(`inl.xt.kind.${kind}`)}`;

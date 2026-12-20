@@ -30,6 +30,8 @@ import { getViews } from '../plotViews';
 import { Buttons, CheckField, ChoiceField, fmt, NumField, TextField } from './fields';
 import { SWEEP_LANES, stackOn, sweepTraces } from './figureInput';
 import { isStackKind } from '../../../lib/inl/export/stack';
+import { RAMP_COUNTS, SUM_RANGE } from '../../../lib/inl/export/theoryDraw';
+import { fmtNum } from '../../../lib/inl/theory/frame';
 import type { SourceEntry } from './inputs/facts';
 import { paletteLooks } from './look';
 
@@ -116,11 +118,13 @@ export interface FigurePanelProps {
 const placeNum = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? null : Number(v.toPrecision(6)));
 
 export default function FigurePanel({ fig, look, entries, built, label, autoName, edit, placing = null, onPlace }: FigurePanelProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const sec = (id: string) => ({ id, open: !shut.has(id), testId: 'inl-xt', title: t(`inl.xt.sec.${id}`), onToggle: () => setShut((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; }) });
   const id = fig.id;
+  // K19c (BL478): a theory figure has its chart, title and size; no axes, traces, legend or notes of its own.
+  const theory = fig.source.kind === 'theory';
   const entry = entries.find((e) => keyOf(e.ref) === keyOf(fig.source));
   const spec = catalogKind(fig.kind);
   const pair = !!entry?.facts.pair;
@@ -241,11 +245,19 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
             <CheckField label={t('inl.xt.f.sharex')} checked={stackOn(fig.options, 'sharex')} onChange={(on) => option('sharex', on ? 'on' : 'off')} testId="inl-xt-f-sharex" />
           </>
         )}
+        {theory && fig.kind === 'theory-sum' && (
+          <NumField label={t('inl.xt.th.delta')} unit="LSB" value={typeof fig.options.delta === 'number' ? fig.options.delta : 0} min={SUM_RANGE.min} max={SUM_RANGE.max} step={SUM_RANGE.step} onCommit={(v) => edit({ kind: 'options', id, options: { ...fig.options, delta: v === null ? 0 : Number((Math.round(v / SUM_RANGE.step) * SUM_RANGE.step).toFixed(2)) } })} testId="inl-xt-th-delta" />
+        )}
+        {theory && fig.kind === 'theory-ramp' && (
+          <ChoiceField label={t('inl.xt.th.samples')} value={String(typeof fig.options.pos === 'number' ? fig.options.pos : 2)} options={RAMP_COUNTS.map((n, i) => [String(i), fmtNum(n, 0, locale === 'nb' ? 'nb' : 'en')] as const)} onChange={(v) => edit({ kind: 'options', id, options: { ...fig.options, pos: Number(v) } })} testId="inl-xt-th-samples" />
+        )}
+        {theory && <p className={s.note} data-testid="inl-xt-th-note">{t('inl.xt.th.note')}</p>}
         {fig.kind === 'settling' && (
           <NumField label={t('inl.xt.f.offsets')} value={optNum('offsets')} placeholder={t('inl.xt.f.offsetsAuto')} nullable min={1} max={100000} step={1} onCommit={(v) => numOption('offsets', v === null ? null : Math.round(v))} testId="inl-xt-f-offsets" />
         )}
       </Section>
 
+      {!theory && (
       <Section {...sec('axes')}>
         {panels.length === 0 && <p className={s.note}>{t('inl.xt.f.noAxes')}</p>}
         {panels.map((p, i) => (
@@ -280,7 +292,9 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
           </button>
         </Buttons>
       </Section>
+      )}
 
+      {!theory && (
       <Section {...sec('traces')}>
         {traces.length === 0 && <p className={s.note}>{t('inl.xt.f.noTraces')}</p>}
         <div className={pl.traceList} role="list" aria-label={t('inl.xt.sec.traces')}>
@@ -304,15 +318,21 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
           })}
         </div>
       </Section>
+      )}
 
       <Section {...sec('text')}>
         <TextField label={t('inl.xt.f.title')} value={fig.title} placeholder={t('inl.xt.f.titleHint')} onCommit={(v) => edit({ kind: 'title', id, title: v })} testId="inl-xt-f-title" />
+        {!theory && (
+          <>
         <CheckField label={t('inl.xt.f.legendOwn')} hint={fig.legend ? undefined : t('inl.xt.f.legendOwnHint')} checked={!!fig.legend} onChange={(on) => edit({ kind: 'legend', id, legend: on ? { ...look.legend } : null })} testId="inl-xt-f-legend-own" />
         <ChoiceField<LegendSpot | 'free'> label={t('inl.xt.f.place')} value={placeOf(legend)} options={placeOpts} disabled={!fig.legend} onChange={(v) => v !== 'free' && setLegend({ place: v })} testId="inl-xt-f-legend-place" />
         <NumField label={t('inl.xt.f.columns')} value={legend.columns} min={1} max={6} disabled={!fig.legend} onCommit={(v) => v !== null && setLegend({ columns: Math.round(v) })} testId="inl-xt-f-legend-cols" />
         <CheckField label={t('inl.xt.f.box')} checked={legend.frame} disabled={!fig.legend} onChange={(on) => setLegend({ frame: on })} testId="inl-xt-f-legend-frame" />
+          </>
+        )}
       </Section>
 
+      {!theory && (
       <Section {...sec('notes')}>
         {notes.length === 0 && <p className={s.note}>{t('inl.xt.f.notesNone')}</p>}
         {notes.map((n, i) => (
@@ -358,6 +378,7 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
         )}
         {notes.length > 0 && <p className={s.note}>{t('inl.xt.f.notesDrag')}</p>}
       </Section>
+      )}
 
       <Section {...sec('size')}>
         <CheckField label={t('inl.xt.f.sizeOwn')} hint={size ? undefined : t('inl.xt.f.sizeOwnHint')} checked={!!size} onChange={(on) => edit({ kind: 'size', id, size: on ? { widthPt: look.setup.widthPt, heightPt: look.setup.heightPt } : null })} testId="inl-xt-f-size-own" />

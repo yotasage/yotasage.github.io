@@ -28,7 +28,8 @@ import { SHOW_AFTER_MS } from '../../../lib/waits/registry';
 import { useI18n } from '../../../lib/ui/i18n';
 import css from '../../../styles/InlExportTab.module.css';
 import { legendMeasure, legendMore } from '../plotLooks';
-import { figureMake, ownSetup, ownSize, type FigureEnv } from './figureInput';
+import { figureSetup, figureSize, makeFigure, theoryLoad } from './theory';
+import type { FigureEnv } from './figureInput';
 import { SweepRequests, type SweepProgress } from './inputs/sweep';
 import { lookSource } from './look';
 import type { Built } from '../../../lib/inl/plot/frameLook';
@@ -173,7 +174,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
       void (async () => {
         try {
           const m = await loadFigures();
-          const lay = m.layoutAtDpi(m.figureLayout(ownSetup(look.setup, figure), ownSize(figure)), dpi);
+          const lay = m.layoutAtDpi(m.figureLayout(figureSetup(look.setup, figure), figureSize(figure)), dpi);
           const set = await m.pubFont(lay.font);
           await registerCanvasFaces(set);
           if (!live()) return;
@@ -196,7 +197,12 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
             if (!live()) return;
             setProgress(null);
           }
-          const made = figureMake(figure, env, lanes);
+          // K19c (BL478): a theory figure's data and words, loaded once per module (inside this wait).
+          if (figure.source.kind === 'theory') {
+            await theoryLoad([figure.kind]);
+            if (!live()) return;
+          }
+          const made = makeFigure(figure, env, lanes);
           if (typeof made === 'string') {
             onBuilt(null);
             setState({ k: 'miss', why: made });
@@ -269,7 +275,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
   const PAD = 32;
   const fit = lay && zoom === 'fit' ? Math.min(1, Math.max(0.05, (room.w - PAD) / cssW), Math.max(0.05, (room.h - PAD) / cssH)) : 1;
   const pct = Math.round(fit * 100);
-  const srcName = figure ? (figure.source.kind === 'sweep' ? t('inl.xt.sweep') : figure.source.name) : '';
+  const srcName = figure ? (figure.source.kind === 'sweep' ? t('inl.xt.sweep') : figure.source.kind === 'theory' ? t('inl.xt.theory') : figure.source.name) : '';
 
   // K19b (BL490): the pointer in the figure's units.
   const unitsOf = (e: ReactPointerEvent<HTMLCanvasElement>) => {

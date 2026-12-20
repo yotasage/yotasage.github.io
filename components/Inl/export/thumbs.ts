@@ -1,6 +1,6 @@
 /**
  * K19a (BL495): a figure of the Export tab drawn small for the contact sheet (ContactSheet.tsx), the same way the
- * preview draws it (Preview.tsx): its own page (`ownSetup`, `ownSize`), the publication font, E2's input for its source
+ * preview draws it (Preview.tsx): its own page (`ownSetup`, `ownSize`; K19c: through theory.ts, which answers for the theory's figures), the publication font, E2's input for its source
  * and kind (`figureMake`), E3's look (`lookSource` with the notes), `figureList`; then the list painted on a canvas of
  * the thumbnail's size. A Sweep figure asks the worker for its lanes first (its own `SweepRequests`, one ask at a time).
  * Plain TypeScript; the part `exportTab`.
@@ -13,7 +13,8 @@ import { registerCanvasFaces } from '../../../lib/plotter/fonts/load';
 import { drawDisplayList } from '../../../lib/plotter/scene/canvas';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { legendMeasure, legendMore } from '../plotLooks';
-import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
+import { figureSetup, figureSize, makeFigure, theoryLoad } from './theory';
+import { sweepRange, sweepTraces, type FigureEnv } from './figureInput';
 import type { SweepRequests } from './inputs/sweep';
 import { lookSource } from './look';
 
@@ -47,7 +48,7 @@ export type ThumbOutcome = { k: 'drawn'; lay: FigureLayout } | { k: 'gone' } | {
 /** The figure's display list at its page, or why it has none. `live()` false: stop (a newer drawing won). */
 async function figureListOf(figure: ExportFigure, look: ExportLook, env: FigureEnv, sweep: SweepRequests, live: () => boolean): Promise<{ list: DisplayList; lay: FigureLayout } | 'gone' | 'empty' | 'cancelled'> {
   const m = await loadFigures();
-  const lay = m.figureLayout(ownSetup(look.setup, figure), ownSize(figure));
+  const lay = m.figureLayout(figureSetup(look.setup, figure), figureSize(figure));
   const set = await m.pubFont(lay.font);
   await registerCanvasFaces(set);
   if (!live()) return 'cancelled';
@@ -56,7 +57,12 @@ async function figureListOf(figure: ExportFigure, look: ExportLook, env: FigureE
     lanes = await sweep.lanes(env.x, { traces: sweepTraces(figure.options), range: sweepRange(figure.options), width: lay.widthU, height: lay.heightU, t: env.t });
     if (!lanes || !live()) return 'cancelled';
   }
-  const made = figureMake(figure, env, lanes);
+  // K19c (BL478): a theory figure's data and words first (one load per module, kept).
+  if (figure.source.kind === 'theory') {
+    await theoryLoad([figure.kind]);
+    if (!live()) return 'cancelled';
+  }
+  const made = makeFigure(figure, env, lanes);
   if (typeof made === 'string') return made;
   const clear = look.background === 'none' ? { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' } : {};
   const theme: ChartTheme = { ...LIGHT_THEME, sans: set.css, mono: set.css, ...clear };

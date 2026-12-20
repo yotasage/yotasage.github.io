@@ -26,7 +26,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../../lib/ui/i18nRegister/inlExportTab';
-import { CATALOG, defaultOptions, kindsFor } from '../../../lib/inl/exportTab/catalog';
+import { CATALOG, defaultOptions, kindsFor, type KindState } from '../../../lib/inl/exportTab/catalog';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
 import { applyEdit, DEFAULT_LEGEND, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, PAIR_ID, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { canRedo, canUndo, emptyHistory, record, redo, redoLabel, undo, undoLabel } from '../../../lib/inl/exportTab/history';
@@ -113,45 +113,54 @@ function shownTarget(entries: readonly SourceEntry[], shown: ExportTabProps['sho
 function AddPanel({ entries, start, label, onAdd }: { entries: readonly SourceEntry[]; start: string | null; label(r: SourceRef): string; onAdd(e: SourceEntry, kind: string): void }) {
   const { t } = useI18n();
   const close = useCloseMenu();
-  const [key, setKey] = useState(() => (start && entries.some((e) => keyOf(e.ref) === start) ? start : entries[0] ? keyOf(entries[0].ref) : ''));
-  const entry = entries.find((e) => keyOf(e.ref) === key);
-  if (!entry) return <p className={`${ps.muted} ${css.addPanel}`}>{t('inl.xt.noData')}</p>;
-  const kinds = kindsFor(entry.facts).filter((k) => k.group !== 'data');
-  const groups = [...new Set(kinds.map((k) => k.group))];
+  // K19c (BL478): the theory's figures are a group under every source, not a source to choose.
+  const theory = entries.find((e) => e.ref.kind === 'theory');
+  const data = entries.filter((e) => e.ref.kind !== 'theory');
+  const [key, setKey] = useState(() => (start && data.some((e) => keyOf(e.ref) === start) ? start : data[0] ? keyOf(data[0].ref) : ''));
+  const entry = data.find((e) => keyOf(e.ref) === key);
+  if (!entry && !theory) return <p className={`${ps.muted} ${css.addPanel}`}>{t('inl.xt.noData')}</p>;
+  const rows: { g: string; e: SourceEntry; kinds: KindState[] }[] = [];
+  for (const e of [entry, theory]) {
+    if (!e) continue;
+    const kinds = kindsFor(e.facts).filter((k) => k.group !== 'data');
+    for (const g of new Set(kinds.map((k) => k.group))) rows.push({ g, e, kinds: kinds.filter((k) => k.group === g) });
+  }
   return (
     <div className={css.addPanel} data-testid="inl-xt-add-panel" data-source={key}>
-      <label className={css.addField}>
-        <span>{t('inl.xt.source')}</span>
-        <PlSelect value={key} options={entries.map((e) => [keyOf(e.ref), label(e.ref)] as const)} onChange={setKey} ariaLabel={t('inl.xt.source')} testId="inl-xt-add-source" />
-      </label>
-      {groups.map((g) => (
-        <div key={g} className={css.addGroup} role="group" aria-labelledby={`inl-xt-g-${g}`}>
+      {entry ? (
+        <label className={css.addField}>
+          <span>{t('inl.xt.source')}</span>
+          <PlSelect value={key} options={data.map((e) => [keyOf(e.ref), label(e.ref)] as const)} onChange={setKey} ariaLabel={t('inl.xt.source')} testId="inl-xt-add-source" />
+        </label>
+      ) : (
+        <p className={ps.muted}>{t('inl.xt.noData')}</p>
+      )}
+      {rows.map(({ g, e, kinds }) => (
+        <div key={g} className={css.addGroup} role="group" aria-labelledby={`inl-xt-g-${g}`} data-group={g}>
           <h4 id={`inl-xt-g-${g}`} className={css.addHead}>{t(`inl.xt.group.${g}`)}</h4>
-          {kinds
-            .filter((k) => k.group === g)
-            .map((k) => (
-              <button
-                key={k.kind}
-                type="button"
-                className={css.kindBtn}
-                disabled={!k.available}
-                aria-describedby={k.reason ? `inl-xt-why-${k.kind}` : undefined}
-                onClick={() => {
-                  onAdd(entry, k.kind);
-                  close();
-                }}
-                data-testid="inl-xt-kind"
-                data-kind={k.kind}
-                data-available={k.available ? 'true' : 'false'}
-              >
-                <span>{t(`inl.xt.kind.${k.kind}`)}</span>
-                {k.reason && (
-                  <span id={`inl-xt-why-${k.kind}`} className={css.why} data-testid="inl-xt-why">
-                    {t(k.reason)}
-                  </span>
-                )}
-              </button>
-            ))}
+          {kinds.map((k) => (
+            <button
+              key={k.kind}
+              type="button"
+              className={css.kindBtn}
+              disabled={!k.available}
+              aria-describedby={k.reason ? `inl-xt-why-${k.kind}` : undefined}
+              onClick={() => {
+                onAdd(e, k.kind);
+                close();
+              }}
+              data-testid="inl-xt-kind"
+              data-kind={k.kind}
+              data-available={k.available ? 'true' : 'false'}
+            >
+              <span>{t(`inl.xt.kind.${k.kind}`)}</span>
+              {k.reason && (
+                <span id={`inl-xt-why-${k.kind}`} className={css.why} data-testid="inl-xt-why">
+                  {t(k.reason)}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       ))}
     </div>
@@ -328,7 +337,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const env = useMemo<FigureEnv>(() => ({ x: xRef.current, sources, adc: adcAll, t }), [...facts, sources, adcAll, t]);
-  const label = useCallback((r: SourceRef) => (r.kind === 'sweep' ? t('inl.xt.sweep') : r.kind === 'settling' ? t('inl.xt.settlingOf', { name: r.name }) : r.name), [t]);
+  const label = useCallback((r: SourceRef) => (r.kind === 'sweep' ? t('inl.xt.sweep') : r.kind === 'settling' ? t('inl.xt.settlingOf', { name: r.name }) : r.kind === 'theory' ? t('inl.xt.theory') : r.name), [t]);
   // The Sweep's figure is "Sweep", a settling chart's "<log> · Settling", any other "<source> · <chart>".
   const autoName = useMemo(() => autoNameWith(t), [t]);
   const target = useMemo(() => shownTarget(entries, shown), [entries, shown]);

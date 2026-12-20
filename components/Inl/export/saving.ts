@@ -1,7 +1,7 @@
 /**
  * E5c (D88, D90–D92): the Export tab's files, the clipboard and the code views, loaded with `await import` by
  * Outputs.tsx and CodeView.tsx on the first Save, Copy, code view or data row (so the part `exportTab` stays light and
- * the first load gains nothing). Every figure is made as the preview draws it (figureInput.ts `figureMake`, `ownSetup`
+ * the first load gains nothing). Every figure is made as the preview draws it (figureInput.ts `figureMake` (K19c: through theory.ts' `makeFigure`, for the theory's figures too), `ownSetup`
  * and `ownSize`, the Sweep's lanes asked at the figure's size with its own `SweepRequests`, the legend measured by
  * `legendMeasure` with the publication font, the notes and the clear background: files.ts), then run through E4b's
  * runner (lib/inl/exportTab/batch.ts): Save (the chosen figure in the checked formats: one file as it is, several as a
@@ -22,7 +22,9 @@ import * as run from '../exportRun';
 import { legendMeasure, legendMore } from '../plotLooks';
 import type { ResultSource } from '../resultSources';
 import type { InlSession } from '../useInlSession';
-import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
+import { isTheoryKind } from '../../../lib/inl/export/theoryDraw';
+import { figureSetup, figureSize, makeFigure, theoryLoad, theoryReady } from './theory';
+import { sweepRange, sweepTraces, type FigureEnv, type figureMake } from './figureInput';
 import { autoNameWith, FORMAT_NAME, nameValues } from './fileNames';
 import { figLinkText, FIG_LINK_KEY, FIG_LINK_MAX_CHARS } from '../../../lib/inl/export/figLink';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
@@ -103,9 +105,9 @@ export function filesCtx(se: SaveEnv): FilesContext {
 
 /** `fig` as a file figure (null when its source is gone or gives nothing), with the Sweep's `lanes` when it is one. */
 export function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof figureMake>[2], date: string): FileFigure | null {
-  const made = figureMake(fig, se.env, lanes);
+  const made = makeFigure(fig, se.env, lanes);
   if (typeof made === 'string') return null;
-  const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size || isStackKind(fig.kind) ? ownSetup(se.doc.look.setup, fig) : undefined };
+  const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size || isStackKind(fig.kind) || isTheoryKind(fig.kind) ? figureSetup(se.doc.look.setup, fig) : undefined };
   // E7a: the notes and the marker words for the Python and TikZ specs too, as the drawn files have them.
   const n = 'make' in made ? made.notes : undefined;
   const extra = { notes: fig.notes as readonly InlNote[], ...(n ? { unit: n.unit, label: n.label, placeholder: n.placeholder } : {}) };
@@ -114,8 +116,13 @@ export function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typ
 
 /** The Sweep's lanes of a Sweep figure at its size (its own request; null for any other figure or when cancelled). */
 async function lanesOf(fig: ExportFigure, se: SaveEnv, req: () => SweepRequests) {
+  // K19c (BL478): a theory figure's data and words are loaded here, as a Sweep figure's lanes are asked.
+  if (fig.source.kind === 'theory') {
+    await theoryLoad([fig.kind]);
+    return null;
+  }
   if (fig.source.kind !== 'sweep' || !se.env.x.logs?.logs.length) return null;
-  const lay = figureLayout(ownSetup(se.doc.look.setup, fig), ownSize(fig));
+  const lay = figureLayout(figureSetup(se.doc.look.setup, fig), figureSize(fig));
   return req().lanes(se.env.x, { traces: sweepTraces(fig.options), range: sweepRange(fig.options), width: lay.widthU, height: lay.heightU, t: se.t });
 }
 
@@ -138,6 +145,7 @@ export function startSave(what: 'save' | 'zip' | 'book', se: SaveEnv, onProgress
     let skipped = 0;
     for (const fig of figs) {
       if (fig.source.kind === 'sweep') onProgress({ label: t('inl.xt.w.lanes', { name: fig.name }), share: null, step: 0, steps: 0, bytes: 0, leftMs: null });
+      else if (fig.source.kind === 'theory' && !theoryReady([fig.kind])) onProgress({ label: t('inl.xt.w.theory'), share: null, step: 0, steps: 0, bytes: 0, leftMs: null });
       const lanes = await lanesOf(fig, se, req);
       if (cancelled) return { k: 'cancelled' };
       const ff = fileFigure(fig, se, lanes, date);

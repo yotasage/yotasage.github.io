@@ -3,10 +3,11 @@
  * `SourceFacts`, with the `SourceRef` a figure keeps (kind, id, name and the log's SHA-256 when it is one file), so
  * `kindsFor(facts)` lists every kind available or disabled with its reason. The DAC sources (the pair's differential
  * first, then each log) follow ResultCharts' rules for the tabs it offers, the ADC logs AdcBox's, the Sweep has a lane
- * per log and one for the pair, and each DAC log with found steps a settling chart. Plain TypeScript, no React.
+ * per log and one for the pair, and each DAC log with found steps a settling chart; K19c (BL478): the theory's figures
+ * last, always. Plain TypeScript, no React.
  */
 import { NO_FACTS, type SourceFacts } from '../../../../lib/inl/exportTab/catalog';
-import { PAIR_ID, type SourceRef } from '../../../../lib/inl/exportTab/doc';
+import { PAIR_ID, THEORY_ID, type SourceRef } from '../../../../lib/inl/exportTab/doc';
 import type { AdcShown } from '../../adcView';
 import { logName } from '../../logLook';
 import { PAIR_SOURCE, type ResultSource } from '../../resultSources';
@@ -19,6 +20,9 @@ export interface SourceEntry {
 
 /** The id and name of the Sweep's and the settling chart's source refs when they are not a log's. */
 export const SWEEP_ID = 'sweep';
+
+/** K19c (BL478): the theory's figures, one source always there, last (Add figure ▾ lists its group under every source). */
+export const THEORY_ENTRY: SourceEntry = Object.freeze({ ref: Object.freeze({ kind: 'theory', id: THEORY_ID, name: 'Theory', sha256: null }), facts: Object.freeze({ ...NO_FACTS, kind: 'theory' }) }) as SourceEntry;
 
 /** Every source of the session with its facts: the DAC sources in `sources`' order, the ADC logs, the Sweep (when
  *  any log is open) and a settling chart per DAC log with steps. */
@@ -57,5 +61,6 @@ export function sourceFacts(x: InlSession, sources: readonly ResultSource[], adc
     const l = logs.find((q) => q.id === la.log);
     out.push({ ref: { kind: 'settling', id: la.log, name: l ? logName(x.edit, l) : la.name, sha256: shaOf(la.log) }, facts: { ...NO_FACTS, kind: 'settling', steps } });
   }
+  out.push(THEORY_ENTRY);
   return out;
 }

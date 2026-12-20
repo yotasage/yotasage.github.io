@@ -39,10 +39,10 @@ export const NO_FACTS: Omit<SourceFacts, 'kind'> = Object.freeze({ pair: false, 
 
 export type Need = 'codes' | 'codes2' | 'runs' | 'sources' | 'pair' | 'drift' | 'aux' | 'bits' | 'allan' | 'adc' | 'adcHist' | 'lanes' | 'steps';
 
-export type CatalogGroup = 'results' | 'compare' | 'arch' | 'drift' | 'adc' | 'sweep' | 'settling' | 'data';
+export type CatalogGroup = 'results' | 'compare' | 'arch' | 'drift' | 'adc' | 'sweep' | 'settling' | 'theory' | 'data';
 
-/** Which formats an item is written in: every figure format, the drawn ones only (none since K18b gave the settling
- *  chart its Python and TikZ, BL489), or
+/** Which formats an item is written in: every figure format, the drawn ones only (K19c: the theory's figures; the
+ *  settling chart has had its Python and TikZ since K18b, BL489), or
  *  a data or document item's own file. */
 export type FormatFamily = 'figure' | 'drawn' | 'file';
 
@@ -77,6 +77,13 @@ export const PAIR_LAYOUT: OptionSpec = Object.freeze({ key: 'layout', type: 'cho
 
 const DAC: readonly SourceKind[] = ['dac'];
 const ADC: readonly SourceKind[] = ['adc'];
+const THEORY: readonly SourceKind[] = ['theory'];
+
+/** K19c (BL478): the theory's figures by id in lower case, in reading order (a unit test holds them to THEORY_FIGS). */
+export const THEORY_IDS: readonly string[] = Object.freeze([
+  'dacadc', 'anatomy', 'lines', 'sum', 'offsetgain', 'nonmono', 'visits', 'blocks', 'runterm', 'normalise', 'drift', 'topbit', 'weights', 'carry',
+  'allan', 'resolution', 'ramp', 'sine', 'stepped', 'bit0', 'lsbdef',
+]);
 
 /** Every item, in the order the Add figure menu lists them (charts, then data and documents). */
 export const CATALOG: readonly CatalogKind[] = Object.freeze([
@@ -106,6 +113,13 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
     options: [{ key: 'lanes', type: 'text', default: '' }, { key: 'from', type: 'number', default: 0 }, { key: 'to', type: 'number', default: 0 }],
   },
   { kind: 'settling', group: 'settling', sources: ['settling'], needs: ['steps'], formats: 'figure', options: [{ key: 'offsets', type: 'number', default: 0 }] },
+  // K19c (BL478): the theory's 21 figures in reading order (lib/inl/theory/figures.ts THEORY_FIGS, kinds `theory-<id>`
+  // in lower case: lib/inl/export/theoryDraw.ts `theoryKind`), from the one fixed source `theory`, drawn only; the two
+  // interactive ones at a position of their own (`delta` in LSB, the ramp's samples `pos` 0 … 6).
+  ...THEORY_IDS.map((id): CatalogKind => ({
+    kind: `theory-${id}`, group: 'theory', sources: THEORY, needs: [], formats: 'drawn',
+    ...(id === 'sum' ? { options: [{ key: 'delta', type: 'number', default: 0 }] } : id === 'ramp' ? { options: [{ key: 'pos', type: 'number', default: 2 }] } : {}),
+  })),
   { kind: 'codes-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
   { kind: 'adc-codes-csv', group: 'data', sources: ADC, needs: ['adc'], formats: 'file', ext: 'csv' },
   { kind: 'adc-hist-csv', group: 'data', sources: ADC, needs: ['adcHist'], formats: 'file', ext: 'csv' },
