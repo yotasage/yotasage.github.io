@@ -91,3 +91,13 @@ Test support in `lib/inl/export/`: [sessionFixture.ts](../../lib/inl/export/sess
   the toggle `inl-xt-sheet` (aria-pressed), `showSheet` hides Preview and CodeView; styles `.sheet*`, `.thumb*`. Words
   `inl.xt.kind.inl-dnl` (inlExportTab.ts), `inl.xt.f.letters|sharex`, `inl.xt.sheet*`, `inl.xt.notInBatch`,
   `inl.xt.thumb*`, `inl.wait.sheet` (inlExportTab3.ts), each with Nb.
+- K19b (BL490, BL494): look.ts `LookExtra.placed(panels, notes)`; Preview.tsx `onNotes(notes, 'move'|'add')`,
+  `placing`, `onPlaced`, `newText`: pointer handlers on `inl-xt-canvas` (`data-placing`, `data-notes`; hit, drag, place
+  in figure units), the hint `inl-xt-place-hint` (`.placeHint`), Escape cancels; FigurePanel.tsx `placing`, `onPlace`,
+  `inl-xt-note-place`, `inl-xt-note-place-arrow` (aria-pressed), the fields `inl-xt-note-x|y`, `-x2|y2` (`data-note`);
+  ExportView.tsx `placing`, `onNotes` (a `replace` with its undo label), the pending link (`resolveFigLink`, `linkRest`
+  for figures whose source opens later), `autoName` from fileNames.ts `autoNameWith(t)`; ExportTab.tsx
+  `PendingExport.link`, `.bad`, `useExportHold` reads `&inlx=` once at mount (figLink.ts loaded only then), the tab
+  opens by itself once a link's files are open; saving.ts `CopyKind` `link`, `figuresLink(se)`, `CopyOut.tooLong`;
+  Outputs.tsx Copy ▾ `inl-xt-copy-link`. Words `inl.xt.f.place*`, `inl.xt.place*Hint`, `inl.xt.f.note*`,
+  `inl.xt.undo.note*`, `inl.xt.copy*.link`, `inl.xt.figLink*`, `inl.xt.undo.figLink` (inlExportTab3.ts, Nb).

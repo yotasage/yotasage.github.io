@@ -49,3 +49,10 @@ Part of [modules.md](modules.md) (split out in step P6c's preparation, 2026-12-0
   [stackCases.ts](../../lib/inl/export/stackCases.ts) (`STACK_SIZE`, `ownerParts`, `ownerStack`, `stackCases()`);
   pyspec/index.ts family `stack`; python.ts writes every panel's `title`; pyparts.ts' check JSON has `axes[].title`, a
   text clipped out of its axes is `shown: false`. Test `stack.test.ts`.
+- [export/figLink.ts](../../lib/inl/export/figLink.ts) (K19b, BL494; [notes-K19b.md](notes-K19b.md)): the figures in a
+  link, `&inlx=` after the settings' `#inl=`. `FIG_LINK_KEY`, `FIG_LINK_MAX_CHARS` (16 384), `FIG_LINK_MAX_TEXT`,
+  `AutoName`, `KeyedSource`, `FigLink`, `packFigures(doc, autoName)` (one-letter keys, options only off their defaults,
+  sources by kind letter and a `logKey` of the name: no data, no file), `unpackFigures`, `resolveFigLink(link, refs,
+  autoName)` → `{ raw, missed, rest }`, `figLinkText(doc, autoName, compress?)` (`z` + deflate-raw by the browser's
+  CompressionStream, or `j` + JSON; base64url), `figLinkPart`, `readFigLink`, `figLinkSizes` (283, 695, 971 characters
+  for 1, 8, 32 figures). Test figLink.test.ts. session.ts `parseLinkHash` caps only the `#inl=` part.
