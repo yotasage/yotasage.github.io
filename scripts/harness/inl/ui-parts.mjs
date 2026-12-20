@@ -60,6 +60,8 @@ export async function areaParts(browser, base, flags, h) {
     await waitSummary(page, { logs: 2, chip: false });
     // H2a: the headline strip's own part (slowed too) is there first, so its wait is not on the status line.
     await page.waitForFunction(() => document.querySelector('[data-testid=inl-headline]'), null, { timeout: 20000 }).catch(() => {});
+    // K13b: the chart strip's selects are the part `pick` (slowed too); its own wait ("Loading the list…") is gone first.
+    await page.waitForFunction(() => !document.querySelector('[data-testid=inl-pick-wait]'), null, { timeout: 20000 }).catch(() => {});
     ok(await chartTab(page, 'runs'), 'parts: Runs is offered on the example');
     const seen = await watch(page, 'more', 700);
     const early = seen.filter((s) => s.at < 120);

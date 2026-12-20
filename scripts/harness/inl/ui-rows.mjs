@@ -173,12 +173,19 @@ export async function choicesCheck(browser, base, h) {
   const p = o.page;
   await openAllSections(p);
   await p.waitForSelector('[data-testid=inl-insp-linearity]', { timeout: 15000 }).catch(() => {});
+  // K15: the limits' "Per code range, curve, check" is a <details>, closed by default; its choices are checked open.
+  await p.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details:not([open])').forEach((d) => { d.open = true; }));
   await p.waitForTimeout(300);
   const seen = await p.evaluate(() => {
     const root = document.querySelector('[data-testid=inl-inspector]');
     const boxes = [...root.querySelectorAll('[role=combobox]')].map((b) => {
       const l = b.id ? root.querySelector(`label[for="${b.id}"]`) : null;
-      return { id: b.dataset.testid, value: b.dataset.value, text: b.textContent.trim(), button: b.tagName === 'BUTTON', named: !!l && document.getElementById(l.htmlFor) === b, label: b.getAttribute('aria-label') ?? '' };
+      // K15: a companion beside a labelled field (the limit's unit beside its number) is named by its own aria-label.
+      let row = b.parentElement;
+      for (let i = 0; i < 4 && row && !row.querySelector('label[for]'); i++) row = row.parentElement;
+      const mate = row?.querySelector('label[for]');
+      const companion = !l && !!b.getAttribute('aria-label') && !!mate && document.getElementById(mate.htmlFor) !== b;
+      return { id: b.dataset.testid, value: b.dataset.value, text: b.textContent.trim(), button: b.tagName === 'BUTTON', named: (!!l && document.getElementById(l.htmlFor) === b) || companion, label: b.getAttribute('aria-label') ?? '' };
     });
     return { selects: root.querySelectorAll('select').length, sections: root.querySelectorAll('[data-testid^=inl-inspector-section-]').length, closed: root.querySelectorAll('[data-testid^=inl-inspector-toggle-][aria-expanded=false]').length, boxes };
   });
