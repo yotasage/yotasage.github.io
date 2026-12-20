@@ -124,6 +124,37 @@ export async function pickChoice(scope, testId, value, { timeout = 5000 } = {}) 
   return btn.getAttribute('data-value');
 }
 
+/**
+ * K13b (BL469): the options of the PlSelect `testId` under `scope` as `{ value, text }`, read as a visitor sees them:
+ * its list opened, read and closed again with Escape (left open when it was). [] when the select does not show within
+ * `timeout` (a source switch with one source).
+ */
+export async function choiceOptions(scope, testId, { timeout = 8000 } = {}) {
+  const page = typeof scope.page === 'function' ? scope.page() : scope;
+  const btn = scope.locator(`[data-testid=${testId}]`).first();
+  if (!(await btn.waitFor({ state: 'visible', timeout }).then(() => true, () => false))) return [];
+  const was = (await btn.getAttribute('aria-expanded')) === 'true';
+  if (!was) await btn.click({ timeout });
+  const opts = page.locator(`[data-testid=${testId}-list] [role=option]`);
+  await opts.first().waitFor({ timeout }).catch(() => {});
+  const out = await opts.evaluateAll((os) => os.map((o) => ({ value: o.dataset.value ?? '', text: o.textContent ?? '' })));
+  if (!was) await btn.press('Escape').catch(() => {});
+  return out;
+}
+
+/** In the page: the ids of the ADC logs in the toolbar's source switch (its wrapper's `data-adc`; [] without one). */
+export const adcSourceIds = () => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean);
+
+/** K13b (BL469): the toolbar's source switch's options, `adc` true on an ADC log's (`choiceOptions`). */
+export async function sourceOptions(page, opts) {
+  const adc = new Set(await page.evaluate(adcSourceIds));
+  return (await choiceOptions(page, 'inl-chart-source', opts)).map((o) => ({ ...o, adc: adc.has(o.value) }));
+}
+
+/** K13b (BL469): the first ADC log's id in the source switch once one is there (null after `timeout`). */
+export const firstAdcSource = (page, timeout = 90000) =>
+  page.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null, null, { timeout }).then((x) => x.jsonValue(), () => null);
+
 /** In the page: the chosen value and text of the PlSelect `testId` (null when it is not there). */
 export const choiceValue = (testId) => document.querySelector(`[data-testid=${testId}]`)?.dataset.value ?? null;
 export const choiceText = (testId) => document.querySelector(`[data-testid=${testId}]`)?.textContent ?? null;

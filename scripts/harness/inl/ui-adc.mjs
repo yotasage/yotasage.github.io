@@ -77,8 +77,8 @@ const reason = (page) => page.evaluate(() => {
 /** V1b (D31): shows the ADC log `id` (the first ADC log when left out) through the toolbar's source switch. */
 async function showAdc(page, id) {
   if (!(await page.locator('[data-testid=inl-chart-source]').count())) return;
-  const v = id ?? (await page.evaluate(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null));
-  if (v) await page.selectOption('[data-testid=inl-chart-source]', v);
+  const v = id ?? (await page.evaluate(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null));
+  if (v) await pickChoice(page, 'inl-chart-source', v);
 }
 
 /** Hovers the chart at `code` and returns the readout. */
@@ -219,7 +219,7 @@ async function synth(h, browser, base) {
   rs = await until(page, (id) => {
     const r = document.querySelector('[data-testid=inl-adc-reason]');
     const sel = document.querySelector('[data-testid=inl-set-adc-mode]')?.dataset.value;
-    const shownIn = document.querySelector('[data-testid=inl-charts][data-adc]')?.dataset.log === id || [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].some((o) => o.value === id);
+    const shownIn = document.querySelector('[data-testid=inl-charts][data-adc]')?.dataset.log === id || (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').includes(id);
     return r?.dataset.mode === 'dac-staircase' && sel === 'auto' && !shownIn ? { ok: true } : null;
   }, ids.input);
   ok(rs.ok, 'adc-in: undo goes back to the automatic DAC staircase, no ADC test shown for it');

@@ -8,7 +8,7 @@
 // shows up − down. 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
 import { plain, sourceId, tab, waitBox } from './ui-compare.mjs';
 import { chartTab } from './ui-strip.mjs';
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice, sourceOptions, choiceOptions } from './ui-insp.mjs';
 
 async function show(page, kind, src) {
   const r = await tab(page, kind, src);
@@ -51,7 +51,7 @@ async function flow(h, page, label, owner) {
   ok((await h.waitSummary(page, { pair: true })) !== null, `${label}: the pair accepted`);
   await page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
-  const names = owner ? ['A', 'B'] : await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].slice(1).map((o) => o.textContent));
+  const names = owner ? ['A', 'B'] : (await sourceOptions(page)).slice(1).map((o) => o.text);
 
   // Noise per log: every visit's σ and the fit.
   for (const n of names) {
@@ -109,7 +109,7 @@ async function flow(h, page, label, owner) {
   // The DNL chart draws the limit; the Codes table says pass or fail per code.
   await chartTab(page, 'dnl');
   const id = await sourceId(page, 'A');
-  if (id) await page.selectOption('[data-testid=inl-chart-source]', id);
+  if (id) await pickChoice(page, 'inl-chart-source', id);
   const dn = await page.waitForFunction(() => {
     const e = document.querySelector('[data-testid=inl-chart]');
     return e && e.dataset.kind === 'dnl' && e.dataset.limit === '0.15' && +e.dataset.y1 > 0.15 && +e.dataset.y0 < -0.15 ? { y0: +e.dataset.y0, y1: +e.dataset.y1 } : null;
@@ -118,8 +118,8 @@ async function flow(h, page, label, owner) {
   if (!(await page.locator('[data-testid=inl-dock-body]').count())) await page.click('[data-testid=inl-toggle-dock]');
   await page.locator('[data-testid=inl-dock-body]').waitFor({ timeout: 5000 });
   await page.click('[data-testid=inl-dock-tab-codes]');
-  const cid = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-codes-source] option')].find((o) => o.textContent === 'A')?.value ?? null);
-  if (cid) await page.selectOption('[data-testid=inl-codes-source]', cid);
+  const cid = (await choiceOptions(page, 'inl-codes-source')).find((o) => o.text === 'A')?.value ?? null;
+  if (cid) await pickChoice(page, 'inl-codes-source', cid);
   await page.click('[data-testid=inl-codes-copy]');
   const tsv = await page.waitForFunction(() => window.__inlTsv ?? null, null, { timeout: 4000 }).then((x) => x.jsonValue(), () => '');
   const rows = tsv.split('\n').slice(1).map((l) => l.split('\t'));

@@ -19,7 +19,7 @@ import { closeTheory, drawAllFigs, openTheory } from './ui-theory.mjs';
 import { headEditA11y } from './ui-headedit.mjs';
 import { exportA11y } from './ui-exporttab-b.mjs';
 import { chartToTab, toAnalyser } from './ui-exports.mjs';
-import { openAllSections, openTraces } from './ui-insp.mjs';
+import { openAllSections, openTraces, pickChoice } from './ui-insp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AXE_PATH = join(here, '..', 'plotter', 'node_modules', 'axe-core', 'axe.min.js');
@@ -110,8 +110,8 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
 
 /** V1c: the ADC fixture shows its DAC log first and folds the ADC groups in the rail; this shows the first ADC log. */
 async function showFirstAdc(page) {
-  const v = await page.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
-  if (v) await page.selectOption('[data-testid=inl-chart-source]', v);
+  const v = await page.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
+  if (v) await pickChoice(page, 'inl-chart-source', v);
 }
 
 export async function areaA11y(browser, base, flags, h) {

@@ -16,7 +16,7 @@ import { openSection, pickChoice } from './ui-insp.mjs';
 /** The chart tab of `kind` for the source `name`, chosen first (a drift tab is offered only for a source with a model). */
 async function tab(page, kind, name) {
   const id = name ? await sourceId(page, name) : null;
-  if (id && (await page.locator('[data-testid=inl-chart-source]').count())) await page.selectOption('[data-testid=inl-chart-source]', id);
+  if (id && (await page.locator('[data-testid=inl-chart-source]').count())) await pickChoice(page, 'inl-chart-source', id);
   return tabOf(page, kind, name);
 }
 

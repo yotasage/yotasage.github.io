@@ -6,7 +6,7 @@
 // P and N; hover at code 32 on the INL chart reads the table's INL; the arrow keys on the focused chart move the pick;
 // the Codes TSV has a header row and one line per code; the line kind changes the INL chart and undo restores it;
 // 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
-import { openSection, pickChoice } from './ui-insp.mjs';
+import { openSection, pickChoice, sourceOptions } from './ui-insp.mjs';
 import { areaResultsK11b } from './ui-k11b.mjs';
 import { areaResultsK9 } from './ui-k9.mjs';
 
@@ -94,11 +94,11 @@ async function flow(h, page, label, expect) {
   }
 
   // Every chart tab for every source.
-  const sources = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].map((o) => o.value));
+  const sources = (await sourceOptions(page)).map((o) => o.value);
   ok(sources.length === 3 && sources[0] === 'pair', `${label}: the charts show the differential, P and N`, sources.join(', '));
   const drawn = [];
   for (const src of sources) {
-    await page.selectOption('[data-testid=inl-chart-source]', src);
+    await pickChoice(page, 'inl-chart-source', src);
     for (const k of KINDS) {
       await page.click(`[data-testid=inl-chart-tab-${k}]`);
       const r = await waitChart(page, (c) => c.kind === k && c.source === src && c.marks > 0 && c.ink > 200);
@@ -109,7 +109,7 @@ async function flow(h, page, label, expect) {
   ok(!drawn.some((d) => d.endsWith('✗')), `${label}: every chart tab draws for the differential, P and N (marks > 0, canvas not blank)`, drawn.join(' '));
 
   // Hover at code 32 on P's INL chart reads the Codes table's INL.
-  await page.selectOption('[data-testid=inl-chart-source]', sources[1]);
+  await pickChoice(page, 'inl-chart-source', sources[1]);
   await page.click('[data-testid=inl-chart-tab-inl]');
   await waitChart(page, (c) => c.kind === 'inl' && c.source === sources[1] && c.marks > 0);
   const hv = await hoverCode(page, 32);

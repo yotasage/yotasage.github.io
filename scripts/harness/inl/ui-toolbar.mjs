@@ -17,6 +17,7 @@
 // out/w1-vs-plotter-1440.png (both toolbars, one above the other, 1000 px wide).
 
 import { chartTab, stripKinds } from './ui-strip.mjs';
+import { pickChoice } from './ui-insp.mjs';
 
 // The plotter's order (owner, 2026-12-10): View (Fit, Back, Forward), Tools (Select, Pan, Zoom box, Notes ▾), then Traces and the export.
 const IDS = ['inl-fit', 'inl-view-back', 'inl-view-fwd', 'inl-tool-v', 'inl-tool-h', 'inl-tool-z', 'inl-tool-notes', 'inl-chart-traces', 'export'];
@@ -314,8 +315,8 @@ export async function areaToolbar(browser, base, flags, h) {
     // The ADC fixture: the export before the box's first figure (when the wait lets it be seen) and on its tabs.
     const a = await openCtx(browser, base, { lang }, '?inlFixture=adc');
     // The fixture's first ADC log through the source switch, then its first chart tab.
-    await a.page.waitForSelector('[data-testid=inl-chart-source] option[data-adc]', { state: 'attached', timeout: 90000 });
-    await a.page.selectOption('[data-testid=inl-chart-source]', await a.page.evaluate(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]').value));
+    await a.page.waitForSelector('[data-testid=inl-source-switch][data-adc]', { state: 'attached', timeout: 90000 });
+    await pickChoice(a.page, 'inl-chart-source', await a.page.evaluate(() => document.querySelector('[data-testid=inl-source-switch]').dataset.adc.split(' ')[0]));
     const box = await until(a.page, () => !!document.querySelector('[data-testid=inl-charts][data-adc] [data-testid^=inl-adc-tab-]'), null, 90000);
     if (box) await a.page.click('[data-testid=inl-charts][data-adc] [data-testid^=inl-adc-tab-]');
     const early = await measure(a.page);

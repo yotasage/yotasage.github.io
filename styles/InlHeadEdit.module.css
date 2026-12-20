@@ -138,6 +138,18 @@
   fill: currentColor;
 }
 
+/* K13b (BL469): the unit and the reference are the plotter's PlSelect. */
+.unitPick {
+  flex: 0 0 auto;
+  width: 96px !important;
+}
+
+.refPick {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 120px;
+}
+
 .unit {
   flex: 0 0 auto;
   height: 24px;

@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { grabData, text, tiles, toAnalyser, toExport, untilTiles } from './ui-exports.mjs';
+import { sourceOptions } from './ui-insp.mjs';
 
 /** Python for the script: INL_PYTHON, else C:/Python314, else `python` on PATH (null: none). */
 const PYTHON = (() => {
@@ -110,7 +111,7 @@ async function scriptBars(page, ok, dir, sPath, vPath, visitsText) {
   if (r.status !== 0) return;
   const mine = table(readFileSync(outPath, 'utf8'));
   await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
-  const ids = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-testid=inl-chart-source] option')].map((o) => [o.textContent, o.value])));
+  const ids = Object.fromEntries((await sourceOptions(page)).map((o) => [o.text, o.value]));
   const rel = (a, b) => (a === b ? 0 : Math.abs(a - b) / Math.max(1e-12, Math.abs(b)));
   const res = [];
   for (const name of ['A', 'B', 'A − B']) {

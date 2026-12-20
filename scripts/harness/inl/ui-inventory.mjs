@@ -105,7 +105,7 @@ const ITEMS = [
   ['inl-theory-view', 'shell', 'theory'],
   // The ADC fixture: the ADC log's charts on the stage, its figures in the rail, its settings and codes.
   ['inl-adc', 'stage', 'adc', '[data-testid=inl-charts][data-adc]'],
-  ['inl-adc-log', 'toolbar', 'adc', '[data-testid=inl-chart-source] option[data-adc]'],
+  ['inl-adc-log', 'toolbar', 'adc', '[data-testid=inl-source-switch][data-adc]'],
   ...['inl-adc-chart', 'inl-adc-tab-', 'inl-adc-note'].map((id) => [id, 'stage', 'adc']),
   ['inl-adc-export', 'toolbar', 'adc'],
   ...['inl-adc-tiles', 'inl-adc-notes'].map((id) => [id, 'rail', 'adc']),
@@ -346,9 +346,9 @@ export async function areaInventory(browser, base, flags, h) {
   // The ADC fixture with its first ADC log shown.
   const ad = await openPage(browser, base, { viewport: { width: 1440, height: 900 } }, '?inlFixture=adc');
   const a = ad.page;
-  const v = await a.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
+  const v = await a.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
   await run(a, 'adc');
-  if (v) await a.selectOption('[data-testid=inl-chart-source]', v);
+  if (v) await pickChoice(a, 'inl-chart-source', v);
   await a.waitForSelector('[data-testid=inl-adc-rail][data-shown] [data-k]', { timeout: 30000 }).catch(() => {});
   await openAllSections(a);
   await showResults(a);
@@ -357,9 +357,9 @@ export async function areaInventory(browser, base, flags, h) {
   await run(a, 'adc');
   await readRows(a);
   // The other ADC logs too (a sine and a stepped test have different rows).
-  const others = await a.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].map((o) => o.value));
+  const others = await a.evaluate(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean));
   for (const id of others) {
-    await a.selectOption('[data-testid=inl-chart-source]', id);
+    await pickChoice(a, 'inl-chart-source', id);
     await settle(a, 500);
     await openAllSections(a);
     await run(a, 'adc');
@@ -378,7 +378,7 @@ export async function areaInventory(browser, base, flags, h) {
     await run(a, 'adc');
     await pickChoice(a, 'inl-set-adc-mode', 'adc-stepped').catch(() => {});
     await settle(a, 400);
-    if (ids.input) await a.selectOption('[data-testid=inl-chart-source]', ids.input).catch(() => {});
+    if (ids.input) await pickChoice(a, 'inl-chart-source', ids.input).catch(() => {});
     await a.waitForSelector('[data-testid=inl-adc-rail][data-shown] [data-k=steps]', { state: 'attached', timeout: 30000 }).catch(() => {});
     await readRows(a);
     await pickChoice(a, 'inl-set-link-codeLog', '').catch(() => {});
@@ -387,7 +387,7 @@ export async function areaInventory(browser, base, flags, h) {
   }
   // The sine's histogram again: its hover and its Export menu (the histogram CSV).
   const sine = await logId('adc-sine');
-  if (sine) await a.selectOption('[data-testid=inl-chart-source]', sine).catch(() => {});
+  if (sine) await pickChoice(a, 'inl-chart-source', sine).catch(() => {});
   await settle(a, 500);
   const ab = await a.locator('[data-testid=inl-adc-chart]').first().boundingBox().catch(() => null);
   if (ab) {

@@ -19,6 +19,13 @@
   min-width: 0;
 }
 
+/* K13b (BL469): the dock's source and log are the plotter's PlSelect. */
+.barPick {
+  display: inline-flex;
+  min-width: 120px;
+  max-width: 260px;
+}
+
 .bar select,
 .bar input[type='text'] {
   min-height: 24px;

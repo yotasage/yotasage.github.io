@@ -9,7 +9,7 @@
 // is one undo entry with its words that undo and redo restore. A custom strip with limits survives a reload and a
 // session file's round trip; on the ADC fixture DAC static chosen shows its "—" with reasons, By source ADC static.
 // Writes out/h2b-customize.png and out/h2b-limits.png.
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice, sourceOptions } from './ui-insp.mjs';
 
 const PRESETS = { dac: 'inl,dnl,mono,missing,offset,gain', adc: 'dnl,inl,missing,rms,offset,gain', production: 'limits,inl,dnl,missing,mono' };
 
@@ -312,9 +312,9 @@ export async function areaHeadEdit(browser, base, h, openPair, files, label) {
 
   // The ADC fixture: DAC static chosen shows its "—" with reasons; By source shows ADC static.
   const a = await h.openPage(browser, base, { viewport: { width: 1440, height: 900 } }, '?inlFixture=adc');
-  await a.page.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]'), null, { timeout: 60000 }).catch(() => {});
-  const adcId = await a.page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].find((o) => /adc-sine/.test(o.textContent))?.value ?? null);
-  if (adcId) await a.page.selectOption('[data-testid=inl-chart-source]', adcId);
+  await a.page.waitForFunction(() => document.querySelector('[data-testid=inl-source-switch][data-adc]'), null, { timeout: 60000 }).catch(() => {});
+  const adcId = (await sourceOptions(a.page)).find((o) => o.adc && /adc-sine/.test(o.text))?.value ?? null;
+  if (adcId) await pickChoice(a.page, 'inl-chart-source', adcId);
   await a.page.waitForFunction((id) => document.querySelector('[data-testid=inl-headline]')?.dataset.source === id, adcId, { timeout: 30000 }).catch(() => {});
   await openCz(a.page);
   await a.page.click('[data-testid=inl-head-preset-dac]');

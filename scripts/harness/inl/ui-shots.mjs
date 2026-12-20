@@ -21,6 +21,7 @@ import { look, meterOn } from './ui-headmeter.mjs';
 import { w6Shots } from './ui-shots-w6.mjs';
 import { e7Shots } from './ui-shots-e7.mjs';
 import { chartToTab, toAnalyser } from './ui-exports.mjs';
+import { pickChoice, choiceOptions } from './ui-insp.mjs';
 
 const THEMES = ['light', 'dark', 'hc'];
 const LANGS = ['en', 'nb'];
@@ -297,8 +298,8 @@ export async function areaShots(browser, base, flags, h) {
     await p.waitForFunction(() => document.querySelector('[data-testid=inl-headline]'), null, { timeout: 15000 }).catch(() => {});
     if (size.w > 600) {
       await openCz(p);
-      const ref = await p.evaluate(() => [...document.querySelectorAll('[data-testid=inl-head-ref] option')].map((x) => x.value).find((v) => v && v !== 'pair') ?? null);
-      if (ref) await p.selectOption('[data-testid=inl-head-ref]', ref);
+      const ref = (await choiceOptions(p, 'inl-head-ref')).map((x) => x.value).find((v) => v && v !== 'pair') ?? null;
+      if (ref) await pickChoice(p, 'inl-head-ref', ref);
       await closePops(p);
       const off = (await look(p))?.tiles.find((q) => q.fig === 'offset')?.number;
       await setLimit(p, 'offset', { hi: String(off ?? 1) });

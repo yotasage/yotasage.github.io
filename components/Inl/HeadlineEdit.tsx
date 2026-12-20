@@ -21,6 +21,7 @@ import { limitsOf } from './stageEdit';
 import { commitStages, parseNumber } from './stageOps';
 import type { HeadEditFn, HeadOpen, RefSource } from './HeadlineStrip';
 import type { InlSession } from './useInlSession';
+import PlSelect from '../Plotter/PlSelect';
 import e from '../../styles/InlHeadEdit.module.css';
 
 export interface HeadPopProps {
@@ -220,10 +221,8 @@ function Customize({ p }: { p: HeadPopProps }) {
           {away && <span className={e.away}>{t('inl.head.cz.notHere')}</span>}
         </label>
         {ticked && us.length > 1 && (
-          <select className={e.unit} aria-label={t('inl.head.cz.unit', { what })} value={unitShown(p.shown, fig, kind)} data-testid="inl-head-cz-unit"
-            onChange={(ev) => edit({ kind: 'unit', fig, unit: ev.target.value as HeadUnit }, kind)}>
-            {us.map((u) => <option key={u} value={u}>{t(`inl.head.unit.${u}`)}</option>)}
-          </select>
+          <PlSelect<HeadUnit> className={e.unitPick} ariaLabel={t('inl.head.cz.unit', { what })} value={unitShown(p.shown, fig, kind)} testId="inl-head-cz-unit"
+            options={us.map((u): readonly [HeadUnit, string] => [u, t(`inl.head.unit.${u}`)])} onChange={(unit) => edit({ kind: 'unit', fig, unit }, kind)} />
         )}
         {ticked && (
           <span className={e.moves}>
@@ -258,10 +257,10 @@ function Customize({ p }: { p: HeadPopProps }) {
       {p.refs.length > 0 && (
         <label className={e.compare}>
           <span className={e.legend}>{t('inl.head.compare')}</span>
-          <select className={e.unit} value={p.reference ?? ''} title={t('inl.head.compareHint')} data-testid="inl-head-ref" onChange={(ev) => edit({ kind: 'reference', ref: ev.target.value || null })}>
-            <option value="">{t('inl.head.compareNone')}</option>
-            {p.refs.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
-          </select>
+          <span className={e.refPick} title={t('inl.head.compareHint')}>
+            <PlSelect<string> ariaLabel={t('inl.head.compare')} value={p.reference ?? ''} testId="inl-head-ref"
+              options={[['', t('inl.head.compareNone')], ...p.refs.map((q): readonly [string, string] => [q.id, q.name])]} onChange={(ref) => edit({ kind: 'reference', ref: ref || null })} />
+          </span>
         </label>
       )}
       <p className={e.legend} id={`${id}-f`}>{t('inl.head.cz.figs', { name: rows.name })}</p>

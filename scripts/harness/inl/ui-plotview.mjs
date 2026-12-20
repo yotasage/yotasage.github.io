@@ -13,7 +13,7 @@ import { grabFigure, text } from './ui-exports.mjs';
 import { checkLooks, looksSession } from './ui-plotlooks.mjs';
 import { checkLongLegend, checkReadout } from './ui-legendfit.mjs';
 import { checkDrag, checkPresses, phoneTouch, sweepDrag } from './ui-dragzoom.mjs';
-import { openSection, pickChoice } from './ui-insp.mjs';
+import { openSection, pickChoice, sourceOptions } from './ui-insp.mjs';
 
 /** Longer than MERGE_GAP_MS (600 ms), so each gesture is its own history entry. */
 const GAP = 700;
@@ -434,7 +434,7 @@ export async function areaPlotview(browser, base, flags, h) {
   };
   await choose('combine', 'drift');
   const srcD = await sourceId(dp, 'D');
-  if (srcD && (await dp.locator('[data-testid=inl-chart-source]').count())) await dp.selectOption('[data-testid=inl-chart-source]', srcD);
+  if (srcD && (await dp.locator('[data-testid=inl-chart-source]').count())) await pickChoice(dp, 'inl-chart-source', srcD);
   if (await untilOffered(dp, 'model', true)) {
     await chartTab(dp, 'model');
     if (await ready(dp, CHART)) {
@@ -464,7 +464,7 @@ export async function areaPlotview(browser, base, flags, h) {
     ]);
     await waitSummary(ow.page, { logs: 2 });
     const srcA = await sourceId(ow.page, 'A');
-    if (srcA) await ow.page.selectOption('[data-testid=inl-chart-source]', srcA);
+    if (srcA) await pickChoice(ow.page, 'inl-chart-source', srcA);
     for (const k of ['bits', 'allan']) {
       if (!(await untilOffered(ow.page, k, true))) {
         ok(false, `owner A: the ${k} tab is offered`);
@@ -485,8 +485,9 @@ export async function areaPlotview(browser, base, flags, h) {
   const ap = ad.page;
   await ap.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 3, null, { timeout: 60000 }).catch(() => {});
   await idle(ap, 90000);
-  const adcSrc = await ap.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].find((q) => /sine/.test(q.textContent))?.value ?? document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null);
-  if (adcSrc) await ap.selectOption('[data-testid=inl-chart-source]', adcSrc);
+  const adcOpts = (await sourceOptions(ap)).filter((q) => q.adc);
+  const adcSrc = adcOpts.find((q) => /sine/.test(q.text))?.value ?? adcOpts[0]?.value ?? null;
+  if (adcSrc) await pickChoice(ap, 'inl-chart-source', adcSrc);
   await ap.waitForSelector('[data-testid=inl-adc-tab-hist]', { timeout: 30000 }).catch(() => {});
   for (const k of ['hist', 'trans']) {
     const tb = ap.locator(`[data-testid=inl-adc-tab-${k}]`);

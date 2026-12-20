@@ -8,6 +8,7 @@
 // by ui.mjs with its helpers.
 
 import { chartShow, chartTab, stripKinds } from './ui-strip.mjs';
+import { pickChoice, sourceOptions } from './ui-insp.mjs';
 
 export const box = (page) =>
   page.evaluate(() => {
@@ -40,13 +41,13 @@ const plainOk = (ticks) => plain(ticks).length >= 2 && plain(ticks).every((t) =>
 
 /** The option value of the source named `name` (or the pair). */
 export const sourceId = (page, name) =>
-  page.evaluate((name) => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].find((o) => (name === 'pair' ? o.value === 'pair' : o.textContent === name))?.value ?? null, name);
+  sourceOptions(page).then((os) => os.find((o) => (name === 'pair' ? o.value === 'pair' : o.text === name))?.value ?? null);
 
 export async function tab(page, kind, src) {
   await chartTab(page, kind);
   if (src) {
     const id = await sourceId(page, src);
-    if (id) await page.selectOption('[data-testid=inl-chart-source]', id);
+    if (id) await pickChoice(page, 'inl-chart-source', id);
   }
   return waitBox(page, (c) => c.kind === kind && (!src || c.source === 'pair' || src !== 'pair') && +c.marks > 0 && c.ink > 150);
 }
@@ -64,7 +65,7 @@ async function flow(h, page, label, owner) {
   ok(inl.ok && plainOk(inl.c.lsbTicks), `${label}: INL axis labels are plain decimals`, inl.c?.lsbTicks);
 
   // Drift before any pick: a code is suggested.
-  const names = owner ? ['A', 'B'] : await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].slice(1).map((o) => o.textContent));
+  const names = owner ? ['A', 'B'] : (await sourceOptions(page)).slice(1).map((o) => o.text);
   let r = await tab(page, 'drift', names[0]);
   ok(r.ok && r.c.driftCode !== '' && +r.c.visits >= 1, `${label}: Drift without a pick suggests the code with the largest spread`, r.c && `code ${r.c.driftCode}, ${r.c.visits} visits; ${r.c.note}`);
 

@@ -14,6 +14,7 @@ import { signed } from './format';
 import type { AdcShown } from './adcView';
 import type { ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
+import { Pick } from './SettingFields';
 import s from '../../styles/InlTables.module.css';
 
 const num = (v: number, d: number) => (Number.isFinite(v) ? signed(v, d) : '–');
@@ -72,9 +73,9 @@ export default function AdcCodes({ shown, adcAll, sources, onSource, pick, onPic
         {choices.length > 1 && (
           <label className={s.check}>
             {t('inl.res.source')}
-            <select value={shown.id} onChange={(e) => onSource(e.target.value)} data-testid="inl-codes-source">
-              {choices.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
-            </select>
+            <span className={s.barPick}>
+              <Pick id="inl-codes-source" label={t('inl.res.source')} value={shown.id} options={choices.map((q): readonly [string, string] => [q.id, q.label])} onChange={onSource} />
+            </span>
           </label>
         )}
         <span className={s.info}>{t('inl.adc.codesCount', { n: rows.length, name: shown.name })}</span>

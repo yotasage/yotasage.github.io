@@ -17,7 +17,7 @@
 import { closePops, openCz, setLimit, until } from './ui-headedit.mjs';
 import { exact, openPair, press, share, showSource } from './ui-headline.mjs';
 import { look, meterOn } from './ui-headmeter.mjs';
-import { openSection, pickChoice } from './ui-insp.mjs';
+import { openSection, pickChoice, sourceOptions, choiceOptions } from './ui-insp.mjs';
 
 /** A fresh context in `lang` (set before the page's own scripts) at a size; phone sizes are touch devices. */
 async function openLang(browser, base, lang, { w = 1440, h = 900, phone = false } = {}, query = '') {
@@ -134,9 +134,9 @@ async function choose(page, preset) {
     const n = await page.locator('[data-testid=inl-head-cz-unit]').count();
     for (let i = 0; i < n; i++) {
       const sel = page.locator('[data-testid=inl-head-cz-unit]').nth(i);
-      const opts = await sel.evaluate((s) => [...s.options].map((o) => o.value));
+      const opts = (await choiceOptions(sel.locator('xpath=..'), 'inl-head-cz-unit')).map((o) => o.value);
       const want = preset === 'custom-last' ? opts.at(-1) : opts[Math.min(1, opts.length - 1)];
-      await sel.selectOption(want);
+      await pickChoice(sel.locator('xpath=..'), 'inl-head-cz-unit', want);
       await page.waitForTimeout(30);
     }
   } else await page.check(`[data-testid=inl-head-preset-${preset}]`);
@@ -201,7 +201,7 @@ export async function areaHeadHome(browser, base, flags, h) {
     // The pair, A and B.
     const d = await openLang(browser, base, lang);
     await openPair(h, d.page, files);
-    const ids = await d.page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].filter((o) => !o.hasAttribute('data-adc')).map((o) => o.value));
+    const ids = (await sourceOptions(d.page)).filter((o) => !o.adc).map((o) => o.value);
     add(await homePage(h, d.page, label, lang, ['pair', ...ids.filter((q) => q !== 'pair')]));
 
     // BL449: a reference whose source goes away is dropped with the toolbar's note.
@@ -209,7 +209,7 @@ export async function areaHeadHome(browser, base, flags, h) {
       const logA = ids.find((q) => q !== 'pair');
       await showSource(d.page, logA);
       await openCz(d.page);
-      await d.page.selectOption('[data-testid=inl-head-ref]', 'pair');
+      await pickChoice(d.page, 'inl-head-ref', 'pair');
       await closePops(d.page);
       const on = await until(d.page, async () => {
         const l = await look(d.page);
@@ -230,8 +230,8 @@ export async function areaHeadHome(browser, base, flags, h) {
     // they open; adc-sine with its input typed as a ramp; adc-in linked to adc-code as an ADC stepped test.
     const a = await openLang(browser, base, lang, {}, '?inlFixture=adc');
     const P = a.page;
-    await P.waitForFunction(() => document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]').length >= 2, null, { timeout: 60000 }).catch(() => {});
-    const adcIds = () => P.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].map((o) => ({ id: o.value, name: o.textContent })));
+    await P.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean).length >= 2, null, { timeout: 60000 }).catch(() => {});
+    const adcIds = async () => (await sourceOptions(P)).filter((o) => o.adc).map((o) => ({ id: o.value, name: o.text }));
     const adc = await adcIds();
     const sine = adc.find((q) => /adc-sine/.test(q.name))?.id;
     const code = adc.find((q) => /adc-code/.test(q.name))?.id;
@@ -249,7 +249,7 @@ export async function areaHeadHome(browser, base, flags, h) {
       const codeLog = await P.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="adc-code"]')?.dataset.logId ?? null);
       await setup(P, 'adc-in', 'links', 'link-codeLog', codeLog);
       await setup(P, 'adc-in', 'test', 'adc-mode', 'adc-stepped');
-      await P.waitForFunction(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].some((o) => /adc-in/.test(o.textContent)), null, { timeout: 60000 }).catch(() => {});
+      for (let k = 0; k < 60 && !(await adcIds()).some((q) => /adc-in/.test(q.name)); k++) await P.waitForTimeout(1000);
       const stepped = (await adcIds()).find((q) => /adc-in/.test(q.name))?.id;
       ok(!!stepped, `ADC fixtures ${lang}: adc-in is an ADC stepped test`);
       if (stepped) {
@@ -301,8 +301,8 @@ export async function areaHeadHome(browser, base, flags, h) {
       const before = await share(p);
       await openCz(p);
       await (await p.locator('[data-testid=inl-head-cz-list] li[data-fig=rms] [data-testid=inl-head-cz-tick]').elementHandle()).click();
-      const refId = await p.evaluate(() => [...document.querySelectorAll('[data-testid=inl-head-ref] option')].map((o) => o.value).find((v) => v && v !== 'pair') ?? null);
-      if (refId) await p.selectOption('[data-testid=inl-head-ref]', refId);
+      const refId = (await choiceOptions(p, 'inl-head-ref')).map((o) => o.value).find((v) => v && v !== 'pair') ?? null;
+      if (refId) await pickChoice(p, 'inl-head-ref', refId);
       await closePops(p);
       const off = await look(p);
       const offNum = off?.tiles.find((q) => q.fig === 'offset')?.number;

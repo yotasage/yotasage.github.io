@@ -27,7 +27,7 @@
 import { example, smallShot } from './ui-traceinsp.mjs';
 import { grab } from './ui-exports.mjs';
 import { openCz, closePops } from './ui-headedit.mjs';
-import { showLogs } from './ui-insp.mjs';
+import { showLogs, pickChoice, choiceOptions } from './ui-insp.mjs';
 
 const LOG = '[data-testid=inl-log]';
 const idle = (page, ms = 60000) =>
@@ -180,8 +180,8 @@ export async function areaRemove(browser, base, h) {
   const [idA, idB] = ids;
   const [nameA, nameB] = names;
   await openCz(page);
-  const refOk = await page.locator(`[data-testid=inl-head-ref] option[value="${idB}"]`).count();
-  if (refOk) await page.selectOption('[data-testid=inl-head-ref]', idB);
+  const refOk = (await choiceOptions(page, 'inl-head-ref')).some((o) => o.value === idB);
+  if (refOk) await pickChoice(page, 'inl-head-ref', idB);
   await closePops(page);
   const s0 = await settle(page, (s) => s.ref === idB && nLogs(s) === 2 && /accepted/.test(s.pair ?? ''), 15000);
   ok(!!s0 && s0.ref === idB && nLogs(s0) === 2 && !!s0.rail && !!s0.chart, 'W5a: the example pair accepted, the headline comparing with log B (the page before every remove)', JSON.stringify({ ref: s0?.ref, pair: s0?.pair?.slice(0, 40), logs: s0?.logs }));

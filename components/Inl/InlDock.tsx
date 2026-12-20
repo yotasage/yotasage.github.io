@@ -19,6 +19,7 @@ import type { ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import type { InlPick, InlWarning } from './warnings';
 import s from '../../styles/InlPanels.module.css';
+import { Pick } from './SettingFields';
 import ts from '../../styles/InlTables.module.css';
 
 import { DOCK_TABS, type DockTab } from './dockTabs';
@@ -85,12 +86,18 @@ function Tables({ x, tab, log, onLog, timed, pick, onPick, onShow }: DockProps) 
   const choose = (x.result?.logs.length ?? 0) > 1 && (
     <label className={ts.check}>
       {t('inl.dock.log')}
-      <select value={la.log} onChange={(e) => onLog(e.target.value)} data-testid="inl-dock-log">
-        {x.result!.logs.map((q) => {
-          const li = logs.find((l) => l.id === q.log);
-          return <option key={q.log} value={q.log}>{li ? logName(x.edit, li) : q.name}</option>;
-        })}
-      </select>
+      <span className={ts.barPick}>
+        <Pick
+          id="inl-dock-log"
+          label={t('inl.dock.log')}
+          value={la.log}
+          options={x.result!.logs.map((q): readonly [string, string] => {
+            const li = logs.find((l) => l.id === q.log);
+            return [q.log, li ? logName(x.edit, li) : q.name];
+          })}
+          onChange={onLog}
+        />
+      </span>
     </label>
   );
   const common = { log: la.log, name, steps, levels, pick, onPick };

@@ -11,7 +11,7 @@
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
-import { openAllInPage, openAllSections } from './ui-insp.mjs';
+import { openAllInPage, openAllSections, pickChoice } from './ui-insp.mjs';
 import { toAnalyser, toExport } from './ui-exports.mjs';
 
 /** Every focus stop from the top of the page, pressing Tab until the footer's last link or `max` presses. */
@@ -77,8 +77,8 @@ async function tabWalk(page, max = 600) {
 
 /** V1c: the ADC fixture shows its DAC log first and folds the ADC groups in the rail; this shows the first ADC log. */
 async function showFirstAdc(page) {
-  const v = await page.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
-  if (v) await page.selectOption('[data-testid=inl-chart-source]', v);
+  const v = await page.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
+  if (v) await pickChoice(page, 'inl-chart-source', v);
 }
 
 export async function areaA11yKeys(browser, base, flags, h) {

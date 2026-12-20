@@ -156,9 +156,9 @@ export async function areaAdcK11b(browser, base, flags, h) {
   const page = o.page;
   await page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 3, null, { timeout: 60000 }).catch(() => {});
   await idle(page, 90000);
-  await page.waitForFunction(() => !!document.querySelector('[data-testid=inl-chart-source] option[data-adc]'), null, { timeout: 60000 }).catch(() => {});
-  const v = await page.evaluate(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null);
-  if (v) await page.selectOption('[data-testid=inl-chart-source]', v);
+  await page.waitForFunction(() => !!document.querySelector('[data-testid=inl-source-switch][data-adc]'), null, { timeout: 60000 }).catch(() => {});
+  const v = await page.evaluate(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null);
+  if (v) await pickChoice(page, 'inl-chart-source', v);
   const drawn = await page.waitForFunction(() => !!document.querySelector('[data-testid=inl-charts][data-adc] [data-testid=inl-adc-chart]')?.dataset.plotX, null, { timeout: 60000 }).then(() => true, () => false);
   ok(drawn, 'K11b ADC: the ADC chart of the fixture is drawn', `source ${v}`);
   if (!drawn) return void (await o.context.close());

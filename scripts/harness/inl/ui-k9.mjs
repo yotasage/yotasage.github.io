@@ -113,7 +113,7 @@ export async function areaResultsK9(browser, base, flags, h) {
     const b0 = await waitBox(page, (c) => c.kind === 'bits' && !!c.series, 15000);
     const hasPn = await page.evaluate(() => {
       const s = document.querySelector('[data-testid=inl-chart-source]');
-      return s ? s.value : '';
+      return s ? s.dataset.value ?? '' : '';
     });
     let pn = null;
     try {

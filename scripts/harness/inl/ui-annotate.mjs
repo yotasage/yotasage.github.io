@@ -227,7 +227,7 @@ async function placeEach(h, page, sel, label, markers) {
     }
     coloured = !!(await untilNotes(page, sel, (N) => noteOf(N, tb.id)?.color?.toLowerCase() === MAGENTA, 3000));
     await page.waitForTimeout(450);
-    await page.selectOption('[data-testid=inl-ann-size]', '16');
+    await pickChoice(page, 'inl-ann-size', '16');
   }
   const sized = await untilNotes(page, sel, (N) => noteOf(N, tb.id)?.fontSize === 16 && noteOf(N, tb.id)?.color?.toLowerCase() === MAGENTA);
   ok(pop && coloured && !!sized && /edit text|rediger tekst/.test((await undoLabel(page)) ?? ''), `${label}: the popover of a selected note sets its colour and text size (undo "edit text")`);

@@ -17,7 +17,7 @@
 // Called by ui.mjs.
 
 import { showSweep } from './ui-overview.mjs';
-import { openSection, sectionSel, showResults } from './ui-insp.mjs';
+import { openSection, sectionSel, showResults, pickChoice, sourceOptions } from './ui-insp.mjs';
 import { areaRightTabs, rightTabsCheck } from './ui-rtabs.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { stripReach, studioNarrow } from './ui-studio-narrow.mjs';
@@ -121,10 +121,10 @@ const stageNow = (page) =>
 
 /** The source switch on the pair, A and B: the chart and the rail follow together. */
 async function switchDac(h, p, tag) {
-  const opts = await p.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].map((o) => ({ v: o.value, t: o.textContent })));
+  const opts = (await sourceOptions(p)).map((o) => ({ v: o.value, t: o.text }));
   const done = [];
   for (const o of opts) {
-    await p.selectOption('[data-testid=inl-chart-source]', o.v);
+    await pickChoice(p, 'inl-chart-source', o.v);
     await p.waitForFunction((v) => document.querySelector('[data-testid=inl-chart]')?.dataset.source === v, o.v, { timeout: 8000 }).catch(() => {});
     const st = await stageNow(p);
     const rl = await railShown(p);
@@ -132,20 +132,20 @@ async function switchDac(h, p, tag) {
     else console.log(`  ${o.t}: ${JSON.stringify({ st, rl })}`);
   }
   h.ok(opts.length === 3 && opts[0].v === 'pair' && done.length === 3, `${tag}: the source switch changes the chart and the rail together for the pair, A and B`, done.join(', '));
-  await p.selectOption('[data-testid=inl-chart-source]', 'pair');
+  await pickChoice(p, 'inl-chart-source', 'pair');
 }
 
 /** On the ADC fixture (ADC logs and a DAC log): an ADC log takes the stage and the rail's top, and back. */
 async function switchAdc(h, browser, base) {
   const o = await h.openPage(browser, base, { viewport: { width: 1280, height: 800 } }, '?inlFixture=adc');
   const p = o.page;
-  const adc = await p.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
-  const dac = await p.evaluate(() => document.querySelector('[data-testid=inl-chart-source] option:not([data-adc])')?.value ?? null);
+  const adc = await p.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
+  const dac = (await sourceOptions(p)).find((o) => !o.adc)?.value ?? null;
   let a = null;
   let ar = null;
   let row = null;
   if (adc) {
-    await p.selectOption('[data-testid=inl-chart-source]', adc);
+    await pickChoice(p, 'inl-chart-source', adc);
     await p.waitForFunction((v) => document.querySelector('[data-testid=inl-charts][data-adc]')?.dataset.log === v && document.querySelector('[data-testid=inl-adc-chart]'), adc, { timeout: 60000 }).catch(() => {});
     a = await stageNow(p);
     ar = await railShown(p);
@@ -169,7 +169,7 @@ async function switchAdc(h, browser, base) {
   let d = null;
   let dr = null;
   if (dac) {
-    await p.selectOption('[data-testid=inl-chart-source]', dac);
+    await pickChoice(p, 'inl-chart-source', dac);
     await p.waitForFunction(() => !document.querySelector('[data-testid=inl-charts][data-adc]'), null, { timeout: 30000 }).catch(() => {});
     d = await stageNow(p);
     dr = await railShown(p);

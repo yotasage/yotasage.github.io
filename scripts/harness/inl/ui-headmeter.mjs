@@ -10,6 +10,7 @@
 // and out/h2c-meter-phone.png.
 
 import { closePops, menu, openCz, setLimit, stripOf, until } from './ui-headedit.mjs';
+import { pickChoice, sourceOptions } from './ui-insp.mjs';
 
 const KEY = 'inl.headline.v1';
 
@@ -79,7 +80,7 @@ async function deltasAgainst(h, p, label, deps, shownId, refId) {
   const other = await look(p);
   await deps.showSource(p, shownId);
   await openCz(p);
-  await p.selectOption('[data-testid=inl-head-ref]', refId);
+  await pickChoice(p, 'inl-head-ref', refId);
   await closePops(p);
   const l = await until(p, async () => {
     const x = await look(p);
@@ -161,7 +162,7 @@ export async function areaHeadMeter(browser, base, h, deps, files, label) {
   await p.waitForTimeout(300);
 
   // Compare: the pair against A and B, each Δ the difference of the two rows' numbers.
-  const ids = await p.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].filter((o) => !o.hasAttribute('data-adc')).map((o) => o.value));
+  const ids = (await sourceOptions(p)).filter((o) => !o.adc).map((o) => o.value);
   const logs = ids.filter((q) => q !== 'pair');
   for (const id of logs) await deltasAgainst(h, p, `${label} pair`, deps, 'pair', id);
   const refId = logs.at(-1);
@@ -254,8 +255,8 @@ export async function areaHeadMeter(browser, base, h, deps, files, label) {
 
   // Two ADC fixtures compared.
   const a = await h.openPage(browser, base, { viewport: { width: 1440, height: 900 } }, '?inlFixture=adc');
-  await a.page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]').length >= 2, null, { timeout: 60000 }).catch(() => {});
-  const adc = await a.page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].map((o) => ({ id: o.value, name: o.textContent })));
+  await a.page.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean).length >= 2, null, { timeout: 60000 }).catch(() => {});
+  const adc = (await sourceOptions(a.page)).filter((o) => o.adc).map((o) => ({ id: o.value, name: o.text }));
   const sine = adc.find((q) => /adc-sine/.test(q.name))?.id;
   const other = adc.find((q) => q.id !== sine && /step|ramp/.test(q.name))?.id ?? adc.find((q) => q.id !== sine)?.id;
   if (sine && other) {

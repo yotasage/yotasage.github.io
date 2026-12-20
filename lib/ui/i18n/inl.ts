@@ -47,5 +47,6 @@ export const en = {
   'inl.part.lookDraw': 'the trace looks',
   'inl.part.badges': 'the axis badges',
   'inl.part.sweep': 'the Sweep',
+  'inl.part.pick': 'the list',
   'inl.part.failed': 'Could not load {name}. Reload the page to try again.',
 } as const;

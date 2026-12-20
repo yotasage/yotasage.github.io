@@ -15,6 +15,7 @@ import type { InlPick } from './warnings';
 import type { Limits } from '../../lib/inl/limits';
 import { NO_LIMITS } from './stageEdit';
 import { tableAssumed } from './assumedWords';
+import { Pick } from './SettingFields';
 import s from '../../styles/InlTables.module.css';
 
 const num = (v: number, d: number) => (Number.isFinite(v) ? signed(v, d) : '–');
@@ -99,10 +100,15 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
         {sources.length + more.length > 1 && (
           <label className={s.check}>
             {t('inl.res.source')}
-            <select value={source.id} onChange={(e) => onSource(e.target.value)} data-testid="inl-codes-source">
-              {sources.map((q) => <option key={q.id} value={q.id}>{q.pn ? t('inl.sum.pairHead', { p: q.pn[0], n: q.pn[1] }) : q.name}</option>)}
-              {more.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
-            </select>
+            <span className={s.barPick}>
+              <Pick
+                id="inl-codes-source"
+                label={t('inl.res.source')}
+                value={source.id}
+                options={[...sources.map((q): readonly [string, string] => [q.id, q.pn ? t('inl.sum.pairHead', { p: q.pn[0], n: q.pn[1] }) : q.name]), ...more.map((q): readonly [string, string] => [q.id, q.label])]}
+                onChange={onSource}
+              />
+            </span>
           </label>
         )}
         <span className={s.info}>{t('inl.res.codesCount', { n: rows.length, name: source.name, line: source.table.chosen ? t(`inl.line.${source.table.chosen.kind}`) : '–' })}</span>

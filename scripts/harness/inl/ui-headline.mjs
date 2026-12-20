@@ -12,6 +12,7 @@
 
 import { areaHeadEdit } from './ui-headedit.mjs';
 import { areaHeadMeter } from './ui-headmeter.mjs';
+import { pickChoice, sourceOptions } from './ui-insp.mjs';
 
 const KEY = 'inl.headline.v1';
 
@@ -90,7 +91,7 @@ export async function openPair(h, page, files) {
 }
 
 export async function showSource(page, id) {
-  await page.selectOption('[data-testid=inl-chart-source]', id);
+  await pickChoice(page, 'inl-chart-source', id);
   await page.waitForFunction((id) => document.querySelector('[data-testid=inl-headline]')?.dataset.source === id && document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', id, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(200);
 }
@@ -152,7 +153,7 @@ export async function areaHeadline(browser, base, flags, h) {
   ok(exact(enter, first.tiles.filter((q) => q.button).at(-1)), `${label} 1440×900: Enter on a tile does the same`, JSON.stringify(enter));
   await oneHome(h, p, `${label} pair`);
   await p.screenshot({ path: join(OUT, 'h2a-strip-1440.png') });
-  const ids = await p.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].filter((o) => !o.hasAttribute('data-adc')).map((o) => o.value));
+  const ids = (await sourceOptions(p)).filter((o) => !o.adc).map((o) => o.value);
   for (const id of ids.filter((q) => q !== 'pair')) {
     await showSource(p, id);
     await oneHome(h, p, `${label} log ${id}`);
@@ -208,8 +209,8 @@ export async function areaHeadline(browser, base, flags, h) {
   // The ADC fixture's sine: ADC static, its tiles and "—"s.
   const a = await openPage(browser, base, {}, '?inlFixture=adc');
   await a.page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 3, null, { timeout: 60000 }).catch(() => {});
-  await a.page.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]'), null, { timeout: 60000 }).catch(() => {});
-  const adcId = await a.page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].find((o) => /adc-sine/.test(o.textContent))?.value ?? null);
+  await a.page.waitForFunction(() => document.querySelector('[data-testid=inl-source-switch][data-adc]'), null, { timeout: 60000 }).catch(() => {});
+  const adcId = (await sourceOptions(a.page)).find((o) => o.adc && /adc-sine/.test(o.text))?.value ?? null;
   if (adcId) await showSource(a.page, adcId);
   await a.page.waitForFunction((id) => document.querySelector('[data-testid=inl-headline]')?.dataset.source === id, adcId, { timeout: 30000 }).catch(() => {});
   const ar = await oneHome(h, a.page, 'ADC fixture (sine)');

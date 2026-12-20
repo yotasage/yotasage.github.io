@@ -12,6 +12,7 @@ import { NOTE_KIND_KEYS, type InlNote } from '../../lib/inl/plot/annotate';
 import ColorSwatchPicker from './SwatchPart';
 import { selectedNote, useOrphans } from './plotNotes';
 import { deleteNote, deleteNotes } from './noteOps';
+import PlSelect from '../Plotter/PlSelect';
 import rs from '../../styles/InlResults.module.css';
 
 /** A note being written: new (not yet in the state) or one already there, and where the editor sits (viewport px). */
@@ -92,11 +93,10 @@ export function NotePopover({ note, ink, x, y, onColour, onSize, onEdit }: {
     <div className={rs.notePop} style={{ left: clampX(x, 300), top: y }} role="group" aria-label={t('inl.ann.pop', { what })} data-testid="inl-ann-pop" data-note={note.id} data-kind={note.kind}>
       <span className={rs.notePopName}>{t('inl.ann.pop', { what })}</span>
       <ColorSwatchPicker value={note.color || ink} ariaLabel={t('inl.ann.colour', { what })} testId="inl-ann-colour" onChange={onColour} />
-      <select value={size ? String(size) : ''} aria-label={t('inl.ann.size')} title={t('inl.ann.size')} data-testid="inl-ann-size" onChange={(e) => onSize(e.target.value ? Number(e.target.value) : null)}>
-        <option value="">{t('inl.ann.sizeAuto')}</option>
-        {SIZES.map((s) => <option key={s} value={String(s)}>{s} px</option>)}
-        {size && !SIZES.includes(size) && <option value={String(size)}>{size} px</option>}
-      </select>
+      <span className={rs.sizePick} title={t('inl.ann.size')}>
+        <PlSelect<string> ariaLabel={t('inl.ann.size')} value={size ? String(size) : ''} testId="inl-ann-size" onChange={(v) => onSize(v ? Number(v) : null)}
+          options={[['', t('inl.ann.sizeAuto')], ...SIZES.map((s): readonly [string, string] => [String(s), `${s} px`]), ...(size && !SIZES.includes(size) ? [[String(size), `${size} px`] as const] : [])]} />
+      </span>
       <button type="button" className={rs.looksBtn} onClick={onEdit} data-testid="inl-ann-edit">{t('inl.ann.edit')}</button>
       <button
         type="button"

@@ -21,6 +21,7 @@
 
 import { grab, text } from './ui-exports.mjs';
 import { showSweep } from './ui-overview.mjs';
+import { pickChoice } from './ui-insp.mjs';
 
 const TOPICS = ['lines', 'pooling', 'runs', 'bits', 'allan', 'adc', 'fullscale'];
 const EQUATIONS = 18;
@@ -410,8 +411,8 @@ export async function areaTheory(browser, base, flags, h) {
 
   // The ADC fixture: an ADC log's "i"s go to the ADC topic.
   const ad = await openPage(browser, base, { viewport: { width: 1440, height: 900 } }, '?inlFixture=adc');
-  const v0 = await ad.page.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
-  if (v0) await ad.page.selectOption('[data-testid=inl-chart-source]', v0);
+  const v0 = await ad.page.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
+  if (v0) await pickChoice(ad.page, 'inl-chart-source', v0);
   await ad.page.waitForSelector('[data-testid=inl-adc-rail][data-shown] [data-testid=inl-rail-info]', { timeout: 30000 }).catch(() => {});
   const aRes = await eachLink(ad.page, '[data-testid=inl-adc-rail][data-shown] [data-testid=inl-rail-info]', ['escape']);
   ok(aRes.n > 0 && aRes.bad.length === 0 && aRes.topics.every((x) => x === 'adc') && aRes.parts.length >= 5, 'an ADC log’s "i"s open the tab at their own paragraphs in the ADC topic', aRes.bad.slice(0, 3).join('; ') || `${aRes.n} "i"s: ${aRes.parts.join(', ')}`);

@@ -7,6 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import { chartToTab, saveSelected, text, toAnalyser } from './ui-exports.mjs';
 import { chartTab } from './ui-strip.mjs';
+import { pickChoice } from './ui-insp.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const ADC = '[data-testid=inl-adc-chart]';
@@ -221,8 +222,8 @@ export async function areaAnnotateK14(browser, base, flags, h) {
   // The ADC chart: a text box, kept in its figure.
   const a = await h.openPage(browser, base, {}, '?inlFixture=adc');
   const ap = a.page;
-  const v = await ap.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.getAttribute('value') ?? null, null, { timeout: 60000 }).then((r) => r.jsonValue(), () => null);
-  if (v) await ap.selectOption('[data-testid=inl-chart-source]', v).catch(() => {});
+  const v = await ap.waitForFunction(() => (document.querySelector('[data-testid=inl-source-switch]')?.dataset.adc ?? '').split(' ').filter(Boolean)[0] ?? null, null, { timeout: 60000 }).then((r) => r.jsonValue(), () => null);
+  if (v) await pickChoice(ap, 'inl-chart-source', v).catch(() => {});
   await ap.waitForSelector(ADC, { timeout: 60000 }).catch(() => {});
   const aid = await placeText(ap, ADC, 'ADC R_{in} note', 0.3, 0.3);
   const fa = aid ? await chartToTab(ap, 'inl-adc-export').catch(() => null) : null;

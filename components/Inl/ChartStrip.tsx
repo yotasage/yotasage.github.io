@@ -13,6 +13,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem } from '../Plotter/ToolbarMenu';
 import { getBandColour, getFitValues, setBandColour, setFitValues, subscribeBandColour, subscribeFitValues, type BandColour } from './overviewLanes';
 import { IconInfo } from './InlIcons';
+import LazyPick from './LazyPick';
 import rs from '../../styles/InlResults.module.css';
 
 export interface ExtraChart {
@@ -58,10 +59,9 @@ export function SweepShow() {
     <ShowMenu count={2}>
       <label className={rs.chartField}>
         <span>{t('inl.ov.colour')}</span>
-        <select value={c} onChange={(e) => setBandColour(e.target.value as BandColour)} data-testid="inl-ov-colour">
-          <option value="code">{t('inl.ov.byCode')}</option>
-          <option value="run">{t('inl.ov.byRun')}</option>
-        </select>
+        <span className={rs.showPick}>
+          <LazyPick<BandColour> id="inl-ov-colour" label={t('inl.ov.colour')} value={c} options={[['code', t('inl.ov.byCode')], ['run', t('inl.ov.byRun')]]} onChange={setBandColour} />
+        </span>
       </label>
       {/* K16 (BL254): while zoomed, the lanes' value axes span the readings shown; off: the whole log's range. */}
       <label className={rs.chartField} title={t('inl.ov.fitTitle')}>

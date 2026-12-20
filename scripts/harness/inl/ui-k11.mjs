@@ -4,6 +4,7 @@
 // codes; BL266: the pair's P − N per paired visit) and the others named in each function. Saves k11-<what>-<theme>.png (≤ 1 000 px wide).
 import { chartShow, chartTab, offered } from './ui-strip.mjs';
 import { box, sourceId, waitBox } from './ui-compare.mjs';
+import { pickChoice } from './ui-insp.mjs';
 
 const THEMES = ['light', 'dark'];
 
@@ -258,7 +259,7 @@ export async function areaDriftK11(browser, base, flags, h) {
   if (!pid) console.log('NOTE K11: no pair source: BL266 not checked');
   else {
     await chartTab(page, 'drift');
-    await page.selectOption('[data-testid=inl-chart-source]', pid);
+    await pickChoice(page, 'inl-chart-source', pid);
     let q = await waitBox(page, (c) => c.kind === 'drift' && c.source === 'pair' && c.driftDiff === 'true' && +c.visits > 0, 10000);
     const lvl = q.c ? Math.abs(+q.c.visitMeans.split('|')[0]) : NaN;
     ok(q.ok && /P − N|−/.test(q.c.note), 'K11 Drift of the pair: P − N per paired visit, the note says so', q.c && `diff ${q.c.driftDiff}, visits ${q.c.visits}, first ${lvl}; "${q.c.note.slice(0, 120)}"`);

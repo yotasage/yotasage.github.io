@@ -92,11 +92,28 @@
   white-space: nowrap;
 }
 
-.sourceSwitch select {
+/* K13b (BL469): the source switch is the plotter's PlSelect (LazyPick.tsx); its words stand in while it loads. */
+.sourcePick {
+  display: inline-flex;
   flex: 0 1 auto;
   min-width: 48px;
   max-width: 220px;
+}
+
+.sourcePick button {
+  min-height: 24px;
+}
+
+.pickWait {
+  overflow: hidden;
+  color: var(--pl-ink);
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.showPick {
+  display: inline-flex;
+  min-width: 120px;
 }
 
 .chartTab {
@@ -357,7 +374,7 @@
     display: none;
   }
 
-  .sourceSwitch select {
+  .sourcePick {
     max-width: 38vw;
   }
 }
@@ -986,6 +1003,12 @@
   flex-basis: 100%;
   color: var(--pl-ink);
   font-weight: 600;
+}
+
+/* K13b (BL469): the note's size is the plotter's PlSelect. */
+.sizePick {
+  display: inline-flex;
+  width: 96px;
 }
 
 .notePop select {
