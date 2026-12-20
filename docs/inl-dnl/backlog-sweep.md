@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K7p, K16, K20 and K20b done (2026-12-20); next K19c (running, BL478); BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K7p, K16, K20 and K20b done (2026-12-20); next K19c (running, BL478), K25a (running: BL284, BL298, BL433, BL497, the leftovers of earlier steps on the page), K25b (BL239, BL248's rest: the engine's leftovers); BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -280,6 +280,15 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   chart's Readings shown, stem clashes), BL498 (INL part). **K18c** (**done 2026-12-20**, [notes-K18c.md](notes-K18c.md), 78d0fe42, 21823286, 2b06de83): BL496, BL452; BL457's writer part; B-JS 110.8 kB.
 - **K19 Export tab features** (X, L → K19a (**done 2026-12-20**, [notes-K19a.md](notes-K19a.md), c09f5bcd, 796ab044, b416d251, 76f7051d; BL593 new): BL488, BL495; K19b (**done 2026-12-20** for BL490, BL494, [notes-K19b.md](notes-K19b.md), c761ac32, 31ba15c7): BL490, BL494, BL478, BL491; **K19c**: BL478 (the plan in notes-K19b.md); BL491 waits on the plotter's caption seam (notes-K19b.md) and the owner). BL491 is shared if the
   plotter's caption seam must change.
+
+### Leftovers (added 2026-12-20)
+
+- **K25a Page leftovers** (P+X, M): BL284 (the unit kept across reloads, now that K15 gave one; area memory checks it),
+  BL298 (the drift model's o(t)/g(t) as CSV; P and N drift charts beside the differential's), BL433 (code markers on
+  the More ▾ and ADC charts, with their export), BL497 (the Sweep's lane count asked of the worker in facts.ts).
+- **K25b Engine leftovers** (E, M–L): BL239 (the step detector's noise scale per provisional visit; K3 stopped on it,
+  notes-K3.md), BL248's rest (levels, steps, the pairs' pieces and the 10M per-run tables sliced near 10 ms; split
+  steps.ts first).
 
 ### Theory
 
