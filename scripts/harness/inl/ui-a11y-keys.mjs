@@ -3,7 +3,9 @@
 // open it. Tab from the top of the page with the example open reaches the toolbar, the Export button, the key map button,
 // the Logs, the Inspector, the chart tabs and the chart, the dock's table and the Theory panel (opened), ends in the site footer (no
 // trap), and every stop shows a focus ring (outline or box-shadow) of at least 3:1 against what is behind it, in Light,
-// Dark and High Contrast. At 390×844: the shell, the Logs, Inspector and dock sheets, every dock and chart tab, the
+// Dark and High Contrast. K16 (BL411): a stop's ring counts only when it is the focus's own: after the walk each stop
+// is read again with nothing focused, and its outline or box-shadow must differ from the focused one (a card's own
+// shadow is no focus ring). At 390×844: the shell, the Logs, Inspector and dock sheets, every dock and chart tab, the
 // File menu, the Export tab (E6), the key map, the theory and the ADC box without sideways overflow. Called by ui-a11y.mjs.
 
 import { showSweep } from './ui-overview.mjs';
@@ -19,6 +21,7 @@ async function tabWalk(page, max = 600) {
     window.scrollTo(0, 0);
   });
   await page.mouse.click(2, 2);
+  await page.evaluate(() => (window.__tabEls = []));
   const stops = [];
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
@@ -30,6 +33,7 @@ async function tabWalk(page, max = 600) {
       const ow = parseFloat(cs.outlineWidth) || 0;
       const outline = cs.outlineStyle !== 'none' && ow >= 1;
       const shadow = cs.boxShadow && cs.boxShadow !== 'none';
+      window.__tabEls.push({ el, outline: outline ? `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}` : 'none', shadow: shadow ? cs.boxShadow : 'none' });
       const bg = A.bgOf(el.parentElement ?? el);
       let ring = 0;
       if (outline) ring = A.ratio(A.over(A.rgba(cs.outlineColor), bg), bg);
@@ -56,6 +60,18 @@ async function tabWalk(page, max = 600) {
     stops.push(s);
     if (s.last) break;
   }
+  // BL411: each stop again with nothing focused; `own` when its outline or box-shadow differs from the focused one.
+  await page.evaluate(() => document.activeElement?.blur());
+  const own = await page.evaluate(() =>
+    window.__tabEls.map(({ el, outline, shadow }) => {
+      if (!el.isConnected) return null;
+      const cs = getComputedStyle(el);
+      const o = cs.outlineStyle !== 'none' && (parseFloat(cs.outlineWidth) || 0) >= 1 ? `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}` : 'none';
+      const sh = cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : 'none';
+      return (outline !== 'none' && outline !== o) || (shadow !== 'none' && shadow !== sh);
+    }),
+  );
+  stops.forEach((s, i) => (s.own = own[i] ?? null));
   return stops;
 }
 
@@ -164,6 +180,10 @@ export async function areaA11yKeys(browser, base, flags, h) {
     await closeTheory(o.page);
     const bad = [...stops, ...tstops].filter((s) => s.id !== 'body' && s.el && (!s.visible || s.ring < 3));
     ok(bad.length === 0, `${theme}: every focus stop shows a focus ring of at least 3:1`, bad.length ? `${bad.length} without: ${bad.slice(0, 6).map((s) => `${s.id} (${s.ring}:1)`).join('; ')}` : `${stops.length + tstops.length} stops`);
+    // K16 (BL411): the ring is the focus's own: the stop unfocused has another outline or box-shadow.
+    const notOwn = [...stops, ...tstops].filter((s) => s.id !== 'body' && s.el && s.own === false);
+    const gone = [...stops, ...tstops].filter((s) => s.id !== 'body' && s.own === null).length;
+    ok(notOwn.length === 0, `${theme}: every stop's ring is its focus's own (unfocused, its outline or box-shadow differs; BL411)`, notOwn.length ? `${notOwn.length} the same unfocused: ${[...new Set(notOwn.map((s) => s.id))].slice(0, 6).join('; ')}` : `${stops.length + tstops.length - gone} stops compared (${gone} gone from the page)`);
     await o.context.close();
   }
 

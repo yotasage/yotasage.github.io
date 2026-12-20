@@ -126,7 +126,8 @@ export async function areaParts(browser, base, flags, h) {
     ok(!!pt && held.editor === 0 && held.tool === 'text', 'parts: a click while the notes load places nothing and the Text tool stays chosen', JSON.stringify(held));
     const drawn = await page.waitForFunction(() => document.querySelector('[data-testid=inl-chart]')?.dataset.notes !== undefined, null, { timeout: 6000 }).then(() => true, () => false);
     const gone = await loading(page, 'notes');
-    ok(drawn && gone.status === '', 'parts: once the notes are there the chart carries data-notes and the wait is gone', JSON.stringify(gone));
+    // K16: the click above is the chart's first hover, which asks for the axis badges (K11b, slowed too): only the notes' wait must be gone.
+    ok(drawn && !/notes/.test(gone.status), 'parts: once the notes are there the chart carries data-notes and the wait is gone', JSON.stringify(gone));
     if (pt) await page.mouse.click(pt.x, pt.y);
     const input = page.locator('[data-testid=inl-ann-input]');
     const placed = await input.waitFor({ timeout: 3000 }).then(() => true, () => false);

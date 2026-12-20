@@ -200,6 +200,9 @@ export async function checkPresses(h, page) {
 /** The Sweep: a right drag zooms time only (the lanes' y as they were); its plain drag is checked by sweepRange. */
 export async function sweepDrag(h, page) {
   const { ok } = h;
+  // K16 (BL254): a zoomed Sweep fits its lanes' value axes by default; off here, so "the lanes' y as they were" checks
+  // that the right drag sets no y view of its own.
+  await fitValues(page, false);
   const A = await fitted(page, SWEEP);
   if (!A) {
     ok(false, 'example Sweep: drag zoom, the Sweep is drawn');
@@ -219,6 +222,15 @@ export async function sweepDrag(h, page) {
   const ys = Z ? A.panels.every((p) => sameY(p, panel(Z, p.id))) : false;
   const b = Z ? await back(page, SWEEP, A.sig) : false;
   ok(Z && ex <= 1 && ys && b, `example Sweep: a right drag zooms the time axis to the span dragged (within ${ex.toFixed(2)} px on every lane), the lanes' y as they were, B returns`, Z ? dom(panel(Z, q.id)) : 'no zoom');
+  await fitValues(page, true);
+}
+
+/** K16: the Sweep's Show ▾ "Values fitted to the view" set on or off. */
+async function fitValues(page, on) {
+  await page.click('[data-testid=inl-chart-show]').catch(() => {});
+  const box = page.locator('[data-testid=inl-ov-fit-values]');
+  if (await box.isVisible().catch(() => false)) await (on ? box.check() : box.uncheck());
+  await page.keyboard.press('Escape');
 }
 
 /** A phone: one finger in Select neither zooms nor pans; two fingers pan (CDP touch events). */

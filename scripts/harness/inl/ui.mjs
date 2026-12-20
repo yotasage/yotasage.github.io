@@ -18,6 +18,8 @@
 // W2: area traceinsp (= plotlooks with ui-rowopen.mjs) a row's press in Logs opens the Inspector (D58).
 // W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
+// K16: ui-k16.mjs adds checks to the areas shell (BL250), overview (BL254, BL259), tables (BL260), plotview (BL428),
+// a11y (BL411) and bjs (BL441); `--drops N` times the owner's drop in area shell on N fresh pages (BL412, npm run bench).
 // Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|exporttab|exportfiles|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --files] [-- --og] [-- --shots]
 //   --dir: the areas read A0.CSV and B0.CSV there by exact path, never another file (owner-files.mjs, BL511); --files
 //   prints those two files and stops.
@@ -65,6 +67,7 @@ import { areaRowOpen } from './ui-rowopen.mjs';
 import { areaToolbar } from './ui-toolbar.mjs';
 import { areaRemove } from './ui-remove.mjs';
 import { checkBjs } from './check-bjs.mjs';
+import { k16A11y, k16Bjs, k16Logs, k16Overview, k16Tables, k16Touch } from './ui-k16.mjs';
 import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 import { areaK8 } from './ui-k8.mjs';
 
@@ -350,6 +353,19 @@ async function areaShell(browser, base, flags) {
     ]);
     const ms = await waitSummary(o.page, { logs: 2 });
     ok(ms !== null && ms <= B_OWNER_MS, `owner's A0 + B0 dropped to logs, clock chip and summary within B-OWNER ${B_OWNER_MS} ms`, ms !== null ? `${Math.round(ms)} ms` : 'timed out');
+    // K16 (BL412): `--drops N` (npm run bench --ui) times the drop on N fresh pages and prints their median.
+    if (flags.drops > 1) {
+      const all = [ms];
+      for (let k = 1; k < flags.drops; k++) {
+        const q = await openPage(browser, base);
+        await dropFiles(q.page, [{ name: 'A0.CSV', b64: a0.toString('base64') }, { name: 'B0.CSV', b64: b0.toString('base64') }]);
+        all.push(await waitSummary(q.page, { logs: 2 }));
+        await q.context.close();
+      }
+      const got = all.filter((v) => v !== null).sort((x, y) => x - y);
+      const med = got.length ? (got[(got.length - 1) >> 1] + got[got.length >> 1]) / 2 : NaN;
+      console.log(`  owner's A0 + B0 dropped, median of ${all.length} page drops: ${Math.round(med)} ms (${all.map((v) => (v === null ? 'timed out' : Math.round(v))).join(', ')})`);
+    }
     info = await logsInfo(o.page);
     ok(info.logs.map((l) => l.name).join() === 'A,B', "owner: logs A and B", info.logs.map((l) => l.name).join());
     ok(Math.abs(info.aheadMs - 28_973_002) < 1000, "owner: B's clock 8 h 02 min 53 s ahead", info.chip ?? '');
@@ -419,10 +435,13 @@ try {
   const b = await launch();
   browser = b.browser;
   console.log(`browser: ${b.name} ${browser.version()}, site ${site.base}`);
-  const flags = { shots: args.includes('--shots'), verbose: args.includes('--verbose') };
+  const flags = { shots: args.includes('--shots'), verbose: args.includes('--verbose'), drops: Math.max(1, Number(opt('--drops') ?? 1) || 1) };
   if (want('shell')) await areaShell(browser, site.base, flags);
+  // K16 (BL250): a file moved between logs by a drag and by keys; the Sweep's part (ui-k16.mjs).
+  if (want('shell')) await k16Logs(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   // V6d: B-JS on the build just made (a given URL has no build here to measure).
   if (!given && (want('bjs'))) checkBjs(ROOT, ok, {});
+  if (want('bjs')) k16Bjs(ok);
   if (want('parts')) await areaParts(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('headline')) await areaHeadline(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   // H3: the one-home rule over every preset and source kind in EN and NB, D42 at every width, BL449.
@@ -433,8 +452,12 @@ try {
   // W1 (D57): the view tools and the chart's export, one fixed group of the toolbar row on every tab.
   if (want('toolbar')) await areaToolbar(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('overview')) await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
+  // K16 (BL254, BL259): the Sweep's value axes and visit edits (ui-k16.mjs).
+  if (want('overview')) await k16Overview(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('settings')) await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('tables')) await areaTables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  // K16 (BL260): a log with an edge off the schedule and a non-monotonic code (ui-k16.mjs).
+  if (want('tables')) await k16Tables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles });
   if (want('results')) await areaResults(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('compare')) await areaCompare(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('noise')) await areaNoise(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
@@ -457,6 +480,8 @@ try {
     await exportSizeChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
   }
   if (want('plotview')) await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  // K16 (BL428): pinch, double tap and the Pan and Zoom box tools by touch on a phone (ui-k16.mjs).
+  if (want('plotview')) await k16Touch(browser, site.base, flags, { ok, openPage, waitSummary });
   // P5b (D52): the trace inspector, its four openings, every look on screen, in the exports and the report, kept and in a session.
   // W2 (D58): a row's press in Logs opens the Inspector (ui-rowopen.mjs); `--area traceinsp` runs both.
   if (want('plotlooks') || want('traceinsp')) {
@@ -467,6 +492,8 @@ try {
   if (want('remove')) await areaRemove(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   if (want('annotate')) await areaAnnotate(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('a11y')) await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
+  // K16 (BL411): the key map and axe in Norwegian (ui-k16.mjs; the stricter focus check is in ui-a11y-keys.mjs).
+  if (want('a11y')) await k16A11y(browser, site.base, flags, { ok, openPage, waitSummary });
   // V6b: the screenshots and contact sheets, only when asked for (`--area shots`).
   if (areas?.has('shots')) await areaShots(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (args.includes('--og')) await og(browser, site.base);

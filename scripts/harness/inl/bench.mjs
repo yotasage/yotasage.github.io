@@ -7,8 +7,12 @@
 // and any EXCEL.EXE or MATLAB.exe process that was not running before a run is stopped after it (never one the owner had
 // open). `--ui [base URL]` also runs `node ui.mjs --area shell` (next build and next start unless a URL is given) and
 // reads the page's own timing of "drop A0 + B0 → summary" (B-OWNER) and of accepting the pair.
+// K16 (BL412): when the owner's A0/B0 are not in --dir (or with --synth), the benchmark runs on the owner-like synth
+// pair (`synth-owner`, lib/inl/synth.ts ownerPairSpec, one file a log, written to out/bench-synth/A0.CSV and B0.CSV),
+// so it runs on any machine; `--ui` then times the page on those files, and the drop is timed on `--drops N` fresh
+// pages (default 5) with their median printed, so the browser time is less noisy.
 // Usage: npm run bench [-- --dir <folder of the owner's logs>] [-- --a A0.CSV] [-- --b B0.CSV] [-- --ui [URL]]
-//        [-- --skip numpy,matlab,excel]
+//        [-- --skip numpy,matlab,excel] [-- --synth] [-- --drops N]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,12 +32,9 @@ if (owner.a.length !== 1 || owner.b.length !== 1) {
   console.log('The benchmark\'s scripts take one file a log: give --a and --b one name each.');
   process.exit(1);
 }
-const ownerDir = owner.dir;
-const files = owner.all.map((f) => f.path);
-if (owner.missing.length) {
-  console.log('Nothing to benchmark.');
-  process.exit(0);
-}
+let ownerDir = owner.dir;
+let files = owner.all.map((f) => f.path);
+const synth = args.includes('--synth') || owner.missing.length > 0;
 const LABELS = ['A', 'B', 'A-B'];
 const f3 = (v) => v.toFixed(3);
 const f4 = (v) => (v >= 0 ? '+' : '') + v.toFixed(4);
@@ -48,12 +49,27 @@ writeFileSync(join(build, 'tsconfig.json'), JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: [join(root, 'lib', 'inl', 'worker', 'core.ts')],
+  files: [join(root, 'lib', 'inl', 'worker', 'core.ts'), join(root, 'lib', 'inl', 'synth.ts')],
 }));
 const c = spawnSync(tsc, ['-p', join(build, 'tsconfig.json')], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
 writeFileSync(join(build, 'package.json'), '{"type":"commonjs"}\n');
 const { InlCore } = createRequire(import.meta.url)(join(build, 'lib', 'inl', 'worker', 'core.js'));
+
+// BL412: the owner-like synth pair in place of A0/B0 (written once a run, under out/, which git ignores).
+if (synth) {
+  const { ownerPairSpec, synthPair } = createRequire(import.meta.url)(join(build, 'lib', 'inl', 'synth.js'));
+  const pair = synthPair(ownerPairSpec({ filesPerLog: 1 }));
+  ownerDir = join(root, 'out', 'bench-synth');
+  mkdirSync(ownerDir, { recursive: true });
+  files = [pair.p, pair.n].map((l) => {
+    const f = l.files[0];
+    const path = join(ownerDir, f.name);
+    writeFileSync(path, f.text);
+    return path;
+  });
+  console.log(`${owner.missing.length ? "the owner's logs are not here" : '--synth'}: the benchmark runs on synth-owner (${files.map((f) => f.split(/[\\/]/).pop()).join(' and ')} in ${ownerDir})`);
+}
 
 async function runTool() {
   const t = performance.now();
@@ -146,7 +162,7 @@ const cells = [head, ...rows.map(([who, t, l, x, ref]) => [who, t, l,
   x ? `${f4(x.maxDnl[0])} (${x.maxDnl[1]})` : 'not done', x ? `${f4(x.maxInl[0])} (${x.maxInl[1]})` : 'not done',
   ref ? delta(x, ref, 'inl') : 'ref', ref ? delta(x, ref, 'dnl') : 'ref'])];
 const w = head.map((_, k) => Math.max(...cells.map((r) => r[k].length)));
-console.log(`\nL15 benchmark on the owner's ${owner.all.map((f) => f.name).join(' and ')} (terminal line; Δ = |script − tool| per code, LSB)`);
+console.log(`\nL15 benchmark on ${synth ? 'synth-owner, the owner-like synth pair' : "the owner's"} ${files.map((f) => f.split(/[\\/]/).pop()).join(' and ')} (terminal line; Δ = |script − tool| per code, LSB)`);
 for (const r of cells) console.log(`| ${r.map((v, k) => v.padEnd(w[k])).join(' | ')} |`);
 const pooledD = rows.filter((r) => r[2] === 'A-B' && r[4]).map((r) => `${r[0]} ${delta(r[3], tool.pooled, 'inl')} / ${delta(r[3], tool.pooled, 'dnl')}`);
 if (pooledD.length) console.log(`\nA − B against the tool's pooled differential (no time matching), max Δ INL / DNL: ${pooledD.join('; ')}`);
@@ -154,11 +170,13 @@ for (const n of notes) console.log(`note: ${n}`);
 
 if (args.includes('--ui')) {
   const url = args[args.indexOf('--ui') + 1];
-  if (!owner.defaults) console.log('\nnote: the page is timed on A0.CSV and B0.CSV of --dir (npm run ui reads no other files)');
-  const uiArgs = ['ui.mjs', '--area', 'shell', '--dir', ownerDir, ...(url && /^https?:/.test(url) ? [url] : [])];
+  if (!owner.defaults && !synth) console.log('\nnote: the page is timed on A0.CSV and B0.CSV of --dir (npm run ui reads no other files)');
+  const drops = Math.max(1, Number(opt('--drops') ?? 5) || 5);
+  const uiArgs = ['ui.mjs', '--area', 'shell', '--dir', ownerDir, '--drops', String(drops), ...(url && /^https?:/.test(url) ? [url] : [])];
   const r = spawnSync(process.execPath, uiArgs, { cwd: here, encoding: 'utf8', timeout: 900_000, maxBuffer: 1 << 26 });
   const line = (re) => (r.stdout ?? '').split(/\r?\n/).find((l) => re.test(l)) ?? 'not found';
-  console.log(`\npage (Edge, npm run ui --area shell, exit ${r.status ?? r.error?.code}):`);
+  console.log(`\npage (Edge, npm run ui --area shell, exit ${r.status ?? r.error?.code}${synth ? "; on synth-owner the area's check of the owner's own LSB fails by design, only its times are read here" : ''}):`);
   console.log(`  ${line(/owner's A0 \+ B0 dropped/)}`);
+  console.log(`  ${line(/median of \d+ page drops/)}`);
   console.log(`  ${line(/the pair accepted shows the differential/)} (from the drop, the click on Accept included)`);
 }

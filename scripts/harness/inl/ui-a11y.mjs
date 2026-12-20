@@ -328,3 +328,6 @@ export async function areaA11y(browser, base, flags, h) {
 
   await areaA11yKeys(browser, base, flags, { ...h, openThemed, COLOUR_JS });
 }
+
+// K16 (BL411): the Norwegian key map and axe pass (ui-k16.mjs).
+export { AXE_PATH, axeScan, openThemed };

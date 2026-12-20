@@ -281,3 +281,6 @@ export async function areaTables(browser, base, flags, h) {
   ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
   await ph.context.close();
 }
+
+// K16 (BL260): the state reader and its wait, for ui-k16.mjs.
+export { state as tablesState, until as tablesUntil };
