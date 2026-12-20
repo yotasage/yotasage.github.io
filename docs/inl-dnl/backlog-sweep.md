@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K7p, K16, K20 and K20b done (2026-12-20); next K19a (running: BL488, BL495, and the export harness's move to `pickChoice`), K15, K13c (BL431, BL454; BL471 after the FFT coordinator's answer), K19a/b; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K19a, K7p, K16, K20 and K20b done (2026-12-20); next K13c (running: BL431, BL454; BL471 after the FFT coordinator's answer), K15, K19b; K21–K24 wait for the owner; BL408's owner parts open
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
 (0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (1dfe0fff), K13a (f3e23b38), K6b (notes-K6b.md), each with its `notes-K<n>.md`; the shared docs merged in
@@ -172,14 +172,14 @@ owner").
 | BL485 | owner | X | M | – | EPS only if a journal asks (E0: `pdftops -eps` meanwhile) |
 | BL486 | owner | X | S | – | poster/beamer pages in the shared `EXPORT_PRESETS`: FFT coordinator |
 | BL487 | owner | X | L | – | Export shell to `lib/studio/`: E0 Q7, "later, after the owner's word" |
-| BL488 | open | X | M | K19 | composed figures (INL over DNL, (a)/(b)) |
+| BL488 | done (K19a) | X | – | – | INL over DNL as one figure (stack.ts; notes-K19a.md) |
 | BL489 | done (K18b) | X | – | – | settling chart's Python, TikZ and CSV; its field is Readings shown (BL591: a profile per step) |
 | BL490 | open | X | M | K19 | notes added and dragged on the preview |
 | BL491 | open? | X | S | K19 | caption through the plotter's caption seam (wait if a plotter file must change) |
 | BL492 | owner | X | M | – | XLSX: E0 found it not worth it (CSV opens everywhere); ask |
 | BL493 | done (found in K18) | X | S | K18 | clock-time ticks in TikZ Sweep and Drift: E4a's `clockTicks` already writes them |
 | BL494 | open | X | S | K19 | Export doc in the link (over 4 kB today) |
-| BL495 | open | X | M | K19 | contact sheet of the batch |
+| BL495 | done (K19a) | X | – | – | contact sheet (ContactSheet.tsx; notes-K19a.md) |
 | BL496 | done (K18c) | X | – | – | the writers' texts placed clear of the data, checked in check-py and check-tex (notes-K18c.md) |
 | BL497 | K18, K18b: stems, Sweep From/To, Readings shown, derived-name clashes done; left: facts.ts' lane count | X | S | – | facts.ts' Sweep lane count stand-in |
 | BL498 | INL part done (K18b); shared part waits | X | S | – | the shared page setup's native selects and BL461 via the coordinators |
@@ -278,7 +278,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   **K18 done in part 2026-12-19** ([notes-K18.md](notes-K18.md)): BL280 (from K17), BL493 (found done), BL497's `A-B`
   stems. **K18b done 2026-12-20** ([notes-K18b.md](notes-K18b.md)): BL489, BL455, BL497 (Sweep From/To, the settling
   chart's Readings shown, stem clashes), BL498 (INL part). **K18c** (**done 2026-12-20**, [notes-K18c.md](notes-K18c.md), 78d0fe42, 21823286, 2b06de83): BL496, BL452; BL457's writer part; B-JS 110.8 kB.
-- **K19 Export tab features** (X, L → K19a: BL488, BL495; K19b: BL490, BL494, BL478, BL491). BL491 is shared if the
+- **K19 Export tab features** (X, L → K19a (**done 2026-12-20**, [notes-K19a.md](notes-K19a.md), c09f5bcd, 796ab044, b416d251, 76f7051d; BL593 new): BL488, BL495; K19b: BL490, BL494, BL478, BL491). BL491 is shared if the
   plotter's caption seam must change.
 
 ### Theory

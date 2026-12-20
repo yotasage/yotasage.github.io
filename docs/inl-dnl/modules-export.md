@@ -40,3 +40,12 @@ Part of [modules.md](modules.md) (split out in step P6c's preparation, 2026-12-0
 - [export/pySession.ts](../../lib/inl/export/pySession.ts) (K18c, BL452): `sessionScript(charts, numbers, stem)`,
   `SessionChart`, `SessionNumbers`: one plain `.py` with a function per chart (the per-chart scripts' code unchanged),
   printing the report's numbers and saving every chart; `--list`, `--only`, `--show`. Test `pySession.test.ts`.
+- [export/stack.ts](../../lib/inl/export/stack.ts) (K19a, BL488; [notes-K19a.md](notes-K19a.md)): composed figures.
+  `StackPart` (`id`, `letter`, `share`, `make(w, h)`), `StackInput` (FrameInput + `kind`, `theme`, `width`, `height`,
+  `parts`, `shareX`, `letters`), `STACKS` (`inl-dnl`: inl, dnl), `isStackKind`, `STACK_GAP`, `LETTER_PX`, `LETTER_ROOM`,
+  `STACK_TALLER` (1.8 × the preset's height), `stackPage(setup, n)`, `stackPanelId`, `letterOf`, `viewX`, `partView`,
+  `partStyle` (`<part>:<id>` looks over the shared ones), `partInput`, `unionX`, `traceIdIn`, `stackSpec`, `stackField`.
+  [stackDraw.ts](../../lib/inl/export/stackDraw.ts) `stackBuilt(s, chart)`; test support
+  [stackCases.ts](../../lib/inl/export/stackCases.ts) (`STACK_SIZE`, `ownerParts`, `ownerStack`, `stackCases()`);
+  pyspec/index.ts family `stack`; python.ts writes every panel's `title`; pyparts.ts' check JSON has `axes[].title`, a
+  text clipped out of its axes is `shown: false`. Test `stack.test.ts`.

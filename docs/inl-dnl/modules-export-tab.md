@@ -80,3 +80,14 @@ Test support in `lib/inl/export/`: [sessionFixture.ts](../../lib/inl/export/sess
   (loaded by `await import` from DataRows.tsx, only for sources with a chart); files.ts `pythonFile(f, ctx, stem)`;
   saving.ts exports `fileFigure`; DataRows.tsx takes `se`, ExportView passes it. Words `inl.xt.kind.session-python`
   (inlExportTab.ts, Nb).
+- K19a (BL488, BL495): catalog.ts `inl-dnl` (group results, `composed: true`, options `letters`, `sharex`; 17 chart
+  kinds), `CatalogKind.composed`; figureInput.ts `OWN_SIZE.stack` (760 × 640), `stackOn`, `ownSetup` gives a stack
+  `stackPage`, `figureMake` builds the stack from `resultsParts` once; look.ts `chartOf` case `stack`; FigurePanel.tsx
+  `inl-xt-f-letters`, `inl-xt-f-sharex`; saving.ts passes a stack's page as `setup`; sessionPy.ts leaves composed kinds
+  out. New [ContactSheet.tsx](../../components/Inl/export/ContactSheet.tsx) (`inl-xt-sheet-view` `data-busy`,
+  `data-left`; `inl-xt-sheet-wait`; `inl-xt-thumb` `data-id`, `data-kind`, `data-state`
+  waiting/drawn/gone/empty/failed, `data-batch`, `aria-current`; `[data-sheet-room]`) and
+  [thumbs.ts](../../components/Inl/export/thumbs.ts) (`THUMB_W`, `thumbSig`, `thumbSize`, `drawThumb`); ExportView.tsx
+  the toggle `inl-xt-sheet` (aria-pressed), `showSheet` hides Preview and CodeView; styles `.sheet*`, `.thumb*`. Words
+  `inl.xt.kind.inl-dnl` (inlExportTab.ts), `inl.xt.f.letters|sharex`, `inl.xt.sheet*`, `inl.xt.notInBatch`,
+  `inl.xt.thumb*`, `inl.wait.sheet` (inlExportTab3.ts), each with Nb.
