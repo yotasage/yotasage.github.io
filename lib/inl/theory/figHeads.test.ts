@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as fw from '../../ui/i18n/inlTheoryFig';
 import * as fw2 from '../../ui/i18n/inlTheoryFig2';
+import * as fw3 from '../../ui/i18n/inlTheoryFig3';
 import { RAMP_DEFAULT, RAMP_SAMPLES, rampFig, sineFig, steppedFig } from './adcFig';
 import { carryFig, weightsFig } from './bitsFig';
+import { driftFig } from './driftFig';
 import { FIG_HEADS, type FigHead } from './figHeads';
 import { THEORY_FIGS } from './figures';
 import { fillWords, val, type FigData, type FigValue } from './frame';
@@ -15,8 +17,8 @@ import { anatomyFig, dacAdcFig, linesFig, nonMonoFig, offsetGainFig, SUM_SLIDER,
 import { allanFig, resolutionFig } from './noiseFig';
 import { blocksFig, normaliseFig, runTermFig, topBitFig, visitsFig } from './poolFig';
 
-const EN = { ...fw.en, ...fw2.en } as Record<string, string>;
-const NB = { ...fw.nb, ...fw2.nb } as Record<string, string>;
+const EN = { ...fw.en, ...fw2.en, ...fw3.en } as Record<string, string>;
+const NB = { ...fw.nb, ...fw2.nb, ...fw3.nb } as Record<string, string>;
 
 /** Every figure with words: its data as first drawn, and for a slider the extra numbers of its words and its range. */
 const FIGS: Record<string, () => { fig: FigData; vals?: Record<string, FigValue>; slider?: FigHead['slider'] }> = {
@@ -30,6 +32,7 @@ const FIGS: Record<string, () => { fig: FigData; vals?: Record<string, FigValue>
   blocks: () => ({ fig: blocksFig() }),
   runTerm: () => ({ fig: runTermFig() }),
   normalise: () => ({ fig: normaliseFig() }),
+  drift: () => ({ fig: driftFig() }),
   topBit: () => ({ fig: topBitFig() }),
   weights: () => ({ fig: weightsFig() }),
   carry: () => ({ fig: carryFig() }),

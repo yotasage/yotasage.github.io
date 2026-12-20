@@ -81,6 +81,8 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { fig: 'normalise' },
     { p: 'runs.p3' },
     { eq: String.raw`V(k, t) = L[k] + o(t) + g(t)\,(k - k_0)` },
+    // K20b (BL475): the drift model's figure.
+    { fig: 'drift' },
     { p: 'runs.p4' },
     { fig: 'topBit' },
   ],

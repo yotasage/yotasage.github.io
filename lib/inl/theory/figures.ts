@@ -1,5 +1,5 @@
 /**
- * Step T1a (docs/inl-dnl/notes-T0.md §2 and §4, D66, D70): the registry of the theory's twenty figures and their
+ * Step T1a (docs/inl-dnl/notes-T0.md §2 and §4, D66, D70): the registry of the theory's twenty (K20b: twenty-one) figures and their
  * numbering. `THEORY_FIGS` holds, per figure, its topic (components/Inl/theoryTopics.ts), its rank (the build order,
  * most helpful first), the block it follows (a paragraph's word key, `+eq` for the display equations after it, or
  * `fig:<id>` for right after another figure), whether it has a slider, its panels and the step that draws it. The page
@@ -11,7 +11,7 @@ export type FigTopic = 'lines' | 'pooling' | 'runs' | 'bits' | 'allan' | 'adc' |
 
 /** T1b: the module of lib/inl/theory/ that holds a figure's data; it exports `<id>Fig` (and, for a slider, its
  *  positions), so the page can load each module as a lazy chunk of its own. */
-export type FigModule = 'linesFig' | 'poolFig' | 'bitsFig' | 'noiseFig' | 'adcFig' | 'fullscaleFig';
+export type FigModule = 'linesFig' | 'poolFig' | 'bitsFig' | 'noiseFig' | 'adcFig' | 'fullscaleFig' | 'driftFig';
 
 export interface TheoryFig {
   id: string;
@@ -24,23 +24,24 @@ export interface TheoryFig {
   interactive: boolean;
   /** Panels side by side (stacked on a phone). */
   panels: number;
-  /** The step that draws it, and the one that writes its data. */
-  page: 'T2' | 'T3' | 'T4' | 'T5';
-  data: 'T1a' | 'T1b';
+  /** The step that draws it, and the one that writes its data (K20b: the drift model's figure, both). */
+  page: 'T2' | 'T3' | 'T4' | 'T5' | 'K20b';
+  data: 'T1a' | 'T1b' | 'K20b';
   /** The module with the data function `<id>Fig`. */
   mod: FigModule;
 }
 
 const MODULE_OF: Readonly<Record<FigTopic, FigModule>> = { lines: 'linesFig', pooling: 'poolFig', runs: 'poolFig', bits: 'bitsFig', allan: 'noiseFig', adc: 'adcFig', fullscale: 'fullscaleFig' };
 
-const F = (id: string, topic: FigTopic, rank: number, no: number, after: string, panels: number, interactive = false): TheoryFig => ({
+const F = (id: string, topic: FigTopic, rank: number, no: number, after: string, panels: number, interactive = false, mod: FigModule = MODULE_OF[topic]): TheoryFig => ({
   id, topic, rank, no, after, interactive, panels,
-  page: rank <= 3 ? 'T2' : rank <= 8 ? 'T3' : rank <= 14 ? 'T4' : 'T5',
-  data: rank <= 10 ? 'T1a' : 'T1b',
-  mod: MODULE_OF[topic],
+  page: rank <= 3 ? 'T2' : rank <= 8 ? 'T3' : rank <= 14 ? 'T4' : rank <= 20 ? 'T5' : 'K20b',
+  data: rank <= 10 ? 'T1a' : rank <= 20 ? 'T1b' : 'K20b',
+  mod,
 });
 
-/** The twenty figures in reading order. */
+/** The twenty-one figures in reading order. K20b (BL475): `drift` (topic 3, after runs.p3's equation) in a module and
+ *  lazy group of its own (`driftFig`), as it runs the analyser's drift engine. */
 export const THEORY_FIGS: readonly TheoryFig[] = Object.freeze([
   F('dacAdc', 'lines', 18, 1, 'lines.p1', 2),
   F('anatomy', 'lines', 1, 2, 'lines.p3+eq', 1),
@@ -52,16 +53,17 @@ export const THEORY_FIGS: readonly TheoryFig[] = Object.freeze([
   F('blocks', 'pooling', 17, 8, 'pooling.p3+eq', 1),
   F('runTerm', 'pooling', 10, 9, 'pooling.p4', 1),
   F('normalise', 'runs', 15, 10, 'runs.p2', 2),
-  F('topBit', 'runs', 13, 11, 'runs.p4', 2),
-  F('weights', 'bits', 9, 12, 'bits.p1+eq', 1),
-  F('carry', 'bits', 6, 13, 'bits.p2+eq', 1),
-  F('allan', 'allan', 7, 14, 'allan.p2+eq', 2),
-  F('resolution', 'allan', 20, 15, 'allan.p4', 1),
-  F('ramp', 'adc', 5, 16, 'adc.p2+eq', 2, true),
-  F('sine', 'adc', 11, 17, 'adc.p3+eq', 2),
-  F('stepped', 'adc', 12, 18, 'adc.p6', 1),
-  F('bit0', 'fullscale', 19, 19, 'fullscale.p2', 1),
-  F('lsbDef', 'fullscale', 16, 20, 'fullscale.p5+eq', 2),
+  F('drift', 'runs', 21, 11, 'runs.p3+eq', 2, false, 'driftFig'),
+  F('topBit', 'runs', 13, 12, 'runs.p4', 2),
+  F('weights', 'bits', 9, 13, 'bits.p1+eq', 1),
+  F('carry', 'bits', 6, 14, 'bits.p2+eq', 1),
+  F('allan', 'allan', 7, 15, 'allan.p2+eq', 2),
+  F('resolution', 'allan', 20, 16, 'allan.p4', 1),
+  F('ramp', 'adc', 5, 17, 'adc.p2+eq', 2, true),
+  F('sine', 'adc', 11, 18, 'adc.p3+eq', 2),
+  F('stepped', 'adc', 12, 19, 'adc.p6', 1),
+  F('bit0', 'fullscale', 19, 20, 'fullscale.p2', 1),
+  F('lsbDef', 'fullscale', 16, 21, 'fullscale.p5+eq', 2),
 ]);
 
 export const FIG_BY_ID: ReadonlyMap<string, TheoryFig> = new Map(THEORY_FIGS.map((f) => [f.id, f]));

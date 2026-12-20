@@ -33,6 +33,7 @@ export const FIG_HEADS: Readonly<Record<string, FigHead>> = {
   dacAdc: { values: { k: { v: 5, d: 0 }, v: { v: 4.94, d: 2 }, t3: { v: 2.6, d: 2 } }, titles: ['titleA', 'titleB'] },
   blocks: { values: { n: { v: 240, d: 0 }, blocks: { v: 15, d: 0 }, b: { v: 16, d: 0 }, ratioW: { v: 1, d: 1 }, ratioS: { v: 1.6, d: 1 } } },
   normalise: { values: { offset: { v: 0.3, d: 1 }, gain: { v: 4, d: 0 }, maxA: { v: 0.27, d: 2 }, maxB: { v: 0.01, d: 2 } }, titles: ['titleA', 'titleB'] },
+  drift: { values: { bits: { v: 4, d: 0 }, runs: { v: 4, d: 0 }, hours: { v: 2.9, d: 1 }, visits: { v: 64, d: 0 }, dO: { v: 2, d: 0 }, dG: { v: 1, d: 0 }, outer: { v: 4, d: 0 }, gTop: { v: 89, d: 0 }, tRef: { v: 1.47, d: 2 }, before: { v: 52.5, d: 1 }, after: { v: 13.6, d: 1 } }, titles: ['titleA', 'titleB'] },
   resolution: { values: { sigma: { v: 30, d: 0 }, span: { v: 6.25, d: 2 }, bits: { v: 17.7, d: 1 }, factor: { v: 6.6, d: 1 }, nfBits: { v: 14.9, d: 1 } } },
   bit0: { values: { bits: { v: 6, d: 0 }, fs: { v: 6.25, d: 2 }, n0: { v: 32, d: 0 }, q0: { v: 97.8, d: 1 }, raw: { v: 6.26, d: 2 }, pct: { v: 0.2, d: 1 } } },
   lsbDef: { values: { bits: { v: 2, d: 0 }, n: { v: 4, d: 0 }, qA: { v: 0.25, d: 2 }, qB: { v: 0.333, d: 3 } }, titles: ['titleA', 'titleB'] },

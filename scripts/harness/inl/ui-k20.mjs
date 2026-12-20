@@ -1,12 +1,13 @@
 // Area `theoryfig` of npm run ui, step K20's part (BL477, BL482; docs/inl-dnl/notes-K20.md): printing the theory.
 // On the tab at its top (few figures drawn, a topic folded), the browser's `beforeprint` opens every topic, asks for
-// every figure (all twenty drawn without a scroll) and switches to the light look, which `afterprint` gives back. "Print"
+// every figure (all twenty-one, K20b, drawn without a scroll) and switches to the light look, which `afterprint` gives back. "Print"
 // and Ctrl+P first draw every figure and only then call window.print (stubbed here). Under print media the theory is
 // alone on the paper (title bar, contents, Back and Print gone, the view not scrolling), saved as
 // out/theory-print.pdf (A4) for a look. Then the Results figures' paragraphs (BL421) and the Print button in Light and
 // Dark at 1000 px, English and Norwegian words on the button. Called by ui.mjs with its helpers.
 
 import { readFileSync } from 'node:fs';
+import { DRAWN_FIGS } from './check-theoryfig.mjs';
 import { openTheory } from './ui-theory.mjs';
 
 const VIEW = '[data-testid=inl-theory-view]';
@@ -55,7 +56,7 @@ export async function k20Print(browser, base, flags, h) {
   await p.page.keyboard.press('Control+P');
   await p.page.waitForFunction(() => window.__printed.length > 1, null, { timeout: 10000 }).catch(() => {});
   const printed = await p.page.evaluate(() => window.__printed);
-  ok(f0.drawn < f0.all && printed.length === 2 && printed.every((q) => q.drawn === q.all && q.all >= 20 && q.open === 7),
+  ok(f0.drawn < f0.all && printed.length === 2 && printed.every((q) => q.drawn === q.all && q.all === DRAWN_FIGS.length && q.open === 7),
     '"Print" and Ctrl+P draw every figure and open every topic before the browser prints (BL482)', JSON.stringify({ first: f0, printed }));
   await p.context.close();
 

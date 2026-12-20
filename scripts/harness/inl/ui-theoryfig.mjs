@@ -19,6 +19,7 @@
 // its place unmoved; scrolling draws every figure at its placeholder's height; the part `theory` measured up to the
 // first figure chunk's request (mark `inl-fig-load:<group>`), the figures' chunks printed apart.
 // T5: all twenty figures (check-theoryfig.mjs `DRAWN_FIGS`), numbered 1–20 in reading order, in six lazy groups.
+// K20b (BL475): twenty-one, `drift` (Figure 11) in a seventh group of its own.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,7 +37,7 @@ const THEORY_PART_ROOM_KB = 35;
 
 /** The reference, rewritten when the engine's figure files or the words are newer. */
 function reference() {
-  const srcs = [...readdirSync(join(ROOT, 'lib', 'inl', 'theory')).map((f) => join(ROOT, 'lib', 'inl', 'theory', f)), join(ROOT, 'lib', 'ui', 'i18n', 'inlTheoryFig.ts'), join(ROOT, 'lib', 'ui', 'i18n', 'inlTheoryFig2.ts')];
+  const srcs = [...readdirSync(join(ROOT, 'lib', 'inl', 'theory')).map((f) => join(ROOT, 'lib', 'inl', 'theory', f)), join(ROOT, 'lib', 'ui', 'i18n', 'inlTheoryFig.ts'), join(ROOT, 'lib', 'ui', 'i18n', 'inlTheoryFig2.ts'), join(ROOT, 'lib', 'ui', 'i18n', 'inlTheoryFig3.ts')];
   const newest = Math.max(...srcs.map((f) => statSync(f).mtimeMs));
   if (!existsSync(FIG_REF_FILE) || statSync(FIG_REF_FILE).mtimeMs < newest) {
     const r = spawnSync(process.execPath, [join(here, 'check-theoryfig.mjs'), '--ref'], { cwd: here, encoding: 'utf8' });

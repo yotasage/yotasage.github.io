@@ -17,12 +17,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 const outDir = join(here, 'out', 'theoryfig');
-export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/fullscaleFig.ts', 'theory/figures.ts', 'theory/figCheck.ts', '../ui/i18n/inlTheoryFig.ts', '../ui/i18n/inlTheoryFig2.ts'];
+export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/fullscaleFig.ts', 'theory/driftFig.ts', 'theory/figures.ts', 'theory/figCheck.ts', '../ui/i18n/inlTheoryFig.ts', '../ui/i18n/inlTheoryFig2.ts', '../ui/i18n/inlTheoryFig3.ts'];
 export const FIG_REF_FILE = join(outDir, 'ref.json');
 
-/** The figures area `theoryfig` checks, in reading order (T3–T5 add theirs). */
+/** The figures area `theoryfig` checks, in reading order (T3–T5 add theirs; K20b `drift`). */
 export const DRAWN_FIGS = [
-  'dacAdc', 'anatomy', 'lines', 'sum', 'offsetGain', 'nonMono', 'visits', 'blocks', 'runTerm', 'normalise', 'topBit', 'weights', 'carry', 'allan',
+  'dacAdc', 'anatomy', 'lines', 'sum', 'offsetGain', 'nonMono', 'visits', 'blocks', 'runTerm', 'normalise', 'drift', 'topBit', 'weights', 'carry', 'allan',
   'resolution', 'ramp', 'sine', 'stepped', 'bit0', 'lsbDef',
 ];
 
@@ -34,7 +34,8 @@ export function writeFigRef(build) {
   const F = T('frame.js');
   const W1 = require(join(build, 'lib', 'ui', 'i18n', 'inlTheoryFig.js'));
   const W2 = require(join(build, 'lib', 'ui', 'i18n', 'inlTheoryFig2.js'));
-  const W = { en: { ...W1.en, ...W2.en }, nb: { ...W1.nb, ...W2.nb } };
+  const W3 = require(join(build, 'lib', 'ui', 'i18n', 'inlTheoryFig3.js'));
+  const W = { en: { ...W1.en, ...W2.en, ...W3.en }, nb: { ...W1.nb, ...W2.nb, ...W3.nb } };
   const word = (fig, key, vals) => {
     const k = `inl.th.fig.${fig.id}.${key}`;
     return { key, dv: F.dataV(W.en[k], fig, vals), en: F.fillWords(W.en[k], fig, 'en', vals), nb: F.fillWords(W.nb[k], fig, 'nb', vals) };
@@ -61,6 +62,8 @@ export function writeFigRef(build) {
     // T5.
     dacAdc: figRef(L.dacAdcFig()), blocks: figRef(T('poolFig.js').blocksFig()), normalise: figRef(T('poolFig.js').normaliseFig()),
     resolution: figRef(T('noiseFig.js').resolutionFig()), bit0: figRef(T('fullscaleFig.js').bit0Fig()), lsbDef: figRef(T('fullscaleFig.js').lsbDefFig()),
+    // K20b (BL475).
+    drift: figRef(T('driftFig.js').driftFig()),
   };
   const ramp = {};
   for (let i = 0; i < A.RAMP_SAMPLES.length; i++) {
@@ -111,9 +114,13 @@ export async function checkTheoryFig({ build, ok }) {
   const S = T('fullscaleFig.js');
   figs.push(L.dacAdcFig(), L.nonMonoFig(), P.blocksFig(), P.normaliseFig(), P.topBitFig(), N.resolutionFig(), A.sineFig(), A.steppedFig(), S.bit0Fig(), S.lsbDefFig());
   const ms2 = performance.now() - t1;
+  // K20b (BL475): the drift model's figure, the analyser's drift engine on a made-up log.
+  const t2 = performance.now();
+  figs.push(T('driftFig.js').driftFig());
+  const ms3 = performance.now() - t2;
   writeFigRef(build);
   const python = findPython();
-  console.log(`\ntheory figures (T1a, T1b): ${figs.length} figures' data in ${ms.toFixed(1)} + ${ms2.toFixed(1)} ms (modules loaded and computed once)${python ? ` (numpy ${python.numpy})` : ' (Python with numpy not found: the comparison with ref.py is skipped)'}`);
+  console.log(`\ntheory figures (T1a, T1b): ${figs.length} figures' data in ${ms.toFixed(1)} + ${ms2.toFixed(1)} + ${ms3.toFixed(1)} ms (modules loaded and computed once)${python ? ` (numpy ${python.numpy})` : ' (Python with numpy not found: the comparison with ref.py is skipped)'}`);
   // K20 (BL480): the axis words' checks find what they are for: a five-character Y tick word ("−0.25") into the rotated
   // axis word, and a word sitting on a grid line; every figure below passes both.
   {
@@ -207,6 +214,31 @@ export async function checkTheoryFig({ build, ok }) {
     );
     console.log(`    numpy (ref.py adc) on sine: ${M} codes, ${S} samples, A ${a.toFixed(3)} C ${cc.toFixed(3)} LSB, worst relative difference ${d.toExponential(2)}`);
     ok(d <= 1e-9, `sine: TS and numpy differ by ${d.toExponential(2)}`);
+  }
+
+  // K20b (BL475): drift, the fit the figure draws through `ref.py drift` (the codes as dummy columns in one design
+  // matrix, numpy least squares) at the degrees the engine chose: coefficients, covariance, L(code), τ and PRESS.
+  {
+    const DF = T('driftFig.js');
+    const D = require(join(build, 'lib', 'inl', 'drift.js'));
+    const di = DF.driftInput();
+    const dr = DF.driftResult();
+    const tb = { ...D.driftTable(di.records, () => true), dO: dr.offsetDegree, dG: dr.gainDegree, c0: dr.c0, tRef: dr.tRefMs, half: dr.halfSpanMs };
+    const dIn = join(outDir, 'drift.in.json');
+    const dOut = join(outDir, 'drift.ref.json');
+    writeFileSync(dIn, JSON.stringify({ tables: [tb] }));
+    const rd = spawnSync(python.py, [join(here, 'ref.py'), 'drift', dIn, dOut], { encoding: 'utf8' });
+    if (ok(rd.status === 0 && existsSync(dOut), `ref.py drift failed on the drift figure: ${rd.stderr}`)) {
+      const g = JSON.parse(readFileSync(dOut, 'utf8')).fits[0];
+      const chosen = dr.models.find((x) => x.offsetDegree === dr.offsetDegree && x.gainDegree === dr.gainDegree);
+      const levels = [...dr.levels].sort((x, y) => x.code - y.code).map((l) => l.value);
+      // Floored at 1e-6 of each part's largest value, as check-drift.mjs does: the covariance's o–g terms are zero by the
+      // span's symmetry, numerically 1e-28 on both sides.
+      const rel = (x, y) => relDiff(x, y, 1e-6 * Math.max(...Array.from(x, Math.abs), ...y.map(Math.abs)));
+      const d = Math.max(rel(dr.coef, g.coef), rel(dr.cov, g.cov), rel(levels, g.levels), rel([dr.tauV], [g.tau]), rel([chosen?.press ?? NaN], [g.press]));
+      console.log(`    numpy (ref.py drift) on drift: ${tb.code.length} visits, degrees ${dr.offsetDegree} and ${dr.gainDegree}, worst relative difference ${d.toExponential(2)} (coefficients, covariance, L(code), τ, PRESS)`);
+      ok(d <= 1e-9, `drift: TS and numpy differ by ${d.toExponential(2)}`);
+    }
   }
 }
 

@@ -7,10 +7,12 @@ import * as th1 from '../../ui/i18n/inlTheory';
 import * as th2 from '../../ui/i18n/inlTheory2';
 import * as fw from '../../ui/i18n/inlTheoryFig';
 import * as fw2 from '../../ui/i18n/inlTheoryFig2';
+import * as fw3 from '../../ui/i18n/inlTheoryFig3';
 import { FIG_BY_ID, figRefIds } from './figures';
 import type { FigData } from './frame';
 import { RAMP_SAMPLES, rampFig, sineFig, steppedFig } from './adcFig';
 import { carryFig, weightsFig } from './bitsFig';
+import { driftFig } from './driftFig';
 import { anatomyFig, linesFig, nonMonoFig, offsetGainFig, sumFig } from './linesFig';
 import { allanFig } from './noiseFig';
 import { runTermFig, topBitFig, visitsFig } from './poolFig';
@@ -31,11 +33,12 @@ test('{fig:<id>} placeholders name registered figures, the same in EN and NB', (
 
 test('the drawn figures have every word in EN and NB, with the same numbers', () => {
   // T4: part 2 of the words (inlTheoryFig2.ts) too.
-  const en = { ...fw.en, ...fw2.en } as Record<string, string>;
-  const nb = { ...fw.nb, ...fw2.nb } as Record<string, string>;
+  // K20b: part 3 (inlTheoryFig3.ts, the drift model's figure).
+  const en = { ...fw.en, ...fw2.en, ...fw3.en } as Record<string, string>;
+  const nb = { ...fw.nb, ...fw2.nb, ...fw3.nb } as Record<string, string>;
   for (const k of Object.keys(en)) assert.deepEqual(names(nb[k]), names(en[k]), `${k}: the same placeholders`);
   const figs: FigData[] = [anatomyFig(), linesFig(), sumFig(0), sumFig(-1.6), offsetGainFig(), visitsFig(), carryFig(), allanFig(), rampFig(0), rampFig(RAMP_SAMPLES.length - 1),
-    nonMonoFig(), runTermFig(), topBitFig(), weightsFig(), sineFig(), steppedFig()];
+    nonMonoFig(), runTermFig(), topBitFig(), weightsFig(), sineFig(), steppedFig(), driftFig()];
   for (const f of figs) {
     const alts = f.panels.length > 1 ? f.panels.map((p) => `alt${p.id.toUpperCase()}`) : ['alt'];
     // T3: `ramp`'s slider words (value, busy) are filled with the position's own numbers too; T6: and the wait's share

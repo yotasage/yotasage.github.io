@@ -7,6 +7,8 @@ import test from 'node:test';
 import * as adcMod from './adcFig';
 import { rampFig, RAMP_DEFAULT, sineFig, steppedFig } from './adcFig';
 import * as bitsMod from './bitsFig';
+import * as driftMod from './driftFig';
+import { driftFig } from './driftFig';
 import { carryFig, weightsFig } from './bitsFig';
 import { figProblems } from './figCheck';
 import { FIG_BY_ID, figDomId, figNumbers, figRefIds, THEORY_FIGS } from './figures';
@@ -20,11 +22,13 @@ import { anatomyFig, dacAdcFig, linesFig, nonMonoFig, offsetGainFig, SUM_SLIDER,
 import { allanFig, resolutionFig } from './noiseFig';
 import { blocksFig, normaliseFig, runTermFig, topBitFig, visitsFig } from './poolFig';
 
-test('registry: twenty figures, ranks 1–20, numbers 1–20 in reading order, at least one per topic', () => {
-  assert.equal(THEORY_FIGS.length, 20);
-  assert.equal(new Set(THEORY_FIGS.map((f) => f.id)).size, 20);
-  assert.deepEqual([...THEORY_FIGS.map((f) => f.rank)].sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i + 1));
-  assert.deepEqual(THEORY_FIGS.map((f) => f.no), Array.from({ length: 20 }, (_, i) => i + 1));
+// K20b (BL475): twenty-one, `drift` (rank 21) number 11 after runs.p3's equation, in a module of its own.
+test('registry: twenty-one figures, ranks 1–21, numbers 1–21 in reading order, at least one per topic', () => {
+  assert.equal(THEORY_FIGS.length, 21);
+  assert.equal(new Set(THEORY_FIGS.map((f) => f.id)).size, 21);
+  assert.deepEqual([...THEORY_FIGS.map((f) => f.rank)].sort((a, b) => a - b), Array.from({ length: 21 }, (_, i) => i + 1));
+  assert.deepEqual(THEORY_FIGS.map((f) => f.no), Array.from({ length: 21 }, (_, i) => i + 1));
+  assert.deepEqual(FIG_BY_ID.get('drift'), { id: 'drift', topic: 'runs', rank: 21, no: 11, after: 'runs.p3+eq', interactive: false, panels: 2, page: 'K20b', data: 'K20b', mod: 'driftFig' });
   assert.equal(new Set(THEORY_FIGS.map((f) => f.topic)).size, 7);
   assert.deepEqual(THEORY_FIGS.filter((f) => f.interactive).map((f) => f.id), ['sum', 'ramp']);
   const byRank = [...THEORY_FIGS].sort((a, b) => a.rank - b.rank).map((f) => f.id);
@@ -38,7 +42,7 @@ test('registry: twenty figures, ranks 1–20, numbers 1–20 in reading order, a
 });
 
 test("every figure's module exports its data function <id>Fig", () => {
-  const mods: Record<string, Record<string, unknown>> = { linesFig: linesMod, poolFig: poolMod, bitsFig: bitsMod, noiseFig: noiseMod, adcFig: adcMod, fullscaleFig: fullscaleMod };
+  const mods: Record<string, Record<string, unknown>> = { linesFig: linesMod, poolFig: poolMod, bitsFig: bitsMod, noiseFig: noiseMod, adcFig: adcMod, fullscaleFig: fullscaleMod, driftFig: driftMod };
   for (const f of THEORY_FIGS) assert.equal(typeof mods[f.mod][`${f.id}Fig`], 'function', `${f.mod}.${f.id}Fig`);
 });
 
@@ -78,9 +82,11 @@ const HASHES: Record<string, string> = {
   stepped: 'c7ce6f174343070148cabe0529ad1a34d2095a113a6edbbe5d7e413fc4b918fb',
   bit0: '85333ba3ae9c1d05e4324b2d9bce993f4f59c0e41beb26441870a70766e0adb5',
   lsbDef: '389e4db2b1468c16f5e0f3c95f4128c32ec3661bde27a318fb9b477d318afb4e',
+  // K20b (BL475).
+  drift: '1f9b6e2107ccade886814be8e322aea8ea28a5f493ad460f2b135a532c070edb',
 };
 
-test('one hash per figure (all twenty) of its data rounded to 1e-9, every item inside the view box', () => {
+test('one hash per figure (all twenty-one) of its data rounded to 1e-9, every item inside the view box', () => {
   const t0 = performance.now();
   const figs: Record<string, FigData> = {
     anatomy: anatomyFig(), lines: linesFig(), sum: sumFig(SUM_SLIDER.value), offsetGain: offsetGainFig(), visits: visitsFig(), runTerm: runTermFig(),
@@ -93,6 +99,9 @@ test('one hash per figure (all twenty) of its data rounded to 1e-9, every item i
     bit0: bit0Fig(), lsbDef: lsbDefFig(),
   });
   const ms2 = performance.now() - t1;
+  const t2 = performance.now();
+  figs.drift = driftFig();
+  const ms3 = performance.now() - t2;
   figs['sum-1.35'] = sumFig(-1.35);
   figs['ramp-1e6'] = rampFig(6);
   const got: Record<string, string> = {};
@@ -109,6 +118,6 @@ test('one hash per figure (all twenty) of its data rounded to 1e-9, every item i
   if (bad.length) console.log(`figure hashes on Node ${process.versions.node} (V8 ${process.versions.v8}):\n${JSON.stringify(got, null, 2)}`);
   assert.deepEqual(bad, [], 'a figure\'s data differs from its hash');
   // Timed for the notes (D72: under 30 ms on the workstation's first render), not asserted: CI runners vary.
-  console.log(`the data on first use: ranks 1–10 ${ms.toFixed(1)} ms, ranks 11–20 ${ms2.toFixed(1)} ms`);
-  assert.equal(Object.keys(figs).length, 22, 'all twenty figures and two slider positions hashed');
+  console.log(`the data on first use: ranks 1–10 ${ms.toFixed(1)} ms, ranks 11–20 ${ms2.toFixed(1)} ms, drift ${ms3.toFixed(1)} ms`);
+  assert.equal(Object.keys(figs).length, 23, 'all twenty-one figures and two slider positions hashed');
 });
