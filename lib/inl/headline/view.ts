@@ -7,7 +7,7 @@
  * the verdict row's fails), and the Δ to a reference source's rows. Loaded with the strip (D46); its words are
  * lib/ui/i18n/inlHeadView.ts, registered by lib/ui/i18nRegister/inlHeadView.ts.
  */
-import { limitHasRows, type Limits } from '../limits';
+import { formOf, limitHasRows, type Limits } from '../limits';
 import { limitText as typedLimitText } from '../../../components/Inl/limitWords';
 import { adcRows, dacRows, type RailTile } from '../../../components/Inl/railRows';
 import { signed } from '../../../components/Inl/format';
@@ -210,6 +210,8 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
     if (typed !== null && fails !== null) {
       out.state = fails > 0 ? 'fail' : 'pass';
       out.limit = limitHasRows(rows.limits, k) ? t('inl.head.limit', { lim: typed }) : t('inl.head.limitEach', { v: typed });
+      // K26a (BL586): a limit in % FS with no ideal line is of the measured span; said in the whole words.
+      if (formOf(rows.limits, k).unit === 'pctfs' && rows.tiles.find((q) => q.k === 'lsb')?.data?.fs === 'measured') out.limit += ` (${t('inl.unit.pctSpan')})`;
       out.limitShort = typed;
     }
   } else if (fk === 'own') {

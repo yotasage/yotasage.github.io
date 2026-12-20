@@ -8,4 +8,6 @@ export const en = {
   'inl.lim.formElse': '{form}, {v} elsewhere',
   'inl.lim.tile2': 'Limits ({what})',
   'inl.lim.titleValue': 'A code passes when its value alone lies inside the typed limit',
+  // K26a (BL586): with no ideal line (Linearity › Ideal line: None) % FS is of the measured span.
+  'inl.unit.pctSpan': '% FS here is of the measured span: no ideal line is used',
 } as const;

@@ -82,6 +82,9 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
   const iw = unit === 'lsb' ? 88 : 124;
   const dd = unit === 'lsb' ? 4 : unitDecimals(unitFactor(unit, lsbV, source?.table.fullScaleV ?? NaN) * vf);
   const ideal = !!source?.table.ideal;
+  // K26a (BL586): % FS of the measured span (no ideal line) said in the INL and DNL heads' tooltips.
+  const span = unit === 'pctfs' && source?.table.fullScaleFrom === 'measured' ? t('inl.unit.pctSpan') : '';
+  const spanOf = (title?: string) => (span ? (title ? `${title}. ${span}` : span) : title);
   const assumed = tableAssumed(source?.table);
   // L12b: each code's slope against the auxiliary log (µV per unit) with its standard uncertainty.
   const aux = source?.aux ?? null;
@@ -93,10 +96,10 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
       c('code', t('inl.vis.col.code'), 52, (r) => String(r.code), (r) => r.code),
       c('level', t('inl.lev.col.value'), 116, (r) => voltText(r.level, 7), (r) => r.level),
       c('levelBar', `${bar} (µV)`, 72, (r) => (Number.isFinite(r.levelBar) ? (r.levelBar * 1e6).toFixed(1) : '–'), (r) => r.levelBar, t(interval === '95' ? 'inl.res.col.bar95' : 'inl.res.col.barU')),
-      c('dnl', `DNL (${ul})`, 80, (r) => num(r.dnl * vf, dd), (r) => r.dnl, t('inl.res.col.dnlTitle')),
+      c('dnl', `DNL (${ul})`, 80, (r) => num(r.dnl * vf, dd), (r) => r.dnl, spanOf(t('inl.res.col.dnlTitle'))),
       c('dnlBar', `± ${bar}`, 64, (r) => (Number.isFinite(r.dnlBar) ? (r.dnlBar * vf).toFixed(dd) : '–'), (r) => r.dnlBar),
-      c('inlT', withUnit(t('inl.res.col.inlT'), ul), iw, (r) => num(r.inlT * vf, dd), (r) => r.inlT),
-      c('inlB', withUnit(t('inl.res.col.inlB'), ul), iw, (r) => num(r.inlB * vf, dd), (r) => r.inlB),
+      c('inlT', withUnit(t('inl.res.col.inlT'), ul), iw, (r) => num(r.inlT * vf, dd), (r) => r.inlT, spanOf()),
+      c('inlB', withUnit(t('inl.res.col.inlB'), ul), iw, (r) => num(r.inlB * vf, dd), (r) => r.inlB, spanOf()),
       ...(ideal ? [c('inlI', withUnit(t(assumed ? 'inl.res.col.inlIAssumed' : 'inl.res.col.inlI'), ul), iw, (r) => num(r.inlI * vf, dd), (r) => r.inlI)] : []),
       c('inlBar', `INL ± ${bar}`, 76, (r) => (Number.isFinite(r.inlBar) ? (r.inlBar * vf).toFixed(dd) : '–'), (r) => r.inlBar, t('inl.res.col.inlBarTitle')),
       c('visits', t('inl.runs.col.visits'), 56, (r) => String(r.visits), (r) => r.visits),
@@ -108,7 +111,8 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
       ] : []),
       ...(hasLimits ? [{ ...c('limit', t('inl.lim.col'), 92, (r) => (r.limit ? t(`inl.lim.state.${r.limit}`) : '–'), (r) => ['pass', 'dnl', 'inl', 'both', ''].indexOf(r.limit), t(limits.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title')), num: false }] : []),
     ];
-  }, [t, interval, ideal, assumed, hasLimits, aux, slopes, ul, vf, dd, iw, limits.check]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, interval, ideal, assumed, hasLimits, aux, slopes, ul, vf, dd, iw, limits.check, span]);
   if (!source) return <p className={s.info}>{t('inl.sum.working')}</p>;
   const sel = pick && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;
   const copy = async () => {

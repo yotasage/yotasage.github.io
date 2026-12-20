@@ -174,6 +174,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const guidesMemo = useMemo(() => ({ half, one, ...chartLimits(limits, source?.table, lp?.limitGuides) }), [half, one, limits, source?.table, lp]);
   // K15 (BL264): the unit of the results charts and the Codes table (an undoable stage setting, in the link).
   const unit = unitOf(x.edit.stages);
+  // K26a (BL586): % FS of the measured span (no ideal line), said in the select's tooltip.
+  const spanFs = source?.table.fullScaleFrom === 'measured';
   const setUnit = (u: ValueUnit) => x.commit(t('inl.undo.setTo', { what: t('inl.unit.label'), to: unitText(u) }), { ...x.edit, stages: { ...x.edit.stages, unit: u === 'lsb' ? undefined : u } });
   // L8b: the comparison tabs a source offers (Runs with per-run results, Logs with any, Pair with an accepted pair).
   // K26a (BL585): Runs too for the pair pooled separately, from its per-run results.
@@ -465,7 +467,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
         {!moreOn && (
-          <span className={rs.stripItem} data-testid="inl-chart-unit-wrap">
+          <span className={rs.stripItem} data-testid="inl-chart-unit-wrap" title={spanFs ? t('inl.unit.pctSpan') : undefined} data-fs={spanFs ? 'measured' : undefined}>
             <LazyPick<ValueUnit> id="inl-chart-unit" label={t('inl.unit.label')} value={unit} options={VALUE_UNITS.map((u) => [u, unitText(u)] as const)} onChange={setUnit} />
           </span>
         )}

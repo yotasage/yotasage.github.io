@@ -14,6 +14,11 @@ import { ownerPairSpec, synthPair, synthView, type SynthLogTruth } from './synth
 import { pooledRunsSource, runInl, runsData } from './chart/compareData';
 import { resultsSeries } from './chart/results';
 import type { InlEditState } from '../../components/Inl/useInlSession';
+import { tileView, type HeadRows } from './headline/view';
+import type { HeadWords } from './headline/config';
+import type { Limits } from './limits';
+import { pctSpan } from '../../components/Inl/ResultTiles';
+import { TRANSLATIONS } from '../ui/translations';
 
 const EDIT = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: EMPTY_STAGES, visitEdits: {} } as InlEditState;
 const base = (view: SessionV1['view']): Omit<SessionV1, 'kind' | 'v'> => ({ saved: '2026-12-20T10:00:00.000Z', files: [{ name: 'A0.CSV', bytes: 100 }], logs: [{ id: 'log:A0', name: 'A0', parts: ['A0.CSV:100:5'] }], edit: EDIT, view });
@@ -95,4 +100,35 @@ test('BL585: the pair pooled separately overlays its per-run results on the Runs
     assert.ok(r.inl.some(Number.isFinite), 'a line drawn');
   }
   assert.equal(pooledRunsSource({ pooled: null, pooledRuns: [] }), null);
+});
+
+// ---- BL586 ----
+
+test('BL586: a limit in % FS with no ideal line says it is of the measured span, in the headline\'s words and the rail\'s tooltip', () => {
+  const en = TRANSLATIONS.en as Record<string, string>;
+  const T: HeadWords = (k, v) => (en[k] ?? k).replace(/\{(\w+)\}/g, (m, n: string) => (v && n in v ? String(v[n]) : m));
+  const lim: Limits = { inl: 0.05, dnl: null, inlForm: { unit: 'pctfs' } };
+  const rows = (fs: string): HeadRows => ({
+    kind: 'dac', limits: lim,
+    tiles: [
+      { k: 'inl', label: 'Max |INL|', value: '0.30 LSB', data: { value: '0.3', code: '5', prev: '4' } },
+      { k: 'lsb', label: 'LSB', value: '97.7 mV', data: { value: '0.0977', fs } },
+      { k: 'limits', label: 'Limits', value: 'Pass', data: { state: 'pass', 'inl-fails': '0', 'dnl-fails': '0', checked: '64' } },
+    ],
+  });
+  const span = en['inl.unit.pctSpan'];
+  assert.ok(span && !span.includes('{'));
+  const measured = tileView(T, rows('measured'), { fig: 'inl' });
+  assert.ok(measured.limit?.includes(span), measured.limit ?? '');
+  assert.equal(measured.limitShort, '± 0.05 % FS', 'the sub-line stays short');
+  const typed = tileView(T, rows('typed'), { fig: 'inl' });
+  assert.ok(typed.limit && !typed.limit.includes(span), typed.limit ?? '');
+  // In LSB the span does not matter.
+  const lsb = tileView(T, { ...rows('measured'), limits: { inl: 0.5, dnl: null } }, { fig: 'inl' });
+  assert.ok(lsb.limit && !lsb.limit.includes(span));
+  assert.equal(pctSpan({ fullScaleFrom: 'measured' }, lim), true);
+  assert.equal(pctSpan({ fullScaleFrom: 'assumed' }, lim), false);
+  assert.equal(pctSpan({ fullScaleFrom: 'measured' }, { inl: 0.5, dnl: null }), false);
+  // Norwegian has the word too.
+  assert.ok((TRANSLATIONS.nb as Record<string, string>)['inl.unit.pctSpan']);
 });
