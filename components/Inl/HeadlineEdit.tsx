@@ -79,6 +79,8 @@ function Pop({ anchor, close, trap, children, label, role, testid, wide }: {
   useEffect(() => {
     const esc = (ev: globalThis.KeyboardEvent) => {
       if (ev.key !== 'Escape') return;
+      // An open select inside the box (PlSelect: the focus stays on its button) closes its own list first.
+      if ((ev.target as HTMLElement | null)?.closest?.('[aria-haspopup=listbox][aria-expanded=true]')) return;
       ev.stopPropagation();
       ev.preventDefault();
       close(true);
