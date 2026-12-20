@@ -14,7 +14,7 @@ import { font } from '../chart/theme';
 import type { ChartPanel, ChartTrace } from '../plot/frame';
 import { moved, type Built } from '../plot/frameLook';
 import type { FigureInput } from './pyspec/index';
-import { LETTER_PX, LETTER_ROOM, STACK_GAP, letterOf, partInput, stackPanelId, traceIdIn, unionX, viewX, type StackInput } from './stack';
+import { LETTER_PX, LETTER_ROOM, STACK_GAP, partInput, partTitle, stackPanelId, stackTitled, traceIdIn, unionX, viewX, type StackInput } from './stack';
 
 const TOL = 0.75;
 
@@ -49,8 +49,10 @@ export function stackBuilt(s: StackInput, chart: (fi: FigureInput) => Built): Bu
   }
   const tops = probes.map((b) => plotSpan(b).top);
   const bottoms = probes.map((b, i) => Math.max(60, first0[i]) - plotSpan(b).bottom);
-  const lift = s.letters ? Math.max(0, LETTER_ROOM - tops[0]) : 0;
-  const gap = s.shareX ? STACK_GAP.shared : STACK_GAP.apart;
+  const titled = stackTitled(s);
+  const lift = titled ? Math.max(0, LETTER_ROOM - tops[0]) : 0;
+  // K26b (BL597): apart, a part's title needs its room under the x label of the part above.
+  const gap = s.shareX ? STACK_GAP.shared : STACK_GAP.apart + (titled ? LETTER_ROOM - 4 : 0);
   let fixed = lift + tops[0] + bottoms[n - 1] + (n - 1) * gap;
   if (!s.shareX) for (let i = 0; i < n - 1; i++) fixed += bottoms[i];
   const room = Math.max(20 * n, H - fixed);
@@ -86,9 +88,10 @@ export function stackBuilt(s: StackInput, chart: (fi: FigureInput) => Built): Bu
       if (traces.some((q) => q.id === id)) continue;
       traces.push({ ...t, id, panel: ids.get(t.panel) ?? t.panel });
     }
-    if (s.letters && b.panels[0]) {
+    const lt = partTitle(s, part);
+    if (lt && b.panels[0]) {
       const p = b.panels[0];
-      letters.push(textItem(letterOf(part), p.x, p.y + dy - 4, font(th.sans, LETTER_PX, '700'), th.ink, 'left', 'bottom'));
+      letters.push(textItem(lt, p.x, p.y + dy - 4, font(th.sans, LETTER_PX, '700'), th.ink, 'left', 'bottom'));
     }
     plotTop = span.bottom + dy + (s.shareX ? gap : bottoms[i] + gap);
   }

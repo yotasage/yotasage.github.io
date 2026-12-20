@@ -42,7 +42,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -108,7 +108,7 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 const dirOf = (name) => join(outDir, name.replace(/[^\w@.-]+/g, '_'));
 function write(k, opts = {}) {
-  const setup = k.tab ? Fg0.codeSetup(P.presetSetup(k.preset), k.tab, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), 2) : P.presetSetup(k.preset);
+  const setup = k.tab ? Fg0.codeSetup(P.presetSetup(k.preset), k.tab, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), k.look.fi.input.parts.length) : P.presetSetup(k.preset);
   const lay = P.setupLayout(setup, k.spec.width / k.spec.height);
   k.lay = lay;
   k.tz = T.tikzFile(k.spec, lay, { stem: 'f', title: k.name, ...opts });
@@ -393,6 +393,7 @@ for (const k of cases) {
 console.log(`  compiled: ${cases.length} documents with pdflatex in ${((performance.now() - t0) / 1000).toFixed(1)} s (${datCase.name} with ${datCase.tz.dat.length} .dat files), MediaBox within ${worst.toFixed(3)} pt of the preset`);
 
 await batchTex();
+await theoryTex();
 
 // ── 3. Contact sheets ─────────────────────────────────────────────────────────────────────────────────────────────
 await sheets();
@@ -472,6 +473,55 @@ function finish() {
   const failures = failureCount();
   console.log(failures ? `\n${failures} tikz figure check(s) failed` : '\nall tikz figure checks passed');
   process.exit(failures ? 1 : 0);
+}
+
+/**
+ * K26b (BL596): the theory's figures as TikZ shapes (theoryCode.ts, theoryCases.ts: the 21 at IEEE one column and four
+ * with the Export tab's look) compile with pdflatex, with no missing character or overfull box, on the drawn page
+ * (MediaBox within 0.5 pt), and (with pdftotext on PATH) the page's text has every word of the drawn list's ASCII words.
+ */
+async function theoryTex() {
+  const Tc = lib('lib/inl/export/theoryCases.js');
+  const cs = Tc.theoryCases().map((c) => ({ c, dir: join(outDir, 'theory', c.name.replace(/[^\w@.-]+/g, '_')) }));
+  for (const k of cs) {
+    mkdirSync(k.dir, { recursive: true });
+    writeFileSync(join(k.dir, 'f.tex'), k.c.tikz);
+  }
+  const t0 = performance.now();
+  await pool(cs.map((k) => async () => { k.code = await exec(pdflatex, ['-halt-on-error', '-interaction=nonstopmode', '-no-shell-escape', 'f.tex'], k.dir); }), Math.max(2, Math.min(6, cpus().length - 1)));
+  const toText = spawnSync('pdftotext', ['-v'], { encoding: 'utf8' }).error ? null : 'pdftotext';
+  let words = 0;
+  let worstBox = 0;
+  for (const k of cs) {
+    const log = existsSync(join(k.dir, 'f.log')) ? readFileSync(join(k.dir, 'f.log'), 'latin1') : '';
+    const pdf = existsSync(join(k.dir, 'f.pdf')) ? readFileSync(join(k.dir, 'f.pdf')) : null;
+    const bad = [];
+    if (k.code !== 0 || !pdf) bad.push(`exit ${k.code}: ${(/^!.*$/m.exec(log) ?? [''])[0]}`);
+    if (/Overfull \\[hv]box/.test(log)) bad.push(/Overfull \\[hv]box.*$/m.exec(log)[0]);
+    if (/Missing character/.test(log)) bad.push(/Missing character.*$/m.exec(log)[0]);
+    if (pdf) {
+      const box = mediaBox(pdf);
+      const off = box ? Math.max(Math.abs(box[2] - box[0] - k.c.lay.widthPt), Math.abs(box[3] - box[1] - k.c.lay.heightPt)) : Infinity;
+      worstBox = Math.max(worstBox, off);
+      if (off > 0.5) bad.push(`MediaBox ${box}, the page ${k.c.lay.widthPt} x ${k.c.lay.heightPt}`);
+      if (toText) {
+        const r = spawnSync(toText, ['-raw', 'f.pdf', '-'], { cwd: k.dir, encoding: 'utf8' });
+        const got = (r.stdout ?? '').replace(/\s+/g, ' ');
+        const want = [...new Set(Tc.theoryCases().find((q) => q.name === k.c.name).list.items.length ? textsOf(k.c.list).flatMap((s) => s.match(/[A-Za-z]{4,}/g) ?? []) : [])];
+        const miss = want.filter((w) => !got.includes(w));
+        if (miss.length) bad.push(`words not in the PDF's text: ${miss.slice(0, 5).join(', ')}`);
+        words += want.length - miss.length;
+      }
+    }
+    ok(bad.length === 0, `theory ${k.c.name}: ${bad.join('; ')}`);
+  }
+  console.log(`  K26b: ${cs.length} theory figures as TikZ shapes (${cs.filter((k) => k.c.look.palette).length} with the look) compiled in ${((performance.now() - t0) / 1000).toFixed(1)} s, MediaBox within ${worstBox.toFixed(3)} pt${toText ? `, ${words} words read back` : ' (no pdftotext: words not read back)'}`);
+}
+function textsOf(list) {
+  const out = [];
+  const walk = (xs) => { for (const it of xs) { if (it.k === 'clip') walk(it.items); else if (it.k === 'text') out.push(it.text); } };
+  walk(list.items);
+  return out;
 }
 
 /** E4b: figures.tex of an unpacked batch compiles to a page per figure. */

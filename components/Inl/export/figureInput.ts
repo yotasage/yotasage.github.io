@@ -17,11 +17,12 @@ import type { FigureSize } from '../../../lib/inl/export/figures';
 import type { ExportSetup } from '../../../lib/plotter/exportPresets';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
 import { isStackKind, stackPage, STACKS, type StackPart } from '../../../lib/inl/export/stack';
-import { PAIR_ID, type ExportFigure } from '../../../lib/inl/exportTab/doc';
+import { theoryFigSize, theoryIdOf, theoryPage } from '../../../lib/inl/export/theoryDraw';
+import { PAIR_ID, type ExportFigure, type LookFields } from '../../../lib/inl/exportTab/doc';
 import type { TFunc } from '../../../lib/ui/i18n';
 import type { AdcShown } from '../adcView';
 import { linksOf } from '../links';
-import { logName } from '../logLook';
+import { logName, shownPair } from '../logLook';
 import { laneMetas, sweepInput, type SweepLanes } from '../overviewLanes';
 import { traceNames } from '../plotLooks';
 import { PAIR_SOURCE, type ResultSource } from '../resultSources';
@@ -33,6 +34,7 @@ import { driftInput, driftView } from './inputs/drift';
 import { resultsInput, resultsParts } from './inputs/results';
 import { settlingInput, stepsOf } from './inputs/settling';
 import { adcMarkersOf, compareMarkersOf, specNoteOptions } from '../noteSpec';
+import { theoryMake } from './theory';
 
 /** What the figures are made of: the session and its sources, and the page's words. */
 export interface FigureEnv {
@@ -47,16 +49,26 @@ export const OWN_SIZE: Readonly<Record<string, FigureSize>> = Object.freeze({
   chart: { width: 760, height: 440 },
   stacked: { width: 315, height: 440 },
   settling: { width: 560, height: 220 },
-  /** K19a (BL488): two charts over each other. */
+  /** K19a (BL488): two charts over each other (K26b: 200 units more for each chart after the second). */
   stack: { width: 760, height: 640 },
 });
+
+/** K26b (BL597): a stack of `n` charts at its own size. */
+export const stackSize = (n: number): FigureSize => ({ width: OWN_SIZE.stack.width, height: OWN_SIZE.stack.height + 200 * Math.max(0, n - 2) });
 
 /** K19a (BL488): a stack's options: the letters (a), (b) and one shared code axis, both on unless set `off`. */
 export const stackOn = (options: Readonly<Record<string, unknown>>, key: 'letters' | 'sharex'): boolean => options[key] !== 'off';
 
 export type FigureMake =
   | { look: true; size: FigureSize; make(theme: ChartTheme, width: number, height: number): FigureInput; notes?: NoteOptions }
-  | { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList; code?(theme: ChartTheme, width: number, height: number): FigureInput };
+  | {
+      look: false;
+      size: FigureSize;
+      build(theme: ChartTheme, width: number, height: number): DisplayList;
+      code?(theme: ChartTheme, width: number, height: number): FigureInput;
+      /** K26b (BL596): the Python and TikZ written from the drawn list's shapes (the theory's figures; no CSV). */
+      shapes?: boolean;
+    };
 
 export type FigureMiss = 'gone' | 'empty';
 
@@ -90,16 +102,22 @@ export function sweepTraces(options: Readonly<Record<string, unknown>>): Record<
 }
 
 /** E5c: the page a figure is drawn on: the look's, or its own size as a Custom setup (the preview and the files);
- *  K19a (BL488): a stack on the look's page is taller (stack.ts `stackPage`). */
-export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'> & Partial<Pick<ExportFigure, 'kind'>>): ExportSetup {
+ *  K19a (BL488): a stack on the look's page is taller (stack.ts `stackPage`); K19c (BL478, folded in by K26b): a
+ *  theory figure's page as high as its panels need at the page's width (theoryDraw.ts `theoryPage`). */
+export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'> & Partial<Pick<ExportFigure, 'kind' | 'title'>>): ExportSetup {
   if (fig.size) return { ...setup, preset: 'custom', widthPt: fig.size.widthPt, heightPt: fig.size.heightPt };
+  const th = fig.kind ? theoryIdOf(fig.kind) : null;
+  if (th) return theoryPage(setup, th, !!fig.title?.trim());
   return fig.kind && isStackKind(fig.kind) ? stackPage(setup, STACKS[fig.kind].length) : setup;
 }
 
-/** The figure's own size: a pair stacked is narrow, the settling chart wide and low. */
-export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'>): FigureSize {
+/** The figure's own size: a pair stacked is narrow, the settling chart wide and low, a theory figure's panels side by
+ *  side (K19c). */
+export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'> & Partial<Pick<ExportFigure, 'title'>>): FigureSize {
   if (fig.kind === 'settling') return OWN_SIZE.settling;
-  if (isStackKind(fig.kind)) return OWN_SIZE.stack;
+  const th = theoryFigSize({ kind: fig.kind, title: fig.title });
+  if (th) return th;
+  if (isStackKind(fig.kind)) return stackSize(STACKS[fig.kind].length);
   return fig.options.layout === 'stacked' ? OWN_SIZE.stacked : OWN_SIZE.chart;
 }
 
@@ -121,9 +139,11 @@ function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null,
   return { source, unit, placeholder: t('inl.ann.placeholder'), label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }) };
 }
 
-/** How to draw `fig` now, or why it cannot be drawn. A Sweep figure needs its `lanes` (null: not asked yet → `empty`). */
-export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes | null): FigureMake | FigureMiss {
+/** How to draw `fig` now, or why it cannot be drawn. A Sweep figure needs its `lanes` (null: not asked yet → `empty`);
+ *  a theory figure its data loaded first (theory.ts `theoryLoad`) and, K26b (BL596), the look it is drawn in. */
+export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes | null, lookFields?: LookFields): FigureMake | FigureMiss {
   const { x, sources, adc, t } = env;
+  if (fig.source.kind === 'theory') return theoryMake(fig, t, lookFields);
   const size = ownSize(fig);
   const names = traceNames(t);
   const interval = x.edit.stages.interval;
@@ -158,6 +178,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
   }
   const src = dacOf(fig, sources);
   if (!src) return 'gone';
+  if (fig.kind === 'model-pn') return driftPn(fig, env, src, size);
   if (isStackKind(fig.kind)) {
     // K19a (BL488): the results charts of the stack, each from the same parts (one table, one interval).
     const parts = resultsParts(src, { interval, unit }, t);
@@ -204,4 +225,37 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     return 'model' in b ? look((th, w, h) => ({ family: 'drift-model', input: b.model(th, w, h) })) : look((th, w, h) => ({ family: 'aux', input: b.aux(th, w, h) }));
   }
   return 'empty';
+}
+
+/**
+ * K26b (BL597): the pair's Drift model with P's and N's beside it (the Analyser's Show ▾ "P and N beside", DriftBox.tsx)
+ * as one figure: three drift-model charts over each other as (a), (b), (c), each named after its source and on its own
+ * log's clock (stack.ts, no shared x), each in its source's colour. `empty` without the three models.
+ */
+function driftPn(fig: ExportFigure, env: FigureEnv, src: ResultSource, size: FigureSize): FigureMake | FigureMiss {
+  const { x, sources, t } = env;
+  const sp = src.id === PAIR_SOURCE ? shownPair(x) : null;
+  const ps = sp && sources.find((s) => s.id === sp.p.id);
+  const ns = sp && sources.find((s) => s.id === sp.n.id);
+  if (!ps || !ns) return 'empty';
+  const names = traceNames(t);
+  const interval = x.edit.stages.interval;
+  const srcs = [src, ps, ns] as const;
+  const builds: ((th: ChartTheme, w: number, h: number) => FigureInput)[] = [];
+  for (const s of srcs) {
+    const v = driftView('model', s, interval, null, '', t);
+    const b = v && driftInput(v, s.colour, { names }, t);
+    if (!b || !('model' in b)) return 'empty';
+    builds.push((th, w, h) => ({ family: 'drift-model', input: b.model(th, w, h) }));
+  }
+  const ids = STACKS[fig.kind];
+  const letters = stackOn(fig.options, 'letters');
+  return {
+    look: true,
+    size,
+    make: (th: ChartTheme, w: number, h: number): FigureInput => {
+      const parts: StackPart[] = ids.map((id, i) => ({ id, letter: String.fromCharCode(97 + i), share: 1, name: srcs[i].name, make: (pw: number, ph: number) => builds[i](th, pw, ph) }));
+      return { family: 'stack', input: { kind: fig.kind, theme: th, width: w, height: h, parts, shareX: false, letters } };
+    },
+  };
 }

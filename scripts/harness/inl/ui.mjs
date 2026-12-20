@@ -79,6 +79,7 @@ import { k16A11y, k16Bjs, k16Logs, k16Overview, k16Tables, k16Touch } from './ui
 import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 import { areaK8 } from './ui-k8.mjs';
 import { k20Print } from './ui-k20.mjs';
+import { k26bDrift, k26bTheory } from './ui-k26b.mjs';
 import { k13bHeadline, k13bLooks, k13bOverview, k13bToolbar } from './ui-k13b.mjs';
 import { k13cA11y, k13cExport, k13cLegend, k13cMenu, k13cNote } from './ui-k13c.mjs';
 
@@ -491,6 +492,8 @@ try {
   if (want('arch')) await areaArch(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('drift')) await areaDrift(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('drift')) await k25aDrift(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  // K26b (BL597): the pair's Drift model with P and N as one Export tab figure (ui-k26b.mjs).
+  if (want('drift')) await k26bDrift(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('codesel')) await areaCodesel(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('adc')) await areaAdc(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('inventory')) await areaInventory(browser, site.base, flags, { ok, openPage, waitSummary });
@@ -499,6 +502,12 @@ try {
   if (want('theoryfig')) await areaTheoryFig(browser, site.base, flags, { ok, openPage, OUT, join });
   // K20 (BL477, BL482): printing the theory, every figure drawn first; BL421's paragraphs in Light and Dark.
   if (want('theoryfig')) await k20Print(browser, site.base, flags, { ok, openPage, OUT, join });
+  // K26b (BL596): the theory's figures with no log, the look, Python and TikZ (ui-k26b.mjs).
+  if (want('theoryfig')) await k26bTheory(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (areas?.has('k26b')) {
+    const hk = { ok, openPage, waitSummary, OUT, join, want: () => true };
+    for (const f of [k26bDrift, k26bTheory]) await f(browser, site.base, flags, hk);
+  }
   // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.
   if (want('exporttab')) await areaExportTab(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, join });
   // E5c: the Export tab's files alone (part of `exporttab`; named only, never in a full run).

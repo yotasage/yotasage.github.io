@@ -27,6 +27,8 @@ export interface StackPart {
   letter: string;
   /** Its share of the plots' height. */
   share: number;
+  /** K26b (BL597): its name over its top plot, after the letter (`(b) A`); absent: the letter alone. */
+  name?: string;
   /** The chart's family input at `width` × `height` units (no look fields: the stack hands them in). */
   make(width: number, height: number): FigureInput;
 }
@@ -46,8 +48,15 @@ export interface StackInput extends FrameInput {
 }
 
 /** The stacked figures the Export tab offers: each composed kind's charts, top to bottom. */
-export const STACKS: Readonly<Record<string, readonly string[]>> = Object.freeze({ 'inl-dnl': Object.freeze(['inl', 'dnl']) });
+export const STACKS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'inl-dnl': Object.freeze(['inl', 'dnl']),
+  /** K26b (BL597): the pair's Drift model over P's and N's, each on its own log's clock (no shared x). */
+  'model-pn': Object.freeze(['model', 'p', 'n']),
+});
 export const isStackKind = (kind: string): boolean => Object.prototype.hasOwnProperty.call(STACKS, kind);
+/** K26b (BL597): whether a stack's parts may share one x axis (INL over DNL on the codes; not the drift models, each
+ *  on its own log's clock). */
+export const stackSharesX = (kind: string): boolean => kind !== 'model-pn';
 
 /** The units between a part's plot and the next one's (room for the letter) with a shared x axis, and without. */
 export const STACK_GAP = { shared: 20, apart: 8 } as const;
@@ -69,6 +78,15 @@ export const stackPanelId = (part: Pick<StackPart, 'id'>, panel: string): string
 
 /** The letter's text of part `i` (`(a)`). */
 export const letterOf = (p: Pick<StackPart, 'letter'>): string => `(${p.letter})`;
+
+/** K26b (BL597): the text over a part's top plot: its letter (when the stack has letters) and its name, or null. */
+export function partTitle(s: Pick<StackInput, 'letters'>, p: Pick<StackPart, 'letter' | 'name'>): string | null {
+  const t = [s.letters ? letterOf(p) : '', p.name ?? ''].filter(Boolean).join(' ');
+  return t || null;
+}
+
+/** K26b: whether any part has a text over its top plot. */
+export const stackTitled = (s: Pick<StackInput, 'letters' | 'parts'>): boolean => s.parts.some((p) => partTitle(s, p) !== null);
 
 const goodX = (d: unknown): d is readonly [number, number] => Array.isArray(d) && d.length === 2 && Number.isFinite(d[0]) && Number.isFinite(d[1]) && d[1] > d[0];
 
@@ -184,7 +202,8 @@ export function stackSpec(s: StackInput, extra: PyExtras, spec: (fi: FigureInput
       if (s.shareX && j === 0 && i > 0) q.xFrom = panels[0].id;
       if (s.shareX && i < n - 1) q.xLabel = null;
       if (s.shareX && x) q.xLim = [x[0], x[1]];
-      if (s.letters && j === 0) q.title = p.title ? `${letterOf(part)} ${p.title}` : letterOf(part);
+      const lt = j === 0 ? partTitle(s, part) : null;
+      if (lt) q.title = p.title ? `${lt} ${p.title}` : lt;
       panels.push(q);
     });
   });

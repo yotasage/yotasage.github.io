@@ -13,8 +13,8 @@ import { registerCanvasFaces } from '../../../lib/plotter/fonts/load';
 import { drawDisplayList } from '../../../lib/plotter/scene/canvas';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { legendMeasure, legendMore } from '../plotLooks';
-import { figureSetup, figureSize, makeFigure, theoryLoad } from './theory';
-import { sweepRange, sweepTraces, type FigureEnv } from './figureInput';
+import { theoryLoad } from './theory';
+import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
 import type { SweepRequests } from './inputs/sweep';
 import { lookSource } from './look';
 
@@ -48,7 +48,7 @@ export type ThumbOutcome = { k: 'drawn'; lay: FigureLayout } | { k: 'gone' } | {
 /** The figure's display list at its page, or why it has none. `live()` false: stop (a newer drawing won). */
 async function figureListOf(figure: ExportFigure, look: ExportLook, env: FigureEnv, sweep: SweepRequests, live: () => boolean): Promise<{ list: DisplayList; lay: FigureLayout } | 'gone' | 'empty' | 'cancelled'> {
   const m = await loadFigures();
-  const lay = m.figureLayout(figureSetup(look.setup, figure), figureSize(figure));
+  const lay = m.figureLayout(ownSetup(look.setup, figure), ownSize(figure));
   const set = await m.pubFont(lay.font);
   await registerCanvasFaces(set);
   if (!live()) return 'cancelled';
@@ -62,7 +62,7 @@ async function figureListOf(figure: ExportFigure, look: ExportLook, env: FigureE
     await theoryLoad([figure.kind]);
     if (!live()) return 'cancelled';
   }
-  const made = makeFigure(figure, env, lanes);
+  const made = figureMake(figure, env, lanes, look);
   if (typeof made === 'string') return made;
   const clear = look.background === 'none' ? { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' } : {};
   const theme: ChartTheme = { ...LIGHT_THEME, sans: set.css, mono: set.css, ...clear };

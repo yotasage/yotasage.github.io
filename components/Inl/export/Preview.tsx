@@ -28,7 +28,7 @@ import { SHOW_AFTER_MS } from '../../../lib/waits/registry';
 import { useI18n } from '../../../lib/ui/i18n';
 import css from '../../../styles/InlExportTab.module.css';
 import { legendMeasure, legendMore } from '../plotLooks';
-import { figureSetup, figureSize, makeFigure, theoryLoad } from './theory';
+import { theoryLoad } from './theory';
 import type { FigureEnv } from './figureInput';
 import { SweepRequests, type SweepProgress } from './inputs/sweep';
 import { lookSource } from './look';
@@ -36,7 +36,7 @@ import type { Built } from '../../../lib/inl/plot/frameLook';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
 import { dragNote, newNote, nextNoteId, noteHit, type NoteBox, type NoteHandle, type NoteLayout, type NoteOptions } from '../../../lib/inl/plot/annotate';
 import type { ChartPanel } from '../../../lib/inl/plot/frame';
-import { sweepRange, sweepTraces } from './figureInput';
+import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces } from './figureInput';
 
 type FiguresMod = typeof import('../../../lib/inl/export/figures');
 let figuresMod: Promise<FiguresMod> | null = null;
@@ -174,7 +174,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
       void (async () => {
         try {
           const m = await loadFigures();
-          const lay = m.layoutAtDpi(m.figureLayout(figureSetup(look.setup, figure), figureSize(figure)), dpi);
+          const lay = m.layoutAtDpi(m.figureLayout(ownSetup(look.setup, figure), ownSize(figure)), dpi);
           const set = await m.pubFont(lay.font);
           await registerCanvasFaces(set);
           if (!live()) return;
@@ -202,7 +202,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
             await theoryLoad([figure.kind]);
             if (!live()) return;
           }
-          const made = makeFigure(figure, env, lanes);
+          const made = figureMake(figure, env, lanes, look);
           if (typeof made === 'string') {
             onBuilt(null);
             setState({ k: 'miss', why: made });

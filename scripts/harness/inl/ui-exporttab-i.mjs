@@ -124,7 +124,8 @@ export async function exportK19cChecks(browser, base, h) {
   await page.click('[data-testid=inl-xt-copy]');
   const copy = await page.evaluate(() => Object.fromEntries(['png', 'svg', 'python', 'tikz', 'data'].map((k) => [k, !!document.querySelector(`[data-testid=inl-xt-copy-${k}]`)?.matches(':disabled,[aria-disabled=true],[data-disabled]')])));
   await page.keyboard.press('Escape');
-  ok(!copy.png && !copy.svg && copy.python && copy.tikz && copy.data, 'K19c (BL478): Copy ▾ gives a theory figure as PNG and SVG; Python, TikZ and data are off', JSON.stringify(copy));
+  // K26b (BL596): Python and TikZ of the drawn shapes since; data stays off.
+  ok(!copy.png && !copy.svg && !copy.python && !copy.tikz && copy.data, 'K19c (BL478), K26b (BL596): Copy ▾ gives a theory figure as PNG, SVG, Python and TikZ; data is off', JSON.stringify(copy));
   let sig = await canvasSig(page);
   const df = page.locator('[data-testid=inl-xt-th-delta]');
   await df.fill('-1.2');

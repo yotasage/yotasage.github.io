@@ -33,6 +33,7 @@ import { figureSpec, type FigureInput } from '../../../lib/inl/export/pyspec/ind
 import type { PyFigure } from '../../../lib/inl/export/pyspec/types';
 import { pythonScript, type PythonFile } from '../../../lib/inl/export/python';
 import { tikzFile } from '../../../lib/inl/export/tikz';
+import { shapesPython, shapesTikz } from '../../../lib/inl/export/theoryCode';
 import type { BatchFile, BatchJob, BatchOut } from '../../../lib/inl/exportTab/batch';
 import type { ExportFigure, ExportFiles, ExportLook, FormatId } from '../../../lib/inl/exportTab/doc';
 import type { NameValues } from '../../../lib/inl/exportTab/names';
@@ -60,6 +61,8 @@ export interface FileFigure {
   plain?(theme: ChartTheme, width: number, height: number): DisplayList;
   /** K18b (BL489): a plain figure's family input for its Python, TikZ and CSV (no look; figureInput.ts `FigureMake.code`). */
   code?(theme: ChartTheme, width: number, height: number): FigureInput;
+  /** K26b (BL596): a plain figure whose Python and TikZ are its drawn shapes (theoryCode.ts; the theory's figures, no CSV). */
+  shapes?: boolean;
   /** E5c: the figure's own page (its own size as a Custom setup; absent: the look's). */
   setup?: ExportSetup;
   /** The notes and the legend's place for the Python and TikZ figures. */
@@ -147,6 +150,16 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
       if (format === 'png') return [{ name: `${stem}.png`, data: withDpi(await blobBytes(await figurePng(list, set, lay.pngScale, 'image/png', undefined, !clear)), lay.dpi) }];
       return [{ name: `${stem}.jpg`, data: withJpgDpi(await blobBytes(await figurePng(list, set, lay.pngScale, 'image/jpeg', ctx.files.jpgQuality)), lay.dpi) }];
     }
+    if (f.shapes && f.plain && !f.code) {
+      // K26b (BL596): the list at the page's size and line width (as the drawn files, without the fonts: the scripts
+      // name their own), written as shapes.
+      const plain = f.plain;
+      const lay = layoutAtDpi(figureLayout(page, f.size), ctx.files.dpi);
+      const theme: ChartTheme = { ...LIGHT_THEME, ...(clear ? CLEAR : {}) };
+      const list = figureList({ size: f.size, build: (th, s) => plain(th, s.width, s.height) }, theme, lay);
+      if (format === 'python') return [{ name: `${stem}_matplotlib.py`, data: shapesPython(list, lay, { stem: `${stem}_matplotlib`, title: f.title, clear }) }];
+      return [{ name: `${stem}.tex`, data: shapesTikz(list, lay, { stem, title: f.title, clear }) }];
+    }
     const fig = pyFig();
     if (format === 'python') {
       const py = pythonScript(fig, pySetup(fig), { stem: `${stem}_matplotlib`, title: f.title, embedLimit: embedOk() ? Number.MAX_SAFE_INTEGER : 0 });
@@ -166,7 +179,7 @@ export function fileJobs(figures: readonly FileFigure[], ctx: FilesContext, form
   figures.forEach((f, i) => {
     const make = figureMaker(f, ctx);
     for (const format of formats) {
-      if (!f.make && !f.code && !DRAWN.has(format)) continue;
+      if (!f.make && !f.code && !(f.shapes && format !== 'csv') && !DRAWN.has(format)) continue;
       jobs.push({
         figure: i,
         format,

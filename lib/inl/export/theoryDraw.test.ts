@@ -90,7 +90,7 @@ test('theory figures: the catalogue lists the 21 in reading order with their wor
     const c = CATALOG.find((k) => k.kind === kind);
     assert.ok(c, kind);
     assert.equal(c.group, 'theory');
-    assert.equal(c.formats, 'drawn');
+    assert.equal(c.formats, 'shapes');
     assert.deepEqual(c.sources, ['theory']);
     assert.equal(xtEn[`inl.xt.kind.${kind}` as keyof typeof xtEn].startsWith(`Figure ${f.no} · `), true, kind);
     assert.equal(xtNb[`inl.xt.kind.${kind}` as keyof typeof xtNb].startsWith(`Figur ${f.no} · `), true, kind);

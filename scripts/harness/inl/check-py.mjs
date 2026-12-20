@@ -53,7 +53,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -209,7 +209,7 @@ rmSync(outDir, { recursive: true, force: true });
 for (const k of cases) {
   const dir = join(outDir, k.preset);
   mkdirSync(dir, { recursive: true });
-  k.setup = k.tab ? Fg.codeSetup(P.presetSetup(k.preset), { width: k.input.width, height: k.input.height }, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), 2) : P.presetSetup(k.preset);
+  k.setup = k.tab ? Fg.codeSetup(P.presetSetup(k.preset), { width: k.input.width, height: k.input.height }, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), k.input.parts.length) : P.presetSetup(k.preset);
   if (k.setup.pubFont === 'cmu') k.textOf = W.cmuText;
   k.stem = k.name.replace(/@.*/, '');
   k.file = W.pythonScript(k.spec, k.setup, { stem: k.stem, title: `golden case ${k.name}`, ...k.opts });
@@ -241,13 +241,21 @@ for (let i = 0; i < cases.length; i++) {
   if (k.look) tally.looks += checkLook(k, J, E);
   if (k.stack) {
     // K19a (BL488): the two charts as (a) over (b): one x range, the top one's x tick labels and label left out, each
-    // letter at its axes' left above it, the axes apart and in order.
+    // letter at its axes' left above it, the axes apart and in order. K26b (BL597): the drift-model stacks' six axes
+    // (three parts of o over g) in order, each part's title "(a) A − B" over its first, each part on its own clock.
     const [ta, tb] = J.axes;
     const shared = k.spec.panels[1].xFrom === k.spec.panels[0].id;
-    const letters = k.spec.panels.map((p) => p.title ?? '');
-    ok(J.axes.length === 2 && ta.box[1] >= tb.box[3] - 0.5, `${k.name}: the axes ${ta.box} over ${tb.box}`);
+    // The thesis page's cmr10 writes its titles' minus as mathtext (python.ts `cmuText`).
+    const letters = k.spec.panels.map((p) => (k.setup.pubFont === 'cmu' ? W.cmuText(p.title ?? '') : p.title ?? ''));
+    const inOrder = J.axes.every((a, i) => i === 0 || J.axes[i - 1].box[1] >= a.box[3] - 0.5);
+    ok(J.axes.length === k.spec.panels.length && inOrder, `${k.name}: ${J.axes.length} axes in order (${J.axes.map((a) => a.box.join(',')).join(' / ')})`);
     ok(J.axes.map((a) => a.title).join('|') === letters.join('|'), `${k.name}: titles ${J.axes.map((a) => a.title).join('|')}, expected ${letters.join('|')}`);
-    if (shared) ok(JSON.stringify(ta.xlim) === JSON.stringify(tb.xlim) && ta.ticks[0].length === 0 && !ta.xlabel && !!tb.xlabel && tb.ticks[0].length >= 3, `${k.name}: shared x ${ta.xlim} / ${tb.xlim}, top x labels ${ta.ticks[0].length} "${ta.xlabel}"`);
+    if (k.look.golden === 'model-pn') {
+      const parts = k.input.parts.length;
+      ok(parts === 3 && J.axes.length === 6 && [0, 2, 4].every((i) => J.axes[i].title === letters[i] && letters[i].endsWith(k.setup.pubFont === 'cmu' ? W.cmuText(k.input.parts[i / 2].name) : k.input.parts[i / 2].name)), `${k.name}: three parts named ${J.axes.filter((a) => a.title).map((a) => a.title).join(', ')}`);
+      ok(JSON.stringify(J.axes[2].xlim) !== JSON.stringify(J.axes[0].xlim) && J.axes[1].xlim.join() === J.axes[0].xlim.join(), `${k.name}: P on its own clock ${J.axes[2].xlim} against ${J.axes[0].xlim}; g with its o`);
+      tally.pnStacks = (tally.pnStacks ?? 0) + 1;
+    } else if (shared) ok(JSON.stringify(ta.xlim) === JSON.stringify(tb.xlim) && ta.ticks[0].length === 0 && !ta.xlabel && !!tb.xlabel && tb.ticks[0].length >= 3, `${k.name}: shared x ${ta.xlim} / ${tb.xlim}, top x labels ${ta.ticks[0].length} "${ta.xlabel}"`);
     else ok(ta.ticks[0].length >= 3 && !!ta.xlabel, `${k.name}: apart, the top axes keeps its x labels`);
     tally.stacks = (tally.stacks ?? 0) + 1;
   }
@@ -278,7 +286,7 @@ console.log(`  K18c: ${tally.clearTexts} chart texts clear of the data drawn, ${
 console.log(`    on a backing: ${[...new Set(tally.backedNames.map((t) => t.replace(/^\S+@\S+ /, '')))].join(', ')} (in ${new Set(tally.backedNames.map((t) => t.split(' ')[0])).size} cases)`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
-console.log(`  K19a: ${tally.stacks ?? 0} stacked figures (INL over DNL) checked: axes in order, letters, the shared x axis`);
+console.log(`  K19a: ${tally.stacks ?? 0} stacked figures (INL over DNL) checked: axes in order, letters, the shared x axis; K26b: ${tally.pnStacks ?? 0} of them the pair's drift model with P and N (six axes, named parts, own clocks)`);
 {
   // E7a: the Export tab's script has the drawn files' size and DPI, and its marker labels in the page's words.
   const k = cases.find((q) => q.tab);
@@ -366,7 +374,58 @@ if (ok(sh.status === 0, `contact sheet: ${sh.stderr?.split('\n').slice(-3).join(
 console.log(`  E4b: no missing glyph in ${cases.length} scripts; ${tally.cmTexts} texts of ${tally.cmCases} thesis (cmr10) cases only in characters cmr10 maps right outside mathtext`);
 await batchCheck();
 await lookSheet();
+await theoryChecks();
 finish();
+
+/**
+ * K26b (BL596): the theory's figures as matplotlib shapes (theoryCode.ts, theoryCases.ts: the 21 at IEEE one column and
+ * four with the Export tab's look): each script runs, saves its PDF and PNG, and its check line has the page's size in
+ * inches, every shape and every word of the drawn list (in the order drawn; cmr10's through cmuText), only colours the
+ * list has (the look's palette), and no missing glyph.
+ */
+async function theoryChecks() {
+  const Tc = lib('lib/inl/export/theoryCases.js');
+  const Code = lib('lib/inl/export/theoryCode.js');
+  const Esc = lib('lib/plotter/escape.js');
+  const cs = Tc.theoryCases();
+  const dir = join(outDir, 'theory');
+  mkdirSync(dir, { recursive: true });
+  const t0 = performance.now();
+  const runs = await pool(cs.map((c) => () => {
+    const d = join(dir, c.name.replace(/[^\w@.-]+/g, '_'));
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'f_matplotlib.py'), c.python);
+    return runPy(python, join(d, 'f_matplotlib.py'), d, { INL_PY_CHECK: '1' }).then((r) => ({ ...r, d }));
+  }), workers);
+  let shapes = 0;
+  let words = 0;
+  cs.forEach((c, i) => {
+    const r = runs[i];
+    if (!ok(r.code === 0, `theory ${c.name}: the script stopped (${r.code}): ${r.err.trim().split('\n').slice(-3).join(' | ')}`)) return;
+    const line = r.out.split(/\r?\n/).find((l) => l.startsWith('INL_PY_CHECK '));
+    if (!ok(!!line, `theory ${c.name}: no check line`)) return;
+    const J = JSON.parse(line.slice('INL_PY_CHECK '.length));
+    const want = Code.shapesOf(c.list);
+    ok(Math.abs(J.size[0] - c.lay.widthPt / 72) < 0.01 && Math.abs(J.size[1] - c.lay.heightPt / 72) < 0.01, `theory ${c.name}: ${J.size} in, the page ${c.lay.widthPt / 72} × ${c.lay.heightPt / 72}`);
+    ok(J.shapes === want.shapes, `theory ${c.name}: ${J.shapes} shapes, ${want.shapes} drawn`);
+    const cmu = c.lay.font === 'cmu';
+    const expect = want.texts.map((s) => (cmu ? W.cmuText(s) : Esc.mplText(s)));
+    const diff = expect.findIndex((s, j) => J.texts[j] !== s);
+    ok(J.texts.length === expect.length && diff < 0, `theory ${c.name}: text ${diff}: "${J.texts[diff]}" for "${expect[diff]}" (${J.texts.length} of ${expect.length})`);
+    const listColours = new Set();
+    const walk = (xs) => { for (const it of xs) { if (it.k === 'clip') walk(it.items); else { for (const v of [it.fill, it.stroke?.color, it.color]) if (v) listColours.add(Esc.colourHex6(v, '#000000').replace('#', '').toLowerCase()); } } };
+    walk(c.list.items);
+    const extra = J.colours.filter((h) => !listColours.has(h.replace('#', '').toLowerCase()));
+    ok(extra.length === 0, `theory ${c.name}: colours ${extra.join(', ')} not in the drawn list`);
+    if (c.look.palette === 'okabe-ito') ok(J.colours.some((h) => h.toLowerCase() === '#0072b2' || h.toLowerCase() === '#e69f00' || h.toLowerCase() === '#56b4e9' || h.toLowerCase() === '#009e73'), `theory ${c.name}: no Okabe–Ito colour in ${J.colours.join(', ')}`);
+    const glyph = GLYPH_WARNING.exec(r.err);
+    ok(!glyph, `theory ${c.name}: ${glyph?.[0]}`);
+    ok(existsSync(join(r.d, 'f_matplotlib.pdf')) && existsSync(join(r.d, 'f_matplotlib.png')), `theory ${c.name}: no PDF or PNG`);
+    shapes += J.shapes;
+    words += J.texts.length;
+  });
+  console.log(`  K26b: ${cs.length} theory figures as matplotlib shapes (${cs.filter((c) => c.look.palette).length} with the look), ${shapes} shapes and ${words} words as drawn, in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+}
 
 /** E4b: the Export tab's batch in Python and CSV at the thesis page, unpacked, its make_all.py run. */
 async function batchCheck() {

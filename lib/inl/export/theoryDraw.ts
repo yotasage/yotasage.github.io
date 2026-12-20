@@ -7,7 +7,10 @@
  * contact sheet take it unchanged. Its panels side by side or over each other (`theoryArrange`, whichever draws them
  * larger), each in a clip of its view box (so figures.ts' line width of a preset finds the data lines' width), with the
  * panel titles above and the figure's own title, when it has one, on top. The page a preset gives is kept as wide and
- * made as high as the figure needs at that width (`theoryPage`). Framework-free; the part `exportTab` and the unit tests.
+ * made as high as the figure needs at that width (`theoryPage`). K26b (BL596): the Export tab's look puts its palette on
+ * the data colours (Greyscale and Black also on the accent and the faults), its grid, frame and ticks on every plot
+ * (`TheoryLook`; `auto` is the Theory tab's own), and theoryCode.ts writes the list as Python and TikZ. Framework-free;
+ * the part `exportTab` and the unit tests.
  */
 import { font, type ChartTheme } from '../chart/theme';
 import type { DisplayItem, DisplayList, DLPath, DLStroke, DLText } from '../../plotter/scene/list';
@@ -16,6 +19,8 @@ import { FIG_BY_ID, type TheoryFig } from '../theory/figures';
 import { FIG_HEADS } from '../theory/figHeads';
 import { fillWords, FONT, FONT_SMALL, tickText, VIEW_H, VIEW_W, type FigData, type Item, type Loc, type Plot, type Role, type TextItem, type Tone } from '../theory/frame';
 import type { FigureSize } from './figures';
+import type { FrameMode, GridMode, TickMode } from '../exportTab/doc';
+import { paletteOf, type PaletteId } from '../exportTab/palettes';
 
 /** The catalogue's kind of theory figure `id` (`theory-<id>` in lower case, as the catalogue's kinds are), and back. */
 export const THEORY_PREFIX = 'theory-';
@@ -257,7 +262,28 @@ export interface TheoryInk {
   data: readonly string[];
 }
 
-export const theoryInk = (th: ChartTheme): TheoryInk => ({ ink: th.ink, ink2: th.ink2, ink3: INK3, grid: th.grid, axis: th.axis, canvas: th.plot, accent: th.accent, bad: BAD, data: THEORY_COLOURS });
+/** K26b (BL596): what of the Export tab's look a theory figure takes (`auto` or absent: the Theory tab's own). */
+export interface TheoryLook {
+  palette?: PaletteId;
+  grid?: GridMode;
+  frame?: FrameMode;
+  ticks?: TickMode;
+}
+
+/** K26b: the data colours in a look's palette (the analyser's: the Theory tab's own; a palette's grey or black entries
+ *  stand in for the colours in order). */
+export function lookColours(look: TheoryLook | undefined): readonly string[] {
+  const id = look?.palette ?? 'analyser';
+  if (id === 'analyser') return THEORY_COLOURS;
+  return paletteOf(id, THEORY_COLOURS.length).map((e, i) => e.colour ?? THEORY_COLOURS[i]);
+}
+
+export function theoryInk(th: ChartTheme, look?: TheoryLook): TheoryInk {
+  const ink: TheoryInk = { ink: th.ink, ink2: th.ink2, ink3: INK3, grid: th.grid, axis: th.axis, canvas: th.plot, accent: th.accent, bad: BAD, data: lookColours(look) };
+  // Greyscale and Black: the accent and the faults in black too, as the charts' guides go grey or black.
+  if (look?.palette === 'grey' || look?.palette === 'black') return { ...ink, accent: '#000000', bad: '#000000' };
+  return ink;
+}
 
 const toneOf = (ink: TheoryInk, tone: Tone | undefined): string => (tone === 'accent' ? ink.accent : tone === 'bad' ? ink.bad : tone === 'muted' ? ink.ink3 : ink.ink);
 
@@ -314,6 +340,8 @@ export interface TheoryListOptions {
   /** The figure's own title, drawn on top when not empty. */
   title?: string;
   xGrid?: boolean;
+  /** K26b (BL596): the Export tab's look. */
+  look?: TheoryLook;
 }
 
 interface Place {
@@ -378,8 +406,9 @@ function textOf(text: string, x: number, y: number, size: number, family: string
   return it;
 }
 
-/** Kit's `Axes`: the frame, the grid, the zero line, tick marks, tick labels and the axis words of one plot. */
-function axesItems(plot: Plot, fig: FigData, words: TheoryWords, ink: TheoryInk, th: ChartTheme, xGrid: boolean, at: Place, out: DisplayItem[]): void {
+/** Kit's `Axes`: the frame, the grid, the zero line, tick marks, tick labels and the axis words of one plot; K26b: the
+ *  look's frame (box, axes: left and bottom, none), grid (none, major or both: the y and x ticks' lines) and ticks (in). */
+function axesItems(plot: Plot, fig: FigData, words: TheoryWords, ink: TheoryInk, th: ChartTheme, xGrid: boolean, at: Place, out: DisplayItem[], look: TheoryLook = {}): void {
   const r = plot.rect;
   const right = r.x + r.w;
   const bottom = r.y + r.h;
@@ -388,13 +417,19 @@ function axesItems(plot: Plot, fig: FigData, words: TheoryWords, ink: TheoryInk,
   const push = (it: DisplayItem | null) => {
     if (it) out.push(it);
   };
-  push(pathItemOf([[r.x, r.y, right, r.y, right, bottom, r.x, bottom, r.x, r.y]], { stroke: { colour: ink.axis, width: 0.75 } }, at, false));
+  const frame = look.frame ?? 'auto';
+  const gridMode = look.grid ?? 'auto';
+  if (frame === 'auto' || frame === 'box') push(pathItemOf([[r.x, r.y, right, r.y, right, bottom, r.x, bottom, r.x, r.y]], { stroke: { colour: ink.axis, width: 0.75 } }, at, false));
+  else if (frame === 'axes') push(pathItemOf([[r.x, r.y, r.x, bottom, right, bottom]], { stroke: { colour: ink.axis, width: 0.75 } }, at, false));
   const grid: number[][] = [];
-  if (plot.zeroAt === undefined) for (const tk of yt) grid.push([r.x, tk.at, right, tk.at]);
-  if (xGrid && plot.x) for (const tk of plot.x.ticks) grid.push([tk.at, r.y, tk.at, bottom]);
+  const yGrid = gridMode === 'auto' ? plot.zeroAt === undefined : gridMode !== 'none';
+  const xLines = gridMode === 'auto' ? xGrid : gridMode !== 'none';
+  if (yGrid) for (const tk of yt) if (plot.zeroAt === undefined || Math.abs(tk.at - plot.zeroAt) > 0.01) grid.push([r.x, tk.at, right, tk.at]);
+  if (xLines && plot.x) for (const tk of plot.x.ticks) grid.push([tk.at, r.y, tk.at, bottom]);
   push(pathItemOf(grid, { stroke: { colour: ink.grid, width: 0.75 } }, at, false));
   if (plot.zeroAt !== undefined && inY(plot.zeroAt)) push(pathItemOf([[r.x, plot.zeroAt, right, plot.zeroAt]], { stroke: { colour: ink.ink2, width: 1 } }, at, false));
-  if (plot.x) push(pathItemOf(plot.x.ticks.map((tk) => [tk.at, bottom, tk.at, bottom + 3]), { stroke: { colour: ink.axis, width: 0.75 } }, at, false));
+  const tick = look.ticks === 'in' ? -3 : 3;
+  if (plot.x) push(pathItemOf(plot.x.ticks.map((tk) => [tk.at, bottom, tk.at, bottom + tick]), { stroke: { colour: ink.axis, width: 0.75 } }, at, false));
   for (const tk of yt) out.push(textOf(tickText(tk, words.loc), r.x - 5, tk.at + 3.5, FONT_SMALL, th.mono, ink.ink2, 'end', at));
   if (plot.x) for (const tk of plot.x.ticks) out.push(textOf(tickText(tk, words.loc), tk.at, bottom + 14, FONT_SMALL, th.mono, ink.ink2, 'middle', at));
   if (plot.y.key) out.push(textOf(fillWords(words.raw(plot.y.key), fig, words.loc), 13, r.y + r.h / 2, FONT_SMALL, th.sans, ink.ink2, 'middle', at, '400', -Math.PI / 2));
@@ -418,7 +453,7 @@ function itemOf(it: Item, fig: FigData, words: TheoryWords, ink: TheoryInk, th: 
  * grid, axis, accent and fonts; the light data colours): every panel at the scale `theoryArrange` gives, centred.
  */
 export function theoryList(fig: FigData, words: TheoryWords, th: ChartTheme, width: number, height: number, o: TheoryListOptions = {}): DisplayList {
-  const ink = theoryInk(th);
+  const ink = theoryInk(th, o.look);
   const title = (o.title ?? '').trim();
   const sh: TheoryShape = { panels: fig.panels.length, titles: fig.panels.some((p) => !!p.key) };
   const a = theoryArrange(sh, width, height, !!title);
@@ -439,7 +474,7 @@ export function theoryList(fig: FigData, words: TheoryWords, th: ChartTheme, wid
     const at: Place = { x: px, y: py + (sh.titles ? PANEL_TITLE_ROW * a.s : 0), s: a.s };
     const inner: DisplayItem[] = [];
     if (!transparent(th.plot) && th.plot !== th.bg) inner.push({ k: 'rect', x: at.x, y: at.y, w: VIEW_W * a.s, h: VIEW_H * a.s, fill: th.plot });
-    for (const plot of panel.plots) axesItems(plot, fig, words, ink, th, !!o.xGrid, at, inner);
+    for (const plot of panel.plots) axesItems(plot, fig, words, ink, th, !!o.xGrid, at, inner, o.look);
     for (const it of panel.items) {
       const d = itemOf(it, fig, words, ink, th, at);
       if (d) inner.push(d);

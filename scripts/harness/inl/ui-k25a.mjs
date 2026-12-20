@@ -272,10 +272,10 @@ export async function k25aDrift(browser, base, flags, h) {
     if (theme === 'light') {
       ok(!!pn && pn.main.source === 'pair' && pn.minis.every((q) => q.source !== 'pair') && new Set(pn.minis.map((q) => q.source)).size === 2 && pn.minis.every((q) => q.w > 150 && q.h > 150) && wide <= 1,
         'K25a (BL298): Show ▾ "P and N beside" draws P\'s and N\'s own drift models beside the pair\'s, each named', pn ? `${pn.names.join(' | ')}; ${pn.minis.map((q) => `${q.source} ${q.marks} marks ${q.w}×${q.h}`).join(', ')}; main ${pn.main.w} px` : 'none');
-      // The figure button still exports the pair's chart alone.
+      // K26b (BL597): the figure button takes the three as one figure (ui-k26b.mjs checks it further).
       const fr = await chartToTab(page, 'inl-chart-export');
       await toAnalyser(page);
-      ok(fr.kind === 'model' && fr.source === 'pair', "K25a (BL298): the chart button's figure is the pair's drift model", `${fr.kind} ${fr.source}`);
+      ok(fr.kind === 'model-pn' && fr.source === 'pair', "K25a (BL298), K26b (BL597): the chart button's figure is the pair's drift model with P and N", `${fr.kind} ${fr.source}`);
     }
     await page.waitForTimeout(400);
     const box = await page.locator('[data-testid=inl-drift-pn]').boundingBox();

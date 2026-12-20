@@ -130,10 +130,11 @@ test('the stacked cases draw at their presets (SVG and PDF), the look on every p
   const th = { ...LIGHT_THEME, sans: set.css, mono: set.css };
   for (const c of stackCases()) {
     const { list, fig } = c.draw(th);
-    assert.deepEqual(fig.panels.map((p) => p.id), ['inl', 'dnl'], c.name);
+    // K26b (BL597): the drift-model stacks have three parts of two panels each.
+    assert.deepEqual(fig.panels.map((p) => p.id), c.golden === 'model-pn' ? ['model-o', 'model-g', 'p-o', 'p-g', 'n-o', 'n-g'] : ['inl', 'dnl'], c.name);
     assert.ok(list.items.length > 10, `${c.name}: ${list.items.length} items`);
     const svg = figureSvg(list, set, c.lay.ptPerUnit);
-    assert.ok(svg.includes('(a)') === (c.name !== 'stack-apart@ieee-single'), `${c.name}: letters`);
+    assert.ok(svg.includes('(a)') === !/^stack-(apart|driftpn-bare)@/.test(c.name), `${c.name}: letters`);
     if (out) {
       writeFileSync(join(out, `${c.name}.svg`), svg);
       writeFileSync(join(out, `${c.name}.pdf`), await figurePdf(list, set, c.name, c.lay.ptPerUnit));

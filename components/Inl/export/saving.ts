@@ -1,7 +1,7 @@
 /**
  * E5c (D88, D90–D92): the Export tab's files, the clipboard and the code views, loaded with `await import` by
  * Outputs.tsx and CodeView.tsx on the first Save, Copy, code view or data row (so the part `exportTab` stays light and
- * the first load gains nothing). Every figure is made as the preview draws it (figureInput.ts `figureMake` (K19c: through theory.ts' `makeFigure`, for the theory's figures too), `ownSetup`
+ * the first load gains nothing). Every figure is made as the preview draws it (figureInput.ts `figureMake` (for the theory's figures too: K19c, folded in by K26b), `ownSetup`
  * and `ownSize`, the Sweep's lanes asked at the figure's size with its own `SweepRequests`, the legend measured by
  * `legendMeasure` with the publication font, the notes and the clear background: files.ts), then run through E4b's
  * runner (lib/inl/exportTab/batch.ts): Save (the chosen figure in the checked formats: one file as it is, several as a
@@ -23,8 +23,8 @@ import { legendMeasure, legendMore } from '../plotLooks';
 import type { ResultSource } from '../resultSources';
 import type { InlSession } from '../useInlSession';
 import { isTheoryKind } from '../../../lib/inl/export/theoryDraw';
-import { figureSetup, figureSize, makeFigure, theoryLoad, theoryReady } from './theory';
-import { sweepRange, sweepTraces, type FigureEnv, type figureMake } from './figureInput';
+import { theoryLoad, theoryReady } from './theory';
+import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
 import { autoNameWith, FORMAT_NAME, nameValues } from './fileNames';
 import { figLinkText, FIG_LINK_KEY, FIG_LINK_MAX_CHARS } from '../../../lib/inl/export/figLink';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
@@ -105,13 +105,13 @@ export function filesCtx(se: SaveEnv): FilesContext {
 
 /** `fig` as a file figure (null when its source is gone or gives nothing), with the Sweep's `lanes` when it is one. */
 export function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof figureMake>[2], date: string): FileFigure | null {
-  const made = makeFigure(fig, se.env, lanes);
+  const made = figureMake(fig, se.env, lanes, se.doc.look);
   if (typeof made === 'string') return null;
-  const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size || isStackKind(fig.kind) || isTheoryKind(fig.kind) ? figureSetup(se.doc.look.setup, fig) : undefined };
+  const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size || isStackKind(fig.kind) || isTheoryKind(fig.kind) ? ownSetup(se.doc.look.setup, fig) : undefined };
   // E7a: the notes and the marker words for the Python and TikZ specs too, as the drawn files have them.
   const n = 'make' in made ? made.notes : undefined;
   const extra = { notes: fig.notes as readonly InlNote[], ...(n ? { unit: n.unit, label: n.label, placeholder: n.placeholder } : {}) };
-  return 'make' in made ? { ...base, make: made.make, noteOpts: n, extra } : { ...base, plain: made.build, code: made.code, extra };
+  return 'make' in made ? { ...base, make: made.make, noteOpts: n, extra } : { ...base, plain: made.build, code: made.code, shapes: made.shapes, extra };
 }
 
 /** The Sweep's lanes of a Sweep figure at its size (its own request; null for any other figure or when cancelled). */
@@ -122,7 +122,7 @@ async function lanesOf(fig: ExportFigure, se: SaveEnv, req: () => SweepRequests)
     return null;
   }
   if (fig.source.kind !== 'sweep' || !se.env.x.logs?.logs.length) return null;
-  const lay = figureLayout(figureSetup(se.doc.look.setup, fig), figureSize(fig));
+  const lay = figureLayout(ownSetup(se.doc.look.setup, fig), ownSize(fig));
   return req().lanes(se.env.x, { traces: sweepTraces(fig.options), range: sweepRange(fig.options), width: lay.widthU, height: lay.heightU, t: se.t });
 }
 
@@ -207,7 +207,8 @@ export interface CodeText {
 export async function codeText(format: 'python' | 'tikz' | 'csv', se: SaveEnv): Promise<CodeText | 'plain' | null> {
   const ff = await chosenFigure(se);
   if (!ff) return null;
-  if (!ff.make && !ff.code) return 'plain';
+  // K26b (BL596): a theory figure's Python and TikZ are its drawn shapes (no CSV).
+  if (!ff.make && !ff.code && !(ff.shapes && format !== 'csv')) return 'plain';
   const [job] = fileJobs([ff], filesCtx(se), [format]);
   const files = await job.run(fileStem(se.doc.files.namePattern, ff.values));
   return { name: files[0].name, text: textOf(files[0].data), beside: files.slice(1).map((f) => f.name) };
@@ -247,7 +248,7 @@ export async function copyOut(kind: CopyKind, se: SaveEnv): Promise<CopyOut | nu
     return { type: 'text/plain', blob: new Blob([l.link], { type: 'text/plain' }), beside: null, name: String(se.doc.figures.length) };
   }
   const ff = await chosenFigure(se);
-  if (!ff || (!ff.make && kind !== 'png' && kind !== 'svg')) return null;
+  if (!ff || (!ff.make && !ff.code && !(ff.shapes && kind !== 'data') && kind !== 'png' && kind !== 'svg')) return null;
   const ctx = filesCtx(se);
   const stem = fileStem(se.doc.files.namePattern, ff.values);
   if (kind === 'data') {

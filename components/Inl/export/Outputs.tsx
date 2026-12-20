@@ -172,8 +172,11 @@ export function OutTools({ out, doc, fig }: { out: Outputs; doc: ExportDoc; fig:
   const { t } = useI18n();
   const n = batchOf(doc).length;
   const formats = formatList(doc.files.formats);
-  // K19c (BL478): a figure drawn only (the theory's) has no Python, TikZ or data to copy.
-  const drawnOnly = !!fig && catalogKind(fig.kind)?.formats === 'drawn';
+  // K19c (BL478): a figure drawn only has no Python, TikZ or data to copy; K26b (BL596): the theory's figures have their
+  // Python and TikZ (the drawn shapes) but no data.
+  const family = fig ? catalogKind(fig.kind)?.formats : undefined;
+  const drawnOnly = family === 'drawn';
+  const noData = drawnOnly || family === 'shapes';
   return (
     <div className={tb.group} role="group" aria-label={t('inl.xt.filesGroup')}>
       <button type="button" className={tb.btn} onClick={() => out.save('save')} disabled={!fig || out.busy} title={fig ? t('inl.xt.saveTip', { name: fig.name, formats }) : t('inl.xt.saveNone')} aria-label={fig ? t('inl.xt.saveTip', { name: fig.name, formats }) : t('inl.xt.save')} data-testid="inl-xt-save">
@@ -194,7 +197,7 @@ export function OutTools({ out, doc, fig }: { out: Outputs; doc: ExportDoc; fig:
         <MenuSeparator />
         <MenuItem onSelect={() => out.copy('python')} disabled={!fig || drawnOnly} testId="inl-xt-copy-python">{t('inl.xt.copy.python')}</MenuItem>
         <MenuItem onSelect={() => out.copy('tikz')} disabled={!fig || drawnOnly} testId="inl-xt-copy-tikz">{t('inl.xt.copy.tikz')}</MenuItem>
-        <MenuItem onSelect={() => out.copy('data')} disabled={!fig || drawnOnly} testId="inl-xt-copy-data">{t('inl.xt.copy.data')}</MenuItem>
+        <MenuItem onSelect={() => out.copy('data')} disabled={!fig || noData} testId="inl-xt-copy-data">{t('inl.xt.copy.data')}</MenuItem>
         <MenuSeparator />
         <MenuItem onSelect={() => out.copy('link')} disabled={!doc.figures.length} title={t('inl.xt.copy.linkTip')} testId="inl-xt-copy-link">{t('inl.xt.copy.link')}</MenuItem>
       </ToolbarMenu>

@@ -198,9 +198,10 @@ export async function areaExportTab(browser, base, flags, h) {
   await page.click(TAB_E);
   await openExport(page);
   s = await page.evaluate(tabState);
-  const empty = await page.evaluate(() => ({ empty: !!document.querySelector('[data-testid=inl-xt-empty]'), add: !!document.querySelector('[data-testid=inl-xt-empty-add]'), shown: document.querySelector('[data-testid=inl-xt-add-shown]')?.disabled }));
+  const empty = await page.evaluate(() => ({ empty: !!document.querySelector('[data-testid=inl-xt-empty]'), add: !!document.querySelector('[data-testid=inl-xt-empty-add]'), shown: document.querySelector('[data-testid=inl-xt-add-shown]')?.disabled, text: document.querySelector('[data-testid=inl-xt-empty]')?.textContent ?? '' }));
   ok(s.view && s.content && s.main && s.hash === '#export' && s.focus === 'inl-ws-export' && s.inert && s.hidden && s.tabs.endsWith('inl-ws-export:true'), 'the Export tab (by its tab) shows its view holding the page\'s main, #export in the URL, the focus on the tab; the analyser stays under it, hidden and inert', JSON.stringify(s));
-  ok(empty.empty && !empty.add && empty.shown === true, 'with no logs the Figures panel says to open some first, and "Add the chart shown in the Analyser" is disabled', JSON.stringify(empty));
+  // K26b (BL596): Add figure stays for the theory's figures, which need no log.
+  ok(empty.empty && empty.add && empty.shown === true && /Open logs/.test(empty.text) && /theory/.test(empty.text), 'with no logs the Figures panel says the charts need logs (the theory\'s figures none), offers Add figure, and "Add the chart shown in the Analyser" is disabled', JSON.stringify(empty));
   await page.click(TAB_A);
   await page.waitForTimeout(150);
   s = await page.evaluate(tabState);

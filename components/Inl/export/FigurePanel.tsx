@@ -29,7 +29,7 @@ import css from '../../../styles/InlExportTab.module.css';
 import { getViews } from '../plotViews';
 import { Buttons, CheckField, ChoiceField, fmt, NumField, TextField } from './fields';
 import { SWEEP_LANES, stackOn, sweepTraces } from './figureInput';
-import { isStackKind } from '../../../lib/inl/export/stack';
+import { isStackKind, stackSharesX } from '../../../lib/inl/export/stack';
 import { RAMP_COUNTS, SUM_RANGE } from '../../../lib/inl/export/theoryDraw';
 import { fmtNum } from '../../../lib/inl/theory/frame';
 import type { SourceEntry } from './inputs/facts';
@@ -242,7 +242,7 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
         {isStackKind(fig.kind) && (
           <>
             <CheckField label={t('inl.xt.f.letters')} checked={stackOn(fig.options, 'letters')} onChange={(on) => option('letters', on ? 'on' : 'off')} testId="inl-xt-f-letters" />
-            <CheckField label={t('inl.xt.f.sharex')} checked={stackOn(fig.options, 'sharex')} onChange={(on) => option('sharex', on ? 'on' : 'off')} testId="inl-xt-f-sharex" />
+            {stackSharesX(fig.kind) && <CheckField label={t('inl.xt.f.sharex')} checked={stackOn(fig.options, 'sharex')} onChange={(on) => option('sharex', on ? 'on' : 'off')} testId="inl-xt-f-sharex" />}
           </>
         )}
         {theory && fig.kind === 'theory-sum' && (

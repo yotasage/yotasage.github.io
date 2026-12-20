@@ -41,10 +41,11 @@ export type Need = 'codes' | 'codes2' | 'runs' | 'sources' | 'pair' | 'drift' | 
 
 export type CatalogGroup = 'results' | 'compare' | 'arch' | 'drift' | 'adc' | 'sweep' | 'settling' | 'theory' | 'data';
 
-/** Which formats an item is written in: every figure format, the drawn ones only (K19c: the theory's figures; the
- *  settling chart has had its Python and TikZ since K18b, BL489), or
- *  a data or document item's own file. */
-export type FormatFamily = 'figure' | 'drawn' | 'file';
+/** Which formats an item is written in: every figure format, the drawn ones only (none now: K19c's theory figures got
+ *  their Python and TikZ in K26b; the settling chart has had its own since K18b, BL489), the drawn ones with Python and
+ *  TikZ of the drawn shapes but no CSV (K26b, BL596: the theory's figures, theoryCode.ts), or a data or document item's
+ *  own file. */
+export type FormatFamily = 'figure' | 'drawn' | 'shapes' | 'file';
 
 export interface OptionSpec {
   key: string;
@@ -105,6 +106,9 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'bits', group: 'arch', sources: DAC, needs: ['bits'], formats: 'figure' },
   { kind: 'allan', group: 'arch', sources: DAC, oneCode: true, needs: ['allan'], formats: 'figure' },
   { kind: 'model', group: 'drift', sources: DAC, needs: ['drift'], formats: 'figure' },
+  // K26b (BL597): the pair's Drift model over P's and N's (Show ▾ "P and N beside") as (a), (b), (c), each on its own
+  // log's clock (stack.ts); not in the session script.
+  { kind: 'model-pn', group: 'drift', sources: DAC, pairOnly: true, needs: ['drift'], formats: 'figure', composed: true, options: [{ key: 'letters', type: 'choice', values: ['on', 'off'], default: 'on' }] },
   { kind: 'aux', group: 'drift', sources: DAC, oneCode: true, needs: ['aux'], formats: 'figure' },
   { kind: 'adc-hist', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure' },
   { kind: 'adc-trans', group: 'adc', sources: ADC, needs: ['adc'], formats: 'figure' },
@@ -117,7 +121,7 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   // in lower case: lib/inl/export/theoryDraw.ts `theoryKind`), from the one fixed source `theory`, drawn only; the two
   // interactive ones at a position of their own (`delta` in LSB, the ramp's samples `pos` 0 … 6).
   ...THEORY_IDS.map((id): CatalogKind => ({
-    kind: `theory-${id}`, group: 'theory', sources: THEORY, needs: [], formats: 'drawn',
+    kind: `theory-${id}`, group: 'theory', sources: THEORY, needs: [], formats: 'shapes',
     ...(id === 'sum' ? { options: [{ key: 'delta', type: 'number', default: 0 }] } : id === 'ramp' ? { options: [{ key: 'pos', type: 'number', default: 2 }] } : {}),
   })),
   { kind: 'codes-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },

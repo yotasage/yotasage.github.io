@@ -57,7 +57,7 @@ import FiguresPanel from './FiguresPanel';
 import LookPanel from './LookPanel';
 import { exportShown } from '../useTheoryTab';
 import type { FigureEnv } from './figureInput';
-import { sourceFacts, type SourceEntry } from './inputs/facts';
+import { sourceFacts, THEORY_ENTRY, type SourceEntry } from './inputs/facts';
 import Preview, { type Zoom } from './Preview';
 import ContactSheet from './ContactSheet';
 import CodeView, { type CodeFormat } from './CodeView';
@@ -133,7 +133,7 @@ function AddPanel({ entries, start, label, onAdd }: { entries: readonly SourceEn
           <PlSelect value={key} options={data.map((e) => [keyOf(e.ref), label(e.ref)] as const)} onChange={setKey} ariaLabel={t('inl.xt.source')} testId="inl-xt-add-source" />
         </label>
       ) : (
-        <p className={ps.muted}>{t('inl.xt.noData')}</p>
+        <p className={ps.muted} data-testid="inl-xt-add-nodata">{t(theory ? 'inl.xt.noDataTheory' : 'inl.xt.noData')}</p>
       )}
       {rows.map(({ g, e, kinds }) => (
         <div key={g} className={css.addGroup} role="group" aria-labelledby={`inl-xt-g-${g}`} data-group={g}>
@@ -185,7 +185,8 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   xRef.current = x;
   const facts = [x.phase, x.logs, x.result, x.adc, x.edit, x.pairKey, x.candidate] as const;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const entries = useMemo(() => (xRef.current.phase === 'ready' ? sourceFacts(xRef.current, sources, adcAll) : []), [...facts, sources, adcAll]);
+  // K26b (BL596): the theory's figures need no log, so they are offered before any is open.
+  const entries = useMemo(() => (xRef.current.phase === 'ready' ? sourceFacts(xRef.current, sources, adcAll) : [THEORY_ENTRY]), [...facts, sources, adcAll]);
   const refs = useMemo(() => entries.map((e) => e.ref), [entries]);
   const stRef = useRef(hold.st);
   stRef.current = hold.st;
@@ -398,7 +399,10 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     edit({ kind: 'add', figure: { ...fresh(entry, kind), ...from } });
   };
   function addShown() {
-    if (target && copy) add(target.entry, target.kind, copy);
+    if (!target || !copy) return;
+    // K26b (BL597): the pair's Drift model shown with P and N beside (DriftBox.tsx) is added as that one figure.
+    const pn = target.kind === 'model' && !!document.querySelector('[data-testid=inl-drift-pn]') && kindsFor(target.entry.facts).some((q) => q.kind === 'model-pn' && q.available);
+    add(target.entry, pn ? 'model-pn' : target.kind, copy);
   }
   const others = fig ? entries.filter((e) => e.ref.kind === fig.source.kind && keyOf(e.ref) !== keyOf(fig.source)).map((e) => e.ref) : [];
   const setSource = (ref: SourceRef) => {
@@ -420,7 +424,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   const empty = (
     <div className={css.emptyList} data-testid="inl-xt-empty">
       <p>{t('inl.xt.none')}</p>
-      <p className={ps.muted}>{entries.length ? t('inl.xt.noneHint') : t('inl.xt.noData')}</p>
+      <p className={ps.muted}>{entries.some((e) => e.ref.kind !== 'theory') ? t('inl.xt.noneHint') : entries.length ? t('inl.xt.noDataTheory') : t('inl.xt.noData')}</p>
       {entries.length > 0 && (
         <div className={css.emptyActions}>
           <button type="button" className={css.chip} onClick={() => document.querySelector<HTMLElement>('[data-testid=inl-xt-add]')?.click()} data-testid="inl-xt-empty-add">

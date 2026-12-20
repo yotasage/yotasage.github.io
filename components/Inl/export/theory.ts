@@ -2,20 +2,17 @@
  * K19c (BL478): the theory's figures as figures of the Export tab, the provider's side. `theoryLoad` loads, once each,
  * the data modules of lib/inl/theory/ the figures need (a lazy chunk per module, the same the Theory tab's figure
  * groups share: components/Inl/theoryFig/figViews.ts `FIG_GROUPS`) and the figures' words; `theoryMake` then gives a
- * figure's plain build (figureInput.ts `FigureMake` without the look: lib/inl/export/theoryDraw.ts `theoryList` in the
- * export's print theme, at the page's size), or `empty` while its module is not loaded. Callers await `theoryLoad`
- * first (Preview.tsx, thumbs.ts, saving.ts), inside their own wait, and ask `makeFigure`, `figureSetup` and
- * `figureSize` (figureInput.ts' three for every other figure). The figures' data is the Theory tab's (memoised in
+ * figure's plain build (figureInput.ts `FigureMake` without the chart look: lib/inl/export/theoryDraw.ts `theoryList` in
+ * the export's print theme, at the page's size), or `empty` while its module is not loaded. Callers await `theoryLoad`
+ * first (Preview.tsx, thumbs.ts, saving.ts), inside their own wait, and ask figureInput.ts' `figureMake`, `ownSetup` and
+ * `ownSize`, which answer a theory figure through this file (K26b folded K19c's dispatch in). The figures' data is the Theory tab's (memoised in
  * those modules), the two interactive ones at the figure's own position (`delta`, `pos`). Plain TypeScript; the part
  * `exportTab`.
  */
 import { FIG_BY_ID, type FigModule } from '../../../lib/inl/theory/figures';
 import type { FigData, Loc } from '../../../lib/inl/theory/frame';
-import { theoryData, theoryFigSize, theoryIdOf, theoryList, theoryOwnSize, theoryPage, THEORY_XGRID, type TheoryWords } from '../../../lib/inl/export/theoryDraw';
-import type { ExportSetup } from '../../../lib/plotter/exportPresets';
-import { figureMake, ownSetup, ownSize, type FigureEnv, type FigureMake, type FigureMiss } from './figureInput';
-import type { SweepLanes } from '../overviewLanes';
-import type { ExportFigure } from '../../../lib/inl/exportTab/doc';
+import { theoryData, theoryIdOf, theoryList, theoryOwnSize, THEORY_XGRID, type TheoryLook, type TheoryWords } from '../../../lib/inl/export/theoryDraw';
+import type { ExportFigure, LookFields } from '../../../lib/inl/exportTab/doc';
 import type { ChartTheme } from '../../../lib/inl/chart/theme';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
 import type { FigureSize } from '../../../lib/inl/export/figures';
@@ -109,34 +106,17 @@ export function theoryWords(id: string, t: TFunc): TheoryWords {
   return { loc, raw: (key) => t(`inl.th.fig.${id}.${key}`) };
 }
 
-export type TheoryMake = { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList };
+export type TheoryMake = { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList; shapes?: boolean };
 
-/** How to draw theory figure `fig` (figureInput.ts' `FigureMake` without the look), or `empty` before `theoryLoad`. */
-export function theoryMake(fig: Pick<ExportFigure, 'kind' | 'options' | 'title'>, t: TFunc): TheoryMake | 'empty' {
+/** How to draw theory figure `fig` (figureInput.ts' `FigureMake` without the chart look), or `empty` before `theoryLoad`. */
+export function theoryMake(fig: Pick<ExportFigure, 'kind' | 'options' | 'title'>, t: TFunc, look?: LookFields): TheoryMake | 'empty' {
   const id = theoryIdOf(fig.kind);
   if (!id) return 'empty';
   const data = theoryFigData(id, fig.options);
   if (!data || !wordsDone) return 'empty';
   const words = theoryWords(id, t);
   const xGrid = THEORY_XGRID.has(id);
-  return { look: false, size: theoryOwnSize(id, !!fig.title.trim()), build: (th, w, h) => theoryList(data, words, th, w, h, { title: fig.title, xGrid }) };
+  // K26b (BL596): the look's palette, grid, frame and ticks on the figure; its Python and TikZ from the drawn shapes.
+  const tl: TheoryLook | undefined = look && { palette: look.palette, grid: look.grid, frame: look.frame, ticks: look.ticks };
+  return { look: false, shapes: true, size: theoryOwnSize(id, !!fig.title.trim()), build: (th, w, h) => theoryList(data, words, th, w, h, { title: fig.title, xGrid, look: tl }) };
 }
-
-// ---- The pipeline's three questions, with the theory's figures answered here ----
-// K19c: figureInput.ts (`figureMake`, `ownSetup`, `ownSize`) answers them for every other figure; the preview, the
-// thumbnails and the files ask through these, so a theory figure never needs the session.
-
-/** How to draw `fig`: a theory figure's plain build, any other's `figureMake`. */
-export function makeFigure(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes | null): FigureMake | FigureMiss {
-  return fig.source.kind === 'theory' ? theoryMake(fig, env.t) : figureMake(fig, env, lanes);
-}
-
-/** The page `fig` is drawn on: its own size, a theory figure's as high as its panels need at the page's width
- *  (theoryDraw.ts `theoryPage`), else `ownSetup`. */
-export function figureSetup(setup: ExportSetup, fig: ExportFigure): ExportSetup {
-  const id = fig.size ? null : theoryIdOf(fig.kind);
-  return id ? theoryPage(setup, id, !!fig.title.trim()) : ownSetup(setup, fig);
-}
-
-/** `fig`'s own size: a theory figure's panels side by side, else `ownSize`. */
-export const figureSize = (fig: ExportFigure): FigureSize => theoryFigSize(fig) ?? ownSize(fig);
