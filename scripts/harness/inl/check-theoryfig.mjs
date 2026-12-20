@@ -114,6 +114,19 @@ export async function checkTheoryFig({ build, ok }) {
   writeFigRef(build);
   const python = findPython();
   console.log(`\ntheory figures (T1a, T1b): ${figs.length} figures' data in ${ms.toFixed(1)} + ${ms2.toFixed(1)} ms (modules loaded and computed once)${python ? ` (numpy ${python.numpy})` : ' (Python with numpy not found: the comparison with ref.py is skipped)'}`);
+  // K20 (BL480): the axis words' checks find what they are for: a five-character Y tick word ("−0.25") into the rotated
+  // axis word, and a word sitting on a grid line; every figure below passes both.
+  {
+    const sy = F.yScale(-0.5, 0.5);
+    const pl = { rect: F.PLOT, x: null, y: { ticks: [-0.25, 0, 0.25].map((v) => ({ v, at: sy.at(v), d: 2 })), minor: [], key: 'axis', log: false } };
+    const tw = C.tickWordProblems('synthetic/a', pl);
+    const gw = C.gridProblems('synthetic', pl, F.text(100, sy.at(0.25) + 3, 'start', 'text', { key: 'w' }), 'synthetic/a/0');
+    ok(tw.length === 1 && gw.length === 1, `BL480: the tick-word and grid-line checks find a synthetic "−0.25" tick and a word on a grid line (${tw.length}, ${gw.length})`);
+    console.log(`    BL480 synthetic: ${tw[0] ?? 'none'}; ${gw[0] ?? 'none'}`);
+  }
+  // K20 (BL480): every slider position of the two sliders' figures, as the words reach their widest there.
+  for (let i = 0; i < A.RAMP_SAMPLES.length; i++) ok(C.figProblems(A.rampFig(i)).length === 0, `ramp at slider ${i}: ${C.figProblems(A.rampFig(i)).slice(0, 2).join('; ')}`);
+  for (let i = -32; i <= 20; i++) ok(C.figProblems(L.sumFig(i / 20)).length === 0, `sum at ${i / 20}: ${C.figProblems(L.sumFig(i / 20)).slice(0, 2).join("; ")}`);
   for (const f of figs) {
     const p = C.figProblems(f);
     ok(p.length === 0, `${f.id}: ${p.slice(0, 3).join('; ')}`);

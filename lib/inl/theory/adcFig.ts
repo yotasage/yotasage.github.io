@@ -141,7 +141,10 @@ export function rampFig(pos: number = RAMP_DEFAULT): FigData {
   // Panel B: the histogram.
   let top = 0;
   for (let k = 0; k < m; k++) top = Math.max(top, h[k]);
-  const bx = xScale(-0.5, m - 0.5);
+  // K20 (BL480): the counts' plot starts 10 units further right, so a six-character tick word ("25 000" at 10⁶ samples)
+  // keeps clear of the rotated axis word, and the bars' baseline is its zero line (no grid line under the words).
+  const rb = { ...PLOT, x: PLOT.x + 10, w: PLOT.w - 10 };
+  const bx = xScale(-0.5, m - 0.5, rb);
   const by = yScale(0, top * 1.8);
   const inner: number[] = [];
   for (let k = 1; k < m - 1; k++) if (k !== w) inner.push(k);
@@ -150,10 +153,10 @@ export function rampFig(pos: number = RAMP_DEFAULT): FigData {
     pathItem(bars(inner), 'fill', { c: 0 }),
     pathItem(bars([0, m - 1]), 'fill', { tone: 'muted' }),
     pathItem(bars([w]), 'fill', { tone: 'accent' }),
-    pathItem(linePath(PLOT.x, by.at(lv.hIdeal), PLOT.x + PLOT.w, by.at(lv.hIdeal)), 'dash', { tone: 'ink' }),
+    pathItem(linePath(rb.x, by.at(lv.hIdeal), rb.x + rb.w, by.at(lv.hIdeal)), 'dash', { tone: 'ink' }),
   ];
   const rows = [PLOT.y + 12, PLOT.y + 25, PLOT.y + 38, PLOT.y + 51];
-  b.push(text(54, rows[0], 'start', 'text', { key: 'endBins' }, { size: 10, tone: 'muted' }));
+  b.push(text(rb.x + 6, rows[0], 'start', 'text', { key: 'endBins' }, { size: 10, tone: 'muted' }));
   b.push(pathItem(linePath(bx.at(0), rows[0] + 3, bx.at(0), by.at(h[0]) - 3), 'leader'));
   for (const k of truth.missing) {
     const x = bx.at(k);
@@ -170,7 +173,7 @@ export function rampFig(pos: number = RAMP_DEFAULT): FigData {
   b.push(pathItem(linePath(bx.at(w), rows[3] + 3, bx.at(w), by.at(h[w]) - 3), 'leader'));
   const panels: Panel[] = [
     { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: linAxis(ax, false, 'input'), y: codeAxis(ay, 0, 31, 8, 'codeOut') }], items: a },
-    { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(bx, 0, 31, 4, 'code'), y: linAxis(by, true, 'countAxis') }], items: b },
+    { id: 'b', key: 'titleB', plots: [{ rect: rb, x: codeAxis(bx, 0, 31, 4, 'code'), y: linAxis(by, true, 'countAxis'), zeroAt: by.at(0) }], items: b },
   ];
   const fig: FigData = {
     id: 'ramp', panels,

@@ -110,7 +110,8 @@ export function allanFig(): FigData {
   // left, each name in ink beside a swatch of its line (notes-T2.md: a data colour as text fails 4.5:1).
   a.push(text(xm, ym - 33, 'middle', 'text', { key: 'min1' }, { size: 10 }), text(xm, ym - 20, 'middle', 'text', { key: 'min2' }, { size: 10 }));
   a.push(pathItem(linePath(xm, ym - 16, xm, ym - 7.5), 'leader'));
-  const ly = PLOT.y + PLOT.h - 34;
+  // K20 (BL480): 2.5 units higher than T3's, so no legend word sits on the log grid's lines at 1, 2 and 3 (figCheck.ts).
+  const ly = PLOT.y + PLOT.h - 36.5;
   a.push(...swatch(ly, 'line', { c: 0 }, true), text(77, ly + 3.5, 'start', 'text', { key: 'white' }, { size: 10 }));
   a.push(...swatch(ly + 13, 'line', { c: 1 }, true), text(77, ly + 16.5, 'start', 'text', { key: 'slow' }, { size: 10 }));
   a.push(...swatch(ly + 26, 'dotted', { tone: 'muted' }, false), text(77, ly + 29.5, 'start', 'text', { key: 'guide' }, { size: 10 }));

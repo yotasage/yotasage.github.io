@@ -338,7 +338,12 @@ export function runTermFig(): FigData {
   items.push(pathItem(crossPath([200], [y1 - 3.5], 3.2), 'cross', { tone: 'ink' }), text(207, y1, 'start', 'text', { key: 'truth' }, { size: 10 }));
   items.push(pathItem(barsPath([62], y2 - 8, [y2 + 1], 0.8), 'fill', { tone: 'muted' }), text(74, y2, 'start', 'text', { key: 'narrow' }, { size: 10, tone: 'muted' }));
   items.push(pathItem(barsPath([62], y3 - 10, [y3 + 3], 0.8), 'fill', { tone: 'accent' }), text(74, y3, 'start', 'text', { key: 'wide' }, { size: 10, tone: 'accent' }));
-  const panels: Panel[] = [{ id: 'a', plots: [{ rect: PLOT, x: codeAxis(sx, 0, codes.length - 1, 1, 'code'), y: linAxis(sy, true, 'errorAxis'), zeroAt: sy.at(0) }], items }];
+  // K20 (BL480): Y ticks every 0.2 LSB, so no tick word reaches the rotated axis word ("−0.25" of the 0.25 step did).
+  const yAxis = linAxis(sy, true, 'errorAxis');
+  yAxis.ticks = [];
+  yAxis.minor = [];
+  for (let i = Math.ceil(Math.min(sy.lo, sy.hi) * 5); i <= Math.floor(Math.max(sy.lo, sy.hi) * 5); i++) yAxis.ticks.push({ v: i / 5, at: sy.at(i / 5), d: i === 0 ? 0 : 1 });
+  const panels: Panel[] = [{ id: 'a', plots: [{ rect: PLOT, x: codeAxis(sx, 0, codes.length - 1, 1, 'code'), y: yAxis, zeroAt: sy.at(0) }], items }];
   runTermFigMemo = {
     id: 'runTerm', panels,
     series: {

@@ -52,6 +52,8 @@ test('figNumbers: reading order over nested block lists, unknown and repeated fi
 });
 
 /** sha256 of each figure's canonical data (`figCanon`, numbers to 1e-9). */
+// K20 (BL480): runTerm (Y ticks every 0.2), allan (its legend 2.5 units up) and ramp (the counts' plot 10 units right,
+// its baseline the zero line) changed on purpose.
 const HASHES: Record<string, string> = {
   anatomy: '371c48f044a9e6379670ac33aa3819106762d0e4a3b8afded9cd96062dd93d2b',
   lines: 'b7c7c6e369545be0460d4cd2fc0f5b3815a86f793f581a22e8ddf02ae314abbb',
@@ -59,12 +61,12 @@ const HASHES: Record<string, string> = {
   'sum-1.35': '3affde4b9debe509c2547690f6f0d482ace6693a3d3f8c550c6d052e73775e0d',
   offsetGain: '76a2b8d95aa8d219543b66dc3e5e54f66b8a080784f216e78e735259fe9123f8',
   visits: 'aedaad5a3302b0725597f2a7f21ac8fa2f6c994aeda1a218e3a10ac96c375611',
-  runTerm: '257cfc205cf0d2ce9d6a340ac2e1a2bfa786eef34094890609dac4d08b7016b5',
+  runTerm: 'da039a85e74e76324565b5af57b6860d034a2182cd18956a41ed7eb0bd12b9e9',
   weights: '7fe20b1466fe34f487d9169663b83e8a754db4bc51e8d65e9983867f060a15db',
   carry: '356903ff76dd4663b6537cfc1dcb63c23f52d23641ba5d33fb018735fa4b5c55',
-  allan: 'b4a69db74885f86073041a7ab7f84162b589c0376929fc0a590fceab43a643f7',
-  ramp: '71b97f38bcf5088c3510b7b8638d11ba3dc66666e62568d7502cf785890e2dce',
-  'ramp-1e6': '2993cd52e5baafff2f5fa3066633fec862e3b707f7122abc2bee42c7b61b2a3c',
+  allan: '7514871dc71a180f01fba72905443fed320bf3a6825dcf06186ff085a9e76def',
+  ramp: '648739643547f825e5c5691ce56e171c0332a50c0c5e251737d6811765697556',
+  'ramp-1e6': '3f382149615adcd81236b6a25c642da4972bfbef5d690c960e000a48a983e729',
   // T1b: ranks 11–20.
   dacAdc: '396478bf0bb29c7b5a26c6778d510d0c13f9dfdbc81f5257718f262d8dad4f78',
   nonMono: '8db8280abe711609dbc02955ca6f5537f2792537adf9142668e55d74722cd774',
