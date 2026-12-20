@@ -12,7 +12,7 @@ import { noteNumber, seriesSource, type NoteOptions } from '../../../lib/inl/plo
 import type { ResultsSeries } from '../../../lib/inl/chart/results';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { settlingBuilt, type SettlingFigureInput } from '../../../lib/inl/export/pyspec/settling';
-import type { ChartTheme } from '../../../lib/inl/chart/theme';
+import { LIGHT_THEME, type ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureSize } from '../../../lib/inl/export/figures';
 import type { ExportSetup } from '../../../lib/plotter/exportPresets';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
@@ -32,6 +32,7 @@ import { compareData, compareInput } from './inputs/compare';
 import { driftInput, driftView } from './inputs/drift';
 import { resultsInput, resultsParts } from './inputs/results';
 import { settlingInput, stepsOf } from './inputs/settling';
+import { adcMarkersOf, compareMarkersOf, specNoteOptions } from '../noteSpec';
 
 /** What the figures are made of: the session and its sources, and the page's words. */
 export interface FigureEnv {
@@ -129,13 +130,14 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
   // K15 (BL264): the results charts in the Analyser's unit.
   const unit = x.edit.stages.unit;
   const pick = typeof fig.code === 'number' ? fig.code : null;
-  const look = (make: (theme: ChartTheme, w: number, h: number) => FigureInput): FigureMake => ({ look: true, size, make });
+  const look = (make: (theme: ChartTheme, w: number, h: number) => FigureInput, notes?: NoteOptions): FigureMake => ({ look: true, size, make, ...(notes ? { notes } : {}) });
   switch (fig.source.kind) {
     case 'adc': {
       const a = adc.find((q) => q.id === fig.source.id);
       if (!a) return 'gone';
       const b = adcInput(a, fig.kind === 'adc-trans' ? 'trans' : 'hist', adcChartWords(t, a));
-      return b ? look((th, w, h) => ({ family: 'adc', input: b(th, w, h) })) : 'empty';
+      // K25a (BL433): its code markers, found as the page and the Python and TikZ writers find them.
+      return b ? look((th, w, h) => ({ family: 'adc', input: b(th, w, h) }), specNoteOptions(() => adcMarkersOf(b, LIGHT_THEME), t)) : 'empty';
     }
     case 'sweep': {
       if (!x.logs?.logs.length) return 'gone';
@@ -184,7 +186,8 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     const data = compareData(kind, sources, src, x, laneMetas(x), interval, pick, t);
     if (!data) return 'empty';
     const b = compareInput(kind, data, src, { guides: { half: false, one: false }, diffView: false, side: fig.options.layout === 'side' || fig.options.layout === 'stacked', names }, t);
-    return look((th, w, h) => ({ family: 'compare', input: b(th, w, h) }));
+    // K25a (BL433): Runs, Up/down, Logs and Pair take code markers.
+    return look((th, w, h) => ({ family: 'compare', input: b(th, w, h) }), specNoteOptions(() => compareMarkersOf(kind, b, LIGHT_THEME), t));
   }
   if (fig.kind === 'bits' || fig.kind === 'allan') {
     const v = archView(fig.kind, src, interval, pick, false, t);

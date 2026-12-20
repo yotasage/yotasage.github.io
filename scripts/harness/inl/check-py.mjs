@@ -126,6 +126,13 @@ for (const g of G.goldenCases()) {
     notes.push({ id: 'c', kind: 'marker', subplot: 'main', trace: 'inl', code: 20, color: '#a21caf', text: 'peak' });
     notes.push({ id: 'd', kind: 'marker', subplot: 'main', trace: 'inl', code: 30, color: '#a21caf', text: 'moved', labelDx: -110, labelDy: -40 });
   }
+  // K25a (BL433): code markers on the More ▾ comparisons and the ADC charts (an ADC's INL at the transition below its
+  // code, x = code − 0.5), each in its view.
+  const MORE_MARKERS = {
+    'compare-runs': [['main', 'pooled', 25]], 'compare-updown': [['main', 'up', 30]], 'compare-logs': [['main', 'log:A', 30]],
+    'compare-pair': [['main', 'p', 20]], 'adc-hist': [['main', 'counts', 90]], 'adc-trans': [['dnl', 'dnl', 90], ['inl', 'inl', 95]],
+  };
+  for (const [i, [subplot, trace, code]] of (MORE_MARKERS[g.kind] ?? []).entries()) notes.push({ id: `k${i}`, kind: 'marker', subplot, trace, code, color: '#a21caf', text: i ? 'moved' : 'here', ...(i ? { labelDx: -110, labelDy: -40 } : {}) });
   cases.push({ name: `${g.name}-styled@ieee-single`, golden: null, kind: g.kind, styled: st, hiddenLabel, fi: sfi, input: sfi.input, extra: { notes, legend: { corner: 'bl' } }, preset: 'ieee-single', opts: {} });
 }
 // The CSV form, and an 11-bit ramp ADC (more codes than STEP_CODES: steps).

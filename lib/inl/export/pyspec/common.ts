@@ -10,6 +10,7 @@ import { LOOK_MARKER_SIZE, type ChartPanel, type ChartStyle, type ChartTrace, ty
 import type { LegendPlace } from '../../plot/legend';
 import type { InlNote } from '../../plot/annotateForm';
 import { markerText } from '../../plot/annotate';
+import { codeIndex } from './markers';
 import type { ChartTheme } from '../../chart/theme';
 import type { PyFigure, PyFigureLook, PyFrame, PyLegend, PyLook, PyNote, PyPanel, PySeries } from './types';
 
@@ -175,7 +176,8 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
       for (const s of panel.series) {
         if (s.trace !== n.trace || (s.kind !== 'line' && s.kind !== 'points' && s.kind !== 'bars')) continue;
         const ys = s.kind === 'bars' ? s.height : s.y;
-        const i = s.x.indexOf(n.code);
+        // K25a (BL433): at the code, else at the transition below it (an ADC's INL), as markers.ts' source finds it.
+        const i = codeIndex(s.x, n.code);
         if (i >= 0 && finite(ys[i]) && !(s.kind === 'points' && s.yAxes)) {
           at = { x: s.x[i], y: ys[i] };
           break;

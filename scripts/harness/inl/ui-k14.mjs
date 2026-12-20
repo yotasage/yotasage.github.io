@@ -214,8 +214,9 @@ export async function areaAnnotateK14(browser, base, flags, h) {
   const fr = await chartToTab(page, 'inl-chart-export');
   const rsvg = text(await saveSelected(page, 'svg'));
   await toAnalyser(page);
-  ok(arrow && !tOff && mOff && /INL, DNL/.test(mTitle) && fr.kind === 'runs' && fr.notes >= 2 && rsvg.includes('runs note') && rsvg.includes('runs arrow'),
-    'BL433: Runs takes an arrow too; Text is on and Marker off with its reason; the chart button\'s figure carries both notes and its SVG draws them', `${fr.kind} ${fr.notes} notes; M "${mTitle}"`);
+  // K25a (BL433): Runs takes code markers now (ui-k25a.mjs checks them and the reason on a chart without codes).
+  ok(arrow && !tOff && !mOff && fr.kind === 'runs' && fr.notes >= 2 && rsvg.includes('runs note') && rsvg.includes('runs arrow'),
+    'BL433: Runs takes an arrow too; Text and Marker are on; the chart button\'s figure carries both notes and its SVG draws them', `${fr.kind} ${fr.notes} notes; M "${mTitle}"`);
   ok(o.rec.errors.length === 0, 'annotate K14: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 

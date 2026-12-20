@@ -25,6 +25,7 @@ import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { useChartNotes } from './useChartNotes';
+import { compareMarkers, compareMarkersOf, markerCache } from './noteSpec';
 
 export type { CompareData } from './export/inputs/compare';
 
@@ -98,11 +99,15 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   const shownReadings = readings && visitKey && readings.key === visitKey ? readings.r : null;
   // V4b-1: the view of this comparison chart (per kind and source).
   const lg = useChartLegend({ key: chartKey(kind, source.id), kind, wrap });
-  // K14 (BL433): text boxes and arrows on this chart too (no code markers: those are on INL, DNL and Transfer).
-  const nt = useChartNotes({ key: chartKey(kind, source.id), wrap, markers: false, legendSkip: lg.skip });
+  // K14 (BL433): text boxes and arrows on this chart too; K25a (BL433): code markers on Runs, Up/down, Logs and Pair.
+  const markers = compareMarkers(kind);
+  const nt = useChartNotes({ key: chartKey(kind, source.id), wrap, markers, legendSkip: lg.skip });
   const pv = usePlotView({ key: chartKey(kind, source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const view = pv.view;
   const build = useMemo(() => compareInput(kind, data, source, { guides, diffView, side, view, style: lg.style, names: lg.names }, t), [kind, data, source, guides, diffView, side, view, lg.style, lg.names, t]);
+  // K25a (BL433): the markers' source from the chart without its view (every code), kept until data or looks change.
+  const markBuild = useMemo(() => (markers ? compareInput(kind, data, source, { guides, diffView, side, style: lg.style, names: lg.names }, t) : null), [markers, kind, data, source, guides, diffView, side, lg.style, lg.names, t]);
+  const marks = useMemo(() => markerCache((b: typeof build, th) => compareMarkersOf(kind, b, th)), [kind]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -128,12 +133,14 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     const L = compareLayout(input);
     layoutRef.current = L;
     const c = compareList(input, L);
+    const m = marks(markBuild, input.theme);
     pv.drawn(c.panels, c.list.items);
     // L9a, E7a: the chart button's slot holds this chart.
     setFigure('chart', `${source?.name ?? 'inl'} ${kind}`);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: input.theme, source: null }), ...lg.draw(c, c.list.items, input.theme)] });
+    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: input.theme, source: m?.source ?? null, traces: c.traces, unit: m?.unit }), ...lg.draw(c, c.list.items, input.theme)] });
     const d = el.dataset;
+    d.markerTraces = m ? m.traces.join(' ') : '';
     d.marks = String(c.marks);
     d.cells = String(c.cells);
     d.rows = String(L.rows);
@@ -186,7 +193,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.diffBars = udDiff?.bars ? String(Array.from(udDiff.bars).filter((v) => v > 0).length) : '';
     d.noiseIds = data.noise ? data.noise.series.map((q) => q.id ?? '').join('|') : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
-  }, [kind, data, source, guides, diffView, build, pickCode, hoverV, size, t, dsTheme, lg.draw, nt.draw, pickVisit, shownReadings]);
+  }, [kind, data, source, guides, diffView, build, markBuild, marks, pickCode, hoverV, size, t, dsTheme, lg.draw, nt.draw, pickVisit, shownReadings]);
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();

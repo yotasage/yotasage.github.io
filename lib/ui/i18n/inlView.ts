@@ -14,7 +14,7 @@ export const en = {
   'inl.view.text': 'Text (T): click to place a note',
   'inl.view.arrow': 'Arrow (A): drag from the tail to the tip',
   'inl.view.marker': 'Marker (M): click near a trace to pin a marker to its nearest code',
-  'inl.view.noMarker': 'Marker (M): markers pin to the codes of INL, DNL and Transfer only; here, use a text box or an arrow',
+  'inl.view.noMarker': 'Marker (M): markers pin to codes (INL, DNL, Transfer, Runs, Up/down, Logs, Pair and the ADC charts); this chart has no code axis',
   'inl.view.noNotes': 'Notes are not available on this chart yet',
   'inl.view.noFigure': 'Export chart: nothing to export until this chart has a result',
   'inl.view.toolbar': 'Chart tools',
