@@ -126,6 +126,8 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'visits-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
   { kind: 'runs-csv', group: 'data', sources: DAC, needs: ['runs'], formats: 'file', ext: 'csv' },
   { kind: 'levels-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
+  // K25a (BL298): the drift model's o(t) and g(t) of a source with one (exportRun.ts `saveDrift`).
+  { kind: 'drift-csv', group: 'data', sources: DAC, needs: ['drift'], formats: 'file', ext: 'csv' },
   { kind: 'report-pdf', group: 'data', sources: ['dac', 'adc'], needs: [], formats: 'file', ext: 'pdf' },
   { kind: 'report-html', group: 'data', sources: ['dac', 'adc'], needs: [], formats: 'file', ext: 'html' },
   { kind: 'numpy-script', group: 'data', sources: DAC, needs: ['codes2'], formats: 'file', ext: 'py' },

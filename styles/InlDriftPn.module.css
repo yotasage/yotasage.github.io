@@ -1,0 +1,52 @@
+/* K25a (BL298): the pair's drift model with P's and N's beside it (components/Inl/DriftBox.tsx, Show ▾ "P and N
+   beside"), loaded with the part `more`, not the first load. The row also carries InlResults' `chartBox`, so it fills the
+   stage as one chart does; each cell has its name above its chart; over each other on a narrow stage. Only --pl-*
+   tokens. The doubled class outranks the stage's `.charts[data-fill] > .chartBody > .chartBox`. */
+
+.pnRow.pnRow.pnRow.pnRow.pnRow {
+  display: flex;
+  gap: var(--pl-space-2);
+  overflow: visible;
+  cursor: default;
+}
+
+.pnCell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pnCell.pnCell > [data-testid='inl-chart'],
+.pnCell.pnCell > [data-testid='inl-chart-pn'] {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+.pnName {
+  overflow: hidden;
+  padding: 2px var(--pl-space-2) 0;
+  color: var(--pl-ink);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pnSwatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+@media (max-width: 760px) {
+  .pnRow.pnRow.pnRow.pnRow.pnRow {
+    flex-direction: column;
+    min-height: 720px;
+  }
+}

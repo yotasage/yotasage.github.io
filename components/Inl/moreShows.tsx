@@ -78,6 +78,9 @@ export function moreShows(s: MoreShowState): ReactNode[] {
     // K7p (BL272): the pair's differential and common mode, and the batch-means ratio (the 1/f part) per code.
     if (pair) out.push(ab('noise-pair', 'pairNoise', t('inl.noise.pairShow'), t('inl.noise.pairShowTitle')));
     out.push(ab('noise-ratio', 'ratio', t('inl.noise.ratio'), t('inl.noise.ratioTitle')));
+  } else if (kind === 'model') {
+    // K25a (BL298): the pair's P and N drift models beside the differential's (the same choice as Bits' P and N).
+    if (pair) out.push(box('model-pn', t('inl.drift.pn'), t('inl.drift.pnTitle'), !!s.allanMore.pn, am('pn')));
   } else if (kind === 'bits') {
     // K9 (BL290): the pair's Bits as P and N side by side (the error view).
     if (pair) out.push(box('bits-pn', t('inl.arch.pn'), t('inl.arch.pnTitle'), !!s.allanMore.pn && !s.change, am('pn'), s.change));

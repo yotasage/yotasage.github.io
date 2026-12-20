@@ -25,6 +25,8 @@ async function sourcesOf(page) {
 async function saveFor(page, v) {
   const sel = `${ROW} [data-testid=inl-xt-data-source]`;
   if (await page.locator(sel).count()) {
+    // K25a: the row in view first, so its list opens where it stays (a row added above moved it to the fold).
+    await page.locator(ROW).scrollIntoViewIfNeeded();
     await page.click(sel);
     await page.click(`[data-testid=inl-xt-data-source-list] [role=option][data-value="${v}"]`);
   }

@@ -18,6 +18,7 @@ import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { useChartNotes } from './useChartNotes';
 import rs from '../../styles/InlResults.module.css';
+import pnCss from '../../styles/InlDriftPn.module.css';
 import { useDsTheme } from './useDsTheme';
 
 export type { DriftView } from './export/inputs/drift';
@@ -27,7 +28,35 @@ export function useDriftView(kind: DriftKind | null, source: ResultSource | null
   return useMemo(() => driftView(kind, source, interval, pick, auxName, t), [kind, source, interval, pick, auxName, t]);
 }
 
-export default function DriftBox({ view, source }: { view: DriftView; source: ResultSource }) {
+/** K25a (BL298): the pair's P and N drift models drawn beside the differential's (Show ▾ "P and N beside"). */
+export interface DriftPn {
+  views: readonly [DriftView, DriftView];
+  sources: readonly [ResultSource, ResultSource];
+}
+
+export default function DriftBox({ view, source, pn }: { view: DriftView; source: ResultSource; pn?: DriftPn | null }) {
+  const { t } = useI18n();
+  if (!pn || view.kind !== 'model') return <DriftChart view={view} source={source} />;
+  // Each in a cell of its own with its name above, on its own clock; only the differential's is the chart's figure.
+  const cell = (v: DriftView, s: ResultSource, mini: boolean) => (
+    <div className={pnCss.pnCell} key={s.id}>
+      <div className={pnCss.pnName}>
+        <span className={pnCss.pnSwatch} style={{ background: s.colour }} aria-hidden />
+        {s.name}
+      </div>
+      <DriftChart view={v} source={s} mini={mini} />
+    </div>
+  );
+  return (
+    <div className={`${rs.chartBox} ${pnCss.pnRow}`} data-testid="inl-drift-pn" aria-label={t('inl.drift.pnAria')}>
+      {cell(view, source, false)}
+      {cell(pn.views[0], pn.sources[0], true)}
+      {cell(pn.views[1], pn.sources[1], true)}
+    </div>
+  );
+}
+
+function DriftChart({ view, source, mini = false }: { view: DriftView; source: ResultSource; mini?: boolean }) {
   const { t } = useI18n();
   const dsTheme = useDsTheme();
   const [hover, setHover] = useState<{ x: number; i: number } | null>(null);
@@ -51,7 +80,9 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => () => setFigure('chart', null), []);
+  useEffect(() => () => {
+    if (!mini) setFigure('chart', null);
+  }, [mini]);
 
   const hi = hover?.i ?? null;
   useEffect(() => {
@@ -76,7 +107,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
         plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length),
         spreadBefore: String(source.drift?.before.rmsV ?? ''), spreadAfter: String(source.drift?.after.rmsV ?? ''),
       });
-      setFigure('chart', `${source.name} drift model`);
+      if (!mini) setFigure('chart', `${source.name} drift model`);
     } else if (b && 'aux' in b) {
       const code = view.aux!;
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
@@ -84,13 +115,13 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, { marks: String(c.points), line: String(c.line), code: String(code.code), slope: String(code.slope), slopeU: String(code.slopeU), plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length) });
-      setFigure('chart', `${source.name} level against ${view.auxName} code ${code.code}`);
+      if (!mini) setFigure('chart', `${source.name} level against ${view.auxName} code ${code.code}`);
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';
-      setFigure('chart', null);
+      if (!mini) setFigure('chart', null);
     }
-  }, [view, b, source, size, hi, t, dsTheme, lg.draw, nt.draw]);
+  }, [view, b, source, size, hi, t, dsTheme, lg.draw, nt.draw, mini]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -137,7 +168,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       tabIndex={0}
       role="img"
       aria-label={t('inl.res.aria', { chart: t(`inl.drift.tab.${view.kind}`), name: source.name })}
-      data-testid="inl-chart"
+      data-testid={mini ? 'inl-chart-pn' : 'inl-chart'}
       data-kind={view.kind}
       data-source={source.id}
       onPointerMove={onMove}

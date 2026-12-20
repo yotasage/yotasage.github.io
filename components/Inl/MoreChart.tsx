@@ -19,7 +19,9 @@ import type { AllanMore } from './export/inputs/arch';
 import type { DriftOptions } from './export/inputs/compare';
 import type { VisitReader } from './CompareBox';
 import CompareBox, { useCompare } from './CompareBox';
-import DriftBox, { useDriftView } from './DriftBox';
+import DriftBox, { useDriftView, type DriftPn } from './DriftBox';
+import { driftView } from './export/inputs/drift';
+import { useI18n } from '../../lib/ui/i18n';
 import type { CodeChoice } from './CodeSelector';
 import type { LaneMeta } from './overviewLanes';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
@@ -84,6 +86,19 @@ export default function MoreChart(p: MoreChartProps) {
     return { ...p.source, pnBw: [bw(sp?.p.id), bw(sp?.n.id)] as [BitWeightResult | null, BitWeightResult | null] };
   }, [p.source, p.archKind, p.x, xr]);
   const arch = useArch(p.archKind, archSource, p.interval, code, p.change, p.allanMore);
+  // K25a (BL298): the pair's P and N drift models beside the differential's (Show ▾ "P and N beside").
+  const { t } = useI18n();
+  const pnOn = p.driftKind === 'model' && p.source.id === PAIR_SOURCE && !!p.allanMore?.pn;
+  const dpn = useMemo((): DriftPn | null => {
+    if (!pnOn) return null;
+    const sp = shownPair(p.x);
+    const ps = p.sources.find((s) => s.id === sp?.p.id);
+    const ns = p.sources.find((s) => s.id === sp?.n.id);
+    if (!ps || !ns) return null;
+    const pv = driftView('model', ps, p.interval, null, '', t);
+    const nv = driftView('model', ns, p.interval, null, '', t);
+    return pv && nv ? { views: [pv, nv], sources: [ps, ns] } : null;
+  }, [pnOn, p.x, p.sources, p.interval, t]);
   const shown = p.driftKind ? dview : p.archKind ? arch : p.compareKind ? cmp : null;
   const note = shown?.note ?? null;
   const choice = shown?.choice ?? null;
@@ -98,7 +113,7 @@ export default function MoreChart(p: MoreChartProps) {
     onInfo.current(latest.current);
   }, [key]);
   useEffect(() => () => onInfo.current(null), []);
-  if (p.driftKind && dview) return <DriftBox view={dview} source={p.source} />;
+  if (p.driftKind && dview) return <DriftBox view={dview} source={p.source} pn={dpn} />;
   if (p.archKind && arch) return <ArchBox view={arch} source={p.source} onCode={(c) => p.onPick({ log: p.source.log, code: c, visitMs: null, run: null })} />;
   if (p.compareKind && cmp) return <CompareBox kind={p.compareKind} data={cmp} source={p.source} guides={p.guides} diffView={p.diffView} side={p.side} pick={p.pick} onPick={p.onPick} interval={p.interval} readVisit={readVisit} onShow={p.onShow} />;
   return null;

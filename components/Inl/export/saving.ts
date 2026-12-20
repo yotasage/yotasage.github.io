@@ -296,6 +296,9 @@ export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv, 
       return run.saveRuns(x, only);
     case 'levels-csv':
       return run.saveLevels(x, sources, only);
+    case 'drift-csv':
+      if (!dac?.drift) throw new Error('no drift model');
+      return run.saveDrift(x, dac);
     case 'numpy-script':
       return run.saveScript(x, only);
     case 'report-pdf':

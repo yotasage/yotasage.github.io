@@ -127,6 +127,10 @@ export const en = {
   'inl.drift.offsetDegree': 'Offset drift o(t), degree',
   'inl.drift.gainDegree': 'Gain drift g(t), degree',
   'inl.drift.degreeHint': 'Degree of the polynomial in time, 0 to 6 (0: none). Automatic picks by leave-one-visit-out cross-validation.',
+  // K25a (BL298): the pair's P and N drift models beside the differential's.
+  'inl.drift.pn': 'P and N beside',
+  'inl.drift.pnTitle': "P's and N's own drift models beside the differential's, each on its own log's clock",
+  'inl.drift.pnAria': 'Drift models of the pair, P and N side by side',
   'inl.drift.none': 'No drift model: it needs codes visited at least twice at different times.',
   'inl.drift.tRef': 'Reference time',
   'inl.drift.oRange': 'Offset drift o(t)',

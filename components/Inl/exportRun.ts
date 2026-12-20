@@ -21,6 +21,7 @@ import { limitsOf, unitOf } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import { reportInput, scriptInput } from './reportInput';
 import { scriptText } from '../../lib/inl/export/script';
+import { driftCsvText } from '../../lib/inl/export/driftCsv';
 import type { TFunc } from '../../lib/ui/i18n';
 import { tableAssumed } from './assumedWords';
 import { adcCodesText, adcHistText, adcRows } from '../../lib/inl/export/adcTables';
@@ -112,6 +113,13 @@ export function levelsCsv(x: InlSession, sources: readonly ResultSource[], only?
   const pairSrc = sources.find((q) => q.id === PAIR_SOURCE);
   if (sp && pairs && pairSrc && (!only || !!x.pairKey?.split('|').every((id) => only.logs.includes(id)))) cols.push(pairColumn(pairSrc.name, pairs));
   return levelsOverTimeText(cols, logs.length > 0 && logs.every((g) => g.timed));
+}
+
+/** K25a (BL298): a source's drift model, o(t) and g(t) with their u, on its log's clock (P's for the pair). */
+export function saveDrift(x: InlSession, src: ResultSource): string {
+  if (!src.drift) throw new Error('no drift model');
+  const timed = laneMetas(x).find((m) => m.id === src.log)?.timed ?? false;
+  return save(driftCsvText(src.drift, timed).text, `${src.name}_drift_model`, 'csv');
 }
 
 export function saveLevels(x: InlSession, sources: readonly ResultSource[], only?: LogPick): string {

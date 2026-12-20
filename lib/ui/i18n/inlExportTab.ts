@@ -81,6 +81,7 @@ export const en = {
   'inl.xt.kind.visits-csv': 'Visits of every log',
   'inl.xt.kind.runs-csv': 'Runs of every log',
   'inl.xt.kind.levels-csv': 'Levels over time, for the Plotter',
+  'inl.xt.kind.drift-csv': 'Drift model: o(t) and g(t)',
   'inl.xt.kind.report-pdf': 'One-page report',
   'inl.xt.kind.report-html': 'One-page report',
   'inl.xt.kind.numpy-script': 'Python script for the visits CSV',

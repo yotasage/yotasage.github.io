@@ -80,6 +80,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.kind.visits-csv': 'Besøk i alle logger',
   'inl.xt.kind.runs-csv': 'Runder i alle logger',
   'inl.xt.kind.levels-csv': 'Nivåer over tid, for Plotteren',
+  'inl.xt.kind.drift-csv': 'Driftsmodell: o(t) og g(t)',
   'inl.xt.kind.report-pdf': 'Rapport på én side',
   'inl.xt.kind.report-html': 'Rapport på én side',
   'inl.xt.kind.numpy-script': 'Python-skript for besøks-CSV-en',
