@@ -57,6 +57,7 @@ import { exportShown } from '../useTheoryTab';
 import type { FigureEnv } from './figureInput';
 import { sourceFacts, type SourceEntry } from './inputs/facts';
 import Preview, { type Zoom } from './Preview';
+import ContactSheet from './ContactSheet';
 import CodeView, { type CodeFormat } from './CodeView';
 import DataRows from './DataRows';
 import FilesPanel from './FilesPanel';
@@ -159,6 +160,9 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   const { t } = useI18n();
   const [zoom, setZoom] = useState<Zoom>('fit');
   const [mode, setMode] = useState<Mode>('figure');
+  // K19a (BL495): the contact sheet of every figure in the stage, in place of the preview.
+  const [sheet, setSheet] = useState(false);
+  const sheetBtn = useRef<HTMLButtonElement | null>(null);
   const [note, setNote] = useState<{ text: string; replace?: () => void; shown?: boolean }>({ text: '' });
   const [pane, setPane] = useState<Pane>('figure');
   const [collapsed, setCollapsed] = useState(false);
@@ -287,6 +291,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   const autoName = useCallback((ref: SourceRef, kind: string) => (ref.kind === 'sweep' ? t('inl.xt.kind.sweep') : `${ref.name} · ${t(`inl.xt.kind.${kind}`)}`), [t]);
   const target = useMemo(() => shownTarget(entries, shown), [entries, shown]);
   const fig = doc ? figureOf(doc, doc.selected) : undefined;
+  const showSheet = sheet && !!doc?.figures.length;
   const figId = fig?.id ?? null;
   const onBuilt = useCallback((b: Built | null) => setBuiltRaw({ id: figId ?? '', b }), [figId]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -431,11 +436,23 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
             {/* A phone's second line starts here (D81). */}
             <span className={css.lineBreak} aria-hidden="true" />
             <div className={tb.group} role="group" aria-label={t('inl.xt.zoom')}>
-              <button type="button" className={`${tb.btn} ${zoom === 'fit' ? tb.on : ''}`} aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')} disabled={mode !== 'figure'} title={t('inl.xt.fitTip')} data-testid="inl-xt-fit">
+              <button type="button" className={`${tb.btn} ${zoom === 'fit' ? tb.on : ''}`} aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')} disabled={mode !== 'figure' || showSheet} title={t('inl.xt.fitTip')} data-testid="inl-xt-fit">
                 {t('inl.xt.fit')}
               </button>
-              <button type="button" className={`${tb.btn} ${zoom === 'full' ? tb.on : ''}`} aria-pressed={zoom === 'full'} onClick={() => setZoom('full')} disabled={mode !== 'figure'} title={t('inl.xt.fullTip')} data-testid="inl-xt-full">
+              <button type="button" className={`${tb.btn} ${zoom === 'full' ? tb.on : ''}`} aria-pressed={zoom === 'full'} onClick={() => setZoom('full')} disabled={mode !== 'figure' || showSheet} title={t('inl.xt.fullTip')} data-testid="inl-xt-full">
                 {t('inl.xt.full')}
+              </button>
+              <button
+                type="button"
+                ref={sheetBtn}
+                className={`${tb.btn} ${sheet ? tb.on : ''}`}
+                aria-pressed={sheet}
+                onClick={() => setSheet((v) => !v)}
+                disabled={!doc.figures.length}
+                title={t('inl.xt.sheetTip')}
+                data-testid="inl-xt-sheet"
+              >
+                {t('inl.xt.sheet')}
               </button>
               <ToolbarMenu label={t('inl.xt.modeTip')} text={t(`inl.xt.mode.${mode}`)} value={mode} testId="inl-xt-mode">
                 {MODES.map((m) => (
@@ -487,8 +504,26 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
               <span className={css.count}>{t('inl.xt.pickerCount', { n: doc.figures.filter((f) => f.inBatch).length, of: doc.figures.length })}</span>
             </div>
           )}
-          <Preview figure={fig} look={doc.look} env={env} zoom={zoom} others={others} onSource={setSource} onBuilt={onBuilt} dpi={doc.files.dpi} hidden={mode !== 'figure'} />
-          {mode !== 'figure' && <CodeView format={mode} fig={fig} doc={doc} env={env} session={session} say={out.say} />}
+          <Preview figure={fig} look={doc.look} env={env} zoom={zoom} others={others} onSource={setSource} onBuilt={onBuilt} dpi={doc.files.dpi} hidden={mode !== 'figure' || showSheet} />
+          {mode !== 'figure' && !showSheet && <CodeView format={mode} fig={fig} doc={doc} env={env} session={session} say={out.say} />}
+          {showSheet && (
+            <ContactSheet
+              figures={doc.figures}
+              look={doc.look}
+              env={env}
+              selected={doc.selected}
+              onPick={(id) => {
+                edit({ kind: 'select', id });
+                setSheet(false);
+                setMode('figure');
+                sheetBtn.current?.focus();
+              }}
+              onClose={() => {
+                setSheet(false);
+                sheetBtn.current?.focus();
+              }}
+            />
+          )}
         </div>
         {settings}
       </div>

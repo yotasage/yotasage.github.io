@@ -21,7 +21,7 @@
 // K13b: ui-k13b.mjs adds checks to the areas toolbar (BL469), headline (BL446, BL447), plotlooks (BL451), overview (BL453).
 // K16: ui-k16.mjs adds checks to the areas shell (BL250), overview (BL254, BL259), tables (BL260), plotview (BL428),
 // a11y (BL411) and bjs (BL441); `--drops N` times the owner's drop in area shell on N fresh pages (BL412, npm run bench).
-// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|exporttab|exportfiles|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --files] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|exporttab|exportfiles|k19a|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --files] [-- --og] [-- --shots]
 //   --dir: the areas read A0.CSV and B0.CSV there by exact path, never another file (owner-files.mjs, BL511); --files
 //   prints those two files and stops.
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
@@ -54,6 +54,7 @@ import { areaExportTab } from './ui-exporttab.mjs';
 import { exportFilesChecks } from './ui-exporttab-c.mjs';
 import { exportSizeChecks } from './ui-exporttab-d.mjs';
 import { areaA11y } from './ui-a11y.mjs';
+import { exportK19aChecks } from './ui-exporttab-g.mjs';
 import { areaStudio } from './ui-studio.mjs';
 import { areaInventory } from './ui-inventory.mjs';
 import { areaPlotview } from './ui-plotview.mjs';
@@ -490,6 +491,8 @@ try {
   if (want('plotview')) await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   // K16 (BL428): pinch, double tap and the Pan and Zoom box tools by touch on a phone (ui-k16.mjs).
   if (want('plotview')) await k16Touch(browser, site.base, flags, { ok, openPage, waitSummary });
+  // K19a (BL488, BL495): INL over DNL and the contact sheet alone (part of `exporttab`; named only).
+  if (areas?.has('k19a') && !areas.has('exporttab')) await exportK19aChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
   // P5b (D52): the trace inspector, its four openings, every look on screen, in the exports and the report, kept and in a session.
   // W2 (D58): a row's press in Logs opens the Inspector (ui-rowopen.mjs); `--area traceinsp` runs both.
   if (want('plotlooks') || want('traceinsp')) {

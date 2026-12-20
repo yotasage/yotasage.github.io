@@ -21,6 +21,7 @@ import { exportFilesChecks } from './ui-exporttab-c.mjs';
 import { exportSizeChecks } from './ui-exporttab-d.mjs';
 import { exportK18bChecks } from './ui-exporttab-e.mjs';
 import { exportK18cChecks } from './ui-exporttab-f.mjs';
+import { exportK19aChecks } from './ui-exporttab-g.mjs';
 
 const VIEW = '[data-testid=inl-export-view]';
 const TAB_A = '[data-testid=inl-ws-analyser]';
@@ -320,4 +321,5 @@ export async function areaExportTab(browser, base, flags, h) {
   await exportSizeChecks(browser, base, h);
   await exportK18bChecks(browser, base, h);
   await exportK18cChecks(browser, base, h);
+  await exportK19aChecks(browser, base, h);
 }
