@@ -13,7 +13,8 @@ import { limitOf, padded, range, xOfValue, type CodeAxis, type Guides } from './
 import { noiseLayout, type NoiseData } from './noise';
 import type { ChartTheme } from './theme';
 import { linearPanel, viewDomain, type ChartPanel, type FrameInput, type FrameOutput } from '../plot/frame';
-import { runLines, type CodeLine, type DriftData, type DriftReadings, type RunsData } from './compareData';
+import { runLines, type CodeLine, type CompareUnit, type DriftData, type DriftReadings, type RunsData } from './compareData';
+import type { LimitPath } from '../limits';
 
 import type { CompareKind } from './kinds';
 export { COMPARE_KINDS, type CompareKind } from './kinds';
@@ -85,7 +86,20 @@ export interface CompareInput extends FrameInput {
   driftReadings?: DriftReadings | null;
   /** L8c: the noise chart's data. */
   noise?: NoiseData | null;
+  /** K26a (BL595): Runs, Up/down, Logs and Pair in V or % FS (compareData.ts `CompareUnit`); absent: LSB. */
+  unit?: CompareUnit | null;
 }
+
+/** K26a (BL595): the unit's word ("LSB" without one). */
+export const unitWord = (input: Pick<CompareInput, 'unit'>): string => input.unit?.label ?? 'LSB';
+/** The typed limits' factor (the source's line onto the unit). */
+export const limitK = (input: Pick<CompareInput, 'unit'>): number => input.unit?.k ?? 1;
+/** Panel `i`'s ±0.5 and ±1 LSB guides' factor (its own line's). */
+export const panelK = (input: Pick<CompareInput, 'unit'>, i: number): number => input.unit?.panelK?.[i] ?? input.unit?.k ?? 1;
+/** K26a (BL595): the INL limit per code range or curve (K15) a comparison draws, in its source's LSB; none on Runs'
+ *  differences, Drift or Noise. */
+export const comparePath = (input: Pick<CompareInput, 'kind' | 'diffView' | 'guides'>): LimitPath | null =>
+  input.kind === 'drift' || input.kind === 'noise' || (input.kind === 'runs' && input.diffView) ? null : input.guides.inlPath ?? null;
 
 export interface CompareChart extends FrameOutput {
   list: DisplayList;
@@ -146,7 +160,9 @@ export function compareLayout(input: CompareInput): CompareLayout {
   const { width, height, kind } = input;
   const plotW = Math.max(10, width - PLOT_X - RIGHT);
   const lim = input.kind === 'runs' && input.diffView ? NaN : limitOf(input.guides, kind);
-  const g = Math.max(input.guides.one ? 1 : input.guides.half ? 0.5 : 0, Number.isFinite(lim) ? lim : 0);
+  // K26a (BL595): the guides and the limits where they fall in the unit.
+  const kg = Math.max(limitK(input), ...(input.unit?.panelK ?? []));
+  const g = Math.max((input.guides.one ? 1 : input.guides.half ? 0.5 : 0) * kg, (Number.isFinite(lim) ? lim : comparePath(input)?.max ?? 0) * limitK(input));
   const L: CompareLayout = { kind, panels: [], strip: null, rows: 0 };
   const view = input.view;
   const vx = viewDomain(view, 'main', 'x');

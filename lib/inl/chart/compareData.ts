@@ -3,8 +3,9 @@
  * run's INL on the pooled line (`runInl`, `runsData`), the runs split by direction (`updownData`) and the visits of one
  * code over time (`DriftData`).
  */
-import type { LinearityResult, PairLinearity, PooledLevel, RunLinearity } from '../linearityTypes';
-import { resultsSeries, type ResultsSeries } from './results';
+import type { LinearityResult, LinearityTable, PairLinearity, PooledLevel, RunLinearity } from '../linearityTypes';
+import { resultsSeries, seriesUnit, type ResultsSeries } from './results';
+import { unitFactor, type ValueUnit } from '../units';
 import { runColour } from './theme';
 
 const finite = (v: number) => Number.isFinite(v);
@@ -28,6 +29,63 @@ export interface CodeLine {
 export const lineOfSeries = (s: ResultsSeries, name: string, colour: string, bold = false, bars = false, id?: string): CodeLine => ({
   name, colour, codes: s.codes, values: s.inl, bars: bars ? s.inlBar : null, breakBefore: s.breakBefore, bold, ...(id ? { id } : {}),
 });
+
+// ---- Units (K26a, BL595) ----
+
+/**
+ * K26a (BL595): a comparison chart in V or % FS (absent: LSB of each line). `label` is the axis word's unit ("mV",
+ * "% FS"), from the source's line (V with the prefix that makes its LSB 1 to 1000); `k` that line's factor from LSB to
+ * the unit (the typed limits, in its LSB, are drawn at `k` times their value); `panelK` each panel's own line's factor
+ * for its ±0.5 and ±1 LSB guides (the pair side by side: P, N on P's codes, the differential), else `k`.
+ */
+export interface CompareUnit {
+  label: string;
+  k: number;
+  panelK?: number[];
+}
+
+/**
+ * The unit of a comparison whose lines come from `lines` (each line's own table) over the source's table `src`: every
+ * line takes its own LSB (and full scale for % FS) with the one prefix of `src`'s; null in LSB, or when a line lacks the
+ * number its unit needs (the chart then stays in LSB).
+ */
+export function compareUnitOf(unit: ValueUnit, src: LinearityTable | null, lines: ReadonlyArray<LinearityTable | null>): (CompareUnit & { lineK: number[] }) | null {
+  if (unit === 'lsb' || !src?.chosen) return null;
+  const su = seriesUnit(unit, src.chosen.lsb, src.fullScaleV);
+  if (su.unit === 'lsb') return null;
+  const pf = unit === 'v' ? su.k / Math.abs(src.chosen.lsb) : 1;
+  const lineK = lines.map((t) => (t?.chosen ? unitFactor(unit, t.chosen.lsb, t.fullScaleV) * pf : NaN));
+  return lineK.every((k) => finite(k) && k > 0) ? { label: su.unitLabel, k: su.k, lineK } : null;
+}
+
+const times = (a: Float64Array, k: number) => a.map((v) => v * k);
+
+/** A line in the unit: its values and bars times `k` (new arrays). */
+export const scaledLine = (l: CodeLine, k: number): CodeLine => (k === 1 ? l : { ...l, values: times(l.values, k), bars: l.bars ? times(l.bars, k) : null });
+
+/** Runs' data in the unit, `k` the pooled line's factor (every run is on it); `spreadV` and `stepV` stay volts. */
+export function scaledRuns(d: RunsData, k: number, unitLabel: string): RunsData {
+  if (k === 1) return d;
+  const p = d.pooled;
+  const pooled: ResultsSeries = { ...p, inl: times(p.inl, k), inlBar: times(p.inlBar, k), dnl: times(p.dnl, k), dnlBar: times(p.dnlBar, k), k: (p.k ?? 1) * k, unitLabel };
+  return {
+    ...d, pooled, runs: d.runs.map((r) => ({ ...r, inl: times(r.inl, k), diff: times(r.diff, k) })), maxAbs: d.maxAbs * k, inlMaxAbs: d.inlMaxAbs * k,
+    ...(d.mapScale !== undefined ? { mapScale: d.mapScale * k } : {}),
+  };
+}
+
+/**
+ * A comparison's data put in `unit` (Runs, Up/down, Logs, Pair): the lines each by its own table's factor (`tables`,
+ * one per line), Runs by the pooled line's (`runsTable`); `src` the source's table, whose line the limits and the axis
+ * word follow. Sets `d.unit`; leaves `d` in LSB when the unit cannot be had.
+ */
+export function compareInUnit(d: { runs: RunsData | null; lines: CodeLine[]; unit?: (CompareUnit & { lineK: number[] }) | null }, unit: ValueUnit, src: LinearityTable | null, tables: ReadonlyArray<LinearityTable | null>, runsTable: LinearityTable | null = null): void {
+  const u = compareUnitOf(unit, src, [...tables, ...(d.runs ? [runsTable] : [])]);
+  if (!u) return;
+  if (d.runs) d.runs = scaledRuns(d.runs, u.lineK[tables.length], u.label);
+  d.lines = d.lines.map((l, i) => scaledLine(l, u.lineK[i]));
+  d.unit = { label: u.label, k: u.k, lineK: u.lineK.slice(0, tables.length) };
+}
 
 // ---- Runs ----
 

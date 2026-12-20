@@ -4,7 +4,7 @@
  * own), `compareWords` and `compareInput` (the chart at any theme and size, without pick and hover). L8c's Noise and
  * Up/down data (`noiseOf`, `noiseNote`, `updownOf`) moved here from compareMore.ts.
  */
-import { lineOfSeries, pooledRunsSource, runsData, updownData, type CodeLine, type CompareInput, type CompareKind, type DriftData, type RunsData, type UpDownData } from '../../../../lib/inl/chart/compare';
+import { compareInUnit, lineOfSeries, pooledRunsSource, runsData, updownData, type CompareUnit, type CodeLine, type CompareInput, type CompareKind, type DriftData, type RunsData, type UpDownData } from '../../../../lib/inl/chart/compare';
 import { resultsSeries, type Guides } from '../../../../lib/inl/chart/results';
 import type { NoiseData } from '../../../../lib/inl/chart/noise';
 import { OKABE_ITO, type ChartTheme } from '../../../../lib/inl/chart/theme';
@@ -12,7 +12,7 @@ import { noiseFit, noisePoints, pairNoise } from '../../../../lib/inl/noise';
 import { upDown } from '../../../../lib/inl/updown';
 import { refTime } from '../../../../lib/inl/overview';
 import { studentT975 } from '../../../../lib/inl/robust';
-import type { PooledLevel } from '../../../../lib/inl/linearityTypes';
+import type { LinearityTable, PooledLevel } from '../../../../lib/inl/linearityTypes';
 import type { ChartStyle, ChartView } from '../../../../lib/inl/plot/frame';
 import type { TFunc } from '../../../../lib/ui/i18n';
 import { signed, voltText } from '../../format';
@@ -141,6 +141,8 @@ export interface CompareData {
   updown: UpDownView | null;
   /** K7p (BL272): the batch-means ratio asked for (the hover gives it per code). */
   noiseRatio?: boolean;
+  /** K26a (BL595): Runs, Up/down, Logs and Pair in V or % FS (absent: LSB), with each line's factor. */
+  unit?: (CompareUnit & { lineK: number[] }) | null;
 }
 
 export const vText = (v: number) => (Math.abs(v) < 1e-3 ? `${(v * 1e6).toFixed(1)} µV` : `${(v * 1e3).toFixed(3)} mV`);
@@ -232,12 +234,16 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
     const runName = (n: number) => t('inl.cmp.run', { n });
     const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, choice: null, codes: [], note: '', log: null, noise: null, updown: null };
     const codesOf = (s: { codes: ArrayLike<number> } | null) => (s ? Array.from(new Set(Array.from(s.codes))).sort((a, b) => a - b) : []);
+    // K26a (BL595): each line's table, for the unit (Logs, Pair), and the pooled table of Runs and Up/down.
+    const tabs: LinearityTable[] = [];
+    let runsTab: LinearityTable | null = null;
     if (kind === 'runs') {
       // K26a (BL585): the pair pooled separately overlays its per-run results (each P run against its paired N run).
       const pr = !source.lin && source.pairLin ? pooledRunsSource(source.pairLin) : null;
       const lin = source.lin ?? pr;
       const name = (r: number) => (pr ? t('inl.cmp.pooledRun', { n: r + 1, m: (pr.nRun.get(r) ?? -1) + 1 }) : runName(r + 1));
       out.runs = lin ? runsData(lin, interval, name, !!dopt.runsFit) : null;
+      runsTab = lin?.table ?? null;
       if (out.runs && dopt.mapFixed) out.runs.mapScale = MAP_FIXED;
       out.codes = codesOf(out.runs?.pooled ?? null);
       out.note = !lin ? t('inl.cmp.noLin') : out.runs && out.runs.runs.length >= 2 ? t('inl.cmp.spread', { v: vText(out.runs.spreadV), c: out.runs.spreadCode }) : t('inl.cmp.oneRun');
@@ -251,12 +257,15 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
       out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
       out.updown = updownOf(t, x, source, out.runs, interval, dopt);
       out.lines = out.updown?.data.lines ?? [];
+      runsTab = source.lin?.table ?? null;
+      for (let i = 0; i < out.lines.length; i++) tabs.push(runsTab!);
       out.codes = codesOf(out.runs?.pooled ?? null);
       out.note = !source.lin ? t('inl.cmp.noLin') : out.updown?.note ?? '';
     } else if (kind === 'logs') {
       for (const q of sources) {
         const s = resultsSeries(q.table, interval);
         if (s) out.lines.push(lineOfSeries(s, q.pn ? `${q.pn[0]} − ${q.pn[1]}` : q.name, q.colour, q.id === PAIR_SOURCE, false, q.id === PAIR_SOURCE ? 'diff' : `log:${q.id}`));
+        if (s) tabs.push(q.table);
       }
       out.codes = codesOf({ codes: out.lines.flatMap((l) => Array.from(l.codes)) });
       out.note = t('inl.cmp.logsNote');
@@ -267,9 +276,9 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
         const p = resultsSeries(pl.p.table, interval);
         const n = resultsSeries(pl.nOnP, interval);
         const d = resultsSeries(pl.differential!, interval);
-        if (p) out.lines.push(lineOfSeries(p, ps.pn[0], ps.pnColours[0], false, false, 'p'));
-        if (n) out.lines.push(lineOfSeries(n, t('inl.cmp.nOnP', { n: ps.pn[1], p: ps.pn[0] }), ps.pnColours[1], false, false, 'n'));
-        if (d) out.lines.push(lineOfSeries(d, `${ps.pn[0]} − ${ps.pn[1]}`, ps.colour, true, true, 'diff'));
+        if (p) out.lines.push(lineOfSeries(p, ps.pn[0], ps.pnColours[0], false, false, 'p')), tabs.push(pl.p.table);
+        if (n) out.lines.push(lineOfSeries(n, t('inl.cmp.nOnP', { n: ps.pn[1], p: ps.pn[0] }), ps.pnColours[1], false, false, 'n')), tabs.push(pl.nOnP);
+        if (d) out.lines.push(lineOfSeries(d, `${ps.pn[0]} − ${ps.pn[1]}`, ps.colour, true, true, 'diff')), tabs.push(pl.differential!);
         const cm = pl.commonMode;
         if (cm) out.cm = { levels: cm.levels, median: cm.median, min: cm.min, max: cm.max, colour: '#CC79A7' };
         out.codes = codesOf(p);
@@ -301,6 +310,8 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
         ].filter(Boolean).join(' · ');
       }
     }
+    // K26a (BL595): Runs, Up/down, Logs and Pair in the Analyser's unit (V or % FS), each line by its own LSB.
+    if (kind === 'runs' || kind === 'updown' || kind === 'logs' || kind === 'pair') compareInUnit(out, x.edit?.stages?.unit ?? 'lsb', source.table, tabs, runsTab);
     return out;
 }
 
@@ -338,6 +349,7 @@ export function compareInput(kind: CompareKind, data: CompareData, source: Resul
   return (theme, width, height) => ({
     width, height, kind, theme, guides, pick: null, hover: null, words,
     runs: kind === 'runs' ? data.runs : null, diffView, lines: data.lines, side, cm: data.cm, drift: data.drift, noise: data.noise, view,
+    unit: data.unit ? { label: data.unit.label, k: data.unit.k, ...(kind === 'pair' && side ? { panelK: data.unit.lineK } : {}) } : null,
     style, names, ownLegend: false,
   });
 }

@@ -7,7 +7,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { compareLayout, compareList, driftPointAt, nearestCode, panelAt, runLines, type CodeLine, type CompareInput, type CompareKind, type CompareLayout } from '../../lib/inl/chart/compare';
+import { compareLayout, compareList, comparePath, driftPointAt, nearestCode, panelAt, runLines, type CodeLine, type CompareInput, type CompareKind, type CompareLayout } from '../../lib/inl/chart/compare';
+import { unitDecimals } from '../../lib/inl/units';
 import type { Guides } from '../../lib/inl/chart/results';
 import { noiseCodeAt } from '../../lib/inl/chart/noise';
 import { compareData, compareInput, vText, type CompareData, type DriftOptions } from './export/inputs/compare';
@@ -37,7 +38,10 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
   const mapFixed = !!dopt.mapFixed;
   // K7p (BL271, BL272).
   const { udBars, keepOffset, pairNoise, ratio } = dopt;
-  return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t, { codes: codesKey ? codesKey.split(',').map(Number) : [], diff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio }), [kind, sources, source, x.result, metas, interval, pick, t, codesKey, diff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio]);
+  // K26a (BL595): Runs, Up/down, Logs and Pair follow the Units select (the stage settings' unit).
+  const unit = x.edit.stages.unit;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t, { codes: codesKey ? codesKey.split(',').map(Number) : [], diff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio }), [kind, sources, source, x.result, metas, interval, pick, t, codesKey, diff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio, unit]);
 }
 
 /** K11 (BL268): reads the picked visit's readings (the overview's request over its span, on the lanes' clock). */
@@ -104,9 +108,12 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   const nt = useChartNotes({ key: chartKey(kind, source.id), wrap, markers, legendSkip: lg.skip });
   const pv = usePlotView({ key: chartKey(kind, source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const view = pv.view;
-  const build = useMemo(() => compareInput(kind, data, source, { guides, diffView, side, view, style: lg.style, names: lg.names }, t), [kind, data, source, guides, diffView, side, view, lg.style, lg.names, t]);
+  // K26a (BL595): a limit per code range or curve named by its form in the legend (the page's "Limit" otherwise).
+  const pathName = comparePath({ kind, diffView, guides })?.name;
+  const names = useMemo(() => (pathName ? { ...lg.names, limit: pathName } : lg.names), [pathName, lg.names]);
+  const build = useMemo(() => compareInput(kind, data, source, { guides, diffView, side, view, style: lg.style, names }, t), [kind, data, source, guides, diffView, side, view, lg.style, names, t]);
   // K25a (BL433): the markers' source from the chart without its view (every code), kept until data or looks change.
-  const markBuild = useMemo(() => (markers ? compareInput(kind, data, source, { guides, diffView, side, style: lg.style, names: lg.names }, t) : null), [markers, kind, data, source, guides, diffView, side, lg.style, lg.names, t]);
+  const markBuild = useMemo(() => (markers ? compareInput(kind, data, source, { guides, diffView, side, style: lg.style, names }, t) : null), [markers, kind, data, source, guides, diffView, side, lg.style, names, t]);
   const marks = useMemo(() => markerCache((b: typeof build, th) => compareMarkersOf(kind, b, th)), [kind]);
 
   useEffect(() => {
@@ -193,6 +200,11 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.diffBars = udDiff?.bars ? String(Array.from(udDiff.bars).filter((v) => v > 0).length) : '';
     d.noiseIds = data.noise ? data.noise.series.map((q) => q.id ?? '').join('|') : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
+    // K26a (BL595): the unit, the source's factor and each line's (Logs, Pair, Up/down), the limit's legend name.
+    d.unit = data.unit?.label ?? 'LSB';
+    d.unitK = data.unit ? String(data.unit.k) : '1';
+    d.lineK = data.unit ? data.unit.lineK.join('|') : '';
+    d.limitName = c.traces.find((q) => q.id === 'limit')?.label ?? '';
   }, [kind, data, source, guides, diffView, build, markBuild, marks, pickCode, hoverV, size, t, dsTheme, lg.draw, nt.draw, pickVisit, shownReadings]);
 
   const at = (e: { clientX: number; clientY: number }) => {
@@ -263,6 +275,8 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     } else {
       const code = hover.v;
       const parts = [t('inl.pick.code', { c: code })];
+      // K26a (BL595): 0.0001 LSB of resolution in the unit.
+      const dec = data.unit ? unitDecimals(data.unit.k) : 4;
       const lines: CodeLine[] = kind === 'runs' && data.runs
         ? diffView
           ? data.runs.runs.map((r) => ({ name: r.name, colour: r.colour, codes: data.runs!.pooled.codes, values: r.diff, bars: null, breakBefore: null }))
@@ -271,7 +285,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
       for (const l of lines) {
         const i = l.codes.indexOf(code);
         // K7p (BL271): Up/down's bar on up − down when shown.
-        if (i >= 0 && Number.isFinite(l.values[i])) parts.push(`${l.name} ${signed(l.values[i], 4)}${kind === 'updown' && l.bars && Number.isFinite(l.bars[i]) ? ` ± ${l.bars[i].toFixed(4)}` : ''}`);
+        if (i >= 0 && Number.isFinite(l.values[i])) parts.push(`${l.name} ${signed(l.values[i], dec)}${kind === 'updown' && l.bars && Number.isFinite(l.bars[i]) ? ` ± ${l.bars[i].toFixed(dec)}` : ''}`);
       }
       if (kind === 'noise' && data.noise) {
         for (const q of data.noise.series) {
@@ -280,7 +294,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
           if (i >= 0) parts.push(t('inl.noise.read', { name: q.name, v: voltText(q.pts.codeX[i], 7), s: voltText(q.pts.codeSigma[i], 3) }) + (data.noiseRatio && Number.isFinite(q.pts.codeRatio?.[i]) ? ` (${t('inl.noise.ratioRead', { r: q.pts.codeRatio[i].toFixed(2) })})` : ''));
         }
       }
-      readout = kind === 'noise' ? parts.join(' · ') : `${parts.join(' · ')} LSB`;
+      readout = kind === 'noise' ? parts.join(' · ') : `${parts.join(' · ')} ${data.unit?.label ?? 'LSB'}`;
       const q = kind === 'pair' ? data.cm?.levels.find((lv) => lv.code === code) : undefined;
       if (q) readout += ` · ${t('inl.cmp.cm')} ${voltText(q.value, 7)}`;
       readData = { 'data-code': String(code) };

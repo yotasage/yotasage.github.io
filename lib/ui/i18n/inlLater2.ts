@@ -16,6 +16,8 @@ export const en = {
   'inl.cmp.nOnP': "{n} on {p}'s codes",
   // K26a (BL585): the Runs overlay of the differential pooled separately, per P run with the N run paired with it.
   'inl.cmp.pooledRun': 'Run {n} · N run {m}',
+  // K26a (BL595): a limit per code range or curve named in the legend ("Limit per code range (LSB)").
+  'inl.lim.legend': 'Limit {what}',
   'inl.cmp.pooledRuns': 'Pooled separately: each run of {p} less the run of {n} paired with it in time',
   'inl.cmp.pairNote': 'P, N on P\'s codes and the differential, each on its own line; common mode median {m}, range {r}',
   'inl.cmp.noPair': 'Accept a P/N pair in the Logs panel to compare P, N and their differential',

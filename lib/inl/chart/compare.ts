@@ -21,7 +21,7 @@ import { axes, hline, hlineItem, limitOf, LIMIT_DASH, pieces, vline, xOfValue } 
 import { drawNoise } from './noise';
 import { font, type ChartTheme } from './theme';
 import type { CodeLine } from './compareData';
-import { compareLayout, comparePanels, panelLines, type CompareChart, type CompareInput, type CompareLayout, type ComparePanel } from './compareLayout';
+import { compareLayout, comparePanels, comparePath, limitK, panelK, panelLines, unitWord, type CompareChart, type CompareInput, type CompareLayout, type ComparePanel } from './compareLayout';
 import { drawMap } from './compareMap';
 import { drawDrift } from './compareDrift';
 
@@ -53,16 +53,22 @@ function legend(T: TraceSink, out: DisplayItem[], P: ComparePanel, lines: readon
   }
 }
 
-function drawLines(input: CompareInput, T: TraceSink, items: DisplayItem[], P: ComparePanel, lines: readonly IdLine[], yLabel: string, ticks: string[]): number {
+function drawLines(input: CompareInput, T: TraceSink, items: DisplayItem[], P: ComparePanel, lines: readonly IdLine[], yLabel: string, ticks: string[], at = 0): number {
   const th = input.theme;
   ticks.push(...axes(items, th, P, P.y0, P.y1, P.plotY, P.plotH, yLabel, input.words.code, false, true));
   const inner: DisplayItem[] = [];
   const X = (v: number) => xOfValue(P, v);
   const Y = (v: number) => P.plotY + P.plotH - ((v - P.y0) / (P.y1 - P.y0)) * P.plotH;
-  if (input.guides.half) for (const g of [0.5, -0.5]) if (g > P.y0 && g < P.y1) T.put(inner, 'half', hlineItem(P, Y(g), th.ink2, 1, [4, 3]));
-  if (input.guides.one) for (const g of [1, -1]) if (g > P.y0 && g < P.y1) T.put(inner, 'one', hlineItem(P, Y(g), th.ink, 1, [7, 3]));
+  // K26a (BL595): in the chart's unit: the guides at this panel's line's LSB, the limits at the source's.
+  const kp = panelK(input, at);
+  const kl = limitK(input);
+  if (input.guides.half) for (const g of [0.5 * kp, -0.5 * kp]) if (g > P.y0 && g < P.y1) T.put(inner, 'half', hlineItem(P, Y(g), th.ink2, 1, [4, 3]));
+  if (input.guides.one) for (const g of [kp, -kp]) if (g > P.y0 && g < P.y1) T.put(inner, 'one', hlineItem(P, Y(g), th.ink, 1, [7, 3]));
   const lim = input.kind === 'runs' && input.diffView ? NaN : limitOf(input.guides, input.kind);
-  if (finite(lim)) for (const g of [lim, -lim]) if (g > P.y0 && g < P.y1) T.put(inner, 'limit', hlineItem(P, Y(g), th.excluded, 1.5, LIMIT_DASH));
+  const path = finite(lim) ? null : comparePath(input);
+  if (finite(lim)) {
+    for (const g of [lim * kl, -lim * kl]) if (g > P.y0 && g < P.y1) T.put(inner, 'limit', hlineItem(P, Y(g), th.excluded, 1.5, LIMIT_DASH));
+  } else if (path?.draw) T.put(inner, 'limit', path.draw(X, Y, kl, th.excluded) as DisplayItem);
   hline(inner, P, Y(0), th.axis, 1.5);
   let marks = 0;
   // Thin lines first, the bold (pooled) one on top.
@@ -169,12 +175,15 @@ export function compareList(input: CompareInput, L: CompareLayout = compareLayou
     const lim = input.kind === 'runs' && input.diffView ? NaN : limitOf(input.guides, input.kind);
     if (input.guides.half) T.add('half', '±0.5 LSB', 'guide', th.ink2, 'main');
     if (input.guides.one) T.add('one', '±1 LSB', 'guide', th.ink, 'main');
-    if (finite(lim)) T.add('limit', `±${lim} LSB`, 'guide', th.excluded, 'main');
+    // K26a (BL595): the limit named in the chart's unit; a limit per code range or curve by its path's name.
+    const path = finite(lim) ? null : comparePath(input);
+    if (finite(lim)) T.add('limit', `±${+(lim * limitK(input)).toPrecision(4)} ${unitWord(input)}`, 'guide', th.excluded, 'main');
+    else if (path) T.add('limit', path.name ?? 'limit', 'guide', th.excluded, 'main');
     if (input.kind === 'pair' && input.cm && L.strip) T.add('cm', w.cm, 'line', input.cm.colour, 'cm');
-    const yLabel = input.kind === 'runs' && input.diffView ? w.diff : `${w.inl} (LSB)`;
+    const yLabel = input.kind === 'runs' && input.diffView ? w.diff.replace('(LSB)', `(${unitWord(input)})`) : `${w.inl} (${unitWord(input)})`;
     // Side by side, the Y label is written once (at the left edge).
     L.panels.forEach((P, k) => {
-      marks += drawLines(input, T, items, P, groups[k] ?? [], k === 0 || P.plotX === L.panels[0].plotX ? yLabel : '', lsbTicks);
+      marks += drawLines(input, T, items, P, groups[k] ?? [], k === 0 || P.plotX === L.panels[0].plotX ? yLabel : '', lsbTicks, k);
     });
     if (input.kind === 'runs' && input.runs && L.strip) cells = drawMap(input, items, L.strip, input.runs);
     else if (input.kind === 'runs' && input.runs && !input.runs.runs.length) items.push(textItem(w.noRuns, input.width / 2, input.height / 2, font(th.sans, 12), th.ink2, 'center', 'middle'));

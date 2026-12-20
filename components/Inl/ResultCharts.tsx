@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { binAt, codeAt, limitOf, padded, range, resultsLayout, resultsList, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
+import { binAt, codeAt, limitOf, limitPathOf, padded, range, resultsLayout, resultsList, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
 import { resultsInput, resultsParts } from './export/inputs/results';
 import { ARCH_KINDS, COMPARE_KINDS, DRIFT_KINDS, type ArchKind, type CompareKind, type DriftKind } from '../../lib/inl/chart/kinds';
 import { pctText, weightName } from '../../lib/inl/hintWords';
@@ -171,7 +171,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const limits = limitsOf(x.edit.stages);
   // K15: the paths come with the part `more`, asked for when a limit has rows.
   const lp = usePart(MORE, limitHasRows(limits, 'inl') || limitHasRows(limits, 'dnl')).mod;
-  const guidesMemo = useMemo(() => ({ half, one, ...chartLimits(limits, source?.table, lp?.limitGuides) }), [half, one, limits, source?.table, lp]);
+  // K26a (BL595): a path named in the legend by its form ("Limit per code range (LSB)").
+  const guidesMemo = useMemo(() => ({ half, one, ...chartLimits(limits, source?.table, lp?.limitGuides, t) }), [half, one, limits, source?.table, lp, t]);
   // K15 (BL264): the unit of the results charts and the Codes table (an undoable stage setting, in the link).
   const unit = unitOf(x.edit.stages);
   // K26a (BL586): % FS of the measured span (no ideal line), said in the select's tooltip.
@@ -197,6 +198,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const wpoly = !!(x.edit.stages.arch?.wpoly);
   const rp = useMemo(() => (source ? resultsParts(source, { interval, poly, beforeAfter, wpoly, unit }, t) : null), [source, interval, poly, beforeAfter, wpoly, unit, t]);
   const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
+  // K26a (BL595): the comparisons of INL lines (Runs, Up/down, Logs, Pair) take the unit too, each line by its own LSB.
+  const unitKinds = compareKind === 'runs' || compareKind === 'updown' || compareKind === 'logs' || compareKind === 'pair';
   const archKind = (ARCH_KINDS as readonly string[]).includes(kind) ? (kind as ArchKind) : null;
   // V6d: the More ▾ chart shown, from its part (MoreChart.tsx), and the note and one-code choice it hands back.
   const moreOn = !!(compareKind || archKind || driftKind);
@@ -250,7 +253,10 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     if (!ctx) return;
     const guides = guidesMemo;
     const L = resultsLayout(rkind, size.w, size.h, series, guides, view);
-    const { style, names } = lg;
+    const { style } = lg;
+    // K26a (BL595): a limit per code range or curve named by its form on screen too (the page's "Limit" otherwise).
+    const pathName = limitPathOf(guides, rkind)?.name;
+    const names = pathName ? { ...lg.names, limit: pathName } : lg.names;
     // E2a: the chart's input as the figures and the Export tab build it (export/inputs/results.ts), with the parts kept here.
     const ri = resultsInput(source!, rkind, { guides, view, style, names }, t, rp!);
     const th = chartTheme(el);
@@ -466,7 +472,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         {sweepOn && <SweepShow />}
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
-        {!moreOn && (
+        {(!moreOn || unitKinds) && (
           <span className={rs.stripItem} data-testid="inl-chart-unit-wrap" title={spanFs ? t('inl.unit.pctSpan') : undefined} data-fs={spanFs ? 'measured' : undefined}>
             <LazyPick<ValueUnit> id="inl-chart-unit" label={t('inl.unit.label')} value={unit} options={VALUE_UNITS.map((u) => [u, unitText(u)] as const)} onChange={setUnit} />
           </span>

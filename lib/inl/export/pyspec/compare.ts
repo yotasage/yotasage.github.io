@@ -5,7 +5,7 @@
  * by `noiseSpec` in more.ts. As P6a's results.ts: the chart is built once for its traces and panels, the series hold
  * the input's own arrays (`src` names them for `compareField`), the hover is left out and the pick kept.
  */
-import { cmNoteCorner, compareList, lineId, panelLines, type CodeLine, type CompareInput } from '../../chart/compare';
+import { cmNoteCorner, compareList, comparePath, limitK, lineId, panelK, panelLines, unitWord, type CodeLine, type CompareInput } from '../../chart/compare';
 import { divergingColour } from '../../chart/compareMap';
 import { limitOf, LIMIT_DASH, TICK_PX } from '../../chart/results';
 import { runColour } from '../../chart/theme';
@@ -60,12 +60,23 @@ export function compareField(input: CompareInput, name: string): ArrayLike<numbe
 }
 
 /** The ±guides and the typed limit as horizontal lines (none of the limit on the differences). */
-function guides(sink: SeriesSink, p: PyPanel, input: CompareInput): void {
+function guides(sink: SeriesSink, p: PyPanel, input: CompareInput, at: number): void {
   const th = input.theme;
   const lim = input.kind === 'runs' && input.diffView ? NaN : limitOf(input.guides, input.kind);
-  if (input.guides.half) sink.add<PyHline>(p, 'half', { colour: th.ink2, width: 1, dash: [4, 3] }, { kind: 'hline', y: [0.5, -0.5] });
-  if (input.guides.one) sink.add<PyHline>(p, 'one', { colour: th.ink, width: 1, dash: [7, 3] }, { kind: 'hline', y: [1, -1] });
-  if (finite(lim)) sink.add<PyHline>(p, 'limit', { colour: th.excluded, width: 1.5, dash: LIMIT_DASH }, { kind: 'hline', y: [lim, -lim] });
+  // K26a (BL595): in the chart's unit (the guides at the panel's line's LSB, the limits at the source's); a limit per
+  // code range or curve as a ± broken line, as on the results charts.
+  const kp = panelK(input, at);
+  const kl = limitK(input);
+  if (input.guides.half) sink.add<PyHline>(p, 'half', { colour: th.ink2, width: 1, dash: [4, 3] }, { kind: 'hline', y: [0.5 * kp, -0.5 * kp] });
+  if (input.guides.one) sink.add<PyHline>(p, 'one', { colour: th.ink, width: 1, dash: [7, 3] }, { kind: 'hline', y: [kp, -kp] });
+  const path = finite(lim) ? null : comparePath(input);
+  if (finite(lim)) sink.add<PyHline>(p, 'limit', { colour: th.excluded, width: 1.5, dash: LIMIT_DASH }, { kind: 'hline', y: [lim * kl, -lim * kl] });
+  else if (path) {
+    const n = path.x.length;
+    const starts = [0, ...path.breaks];
+    const breaks = [...path.breaks, ...starts.map((b) => b + n)];
+    sink.add<PyLine>(p, 'limit', { colour: th.excluded, width: 1.5, dash: LIMIT_DASH }, { kind: 'line', x: [...path.x, ...path.x], y: [...path.y.map((v) => v * kl), ...path.y.map((v) => -v * kl)], breaks });
+  }
 }
 
 const pickLine = (sink: SeriesSink, p: PyPanel, input: CompareInput) => {
@@ -73,9 +84,9 @@ const pickLine = (sink: SeriesSink, p: PyPanel, input: CompareInput) => {
 };
 
 /** One panel of lines: bands, then the lines thin first and the bold (pooled) one on top, the pick's dots. */
-function linesPanel(sink: SeriesSink, p: PyPanel, input: CompareInput, lines: ReadonlyArray<{ l: CodeLine; id: string }>): void {
+function linesPanel(sink: SeriesSink, p: PyPanel, input: CompareInput, lines: ReadonlyArray<{ l: CodeLine; id: string }>, at = 0): void {
   const th = input.theme;
-  guides(sink, p, input);
+  guides(sink, p, input, at);
   sink.add<PyHline>(p, null, { colour: th.axis, width: 1.5 }, { kind: 'hline', y: [0] });
   for (const { l, id } of [...lines].sort((a, b) => Number(!!a.l.bold) - Number(!!b.l.bold))) {
     const brk = l.breakBefore ? breaksOf(l.breakBefore) : [];
@@ -185,7 +196,7 @@ export function compareSpec(input: CompareInput, extra: PyExtras = {}): PyFigure
     if (input.drift) driftPanel(sink, p, input);
   } else {
     const groups = idLines(input);
-    const yLabel = input.kind === 'runs' && input.diffView ? w.diff : `${w.inl} (LSB)`;
+    const yLabel = input.kind === 'runs' && input.diffView ? w.diff.replace('(LSB)', `(${unitWord(input)})`) : `${w.inl} (${unitWord(input)})`;
     const lineIds = chart.panels.filter((c) => c.id !== 'map' && c.id !== 'cm');
     const side = lineIds.length === 3 && lineIds[1].x !== lineIds[0].x;
     const strip = chart.panels.find((c) => c.id === 'map' || c.id === 'cm');
@@ -195,7 +206,7 @@ export function compareSpec(input: CompareInput, extra: PyExtras = {}): PyFigure
       const named = lineIds.length === 3 ? (side ? k === 0 : k === 1) : true;
       const p = panelOf(c, side || (k === lineIds.length - 1 && !strip) ? w.code : null, named ? yLabel : '', { xInteger: true });
       panels.push(p);
-      linesPanel(sink, p, input, groups[k] ?? []);
+      linesPanel(sink, p, input, groups[k] ?? [], k);
     });
     if (strip) {
       const cm = strip.id === 'cm';

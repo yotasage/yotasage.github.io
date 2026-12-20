@@ -14,6 +14,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.cmp.logsNote': 'Hver logg mot sine egne koder og sin egen linje',
   'inl.cmp.nOnP': '{n} på kodene til {p}',
   'inl.cmp.pooledRun': 'Runde {n} · N runde {m}',
+  'inl.lim.legend': 'Grense {what}',
   'inl.cmp.pooledRuns': 'Samlet hver for seg: hver runde av {p} minus runden av {n} som er parret med den i tid',
   'inl.cmp.pairNote': 'P, N på kodene til P og differansen, hver på sin egen linje; fellesmodus median {m}, spenn {r}',
   'inl.cmp.noPair': 'Godta et P/N-par i loggpanelet for å sammenligne P, N og differansen',
