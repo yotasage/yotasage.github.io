@@ -14,7 +14,7 @@ import { reasonText, tableAssumed } from './assumedWords';
 import { countText, signed, voltText } from './format';
 import type { ResultSource } from './resultSources';
 import { dfOfK } from './stageEdit';
-import { checkLimits, formOf, limitSet, type Limits } from '../../lib/inl/limits';
+import { checkLimits, type Limits } from '../../lib/inl/limits';
 import { limitsText } from './limitWords';
 import { voltForm, withVolt, type VoltForm } from '../../lib/inl/headline/volt';
 
@@ -34,10 +34,6 @@ export function barTitle(t: TFunc, k: number, u: number, interval: '95' | 'u'): 
   const dfText = Number.isFinite(df) ? df.toFixed(df < 10 ? 1 : 0) : '∞';
   return t(interval === '95' ? 'inl.sum.bar95' : 'inl.sum.barU', { k: k.toFixed(2), df: dfText, u: u.toFixed(4) });
 }
-
-/** K26a (BL586): whether a typed limit is in % FS of the measured span (the table has no ideal line's full scale). */
-export const pctSpan = (table: Pick<LinearityTable, 'fullScaleFrom'>, limits: Limits): boolean =>
-  table.fullScaleFrom === 'measured' && (['inl', 'dnl'] as const).some((k) => limitSet(limits, k) && formOf(limits, k).unit === 'pctfs');
 
 export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: number | null, limits: Limits): Tile[] {
   const table: LinearityTable = src.table;
@@ -78,12 +74,10 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
   if (chk) {
     // K15 (BL273): each limit in its unit and form.
     const what = limitsText(t, limits);
-    // K26a (BL586): a limit in % FS with no ideal line is of the measured span.
-    const span = pctSpan(table, limits) ? ` ${t('inl.unit.pctSpan')}.` : '';
     const shown = chk.failCodes.slice(0, 6).join(', ') + (chk.failCodes.length > 6 ? ', …' : '');
     out.push({
       k: 'limits', label: t('inl.lim.tile2', { what }), value: chk.failCodes.length ? t('inl.lim.fail', { n: chk.failCodes.length }) : t('inl.lim.pass'),
-      sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }), title: t(limits.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title') + span,
+      sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }), title: t(limits.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title'),
       // V1c: the chart of the first failing code (INL when its INL fails, else the DNL of the step into it).
       data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails), checked: String(chk.checked), chart: chk.inl.find((q, i) => q === 'fail' || chk.dnl[i] === 'fail') === 'fail' ? 'inl' : 'dnl' },
     });

@@ -19,6 +19,7 @@
 // W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
 // K13c: ui-k13c.mjs adds checks to the areas plotlooks (BL431), plotview, annotate, toolbar (BL454) and a11y.
+// K26a: ui-k26a.mjs adds checks to the areas memory (BL589), tables (BL585), results (BL585, BL586) and compare (BL595).
 // K25a: ui-k25a.mjs adds checks to the areas memory (BL284), annotate (BL433) and drift (BL298); BL497's lane count is
 // checked by lib/inl/export/inputs.test.ts and the area exporttab's Sweep figures.
 // K15: ui-k15.mjs adds checks to the areas results, tables, exports (BL264), headline (BL273), headhome and bjs.
@@ -64,6 +65,7 @@ import { areaInventory } from './ui-inventory.mjs';
 import { areaPlotview } from './ui-plotview.mjs';
 import { areaAnnotate } from './ui-annotate.mjs';
 import { k25aAnnotate, k25aDrift, k25aMemory } from './ui-k25a.mjs';
+import { k26aCompare, k26aMemory, k26aResults, k26aTables } from './ui-k26a.mjs';
 import { areaShots } from './ui-shots.mjs';
 import { areaParts } from './ui-parts.mjs';
 import { areaHeadline } from './ui-headline.mjs';
@@ -489,6 +491,11 @@ try {
   if (want('report')) await areaReport(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
   if (want('memory')) await areaMemory(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, join, existsSync, readFileSync });
   if (want('memory')) await k25aMemory(browser, site.base, flags, { ok, openPage, waitSummary });
+  // K26a (BL589, BL585, BL586, BL595): ui-k26a.mjs.
+  if (want('memory')) await k26aMemory(browser, site.base, flags, { ok, openPage, waitSummary });
+  if (want('tables')) await k26aTables(browser, site.base, flags, { ok, openPage, waitSummary });
+  if (want('results')) await k26aResults(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('compare')) await k26aCompare(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('arch')) await areaArch(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('drift')) await areaDrift(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('drift')) await k25aDrift(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
@@ -538,6 +545,11 @@ try {
   // K16 (BL411): the key map and axe in Norwegian (ui-k16.mjs; the stricter focus check is in ui-a11y-keys.mjs).
   if (want('a11y')) await k16A11y(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('a11y')) await k13cA11y(browser, site.base, flags, { ok, openPage, waitSummary });
+  // K26a: its checks alone (named only, never in a full run; each also runs in its own area).
+  if (areas?.has('k26a')) {
+    const hk = { ok, openPage, waitSummary, OUT, join };
+    for (const f of [k26aMemory, k26aTables, k26aResults, k26aCompare]) await f(browser, site.base, flags, hk);
+  }
   // K15: its checks alone (named only, never in a full run; each also runs in its own area).
   if (areas?.has('k15')) {
     const hk = { ok, openPage, waitSummary, OUT, join };

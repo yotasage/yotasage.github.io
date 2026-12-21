@@ -8,13 +8,13 @@
 // - headline: a limit in % FS, per code range and as a curve, and the check of the value alone: the Inspector's
 //   editor, its words, the chart's limit path, the rail's verdict and the headline's INL tile agree; screenshots.
 // - headhome: the headline tiles keep their own units when the charts' unit changes.
-// - bjs: B-JS within K15's budget (113 kB).
+// - bjs: B-JS within the sweep's budget (113 kB at K15; 113.5 kB from K26a and K26b, the coordinator's bar).
 import { openSection, pickChoice } from './ui-insp.mjs';
 import { chartShow, chartTab } from './ui-strip.mjs';
 import { stripOf } from './ui-headedit.mjs';
 import { grabData, grabFigure, text } from './ui-exports.mjs';
 
-const B_JS_K15 = 113;
+const B_JS_K15 = 113.5;
 
 async function example(h, page) {
   await page.click('[data-testid=inl-start-example]');
@@ -104,11 +104,11 @@ export async function k15Results(browser, base, flags, h) {
   await chartTab(page, 'dnl');
   await untilChart(page, (q) => q.kind === 'dnl');
   await page.locator('[data-testid=inl-charts]').screenshot({ path: join(OUT, 'k15-dnl-pctfs-light.png') });
-  // The comparison charts stay in LSB: no select there.
+  // K26a (BL595): the comparison charts of INL lines take the unit too (ui-k26a.mjs checks their numbers); Noise has none.
   if (await chartTab(page, 'runs')) {
-    await page.waitForTimeout(400);
+    const c = await untilChart(page, (q) => q.kind === 'runs' && q.unit === '% FS');
     const n = await page.locator('[data-testid=inl-chart-unit]').count();
-    ok(n === 0, 'K15: a comparison chart (Runs) shows no Units select (it stays in LSB)');
+    ok(n === 1 && !!c, 'K15, K26a: a comparison chart (Runs) shows the Units select and follows it (% FS)', c?.unit ?? `${n} selects`);
     await chartTab(page, 'inl');
   }
   // The link carries the unit; a page opened from it shows % FS; a reload keeps it.
@@ -317,9 +317,10 @@ export async function k15Limits(browser, base, flags, h) {
   await page.click('[data-testid=inl-set-limit-inl-reset]');
   const read = await page.textContent('[data-testid=inl-set-limit-inl-rows-read]');
   const r2 = await untilVal(page, () => railLimits(page), (r) => /per code range/.test(r.label));
-  const c2 = await untilChart(page, (c) => c.limit === 'NaN' && c.legend.includes('Limit'));
+  // K26a (BL595): the path's legend entry names its form ("Limit per code range (% FS)").
+  const c2 = await untilChart(page, (c) => c.limit === 'NaN' && c.legend.some((x) => /^Limit per code range/.test(x)));
   const s2 = await stripOf(page);
-  ok(/3 rows read, codes 0–48/.test(read) && /Line 3 not read/.test(read) && !!r2 && !!c2 && c2.limit === 'NaN' && c2.legend.includes('Limit') && /per code range/.test(s2?.tiles.inl?.sub ?? ''),
+  ok(/3 rows read, codes 0–48/.test(read) && /Line 3 not read/.test(read) && !!r2 && !!c2 && c2.limit === 'NaN' && c2.legend.some((x) => /^Limit per code range/.test(x)) && /per code range/.test(s2?.tiles.inl?.sub ?? ''),
     `K15: per code range: "${read}", the rail "${r2?.label}" (${r2?.checked} codes checked), the chart's path drawn (no single line, a Limit entry in its legend), the tile "${s2?.tiles.inl?.sub}"`, JSON.stringify(c2?.legend));
   const r2b = await untilVal(page, () => railLimits(page), (r) => !/elsewhere/.test(r.label));
   ok(!!r2b && r2b.checked === 49 && (s2.tiles.inl.state === 'fail') === (r2.inlFails > 0), `K15: without the one number only the codes the rows cover are checked (${r2b?.checked} of 64: "${r2b?.label}"); the tile agrees with the rail`);
@@ -335,7 +336,7 @@ export async function k15Limits(browser, base, flags, h) {
   await pickChoice(page, 'inl-set-limit-inl-form', 'curve');
   await typeField(page, 'limit-inl-rows', '0 0.01\n63 1');
   const r3 = await untilVal(page, () => railLimits(page), (r) => /as a curve/.test(r.label));
-  const c3 = await untilChart(page, (c) => c.limit === 'NaN' && c.legend.includes('Limit'));
+  const c3 = await untilChart(page, (c) => c.limit === 'NaN' && c.legend.some((x) => /^Limit as a curve/.test(x)));
   ok(!!r3 && !!c3, `K15: a curve's path drawn, the rail "${r3?.label}"`);
   // Undo walks back: curve → ranges.
   await undo(page);

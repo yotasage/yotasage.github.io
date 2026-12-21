@@ -204,6 +204,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.unit = data.unit?.label ?? 'LSB';
     d.unitK = data.unit ? String(data.unit.k) : '1';
     d.lineK = data.unit ? data.unit.lineK.join('|') : '';
+    d.lineMax = data.lines.map((l) => l.values.reduce((m, v) => (Number.isFinite(v) ? Math.max(m, Math.abs(v)) : m), 0)).join('|');
     d.limitName = c.traces.find((q) => q.id === 'limit')?.label ?? '';
   }, [kind, data, source, guides, diffView, build, markBuild, marks, pickCode, hoverV, size, t, dsTheme, lg.draw, nt.draw, pickVisit, shownReadings]);
 

@@ -22,7 +22,6 @@ import type { InlEditState } from '../../components/Inl/useInlSession';
 import { tileView, type HeadRows } from './headline/view';
 import type { HeadWords } from './headline/config';
 import type { Limits } from './limits';
-import { pctSpan } from '../../components/Inl/ResultTiles';
 import { TRANSLATIONS } from '../ui/translations';
 
 const EDIT = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: EMPTY_STAGES, visitEdits: {} } as InlEditState;
@@ -109,7 +108,7 @@ test('BL585: the pair pooled separately overlays its per-run results on the Runs
 
 // ---- BL586 ----
 
-test('BL586: a limit in % FS with no ideal line says it is of the measured span, in the headline\'s words and the rail\'s tooltip', () => {
+test('BL586: a limit in % FS with no ideal line says it is of the measured span, in the headline\'s words', () => {
   const en = TRANSLATIONS.en as Record<string, string>;
   const T: HeadWords = (k, v) => (en[k] ?? k).replace(/\{(\w+)\}/g, (m, n: string) => (v && n in v ? String(v[n]) : m));
   const lim: Limits = { inl: 0.05, dnl: null, inlForm: { unit: 'pctfs' } };
@@ -131,9 +130,6 @@ test('BL586: a limit in % FS with no ideal line says it is of the measured span,
   // In LSB the span does not matter.
   const lsb = tileView(T, { ...rows('measured'), limits: { inl: 0.5, dnl: null } }, { fig: 'inl' });
   assert.ok(lsb.limit && !lsb.limit.includes(span));
-  assert.equal(pctSpan({ fullScaleFrom: 'measured' }, lim), true);
-  assert.equal(pctSpan({ fullScaleFrom: 'assumed' }, lim), false);
-  assert.equal(pctSpan({ fullScaleFrom: 'measured' }, { inl: 0.5, dnl: null }), false);
   // Norwegian has the word too.
   assert.ok((TRANSLATIONS.nb as Record<string, string>)['inl.unit.pctSpan']);
 });

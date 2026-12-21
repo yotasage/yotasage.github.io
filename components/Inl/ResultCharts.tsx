@@ -473,7 +473,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
         {(!moreOn || unitKinds) && (
-          <span className={rs.stripItem} data-testid="inl-chart-unit-wrap" title={spanFs ? t('inl.unit.pctSpan') : undefined} data-fs={spanFs ? 'measured' : undefined}>
+          <span className={rs.stripItem} data-testid="inl-chart-unit-wrap" title={spanFs ? t('inl.unit.pctSpan') : undefined}>
             <LazyPick<ValueUnit> id="inl-chart-unit" label={t('inl.unit.label')} value={unit} options={VALUE_UNITS.map((u) => [u, unitText(u)] as const)} onChange={setUnit} />
           </span>
         )}
