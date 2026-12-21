@@ -121,3 +121,7 @@ Done: BL298 (INL & DNL analyser: the drift model on the page), done 2026-12-20 i
 Done: BL433 (INL & DNL analyser: code markers on the More ▾ and ADC charts), done 2026-12-20 in step K25a (4889d409): M and a click pin a marker to a code on Runs, Up/down, Logs, Pair and the ADC charts, kept in the chart button's figure and every Export tab file, Python and TikZ (lib/inl/export/pyspec/markers.ts). [notes-K25a.md](../inl-dnl/notes-K25a.md).
 
 Done: BL284 (INL & DNL analyser: the units choice across reloads), done 2026-12-20 in step K25a (4889d409): the value unit K15 added is kept over a reload, checked by area `memory` (ui-k25a.mjs). [notes-K25a.md](../inl-dnl/notes-K25a.md).
+
+Done: BL589, BL585, BL586 and BL595 (INL & DNL analyser: K9's and K25a's chart switches in the session file and the link; the pooled-separately differential's Runs and N on P's codes; % FS of the measured span said; the comparison charts in V or % FS with a per-range limit), done 2026-12-21 in step K26a (3c9ce8ae, 2f33bc58, ef3af01e, fb9dc4f5). [notes-K26a.md](../inl-dnl/notes-K26a.md).
+
+Done: BL597, BL596 and BL592 (INL & DNL analyser: the pair's Drift model with P and N as one Export tab figure; the theory's figures as Python and TikZ with the look applied, offered with no log open; the weighted polynomial in the Inspector and K7p's results in the figures, the script and the report), done 2026-12-21 in step K26b (9823fb9a, 9719bb43). [notes-K26b.md](../inl-dnl/notes-K26b.md).

@@ -24,3 +24,4 @@ in [modules-harness.md](modules-harness.md).
   `inl.lim.perRange`, `asCurve`, `formElse`, `tile2`, `titleValue`); `inlUnits2.ts` / `inlUnits2Nb.ts` (the limits
   editor's, registered by lib/ui/i18nRegister/inlUnits2.ts). `inl.head.limitEach` is "Limit {v} at every code" (the
   unit in `v`).
+- K26a (BL586): `inl.unit.pctSpan` (inlUnits.ts, first load); lib/inl/headline/view.ts adds it to the INL/DNL limit words for a % FS limit when the rail's LSB row has `data-fs="measured"` (ResultTiles.tsx). BL595: the comparison charts in the unit (compareData.ts `compareUnitOf`).
