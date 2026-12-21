@@ -56,7 +56,7 @@ import FigurePanel, { type EditOpts } from './FigurePanel';
 import FiguresPanel from './FiguresPanel';
 import LookPanel from './LookPanel';
 import { exportShown } from '../useTheoryTab';
-import type { FigureEnv } from './figureInput';
+import { archOptions, type FigureEnv } from './figureInput';
 import { sourceFacts, THEORY_ENTRY, type SourceEntry } from './inputs/facts';
 import Preview, { type Zoom } from './Preview';
 import ContactSheet from './ContactSheet';
@@ -67,7 +67,7 @@ import { autoNameWith, sessionStem } from './fileNames';
 import { OutRow, OutTools, useOutputs } from './Outputs';
 
 /** What a figure copies of the Analyser's chart (D84). */
-type ShownCopy = Pick<ExportFigure, 'view' | 'looks' | 'notes' | 'legend' | 'code'>;
+type ShownCopy = Pick<ExportFigure, 'view' | 'looks' | 'notes' | 'legend' | 'code'> & Partial<Pick<ExportFigure, 'options'>>;
 
 /** The Analyser's view, looks, legend place, notes and code of `kind` on its source `src` (an Analyser source id). */
 function shownCopy(views: ReturnType<AnalyserLink['getViews']>, plots: PlotsState | undefined, kind: string, src: string, pick: number | null): ShownCopy {
@@ -402,7 +402,10 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     if (!target || !copy) return;
     // K26b (BL597): the pair's Drift model shown with P and N beside (DriftBox.tsx) is added as that one figure.
     const pn = target.kind === 'model' && !!document.querySelector('[data-testid=inl-drift-pn]') && kindsFor(target.entry.facts).some((q) => q.kind === 'model-pn' && q.available);
-    add(target.entry, pn ? 'model-pn' : target.kind, copy);
+    const kind = pn ? 'model-pn' : target.kind;
+    // K26b (BL592): the Analyser's Show ▾ choices of K7p (the weighted polynomial, the bounds, …) come along.
+    const options = { ...defaultOptions(kind, target.entry.facts.pair), ...archOptions(kind, x.edit.stages.arch) };
+    add(target.entry, kind, { ...copy, options });
   }
   const others = fig ? entries.filter((e) => e.ref.kind === fig.source.kind && keyOf(e.ref) !== keyOf(fig.source)).map((e) => e.ref) : [];
   const setSource = (ref: SourceRef) => {

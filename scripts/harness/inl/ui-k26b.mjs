@@ -4,12 +4,20 @@
 //   taller than a chart, the Figure tab with letters and no shared axis; its SVG has the three parts named after the
 //   pair, P and N as the Analyser names them, each in its source's colour (the Analyser's swatches); its Python file
 //   six panels with the titles (a) …, (b) …, (c) …; the saved script runs (six axes, each part on its own clock), its
-//   TikZ the three titles; Add figure ▾ offers it for the pair only. Saves out/k26b-drift-pn.png (the saved PNG).
+//   TikZ the three titles; Add figure ▾ offers it for the pair only. Saves out/k26b-drift-pn.png (the preview).
 // - theoryfig (`k26bTheory`, BL596): with no log open, the Export tab offers the theory's figures (Add figure ▾ says
 //   the charts need logs, the group Theory is there); Figure 11 added and drawn; the Look's palette Okabe–Ito, grid
 //   major, frame axes and ticks in draw it again; its Python file (Copy ▾ Python and TikZ on, data off) has the
 //   palette's colours and runs, saving its PDF and PNG (check line: the page, the shapes); its TikZ has them as
 //   \definecolor; the code view's CSV says it has none. Saves out/k26b-theory-*.png.
+// - results (`k26bPoly`, BL592): the owner's A0/B0 paired (else the example): the Inspector's Linearity section has the
+//   weighted polynomial of the log and of the pair, every order's χ², DoF, F with its 95 % point and AICc; the pair's
+//   chosen order and reduced χ² are the INL chart's (Show ▾ "Weighted polynomial"); every AICc, F and DoF equals
+//   polyChoice.ts' formula on the row's χ², the chosen order is the F-test's, and with AICc in Show ▾ the smallest
+//   AICc's. Saves out/k26b-insp-poly.png.
+// - exports and report (`k26bPolyExports`, BL592): the chart button takes Show ▾'s weighted polynomial, bounds and the
+//   pair's noise into the Export tab's figure (its box on), whose Python and TikZ draw them (the saved scripts run);
+//   the longer report draws the weighted polynomial and the Averaging chart's bounds as the Analyser shows them.
 // Called from ui.mjs in those areas.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +25,7 @@ import { chartToTab, toAnalyser } from './ui-exports.mjs';
 import { chartShow, chartTab } from './ui-strip.mjs';
 import { closeAdd, openAdd, openExport } from './ui-exporttab.mjs';
 import { download, mediaBox, pngInfo, setFormats, waitDrawn } from './ui-exporttab-c.mjs';
-import { pickChoice } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 import { findPython, runPy } from './py-util.mjs';
 
 const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy === 'false', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
@@ -135,7 +143,8 @@ export async function k26bDrift(browser, base, flags, h) {
   const mb = pdf ? mediaBox(pdf.bytes) : null;
   ok(!!mb && Math.abs(mb.w - pv.w) < 1 && Math.abs(mb.h - pv.h) < 1, 'K26b (BL597): the saved PDF is the preview\'s page', `${JSON.stringify(mb)} against ${pv.w} × ${pv.h}`);
   const png = await saveAs(page, 'png');
-  if (png) writeFileSync(join(OUT, 'k26b-drift-pn.png'), png.bytes);
+  // The preview (at most 1 000 px wide), not the saved 1 520 px PNG.
+  await page.locator('[data-testid=inl-xt-canvas]').screenshot({ path: join(OUT, 'k26b-drift-pn.png') }).catch(() => {});
   ok(!!png && pngInfo(png.bytes).h > pngInfo(png.bytes).w * 0.9, 'K26b (BL597): the saved PNG', png ? JSON.stringify(pngInfo(png.bytes)) : 'none');
 
   // Add figure ▾: for the pair, not for a log.
@@ -227,5 +236,167 @@ export async function k26bTheory(browser, base, flags, h) {
   const tt = tz ? text(tz.bytes) : '';
   ok(!!tz && /\\definecolor\{c\d+\}\{HTML\}\{(0072B2|E69F00|009E73|D55E00|CC79A7|56B4E9)\}/.test(tt) && tt.includes('\\begin{tikzpicture}') && tt.includes('Offset o(t)'), 'K26b (BL596): its TikZ file draws the shapes in the palette\'s colours, with the words', `${tz?.name}: ${tt.length} characters`);
   ok(o.rec.errors.length === 0, 'K26b theory: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+}
+
+// ── BL592 ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The owner's A0/B0 as a pair (else the example), the pair accepted. */
+async function openPair(h, browser, base) {
+  const { openPage, waitSummary, dropFiles, ownerDir, existsSync, readFileSync } = h;
+  const o = await openPage(browser, base, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  const a0p = ownerDir ? join(ownerDir, 'A0.CSV') : '';
+  const b0p = ownerDir ? join(ownerDir, 'B0.CSV') : '';
+  let what = 'owner A0/B0';
+  if (dropFiles && a0p && existsSync(a0p) && existsSync(b0p)) {
+    await dropFiles(o.page, [{ name: 'A0.CSV', b64: readFileSync(a0p).toString('base64') }, { name: 'B0.CSV', b64: readFileSync(b0p).toString('base64') }]);
+    await waitSummary(o.page, { logs: 2 });
+  } else {
+    what = 'example';
+    await o.page.click('[data-testid=inl-start-example]');
+    await waitSummary(o.page, { logs: 2, chip: false });
+  }
+  if (await o.page.locator('[data-testid=inl-pair-accept]').count()) {
+    await o.page.evaluate(() => document.querySelector('[data-testid=inl-pair-accept]')?.click());
+    await waitSummary(o.page, { logs: 2, pair: true }).catch(() => {});
+  }
+  await idle(o.page);
+  return { o, page: o.page, what };
+}
+
+const chartData = (page) => page.evaluate(() => ({ ...(document.querySelector('[data-testid=inl-chart]')?.dataset ?? {}) }));
+async function untilChart(page, pred, ms = 60000) {
+  const t0 = Date.now();
+  let d = {};
+  while (Date.now() - t0 < ms) {
+    d = await chartData(page);
+    if (pred(d)) return d;
+    await page.waitForTimeout(100);
+  }
+  return d;
+}
+const chiOf = (r) => (r >= 100 ? r.toFixed(0) : r.toPrecision(3));
+
+/** BL592: the weighted polynomial in the Inspector, every order's χ², F and AICc, the chosen one the chart's. */
+export async function k26bPoly(browser, base, flags, h) {
+  const { ok } = h;
+  console.log('\n=== K26b: the weighted polynomial in the Inspector (BL592)');
+  const { o, page, what } = await openPair(h, browser, base);
+  await chartTab(page, 'inl');
+  await chartShow(page, 'wpoly', true);
+  const c = await untilChart(page, (d) => d.kind === 'inl' && /order \d+ \(F-test\), reduced χ² [\d.]+/.test(d.wpoly ?? ''));
+  const m = /order (\d+) \(F-test\), reduced χ² ([\d.]+)/.exec(c.wpoly ?? '');
+  await openSection(page, 'linearity');
+  await page.waitForSelector('[data-testid=inl-insp-poly][data-source=pair]', { timeout: 30000 }).catch(() => {});
+  const polys = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid=inl-insp-poly]')].map((e) => ({
+      source: e.dataset.source, degree: +(e.dataset.degree || NaN), rule: e.dataset.rule, reduced: +(e.dataset.reduced ?? NaN), n: +(e.dataset.n ?? NaN), head: e.querySelector('p')?.textContent ?? '',
+      rows: [...e.querySelectorAll('[data-testid=inl-insp-poly-row]')].map((r) => ({ d: +r.dataset.degree, p: +r.dataset.p, chi2: +r.dataset.chi2, dof: +r.dataset.dof, f: +r.dataset.f, fCrit: +r.dataset.fcrit, aicc: +r.dataset.aicc, chosen: r.getAttribute('aria-current') === 'true', cells: [...r.querySelectorAll('td')].map((td) => td.textContent) })),
+    })),
+  );
+  const pair = polys.find((q) => q.source === 'pair');
+  ok(polys.length === 2 && !!pair && polys.every((q) => q.rows.length >= 2), `K26b (BL592, ${what}): the Linearity section has the weighted polynomial of the log and of the pair, each with every order tried`, polys.map((q) => `${q.source}: ${q.rows.length} orders, ${q.head}`).join(' | '));
+  ok(!!m && !!pair && pair.degree === +m[1] && chiOf(pair.reduced) === m[2] && pair.head.includes(`order ${m[1]}`) && pair.head.includes(`reduced χ² ${m[2]}`), 'K26b (BL592): the pair\'s chosen order and reduced χ² are the INL chart\'s weighted polynomial\'s', `chart "${c.wpoly}", Inspector ${pair?.head}`);
+  // Every order's numbers against an independent computation from its χ², p and n (polyChoice.ts' formulas).
+  const bad = [];
+  for (const q of polys) {
+    q.rows.forEach((r, i) => {
+      const k = r.p + 1;
+      const aicc = q.n * Math.log(r.chi2 / q.n) + 2 * k + (2 * k * (k + 1)) / (q.n - k - 1);
+      if (!(Math.abs(aicc - r.aicc) <= 1e-9 * Math.max(1, Math.abs(aicc)))) bad.push(`${q.source} ${r.d}: AICc ${r.aicc} vs ${aicc}`);
+      if (r.dof !== q.n - r.p) bad.push(`${q.source} ${r.d}: dof ${r.dof}`);
+      if (i > 0) {
+        const f = (q.rows[i - 1].chi2 - r.chi2) / (r.chi2 / r.dof);
+        if (!(Math.abs(f - r.f) <= 1e-9 * Math.max(1, Math.abs(f)))) bad.push(`${q.source} ${r.d}: F ${r.f} vs ${f}`);
+      } else if (Number.isFinite(r.f)) bad.push(`${q.source} ${r.d}: F of the first order`);
+      if (r.cells[5] !== r.aicc.toFixed(1)) bad.push(`${q.source} ${r.d}: AICc shown "${r.cells[5]}"`);
+    });
+    // The F-test's order: from the top down, the first whose F passes its 95 % point.
+    let pick = q.rows.length - 1;
+    while (pick > 0 && !(q.rows[pick].f > q.rows[pick].fCrit)) pick--;
+    const chosen = q.rows.findIndex((r) => r.chosen);
+    if (q.rule === 'ftest' && (chosen !== pick || q.rows[pick].d !== q.degree)) bad.push(`${q.source}: chosen ${chosen} (${q.degree}), the F-test gives ${pick}`);
+    const red = q.rows[chosen].chi2 / q.rows[chosen].dof;
+    if (!(Math.abs(red - q.reduced) <= 1e-12 * red)) bad.push(`${q.source}: reduced ${q.reduced} vs ${red}`);
+  }
+  ok(!bad.length, 'K26b (BL592): every order\'s AICc, F and degrees of freedom equal polyChoice.ts\' formulas on its χ²; the chosen order is the F-test\'s, its reduced χ² χ²/DoF', bad.slice(0, 4).join('; ') || polys.map((q) => q.rows.map((r) => `${q.source} ${r.d}: χ² ${r.chi2.toPrecision(4)} F ${Number.isFinite(r.f) ? r.f.toPrecision(3) : '–'} AICc ${r.aicc.toFixed(1)}${r.chosen ? ' *' : ''}`).join(', ')).join(' | '));
+  // AICc: the rule follows Show ▾ and the Inspector says so.
+  await chartShow(page, 'poly-aic', true);
+  const aic = await page.waitForFunction(() => document.querySelector('[data-testid=inl-insp-poly][data-source=pair]')?.dataset.rule === 'aic', null, { timeout: 120000 }).then(() => true, () => false);
+  const ac = await page.evaluate(() => {
+    const e = document.querySelector('[data-testid=inl-insp-poly][data-source=pair]');
+    const rows = [...(e?.querySelectorAll('[data-testid=inl-insp-poly-row]') ?? [])].map((r) => ({ a: +r.dataset.aicc, chosen: r.getAttribute('aria-current') === 'true' }));
+    return { rows, head: e?.querySelector('p')?.textContent ?? '' };
+  });
+  const min = ac.rows.reduce((b, r, i) => (r.a < ac.rows[b].a ? i : b), 0);
+  ok(aic && ac.rows[min]?.chosen && /AICc/.test(ac.head), 'K26b (BL592): with AICc chosen in Show ▾ the Inspector marks the order of the smallest AICc', `${ac.head}; ${ac.rows.map((r) => `${r.a.toFixed(1)}${r.chosen ? '*' : ''}`).join(' ')}`);
+  await chartShow(page, 'poly-aic', false);
+  await page.locator('[data-testid=inl-insp-polys]').screenshot({ path: join(h.OUT, 'k26b-insp-poly.png') }).catch(() => {});
+  ok(o.rec.errors.length === 0, 'K26b poly: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+}
+
+/** BL592: K7p's results in the Export tab's files and the report: the weighted polynomial, the bounds, the pair's noise. */
+export async function k26bPolyExports(browser, base, flags, h) {
+  const { ok, OUT, want } = h;
+  console.log('\n=== K26b: K7p\'s results in the Python script, TikZ and the report (BL592)');
+  const { o, page, what } = await openPair(h, browser, base);
+  if (want('exports')) {
+    // INL with the weighted polynomial: the chart button copies the choice; Python and TikZ draw it.
+    await chartTab(page, 'inl');
+    await chartShow(page, 'wpoly', true);
+    const c = await untilChart(page, (d) => /order \d+/.test(d.wpoly ?? ''));
+    const fr = await chartToTab(page, 'inl-chart-export');
+    await page.click('[data-testid=inl-xt-tab-figure]');
+    const box = await page.evaluate(() => (document.querySelector('[data-testid=inl-xt-f-opt-wpoly] input') ?? document.querySelector('[data-testid=inl-xt-f-opt-wpoly]'))?.checked ?? null);
+    const py = await saveAs(page, 'python');
+    const pt = py ? text(py.bytes) : '';
+    const name = (c.wpoly ?? '').trim();
+    ok(fr.kind === 'inl' && box === true && pt.includes(name) && /linestyle=\(0, \(/.test(pt), `K26b (BL592, ${what}): the INL figure from the chart takes "Weighted polynomial" (its box on), and its Python file draws it under the chart's name, dash-dot`, `${fr.kind}, box ${box}, "${name}" ${pt.includes(name)}`);
+    const run = py ? await runSaved(join(OUT, 'k26b-wpoly'), py.name, py.bytes) : { code: -1 };
+    const texts = (J) => [...(J?.legend?.texts ?? []), ...(J?.axes ?? []).flatMap((a) => a.legend ?? [])];
+    if (!run.skipped) ok(run.code === 0 && texts(run.J).includes(name), 'K26b (BL592): the saved script runs, the weighted polynomial in its legend under the chart\'s name', run.code === 0 ? texts(run.J).join(' | ') : run.err?.split('\n').slice(-2).join(' | '));
+    const tz = await saveAs(page, 'tikz');
+    ok(!!tz && /% .*Weighted polynomial/.test(text(tz.bytes)) && /dash pattern/.test(text(tz.bytes)), 'K26b (BL592): its TikZ file draws it too, dashed', tz?.name);
+    await toAnalyser(page);
+    // Averaging with its 95 % bounds.
+    if (await chartTab(page, 'allan').catch(() => false)) {
+      await chartShow(page, 'allan-ci', true);
+      await untilChart(page, (d) => d.kind === 'allan' && d.bounds === '1', 30000);
+      const fa = await chartToTab(page, 'inl-chart-export');
+      const pa = await saveAs(page, 'python');
+      const at = pa ? text(pa.bytes) : '';
+      ok(fa.kind === 'allan' && /fill_between/.test(at) && /95 % bounds/.test(at), 'K26b (BL592): the Averaging figure with "95 % bounds" draws the band in its Python file', `${fa.kind}: fill_between ${/fill_between/.test(at)}`);
+      const ra = pa ? await runSaved(join(OUT, 'k26b-allan'), pa.name, pa.bytes) : { code: -1 };
+      if (!ra.skipped) ok(ra.code === 0 && texts(ra.J).includes('95 % bounds'), 'K26b (BL592): its script runs, the bounds in its legend', ra.code === 0 ? texts(ra.J).join(' | ') : ra.err?.split('\n').slice(-2).join(' | '));
+      await toAnalyser(page);
+    }
+    // The pair's noise as its differential and common mode.
+    if (await chartTab(page, 'noise').catch(() => false)) {
+      await chartShow(page, 'noise-pair', true);
+      await untilChart(page, (d) => d.kind === 'noise' && d.noiseIds === 'diff|cm', 30000);
+      const fn = await chartToTab(page, 'inl-chart-export');
+      const pn = await saveAs(page, 'python');
+      const nt = pn ? text(pn.bytes) : '';
+      ok(fn.kind === 'noise' && /Common mode/.test(nt), 'K26b (BL592): the pair\'s Noise figure with "Differential and common mode" has the common mode in its Python file', `${fn.kind}: ${nt.length} characters`);
+      await toAnalyser(page);
+    }
+  }
+  if (want('report')) {
+    // The report: the first page's INL with the weighted polynomial, the longer report's Averaging with its bounds.
+    await chartTab(page, 'inl');
+    await chartShow(page, 'wpoly', true).catch(() => {});
+    if (await chartTab(page, 'allan').catch(() => false)) await chartShow(page, 'allan-ci', true).catch(() => {});
+    await openExport(page);
+    const sel = '[data-testid=inl-xt-data-row][data-kind="report-html"] [data-testid=inl-xt-report-length]';
+    await page.waitForSelector(sel, { timeout: 30000 });
+    await page.click(sel);
+    await page.click('[data-testid=inl-xt-report-length-list] [role=option][data-value="long"]');
+    const html = await download(page, () => page.click('[data-testid=inl-xt-data-row][data-kind="report-html"] [data-testid=inl-xt-data-save]'), 180000);
+    const ht = html ? text(html.bytes) : '';
+    ok(!!html && /Weighted polynomial, order \d/.test(ht) && /95 % bounds/.test(ht), 'K26b (BL592): the longer report draws the weighted polynomial on the INL and the Averaging chart\'s bounds, as the Analyser shows them', `${html?.name}: ${ht.length} characters`);
+    await toAnalyser(page);
+  }
+  ok(o.rec.errors.length === 0, 'K26b poly exports: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }

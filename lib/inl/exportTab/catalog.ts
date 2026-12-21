@@ -89,7 +89,8 @@ export const THEORY_IDS: readonly string[] = Object.freeze([
 /** Every item, in the order the Add figure menu lists them (charts, then data and documents). */
 export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'transfer', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
-  { kind: 'inl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
+  // K26b (BL592): K7p's choices of the Analyser's Show ▾ per figure (off by default; Add the chart shown copies them).
+  { kind: 'inl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure', options: [{ key: 'wpoly', type: 'choice', values: ['on', 'off'], default: 'off' }] },
   { kind: 'dnl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
   { kind: 'hist', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
   // K19a (BL488): INL over DNL as (a) and (b) on one code axis (lib/inl/export/stack.ts); not in the session script.
@@ -98,13 +99,13 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
     options: [{ key: 'letters', type: 'choice', values: ['on', 'off'], default: 'on' }, { key: 'sharex', type: 'choice', values: ['on', 'off'], default: 'on' }],
   },
   { kind: 'runs', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure' },
-  { kind: 'updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure' },
+  { kind: 'updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', options: [{ key: 'udBars', type: 'choice', values: ['on', 'off'], default: 'off' }, { key: 'keepOffset', type: 'choice', values: ['on', 'off'], default: 'off' }] },
   { kind: 'drift', group: 'compare', sources: DAC, oneCode: true, needs: ['codes'], formats: 'figure' },
-  { kind: 'noise', group: 'compare', sources: DAC, needs: ['codes'], formats: 'figure' },
+  { kind: 'noise', group: 'compare', sources: DAC, needs: ['codes'], formats: 'figure', options: [{ key: 'pairNoise', type: 'choice', values: ['on', 'off'], default: 'off' }, { key: 'ratio', type: 'choice', values: ['on', 'off'], default: 'off' }] },
   { kind: 'pair', group: 'compare', sources: DAC, pairOnly: true, needs: ['pair'], formats: 'figure' },
   { kind: 'logs', group: 'compare', sources: DAC, needs: ['sources'], formats: 'figure' },
   { kind: 'bits', group: 'arch', sources: DAC, needs: ['bits'], formats: 'figure' },
-  { kind: 'allan', group: 'arch', sources: DAC, oneCode: true, needs: ['allan'], formats: 'figure' },
+  { kind: 'allan', group: 'arch', sources: DAC, oneCode: true, needs: ['allan'], formats: 'figure', options: [{ key: 'ci', type: 'choice', values: ['on', 'off'], default: 'off' }] },
   { kind: 'model', group: 'drift', sources: DAC, needs: ['drift'], formats: 'figure' },
   // K26b (BL597): the pair's Drift model over P's and N's (Show ▾ "P and N beside") as (a), (b), (c), each on its own
   // log's clock (stack.ts); not in the session script.

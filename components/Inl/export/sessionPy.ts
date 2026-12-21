@@ -15,6 +15,7 @@ import { triggerDownload } from '../../../lib/plotter/exportBasics';
 import { logTables } from '../exportRun';
 import { reportInput } from '../reportInput';
 import type { SourceEntry } from './inputs/facts';
+import { archOptions } from './figureInput';
 import { pythonFile } from './files';
 import { filesCtx, fileFigure, type SaveEnv } from './saving';
 
@@ -58,7 +59,7 @@ export async function saveSessionPython(entry: SourceEntry, se: SaveEnv, lang: s
     await new Promise<void>((r) => setTimeout(r, 0));
     const date = localDate(new Date());
     const figs: ExportFigure[] = sessionKinds(entry).map(
-      (kind, i) => figureLike(se.doc, kind, ref) ?? newFigure(`session-${i}`, kind, ref, `${ref.name} · ${t(`inl.xt.kind.${kind}`)}`, { options: defaultOptions(kind, entry.facts.pair), view: FIT_VIEW }),
+      (kind, i) => figureLike(se.doc, kind, ref) ?? newFigure(`session-${i}`, kind, ref, `${ref.name} · ${t(`inl.xt.kind.${kind}`)}`, { options: { ...defaultOptions(kind, entry.facts.pair), ...archOptions(kind, se.env.x.edit.stages.arch) }, view: FIT_VIEW }),
     );
     const made = figs.map((f) => fileFigure(f, se, null, date)).filter((f) => f !== null);
     if (!made.length) throw new Error(t('inl.xt.dataNone'));

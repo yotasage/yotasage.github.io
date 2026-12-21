@@ -28,7 +28,7 @@ import s from '../../../styles/InlSettings.module.css';
 import css from '../../../styles/InlExportTab.module.css';
 import { getViews } from '../plotViews';
 import { Buttons, CheckField, ChoiceField, fmt, NumField, TextField } from './fields';
-import { SWEEP_LANES, stackOn, sweepTraces } from './figureInput';
+import { ARCH_OPTIONS, SWEEP_LANES, stackOn, sweepTraces } from './figureInput';
 import { isStackKind, stackSharesX } from '../../../lib/inl/export/stack';
 import { RAMP_COUNTS, SUM_RANGE } from '../../../lib/inl/export/theoryDraw';
 import { fmtNum } from '../../../lib/inl/theory/frame';
@@ -239,6 +239,10 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
             <NumField label={t('inl.xt.f.sweepTo')} unit="s" value={optNum('to')} placeholder={t('inl.xt.f.sweepEnd')} nullable min={0} onCommit={(v) => numOption('to', v)} testId="inl-xt-f-sweep-to" />
           </>
         )}
+        {/* K26b (BL592): K7p's choices (the weighted polynomial, the bounds, Up/down's bars and offset, the pair's noise). */}
+        {(spec?.options ?? []).filter((q) => q.key in ARCH_OPTIONS && (q.key !== 'pairNoise' || fig.source.id === 'pair')).map((q) => (
+          <CheckField key={q.key} label={t(`inl.xt.f.opt.${q.key}`)} checked={fig.options[q.key] === 'on'} onChange={(on) => option(q.key, on ? 'on' : 'off')} testId={`inl-xt-f-opt-${q.key}`} />
+        ))}
         {isStackKind(fig.kind) && (
           <>
             <CheckField label={t('inl.xt.f.letters')} checked={stackOn(fig.options, 'letters')} onChange={(on) => option('letters', on ? 'on' : 'off')} testId="inl-xt-f-letters" />

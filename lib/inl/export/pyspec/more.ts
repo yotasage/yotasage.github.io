@@ -12,7 +12,7 @@ import { TICK_PX } from '../../chart/results';
 import { runColour } from '../../chart/theme';
 import { twoLines } from '../../plot/fitText';
 import { frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
-import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline, PyVspan } from './types';
+import type { PyBand, PyBars, PyErrorbar, PyFigure, PyFill, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline, PyVspan } from './types';
 
 const finite = Number.isFinite;
 const LABEL = 10.5;
@@ -127,11 +127,13 @@ export function bitsSpec(input: BitsInput, extra: PyExtras = {}): PyFigure {
 
 // ---- Averaging ----
 
-/** An array of the Averaging chart's input: `curve:<j>.tauS|m|adev|bmSe` (the code's j-th curve). */
+/** An array of the Averaging chart's input: `curve:<j>.tauS|m|adev|bmSe` (the code's j-th curve); K26b (BL592):
+ *  `ciLo`, `ciHi` its 95 % bounds. */
 export function allanField(input: AllanInput, name: string): ArrayLike<number> {
   const m = /^curve:(\d+)\.(\w+)$/.exec(name);
   const c = m ? input.data.curves[Number(m[1])] : undefined;
-  return arr(c && (c as unknown as Record<string, unknown>)[m![2]], name);
+  const k = m?.[2];
+  return arr(c && (k === 'ciLo' ? c.ci?.lo : k === 'ciHi' ? c.ci?.hi : (c as unknown as Record<string, unknown>)[k!]), name);
 }
 
 /** The Averaging chart (log–log): the Allan deviation, the batch-means SE dashed, white σ/√m dotted, other visits faded, the minimum ringed. */
@@ -152,6 +154,12 @@ export function allanSpec(input: AllanInput, extra: PyExtras = {}): PyFigure {
   const c0 = d.curves[0];
   if (c0) {
     const xs = d.timed ? c0.tauS : c0.m;
+    // K26b (BL592): K7p's 95 % bounds (BL286) as the faint band under the curve, trace `ci` (chart/allanMore.ts).
+    const ci = d.bounds ? c0.ci : undefined;
+    if (ci) {
+      const ii = where(xs.length, (i) => xs[i] > 0 && ci.lo[i] > 0 && finite(ci.hi[i]));
+      if (ii.length >= 2) sink.add<PyFill>(p, 'ci', { colour, alpha: 0.16 }, { kind: 'fill', x: pick(xs, ii), lo: pick(ci.lo, ii), hi: pick(ci.hi, ii), src: { fields: { x: `curve:0.${xKey}`, lo: 'curve:0.ciLo', hi: 'curve:0.ciHi' }, idx: ii } });
+    }
     const white = (i: number) => c0.sigmaV / Math.sqrt(c0.m[i]);
     const wi = pos(xs, white);
     if (wi.length >= 2) sink.add<PyLine>(p, 'white', { colour: th.ink2, width: 1, dash: [2, 3] }, { kind: 'line', x: pick(xs, wi), y: wi.map(white), src: { fields: { x: `curve:0.${xKey}` }, idx: wi } });

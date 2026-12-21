@@ -68,6 +68,28 @@ for (const g of G.goldenCases()) {
 for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'), look: lk, spec: X.figureSpec(lk.fi), preset: lk.preset });
 // K19a (BL488): the stacked figures (stackCases.ts), as look cases.
 for (const sc of lib('lib/inl/export/stackCases.js').stackCases()) cases.push({ name: sc.name, look: sc, stack: true, spec: X.figureSpec(sc.fi), preset: sc.preset });
+// K26b (BL592): K7p's results as TikZ (the same inputs as check-py.mjs' k26b cases): the weighted polynomial, the
+// Averaging chart's 95 % bounds, Up/down's bars on up − down and the pair's Noise as its differential and common mode.
+{
+  const gc = (name) => G.goldenCases().find((g) => g.name === name);
+  const inl = gc('inl-owner-all');
+  const ov = inl.input().input.poly ?? [];
+  const w3 = ov.find((q) => q.degree === 3) ?? ov[0];
+  const al = gc('allan-mid');
+  const ad = al.input().input.data;
+  const c0 = ad.curves[0];
+  const bounds = { ...ad, bounds: true, curves: [{ ...c0, ci: { alpha: 0, edf: 10, lo: Float64Array.from(c0.adev, (v) => v * 0.8), hi: Float64Array.from(c0.adev, (v) => v * 1.25), level: 0.95, beyond: 0, clipped: false, clipSigma: 5 } }, ...ad.curves.slice(1)] };
+  const ud = gc('compare-updown-both');
+  const lines = ud.input().input.lines.map((l) => (l.id === 'diff' ? { ...l, bars: Float64Array.from(l.values, (_, i) => 0.02 + 0.001 * (i % 7)) } : l));
+  const nz = gc('compare-noise-two');
+  const noise = { series: nz.input().input.noise.series.map((q, i) => ({ ...q, id: i ? 'cm' : 'diff', name: i ? 'Common mode' : 'A − B' })) };
+  for (const [name, fi] of [
+    ['k26b-inl-wpoly', inl.input({ poly: [...ov, { ...w3, id: 'wpoly', label: 'Weighted polynomial, order 3 (F-test), reduced χ² 205' }] })],
+    ['k26b-allan-ci', al.input({ data: bounds })],
+    ['k26b-updown-bars', ud.input({ lines })],
+    ['k26b-noise-pair', nz.input({ noise })],
+  ]) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: { name, input: () => fi }, spec: X.figureSpec(fi), preset, k26b: true });
+}
 {
   const g = G.goldenCases().find((q) => q.name === 'inl-owner-all');
   const fi = g.input({ style: { traces: { inl: { label: HOSTILE } } } });

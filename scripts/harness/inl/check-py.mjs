@@ -138,6 +138,31 @@ for (const g of G.goldenCases()) {
 // The CSV form, and an 11-bit ramp ADC (more codes than STEP_CODES: steps).
 const inlCase = cases.find((k) => k.name === 'inl-owner-all@ieee-single');
 cases.push({ ...inlCase, name: 'inl-owner-all-csv@ieee-single', golden: null, opts: { embedLimit: 0 } });
+// K26b (BL592): K7p's results in the figure scripts: the weighted polynomial on the INL (trace wpoly, dash-dot), the
+// Averaging chart's 95 % bounds (trace ci, a fill under the curve), Up/down's bars on up − down (a band) and the pair's
+// Noise as its differential and common mode, each on its golden input (`k26b` names the trace and its legend label).
+{
+  const gc = (name) => G.goldenCases().find((g) => g.name === name);
+  const inl = gc('inl-owner-all');
+  const ov = inl.input().input.poly ?? [];
+  const w3 = ov.find((q) => q.degree === 3) ?? ov[0];
+  const WPOLY = 'Weighted polynomial, order 3 (F-test), reduced χ² 205';
+  const al = gc('allan-mid');
+  const ad = al.input().input.data;
+  const c0 = ad.curves[0];
+  const bounds = { ...ad, bounds: true, curves: [{ ...c0, ci: { alpha: 0, edf: Float64Array.from(c0.adev, () => 10), lo: Float64Array.from(c0.adev, (v) => v * 0.8), hi: Float64Array.from(c0.adev, (v) => v * 1.25), level: 0.95, beyond: 0, clipped: false, clipSigma: 5 } }, ...ad.curves.slice(1)] };
+  const ud = gc('compare-updown-both');
+  const lines = ud.input().input.lines.map((l) => (l.id === 'diff' ? { ...l, bars: Float64Array.from(l.values, (_, i) => 0.02 + 0.001 * (i % 7)) } : l));
+  const nz = gc('compare-noise-two');
+  const nd = nz.input().input.noise;
+  const noise = { series: nd.series.map((s, i) => ({ ...s, id: i ? 'cm' : 'diff', name: i ? 'Common mode' : 'A − B' })) };
+  for (const [name, fi, trace, label] of [
+    ['k26b-inl-wpoly', inl.input({ poly: [...ov, { ...w3, id: 'wpoly', label: WPOLY }] }), 'wpoly', WPOLY],
+    ['k26b-allan-ci', al.input({ data: bounds }), 'ci', null],
+    ['k26b-updown-bars', ud.input({ lines }), 'diff', null],
+    ['k26b-noise-pair', nz.input({ noise }), 'cm', 'Common mode'],
+  ]) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: null, k26b: { trace, label }, fi, input: fi.input, extra: {}, preset, opts: {} });
+}
 {
   const t = Synth.adcLevels({ bits: 11, seed: 5, dnlSigma: 0.05, bowLsb: 1.5 });
   const h = Hist.analyseHistogram(Synth.rampCodes(t, { n: 400_000, fromLsb: -1, toLsb: 2048, seed: 6 }), null, { ...AdcT.DEFAULT_ADC_SETTINGS, input: 'ramp' });
@@ -239,6 +264,18 @@ for (let i = 0; i < cases.length; i++) {
   }
   const n = checkCase(k, J, E, HOSTILE);
   if (k.look) tally.looks += checkLook(k, J, E);
+  if (k.k26b) {
+    // K26b (BL592): the trace is in the spec (with its look) and drawn by the script under its id, named in the legend.
+    const series = k.spec.panels.flatMap((p) => p.series).filter((s) => s.trace === k.k26b.trace);
+    const ids = new Set(series.map((s) => s.id));
+    const drawn = JSON.stringify(J);
+    const label = k.k26b.label ?? series.find((s) => s.label)?.label ?? '';
+    const wantKind = { ci: 'fill', wpoly: 'line', diff: 'band', cm: 'points' }[k.k26b.trace];
+    ok(series.length > 0 && series.some((s) => s.kind === wantKind) && [...ids].every((id) => drawn.includes(`"${id}"`)) && (!label || drawn.includes(JSON.stringify(k.textOf ? k.textOf(label) : label).slice(1, -1))),
+      `${k.name}: the trace ${k.k26b.trace} (${wantKind}) is in the spec and drawn, named "${label}"`);
+    if (k.k26b.trace === 'wpoly') ok(series.some((s) => JSON.stringify(s.look?.dash) === '[9,3,2,3]'), `${k.name}: the weighted polynomial dash-dot`);
+    tally.k26b = (tally.k26b ?? 0) + 1;
+  }
   if (k.stack) {
     // K19a (BL488): the two charts as (a) over (b): one x range, the top one's x tick labels and label left out, each
     // letter at its axes' left above it, the axes apart and in order. K26b (BL597): the drift-model stacks' six axes
@@ -286,6 +323,7 @@ console.log(`  K18c: ${tally.clearTexts} chart texts clear of the data drawn, ${
 console.log(`    on a backing: ${[...new Set(tally.backedNames.map((t) => t.replace(/^\S+@\S+ /, '')))].join(', ')} (in ${new Set(tally.backedNames.map((t) => t.split(' ')[0])).size} cases)`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
+console.log(`  K26b (BL592): ${tally.k26b ?? 0} figures with K7p's results (the weighted polynomial, the Averaging bounds, Up/down's bars, the pair's noise) drawn by their scripts`);
 console.log(`  K19a: ${tally.stacks ?? 0} stacked figures (INL over DNL) checked: axes in order, letters, the shared x axis; K26b: ${tally.pnStacks ?? 0} of them the pair's drift model with P and N (six axes, named parts, own clocks)`);
 {
   // E7a: the Export tab's script has the drawn files' size and DPI, and its marker labels in the page's words.

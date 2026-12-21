@@ -20,6 +20,7 @@ import { CheckField, ChoiceField, Facts, Line, NumField } from './SettingFields'
 import { Row } from '../Plotter/inspector/Field';
 import { driftOf, type IdealDraft, type LinearityEdit } from './stageEdit';
 import LimitFields from './LimitFields';
+import PolyFacts from './InspectorPoly';
 import { commitStages, idealLsb, parseCodes, parseNumber, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
@@ -292,6 +293,8 @@ export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSes
         onSet={(v) => commitStages(x, t('inl.undo.setTo', { what: t('inl.lin.bars'), to: v === '95' ? t('inl.lin.bars95') : t('inl.lin.barsU') }), { interval: v })} />
       {/* K15 (BL273): the limits in their unit, per code range or a curve, and the check (LimitFields.tsx). */}
       <LimitFields x={x} />
+      {/* K26b (BL592): the weighted polynomial's order, χ², F and AICc per order (InspectorPoly.tsx). */}
+      <PolyFacts x={x} lin={lin} paired={paired} />
       {lin && <p className={s.note}>{t('inl.lin.narrow')}</p>}
     </div>
   );

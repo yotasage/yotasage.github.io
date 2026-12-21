@@ -18,7 +18,8 @@ import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/inlReport';
 import '../../lib/ui/i18nRegister/inlExportTab';
 import type { AdcShown } from './adcView';
-import { figureMake, type FigureEnv } from './export/figureInput';
+import { archOptions, figureMake, type FigureEnv } from './export/figureInput';
+import { defaultOptions } from '../../lib/inl/exportTab/catalog';
 import { noiseNote, noiseOf } from './export/inputs/compare';
 import { lookSource } from './export/look';
 import { linkLines } from './reportInput';
@@ -41,7 +42,8 @@ function chartsOf(kinds: readonly string[], ref: SourceRef, env: FigureEnv): Rep
   const look = emptyDoc().look;
   const out: ReportChart[] = [];
   kinds.forEach((kind, i) => {
-    const fig = newFigure(`r${i}`, kind, ref, env.t(`inl.xt.kind.${kind}`));
+    // K26b (BL592): with the Analyser's Show ▾ choices of K7p (the bounds, Up/down's bars, the pair's noise, …).
+    const fig = newFigure(`r${i}`, kind, ref, env.t(`inl.xt.kind.${kind}`), { options: { ...defaultOptions(kind, ref.id === PAIR_ID), ...archOptions(kind, env.x.edit.stages.arch) } });
     let made: ReturnType<typeof figureMake>;
     try {
       made = figureMake(fig, env);

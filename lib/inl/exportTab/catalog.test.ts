@@ -36,11 +36,15 @@ test('catalog: the synth pair offers every DAC chart and Pair; Auxiliary disable
   assert.equal(s['adc-hist'], undefined, 'no ADC kinds on a DAC source');
   assert.equal(s.sweep, undefined);
   for (const k of ['codes-csv', 'visits-csv', 'runs-csv', 'levels-csv', 'report-pdf', 'report-html', 'numpy-script', 'session-python']) assert.equal(s[k]?.available, true, k);
-  assert.deepEqual(defaultOptions('inl', true), { layout: 'overlay' });
+  // K26b (BL592): INL has the weighted polynomial as an option, off by default.
+  assert.deepEqual(defaultOptions('inl', true), { wpoly: 'off', layout: 'overlay' });
   assert.deepEqual(defaultOptions('codes-csv', true), {}, 'a data file has no layout');
-  assert.deepEqual(optionSpecs('inl', false), []);
-  assert.deepEqual(checkOptions('inl', true, { layout: 'stacked', junk: 1 }), { layout: 'stacked' });
-  assert.deepEqual(checkOptions('inl', true, { layout: 'diagonal' }), { layout: 'overlay' });
+  assert.deepEqual(optionSpecs('inl', false).map((o) => o.key), ['wpoly']);
+  assert.deepEqual(checkOptions('inl', true, { layout: 'stacked', junk: 1 }), { wpoly: 'off', layout: 'stacked' });
+  assert.deepEqual(checkOptions('inl', true, { layout: 'diagonal', wpoly: 'on' }), { wpoly: 'on', layout: 'overlay' });
+  assert.deepEqual(defaultOptions('allan', false), { ci: 'off' });
+  assert.deepEqual(defaultOptions('updown', false), { udBars: 'off', keepOffset: 'off' });
+  assert.deepEqual(defaultOptions('noise', false), { pairNoise: 'off', ratio: 'off' });
 });
 
 test('catalog: a DAC log without runs lists Runs, Up/down and the runs CSV disabled with their reason, and no Pair', () => {

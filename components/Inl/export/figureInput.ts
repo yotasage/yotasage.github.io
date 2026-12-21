@@ -19,6 +19,8 @@ import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
 import { isStackKind, stackPage, STACKS, type StackPart } from '../../../lib/inl/export/stack';
 import { theoryFigSize, theoryIdOf, theoryPage } from '../../../lib/inl/export/theoryDraw';
 import { PAIR_ID, type ExportFigure, type LookFields } from '../../../lib/inl/exportTab/doc';
+import { catalogKind } from '../../../lib/inl/exportTab/catalog';
+import type { ArchEdit } from '../stageEdit';
 import type { TFunc } from '../../../lib/ui/i18n';
 import type { AdcShown } from '../adcView';
 import { linksOf } from '../links';
@@ -71,6 +73,23 @@ export type FigureMake =
     };
 
 export type FigureMiss = 'gone' | 'empty';
+
+/** K26b (BL592): K7p's chart choices as figure options (`on`/`off`), each the Analyser's Show ▾ flag of `ArchEdit`:
+ *  the weighted polynomial on INL, the 95 % bounds on Averaging, Up/down's bars and offset, the pair's Noise as its
+ *  differential and common mode and the batch-means ratio. */
+export const ARCH_OPTIONS: Readonly<Record<string, keyof ArchEdit>> = Object.freeze({ wpoly: 'wpoly', ci: 'allanCi', udBars: 'udBars', keepOffset: 'keepOffset', pairNoise: 'pairNoise', ratio: 'ratio' });
+
+/** K26b (BL592): the options of `kind` the Analyser's Show ▾ has on (`StageEdit.arch`), for Add the chart shown, the
+ *  session script and the longer report. */
+export function archOptions(kind: string, arch: ArchEdit | undefined): Record<string, 'on'> {
+  const out: Record<string, 'on'> = {};
+  for (const o of catalogKind(kind)?.options ?? []) {
+    const flag = ARCH_OPTIONS[o.key];
+    if (flag && arch?.[flag]) out[o.key] = 'on';
+  }
+  return out;
+}
+const optOn = (fig: Pick<ExportFigure, 'options'>, key: string): boolean => fig.options[key] === 'on';
 
 const RESULTS = new Set(['transfer', 'inl', 'dnl', 'hist']);
 const COMPARE = new Set(['runs', 'updown', 'drift', 'noise', 'pair', 'logs']);
@@ -197,21 +216,22 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     };
   }
   if (RESULTS.has(fig.kind)) {
-    const parts = resultsParts(src, { interval, unit }, t);
+    const parts = resultsParts(src, { interval, unit, ...(fig.kind === 'inl' && optOn(fig, 'wpoly') ? { wpoly: true } : {}) }, t);
     if (!parts) return 'empty';
     const b = resultsInput(src, fig.kind as 'inl', { guides: { half: false, one: false } }, t, parts);
     return { look: true, size, make: (th: ChartTheme, w: number, h: number): FigureInput => ({ family: 'results', input: b(th, w, h) }), notes: resultsNotes(fig.kind, parts.series, parts.compare?.series ?? null, src.colour, fig.looks, t) };
   }
   if (COMPARE.has(fig.kind)) {
     const kind = fig.kind as 'runs';
-    const data = compareData(kind, sources, src, x, laneMetas(x), interval, pick, t);
+    const dopt = { udBars: optOn(fig, 'udBars'), keepOffset: optOn(fig, 'keepOffset'), pairNoise: optOn(fig, 'pairNoise') && src.id === PAIR_SOURCE, ratio: optOn(fig, 'ratio') };
+    const data = compareData(kind, sources, src, x, laneMetas(x), interval, pick, t, dopt);
     if (!data) return 'empty';
     const b = compareInput(kind, data, src, { guides: { half: false, one: false }, diffView: false, side: fig.options.layout === 'side' || fig.options.layout === 'stacked', names }, t);
     // K25a (BL433): Runs, Up/down, Logs and Pair take code markers.
     return look((th, w, h) => ({ family: 'compare', input: b(th, w, h) }), specNoteOptions(() => compareMarkersOf(kind, b, LIGHT_THEME), t));
   }
   if (fig.kind === 'bits' || fig.kind === 'allan') {
-    const v = archView(fig.kind, src, interval, pick, false, t);
+    const v = archView(fig.kind, src, interval, pick, false, t, fig.kind === 'allan' && optOn(fig, 'ci') ? { others: false, strip: false, ci: true } : undefined);
     const b = v && archInput(v, src.colour, { names }, t);
     if (!b) return 'empty';
     return 'bits' in b ? look((th, w, h) => ({ family: 'bits', input: b.bits(th, w, h) })) : look((th, w, h) => ({ family: 'allan', input: b.allan(th, w, h) }));

@@ -81,7 +81,7 @@ import { k16A11y, k16Bjs, k16Logs, k16Overview, k16Tables, k16Touch } from './ui
 import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 import { areaK8 } from './ui-k8.mjs';
 import { k20Print } from './ui-k20.mjs';
-import { k26bDrift, k26bTheory } from './ui-k26b.mjs';
+import { k26bDrift, k26bPoly, k26bPolyExports, k26bTheory } from './ui-k26b.mjs';
 import { k13bHeadline, k13bLooks, k13bOverview, k13bToolbar } from './ui-k13b.mjs';
 import { k13cA11y, k13cExport, k13cLegend, k13cMenu, k13cNote } from './ui-k13c.mjs';
 
@@ -511,9 +511,13 @@ try {
   if (want('theoryfig')) await k20Print(browser, site.base, flags, { ok, openPage, OUT, join });
   // K26b (BL596): the theory's figures with no log, the look, Python and TikZ (ui-k26b.mjs).
   if (want('theoryfig')) await k26bTheory(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  // K26b (BL592): the Inspector's weighted polynomial and K7p's results in the files (ui-k26b.mjs).
+  const k26bH = { ok, openPage, waitSummary, dropFiles, ownerDir, existsSync, readFileSync, OUT, join, want };
+  if (want('results')) await k26bPoly(browser, site.base, flags, k26bH);
+  if (want('exports') || want('report')) await k26bPolyExports(browser, site.base, flags, k26bH);
   if (areas?.has('k26b')) {
     const hk = { ok, openPage, waitSummary, OUT, join, want: () => true };
-    for (const f of [k26bDrift, k26bTheory]) await f(browser, site.base, flags, hk);
+    for (const f of [k26bDrift, k26bTheory, k26bPoly, k26bPolyExports]) await f(browser, site.base, flags, { ...hk, dropFiles, ownerDir, existsSync, readFileSync });
   }
   // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.
   if (want('exporttab')) await areaExportTab(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, join });

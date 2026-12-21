@@ -83,7 +83,7 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
   const lim = limitsOf(st);
   // E2a: the plain chart of export/inputs/results.ts (no carry marks, fits or faint comparison), as before.
   // K15: in the charts' unit, the limits as the charts draw them.
-  const base: ResultsOptions & ResultsPartsOptions = { interval: st.interval, guides: { half: false, one: false, ...chartLimits(lim, src.table, limitGuides) }, poly: false, beforeAfter: false, plain: true, unit: unitOf(st) };
+  const base: ResultsOptions & ResultsPartsOptions = { interval: st.interval, guides: { half: false, one: false, ...chartLimits(lim, src.table, limitGuides) }, poly: false, beforeAfter: false, plain: true, unit: unitOf(st), ...(st.arch?.wpoly ? { wpoly: true } : {}) };
   const parts = resultsParts(src, base, t);
   if (!parts) return [];
   const { series } = parts;
