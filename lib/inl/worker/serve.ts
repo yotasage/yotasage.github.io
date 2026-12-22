@@ -63,6 +63,9 @@ export function serveCore(port: Port, env: CoreEnv = {}): InlCore {
       case 'adc':
         post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'adc', payload: core.adc(m) });
         return;
+      case 'settling':
+        post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'settling', payload: core.settling(m) });
+        return;
       case 'analyse': {
         const payload = await core.analyse(m.settings, ctl);
         post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'analyse', payload: dedupe(payload, sent) });

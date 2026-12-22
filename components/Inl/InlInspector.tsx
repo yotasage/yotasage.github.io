@@ -30,6 +30,7 @@ import '../../lib/ui/i18nRegister/inlLater';
 import { PartLoading, usePart } from './lazyPart';
 import { SETUP } from './inspectorPart';
 import type { InlSession } from './useInlSession';
+import type { InlPick } from './warnings';
 import { shownIntervalS } from '../../lib/inl/timeCorrection';
 import TimeFields from './TimeFields';
 import s from '../../styles/InlPanels.module.css';
@@ -76,7 +77,7 @@ function Section({ id, title, children }: { id: SectionId; title: string; childr
 /** What the Inspector shows (its head and its first sections): `data-target` on the frame. */
 export type InspectorWhat = 'analysis' | 'log' | 'pair' | 'trace';
 
-export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, onShowLogs, onHide }: { x: InlSession; selected: string | null; reveal?: { id: SectionId | null; seq: number }; pairSeq: number | null; /** Overview.tsx' SWEEP_KEY, passed in so this part does not import the overview (B-JS: chunks by who imports a module). */ sweepKey: string; onShowLogs(): void; onHide(): void }) {
+export default function InlInspector({ x, selected, pick, reveal, pairSeq, sweepKey, onShowLogs, onHide }: { x: InlSession; selected: string | null; /** K27a: the picked visit, for the settling of one step. */ pick: InlPick | null; reveal?: { id: SectionId | null; seq: number }; pairSeq: number | null; /** Overview.tsx' SWEEP_KEY, passed in so this part does not import the overview (B-JS: chunks by who imports a module). */ sweepKey: string; onShowLogs(): void; onHide(): void }) {
   const { t } = useI18n();
   // L10: the open sections kept per browser (lib/inl/memory/prefs.ts).
   const [open, setOpen] = useState<readonly string[]>(['data', 'test']);
@@ -187,7 +188,7 @@ export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, o
           </>
         )}
         <Section id="steps" title={t('inl.insp.steps')}>
-          {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={shownIntervalS(first?.intervalS ?? 1, log) * 1000} /> : wait)}
+          {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} stepsKey={la?.steps.key ?? ''} timed={log.startMs !== null} pick={pick} intervalMs={shownIntervalS(first?.intervalS ?? 1, log) * 1000} /> : wait)}
         </Section>
         <Section id="levels" title={t('inl.insp.levels')}>
           {P ? <P.CodesSection x={x} levels={la?.levels.value ?? null} /> : wait}

@@ -565,6 +565,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                   <InspectorPart
                     shown={rtab === 'inspector' && L.rightShown}
                     x={x}
+                    pick={pick}
                     selected={selected}
                     reveal={reveal}
                     pairSeq={pairSeq}

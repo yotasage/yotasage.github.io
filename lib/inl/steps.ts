@@ -530,7 +530,7 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     progress.done = Math.round((r.value as number) * view.n);
     yield progress;
   }
-  const { settling, trims } = sr;
+  const { settling, settlingBands, trims } = sr;
   const at = new Map<number, Edge>();
   for (const e of res.edges) at.set(e.at, e);
   lap('settling');
@@ -573,7 +573,7 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     visits,
     classes,
     schedule,
-    settling,
+    settling, ...(settlingBands ? { settlingBands } : {}),
     timings,
   };
 }

@@ -20,7 +20,7 @@ import type { AdcPayload, AdcRequestSettings } from '../adc/analyse';
 import type { TimeCorrections } from '../timeCorrection';
 import {
   checkReply, PROTOCOL_VERSION, type AnalysePayload, type FileInput, type FixtureRequestName, type GroupEdit, type InlSettingsV1, type Keyed, type LogsPayload,
-  type OverviewLaneSpec, type OverviewPayload, type ProgressReply, type Reply, type Request,
+  type SettlingPayload, type OverviewLaneSpec, type OverviewPayload, type ProgressReply, type Reply, type Request,
 } from './protocol';
 
 /** Where requests go: the worker or the page's own core. */
@@ -151,6 +151,11 @@ export class InlClient {
     return this.request<AdcPayload>({ v: 1, id: 0, type: 'adc', log, settings }, {});
   }
 
+  /** K27a (BL591): one visit's own settling, of the steps result under `key` (refused when the core has analysed since). */
+  settling(log: string, key: string, visit: number): InlJob<SettlingPayload> {
+    return this.request<SettlingPayload>({ v: 1, id: 0, type: 'settling', log, key, visit }, {});
+  }
+
   /** L6b: a synthetic fixture log (the harness's 10M log for B-PAN). */
   fixture(name: FixtureRequestName): InlJob<LogsPayload> {
     return this.request<LogsPayload>({ v: 1, id: 0, type: 'fixture', name }, {});
@@ -226,7 +231,7 @@ export class InlClient {
         this.finish(r.id, p, new InlRequestError(r.code, r.detail));
         return;
       case 'result':
-        if (r.stage === 'overview' || r.stage === 'adc') this.finish(r.id, p, null, r.payload);
+        if (r.stage === 'overview' || r.stage === 'adc' || r.stage === 'settling') this.finish(r.id, p, null, r.payload);
         else if (r.stage === 'analyse') {
           const filled = this.fill(r.payload);
           if (typeof filled === 'string') this.finish(r.id, p, new InlRequestError('malformed', filled));

@@ -28,7 +28,7 @@ import type { OverviewLane } from '../overview';
 import type { PairResult, PairSettings } from '../pairTypes';
 import type { AuxResult, AuxSpec, ReferenceReport, ReferenceSpec } from '../reference';
 import { FACTOR_RANGE, OFFSET_MAX_MS, type AppliedTime, type TimeCorrection } from '../timeCorrection';
-import type { GroupReason, LogClock, PartSource, SampleMask, Selection, StepSettings, StepsResult, VisitEdit } from '../types';
+import type { GroupReason, LogClock, PartSource, SampleMask, Selection, SettlingProfile, StepSettings, StepsResult, VisitEdit } from '../types';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -123,7 +123,8 @@ export type Request =
   | { v: 1; id: number; type: 'cancel'; target: number }
   | { v: 1; id: number; type: 'overview'; fromMs: number; toMs: number; width: number; lanes: OverviewLaneSpec[] }
   | { v: 1; id: number; type: 'fixture'; name: FixtureRequestName }
-  | { v: 1; id: number; type: 'adc'; log: string; settings: AdcRequestSettings };
+  | { v: 1; id: number; type: 'adc'; log: string; settings: AdcRequestSettings }
+  | { v: 1; id: number; type: 'settling'; log: string; key: string; visit: number };
 
 /** A log in an overview request and the clock that moves its times onto the reference clock (null: its own). */
 export interface OverviewLaneSpec {
@@ -132,6 +133,13 @@ export interface OverviewLaneSpec {
 }
 
 export type FixtureRequestName = '1M' | '10M' | 'flags' | 'drift' | 'adc';
+
+/** K27a (BL591): one visit's own settling (`visitSettling`), of the steps result kept under `key`; null for a visit of under 4 readings. */
+export interface SettlingPayload {
+  log: string;
+  visit: number;
+  profile: SettlingProfile | null;
+}
 
 /** The overview of each requested log (lib/inl/overview.ts). */
 export interface OverviewPayload {
@@ -275,6 +283,7 @@ export type Reply =
   | { v: 1; type: 'result'; id: number; stage: 'analyse'; payload: AnalysePayload }
   | { v: 1; type: 'result'; id: number; stage: 'overview'; payload: OverviewPayload }
   | { v: 1; type: 'result'; id: number; stage: 'adc'; payload: AdcPayload }
+  | { v: 1; type: 'result'; id: number; stage: 'settling'; payload: SettlingPayload }
   | { v: 1; type: 'error'; id: number; code: ErrorCode; detail: string }
   | { v: 1; type: 'cancelled'; id: number };
 
@@ -425,6 +434,7 @@ const REQUESTS: Record<RequestType, Check> = {
   }),
   fixture: obj({ v: lit(1), id: reqId, type: lit('fixture'), name: lit('1M', '10M', 'flags', 'drift', 'adc') }),
   adc: obj({ v: lit(1), id: reqId, type: lit('adc'), log: str(), settings: adcSettingsCheck }),
+  settling: obj({ v: lit(1), id: reqId, type: lit('settling'), log: str(), key: str(), visit: int(0, 2 ** 31) }),
 };
 
 export type Checked<T> = { ok: true; msg: T } | { ok: false; why: string; id: number | null };
@@ -509,6 +519,8 @@ const adcResultOk = (r: Record<string, unknown>): boolean => {
   const h = r.histogram;
   return ['histogram', 'stepped'].includes(r.mode as string) && Array.isArray(t.missing) && (h === null || (isObj(h) && f64(h.counts, t.m))) && (r.stepped === null || isObj(r.stepped)) && Array.isArray(r.notes);
 };
+const settlingOk = (v: unknown): boolean => isObj(v) && Number.isInteger(v.J) && [v.lead, v.trail].every((r) => isObj(r) && r.median instanceof Float64Array && r.p10 instanceof Float64Array && r.p90 instanceof Float64Array);
+const settlingPayload = obj({ log: str(), visit: int(0, 2 ** 31), profile: (v, p) => (v === null || settlingOk(v) ? null : `${p}: a settling profile expected`) });
 const adcPayload = obj({
   log: str(), key: str(64), result: (v, p) => (v === null || (isObj(v) && adcResultOk(v)) ? null : `${p}: an ADC result expected`),
   detected: (v, p) => (isObj(v) && ['dac-staircase', 'adc-histogram', 'adc-stepped'].includes(v.mode as string) && isObj(v.reason) && Array.isArray(v.columns) ? null : `${p}: a detected mode expected`),
@@ -519,9 +531,9 @@ const REPLIES: Record<Reply['type'], Check> = {
   progress: obj({ v: lit(1), type: lit('progress'), id: reqId, stage: stageName, log: nullable(str()), done: num(0), of: num(0), unit: lit(...PROGRESS_UNITS), share }),
   result: (v, p) => {
     const stage = isObj(v) ? v.stage : undefined;
-    const payload = stage === 'analyse' ? analysePayload : stage === 'overview' ? overviewPayload : stage === 'adc' ? adcPayload : stage === 'open' || stage === 'group' || stage === 'close' ? logsPayload : null;
+    const payload = stage === 'analyse' ? analysePayload : stage === 'overview' ? overviewPayload : stage === 'adc' ? adcPayload : stage === 'settling' ? settlingPayload : stage === 'open' || stage === 'group' || stage === 'close' ? logsPayload : null;
     if (!payload) return `${p}.stage: open, group, close, analyse, overview or adc expected`;
-    return obj({ v: lit(1), type: lit('result'), id: reqId, stage: lit('open', 'group', 'close', 'analyse', 'overview', 'adc'), payload })(v, p);
+    return obj({ v: lit(1), type: lit('result'), id: reqId, stage: lit('open', 'group', 'close', 'analyse', 'overview', 'adc', 'settling'), payload })(v, p);
   },
   error: obj({ v: lit(1), type: lit('error'), id: int(-1, PROTOCOL_LIMITS.id), code: lit(...ERROR_CODES), detail: str(4096) }),
   cancelled: obj({ v: lit(1), type: lit('cancelled'), id: reqId }),

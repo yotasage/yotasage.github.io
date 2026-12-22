@@ -1,65 +1,24 @@
-import { useDsTheme } from './useDsTheme';
 /**
  * L7a: the Inspector's Steps section (design.md "Inspector"): the detection settings with their automatic values
  * (window, threshold k, smallest step, clipping, settling automatic or fixed with the trims), the facts they give (noise
- * scale, edges, visits, dwell), the settling chart (lib/inl/chart/settling.ts, drawn by the plotter's canvas writer)
- * and the schedule (D21). Settings apply to every log; the facts and the chart are the selected log's.
+ * scale, edges, visits, dwell), the settling chart (InspectorSettling.tsx, K27a) and the schedule (D21). Settings apply to every log; the facts and the chart are the selected log's.
  */
-import { useEffect, useRef, type ReactNode } from 'react';
-import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { settlingList } from '../../lib/inl/chart/settling';
+import { useRef, type ReactNode } from 'react';
 import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/types';
-import type { SettlingProfile, StepSettings, StepsResult } from '../../lib/inl/types';
+import type { StepSettings, StepsResult } from '../../lib/inl/types';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, durationText, voltText } from './format';
-import { chartTheme } from './overviewLanes';
-import { settlingWords } from './export/inputs/settling';
+import InspectorSettling from './InspectorSettling';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
 import { commitStages, parseNumber, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
+import type { InlPick } from './warnings';
 import s from '../../styles/InlSettings.module.css';
 
 const num = (d: number) => (v: number) => String(Number(v.toPrecision(d)));
 const int = (text: string) => (/^\s*\d+\s*$/.test(text) ? Number(text) : null);
 
-function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lead: number; trail: number }) {
-  const { t } = useI18n();
-  const dsTheme = useDsTheme();
-  const wrap = useRef<HTMLDivElement | null>(null);
-  const canvas = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const el = wrap.current;
-    const cv = canvas.current;
-    if (!el || !cv) return;
-    const draw = () => {
-      const w = Math.max(120, Math.floor(el.clientWidth));
-      const h = 170;
-      const dpr = window.devicePixelRatio || 1;
-      cv.width = Math.round(w * dpr);
-      cv.height = Math.round(h * dpr);
-      cv.style.width = `${w}px`;
-      cv.style.height = `${h}px`;
-      const ctx = cv.getContext('2d');
-      if (!ctx) return;
-      const list = settlingList({ width: w, height: h, profile, usedLead: lead, usedTrail: trail, theme: chartTheme(el), words: settlingWords(t) });
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawDisplayList(ctx, list);
-      el.dataset.drawn = String(list.items.length);
-      el.dataset.width = String(w);
-    };
-    draw();
-    const ro = new ResizeObserver(draw);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [profile, lead, trail, t, dsTheme]);
-  return (
-    <div ref={wrap} className={s.chart} data-testid="inl-settling" data-lead={lead} data-trail={trail} data-suggested={`${profile.leadTrim},${profile.trailTrim}`}>
-      <canvas ref={canvas} role="img" aria-label={t('inl.steps.chartAria', { lead, trail, sLead: profile.leadTrim, sTrail: profile.trailTrim })} />
-    </div>
-  );
-}
-
-export default function StepsSection({ x, logId, sr, intervalMs }: { x: InlSession; logId: string; sr: StepsResult | null; intervalMs: number }) {
+export default function StepsSection({ x, logId, sr, stepsKey, timed, pick, intervalMs }: { x: InlSession; logId: string; sr: StepsResult | null; /** K27a: the steps result's key, for a question about it. */ stepsKey: string; timed: boolean; pick: InlPick | null; intervalMs: number }) {
   const { t } = useI18n();
   // The automatic window and smallest step last seen per log, shown while a typed value replaces them.
   const seen = useRef<Record<string, { w: number; minStep: number }>>({});
@@ -133,28 +92,7 @@ export default function StepsSection({ x, logId, sr, intervalMs }: { x: InlSessi
       )}
       {sr && r && (
         <>
-          <Facts
-            testid="inl-steps-trims"
-            rows={[
-              [t('inl.steps.suggested'), <span key="s" className={s.mono}>{t('inl.steps.trims', { lead: sr.settling.leadTrim, trail: sr.settling.trailTrim })}{sr.settling.tauReadings !== null ? ` · τ ≈ ${sr.settling.tauReadings.toFixed(2)}` : ''}</span>],
-              [t('inl.steps.used'), <span key="u" className={s.mono} data-testid="inl-steps-used">{t('inl.steps.trims', { lead: r.leadTrim, trail: r.trailTrim })}</span>],
-            ]}
-          />
-          {/* K10 (BL582): with visits of two dwells or more, each band of lengths has its own trims (settlingBands.ts). */}
-          {r.bands && r.bands.length > 1 && (
-            <>
-              <Facts
-                testid="inl-steps-bands"
-                rows={r.bands.map((b): [string, ReactNode, string] => [
-                  t('inl.steps.band', { len: b.medianLen, n: countText(b.visits) }),
-                  <span key={b.from} className={s.mono} data-from={b.from} data-lead={b.lead} data-trail={b.trail}>{t('inl.steps.trims', { lead: b.lead, trail: b.trail })}</span>,
-                  `band-${b.from}`,
-                ])}
-              />
-              <p className={s.note}>{t('inl.steps.bandsNote')}</p>
-            </>
-          )}
-          <SettlingChart profile={sr.settling} lead={r.leadTrim} trail={r.trailTrim} />
+          <InspectorSettling key={logId} x={x} log={logId} sr={sr} stepsKey={stepsKey} timed={timed} pick={pick} />
         </>
       )}
       {settling?.mode === 'fixed' && <p className={s.note} data-testid="inl-steps-fixed-all">{t('inl.steps.fixedAll')}</p>}

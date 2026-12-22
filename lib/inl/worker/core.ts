@@ -34,6 +34,7 @@ import { groupHeld, joinLog, readPart } from '../logs';
 import type { PairResult, PairSettings } from '../pairTypes';
 import { DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
 import { defaultSelection, normalizeSelection, selectionMask, selectionMaskJob } from '../selection';
+import { visitSettling } from '../settlingBands';
 import { DEFAULT_STEP_SETTINGS } from '../steps';
 import { correctedView, correctTime, typedTimes, type TimeCorrections } from '../timeCorrection';
 import { applyVisitEdits } from '../visitEdits';
@@ -44,7 +45,7 @@ import { byteSource, LoadCancelledError, type ByteSource, type StreamControl } f
 import { StreamHash } from './sha256';
 import {
   STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
-  type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type StageName, type StageStats,
+  type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type SettlingPayload, type StageName, type StageStats,
 } from './protocol';
 import { levelTicks, linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
 import { OverviewServer } from './coreOverview';
@@ -227,6 +228,8 @@ export class InlCore {
   private logs: Log[] = [];
   /** `stage:slot` → the last result and its key. */
   private readonly cache = new Map<string, { key: string; value: unknown }>();
+  /** K27a (BL591): per log, the steps result of the last analysis with the readings it was made from. */
+  private readonly stepped = new Map<string, { key: string; view: LogView; steps: StepsResult; tolLsb: number }>();
   private readonly now: () => number;
   private readonly pause: () => Promise<void>;
   readonly budgetMs: number;
@@ -402,6 +405,13 @@ export class InlCore {
     }
   }
 
+  /** K27a (BL591): one visit's own settling, on the readings its steps result was made from. */
+  settling(req: { log: string; key: string; visit: number }): SettlingPayload {
+    const s = this.stepped.get(req.log);
+    if (!s || s.key !== req.key) throw new InlError('no-data', 'The log has been analysed again since.');
+    return { log: req.log, visit: req.visit, profile: visitSettling(s.view.values, s.steps, req.visit, s.view.intervalMs, s.tolLsb) };
+  }
+
   /** L6b: a synthetic fixture log added as a part (the harness's 10M log for B-PAN; synth.ts loaded on first use). */
   async fixture(name: FixtureRequestName): Promise<LogsPayload> {
     // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
@@ -430,6 +440,7 @@ export class InlCore {
       const id = slot.slice(slot.indexOf(':') + 1);
       if (!id.split('\u0000').every((x) => ids.has(x))) this.cache.delete(slot);
     }
+    for (const id of [...this.stepped.keys()]) if (!ids.has(id)) this.stepped.delete(id);
     this.runs.group++;
     const st = stats.stages.group;
     st.runs++;
@@ -607,6 +618,8 @@ export class InlCore {
       }));
       const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: this.joined(lp.auxiliary.log) } : null, s.arch));
       sides.set(id, { view, mask, steps, levels });
+      const set = lp.steps.settling;
+      this.stepped.set(id, { key: lp.keys.visits, view, steps, tolLsb: set.mode === 'auto' ? set.tolLsb : 0.1 });
       out.push({
         log: id, name: lp.log.name, n: view.n,
         mask: { key: lp.keys.select, value: mask }, steps: { key: lp.keys.visits, value: steps }, levels: { key: lp.keys.levels, value: levels },

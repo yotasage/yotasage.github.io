@@ -124,6 +124,8 @@ export interface InlSession {
   commit(label: string, next: InlEditState): void;
   /** V4b-2: a change worked out from the edit as it is now (several in one tick each see the one before). */
   commitWith(label: string, f: (cur: InlEditState) => InlEditState): void;
+  /** K27a: the core, once it runs, for a question of a lazy part's own (the settling of one step). */
+  core(): Promise<InlClient> | null;
   /** L6b: min/max per column over a span (null when no core runs yet or the logs changed meanwhile). */
   overview(fromMs: number, toMs: number, width: number, lanes: OverviewLaneSpec[]): Promise<OverviewPayload | null>;
   undo(): void;
@@ -356,6 +358,8 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     });
   }, [openFiles]);
 
+  const core = useCallback(() => clientRef.current, []);
+
   const overview = useCallback(async (fromMs: number, toMs: number, width: number, lanes: OverviewLaneSpec[]): Promise<OverviewPayload | null> => {
     if (!clientRef.current || !lanes.length) return null;
     try {
@@ -523,6 +527,6 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     pairKey: pair.key, candidate: pair.candidate,
     undoLabel: past.length ? past[past.length - 1].label : null,
     redoLabel: future.length ? future[future.length - 1].label : null,
-    openFiles, openText, openExample, closeAll, commit, commitWith, overview, undo, redo,
+    openFiles, openText, openExample, closeAll, commit, commitWith, core, overview, undo, redo,
   };
 }

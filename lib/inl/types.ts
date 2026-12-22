@@ -362,6 +362,8 @@ export interface StepsResult {
   classes: DwellClass[];
   schedule: StepSchedule | null;
   settling: SettlingProfile;
+  /** K27a (BL591): each band's profile, in the order of `resolved.bands` (left out with one band, whose is `settling`). */
+  settlingBands?: SettlingProfile[];
   /** Milliseconds per stage. */
   timings: Record<string, number>;
   /** L7b: the hand edits applied after the stage (`VisitEdit`), left out when there were none. */

@@ -8,8 +8,8 @@
  * and trims, and a visit takes the trims of the band its length falls in. A log of one band (the owner's logs) is
  * measured exactly as before: one profile of all its visits. Framework-free.
  */
-import { settlingJob, type SettlingSpan } from './settling';
-import type { Edge, Segment, SettlingProfile, SettlingSetting, TrimBand } from './types';
+import { settlingJob, settlingProfile, type SettlingSpan } from './settling';
+import type { Edge, Segment, SettlingProfile, SettlingSetting, StepsResult, TrimBand } from './types';
 import { CHUNK } from './work';
 
 /** Whole visits (an edge at both ends) a band needs for a profile of its own. */
@@ -68,9 +68,25 @@ export function lengthBands(spans: readonly SettlingSpan[]): number[] {
   return g.map((r, k) => (k ? Math.ceil(Math.sqrt(lens[g[k - 1][1] - 1] * lens[r[0]])) : 0));
 }
 
+/**
+ * K27a (BL591): the settling of one step: visit `i`'s own responses after the edge before it and before the edge after
+ * it, against the level of its own middle (`settlingProfile` of that visit alone, so the median and the 10–90 % band
+ * are its readings). Its σ is at least the log's quietest noise block, as a quiet stretch of a few equal readings says
+ * nothing. Null for a visit under 4 readings. A single step has no fitted τ (the fit takes the median of three or more).
+ */
+export function visitSettling(x: Float64Array, steps: StepsResult, i: number, intervalMs: number, tolLsb = 0.1): SettlingProfile | null {
+  const v = steps.visits[i];
+  if (!v || v.end - v.start < 4) return null;
+  const stepV = (at: number) => steps.edges.find((e) => e.at === at)?.stepV ?? NaN;
+  const own = Number.isFinite(v.stepIn) ? v.stepIn : stepV(v.start);
+  return settlingProfile(x, [{ start: v.start, end: v.end, stepIn: own, stepOut: stepV(v.end) }], { tolLsb, sigmaFloor: steps.noise.min, intervalMs });
+}
+
 export interface SettlingStageResult {
   /** The profile shown: that of the band with the most readings (all visits with one band). */
   settling: SettlingProfile;
+  /** K27a (BL591): every band's profile, with two bands or more. */
+  settlingBands?: SettlingProfile[];
   trims: Trims;
 }
 
@@ -142,5 +158,5 @@ export function* settlingStage(
     bands[k].lead = Math.max(bands[k].lead, bands[k + 1].lead);
     bands[k].trail = Math.min(bands[k].trail, bands[k + 1].trail);
   }
-  return { settling, trims: { leadTrim: bands[dom].lead, trailTrim: bands[dom].trail, bands } };
+  return { settling, settlingBands: profiles, trims: { leadTrim: bands[dom].lead, trailTrim: bands[dom].trail, bands } };
 }
