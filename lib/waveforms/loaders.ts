@@ -65,7 +65,35 @@ export function parseNumericToken(raw: string, decimalComma = false): number {
   return Number.NaN;
 }
 
-/** Auto-detect delimiter (tab, semicolon, comma, whitespace) and decimal comma convention. */
+/** A number whose decimal mark, if it has one, is a comma between digits: no point, no thousands mark, no padded zeros. */
+const SPACED_DC_NUMBER = /^[+-]?(?:0|[1-9]\d*)(?:,\d+)?(?:[eE][+-]?\d+)?$/;
+
+/**
+ * Whether the lines are space-separated numbers with decimal commas ("0 1,5"; BL300), which the comma count below
+ * would take for comma-separated: every line holds two or more such numbers (a first line of names without a comma
+ * may come before them) and some number has a comma. Anything less certain is left to the counts: one number a line
+ * ("1,5" is two whole numbers), a point anywhere, a comma beside a space ("1, 2"), words, padded zeros ("1 000,2 000").
+ */
+function spacedDecimalComma(lines: string[]): boolean {
+  let commas = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const tokens = line.trim().split(/\s+/);
+    let numbers = tokens.length >= 2;
+    for (let k = 0; numbers && k < tokens.length; k++) numbers = SPACED_DC_NUMBER.test(tokens[k]);
+    if (numbers) {
+      if (!commas && line.indexOf(',') >= 0) commas = true;
+    } else if (i !== 0 || line.indexOf(',') >= 0 || tokens.every((t) => Number.isFinite(parseNumericToken(t)))) {
+      return false;
+    }
+  }
+  return commas;
+}
+
+/**
+ * Auto-detect delimiter (tab, semicolon, comma, whitespace) and decimal comma convention. Shared by every delimited
+ * reader (`parseDelimitedText`, stream/csv.ts, the plotter's column mapping); its cases are in delimiter.test.ts.
+ */
 export function detectDelimiter(sampleLines: string[]): {
   sep: '\t' | ';' | ',' | 'ws';
   decimalComma: boolean;
@@ -83,6 +111,9 @@ export function detectDelimiter(sampleLines: string[]): {
   if (counts.semi >= sampleLines.length) {
     const decimalComma = sampleLines.some((l) => /\d,\d/.test(l));
     return { sep: ';', decimalComma };
+  }
+  if (counts.comma > 0 && spacedDecimalComma(sampleLines)) {
+    return { sep: 'ws', decimalComma: true };
   }
   if (counts.comma >= sampleLines.length) {
     return { sep: ',', decimalComma: false };
