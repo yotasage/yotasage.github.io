@@ -66,8 +66,8 @@ export function theoryCase(id: string, preset: ExportPresetId, look: TheoryLook 
 
 /** A text note and an arrow on a theory panel, in its 340 × 220 units. */
 export const THEORY_NOTES: readonly InlNote[] = [
-  { id: 'n1', kind: 'textbox', subplot: 'a', x: 110, y: 35, text: 'A step too tall' } as InlNote,
-  { id: 'n2', kind: 'arrow', subplot: 'a', x: 150, y: 50, x2: 178, y2: 84 } as InlNote,
+  { id: 'n1', kind: 'textbox', subplot: 'a', x: 110, y: 62, text: 'A step too tall' } as InlNote,
+  { id: 'n2', kind: 'arrow', subplot: 'a', x: 187, y: 115, x2: 160, y2: 74 } as InlNote,
 ];
 
 let cached: TheoryCase[] | null = null;
