@@ -1,4 +1,4 @@
-// K27b (docs/inl-dnl/backlog-sweep.md; BL599, BL702, BL703, BL593), the Export tab's items on the real page:
+// K27b (docs/inl-dnl/backlog-sweep.md; BL599, BL702, BL703, BL593, BL594), the Export tab's items on the real page:
 // - compare (`k27bCompare`, BL599): with a limit per code range typed, Logs' figure offers ±0.5 and ±1 LSB and the
 //   limit; each is in the saved SVG, the limit named as the Analyser names it; Python has it too; Undo takes it off.
 // - drift (`k27bDrift`, BL702): the legend of "Drift model with P and N" covers no curve in the saved SVG, at the
@@ -7,6 +7,8 @@
 //   placed below in the analyser's colours; none; a note typed onto it; Python runs.
 // - exporttab (`k27bCombine`, BL593): the composed kinds added; two figures of the list combined, swapped, undone; the
 //   saved Python runs and its TikZ has both parts.
+// - exporttab (`k27bTouch`, BL594): on a phone, with real touch input (CDP): a swipe over the preview scrolls the page
+//   with a note under the finger and while placing, a hold places a note, a hold and a move drags it without scrolling.
 // Called from ui.mjs by `k27bAreas`; the area `k27b` runs them alone. Saves out/k27b-*.png (≤ 1 000 px wide).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -301,7 +303,97 @@ export async function k27bCombine(browser, base, flags, h) {
   await a.context.close();
 }
 
+/** BL594: a phone, real touch input. */
+export async function k27bTouch(browser, base, flags, h) {
+  const { ok, OUT } = h;
+  console.log('\n=== K27b: notes by touch, with a hold (BL594)');
+  const o = await h.openPage(browser, base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'light' });
+  const page = o.page;
+  await page.evaluate(() => document.querySelector('[data-testid=inl-start-example]')?.click());
+  await h.waitSummary(page, { logs: 2, chip: false });
+  await openExport(page);
+  await add(page, 'dac:log:A', 'inl');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] });
+  const click = (id) => page.evaluate((q) => document.querySelector(`[data-testid=${q}]`)?.click(), id);
+  await click('inl-xt-tab-figure');
+  // The scroll offset of everything that scrolls around the preview.
+  const scrolled = () => page.evaluate(() => { let y = window.scrollY; for (let e = document.querySelector('[data-testid=inl-xt-canvas]')?.parentElement; e; e = e.parentElement) if (e !== document.scrollingElement) y += e.scrollTop; return y; });
+  const mid = async (fx, fy) => {
+    await page.evaluate(() => document.querySelector('[data-testid=inl-xt-canvas]')?.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(250);
+    const b = await page.locator(canvas).boundingBox();
+    return { x: b.x + b.width * fx, y: b.y + b.height * fy, b };
+  };
+  const swipe = async (p, dy) => {
+    await touch('touchStart', p);
+    for (let i = 1; i <= 10; i++) {
+      await touch('touchMove', { x: p.x, y: p.y + (dy * i) / 10 });
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(500);
+  };
+  const hold = async (p, move) => {
+    await touch('touchStart', p);
+    await page.waitForTimeout(650);
+    const held = (await seen(page)).held;
+    const y0 = await scrolled();
+    if (move) for (let i = 1; i <= 10; i++) {
+      await touch('touchMove', { x: p.x + (move.x * i) / 10, y: p.y + (move.y * i) / 10 });
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(500);
+    return { held, scroll: (await scrolled()) - y0 };
+  };
+  // A swipe while a note waits to be placed scrolls and places nothing.
+  await click('inl-xt-note-place');
+  let p = await mid(0.45, 0.5);
+  const y0 = await scrolled();
+  await swipe(p, -150);
+  let s = await seen(page);
+  const y1 = await scrolled();
+  ok(Math.abs(y1 - y0) > 60 && s.notes === 0 && s.placing === 'textbox', 'K27b (BL594): while placing, a swipe over the preview scrolls the page and places nothing', `scrolled ${(y1 - y0).toFixed(0)} px, ${s.notes} notes, placing "${s.placing}"`);
+  // A hold places it.
+  p = await mid(0.45, 0.5);
+  const h1 = await hold(p);
+  s = await seen(page);
+  ok(s.notes === 1 && s.placing === '' && h1.held === 'place', 'K27b (BL594): a hold places the note under the finger', JSON.stringify({ notes: s.notes, held: h1.held, x: s.x, y: s.y }));
+  const at = { x: s.x[0], y: s.y[0] };
+  // A swipe that starts on the note scrolls, and the note stays.
+  p = await mid(0.45, 0.5);
+  const y2 = await scrolled();
+  await swipe(p, -150);
+  const y3 = await scrolled();
+  s = await seen(page);
+  ok(Math.abs(y3 - y2) > 60 && s.x[0] === at.x && s.y[0] === at.y, 'K27b (BL594): a swipe that starts on the note scrolls the page and leaves the note', `scrolled ${(y3 - y2).toFixed(0)} px`);
+  // A hold and a move drags it, and the page stays.
+  p = await mid(0.45, 0.5);
+  const h2 = await hold(p, { x: 50, y: 40 });
+  s = await seen(page);
+  ok(h2.held === 'drag' && Math.abs(h2.scroll) < 1 && s.x[0] > at.x && s.y[0] < at.y && /move/i.test(s.undo), 'K27b (BL594): a hold and a move drags the note, its fields follow, the page does not scroll', JSON.stringify({ held: h2.held, scroll: h2.scroll, from: at, to: { x: s.x[0], y: s.y[0] }, undo: s.undo }));
+  await page.screenshot({ path: join(OUT, 'k27b-touch-390.png') });
+  await click('inl-xt-undo');
+  await page.waitForTimeout(500);
+  s = await seen(page);
+  ok(s.x[0] === at.x && s.y[0] === at.y, 'K27b (BL594): one Undo puts it back');
+  // The fields still work, and a tap places an arrow.
+  const x = page.locator('[data-testid=inl-xt-note-x]').first();
+  await x.fill('10');
+  await x.press('Tab');
+  await page.waitForTimeout(400);
+  await click('inl-xt-note-place-arrow');
+  p = await mid(0.6, 0.35);
+  await page.touchscreen.tap(p.x, p.y);
+  await page.waitForTimeout(600);
+  s = await seen(page);
+  ok(s.x[0] === 10 && s.notes === 2, 'K27b (BL594): the field still moves the note, and a tap still places one', JSON.stringify({ x: s.x, notes: s.notes }));
+  ok(o.rec.errors.length === 0, 'K27b touch: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+}
+
 /** ui.mjs' one call: each check in the area it belongs to, all of them in `k27b`. */
 export async function k27bAreas(browser, base, flags, h, want, alone) {
-  for (const [a, f] of [['compare', k27bCompare], ['drift', k27bDrift], ['theoryfig', k27bTheory], ['exporttab', k27bCombine]]) if (alone || want(a)) await f(browser, base, flags, h);
+  for (const [a, f] of [['compare', k27bCompare], ['drift', k27bDrift], ['theoryfig', k27bTheory], ['exporttab', k27bCombine], ['exporttab', k27bTouch]]) if (alone || want(a)) await f(browser, base, flags, h);
 }

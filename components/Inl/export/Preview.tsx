@@ -15,7 +15,9 @@
  * K19b (BL490): the figure's notes are dragged on the preview (annotate.ts' `noteHit` and `dragNote` on the panels as
  * drawn with the look, in the figure's units; drawn live, one undo entry when let go), and a text note or an arrow is
  * placed where the preview is clicked while `placing` is armed (the Notes section's buttons; Escape cancels). The
- * Notes section's fields stay the keyboard's way (they follow each drag).
+ * Notes section's fields stay the keyboard's way (they follow each drag). K27b (BL594): by touch a note is dragged or
+ * placed after a press held `HOLD_MS` without moving, and only then is the page's scrolling held back (a non-passive
+ * `touchmove`); an ordinary swipe scrolls, with a note under it or while placing too, and a tap places as a click does.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { LIGHT_THEME, type ChartTheme } from '../../../lib/inl/chart/theme';
@@ -112,6 +114,21 @@ interface Press {
   moved: boolean;
 }
 
+/** K27b (BL594): a touch that may become a drag or a placing: held still for `HOLD_MS` it does. */
+interface Touch {
+  id: number;
+  x: number;
+  y: number;
+  u: { x: number; y: number; pl: Placed };
+  timer: number;
+}
+const HOLD_MS = 450;
+/** How far (CSS px) a finger may move and still hold, and how far beside a note it still takes it. */
+const HOLD_SLOP = 10;
+const FINGER = 14;
+/** Where around the finger a note is looked for: under it first. */
+const AROUND: readonly (readonly [number, number])[] = [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7], [-0.7, -0.7]];
+
 const insidePanel = (p: ChartPanel, x: number, y: number) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h;
 
 export default function Preview({ figure: given, look, env, zoom, others, onSource, onBuilt, dpi, hidden, onNotes, placing = null, onPlaced, newText = '' }: PreviewProps) {
@@ -130,6 +147,28 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
   const press = useRef<Press | null>(null);
   const placed = useRef<Placed | null>(null);
   const [over, setOver] = useState<NoteHandle | null>(null);
+  // K27b (BL594): the touch waiting to be a hold, and whether one is held (the page does not scroll then).
+  const touch = useRef<Touch | null>(null);
+  const holding = useRef(false);
+  const [held, setHeld] = useState<'drag' | 'place' | null>(null);
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const stop = (e: TouchEvent) => {
+      if (holding.current && e.cancelable) e.preventDefault();
+    };
+    // The long press's own menu, which would end the touch.
+    const menu = (e: Event) => {
+      if (touch.current || holding.current) e.preventDefault();
+    };
+    cv.addEventListener('touchmove', stop, { passive: false });
+    cv.addEventListener('contextmenu', menu);
+    return () => {
+      cv.removeEventListener('touchmove', stop);
+      cv.removeEventListener('contextmenu', menu);
+      if (touch.current) window.clearTimeout(touch.current.timer);
+    };
+  }, []);
   const figure = useMemo(() => (given && live ? { ...given, notes: live } : given), [given, live]);
   useEffect(() => {
     setLive(null);
@@ -288,34 +327,85 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
     return { x: ((e.clientX - r.left) * pl.widthU) / r.width, y: ((e.clientY - r.top) * pl.heightU) / r.height, pl };
   };
   const editable = shown && !!onNotes && !!given && !busy;
+  type At = { x: number; y: number; pl: Placed };
+  /** Places the armed note at `u`; false off the panels. */
+  const placeAt = (u: At): boolean => {
+    if (!placing || !given) return false;
+    const notes = given.notes as readonly InlNote[];
+    const p = u.pl.panels.find((q) => insidePanel(q, u.x, u.y));
+    const n = p ? newNote(placing, p, u.x, u.y, nextNoteId(notes), { text: placing === 'textbox' ? newText : '' }) : null;
+    if (!n) return false;
+    onNotes?.([...notes, n], 'add');
+    onPlaced?.();
+    return true;
+  };
+  /** Takes the note at `u` (within `slop` units of it) for a drag by pointer `id`; false when none is there. */
+  const take = (u: At, id: number, slop = 0): boolean => {
+    const L = u.pl.notes;
+    if (!L || !given) return false;
+    for (const [dx, dy] of slop ? AROUND : AROUND.slice(0, 1)) {
+      const hit = noteHit(L, u.x + dx * slop, u.y + dy * slop);
+      const note = hit && (given.notes as readonly InlNote[]).find((n) => n.id === hit.id);
+      const box = hit && L.boxes.find((b) => b.id === hit.id);
+      if (!hit || !note || !box) continue;
+      press.current = { id, note, handle: hit.handle, box, x0: u.x, y0: u.y, moved: false };
+      return true;
+    }
+    return false;
+  };
+  const letGo = () => {
+    if (touch.current) window.clearTimeout(touch.current.timer);
+    touch.current = null;
+    holding.current = false;
+    setHeld(null);
+  };
   const down = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!editable || e.button !== 0 || !given) return;
     const u = unitsOf(e);
     if (!u) return;
-    const notes = given.notes as readonly InlNote[];
-    if (placing) {
-      const p = u.pl.panels.find((q) => insidePanel(q, u.x, u.y));
-      const n = p ? newNote(placing, p, u.x, u.y, nextNoteId(notes), { text: placing === 'textbox' ? newText : '' }) : null;
-      e.preventDefault();
-      if (!n) return;
-      onNotes?.([...notes, n], 'add');
-      onPlaced?.();
+    if (e.pointerType === 'touch') {
+      // A second finger is a pinch or a scroll, not a hold.
+      if (touch.current || holding.current || !e.isPrimary) {
+        if (!holding.current) letGo();
+        return;
+      }
+      if (!placing && !(given.notes as readonly InlNote[]).length) return;
+      const slop = (FINGER * u.pl.widthU) / Math.max(1, e.currentTarget.getBoundingClientRect().width);
+      const id = e.pointerId;
+      const timer = window.setTimeout(() => {
+        const how = touch.current?.id !== id ? null : holdRef.current(u, id, slop);
+        touch.current = null;
+        if (!how) return;
+        holding.current = true;
+        setHeld(how);
+      }, HOLD_MS);
+      touch.current = { id, x: e.clientX, y: e.clientY, u, timer };
       return;
     }
-    const hit = u.pl.notes ? noteHit(u.pl.notes, u.x, u.y) : null;
-    const note = hit && notes.find((n) => n.id === hit.id);
-    const box = hit && u.pl.notes?.boxes.find((b) => b.id === hit.id);
-    if (!hit || !note || !box) return;
+    if (placing) {
+      e.preventDefault();
+      placeAt(u);
+      return;
+    }
+    if (!take(u, e.pointerId)) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    press.current = { id: e.pointerId, note, handle: hit.handle, box, x0: u.x, y0: u.y, moved: false };
+  };
+  // The newest notes and placing when the hold is over (a drawing may have come between).
+  const holdRef = useRef<(u: At, id: number, slop: number) => 'drag' | 'place' | null>(() => null);
+  holdRef.current = (u, id, slop) => {
+    if (!editable) return null;
+    if (placing) return placeAt(u) ? 'place' : null;
+    return take(u, id, slop) ? 'drag' : null;
   };
   const move = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const tc = touch.current;
+    if (tc && tc.id === e.pointerId && Math.hypot(e.clientX - tc.x, e.clientY - tc.y) > HOLD_SLOP) letGo();
     const u = unitsOf(e);
     if (!u) return;
     const pr = press.current;
     if (!pr || pr.id !== e.pointerId || !given) {
-      if (editable && !placing) {
+      if (editable && !placing && e.pointerType !== 'touch') {
         const h = u.pl.notes ? noteHit(u.pl.notes, u.x, u.y) : null;
         if ((h?.handle ?? null) !== over) setOver(h?.handle ?? null);
       }
@@ -329,6 +419,14 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
     setLive((given.notes as readonly InlNote[]).map((n) => (n.id === pr.note.id ? next : n)));
   };
   const up = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const tc = touch.current;
+    if (tc && tc.id === e.pointerId) {
+      letGo();
+      // A tap (no swipe, no hold) places, as a click does.
+      if (placing) placeAt(tc.u);
+      return;
+    }
+    if (e.pointerType === 'touch') letGo();
     const pr = press.current;
     if (!pr || pr.id !== e.pointerId) return;
     press.current = null;
@@ -336,6 +434,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
     else setLive(null);
   };
   const cancelDrag = () => {
+    letGo();
     press.current = null;
     setLive(null);
   };
@@ -359,7 +458,8 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
             data-sig={drawn?.sig}
             data-placing={placing ?? undefined}
             data-notes={figure ? (figure.notes as readonly InlNote[]).length : undefined}
-            style={cursor || placing ? { cursor, touchAction: placing ? 'none' : undefined } : undefined}
+            data-held={held ?? undefined}
+            style={cursor ? { cursor } : undefined}
             onPointerDown={down}
             onPointerMove={move}
             onPointerUp={up}
@@ -391,6 +491,11 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
         {placing && shown && (
           <p className={css.placeHint} role="status" data-testid="inl-xt-place-hint">
             {t(placing === 'arrow' ? 'inl.xt.placeArrowHint' : 'inl.xt.placeTextHint')}
+          </p>
+        )}
+        {held === 'drag' && shown && (
+          <p className={css.placeHint} role="status" data-testid="inl-xt-drag-hint">
+            {t('inl.xt.dragHint')}
           </p>
         )}
         {busy && (
