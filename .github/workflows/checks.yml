@@ -1,0 +1,44 @@
+# The tools' engine checks (scripts/harness/<tool>, `npm run check`), beside the deploy: a failure here is shown and
+# mailed, but the site still goes out. What they are: scripts/engine-checks.mjs and docs/testing/guide.md.
+name: Engine checks
+
+on:
+  push:
+    branches: ["main"]
+  # Once a night, with the slower ones.
+  schedule:
+    - cron: "17 2 * * *"
+  # By hand from the Actions tab: as the nightly run.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "checks-${{ github.event_name }}"
+  cancel-in-progress: true
+
+jobs:
+  engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/harness/resistor/package-lock.json
+            scripts/harness/qr-reader/package-lock.json
+            scripts/harness/smith/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Calculator, resistor and QR code reader
+        run: node scripts/engine-checks.mjs --install --no-timing calc resistor qr-reader
+      - name: Smith chart (nightly)
+        if: ${{ !cancelled() && github.event_name != 'push' }}
+        run: node scripts/engine-checks.mjs --install --no-timing smith

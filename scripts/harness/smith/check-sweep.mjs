@@ -255,6 +255,14 @@ export function runSweepChecks({ section, ok, random }) {
         else while (j < NB - 1 && bm[j + 1] < bm[j]) j++;
       } else j = iMin;
       let fj = bf[j], mj = bm[j];
+      // The brute force's own point is up to a step from the minimum, which moves the half-power edges of a very narrow
+      // resonance (Q of thousands) by more than the tolerance below: the minimum is narrowed down here by thirds.
+      {
+        let a = bf[Math.max(0, j - 1)], b = bf[Math.min(NB - 1, j + 1)];
+        for (let i = 0; i < 60; i++) { const u = a + (b - a) / 3, v = b - (b - a) / 3; if (m2(sc, u) <= m2(sc, v)) b = v; else a = u; }
+        const f = 0.5 * (a + b), m = m2(sc, f);
+        if (m < mj) { fj = f; mj = m; }
+      }
       if (c.f0 >= band.start && c.f0 <= band.stop) { const m0 = m2(sc, c.f0); if (m0 - mj <= 1e-12 * mj + 1e-15) { fj = c.f0; mj = m0; } }
       const qb = (() => {
         if (!(mj < 1 - 1e-12)) return null;

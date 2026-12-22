@@ -53,6 +53,8 @@ function ok(condition, what) {
 const eq = (actual, expected, what) => ok(actual === expected, `${what}: got ${JSON.stringify(actual)}, wanted ${JSON.stringify(expected)}`);
 const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const te = new TextEncoder();
+// The times are printed but not judged on GitHub's shared computers (scripts/engine-checks.mjs --no-timing).
+const judged = !process.env.CHECKS_NO_TIMING;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Drawing symbols into RGBA pixels.
@@ -230,12 +232,12 @@ const big = draw(encode('x'.repeat(1500), opts({ ecLevel: 'L' })), { scale: 6 })
 const t0 = performance.now();
 await scanImageData({ ...big, data: new Uint8ClampedArray(big.data) }, { formats: 'qr', thorough: false });
 const bigMs = performance.now() - t0;
-ok(bigMs < 1500, `a ${big.width}×${big.height} image is read in under 1.5 s: ${bigMs.toFixed(0)} ms`);
+ok(!judged || bigMs < 1500, `a ${big.width}×${big.height} image is read in under 1.5 s: ${bigMs.toFixed(0)} ms`);
 const frame = compose([draw(encode('camera frame', opts({})), { scale: 6 })], 200);
 const t1 = performance.now();
 for (let i = 0; i < 5; i++) await scanImageData({ ...frame, data: new Uint8ClampedArray(frame.data) }, { formats: 'qr', thorough: false });
 const frameMs = (performance.now() - t1) / 5;
-ok(frameMs < 150, `a ${frame.width}×${frame.height} camera-sized frame is read in under 150 ms: ${frameMs.toFixed(0)} ms`);
+ok(!judged || frameMs < 150, `a ${frame.width}×${frame.height} camera-sized frame is read in under 150 ms: ${frameMs.toFixed(0)} ms`);
 
 // ---------------------------------------------------------------------------------------------------------------
 section('content: every generator content type');
