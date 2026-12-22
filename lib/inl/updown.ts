@@ -72,7 +72,7 @@ function side(rows: Float64Array[], len: number): UpDownSide {
 }
 
 /** Up against down of the included runs of `lin`, split by `dir(run)` (+1 rising, −1 falling); null without a line. */
-export function upDown(lin: LinearityResult, dir: (run: number) => number, opts: { keepOffset?: boolean } = {}): UpDownResult | null {
+export function upDown(lin: Pick<LinearityResult, 'table' | 'runs'>, dir: (run: number) => number, opts: { keepOffset?: boolean } = {}): UpDownResult | null {
   const line = lin.table.chosen;
   if (!line) return null;
   const lv = lin.table.levels;

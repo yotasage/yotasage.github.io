@@ -93,7 +93,9 @@ export function updownOf(t: TFunc, x: InlSession, source: ResultSource, runs: Ru
   const levels = levelsOf(x, source.log);
   const dir = (run: number) => levels?.runs[run]?.codeDirection ?? 0;
   const data = updownData(runs, dir, { up: t('inl.ud.up'), down: t('inl.ud.down'), diff: t('inl.ud.diff') }, [OKABE_ITO[0], OKABE_ITO[1], OKABE_ITO[2]]);
-  const r = (o.udBars || o.keepOffset) && source.lin && data.upRuns && data.downRuns ? upDown(source.lin, dir, { keepOffset: !!o.keepOffset }) : null;
+  // K27a (BL700): the pair pooled separately from its per-run results (each P run less the N run paired with it).
+  const lin = source.lin ?? (source.pairLin ? pooledRunsSource(source.pairLin) : null);
+  const r = (o.udBars || o.keepOffset) && lin && data.upRuns && data.downRuns ? upDown(lin, dir, { keepOffset: !!o.keepOffset }) : null;
   let offset = '';
   if (r) {
     const at = new Map<number, number>();
@@ -254,13 +256,17 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
       out.codes = codesOf({ codes: out.noise.series.flatMap((q) => Array.from(q.pts.codes)) });
       out.note = noiseNote(t, out.noise) + (dopt.ratio && out.noise.series.length ? ` · ${ratioNote(t, out.noise)}` : '');
     } else if (kind === 'updown') {
-      out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
+      // K27a (BL700): the pair pooled separately has its per-run results, as Runs.
+      const pr = !source.lin && source.pairLin ? pooledRunsSource(source.pairLin) : null;
+      const lin = source.lin ?? pr;
+      out.runs = lin ? runsData(lin, interval, (r) => runName(r + 1)) : null;
       out.updown = updownOf(t, x, source, out.runs, interval, dopt);
       out.lines = out.updown?.data.lines ?? [];
-      runsTab = source.lin?.table ?? null;
+      runsTab = lin?.table ?? null;
       for (let i = 0; i < out.lines.length; i++) tabs.push(runsTab!);
       out.codes = codesOf(out.runs?.pooled ?? null);
-      out.note = !source.lin ? t('inl.cmp.noLin') : out.updown?.note ?? '';
+      out.note = !lin ? t('inl.cmp.noLin') : out.updown?.note ?? '';
+      if (pr) out.note = `${t('inl.cmp.pooledRuns', { p: source.pn?.[0] ?? 'P', n: source.pn?.[1] ?? 'N' })} · ${out.note}`;
     } else if (kind === 'logs') {
       for (const q of sources) {
         const s = resultsSeries(q.table, interval);
