@@ -78,6 +78,11 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   Gemini cloud session uses it (owner, 2026-12-04); earlier it was 3020 because the Live Preview extension of VS Code
   serves on `127.0.0.1:3000`, which wins over `0.0.0.0:3000` for `localhost`.
 - End-to-end tool verification harnesses live in `scripts/harness/`.
+- `npm run check:engines` (about 10 s): the calculator's, resistor lookup's and QR code reader's engine checks; `-- smith` for others by
+  name. `.github/workflows/checks.yml` runs them on each push to `main`, with the Smith chart once a night, beside the deploy and never stopping it.
+- **After every push to `main`: `npm run check:live`** (commit first; it runs until GitHub is done, about 5 minutes). It waits for GitHub's runs and shows
+  what failed, checks that every page on the live site has the pushed commit and content hash, opens each tool in Edge and does a small task with a
+  known answer in 17 of them (`scripts/harness/site/tasks.mjs`: add one for a new tool). A push is done when this passes.
 
 ## Layout and conventions
 

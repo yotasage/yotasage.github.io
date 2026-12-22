@@ -49,7 +49,7 @@ connect or control something need the field.
 6. **Checks that cannot fail:** a loop over an empty list, `>= 0` on a count, a skipped part counted as passed.
 7. **Harness files named after steps** (`ui-u4b.mjs`). Name them after what they check (`ui-loggers.mjs`).
 8. **Copying another tool's launcher, server and wait helpers.** Use the shared kit once it exists (T3 in the review).
-9. **Taking a push as published.** Look at the CI result after every push to `main`.
+9. **Taking a push as published.** Run `npm run check:live` after every push to `main`.
 
 ## Rules for every new check
 
@@ -99,7 +99,7 @@ Pick those that can happen to the tool; note the ones left out.
 - [ ] A field run if the tool logs, connects or controls.
 
 **After the push**
-- [ ] CI is green, and the live page opens and does one real task.
+- [ ] `npm run check:live` passes, with a small task for the new tool in `scripts/harness/site/tasks.mjs`.
 
 **When a fault is found later**
 - [ ] A check that fails because of it is written first, then the fix.
