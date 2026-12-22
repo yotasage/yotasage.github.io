@@ -102,7 +102,7 @@ for (const lk of [...lib('lib/inl/export/k27bCases.js').k27bCases(), ...lib('lib
 {
   const Sc = lib('lib/inl/export/settlingCases.js');
   const Ss = lib('lib/inl/export/pyspec/settling.js');
-  for (const [nm, o, preset] of [['settling', {}, 'ieee-single'], ['settling', {}, 'screen'], ['settling-12', { shown: 12 }, 'thesis-a4']]) {
+  for (const [nm, o, preset] of [['settling', {}, 'ieee-single'], ['settling', {}, 'screen'], ['settling-12', { shown: 12 }, 'thesis-a4'], ['settling-step', { step: true }, 'ieee-single']]) {
     const input = Sc.settlingCase(o);
     cases.push({ name: `${nm}@${preset}`, spec: X.figureSpec({ family: 'settling', input }), preset, list: () => Ss.settlingBuilt(input).list });
   }

@@ -30,6 +30,7 @@ import { SHOW_AFTER_MS } from '../../../lib/waits/registry';
 import { useI18n } from '../../../lib/ui/i18n';
 import css from '../../../styles/InlExportTab.module.css';
 import { legendMeasure, legendMore } from '../plotLooks';
+import { settlingLoad } from './inputs/settling';
 import { theoryLoad } from './theory';
 import type { FigureEnv } from './figureInput';
 import { SweepRequests, type SweepProgress } from './inputs/sweep';
@@ -241,6 +242,9 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
             await theoryLoad([figure.kind]);
             if (!live()) return;
           }
+          // K27c (BL591): one step's settling from the core.
+          await settlingLoad(env.x, figure);
+          if (!live()) return;
           const made = figureMake(figure, env, lanes, look);
           if (typeof made === 'string') {
             onBuilt(null);

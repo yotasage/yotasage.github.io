@@ -491,7 +491,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
         >
           {pane === 'figure' ? (
             fig ? (
-              <FigurePanel key={fig.id} fig={fig} look={doc.look} entries={entries} built={builtNow} label={label} autoName={autoName} edit={edit} placing={placing} onPlace={setPlacing} noLimit={!limitSet(limitsOf(x.edit.stages), 'inl')} />
+              <FigurePanel key={fig.id} x={x} fig={fig} look={doc.look} entries={entries} built={builtNow} label={label} autoName={autoName} edit={edit} placing={placing} onPlace={setPlacing} noLimit={!limitSet(limitsOf(x.edit.stages), 'inl')} />
             ) : (
               <p className={`${ps.muted} ${css.pick}`}>{t('inl.xt.pickFigure')}</p>
             )

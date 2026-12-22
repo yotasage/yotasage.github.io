@@ -128,7 +128,9 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
     kind: 'sweep', group: 'sweep', sources: ['sweep'], needs: ['lanes'], formats: 'figure',
     options: [{ key: 'lanes', type: 'text', default: '' }, { key: 'from', type: 'number', default: 0 }, { key: 'to', type: 'number', default: 0 }],
   },
-  { kind: 'settling', group: 'settling', sources: ['settling'], needs: ['steps'], formats: 'figure', options: [{ key: 'offsets', type: 'number', default: 0 }] },
+  { kind: 'settling', group: 'settling', sources: ['settling'], needs: ['steps'], formats: 'figure',
+    // K27c (BL591): `of`, `bandLen` and `atMs` say what it is of (settlingOf.ts).
+    options: [{ key: 'offsets', type: 'number', default: 0 }, { key: 'of', type: 'choice', values: ['', 'band', 'step'], default: '' }, { key: 'bandLen', type: 'number', default: 0 }, { key: 'atMs', type: 'number', default: 0 }] },
   // K19c (BL478): the theory's 21 figures in reading order (lib/inl/theory/figures.ts THEORY_FIGS, kinds `theory-<id>`
   // in lower case: lib/inl/export/theoryDraw.ts `theoryKind`), from the one fixed source `theory`, drawn only; the two
   // interactive ones at a position of their own (`delta` in LSB, the ramp's samples `pos` 0 … 6).

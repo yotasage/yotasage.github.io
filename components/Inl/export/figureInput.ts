@@ -36,7 +36,7 @@ import { compareData, compareInput } from './inputs/compare';
 import { driftInput, driftView } from './inputs/drift';
 import { figureGuides } from './inputs/guides';
 import { resultsInput, resultsParts } from './inputs/results';
-import { settlingInput, stepsOf } from './inputs/settling';
+import { settlingInput, stepsOf, timeOf } from './inputs/settling';
 import { adcMarkersOf, compareMarkersOf, moreMarkersOf, specNoteOptions } from '../noteSpec';
 import { theoryLookOf, theoryMake } from './theory';
 import { panelXValue, type ChartPanel } from '../../../lib/inl/plot/frame';
@@ -164,7 +164,7 @@ function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null,
 }
 
 /** How to draw `fig` now, or why it cannot be drawn. A Sweep figure needs its `lanes` (null: not asked yet → `empty`);
- *  a theory figure its data loaded first (theory.ts `theoryLoad`) and, K26b (BL596), the look it is drawn in. */
+ *  a settling figure of one step its profile (inputs/settling.ts `settlingLoad`), a theory figure its data loaded first (theory.ts `theoryLoad`) and, K26b (BL596), the look it is drawn in. */
 export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes | null, lookFields?: LookFields): FigureMake | FigureMiss {
   const { x, sources, adc, t } = env;
   if (fig.source.kind === 'theory') return theoryMake(fig, t, lookFields);
@@ -193,7 +193,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     }
     case 'settling': {
       if (!x.logs?.logs.some((l) => l.id === fig.source.id)) return 'gone';
-      const b = settlingInput(stepsOf(x, fig.source.id), t);
+      const b = settlingInput(stepsOf(x, fig.source.id), t, fig.options, timeOf(x, fig.source.id));
       if (!b) return 'empty';
       const shown = settlingOffsets(fig.options);
       const trims = { suggested: t('inl.xt.settling.suggested'), used: t('inl.xt.settling.used') };

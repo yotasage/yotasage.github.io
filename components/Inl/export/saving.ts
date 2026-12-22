@@ -23,6 +23,7 @@ import { legendMeasure, legendMore } from '../plotLooks';
 import type { ResultSource } from '../resultSources';
 import type { InlSession } from '../useInlSession';
 import { isTheoryKind } from '../../../lib/inl/export/theoryDraw';
+import { settlingLoad } from './inputs/settling';
 import { theoryLoad, theoryReady } from './theory';
 import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
 import { autoNameWith, FORMAT_NAME, nameValues } from './fileNames';
@@ -121,6 +122,7 @@ async function lanesOf(fig: ExportFigure, se: SaveEnv, req: () => SweepRequests)
     await theoryLoad([fig.kind]);
     return null;
   }
+  await settlingLoad(se.env.x, fig);
   if (fig.source.kind !== 'sweep' || !se.env.x.logs?.logs.length) return null;
   const lay = figureLayout(ownSetup(se.doc.look.setup, fig), ownSize(fig));
   return req().lanes(se.env.x, { traces: sweepTraces(fig.options), range: sweepRange(fig.options), width: lay.widthU, height: lay.heightU, t: se.t });

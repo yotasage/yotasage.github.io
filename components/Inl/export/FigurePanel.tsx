@@ -34,6 +34,9 @@ import { RAMP_COUNTS, SUM_RANGE, theoryIdOf } from '../../../lib/inl/export/theo
 import { theoryEntries } from '../../../lib/inl/export/theoryLegend';
 import { fmtNum } from '../../../lib/inl/theory/frame';
 import type { SourceEntry } from './inputs/facts';
+import type { InlSession } from '../useInlSession';
+import { allOptions } from '../../../lib/inl/export/settlingOf';
+import SettlingFields from './SettlingFields';
 import { GUIDE_OPTIONS, takesGuides } from './inputs/guides';
 import { paletteLooks } from './look';
 import { sharesCodes } from './combine';
@@ -104,6 +107,8 @@ function TraceLookFields({ fig, tr, look, colour, edit }: { fig: ExportFigure; t
 }
 
 export interface FigurePanelProps {
+  /** The session (K27c: the settling figure's visits and bands). */
+  x: InlSession;
   fig: ExportFigure;
   look: ExportLook;
   entries: readonly SourceEntry[];
@@ -123,7 +128,7 @@ export interface FigurePanelProps {
 /** K19b (BL490): a note's place in data units for its fields (6 significant digits). */
 const placeNum = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? null : Number(v.toPrecision(6)));
 
-export default function FigurePanel({ fig, look, entries, built, label, autoName, edit, placing = null, onPlace, noLimit = false }: FigurePanelProps) {
+export default function FigurePanel({ x, fig, look, entries, built, label, autoName, edit, placing = null, onPlace, noLimit = false }: FigurePanelProps) {
   const { t, locale } = useI18n();
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
@@ -144,7 +149,7 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
   const setSource = (key: string) => {
     const e = entries.find((q) => keyOf(q.ref) === key);
     if (!e) return;
-    edit({ kind: 'replace', id, figure: { ...rest, kind: fig.kind, source: e.ref, options: { ...defaultOptions(fig.kind, e.facts.pair), ...fig.options } } }, { label: t('inl.xt.undo.source', { name: fig.name }), also: renamed(e.ref, fig.kind) });
+    edit({ kind: 'replace', id, figure: { ...rest, kind: fig.kind, source: e.ref, options: { ...defaultOptions(fig.kind, e.facts.pair), ...(fig.kind === 'settling' ? allOptions(fig.options) : fig.options) } } }, { label: t('inl.xt.undo.source', { name: fig.name }), also: renamed(e.ref, fig.kind) });
   };
   const kinds = entry ? kindsFor(entry.facts).filter((k) => k.available && k.group !== 'data') : [];
   const setKind = (kind: string) => {
@@ -290,6 +295,8 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
           <ChoiceField label={t('inl.xt.th.samples')} value={String(typeof fig.options.pos === 'number' ? fig.options.pos : 2)} options={RAMP_COUNTS.map((n, i) => [String(i), fmtNum(n, 0, locale === 'nb' ? 'nb' : 'en')] as const)} onChange={(v) => edit({ kind: 'options', id, options: { ...fig.options, pos: Number(v) } })} testId="inl-xt-th-samples" />
         )}
         {theory && <p className={s.note} data-testid="inl-xt-th-note">{t('inl.xt.th.note')}</p>}
+        {/* K27c (BL591): every visit, a band of visit lengths or one step. */}
+        {fig.kind === 'settling' && <SettlingFields x={x} fig={fig} onOptions={(options) => edit({ kind: 'options', id, options })} />}
         {fig.kind === 'settling' && (
           <NumField label={t('inl.xt.f.offsets')} value={optNum('offsets')} placeholder={t('inl.xt.f.offsetsAuto')} nullable min={1} max={100000} step={1} onCommit={(v) => numOption('offsets', v === null ? null : Math.round(v))} testId="inl-xt-f-offsets" />
         )}

@@ -13,6 +13,7 @@ import { registerCanvasFaces } from '../../../lib/plotter/fonts/load';
 import { drawDisplayList } from '../../../lib/plotter/scene/canvas';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { legendMeasure, legendMore } from '../plotLooks';
+import { settlingLoad } from './inputs/settling';
 import { theoryLoad } from './theory';
 import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
 import type { SweepRequests } from './inputs/sweep';
@@ -62,6 +63,8 @@ async function figureListOf(figure: ExportFigure, look: ExportLook, env: FigureE
     await theoryLoad([figure.kind]);
     if (!live()) return 'cancelled';
   }
+  await settlingLoad(env.x, figure);
+  if (!live()) return 'cancelled';
   const made = figureMake(figure, env, lanes, look);
   if (typeof made === 'string') return made;
   const clear = look.background === 'none' ? { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' } : {};

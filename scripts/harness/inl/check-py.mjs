@@ -157,7 +157,7 @@ for (const [name, fi, trace, label] of k26bInputs(G)) for (const preset of ['iee
 // overview cases, whose lanes have both).
 {
   const Sc = lib('lib/inl/export/settlingCases.js');
-  for (const [nm, o, preset] of [['settling', {}, 'ieee-single'], ['settling', {}, 'screen'], ['settling-12', { shown: 12 }, 'thesis-a4']]) {
+  for (const [nm, o, preset] of [['settling', {}, 'ieee-single'], ['settling', {}, 'screen'], ['settling-12', { shown: 12 }, 'thesis-a4'], ['settling-step', { step: true }, 'ieee-single']]) {
     const input = Sc.settlingCase(o);
     cases.push({ name: `${nm}@${preset}`, golden: null, fi: { family: 'settling', input }, input, extra: {}, preset, opts: {} });
   }

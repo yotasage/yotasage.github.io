@@ -40,12 +40,22 @@ export function settlingProfileCase(): SettlingProfile {
   };
 }
 
+/** K27c (BL591): the profile of one step: its own noisy readings (the band is the median), no fitted τ. */
+export function stepProfileCase(): SettlingProfile {
+  const p = settlingProfileCase();
+  const own = (r: AlignedResponse, seed: number): AlignedResponse => {
+    const median = Float64Array.from(r.median, (v, j) => v + 0.02 * Math.sin(seed * (j + 1) * 12.9898));
+    return { ...r, median, p10: median, p90: median, visits: 1 };
+  };
+  return { ...p, lead: own(p.lead, 1), trail: own(p.trail, 2), tauReadings: null, leadTrim: 5, trailTrim: 1 };
+}
+
 /** The settling chart's input over the made-up profile; `shown` its offsets field, `usedTrail` apart from the lead's. */
-export function settlingCase(o: { shown?: number; width?: number; height?: number; usedLead?: number; usedTrail?: number } = {}): SettlingFigureInput {
+export function settlingCase(o: { shown?: number; width?: number; height?: number; usedLead?: number; usedTrail?: number; step?: boolean } = {}): SettlingFigureInput {
   return {
     width: o.width ?? 560,
     height: o.height ?? 220,
-    profile: settlingProfileCase(),
+    profile: o.step ? stepProfileCase() : settlingProfileCase(),
     usedLead: o.usedLead ?? 6,
     usedTrail: o.usedTrail ?? 3,
     theme: LIGHT_THEME,
