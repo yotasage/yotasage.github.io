@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a and K27b done (2026-12-22; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next K27c and K27d; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; K21–K24 wait for the owner; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a and K27b done (2026-12-22; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next K27c and K27d; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; then K21–K24; BL408's owner parts open
 
 **Final verify after K25a and K25b** (2026-12-20, 85c593e0, no agent running, the owner's A0/B0 and A3/B3): `npm run typecheck`, `check:repo` (9 of 9) and `build:export` (71 routes) pass; the unit tests on Node 22 pass 2 360 of 2 370 with 3 skipped and 7 failing under the whole suite's load, each passing alone on Node 22: levels.test.ts' 16-bit timing (2.36 s against 2 s), the plotter's F52, exportRun (tikz slices) and sliced.test.ts (which also passes alone now), and lib/bench's webserial stamp, lib/serial's captures and colorRules; lib/plotter, lib/serial, lib/bench, lib/waveforms and lib/dsp are unchanged on this branch since main. `npm run check`: every golden, Python and TikZ figure check passes; the 10 known t-factor differences (3.0–3.9·10⁻⁹, scipy 1.11.3) and B-SETTING (186 ms, then 90, 135 and 127 ms in three runs of the core alone: the one-reading budget's spread, not a regression). `npm run a3` and `npm run bench` pass. `npm run ui`: 2 135 PASS, 2 FAIL, both checks that predate K13b and K15, fixed in the harness: area parts now waits for the slowed part `pick` (K13b's lazy chart-strip selects) before timing the More ▾ chart's wait, and ui-rows.mjs opens the limits' "Per code range, curve, check" and takes the limit's unit (named by its own aria-label beside the labelled number) as named; areas parts and studio then 114 PASS, 0 FAIL.
 
@@ -307,7 +307,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K20** (T, M; **done 2026-12-20** but BL475, [notes-K20.md](notes-K20.md), 845c9afd, 6323bdac; BL421 from K11 with it; BL408's web pages read, the owner's parts left): BL475, BL477 + BL482, BL480, BL481, BL408 (the web pages only). **K20b** (**done 2026-12-20**, [notes-K20b.md](notes-K20b.md), fd7a1d23, bf2db90d): BL475 (the drift model's figure, Figure 11; 21 figures; B-JS unchanged at 110.2 kB, the figure a lazy chunk of 18.2 kB). Bar: `check-theoryfig`,
   `ui -- --area theoryfig`, `theory`, and a print preview of one page.
 
-### Large features last (the owner confirms before they start)
+### Large features (the owner said to go on, 2026-12-23)
 
 - **K21–K23 ADC**: K21 engine (BL401, BL402, BL403, BL443, BL444, BL445), K22 page (BL404, BL405, BL406, BL442,
   BL448, BL443–BL445 fields), K23 export (BL407). Bar: `check-adc.mjs` against numpy, `ui -- --area adc`.
@@ -319,7 +319,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 These need a plotter, FFT or studio file to change, or the owner's word: BL238, BL294 (after BL300), BL461, BL464,
 BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 
-## Questions for the owner
+## Questions for the owner (the owner, 2026-12-23: everything that needs their input is saved for last; steps go on with the rest)
 
 1. **BL577** (answered 2026-12-18): recognise Instrument control's PC-clock files and pair them by time; no note about a file's origin; the typed correction is BL581, for later.
 2. **BL517**: the 0.9 s needs a run with both meters' clocks read near the log starts. Will you record one?
@@ -328,7 +328,7 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 5. **BL476 / BL409**: what more interaction in the theory, once you have used it?
 6. **BL464, BL479, BL487, BL486**: shared kit, Export shell, poster presets: your word, then the coordinators.
 7. **BL461, BL465, BL498 (shared part), BL238, BL294**: for the plotter's coordinator.
-8. **K21–K24**: confirm before these large features start.
+8. **K21–K24**: answered 2026-12-23: go on without asking.
 9. **K6 (notes-K6a.md Q1):** with two runs the run model's honest 95 % interval at A0's code 32 is ±0.033 LSB
    instead of ±0.0068. Default recommended: the run model by default, with a note that one more run narrows the bars
    about 3×; or only from three runs. **Answered 2026-12-19: as recommended** (the run model by default, with that note).
