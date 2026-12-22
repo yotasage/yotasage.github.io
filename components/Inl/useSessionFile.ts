@@ -14,7 +14,6 @@ import { setViews } from './plotViews';
 import { setHeadFlags } from './headState';
 import { PAIR_SOURCE } from './resultSources';
 import { applyCharts } from './chartView';
-import { withTimes } from '../../lib/inl/timeCorrection';
 
 type SessionModule = typeof import('../../lib/inl/export/session');
 let mod: Promise<SessionModule> | null = null;
@@ -97,7 +96,7 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: Ses
     const looks = ll ? looksPlots(l.m.withLinkLooks(cur.edit.plots?.looks ?? {}, ll)) : null;
     // K12 (BL277): each log's range, left-out stretches and visit edits, on the opened log of its key.
     // K27a (BL581): first the time corrections, which move what the page already holds; the link's ranges are on them.
-    const edit = withTimes(cur.edit, cur.logs?.logs ?? [], l.m.timesFromLink(l, ids, cur.edit.times));
+    const edit = l.m.withTimes(cur.edit, cur.logs?.logs ?? [], l.m.timesFromLink(l, ids, cur.edit.times));
     const lg = l.logs ? l.m.logsFromLink(l.logs, ids, edit) : null;
     cur.commit(t('inl.exp.undoLink'), { ...edit, stages: l.stages, flagsIn: l.flagsIn, ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}), ...(lg ? { selections: lg.selections, visitEdits: lg.visitEdits } : {}) });
     // K26a (BL589): the sender's chart switches (an older link has none and leaves the receiver's as they are).

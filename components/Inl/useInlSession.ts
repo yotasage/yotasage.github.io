@@ -22,7 +22,7 @@ import type { HeadDoc } from '../../lib/inl/headline/config';
 import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
 import type * as FreeableModule from '../../lib/inl/freeable';
 import { withoutRemoved } from '../../lib/inl/removed';
-import { sameTimes, type TimeCorrection } from '../../lib/inl/timeCorrection';
+import type { TimeCorrection } from '../../lib/inl/timeCorrection';
 
 export interface InlEditState {
   edits: GroupEdit[];
@@ -195,6 +195,9 @@ const sameEdits = (a: GroupEdit[], b: GroupEdit[]) => JSON.stringify(a) === JSON
 function text(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
+
+/** K27a: whether two sets of time corrections are the same (another order of logs counts as another: grouped once more). */
+const sameTimes = (a: InlEditState['times'], b: InlEditState['times']) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
 
 export function useInlSession(onOpened?: OpenedListener): InlSession {
   const [phase, setPhase] = useState<InlPhase>('empty');
@@ -481,21 +484,12 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
       try {
         // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
         const F = (await import('../../lib/inl/freeable')) as typeof FreeableModule;
-        const parts = F.freeableParts(states, held);
-        if (!parts.length) return;
-        const p = await (await clientRef.current!).close(parts).result;
-        if (!logsRef.current) return; // Close all meanwhile
-        const closed = new Set(parts);
-        const drop = (e: UndoEntry): UndoEntry => {
-          const state = F.dropClosed(e.state, closed, held);
-          return state === e.state ? e : { ...e, state };
-        };
-        setPast((s) => s.map(drop));
-        setFuture((s) => s.map(drop));
-        const next = F.dropClosed(editRef.current, closed, held);
-        editRef.current = next;
-        setEdit(next);
-        setLogs(p);
+        const r = await F.free(states, held, await clientRef.current!);
+        if (!r || !logsRef.current) return; // Nothing to free, or Close all meanwhile
+        setPast(r.dropAll);
+        setFuture(r.dropAll);
+        setEdit((editRef.current = r.drop(editRef.current)));
+        setLogs(r.logs);
       } catch {
         // The parts stay held until Close all, as before K10.
       } finally {

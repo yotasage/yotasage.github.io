@@ -13,7 +13,8 @@ import type { InlEditState } from '../../components/Inl/useInlSession';
 import { groupHeld } from './logs';
 import { withoutRemoved } from './removed';
 import type { Part } from './types';
-import type { GroupEdit, PartInfo } from './worker/protocol';
+import type { InlClient } from './worker/client';
+import type { GroupEdit, LogsPayload, PartInfo } from './worker/protocol';
 
 /** What the grouping reads of a part. */
 export type HeldPart = Pick<PartInfo, 'id' | 'fileName' | 'stem' | 'index' | 'channel' | 'unit' | 'startMs' | 'endMs'>;
@@ -85,4 +86,15 @@ export function dropClosed(edit: InlEditState, closed: ReadonlySet<string>, part
   const still = new Set([...after.removed, ...after.logs.map((l) => l.id)]);
   const base = withoutRemoved(edit, before.removed.filter((id) => !still.has(id)));
   return JSON.stringify(after.kept) === JSON.stringify(edit.edits) ? base : { ...base, edits: after.kept };
+}
+
+/** Frees what can be freed in the core: the logs then, and what takes the freed parts out of an edit and of the undo
+ *  entries. Null when nothing can go. */
+export async function free(states: readonly InlEditState[], held: readonly HeldPart[], client: InlClient) {
+  const parts = freeableParts(states, held);
+  if (!parts.length) return null;
+  const logs: LogsPayload = await client.close(parts).result;
+  const closed = new Set(parts);
+  const drop = (e: InlEditState) => dropClosed(e, closed, held);
+  return { logs, drop, dropAll: <E extends { state: InlEditState }>(entries: E[]): E[] => entries.map((e) => ({ ...e, state: drop(e.state) })) };
 }

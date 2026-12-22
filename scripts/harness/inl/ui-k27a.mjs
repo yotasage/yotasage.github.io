@@ -153,7 +153,7 @@ export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
   await type(page, 'timeFactor', String(FACTOR));
   const s1 = await until(page, () => timeState(page), (s) => !s.busy && s.on && s.cards.filter(Boolean).length === 1);
   ok(!!s1 && !!s1.note && /1\.002342/.test(s1.undo) && s1.inl.length === 3 && sides(s1) === sides(s0), 'K27a (BL581): the factor is on: the note, the card\'s words and one undo entry; A\'s and B\'s own INL as before', JSON.stringify(s1));
-  await page.locator('[data-testid=inl-insp-data]').screenshot({ path: join(OUT, 'k27a-time-light.png') }).catch(() => {});
+  await page.locator('[data-testid=inl-inspector-section-data]').screenshot({ path: join(OUT, 'k27a-time-light.png') }).catch(() => {});
   await dockTab(page, 'visits');
   const vInfo = await until(page, () => page.evaluate(() => document.querySelector('[data-testid=inl-visits-info]')?.textContent), (v) => /1\.002342/.test(v));
   await dockTab(page, 'runs');

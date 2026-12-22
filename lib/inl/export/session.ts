@@ -33,6 +33,7 @@ import type { IdealDraftMore } from '../fullscale';
 import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
 import { timeOk, typedTimes, type TimeCorrection } from '../timeCorrection';
+export { withTimes } from '../timeCorrection'; // For useSessionFile.ts, which loads this file only when it is needed.
 import { readPlotNote } from '../plot/annotateForm';
 import type { KindLook, PlotsState } from '../plot/plotState';
 import { linkPlots, logKey, plotsJson, readLinkPlots, readPlots } from '../plot/plotForms';
