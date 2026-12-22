@@ -89,7 +89,7 @@ async function connect(port) {
 }
 
 const proc = spawn(EDGE, [`--user-data-dir=${PROFILE}`, `--remote-debugging-port=${CDP}`, '--no-first-run', '--no-default-browser-check',
-  '--window-size=1000,700', '--disable-features=msEdgeWelcomePage,msUndersideButton', 'about:blank'], { stdio: 'ignore' });
+  '--window-size=1000,700', '--disable-sync', '--disable-features=msEdgeWelcomePage,msUndersideButton,msImplicitSignin', 'about:blank'], { stdio: 'ignore' });
 let cdp = null;
 try {
   cdp = await connect(CDP);

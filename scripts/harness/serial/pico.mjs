@@ -24,7 +24,7 @@ if (!/^http/.test(base)) {
 const t0 = performance.now();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { chromium } = await import('playwright-core');
-const context = await chromium.launchPersistentContext(PROFILE, { channel: 'msedge', headless: !grant, viewport: { width: 1440, height: 900 } });
+const context = await chromium.launchPersistentContext(PROFILE, { channel: 'msedge', headless: !grant, viewport: { width: 1440, height: 900 }, args: ['--disable-sync', '--disable-features=msImplicitSignin'] });
 const page = context.pages()[0] ?? (await context.newPage());
 
 const picoSource = () => page.evaluate(async () => {

@@ -122,7 +122,8 @@ harness was in a session's scratch folder; its contents are described in the pla
 made with `--user-data-dir` signed itself in with the Windows user's account and began syncing, so a setting written
 into a throwaway profile can reach the owner's real Edge. Every harness that starts `msedge.exe` itself passes
 `--disable-sync --disable-features=msImplicitSignin` (merged into its own `--disable-features` list); the Log hub's
-kits do (`scripts/harness/log-hub/measure/m1/browsers.mjs`), the other harnesses are BL506.
+kits do (`scripts/harness/log-hub/measure/m1/browsers.mjs`), and so do the serial monitor's (`background.mjs`,
+`storage.mjs`, `pico.mjs`); whether Playwright's own launches need the second flag is BL506.
 
 ## Limits, pauses and lost connections
 

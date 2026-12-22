@@ -35,7 +35,7 @@ export function dialog(mode, args = {}, timeoutSec = 15) {
 export async function launch(profile) {
   const { chromium } = await import('playwright-core');
   const proc = spawn(EDGE, [`--user-data-dir=${profile}`, `--remote-debugging-port=${CDP_PORT}`, '--no-first-run', '--no-default-browser-check',
-    '--window-size=1100,800', '--disable-features=msEdgeWelcomePage,msUndersideButton', 'about:blank'], { stdio: 'ignore' });
+    '--window-size=1100,800', '--disable-sync', '--disable-features=msEdgeWelcomePage,msUndersideButton,msImplicitSignin', 'about:blank'], { stdio: 'ignore' });
   const t0 = Date.now();
   for (;;) {
     try {
