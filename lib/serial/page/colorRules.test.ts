@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { DEVICES } from '../devices';
 import {
-  checkRules, ColorRuleSet, newRuleSpans, readRules, RULE_STALL_MS, ruleError, ruleFromPreset, SUGGESTIONS, themeColour, writeRules,
+  checkRules, ColorRuleSet, newRuleSpans, readRules, RULE_RUNAWAY_MS, RULE_STALL_MS, ruleError, ruleFromPreset, SUGGESTIONS, themeColour, writeRules,
   type ColorRule, type SpanInput,
 } from './colorRules';
 
@@ -125,14 +125,101 @@ test('colour rules: lists, presets, themes, errors', () => {
   assert.deepEqual(dark.colours, ['#29ae8a', '#ffffff']);
 });
 
-test('colour rules: a rule that stalls is turned off', () => {
+/**
+ * A clock for a set of one rule: the set reads it before and after each search, and every search takes the next
+ * scripted time (ms), then no time at all.
+ */
+function searchClock(): { clock: () => number; next: (...ms: number[]) => void } {
+  let c = 0;
+  let reads = 0;
+  const steps: number[] = [];
+  return {
+    clock: () => (reads++ % 2 === 1 ? (c += steps.shift() ?? 0) : c),
+    next: (...ms) => void steps.push(...ms),
+  };
+}
+
+const SLOW = RULE_STALL_MS + 5;
+const one = spansOf([]);
+
+test('colour rules (BL703): a rule that stalls is turned off, at the second slow search of the same line', () => {
   let t = 0;
-  const set = new ColorRuleSet([rule({ id: 'slow', text: 'x' }), rule({ id: 'fast', text: 'y' })], 'light', () => (t += RULE_STALL_MS + 1));
+  const set = new ColorRuleSet([rule({ id: 'slow', text: 'x' }), rule({ id: 'fast', text: 'y' })], 'light', () => (t += SLOW));
   const out = newRuleSpans();
   set.apply('xy', spansOf([[0, 2, 0]]), out);
+  assert.equal(set.paused.size, 0, 'one slow search turns nothing off');
+  assert.equal(out.hit, true);
+  set.apply('xy', spansOf([[0, 2, 0]]), out);
   assert.ok(set.paused.has('slow') && set.paused.has('fast'));
+  assert.equal(set.paused.get('slow'), SLOW);
   set.apply('xy', spansOf([[0, 2, 0]]), out);
   assert.equal(out.hit, false);
+});
+
+test('colour rules (BL703): one slow search, as on a computer that was busy for a moment, leaves the rule on', () => {
+  const k = searchClock();
+  const set = new ColorRuleSet([rule({ id: 'r', text: 'x' })], 'light', k.clock);
+  const out = newRuleSpans();
+  k.next(SLOW);
+  set.apply('x 0', one, out);
+  assert.equal(out.hit, true);
+  // slow now and then, never twice on one line and never three times in a row: still on after 300 lines
+  for (let i = 1; i <= 300; i++) {
+    k.next(i % 3 === 1 ? 0 : SLOW);
+    set.apply(`x ${i}`, one, out);
+    assert.equal(out.hit, true, `line ${i}`);
+  }
+  assert.equal(set.paused.size, 0);
+});
+
+test('colour rules (BL703): slow again on the same line turns the rule off, with other lines in between', () => {
+  const k = searchClock();
+  const set = new ColorRuleSet([rule({ id: 'r', text: 'x' })], 'light', k.clock);
+  const out = newRuleSpans();
+  k.next(SLOW, 0, 0, 0, SLOW);
+  set.apply('x heavy', one, out);
+  for (const text of ['x a', 'x b', 'x c']) set.apply(text, one, out);
+  assert.equal(set.paused.size, 0);
+  set.apply('x heavy', one, out);
+  assert.equal(set.paused.get('r'), SLOW);
+  set.apply('x a', one, out);
+  assert.equal(out.hit, false);
+
+  // a quick search of that line in between shows the line was not the reason: the next slow one counts as a first
+  const k2 = searchClock();
+  const again = new ColorRuleSet([rule({ id: 'r', text: 'x' })], 'light', k2.clock);
+  k2.next(SLOW, 0, SLOW, 0);
+  for (let i = 0; i < 4; i++) again.apply('x heavy', one, out);
+  assert.equal(again.paused.size, 0);
+  assert.equal(out.hit, true);
+});
+
+test('colour rules (BL703): slow three times in a row turns the rule off, twice does not', () => {
+  const k = searchClock();
+  const set = new ColorRuleSet([rule({ id: 'r', text: 'x' })], 'light', k.clock);
+  const out = newRuleSpans();
+  k.next(SLOW, SLOW, 0, SLOW, SLOW);
+  for (let i = 0; i < 5; i++) set.apply(`x ${i}`, one, out);
+  assert.equal(set.paused.size, 0);
+  assert.equal(out.hit, true);
+  k.next(SLOW);
+  set.apply('x 5', one, out);
+  assert.equal(set.paused.get('r'), SLOW);
+  set.apply('x 6', one, out);
+  assert.equal(out.hit, false);
+});
+
+test('colour rules (BL703): one search that runs away is turned off at once, and only that rule', () => {
+  let c = 0;
+  let reads = 0;
+  // two rules, four clock readings a line: the first rule's search takes RULE_RUNAWAY_MS + 1, the second's nothing
+  const set = new ColorRuleSet([rule({ id: 'away', text: 'x' }), rule({ id: 'fine', text: 'y', colour: '#009e73' })], 'light', () => (reads++ === 1 ? (c += RULE_RUNAWAY_MS + 1) : c));
+  const out = newRuleSpans();
+  set.apply('xy', one, out);
+  assert.deepEqual([...set.paused.keys()], ['away']);
+  set.apply('xy', one, out);
+  assert.equal(out.hit, true);
+  assert.deepEqual(expand(set, 'xy', out), [[0, '', ''], [0, '#009e73', '']]);
 });
 
 test('colour rules: 60 rows a frame stay under 1 ms', () => {

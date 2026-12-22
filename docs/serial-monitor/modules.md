@@ -138,7 +138,7 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
 - [suggest.ts](../../lib/serial/logger/suggest.ts) (13 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
   `suggestValues(lines)` → `ValuesSuggestion` (D26, D46). V1a: `suggestSteps(line, start, end)` → `StepsSuggestion`
   (D527).
-- [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`, S5c2: `LoggerSpec.history`, `HISTORY_SLICE`, `Logger.backlog` (D152); test `history.test.ts`. S6a: `HISTORY_SHARE` (D265: a slice ends early at half the batch limit, without a pause); `Logger.process` returns the lines it went through. `fromPreset` lives in [preset.ts](../../lib/serial/logger/preset.ts) since S6e (D330), re-exported.
+- [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`, S5c2: `LoggerSpec.history`, `HISTORY_SLICE`, `Logger.backlog` (D152); test `history.test.ts`. S6a: `HISTORY_SHARE` (D265: a slice ends early at half the batch limit, without a pause); `Logger.process` returns the lines it went through. D720 (BL617): the batch check holds at the second limit passed in a row or when the share check agrees (`Logger.strike`, `SHARE_WINDOW`; test `slow.test.ts`). `fromPreset` lives in [preset.ts](../../lib/serial/logger/preset.ts) since S6e (D330), re-exported.
   `tick`, `nextDue`, `deviceTime`, `stopAll`), `Logger` (`arm`, `startNow`, `stopNow`, `resume`, `hold`, `state`,
   `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`, `PauseReason`, `fromPreset`
   (D6, D45). U2a: `LoggerSpec.captures`, `keepLast`, `LegacyLoggerSpec`; `LoggerSet.remove(lg, reason)`; tests `captures.test.ts`.
@@ -227,7 +227,7 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/keys.ts`: "Type in terminal" key → bytes (D101).
 - `lib/serial/page/history.ts`: send history per port, walks, Ctrl+R search, kept form `serial.history` (D102).
 - `lib/serial/page/macros.ts`: macros, F-keys, commands on connect, repeat schedule, kept form `serial.macros` (D103).
-- `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104).
+- `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104); a slow rule is turned off by D721.
 - `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105). U2a: `tilesForCapture` takes the captures list.
 - `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106). U2a: `captures` (`MAX_CAPTURES` 16) or the old `capture`, `keepLast`. V1a: unchanged; a spec's `read` and `mods` are dropped (D532).
 - `lib/serial/page/explain.ts` (V1a, D528): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`; loaded on first use with its words (`lib/ui/i18n/serialCapture.ts` + Nb, registered by `lib/ui/i18nRegister/serialCapture.ts`); test `explain.test.ts` (F5's pieces, both languages, step words).
@@ -236,7 +236,7 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   `tileSourceOf`, `usedBy`); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
   `uniqueValueName`, `renameValue`); `capturePlan.ts` (`planCaptures` → loggers' inline captures and a hidden watch
   per port, `plannedSpec`, `pickCaptures`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
-  and port tiles, D506); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
+  and port tiles, D506; `withLines`: an old watch's steps into its regex captures, D722); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
   `portTiles.ts` (`checkPortTile`, `checkAnyTiles`, `portTile`, `moveTile`, `tileWaitsFor`). Types: tiles.ts
   `PortTileSpec`, `StripTileSpec`, `TileLook`; loggers.ts `LoggerEntry.values`/`headers`. Tests
   `captureModel.test.ts`, `captureMigrate.test.ts` (old forms write the same bytes).

@@ -4,12 +4,15 @@
 // joined once; a name taken by a different capture gets the logger's name in front, made a valid unique name:
 // `temperature temp` → `temperature_temp`), the logger picks those values, with its old column names kept as headers
 // where a value's name differs, so it writes the same bytes; its pinned columns become tiles of its port and value;
-// and today's watches (`save: false`) become captures with tiles, the watch itself leaving the list. A logger whose
-// captures cannot be picked as values (a values capture without names, a column named as a logger's own column, a
-// column its spec names that no capture has) keeps them inline, unchanged (D551). Pure and idempotent.
+// and today's watches (`save: false`) become captures with tiles, the watch itself leaving the list; a watch's include
+// and exclude steps go into its regex captures (BL620, D722: `withLines`), so its tiles see the lines they saw. A
+// logger whose captures cannot be picked as values (a values capture without names, a column named as a logger's own
+// column, a column its spec names that no capture has) keeps them inline, unchanged (D551). Pure and idempotent.
 
-import { capturesOf, regexGroups, type CaptureSpec, type ColumnSpec } from '../logger/capture';
+import { escapeRegExp } from '../find';
+import { capturesOf, regexGroups, type CaptureSpec, type ColumnSpec, type RegexCaptureSpec } from '../logger/capture';
 import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
+import type { RuleStep } from '../logger/rule';
 import { nameProblem } from '../logger/steps';
 import { uniqueValueName } from './captureCheck';
 import {
@@ -17,13 +20,15 @@ import {
   type ListCapture, type ModelParts, type PairValue,
 } from './captureList';
 import { ROW_FIELDS } from './capturePlan';
+import { MAX_PATTERN } from './loggerCheck';
 import type { LoggerEntry } from './loggers';
 import type { PortTileSpec, StripTileSpec, TileSpec, ValueTileSpec } from './tiles';
 
 export interface MigrateNote {
   /** inline: a logger kept its captures (D551); watch: a watch left the loggers; tile: a tile with nothing to show was
-   * left out; limit: the list was full. */
-  kind: 'inline' | 'watch' | 'tile' | 'limit';
+   * left out; limit: the list was full; rule: a watch's include and exclude steps could not go with its captures
+   * (D722), so its tiles see every line of the port. */
+  kind: 'inline' | 'watch' | 'tile' | 'limit' | 'rule';
   logger?: string;
   tile?: string;
   detail: string;
@@ -73,6 +78,77 @@ function listRecipe(c: ListCapture): string {
 /** An engine capture's column names, as the engine makes them. */
 function specColumns(s: CaptureSpec): string[] {
   return s.kind === 'regex' ? regexColumns(s.pattern, s.columns).map((c) => c.name) : [...(s.names ?? [])];
+}
+
+// --- a watch's include and exclude steps as part of its captures (BL620, D722) -----------------------------------------
+
+/** What the `i` flag compares two characters by (ECMAScript's Canonicalize without the `u` flag). */
+function canon(c: number): number {
+  const u = String.fromCharCode(c).toUpperCase();
+  if (u.length !== 1) return c;
+  const k = u.charCodeAt(0);
+  return c >= 128 && k < 128 ? c : k;
+}
+
+/** By canonical character: the characters the `i` flag takes for each other (only those with more than one). */
+let folds: Map<number, string> | null = null;
+
+/** A plain text as a regex source that matches it in any case without the `i` flag, exactly as the flag would. */
+function anyCase(text: string): string {
+  if (folds === null) {
+    const of = new Uint16Array(0x10000);
+    const n = new Uint16Array(0x10000);
+    for (let c = 0; c < 0x10000; c++) n[(of[c] = canon(c))]++;
+    folds = new Map();
+    for (let c = 0; c < 0x10000; c++) if (n[of[c]] > 1) folds.set(of[c], (folds.get(of[c]) ?? '') + String.fromCharCode(c));
+  }
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const set = folds.get(canon(text.charCodeAt(i)));
+    out += set === undefined ? escapeRegExp(text[i]) : `[${set}]`;
+  }
+  return out;
+}
+
+const groupCount = (source: string): number => (new RegExp(`${source}|`).exec('') as RegExpExecArray).length - 1;
+
+/**
+ * A capture that takes only the lines a watch's rule took (D722): each step is a lookahead over the whole line at its
+ * start, as the steps' compiler writes which-lines steps (stepsCompile.ts), then the regex is looked for as before,
+ * so its groups, their numbers and what they hold are the same. null when that cannot be said exactly: a values
+ * capture (no regex), a regex step with groups of its own (they would be columns), a step and a capture that differ
+ * in minding case where no class of letters can say it, a column that is the whole match of a regex with groups, or a
+ * result over the list's pattern length.
+ */
+export function withLines(s: CaptureSpec, steps: readonly RuleStep[]): RegexCaptureSpec | null {
+  if (s.kind !== 'regex') return null;
+  const loose = s.caseSensitive === false;
+  let head = '^';
+  try {
+    for (const st of steps) {
+      const stepLoose = st.caseSensitive === false;
+      let src: string;
+      if (st.regex) {
+        if (stepLoose !== loose || groupCount(st.text) !== 0) return null;
+        src = st.text;
+      } else if (stepLoose === loose) src = escapeRegExp(st.text);
+      else if (stepLoose) src = anyCase(st.text);
+      else return null;
+      head += `${st.kind === 'include' ? '(?=' : '(?!'}[\\s\\S]*?(?:${src}))`;
+    }
+    head += '[\\s\\S]*?';
+    const cols = regexColumns(s.pattern, s.columns);
+    let out: RegexCaptureSpec;
+    if (!cols.some((c) => c.group === 0)) out = { ...s, pattern: `${head}(?:${s.pattern})` };
+    // the whole match as a column: the regex becomes group 1, which only a regex without groups (and without `\\1`) allows
+    else if (cols.every((c) => c.group === 0) && groupCount(s.pattern) === 0 && !/\\[1-9]/.test(s.pattern)) out = { ...s, pattern: `${head}(${s.pattern})`, columns: cols.map((c) => ({ ...c, group: 1 })) };
+    else return null;
+    if (out.pattern.length > MAX_PATTERN) return null;
+    new RegExp(out.pattern, loose ? 'i' : '');
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 // --- the migration -------------------------------------------------------------------------------------------------
@@ -198,7 +274,16 @@ export function migrate(parts: OldParts): ModelParts & { notes: MigrateNote[] } 
       loggers.push(e);
       continue;
     }
-    const specs = capturesOf(e.spec);
+    let specs = capturesOf(e.spec);
+    // BL620 (D722): a watch's steps go with each of its captures; a capture that cannot hold them stays as it is
+    const steps = e.spec.save === false ? e.spec.rule?.steps : undefined;
+    if (steps && steps.length > 0 && specs.length > 0) {
+      const held = specs.map((s) => withLines(s, steps));
+      specs = specs.map((s, k) => held[k] ?? s);
+      if (held.includes(null)) {
+        notes.push({ kind: 'rule', logger: e.spec.name, detail: `The watch “${e.spec.name}” took only some lines: ${held.every((h) => h === null) ? 'its tiles' : 'some of its tiles'} now see every line of the port.` });
+      }
+    }
     const joined = specs.map((s) => j.join(s, e.spec.name));
     const map = new Map<string, string>();
     specs.forEach((s, k) => {
