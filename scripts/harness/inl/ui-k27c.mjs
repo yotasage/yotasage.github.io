@@ -4,10 +4,11 @@
 //   and Noise (a code); the arrow keys step it, undo takes the step back; the chart button's figure has the same words
 //   in its SVG, Python and TikZ; the session file brings them back. Saves out/k27c-mark-<chart>.png (≤ 1 000 px wide).
 // - exporttab (`k27cSettling`, BL591): the settling figure of each band of the owner's A0 and of one step, next and undo, its
-//   files, and the step kept by its time under a typed offset.
+//   files, and the step kept by its time under a typed offset; (`k27cPooled`, BL705): Runs, Up/down and the Runs CSV
+//   of the pair pooled separately.
 // Called from ui.mjs by `k27cAreas`; the area `k27c` runs them alone.
 import { writeFileSync } from 'node:fs';
-import { chartToTab, grab, saveSelected, text, toAnalyser, toExport } from './ui-exports.mjs';
+import { chartToTab, grab, grabData, saveSelected, text, toAnalyser, toExport } from './ui-exports.mjs';
 import { chartTab, untilOffered } from './ui-strip.mjs';
 import { choiceOptions, openSection, pickChoice } from './ui-insp.mjs';
 
@@ -284,7 +285,26 @@ export async function k27cSettling(browser, base, flags, h) {
   await o.context.close();
 }
 
+/** BL705: Runs, Up/down and the Runs CSV of a pair pooled separately. */
+export async function k27cPooled(browser, base, flags, h) {
+  const { ok, openPage } = h;
+  console.log('\n=== K27c: the pair pooled separately in Add figure (BL705)');
+  const o = await openPage(browser, base, { viewport: { width: 1440, height: 1000 } });
+  const page = o.page;
+  await example(h, page);
+  await openSection(page, 'pair');
+  await pickChoice(page, 'inl-set-differential', 'pooled');
+  await idle(page);
+  const got = {};
+  for (const kind of ['runs', 'updown', 'runs-updown']) got[kind] = !!(await addFigure(page, 'dac:pair', kind));
+  ok(Object.values(got).every(Boolean), 'K27c (BL705): for the pair pooled separately Add figure ▾ offers and draws Runs, Up/down and Runs over Up/down', JSON.stringify(got));
+  const csv = text(await grabData(page, 'runs-csv', { source: 'dac:pair', stay: true }).catch(() => ({ bytes: Buffer.from('') })));
+  ok(csv.split(/\r?\n/).length > 3, 'K27c (BL705): and its Runs CSV is saved', csv.slice(0, 120).replace(/\r?\n/g, ' ⏎ '));
+  ok(o.rec.errors.length === 0, 'K27c pooled: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+}
+
 /** ui.mjs' one call: each check in the area it belongs to, all of them in `k27c`. */
 export async function k27cAreas(browser, base, flags, h, want, alone) {
-  for (const [a, f] of [['annotate', k27cMarks], ['exporttab', k27cSettling]]) if (alone || want(a)) await f(browser, base, flags, h);
+  for (const [a, f] of [['annotate', k27cMarks], ['exporttab', k27cSettling], ['exporttab', k27cPooled]]) if (alone || want(a)) await f(browser, base, flags, h);
 }

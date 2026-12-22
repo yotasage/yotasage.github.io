@@ -6,6 +6,7 @@
  * new Sweep figure draws (K25a), and each DAC log with found steps a settling chart; K19c (BL478): the theory's figures
  * last, always. Plain TypeScript, no React.
  */
+import { pooledRunsSource } from '../../../../lib/inl/chart/compareData';
 import { NO_FACTS, type SourceFacts } from '../../../../lib/inl/exportTab/catalog';
 import { PAIR_ID, THEORY_ID, type SourceRef } from '../../../../lib/inl/exportTab/doc';
 import type { AdcShown } from '../../adcView';
@@ -28,6 +29,10 @@ const FIGURE_LANES = Object.freeze({ diff: true, p: false, n: false, cm: false }
 /** K19c (BL478): the theory's figures, one source always there, last (Add figure ▾ lists its group under every source). */
 export const THEORY_ENTRY: SourceEntry = Object.freeze({ ref: Object.freeze({ kind: 'theory', id: THEORY_ID, name: 'Theory', sha256: null }), facts: Object.freeze({ ...NO_FACTS, kind: 'theory' }) }) as SourceEntry;
 
+/** K27c (BL705): the runs with results of their own; a pair pooled separately has each P run less its paired N run, as the page's Runs
+ *  and Up/down draw it. */
+const runsOf = (s: ResultSource): number => (s.lin ?? (s.pairLin ? pooledRunsSource(s.pairLin) : null))?.runs.length ?? 0;
+
 /** Every source of the session with its facts: the DAC sources in `sources`' order, the ADC logs, the Sweep (when
  *  any log is open) and a settling chart per DAC log with steps. */
 export function sourceFacts(x: InlSession, sources: readonly ResultSource[], adc: readonly AdcShown[]): SourceEntry[] {
@@ -46,7 +51,7 @@ export function sourceFacts(x: InlSession, sources: readonly ResultSource[], adc
     out.push({
       ref: { kind: 'dac', id: pair ? PAIR_ID : s.id, name: s.name, sha256: pair ? null : shaOf(s.id) },
       facts: {
-        ...NO_FACTS, kind: 'dac', pair: pair && !!s.pairLin, codes: s.table.levels.length, runs: s.lin ? s.lin.runs.length : 0, sources: n,
+        ...NO_FACTS, kind: 'dac', pair: pair && !!s.pairLin, codes: s.table.levels.length, runs: runsOf(s), sources: n,
         driftModel: !!s.drift, auxiliary: !!s.aux?.codes.some((c) => c.points.length), bits: !!s.bw?.combined, allan: !!s.arch?.allan?.codes.length,
       },
     });
