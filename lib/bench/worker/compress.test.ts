@@ -9,28 +9,15 @@ import assert from 'node:assert/strict';
 
 import { MemDir, MemFile } from '../../serial/logger/fakefs';
 import { gunzipBlob } from '../log/gzip';
-import { DEC, ENC } from '../log/testrig';
-import type { Compressor } from './compress';
+import { DEC, ENC, gunzipText } from '../log/testrig';
 import type { FileView } from './protocol';
-import type { BenchTools } from './tools';
-import { connected, M2, makeRig, type Rig } from './testrig';
+import { connected, drain, M2, makeRig, tools, type Rig } from './testrig';
 
-const tools = (r: Rig): BenchTools => (r.core as unknown as { tools: BenchTools }).tools;
 const ref = (f: FileView): { session: string; id: string } => ({ session: f.session, id: f.id });
 const find = (r: Rig, id: string): FileView => r.state().files.find((f) => f.id === id) as FileView;
 /** This session's newest data file. */
 const dataFile = (r: Rig): FileView => r.state().files.filter((f) => f.kind === 'data' && f.current).slice(-1)[0];
 const rowsOf = (text: string): string[] => text.split('\n').filter((l) => l !== '' && !l.startsWith('#'));
-
-/** Compresses whatever is due now, then lets a snapshot go out. */
-async function drain(r: Rig, c: Compressor = tools(r).compress): Promise<void> {
-  for (let n = -1; n !== c.done.length; ) {
-    n = c.done.length;
-    c.kick();
-    await c.idle();
-  }
-  await r.clock.advance(100);
-}
 
 async function logged(r: Rig, ms = 60_000): Promise<void> {
   await r.run(r.client.startLog([M2]));
@@ -69,7 +56,7 @@ test('BL552 off (the worker until the page says) compresses nothing; on, a finis
   assert.deepEqual([plain.name, plain.blob.type, await plain.blob.text()], [f.name, 'text/csv;charset=utf-8', text]);
   const gz = await r.run(r.client.download(f.session, f.id, true));
   assert.deepEqual([gz.name, gz.blob.type, gz.blob.size], [`${f.name}.gz`, 'application/gzip', g.stored]);
-  assert.equal(await (await gunzipBlob(gz.blob)).text(), text);
+  assert.equal(await gunzipText(gz.blob), text);
 
   // Off again: files stay as they are, and a new one stays plain.
   await r.run(r.client.compress(false));
@@ -80,7 +67,7 @@ test('BL552 off (the worker until the page says) compresses nothing; on, a finis
   assert.equal(find(r, next.id).gz, false);
   // Download compressed of a file kept plain: made then, nothing stored.
   const made = await r.run(r.client.download(next.session, next.id, true));
-  assert.equal(await (await gunzipBlob(made.blob)).text(), r.text(next));
+  assert.equal(await gunzipText(made.blob), r.text(next));
   assert.ok(!session.items.has(`${next.id}.gz`));
 
   await r.run(r.client.remove(f.session, f.id));
@@ -199,7 +186,7 @@ test('BL552 a debug file: its closed parts are compressed while it is written, t
   assert.ok((await (await r.run(r.client.download(ev.session, ev.id))).blob.text()).includes('\tdebuglog\tstop\t'), 'the events file has the stop line');
   const gz = await r.run(r.client.download(e.session, e.id, true));
   assert.equal(gz.name, `${e.name}.gz`);
-  assert.equal(await (await gunzipBlob(gz.blob)).text(), text, 'one gzip member per part reads as the whole file');
+  assert.equal(await gunzipText(gz.blob), text, 'one gzip member per part reads as the whole file');
   await r.end();
   // The next load finds it with its parts compressed (a half-made .gz beside a plain part is deleted, the part kept).
   const first = dir.names().filter((n) => n.endsWith('.txt.gz'))[0];

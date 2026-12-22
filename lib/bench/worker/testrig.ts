@@ -9,9 +9,11 @@ import { dataRows, DEC, eventLines, ZONE } from '../log/testrig';
 import type { ActionName } from '../scpi/policy';
 import { SimBench, type SimBenchOptions } from '../sim/bench';
 import { BenchClient, type WorkerLike } from './client';
+import type { Compressor } from './compress';
 import { BenchCore } from './core';
 import type { DebugEnv } from './debuglog';
 import type { FileView, InstrumentView, Snapshot, WorkerMessage } from './protocol';
+import type { BenchTools } from './tools';
 
 export const SERIALS: [string, string, string, string] = ['029645241', '029970603', '029979945', '029979958'];
 export const M1 = `HMC8012:${SERIALS[0]}`;
@@ -102,6 +104,29 @@ export async function connected(o: Parameters<typeof makeRig>[0] = {}): Promise<
   await r.run(r.client.connect());
   await r.clock.advance(1500);
   return r;
+}
+
+export const tools = (r: Rig): BenchTools => (r.core as unknown as { tools: BenchTools }).tools;
+
+/** Compresses whatever is due now, then lets a snapshot go out. */
+export async function drain(r: Rig, c: Compressor = tools(r).compress): Promise<void> {
+  for (let n = -1; n !== c.done.length; ) {
+    n = c.done.length;
+    c.kick();
+    await c.idle();
+  }
+  await r.clock.advance(100);
+}
+
+/** `clock.advance(ms)` while files are compressed in batches as they are written: each second's compressing ends
+ * before the next second starts. It is real work the fake clock does not wait for, so in one long advance a slow
+ * computer (CI's runners) is still at one batch when the next is due, and the two become one. */
+export async function advanceLive(r: Rig, ms: number): Promise<void> {
+  const c = tools(r).compress;
+  for (let left = ms; left > 0; left -= 1000) {
+    await r.clock.advance(Math.min(left, 1000));
+    await c.idle();
+  }
 }
 
 export const kinds = (r: Rig, source: string): string[] => r.events().filter((f) => f[1] === source).map((f) => f[2]);

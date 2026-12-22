@@ -77,7 +77,8 @@ test('colour rules: priority, scope, target and ANSI runs against brute force', 
   const out = newRuleSpans();
   for (let k = 0; k < 400; k++) {
     const rules = pool.filter(() => r() < 0.6).sort(() => r() - 0.5).map((p, i) => ({ ...p, id: `c${i}` }));
-    const set = new ColorRuleSet(rules);
+    // A clock that stands still: on a busy computer one search can take over RULE_STALL_MS, which turns its rule off.
+    const set = new ColorRuleSet(rules, 'light', () => 0);
     for (let j = 0; j < 10; j++) {
       let text = '';
       const n = Math.floor(r() * 12);

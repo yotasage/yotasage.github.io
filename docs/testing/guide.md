@@ -31,7 +31,8 @@ connect or control something need the field.
    code and the goal, not our conclusions, and runs its own inputs.
 5. **Seeded random cases**, with the seed printed when one fails.
 6. **Before and after, alternated,** for speed: the PC's own drift is often larger than the change.
-7. **Look for the cause of a check that fails now and then.** Several turned out to be real faults in the tool.
+7. **Look for the cause of a check that fails now and then.** Several turned out to be real faults in the tool. Make it
+   fail on purpose first: slow the real work down (a pause of 40 or 300 ms in it), or run a dozen copies at once.
 8. **Say what was not checked,** in the step's notes and the page's status note.
 
 ## Stop doing

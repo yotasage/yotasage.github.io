@@ -8,26 +8,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { MemDir } from '../../serial/logger/fakefs';
-import { gunzipBlob, memberName } from '../log/gzip';
-import { LIVE_BATCH_MS, type Compressor } from './compress';
+import { memberName } from '../log/gzip';
+import { gunzipText } from '../log/testrig';
+import { HOLD_MS, LIVE_BATCH_MS } from './compress';
 import { readDownload } from './debugdownload';
 import type { FileView } from './protocol';
-import type { BenchTools } from './tools';
-import { connected, M2, makeRig, type Rig } from './testrig';
+import { advanceLive, connected, drain, M2, makeRig, tools, type Rig } from './testrig';
 
-const tools = (r: Rig): BenchTools => (r.core as unknown as { tools: BenchTools }).tools;
 const find = (r: Rig, id: string): FileView => r.state().files.find((f) => f.id === id) as FileView;
 const dataFile = (r: Rig): FileView => r.state().files.filter((f) => f.kind === 'data' && f.current).slice(-1)[0];
 const rowsOf = (text: string): string[] => text.split(/\r?\n/).filter((l) => l !== '' && !l.startsWith('#'));
-
-async function drain(r: Rig, c: Compressor = tools(r).compress): Promise<void> {
-  for (let n = -1; n !== c.done.length; ) {
-    n = c.done.length;
-    c.kick();
-    await c.idle();
-  }
-  await r.clock.advance(100);
-}
 
 /** Every row once (each holds its own stamp). */
 function once(text: string, what: string): string[] {
@@ -44,7 +34,7 @@ test('L3 off by default; on, a file being written gets a member every batch, its
   await r.run(r.client.compress(false, true, 10_000));
   assert.deepEqual([c.liveOn, c.batchPeriod], [true, 10_000]);
   await r.run(r.client.startLog([M2]));
-  await r.clock.advance(35_000);
+  await advanceLive(r, 35_000);
   await drain(r);
   const f = dataFile(r);
   const dir = r.root.items.get(f.session) as MemDir;
@@ -62,8 +52,10 @@ test('L3 off by default; on, a file being written gets a member every batch, its
   const rows = once(plain, 'plain');
   assert.equal(new TextEncoder().encode(plain).length, g.size, 'every byte written, once');
   assert.ok(rows.length >= g.rows, `${rows.length} lines, ${g.rows} rows`);
-  assert.equal(await (await gunzipBlob((await r.run(r.client.download(g.session, g.id, true))).blob)).text(), plain, '.gz');
+  assert.equal(await gunzipText((await r.run(r.client.download(g.session, g.id, true))).blob), plain, '.gz');
   // Closed: its plain rest becomes the last member (with "Compress finished files" off).
+  // The downloads above hold the file plain for HOLD_MS if they came before that was done (a slow computer).
+  await r.clock.advance(HOLD_MS + 1000);
   await drain(r);
   const h = find(r, f.id);
   assert.ok(h.gz && dir.names().filter((n) => n.startsWith(`${f.id}.p`)).length === 0, dir.names().join(', '));
@@ -84,7 +76,7 @@ test('L3 the debug log closes its part every batch (compressed as it goes); a cr
   await a.run(a.client.compress(true, true, 10_000));
   await a.run(a.client.debugStart(['scpi', 'lag', 'links']));
   await a.run(a.client.startLog([M2]));
-  await a.clock.advance(45_000);
+  await advanceLive(a, 45_000);
   await drain(a);
   // G6b: the trace file is the one that grows (the events file may not have closed a part yet).
   const d = a.state().files.find((x) => x.kind === 'debug' && x.name.endsWith('_trace.txt')) as FileView;
@@ -102,7 +94,7 @@ test('L3 the debug log closes its part every batch (compressed as it goes); a cr
   assert.deepEqual([q.state, q.gz], ['interrupted', true]);
   const text = await (await b.run(b.client.download(q.session, q.id))).blob.text();
   once(text, 'found');
-  assert.equal(await (await gunzipBlob((await b.run(b.client.download(q.session, q.id, true))).blob)).text(), text);
+  assert.equal(await gunzipText((await b.run(b.client.download(q.session, q.id, true))).blob), text);
   const qd = b.state().files.find((x) => x.kind === 'debug' && x.name.endsWith('_trace.txt')) as FileView;
   const dtext = await (await b.run(b.client.download(qd.session, qd.id))).blob.text();
   assert.ok(dtext.startsWith('# ') && dtext.length > 1000);

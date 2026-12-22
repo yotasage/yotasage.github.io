@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 
 import { MemDir } from '../../serial/logger/fakefs';
 import type { LogFile } from '../../serial/logger/sink';
-import { compressFile, gunzipBlob, joinPlain, memberName, packMember } from './gzip';
+import { compressFile, joinPlain, memberName, packMember } from './gzip';
 import { livePackable, recoveredBlob, recoveredGz, recoverFiles, removeRecovered, tidy, type BenchStore } from './store';
-import { bench, DEC, ENC, hash } from './testrig';
+import { bench, DEC, ENC, gunzipText, hash } from './testrig';
 
 const p2 = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
 const row = (i: number): string => `2026-12-17 01:${p2(Math.floor(i / 60) % 60)}:${p2(i % 60)}.000,${(1 + 1e-4 * hash(i)).toExponential(8)}\r\n`;
@@ -61,14 +61,14 @@ test('L3 batches: each compressed once into a member, the plain file moves on pa
   b.store.flush();
   await b.store.released(e);
   assert.equal(await (await b.store.blob(e)).text(), text, 'closed with members and its plain rest');
-  assert.equal(await (await gunzipBlob(await b.store.gzBlob(e))).text(), text, 'the .gz is the members and the rest, one valid gzip');
+  assert.equal(await gunzipText(await b.store.gzBlob(e)), text, 'the .gz is the members and the rest, one valid gzip');
   await b.store.compress(e);
   assert.deepEqual([e.members, e.plain, b.store.isPacked(e)], [3, '', true]);
   assert.ok(!dir.items.has(`${e.id}.p2`));
   assert.equal(await (await b.store.blob(e)).text(), text);
   const gz = await b.store.gzBlob(e);
   assert.equal(gz.size, b.store.list().find((f) => f.id === e.id)?.stored);
-  assert.equal(await (await gunzipBlob(gz)).text(), text);
+  assert.equal(await gunzipText(gz), text);
   // Readers never hand the members to one DecompressionStream (Edge reads only the first): each on its own.
   assert.equal(await (await joinPlain(dir, e.id, 3, null)).text(), text);
   await b.store.remove(e);
@@ -97,7 +97,7 @@ test('L3 a crash at each stage of a batch: on the next load every row is there e
     assert.ok(found !== undefined, stage);
     assert.deepEqual([found.state, found.gz, found.size], ['interrupted', true, ENC.encode(text).length], stage);
     assert.equal(await (await recoveredBlob(found)).text(), text, `${stage}: every row once`);
-    assert.equal(await (await gunzipBlob(await recoveredGz(found))).text(), text, `${stage}: the .gz too`);
+    assert.equal(await gunzipText(await recoveredGz(found)), text, `${stage}: the .gz too`);
     const members = found.found.entry.members ?? 0;
     assert.ok(!dir.items.has(memberName(e.id, members + 1)), `${stage}: an unnamed member is deleted`);
     await tidy(b.root, () => false);

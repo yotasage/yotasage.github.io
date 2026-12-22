@@ -12,27 +12,15 @@ import { partsDirName } from '../../serial/logger/copy';
 import { MemDir, MemFile } from '../../serial/logger/fakefs';
 import { DEFAULT_POLICY, policyFromOld, setMode, type CompressPolicy } from '../log/compressPolicy';
 import { gunzipBlob, memberName } from '../log/gzip';
-import { eventLines } from '../log/testrig';
-import type { Compressor } from './compress';
+import { eventLines, gunzipText } from '../log/testrig';
 import type { FileView } from './protocol';
-import type { BenchTools } from './tools';
-import { connected, M2, type Rig } from './testrig';
+import { advanceLive, connected, drain, M2, tools, type Rig } from './testrig';
 
-const tools = (r: Rig): BenchTools => (r.core as unknown as { tools: BenchTools }).tools;
 const find = (r: Rig, id: string): FileView => r.state().files.find((f) => f.id === id) as FileView;
 const dataFile = (r: Rig): FileView => r.state().files.filter((f) => f.kind === 'data' && f.current).slice(-1)[0];
 const rowsOf = (text: string): string[] => text.split(/\r?\n/).filter((l) => l !== '' && !l.startsWith('#'));
 const policy = (r: Rig, p: CompressPolicy, batchMs?: number): Promise<void> => r.run(r.client.compress(false, false, batchMs, p));
 const plainOf = async (r: Rig, f: FileView): Promise<string> => (await r.run(r.client.download(f.session, f.id))).blob.text();
-
-async function drain(r: Rig, c: Compressor = tools(r).compress): Promise<void> {
-  for (let n = -1; n !== c.done.length; ) {
-    n = c.done.length;
-    c.kick();
-    await c.idle();
-  }
-  await r.clock.advance(100);
-}
 
 /** A log of M2 for `ms`, stopped, its file released; the folder's queue done. */
 async function logged(r: Rig, ms: number): Promise<FileView> {
@@ -67,7 +55,7 @@ test('BL558 in the browser, per type: the defaults are BL552\'s; plain stays pla
   // Data files when finished: plain while written, compressed at the close.
   await policy(r, DEFAULT_POLICY, 10_000);
   await r.run(r.client.startLog([M2]));
-  await r.clock.advance(35_000);
+  await advanceLive(r, 35_000);
   await drain(r);
   const b = dataFile(r);
   assert.deepEqual([b.state, b.gz], ['writing', false], 'when finished: plain while written');
@@ -80,7 +68,7 @@ test('BL558 in the browser, per type: the defaults are BL552\'s; plain stays pla
   await policy(r, setMode(setMode(DEFAULT_POLICY, 'data', 'browser', 'live'), 'events', 'browser', 'plain'), 10_000);
   assert.deepEqual([c.liveOn, c.batchPeriod], [true, 10_000]);
   await r.run(r.client.startLog([M2]));
-  await r.clock.advance(35_000);
+  await advanceLive(r, 35_000);
   await drain(r);
   const w = dataFile(r);
   const dir = r.root.items.get(w.session) as MemDir;
@@ -96,7 +84,7 @@ test('BL558 in the browser, per type: the defaults are BL552\'s; plain stays pla
   assert.equal(g.gz, true);
   const rows = rowsOf(await plainOf(r, g));
   assert.ok(rows.length > 10 && new Set(rows).size === rows.length, `${rows.length} rows, each once`);
-  assert.equal(await (await gunzipBlob((await r.run(r.client.download(g.session, g.id, true))).blob)).text(), await plainOf(r, g));
+  assert.equal(await gunzipText((await r.run(r.client.download(g.session, g.id, true))).blob), await plainOf(r, g));
 
   // Every type plain: nothing new is compressed, live is off.
   await policy(r, policyFromOld(false, false));

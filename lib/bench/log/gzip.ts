@@ -234,8 +234,8 @@ export async function openGz(dir: DirLike, name: string): Promise<Blob> {
 // "Compress while logging" keeps a file being written as numbered gzip members, one per batch (`<id>.<k>.gz`, k from
 // 1, each compressed once), and its plain rest. Their concatenation is one valid gzip file (RFC 1952 allows members
 // one after the other; gzip, 7-Zip and Python read all of them), which is what ".gz" downloads. But the browser's own
-// DecompressionStream stops at the end of the first member (Edge 159 throws "Junk found after end of compressed data";
-// Node 22 reads them all: measured, notes-L3.md), so every reader here unpacks member by member (`joinPlain`).
+// DecompressionStream stops at the end of the first member (Edge 159 throws "Junk found after end of compressed data",
+// Node 26.12 as well; Node 22 reads them all: measured, notes-L3.md), so every reader here unpacks member by member (`joinPlain`).
 
 /** The gzip member `k` (from 1) of the journal file `id`. */
 export const memberName = (id: string, k: number): string => `${id}.${k}${GZ}`;
