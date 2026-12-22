@@ -37,9 +37,9 @@ import { driftInput, driftView } from './inputs/drift';
 import { figureGuides } from './inputs/guides';
 import { resultsInput, resultsParts } from './inputs/results';
 import { settlingInput, stepsOf } from './inputs/settling';
-import { adcMarkersOf, compareMarkersOf, specNoteOptions } from '../noteSpec';
+import { adcMarkersOf, compareMarkersOf, moreMarkersOf, specNoteOptions } from '../noteSpec';
 import { theoryLookOf, theoryMake } from './theory';
-import type { ChartPanel } from '../../../lib/inl/plot/frame';
+import { panelXValue, type ChartPanel } from '../../../lib/inl/plot/frame';
 
 /** What the figures are made of: the session and its sources, and the page's words. */
 export interface FigureEnv {
@@ -237,14 +237,15 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     // K27b (BL599): the guides and the typed limit when the figure asks for them, a limit per code range named so.
     const g = figureGuides(fig.options, limitsOf(x.edit.stages), src.table, t);
     const b = compareInput(kind, data, src, { guides: g.guides, diffView: false, side: fig.options.layout === 'side' || fig.options.layout === 'stacked', names: { ...names, ...g.names } }, t);
-    // K25a (BL433): Runs, Up/down, Logs and Pair take code markers.
+    // K25a (BL433), K27c (BL598): their markers (Drift's on a visit).
     return look((th, w, h) => ({ family: 'compare', input: b(th, w, h) }), specNoteOptions(() => compareMarkersOf(kind, b, LIGHT_THEME), t));
   }
   if (fig.kind === 'bits' || fig.kind === 'allan') {
     const v = archView(fig.kind, src, interval, pick, false, t, fig.kind === 'allan' && optOn(fig, 'ci') ? { others: false, strip: false, ci: true } : undefined);
     const b = v && archInput(v, src.colour, { names }, t);
     if (!b) return 'empty';
-    return 'bits' in b ? look((th, w, h) => ({ family: 'bits', input: b.bits(th, w, h) })) : look((th, w, h) => ({ family: 'allan', input: b.allan(th, w, h) }));
+    const notes = specNoteOptions(() => moreMarkersOf(b, LIGHT_THEME), t);
+    return 'bits' in b ? look((th, w, h) => ({ family: 'bits', input: b.bits(th, w, h) }), notes) : look((th, w, h) => ({ family: 'allan', input: b.allan(th, w, h) }), notes);
   }
   if (fig.kind === 'model' || fig.kind === 'aux') {
     const auxId = linksOf(x.edit.links, src.id).auxiliary;
@@ -252,7 +253,8 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     const v = driftView(fig.kind, src, interval, pick, auxLog ? logName(x.edit, auxLog) : t('inl.aux.value'), t);
     const b = v && driftInput(v, src.colour, { names }, t);
     if (!b) return 'empty';
-    return 'model' in b ? look((th, w, h) => ({ family: 'drift-model', input: b.model(th, w, h) })) : look((th, w, h) => ({ family: 'aux', input: b.aux(th, w, h) }));
+    const notes = specNoteOptions(() => moreMarkersOf(b, LIGHT_THEME), t);
+    return 'model' in b ? look((th, w, h) => ({ family: 'drift-model', input: b.model(th, w, h) }), notes) : look((th, w, h) => ({ family: 'aux', input: b.aux(th, w, h) }), notes);
   }
   return 'empty';
 }
@@ -322,12 +324,12 @@ function composed(fig: ExportFigure, parts: readonly FigurePart[], env: FigureEn
   };
   const sources = subs.map((q) => q.notes?.source ?? null);
   // A trace's part and its own id there (a composed chart's traces keep their ids: the first part that knows it).
-  const find = <T>(trace: string, ask: (s: NonNullable<NoteOptions['source']>, id: string) => T | null): T | null => {
+  const find = <T>(trace: string, ask: (s: NonNullable<NoteOptions['source']>, id: string, o: NoteOptions) => T | null): T | null => {
     for (let i = 0; i < sources.length; i++) {
       const s = sources[i];
       const pre = `${ids[i]}:`;
       if (!s || (own && !trace.startsWith(pre))) continue;
-      const r = ask(s, trace.startsWith(pre) ? trace.slice(pre.length) : trace);
+      const r = ask(s, trace.startsWith(pre) ? trace.slice(pre.length) : trace, subs[i].notes!);
       if (r !== null) return r;
     }
     return null;
@@ -336,10 +338,15 @@ function composed(fig: ExportFigure, parts: readonly FigurePart[], env: FigureEn
   const units = new Set(subs.filter((q) => q.notes?.source).map((q) => q.notes?.unit ?? ''));
   const unit = units.size === 1 ? [...units][0] : '';
   const notes: NoteOptions = {
-    source: { at: (trace, code) => find(trace, (s, id) => s.at(id, code)), nearest: (trace, x) => find(trace, (s, id) => s.nearest(id, x)) },
+    source: {
+      at: (trace, code, p) => find(trace, (s, id) => s.at(id, code, p)),
+      nearest: (trace, x) => find(trace, (s, id) => s.nearest(id, x)),
+      ...(subs.some((q) => q.notes?.keyed) ? { closest: (trace, p, px, py) => find(trace, (s, id) => (s.closest ? s.closest(id, p, px, py) : s.nearest(id, panelXValue(p, px)))) } : {}),
+    },
     unit,
     placeholder: base?.placeholder ?? env.t('inl.ann.placeholder'),
-    label: (code, v) => env.t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }),
+    // K27c (BL598): a part whose keys are not codes words its markers itself.
+    label: (code, v, trace, x) => find(trace, (_s, id, o) => (o.keyed ? o.label?.(code, v, id, x) ?? null : null)) ?? env.t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }),
   };
   return { look: true, size: ownSize(fig), make, notes };
 }

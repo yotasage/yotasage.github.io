@@ -263,6 +263,31 @@ def fit_corner(t, alts=()):
     t.set_bbox(dict(facecolor=t.axes.get_facecolor(), alpha=0.85, edgecolor="none", pad=1))
 
 
+def fit_mark(t):
+    """A marker's label in its automatic place is kept whole in its panel, as the drawn figure keeps it: left of its
+    point when it would run out on the right, lower when it would run out at the top. Run again once the legend is
+    placed."""
+    fig.canvas.draw()
+    if not hasattr(t, "inl_first"):
+        t.inl_first = tuple(t.xyann)
+    dx, dy = t.inl_first
+    pt, box = 72 / fig.dpi, t.axes.bbox
+    pad = t.get_window_extent().x0 - t.get_bbox_patch().get_window_extent().x0 + 1
+
+    def put(ha, x, y):
+        t.set_ha(ha)
+        t.xyann = (x, y)
+        return t.get_window_extent()
+
+    e = put("left", dx, dy)
+    if e.x1 + pad > box.x1:
+        e = put("right", -dx, dy)
+        if e.x0 - pad < box.x0:
+            e = put("right", -dx + (box.x0 - e.x0 + pad) * pt, dy)
+    if e.y1 + pad > box.y1:
+        put(t.get_ha(), t.xyann[0], dy - (e.y1 + pad - box.y1) * pt)
+
+
 def fit_point(t, sides=4, alts=(), drop=False):
     """K18c (BL496): a point's label (the Allan chart's minimum, the drift model's t_ref) goes to the first side of its
     point where it covers no data or legend and stays inside its panel: where the chart put it, then mirrored left to

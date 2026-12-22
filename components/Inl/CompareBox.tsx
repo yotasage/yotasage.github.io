@@ -26,7 +26,7 @@ import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { useChartNotes } from './useChartNotes';
-import { compareMarkers, compareMarkersOf, markerCache } from './noteSpec';
+import { compareMarkers, compareMarkersOf, markerCache, markLabel } from './noteSpec';
 
 export type { CompareData } from './export/inputs/compare';
 
@@ -103,7 +103,8 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   const shownReadings = readings && visitKey && readings.key === visitKey ? readings.r : null;
   // V4b-1: the view of this comparison chart (per kind and source).
   const lg = useChartLegend({ key: chartKey(kind, source.id), kind, wrap });
-  // K14 (BL433): text boxes and arrows on this chart too; K25a (BL433): code markers on Runs, Up/down, Logs and Pair.
+  // K14 (BL433): text boxes and arrows on this chart too; K25a (BL433): code markers on Runs, Up/down, Logs and Pair;
+  // K27c (BL598): a code's on Noise, a visit's on Drift.
   const markers = compareMarkers(kind);
   const nt = useChartNotes({ key: chartKey(kind, source.id), wrap, markers, legendSkip: lg.skip });
   const pv = usePlotView({ key: chartKey(kind, source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
@@ -145,7 +146,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     // L9a, E7a: the chart button's slot holds this chart.
     setFigure('chart', `${source?.name ?? 'inl'} ${kind}`);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: input.theme, source: m?.source ?? null, traces: c.traces, unit: m?.unit }), ...lg.draw(c, c.list.items, input.theme)] });
+    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: input.theme, source: m?.source ?? null, traces: c.traces, unit: m?.unit, label: markLabel(m, t) }), ...lg.draw(c, c.list.items, input.theme)] });
     const d = el.dataset;
     d.markerTraces = m ? m.traces.join(' ') : '';
     d.marks = String(c.marks);

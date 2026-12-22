@@ -179,6 +179,28 @@ export interface PyMesh extends SeriesBase {
 export type PySeries = PyLine | PyStep | PyBars | PyErrorbar | PyBand | PyHline | PyVline | PyVspan | PyHspan | PyFill | PyMesh | PyPoints | PyText;
 export type PySeriesKind = PySeries['kind'];
 
+/** K27c (BL598): what a marker's key is on a trace of a chart without a code axis (marks.ts), and where each key is. */
+export interface PyMarks {
+  of: 'code' | 'visit' | 'time' | 'bit' | 'tau';
+  key: readonly number[];
+  x: readonly number[];
+  y: readonly number[];
+  /** The values' unit (`V` with an SI prefix) and significant figures in the label. */
+  unit: string;
+  digits: number;
+  /** x is a clock time in ms (`visit`; else seconds from the start) or an averaging time (`tau`; else a block size). */
+  timed?: boolean;
+  /** x is not the visit's time but the auxiliary value. */
+  aux?: boolean;
+  /** How far off a key each point still answers to (a visit: half its length). */
+  half?: readonly number[];
+  /** Points beside or over each other: the nearest one to the pointer, not the nearest along x. */
+  cloud?: boolean;
+  /** Bits: each category's position, and how far beside it the series is drawn at so many px per category. */
+  shift?: { at: readonly number[]; by(pxPerCategory: number): number };
+  colour: string;
+}
+
 export interface PyPanel {
   /** The chart's panel id (`main`, `res`, `dnl`, `inl`). */
   id: string;
@@ -207,6 +229,8 @@ export interface PyPanel {
   /** P6b-1: a title over the panel, at its left (the Drift chart's code, the Averaging chart's). */
   title?: string;
   series: PySeries[];
+  /** K27c (BL598): by trace, what its markers are pinned to when that is not a code on the x axis (marks.ts). */
+  marks?: Readonly<Record<string, PyMarks>>;
 }
 
 /** A note of the chart (annotateForm.ts' text box, arrow, code marker) in data units of its panel. */

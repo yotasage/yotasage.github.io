@@ -242,6 +242,7 @@ export function stackSpec(s: StackInput, extra: PyExtras, spec: (fi: FigureInput
         return { ...q, id: `s${k++}`, trace, label, ...(src ? { src } : {}) } as PySeries;
       });
       const q: PyPanel = { ...p, id: ids.get(p.id) as string, share: (p.share / sum) * (heights[i] / s.height), series };
+      if (p.marks) q.marks = Object.fromEntries(Object.entries(p.marks).map(([id, m]) => [traceIds.get(id) ?? id, m]));
       if (p.xFrom) q.xFrom = ids.get(p.xFrom) ?? p.xFrom;
       if (s.shareX && i > 0) q.xFrom = panels[0].id;
       if (s.shareX && i < n - 1) q.xLabel = null;

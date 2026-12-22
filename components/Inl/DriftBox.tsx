@@ -17,6 +17,7 @@ import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { useChartNotes } from './useChartNotes';
+import { markerCache, markLabel, moreMarkersOf } from './noteSpec';
 import rs from '../../styles/InlResults.module.css';
 import pnCss from '../../styles/InlDriftPn.module.css';
 import { useDsTheme } from './useDsTheme';
@@ -65,11 +66,13 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
   const canvas = useRef<HTMLCanvasElement | null>(null);
   // V4b-1: the view of the drift model or auxiliary chart of this source.
   const lg = useChartLegend({ key: chartKey(view.aux ? 'aux' : 'model', source.id), kind: view.aux ? 'aux' : 'model', wrap });
-  // K14 (BL433): text boxes and arrows on this chart too (no code markers: those are on INL, DNL and Transfer).
-  const nt = useChartNotes({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, markers: false, legendSkip: lg.skip });
+  // K14 (BL433): text boxes and arrows on this chart too; K27c (BL598): markers on a time of the model or a visit.
+  const nt = useChartNotes({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, markers: true, legendSkip: lg.skip });
   const pv = usePlotView({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const cview = pv.view;
   const b = useMemo(() => driftInput(view, source.colour, { view: cview, style: lg.style, names: lg.names }, t), [view, source.colour, cview, lg.style, lg.names, t]);
+  const markBuild = useMemo(() => driftInput(view, source.colour, { style: lg.style, names: lg.names }, t), [view, source.colour, lg.style, lg.names, t]);
+  const marks = useMemo(() => markerCache(moreMarkersOf), []);
 
   useEffect(() => {
     const el = wrap.current;
@@ -97,11 +100,13 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const th = chartTheme(el);
     const d = el.dataset;
+    const m = marks(markBuild, th);
+    d.markerTraces = m ? m.traces.join(' ') : '';
     if (b && 'model' in b) {
       const data = view.model!;
       const c = driftModelList({ ...b.model(th, size.w, size.h), hover: hi });
       pv.drawn(c.panels, c.list.items);
-      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
+      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: m?.source ?? null, traces: c.traces, label: markLabel(m, t) }), ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, {
         marks: String(c.points), bands: String(c.bands), runs: String(c.runs), od: String(data.offsetDegree), gd: String(data.gainDegree),
         plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length),
@@ -113,7 +118,7 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
       const c = auxList({ ...b.aux(th, size.w, size.h, true), hover: hi });
       pv.drawn(c.panels, c.list.items);
-      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
+      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: m?.source ?? null, traces: c.traces, label: markLabel(m, t) }), ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, { marks: String(c.points), line: String(c.line), code: String(code.code), slope: String(code.slope), slopeU: String(code.slopeU), plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length) });
       if (!mini) setFigure('chart', `${source.name} level against ${view.auxName} code ${code.code}`);
     } else {
@@ -121,7 +126,7 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
       d.marks = '0';
       if (!mini) setFigure('chart', null);
     }
-  }, [view, b, source, size, hi, t, dsTheme, lg.draw, nt.draw, mini]);
+  }, [view, b, markBuild, marks, source, size, hi, t, dsTheme, lg.draw, nt.draw, mini]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();

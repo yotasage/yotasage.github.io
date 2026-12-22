@@ -154,8 +154,8 @@ export interface AuxCode {
   interceptV: number;
   auxMin: number;
   auxMax: number;
-  /** Per visit: the auxiliary value and the visit's mean. */
-  points: Array<{ aux: number; v: number }>;
+  /** Per visit: the auxiliary value and the visit's mean, its middle on the log's own clock and half its length. */
+  points: Array<{ aux: number; v: number; atMs: number; halfMs: number }>;
 }
 
 export interface AuxResult {
@@ -189,7 +189,7 @@ function auxAt(t: Float64Array, v: Float64Array, fromMs: number, toMs: number, m
 export function auxiliaryFit(visits: ReadonlyArray<{ code: number; fromMs: number; toMs: number; mean: number }>, aux: LogView, spec: AuxSpec, unit = ''): AuxResult {
   const { t, v } = aligned(aux, spec.clock);
   const maxGap = 3 * medianStep(t);
-  const by = new Map<number, Array<{ aux: number; v: number }>>();
+  const by = new Map<number, AuxCode['points']>();
   let uncovered = 0;
   for (const q of visits) {
     const a = t.length ? auxAt(t, v, q.fromMs, q.toMs, maxGap) : NaN;
@@ -199,12 +199,12 @@ export function auxiliaryFit(visits: ReadonlyArray<{ code: number; fromMs: numbe
     }
     let list = by.get(q.code);
     if (!list) by.set(q.code, (list = []));
-    list.push({ aux: a, v: q.mean });
+    list.push({ aux: a, v: q.mean, atMs: (q.fromMs + q.toMs) / 2, halfMs: (q.toMs - q.fromMs) / 2 });
   }
   const codes: AuxCode[] = [];
   let sxxAll = 0;
   let sxyAll = 0;
-  const resid: Array<{ pts: Array<{ aux: number; v: number }>; mx: number; my: number }> = [];
+  const resid: Array<{ pts: AuxCode['points']; mx: number; my: number }> = [];
   for (const [code, pts] of [...by.entries()].sort((a, b) => a[0] - b[0])) {
     const n = pts.length;
     const mx = pts.reduce((s, p) => s + p.aux, 0) / n;

@@ -7,7 +7,8 @@
  * capture phase after the legend's listener and before the chart's own pick, hover and range drag:
  * - the Text tool (T) places a box where clicked and opens the inline editor; the Arrow tool (A) draws from where the
  *   press began (tail) to where it ends (tip), then the editor for its optional label; the Marker tool (M) pins a marker
- *   to the nearest code of the shown trace nearest the pointer (`markerAt`), only on charts with codes (`markers`);
+ *   to the nearest code of the shown trace nearest the pointer (`markerAt`), only on charts with points to pin to (`markers`:
+ *   codes, or K27c's visits, times, bits and averaging times, noteSpec.ts);
  * - with Select, Pan or Zoom box, a press on a note selects it (its handles drawn) and a drag moves it by the handle hit
  *   (`dragNote`, shown live, one undo entry when let go); a double-click edits its text; the view hook skips a press on
  *   a note (`skip`), so panning and zooming off a note work as before.
@@ -59,7 +60,7 @@ const resolve = (d: NoteDraw): Drawn => {
 function noteOptions(d: Drawn, t: PlotWords): NoteOptions {
   return {
     measure: noteMeasure(), source: d.source, unit: d.unit, placeholder: t('inl.ann.placeholder'),
-    label: (code, value) => t('inl.ann.markerLabel', { code, value: `${noteNumber(value)}${d.unit ? ` ${d.unit}` : ''}` }),
+    label: d.label ?? ((code, value) => t('inl.ann.markerLabel', { code, value: `${noteNumber(value)}${d.unit ? ` ${d.unit}` : ''}` })),
   };
 }
 

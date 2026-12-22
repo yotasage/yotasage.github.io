@@ -14,7 +14,7 @@ import type { DisplayItem } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ResultsKind, ResultsSeries } from '../../lib/inl/chart/results';
 import type { ChartPanel, ChartStyle, ChartTrace } from '../../lib/inl/plot/frame';
-import type { MarkerSource } from '../../lib/inl/plot/annotate';
+import type { MarkerSource, NoteOptions } from '../../lib/inl/plot/annotate';
 import { usePart } from './lazyPart';
 import { NOTES } from './notesPart';
 import { dropNoteCaps, noteAsked, setNoteCaps, setOrphans, subscribeNotes, useNotes } from './plotNotes';
@@ -38,12 +38,14 @@ export interface NoteDraw {
   traces?: readonly ChartTrace[];
   style?: ChartStyle;
   unit?: string;
+  /** K27c (BL598): the marker's words where its key is not a code (noteSpec.ts `markLabel`). */
+  label?: NoteOptions['label'];
 }
 
 export interface ChartNotesOptions {
   key: string;
   wrap: RefObject<HTMLElement | null>;
-  /** Whether the chart has codes to pin markers to. */
+  /** Whether the chart has points to pin markers to. */
   markers: boolean;
   redraw?: () => void;
   legendSkip?: (px: number, py: number) => boolean;

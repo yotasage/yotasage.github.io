@@ -507,7 +507,20 @@ function legendImage(D: Ctx, s: PySeries): string {
   return lineOpts(D, s, s.kind === 'line').join(', ');
 }
 
-function noteText(D: Ctx, n: PyNote, i: number, p: PyPanel): void {
+/** K27c (BL598): how far (pt) a marker's label in its automatic place moves to stay whole in its panel, as the drawn figure
+ *  keeps it: `left` of its point when it would run out on the right, `down` when it would at the top. */
+function markPlace(n: PyNote, p: PyPanel, box: { w: number; h: number }, S: TexScale): { left: number; down: number } {
+  const M = NOTE_LOOK.marker;
+  const at = (v: number, [a, b]: readonly [number, number], log: boolean) => (log ? Math.log10(v / a) / Math.log10(b / a) : (v - a) / (b - a));
+  const x = at(n.x, p.xLim, p.xLog) * box.w;
+  const w = textWidth(n.text, n.size * S.k) + 6 * S.k;
+  const room = (1 - at(n.y, p.yLim, p.yLog)) * box.h;
+  const top = (M.gapY + M.boxH / 2) * S.k + 0.7 * n.size * S.k + 3 * S.k;
+  const gap = M.gapX * S.k;
+  return { left: x + gap + w > box.w ? Math.min(2 * gap + w, x + gap - 1) : 0, down: Math.max(0, top - room) };
+}
+
+function noteText(D: Ctx, n: PyNote, i: number, p: PyPanel, room: { w: number; h: number }): void {
   const S = D.S;
   const inside = (x: number, y: number) => x >= Math.min(...p.xLim) && x <= Math.max(...p.xLim) && y >= Math.min(...p.yLim) && y <= Math.max(...p.yLim);
   if (!inside(n.x, n.y)) {
@@ -532,9 +545,12 @@ function noteText(D: Ctx, n: PyNote, i: number, p: PyPanel): void {
       const bx = dragged ? (n.dx as number) : M.gapX;
       const by = dragged ? (n.dy as number) : -M.boxH - M.gapY;
       const name = `note${i + 1}`;
+      const go = dragged ? { left: 0, down: 0 } : markPlace(n, p, room, S);
+      // The leader ends at the side of the label its point is on (the west one beside the point).
+      const end = go.left || (dragged && bx < 0) ? name : `${name}.west`;
       D.texts.push(
-        `\\node[anchor=west, ${box.replace(/line width=[^,]+/, `line width=${pt(M.leader * S.lf)}`)}, ${f}, xshift=${pt(bx * S.k)}, yshift=${pt(-(by + M.boxH / 2) * S.k)}] (${name}) at ${cs(n.x, n.y)} {${texNote(n.text)}};`,
-        `\\draw[${c}, line width=${pt(M.leader * S.lf)}${dragged ? '' : `, dash pattern=${dashOf(M.dash, S.k)}`}] ${cs(n.x, n.y)} -- (${name}.west);`
+        `\\node[anchor=west, ${box.replace(/line width=[^,]+/, `line width=${pt(M.leader * S.lf)}`)}, ${f}, xshift=${pt(bx * S.k - go.left)}, yshift=${pt(-(by + M.boxH / 2) * S.k - go.down)}] (${name}) at ${cs(n.x, n.y)} {${texNote(n.text)}};`,
+        `\\draw[${c}, line width=${pt(M.leader * S.lf)}${dragged ? '' : `, dash pattern=${dashOf(M.dash, S.k)}`}] ${cs(n.x, n.y)} -- (${end});`
       );
     }
   }
@@ -612,7 +628,7 @@ export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}
     if (clockOrigin !== null) D.out.push(`% Time axis: seconds from ${new Date(clockOrigin).toISOString()} [origin=${clockOrigin}]; the tables keep the times in ms since 1970 in column x.`);
     for (const s of q.p.series) seriesText(D, s, q.p);
     fig.notes.forEach((n, i) => {
-      if (n.panel === q.p.id) noteText(D, n, i, q.p);
+      if (n.panel === q.p.id) noteText(D, n, i, q.p, q.box);
     });
     if (D.texts.length) D.out.push('% Texts and notes, clipped to the panel', '\\begin{scope}', '\\clip (rel axis cs:0,0) rectangle (rel axis cs:1,1);', ...D.texts, '\\end{scope}');
     if (lg) {

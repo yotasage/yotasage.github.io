@@ -8,15 +8,21 @@
 import type { AdcChartInput } from '../../lib/inl/chart/adc';
 import type { CompareInput } from '../../lib/inl/chart/compareLayout';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
+import type { AllanInput, BitsInput } from '../../lib/inl/chart/arch';
+import type { AuxInput, DriftModelInput } from '../../lib/inl/chart/driftfit';
 import { adcSpec } from '../../lib/inl/export/pyspec/adc';
 import { compareSpec } from '../../lib/inl/export/pyspec/compare';
 import { MARKER_COMPARE, specMarkers, type SpecMarkers } from '../../lib/inl/export/pyspec/markers';
+import { SEGMENT_KEY } from '../../lib/inl/export/pyspec/marks';
+import { allanSpec, auxSpec, bitsSpec, driftModelSpec } from '../../lib/inl/export/pyspec/more';
+import { secondsText, weightName } from '../../lib/inl/hintWords';
 import { noteNumber, type NoteOptions } from '../../lib/inl/plot/annotate';
 import type { TFunc } from '../../lib/ui/i18n';
+import { clockText, voltText } from './format';
 
 export { MARKER_COMPARE } from '../../lib/inl/export/pyspec/markers';
 
-/** Whether a comparison chart takes code markers (a code axis): Runs, Up/down, Logs, Pair. */
+/** Whether a comparison chart takes markers (markers.ts). */
 export const compareMarkers = (kind: string): boolean => MARKER_COMPARE.includes(kind);
 
 type Build<T> = (theme: ChartTheme, width: number, height: number) => T;
@@ -32,9 +38,37 @@ export function adcMarkersOf(build: Build<AdcChartInput>, th: ChartTheme): SpecM
   return specMarkers(adcSpec(build(th, 640, 400)), plain(th));
 }
 
+/** K27c (BL598): the markers of Bits, Averaging, Drift model and the Auxiliary chart, from their input builder. */
+export type MoreBuild = { bits: Build<BitsInput> } | { allan: Build<AllanInput> } | { model: Build<DriftModelInput> } | { aux: Build<AuxInput> };
+export function moreMarkersOf(b: MoreBuild, th: ChartTheme): SpecMarkers {
+  const spec = 'bits' in b ? bitsSpec(b.bits(th, 640, 400)) : 'allan' in b ? allanSpec(b.allan(th, 640, 400)) : 'model' in b ? driftModelSpec(b.model(th, 640, 400)) : auxSpec(b.aux(th, 640, 400));
+  return specMarkers(spec, plain(th));
+}
+
+/**
+ * K27c (BL598): a marker's label on a chart whose keys are not codes (marks.ts), in the page's words: "visit at
+ * 14:03:05: 2.697512 V", "2.34 h: −12.31 µV", "bit 5: 0.0123 LSB", "12.8 s: 3.21 µV", a code as on the other charts.
+ */
+export function markLabel(m: SpecMarkers | null, t: TFunc): NoteOptions['label'] | undefined {
+  const marks = m?.marks;
+  if (!marks) return undefined;
+  return (key, v, trace, x) => {
+    // A visit now on another trace (counted, left out) reads as on its own.
+    const M = marks[trace] ?? Object.values(marks)[0];
+    const value = M.unit === 'V' ? voltText(v, M.digits) : `${noteNumber(v)}${M.unit ? ` ${M.unit}` : ''}`;
+    if (M.of === 'code') return t('inl.ann.markerLabel', { code: key, value });
+    const at =
+      M.of === 'visit' ? t('inl.ann.atVisit', { at: M.aux ? String(Number(x.toPrecision(6))) : clockText(M.timed ? Math.round(x / 1000) * 1000 : x, !!M.timed, false) })
+        : M.of === 'time' ? `${Number(x.toFixed(3))} h`
+          : M.of === 'tau' ? (M.timed ? secondsText(x) : `m ${key}`)
+            : key >= SEGMENT_KEY ? weightName(t, 'segment', key - SEGMENT_KEY) : weightName(t, 'bit', key);
+    return `${at}: ${value}`;
+  };
+}
+
 /** A cache of one chart's markers: built again when the builder or the theme's ink changes. */
-export function markerCache<T>(of: (build: Build<T>, th: ChartTheme) => SpecMarkers | null): (build: Build<T> | null, th: ChartTheme) => SpecMarkers | null {
-  let last: { build: Build<T>; ink: string; m: SpecMarkers | null } | null = null;
+export function markerCache<B>(of: (build: B, th: ChartTheme) => SpecMarkers | null): (build: B | null, th: ChartTheme) => SpecMarkers | null {
+  let last: { build: B; ink: string; m: SpecMarkers | null } | null = null;
   return (build, th) => {
     if (!build) return null;
     if (!last || last.build !== build || last.ink !== th.ink) last = { build, ink: th.ink, m: of(build, th) };
@@ -52,13 +86,20 @@ export function specNoteOptions(made: () => SpecMarkers | null, t: TFunc): NoteO
   const unit = () => get()?.unit ?? '';
   return {
     source: {
-      at: (trace, code) => get()?.source.at(trace, code) ?? null,
+      at: (trace, code, p) => get()?.source.at(trace, code, p) ?? null,
       nearest: (trace, x) => get()?.source.nearest(trace, x) ?? null,
+      // K27c (BL598): a drag on the preview, for keys that are not codes.
+      get closest() {
+        return get()?.source.closest;
+      },
+    },
+    get keyed() {
+      return !!get()?.marks;
     },
     get unit() {
       return unit();
     },
     placeholder: t('inl.ann.placeholder'),
-    label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit() ? ` ${unit()}` : ''}` }),
+    label: (code, v, trace, x) => markLabel(get(), t)?.(code, v, trace, x) ?? t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit() ? ` ${unit()}` : ''}` }),
   };
 }

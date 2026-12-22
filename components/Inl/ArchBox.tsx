@@ -19,6 +19,7 @@ import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { useChartNotes } from './useChartNotes';
+import { markerCache, markLabel, moreMarkersOf } from './noteSpec';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
 
@@ -45,11 +46,13 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
   const canvas = useRef<HTMLCanvasElement | null>(null);
   // V4b-1: the view of the Bits or Averaging chart of this source.
   const lg = useChartLegend({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), kind: view.allan ? 'allan' : 'bits', wrap });
-  // K14 (BL433): text boxes and arrows on this chart too (no code markers: those are on INL, DNL and Transfer).
-  const nt = useChartNotes({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap, markers: false, legendSkip: lg.skip });
+  // K14 (BL433): text boxes and arrows on this chart too; K27c (BL598): markers on a bit or an averaging time.
+  const nt = useChartNotes({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap, markers: true, legendSkip: lg.skip });
   const pv = usePlotView({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const cview = pv.view;
   const b = useMemo(() => archInput(view, source.colour, { view: cview, style: lg.style, names: lg.names }, t), [view, source.colour, cview, lg.style, lg.names, t]);
+  const markBuild = useMemo(() => archInput(view, source.colour, { style: lg.style, names: lg.names }, t), [view, source.colour, lg.style, lg.names, t]);
+  const marks = useMemo(() => markerCache(moreMarkersOf), []);
 
   useEffect(() => {
     const el = wrap.current;
@@ -76,10 +79,12 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const th = chartTheme(el);
     const d = el.dataset;
+    const m = marks(markBuild, th);
+    d.markerTraces = m ? m.traces.join(' ') : '';
     if (b && 'bits' in b) {
       const c = bitsList({ ...b.bits(th, size.w, size.h), hover: hi });
       pv.drawn(c.panels, c.list.items);
-      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
+      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: m?.source ?? null, traces: c.traces, label: markLabel(m, t) }), ...lg.draw(c, c.list.items, th)] });
       const L = c.layout;
       const data = view.bits!;
       Object.assign(d, {
@@ -93,7 +98,7 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
       const c = allanList({ ...b.allan(th, size.w, size.h, true), hover: hi, stripHover: shi });
       pv.drawn(c.panels, c.list.items);
-      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: null }), ...lg.draw(c, c.list.items, th)] });
+      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: m?.source ?? null, traces: c.traces, label: markLabel(m, t) }), ...lg.draw(c, c.list.items, th)] });
       const L = c.layout;
       const data = view.allan!;
       const c0 = data.curves[0];
@@ -110,7 +115,7 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, b, source, size, hi, shi, t, dsTheme, lg.draw, nt.draw]);
+  }, [view, b, markBuild, marks, source, size, hi, shi, t, dsTheme, lg.draw, nt.draw]);
 
   const stripAt = (e: { clientX: number; clientY: number }): number => {
     const a = view.allan;

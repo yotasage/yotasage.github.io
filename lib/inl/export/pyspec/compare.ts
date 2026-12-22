@@ -10,6 +10,7 @@ import { divergingColour } from '../../chart/compareMap';
 import { limitOf, LIMIT_DASH, TICK_PX } from '../../chart/results';
 import { runColour } from '../../chart/theme';
 import { breaksOf, frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
+import { addMarks } from './marks';
 import { noiseField, noiseSpec } from './more';
 import type { PyBand, PyErrorbar, PyFigure, PyHline, PyHspan, PyLine, PyMesh, PyPanel, PyPoints, PyText, PyVline, PyVspan } from './types';
 
@@ -172,7 +173,10 @@ function driftPanel(sink: SeriesSink, p: PyPanel, input: CompareInput): void {
   });
   for (const [t, idx] of byTrace) {
     const colour = t === 'outside' ? th.outside : runColour(Number(t.slice(4)));
-    sink.add<PyPoints>(p, t, { colour, marker: 'circle', markerSize: 4 }, { kind: 'points', x: pick(A.ms, idx), y: pick(A.mean, idx), src: { fields: { x: 'drift.ms', y: 'drift.mean' }, idx } });
+    const dots = sink.add<PyPoints>(p, t, { colour, marker: 'circle', markerSize: 4 }, { kind: 'points', x: pick(A.ms, idx), y: pick(A.mean, idx), src: { fields: { x: 'drift.ms', y: 'drift.mean' }, idx } });
+    // K27c (BL598): a marker keeps its visit by its middle on the log's own clock.
+    const at = idx.map((i) => d.points[i]);
+    addMarks(p, dots, { of: 'visit', key: at.map((q) => Math.round(q.keyMs ?? q.ms)), half: at.map((q) => ((q.ownToMs ?? q.endMs) - (q.ownFromMs ?? q.startMs)) / 2), x: pick(A.ms, idx), y: pick(A.mean, idx), unit: 'V', digits: 7, timed: d.timed });
   }
 }
 

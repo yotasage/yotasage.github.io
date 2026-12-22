@@ -33,8 +33,9 @@ export function nextNote(ids: readonly string[], current: string | null, back: b
 }
 
 /** The code `n` codes with a point from `code` along `trace` (dir −1 or 1), or the last one found on the way; null when
- *  there is none that way. Codes are whole numbers; the search ends at the trace's farthest code. */
+ *  there is none that way (a source with keys of its own steps itself, `MarkerSource.step`). Codes are whole numbers; the search ends at the trace's farthest code. */
 export function stepCode(source: MarkerSource, trace: string, code: number, dir: number, n: number): number | null {
+  if (source.step) return Number.isFinite(code) ? source.step(trace, code, dir, n) : null;
   const lo = source.nearest(trace, -1e300);
   const hi = source.nearest(trace, 1e300);
   if (lo === null || hi === null || !Number.isFinite(code)) return null;

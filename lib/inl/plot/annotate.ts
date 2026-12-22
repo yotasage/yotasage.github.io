@@ -58,16 +58,22 @@ export interface MarkerPoint {
 
 /** Where a code of a trace is drawn now, and the code of a trace nearest to an x (null: gone). */
 export interface MarkerSource {
-  at(trace: string, code: number): MarkerPoint | null;
+  at(trace: string, code: number, p?: ChartPanel): MarkerPoint | null;
   nearest(trace: string, x: number): number | null;
+  /** K27c (BL598): charts whose keys are not codes (export/pyspec/marks.ts): the key drawn nearest a point in px on
+   *  panel `p`, and the key `n` points on (`dir` −1 or 1; null: none that way). */
+  closest?(trace: string, p: ChartPanel, px: number, py: number): number | null;
+  step?(trace: string, code: number, dir: number, n: number): number | null;
 }
 
 export interface NoteOptions {
   measure?: NoteMeasure;
   /** Required for markers: without it every marker is orphaned. */
   source?: MarkerSource | null;
-  /** A marker's label from its code and value (the page's `inl.ann.markerLabel` and unit); default `markerText`. */
-  label?: (code: number, value: number) => string;
+  /** A marker's label from its code and value (the page's `inl.ann.markerLabel` and unit); default `markerText`. K27c
+   *  (BL598): with its trace and x, for a key that is not a code; `keyed`: the label words such keys itself. */
+  label?: (code: number, value: number, trace: string, x: number) => string;
+  keyed?: boolean;
   /** The default label's unit (`LSB`, `V`). */
   unit?: string;
   /** What an empty text box shows (the page's `inl.ann.placeholder`). */
@@ -215,7 +221,7 @@ function markerBox(n: MarkerNote, pt: MarkerPoint, p: ChartPanel, th: ChartTheme
   let rect: Rect | null = null;
   if (n.showLabel !== false) {
     const f = font(th.sans, n.fontSize ?? M.size);
-    const value = o.label ? o.label(n.code, pt.value) : markerText(n.code, pt.value, o.unit);
+    const value = o.label ? o.label(n.code, pt.value, n.trace, pt.x) : markerText(n.code, pt.value, o.unit);
     const caption = n.text ? `${n.text} · ${value}` : value;
     const w = noteTextWidth(caption, f, o.measure ?? estimate) + M.padX * 2;
     const h = M.boxH;
@@ -257,7 +263,7 @@ export function noteLayout(notes: readonly InlNote[], panels: readonly ChartPane
     if (!into) per.set(p.id, (into = []));
     let box: NoteBox | null;
     if (n.kind === 'marker') {
-      const pt = o.source?.at(n.trace, n.code) ?? null;
+      const pt = o.source?.at(n.trace, n.code, p) ?? null;
       if (!pt) {
         orphans.push(n.id);
         continue;
@@ -340,9 +346,9 @@ export function dragNote(n: InlNote, handle: NoteHandle, b: NoteBox, dx: number,
     return { ...n, labelDx: b.rect.x - b.ax + dx, labelDy: b.rect.y - b.ay + dy };
   }
   if (handle !== 'body' || !source) return n;
-  const pt = source.at(n.trace, n.code);
+  const pt = source.at(n.trace, n.code, p);
   if (!pt) return n;
-  const code = source.nearest(n.trace, mx(pt.x));
+  const code = source.closest ? source.closest(n.trace, p, panelX(p, pt.x) + dx, panelY(p, pt.y) + dy) : source.nearest(n.trace, mx(pt.x));
   return code === null || code === n.code ? n : { ...n, code };
 }
 
@@ -355,8 +361,8 @@ export function markerAt(p: ChartPanel, px: number, py: number, traces: readonly
   let best: MarkerNote | null = null;
   let bestD = Infinity;
   for (const trace of traces) {
-    const code = Number.isFinite(x) ? source.nearest(trace, x) : null;
-    const pt = code === null ? null : source.at(trace, code);
+    const code = !Number.isFinite(x) ? null : source.closest ? source.closest(trace, p, px, py) : source.nearest(trace, x);
+    const pt = code === null ? null : source.at(trace, code, p);
     if (!pt || code === null) continue;
     const qx = panelX(p, pt.x);
     const qy = panelY(p, pt.y);

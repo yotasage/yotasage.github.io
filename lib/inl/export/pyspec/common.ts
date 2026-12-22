@@ -11,6 +11,7 @@ import type { LegendPlace } from '../../plot/legend';
 import type { InlNote } from '../../plot/annotateForm';
 import { markerText } from '../../plot/annotate';
 import { codeIndex } from './markers';
+import { markPoint } from './marks';
 import type { ChartTheme } from '../../chart/theme';
 import type { PyFigure, PyFigureLook, PyFrame, LegendLoc, PyLegend, PyLook, PyNote, PyPanel, PySeries } from './types';
 
@@ -26,7 +27,7 @@ export interface PyExtras {
   /** The unit a code marker's default label shows (`LSB`). */
   unit?: string;
   /** E7a: a marker's label from its code and value, as the drawn figure words it (annotate.ts `NoteOptions.label`). */
-  label?: (code: number, value: number) => string;
+  label?: (code: number, value: number, trace: string, x: number) => string;
   /** K27b (BL593): where the drawn stack has its legend (look.ts `legendSpot`): a panel and place, or above. */
   spot?: LegendSpotAt | null;
   /** E7a: what an empty text box shows (the page's `inl.ann.placeholder`, as the drawn figure). */
@@ -178,7 +179,8 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
       }
     } else {
       let at: { x: number; y: number } | null = null;
-      for (const s of panel.series) {
+      if (panel.marks) at = markPoint(panel.marks, n.trace, n.code);
+      else for (const s of panel.series) {
         if (s.trace !== n.trace || (s.kind !== 'line' && s.kind !== 'points' && s.kind !== 'bars')) continue;
         const ys = s.kind === 'bars' ? s.height : s.y;
         // K25a (BL433): at the code, else at the transition below it (an ADC's INL), as markers.ts' source finds it.
@@ -189,7 +191,7 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
         }
       }
       if (!at || !seen(at.x, at.y)) continue;
-      const value = words.label ? words.label(n.code, at.y) : markerText(n.code, at.y, unit);
+      const value = words.label ? words.label(n.code, at.y, n.trace, at.x) : markerText(n.code, at.y, unit);
       const label = n.showLabel === false ? '' : n.text ? `${n.text} · ${value}` : value;
       const dragged = finite(n.labelDx as number) && finite(n.labelDy as number);
       out.push({ panel: panel.id, kind: 'marker', x: at.x, y: at.y, text: label, colour: n.color, size, ...(dragged ? { dx: n.labelDx, dy: n.labelDy } : {}) });

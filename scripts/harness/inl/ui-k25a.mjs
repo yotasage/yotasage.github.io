@@ -3,7 +3,7 @@
 //   guides, dock tab and Inspector section K12 checks.
 // - annotate (`k25aAnnotate`, BL433): code markers on Runs, Up/down, Logs and Pair and on the ADC charts: M and a click
 //   pin one to a code of a trace, its label says the code and value; the chart button's figure keeps it and its SVG,
-//   Python and TikZ draw it; a chart without a code axis (Noise, else Drift model) keeps M off with its reason. Saves
+//   Python and TikZ draw it; the Sweep keeps M off with its reason. Saves
 //   k25a-marker-<chart>-<theme>.png (≤ 1 000 px wide).
 // - drift (`k25aDrift`, BL298): the Export tab's data row "Drift model: o(t) and g(t)" for the pair and a log (one row
 //   per curve point, as many as the chart draws); Show ▾ "P and N beside" on the pair's Drift model draws P's and N's
@@ -160,18 +160,15 @@ export async function k25aAnnotate(browser, base, flags, h) {
       await toAnalyser(page);
       const pw = pair?.m ? `code ${pair.m.code}:` : '@@';
       ok(fp.notes >= 1 && psvg.includes(pw), "K25a (BL433): the Pair chart's figure draws its marker", `${fp.notes} notes, "${pw}" ${psvg.includes(pw)}`);
-      // A chart without a code axis: M off with its reason, a click pins nothing.
-      const offKind = (await chartTab(page, 'noise').catch(() => false)) ? 'noise' : (await chartTab(page, 'model').catch(() => false)) ? 'model' : null;
-      ok(!!offKind, 'K25a (BL433): a chart without a code axis (Noise or Drift model) is offered');
-      if (offKind) {
-        await page.waitForFunction((k) => document.querySelector('[data-testid=inl-chart]')?.dataset.kind === k, offKind, { timeout: 15000 }).catch(() => {});
-        await page.click('[data-testid=inl-tool-notes]');
-        const mBtn = page.locator('[data-testid=inl-tool-m]');
-        const off = await mBtn.isDisabled({ timeout: 3000 }).catch(() => false);
-        const title = (await mBtn.getAttribute('title').catch(() => '')) ?? '';
-        await page.keyboard.press('Escape');
-        ok(off && /no code axis/.test(title) && /Runs, Up\/down, Logs, Pair and the ADC charts/.test(title), `K25a (BL433): on ${offKind} (no code axis) the Marker tool stays off and says where markers go`, title);
-      }
+      // The Sweep: M off with its reason (the charts without a code axis take markers since K27c, ui-k27c.mjs).
+      await chartTab(page, 'sweep');
+      await page.waitForSelector('[data-testid=inl-overview-canvas]', { timeout: 15000 }).catch(() => {});
+      await page.click('[data-testid=inl-tool-notes]');
+      const mBtn = page.locator('[data-testid=inl-tool-m]');
+      const off = await mBtn.isDisabled({ timeout: 3000 }).catch(() => false);
+      const title = (await mBtn.getAttribute('title').catch(() => '')) ?? '';
+      await page.keyboard.press('Escape');
+      ok(off && /not on the Sweep or the DNL histogram/.test(title), 'K25a (BL433): on the Sweep the Marker tool stays off and says why', title);
     }
     if (theme === 'light') {
       // Up/down on the fixture with runs both ways (ui-k7p.mjs' `flags`).

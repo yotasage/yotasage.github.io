@@ -55,7 +55,7 @@ writeFileSync(cfg, JSON.stringify({
     jsx: 'react-jsx', resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/inl/export/k27bCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/inl/export/k27bCases.ts', 'lib/inl/export/k27cCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -182,7 +182,7 @@ const Stack = lib('lib/inl/export/stackCases.js');
 for (const sc of Stack.stackCases()) cases.push({ name: sc.name, golden: null, look: sc, stack: true, fi: sc.fi, input: sc.fi.input, extra: sc.extra ?? {}, preset: sc.preset, opts: {} });
 
 // K27b: the comparison charts with their guides and limits (BL599), the composed figures (BL593), run and checked as look cases.
-for (const lk of lib('lib/inl/export/k27bCases.js').k27bCases()) cases.push({ name: lk.name, golden: null, look: lk, stack: lk.fi.family === 'stack', fi: lk.fi, input: lk.fi.input, extra: lk.extra ?? {}, preset: lk.preset, opts: {} });
+for (const lk of [...lib('lib/inl/export/k27bCases.js').k27bCases(), ...lib('lib/inl/export/k27cCases.js').k27cCases()]) cases.push({ name: lk.name, golden: null, look: lk, stack: lk.fi.family === 'stack', fi: lk.fi, input: lk.fi.input, extra: lk.extra ?? {}, preset: lk.preset, opts: {} });
 
 // ── 1. Spec against the input ─────────────────────────────────────────────────────────────────────────────────────
 console.log(`python figures (P6a, P6b-1): ${cases.length} cases, ${new Set(cases.map((k) => k.golden).filter(Boolean)).size} golden kinds`);

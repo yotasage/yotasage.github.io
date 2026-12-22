@@ -7,12 +7,13 @@ import { goldenCasesB } from '../../plot/goldenCasesB';
 import { panelX, panelY } from '../../plot/frame';
 import { figureSpec, type FigureInput } from './index';
 import { notesOf } from './common';
-import { codeIndex, labelUnit, markerPanels, specMarkers, MARKER_COMPARE } from './markers';
+import { codeIndex, labelUnit, markerPanels, specMarkers } from './markers';
 
+const CODE_COMPARE = ['runs', 'updown', 'logs', 'pair'];
 const cases = () =>
   [...goldenCases(), ...goldenCasesB()].filter((c) => {
     const f = c.input?.();
-    return !!f && (f.family === 'adc' || (f.family === 'compare' && MARKER_COMPARE.includes(f.input.kind)));
+    return !!f && (f.family === 'adc' || (f.family === 'compare' && CODE_COMPARE.includes(f.input.kind)));
   });
 
 test('codeIndex finds a code, else the transition below it', () => {
@@ -62,15 +63,6 @@ test('every code-axis chart of the goldens has markers, placed where notesOf pla
   assert.match(s, /compare-pair-side:LSB:main\+panel:1\+panel:2\b/);
   assert.match(s, /adc-hist-[^:]*::main/, 'a histogram counts samples (no unit)');
   assert.match(s, /adc-trans-[^:]*:LSB:dnl\+inl/, 'the ADC INL at its transitions counts');
-});
-
-test('the charts without a code axis have no markers', () => {
-  for (const c of [...goldenCases(), ...goldenCasesB()]) {
-    const f = c.input?.();
-    if (!f || !['allan', 'drift-model', 'aux'].includes(f.family) && !(f.family === 'compare' && ['drift', 'noise'].includes(f.input.kind))) continue;
-    const m = specMarkers(figureSpec(f));
-    assert.equal(m.traces.length, 0, `${c.name}: no markers`);
-  }
 });
 
 test('the ADC INL marker sits at the transition below its code, and the plain colour is left out', () => {

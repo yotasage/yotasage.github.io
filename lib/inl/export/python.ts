@@ -369,12 +369,13 @@ function markerLabel(n: PyNote, ax: string, S: Scale, bg: string, c: string, fs:
   const by = dragged ? (n.dy as number) : -M.boxH - M.gapY;
   const lw = r4(M.leader * S.lf);
   const style = dragged ? '"-"' : `(0, (${M.dash.map((d) => r4(d * S.k)).join(', ')}))`;
-  return call(`${ax}.annotate`, [
+  const label = call(`${ax}.annotate`, [
     noteText(n.text), `(${pyNum(n.x)}, ${pyNum(n.y)})`, `xytext=(${r4((bx + M.padX) * S.k)}, ${r4(-(by + M.boxH / 2) * S.k)})`, 'textcoords="offset points"',
     'ha="left"', 'va="center"', `color=${c}`, fs,
     `bbox=dict(boxstyle="round,pad=0.3", facecolor=${pyColour(bg, '#ffffff')}, edgecolor=${c}, linewidth=${lw})`,
     `arrowprops=dict(arrowstyle="-", color=${c}, linewidth=${lw}, linestyle=${style}, shrinkA=0, shrinkB=0)`, 'clip_on=True', gid,
   ]);
+  return dragged ? label : `MARK.append(${label})`;
 }
 
 function axesLines(p: PyPanel, ax: string): string[] {
@@ -491,6 +492,9 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
   if (fits) body.push('FIT = []');
   if (corners) body.push('CORNER = []');
   if (points) body.push('POINT = []');
+  const marks = fig.notes.some((nt) => nt.kind === 'marker' && !!nt.text && (nt.dx === undefined || nt.dy === undefined) && axName.has(nt.panel));
+  if (marks) body.push('MARK = []');
+  const again = [...(corners ? ['for t, alts in CORNER:', '    fit_corner(t, alts)'] : []), ...(points ? ['for t, *how in POINT:', '    fit_point(t, *how)'] : []), ...(marks ? ['for t in MARK:', '    fit_mark(t)'] : [])];
   for (const p of fig.panels) {
     const ax = axName.get(p.id) as string;
     body.push('', `# Panel ${p.id.replace(/[^A-Za-z0-9_:-]/g, '')}`);
@@ -503,7 +507,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     if (ax) body.push(...noteLines(nt, i, ax, S, th.plot));
   });
   const legendAx = fig.legend ? fig.panels.findIndex((p) => p.id === fig.legend!.panel) : -1;
-  body.push('', `fit_labels(${r4(fig.tickSize * k)})`, ...(fits ? ['for t, alts in FIT:', '    fit_note(t, alts)'] : []), ...(corners ? ['for t, alts in CORNER:', '    fit_corner(t, alts)'] : []), ...(points ? ['for t, *how in POINT:', '    fit_point(t, *how)'] : []), 'LEGEND = None');
+  body.push('', `fit_labels(${r4(fig.tickSize * k)})`, ...(fits ? ['for t, alts in FIT:', '    fit_note(t, alts)'] : []), ...again, 'LEGEND = None');
   if (fig.legend && legendAx >= 0) {
     const lg = fig.legend;
     const outside = lg.loc === 'outside right' || lg.loc === 'below';
@@ -523,7 +527,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     );
     // K18c (BL496): the y labels, the corner texts and the points' labels once more with the legend placed: a legend
     // above or beside the panels makes them smaller, and the texts keep clear of the legend too.
-    body.push('# The y labels and the texts again, the legend placed (it may have made the panels smaller).', `fit_labels(${r4(fig.tickSize * k)})`, ...(corners ? ['for t, alts in CORNER:', '    fit_corner(t, alts)'] : []), ...(points ? ['for t, *how in POINT:', '    fit_point(t, *how)'] : []));
+    body.push('# The y labels and the texts again, the legend placed (it may have made the panels smaller).', `fit_labels(${r4(fig.tickSize * k)})`, ...again);
   }
 
   // K26b (BL597): parts each on its own x axis (a stack apart) have the corner a y tick label at the bottom meets the x

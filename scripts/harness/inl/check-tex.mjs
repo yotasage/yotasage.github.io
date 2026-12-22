@@ -43,7 +43,7 @@ writeFileSync(cfg, JSON.stringify({
     jsx: 'react-jsx', resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/inl/export/k27bCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/inl/export/k27bCases.ts', 'lib/inl/export/k27cCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -72,7 +72,7 @@ for (const sc of lib('lib/inl/export/stackCases.js').stackCases()) cases.push({ 
 // K26b (BL592): K7p's results as TikZ (the same inputs as check-py.mjs: k26b-cases.mjs).
 for (const [name, fi] of k26bInputs(G)) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: { name, input: () => fi }, spec: X.figureSpec(fi), preset, k26b: true });
 // K27b: the comparison charts with their guides and limits (BL599), as look cases.
-for (const lk of lib('lib/inl/export/k27bCases.js').k27bCases()) cases.push({ name: lk.name, look: lk, stack: lk.fi.family === 'stack', spec: X.figureSpec(lk.fi, lk.extra ?? {}), preset: lk.preset });
+for (const lk of [...lib('lib/inl/export/k27bCases.js').k27bCases(), ...lib('lib/inl/export/k27cCases.js').k27cCases()]) cases.push({ name: lk.name, look: lk, stack: lk.fi.family === 'stack', spec: X.figureSpec(lk.fi, lk.extra ?? {}), preset: lk.preset });
 {
   const g = G.goldenCases().find((q) => q.name === 'inl-owner-all');
   const fi = g.input({ style: { traces: { inl: { label: HOSTILE } } } });

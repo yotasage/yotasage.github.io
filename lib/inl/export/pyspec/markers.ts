@@ -11,7 +11,8 @@
  * - the first series of the trace holding the code with a finite value wins, as in `notesOf`.
  */
 import { seriesSource, type MarkerSeries, type MarkerSource } from '../../plot/annotate';
-import type { PyFigure, PyPanel } from './types';
+import { marksSource } from './marks';
+import type { PyFigure, PyMarks, PyPanel } from './types';
 
 /** The index of `code` in a series' x: at the code, else at the transition below it (x = code − 0.5); −1: none. */
 export function codeIndex(xs: readonly number[], code: number): number {
@@ -45,6 +46,8 @@ export interface SpecMarkers {
   panels: string[];
   /** The traces with at least one code. */
   traces: string[];
+  /** K27c (BL598): the traces' keys on a chart without a code axis (marks.ts); absent: codes. */
+  marks?: Readonly<Record<string, PyMarks>>;
 }
 
 /**
@@ -52,6 +55,11 @@ export interface SpecMarkers {
  * theme's ink) are left out, so a marker on such a trace takes the drawing theme's own colour.
  */
 export function specMarkers(spec: PyFigure, plain: readonly string[] = []): SpecMarkers {
+  const own = spec.panels.filter((p) => p.marks);
+  if (own.length) {
+    const marks: Record<string, PyMarks> = Object.assign({}, ...own.map((p) => p.marks));
+    return { source: marksSource(marks, plain), unit: '', panels: own.map((p) => p.id), traces: Object.keys(marks), marks };
+  }
   const { unit, panels } = markerPanels(spec);
   const byTrace = new Map<string, { at: Map<number, { x: number; y: number }>; colour: string }>();
   for (const p of panels) {
@@ -81,5 +89,5 @@ export function specMarkers(spec: PyFigure, plain: readonly string[] = []): Spec
   return { source: seriesSource(series), unit, panels: panels.map((p) => p.id), traces };
 }
 
-/** Whether a More ▾ or ADC chart takes code markers (a code axis in its unit): Runs, Up/down, Logs, Pair, both ADC charts. */
-export const MARKER_COMPARE: readonly string[] = ['runs', 'updown', 'logs', 'pair'];
+/** The More ▾ comparisons with markers: codes on Runs, Up/down, Logs, Pair and (K27c, BL598) Noise, visits on Drift. */
+export const MARKER_COMPARE: readonly string[] = ['runs', 'updown', 'logs', 'pair', 'noise', 'drift'];

@@ -12,6 +12,8 @@ import { TICK_PX } from '../../chart/results';
 import { runColour } from '../../chart/theme';
 import { twoLines } from '../../plot/fitText';
 import { frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
+import { labelUnit } from './markers';
+import { addMarks, bitKey } from './marks';
 import type { PyBand, PyBars, PyErrorbar, PyFigure, PyFill, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline, PyVspan } from './types';
 
 const finite = Number.isFinite;
@@ -50,7 +52,9 @@ export function noiseSpec(input: CompareInput, extra: PyExtras = {}): PyFigure {
     const above = where(s.pts.x.length, (i) => s.pts.sigma[i] > c.y1);
     if (vis.length) sink.add<PyPoints>(p, id, { colour: s.colour, marker: 'circle', markerSize: 1.75, alpha: 0.35 }, { kind: 'points', x: pick(s.pts.x, vis), y: pick(s.pts.sigma, vis), src: { fields: { x: f('x'), y: f('sigma') }, idx: vis } });
     if (above.length) sink.add<PyPoints>(p, id, { colour: s.colour, marker: 'triangle', markerSize: 3, alpha: 0.6 }, { kind: 'points', x: pick(s.pts.x, above), y: above.map(() => 1 - 5 / c.h), yAxes: true, src: { fields: { x: f('x') }, idx: above } });
-    if (s.pts.codes.length) sink.add<PyPoints>(p, id, { colour: s.colour, marker: 'circle', markerSize: 3 }, { kind: 'points', x: pick(s.pts.codeX), y: pick(s.pts.codeSigma), src: { fields: { x: f('codeX'), y: f('codeSigma') } } });
+    const dots = s.pts.codes.length ? sink.add<PyPoints>(p, id, { colour: s.colour, marker: 'circle', markerSize: 3 }, { kind: 'points', x: pick(s.pts.codeX), y: pick(s.pts.codeSigma), src: { fields: { x: f('codeX'), y: f('codeSigma') } } }) : null;
+    // K27c (BL598): a marker sits on a code's σ, at the code's level.
+    if (dots) addMarks(p, dots, { of: 'code', key: pick(s.pts.codes), x: dots.x, y: dots.y, unit: 'V', digits: 4 });
     if (s.fit) {
       const xs = [c.x0, ...(c.x0 < 0 && c.x1 > 0 ? [0] : []), c.x1];
       sink.add<PyLine>(p, `fit:${id}`, { colour: s.colour, width: 2, dash: [6, 3] }, { kind: 'line', x: xs, y: xs.map((v) => s.fit!.a + s.fit!.b * Math.abs(v)) });
@@ -107,6 +111,21 @@ export function bitsSpec(input: BitsInput, extra: PyExtras = {}): PyFigure {
     const err = where(s.values.length, (i) => finite(s.values[i]) && finite(s.bars[i]) && s.bars[i] > 0);
     if (err.length) sink.add<PyErrorbar>(main, 'bars', { colour: th.ink, width: 1 }, { kind: 'errorbar', x: err.map((i) => left(i) + (barW / 2) * u), y: pick(s.values, err), err: pick(s.bars, err), cap: Math.min(barW / 3, 5), src: { fields: { y: `series:${s.id}.values`, err: `series:${s.id}.bars` }, idx: err } });
   });
+  // K27c (BL598): a marker on a bit's bar or run dot, at the px beside its category the chart draws it.
+  const cats = d.cats.map((_, i) => i);
+  const mark = (s: (typeof d.series)[number], colour: string, by: (slotPx: number) => number) => {
+    if (sink.hidden(s.id)) return;
+    const idx = where(s.values.length, (i) => finite(s.values[i]) && !(big && big.cat === i && d.series[big.series] === s && sink.hidden('largest')));
+    addMarks(main, { trace: s.id, look: { colour: input.style?.traces[s.id]?.colour ?? colour } }, {
+      of: 'bit', key: idx.map((i) => bitKey(d.cats[i])), x: idx.map((i) => i + by(slot)), y: pick(s.values, idx), unit: d.unit, digits: 4, cloud: true, shift: { at: pick(cats, idx), by },
+    });
+  };
+  const dots = dotS.length > 0;
+  barS.forEach((s, j) => mark(s, s.colour || input.colour, (px) => {
+    const wd = Math.min(36, (px * (dots ? 0.42 : 0.6)) / barS.length);
+    return ((j + 0.5 - barS.length / 2) * wd - (dots ? px * 0.08 : 0)) / px;
+  }));
+  dotS.forEach((s, j) => mark(s, s.colour, (px) => 0.12 + (j * Math.min(7, (px * 0.36) / dotS.length)) / px));
   dotS.forEach((s, j) => {
     const idx = where(s.values.length, (i) => finite(s.values[i]));
     const x = (i: number) => i + (slot * 0.12 + j * dotGap) * u;
@@ -120,7 +139,8 @@ export function bitsSpec(input: BitsInput, extra: PyExtras = {}): PyFigure {
     sink.add<PyHline>(res, null, { colour: th.axis, width: 1 }, { kind: 'hline', y: [0] });
     const r = d.residual;
     const idx = where(r.codes.length, (i) => finite(r.lsb[i]));
-    sink.add<PyLine>(res, 'residual', { colour: input.colour, width: 1.25, marker: 'circle', markerSize: 2 }, { kind: 'line', x: pick(r.codes, idx), y: pick(r.lsb, idx), src: { fields: { x: 'residual.codes', y: 'residual.lsb' }, idx } });
+    const line = sink.add<PyLine>(res, 'residual', { colour: input.colour, width: 1.25, marker: 'circle', markerSize: 2 }, { kind: 'line', x: pick(r.codes, idx), y: pick(r.lsb, idx), src: { fields: { x: 'residual.codes', y: 'residual.lsb' }, idx } });
+    if (line) addMarks(res, line, { of: 'code', key: line.x, x: line.x, y: line.y, unit: 'LSB', digits: 4 });
   }
   return fig('bits', input.width, input.height, frameOf(th), panels, extra, d.unit);
 }
@@ -144,6 +164,7 @@ export function allanSpec(input: AllanInput, extra: PyExtras = {}): PyFigure {
   const p = panelOf(chart.panels[0], w.x, w.y);
   if (w.title) p.title = w.title;
   const xKey = d.timed ? 'tauS' : 'm';
+  const mark = (s: PyLine | PyPoints | null, m: number[]) => s && addMarks(p, s, { of: 'tau', key: m, x: s.x, y: s.y, unit: 'V', digits: 3, timed: d.timed });
   const pos = (xs: ArrayLike<number>, ys: (i: number) => number) => where(xs.length, (i) => xs[i] > 0 && ys(i) > 0 && finite(ys(i)));
   for (let j = d.curves.length - 1; j >= 1; j--) {
     const c = d.curves[j];
@@ -166,9 +187,9 @@ export function allanSpec(input: AllanInput, extra: PyExtras = {}): PyFigure {
     const bi = pos(xs, (i) => c0.bmSe[i]);
     const bsrc = { fields: { x: `curve:0.${xKey}`, y: 'curve:0.bmSe' }, idx: bi };
     if (bi.length >= 2) sink.add<PyLine>(p, 'bm', { colour, width: 1.25, dash: [6, 3] }, { kind: 'line', x: pick(xs, bi), y: pick(c0.bmSe, bi), src: bsrc });
-    if (bi.length) sink.add<PyPoints>(p, 'bm', { colour, marker: 'square', markerSize: 2, alpha: 0.7 }, { kind: 'points', x: pick(xs, bi), y: pick(c0.bmSe, bi), src: bsrc });
+    if (bi.length) mark(sink.add<PyPoints>(p, 'bm', { colour, marker: 'square', markerSize: 2, alpha: 0.7 }, { kind: 'points', x: pick(xs, bi), y: pick(c0.bmSe, bi), src: bsrc }), pick(c0.m, bi));
     const ai = pos(xs, (i) => c0.adev[i]);
-    if (ai.length) sink.add<PyLine>(p, 'adev', { colour, width: 1.75, marker: 'circle', markerSize: 2.5 }, { kind: 'line', x: pick(xs, ai), y: pick(c0.adev, ai), src: { fields: { x: `curve:0.${xKey}`, y: 'curve:0.adev' }, idx: ai } });
+    if (ai.length) mark(sink.add<PyLine>(p, 'adev', { colour, width: 1.75, marker: 'circle', markerSize: 2.5 }, { kind: 'line', x: pick(xs, ai), y: pick(c0.adev, ai), src: { fields: { x: `curve:0.${xKey}`, y: 'curve:0.adev' }, idx: ai } }), pick(c0.m, ai));
     const mx = d.timed ? c0.min.tauS : c0.min.m;
     if (c0.min.adev > 0 && mx > 0) {
       const ring = sink.add<PyPoints>(p, 'min', { colour: th.accent, marker: 'circle', markerSize: 6, alpha: 0.9 }, { kind: 'points', x: [mx], y: [c0.min.adev] });
@@ -206,7 +227,9 @@ export function driftModelSpec(input: DriftModelInput, extra: PyExtras = {}): Py
     if (bi.length >= 2) sink.add<PyBand>(p, `band:${id}`, { colour: c, alpha: 0.2 }, { kind: 'band', x: pick(d.tH, bi), y: pick(v, bi), err: pick(bar, bi), src: { fields: { x: 'tH', y: id, err: `${id}Bar` }, idx: bi } });
     sink.add<PyHline>(p, null, { colour: th.axis, width: 1.5 }, { kind: 'hline', y: [0] });
     const li = where(v.length, (i) => finite(v[i]));
-    if (li.length >= 2) sink.add<PyLine>(p, id, { colour: c, width: 1.75 }, { kind: 'line', x: pick(d.tH, li), y: pick(v, li), src: { fields: { x: 'tH', y: id }, idx: li } });
+    const line = li.length >= 2 ? sink.add<PyLine>(p, id, { colour: c, width: 1.75 }, { kind: 'line', x: pick(d.tH, li), y: pick(v, li), src: { fields: { x: 'tH', y: id }, idx: li } }) : null;
+    // K27c (BL598): a marker keeps its time on the log's own clock, so it stays there when the curve is made again.
+    if (line) addMarks(p, line, { of: 'time', key: line.x.map((h) => Math.round(d.t0Ms + h * 3_600_000)), x: line.x, y: line.y, unit: id === 'o' ? 'V' : labelUnit(w.g), digits: 4 });
     sink.add<PyVline>(p, 'tref', { colour: th.ink2, width: 1, dash: [6, 3] }, { kind: 'vline', x: [d.tRefH] });
   };
   panel(po, 'o', d.o, d.oBar);
@@ -236,6 +259,7 @@ export function auxSpec(input: AuxInput, extra: PyExtras = {}): PyFigure {
   if (w.title) p.title = w.title;
   if (finite(cd.slope) && finite(cd.interceptV)) sink.add<PyLine>(p, 'fit', { colour: th.ink2, width: 1.25, dash: [6, 3] }, { kind: 'line', x: [c.x0, c.x1], y: [cd.interceptV + cd.slope * c.x0, cd.interceptV + cd.slope * c.x1] });
   const idx = where(cd.points.length, (i) => finite(cd.points[i].aux) && finite(cd.points[i].v));
-  if (idx.length) sink.add<PyPoints>(p, 'points', { colour, marker: 'circle', markerSize: 3.5 }, { kind: 'points', x: idx.map((i) => cd.points[i].aux), y: idx.map((i) => cd.points[i].v), src: { fields: { x: 'points.aux', y: 'points.v' }, idx } });
+  const dots = idx.length ? sink.add<PyPoints>(p, 'points', { colour, marker: 'circle', markerSize: 3.5 }, { kind: 'points', x: idx.map((i) => cd.points[i].aux), y: idx.map((i) => cd.points[i].v), src: { fields: { x: 'points.aux', y: 'points.v' }, idx } }) : null;
+  if (dots) addMarks(p, dots, { of: 'visit', aux: true, cloud: true, key: idx.map((i) => Math.round(cd.points[i].atMs)), half: idx.map((i) => cd.points[i].halfMs), x: dots.x, y: dots.y, unit: 'V', digits: 7 });
   return fig('drift-aux', input.width, input.height, frameOf(th), [p], extra, 'V');
 }
