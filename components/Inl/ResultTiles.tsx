@@ -77,7 +77,9 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
     const shown = chk.failCodes.slice(0, 6).join(', ') + (chk.failCodes.length > 6 ? ', …' : '');
     out.push({
       k: 'limits', label: t('inl.lim.tile2', { what }), value: chk.failCodes.length ? t('inl.lim.fail', { n: chk.failCodes.length }) : t('inl.lim.pass'),
-      sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }), title: t(limits.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title'),
+      sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }),
+      // K27a (BL701): a limit in % FS with no ideal line is of the measured span.
+      title: t(limits.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title') + (what.includes('%') && table.fullScaleFrom === 'measured' ? `. ${t('inl.unit.pctSpan')}` : ''),
       // V1c: the chart of the first failing code (INL when its INL fails, else the DNL of the step into it).
       data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails), checked: String(chk.checked), chart: chk.inl.find((q, i) => q === 'fail' || chk.dnl[i] === 'fail') === 'fail' ? 'inl' : 'dnl' },
     });

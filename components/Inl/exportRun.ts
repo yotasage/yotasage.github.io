@@ -74,7 +74,7 @@ export function saveCodes(x: InlSession, src: ResultSource, d: Delimiter): strin
   const st = x.edit.stages;
   // K15 (BL264): the INL and DNL in the charts' unit (V in volts).
   const rows = codeRows(src.table, src.spread, st.interval, limitsOf(st), unitOf(st));
-  return save(codesText(rows, src.table.ideal ? (tableAssumed(src.table) ? 'assumed' : true) : false, st.interval, d, unitOf(st), limitsOf(st).check), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
+  return save(codesText(rows, src.table.ideal ? (tableAssumed(src.table) ? 'assumed' : true) : false, st.interval, d, unitOf(st), limitsOf(st).check, src.table.fullScaleFrom === 'measured'), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
 }
 
 /** L11c: an ADC log's Codes (transition levels, DNL, INL, state; samples and ideal counts of a histogram test). */

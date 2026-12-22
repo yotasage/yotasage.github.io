@@ -29,8 +29,8 @@ const tsvNum = (v: number) => (Number.isFinite(v) ? String(v) : '');
 export const codeRows = (src: ResultSource, interval: '95' | 'u', limits: Limits = NO_LIMITS, unit: ValueUnit = 'lsb'): CodeRow[] => tableRows(src.table, src.spread, interval, limits, unit);
 
 /** The table as TSV: a header row with units, then one row per code (K15: the INL and DNL in `unit`, V in volts). */
-export function codesTsv(rows: readonly CodeRow[], ideal: boolean, interval: '95' | 'u', unit: ValueUnit = 'lsb', check?: 'value'): string {
-  const head = codesHead(ideal, interval, unit);
+export function codesTsv(rows: readonly CodeRow[], ideal: boolean, interval: '95' | 'u', unit: ValueUnit = 'lsb', check?: 'value', measured = false): string {
+  const head = codesHead(ideal, interval, unit, measured);
   const lim = rows.some((r) => r.limit !== '');
   if (lim) head.push(check === 'value' ? 'Limits (value inside)' : 'Limits (95 % interval inside)');
   const lines = [head.join('\t')];
@@ -116,7 +116,7 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
   if (!source) return <p className={s.info}>{t('inl.sum.working')}</p>;
   const sel = pick && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;
   const copy = async () => {
-    const text = codesTsv(rows, ideal, interval, unit, limits.check);
+    const text = codesTsv(rows, ideal, interval, unit, limits.check, source.table.fullScaleFrom === 'measured');
     (window as unknown as { __inlTsv?: string }).__inlTsv = text;
     try {
       await navigator.clipboard.writeText(text);

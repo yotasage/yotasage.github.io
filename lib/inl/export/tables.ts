@@ -92,8 +92,8 @@ export function joined(rows: readonly string[][], d: Delimiter): string {
 
 /** The Codes table: a header row with units, then one row per code (the limits column when limits are typed). The
  *  ideal line's column says "assumed" when its line was assumed from the data (L13c, D25). */
-export function codesText(rows: readonly CodeRow[], ideal: boolean | 'assumed', interval: '95' | 'u', d: Delimiter, unit: ValueUnit = 'lsb', check?: 'value'): string {
-  const head = codesHead(ideal, interval, unit);
+export function codesText(rows: readonly CodeRow[], ideal: boolean | 'assumed', interval: '95' | 'u', d: Delimiter, unit: ValueUnit = 'lsb', check?: 'value', measured = false): string {
+  const head = codesHead(ideal, interval, unit, measured);
   const lim = rows.some((r) => r.limit !== '');
   if (lim) head.push(check === 'value' ? 'Limits (value inside)' : 'Limits (95 % interval inside)');
   const out = [head];
@@ -103,10 +103,11 @@ export function codesText(rows: readonly CodeRow[], ideal: boolean | 'assumed', 
   return joined(out, d);
 }
 
-/** K15: the Codes table's header row (without the limits column), the INL and DNL in `unit`. */
-export function codesHead(ideal: boolean | 'assumed', interval: '95' | 'u', unit: ValueUnit = 'lsb'): string[] {
+/** K15: the Codes table's header row (without the limits column), the INL and DNL in `unit`. K27a (BL701): with
+ *  `measured` (no ideal line, `fullScaleFrom: 'measured'`) % FS is written as "% FS of the measured span". */
+export function codesHead(ideal: boolean | 'assumed', interval: '95' | 'u', unit: ValueUnit = 'lsb', measured = false): string[] {
   const bar = interval === '95' ? 'U95' : 'u';
-  const u = unitText(unit);
+  const u = unitText(unit) + (measured && unit === 'pctfs' ? ' of the measured span' : '');
   return ['Code', 'Level (V)', `Level ${bar} (V)`, `DNL (${u})`, `DNL ${bar} (${u})`, `INL end-point (${u})`, `INL best fit (${u})`, ...(ideal ? [ideal === 'assumed' ? `INL ideal assumed from the data (${u})` : `INL ideal (${u})`] : []), `INL ${bar} (${u})`, 'Visits', 'Readings', 'Spread over runs (V)'];
 }
 
