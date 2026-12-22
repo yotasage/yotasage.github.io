@@ -24,6 +24,7 @@
 //      right; a batch (the Export tab's jobs and runner) of six figures in Python and CSV at the thesis page, unpacked
 //      into out/py/batch/, whose make_all.py makes every figure's PDF and PNG.
 // Usage: node check-py.mjs   (also run by check.mjs)
+import { k26bInputs } from './k26b-cases.mjs';
 import { spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,10 +51,10 @@ const cfg = join(build, 'tsconfig.json');
 writeFileSync(cfg, JSON.stringify({
   compilerOptions: {
     lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
-    resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
+    jsx: 'react-jsx', resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/inl/export/k27bCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/pySession.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -138,31 +139,8 @@ for (const g of G.goldenCases()) {
 // The CSV form, and an 11-bit ramp ADC (more codes than STEP_CODES: steps).
 const inlCase = cases.find((k) => k.name === 'inl-owner-all@ieee-single');
 cases.push({ ...inlCase, name: 'inl-owner-all-csv@ieee-single', golden: null, opts: { embedLimit: 0 } });
-// K26b (BL592): K7p's results in the figure scripts: the weighted polynomial on the INL (trace wpoly, dash-dot), the
-// Averaging chart's 95 % bounds (trace ci, a fill under the curve), Up/down's bars on up − down (a band) and the pair's
-// Noise as its differential and common mode, each on its golden input (`k26b` names the trace and its legend label).
-{
-  const gc = (name) => G.goldenCases().find((g) => g.name === name);
-  const inl = gc('inl-owner-all');
-  const ov = inl.input().input.poly ?? [];
-  const w3 = ov.find((q) => q.degree === 3) ?? ov[0];
-  const WPOLY = 'Weighted polynomial, order 3 (F-test), reduced χ² 205';
-  const al = gc('allan-mid');
-  const ad = al.input().input.data;
-  const c0 = ad.curves[0];
-  const bounds = { ...ad, bounds: true, curves: [{ ...c0, ci: { alpha: 0, edf: Float64Array.from(c0.adev, () => 10), lo: Float64Array.from(c0.adev, (v) => v * 0.8), hi: Float64Array.from(c0.adev, (v) => v * 1.25), level: 0.95, beyond: 0, clipped: false, clipSigma: 5 } }, ...ad.curves.slice(1)] };
-  const ud = gc('compare-updown-both');
-  const lines = ud.input().input.lines.map((l) => (l.id === 'diff' ? { ...l, bars: Float64Array.from(l.values, (_, i) => 0.02 + 0.001 * (i % 7)) } : l));
-  const nz = gc('compare-noise-two');
-  const nd = nz.input().input.noise;
-  const noise = { series: nd.series.map((s, i) => ({ ...s, id: i ? 'cm' : 'diff', name: i ? 'Common mode' : 'A − B' })) };
-  for (const [name, fi, trace, label] of [
-    ['k26b-inl-wpoly', inl.input({ poly: [...ov, { ...w3, id: 'wpoly', label: WPOLY }] }), 'wpoly', WPOLY],
-    ['k26b-allan-ci', al.input({ data: bounds }), 'ci', null],
-    ['k26b-updown-bars', ud.input({ lines }), 'diff', null],
-    ['k26b-noise-pair', nz.input({ noise }), 'cm', 'Common mode'],
-  ]) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: null, k26b: { trace, label }, fi, input: fi.input, extra: {}, preset, opts: {} });
-}
+// K26b (BL592): K7p's results in the figure scripts (k26b-cases.mjs; `k26b` names the trace and its legend label).
+for (const [name, fi, trace, label] of k26bInputs(G)) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: null, k26b: { trace, label }, fi, input: fi.input, extra: {}, preset, opts: {} });
 {
   const t = Synth.adcLevels({ bits: 11, seed: 5, dnlSigma: 0.05, bowLsb: 1.5 });
   const h = Hist.analyseHistogram(Synth.rampCodes(t, { n: 400_000, fromLsb: -1, toLsb: 2048, seed: 6 }), null, { ...AdcT.DEFAULT_ADC_SETTINGS, input: 'ramp' });

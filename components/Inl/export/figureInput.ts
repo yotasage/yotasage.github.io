@@ -20,7 +20,7 @@ import { isStackKind, stackPage, STACKS, type StackPart } from '../../../lib/inl
 import { theoryFigSize, theoryIdOf, theoryPage } from '../../../lib/inl/export/theoryDraw';
 import { PAIR_ID, type ExportFigure, type LookFields } from '../../../lib/inl/exportTab/doc';
 import { catalogKind } from '../../../lib/inl/exportTab/catalog';
-import type { ArchEdit } from '../stageEdit';
+import { limitsOf, type ArchEdit } from '../stageEdit';
 import type { TFunc } from '../../../lib/ui/i18n';
 import type { AdcShown } from '../adcView';
 import { linksOf } from '../links';
@@ -33,6 +33,7 @@ import { adcChartWords, adcInput } from './inputs/adc';
 import { archInput, archView } from './inputs/arch';
 import { compareData, compareInput } from './inputs/compare';
 import { driftInput, driftView } from './inputs/drift';
+import { figureGuides } from './inputs/guides';
 import { resultsInput, resultsParts } from './inputs/results';
 import { settlingInput, stepsOf } from './inputs/settling';
 import { adcMarkersOf, compareMarkersOf, specNoteOptions } from '../noteSpec';
@@ -226,7 +227,9 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     const dopt = { udBars: optOn(fig, 'udBars'), keepOffset: optOn(fig, 'keepOffset'), pairNoise: optOn(fig, 'pairNoise') && src.id === PAIR_SOURCE, ratio: optOn(fig, 'ratio') };
     const data = compareData(kind, sources, src, x, laneMetas(x), interval, pick, t, dopt);
     if (!data) return 'empty';
-    const b = compareInput(kind, data, src, { guides: { half: false, one: false }, diffView: false, side: fig.options.layout === 'side' || fig.options.layout === 'stacked', names }, t);
+    // K27b (BL599): the guides and the typed limit when the figure asks for them, a limit per code range named so.
+    const g = figureGuides(fig.options, limitsOf(x.edit.stages), src.table, t);
+    const b = compareInput(kind, data, src, { guides: g.guides, diffView: false, side: fig.options.layout === 'side' || fig.options.layout === 'stacked', names: { ...names, ...g.names } }, t);
     // K25a (BL433): Runs, Up/down, Logs and Pair take code markers.
     return look((th, w, h) => ({ family: 'compare', input: b(th, w, h) }), specNoteOptions(() => compareMarkersOf(kind, b, LIGHT_THEME), t));
   }

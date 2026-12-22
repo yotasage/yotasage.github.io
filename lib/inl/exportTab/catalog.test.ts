@@ -43,7 +43,7 @@ test('catalog: the synth pair offers every DAC chart and Pair; Auxiliary disable
   assert.deepEqual(checkOptions('inl', true, { layout: 'stacked', junk: 1 }), { wpoly: 'off', layout: 'stacked' });
   assert.deepEqual(checkOptions('inl', true, { layout: 'diagonal', wpoly: 'on' }), { wpoly: 'on', layout: 'overlay' });
   assert.deepEqual(defaultOptions('allan', false), { ci: 'off' });
-  assert.deepEqual(defaultOptions('updown', false), { udBars: 'off', keepOffset: 'off' });
+  assert.deepEqual(defaultOptions('updown', false), { udBars: 'off', keepOffset: 'off', half: 'off', one: 'off', limit: 'off' });
   assert.deepEqual(defaultOptions('noise', false), { pairNoise: 'off', ratio: 'off' });
 });
 

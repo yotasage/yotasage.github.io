@@ -57,6 +57,10 @@ import FiguresPanel from './FiguresPanel';
 import LookPanel from './LookPanel';
 import { exportShown } from '../useTheoryTab';
 import { archOptions, type FigureEnv } from './figureInput';
+import { shownGuides } from './inputs/guides';
+import { chartsNow } from '../chartView';
+import { limitsOf } from '../stageEdit';
+import { limitSet } from '../../../lib/inl/limits';
 import { sourceFacts, THEORY_ENTRY, type SourceEntry } from './inputs/facts';
 import Preview, { type Zoom } from './Preview';
 import ContactSheet from './ContactSheet';
@@ -404,7 +408,8 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     const pn = target.kind === 'model' && !!document.querySelector('[data-testid=inl-drift-pn]') && kindsFor(target.entry.facts).some((q) => q.kind === 'model-pn' && q.available);
     const kind = pn ? 'model-pn' : target.kind;
     // K26b (BL592): the Analyser's Show ▾ choices of K7p (the weighted polynomial, the bounds, …) come along.
-    const options = { ...defaultOptions(kind, target.entry.facts.pair), ...archOptions(kind, x.edit.stages.arch) };
+    // K27b (BL599): and a comparison chart's guides and limit.
+    const options = { ...defaultOptions(kind, target.entry.facts.pair), ...archOptions(kind, x.edit.stages.arch), ...shownGuides(kind, chartsNow(), limitsOf(x.edit.stages)) };
     add(target.entry, kind, { ...copy, options });
   }
   const others = fig ? entries.filter((e) => e.ref.kind === fig.source.kind && keyOf(e.ref) !== keyOf(fig.source)).map((e) => e.ref) : [];
@@ -479,7 +484,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
         >
           {pane === 'figure' ? (
             fig ? (
-              <FigurePanel key={fig.id} fig={fig} look={doc.look} entries={entries} built={builtNow} label={label} autoName={autoName} edit={edit} placing={placing} onPlace={setPlacing} />
+              <FigurePanel key={fig.id} fig={fig} look={doc.look} entries={entries} built={builtNow} label={label} autoName={autoName} edit={edit} placing={placing} onPlace={setPlacing} noLimit={!limitSet(limitsOf(x.edit.stages), 'inl')} />
             ) : (
               <p className={`${ps.muted} ${css.pick}`}>{t('inl.xt.pickFigure')}</p>
             )

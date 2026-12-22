@@ -76,6 +76,11 @@ export interface CatalogKind {
 /** The pair's charts: overlaid, side by side or stacked, chosen per figure. */
 export const PAIR_LAYOUT: OptionSpec = Object.freeze({ key: 'layout', type: 'choice', values: Object.freeze(['overlay', 'side', 'stacked']), default: 'overlay' });
 
+const onOff = (key: string, on = false): OptionSpec => ({ key, type: 'choice', values: ['on', 'off'], default: on ? 'on' : 'off' });
+/** K27b (BL599): a comparison figure's ±0.5 and ±1 LSB guides and the typed INL limit (inputs/guides.ts), off by
+ *  default (Add the chart shown copies the Analyser's). */
+const GUIDES: readonly OptionSpec[] = ['half', 'one', 'limit'].map((k) => onOff(k));
+
 const DAC: readonly SourceKind[] = ['dac'];
 const ADC: readonly SourceKind[] = ['adc'];
 const THEORY: readonly SourceKind[] = ['theory'];
@@ -98,12 +103,12 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
     kind: 'inl-dnl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure', composed: true,
     options: [{ key: 'letters', type: 'choice', values: ['on', 'off'], default: 'on' }, { key: 'sharex', type: 'choice', values: ['on', 'off'], default: 'on' }],
   },
-  { kind: 'runs', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure' },
-  { kind: 'updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', options: [{ key: 'udBars', type: 'choice', values: ['on', 'off'], default: 'off' }, { key: 'keepOffset', type: 'choice', values: ['on', 'off'], default: 'off' }] },
+  { kind: 'runs', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', options: GUIDES },
+  { kind: 'updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', options: [onOff('udBars'), onOff('keepOffset'), ...GUIDES] },
   { kind: 'drift', group: 'compare', sources: DAC, oneCode: true, needs: ['codes'], formats: 'figure' },
   { kind: 'noise', group: 'compare', sources: DAC, needs: ['codes'], formats: 'figure', options: [{ key: 'pairNoise', type: 'choice', values: ['on', 'off'], default: 'off' }, { key: 'ratio', type: 'choice', values: ['on', 'off'], default: 'off' }] },
-  { kind: 'pair', group: 'compare', sources: DAC, pairOnly: true, needs: ['pair'], formats: 'figure' },
-  { kind: 'logs', group: 'compare', sources: DAC, needs: ['sources'], formats: 'figure' },
+  { kind: 'pair', group: 'compare', sources: DAC, pairOnly: true, needs: ['pair'], formats: 'figure', options: GUIDES },
+  { kind: 'logs', group: 'compare', sources: DAC, needs: ['sources'], formats: 'figure', options: GUIDES },
   { kind: 'bits', group: 'arch', sources: DAC, needs: ['bits'], formats: 'figure' },
   { kind: 'allan', group: 'arch', sources: DAC, oneCode: true, needs: ['allan'], formats: 'figure', options: [{ key: 'ci', type: 'choice', values: ['on', 'off'], default: 'off' }] },
   { kind: 'model', group: 'drift', sources: DAC, needs: ['drift'], formats: 'figure' },

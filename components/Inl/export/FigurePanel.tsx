@@ -33,6 +33,7 @@ import { isStackKind, stackSharesX } from '../../../lib/inl/export/stack';
 import { RAMP_COUNTS, SUM_RANGE } from '../../../lib/inl/export/theoryDraw';
 import { fmtNum } from '../../../lib/inl/theory/frame';
 import type { SourceEntry } from './inputs/facts';
+import { GUIDE_OPTIONS, takesGuides } from './inputs/guides';
 import { paletteLooks } from './look';
 
 /** How the tab applies an edit: `label` over E1's, `also` applied after it in the same undo entry, `merge` a key for
@@ -112,12 +113,14 @@ export interface FigurePanelProps {
   /** K19b (BL490): the note waiting to be placed by a click on the preview, and the switch of it. */
   placing?: 'textbox' | 'arrow' | null;
   onPlace?(kind: 'textbox' | 'arrow' | null): void;
+  /** K27b (BL599): no INL limit is typed in the Analyser (the limit's check box says so). */
+  noLimit?: boolean;
 }
 
 /** K19b (BL490): a note's place in data units for its fields (6 significant digits). */
 const placeNum = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? null : Number(v.toPrecision(6)));
 
-export default function FigurePanel({ fig, look, entries, built, label, autoName, edit, placing = null, onPlace }: FigurePanelProps) {
+export default function FigurePanel({ fig, look, entries, built, label, autoName, edit, placing = null, onPlace, noLimit = false }: FigurePanelProps) {
   const { t, locale } = useI18n();
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
@@ -243,6 +246,11 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
         {(spec?.options ?? []).filter((q) => q.key in ARCH_OPTIONS && (q.key !== 'pairNoise' || fig.source.id === 'pair')).map((q) => (
           <CheckField key={q.key} label={t(`inl.xt.f.opt.${q.key}`)} checked={fig.options[q.key] === 'on'} onChange={(on) => option(q.key, on ? 'on' : 'off')} testId={`inl-xt-f-opt-${q.key}`} />
         ))}
+        {/* K27b (BL599): a comparison chart's guides and the typed limit. */}
+        {takesGuides(fig.kind) &&
+          GUIDE_OPTIONS.map((k) => (
+            <CheckField key={k} label={t(`inl.xt.f.opt.${k}`)} hint={k === 'limit' && noLimit ? t('inl.xt.f.opt.noLimit') : undefined} checked={fig.options[k] === 'on'} onChange={(on) => option(k, on ? 'on' : 'off')} testId={`inl-xt-f-opt-${k}`} />
+          ))}
         {isStackKind(fig.kind) && (
           <>
             <CheckField label={t('inl.xt.f.letters')} checked={stackOn(fig.options, 'letters')} onChange={(on) => option('letters', on ? 'on' : 'off')} testId="inl-xt-f-letters" />

@@ -16,6 +16,7 @@
 //      repeated figure, the largest with .dat tables), unpacked into out/tex/batch/; its figures.tex compiles with
 //      pdflatex to a page per figure with no missing character.
 // Usage: node check-tex.mjs   (also run by check.mjs)
+import { k26bInputs } from './k26b-cases.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -39,10 +40,10 @@ const cfg = join(build, 'tsconfig.json');
 writeFileSync(cfg, JSON.stringify({
   compilerOptions: {
     lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
-    resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
+    jsx: 'react-jsx', resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/inl/export/k27bCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -67,29 +68,11 @@ for (const g of G.goldenCases()) {
 }
 for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'), look: lk, spec: X.figureSpec(lk.fi), preset: lk.preset });
 // K19a (BL488): the stacked figures (stackCases.ts), as look cases.
-for (const sc of lib('lib/inl/export/stackCases.js').stackCases()) cases.push({ name: sc.name, look: sc, stack: true, spec: X.figureSpec(sc.fi), preset: sc.preset });
-// K26b (BL592): K7p's results as TikZ (the same inputs as check-py.mjs' k26b cases): the weighted polynomial, the
-// Averaging chart's 95 % bounds, Up/down's bars on up − down and the pair's Noise as its differential and common mode.
-{
-  const gc = (name) => G.goldenCases().find((g) => g.name === name);
-  const inl = gc('inl-owner-all');
-  const ov = inl.input().input.poly ?? [];
-  const w3 = ov.find((q) => q.degree === 3) ?? ov[0];
-  const al = gc('allan-mid');
-  const ad = al.input().input.data;
-  const c0 = ad.curves[0];
-  const bounds = { ...ad, bounds: true, curves: [{ ...c0, ci: { alpha: 0, edf: 10, lo: Float64Array.from(c0.adev, (v) => v * 0.8), hi: Float64Array.from(c0.adev, (v) => v * 1.25), level: 0.95, beyond: 0, clipped: false, clipSigma: 5 } }, ...ad.curves.slice(1)] };
-  const ud = gc('compare-updown-both');
-  const lines = ud.input().input.lines.map((l) => (l.id === 'diff' ? { ...l, bars: Float64Array.from(l.values, (_, i) => 0.02 + 0.001 * (i % 7)) } : l));
-  const nz = gc('compare-noise-two');
-  const noise = { series: nz.input().input.noise.series.map((q, i) => ({ ...q, id: i ? 'cm' : 'diff', name: i ? 'Common mode' : 'A − B' })) };
-  for (const [name, fi] of [
-    ['k26b-inl-wpoly', inl.input({ poly: [...ov, { ...w3, id: 'wpoly', label: 'Weighted polynomial, order 3 (F-test), reduced χ² 205' }] })],
-    ['k26b-allan-ci', al.input({ data: bounds })],
-    ['k26b-updown-bars', ud.input({ lines })],
-    ['k26b-noise-pair', nz.input({ noise })],
-  ]) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: { name, input: () => fi }, spec: X.figureSpec(fi), preset, k26b: true });
-}
+for (const sc of lib('lib/inl/export/stackCases.js').stackCases()) cases.push({ name: sc.name, look: sc, stack: true, spec: X.figureSpec(sc.fi, sc.extra ?? {}), preset: sc.preset });
+// K26b (BL592): K7p's results as TikZ (the same inputs as check-py.mjs: k26b-cases.mjs).
+for (const [name, fi] of k26bInputs(G)) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: { name, input: () => fi }, spec: X.figureSpec(fi), preset, k26b: true });
+// K27b: the comparison charts with their guides and limits (BL599), as look cases.
+for (const lk of lib('lib/inl/export/k27bCases.js').k27bCases()) cases.push({ name: lk.name, look: lk, stack: lk.fi.family === 'stack', spec: X.figureSpec(lk.fi, lk.extra ?? {}), preset: lk.preset });
 {
   const g = G.goldenCases().find((q) => q.name === 'inl-owner-all');
   const fi = g.input({ style: { traces: { inl: { label: HOSTILE } } } });
