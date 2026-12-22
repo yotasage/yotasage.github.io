@@ -112,6 +112,8 @@ step) and stops them, or asks the owner when the permission system blocks that.
 
 ### Test harness
 
+What to check and how is in [testing/guide.md](testing/guide.md); a brief for a step with checks names it.
+
 Keep the harness for a tool in the repo, for example `scripts/harness/<tool>/` with a `package.json` of its own (not
 the site's) and `node_modules` ignored, so it survives the session and works on other machines. The PCB viewer's
 harness was in a session's scratch folder; its contents are described in the plan's "Verification" section.

@@ -410,6 +410,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `measurements.md` (step 1, M1–M21, with the `notes-M<n>.md` each leaves), `findings.md` (what they mean for the design), `research-browser.md`, `research-network.md`,
   `research-engine.md`; with it
   [docs/connections/policy.md](docs/connections/policy.md) (C1–C11, E1–E4).
+- [docs/testing/](docs/testing/guide.md): how tools are tested; read `guide.md` before writing checks for a tool and `long-runs.md` before a run of hours, real devices or the internet; `review-2026-12.md` has the evidence and the improvement list T1–T12.
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).
