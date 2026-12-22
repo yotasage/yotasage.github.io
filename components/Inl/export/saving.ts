@@ -107,7 +107,7 @@ export function filesCtx(se: SaveEnv): FilesContext {
 export function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof figureMake>[2], date: string): FileFigure | null {
   const made = figureMake(fig, se.env, lanes, se.doc.look);
   if (typeof made === 'string') return null;
-  const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size || isStackKind(fig.kind) || isTheoryKind(fig.kind) ? ownSetup(se.doc.look.setup, fig) : undefined };
+  const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size || isStackKind(fig.kind) || isTheoryKind(fig.kind) ? ownSetup(se.doc.look.setup, fig, se.doc.look) : undefined };
   // E7a: the notes and the marker words for the Python and TikZ specs too, as the drawn files have them.
   const n = 'make' in made ? made.notes : undefined;
   const extra = { notes: fig.notes as readonly InlNote[], ...(n ? { unit: n.unit, label: n.label, placeholder: n.placeholder } : {}) };

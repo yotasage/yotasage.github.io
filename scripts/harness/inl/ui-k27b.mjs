@@ -1,8 +1,10 @@
-// K27b (docs/inl-dnl/backlog-sweep.md; BL599, BL702), the Export tab's items on the real page:
+// K27b (docs/inl-dnl/backlog-sweep.md; BL599, BL702, BL703), the Export tab's items on the real page:
 // - compare (`k27bCompare`, BL599): with a limit per code range typed, Logs' figure offers ±0.5 and ±1 LSB and the
 //   limit; each is in the saved SVG, the limit named as the Analyser names it; Python has it too; Undo takes it off.
 // - drift (`k27bDrift`, BL702): the legend of "Drift model with P and N" covers no curve in the saved SVG, at the
 //   Default page and at IEEE one column.
+// - theoryfig (`k27bTheory`, BL703): Figure 11 in Black has dashes and a legend under it on a page that grew; a legend
+//   placed below in the analyser's colours; none; a note typed onto it; Python runs.
 // Called from ui.mjs by `k27bAreas`; the area `k27b` runs them alone. Saves out/k27b-*.png (≤ 1 000 px wide).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -179,7 +181,64 @@ export async function k27bDrift(browser, base, flags, h) {
   await o.context.close();
 }
 
+/** BL703: a theory figure in Black, its legend, its notes. */
+export async function k27bTheory(browser, base, flags, h) {
+  const { ok, OUT } = h;
+  console.log('\n=== K27b: the theory\'s figures in Black, with a legend and notes (BL703)');
+  const o = await h.openPage(browser, base, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
+  const page = o.page;
+  await openExport(page);
+  await add(page, null, 'theory-drift');
+  const own = await seen(page);
+  await page.click('[data-testid=inl-xt-tab-look]');
+  const redrawn = await change(page, () => pickChoice(page, 'inl-xt-l-palette', 'black'));
+  const black = await seen(page);
+  ok(redrawn && black.h / black.w > own.h / own.w * 1.02, 'K27b (BL703): Black gives Figure 11 a legend in room of its own under it (the page grows)', `${own.w} × ${own.h} → ${black.w} × ${black.h} pt`);
+  await shot(page, OUT, 'k27b-theory-drift-black.png');
+  const svg = text((await saveAs(page, 'svg'))?.bytes ?? '');
+  ok(/Run 4/.test(svg) && /Drift model/.test(svg) && !/#(?:1f77b4|d55e00|0072b2|e69f00)/i.test(svg), 'K27b (BL703): its SVG names the runs and the model, with no colour left', `${svg.length} bytes`);
+  // The figure's own legend: none takes it away, below brings it back in the analyser's colours too.
+  await page.click('[data-testid=inl-xt-tab-figure]');
+  await page.click('[data-testid=inl-xt-f-legend-own]');
+  // (The switch to a legend of its own redraws too, so the page's height is what is waited for.)
+  const tall = (want) => page.waitForFunction(([h, w]) => { const c = document.querySelector('[data-testid=inl-xt-canvas]'); return Number(c?.dataset.heightPt) > h === w && document.querySelector('[data-testid=inl-xt-preview]')?.dataset.state === 'drawn'; }, [(own.h + black.h) / 2, want], { timeout: 20000, polling: 50 }).catch(() => {});
+  await pickChoice(page, 'inl-xt-f-legend-place', 'none');
+  await tall(false);
+  const none = await seen(page);
+  await pickChoice(page, 'inl-xt-f-legend-place', 'below');
+  await tall(true);
+  const below = await seen(page);
+  ok(Math.abs(none.h / none.w - own.h / own.w) < 0.01 && below.h / below.w > none.h / none.w, 'K27b (BL703): the figure\'s own legend: None takes it and its room away, Below gives them back', `${none.h}, ${below.h} pt`);
+  // A note: added by its button, moved by its field, dragged with the mouse.
+  await change(page, () => page.click('[data-testid=inl-xt-note-add]'));
+  const n1 = await seen(page);
+  const x = page.locator('[data-testid=inl-xt-note-x]').first();
+  await x.fill('120');
+  await change(page, () => x.press('Tab'));
+  const n2 = await seen(page);
+  ok(n1.notes === 1 && n2.x[0] === 120 && n2.sig !== n1.sig, 'K27b (BL703): a note is added to a theory figure and moved by its field', JSON.stringify({ x: n2.x, y: n2.y }));
+  await change(page, () => pickNote(page, 0.3, 0.45));
+  const n3 = await seen(page);
+  ok(n3.notes === 2, 'K27b (BL703): and one is placed by a click on the drawing', JSON.stringify({ x: n3.x, y: n3.y }));
+  await shot(page, OUT, 'k27b-theory-notes.png');
+  const py = await saveAs(page, 'python');
+  const run = await runSaved(join(OUT, 'k27b-theory'), py);
+  ok(!!py && run.code === 0 && (run.skipped || run.J.texts.some((s) => /Run 4/.test(s))), 'K27b (BL703): its Python runs, with the legend\'s names', run.err?.split('\n').slice(-3).join(' | ') ?? '');
+  // A figure whose marks are named beside them says it has no legend.
+  await add(page, null, 'theory-carry');
+  await page.click('[data-testid=inl-xt-tab-figure]');
+  ok((await page.locator('[data-testid=inl-xt-th-nolegend]').count()) === 1, 'K27b (BL703): a figure with nothing to name says so in place of the legend\'s fields');
+  ok(o.rec.errors.length === 0, 'K27b theory: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+}
+/** Arms a text note and clicks the preview at a share of its width and height. */
+async function pickNote(page, fx, fy) {
+  await page.click('[data-testid=inl-xt-note-place]');
+  const b = await page.locator(canvas).boundingBox();
+  await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
+}
+
 /** ui.mjs' one call: each check in the area it belongs to, all of them in `k27b`. */
 export async function k27bAreas(browser, base, flags, h, want, alone) {
-  for (const [a, f] of [['compare', k27bCompare], ['drift', k27bDrift]]) if (alone || want(a)) await f(browser, base, flags, h);
+  for (const [a, f] of [['compare', k27bCompare], ['drift', k27bDrift], ['theoryfig', k27bTheory]]) if (alone || want(a)) await f(browser, base, flags, h);
 }

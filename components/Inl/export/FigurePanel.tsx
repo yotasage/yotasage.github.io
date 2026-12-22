@@ -30,7 +30,8 @@ import { getViews } from '../plotViews';
 import { Buttons, CheckField, ChoiceField, fmt, NumField, TextField } from './fields';
 import { ARCH_OPTIONS, SWEEP_LANES, stackOn, sweepTraces } from './figureInput';
 import { isStackKind, stackSharesX } from '../../../lib/inl/export/stack';
-import { RAMP_COUNTS, SUM_RANGE } from '../../../lib/inl/export/theoryDraw';
+import { RAMP_COUNTS, SUM_RANGE, theoryIdOf } from '../../../lib/inl/export/theoryDraw';
+import { theoryEntries } from '../../../lib/inl/export/theoryLegend';
 import { fmtNum } from '../../../lib/inl/theory/frame';
 import type { SourceEntry } from './inputs/facts';
 import { GUIDE_OPTIONS, takesGuides } from './inputs/guides';
@@ -126,8 +127,10 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
   const [open, setOpen] = useState<string | null>(null);
   const sec = (id: string) => ({ id, open: !shut.has(id), testId: 'inl-xt', title: t(`inl.xt.sec.${id}`), onToggle: () => setShut((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; }) });
   const id = fig.id;
-  // K19c (BL478): a theory figure has its chart, title and size; no axes, traces, legend or notes of its own.
+  // K19c (BL478): a theory figure has its chart, title and size; no axes or traces of its own; K27b (BL703):
+  // a legend, when it has curves to name, and notes on its panels.
   const theory = fig.source.kind === 'theory';
+  const noLegend = theory && !theoryEntries(theoryIdOf(fig.kind) ?? '').length;
   const entry = entries.find((e) => keyOf(e.ref) === keyOf(fig.source));
   const spec = catalogKind(fig.kind);
   const pair = !!entry?.facts.pair;
@@ -334,7 +337,8 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
 
       <Section {...sec('text')}>
         <TextField label={t('inl.xt.f.title')} value={fig.title} placeholder={t('inl.xt.f.titleHint')} onCommit={(v) => edit({ kind: 'title', id, title: v })} testId="inl-xt-f-title" />
-        {!theory && (
+        {noLegend && <p className={s.note} data-testid="inl-xt-th-nolegend">{t('inl.xt.th.noLegend')}</p>}
+        {!noLegend && (
           <>
         <CheckField label={t('inl.xt.f.legendOwn')} hint={fig.legend ? undefined : t('inl.xt.f.legendOwnHint')} checked={!!fig.legend} onChange={(on) => edit({ kind: 'legend', id, legend: on ? { ...look.legend } : null })} testId="inl-xt-f-legend-own" />
         <ChoiceField<LegendSpot | 'free'> label={t('inl.xt.f.place')} value={placeOf(legend)} options={placeOpts} disabled={!fig.legend} onChange={(v) => v !== 'free' && setLegend({ place: v })} testId="inl-xt-f-legend-place" />
@@ -344,7 +348,6 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
         )}
       </Section>
 
-      {!theory && (
       <Section {...sec('notes')}>
         {notes.length === 0 && <p className={s.note}>{t('inl.xt.f.notesNone')}</p>}
         {notes.map((n, i) => (
@@ -388,9 +391,9 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
             </button>
           </Buttons>
         )}
+        {theory && <p className={s.note}>{t('inl.xt.th.notesPlace')}</p>}
         {notes.length > 0 && <p className={s.note}>{t('inl.xt.f.notesDrag')}</p>}
       </Section>
-      )}
 
       <Section {...sec('size')}>
         <CheckField label={t('inl.xt.f.sizeOwn')} hint={size ? undefined : t('inl.xt.f.sizeOwnHint')} checked={!!size} onChange={(on) => edit({ kind: 'size', id, size: on ? { widthPt: look.setup.widthPt, heightPt: look.setup.heightPt } : null })} testId="inl-xt-f-size-own" />

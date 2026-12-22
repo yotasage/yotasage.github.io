@@ -9,18 +9,21 @@
  * panel titles above and the figure's own title, when it has one, on top. The page a preset gives is kept as wide and
  * made as high as the figure needs at that width (`theoryPage`). K26b (BL596): the Export tab's look puts its palette on
  * the data colours (Greyscale and Black also on the accent and the faults), its grid, frame and ticks on every plot
- * (`TheoryLook`; `auto` is the Theory tab's own), and theoryCode.ts writes the list as Python and TikZ. Framework-free;
+ * (`TheoryLook`; `auto` is the Theory tab's own), and theoryCode.ts writes the list as Python and TikZ. K27b (BL703):
+ * the marks' paints are in theoryLook.ts, the legend in theoryLegend.ts, the panels the notes go on in `theoryPanels`. Framework-free;
  * the part `exportTab` and the unit tests.
  */
-import { font, type ChartTheme } from '../chart/theme';
-import type { DisplayItem, DisplayList, DLPath, DLStroke, DLText } from '../../plotter/scene/list';
-import { DEFAULT_PALETTES } from '../../ui/swatches';
+import type { ChartTheme } from '../chart/theme';
+import type { DisplayItem, DisplayList } from '../../plotter/scene/list';
 import { FIG_BY_ID, type TheoryFig } from '../theory/figures';
 import { FIG_HEADS } from '../theory/figHeads';
-import { fillWords, FONT, FONT_SMALL, tickText, VIEW_H, VIEW_W, type FigData, type Item, type Loc, type Plot, type Role, type TextItem, type Tone } from '../theory/frame';
+import { fillWords, FONT, FONT_SMALL, tickText, VIEW_H, VIEW_W, type FigData, type Item, type Loc, type Plot } from '../theory/frame';
+import type { ChartPanel } from '../plot/frame';
 import type { FigureSize } from './figures';
-import type { FrameMode, GridMode, TickMode } from '../exportTab/doc';
-import { paletteOf, type PaletteId } from '../exportTab/palettes';
+import { legendItemsOf, legendRoomOf, legendSpec, type LegendSpec } from './theoryLegend';
+import { lookPaint, markerPoly, markShape, pathItemOf, textOf, theoryInk, transparent, type Place, type TheoryInk, type TheoryLook } from './theoryLook';
+
+export { lookColours, markColour, rolePaint, theoryInk, THEORY_COLOURS, type TheoryInk, type TheoryLook } from './theoryLook';
 
 /** The catalogue's kind of theory figure `id` (`theory-<id>` in lower case, as the catalogue's kinds are), and back. */
 export const THEORY_PREFIX = 'theory-';
@@ -40,23 +43,18 @@ export const FIG_TITLE = 13;
 export const FIG_TITLE_ROW = 24;
 export const THEORY_MARGIN = 4;
 
-/** The analyser's log order (components/Inl/format.ts LOG_COLOURS) as slots of DEFAULT_PALETTES, as Kit.tsx. */
-const LOG_SLOTS = [4, 5, 2, 6, 0, 1, 3, 7] as const;
-/** The light theme's data colours `--fig-c0` … `--fig-c7`, the print colours of the theory's figures. */
-export const THEORY_COLOURS: readonly string[] = LOG_SLOTS.map((s) => DEFAULT_PALETTES.light[s]);
-/** The studio's light `--pl-ink-3` (StudioTokens.module.css) and the site's light `--ds-bad`. */
-const INK3 = '#526075';
-const BAD = '#dc2626';
-
 export interface TheoryShape {
   panels: number;
   titles: boolean;
+  /** K27b (BL703): the legend, whose room under or beside the panels the box grows by. */
+  legend?: LegendSpec | null;
 }
 
-/** How many panels figure `id` has and whether they have titles. */
-export function theoryShape(id: string): TheoryShape {
+/** How many panels figure `id` has, whether they have titles, and its legend in `look`. */
+export function theoryShape(id: string, look?: TheoryLook): TheoryShape {
   const f: TheoryFig | undefined = FIG_BY_ID.get(id);
-  return { panels: f?.panels ?? 1, titles: !!FIG_HEADS[id]?.titles?.length };
+  const legend = legendSpec(id, look);
+  return { panels: f?.panels ?? 1, titles: !!FIG_HEADS[id]?.titles?.length, ...(legend ? { legend } : {}) };
 }
 
 export type TheoryDir = 'row' | 'column';
@@ -67,7 +65,8 @@ export function theoryBox(sh: TheoryShape, dir: TheoryDir, title = false): Figur
   const n = Math.max(1, sh.panels);
   const w = dir === 'row' ? n * VIEW_W + (n - 1) * THEORY_GAP : VIEW_W;
   const h = dir === 'row' ? ph : n * ph + (n - 1) * THEORY_GAP;
-  return { width: w + 2 * THEORY_MARGIN, height: h + (title ? FIG_TITLE_ROW : 0) + 2 * THEORY_MARGIN };
+  const lg = legendRoomOf(sh.legend, w);
+  return { width: w + lg.w + 2 * THEORY_MARGIN, height: h + lg.h + (title ? FIG_TITLE_ROW : 0) + 2 * THEORY_MARGIN };
 }
 
 export interface TheoryArrangement {
@@ -91,12 +90,12 @@ export function theoryArrange(sh: TheoryShape, w: number, h: number, title = fal
 }
 
 /** A theory figure's own size (the Default preset draws it so): its panels side by side at the view box's scale. */
-export const theoryOwnSize = (id: string, title = false): FigureSize => theoryBox(theoryShape(id), 'row', title);
+export const theoryOwnSize = (id: string, title = false, look?: TheoryLook): FigureSize => theoryBox(theoryShape(id, look), 'row', title);
 
 /** The own size of an Export tab figure of a theory kind (its title row when it has a title), or null for another kind. */
-export function theoryFigSize(fig: { kind: string; title?: string }): FigureSize | null {
+export function theoryFigSize(fig: { kind: string; title?: string }, look?: TheoryLook): FigureSize | null {
   const id = theoryIdOf(fig.kind);
-  return id ? theoryOwnSize(id, !!fig.title?.trim()) : null;
+  return id ? theoryOwnSize(id, !!fig.title?.trim(), look) : null;
 }
 
 /** `theoryPage` keeps the panels side by side while that draws them at least this share of their size over each other. */
@@ -115,9 +114,9 @@ export interface PageLike {
  * view box's scale, so the text is at most the preset's size). A two-panel figure on one IEEE column is drawn with its panels over each other on a page
  * about 252 × 360 pt; a preset without a height keeps the figure's own aspect anyway.
  */
-export function theoryPage<S extends PageLike>(setup: S, id: string, title = false): S {
+export function theoryPage<S extends PageLike>(setup: S, id: string, title = false, look?: TheoryLook): S {
   if (!(setup.heightPt !== null && setup.heightPt > 0) || !(setup.widthPt > 0)) return setup;
-  const sh = theoryShape(id);
+  const sh = theoryShape(id, look);
   const own = theoryBox(sh, 'row', title);
   const k = setup.textPt !== null && setup.textPt > 0 ? setup.textPt / FONT_SMALL : setup.widthPt / own.width;
   const wu = setup.widthPt / k;
@@ -241,93 +240,6 @@ export function pathPolys(d: string): number[][] {
   return out.filter((p) => p.length >= 4);
 }
 
-// ---- Looks (Kit.tsx's classes, styles/InlTheoryFig.module.css) ----
-
-interface Paint {
-  fill?: string;
-  stroke?: { colour: string; width: number; dash?: number[] };
-  alpha?: number;
-}
-
-/** The print colours: the theme's ink, ink-2, grid, axis and accent, the light data colours. */
-export interface TheoryInk {
-  ink: string;
-  ink2: string;
-  ink3: string;
-  grid: string;
-  axis: string;
-  canvas: string;
-  accent: string;
-  bad: string;
-  data: readonly string[];
-}
-
-/** K26b (BL596): what of the Export tab's look a theory figure takes (`auto` or absent: the Theory tab's own). */
-export interface TheoryLook {
-  palette?: PaletteId;
-  grid?: GridMode;
-  frame?: FrameMode;
-  ticks?: TickMode;
-}
-
-/** K26b: the data colours in a look's palette (the analyser's: the Theory tab's own; a palette's grey or black entries
- *  stand in for the colours in order). */
-export function lookColours(look: TheoryLook | undefined): readonly string[] {
-  const id = look?.palette ?? 'analyser';
-  if (id === 'analyser') return THEORY_COLOURS;
-  return paletteOf(id, THEORY_COLOURS.length).map((e, i) => e.colour ?? THEORY_COLOURS[i]);
-}
-
-export function theoryInk(th: ChartTheme, look?: TheoryLook): TheoryInk {
-  const ink: TheoryInk = { ink: th.ink, ink2: th.ink2, ink3: INK3, grid: th.grid, axis: th.axis, canvas: th.plot, accent: th.accent, bad: BAD, data: lookColours(look) };
-  // Greyscale and Black: the accent and the faults in black too, as the charts' guides go grey or black.
-  if (look?.palette === 'grey' || look?.palette === 'black') return { ...ink, accent: '#000000', bad: '#000000' };
-  return ink;
-}
-
-const toneOf = (ink: TheoryInk, tone: Tone | undefined): string => (tone === 'accent' ? ink.accent : tone === 'bad' ? ink.bad : tone === 'muted' ? ink.ink3 : ink.ink);
-
-/** A mark's colour (Kit's `--k`): a data colour by index, or a tone. */
-export const markColour = (ink: TheoryInk, it: { c?: number; tone?: Tone }): string => (it.c !== undefined ? ink.data[((it.c % ink.data.length) + ink.data.length) % ink.data.length] : toneOf(ink, it.tone));
-
-/** What role `role` draws with, colour `k` (the CSS of each class). */
-export function rolePaint(role: Role, k: string, ink: TheoryInk): Paint {
-  switch (role) {
-    case 'line':
-      return { stroke: { colour: k, width: 1.75 } };
-    case 'dash':
-      return { stroke: { colour: k, width: 1.5, dash: [5, 3] } };
-    case 'dotted':
-      // Round caps of a 0.5 dash make dots in the page; butt caps need a longer dash.
-      return { stroke: { colour: k, width: 1.5, dash: [1.5, 2] } };
-    case 'ring':
-    case 'arrow':
-    case 'brace':
-      return { stroke: { colour: k, width: 1.25 } };
-    case 'cross':
-      return { stroke: { colour: k, width: 1.5 } };
-    case 'errbar':
-      return { stroke: { colour: k, width: 1 } };
-    case 'dot':
-      return { fill: k, stroke: { colour: ink.canvas, width: 1 } };
-    case 'hollow':
-      return { fill: ink.canvas, stroke: { colour: k, width: 1.5 } };
-    case 'fill':
-    case 'head':
-      return { fill: k };
-    case 'band':
-      return { fill: k, alpha: 0.18 };
-    case 'guide':
-      return { stroke: { colour: ink.ink3, width: 0.75, dash: [4, 3] } };
-    case 'zero':
-      return { stroke: { colour: ink.ink2, width: 1 } };
-    case 'leader':
-      return { stroke: { colour: ink.ink3, width: 0.75 } };
-    default:
-      return { stroke: { colour: k, width: 1 } };
-  }
-}
-
 // ---- The list ----
 
 /** A theory figure's words: the raw word of a key (`inl.th.fig.<id>.<key>`, placeholders kept) and the language. */
@@ -342,68 +254,6 @@ export interface TheoryListOptions {
   xGrid?: boolean;
   /** K26b (BL596): the Export tab's look. */
   look?: TheoryLook;
-}
-
-interface Place {
-  x: number;
-  y: number;
-  s: number;
-}
-
-const transparent = (c: string) => /^rgba\([^)]*,\s*0\)$/.test(c.replace(/\s+/g, ' ').trim());
-
-/** One path item as a display list path in figure units (null when it draws nothing). */
-function pathItemOf(polys: number[][], p: Paint, at: Place, closeFill: boolean): DLPath | null {
-  if (!polys.length) return null;
-  let n = 0;
-  for (const q of polys) n += q.length;
-  const xy = new Float64Array(n);
-  const starts: number[] = [];
-  let o = 0;
-  for (const q of polys) {
-    starts.push(o / 2);
-    for (let j = 0; j < q.length; j += 2) {
-      xy[o++] = at.x + q[j] * at.s;
-      xy[o++] = at.y + q[j + 1] * at.s;
-    }
-  }
-  const it: DLPath = { k: 'path', xy };
-  if (starts.length > 1) it.starts = starts;
-  if (p.fill && !transparent(p.fill)) it.fill = p.fill;
-  if (p.stroke && !transparent(p.stroke.colour)) {
-    const st: DLStroke = { color: p.stroke.colour, width: p.stroke.width * at.s };
-    if (p.stroke.dash) st.dash = p.stroke.dash.map((v) => v * at.s);
-    it.stroke = st;
-  }
-  if (closeFill && it.fill && polys.length === 1) it.close = true;
-  if (p.alpha !== undefined) it.alpha = p.alpha;
-  return it.fill || it.stroke ? it : null;
-}
-
-/** A circle as a closed polygon. */
-function circlePoly(cx: number, cy: number, r: number): number[] {
-  const n = Math.max(12, Math.min(48, Math.ceil(r * 6)));
-  const out: number[] = [];
-  for (let i = 0; i <= n; i++) {
-    const a = (2 * Math.PI * i) / n;
-    out.push(cx + r * Math.cos(a), cy + r * Math.sin(a));
-  }
-  return out;
-}
-
-/** SVG text sits on its baseline; the list's `middle` is the em box's middle, about 0.32 em above it. */
-const MID = 0.32;
-const ALIGN: Readonly<Record<TextItem['anchor'], DLText['align']>> = { start: 'left', middle: 'center', end: 'right' };
-
-function textOf(text: string, x: number, y: number, size: number, family: string, colour: string, anchor: TextItem['anchor'], at: Place, weight = '400', rotate?: number): DLText {
-  const sz = size * at.s;
-  const it: DLText = { k: 'text', text, x: at.x + x * at.s, y: at.y + y * at.s - (rotate ? 0 : MID * sz), font: font(family, sz, weight), color: colour, align: ALIGN[anchor], baseline: 'middle' };
-  if (rotate) {
-    // Turned a quarter anticlockwise: the baseline's offset is along x.
-    it.x -= MID * sz;
-    it.rotate = rotate;
-  }
-  return it;
 }
 
 /** Kit's `Axes`: the frame, the grid, the zero line, tick marks, tick labels and the axis words of one plot; K26b: the
@@ -437,14 +287,14 @@ function axesItems(plot: Plot, fig: FigData, words: TheoryWords, ink: TheoryInk,
 }
 
 /** One item of a panel (Kit's `ItemView`). */
-function itemOf(it: Item, fig: FigData, words: TheoryWords, ink: TheoryInk, th: ChartTheme, at: Place): DisplayItem | null {
+function itemOf(it: Item, fig: FigData, words: TheoryWords, ink: TheoryInk, th: ChartTheme, at: Place, look?: TheoryLook): DisplayItem | null {
   if (it.t === 'text') {
     const s = it.key ? fillWords(words.raw(it.key), fig, words.loc, it.vals) : (it.text ?? '');
     if (!s) return null;
     return textOf(s, it.x, it.y, it.size ?? FONT, it.role === 'mono' ? th.mono : th.sans, it.tone === 'muted' ? ink.ink2 : ink.ink, it.anchor, at);
   }
-  const p = rolePaint(it.role, markColour(ink, it), ink);
-  if (it.t === 'circle') return pathItemOf([circlePoly(it.x, it.y, it.r)], p, at, true);
+  const p = lookPaint(it.role, it, ink, look);
+  if (it.t === 'circle') return pathItemOf([markerPoly(markShape(it.role, it, look), it.x, it.y, it.r)], p, at, true);
   return pathItemOf(pathPolys(it.d), p, at, false);
 }
 
@@ -455,7 +305,7 @@ function itemOf(it: Item, fig: FigData, words: TheoryWords, ink: TheoryInk, th: 
 export function theoryList(fig: FigData, words: TheoryWords, th: ChartTheme, width: number, height: number, o: TheoryListOptions = {}): DisplayList {
   const ink = theoryInk(th, o.look);
   const title = (o.title ?? '').trim();
-  const sh: TheoryShape = { panels: fig.panels.length, titles: fig.panels.some((p) => !!p.key) };
+  const sh: TheoryShape = { panels: fig.panels.length, titles: fig.panels.some((p) => !!p.key), legend: legendSpec(fig.id, o.look) };
   const a = theoryArrange(sh, width, height, !!title);
   const items: DisplayItem[] = [];
   if (!transparent(th.bg)) items.push({ k: 'rect', x: 0, y: 0, w: width, h: height, fill: th.bg });
@@ -476,12 +326,35 @@ export function theoryList(fig: FigData, words: TheoryWords, th: ChartTheme, wid
     if (!transparent(th.plot) && th.plot !== th.bg) inner.push({ k: 'rect', x: at.x, y: at.y, w: VIEW_W * a.s, h: VIEW_H * a.s, fill: th.plot });
     for (const plot of panel.plots) axesItems(plot, fig, words, ink, th, !!o.xGrid, at, inner, o.look);
     for (const it of panel.items) {
-      const d = itemOf(it, fig, words, ink, th, at);
+      const d = itemOf(it, fig, words, ink, th, at, o.look);
       if (d) inner.push(d);
     }
     items.push({ k: 'clip', x: at.x, y: at.y, w: VIEW_W * a.s, h: VIEW_H * a.s, items: inner });
   });
+  if (sh.legend && fig.panels.length) {
+    // K27b (BL703): the legend over the panels' box (in view-box units from its corner).
+    const n = fig.panels.length;
+    const box = { x: 0, y: 0, w: a.dir === 'row' ? n * VIEW_W + (n - 1) * THEORY_GAP : VIEW_W, h: a.dir === 'row' ? ph : n * ph + (n - 1) * THEORY_GAP };
+    const first = fig.panels[0].plots[0]?.rect ?? { x: 0, y: 0, w: VIEW_W, h: VIEW_H };
+    const plot = { ...first, y: first.y + (sh.titles ? PANEL_TITLE_ROW : 0) };
+    items.push(...legendItemsOf(sh.legend, fig, words.raw, words.loc, ink, th, o.look, { x, y, s: a.s }, box, plot));
+  }
   return { width, height, items };
+}
+
+/** K27b (BL703): the panels of a theory figure drawn at `width` × `height`, for its notes: each its view box, X from 0 to
+ *  340 to the right and Y from 0 to 220 up (a theory panel is a drawing, with no one scale of its own). */
+export function theoryPanels(id: string, width: number, height: number, title = false, look?: TheoryLook): ChartPanel[] {
+  const sh = theoryShape(id, look);
+  const a = theoryArrange(sh, width, height, title);
+  const head = sh.titles ? PANEL_TITLE_ROW : 0;
+  const step = a.dir === 'row' ? VIEW_W + THEORY_GAP : VIEW_H + head + THEORY_GAP;
+  return Array.from({ length: sh.panels }, (_, i) => ({
+    id: 'abcdefgh'[i],
+    x: a.x0 + (THEORY_MARGIN + (a.dir === 'row' ? i * step : 0)) * a.s,
+    y: a.y0 + (THEORY_MARGIN + (title ? FIG_TITLE_ROW : 0) + head + (a.dir === 'row' ? 0 : i * step)) * a.s,
+    w: VIEW_W * a.s, h: VIEW_H * a.s, x0: 0, x1: VIEW_W, y0: 0, y1: VIEW_H, xLog: false, yLog: false,
+  }));
 }
 
 /** Every text a figure's list shows (the tests' and the harness' check that its words are there). */

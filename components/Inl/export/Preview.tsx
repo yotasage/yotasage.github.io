@@ -34,7 +34,7 @@ import { SweepRequests, type SweepProgress } from './inputs/sweep';
 import { lookSource } from './look';
 import type { Built } from '../../../lib/inl/plot/frameLook';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
-import { dragNote, newNote, nextNoteId, noteHit, type NoteBox, type NoteHandle, type NoteLayout, type NoteOptions } from '../../../lib/inl/plot/annotate';
+import { dragNote, newNote, nextNoteId, noteHit, noteLayout, type NoteBox, type NoteHandle, type NoteLayout, type NoteOptions } from '../../../lib/inl/plot/annotate';
 import type { ChartPanel } from '../../../lib/inl/plot/frame';
 import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces } from './figureInput';
 
@@ -174,7 +174,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
       void (async () => {
         try {
           const m = await loadFigures();
-          const lay = m.layoutAtDpi(m.figureLayout(ownSetup(look.setup, figure), ownSize(figure)), dpi);
+          const lay = m.layoutAtDpi(m.figureLayout(ownSetup(look.setup, figure, look), ownSize(figure, look)), dpi);
           const set = await m.pubFont(lay.font);
           await registerCanvasFaces(set);
           if (!live()) return;
@@ -223,8 +223,11 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
               },
             });
           } else {
-            placed.current = null;
-            onBuilt(null);
+            // K27b (BL703): a theory figure's panels, for its notes (its build draws them); no traces to look at.
+            const panels = made.panels?.(lay.widthU, lay.heightU);
+            const notes = figure.notes as readonly InlNote[];
+            placed.current = panels ? { panels, notes: notes.length ? noteLayout(notes, panels, theme) : null, opts: undefined, widthU: lay.widthU, heightU: lay.heightU } : null;
+            onBuilt(panels ? { panels, traces: [], list: { width: lay.widthU, height: lay.heightU, items: [] } } : null);
             const plain = made.build;
             src = { size: made.size, build: (th, s) => plain(th, s.width, s.height) };
           }

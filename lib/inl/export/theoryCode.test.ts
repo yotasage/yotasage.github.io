@@ -13,6 +13,8 @@ import { OKABE_ITO_COLOURS, paletteOf } from '../exportTab/palettes';
 import { CATALOG } from '../exportTab/catalog';
 import { shapesOf, subpaths, theoryTex } from './theoryCode';
 import { theoryCase, theoryCases, theoryDataOf, theoryWordsOf } from './theoryCases';
+import { theoryEntries } from './theoryLegend';
+import { THEORY_FIGS } from '../theory/figures';
 import { lookColours, theoryInk, theoryList, THEORY_COLOURS, type TheoryLook } from './theoryDraw';
 import { fileJobs, type FileFigure } from '../../../components/Inl/export/files';
 
@@ -71,7 +73,8 @@ test('the look on a theory figure: grid none, major or both; frame box, axes or 
 
 test('theory figures as Python and TikZ: every shape and word of the drawn list, only characters the writers read', () => {
   const cs = theoryCases();
-  assert.equal(cs.length, 25);
+  // K26b's 25, then K27b's (BL703): every figure with a legend in Black and seven more.
+  assert.equal(cs.length, 25 + THEORY_FIGS.filter((f) => theoryEntries(f.id).length).length + 7);
   const out = process.env.INL_THEORY_CODE_OUT;
   if (out) {
     mkdirSync(out, { recursive: true });

@@ -11,10 +11,12 @@
  */
 import { FIG_BY_ID, type FigModule } from '../../../lib/inl/theory/figures';
 import type { FigData, Loc } from '../../../lib/inl/theory/frame';
-import { theoryData, theoryIdOf, theoryList, theoryOwnSize, THEORY_XGRID, type TheoryLook, type TheoryWords } from '../../../lib/inl/export/theoryDraw';
+import { theoryData, theoryIdOf, theoryList, theoryOwnSize, theoryPanels, THEORY_XGRID, type TheoryLook, type TheoryWords } from '../../../lib/inl/export/theoryDraw';
 import type { ExportFigure, LookFields } from '../../../lib/inl/exportTab/doc';
 import type { ChartTheme } from '../../../lib/inl/chart/theme';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
+import type { ChartPanel } from '../../../lib/inl/plot/frame';
+import { noteLayout, withNotes, type InlNote } from '../../../lib/inl/plot/annotate';
 import type { FigureSize } from '../../../lib/inl/export/figures';
 import type { TFunc } from '../../../lib/ui/i18n';
 
@@ -103,13 +105,17 @@ export function theoryFigData(id: string, options: Readonly<Record<string, unkno
 /** The figures' words in the page's language (`inl.xt.th.loc` says which; the placeholders kept for frame.ts). */
 export function theoryWords(id: string, t: TFunc): TheoryWords {
   const loc: Loc = t('inl.xt.th.loc') === 'nb' ? 'nb' : 'en';
-  return { loc, raw: (key) => t(`inl.th.fig.${id}.${key}`) };
+  return { loc, raw: (key) => t(`inl.th.fig.${key.startsWith('lg.') ? '' : `${id}.`}${key}`) };
 }
 
-export type TheoryMake = { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList; shapes?: boolean };
+export type TheoryMake = { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList; shapes?: boolean; panels(width: number, height: number): ChartPanel[] };
+
+/** K26b (BL596): what of a look a theory figure takes; K27b (BL703): with its legend, the figure's own when it has one. */
+export const theoryLookOf = (fig: Partial<Pick<ExportFigure, 'legend'>>, look: LookFields | undefined): TheoryLook | undefined =>
+  look && { palette: look.palette, grid: look.grid, frame: look.frame, ticks: look.ticks, legend: fig.legend ?? look.legend };
 
 /** How to draw theory figure `fig` (figureInput.ts' `FigureMake` without the chart look), or `empty` before `theoryLoad`. */
-export function theoryMake(fig: Pick<ExportFigure, 'kind' | 'options' | 'title'>, t: TFunc, look?: LookFields): TheoryMake | 'empty' {
+export function theoryMake(fig: Pick<ExportFigure, 'kind' | 'options' | 'title'> & Partial<Pick<ExportFigure, 'legend' | 'notes'>>, t: TFunc, look?: LookFields): TheoryMake | 'empty' {
   const id = theoryIdOf(fig.kind);
   if (!id) return 'empty';
   const data = theoryFigData(id, fig.options);
@@ -117,6 +123,19 @@ export function theoryMake(fig: Pick<ExportFigure, 'kind' | 'options' | 'title'>
   const words = theoryWords(id, t);
   const xGrid = THEORY_XGRID.has(id);
   // K26b (BL596): the look's palette, grid, frame and ticks on the figure; its Python and TikZ from the drawn shapes.
-  const tl: TheoryLook | undefined = look && { palette: look.palette, grid: look.grid, frame: look.frame, ticks: look.ticks };
-  return { look: false, shapes: true, size: theoryOwnSize(id, !!fig.title.trim()), build: (th, w, h) => theoryList(data, words, th, w, h, { title: fig.title, xGrid, look: tl }) };
+  const tl = theoryLookOf(fig, look);
+  const titled = !!fig.title.trim();
+  const panels = (w: number, h: number) => theoryPanels(id, w, h, titled, tl);
+  const notes = (fig.notes ?? []) as readonly InlNote[];
+  return {
+    look: false,
+    shapes: true,
+    size: theoryOwnSize(id, titled, tl),
+    panels,
+    build(th, w, h) {
+      const list = theoryList(data, words, th, w, h, { title: fig.title, xGrid, look: tl });
+      // K27b (BL703): the figure's notes over it, so every file and the shapes' Python and TikZ have them.
+      return notes.length ? withNotes(list, noteLayout(notes, panels(w, h), th)) : list;
+    },
+  };
 }

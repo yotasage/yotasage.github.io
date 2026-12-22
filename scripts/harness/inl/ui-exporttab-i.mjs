@@ -1,7 +1,7 @@
 // Area `exporttab` part 9 (step K19c of docs/inl-dnl/backlog-sweep.md, BL478): the theory's 21 figures in the Export
 // tab. On the example: Add figure ▾ has the group Theory under every source, its 21 kinds "Figure n · …" in reading
 // order; each one added draws in the preview (state drawn, ink on the canvas, no page error), the Figure tab shows the
-// theory note and no axes, traces or notes; Copy ▾'s Python, TikZ and data are off for it; the sum's position and the
+// theory note, notes (K27b) and no axes or traces; Copy ▾'s Python, TikZ and data are off for it; the sum's position and the
 // ramp's samples redraw it; saved as PDF, SVG and PNG (one ZIP) for Figures 3 (two panels), 4 (interactive, moved) and
 // 11 (the drift model), each read back: the PDF's page and the PNG's pixels as the preview's, the SVG without `var(`
 // and with the figure's words; on IEEE one column a two-panel figure is 252 pt wide and taller than the preset; the
@@ -60,6 +60,8 @@ async function redrawn(page, sig) {
 async function select(page, id) {
   await page.click(`[data-testid=inl-xt-row][data-kind="${kindOf(id)}"] [data-testid=inl-xt-name]`);
   await page.waitForFunction((k) => document.querySelector('[data-testid=inl-xt]')?.dataset.selKind === k, kindOf(id), { timeout: 10000 }).catch(() => {});
+  // The drawing before stays until the new one is ready: the canvas' own kind says which it is.
+  await page.waitForFunction((k) => document.querySelector('[data-testid=inl-xt-canvas]')?.dataset.kind === k, kindOf(id), { timeout: 30000 }).catch(() => {});
   await waitDrawn(page, 60000);
 }
 
@@ -120,7 +122,7 @@ export async function exportK19cChecks(browser, base, h) {
     title: !!document.querySelector('[data-testid=inl-xt-f-title]'),
     size: !!document.querySelector('[data-testid=inl-xt-f-size-own]'),
   }));
-  ok(tab.note && tab.delta && !tab.axes && !tab.traces && !tab.notes && tab.title && tab.size, 'K19c (BL478): the Figure tab of a theory figure has its note, the sum\'s position, the title and the size; no axes, traces or notes', JSON.stringify(tab));
+  ok(tab.note && tab.delta && !tab.axes && !tab.traces && tab.notes && tab.title && tab.size, 'K19c (BL478): the Figure tab of a theory figure has its note, the sum\'s position, the title and the size, and since K27b (BL703) notes; no axes or traces', JSON.stringify(tab));
   await page.click('[data-testid=inl-xt-copy]');
   const copy = await page.evaluate(() => Object.fromEntries(['png', 'svg', 'python', 'tikz', 'data'].map((k) => [k, !!document.querySelector(`[data-testid=inl-xt-copy-${k}]`)?.matches(':disabled,[aria-disabled=true],[data-disabled]')])));
   await page.keyboard.press('Escape');

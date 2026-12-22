@@ -48,7 +48,7 @@ export type ThumbOutcome = { k: 'drawn'; lay: FigureLayout } | { k: 'gone' } | {
 /** The figure's display list at its page, or why it has none. `live()` false: stop (a newer drawing won). */
 async function figureListOf(figure: ExportFigure, look: ExportLook, env: FigureEnv, sweep: SweepRequests, live: () => boolean): Promise<{ list: DisplayList; lay: FigureLayout } | 'gone' | 'empty' | 'cancelled'> {
   const m = await loadFigures();
-  const lay = m.figureLayout(ownSetup(look.setup, figure), ownSize(figure));
+  const lay = m.figureLayout(ownSetup(look.setup, figure, look), ownSize(figure, look));
   const set = await m.pubFont(lay.font);
   await registerCanvasFaces(set);
   if (!live()) return 'cancelled';

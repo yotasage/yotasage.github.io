@@ -113,8 +113,10 @@ export default function LookPanel({ doc, fig, built, references, edit }: LookPan
   };
   const layout = setupLayout(look.setup, OWN_SIZE.chart.width / OWN_SIZE.chart.height);
 
-  const pairs = fig && built ? cvdPairs(fig, built.traces, look.palette) : null;
-  const greys = fig && built ? cvdPairs(fig, built.traces, look.palette, GREY) : [];
+  // K27b: a theory figure hands over its panels but no traces: nothing to compare.
+  const seen = !!fig && fig.source.kind !== 'theory';
+  const pairs = seen && built ? cvdPairs(fig, built.traces, look.palette) : null;
+  const greys = seen && built ? cvdPairs(fig, built.traces, look.palette, GREY) : [];
   const named = (ps: readonly CvdPair[], vision: boolean) =>
     ps
       .slice(0, 3)

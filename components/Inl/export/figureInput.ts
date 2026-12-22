@@ -37,7 +37,8 @@ import { figureGuides } from './inputs/guides';
 import { resultsInput, resultsParts } from './inputs/results';
 import { settlingInput, stepsOf } from './inputs/settling';
 import { adcMarkersOf, compareMarkersOf, specNoteOptions } from '../noteSpec';
-import { theoryMake } from './theory';
+import { theoryLookOf, theoryMake } from './theory';
+import type { ChartPanel } from '../../../lib/inl/plot/frame';
 
 /** What the figures are made of: the session and its sources, and the page's words. */
 export interface FigureEnv {
@@ -71,6 +72,8 @@ export type FigureMake =
       code?(theme: ChartTheme, width: number, height: number): FigureInput;
       /** K26b (BL596): the Python and TikZ written from the drawn list's shapes (the theory's figures; no CSV). */
       shapes?: boolean;
+      /** K27b (BL703): the panels its notes go on at a size (the theory's figures). */
+      panels?(width: number, height: number): ChartPanel[];
     };
 
 export type FigureMiss = 'gone' | 'empty';
@@ -124,18 +127,18 @@ export function sweepTraces(options: Readonly<Record<string, unknown>>): Record<
 /** E5c: the page a figure is drawn on: the look's, or its own size as a Custom setup (the preview and the files);
  *  K19a (BL488): a stack on the look's page is taller (stack.ts `stackPage`); K19c (BL478, folded in by K26b): a
  *  theory figure's page as high as its panels need at the page's width (theoryDraw.ts `theoryPage`). */
-export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'> & Partial<Pick<ExportFigure, 'kind' | 'title'>>): ExportSetup {
+export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'> & Partial<Pick<ExportFigure, 'kind' | 'title' | 'legend'>>, look?: LookFields): ExportSetup {
   if (fig.size) return { ...setup, preset: 'custom', widthPt: fig.size.widthPt, heightPt: fig.size.heightPt };
   const th = fig.kind ? theoryIdOf(fig.kind) : null;
-  if (th) return theoryPage(setup, th, !!fig.title?.trim());
+  if (th) return theoryPage(setup, th, !!fig.title?.trim(), theoryLookOf(fig, look));
   return fig.kind && isStackKind(fig.kind) ? stackPage(setup, STACKS[fig.kind].length) : setup;
 }
 
 /** The figure's own size: a pair stacked is narrow, the settling chart wide and low, a theory figure's panels side by
  *  side (K19c). */
-export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'> & Partial<Pick<ExportFigure, 'title'>>): FigureSize {
+export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'> & Partial<Pick<ExportFigure, 'title' | 'legend'>>, look?: LookFields): FigureSize {
   if (fig.kind === 'settling') return OWN_SIZE.settling;
-  const th = theoryFigSize({ kind: fig.kind, title: fig.title });
+  const th = theoryFigSize({ kind: fig.kind, title: fig.title }, theoryLookOf(fig, look));
   if (th) return th;
   if (isStackKind(fig.kind)) return stackSize(STACKS[fig.kind].length);
   return fig.options.layout === 'stacked' ? OWN_SIZE.stacked : OWN_SIZE.chart;
