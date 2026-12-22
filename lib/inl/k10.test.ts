@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { linkHash, parseLinkHash, parseStoredSettings } from './export/session';
 import { settingsText } from './memory/prefs';
-import { dropClosed, finalRemoves } from './removed';
+import { dropClosed, freeableParts, type HeldPart } from './freeable';
 import { applyStages, EMPTY_IDEAL, EMPTY_STAGES, nTypedOf, type StageEdit } from '../../components/Inl/stageEdit';
 import type { InlEditState } from '../../components/Inl/useInlSession';
 import type { InlSettingsV1 } from './worker/protocol';
@@ -67,19 +67,22 @@ test('K10: kept settings and links carry the new settings; old ones read as befo
 const EMPTY_EDIT: InlEditState = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: EMPTY_STAGES, visitEdits: {} };
 const st = (edits: InlEditState['edits'], more: Partial<InlEditState> = {}): InlEditState => ({ ...EMPTY_EDIT, edits, ...more });
 
-test('K10 (BL463): removes no undo step reaches are freed; joins, splits and moves keep them held', () => {
+/** Held files as the grouping sees them: `a1` of log A, and so on, each file an hour after the one before. */
+const held = (...ids: string[]): HeldPart[] => ids.map((id, k) => ({ id, fileName: `${id}.csv`, stem: id[0].toUpperCase(), index: +id.slice(1), channel: 'DCV', unit: 'V', startMs: k * 3.6e6, endMs: k * 3.6e6 + 3e6 }));
+
+test('K10 (BL463): removes no undo step reaches are freed (joins, splits and moves in reach: k27aFree.test.ts)', () => {
+  const ps = held('a1', 'a2', 'b1', 'c1');
   const rA = { kind: 'remove' as const, parts: ['a1', 'a2'], open: ['b1'] };
   const rB = { kind: 'remove' as const, parts: ['b1'], open: [] };
-  assert.deepEqual(finalRemoves([st([rA]), st([rA, rB]), st([rA])]), ['a1', 'a2'], 'in every state the history reaches');
-  assert.deepEqual(finalRemoves([st([]), st([rA])]), [], 'an undo step before it brings it back');
-  assert.deepEqual(finalRemoves([st([{ ...rA, parts: ['a2', 'a1'] }]), st([rA])]), ['a2', 'a1'], 'the same parts in another order');
-  assert.deepEqual(finalRemoves([st([{ kind: 'join', logs: ['A', 'B'] }, rA]), st([{ kind: 'join', logs: ['A', 'B'] }, rA])]), [], 'a join could name a log that goes');
-  assert.deepEqual(finalRemoves([]), []);
-  const edit = st([rA, { kind: 'remove', parts: ['c1'], open: ['a1', 'a2', 'b1'] }], { pairs: [{ p: 'A', n: 'B' }], names: { A: 'P' }, selections: { A: { fromMs: 1, toMs: null, exclusions: [] } } });
-  const out = dropClosed(edit, new Set(['a1', 'a2']), ['A']);
+  assert.deepEqual(freeableParts([st([rA]), st([rA, rB]), st([rA])], ps), ['a1', 'a2'], 'in every state the history reaches');
+  assert.deepEqual(freeableParts([st([]), st([rA])], ps), [], 'an undo step before it brings it back');
+  assert.deepEqual(freeableParts([st([{ ...rA, parts: ['a2', 'a1'] }]), st([rA])], ps), ['a2', 'a1'], 'the same parts in another order');
+  assert.deepEqual(freeableParts([], ps), []);
+  const edit = st([rA, { kind: 'remove', parts: ['c1'], open: ['a1', 'a2', 'b1'] }], { pairs: [{ p: 'log:A', n: 'log:B' }], names: { 'log:A': 'P' }, selections: { 'log:A': { fromMs: 1, toMs: null, exclusions: [] } } });
+  const out = dropClosed(edit, new Set(['a1', 'a2']), ps);
   assert.deepEqual(out.edits, [{ kind: 'remove', parts: ['c1'], open: ['b1'] }]);
   assert.deepEqual([out.pairs, out.selections], [[], {}], 'what named the freed log is left out');
-  assert.deepEqual(out.names, { A: 'P' }, 'names stay, as withoutRemoved has them');
+  assert.deepEqual(out.names, { 'log:A': 'P' }, 'names stay, as withoutRemoved has them');
   const same = st([rB]);
-  assert.equal(dropClosed(same, new Set(['a1']), []), same, 'nothing to drop: the same object');
+  assert.equal(dropClosed(same, new Set(['a1']), ps), same, 'nothing to drop: the same object');
 });

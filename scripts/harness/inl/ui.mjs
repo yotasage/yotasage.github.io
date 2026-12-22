@@ -81,6 +81,7 @@ import { k16A11y, k16Bjs, k16Logs, k16Overview, k16Tables, k16Touch } from './ui
 import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 import { areaK8 } from './ui-k8.mjs';
 import { k20Print } from './ui-k20.mjs';
+import { k27aCompare, k27aFree, k27aSettling, k27aTables, k27aTime } from './ui-k27a.mjs';
 import { k26bDrift, k26bPoly, k26bPolyExports, k26bTheory } from './ui-k26b.mjs';
 import { k13bHeadline, k13bLooks, k13bOverview, k13bToolbar } from './ui-k13b.mjs';
 import { k13cA11y, k13cExport, k13cLegend, k13cMenu, k13cNote } from './ui-k13c.mjs';
@@ -496,6 +497,9 @@ try {
   if (want('tables')) await k26aTables(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('results')) await k26aResults(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('compare')) await k26aCompare(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  // K27a (BL701, BL700, BL581, BL591, BL463): ui-k27a.mjs; 'k27a' runs them alone.
+  for (const [a, f] of [['tables', k27aTables], ['compare', k27aCompare], ['settings', k27aTime], ['settings', k27aSettling], ['settings', k27aFree]])
+    if (want(a) || areas?.has('k27a')) await f(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('arch')) await areaArch(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('drift')) await areaDrift(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('drift')) await k25aDrift(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });

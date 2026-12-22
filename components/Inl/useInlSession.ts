@@ -20,7 +20,8 @@ import { applyLinks, linkedLogs, type LogLinks } from './links';
 import type { KindLook, PlotsState } from '../../lib/inl/plot/plotState';
 import type { HeadDoc } from '../../lib/inl/headline/config';
 import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
-import { dropClosed, finalRemoves, withoutRemoved } from '../../lib/inl/removed';
+import type * as FreeableModule from '../../lib/inl/freeable';
+import { withoutRemoved } from '../../lib/inl/removed';
 import { sameTimes, type TimeCorrection } from '../../lib/inl/timeCorrection';
 
 export interface InlEditState {
@@ -466,27 +467,32 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   }, [future, apply]);
 
   // K10 (BL463): once the undo history is full, the parts of the removes no undo step reaches are freed in the core
-  // (`close`), and those removes are dropped from every state (lib/inl/removed.ts `dropClosed`).
+  // (`close`), and those removes are dropped from every state (lib/inl/freeable.ts; K27a: also with joins, splits and
+  // moves in reach, when every state keeps the same logs without them).
   const freeing = useRef(false);
   useEffect(() => {
     if (past.length < UNDO_MAX || freeing.current || !clientRef.current) return;
-    const parts = finalRemoves([...past.map((e) => e.state), ...future.map((e) => e.state), editRef.current]);
-    if (!parts.length) return;
+    const states = [...past.map((e) => e.state), ...future.map((e) => e.state), editRef.current];
+    // A remove in every state is needed at all; the check itself loads only then.
+    if (!states.every((q) => q.edits.some((e) => e.kind === 'remove'))) return;
+    const held = logsRef.current?.parts ?? [];
     freeing.current = true;
-    const before = logsRef.current?.removed ?? [];
     void (async () => {
       try {
+        // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+        const F = (await import('../../lib/inl/freeable')) as typeof FreeableModule;
+        const parts = F.freeableParts(states, held);
+        if (!parts.length) return;
         const p = await (await clientRef.current!).close(parts).result;
         if (!logsRef.current) return; // Close all meanwhile
         const closed = new Set(parts);
-        const gone = before.filter((id) => !p.removed.includes(id));
         const drop = (e: UndoEntry): UndoEntry => {
-          const state = dropClosed(e.state, closed, gone);
+          const state = F.dropClosed(e.state, closed, held);
           return state === e.state ? e : { ...e, state };
         };
         setPast((s) => s.map(drop));
         setFuture((s) => s.map(drop));
-        const next = dropClosed(editRef.current, closed, gone);
+        const next = F.dropClosed(editRef.current, closed, held);
         editRef.current = next;
         setEdit(next);
         setLogs(p);
