@@ -9,6 +9,8 @@
  *   the reader); other units below them.
  * - **Digital channels:** digital mode (digital lanes over the analog lane), unless added to a plot the visitor took
  *   out of it (O4b). Log X for frequency data on opening, not when added to a plot that shows data.
+ * - **The X label** is the first file's X name and unit on opening; a plot that shows data keeps its own label when
+ *   data is added (BL232: also one the visitor typed).
  * - **Line width by point density:** ≤ 2 000 points 2 px, ≤ 100 000 points 1.5 px, more 1 px.
  * - **Names by file when they clash (F49):** a channel name opened from two or more files is labelled
  *   `name (file)` on every trace still carrying its automatic label.
@@ -271,15 +273,16 @@ export function ingestWithDefaults(input: IngestInput): IngestResult {
   }
 
   const traces = relabelClashes([...keepTr, ...fresh], datasets);
-  const xLabel = first.timeOrigin !== undefined ? first.xName : first.xUnit ? `${first.xName} [${first.xUnit}]` : first.xName;
+  // O4b, BL232: the file's X (its name as the label, log X for frequency data) on opening, or when added to a plot
+  // that shows nothing; else the plot's own X, so a label the visitor typed stays.
+  const fileX = replace || !keepTr.some((t) => t.visible);
   const figure: FigureConfig = {
     ...prev,
     title: replace ? first.name : prev.title,
-    xLabel,
+    xLabel: !fileX ? prev.xLabel : first.timeOrigin !== undefined ? first.xName : first.xUnit ? `${first.xName} [${first.xUnit}]` : first.xName,
     yLeftLabel,
     yRightLabel,
-    // O4b: log X for frequency data on opening, or when added to a plot that shows nothing; else the plot's own X.
-    xScale: replace || !keepTr.some((t) => t.visible) ? (first.xLogDefault ? 'log' : 'linear') : prev.xScale,
+    xScale: fileX ? (first.xLogDefault ? 'log' : 'linear') : prev.xScale,
     mode: anyDigital ? 'digital' : replace ? 'line' : prev.mode,
     subplotMode,
     subplotConfigs,
