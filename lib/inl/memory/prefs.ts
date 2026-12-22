@@ -22,6 +22,7 @@
  * Writes never throw: a full storage is reported to `quotaListeners` (the page shows it) and returned as `quota`.
  */
 
+import { typedTimes, type TimeCorrections } from '../timeCorrection';
 import { looksText, LOOKS_MAX_CHARS, parseLooksText, type KindLook } from '../plot/plotState';
 import { HEAD_LIMITS, headKeptText, INL_HEADLINE_KEY, parseHeadKept, plainHead, type HeadDoc } from '../headline/config';
 
@@ -70,11 +71,11 @@ export function storeItem(key: string, value: string): StoreResult {
 /**
  * The kept stage settings' text (`{ v: 1, stages, flagsIn, adc? }`, the settings link's shape). L11c: `adc` holds the
  * typed ADC tests by log id (entries with neither a mode nor an input left out), so logs of the same name opened later
- * start with them.
+ * start with them. K27a (BL581): `times`, the typed time corrections, likewise.
  */
-export function settingsText(stages: unknown, flagsIn: boolean, adc?: Readonly<Record<string, { mode: string | null; input: string | null }>>): string {
+export function settingsText(stages: unknown, flagsIn: boolean, adc?: Readonly<Record<string, { mode: string | null; input: string | null }>>, times?: TimeCorrections): string {
   const typed = Object.entries(adc ?? {}).filter(([, e]) => e && (e.mode !== null || e.input !== null));
-  return JSON.stringify({ v: 1, stages, flagsIn, ...(typed.length ? { adc: Object.fromEntries(typed) } : {}) });
+  return JSON.stringify({ v: 1, stages, flagsIn, ...(typed.length ? { adc: Object.fromEntries(typed) } : {}), ...(typedTimes(times) ? { times: typedTimes(times) } : {}) });
 }
 
 export function loadItem(key: string): string | null {

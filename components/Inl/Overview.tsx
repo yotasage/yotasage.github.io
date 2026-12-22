@@ -410,7 +410,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       const prev = held.current.span;
       const v = viewRef.current;
       const wasWhole = !prev || !v || (Math.abs(v[0] - prev[0]) < 1 && Math.abs(v[1] - prev[1]) < 1);
-      const sameLogs = !wasWhole && ids === idsRef.current;
+      const sameLogs = !wasWhole && ids === idsRef.current && v[1] > span[0] && v[0] < span[1];
       held.current.full = new Map(full.lanes.map((l) => [l.log, l]));
       held.current.span = span;
       idsRef.current = ids;

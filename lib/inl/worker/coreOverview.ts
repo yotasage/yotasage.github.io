@@ -72,10 +72,11 @@ export class OverviewServer {
     const key = JSON.stringify([p.parts, n.parts, clock.offsetMs, clock.ratePpm, clock.refMs ?? null, pairWithin]);
     const slot = JSON.stringify([p.id, n.id]);
     let kept = this.sweeps.get(slot);
-    if (!kept || kept.key !== key) {
+    // K27a: the views too, since a time correction makes new ones from the same parts.
+    const pv = this.host.groupView(p);
+    const nv = this.host.groupView(n);
+    if (!kept || kept.key !== key || kept.p !== pv || kept.n !== nv) {
       this.sweeps.delete(slot);
-      const pv = this.host.groupView(p);
-      const nv = this.host.groupView(n);
       const t = this.now();
       const s = pairSweepViews(pv, nv, clock, pairWithin, kind === 'cm' ? 'both' : 'diff');
       this.lastSweepMs = this.now() - t;

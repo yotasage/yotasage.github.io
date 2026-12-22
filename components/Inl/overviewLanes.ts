@@ -156,7 +156,7 @@ export const subscribeFitValues = (f: () => void): (() => void) => {
 /** A key that changes when a lane's data must be read again (its parts, readings or clock). */
 export function lanesKey(x: InlSession, metas: readonly LaneMeta[]): string {
   const logs = new Map((x.logs?.logs ?? []).map((l) => [l.id, l]));
-  return JSON.stringify(metas.map((m) => [m.id, m.n, logs.get(m.src)?.parts.join('/'), m.clock && [m.clock.offsetMs, m.clock.ratePpm, m.clock.refMs], m.sweep ?? null]));
+  return JSON.stringify(metas.map((m) => [m.id, m.n, logs.get(m.src)?.parts.join('/'), logs.get(m.src)?.time, m.clock && [m.clock.offsetMs, m.clock.ratePpm, m.clock.refMs], m.sweep ?? null]));
 }
 
 export interface LaneSteps {

@@ -17,6 +17,7 @@
 
 import type { WaitCount, WaitHandle, WaitRegistry } from '../../waits/registry';
 import type { AdcPayload, AdcRequestSettings } from '../adc/analyse';
+import type { TimeCorrections } from '../timeCorrection';
 import {
   checkReply, PROTOCOL_VERSION, type AnalysePayload, type FileInput, type FixtureRequestName, type GroupEdit, type InlSettingsV1, type Keyed, type LogsPayload,
   type OverviewLaneSpec, type OverviewPayload, type ProgressReply, type Reply, type Request,
@@ -112,7 +113,7 @@ export class InlClient {
   }
 
   /** Reads files in the core (a `File` is cloned, bytes are transferred: the caller's buffer is handed over). */
-  open(files: ReadonlyArray<File | FileInput>, o: JobOptions = {}): InlJob<LogsPayload> {
+  open(files: ReadonlyArray<File | FileInput>, o: JobOptions = {}, times?: TimeCorrections): InlJob<LogsPayload> {
     const list: FileInput[] = [];
     const transfer: Transferable[] = [];
     for (const f of files) {
@@ -122,12 +123,12 @@ export class InlClient {
         else if (f.data instanceof Uint8Array && f.data.byteOffset === 0 && f.data.byteLength === f.data.buffer.byteLength && f.data.buffer instanceof ArrayBuffer) transfer.push(f.data.buffer);
       } else list.push({ name: f.name, data: f, lastModified: Number.isFinite(f.lastModified) ? f.lastModified : null });
     }
-    return this.request<LogsPayload>({ v: 1, id: 0, type: 'open', files: list }, o, transfer);
+    return this.request<LogsPayload>({ v: 1, id: 0, type: 'open', files: list, ...(times ? { times: { ...times } } : {}) }, o, transfer);
   }
 
-  /** Replaces the grouping edits. */
-  group(edits: GroupEdit[]): InlJob<LogsPayload> {
-    return this.request<LogsPayload>({ v: 1, id: 0, type: 'group', edits }, {});
+  /** Replaces the grouping edits and (K27a, when given) the typed time corrections. */
+  group(edits: GroupEdit[], times?: TimeCorrections): InlJob<LogsPayload> {
+    return this.request<LogsPayload>({ v: 1, id: 0, type: 'group', edits, ...(times ? { times: { ...times } } : {}) }, {});
   }
 
   /** Drops parts (null: all). */

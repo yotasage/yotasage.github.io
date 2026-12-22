@@ -93,5 +93,15 @@ export const en = {
   'inl.mem.keepAskTitle': 'Ask the browser to keep the recent logs until you clear them (it may agree, ask you, or say no)',
   // K16 (BL250): moving a file between logs by dragging its row, or by keys.
   'inl.part.grabTitle': 'Drag this file to another log, or press Space and choose the log with ↑/↓',
+  // K27a (BL581): a log's typed time correction (TimeFields.tsx, the log card, the tables, the status line).
+  'inl.time.factor': 'Time × factor',
+  'inl.time.factorHint': 'Real seconds per second on the time stamps, for when you know the real timing (for example 1.002342). Counted from the log’s first reading; empty: as stamped.',
+  'inl.time.offset': 'Time offset',
+  'inl.time.offsetHint': 'Added to every time stamp: h:mm:ss or seconds, negative for earlier. Empty: as stamped.',
+  'inl.time.note': 'Every time, dwell, rate per hour, drift and pairing uses the corrected times. The log’s range and visit edits stay on the same readings.',
+  'inl.time.on': 'times corrected {c}',
+  'inl.time.chip': '{log}: times {c}',
+  'inl.undo.time': '{log}: times corrected {c}',
+  'inl.undo.timeOff': '{log}: times as stamped',
   'inl.part.moving': 'Moving {file} to {name}: ↑/↓ chooses the log, Enter or Space moves it there, Esc cancels.',
 };

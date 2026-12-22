@@ -11,7 +11,7 @@ import type { LinearityResult } from '../../lib/inl/linearityTypes';
 import type { StepsResult } from '../../lib/inl/types';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import InlTable, { type TableCol } from './InlTable';
-import { clockText, countText, signed, voltText } from './format';
+import { clockText, countText, signed, timeText, voltText } from './format';
 import { commitStages, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
@@ -70,10 +70,11 @@ export function DockRuns({ x, log, name, timed, steps, levels, lin, pick, onPick
     commitStages(x, t('inl.undo.setTo', { what: t('inl.lin.runs'), to: next.map((q) => q + 1).join(', ') }), { linearity: withKey(le, 'runs', next) });
   };
   const cur = sel >= 0 ? rows[sel] : null;
+  const time = x.logs?.logs.find((l) => l.id === log)?.time;
   return (
     <div className={s.tab} data-testid="inl-runs" data-log={log} data-count={rows.length}>
       <div className={s.bar}>
-        <span className={s.info}>{t('inl.runs.count', { n: rows.length, log: name })}</span>
+        <span className={s.info} data-testid="inl-runs-info">{t('inl.runs.count', { n: rows.length, log: name })}{time ? ` · ${t('inl.time.on', { c: timeText(time) })}` : ''}</span>
         <label className={s.check}>
           <input type="checkbox" disabled={!cur || cur.counts === null} checked={!!cur?.counts} data-testid="inl-run-counts"
             onChange={(e) => cur && setCounts(cur.k, e.target.checked)} />

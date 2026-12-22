@@ -276,6 +276,9 @@ await checkK15({ build, ok, ownerViews });
 // ── 7c. The drift model (L12a) and BL300's decimal commas ────────────────────────────────────────────────────────
 const { checkDrift } = await import('./check-drift.mjs');
 await checkDrift({ build, ok, ownerViews });
+// K27a (BL581): a typed time correction (ref_k27a.py).
+const { checkK27a } = await import('./check-k27a.mjs');
+await checkK27a({ build, ok });
 
 // ── 7d. ADC tests (L11a) ──────────────────────────────────────────────────────────────────────────────────────────
 const { checkAdc } = await import('./check-adc.mjs');

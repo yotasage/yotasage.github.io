@@ -32,6 +32,7 @@ import { ARCH_FLAGS, type ArchEdit, type IdealDraft, type LinearityEdit, type St
 import type { IdealDraftMore } from '../fullscale';
 import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
+import { timeOk, typedTimes, type TimeCorrection } from '../timeCorrection';
 import { readPlotNote } from '../plot/annotateForm';
 import type { KindLook, PlotsState } from '../plot/plotState';
 import { linkPlots, logKey, plotsJson, readLinkPlots, readPlots } from '../plot/plotForms';
@@ -98,6 +99,8 @@ export interface LinkSettings {
   flagsIn: boolean;
   /** L11c: the typed ADC tests, by log id (kept settings) or by `logKey` (link); typed values only. */
   adc?: Record<string, AdcEdit>;
+  /** K27a (BL581): the typed time corrections, by log id or (link) by `logKey`; absent when none and in older ones. */
+  times?: Record<string, TimeCorrection>;
   /** V4a (D37): hidden traces and colours per chart kind (the link's short form `p`, plot/plotForms.ts); left out of a link that would pass 4 kB with it. */
   looks?: Record<string, KindLook>;
   /** K12 (BL277): each log's range, left-out stretches and visit edits, by log id (written) or by `logKey` (read from
@@ -261,6 +264,29 @@ export function adcFromLink(adc: Readonly<Record<string, AdcEdit>> | undefined, 
   return Object.keys(out).length ? out : undefined;
 }
 
+/** K27a (BL581): the time corrections, checked; undefined when none changes a time. */
+function readTimes(v: unknown, p: string): { times?: Record<string, TimeCorrection> } {
+  if (v === undefined) return {};
+  const times = typedTimes(rec(v, p, (x, q) => {
+    const o = obj(x, q);
+    const c = { factor: o.factor ?? 1, offsetMs: o.offsetMs ?? 0 };
+    return timeOk(c.factor, c.offsetMs) ? (c as TimeCorrection) : bad(`${q}: a factor and an offset in ms expected`);
+  }));
+  return times ? { times } : {};
+}
+
+/** K27a: a link's time corrections (by `logKey`) put on the logs opened (by id); a log the link does not name keeps its
+ *  own, unless the link brings that log's range or visit edits (`fixed`): those are on the sender's uncorrected times. */
+export function timesFromLink(l: Pick<LinkSettings, 'times' | 'logs'>, logIds: readonly string[], own: Readonly<Record<string, TimeCorrection>> | undefined): Record<string, TimeCorrection> | undefined {
+  const out: Record<string, TimeCorrection> = { ...own };
+  for (const id of logIds) {
+    const k = logKey(id);
+    if (l.times?.[k]) out[id] = l.times[k];
+    else if (l.logs?.[k]) delete out[id];
+  }
+  return typedTimes(out);
+}
+
 /** L12b: one log's reference, code and auxiliary logs, checked. */
 function links(v: unknown, p: string): LogLinks {
   const o = obj(v, p);
@@ -340,6 +366,7 @@ export function readEdit(v: unknown, p: string): InlEditState {
     visitEdits: rec(o.visitEdits ?? {}, `${p}.visitEdits`, visitEdits),
     ...(o.links === undefined ? {} : { links: rec(o.links, `${p}.links`, links) }),
     ...withAdc(readAdc(o.adc, `${p}.adc`)),
+    ...readTimes(o.times, `${p}.times`),
   };
 }
 
@@ -466,9 +493,11 @@ function linkLogs(logs: Readonly<Record<string, LogChoice>> | undefined): Record
 export function linkHash(s: LinkSettings): string | null {
   const typed = typedAdc(s.adc);
   const adc = typed ? Object.fromEntries(Object.entries(typed).map(([id, e]) => [logKey(id), e])) : undefined;
+  const times = typedTimes(s.times);
+  const byKey = times && Object.fromEntries(Object.entries(times).map(([id, c]) => [logKey(id), c]));
   const g = linkLogs(s.logs);
   const w = s.view?.filter((f) => (VIEW_FLAGS as readonly string[]).includes(f));
-  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(g ? { g } : {}), ...(w?.length ? { w } : {}) };
+  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(byKey ? { times: byKey } : {}), ...(g ? { g } : {}), ...(w?.length ? { w } : {}) };
   const p = linkPlots(s.looks);
   const hash = `#${LINK_KEY}=${b64url(JSON.stringify(base))}`;
   if (p) {
@@ -518,7 +547,7 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
     });
     // K26a (BL589): the switches on, short words; a word this page does not know is left out (a newer page's).
     const w = o.w === undefined ? [] : list(o.w, 'link.w', 16, (x, q) => str(x, q, 24)).filter((f): f is ViewFlag => (VIEW_FLAGS as readonly string[]).includes(f));
-    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...(looks ? { looks } : {}), ...(logs && Object.keys(logs).length ? { logs } : {}), ...(w.length ? { view: [...new Set(w)] } : {}) };
+    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...readTimes(o.times, 'link.times'), ...(looks ? { looks } : {}), ...(logs && Object.keys(logs).length ? { logs } : {}), ...(w.length ? { view: [...new Set(w)] } : {}) };
   });
 }
 
@@ -535,7 +564,7 @@ export function parseStoredSettings(text: string | null): Parsed<LinkSettings> |
     }
     const o = obj(raw, 'stored');
     if (o.v !== 1) bad('stored.v: version 1 expected');
-    return { stages: readStages(o.stages ?? {}, 'stored.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'stored.flagsIn'), ...withAdc(readAdc(o.adc, 'stored.adc')) };
+    return { stages: readStages(o.stages ?? {}, 'stored.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'stored.flagsIn'), ...withAdc(readAdc(o.adc, 'stored.adc')), ...readTimes(o.times, 'stored.times') };
   });
 }
 

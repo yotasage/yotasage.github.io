@@ -21,6 +21,7 @@ import type { KindLook, PlotsState } from '../../lib/inl/plot/plotState';
 import type { HeadDoc } from '../../lib/inl/headline/config';
 import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
 import { dropClosed, finalRemoves, withoutRemoved } from '../../lib/inl/removed';
+import { sameTimes, type TimeCorrection } from '../../lib/inl/timeCorrection';
 
 export interface InlEditState {
   edits: GroupEdit[];
@@ -46,6 +47,9 @@ export interface InlEditState {
   links?: Record<string, LogLinks>;
   /** L11b: the typed test of each log (mode, histogram input) by its id; automatic where left out. */
   adc?: Record<string, AdcEdit>;
+  /** K27a (BL581): the typed time correction of each log by its id (lib/inl/timeCorrection.ts); none where left out. The
+   *  selections, visit edits and typed clocks above are on the corrected clock. */
+  times?: Record<string, TimeCorrection>;
   /**
    * V4b-2 (D37): the charts' looks per chart kind (hidden traces, colours, legend place) and V5's annotations, so each
    * change is an undo entry; `views` stay empty here (views are not undone, plotViews.ts). A change of only this field
@@ -128,7 +132,7 @@ export interface InlSession {
    * L10: the stage settings new files start with (kept per browser): the edit of a page with nothing open and after
    * Close all. Applied at once (no undo entry) while nothing has been changed by hand.
    */
-  setBase(stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>): void;
+  setBase(stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>, times?: Record<string, TimeCorrection>): void;
   /** V4b-2: the looks kept in this browser, read when the page opens: the looks of the edit (no undo entry). */
   setBaseLooks(looks: Readonly<Record<string, KindLook>>): void;
   /** H2b: the headline kept in this browser, read when the page opens: the edit's `head` (no undo entry). */
@@ -216,6 +220,8 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   openedRef.current = onOpened;
   const baseRef = useRef<InlEditState>(EMPTY_EDIT);
   const pastLen = useRef(0);
+  // K27a: the time corrections the core holds (null: not known, sent again with the next change).
+  const sentTimes = useRef<InlEditState['times'] | null>(undefined);
 
   const client = useCallback((): Promise<InlClient> => {
     if (!clientRef.current) {
@@ -291,10 +297,20 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   }, [client]);
 
   const took = useCallback((p: LogsPayload) => {
+    // K27a: corrections kept from before (settings, a session) that came after the files were asked for.
+    if (p.logs.length && (sentTimes.current === null || !sameTimes(editRef.current.times, sentTimes.current))) {
+      const times = editRef.current.times;
+      sentTimes.current = times;
+      void client().then((c) => c.group(editRef.current.edits, times ?? {}).result).then(took, (e) => {
+        sentTimes.current = null;
+        setError(text(e));
+      });
+      return;
+    }
     setLogs(p);
     setPhase(p.logs.length ? 'ready' : 'empty');
     void analyse(editRef.current, p.logs, p.removed);
-  }, [analyse]);
+  }, [analyse, client]);
 
   const openFiles = useCallback((input: ReadonlyArray<File | FileInput>) => {
     if (input.length === 0) return;
@@ -306,10 +322,13 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     void (async () => {
       try {
         const c = await client();
-        const p = await c.open(files).result;
+        const times = editRef.current.times;
+        sentTimes.current = times;
+        const p = await c.open(files, {}, times ?? {}).result;
         took(p);
         openedRef.current?.(files, p);
       } catch (e) {
+        sentTimes.current = null;
         setError(text(e));
         setPhase(logsRef.current?.logs.length ? 'ready' : 'empty');
       }
@@ -384,25 +403,31 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     setPast([]);
     setFuture([]);
     setPair({ key: null, candidate: false });
+    sentTimes.current = undefined;
     void clientRef.current?.then((c) => c.close(null).result.catch(() => {}));
   }, []);
 
-  /** Puts `next` in place: regroups when the edits changed, then analyses. */
+  /** Puts `next` in place: regroups when the edits or (K27a, with logs open) the time corrections changed, then analyses. */
   const apply = useCallback((next: InlEditState, prev: InlEditState) => {
     setEdit(next);
     editRef.current = next;
     if (onlyPlots(next, prev)) return;
-    if (!sameEdits(next.edits, prev.edits)) {
+    const timed = !!logsRef.current?.logs.length && (sentTimes.current === null || !sameTimes(next.times, sentTimes.current));
+    if (timed || !sameEdits(next.edits, prev.edits)) {
+      sentTimes.current = next.times;
       void (async () => {
         try {
           const c = await client();
-          const p = await c.group(next.edits).result;
-          if (editRef.current !== next) return;
+          const p = await c.group(next.edits, next.times ?? {}).result;
+          // K27a: still wanted when only something else (a setting, a look) changed while the core was busy.
+          const cur = editRef.current;
+          if (!sameEdits(cur.edits, next.edits) || !sameTimes(cur.times, next.times)) return;
           setLogs(p);
           // W5a: removing the last log gives the start view; Undo of it the studio again.
           setPhase(p.logs.length ? 'ready' : 'empty');
-          void analyse(next, p.logs, p.removed);
+          void analyse(cur, p.logs, p.removed);
         } catch (e) {
+          sentTimes.current = null;
           setError(text(e));
         }
       })();
@@ -470,12 +495,12 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   }, [past, future]);
 
   pastLen.current = past.length;
-  const setBase = useCallback((stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>) => {
-    if (baseRef.current.stages === stages && baseRef.current.flagsIn === flagsIn && baseRef.current.adc === adc) return;
+  const setBase = useCallback((stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>, times?: Record<string, TimeCorrection>) => {
+    if (baseRef.current.stages === stages && baseRef.current.flagsIn === flagsIn && baseRef.current.adc === adc && baseRef.current.times === times) return;
     const cur = editRef.current;
     const untouched = cur === baseRef.current && pastLen.current === 0;
     const { plots, head } = baseRef.current;
-    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}), ...(plots ? { plots } : {}), ...(head ? { head } : {}) };
+    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}), ...(times ? { times } : {}), ...(plots ? { plots } : {}), ...(head ? { head } : {}) };
     if (untouched) apply(baseRef.current, cur);
   }, [apply]);
   const setBaseLooks = useCallback((looks: Readonly<Record<string, KindLook>>) => {

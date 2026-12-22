@@ -13,7 +13,7 @@ import {
 import type { LevelsResult, VisitAssignment } from '../../lib/inl/levelTypes';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import InlTable, { type TableCol } from './InlTable';
-import { clockText, countText, parseClock, signed, voltText } from './format';
+import { clockText, countText, parseClock, signed, timeText, voltText } from './format';
 import type { InlSession } from './useInlSession';
 import { visitAt, visitKeyMs, type InlPick } from './warnings';
 import s from '../../styles/InlTables.module.css';
@@ -117,6 +117,7 @@ export default function DockVisits({ x, log, name, timed, steps, levels, pick, o
     commitEdits(t('inl.undo.mergeVisit', { what: which(sel), next: sel + 2 }), [...edits, { kind: 'merge', atMs: visitKeyMs(cur) }]);
   };
   const ve = steps.visitEdits;
+  const time = x.logs?.logs.find((l) => l.id === log)?.time;
 
   return (
     <div className={s.tab} data-testid="inl-visits" data-log={log} data-count={vs.length}>
@@ -124,6 +125,7 @@ export default function DockVisits({ x, log, name, timed, steps, levels, pick, o
         <span className={s.info} data-testid="inl-visits-info">
           {t('inl.vis.count', { n: countText(vs.length), log: name })}
           {ve ? ` · ${t('inl.vis.applied', { n: ve.applied })}${ve.missed ? ` · ${t('inl.vis.missed', { n: ve.missed })}` : ''}` : ''}
+          {time ? ` · ${t('inl.time.on', { c: timeText(time) })}` : ''}
         </span>
         <button type="button" className={s.btn} disabled={!cur} onClick={exclude} data-testid="inl-visit-exclude">
           {excluded ? t('inl.vis.useAgain') : t('inl.vis.exclude')}

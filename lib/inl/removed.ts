@@ -28,7 +28,7 @@ function pick<T>(r: Record<string, T> | undefined, keep: (k: string, v: T) => T 
 
 /**
  * The edit as shown and analysed while the logs `removed` are taken out: an accepted pair with a removed side, the typed
- * clock of such a pair (`p|n` keys), the selections, visit edits, typed ADC tests and links of a removed log, a link to
+ * clock of such a pair (`p|n` keys), the selections, visit edits, typed ADC tests, time corrections and links of a removed log, a link to
  * a removed log (that field set to null) and a headline reference naming one (the log itself, a pair lane of it, or the
  * pair's A − B when an accepted pair loses a side or the pair shown is only the suggestion, which a remove can change)
  * are left out. Names, colours, stages, looks and dismissed pairs stay. With nothing removed, or nothing naming a
@@ -60,7 +60,7 @@ export function withoutRemoved(edit: InlEditState, removed: Iterable<string>): I
   }
   const out: InlEditState = {
     ...edit, pairs, clocks, links, head,
-    selections: keyed(edit.selections)!, visitEdits: keyed(edit.visitEdits)!, adc: keyed(edit.adc),
+    selections: keyed(edit.selections)!, visitEdits: keyed(edit.visitEdits)!, adc: keyed(edit.adc), times: keyed(edit.times),
   };
   const same = (Object.keys(out) as Array<keyof InlEditState>).every((k) => out[k] === edit[k]);
   return same ? edit : out;

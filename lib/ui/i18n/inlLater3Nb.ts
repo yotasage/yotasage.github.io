@@ -92,5 +92,15 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.mem.keepAskTitle': 'Be nettleseren beholde de nylige loggene til du sletter dem (den kan si ja, spørre deg eller si nei)',
   // K16 (BL250).
   'inl.part.grabTitle': 'Dra filen til en annen logg, eller trykk mellomrom og velg loggen med ↑/↓',
+  // K27a (BL581)
+  'inl.time.factor': 'Tid × faktor',
+  'inl.time.factorHint': 'Virkelige sekunder per sekund i tidsstemplene, når du kjenner den virkelige tiden (for eksempel 1.002342). Regnes fra loggens første måling; tomt: som stemplet.',
+  'inl.time.offset': 'Tidsforskyvning',
+  'inl.time.offsetHint': 'Legges til hvert tidsstempel: t:mm:ss eller sekunder, negativt for tidligere. Tomt: som stemplet.',
+  'inl.time.note': 'Alle tider, opphold, rater per time, drift og paring bruker de korrigerte tidene. Loggens område og besøksendringer står på de samme målingene.',
+  'inl.time.on': 'tider korrigert {c}',
+  'inl.time.chip': '{log}: tider {c}',
+  'inl.undo.time': '{log}: tider korrigert {c}',
+  'inl.undo.timeOff': '{log}: tider som stemplet',
   'inl.part.moving': 'Flytter {file} til {name}: ↑/↓ velger loggen, Enter eller mellomrom flytter den dit, Esc avbryter.',
 };

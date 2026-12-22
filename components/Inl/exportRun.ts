@@ -53,9 +53,10 @@ export function logTables(x: InlSession, only?: LogPick): LogTables[] {
     const levels = la.levels.value;
     if (!steps || !levels || (only && !only.logs.includes(la.log))) continue;
     const m = metas.find((q) => q.id === la.log);
+    const time = x.logs?.logs.find((q) => q.id === la.log)?.time;
     out.push({
       name: m?.name ?? la.name, steps, levels, lin: la.linearity.value?.linearity ?? null, timed: m?.timed ?? false,
-      clock: m?.clock ?? null, firstMs: m?.first ?? 0, clockOf: m?.clock ? pName : null,
+      clock: m?.clock ?? null, firstMs: m?.first ?? 0, clockOf: m?.clock ? pName : null, ...(time ? { time } : {}),
     });
   }
   return out;
@@ -154,7 +155,7 @@ export function settingsLink(x: InlSession, logs = false): string | null {
   // K26a (BL589): the chart's switches that are on.
   const cv = chartsNow();
   const view = cv ? CHART_SWITCHES.filter((k) => cv[k]) : [];
-  const hash = linkHash({ stages: e.stages, flagsIn: e.flagsIn, adc: e.adc, looks: e.plots?.looks, ...(choices ? { logs: choices } : {}), ...(view.length ? { view } : {}) });
+  const hash = linkHash({ stages: e.stages, flagsIn: e.flagsIn, adc: e.adc, times: e.times, looks: e.plots?.looks, ...(choices ? { logs: choices } : {}), ...(view.length ? { view } : {}) });
   return hash ? `${location.origin}${location.pathname}${hash}` : null;
 }
 

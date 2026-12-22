@@ -15,7 +15,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/inlNotes';
 import '../../lib/ui/i18nRegister/inlReport';
 import { getPageHeadMeta } from '../../lib/ui/pageHeadMeta';
-import { bytesText, countText, signed, stampText, voltText } from './format';
+import { bytesText, countText, signed, stampText, timeText, voltText } from './format';
 import { missingCodes, missingTile } from './railRows';
 import { linksOf } from './links';
 import { PAIR_SOURCE } from './resultSources';
@@ -59,6 +59,8 @@ export function changedSettings(x: InlSession): string[] {
     if (v !== null && v !== undefined && v !== EMPTY_IDEAL[k as keyof typeof EMPTY_IDEAL]) out.push(`ideal.${k} = ${val(v)}`);
   }
   if (st.interval !== '95') out.push('bars = u');
+  // K27a (BL581): the files' own times in the report's file table are as stamped.
+  for (const l of x.logs?.logs ?? []) if (l.time) out.push(`${logName(x.edit, l)}: times corrected ${timeText(l.time)} (file times as stamped)`);
   const lim = limitsOf(st);
   // K15 (BL273): each limit in its unit and form, and the check when it is the value alone.
   for (const k of ['inl', 'dnl'] as const) {

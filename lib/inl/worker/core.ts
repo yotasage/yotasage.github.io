@@ -35,6 +35,7 @@ import type { PairResult, PairSettings } from '../pairTypes';
 import { DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
 import { defaultSelection, normalizeSelection, selectionMask, selectionMaskJob } from '../selection';
 import { DEFAULT_STEP_SETTINGS } from '../steps';
+import { correctedView, correctTime, typedTimes, type TimeCorrections } from '../timeCorrection';
 import { applyVisitEdits } from '../visitEdits';
 import type * as SynthModule from '../synth';
 import type * as AdcSynth from '../adc/synth';
@@ -221,6 +222,8 @@ export class InlCore {
   private failed: Array<{ name: string; message: string }> = [];
   private edits: GroupEdit[] = [];
   private removed: string[] = [];
+  /** K27a (BL581): the typed time corrections by log id. */
+  private times: TimeCorrections = {};
   private logs: Log[] = [];
   /** `stage:slot` → the last result and its key. */
   private readonly cache = new Map<string, { key: string; value: unknown }>();
@@ -237,7 +240,7 @@ export class InlCore {
   // ── Stages 1–2: files, parts and logs ──
 
   /** Reads files into parts (parts already held by id are not read again), then groups every part into logs. */
-  async open(files: readonly FileInput[], ctl: JobControl = {}): Promise<LogsPayload> {
+  async open(files: readonly FileInput[], ctl: JobControl = {}, times?: TimeCorrections): Promise<LogsPayload> {
     const t0 = this.now();
     const stats = emptyStats();
     const todo = files.filter((f) => !this.parts.has(partId(f)));
@@ -282,6 +285,7 @@ export class InlCore {
       stats.longestSliceMs = Math.max(stats.longestSliceMs, control.stats!.maxSliceMs);
       before += sizes[i];
     }
+    if (times) this.times = typedTimes(times) ?? {};
     this.regroup(stats, true);
     stats.ms = this.now() - t0;
     return this.logsPayload(stats);
@@ -295,8 +299,8 @@ export class InlCore {
     return this.logsPayload(stats);
   }
 
-  /** Replaces the grouping edits (in order over the automatic grouping, D59 removes last, their parts kept until `close`); an edit naming what is not there fails the request. */
-  group(edits: readonly GroupEdit[]): LogsPayload {
+  /** Replaces the grouping edits (in order over the automatic grouping, D59 removes last, their parts kept until `close`); an edit naming what is not there fails the request. K27a: `times` replaces the time corrections (kept when left out). */
+  group(edits: readonly GroupEdit[], times?: TimeCorrections): LogsPayload {
     const stats = emptyStats();
     const t0 = this.now();
     const prev = this.edits;
@@ -308,6 +312,7 @@ export class InlCore {
       this.regroup(emptyStats(), true);
       throw e;
     }
+    if (times) this.times = typedTimes(times) ?? {};
     stats.ms = this.now() - t0;
     return this.logsPayload(stats);
   }
@@ -316,7 +321,10 @@ export class InlCore {
   close(ids: readonly string[] | null): LogsPayload {
     if (ids === null) this.parts.clear();
     else for (const id of ids) this.parts.delete(id);
-    if (ids === null) this.edits = [];
+    if (ids === null) {
+      this.edits = [];
+      this.times = {};
+    }
     const stats = emptyStats();
     this.regroup(stats, true);
     return this.logsPayload(stats);
@@ -345,13 +353,23 @@ export class InlCore {
     return log;
   }
 
+  /** The group stage's key: the parts and (K27a) the time correction; without one it is what it always was. */
+  private groupKey(log: Log): string {
+    return stageKey('group', log.parts, this.times[log.id] ?? null);
+  }
+
+  /** K27a (BL581): the one place a log's times are corrected; every stage reads the view made here. */
+  private joined(log: Log): LogView {
+    return correctedView(joinLog(log, this.parts), this.times[log.id]);
+  }
+
   /** The group stage's view of a log, joined and kept under its key when missing. */
   private groupView(log: Log): LogView {
-    const key = stageKey('group', log.parts, null);
+    const key = this.groupKey(log);
     const slot = `group:${log.id}`;
     let kept = this.cache.get(slot);
     if (!kept || kept.key !== key) {
-      kept = { key, value: joinLog(log, this.parts) };
+      kept = { key, value: this.joined(log) };
       this.cache.set(slot, kept);
     }
     return kept.value as LogView;
@@ -367,7 +385,7 @@ export class InlCore {
     const codeLog = link ? this.logOf(link.log) : null;
     if (codeLog === log) throw new InlError('unknown-log', 'A code log must be another log.');
     const sel = normalizeSelection(selection ?? {});
-    const key = stageKey('adc', [stageKey('group', log.parts, null), codeLog ? stageKey('group', codeLog.parts, null) : ''], { typed, sel, link });
+    const key = stageKey('adc', [this.groupKey(log), codeLog ? this.groupKey(codeLog) : ''], { typed, sel, link });
     const kept = this.cache.get(`adc:${log.id}`);
     if (kept?.key === key) return kept.value as AdcPayload;
     const col = (l: Log, clock: LogClock | null) => {
@@ -430,11 +448,16 @@ export class InlCore {
         const ps = l.parts.map((id) => this.parts.get(id)!).filter(Boolean);
         const starts = ps.map((p) => p.startMs);
         const ends = ps.map((p) => p.endMs);
+        const startMs = starts.every((s) => s !== null) && starts.length ? Math.min(...(starts as number[])) : null;
+        const endMs = ends.every((s) => s !== null) && ends.length ? Math.max(...(ends as number[])) : null;
+        const c = this.times[l.id];
+        // The first reading as stamped: the first part's (joinLog), or 0 when a part has no times.
+        const t0Ms = startMs === null ? 0 : (starts[0] as number);
         return {
           id: l.id, name: l.name, parts: l.parts.slice(), reasons: l.reasons.slice(), clock: { ...l.clock },
           n: ps.reduce((a, p) => a + p.values.length, 0), flagged: ps.reduce((a, p) => a + p.flagged, 0),
-          startMs: starts.every((s) => s !== null) && starts.length ? Math.min(...(starts as number[])) : null,
-          endMs: ends.every((s) => s !== null) && ends.length ? Math.max(...(ends as number[])) : null,
+          startMs: startMs === null ? null : correctTime(startMs, c, t0Ms), endMs: endMs === null ? null : correctTime(endMs, c, t0Ms),
+          ...(c ? { time: { ...c, t0Ms } } : {}),
         };
       }),
       removed: this.removed.slice(),
@@ -494,7 +517,7 @@ export class InlCore {
       const log = byId.get(id)!;
       const set = logSettingsOf(s, id);
       const selection = normalizeSelection(set.selection);
-      const group = stageKey('group', log.parts, null);
+      const group = this.groupKey(log);
       const select = stageKey('select', [group], selection);
       const linked = <T extends { log: string }>(spec: T | null): { spec: T; log: Log } | null => {
         if (!spec) return null;
@@ -505,7 +528,7 @@ export class InlCore {
       const ref = linked(set.reference ? { ...set.reference } : null);
       const codeLog = linked(set.codeLog);
       const auxiliary = linked(set.auxiliary);
-      const groupOf = (l: { log: Log } | null) => (l ? stageKey('group', l.log.parts, null) : null);
+      const groupOf = (l: { log: Log } | null) => (l ? this.groupKey(l.log) : null);
       const reference = ref ? stageKey('reference', [select, groupOf(ref)!], ref.spec) : select;
       const steps = stageKey('steps', [reference], set.steps);
       const visits = set.visits.length ? stageKey('visits', [steps], set.visits) : steps;
@@ -535,7 +558,7 @@ export class InlCore {
   /** L12a: the log on its reference (`ReferenceError` becomes a request error naming what is not covered). */
   private referenced(view: LogView, mask: SampleMask, ref: { spec: ReferenceSpec; log: Log }): { view: LogView; report: ReferenceReport } {
     try {
-      return applyReference(view, mask, joinLog(ref.log, this.parts), ref.spec);
+      return applyReference(view, mask, this.joined(ref.log), ref.spec);
     } catch (e) {
       if (e instanceof ReferenceError) throw new InlError('no-data', e.message);
       throw e;
@@ -567,7 +590,7 @@ export class InlCore {
     for (const lp of logs) {
       const id = lp.log.id;
       const n = lp.n;
-      const view0 = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => joinLog(lp.log, this.parts)));
+      const view0 = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => this.joined(lp.log)));
       const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => ticksOf('select', id, n, 'readings', selectionMaskJob(view0, lp.selection)));
       const refd = lp.reference
         ? yield* this.stage(st, 'reference', id, lp.keys.reference, WEIGHT.reference * n, () => once('reference', id, n, 'readings', () => this.referenced(view0, mask, lp.reference!)))
@@ -579,10 +602,10 @@ export class InlCore {
         : raw;
       const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => levelTicks(id, steps, lp.levels, (found) => {
         if (!lp.codeLog) return found;
-        const r = applyCodeLog(steps, found, joinLog(lp.codeLog.log, this.parts), lp.codeLog.spec, (i) => view.tMs[i]);
+        const r = applyCodeLog(steps, found, this.joined(lp.codeLog.log), lp.codeLog.spec, (i) => view.tMs[i]);
         return { ...r.levels, codeLog: r.report };
       }));
-      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: joinLog(lp.auxiliary.log, this.parts) } : null, s.arch));
+      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: this.joined(lp.auxiliary.log) } : null, s.arch));
       sides.set(id, { view, mask, steps, levels });
       out.push({
         log: id, name: lp.log.name, n: view.n,

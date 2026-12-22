@@ -30,6 +30,8 @@ import '../../lib/ui/i18nRegister/inlLater';
 import { PartLoading, usePart } from './lazyPart';
 import { SETUP } from './inspectorPart';
 import type { InlSession } from './useInlSession';
+import { shownIntervalS } from '../../lib/inl/timeCorrection';
+import TimeFields from './TimeFields';
 import s from '../../styles/InlPanels.module.css';
 import ins from '../../styles/PlotterInspector.module.css';
 
@@ -144,6 +146,7 @@ export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, o
           <>
         <Section id="data" title={t('inl.insp.data')}>
           {log ? (
+            <>
             <dl className={s.facts}>
               {(
                 [
@@ -156,7 +159,7 @@ export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, o
                   ...(first
                     ? [
                         [t('inl.insp.channel'), `${first.channel} [${first.unit}]`],
-                        [t('inl.insp.interval'), `${first.intervalS} s`],
+                        [t('inl.insp.interval'), `${Number(shownIntervalS(first.intervalS, log).toPrecision(7))} s`],
                         ...(first.source.instrument ? [[t('inl.insp.meter'), first.source.instrument]] : []),
                       ]
                     : []),
@@ -169,6 +172,8 @@ export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, o
                 </div>
               ))}
             </dl>
+            <TimeFields x={x} log={log} />
+            </>
           ) : (
             <p className={s.muted}>{t('inl.logs.empty')}</p>
           )}
@@ -182,7 +187,7 @@ export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, o
           </>
         )}
         <Section id="steps" title={t('inl.insp.steps')}>
-          {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={(first?.intervalS ?? 1) * 1000} /> : wait)}
+          {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={shownIntervalS(first?.intervalS ?? 1, log) * 1000} /> : wait)}
         </Section>
         <Section id="levels" title={t('inl.insp.levels')}>
           {P ? <P.CodesSection x={x} levels={la?.levels.value ?? null} /> : wait}

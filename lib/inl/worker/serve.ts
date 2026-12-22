@@ -49,10 +49,10 @@ export function serveCore(port: Port, env: CoreEnv = {}): InlCore {
     };
     switch (m.type) {
       case 'open':
-        post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'open', payload: await core.open(m.files, ctl) });
+        post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'open', payload: await core.open(m.files, ctl, m.times) });
         return;
       case 'group':
-        post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'group', payload: core.group(m.edits) });
+        post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'group', payload: core.group(m.edits, m.times) });
         return;
       case 'close':
         post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'close', payload: core.close(m.parts) });

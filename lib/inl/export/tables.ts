@@ -13,6 +13,7 @@ import { studentT975 } from '../robust';
 import { checkLimits, type Limits } from '../limits';
 import { unitFactor, unitText, type ValueUnit } from '../units';
 import { refTime } from '../overview';
+import type { TimeCorrection } from '../timeCorrection';
 import type { LinearityResult, LinearityTable, CodeSpread } from '../linearityTypes';
 import type { LevelsResult, Run } from '../levelTypes';
 import type { PairedVisit } from '../pairTypes';
@@ -125,6 +126,8 @@ export interface LogTables {
   clock: LogClock | null;
   firstMs: number;
   clockOf: string | null;
+  /** K27a (BL581): the typed time correction the log's times are given with (none when left out). */
+  time?: TimeCorrection;
 }
 
 /** A time cell: ISO 8601 in UTC with milliseconds for clock times, seconds otherwise. */
@@ -145,8 +148,9 @@ export function qualityWords(q: number): string {
 
 /** How a log's times reach the reference clock, in words (the Visits CSV's Clock column). */
 export function clockWords(g: LogTables): string {
-  if (!g.clock || !g.clockOf) return 'own (reference)';
-  return `onto ${g.clockOf}'s: offset ${g.clock.offsetMs} ms, rate ${g.clock.ratePpm} ppm${g.clock.auto ? ' (fitted)' : ' (typed)'}`;
+  const time = g.time ? `; times corrected: × ${g.time.factor} from the first reading, offset ${g.time.offsetMs} ms` : '';
+  if (!g.clock || !g.clockOf) return `own (reference)${time}`;
+  return `onto ${g.clockOf}'s: offset ${g.clock.offsetMs} ms, rate ${g.clock.ratePpm} ppm${g.clock.auto ? ' (fitted)' : ' (typed)'}${time}`;
 }
 
 /** K18 (BL280): a P/N pair's paired visits for the visits CSV, so the numpy script pools the matched differential as

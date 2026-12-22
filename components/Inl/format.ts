@@ -87,6 +87,11 @@ export function offsetFieldText(ms: number): string {
   return `${ms < 0 ? '-' : ''}${h}:${String(m).padStart(2, '0')}:${st}`;
 }
 
+/** K27a (BL581): a time correction in short: "× 1.002342, + 0:00:03". */
+export function timeText(c: { factor: number; offsetMs: number }): string {
+  return [c.factor !== 1 ? `× ${c.factor}` : '', c.offsetMs ? `${c.offsetMs < 0 ? '−' : '+'} ${offsetFieldText(Math.abs(c.offsetMs))}` : ''].filter(Boolean).join(', ');
+}
+
 /** The Okabe–Ito palette in the plotter's order: data colours (drawn inline, not page styles). */
 export const LOG_COLOURS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#F0E442', '#7F7F7F'] as const;
 

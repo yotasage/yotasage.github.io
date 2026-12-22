@@ -25,11 +25,12 @@ import { IconMore, IconTrash } from './InlIcons';
 import { removeFile, removeLog } from './LogRemove';
 import tb from '../../styles/PlotterToolbar.module.css';
 import ClockChip from './ClockChip';
-import { bytesText, countText, durationText, stampText } from './format';
+import { bytesText, countText, durationText, stampText, timeText } from './format';
 import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
 import { swapPair } from './pairSwap';
 import s from '../../styles/InlPanels.module.css';
 import { logColour, logName, shownPair } from './logLook';
+import { shownIntervalS } from '../../lib/inl/timeCorrection';
 
 function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, PartInfo>): string {
   if (!r) return '';
@@ -88,7 +89,7 @@ function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; 
   const relText = rel.kind === 'mirror' ? t('inl.pair.mirror', { c: rel.constant }) : t('inl.pair.follow', { c: rel.constant });
   const state = x.candidate ? (pr.suggestion.suggested ? 'suggested' : 'unlikely') : 'accepted';
   const nPart = x.logs?.parts.find((q) => q.id === n.parts[0]);
-  const intervalMs = (nPart?.intervalS || 1) * 1000;
+  const intervalMs = shownIntervalS(nPart?.intervalS || 1, n) * 1000;
   const onClock = (next: LogClock | null, label: string) => {
     const clocks = { ...e.clocks };
     if (next) clocks[key] = next;
@@ -256,6 +257,7 @@ function LogCard({ x, log, index, selected, onSelect, onLook, onRemove, move, on
       <p className={`${s.muted} ${s.mono}`}>
         {t('inl.log.facts', { n: countText(log.n), parts: log.parts.length })} · {stampText(log.startMs)} → {stampText(log.endMs)}
         {log.flagged > 0 ? ` · ${t('inl.log.flagged', { n: countText(log.flagged) })}` : ''}
+        {log.time && <span data-testid="inl-log-time"> · {t('inl.time.on', { c: timeText(log.time) })}</span>}
       </p>
       <ol className={s.parts}>
         {log.parts.map((pid, k) => {

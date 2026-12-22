@@ -27,6 +27,7 @@ import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../l
 import type { OverviewLane } from '../overview';
 import type { PairResult, PairSettings } from '../pairTypes';
 import type { AuxResult, AuxSpec, ReferenceReport, ReferenceSpec } from '../reference';
+import { FACTOR_RANGE, OFFSET_MAX_MS, type AppliedTime, type TimeCorrection } from '../timeCorrection';
 import type { GroupReason, LogClock, PartSource, SampleMask, Selection, StepSettings, StepsResult, VisitEdit } from '../types';
 
 export const PROTOCOL_VERSION = 1;
@@ -115,8 +116,8 @@ export interface FileInput {
 // ── Requests ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type Request =
-  | { v: 1; id: number; type: 'open'; files: FileInput[] }
-  | { v: 1; id: number; type: 'group'; edits: GroupEdit[] }
+  | { v: 1; id: number; type: 'open'; files: FileInput[]; times?: Record<string, TimeCorrection> }
+  | { v: 1; id: number; type: 'group'; edits: GroupEdit[]; times?: Record<string, TimeCorrection> }
   | { v: 1; id: number; type: 'close'; parts: string[] | null }
   | { v: 1; id: number; type: 'analyse'; settings: InlSettingsV1 }
   | { v: 1; id: number; type: 'cancel'; target: number }
@@ -183,6 +184,8 @@ export interface LogInfo {
   startMs: number | null;
   endMs: number | null;
   flagged: number;
+  /** K27a (BL581): the typed time correction `startMs` and `endMs` (and every result) are given with; absent without one. */
+  time?: AppliedTime;
 }
 
 /** The reply to `open`, `group` and `close`: every part held, the files that could not be read, the logs. */
@@ -406,10 +409,13 @@ const EDITS: Record<GroupEdit['kind'], Check> = {
 const edit: Check = (v, p) => (isObj(v) && typeof v.kind === 'string' && Object.prototype.hasOwnProperty.call(EDITS, v.kind)
   ? EDITS[v.kind as GroupEdit['kind']](v, p) : `${p}.kind: one of ${Object.keys(EDITS).join(', ')} expected`);
 const reqId = int(0, PROTOCOL_LIMITS.id);
+// K27a (BL581): the typed time corrections by log id.
+const timeFields = { factor: num(...FACTOR_RANGE), offsetMs: num(-OFFSET_MAX_MS, OFFSET_MAX_MS) };
+const timesOf = (v: unknown): Record<string, Check> => (isObj(v) && v.times !== undefined ? { times: record(obj(timeFields), PROTOCOL_LIMITS.logs) } : {});
 
 const REQUESTS: Record<RequestType, Check> = {
-  open: obj({ v: lit(1), id: reqId, type: lit('open'), files: arr(fileInput, PROTOCOL_LIMITS.files) }),
-  group: obj({ v: lit(1), id: reqId, type: lit('group'), edits: arr(edit, PROTOCOL_LIMITS.logs) }),
+  open: (v, p) => obj({ v: lit(1), id: reqId, type: lit('open'), files: arr(fileInput, PROTOCOL_LIMITS.files), ...timesOf(v) })(v, p),
+  group: (v, p) => obj({ v: lit(1), id: reqId, type: lit('group'), edits: arr(edit, PROTOCOL_LIMITS.logs), ...timesOf(v) })(v, p),
   close: obj({ v: lit(1), id: reqId, type: lit('close'), parts: nullable(arr(str(), PROTOCOL_LIMITS.files)) }),
   analyse: obj({ v: lit(1), id: reqId, type: lit('analyse'), settings: settingsV1 }),
   cancel: obj({ v: lit(1), id: reqId, type: lit('cancel'), target: reqId }),
@@ -472,10 +478,10 @@ const partInfo = obj({
   flagNames: arr(str(), 64), flagged: int(0, 2 ** 52), nanCount: int(0, 2 ** 52), startMs: nullable(finite), endMs: nullable(finite), intervalS: num(0),
   source: anyObj, stem: str(), index: nullable(int(0, 2 ** 52)), sha256: nullable(str(64)),
 });
-const logInfo = obj({
+const logInfo: Check = (v, p) => obj({
   id: str(), name: str(), parts: arr(str(), PROTOCOL_LIMITS.files), reasons: arr(anyObj, PROTOCOL_LIMITS.files), clock: logClock, n: int(0, 2 ** 52),
-  startMs: nullable(finite), endMs: nullable(finite), flagged: int(0, 2 ** 52),
-});
+  startMs: nullable(finite), endMs: nullable(finite), flagged: int(0, 2 ** 52), ...(isObj(v) && v.time !== undefined ? { time: obj({ ...timeFields, t0Ms: finite }) } : {}),
+})(v, p);
 const logsPayload = obj({
   parts: arr(partInfo, 1 << 16), failed: arr(obj({ name: str(), message: str(4096) }), PROTOCOL_LIMITS.files), logs: arr(logInfo, 1 << 16), removed: arr(str(), 1 << 16), stats: jobStats,
 });
