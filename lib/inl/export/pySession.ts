@@ -13,7 +13,7 @@
  * script prints (scripts/harness/inl/check-py.mjs compares them).
  */
 import { pyStr } from '../../plotter/escape';
-import { CHECK, LEGEND_HELPER, MESH_HELPER, TIME_HELPER } from './pyparts';
+import { CHECK, LEGEND_HELPER, MESH_HELPER, STACK_LEGEND_HELPER, TIME_HELPER } from './pyparts';
 import { pyName, type PythonFile } from './python';
 
 /** One chart of the session: its catalogue kind, its title and its script (python.ts `pythonScript`, data embedded). */
@@ -123,6 +123,7 @@ export function sessionScript(charts: readonly SessionChart[], n: SessionNumbers
     ...(time ? [TIME_HELPER.trimEnd(), ''] : []),
     ...(mesh ? [MESH_HELPER.trimEnd(), ''] : []),
     LEGEND_HELPER.trimEnd(),
+    ...(charts.some((c) => c.file.parts.uses.stack) ? ['', STACK_LEGEND_HELPER.trimEnd()] : []),
     '',
     '',
     'def check():',

@@ -181,6 +181,8 @@ export async function exportK19aChecks(browser, base, h) {
   const back = await codeText(page, 'python');
   ok(!/set_title\("\(a\)"/.test(noLetters) && /set_title\("\(a\)"/.test(back), 'K19a (BL488): the letters off leave (a) and (b) out of the Python file, Undo puts them back', `${/\(a\)/.test(noLetters)} → ${/\(a\)/.test(back)}`);
   const pairAdded = await addFigure(page, 'dac:pair', 'inl-dnl');
+  // (The same kind as the figure before it, whose drawing stays until the new one is ready.)
+  await page.waitForFunction(() => document.querySelector('[data-testid=inl-xt-canvas]')?.dataset.source === 'pair', null, { timeout: 30000 }).catch(() => {});
   const pc = await canvasInfo(page);
   ok(pairAdded && pc.kind === 'inl-dnl' && pc.source === 'pair', 'K19a (BL488): the pair\'s INL over DNL draws too', JSON.stringify(pc));
 

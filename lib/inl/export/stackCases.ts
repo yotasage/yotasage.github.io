@@ -20,7 +20,7 @@ import { figureLayout, figureList } from './figures';
 import { LOOK_VARIANTS, type LookCase, type LookVariant } from './lookCases';
 import type { FigureInput } from './pyspec/index';
 import { stackPage, type StackInput, type StackPart } from './stack';
-import { lookChart, lookInput, withFrame } from '../../../components/Inl/export/look';
+import { lookChart, lookInput, spotOf, withFrame } from '../../../components/Inl/export/look';
 
 /** The stack's own size (figureInput.ts `OWN_SIZE.stack`). */
 export const STACK_SIZE = { width: 760, height: 640 } as const;
@@ -111,7 +111,7 @@ export function stackCases(): LookCase[] {
     const lay = figureLayout(stackPage(presetSetup(preset), pn ? 3 : 2), size);
     const looked = fi;
     return {
-      name: `stack-${id}@${preset}`, golden: pn ? 'model-pn' : 'inl-dnl', variant: v, preset, lay, fi,
+      name: `stack-${id}@${preset}`, golden: pn ? 'model-pn' : 'inl-dnl', variant: v, preset, lay, fi, extra: { spot: spotOf(withFrame(fi, { width: lay.widthU, height: lay.heightU })) },
       draw(theme?: ChartTheme | null, measure?: Measure) {
         let fig: LookFigure | null = null;
         const src = {

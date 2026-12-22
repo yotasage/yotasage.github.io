@@ -473,22 +473,26 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
     const [a, b] = span(panels);
     return { S, W, H, panels, edge, bar, legend: { entries, panel: li(panels), x: (a + b) / 2, y: edge, anchor: 'south', cols: colsN, box, ...sz, where: 'below the panels' } };
   }
-  const inside = (panels: PanelPlan[], loc: string): LegendPlan => {
-    const q = panels[li(panels)];
+  const inside = (panels: PanelPlan[], loc: string, at = li(panels)): LegendPlan => {
+    const q = panels[at];
     const sz = legendSize(entries, lg.ncols ?? 1, S);
     const [fx, fy, anchor] = INSIDE[loc] ?? INSIDE['upper right'];
     const inset = 4 * S.k;
     const x = q.box.x + fx * q.box.w + (fx === 0 ? inset : fx === 1 ? -inset : 0);
     const y = q.box.y + fy * q.box.h + (fy === 0 ? inset : fy === 1 ? -inset : 0);
-    return { entries, panel: li(panels), x, y, anchor, cols: lg.ncols ?? 1, box, ...sz, where: `in the panel, ${loc}` };
+    return { entries, panel: at, x, y, anchor, cols: lg.ncols ?? 1, box, ...sz, where: `in the panel, ${loc}` };
   };
   const panels = twice(0, { right: 0, below: 0 });
   if (lg.keep || lg.loc !== 'best') return { S, W, H, panels, edge, bar, legend: inside(panels, lg.loc) };
-  const q = panels[li(panels)];
-  const words = textFracs(q, S, fig.notes.filter((nt) => nt.panel === q.p.id));
-  const meets = (r: [number, number, number, number]) => words.some((b) => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1]);
-  for (const loc of CORNERS) {
-    const L = inside(panels, loc);
+  // K27b (BL593): a stack's places in order (the drawn figure's first), else the corners of the legend's panel.
+  const tries = lg.places ? lg.places.map((p) => ({ at: panels.findIndex((q) => q.p.id === p.panel), loc: p.loc as string })).filter((p) => p.at >= 0) : CORNERS.map((loc) => ({ at: li(panels), loc }));
+  const wordsOf = new Map<number, ReturnType<typeof textFracs>>();
+  for (const { at, loc } of tries) {
+    const q = panels[at];
+    if (!wordsOf.has(at)) wordsOf.set(at, textFracs(q, S, fig.notes.filter((nt) => nt.panel === q.p.id)));
+    const words = wordsOf.get(at)!;
+    const meets = (r: [number, number, number, number]) => words.some((b) => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1]);
+    const L = inside(panels, loc, at);
     const x0 = L.anchor.includes('east') ? L.x - L.w : L.x;
     const y0 = L.anchor.includes('north') ? L.y - L.h : L.y;
     const r: [number, number, number, number] = [(x0 - q.box.x - 1) / q.box.w, (y0 - q.box.y - 1) / q.box.h, (x0 + L.w - q.box.x + 1) / q.box.w, (y0 + L.h - q.box.y + 1) / q.box.h];

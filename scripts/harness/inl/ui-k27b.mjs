@@ -1,6 +1,8 @@
-// K27b (docs/inl-dnl/backlog-sweep.md; BL599), the Export tab's items on the real page:
+// K27b (docs/inl-dnl/backlog-sweep.md; BL599, BL702), the Export tab's items on the real page:
 // - compare (`k27bCompare`, BL599): with a limit per code range typed, Logs' figure offers ±0.5 and ±1 LSB and the
 //   limit; each is in the saved SVG, the limit named as the Analyser names it; Python has it too; Undo takes it off.
+// - drift (`k27bDrift`, BL702): the legend of "Drift model with P and N" covers no curve in the saved SVG, at the
+//   Default page and at IEEE one column.
 // Called from ui.mjs by `k27bAreas`; the area `k27b` runs them alone. Saves out/k27b-*.png (≤ 1 000 px wide).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -127,7 +129,57 @@ export async function k27bCompare(browser, base, flags, h) {
   await o.context.close();
 }
 
+/** The labels of a legend in a saved SVG as boxes, and the points of its curves (stroked paths of many points) under
+ *  one: the SVG's own coordinates (the writer uses no transforms on paths or unturned texts). */
+const underLegend = (page, svg, names) =>
+  page.evaluate(([src, want]) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:absolute;left:0;top:0;opacity:0;pointer-events:none';
+    d.innerHTML = src.slice(src.indexOf('<svg'));
+    document.body.appendChild(d);
+    const root = d.querySelector('svg');
+    const labels = [...root.querySelectorAll('text')].filter((t) => want.some((w) => t.textContent.includes(w)) && !/^\(/.test(t.textContent.trim())).map((t) => t.getBoundingClientRect());
+    let under = 0;
+    let points = 0;
+    for (const p of root.querySelectorAll('path[stroke]')) {
+      const L = p.getTotalLength?.() ?? 0;
+      const n = (p.getAttribute('d')?.match(/[-\d.]+/g) ?? []).length / 2;
+      if (n < 12) continue;
+      const m = p.getScreenCTM();
+      for (let i = 0; i <= 400; i++) {
+        const q = p.getPointAtLength((L * i) / 400).matrixTransform(m);
+        points++;
+        if (labels.some((b) => q.x > b.left - 1 && q.x < b.right + 1 && q.y > b.top && q.y < b.bottom)) under++;
+      }
+    }
+    d.remove();
+    return { labels: labels.length, points, under };
+  }, [svg, names]);
+
+/** BL702: the legend of the pair's Drift model with P and N. */
+export async function k27bDrift(browser, base, flags, h) {
+  const { ok, OUT } = h;
+  console.log('\n=== K27b: the legend of Drift model with P and N (BL702)');
+  const o = await h.openPage(browser, base, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
+  const page = o.page;
+  await example(h, page);
+  await openExport(page);
+  ok(await add(page, 'dac:pair', 'model-pn'), 'K27b (BL702): Drift model with P and N added for the pair');
+  for (const preset of ['default', 'publication']) {
+    await page.click('[data-testid=inl-xt-tab-look]');
+    if (preset !== 'default') await change(page, () => pickChoice(page, 'inl-xt-l-preset', preset));
+    await waitDrawn(page);
+    await page.waitForTimeout(400);
+    await shot(page, OUT, `k27b-drift-pn-${preset}.png`);
+    const svg = text((await saveAs(page, 'svg'))?.bytes ?? '');
+    const u = await underLegend(page, svg, ['±']);
+    ok(u.labels > 0 && u.points > 1000 && u.under === 0, `K27b (BL702): at ${preset} no point of a curve lies under the legend's names`, JSON.stringify(u));
+  }
+  ok(o.rec.errors.length === 0, 'K27b drift: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+}
+
 /** ui.mjs' one call: each check in the area it belongs to, all of them in `k27b`. */
 export async function k27bAreas(browser, base, flags, h, want, alone) {
-  for (const [a, f] of [['compare', k27bCompare]]) if (alone || want(a)) await f(browser, base, flags, h);
+  for (const [a, f] of [['compare', k27bCompare], ['drift', k27bDrift]]) if (alone || want(a)) await f(browser, base, flags, h);
 }

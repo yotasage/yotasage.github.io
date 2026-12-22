@@ -231,10 +231,12 @@ export interface PyNote {
   dy?: number;
 }
 
+export type LegendLoc = 'best' | 'upper right' | 'upper left' | 'lower left' | 'lower right' | 'upper center' | 'lower center' | 'center left' | 'center right' | 'center' | 'outside right' | 'below';
+
 /** The legend: matplotlib's `loc` (`best`: the emptiest place, as the chart's own legend picks a corner). */
 export interface PyLegend {
   /** E3: `outside right` (right of the panels, at their top) and `below` (under them) are the figure's legend. */
-  loc: 'best' | 'upper right' | 'upper left' | 'lower left' | 'lower right' | 'upper center' | 'lower center' | 'center left' | 'center right' | 'center' | 'outside right' | 'below';
+  loc: LegendLoc;
   /** The panel it is drawn in. */
   panel: string;
   /** E3: columns (absent: 1) and its box (absent: drawn). */
@@ -242,6 +244,9 @@ export interface PyLegend {
   frameon?: boolean;
   /** E3: a place the visitor chose (a corner, a dragged place): kept even where it covers data. */
   keep?: boolean;
+  /** K27b (BL593): a stack's automatic legend: the places tried in order (the drawn figure's first), then above the
+   *  panels; none: straight above, where the drawn figure has it. */
+  places?: readonly { panel: string; loc: LegendLoc }[];
 }
 
 /** E3 (D86): the Export tab's look over the chart's own (frame.ts' `FrameInput` fields; absent: as before). */

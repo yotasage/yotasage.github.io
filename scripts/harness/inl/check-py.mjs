@@ -178,7 +178,10 @@ for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'),
 
 // K19a (BL488): the stacked figures (INL over DNL as (a) and (b) on one code axis), run and checked as look cases.
 const Stack = lib('lib/inl/export/stackCases.js');
-for (const sc of Stack.stackCases()) cases.push({ name: sc.name, golden: null, look: sc, stack: true, fi: sc.fi, input: sc.fi.input, extra: {}, preset: sc.preset, opts: {} });
+for (const sc of Stack.stackCases()) cases.push({ name: sc.name, golden: null, look: sc, stack: true, fi: sc.fi, input: sc.fi.input, extra: sc.extra ?? {}, preset: sc.preset, opts: {} });
+
+// K27b: the comparison charts with their guides and limits (BL599), the composed figures (BL593), run and checked as look cases.
+for (const lk of lib('lib/inl/export/k27bCases.js').k27bCases()) cases.push({ name: lk.name, golden: null, look: lk, stack: lk.fi.family === 'stack', fi: lk.fi, input: lk.fi.input, extra: lk.extra ?? {}, preset: lk.preset, opts: {} });
 
 // ── 1. Spec against the input ─────────────────────────────────────────────────────────────────────────────────────
 console.log(`python figures (P6a, P6b-1): ${cases.length} cases, ${new Set(cases.map((k) => k.golden).filter(Boolean)).size} golden kinds`);

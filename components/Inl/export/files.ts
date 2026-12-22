@@ -32,6 +32,7 @@ import type { PyExtras } from '../../../lib/inl/export/pyspec/common';
 import { figureSpec, type FigureInput } from '../../../lib/inl/export/pyspec/index';
 import type { PyFigure } from '../../../lib/inl/export/pyspec/types';
 import { pythonScript, type PythonFile } from '../../../lib/inl/export/python';
+import { isStackKind } from '../../../lib/inl/export/stack';
 import { tikzFile } from '../../../lib/inl/export/tikz';
 import { shapesPython, shapesTikz } from '../../../lib/inl/export/theoryCode';
 import type { BatchFile, BatchJob, BatchOut } from '../../../lib/inl/exportTab/batch';
@@ -42,7 +43,7 @@ import type { InlNote } from '../../../lib/inl/plot/annotateForm';
 import type { NoteOptions } from '../../../lib/inl/plot/annotate';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { registerCanvasFaces } from '../../../lib/plotter/fonts/load';
-import { lookInput, lookSource } from './look';
+import { lookInput, lookSource, spotOf } from './look';
 
 /** A figure to make files of. */
 export interface FileFigure {
@@ -89,20 +90,23 @@ export { layoutAtDpi };
 /** Background none: the paper and the plots unpainted (as the preview, matplotlib's `transparent=True`). */
 const CLEAR = { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' };
 
-/** The figure's Python/TikZ/CSV spec with the look, at its page's size (the print colours; fonts play no part). */
-export function fileSpec(f: FileFigure, look: ExportLook): PyFigure {
+/** The figure's Python/TikZ/CSV spec with the look, at its page's size (the print colours). K27b (BL593): a stack's
+ *  legend is placed where the drawn figure has it, its words measured by `ctx` as the drawn files' (else estimated). */
+export function fileSpec(f: FileFigure, look: ExportLook, ctx?: Pick<FilesContext, 'measure' | 'measureFor' | 'more'>): PyFigure {
   const lay = figureLayout(f.setup ?? look.setup, f.size);
   if (!f.make) {
     if (f.code) return figureSpec(f.code(LIGHT_THEME, lay.widthU, lay.heightU), f.extra ?? {});
     throw new Error('This figure has no data spec');
   }
-  return figureSpec(lookInput(f.make(LIGHT_THEME, lay.widthU, lay.heightU), f.figure, look), f.extra ?? {});
+  const fi = lookInput(f.make(LIGHT_THEME, lay.widthU, lay.heightU), f.figure, look);
+  const spot = fi.family === 'stack' ? spotOf(fi, ctx?.measureFor?.(LIGHT_THEME) ?? ctx?.measure, ctx?.more) : null;
+  return figureSpec(fi, spot ? { ...f.extra, spot } : (f.extra ?? {}));
 }
 
 /** K18c (BL452): the figure's Python file as its Python job writes it (`<stem>_matplotlib`, the drawn files' page, text
  *  and DPI), its data always embedded: a chart of the session script (sessionPy.ts). */
 export function pythonFile(f: FileFigure, ctx: FilesContext, stem: string): PythonFile {
-  const fig = fileSpec(f, ctx.look);
+  const fig = fileSpec(f, ctx.look, ctx);
   return pythonScript(fig, codeSetup(f.setup ?? ctx.look.setup, f.size, ctx.files.dpi, fig.tickSize), { stem: `${stem}_matplotlib`, title: f.title, embedLimit: Number.MAX_SAFE_INTEGER });
 }
 
@@ -137,10 +141,19 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
       else throw new Error('A figure needs make or plain');
       return { lay, set, list: figureList(src, theme, lay) };
     })());
-  const pyFig = () => (spec ??= fileSpec(f, ctx.look));
+  // K27b (BL593): a stack's legend measured in the drawn files' font, so the scripts have it where those do.
+  const pyFig = async (): Promise<PyFigure> => {
+    if (spec) return spec;
+    let measure = ctx.measure;
+    if (ctx.measureFor && isStackKind(f.figure.kind)) {
+      const set = await pubFont(figureLayout(page, f.size).font);
+      await registerCanvasFaces(set);
+      measure = ctx.measureFor({ ...LIGHT_THEME, sans: set.css, mono: set.css }) ?? measure;
+    }
+    return (spec = fileSpec(f, ctx.look, { measure, more: ctx.more }));
+  };
   // E7a: the scripts at the drawn files' size, text and DPI (the Default preset's 608 × 352 pt at 180 DPI too).
   const pySetup = (fig: PyFigure): ExportSetup => codeSetup(page, f.size, ctx.files.dpi, fig.tickSize);
-  const embedOk = () => specPoints(pyFig()) <= ctx.files.embedPoints;
 
   return async (format: FormatId, stem: string): Promise<BatchFile[]> => {
     if (DRAWN.has(format)) {
@@ -160,9 +173,9 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
       if (format === 'python') return [{ name: `${stem}_matplotlib.py`, data: shapesPython(list, lay, { stem: `${stem}_matplotlib`, title: f.title, clear }) }];
       return [{ name: `${stem}.tex`, data: shapesTikz(list, lay, { stem, title: f.title, clear }) }];
     }
-    const fig = pyFig();
+    const fig = await pyFig();
     if (format === 'python') {
-      const py = pythonScript(fig, pySetup(fig), { stem: `${stem}_matplotlib`, title: f.title, embedLimit: embedOk() ? Number.MAX_SAFE_INTEGER : 0 });
+      const py = pythonScript(fig, pySetup(fig), { stem: `${stem}_matplotlib`, title: f.title, embedLimit: specPoints(fig) <= ctx.files.embedPoints ? Number.MAX_SAFE_INTEGER : 0 });
       return [{ name: `${py.stem}.py`, data: py.script }, ...(py.csv !== null && py.csvName ? [{ name: py.csvName, data: py.csv }] : [])];
     }
     if (format === 'tikz') {

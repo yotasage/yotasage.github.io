@@ -14,6 +14,7 @@ import { overviewChart } from '../../../lib/inl/chart/overview';
 import { resultsList } from '../../../lib/inl/chart/results';
 import type { ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureSize, FigureSource } from '../../../lib/inl/export/figures';
+import type { LegendSpotAt } from '../../../lib/inl/export/pyspec/common';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
 import { settlingBuilt } from '../../../lib/inl/export/pyspec/settling';
 import { stackBuilt } from '../../../lib/inl/export/stackDraw';
@@ -103,11 +104,39 @@ export function lookInput(fi: FigureInput, figure: ExportFigure, look: LookField
   return withFrame(fi, lookFields(figure, look, tr));
 }
 
-/** The figure of a looked input (`lookInput`) at `width` × `height` units, drawn by frameLook.ts. */
+/** Whether the legend is kept strictly off the data: a stack's (BL702) and a comparison's with a limit per code range or
+ *  a curve (BL599), which the page draws with no legend over it to match. */
+const strictLegend = (fi: FigureInput): boolean => fi.family === 'stack' || (fi.family === 'compare' && !!fi.input.guides.inlPath);
+
+/** The figure of a looked input (`lookInput`) at `width` × `height` units, drawn by frameLook.ts (BL702: a stack's legend
+ *  is strictly off the data). */
 export function lookChart(fi: FigureInput, width: number, height: number, measure?: Measure, more?: MoreLabel): LookFigure {
   const th = (fi.input as { theme: ChartTheme }).theme;
-  return lookFigure((w, h) => chartOf(withFrame(fi, { width: w, height: h })), fi.input, th, width, height, measure, more);
+  return lookFigure((w, h) => chartOf(withFrame(fi, { width: w, height: h })), fi.input, th, width, height, measure, more, strictLegend(fi));
 }
+
+const PLACES = [['upper left', 'upper center', 'upper right'], ['center left', 'center', 'center right'], ['lower left', 'lower center', 'lower right']] as const;
+
+/** K27b (BL593): where a drawn stack has its legend, for its Python and TikZ (common.ts `withSpot`): the panel it lies
+ *  in and the nearest of the nine places there, or above; null for one chart (its scripts place their own) or no legend. */
+export function legendSpot(fi: FigureInput, fig: LookFigure): LegendSpotAt | null {
+  const L = fig.legend;
+  if (fi.family !== 'stack' || !L || !fig.panels.length) return null;
+  const over = (p: { x: number; y: number; w: number; h: number }) => Math.max(0, Math.min(p.x + p.w, L.x + L.w) - Math.max(p.x, L.x)) * Math.max(0, Math.min(p.y + p.h, L.y + L.h) - Math.max(p.y, L.y));
+  const p = fig.panels.reduce((a, b) => (over(b) > over(a) ? b : a));
+  if (!(over(p) > 0)) return 'above';
+  // The place by the room left on each side of it in the panel: at an edge, or in the middle.
+  const third = (at: number, size: number, from: number, room: number) => {
+    const free = room - size;
+    const f = free > 0 ? (at - from) / free : 0.5;
+    return f < 1 / 3 ? 0 : f > 2 / 3 ? 2 : 1;
+  };
+  return { panel: p.id, loc: PLACES[third(L.y, L.h, p.y, p.h)][third(L.x, L.w, p.x, p.w)] };
+}
+
+/** The place of `fi`'s legend as drawn at its own size (a stack's; null for any other figure, which is not drawn). */
+export const spotOf = (fi: FigureInput, measure?: Measure, more?: MoreLabel): LegendSpotAt | null =>
+  fi.family === 'stack' ? legendSpot(fi, lookChart(fi, fi.input.width, fi.input.height, measure, more)) : null;
 
 /** E5b: what `lookSource` also does: draws the figure's text and arrow notes over its plots, and hands the plain
  *  build (its traces, panels and list at the figure's view, without the look) to `seen`, for the settings' rows. */

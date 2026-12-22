@@ -341,6 +341,44 @@ def place_legend(ax, handles, labels, loc, ncols=1, frameon=True, keep=False):
         leg.remove()
 `;
 
+/** K27b (BL593): a stack's legend: its places in order (the drawn figure's first), else above, as `place_legend` does. */
+export const STACK_LEGEND_HELPER = `
+def place_stack_legend(places, handles, labels, ncols=1, frameon=True):
+    """The legend of charts stacked in one figure at the first of places (panel, corner) where it covers no data and no
+    text, else above the panels in as many columns as fit the width."""
+    for a, loc in places:
+        leg = a.legend(handles, labels, loc=loc, ncols=ncols, frameon=frameon)
+        fig.canvas.draw()
+        if not covers(leg.get_window_extent(), texts=True):
+            return leg
+        leg.remove()
+    top = max(PANELS, key=lambda a: a.get_position().y1)
+    for cols in range(min(len(labels), 6), 0, -1):
+        if fig._suptitle is not None and fig._suptitle.get_text().strip():
+            # Under the figure's title: over the top panel and its letter, no wider than the panel (the layout would
+            # make every panel narrower for it).
+            above = [t for t in (top.title, top._left_title, top._right_title) if t.get_text().strip()]
+            lift = max([0] + [t.get_window_extent().y1 - top.bbox.y1 for t in above])
+            at = top.transAxes + matplotlib.transforms.ScaledTranslation(0, lift / fig.dpi, fig.dpi_scale_trans)
+            leg = top.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), bbox_transform=at, ncols=cols, frameon=frameon)
+            leg.set_in_layout(False)
+            fig.canvas.draw()
+            fits = leg.get_window_extent().width <= top.bbox.width
+            leg.set_in_layout(True)
+        else:
+            try:
+                leg = fig.legend(handles, labels, loc="outside upper center", ncols=cols, frameon=frameon)
+            except ValueError:  # matplotlib before 3.7: over the top panel
+                leg = top.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=cols, frameon=frameon)
+            fig.canvas.draw()
+            fits = leg.get_window_extent().width <= fig.bbox.width - 4
+        if cols == 1 or fits:
+            leg.outside = True
+            fig.canvas.draw()
+            return leg
+        leg.remove()
+`;
+
 /** The check run's branch: one JSON line with the figure, its panels, every artist by gid, and the boxes. */
 export const CHECK = `
 if os.environ.get("INL_PY_CHECK") == "1":

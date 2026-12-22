@@ -363,9 +363,10 @@ function reframe(c: Built, f: FrameInput, th: ChartTheme, measure: Measure, out:
  * plots need. With look fields the legend is never folded into "+ n more": `auto` puts it in the emptiest corner when
  * it fits there, else above the plots in as many columns as fit the width (as the Python figure's `place_legend`).
  */
-export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput, th: ChartTheme, W: number, H: number, measure: Measure = estimate, more?: MoreLabel): LookFigure {
+export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput, th: ChartTheme, W: number, H: number, measure: Measure = estimate, more?: MoreLabel, strict = false, above = false): LookFigure {
   const looked = lookSet(f);
-  let place: FrameLegendPlace | 'above' = f.legend?.place ?? 'auto';
+  let place: FrameLegendPlace | 'above' = above ? 'above' : (f.legend?.place ?? 'auto');
+  const auto = place === 'auto';
   const cols = Math.max(1, Math.min(6, Math.floor(f.legend?.columns ?? 1) || 1));
   const ls = scaleOf(f.labelScale);
   const titlePx = LOOK.titlePx * scaleOf(f.titleScale);
@@ -380,7 +381,7 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
   // E4d: the plain chart at the whole size, built once; it is the figure itself when the look leaves no room around it.
   let probe: Built | null = null;
   const plain = looked || cols !== 1;
-  if (title || place === 'outside-right' || place === 'below' || place === 'auto') {
+  if (title || place === 'outside-right' || place === 'below' || place === 'auto' || above) {
     probe = make(W, H);
     const room = legendRoom(probe.panels);
     const entries = place !== 'none' && room ? lookEntries(probe.traces, f, looked) : [];
@@ -389,7 +390,7 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
         // E4d: no corner of the room or of a panel free of data and texts: above the plots.
         const pi = textItems(probe, f, th, measure, out, ls, looked);
         const box = plain ? legendGrid(entries, cols, measure) : legendLayout(entries, room, roomItems(probe.list.items, probe.panels), null, measure, more);
-        if (!freeSpot(probe, pi, box.w, box.h, plain ? null : (box as LegendLayout), measure)) place = 'above';
+        if (!freeSpot(probe, pi, box.w, box.h, plain ? null : (box as LegendLayout), measure, strict)) place = 'above';
       }
       if (place === 'outside-right') padR = Math.max(0, Math.ceil(legendGrid(entries, cols, measure).w + LOOK.outGap + LOOK.edge - (W - room.x - room.w)));
       else if (place === 'below') padB = Math.ceil(out + grow + fitGrid(entries, cols, W, measure).h + 4 + LOOK.edge);
@@ -419,7 +420,8 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
       if (!plain) {
         L = legendLayout(entries, room, roomItems(c.list.items, c.panels), at, measure, more);
         // E4d: today's corner when it covers no text, else the first place free of data and texts.
-        const spot = place === 'auto' ? freeSpot(c, items, L.w, L.h, L, measure) : null;
+        const spot = place === 'auto' ? freeSpot(c, items, L.w, L.h, L, measure, strict) : null;
+        if (strict && place === 'auto' && !spot) return lookFigure(make, f, th, W, H, measure, more, true, true);
         if (spot && (spot.x !== L.x || spot.y !== L.y)) L = shiftLegend(L, spot.x - L.x, spot.y - L.y, spot.corner);
       } else {
         const b = legendGrid(entries, cols, measure);
@@ -428,6 +430,7 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
           L = b.at(room.x + cl(at.fx as number) * Math.max(0, room.w - b.w), room.y + cl(at.fy as number) * Math.max(0, room.h - b.h), null);
         } else {
           const spot = at?.corner ? null : freeSpot(c, items, b.w, b.h, null, measure);
+          if (strict && auto && !spot) return lookFigure(make, f, th, W, H, measure, more, true, true);
           const corner = at?.corner ?? spot?.corner ?? dataCorner(room, b.w, b.h, c).corner;
           const r = spot ?? cornerBox(room, corner, b.w, b.h);
           L = b.at(r.x, r.y, corner);
@@ -619,9 +622,9 @@ export function textBoxes(items: readonly DisplayItem[], measure: Measure = esti
  * E4d: where an automatic w × h legend goes: the first corner of the room, then of each panel, that covers no text and
  * no data (guides across a panel are not data); null: none is free, the legend goes above. `first` (the place legend.ts
  * picked by data alone, the figure without look fields) is tried first, and kept when nothing is free but it covers
- * no text (data under it, as on the page).
+ * no text (data under it, as on the page); `strict` (BL702: a stack, which has no page to match): not kept, above.
  */
-function freeSpot(c: Built, items: readonly DisplayItem[], w: number, h: number, first: Rect | null, measure: Measure): (Rect & { corner: Corner }) | null {
+function freeSpot(c: Built, items: readonly DisplayItem[], w: number, h: number, first: Rect | null, measure: Measure, strict = false): (Rect & { corner: Corner }) | null {
   const room = legendRoom(c.panels);
   if (!room) return null;
   const texts = textBoxes(items, measure);
@@ -641,7 +644,7 @@ function freeSpot(c: Built, items: readonly DisplayItem[], w: number, h: number,
       if (clear(b) && !cellsIn(o, room, b)) return { ...b, corner };
     }
   }
-  return kept;
+  return strict ? null : kept;
 }
 
 /** The occupied cells of `o` (over `room`) under box `b`. */

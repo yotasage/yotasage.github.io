@@ -12,7 +12,10 @@ import type { InlNote } from '../../plot/annotateForm';
 import { markerText } from '../../plot/annotate';
 import { codeIndex } from './markers';
 import type { ChartTheme } from '../../chart/theme';
-import type { PyFigure, PyFigureLook, PyFrame, PyLegend, PyLook, PyNote, PyPanel, PySeries } from './types';
+import type { PyFigure, PyFigureLook, PyFrame, LegendLoc, PyLegend, PyLook, PyNote, PyPanel, PySeries } from './types';
+
+/** A drawn legend's place: the panel it lies in and its place there, or above the panels. */
+export type LegendSpotAt = { panel: string; loc: LegendLoc } | 'above';
 
 /** What a spec builder takes beside the chart's input: the chart's notes, its legend's place, a marker's unit. */
 export interface PyExtras {
@@ -24,6 +27,8 @@ export interface PyExtras {
   unit?: string;
   /** E7a: a marker's label from its code and value, as the drawn figure words it (annotate.ts `NoteOptions.label`). */
   label?: (code: number, value: number) => string;
+  /** K27b (BL593): where the drawn stack has its legend (look.ts `legendSpot`): a panel and place, or above. */
+  spot?: LegendSpotAt | null;
   /** E7a: what an empty text box shows (the page's `inl.ann.placeholder`, as the drawn figure). */
   placeholder?: string;
 }
@@ -255,4 +260,20 @@ export function withLook(fig: PyFigure, f: FrameInput & { theme?: ChartTheme }):
   if (lsc !== undefined) look.labelScale = lsc;
   if (tsc !== undefined) look.titleScale = tsc;
   return { ...fig, panels, legend, look };
+}
+
+const INNER: readonly LegendLoc[] = ['upper right', 'upper left', 'lower left', 'lower right'];
+
+/**
+ * K27b (BL593): a figure of several charts with its legend where the drawn figure has it (`spot`): an automatic one is
+ * tried there first, then in every panel's corners (one free in the script's own layout), then above; one drawn above
+ * goes straight above; a place the visitor chose names the panel it lies in. Outside places stay as they are.
+ */
+export function withSpot(fig: PyFigure, spot: LegendSpotAt | null | undefined): PyFigure {
+  const lg = fig.legend;
+  if (!spot || !lg || lg.loc === 'below' || lg.loc === 'outside right') return fig;
+  if (lg.keep) return spot === 'above' ? fig : { ...fig, legend: { ...lg, ...spot } };
+  if (spot === 'above') return { ...fig, legend: { ...lg, places: [] } };
+  const rest = fig.panels.flatMap((p) => INNER.map((loc) => ({ panel: p.id, loc }))).filter((q) => q.panel !== spot.panel || q.loc !== spot.loc);
+  return { ...fig, legend: { ...lg, places: [spot, ...rest] } };
 }

@@ -23,7 +23,7 @@ import { setupLayout, type ExportSetup } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
 import { cornerText } from '../plot/fitText';
-import { CHECK, LEGEND_HELPER, MESH_HELPER, TIME_HELPER } from './pyparts';
+import { CHECK, LEGEND_HELPER, MESH_HELPER, STACK_LEGEND_HELPER, TIME_HELPER } from './pyparts';
 import type { PyFigure, PyFigureLook, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
 
 /** The Default's tick text is its width over this (P6b-1). */
@@ -70,7 +70,7 @@ export interface PyParts {
   /** `plt.rcParams.update({ … })`. */
   rc: string[];
   /** The helpers the figure uses beside the shared ones. */
-  uses: { time: boolean; mesh: boolean };
+  uses: { time: boolean; mesh: boolean; stack: boolean };
   /** `DATA = {…}`: the artists that are data. */
   dataLine: string;
   /** The data, embedded. */
@@ -517,7 +517,9 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
       '    labels += l',
       ...(outside
         ? [`LEGEND = fig.legend(handles, labels, loc=${pyStr(lg.loc === 'below' ? 'outside lower center' : 'outside right upper')}, ncols=${lg.ncols ?? 1}, frameon=${lg.frameon === false ? 'False' : 'True'})`, 'LEGEND.outside = True']
-        : [`LEGEND = place_legend(${axes[legendAx]}, handles, labels, ${pyStr(lg.loc)}${more})`])
+        : lg.places
+          ? [`LEGEND = place_stack_legend([${lg.places.map((q) => `(${axName.get(q.panel)}, ${pyStr(q.loc)})`).join(', ')}], handles, labels, ${lg.ncols ?? 1}, ${lg.frameon === false ? 'False' : 'True'})`]
+          : [`LEGEND = place_legend(${axes[legendAx]}, handles, labels, ${pyStr(lg.loc)}${more})`])
     );
     // K18c (BL496): the y labels, the corner texts and the points' labels once more with the legend placed: a legend
     // above or beside the panels makes them smaller, and the texts keep clear of the legend too.
@@ -528,7 +530,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
   // tick labels in: such a y label is left out, as the drawn figure's frame does.
   if (!fig.grid && n > 1 && !shared) body.push('fig.canvas.draw()', 'for ax in PANELS:', '    xs = [t.get_window_extent() for t in ax.get_xticklabels() if t.get_visible() and t.get_text().strip()]', '    for t in ax.get_yticklabels():', '        if t.get_visible() and t.get_text().strip() and any(t.get_window_extent().overlaps(e) for e in xs):', '            t.set_visible(False)');
   const all = fig.panels.flatMap((p) => p.series);
-  const uses = { time: fig.panels.some((p) => !!p.xTime), mesh: all.some((s) => s.kind === 'mesh') };
+  const uses = { time: fig.panels.some((p) => !!p.xTime), mesh: all.some((s) => s.kind === 'mesh'), stack: !!fig.legend?.places };
   const dataIds = all.filter((s) => DATA_KINDS.has(s.kind)).map((s) => s.id);
   // K18c (BL452): the script in parts, so the session script (pySession.ts) can put every figure in one file.
   const intro = [
@@ -616,6 +618,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     ...(uses.time ? [TIME_HELPER.trimEnd(), ''] : []),
     ...(uses.mesh ? [MESH_HELPER.trimEnd(), ''] : []),
     LEGEND_HELPER.trimEnd(),
+    ...(uses.stack ? ['', STACK_LEGEND_HELPER.trimEnd()] : []),
   ];
   const dataLine = `DATA = {${dataIds.map((id) => pyStr(id)).join(', ')}}`;
   const head = [...intro, ...imports, 'HERE = os.path.dirname(os.path.abspath(__file__))', ...consts, '', ...rc, '', '', ...helpers, '', '', '# The artists that are data (the legend keeps clear of them).', dataLine, ''];
