@@ -24,6 +24,7 @@
 //      right; a batch (the Export tab's jobs and runner) of six figures in Python and CSV at the thesis page, unpacked
 //      into out/py/batch/, whose make_all.py makes every figure's PDF and PNG.
 // Usage: node check-py.mjs   (also run by check.mjs)
+import { checkStack, reportStack } from './py-stack.mjs';
 import { k26bInputs } from './k26b-cases.mjs';
 import { spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
@@ -215,7 +216,7 @@ rmSync(outDir, { recursive: true, force: true });
 for (const k of cases) {
   const dir = join(outDir, k.preset);
   mkdirSync(dir, { recursive: true });
-  k.setup = k.tab ? Fg.codeSetup(P.presetSetup(k.preset), { width: k.input.width, height: k.input.height }, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), k.input.parts.length) : P.presetSetup(k.preset);
+  k.setup = k.tab ? Fg.codeSetup(P.presetSetup(k.preset), { width: k.input.width, height: k.input.height }, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), k.input.parts.reduce((a, p) => a + p.share, 0)) : P.presetSetup(k.preset);
   if (k.setup.pubFont === 'cmu') k.textOf = W.cmuText;
   k.stem = k.name.replace(/@.*/, '');
   k.file = W.pythonScript(k.spec, k.setup, { stem: k.stem, title: `golden case ${k.name}`, ...k.opts });
@@ -257,26 +258,7 @@ for (let i = 0; i < cases.length; i++) {
     if (k.k26b.trace === 'wpoly') ok(series.some((s) => JSON.stringify(s.look?.dash) === '[9,3,2,3]'), `${k.name}: the weighted polynomial dash-dot`);
     tally.k26b = (tally.k26b ?? 0) + 1;
   }
-  if (k.stack) {
-    // K19a (BL488): the two charts as (a) over (b): one x range, the top one's x tick labels and label left out, each
-    // letter at its axes' left above it, the axes apart and in order. K26b (BL597): the drift-model stacks' six axes
-    // (three parts of o over g) in order, each part's title "(a) A − B" over its first, each part on its own clock.
-    const [ta, tb] = J.axes;
-    const shared = k.spec.panels[1].xFrom === k.spec.panels[0].id;
-    // The thesis page's cmr10 writes its titles' minus as mathtext (python.ts `cmuText`).
-    const letters = k.spec.panels.map((p) => (k.setup.pubFont === 'cmu' ? W.cmuText(p.title ?? '') : p.title ?? ''));
-    const inOrder = J.axes.every((a, i) => i === 0 || J.axes[i - 1].box[1] >= a.box[3] - 0.5);
-    ok(J.axes.length === k.spec.panels.length && inOrder, `${k.name}: ${J.axes.length} axes in order (${J.axes.map((a) => a.box.join(',')).join(' / ')})`);
-    ok(J.axes.map((a) => a.title).join('|') === letters.join('|'), `${k.name}: titles ${J.axes.map((a) => a.title).join('|')}, expected ${letters.join('|')}`);
-    if (k.look.golden === 'model-pn') {
-      const parts = k.input.parts.length;
-      ok(parts === 3 && J.axes.length === 6 && [0, 2, 4].every((i) => J.axes[i].title === letters[i] && letters[i].endsWith(k.setup.pubFont === 'cmu' ? W.cmuText(k.input.parts[i / 2].name) : k.input.parts[i / 2].name)), `${k.name}: three parts named ${J.axes.filter((a) => a.title).map((a) => a.title).join(', ')}`);
-      ok(JSON.stringify(J.axes[2].xlim) !== JSON.stringify(J.axes[0].xlim) && J.axes[1].xlim.join() === J.axes[0].xlim.join(), `${k.name}: P on its own clock ${J.axes[2].xlim} against ${J.axes[0].xlim}; g with its o`);
-      tally.pnStacks = (tally.pnStacks ?? 0) + 1;
-    } else if (shared) ok(JSON.stringify(ta.xlim) === JSON.stringify(tb.xlim) && ta.ticks[0].length === 0 && !ta.xlabel && !!tb.xlabel && tb.ticks[0].length >= 3, `${k.name}: shared x ${ta.xlim} / ${tb.xlim}, top x labels ${ta.ticks[0].length} "${ta.xlabel}"`);
-    else ok(ta.ticks[0].length >= 3 && !!ta.xlabel, `${k.name}: apart, the top axes keeps its x labels`);
-    tally.stacks = (tally.stacks ?? 0) + 1;
-  }
+  if (k.stack) checkStack(k, J, W.cmuText, ok, tally);
   tally.artists += n.artists;
   tally.values += n.values;
   tally.points += n.points;
@@ -305,7 +287,7 @@ console.log(`    on a backing: ${[...new Set(tally.backedNames.map((t) => t.repl
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
 console.log(`  K26b (BL592): ${tally.k26b ?? 0} figures with K7p's results (the weighted polynomial, the Averaging bounds, Up/down's bars, the pair's noise) drawn by their scripts`);
-console.log(`  K19a: ${tally.stacks ?? 0} stacked figures (INL over DNL) checked: axes in order, letters, the shared x axis; K26b: ${tally.pnStacks ?? 0} of them the pair's drift model with P and N (six axes, named parts, own clocks)`);
+reportStack(tally);
 {
   // E7a: the Export tab's script has the drawn files' size and DPI, and its marker labels in the page's words.
   const k = cases.find((q) => q.tab);

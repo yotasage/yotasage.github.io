@@ -16,7 +16,8 @@ test('catalog: every item is well formed and unique, with an extension for each 
   assert.equal(new Set(kinds).size, kinds.length);
   for (const k of CATALOG) {
     assert.match(k.kind, /^[a-z][a-z0-9-]{0,31}$/);
-    assert.ok(k.sources.length > 0, k.kind);
+    // K27b (BL593): a combined figure is made from two of the list, never from a source of its own.
+    assert.equal(k.sources.length > 0, k.kind !== 'combined', k.kind);
     assert.equal(k.formats === 'file', !!k.ext, k.kind);
     assert.equal(k.group === 'data', k.formats === 'file', k.kind);
     assert.equal(catalogKind(k.kind), k);
@@ -31,7 +32,8 @@ test('catalog: every item is well formed and unique, with an extension for each 
 
 test('catalog: the synth pair offers every DAC chart and Pair; Auxiliary disabled without its fit', () => {
   const s = byKind(pairFacts);
-  for (const k of ['transfer', 'inl', 'dnl', 'hist', 'runs', 'updown', 'drift', 'noise', 'pair', 'logs', 'bits', 'allan', 'model']) assert.equal(s[k]?.available, true, k);
+  for (const k of ['transfer', 'inl', 'dnl', 'hist', 'transfer-inl', 'runs', 'updown', 'runs-updown', 'drift', 'noise', 'pair', 'logs', 'bits', 'allan', 'model']) assert.equal(s[k]?.available, true, k);
+  assert.equal(s.combined, undefined, 'never offered on its own');
   assert.deepEqual([s.aux.available, s.aux.reason], [false, 'inl.exp.why.aux']);
   assert.equal(s['adc-hist'], undefined, 'no ADC kinds on a DAC source');
   assert.equal(s.sweep, undefined);
@@ -66,7 +68,7 @@ test('catalog: a DAC log without runs lists Runs, Up/down and the runs CSV disab
 
 test('catalog: a synth ADC log in histogram mode offers both charts; stepped mode the transitions only; no result none', () => {
   const s = byKind(adcFacts);
-  assert.deepEqual(Object.keys(s), ['adc-hist', 'adc-trans', 'adc-codes-csv', 'adc-hist-csv', 'report-pdf', 'report-html', 'session-python']);
+  assert.deepEqual(Object.keys(s), ['adc-hist', 'adc-trans', 'adc-hist-trans', 'adc-codes-csv', 'adc-hist-csv', 'report-pdf', 'report-html', 'session-python']);
   assert.ok(Object.values(s).every((k) => k.available));
   const st = byKind({ ...adcFacts, adcMode: 'stepped' });
   assert.deepEqual([st['adc-hist'].available, st['adc-hist'].reason], [false, 'inl.exp.why.adcHist']);

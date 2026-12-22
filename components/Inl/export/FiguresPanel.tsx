@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { CATALOG } from '../../../lib/inl/exportTab/catalog';
+import CombineForm from './CombineForm';
 import type { ExportDoc, ExportEdit, ExportFigure } from '../../../lib/inl/exportTab/doc';
 import { useI18n } from '../../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuSeparator } from '../../Plotter/ToolbarMenu';
@@ -33,10 +34,12 @@ export interface FiguresPanelProps {
   /** Data kinds the sources at hand give, each with its file extension. */
   /** E5c: the Data and documents rows (DataRows.tsx). */
   dataRows: ReactNode;
+  /** K27b (BL593): the two figures chosen under the rows made one new figure. */
+  onCombine(a: ExportFigure, b: ExportFigure): void;
   empty: ReactNode;
 }
 
-export default function FiguresPanel({ doc, edit, sourceName, gone, dataRows, empty }: FiguresPanelProps) {
+export default function FiguresPanel({ doc, edit, sourceName, gone, dataRows, onCombine, empty }: FiguresPanelProps) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState<string | null>(null);
   const n = doc.figures.length;
@@ -141,6 +144,7 @@ export default function FiguresPanel({ doc, edit, sourceName, gone, dataRows, em
           })}
         </div>
       )}
+      <CombineForm doc={doc} onCombine={onCombine} />
       <h3 className={css.groupHead}>{t('inl.xt.data')}</h3>
       {dataRows}
     </div>

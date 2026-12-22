@@ -16,9 +16,10 @@ import { LIGHT_THEME, type ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureSize } from '../../../lib/inl/export/figures';
 import type { ExportSetup } from '../../../lib/plotter/exportPresets';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
-import { isStackKind, stackPage, STACKS, type StackPart } from '../../../lib/inl/export/stack';
+import { isStackKind, onCodes, partFirst, partId, partShare, stackCharts, stackPage, STACKS, type StackPart } from '../../../lib/inl/export/stack';
 import { theoryFigSize, theoryIdOf, theoryPage } from '../../../lib/inl/export/theoryDraw';
 import { PAIR_ID, type ExportFigure, type LookFields } from '../../../lib/inl/exportTab/doc';
+import { PART_IDS, type FigurePart } from '../../../lib/inl/exportTab/parts';
 import { catalogKind } from '../../../lib/inl/exportTab/catalog';
 import { limitsOf, type ArchEdit } from '../stageEdit';
 import type { TFunc } from '../../../lib/ui/i18n';
@@ -127,20 +128,20 @@ export function sweepTraces(options: Readonly<Record<string, unknown>>): Record<
 /** E5c: the page a figure is drawn on: the look's, or its own size as a Custom setup (the preview and the files);
  *  K19a (BL488): a stack on the look's page is taller (stack.ts `stackPage`); K19c (BL478, folded in by K26b): a
  *  theory figure's page as high as its panels need at the page's width (theoryDraw.ts `theoryPage`). */
-export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'> & Partial<Pick<ExportFigure, 'kind' | 'title' | 'legend'>>, look?: LookFields): ExportSetup {
+export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'> & Partial<Pick<ExportFigure, 'kind' | 'title' | 'parts' | 'legend'>>, look?: LookFields): ExportSetup {
   if (fig.size) return { ...setup, preset: 'custom', widthPt: fig.size.widthPt, heightPt: fig.size.heightPt };
   const th = fig.kind ? theoryIdOf(fig.kind) : null;
   if (th) return theoryPage(setup, th, !!fig.title?.trim(), theoryLookOf(fig, look));
-  return fig.kind && isStackKind(fig.kind) ? stackPage(setup, STACKS[fig.kind].length) : setup;
+  return fig.kind && isStackKind(fig.kind) ? stackPage(setup, stackCharts(fig)) : setup;
 }
 
 /** The figure's own size: a pair stacked is narrow, the settling chart wide and low, a theory figure's panels side by
  *  side (K19c). */
-export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'> & Partial<Pick<ExportFigure, 'title' | 'legend'>>, look?: LookFields): FigureSize {
+export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'> & Partial<Pick<ExportFigure, 'title' | 'parts' | 'legend'>>, look?: LookFields): FigureSize {
   if (fig.kind === 'settling') return OWN_SIZE.settling;
   const th = theoryFigSize({ kind: fig.kind, title: fig.title }, theoryLookOf(fig, look));
   if (th) return th;
-  if (isStackKind(fig.kind)) return stackSize(STACKS[fig.kind].length);
+  if (isStackKind(fig.kind)) return stackSize(stackCharts(fig));
   return fig.options.layout === 'stacked' ? OWN_SIZE.stacked : OWN_SIZE.chart;
 }
 
@@ -167,6 +168,9 @@ function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null,
 export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes | null, lookFields?: LookFields): FigureMake | FigureMiss {
   const { x, sources, adc, t } = env;
   if (fig.source.kind === 'theory') return theoryMake(fig, t, lookFields);
+  // K27b (BL593): two figures of the list as one, and the composed charts of more than one family.
+  if (fig.parts) return composed(fig, fig.parts, env, true);
+  if (fig.kind === 'runs-updown' || fig.kind === 'adc-hist-trans') return composed(fig, STACKS[fig.kind].map((kind) => ({ kind, source: fig.source, options: fig.options, code: null })), env, false);
   const size = ownSize(fig);
   const names = traceNames(t);
   const interval = x.edit.stages.interval;
@@ -284,4 +288,58 @@ function driftPn(fig: ExportFigure, env: FigureEnv, src: ResultSource, size: Fig
       return { family: 'stack', input: { kind: fig.kind, theme: th, width: w, height: h, parts, shareX: false, letters } };
     },
   };
+}
+
+/**
+ * K27b (BL593): `parts` over each other as (a), (b): each chart made as its own figure would be (overlaid: a pair side
+ * by side is three plots of its own), on one x axis where both are drawn against the code. `own`: combined from the
+ * list, every trace and panel by its part's id (`a`, `b`), the parts of two sources named after them. A marker finds
+ * its code on its own part's chart. A part that cannot be drawn makes the whole say why.
+ */
+function composed(fig: ExportFigure, parts: readonly FigurePart[], env: FigureEnv, own: boolean): FigureMake | FigureMiss {
+  const ids = parts.map((p, i) => (own ? PART_IDS[i] : partId(p.kind)));
+  const subs: Extract<FigureMake, { look: true }>[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    const pre = `${ids[i]}:`;
+    const looks = own ? Object.fromEntries(Object.entries(fig.looks).filter(([id]) => id.startsWith(pre)).map(([id, l]) => [id.slice(pre.length), l])) : fig.looks;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { parts: _parts, ...rest } = fig;
+    const made = figureMake({ ...rest, ...p, options: { ...p.options, layout: 'overlay' }, looks }, env);
+    if (typeof made === 'string') return made;
+    if (!('make' in made)) return 'empty';
+    subs.push(made);
+  }
+  const shareX = stackOn(fig.options, 'sharex') && parts.every((p) => onCodes(p.kind));
+  const letters = stackOn(fig.options, 'letters');
+  const apart = own && parts.some((p) => p.source.kind !== parts[0].source.kind || p.source.id !== parts[0].source.id);
+  const make = (th: ChartTheme, w: number, h: number): FigureInput => {
+    const stack = subs.map((q, i): StackPart => {
+      const first = partFirst(parts[i].kind);
+      return { id: ids[i], letter: String.fromCharCode(97 + i), share: partShare(parts[i].kind), ...(apart ? { name: parts[i].source.name } : {}), ...(first ? { first } : {}), make: (pw, ph) => q.make(th, pw, ph) };
+    });
+    return { family: 'stack', input: { kind: fig.kind, theme: th, width: w, height: h, parts: stack, shareX, letters, ...(own ? { own: true } : {}) } };
+  };
+  const sources = subs.map((q) => q.notes?.source ?? null);
+  // A trace's part and its own id there (a composed chart's traces keep their ids: the first part that knows it).
+  const find = <T>(trace: string, ask: (s: NonNullable<NoteOptions['source']>, id: string) => T | null): T | null => {
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      const pre = `${ids[i]}:`;
+      if (!s || (own && !trace.startsWith(pre))) continue;
+      const r = ask(s, trace.startsWith(pre) ? trace.slice(pre.length) : trace);
+      if (r !== null) return r;
+    }
+    return null;
+  };
+  const base = subs.find((q) => q.notes)?.notes;
+  const units = new Set(subs.filter((q) => q.notes?.source).map((q) => q.notes?.unit ?? ''));
+  const unit = units.size === 1 ? [...units][0] : '';
+  const notes: NoteOptions = {
+    source: { at: (trace, code) => find(trace, (s, id) => s.at(id, code)), nearest: (trace, x) => find(trace, (s, id) => s.nearest(id, x)) },
+    unit,
+    placeholder: base?.placeholder ?? env.t('inl.ann.placeholder'),
+    label: (code, v) => env.t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }),
+  };
+  return { look: true, size: ownSize(fig), make, notes };
 }

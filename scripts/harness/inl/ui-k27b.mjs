@@ -1,10 +1,12 @@
-// K27b (docs/inl-dnl/backlog-sweep.md; BL599, BL702, BL703), the Export tab's items on the real page:
+// K27b (docs/inl-dnl/backlog-sweep.md; BL599, BL702, BL703, BL593), the Export tab's items on the real page:
 // - compare (`k27bCompare`, BL599): with a limit per code range typed, Logs' figure offers ±0.5 and ±1 LSB and the
 //   limit; each is in the saved SVG, the limit named as the Analyser names it; Python has it too; Undo takes it off.
 // - drift (`k27bDrift`, BL702): the legend of "Drift model with P and N" covers no curve in the saved SVG, at the
 //   Default page and at IEEE one column.
 // - theoryfig (`k27bTheory`, BL703): Figure 11 in Black has dashes and a legend under it on a page that grew; a legend
 //   placed below in the analyser's colours; none; a note typed onto it; Python runs.
+// - exporttab (`k27bCombine`, BL593): the composed kinds added; two figures of the list combined, swapped, undone; the
+//   saved Python runs and its TikZ has both parts.
 // Called from ui.mjs by `k27bAreas`; the area `k27b` runs them alone. Saves out/k27b-*.png (≤ 1 000 px wide).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -238,7 +240,68 @@ async function pickNote(page, fx, fy) {
   await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
 }
 
+/** BL593: the composed kinds and Combine these figures. */
+export async function k27bCombine(browser, base, flags, h) {
+  const { ok, OUT } = h;
+  console.log('\n=== K27b: composed figures and "Combine these figures" (BL593)');
+  const o = await h.openPage(browser, base, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
+  const page = o.page;
+  await example(h, page);
+  await openExport(page);
+  for (const kind of ['transfer-inl', 'runs-updown']) {
+    const r = await add(page, 'dac:pair', kind);
+    const s = await seen(page);
+    ok(r && s.kind === kind && s.h > 0.9 * s.w * 0.8, `K27b (BL593): Add figure ▾ has ${kind} for the pair, drawn as two charts over each other`, `${s.w} × ${s.h} pt`);
+    await shot(page, OUT, `k27b-${kind}.png`);
+  }
+  // Two more figures of the list, combined.
+  await add(page, 'dac:pair', 'dnl');
+  await add(page, 'dac:pair', 'noise').catch(() => {});
+  const list = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-xt-row]')].map((r) => ({ kind: r.dataset.kind, name: r.querySelector('[data-testid=inl-xt-name]')?.textContent?.trim() ?? '' })));
+  await page.click('[data-testid=inl-xt-combine]');
+  const form = await page.evaluate(() => ({ no: [...document.querySelectorAll('[data-testid=inl-xt-combine-no]')].map((e) => e.textContent), a: document.querySelector('[data-testid=inl-xt-combine-a]')?.dataset.value, b: document.querySelector('[data-testid=inl-xt-combine-b]')?.dataset.value }));
+  ok(form.no.length >= 2 && !!form.a && !!form.b && form.a !== form.b, 'K27b (BL593): Combine these figures offers two of the list, and says why a composed one cannot be a part', JSON.stringify(form));
+  const before = await seen(page);
+  await page.click('[data-testid=inl-xt-combine-go]');
+  await settle(page, before.sig);
+  const c = await seen(page);
+  ok(c.kind === 'combined' && c.rows === list.length + 1 && c.h > before.h, 'K27b (BL593): the two are one new figure, the parts still in the list', JSON.stringify(c));
+  await shot(page, OUT, 'k27b-combined.png');
+  await page.click('[data-testid=inl-xt-tab-figure]');
+  const parts = () => page.evaluate(() => document.querySelector('[data-testid=inl-xt-f-parts]')?.textContent ?? '');
+  const p1 = await parts();
+  await change(page, () => page.click('[data-testid=inl-xt-f-swap]'));
+  const p2 = await parts();
+  await change(page, () => page.click('[data-testid=inl-xt-undo]'));
+  const p3 = await parts();
+  ok(p1 && p1 !== p2 && p3 === p1, 'K27b (BL593): Swap puts the lower on top, and Undo puts it back', `${p1} | ${p2}`);
+  const py = await saveAs(page, 'python');
+  const run = await runSaved(join(OUT, 'k27b-combined'), py);
+  ok(!!py && run.code === 0 && (run.skipped || run.J.axes.length >= 2), 'K27b (BL593): the combined figure\'s Python runs, with the axes of both', run.err?.split('\n').slice(-3).join(' | ') ?? '');
+  const tz = text((await saveAs(page, 'tikz'))?.bytes ?? '');
+  ok((tz.match(/\\begin\{axis\}/g) ?? []).length >= 2, 'K27b (BL593): and its TikZ', `${(tz.match(/\\begin\{axis\}/g) ?? []).length} axes`);
+  for (let i = 0; i < 1; i++) await page.click('[data-testid=inl-xt-undo]');
+  ok(o.rec.errors.length === 0, 'K27b combine: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+  // The ADC's histogram over its transitions.
+  const a = await h.openPage(browser, base, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' }, '?inlFixture=adc');
+  await a.page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 3 && document.querySelector('[data-testid=inl-summary]')?.dataset.busy === 'false', null, { timeout: 90000 }).catch(() => {});
+  await a.page.waitForTimeout(500);
+  await openExport(a.page);
+  await openAdd(a.page, null);
+  await a.page.click('[data-testid=inl-xt-add-source]');
+  const key = await a.page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-xt-add-source-list] [role=option]')].map((q) => q.dataset.value).find((v) => v?.startsWith('adc:')) ?? null);
+  await a.page.keyboard.press('Escape');
+  await closeAdd(a.page);
+  const got = !!key && (await add(a.page, key, 'adc-hist-trans').catch(() => false));
+  const s = await seen(a.page);
+  ok(got && s.kind === 'adc-hist-trans', 'K27b (BL593): an ADC record offers Histogram over transitions, drawn', JSON.stringify(s));
+  await shot(a.page, OUT, 'k27b-adc-hist-trans.png');
+  ok(a.rec.errors.length === 0, 'K27b combine (ADC): no page error', a.rec.errors.slice(0, 3).join(' '));
+  await a.context.close();
+}
+
 /** ui.mjs' one call: each check in the area it belongs to, all of them in `k27b`. */
 export async function k27bAreas(browser, base, flags, h, want, alone) {
-  for (const [a, f] of [['compare', k27bCompare], ['drift', k27bDrift], ['theoryfig', k27bTheory]]) if (alone || want(a)) await f(browser, base, flags, h);
+  for (const [a, f] of [['compare', k27bCompare], ['drift', k27bDrift], ['theoryfig', k27bTheory], ['exporttab', k27bCombine]]) if (alone || want(a)) await f(browser, base, flags, h);
 }

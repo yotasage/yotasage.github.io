@@ -113,7 +113,7 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 const dirOf = (name) => join(outDir, name.replace(/[^\w@.-]+/g, '_'));
 function write(k, opts = {}) {
-  const setup = k.tab ? Fg0.codeSetup(P.presetSetup(k.preset), k.tab, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), k.look.fi.input.parts.length) : P.presetSetup(k.preset);
+  const setup = k.tab ? Fg0.codeSetup(P.presetSetup(k.preset), k.tab, null, k.spec.tickSize) : k.stack ? lib('lib/inl/export/stack.js').stackPage(P.presetSetup(k.preset), k.look.fi.input.parts.reduce((a, p) => a + p.share, 0)) : P.presetSetup(k.preset);
   const lay = P.setupLayout(setup, k.spec.width / k.spec.height);
   k.lay = lay;
   k.tz = T.tikzFile(k.spec, lay, { stem: 'f', title: k.name, ...opts });

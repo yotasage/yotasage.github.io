@@ -12,6 +12,7 @@
  * edit's undo label in the page's words (keys `inl.exp.undo.*`, as plotState.ts' `plotUndoLabel`). The checks here
  * (`readTraceLook`, `readView`, `readLegend`, …) are the ones forms.ts reads stored docs with.
  */
+import { readParts, type FigurePart } from './parts';
 import { editSetup, normalizeSetup, presetSetup, SETUP_LIMITS, type ExportPresetId, type ExportSetup } from '../../plotter/exportPresets';
 import type { LineStyle, MarkerShape } from '../../plotter/types';
 import { isPaletteId, type PaletteId } from './palettes';
@@ -146,6 +147,8 @@ export interface ExportFigure {
   /** A chart kind (catalog.ts). */
   kind: string;
   source: SourceRef;
+  /** K27b (BL593): the two charts of a figure combined from the list (parts.ts; kind `combined`), `source` the first's. */
+  parts?: readonly FigurePart[];
   /** The kind's own options (catalog.ts `OptionSpec`), read by the provider. */
   options: Readonly<Record<string, OptionValue>>;
   /** One-code kinds: the figure's own code; null elsewhere. */
@@ -432,11 +435,13 @@ export function nextId(prefix: string, used: readonly { id: string }[]): string 
 
 /** A new figure from what the page knows (a kind, a source, a name; the rest from `init` or empty). */
 export function newFigure(id: string, kind: string, source: SourceRef, name: string, init: Partial<Omit<ExportFigure, 'id' | 'kind' | 'source' | 'name'>> = {}): ExportFigure {
+  const parts = init.parts ? readParts(init.parts) : null;
   return {
     id,
     name: name.trim().slice(0, EXPORT_LIMITS.name),
     kind,
     source,
+    ...(parts ? { parts } : {}),
     options: readOptions(init.options),
     code: readCode(init.code),
     view: readView(init.view),

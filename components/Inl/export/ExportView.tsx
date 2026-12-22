@@ -57,6 +57,8 @@ import FiguresPanel from './FiguresPanel';
 import LookPanel from './LookPanel';
 import { exportShown } from '../useTheoryTab';
 import { archOptions, type FigureEnv } from './figureInput';
+import { combined } from './combine';
+import { partsOf } from '../../../lib/inl/exportTab/parts';
 import { shownGuides } from './inputs/guides';
 import { chartsNow } from '../chartView';
 import { limitsOf } from '../stageEdit';
@@ -412,16 +414,21 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     const options = { ...defaultOptions(kind, target.entry.facts.pair), ...archOptions(kind, x.edit.stages.arch), ...shownGuides(kind, chartsNow(), limitsOf(x.edit.stages)) };
     add(target.entry, kind, { ...copy, options });
   }
-  const others = fig ? entries.filter((e) => e.ref.kind === fig.source.kind && keyOf(e.ref) !== keyOf(fig.source)).map((e) => e.ref) : [];
+  const others = fig && !fig.parts ? entries.filter((e) => e.ref.kind === fig.source.kind && keyOf(e.ref) !== keyOf(fig.source)).map((e) => e.ref) : [];
   const setSource = (ref: SourceRef) => {
     if (!fig) return;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { id, name, ...rest } = fig;
     edit({ kind: 'replace', id, figure: { ...rest, source: ref } });
   };
-  const sourceName = (f: ExportFigure) => label(f.source);
+  // K27b (BL593): a combined figure's sources, each once.
+  const sourceName = (f: ExportFigure) => [...new Set(partsOf(f).map((p) => label(p.source)))].join(' · ');
   // K18b (BL498): a figure whose source is no longer in the session (its log closed) is marked in the list.
-  const gone = (f: ExportFigure) => !entries.some((e) => keyOf(e.ref) === keyOf(f.source));
+  const gone = (f: ExportFigure) => partsOf(f).some((p) => !entries.some((e) => keyOf(e.ref) === keyOf(p.source)));
+  const onCombine = (a: ExportFigure, b: ExportFigure) => {
+    if (doc.figures.length >= EXPORT_LIMITS.figures) setNote({ text: t('inl.xt.fullList', { n: EXPORT_LIMITS.figures }) });
+    else edit({ kind: 'add', figure: combined(a, b, t), at: Math.max(doc.figures.indexOf(a), doc.figures.indexOf(b)) + 1 });
+  };
   const start = target ? keyOf(target.entry.ref) : null;
   const shownBtn = (
     <button type="button" className={tb.btn} onClick={addShown} disabled={!target} title={target ? t('inl.xt.addShown') : t('inl.xt.addShownNone')} aria-label={t('inl.xt.addShownShort')} data-testid="inl-xt-add-shown">
@@ -568,7 +575,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
                 )}
               </p>
             )}
-            <FiguresPanel doc={doc} edit={edit} sourceName={sourceName} gone={gone} dataRows={<DataRows entries={entries} x={x} sources={sources} adc={adcAll} label={label} say={out.say} se={se} />} empty={empty} />
+            <FiguresPanel doc={doc} edit={edit} sourceName={sourceName} gone={gone} dataRows={<DataRows entries={entries} x={x} sources={sources} adc={adcAll} label={label} say={out.say} se={se} />} onCombine={onCombine} empty={empty} />
           </div>
         </section>
         <div className={css.stage}>

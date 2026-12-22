@@ -27,8 +27,8 @@ export function presetName(doc: ExportDoc, t: TFunc): string {
 export function nameValues(fig: ExportFigure, doc: ExportDoc, session: string, t: TFunc, date = localDate(new Date())): NameValues {
   return {
     session,
-    source: fig.source.kind === 'sweep' || fig.source.kind === 'theory' ? null : fig.source.name,
-    chart: fig.kind,
+    source: fig.parts ? [...new Set(fig.parts.map((p) => p.source.name))].join('_') : fig.source.kind === 'sweep' || fig.source.kind === 'theory' ? null : fig.source.name,
+    chart: fig.parts ? fig.parts.map((p) => p.kind).join('_') : fig.kind,
     code: typeof fig.code === 'number' ? fig.code : null,
     preset: presetName(doc, t),
     date,

@@ -66,15 +66,23 @@ function undiff(base: Readonly<Record<string, unknown>>, d: unknown): Record<str
 
 const isPair = (ref: SourceRef): boolean => ref.kind === 'dac' && ref.id === PAIR_ID;
 
+/** A log's trace, in a combined figure (K27b) after its chart's id. */
+const LOG_TRACE = /^((?:[ab]:)?log:)(.+)$/;
+
 /** A trace's look keys with log ids hashed (`log:<id>` → `log:#<logKey(id)>`). */
 function hashLooks(looks: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(looks).map(([id, l]) => [id.startsWith('log:') ? `log:#${logKey(id.slice(4))}` : id, l]));
+  return Object.fromEntries(Object.entries(looks).map(([id, l]) => {
+    const m = LOG_TRACE.exec(id);
+    return [m ? `${m[1]}#${logKey(m[2])}` : id, l];
+  }));
 }
 
 /** One figure in the link's short form. */
 function packFigure(f: ExportFigure, autoName: AutoName): Record<string, unknown> {
   const o: Record<string, unknown> = { k: f.kind, s: `${KIND_CHAR[f.source.kind]}${logKey(f.source.name)}` };
   if (f.name !== autoName(f.source, f.kind)) o.n = f.name;
+  // K27b (BL593): a combined figure's two charts, each its kind, source, options and code.
+  if (f.parts) o.p = f.parts.map((p) => ({ k: p.kind, s: `${KIND_CHAR[p.source.kind]}${logKey(p.source.name)}`, o: diff(p.options, defaultOptions(p.kind, isPair(p.source))), ...(p.code !== null ? { c: p.code } : {}) }));
   const opt = diff(f.options, defaultOptions(f.kind, isPair(f.source)));
   if (opt) o.o = opt;
   if (f.code !== null) o.c = f.code;
@@ -102,6 +110,8 @@ export function packFigures(doc: ExportDoc, autoName: AutoName): Record<string, 
   return out;
 }
 
+const refOf = (r: SourceRef): Record<string, unknown> => ({ kind: r.kind, id: r.id, name: r.name, ...(r.sha256 ? { sha256: r.sha256 } : {}) });
+
 /** The short form read back into forms.ts' version 1 form, sources by key (null when it is not one). */
 export function unpackFigures(v: unknown): FigLink | null {
   if (!isObj(v) || v.v !== 1 || !Array.isArray(v.f)) return null;
@@ -113,6 +123,12 @@ export function unpackFigures(v: unknown): FigLink | null {
     if (!isObj(p) || typeof p.k !== 'string' || typeof p.s !== 'string' || !CHAR_KIND[p.s[0]] || !/^k[0-9a-z]{1,8}$/.test(p.s.slice(1))) continue;
     const kind = CHAR_KIND[p.s[0]];
     const key = p.s.slice(1);
+    const parts = Array.isArray(p.p)
+      ? p.p.filter((q): q is Record<string, unknown> => isObj(q) && typeof q.k === 'string' && typeof q.s === 'string' && !!CHAR_KIND[q.s[0]]).map((q) => {
+          const id = `#${(q.s as string).slice(1)}`;
+          return { kind: q.k, source: { kind: CHAR_KIND[(q.s as string)[0]], id, name: id }, options: undiff({}, q.o), code: q.c ?? null };
+        })
+      : null;
     const named = typeof p.n === 'string' && p.n.trim().length > 0;
     const id = `f${figures.length + 1}`;
     sources.push({ kind, key });
@@ -122,6 +138,7 @@ export function unpackFigures(v: unknown): FigLink | null {
       name: named ? p.n : `#${key}`,
       kind: p.k,
       source: { kind, id: `#${key}`, name: `#${key}` },
+      ...(parts ? { parts } : {}),
       options: undiff({}, p.o),
       code: p.c ?? null,
       view: p.v ?? FIT_VIEW,
@@ -162,19 +179,22 @@ export function resolveFigLink(link: FigLink, refs: readonly SourceRef[], autoNa
   figs.forEach((f, i) => {
     const src = link.sources[i];
     const ref = src && byKey.get(`${src.kind}:${src.key}`);
-    if (!ref) {
+    const parts = f.parts as { kind: string; source: SourceRef; options: Record<string, unknown> }[] | undefined;
+    const at = parts?.map((p) => byKey.get(`${p.source.kind}:${p.source.id.slice(1)}`));
+    if (!ref || at?.some((r) => !r)) {
       (rest.raw.figures as unknown[]).push(f);
       rest.sources.push(src);
       rest.autoNamed.push(link.autoNamed[i]);
       return;
     }
-    const source = { kind: ref.kind, id: ref.id, name: ref.name, ...(ref.sha256 ? { sha256: ref.sha256 } : {}) };
+    const source = refOf(ref);
     const kind = String(f.kind);
     const looks = Object.fromEntries(Object.entries((f.looks as Record<string, unknown>) ?? {}).map(([id, l]) => {
-      const log = id.startsWith('log:#') ? logIds.get(id.slice(4)) : undefined;
-      return [log ? `log:${log}` : id, l];
+      const m = LOG_TRACE.exec(id);
+      const log = m && m[2][0] === '#' ? logIds.get(m[2]) : undefined;
+      return [log ? `${m![1]}${log}` : id, l];
     }));
-    const g = { ...f, id: `f${out.length + 1}`, source, looks, options: { ...defaultOptions(kind, isPair(ref)), ...(f.options as Record<string, unknown>) }, name: link.autoNamed[i] ? autoName(ref, kind) : f.name };
+    const g = { ...f, id: `f${out.length + 1}`, source, looks, ...(parts ? { parts: parts.map((p, k) => ({ ...p, source: refOf(at![k]!), options: { ...defaultOptions(p.kind, isPair(at![k]!)), ...p.options } })) } : {}), options: { ...defaultOptions(kind, isPair(ref)), ...(f.options as Record<string, unknown>) }, name: link.autoNamed[i] ? autoName(ref, kind) : f.name };
     if (f.id === link.raw.selected) selected = g.id;
     out.push(g);
   });

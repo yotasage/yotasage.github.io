@@ -879,6 +879,14 @@
   font-size: 0.72rem;
 }
 
+/* K27b (BL593): the two figures to combine, under the list. */
+.combine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  margin: var(--pl-space-1) var(--pl-space-2);
+}
+
 .lanes {
   display: flex;
   flex-wrap: wrap;

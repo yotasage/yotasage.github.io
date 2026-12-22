@@ -17,6 +17,7 @@ import {
   readLooks, readNotes, readOptions, readSize, readSource, readView,
   type ExportDoc, type ExportFigure, type ExportFiles, type ExportLook, type FigureNote, type LookChoice, type SavedPreset, type SourceRef,
 } from './doc';
+import { readParts } from './parts';
 import { chosenLook, isLookPresetId } from './presets';
 
 export const EXPORT_FORM_V = 1;
@@ -57,11 +58,18 @@ function readFigure(v: unknown, path: string, opt: ReadOptions, dropped: string[
     dropped.push(`${path}.source`);
     return null;
   }
+  // K27b (BL593): a combined figure needs its two charts.
+  const parts = v.kind === 'combined' ? readParts(v.parts) : null;
+  if (v.kind === 'combined' && !parts?.every((p) => isKind(p.kind) && p.kind !== 'combined')) {
+    dropped.push(`${path}.parts`);
+    return null;
+  }
   const fig: ExportFigure = {
     id: v.id,
     name: v.name.trim(),
     kind: v.kind,
     source,
+    ...(parts ? { parts } : {}),
     options: readOptions(v.options),
     code: readCode(v.code),
     view: readView(v.view),
@@ -196,9 +204,20 @@ export function parseKept(text: string | null, opt: ReadOptions = {}): (Kept & {
  *  matched figure takes the source's id and hash, an unmatched one keeps its own and is named in `unmatched` (ids). */
 export function matchFigures(figures: readonly ExportFigure[], sources: readonly SourceRef[]): { figures: ExportFigure[]; unmatched: string[] } {
   const unmatched: string[] = [];
+  const find = (r: SourceRef): SourceRef | undefined => {
+    const same = sources.filter((s) => s.kind === r.kind && s.name === r.name);
+    return (r.sha256 && same.find((s) => s.sha256 === r.sha256)) || same.find((s) => s.id === r.id) || same[0];
+  };
   const out = figures.map((f) => {
-    const same = sources.filter((s) => s.kind === f.source.kind && s.name === f.source.name);
-    const hit = (f.source.sha256 && same.find((s) => s.sha256 === f.source.sha256)) || same.find((s) => s.id === f.source.id) || same[0];
+    if (f.parts) {
+      // K27b (BL593): each chart of a combined figure on its own source.
+      const hits = f.parts.map((p) => find(p.source));
+      if (hits.some((h) => !h)) unmatched.push(f.id);
+      if (hits.every((h, i) => !h || (h.id === f.parts![i].source.id && h.sha256 === f.parts![i].source.sha256))) return f;
+      const parts = f.parts.map((p, i) => (hits[i] ? { ...p, source: { ...p.source, id: hits[i]!.id, sha256: hits[i]!.sha256 } } : p));
+      return { ...f, source: parts[0].source, parts };
+    }
+    const hit = find(f.source);
     if (!hit) {
       unmatched.push(f.id);
       return f;

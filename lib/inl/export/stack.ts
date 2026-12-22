@@ -29,6 +29,8 @@ export interface StackPart {
   share: number;
   /** K26b (BL597): its name over its top plot, after the letter (`(b) A`); absent: the letter alone. */
   name?: string;
+  /** K27b (BL593): the panel that sets its x axis (default `main`; the ADC's transitions: `dnl`). */
+  first?: string;
   /** The chart's family input at `width` × `height` units (no look fields: the stack hands them in). */
   make(width: number, height: number): FigureInput;
 }
@@ -45,6 +47,9 @@ export interface StackInput extends FrameInput {
   shareX: boolean;
   /** Panel letters (a), (b), … over each part. */
   letters: boolean;
+  /** K27b (BL593): figures the visitor combined: every trace id is its part's (`a:inl`), so each keeps its own look; the
+   *  legend names a trace once when an earlier part has its name and colour, else with the part's letter (`legendAs`). */
+  own?: boolean;
 }
 
 /** The stacked figures the Export tab offers: each composed kind's charts, top to bottom. */
@@ -52,8 +57,24 @@ export const STACKS: Readonly<Record<string, readonly string[]>> = Object.freeze
   'inl-dnl': Object.freeze(['inl', 'dnl']),
   /** K26b (BL597): the pair's Drift model over P's and N's, each on its own log's clock (no shared x). */
   'model-pn': Object.freeze(['model', 'p', 'n']),
+  /** K27b (BL593): the levels over their INL, the runs over the two directions, an ADC's code counts over its transitions. */
+  'transfer-inl': Object.freeze(['transfer', 'inl']),
+  'runs-updown': Object.freeze(['runs', 'updown']),
+  'adc-hist-trans': Object.freeze(['adc-hist', 'adc-trans']),
 });
-export const isStackKind = (kind: string): boolean => Object.prototype.hasOwnProperty.call(STACKS, kind);
+/** K27b (BL593): the kind of a figure the visitor combined from two of the list (its charts in `ExportFigure.parts`). */
+export const COMBINED = 'combined';
+export const isStackKind = (kind: string): boolean => kind === COMBINED || Object.prototype.hasOwnProperty.call(STACKS, kind);
+/** K27b: a chart's share of a stack's height (the ADC's transitions are two plots), its id there and its x axis' panel. */
+export const partShare = (kind: string): number => (kind === 'adc-trans' ? 1.6 : 1);
+export const partId = (kind: string): string => kind.replace(/^adc-/, '');
+export const partFirst = (kind: string): string | undefined => (kind === 'adc-trans' ? 'dnl' : undefined);
+/** K27b: how many charts high a stacked figure's page is (its charts' shares), from its kind or its own parts. */
+export const stackCharts = (fig: { kind?: string; parts?: readonly { kind: string }[] }): number =>
+  (fig.parts?.map((p) => p.kind) ?? STACKS[fig.kind ?? ''] ?? []).reduce((a, k) => a + partShare(k), 0);
+/** K27b: the charts drawn against the code, which may share one x axis in a stack. */
+const ON_CODES = new Set(['transfer', 'inl', 'dnl', 'runs', 'updown', 'pair', 'logs', 'adc-hist', 'adc-trans']);
+export const onCodes = (kind: string): boolean => ON_CODES.has(kind);
 /** K26b (BL597): whether a stack's parts may share one x axis (INL over DNL on the codes; not the drift models, each
  *  on its own log's clock). */
 export const stackSharesX = (kind: string): boolean => kind !== 'model-pn';
@@ -94,7 +115,7 @@ const goodX = (d: unknown): d is readonly [number, number] => Array.isArray(d) &
 export function viewX(s: Pick<StackInput, 'view' | 'parts'>): readonly [number, number] | null {
   const panels = s.view?.panels ?? {};
   for (const p of s.parts) {
-    const x = panels[stackPanelId(p, 'main')]?.x;
+    const x = panels[stackPanelId(p, p.first ?? 'main')]?.x;
     if (goodX(x)) return x;
   }
   return null;
@@ -109,7 +130,8 @@ export function partView(s: Pick<StackInput, 'view' | 'parts' | 'shareX'>, i: nu
     if (id === part.id) out.main = { ...v };
     else if (id.startsWith(pre)) out[id.slice(pre.length)] = { ...v };
   }
-  if (s.shareX) out.main = { ...out.main, x: x ?? null };
+  const first = part.first ?? 'main';
+  if (s.shareX) out[first] = { ...out[first], x: x ?? null };
   return { panels: out };
 }
 
@@ -157,6 +179,22 @@ export function traceIdIn(taken: Map<string, string>, part: Pick<StackPart, 'id'
   return own;
 }
 
+/**
+ * K27b (BL593): how the legend names a trace of combined figures (`own`): `label` as it is when no earlier part has it,
+ * null (not named again) when an earlier part has it in the same colour, else with its part's letter. `had` holds the
+ * names so far with their colours; a name the visitor gave (`given`) is kept.
+ */
+export function legendAs(had: Map<string, string>, letter: string, label: string, colour: string, given: boolean): string | null {
+  const c = colour.toLowerCase();
+  const before = had.get(label);
+  if (before === undefined) {
+    had.set(label, c);
+    return label;
+  }
+  if (before === c) return null;
+  return given ? label : `${label} (${letter})`;
+}
+
 // ── The figure spec (Python, TikZ, CSV) ──────────────────────────────────────────────────────────────────────────
 
 /**
@@ -176,21 +214,27 @@ export function stackSpec(s: StackInput, extra: PyExtras, spec: (fi: FigureInput
   const panels: PyPanel[] = [];
   const taken = new Map<string, string>();
   const labels = new Set<string>();
+  const named = new Map<string, string>();
   let k = 0;
   figs.forEach((f, i) => {
     const part = s.parts[i];
     const sum = f.panels.reduce((a, p) => a + p.share, 0) || 1;
     const ids = new Map(f.panels.map((p) => [p.id, stackPanelId(part, p.id)]));
     const traceIds = new Map<string, string>();
+    const before = new Map(named);
     f.panels.forEach((p, j) => {
       const series = p.series.map((q): PySeries => {
         let trace = q.trace;
         if (trace !== null) {
-          if (!traceIds.has(trace)) traceIds.set(trace, traceIdIn(taken, part, trace, q.label ?? trace));
+          if (!traceIds.has(trace)) traceIds.set(trace, s.own ? `${part.id}:${trace}` : traceIdIn(taken, part, trace, q.label ?? trace));
           trace = traceIds.get(trace) as string;
         }
         let label = q.label;
-        if (label !== null) {
+        if (label !== null && s.own) {
+          const base = label;
+          label = legendAs(before, part.letter, base, q.look.colour ?? '', !!s.style?.traces[trace ?? '']?.label);
+          if (label === base && !named.has(base)) named.set(base, (q.look.colour ?? '').toLowerCase());
+        } else if (label !== null) {
           if (labels.has(label)) label = null;
           else labels.add(label);
         }
@@ -199,7 +243,7 @@ export function stackSpec(s: StackInput, extra: PyExtras, spec: (fi: FigureInput
       });
       const q: PyPanel = { ...p, id: ids.get(p.id) as string, share: (p.share / sum) * (heights[i] / s.height), series };
       if (p.xFrom) q.xFrom = ids.get(p.xFrom) ?? p.xFrom;
-      if (s.shareX && j === 0 && i > 0) q.xFrom = panels[0].id;
+      if (s.shareX && i > 0) q.xFrom = panels[0].id;
       if (s.shareX && i < n - 1) q.xLabel = null;
       if (s.shareX && x) q.xLim = [x[0], x[1]];
       const lt = j === 0 ? partTitle(s, part) : null;

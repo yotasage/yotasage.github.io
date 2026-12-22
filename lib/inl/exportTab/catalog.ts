@@ -103,8 +103,11 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
     kind: 'inl-dnl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure', composed: true,
     options: [{ key: 'letters', type: 'choice', values: ['on', 'off'], default: 'on' }, { key: 'sharex', type: 'choice', values: ['on', 'off'], default: 'on' }],
   },
+  // K27b (BL593): the levels over their INL, the runs over the two directions, an ADC's counts over its transitions.
+  { kind: 'transfer-inl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true)] },
   { kind: 'runs', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', options: GUIDES },
   { kind: 'updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', options: [onOff('udBars'), onOff('keepOffset'), ...GUIDES] },
+  { kind: 'runs-updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true), onOff('udBars'), onOff('keepOffset'), ...GUIDES] },
   { kind: 'drift', group: 'compare', sources: DAC, oneCode: true, needs: ['codes'], formats: 'figure' },
   { kind: 'noise', group: 'compare', sources: DAC, needs: ['codes'], formats: 'figure', options: [{ key: 'pairNoise', type: 'choice', values: ['on', 'off'], default: 'off' }, { key: 'ratio', type: 'choice', values: ['on', 'off'], default: 'off' }] },
   { kind: 'pair', group: 'compare', sources: DAC, pairOnly: true, needs: ['pair'], formats: 'figure', options: GUIDES },
@@ -118,6 +121,9 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'aux', group: 'drift', sources: DAC, oneCode: true, needs: ['aux'], formats: 'figure' },
   { kind: 'adc-hist', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure' },
   { kind: 'adc-trans', group: 'adc', sources: ADC, needs: ['adc'], formats: 'figure' },
+  { kind: 'adc-hist-trans', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true)] },
+  // K27b (BL593): two figures of the list as one (parts.ts); of no source type, so Add figure never lists it.
+  { kind: 'combined', group: 'results', sources: [], needs: [], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true)] },
   {
     kind: 'sweep', group: 'sweep', sources: ['sweep'], needs: ['lanes'], formats: 'figure',
     options: [{ key: 'lanes', type: 'text', default: '' }, { key: 'from', type: 'number', default: 0 }, { key: 'to', type: 'number', default: 0 }],

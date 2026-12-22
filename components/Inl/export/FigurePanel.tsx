@@ -36,6 +36,8 @@ import { fmtNum } from '../../../lib/inl/theory/frame';
 import type { SourceEntry } from './inputs/facts';
 import { GUIDE_OPTIONS, takesGuides } from './inputs/guides';
 import { paletteLooks } from './look';
+import { sharesCodes } from './combine';
+import { swapParts } from '../../../lib/inl/exportTab/parts';
 
 /** How the tab applies an edit: `label` over E1's, `also` applied after it in the same undo entry, `merge` a key for
  *  edits that come fast (the colour picker). */
@@ -137,7 +139,7 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
 
   // Source and chart: replaced in one undo entry, renamed with them while the name is still the one it was given.
   const renamed = (ref: SourceRef, kind: string): ExportEdit[] => (fig.name === autoName(fig.source, fig.kind) ? [{ kind: 'rename', id, name: autoName(ref, kind) }] : []);
-  const rest = { options: fig.options, code: fig.code, view: fig.view, looks: fig.looks, notes: fig.notes, title: fig.title, labels: fig.labels, legend: fig.legend, size: fig.size, inBatch: fig.inBatch };
+  const rest = { options: fig.options, code: fig.code, view: fig.view, looks: fig.looks, notes: fig.notes, title: fig.title, labels: fig.labels, legend: fig.legend, size: fig.size, inBatch: fig.inBatch, ...(fig.parts ? { parts: fig.parts } : {}) };
   const sources = entries.filter((e) => e.ref.kind === fig.source.kind && kindsFor(e.facts).some((k) => k.kind === fig.kind && k.available));
   const setSource = (key: string) => {
     const e = entries.find((q) => keyOf(q.ref) === key);
@@ -210,9 +212,30 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
   return (
     <div className={css.panelBody} data-testid="inl-xt-figure-panel" data-id={id}>
       <Section {...sec('chart')}>
+        {/* K27b (BL593): a combined figure's two charts, top to bottom, and their order turned round. */}
+        {fig.parts && (
+          <Field label={t('inl.xt.cb.parts')} group>
+            <span className={css.lanes} data-testid="inl-xt-f-parts">
+              {fig.parts.map((p, i) => (
+                <span key={i} data-kind={p.kind} data-source={p.source.id}>{`(${'ab'[i]}) ${autoName(p.source, p.kind)}`}</span>
+              ))}
+            </span>
+          </Field>
+        )}
+        {fig.parts && (
+          <Buttons>
+            <button type="button" className={s.back} onClick={() => edit({ kind: 'replace', id, figure: swapParts(fig) }, { label: t('inl.xt.cb.undoSwap', { name: fig.name }) })} data-testid="inl-xt-f-swap">
+              {t('inl.xt.cb.swap')}
+            </button>
+          </Buttons>
+        )}
+        {!fig.parts && (
+          <>
         <ChoiceField label={t('inl.xt.source')} value={keyOf(fig.source)} options={[...sources, ...(sources.some((e) => keyOf(e.ref) === keyOf(fig.source)) ? [] : [{ ref: fig.source }])].map((e) => [keyOf(e.ref), entry || e.ref !== fig.source ? label(e.ref) : t('inl.xt.goneSource', { name: label(e.ref) })] as const)} onChange={setSource} testId="inl-xt-f-source" />
         <ChoiceField label={t('inl.xt.f.kind')} value={fig.kind} options={(kinds.length ? kinds.map((k) => k.kind) : [fig.kind]).map((k) => [k, t(`inl.xt.kind.${k}`)] as const)} onChange={setKind} testId="inl-xt-f-kind" />
-        {pair && spec?.formats !== 'file' && fig.source.kind === 'dac' && (
+          </>
+        )}
+        {pair && !spec?.composed && spec?.formats !== 'file' && fig.source.kind === 'dac' && (
           <ChoiceField label={t('inl.xt.f.layout')} value={String(fig.options.layout ?? 'overlay')} options={(['overlay', 'side', 'stacked'] as const).map((v) => [v, t(`inl.xt.f.layout.${v}`)] as const)} onChange={(v) => option('layout', v)} testId="inl-xt-f-layout" />
         )}
         {spec?.oneCode && (
@@ -257,7 +280,7 @@ export default function FigurePanel({ fig, look, entries, built, label, autoName
         {isStackKind(fig.kind) && (
           <>
             <CheckField label={t('inl.xt.f.letters')} checked={stackOn(fig.options, 'letters')} onChange={(on) => option('letters', on ? 'on' : 'off')} testId="inl-xt-f-letters" />
-            {stackSharesX(fig.kind) && <CheckField label={t('inl.xt.f.sharex')} checked={stackOn(fig.options, 'sharex')} onChange={(on) => option('sharex', on ? 'on' : 'off')} testId="inl-xt-f-sharex" />}
+            {(fig.parts ? sharesCodes(fig.parts) : stackSharesX(fig.kind)) && <CheckField label={t('inl.xt.f.sharex')} checked={stackOn(fig.options, 'sharex')} onChange={(on) => option('sharex', on ? 'on' : 'off')} testId="inl-xt-f-sharex" />}
           </>
         )}
         {theory && fig.kind === 'theory-sum' && (

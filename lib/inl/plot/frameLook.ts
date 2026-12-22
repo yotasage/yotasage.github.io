@@ -23,6 +23,12 @@ import { cornerBox, CORNERS, LEGEND, legendEntries, legendItems, legendLayout, l
  * the axis labels, the gaps around the title and an outside legend, between legend columns, the figure's edge. */
 export const LOOK = Object.freeze({ tickMajor: 4, tickMinor: 2.5, titlePx: 12, labelPx: 10.5, titleGap: 7, outGap: 8, colGap: 10, edge: 2, minorGrid: 0.6 });
 
+/** K27b (BL593): a trace of combined figures the legend does not name again (an earlier chart's has its name and
+ *  colour). */
+export interface StackTrace extends ChartTrace {
+  unlisted?: boolean;
+}
+
 /** A built chart: its list and frame. */
 export interface Built extends FrameOutput {
   list: DisplayList;
@@ -534,7 +540,8 @@ function fitYLabels(items: readonly DisplayItem[], panels: readonly ChartPanel[]
  * The legend's entries; with look fields each swatch also as its trace is drawn where the style sets nothing (its
  * width, line style and markers; a guide of markers alone, as missing codes, as markers).
  */
-function lookEntries(traces: readonly ChartTrace[], f: FrameInput, looked: boolean): LegendEntry[] {
+function lookEntries(all: readonly ChartTrace[], f: FrameInput, looked: boolean): LegendEntry[] {
+  const traces = all.some((t: StackTrace) => t.unlisted) ? all.filter((t: StackTrace) => !t.unlisted) : all;
   const es = legendEntries(traces, f.style);
   if (!looked) return es;
   return es.map((e, i) => {

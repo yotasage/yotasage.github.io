@@ -16,7 +16,10 @@ import type { Limits } from '../limits';
 import { figureLayout, figureList, type FigureSize } from './figures';
 import { LOOK_VARIANTS, type LookCase, type LookVariant } from './lookCases';
 import type { FigureInput } from './pyspec/index';
-import { lookChart, lookInput, withFrame } from '../../../components/Inl/export/look';
+import { partFirst, partId, partShare, stackPage, type StackInput, type StackPart } from './stack';
+import { STACK_SIZE } from './stackCases';
+import type { LegendLook } from '../exportTab/doc';
+import { lookChart, lookInput, spotOf, withFrame } from '../../../components/Inl/export/look';
 import { figureGuides } from '../../../components/Inl/export/inputs/guides';
 
 /** The Default look. */
@@ -33,7 +36,7 @@ export function caseOf(name: string, golden: string, base: FigureInput, own: Fig
   const looked = lookInput(base, caseFigure(golden, v), v.look);
   const lay = figureLayout(setup(presetSetup(preset)), own);
   return {
-    name: `${name}@${preset}`, golden, variant: v, preset, lay, fi: looked,
+    name: `${name}@${preset}`, golden, variant: v, preset, lay, fi: looked, extra: { spot: spotOf(withFrame(looked, { width: lay.widthU, height: lay.heightU })) },
     draw(theme?: ChartTheme | null, measure?: Measure) {
       let fig: LookFigure | null = null;
       const src = {
@@ -84,5 +87,63 @@ export function guideCases(): LookCase[] {
   }));
 }
 
+/** A stack's own size as the Export tab's (figureInput.ts `stackSize`). */
+const sizeOf = (charts: number): FigureSize => ({ width: STACK_SIZE.width, height: STACK_SIZE.height + 200 * Math.max(0, charts - 2) });
+/** Golden chart `name` as a part of a stack, `over` its input. */
+export function goldenPart(name: string, kind: string, i: number, id = partId(kind), over: object = {}, title?: string): StackPart {
+  const g = goldenCases().find((q) => q.name === name);
+  if (!g?.input) throw new Error(`golden ${name} missing`);
+  const fi = g.input();
+  const first = partFirst(kind);
+  return { id, letter: 'abc'[i], share: partShare(kind), ...(first ? { first } : {}), ...(title ? { name: title } : {}), make: (w, h) => withFrame(fi, { width: w, height: h, pick: null, hover: null, ...over } as FrameInput) };
+}
+/** A stack of `parts` as the Export tab makes it. */
+export function stackOf(kind: string, parts: StackPart[], shareX = true, own = false): FigureInput {
+  const s = sizeOf(parts.reduce((a, p) => a + p.share, 0));
+  const theme = (parts[0].make(10, 10).input as { theme: ChartTheme }).theme;
+  return { family: 'stack', input: { kind, theme, ...s, parts, shareX, letters: true, ...(own ? { own: true } : {}) } };
+}
+const INL_BARE = { guides: { half: false, one: false }, poly: undefined, compare: undefined, carries: undefined };
+
+/** The composed figures of BL593 by name (`own`: combined from the list). */
+export function composedInputs(): Record<string, FigureInput> {
+  const table = goldenFixturesB().O.p.res.table;
+  const range = figureGuides({ limit: 'on' }, CASE_LIMITS.range, table, caseWords as never);
+  return {
+    transferinl: stackOf('transfer-inl', [goldenPart('transfer-owner', 'transfer', 0), goldenPart('inl-owner-all', 'inl', 1, 'inl', INL_BARE)]),
+    runsupdown: stackOf('runs-updown', [goldenPart('compare-runs-overlay', 'runs', 0), goldenPart('compare-updown-both', 'updown', 1)]),
+    runsupdownlimit: stackOf('runs-updown', [goldenPart('compare-runs-overlay', 'runs', 0, 'runs', range), goldenPart('compare-updown-both', 'updown', 1, 'updown', range)]),
+    adchisttrans: stackOf('adc-hist-trans', [goldenPart(ADC_HIST, 'adc-hist', 0), goldenPart(ADC_TRANS, 'adc-trans', 1)]),
+    // Two INLs of two sources: the same names, so the lower one's carry its letter; each chart named after its source.
+    inlinl: stackOf('combined', [goldenPart('inl-owner-all', 'inl', 0, 'a', INL_BARE, 'A'), goldenPart('inl-owner-all', 'inl', 1, 'b', { ...INL_BARE, colour: '#D55E00' }, 'B')], true, true),
+    // INL over the noise (volts): not on one axis.
+    inlallan: stackOf('combined', [goldenPart('inl-owner-all', 'inl', 0, 'a', INL_BARE), goldenPart('allan-mid', 'allan', 1, 'b')], false, true),
+  };
+}
+const ADC_HIST = goldenCases().find((g) => g.kind === 'adc-hist')!.name;
+const ADC_TRANS = goldenCases().find((g) => g.kind === 'adc-trans')!.name;
+
+const placed = (place: LegendLook['place']): LookVariant => ({ ...PLAIN, look: { ...PLAIN.look, legend: { place, columns: 1, frame: true } } });
+
+let stacks: LookCase[] | null = null;
+/** BL593: the composed and combined figures, and a stack's legend in a place the visitor chose. */
+export function composedCases(): LookCase[] {
+  if (stacks) return stacks;
+  const all = composedInputs();
+  const list: ReadonlyArray<[string, LookVariant, ExportPresetId]> = [
+    ['transferinl', PLAIN, 'ieee-single'], ['transferinl', PLAIN, 'screen'],
+    ['runsupdown', PLAIN, 'ieee-single'], ['runsupdown', PLAIN, 'screen'], ['runsupdownlimit', LOOK_VARIANTS[0], 'thesis-a4'],
+    ['adchisttrans', PLAIN, 'ieee-single'], ['adchisttrans', PLAIN, 'screen'],
+    ['inlinl', PLAIN, 'ieee-single'], ['inlinl', PLAIN, 'screen'], ['inlallan', PLAIN, 'ieee-single'],
+    ['transferinl-bl', placed('bl'), 'ieee-double'], ['transferinl-free', placed({ fx: 1, fy: 0.95 }), 'ieee-single'],
+  ];
+  return (stacks = list.map(([id, v, preset]) => {
+    const fi = all[id.replace(/-.*/, '')];
+    const inp = fi.input as StackInput;
+    const n = inp.parts.reduce((a, p) => a + p.share, 0);
+    return caseOf(`k27b-${id}`, inp.kind, fi, sizeOf(n), v, preset, (s) => stackPage(s, n));
+  }));
+}
+
 /** Every case of the step. */
-export const k27bCases = (): LookCase[] => guideCases();
+export const k27bCases = (): LookCase[] => [...guideCases(), ...composedCases()];
