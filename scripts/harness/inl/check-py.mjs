@@ -471,7 +471,8 @@ async function lookSheet() {
     const Fs = lib('lib/plotter/fonts/svg.js');
     Fl.setFontFileLoader(async (f) => new Uint8Array(readFileSync(join(root, 'node_modules', ...f.pkg.split('/'), 'files', f.file))));
     const { chromium } = createRequire(import.meta.url)(pwPath);
-    const browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const { EDGE_ARGS } = await import('./ui-site.mjs');
+    const browser = await chromium.launch({ channel: 'msedge', headless: true, args: EDGE_ARGS });
     try {
       const page = await browser.newPage({ deviceScaleFactor: 2 });
       for (const k of looks) {
