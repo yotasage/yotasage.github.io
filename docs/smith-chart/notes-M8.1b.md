@@ -54,7 +54,8 @@ figure.ts and figureSvg.ts are unchanged (the text-off option is the TikZ writer
   specials and writes λ, Ω, µ, −, °, ∞, ± … as `\ensuremath{…}`, ’ as ', so it compiles with pdfLaTeX, XeLaTeX and
   LuaLaTeX; anything else outside ASCII becomes "?".
 - Marks are paths with figureSvg.ts's shapes and sizes: dot `\fill … circle`, target a circle and a dot, cross two
-  segments at 1.6 × the width, triangle `\filldraw … -- cycle`.
+  segments at 1.6 × the width, triangle `\filldraw … -- cycle`. (Their styles painted both outline and inside for
+  every shape until BL226: notes-BL226.md.)
 - `\linewidth`: `x=\linewidth/W, y=\linewidth/W` with W the assumed width (pgfmath divides to 5 digits), the same
   body as the W mm figure; text keeps its pt and lines their width in mm. The head says to start the paragraph with
   `\noindent`. Its standalone document wraps the picture in a minipage of W mm.
@@ -79,7 +80,8 @@ figure.ts and figureSvg.ts are unchanged (the text-off option is the TikZ writer
   equal to the figure's width and height (worst 0.002 mm); the `\linewidth` picture in minipages of 70 and 160 mm gives
   70 and 160 mm wide pages with the height scaled; both `\linewidth` documents; the Full figure with xelatex and
   lualatex; a Full figure with a 10,000-point trace.
-- Pixels at 600 dpi, text off (the SVG's `<text>` stripped), pdftoppm `-gray` against Edge (Chrome as fallback,
+- (Judged since BL226 by the ink within 5×5 pixels, not by the share of single pixels: notes-BL226.md.)
+  Pixels at 600 dpi, text off (the SVG's `<text>` stripped), pdftoppm `-gray` against Edge (Chrome as fallback,
   viewport at the PDF's pixel size, SVG sized in px): pixels differing by more than 64 of 255 outside a 1-px edge band:
   column minimal b&w 0.395 %, text standard colour 0.04 %, page full grey 0.11 %, random set 3 0.04–0.15 %. The b&w
   column figure is the closest to the limit: its heavy black real axis is drawn by pdftoppm with stroke adjustment

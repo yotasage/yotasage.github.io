@@ -11,8 +11,10 @@
 //   a few at a time, no overfull box or missing character in the log; MediaBox width and height equal the figure's mm
 //   to 0.1 mm; the `\linewidth` form inside minipages of 70 and 160 mm scales to them; one document with xelatex and
 //   lualatex.
-// - Pixels: a few presets with text off, the PDF rendered by pdftoppm and the standalone SVG by Edge (Chrome), both
-//   at 600 dpi: under 0.5 % of pixels differ by more than a quarter of the grey range, a 1-px edge band excepted.
+// - Pixels: three presets and a random set with text off, the PDF rendered by pdftoppm and the standalone SVG by Edge
+//   (Chrome), both at 600 dpi: the ink of the two pictures in every 5×5 pixels (0.2 mm) is the same to a quarter of
+//   full (inkApart; BL226, notes-BL226.md). The share of single pixels that differ is printed, not judged: it is the
+//   two renderers' own drawing of thin lines.
 // - Timing: the writer on a Full figure at 180 mm with a 10,000-point trace.
 
 import { spawn } from 'node:child_process';
@@ -233,8 +235,17 @@ function checkReadBack(fig, src, what, ok, stats) {
       const h = p.size / 2, need = p.shape === 'target' ? 2 : 1, got = items.slice(k, k + need);
       k += need;
       if (got.length < need || got.some((g) => g.kind !== 'mark')) { err(`prim ${pi}: ${p.shape} mark missing`); continue; }
-      const st = t.styles.get(got[0].style), stroke = p.shape === 'cross' ? s.width * 1.6 : s.width;
-      if (!st || colourOf(st.draw) !== s.colour || colourOf(st.fill) !== (s.fill || s.colour) || Math.abs(st.width - stroke) > TOL) err(`${p.shape} mark style`);
+      // Each statement's style paints what the shape paints in figureSvg.ts and no more: a style with `draw` makes
+      // \fill stroke the outline too, one with `fill` makes \draw fill the inside (BL226: dots larger by the line
+      // width, a target's ring a solid disc).
+      const st = t.styles.get(got[0].style), st2 = got[1] ? t.styles.get(got[1].style) : null;
+      const fills = (x, hex) => !!x && x.draw === null && x.width === null && colourOf(x.fill) === hex;
+      const draws = (x, width) => !!x && x.fill === null && colourOf(x.draw) === s.colour && Math.abs(x.width - width) <= TOL && x.dash.length === 0;
+      const styled = p.shape === 'dot' ? fills(st, s.fill || s.colour)
+        : p.shape === 'target' ? draws(st, s.width) && fills(st2, s.colour)
+          : p.shape === 'cross' ? draws(st, s.width * 1.6)
+            : !!st && colourOf(st.draw) === s.colour && colourOf(st.fill) === (s.fill || s.colour) && Math.abs(st.width - s.width) <= TOL;
+      if (!styled) err(`${p.shape} mark style`);
       const c = got[0].subs;
       let good = true;
       if (p.shape === 'dot') good = got[0].cmd === 'fill' && c.length === 1 && near(c[0].x, p.x) && near(c[0].y, p.y) && near(c[0].circle, h);
@@ -243,7 +254,7 @@ function checkReadBack(fig, src, what, ok, stats) {
         good = got[0].cmd === 'draw' && got[1].cmd === 'fill' && near(c[0].x, p.x) && near(c[0].y, p.y) && near(c[0].circle, h - s.width / 2) && near(d[0].x, p.x) && near(d[0].y, p.y) && near(d[0].circle, h * 0.3);
       } else if (p.shape === 'cross') {
         const q = h * 0.8;
-        good = c.length === 2 && c.every((sub) => sub.segs.length === 1 && near(Math.abs(sub.x - p.x), q) && near(Math.abs(sub.y - p.y), q) && near(sub.segs[0].x + sub.x, 2 * p.x, 2) && near(sub.segs[0].y + sub.y, 2 * p.y, 2));
+        good = got[0].cmd === 'draw' && c.length === 2 && c.every((sub) => sub.segs.length === 1 && near(Math.abs(sub.x - p.x), q) && near(Math.abs(sub.y - p.y), q) && near(sub.segs[0].x + sub.x, 2 * p.x, 2) && near(sub.segs[0].y + sub.y, 2 * p.y, 2));
       } else if (p.shape === 'triangle') {
         const q = h * 1.1, v = c[0] ? [[c[0].x, c[0].y], ...c[0].segs.map((g) => [g.x, g.y])] : [];
         const want = [[p.x, p.y + q], [p.x + q * 0.866, p.y - q / 2], [p.x - q * 0.866, p.y - q / 2]];
@@ -356,6 +367,34 @@ function mediaBox(pdf) {
 function readPgm(buf) {
   const m = /^P5\s+(\d+)\s+(\d+)\s+(\d+)\s/.exec(buf.subarray(0, 64).toString('latin1'));
   return { w: Number(m[1]), h: Number(m[2]), data: buf.subarray(m[0].length) };
+}
+
+/**
+ * How many pixels have a k×k neighbourhood (wholly inside the pictures) whose mean grey level differs by more than
+ * `level` between the two pictures, and the largest such difference. This is what the pixel check judges: ink that
+ * is in one picture and not in the other, or more than about a pixel away. Single pixels do not say that: pdftoppm
+ * snaps thin lines to whole pixels and draws them black where the browser spreads them over grey ones, so 0.1–0.7 %
+ * of pixels differ by more than 64 with the same geometry (the best fit of one picture on the other is a shift of an
+ * eighth of a pixel or none), and that share moves with the renderers' versions (0.395 % at M8.1b, 0.667 % in 2026-12
+ * for the column figure). Over 5×5 pixels the three presets differ by 40–51 of 255 at the worst place, while a dot
+ * 0.125 mm too large gave 133–178 over about 400 pixels a dot (BL226).
+ */
+function inkApart(a, b, w, h, k, level) {
+  const ring = new Int32Array(k * w), col = new Int32Array(w), limit = level * k * k;
+  let count = 0, worst = 0;
+  for (let y = 0; y < h; y++) {
+    const row = ring.subarray((y % k) * w, (y % k) * w + w), ao = y * a.w, bo = y * b.w;
+    for (let x = 0; x < w; x++) col[x] -= row[x];
+    let s = 0;
+    for (let x = 0; x < w; x++) {
+      s += b.data[bo + x] - a.data[ao + x];
+      if (x >= k) s -= b.data[bo + x - k] - a.data[ao + x - k];
+      row[x] = s;
+      col[x] += s;
+    }
+    if (y >= k - 1) for (let x = k - 1; x < w; x++) { const v = Math.abs(col[x]); if (v > limit) count++; if (v > worst) worst = v; }
+  }
+  return { count, worst: worst / (k * k) };
 }
 
 /** A PNG (8-bit RGB or RGBA, not interlaced) as grey levels. */
@@ -559,7 +598,22 @@ export async function runTikzChecks({ section, ok, random }) {
     // the 10,000-point trace
     const big = job('trace 10000', stats.bigFig.tikz.document);
     // pixels: text off
-    const pixelNames = ['column minimal bw', 'text standard colour', 'page full grey', 'random set 3'];
+    // Three presets and the first random set whose arcs pgf draws to within half a pixel. pgf makes an arc of one
+    // Bézier curve for every quarter turn and one for the rest; a curve over the angle t is off by up to
+    // (2/27)·sin⁶(t/4)/cos²(t/4) of the radius: 2.7e-4 for a quarter turn, which is over a pixel at 600 dpi from a
+    // radius of 157 mm (a zoomed view with much of a large circle in it; figureTikz.ts writes its own curves only
+    // above ARC_MAX_MM). Such a set would be judged on pgf, not on the export (notes-BL226.md, "Left").
+    const pgfPx = (fig) => {
+      let worst = 0;
+      for (const p of fig.prims) {
+        if ((p.type !== 'circle' && p.type !== 'arc') || p.r > ARC_MAX_MM) continue;
+        const t = p.type === 'circle' ? Math.PI / 2 : Math.min(Math.PI / 2, Math.abs(p.sweep));
+        worst = Math.max(worst, (2 / 27) * Math.sin(t / 4) ** 6 / Math.cos(t / 4) ** 2 * p.r);
+      }
+      return worst * (600 / 25.4);
+    };
+    const randomSet = sets.find((s) => s.name.startsWith('random set') && s.fig && pgfPx(s.fig) < 0.5);
+    const pixelNames = ['column minimal bw', 'text standard colour', 'page full grey', randomSet?.name];
     const pixel = pixelNames.map((n) => sets.find((s) => s.name === n)).filter((s) => s?.fig)
       .map((s) => ({ s, e: job(`pixels ${s.name}`, figureTikz(s.fig, { text: false }).document, 'pdflatex', true) }));
     await pool(jobs, Math.max(2, Math.min(8, cpus().length >> 1)));
@@ -637,9 +691,14 @@ export async function runTikzChecks({ section, ok, random }) {
             if (Math.abs(png.data[y * png.w + x] - pgm.data[y * pgm.w + x]) > 64) differ++;
           }
           const share = (100 * differ) / count;
-          stats.pixels.push(`${s.name} ${share.toFixed(3)} %`);
-          ok(share < 0.5, `${s.name}: ${share.toFixed(3)} % of pixels differ between pdftoppm and the browser (< 0.5)`);
+          // At most 50 such pixels: fewer than one mark drawn 0.1 mm too large or 2 mm of the thinnest line missing.
+          const apart = inkApart(pgm, png, w, h, 5, 64);
+          stats.pixels.push(`${s.name} ${apart.count} px apart (worst ${apart.worst.toFixed(0)} of 255; ${share.toFixed(3)} % of single pixels)`);
+          ok(apart.count <= 50, `${s.name}: ${apart.count} pixels where the ink within 5×5 pixels differs by more than 64 of 255 between pdftoppm and the browser (worst ${apart.worst.toFixed(0)}; at most 50). Look at both: SMITH_TIKZ_OUT=<folder> keeps page.pgm and browser.png`);
         }
+        // The three presets always; the random one is left out, and said so, when pgf's arcs are too far off in all.
+        ok(pixel.length === (randomSet ? 4 : 3), `${pixel.length} of ${randomSet ? 4 : 3} pictures compared`);
+        if (!randomSet) stats.pixels.push('no random set compared: pgf draws the arcs of every one more than half a pixel off');
         await page.close();
       } finally { await browser.close(); }
     }
