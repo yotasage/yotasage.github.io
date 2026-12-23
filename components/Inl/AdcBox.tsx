@@ -64,7 +64,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const data = useMemo(() => (r ? adcChartData(r, shown.line, shown.k) : null), [r, shown.line, shown.k]);
+  const data = useMemo(() => (r ? adcChartData(r, shown.line, shown.k, shown.limits) : null), [r, shown.line, shown.k, shown.limits]);
   const pickCode = pick && pick.log === shown.id ? pick.code : null;
   // V4b-1: the view of the ADC chart shown (code histogram or transition levels of this log).
   const lg = useChartLegend({ key: chartKey(`adc-${kind}`, shown.id), kind: `adc-${kind}`, wrap });
@@ -115,7 +115,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
     el.dataset.markerTraces = m ? m.traces.join(' ') : '';
     const L = c.layout;
     Object.assign(el.dataset, {
-      bars: String(c.bars), missingN: String(c.missing), missing: data.missing.join(','), ideal: String(c.ideal), inlPoints: String(c.inlPoints),
+      bars: String(c.bars), missingN: String(c.missing), missing: data.missing.join(','), ideal: String(c.ideal), inlPoints: String(c.inlPoints), limits: kind === 'trans' ? JSON.stringify(data.limits ?? {}) : '',
       plotX: String(L.plotX), plotW: String(L.plotW), x0: String(L.x0), x1: String(L.x1), items: String(c.list.items.length),
     });
   }, [data, kind, size, shown.colour, words, pickCode, hv, dsTheme, view, lg.draw, lg.style, lg.names, nt.draw, markBuild, marks]);

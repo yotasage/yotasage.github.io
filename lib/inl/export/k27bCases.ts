@@ -32,8 +32,8 @@ export const caseFigure = (kind: string, v: LookVariant = PLAIN): ExportFigure =
   }) as ExportFigure;
 
 /** A look case of `base` (an E2 input) at `preset`, on the page `setup` makes of the preset's. */
-export function caseOf(name: string, golden: string, base: FigureInput, own: FigureSize, v: LookVariant, preset: ExportPresetId, setup = (s: ReturnType<typeof presetSetup>) => s): LookCase {
-  const looked = lookInput(base, caseFigure(golden, v), v.look);
+export function caseOf(name: string, golden: string, base: FigureInput, own: FigureSize, v: LookVariant, preset: ExportPresetId, setup = (s: ReturnType<typeof presetSetup>) => s, view?: ExportFigure['view']): LookCase {
+  const looked = lookInput(base, { ...caseFigure(golden, v), ...(view ? { view } : {}) }, v.look);
   const lay = figureLayout(setup(presetSetup(preset)), own);
   return {
     name: `${name}@${preset}`, golden, variant: v, preset, lay, fi: looked, extra: { spot: spotOf(withFrame(looked, { width: lay.widthU, height: lay.heightU })) },

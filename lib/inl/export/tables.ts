@@ -72,7 +72,7 @@ export function codeRows(tb: LinearityTable, spread: ReadonlyMap<number, CodeSpr
 /** A number in full precision; empty when it is not finite. */
 export const numCell = (v: number): string => (Number.isFinite(v) ? String(v) : '');
 
-const LIMIT_TEXT = { '': '', pass: 'pass', inl: 'fail INL', dnl: 'fail DNL', both: 'fail INL and DNL' } as const;
+export const LIMIT_TEXT = { '': '', pass: 'pass', inl: 'fail INL', dnl: 'fail DNL', both: 'fail INL and DNL' } as const;
 
 const NUMERIC = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 const FORMULA = new RegExp('^[=+@\\u0009\\u000d-]');

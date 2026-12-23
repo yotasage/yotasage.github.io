@@ -7,6 +7,7 @@
  * lib/inl/export/adcTables.ts, shared with the Export menu's CSV/TSV files.
  */
 import '../../lib/ui/i18nRegister/inlAdc2';
+import '../../lib/ui/i18nRegister/inlLater';
 import { useMemo, useState } from 'react';
 import { adcExtraOf, adcRows, adcTsv, type AdcExtra, type AdcRow } from '../../lib/inl/export/adcTables';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
@@ -49,6 +50,7 @@ function columns(t: TFunc, a: AdcShown, hist: boolean, x: AdcExtra): Array<Table
       c('hU', 'u', 72, (r) => u3(r.hU), (r) => r.hU),
     ] : []),
     { id: 'state', label: t('inl.adc.col.state'), width: 104, text: (r) => (r.state ? t(`inl.adc.state.${r.state}`) : ''), sort: (r) => ['missing', 'nonmono', 'notFound', ''].indexOf(r.state) },
+    ...(x.limits ? [{ id: 'limit', label: t('inl.lim.col'), width: 92, text: (r: AdcRow) => (r.limit ? t(`inl.lim.state.${r.limit}`) : '–'), sort: (r: AdcRow) => ['pass', 'dnl', 'inl', 'both', ''].indexOf(r.limit), title: t(x.limits === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title') }] : []),
   ];
 }
 
@@ -63,8 +65,8 @@ export default function AdcCodes({ shown, adcAll, sources, onSource, pick, onPic
   const { t } = useI18n();
   const [copied, setCopied] = useState<string | null>(null);
   const hist = !!shown.result?.histogram;
-  const rows = useMemo(() => adcRows(shown.result, shown.k), [shown]);
-  const extra = useMemo(() => adcExtraOf(shown.result, inputUnitOf(shown)), [shown]);
+  const rows = useMemo(() => adcRows(shown.result, shown.k, shown.limits, shown.line), [shown]);
+  const extra = useMemo(() => adcExtraOf(shown.result, inputUnitOf(shown), shown.limits), [shown]);
   const cols = useMemo(() => columns(t, shown, hist, extra), [t, shown, hist, extra]);
   if (!shown.result) return <p className={s.info}>{shown.state.error === 'need-code' ? t('inl.adc.needCode') : t('inl.adc.working')}</p>;
   const sel = pick && pick.log === shown.id && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;

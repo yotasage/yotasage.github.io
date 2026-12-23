@@ -5,8 +5,8 @@
  * the chart draws them (3 px a code or more on the site's chart), missing codes shaded with a triangle at each panel's
  * foot. The hover line is left out; the pick stays.
  */
-import { adcList, type AdcChartInput } from '../../chart/adc';
-import { TICK_PX } from '../../chart/results';
+import { adcList, LIMIT_TRACE, type AdcChartInput } from '../../chart/adc';
+import { LIMIT_DASH, TICK_PX } from '../../chart/results';
 import { frameOf, legendOf, notesOf, panelOf, pick, SeriesSink, where, type PyExtras } from './common';
 import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyStep, PyText, PyVline, PyVspan } from './types';
 
@@ -46,6 +46,16 @@ export function adcSpec(input: AdcChartInput, extra: PyExtras = {}): PyFigure {
   const pickLine = (p: PyPanel) => {
     if (input.pick !== null && finite(input.pick)) sink.add<PyVline>(p, null, { colour: th.accent, width: 1.5 }, { kind: 'vline', x: [input.pick] });
   };
+  // K23: the typed limits, ± lines or a path per code range or curve.
+  const limit = (p: PyPanel, k: 'dnl' | 'inl') => {
+    const l = d.limits?.[k];
+    if (!l) return;
+    const look = { colour: th.excluded, width: 1.5, dash: LIMIT_DASH };
+    if (l.value !== null) sink.add<PyHline>(p, LIMIT_TRACE[k], look, { kind: 'hline', y: [l.value, -l.value] });
+    if (!l.path) return;
+    const { x, y, breaks } = l.path;
+    sink.add<PyLine>(p, LIMIT_TRACE[k], look, { kind: 'line', x: [...x, ...x], y: [...y, ...y.map((v) => -v)], breaks: [...breaks, ...[0, ...breaks].map((b) => b + x.length)] });
+  };
   const bars = (p: PyPanel, field: 'counts' | 'dnl', values: ArrayLike<number>, alpha: number) => {
     if (steps) sink.add<PyStep>(p, field, { colour: c, alpha }, { kind: 'step', edges, y: Array.from(values), fill: true, src: { fields: { y: field } } });
     else sink.add<PyBars>(p, field, { colour: c, alpha }, { kind: 'bars', x: codes, height: Array.from(values), width: 0.8, align: 'center', src: { fields: { x: 'code', height: field } } });
@@ -71,6 +81,7 @@ export function adcSpec(input: AdcChartInput, extra: PyExtras = {}): PyFigure {
       const idx = where(d.m, (k) => finite(d.dnl[k]) && finite(d.dnlBar[k]) && d.dnlBar[k] > 0);
       if (idx.length) sink.add<PyErrorbar>(pd, 'bars', { colour: th.ink, width: 1 }, { kind: 'errorbar', x: pick(codes, idx), y: pick(d.dnl, idx), err: pick(d.dnlBar, idx), cap: Math.min(4, cw * 0.3), src: { fields: { x: 'code', y: 'dnl', err: 'dnlBar' }, idx } });
     }
+    limit(pd, 'dnl');
     pickLine(pd);
     sink.add<PyText>(pd, null, { colour: th.ink2 }, { kind: 'text', text: w.line, x: 1, y: 1, frame: 'axes', dx: -6, dy: -4, ha: 'right', va: 'top', size: LABEL, bold: true });
     missing(pi, low.h);
@@ -79,6 +90,7 @@ export function adcSpec(input: AdcChartInput, extra: PyExtras = {}): PyFigure {
     sink.add<PyHline>(pi, null, { colour: th.axis, width: 1.5 }, { kind: 'hline', y: [0] });
     const n = where(d.m, (k) => finite(d.inl[k])).length;
     sink.add<PyLine>(pi, 'inl', { colour: c, width: 1.5, ...(n <= 300 ? { marker: 'circle' as const, markerSize: 2.5 } : {}) }, { kind: 'line', x: tcodes, y: Array.from(d.inl), src: { fields: { x: 'tcode', y: 'inl' } } });
+    limit(pi, 'inl');
     pickLine(pi);
   }
   const legend = legendOf(panels, extra.legend, extra.noLegend);

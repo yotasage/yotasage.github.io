@@ -8,8 +8,10 @@
  */
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { AdcResult } from '../adc/types';
+import type { Limits } from '../limits';
+import { adcLimitLines, type AdcLimitLine, type AdcLimitLines } from './adcLimits';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
-import { axes, hline, padded, pieces, vline, xOfValue, type CodeAxis } from './results';
+import { axes, hline, hlineItem, LIMIT_DASH, padded, pieces, vline, xOfValue, type CodeAxis } from './results';
 import { font, type ChartTheme } from './theme';
 import { idealCounts } from '../adc/density';
 
@@ -31,10 +33,13 @@ export interface AdcChartData {
   inlBar: Float64Array;
   /** Missing codes (codes, not indices). */
   missing: readonly number[];
+  /** K23: the typed limits (adcLimits.ts), drawn ± on the DNL and INL; absent without one. */
+  limits?: AdcLimitLines | null;
 }
 
 /** The chart data of a result on `line` with bars `k`·u (k = 1 for u). */
-export function adcChartData(r: AdcResult, line: 'terminal' | 'best-fit', k: number): AdcChartData {
+export function adcChartData(r: AdcResult, line: 'terminal' | 'best-fit', k: number, limits?: Limits): AdcChartData {
+  const lim = adcLimitLines(r, line, limits);
   const tr = r.transitions;
   const l = line === 'best-fit' ? tr.bestFit : tr.terminal;
   const scale = (u: Float64Array) => Float64Array.from(u, (v) => v * k);
@@ -48,6 +53,7 @@ export function adcChartData(r: AdcResult, line: 'terminal' | 'best-fit', k: num
     inl: l.inl,
     inlBar: scale(l.inlU),
     missing: tr.missing,
+    ...(lim ? { limits: lim } : {}),
   };
 }
 
@@ -97,9 +103,12 @@ export function adcLayout(kind: AdcChartKind, width: number, height: number, d: 
     L.lowY = plotY + L.plotH + 12;
     L.lowH = Math.max(10, full - L.plotH - 12);
     const [a, b] = span(d.dnl, d.dnlBar);
-    [L.y0, L.y1] = padded(Math.min(a, 0, -0.5), Math.max(b, 0, 0.5), 0.02);
+    // Room over the DNL's upper limit for the panel's corner words ("end-point line", the missing codes).
+    const limit = d.limits?.dnl?.max ?? 0;
+    const bottom = Math.min(a, 0, -0.5, -limit);
+    [L.y0, L.y1] = padded(bottom, Math.max(b, 0, 0.5, limit && limit + 0.18 * (limit - bottom)), 0.02);
     const [c, e] = span(d.inl, d.inlBar);
-    [L.l0, L.l1] = padded(Math.min(c, 0, -0.5), Math.max(e, 0, 0.5), 0.02);
+    [L.l0, L.l1] = padded(Math.min(c, 0, -0.5, -(d.limits?.inl?.max ?? 0)), Math.max(e, 0, 0.5, d.limits?.inl?.max ?? 0), 0.02);
   }
   const top = kind === 'hist' ? 'main' : 'dnl';
   const vx = viewDomain(view, top, 'x');
@@ -135,7 +144,14 @@ export interface AdcWords {
   inl: string;
   missing: string;
   line: string;
+  /** K23: a limit per code range or a curve in words ("DNL limit per code range (LSB)"); one number names itself. */
+  dnlLimit?: string;
+  inlLimit?: string;
 }
+
+/** K23: the trace of a limit and its legend name: `limDnl` "DNL ±0.5 LSB", `limInl`. */
+export const LIMIT_TRACE = { dnl: 'limDnl', inl: 'limInl' } as const;
+export const adcLimitName = (k: 'dnl' | 'inl', l: AdcLimitLine, w: AdcWords): string => (l.value !== null ? `${w[k]} ±${+l.value.toPrecision(4)} LSB` : (k === 'dnl' ? w.dnlLimit : w.inlLimit) ?? `${w[k]} ±`);
 
 export interface AdcChartInput extends FrameInput {
   width: number;
@@ -259,6 +275,22 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
     T.add('bars', `${w.dnl} ±`, 'guide', th.ink, 'dnl');
     T.add('inl', w.inl, 'line', c, 'inl');
     T.add('band', `${w.inl} ±`, 'band', c, 'inl');
+    for (const k of ['dnl', 'inl'] as const) if (d.limits?.[k]) T.add(LIMIT_TRACE[k], adcLimitName(k, d.limits[k]!, w), 'guide', th.excluded, k);
+    const limit = (out: DisplayItem[], k: 'dnl' | 'inl', y: (v: number) => number, lo: number, hi: number) => {
+      const l = d.limits?.[k];
+      if (!l) return;
+      if (l.value !== null) for (const v of [l.value, -l.value]) if (v > lo && v < hi) T.put(out, LIMIT_TRACE[k], hlineItem(L, y(v), th.excluded, 1.5, LIMIT_DASH));
+      if (!l.path) return;
+      const xy: number[] = [];
+      const starts: number[] = [];
+      for (const sg of [1, -1]) {
+        l.path.x.forEach((x, i) => {
+          if (i === 0 || l.path!.breaks.includes(i)) starts.push(xy.length / 2);
+          xy.push(X(x), y(sg * l.path!.y[i]));
+        });
+      }
+      T.put(out, LIMIT_TRACE[k], { k: 'path', xy: Float64Array.from(xy), starts, stroke: { color: th.excluded, width: 1.5, dash: LIMIT_DASH } });
+    };
     axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (LSB)`, null, false, true);
     axes(items, th, L, L.l0, L.l1, L.lowY, L.lowH, `${w.inl} (LSB)`, w.code, false, true);
     const top: DisplayItem[] = [];
@@ -280,6 +312,7 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
       }
       if (err.length) T.put(top, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
     }
+    limit(top, 'dnl', Y, L.y0, L.y1);
     pickHover(top, L.plotY, L.plotH);
     items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: top });
     const low: DisplayItem[] = [];
@@ -302,6 +335,7 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
     inlPoints = p.xy.length / 2;
     if (inlPoints >= 2) T.put(low, 'inl', { k: 'path', xy: p.xy, starts: p.starts, stroke: { color: c, width: 1.5 } });
     if (inlPoints && inlPoints <= 300) T.put(low, 'inl', { k: 'markers', shape: 'circle', xy: p.xy, size: 2.5, color: c });
+    limit(low, 'inl', LY, L.l0, L.l1);
     pickHover(low, L.lowY, L.lowH);
     items.push({ k: 'clip', x: L.plotX, y: L.lowY, w: L.plotW, h: L.lowH, items: low });
     items.push(textItem(w.line, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));

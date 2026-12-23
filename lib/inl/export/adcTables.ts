@@ -8,7 +8,9 @@
  */
 import { idealCounts } from '../chart/adc';
 import type { AdcResult } from '../adc/types';
-import { joined, numCell, type Delimiter } from './tables';
+import { checkAdcLimits } from '../adc/limits';
+import { anyLimit, type Limits } from '../limits';
+import { joined, LIMIT_TEXT, numCell, type Delimiter } from './tables';
 
 export interface AdcRow {
   code: number;
@@ -29,11 +31,19 @@ export interface AdcRow {
   h: number;
   hU: number;
   state: '' | 'missing' | 'nonmono' | 'notFound';
+  /** K23: the typed limits at this code ('' when none applies or its values are not known). */
+  limit: '' | 'pass' | 'inl' | 'dnl' | 'both';
 }
 
-/** The rows of an ADC result, bars `k`·u (k 1.96 for the 95 % interval, 1 for u). */
-export function adcRows(r: AdcResult | null, k: number): AdcRow[] {
+/** The rows of an ADC result, bars `k`·u (k 1.96 for the 95 % interval, 1 for u); the limits checked on `line`. */
+export function adcRows(r: AdcResult | null, k: number, limits?: Limits, line: 'terminal' | 'best-fit' = 'terminal'): AdcRow[] {
   if (!r) return [];
+  const chk = limits ? checkAdcLimits(r, line === 'best-fit' ? 'bestFit' : 'terminal', limits) : null;
+  const verdict = (i: number): AdcRow['limit'] => {
+    const a = chk?.inl[i] ?? null;
+    const b = chk?.dnl[i] ?? null;
+    return a === 'fail' ? (b === 'fail' ? 'both' : 'inl') : b === 'fail' ? 'dnl' : a || b ? 'pass' : '';
+  };
   const tr = r.transitions;
   const ideal = r.histogram ? idealCounts(r.histogram, tr.m) : null;
   const miss = new Set(tr.missing);
@@ -48,7 +58,7 @@ export function adcRows(r: AdcResult | null, k: number): AdcRow[] {
       code, samples: r.histogram ? r.histogram.counts[i] : NaN, ideal: ideal ? ideal[i] : NaN, t: tr.t[i], tU: tr.tU[i],
       dnl: tr.terminal.dnl[i], dnlBar: tr.terminal.dnlU[i] * k, inlT: tr.terminal.inl[i], inlTBar: tr.terminal.inlU[i] * k, inlB: tr.bestFit.inl[i], inlBBar: tr.bestFit.inlU[i] * k,
       v: known ? known.t[i] : NaN, vU: known ? known.tU[i] : NaN, h: hy ? hy.h[i] : NaN, hU: hy ? hy.hU[i] : NaN,
-      state: miss.has(code) ? 'missing' : mono.has(code) ? 'nonmono' : nf.has(code) ? 'notFound' : '',
+      state: miss.has(code) ? 'missing' : mono.has(code) ? 'nonmono' : nf.has(code) ? 'notFound' : '', limit: verdict(i),
     };
   }
   return rows;
@@ -60,16 +70,18 @@ export const STATE_TEXT = { '': '', missing: 'missing', nonmono: 'not monotonic'
 export interface AdcExtra {
   volts?: string;
   hyst?: boolean;
+  /** The limits' verdict (typed limits): what is inside them. */
+  limits?: 'value' | 'interval';
 }
 
-export const adcExtraOf = (r: AdcResult | null, inputUnit: string): AdcExtra => ({ ...(r?.histogram?.known ? { volts: inputUnit } : {}), ...(r?.stepped?.hysteresis.kind === 'hysteresis' ? { hyst: true } : {}) });
+export const adcExtraOf = (r: AdcResult | null, inputUnit: string, limits?: Limits): AdcExtra => ({ ...(limits && anyLimit(limits) ? { limits: limits.check === 'value' ? 'value' : 'interval' } : {}), ...(r?.histogram?.known ? { volts: inputUnit } : {}), ...(r?.stepped?.hysteresis.kind === 'hysteresis' ? { hyst: true } : {}) });
 
 /** The Codes table: a header row with units, then one row per code (empty cells where a value is not known). */
 export function adcTable(rows: readonly AdcRow[], unit: string, hist: boolean, k: number, x: AdcExtra = {}): string[][] {
   const bar = k === 1 ? 'u' : 'U95';
-  const head = ['Code', ...(hist ? ['Samples', 'Ideal samples'] : []), `Transition (${unit})`, `Transition u (${unit})`, ...(x.volts ? [`Transition (${x.volts})`, `Transition u (${x.volts})`] : []), 'DNL end-point (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', `INL end-point ${bar} (LSB)`, 'INL best fit (LSB)', `INL best fit ${bar} (LSB)`, ...(x.hyst ? [`Hysteresis (${unit})`, `Hysteresis u (${unit})`] : []), 'State'];
+  const head = ['Code', ...(hist ? ['Samples', 'Ideal samples'] : []), `Transition (${unit})`, `Transition u (${unit})`, ...(x.volts ? [`Transition (${x.volts})`, `Transition u (${x.volts})`] : []), 'DNL end-point (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', `INL end-point ${bar} (LSB)`, 'INL best fit (LSB)', `INL best fit ${bar} (LSB)`, ...(x.hyst ? [`Hysteresis (${unit})`, `Hysteresis u (${unit})`] : []), 'State', ...(x.limits ? [x.limits === 'value' ? 'Limits (value inside)' : 'Limits (95 % interval inside)'] : [])];
   const out = [head];
-  for (const r of rows) out.push([String(r.code), ...(hist ? [numCell(r.samples), numCell(r.ideal)] : []), numCell(r.t), numCell(r.tU), ...(x.volts ? [numCell(r.v), numCell(r.vU)] : []), numCell(r.dnl), numCell(r.dnlBar), numCell(r.inlT), numCell(r.inlTBar), numCell(r.inlB), numCell(r.inlBBar), ...(x.hyst ? [numCell(r.h), numCell(r.hU)] : []), STATE_TEXT[r.state]]);
+  for (const r of rows) out.push([String(r.code), ...(hist ? [numCell(r.samples), numCell(r.ideal)] : []), numCell(r.t), numCell(r.tU), ...(x.volts ? [numCell(r.v), numCell(r.vU)] : []), numCell(r.dnl), numCell(r.dnlBar), numCell(r.inlT), numCell(r.inlTBar), numCell(r.inlB), numCell(r.inlBBar), ...(x.hyst ? [numCell(r.h), numCell(r.hU)] : []), STATE_TEXT[r.state], ...(x.limits ? [LIMIT_TEXT[r.limit]] : [])]);
   return out;
 }
 
