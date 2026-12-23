@@ -555,6 +555,9 @@ function noteText(D: Ctx, n: PyNote, i: number, p: PyPanel, room: { w: number; h
   }
 }
 
+/** K28 (BL710): whether pgfplots draws marks of `s`, which it does after everything else in the axis. */
+const hasMarks = (s: PySeries): boolean => s.kind === 'points' || (!!s.look.marker && s.look.marker !== 'none');
+
 /** The figure as a TikZ/pgfplots document at `layout` (`setupLayout(setup, fig.width / fig.height)`). */
 export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}): TikzFile {
   const stem = (o.stem ?? 'inl_figure').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/, '') || 'inl_figure';
@@ -630,13 +633,17 @@ export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}
     fig.notes.forEach((n, i) => {
       if (n.panel === q.p.id) noteText(D, n, i, q.p, q.box);
     });
-    if (D.texts.length) D.out.push('% Texts and notes, clipped to the panel', '\\begin{scope}', '\\clip (rel axis cs:0,0) rectangle (rel axis cs:1,1);', ...D.texts, '\\end{scope}');
+    // K28 (BL710): a note, or a text with the plot's colour under it, covers marks only as an axis description: those come
+    // after the marks and before the legend.
+    const late = q.p.series.some(hasMarks) && (fig.notes.some((n) => n.panel === q.p.id) || D.texts.some((s) => /, fill=/.test(s)));
+    const texts = D.texts.length ? ['\\begin{scope}', '\\clip (rel axis cs:0,0) rectangle (rel axis cs:1,1);', ...D.texts, '\\end{scope}'] : [];
+    if (texts.length && !late) D.out.push('% Texts and notes, clipped to the panel', ...texts);
     if (D.above.length) D.out.push('\\coordinate (above) at (rel axis cs:1,1);');
     if (lg) {
       D.out.push(`% The legend, ${lg.where}`);
       for (const s of lg.entries) D.out.push(`\\addlegendimage{${legendImage(D, s)}}`, `\\addlegendentry{${texText(s.label ?? '')}}`);
     }
-    body.push('', `% Panel ${cmt(q.p.id)}: ${cmt(q.p.yLabel)}`, `\\begin{axis}[\n  panel,\n  ${axisOpts(D, q, lg).join(',\n  ')},\n]`, ...D.out, '\\end{axis}', ...(D.above.length ? ['% Over the panel, whose corners the data and guides fill', ...D.above] : []));
+    body.push('', `% Panel ${cmt(q.p.id)}: ${cmt(q.p.yLabel)}`, `\\begin{axis}[\n  panel,\n  ${axisOpts(D, q, lg).join(',\n  ')},\n${texts.length && late ? `  % Texts and notes over the marks, clipped to the panel\n  extra description/.append code={\n${texts.join('\n')}\n  },\n` : ''}]`, ...D.out, '\\end{axis}', ...(D.above.length ? ['% Over the panel, whose corners the data and guides fill', ...D.above] : []));
     clockOrigin = null;
   });
   if (look?.title) body.push('', '% The title', `\\node[anchor=north, font=${font(12 * (look.titleScale ?? 1) * S.k)}, text=${ink}] at (${pt(plan.W / 2)},${pt(plan.H - plan.edge)}) {${texText(look.title)}};`);

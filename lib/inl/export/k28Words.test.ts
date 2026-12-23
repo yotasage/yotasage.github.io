@@ -81,7 +81,7 @@ test('the report\'s size: the legend covers neither the name nor a bar', () => {
 });
 
 test('the figures: drawn clear, over the panel in Python and TikZ when no corner is free', () => {
-  for (const c of k28Cases().filter((q) => !q.name.startsWith('k28-hand'))) {
+  for (const c of k28Cases().filter((q) => !/^k28-(hand|note)/.test(q.name))) {
     const { fig } = c.draw();
     const b = textBox(word(fig.list.items));
     assert.equal(crossed(fig, b), null, c.name);
@@ -97,5 +97,21 @@ test('the figures: drawn clear, over the panel in Python and TikZ when no corner
     const py = pythonScript(spec, presetSetup(c.preset)).script;
     assert.match(py, /CORNER\.append\(\([\s\S]*?\), \[\], True\)\)/);
     assert.match(py, /\nGUIDES = \{"s/);
+  }
+});
+
+test('BL710: in TikZ a note on data marks is an axis description, over the marks and under the legend; else as before', () => {
+  const tex = (c: ReturnType<typeof k28Cases>[number], extra = c.extra) => {
+    const spec = figureSpec(c.fi, extra);
+    return tikzFile(spec, setupLayout(presetSetup(c.preset), spec.width / spec.height)).tex;
+  };
+  for (const c of k28Cases().filter((q) => q.name.startsWith('k28-note'))) {
+    const t = tex(c);
+    const [dnl, inl] = t.split('\n% Panel ').slice(1);
+    assert.doesNotMatch(dnl, /extra description/);
+    const at = inl.indexOf('extra description/.append code={');
+    assert.ok(at > 0 && at < inl.indexOf('\n]') && inl.indexOf('a note on') > at && inl.indexOf('Code 80') < inl.indexOf('\n]'), c.name);
+    assert.equal(inl.split('\\begin{scope}').length, 2);
+    assert.doesNotMatch(tex(c, { ...c.extra, notes: [] }), /extra description/);
   }
 });
