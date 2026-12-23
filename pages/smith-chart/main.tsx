@@ -90,6 +90,8 @@ export async function getStaticProps() {
 type WorkspaceId = 'workbench' | 'learn' | 'theory';
 type InspectorTabId = 'circuit' | 'solver' | 'sweep' | 'equations' | 'export';
 type TheoryTabId = 'theory' | 'references';
+// The Theory workspace's two panels keep the ids that `#theory` and `#references` jump to; their tabs name them.
+const THEORY_PANELS: Record<TheoryTabId, string> = { theory: 'theory', references: 'references' };
 
 const TOPIC_ID_SET = new Set(TOPICS.map((t) => t.id));
 
@@ -986,13 +988,14 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
         workspaces={workspaces}
         activeWorkspace={workspace}
         onWorkspaceChange={setWorkspace}
+        workspaceIdPrefix="smith-ws"
         showExperienceMode
         allowWideView
       />
 
       <main id="main-content">
         {/* WORKSPACE 1: WORKBENCH (Hybrid Split + Non-Destructive Inspector Tabs) */}
-        <div role="tabpanel" className={styles.workspacePanel} hidden={workspace !== 'workbench'}>
+        <div id="smith-ws-panel-workbench" role="tabpanel" aria-labelledby="smith-ws-tab-workbench" className={styles.workspacePanel} hidden={workspace !== 'workbench'}>
           <Status />
           <div id="tool" ref={tool} className={`${styles.layout} ${theoryCss.tool}`}>
             <Chart
@@ -1020,12 +1023,12 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
         {!noRead && <Derivation circuit={circuit} digits={digits} />}
 
         {/* WORKSPACE 2: LEARN & CHALLENGES */}
-        <div role="tabpanel" className={styles.workspacePanel} hidden={workspace !== 'learn'}>
+        <div id="smith-ws-panel-learn" role="tabpanel" aria-labelledby="smith-ws-tab-learn" className={styles.workspacePanel} hidden={workspace !== 'learn'}>
           <LearnSection open={guide?.id ?? ''} onLoad={stable.load} challenges={challengesProps} maker={makerProps} />
         </div>
 
         {/* WORKSPACE 3: THEORY & REFERENCES (Non-destructive tabs so bib.list() numbering stays deterministic) */}
-        <div role="tabpanel" className={styles.workspacePanel} hidden={workspace !== 'theory'}>
+        <div id="smith-ws-panel-theory" role="tabpanel" aria-labelledby="smith-ws-tab-theory" className={styles.workspacePanel} hidden={workspace !== 'theory'}>
           <div className={styles.theoryWorkspaceWrap}>
             <div className={styles.theoryTabBar}>
               <PillTabs<TheoryTabId>
@@ -1034,6 +1037,7 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
                 onChange={setTheoryTab}
                 ariaLabel={t('smith.theoryTabsAria')}
                 idPrefix="smith-theory"
+                panelIds={THEORY_PANELS}
               />
             </div>
             <div className={theoryCss.sections}>

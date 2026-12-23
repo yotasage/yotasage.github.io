@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import styles from '../../styles/DesignSystem.module.css';
 
@@ -18,7 +18,14 @@ export interface PillTabsProps<T extends string = string> {
   size?: 'sm' | 'md';
   variant?: 'segmented' | 'subtle';
   className?: string;
+  /**
+   * Gives each tab the id `<prefix>-tab-<id>`. A tab names its panel, `<prefix>-panel-<id>`, in `aria-controls` only
+   * while an element with that id is in the page: most pages make a panel only while it is shown, and a name of
+   * nothing points a screen reader nowhere (BL733). Give the shown panel that id (and `aria-labelledby` the tab's).
+   */
   idPrefix?: string;
+  /** The id of a tab's panel where it is not `<prefix>-panel-<id>` (a section that a `#link` jumps to keeps its own id). */
+  panelIds?: Partial<Record<T, string>>;
   /** Extra attributes and handlers for each tab button (drag and drop, context menu). Its onKeyDown runs first; calling preventDefault there skips the arrow-key handling. */
   tabProps?: (id: T, index: number) => PillTabExtraProps;
 }
@@ -36,12 +43,24 @@ export default function PillTabs<T extends string = string>({
   variant = 'segmented',
   className,
   idPrefix,
+  panelIds,
   tabProps,
 }: PillTabsProps<T>) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [overflowLeft, setOverflowLeft] = useState(false);
   const [overflowRight, setOverflowRight] = useState(false);
+
+  // The panels that are in the page now, as "\n<id>\n<id>\n": looked up after every render of the tabs (a switch of
+  // tab renders them), and kept only when the list changed. A layout effect, so a tab never names a panel that the
+  // same switch took away, not even for a frame.
+  const [panels, setPanels] = useState('\n');
+  useLayoutEffect(() => {
+    if (!idPrefix && !panelIds) return;
+    let present = '\n';
+    for (const item of items) if (document.getElementById(panelIds?.[item.id] ?? `${idPrefix}-panel-${item.id}`)) present += `${item.id}\n`;
+    setPanels((was) => (was === present ? was : present));
+  });
 
   const updateOverflow = useCallback(() => {
     const el = listRef.current;
@@ -144,7 +163,7 @@ export default function PillTabs<T extends string = string>({
               type="button"
               role="tab"
               aria-selected={active}
-              aria-controls={idPrefix ? `${idPrefix}-panel-${item.id}` : undefined}
+              aria-controls={panels.includes(`\n${item.id}\n`) ? panelIds?.[item.id] ?? `${idPrefix}-panel-${item.id}` : undefined}
               tabIndex={active ? 0 : -1}
               disabled={item.disabled}
               className={extra?.className ? `${tabClass} ${extra.className}` : tabClass}

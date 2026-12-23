@@ -23,7 +23,7 @@ export function Status() {
         type="button"
         className={styles.statusToggle}
         aria-expanded={open}
-        aria-controls={bodyId}
+        aria-controls={open ? bodyId : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         <span className={styles.statusHeaderMain}>

@@ -25,6 +25,8 @@
 //              against its background in both (measured, WCAG's formula): 3:1. PAGES_SMALL=4.5 in the environment
 //              asks WCAG AA's 4.5:1 of small text instead (large text, from 24 px or 18.66 px bold, stays at 3:1);
 //              27 pages do not meet it yet, by their accent colours in the light theme (docs/testing/notes-T6.md).
+//   names      every aria-controls, aria-labelledby, aria-describedby and for names an element of the page, as it
+//              opens and with each of the header's workspaces open (rows.mjs, BL733).
 //   tabs       at 390 and at 320 px: every tab is 44 px high or more and inside the screen, or inside a row of its
 //              own that scrolls sideways, and no box cuts it off (rows.mjs, BL724).
 //   phone      at 390 px with touch: the page is no wider than the screen (a phone shows a wider page zoomed out, so
@@ -44,10 +46,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, shownText, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
 import { controlWords, mainControl, measureContrast, sideways, unseenStops } from './pagechecks.mjs';
-import { tabsRow, tabToContent } from './rows.mjs';
+import { namesRow, tabsRow, tabToContent } from './rows.mjs';
 import { doTask, NO_TASK, TASKS } from './tasks.mjs';
 
-const KINDS = ['opens', 'keyboard', 'norwegian', 'themes', 'tabs', 'phone', 'task'];
+const KINDS = ['opens', 'keyboard', 'norwegian', 'themes', 'names', 'tabs', 'phone', 'task'];
 const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const dir = resolve(ROOT, option('--dir') ?? OUT);
@@ -369,10 +371,11 @@ async function themesStill(page, notes) {
   return bad;
 }
 
-// Pages whose tabs on a phone (TABS_LEFT) are left to their own sessions:
+// Pages whose tabs on a phone (TABS_LEFT) or names of missing elements (NAMES_LEFT) are left to their own sessions:
 // { route: { since, why } }. The row names the faults and passes; take the route out when its page is mended.
 const STUDIO = { since: '2026-12-23', need: 40, why: 'the studio tools ask 40 × 40 px of a control on a phone: docs/plotter/design.md' };
 const TABS_LEFT = { '/plotter/main': STUDIO, '/fft/main': STUDIO, '/serial-monitor/main': STUDIO, '/inl-dnl/main': { since: '2026-12-23', why: 'its title bar\'s tabs are 32 px high by its own styles/InlShell.module.css, another session\'s' } };
+const NAMES_LEFT = { '/instruments/main': { since: '2026-12-23', why: 'a button of its deck ("Zoom: Fit") names a menu that is made only while open: components/Bench, another session\'s' } };
 const PHONE = 390; // px, the width of the kit's phone
 async function phoneRow(page, route, notes) {
   const bad = [];
@@ -409,7 +412,7 @@ async function checkRoute(route) {
   const want = (k) => kinds.includes(k);
   const t0 = Date.now();
 
-  const DESK = ['opens', 'keyboard', 'norwegian', 'themes'];
+  const DESK = ['opens', 'keyboard', 'norwegian', 'themes', 'names'];
   if (DESK.some(want)) {
     const context = await desktop(browser, { locale: 'en-GB' });
     const page = await context.newPage();
@@ -431,6 +434,7 @@ async function checkRoute(route) {
       }
       if (want('norwegian')) await row(rows, 'norwegian', watch, (notes) => norwegian(page, route, notes));
       if (want('themes')) await row(rows, 'themes', watch, (notes) => themes(page, notes));
+      if (want('names')) await row(rows, 'names', watch, (notes) => namesRow(page, notes, { left: NAMES_LEFT[route] }));
       await lastLook(rows, watch);
     } catch (e) {
       // The page did not come up: every row asked for on it fails with the reason.

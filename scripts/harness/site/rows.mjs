@@ -1,8 +1,9 @@
 // Rows of routes.mjs that need nothing of the run but the page they look at: the Tab key's way to the page's content
-// (`tabToContent`) and the page's tabs on a phone (`tabsRow`, BL724). `tabsMeasure` is handed to `page.evaluate`, so
-// it runs in the browser and can use nothing from this file but its own argument.
+// (`tabToContent`), the page's tabs on a phone (`tabsRow`, BL724) and the elements its attributes name (`namesRow`,
+// BL733). `tabsMeasure` and `namesMeasure` are handed to `page.evaluate`, so they run in the browser and can use
+// nothing from this file but their own argument.
 
-import { waitFor } from '../kit/index.mjs';
+import { click, waitFor } from '../kit/index.mjs';
 import { focusState } from './pagechecks.mjs';
 
 const MOST_TABS = 60;
@@ -112,4 +113,68 @@ export async function tabsRow(page, notes, { widths = [390, 320], left } = {}) {
     return [];
   }
   return bad;
+}
+
+// --- the elements the page's attributes name (BL733) -------------------------------------------------------------
+
+/**
+ * Runs in the page. Every `aria-controls`, `aria-labelledby`, `aria-describedby` and `for` of an element that a
+ * person or a screen reader meets (not hidden, not inert) names elements that exist: an id that is not in the page
+ * points a screen reader at nothing.
+ */
+export function namesMeasure() {
+  const bad = [];
+  let named = 0;
+  for (const attr of ['aria-controls', 'aria-labelledby', 'aria-describedby', 'for']) {
+    for (const e of document.querySelectorAll(`[${attr}]`)) {
+      const ids = (e.getAttribute(attr) ?? '').split(/\s+/).filter(Boolean);
+      if (!ids.length || e.closest('[aria-hidden="true"],[inert]')) continue;
+      // A label is met through its field, so it counts also when it is drawn as nothing itself.
+      if (attr !== 'for' && typeof e.checkVisibility === 'function' && !e.checkVisibility({ checkVisibilityCSS: true })) continue;
+      for (const id of ids) {
+        named++;
+        if (document.getElementById(id)) continue;
+        const text = (e.getAttribute('aria-label') || e.innerText || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+        bad.push(`${e.tagName.toLowerCase()}${e.getAttribute('role') ? `[role=${e.getAttribute('role')}]` : ''}${text ? ` "${text}"` : ''} has ${attr}="${id}", and the page has no element with that id`);
+      }
+    }
+  }
+  return { named, bad };
+}
+
+/**
+ * The names as the page opens, then with each of the header's workspaces open in turn (their panels and the tabs in
+ * them are made only while shown). `left` is a named, dated exception for this page ({ since, why }).
+ */
+export async function namesRow(page, notes, { left } = {}) {
+  const bad = new Set();
+  let named = 0;
+  const look = async (where) => {
+    const m = await page.evaluate(namesMeasure);
+    named = Math.max(named, m.named);
+    for (const b of m.bad) bad.add(`${b}${where ? ` (with ${where} open)` : ''}`);
+  };
+  await look('');
+  const tabs = page.locator('header [role="tablist"] [role="tab"]:not([disabled])');
+  const count = await tabs.count();
+  let opened = 0;
+  for (let i = 1; i <= count; i++) {
+    const tab = tabs.nth(i % count); // the first one last, so the page ends as it opened
+    if (count === 1 || !(await tab.isVisible())) continue;
+    const label = ((await tab.innerText()) ?? '').trim().replace(/\s+/g, ' ');
+    // A workspace with a whole theory in it takes seconds to come up while other pages load beside it.
+    await click(page, tab, { timeout: 20_000 });
+    await waitFor(`the workspace "${label}" open`, async () => (await tab.getAttribute('aria-selected')) === 'true', { timeout: 20_000, every: 60 });
+    await look(`"${label}"`);
+    opened++;
+  }
+  // The same fault in several workspaces is said once.
+  const seen = new Set();
+  const once = [...bad].filter((b) => { const k = b.replace(/ \(with .* open\)$/, ''); if (seen.has(k)) return false; seen.add(k); return true; });
+  notes.push(`${named} names${opened ? `, ${opened} workspaces opened` : ''}`);
+  if (left) {
+    notes.push(once.length ? `LEFT since ${left.since} (${left.why}): ${once.slice(0, 3).join('; ').slice(0, 400)}` : 'NAMES_LEFT still names this page, whose names are right now: take it out');
+    return [];
+  }
+  return once.length > 5 ? [...once.slice(0, 5), `and ${once.length - 5} more names of elements that are not there`] : once;
 }

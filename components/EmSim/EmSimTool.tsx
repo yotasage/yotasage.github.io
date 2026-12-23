@@ -60,6 +60,9 @@ const KatexSpan = dynamic(
 type WorkspaceId = 'workbench' | 'examples' | 'theory';
 type WorkbenchTabId = 'stackup' | 'trace' | 'via' | 'waves' | 'export';
 type TheoryTabId = 'theory' | 'references';
+// Panels that keep the id a `#link` jumps to; their tabs name them (the other panels are `emsim-wb-panel-<id>`).
+const WB_PANELS: Partial<Record<WorkbenchTabId, string>> = { via: 'via', waves: 'waves', export: 'export' };
+const THEORY_PANELS: Record<TheoryTabId, string> = { theory: 'theory', references: 'references' };
 
 // Lazy-loaded chunks triggered on demand when their workspace/tab or hash route becomes active.
 type TheoryMod = typeof import('./Theory');
@@ -636,6 +639,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
                 onChange={setWbTab}
                 ariaLabel={t('emsim.tabsAria')}
                 idPrefix="emsim-wb"
+                panelIds={WB_PANELS}
               />
             </div>
 
@@ -772,6 +776,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
                 onChange={setTheoryTab}
                 ariaLabel={t('emsim.theoryTabsAria')}
                 idPrefix="emsim-theory"
+                panelIds={THEORY_PANELS}
               />
             </div>
 

@@ -29,7 +29,7 @@ export interface ToolHeaderProps<T extends string = string> {
   workspaces?: readonly WorkspaceTab<T>[];
   activeWorkspace?: T;
   onWorkspaceChange?: (id: T) => void;
-  /** When set, workspace tabs get ids `<prefix>-tab-<id>` and `aria-controls` `<prefix>-panel-<id>`. */
+  /** When set, workspace tabs get ids `<prefix>-tab-<id>`, and `aria-controls` `<prefix>-panel-<id>` while the page has that panel. */
   workspaceIdPrefix?: string;
   actions?: React.ReactNode;
   showExperienceMode?: boolean;

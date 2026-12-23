@@ -346,7 +346,7 @@ export default function StackupSection({ setup, commit, unit, digits, kicad, set
           type="button"
           className={base.button}
           aria-expanded={picker}
-          aria-controls="jlc-picker"
+          aria-controls={picker ? 'jlc-picker' : undefined}
           data-jlc-open
           onClick={() => (picker ? closePicker() : setPicker(true))}
         >

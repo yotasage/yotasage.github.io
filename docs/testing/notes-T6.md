@@ -24,6 +24,7 @@ anyone adding it to a list. Each route gets six rows:
 | `keyboard` | Tab from the top of the page reaches the first control of the page's content within 60 presses. Every stop on the way is at least 4 × 4 px, on the screen, not covered, and looks different with the focus than without |
 | `norwegian` | The header's language button: the heading changes, at least half of the controls' and headings' words change, no raw key shows, the footer is Norwegian, and the button brings English back |
 | `themes` | The header's theme buttons: the page's background turns dark and light, and no text of the page is under 3:1 against what is painted behind it, in both (WCAG's formula; how many are under 4.5:1 is printed) |
+| `names` | Every `aria-controls`, `aria-labelledby`, `aria-describedby` and `for` of an element a person or a screen reader meets names an element that is in the page, as the page opens and with each of the header's workspaces open in turn (BL733, below) |
 | `tabs` | At 390 and at 320 px: every tab (`role="tab"`) that is shown is 44 px high or more, and inside the screen or inside a row of its own that scrolls sideways; no box cuts it off (BL724, below) |
 | `phone` | At 390 px with touch: the page is no wider than the screen, no control or text is cut off at the right edge with no way to reach the rest, the home link and the first control are inside the screen and on top, and a tap on the home link leads home |
 | `task` | One small task with an answer known beforehand, and the result still there after a switch to Norwegian and back |
@@ -252,3 +253,24 @@ docs/ui-redesign/plan.md has the rule now) and six small rules in those tools' o
 Exceptions, named and dated in `TABS_LEFT` of `routes.mjs`: the plotter, the FFT tool and the serial monitor are asked
 40 px (the studio tools' own touch size, docs/plotter/design.md; every other fault of their tabs still fails), and
 the INL & DNL analyser's title bar (32 px by `styles/InlShell.module.css`, another session's) is left with a note.
+
+## The elements a page's attributes name (BL733, 2026-12-23)
+
+The row `names` (`namesMeasure` and `namesRow` in `rows.mjs`) runs last on the desktop page: it looks, presses each of
+the header's workspace tabs (the first one last, so the page ends as it opened) and looks again, since most pages
+make a panel only while it is shown. An id named by a hidden or inert element is not counted, a label's `for` always.
+
+On the export from before the fix it failed on 9 pages: the shared tabs named `<prefix>-panel-<id>` for every tab,
+and the page had that element only for the open tab, or under another id (Smith chart, resistor lookup, EM
+simulation, QR code reader, stimulus, FFT, INL & DNL, serial monitor); the EM simulation's status note and its
+"All JLCPCB stackups" button named a box that is made only while open.
+
+The fix: `PillTabs` names a panel only while an element with that id is in the page (looked up in a layout effect
+after each render of the tabs, so not even one frame shows a name of nothing), and takes `panelIds` for panels that
+keep the id a `#link` jumps to. The Smith chart's, the resistor lookup's and the EM simulation's tabs name their
+panels that way, and the Smith chart's three workspaces have ids and are named by their header tabs.
+
+Exception, named and dated in `NAMES_LEFT` of `routes.mjs`: Instrument control's "Zoom: Fit" button names a menu that
+is made only while open (`components/Bench`, another session's). Not looked at: `aria-owns`, `aria-activedescendant`,
+`aria-details`, `aria-errormessage`, and what a second tab, a dialog or a result area names (the row sees a page as
+it opens and each workspace's first view).
