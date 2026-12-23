@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a–K27d and K21 done (2026-12-23; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next K22 with K24a, then K23, K24b and K24c; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text;  BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a–K27d, K21, K22 and K24a done (2026-12-23; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next K23 with K24b, then K24c; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text;  BL408's owner parts open
 
 The verify runs and the early steps' record are in [backlog-sweep-log.md](backlog-sweep-log.md); the last full verify was after K27 and K21 (2026-12-23).
 
@@ -295,8 +295,8 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 ### Large features (the owner said to go on, 2026-12-23)
 
 - **K21–K23 ADC**: K21 engine (**done 2026-12-23**, [notes-K21.md](notes-K21.md); BL401, BL402, BL403, BL443, BL444, BL445), K22 page (BL404, BL405, BL406, BL442,
-  BL448, BL443–BL445 fields), K23 export (BL407). Bar: `check-adc.mjs` against numpy, `ui -- --area adc`.
-- **K24 Pairs, drift, linked logs**: K24a BL292 (drift bases), K24b BL293, BL295, BL296, BL297, K24c BL251, BL255,
+  BL448, BL443–BL445 fields; **done 2026-12-23**, [notes-K22.md](notes-K22.md)), K23 export (BL407). Bar: `check-adc.mjs` against numpy, `ui -- --area adc`.
+- **K24 Pairs, drift, linked logs**: K24a BL292 (drift bases; **engine done 2026-12-23**, [notes-K24a.md](notes-K24a.md), its page part in K24b), K24b BL293, BL295, BL296, BL297, K24c BL251, BL255,
   BL256 (engine then page). Bar: `check-drift.mjs`, `ui -- --area drift`, `compare`.
 
 ### Waiting (no step)
@@ -315,6 +315,7 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 7. **BL461, BL465, BL498 (shared part), BL238, BL294**: for the plotter's coordinator.
 8. **K21–K24**: answered 2026-12-23: go on without asking.
    From K21 and K27d: the correlated level uncertainties on by default? The ½ crossing in the Inspector (put under advanced)? BL587: the `shared` rule for DNL bars with few runs?
+   From K22 and K24a: a file with an input and a code column tested as ADC stepped by itself? A unit other than volts for a histogram's typed input? The drift model's change per run on by default (K24a suggests Automatic; it touches only the drift-corrected table)?
 9. **K6 (notes-K6a.md Q1):** with two runs the run model's honest 95 % interval at A0's code 32 is ±0.033 LSB
    instead of ±0.0068. Default recommended: the run model by default, with a note that one more run narrows the bars
    about 3×; or only from three runs. **Answered 2026-12-19: as recommended** (the run model by default, with that note).

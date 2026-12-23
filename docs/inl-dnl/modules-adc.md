@@ -28,3 +28,12 @@ Part of [modules.md](modules.md): one line per file of `lib/inl/adc/` (step L11a
 - `synthSweep.ts` (K21, tests and harness): `sweptAdc`, `skewed`: sweeps both ways, hysteresis, skewed noise.
 - Tests: `columns`, `more`, `offset`, `known`, `sineFit`, `steppedK21`, `limits` (`.test.ts`).
 - Harness (`modules-harness.md`): `check-adc-k21.mjs` and `ref_k21.py`, run by `check-adc.mjs`.
+## K22: the ADC page (2026-12-23, [notes-K22.md](notes-K22.md))
+
+- `adcPart.tsx`: the part `adc` (`AdcPart`, `useAdcPart`). `adcModule.ts`: what it loads.
+- `adcTiles.ts` (from adcView.ts): the ADC tiles, verdict (`limitsTile`), picked code, notes and `adcWarnings`.
+- `adcView.ts`: only the logs shown (`AdcShown` with `limits`, `adcShownAll`, `adcShownOf`).
+- `InspectorAdcMore.tsx`: the Test section's fields beyond mode and input; `columnsOf`.
+- `AdcRange.tsx`: Codes ▾. `adcRuns.ts`: also the waits and the mode kept after a failure.
+- Words: `inlAdc.ts` (first load), `inlAdc2.ts` (the rest; `i18nRegister/inlAdc2.ts`).
+- lib/inl: `chart/adcRange.ts` (`codesOfView`, `goodRange`, `rangeView`); `headline/ownUnit.ts` (`unitPower`, `inUnit`); `headline/view.ts` `unitsHere`; `HeadLimit.own`.

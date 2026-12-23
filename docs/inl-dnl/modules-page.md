@@ -35,3 +35,4 @@ The page's part of the module map, split from [modules.md](modules.md) in step L
 `inl.steps.visit*`; `inl.steps.bandsNote` shortened.
 - K27d ([notes-K27d.md](notes-K27d.md)): resultSources.ts `pairUnmet`, `ResultSource.unmet`; ResultTiles.tsx and ResultsRail.tsx show it. Words `inl.sum.unmet`, `inl.sum.unmetNote` (inlHeadView.ts).
 - K27c: 20 words moved from inlPage.ts to inlLater3.ts (first load).
+- K22: the ADC page's files are in [modules-adc.md](modules-adc.md).

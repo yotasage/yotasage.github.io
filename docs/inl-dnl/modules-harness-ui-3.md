@@ -40,3 +40,4 @@ ui-headline.mjs to ui-a11y-keys.mjs (between [part 1](modules-harness-ui.md) and
 - K27b: new ui-k27b.mjs: `k27bCompare` (area compare), `k27bDrift` (drift), `k27bTheory` (theoryfig), `k27bCombine` and `k27bTouch` (exporttab); `--area k27b` runs them alone. New k26b-cases.mjs and py-stack.mjs, split from check-py.mjs (39.6 kB: split it before it grows); ui.mjs is 40.3 kB of 40.96.
 - K27c: ui-site.mjs, ui-shell.mjs (split from ui.mjs); ui-k27c.mjs: `k27cMarks` (annotate), `k27cSettling` and `k27cPooled` (exporttab), `k27cTransfer` (results), all by `--area k27c`. check-py.mjs is at 39.8 kB of 40.96: split it before the next case.
 - K27d: check-k27d.mjs and ref_k27d.py (`npm run check`); ui-k27d.mjs `k27dClock` (compare, or `--area k27d`); dnl-bars.mjs (BL587, run by hand); check-coverage.mjs `first` (`--cov-first N`). Unit tests k27dRegroup, k27dRate.
+- K22: `ui-k22.mjs` (area `adc`, or `k22` alone); `k22.test.ts`.
