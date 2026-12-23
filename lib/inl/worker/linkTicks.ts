@@ -51,7 +51,7 @@ export function* referenceTicks(id: string, view: LogView, mask: SampleMask, ref
       return applyReference(view, mask, ref, clock ? { ...spec, clock: clock.clock } : spec);
     } catch (e) {
       if (!(e instanceof ReferenceError) || clock?.method !== 'typed') throw e;
-      throw new ReferenceError(`${e.message} Its clock could not be fitted, so the typed offset was used.`, e.uncovered, e.firstMs, e.lastMs);
+      throw new ReferenceError(`${e.message} Its clock could not be fitted, so the typed offset was used.`, { ...e.gap, unfitted: true });
     }
   });
   return clock ? { view: r.view, report: { ...r.report, clock } } : r;

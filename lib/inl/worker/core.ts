@@ -24,7 +24,7 @@ import { joinColumn, keepColumns, pickColumns } from '../adc/columns';
 import { AdcError } from '../adc/transitions';
 import { logCodes } from '../codeKind';
 import { DEFAULT_DRIFT_SETTINGS, type DriftSettings } from '../drift';
-import { ReferenceError, type ReferenceReport } from '../reference';
+import { ReferenceError, type ReferenceGap, type ReferenceReport } from '../reference';
 import { DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightSettings } from '../bitweights';
 import type { LevelsResult } from '../levelTypes';
 import type { LinkClockReport } from '../linkClock';
@@ -41,7 +41,7 @@ import { byteSource, LoadCancelledError, type ByteSource, type StreamControl } f
 import { StreamHash } from './sha256';
 import {
   STAGES, type AnalysePayload, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats,
-  type LogAnalysis, type LogInfo, type LogsPayload, type PairAnalysis, type ProgressUnit, type SettlingPayload, type StageName, type StageStats,
+  type LeftOutLog, type LogAnalysis, type LogInfo, type LogsPayload, type PairAnalysis, type ProgressUnit, type SettlingPayload, type StageName, type StageStats,
 } from './protocol';
 import { linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
 import { OverviewServer } from './coreOverview';
@@ -406,12 +406,13 @@ export class InlCore {
     return this.cache.get(`${stage}:${slot}`)?.key === key;
   }
 
-  /** L12a: the log on its reference (`ReferenceError` becomes a request error naming what is not covered). */
-  private *referenced(lp: LogPlan, view: LogView, mask: SampleMask): Generator<Tick, { view: LogView; report: ReferenceReport }, void> {
+  /** L12a: the log on its reference. K30: when that cannot be (`ReferenceError`), why; kept as a result, so a clock that
+   *  cannot be fitted is not fitted again on every change. */
+  private *referenced(lp: LogPlan, view: LogView, mask: SampleMask): Generator<Tick, { view: LogView; report: ReferenceReport | null; gap?: ReferenceGap }, void> {
     try {
       return yield* referenceTicks(lp.log.id, view, mask, this.joined(lp.reference!.log), lp.reference!.spec);
     } catch (e) {
-      if (e instanceof ReferenceError) throw new InlError('no-data', e.message);
+      if (e instanceof ReferenceError) return { view, report: null, gap: e.gap };
       throw e;
     }
   }
@@ -445,6 +446,7 @@ export class InlCore {
   private *analyseJob(logs: LogPlan[], pairs: PairPlan[], s: InlSettingsV1, st: JobState): Generator<Tick, AnalysePayload, void> {
     const sides = new Map<string, { view: LogView; mask: SampleMask; steps: StepsResult; levels: LevelsResult }>();
     const out: LogAnalysis[] = [];
+    const leftOut: LeftOutLog[] = [];
     const bw: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...s.bitWeights };
     const driftSet: DriftSettings = { ...DEFAULT_DRIFT_SETTINGS, ...s.drift };
     for (const lp of logs) {
@@ -453,6 +455,12 @@ export class InlCore {
       const view0 = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => this.joined(lp.log)));
       const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => ticksOf('select', id, n, 'readings', selectionMaskJob(view0, lp.selection)));
       const refd = lp.reference ? yield* this.stage(st, 'reference', id, lp.keys.reference, (lp.reference.spec.fit ? WEIGHT.steps : WEIGHT.reference) * n, () => this.referenced(lp, view0, mask)) : null;
+      if (refd?.gap) {
+        // K30: this log alone goes without results: never its volts where a ratio was asked for.
+        leftOut.push({ log: id, ref: lp.reference!.log.id, ...refd.gap });
+        this.stepped.delete(id);
+        continue;
+      }
       const view = refd ? refd.view : view0;
       const raw = yield* this.stage(st, 'steps', id, lp.keys.steps, WEIGHT.steps * n, () => stepTicks(view, mask, lp.steps, id));
       const steps = lp.visits.length
@@ -475,14 +483,15 @@ export class InlCore {
     const outPairs: PairAnalysis[] = [];
     for (const pp of pairs) {
       const slot = pairSlot(pp);
-      const p = sides.get(pp.p.log.id)!;
-      const n = sides.get(pp.n.log.id)!;
+      const p = sides.get(pp.p.log.id);
+      const n = sides.get(pp.n.log.id);
+      if (!p || !n) continue;
       const w = pp.p.n + pp.n.n;
       const pair = yield* this.stage(st, 'pairs', slot, pp.keys.pairs, WEIGHT.pairs * w, () => pairTicks(p, n, pp.settings, slot));
       const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => pairLinearityTicks(slot, p, n, pair as PairResult, pp.lin, bw, driftSet, s.arch));
       outPairs.push({ p: pp.p.log.id, n: pp.n.log.id, pair: { key: pp.keys.pairs, value: pair }, linearity: { key: pp.keys.linearity, value: linearity } });
     }
-    return { logs: out, pairs: outPairs, stats: st.stats };
+    return { logs: out, pairs: outPairs, ...(leftOut.length ? { leftOut } : {}), stats: st.stats };
   }
 
   /** Runs a job in slices of `budgetMs`, reporting progress and stopping at the first pause after a cancel. */

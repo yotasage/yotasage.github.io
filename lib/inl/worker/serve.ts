@@ -27,6 +27,7 @@ export function dedupe(payload: AnalysePayload, sent: Set<string>): AnalysePaylo
   const out: AnalysePayload = {
     logs: payload.logs.map((l) => ({ ...l, mask: k(l.mask), steps: k(l.steps), levels: k(l.levels), linearity: k(l.linearity) })),
     pairs: payload.pairs.map((p) => ({ ...p, pair: k(p.pair), linearity: k(p.linearity) })),
+    ...(payload.leftOut ? { leftOut: payload.leftOut } : {}),
     stats: payload.stats,
   };
   sent.clear();

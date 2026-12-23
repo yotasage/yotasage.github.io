@@ -160,4 +160,12 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.range.pairMatched': '{p} og {n} har ulike områder: P − N bruker bare det begge har i området ({k} besøk paret).',
   'inl.range.pairClock': 'Den korteste siden passer flere steder i tid: sjekk klokken under.',
   'inl.range.pairPooled': '{p} og {n} har ulike områder: hver samles over sitt eget.',
+  // K30.
+  'inl.out.uncovered': '{name} har ingen resultater: referansen {ref} dekker ikke {n} av målingene, mellom {a} og {b} (hull over {g} s fylles ikke).',
+  'inl.out.short': '{name} har ingen resultater: referansen {ref} har færre enn to målinger.',
+  'inl.out.zero': '{name} har ingen resultater: referansen {ref} viser 0 V et sted, og et forhold til det kan ikke regnes ut.',
+  'inl.out.unfitted': 'Klokken kunne ikke tilpasses, så den skrevne forskyvningen ble brukt.',
+  'inl.out.do': 'Velg en annen referanse for den, eller Ingen, under Koblede logger. Ble referansen målt samtidig, kan du sjekke klokken der.',
+  'inl.out.pair': '{p} − {n} har ikke noe resultat, fordi {name} ikke har det.',
+  'inl.out.pairBoth': '{p} − {n} har ikke noe resultat, fordi ingen av loggene har det.',
 };

@@ -25,6 +25,7 @@ import { IconMore, IconTrash } from './InlIcons';
 import { removeFile, removeLog } from './LogRemove';
 import tb from '../../styles/PlotterToolbar.module.css';
 import ClockChip from './ClockChip';
+import { leftOutPair } from './LeftOut';
 import { bytesText, countText, durationText, stampText, timeText } from './format';
 import { pairKeyOf, SUGGESTED, type InlEditState, type InlSession } from './useInlSession';
 import { makePair, swapPair, unpair } from './pairSwap';
@@ -63,7 +64,7 @@ const pressed = (ev: MouseEvent): boolean => !(ev.target as Element).closest(SKI
 function PairBlocks({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; onPair(name: string, trace: string): void }) {
   const { t } = useI18n();
   const e = x.edit;
-  const list = pairsOf(x).map((q, k) => ({ ...q, trace: pairTraceId('diff', k) })).filter((q) => shownPair(x, q.id));
+  const list = pairsOf(x).map((q, k) => ({ ...q, trace: pairTraceId('diff', k) })).filter((q) => shownPair(x, q.id) || leftOutPair(x, t, q.id));
   const logs = x.logs?.logs ?? [];
   // The two to make a pair of: the first by name (of those in no pair, once there is one).
   const left = list.length ? freeLogs(x) : logs;
@@ -96,7 +97,22 @@ function PairBlock({ x, id, trace, onAccept, onPair }: { x: InlSession; id: stri
   const openRef = useRef<HTMLButtonElement | null>(null);
   const sp = shownPair(x, id);
   const e = x.edit;
-  if (!sp) return null;
+  if (!sp) {
+    // K30: one of its logs has no results; the pair stays, with the reason.
+    const o = leftOutPair(x, t, id);
+    if (!o) return null;
+    return (
+      <section className={s.pair} data-testid="inl-pair" data-state="left-out" data-id={id} data-p={logName(e, o.p)} data-n={logName(e, o.n)}>
+        <h3 className={s.pairHead}>{t('inl.pair.accepted', { p: logName(e, o.p), n: logName(e, o.n) })}</h3>
+        <p className={s.muted}>{o.text}</p>
+        <div className={s.rowBtns}>
+          <button type="button" className={s.btn} data-testid="inl-pair-unpair" onClick={() => unpair(x, t, o.p, o.n)}>
+            {t('inl.pair.unpair')}
+          </button>
+        </div>
+      </section>
+    );
+  }
   const { pa, p, n } = sp;
   const pr = pa.pair.value!;
   const key = pairKeyOf(p.id, n.id);

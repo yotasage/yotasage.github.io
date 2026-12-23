@@ -15,6 +15,7 @@ import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/types';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { assumedNote, fsText, reasonText } from './assumedWords';
 import { aheadWords, countText, voltText } from './format';
+import { leftOutPair } from './LeftOut';
 import { logName, shownPair } from './LogsPanel';
 import { swapPair } from './pairSwap';
 import { CheckField, ChoiceField, Facts, Line, NumField } from './SettingFields';
@@ -120,7 +121,7 @@ export function PairSection({ x, id, onShowLogs }: { x: InlSession; /** The pair
   const { t } = useI18n();
   const sp = shownPair(x, id);
   const candidate = id === SUGGESTED;
-  if (!sp) return <p className={s.note}>{t('inl.pairs.none')}</p>;
+  if (!sp) return <p className={s.note} data-testid="inl-insp-pair-none">{leftOutPair(x, t, id)?.text ?? t('inl.pairs.none')}</p>;
   const { pa, p, n } = sp;
   const pr = pa.pair.value!;
   const lin = x.edit.stages.linearity;

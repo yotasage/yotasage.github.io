@@ -16,6 +16,7 @@ import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { auxUnitText } from './export/inputs/drift';
 import { countText, durationText, signed, voltText as volts } from './format';
 import { EVERY, linkedLogs, linksOf, looksLikeCodeLog, NO_LINKS, ownLinks, refChip, withLink, type LinkClock, type LinkKind, type LogLinks, type RefLink } from './links';
+import { leftOutText } from './LeftOut';
 import { logName } from './LogsPanel';
 import { logUnit } from './resultSources';
 import { ChoiceField, Facts, NumField } from './SettingFields';
@@ -169,6 +170,7 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
     const links = Object.fromEntries(Object.entries(e.links ?? {}).map(([id, l]) => [id, JSON.stringify(l.reference) === same ? { ...l, reference: null } : l]));
     x.commit(t('inl.undo.setTo', { what: t('inl.link.all'), to: nameOf(v) }), { ...e, links: { ...links, [EVERY]: { ...NO_LINKS, reference: next } } });
   };
+  const out = x.result?.leftOut?.find((q) => q.log === log.id);
   const { match: _m, ...noMatch } = ref ?? ({} as RefLink);
   const { maxGapS: _g, ...noGap } = ref ?? ({} as RefLink);
   return (
@@ -214,7 +216,7 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
             onSet={(v) => setRef(v === undefined ? noGap : { ...ref, maxGapS: v }, t('inl.link.gap'), v === undefined ? t('inl.link.gapAuto') : `${v} s`)} />
           <p className={s.note} data-testid="inl-link-chip">{refChip(name, nameOf(ref.log), ref.mode)}</p>
           {reference && <Facts testid="inl-link-ref-facts" rows={refFacts(t, reference)} />}
-          {x.error && <p className={s.note} role="alert" data-testid="inl-link-error">{x.error}</p>}
+          {(out || x.error) && <p className={s.note} role="alert" data-testid="inl-link-error">{out ? leftOutText(x, t, out) : x.error}</p>}
         </>
       )}
       <ChoiceField id="link-codeLog" label={t('inl.link.codeLog')} hint={t('inl.link.codeLogHint')} value={cur.codeLog ?? ''} def="" choices={choices(t('inl.link.inferred'))} onSet={(v) => setLink('codeLog', v)} />

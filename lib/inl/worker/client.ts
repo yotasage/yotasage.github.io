@@ -282,6 +282,7 @@ export class InlClient {
     const out: AnalysePayload = {
       logs: payload.logs.map((l) => ({ ...l, mask: f(l.mask), steps: f(l.steps), levels: f(l.levels), linearity: f(l.linearity) })),
       pairs: payload.pairs.map((q) => ({ ...q, pair: f(q.pair), linearity: f(q.linearity) })),
+      ...(payload.leftOut ? { leftOut: payload.leftOut } : {}),
       stats: payload.stats,
     };
     if (missing) return `The result ${missing} was not sent and is not held.`;

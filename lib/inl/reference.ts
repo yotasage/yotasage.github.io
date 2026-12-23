@@ -51,9 +51,25 @@ export interface ReferenceReport {
   clock?: LinkClockReport;
 }
 
+/** Why a log cannot be put on its reference: kept readings it does not cover (how many, the first and the last), under two
+ *  readings, or 0 V where a ratio is taken; with the reference's span on the analysed clock and the gap bridged (NaN: none). */
+export interface ReferenceGap {
+  why: 'uncovered' | 'short' | 'zero';
+  uncovered: number;
+  firstMs: number;
+  lastMs: number;
+  fromMs: number;
+  toMs: number;
+  maxGapMs: number;
+  /** A fit of the clock was asked for and not found, so the typed offset was used. */
+  unfitted?: boolean;
+}
+
 export class ReferenceError extends Error {
-  constructor(message: string, readonly uncovered: number, readonly firstMs: number, readonly lastMs: number) {
+  readonly uncovered: number;
+  constructor(message: string, readonly gap: ReferenceGap) {
     super(message);
+    this.uncovered = gap.uncovered;
   }
 }
 
@@ -98,7 +114,7 @@ const fmt = (ms: number) => new Date(ms).toISOString().replace('T', ' ').slice(0
 /** The analysed log as V/Vref or V − Vref (`ReferenceError` when kept readings are not covered). */
 export function applyReference(view: LogView, mask: SampleMask, ref: LogView, spec: ReferenceSpec): { view: LogView; report: ReferenceReport } {
   const { t, v } = aligned(ref, spec.clock);
-  if (t.length < 2) throw new ReferenceError(`The reference log ${spec.log} has fewer than two readings.`, view.n, NaN, NaN);
+  if (t.length < 2) throw new ReferenceError(`The reference log ${spec.log} has fewer than two readings.`, { why: 'short', uncovered: view.n, firstMs: NaN, lastMs: NaN, fromMs: NaN, toMs: NaN, maxGapMs: NaN });
   const maxGap = spec.maxGapS === 'auto' ? 3 * medianStep(t) : spec.maxGapS * 1000;
   const kept = new Uint8Array(view.n);
   for (let r = 0; r < mask.starts.length; r++) for (let i = mask.starts[r]; i < mask.ends[r]; i++) kept[i] = 1;
@@ -128,10 +144,10 @@ export function applyReference(view: LogView, mask: SampleMask, ref: LogView, sp
   if (uncovered) {
     throw new ReferenceError(
       `The reference log ${spec.log} does not cover ${uncovered} kept reading(s) between ${fmt(firstBad)} and ${fmt(lastBad)} (it runs ${fmt(t[0])} to ${fmt(t[t.length - 1])}, gaps over ${(maxGap / 1000).toFixed(1)} s are not bridged): narrow the selection or check the clock.`,
-      uncovered, firstBad, lastBad,
+      { why: 'uncovered', uncovered, firstMs: firstBad, lastMs: lastBad, fromMs: t[0], toMs: t[t.length - 1], maxGapMs: maxGap },
     );
   }
-  if (spec.mode === 'ratio' && used.some((r) => r === 0)) throw new ReferenceError(`The reference log ${spec.log} reads 0 V where a ratio is taken.`, 0, NaN, NaN);
+  if (spec.mode === 'ratio' && used.some((r) => r === 0)) throw new ReferenceError(`The reference log ${spec.log} reads 0 V where a ratio is taken.`, { why: 'zero', uncovered: 0, firstMs: NaN, lastMs: NaN, fromMs: t[0], toMs: t[t.length - 1], maxGapMs: maxGap });
   used.sort((a, b) => a - b);
   return {
     view: { ...view, values: out, ...(spec.mode === 'ratio' ? { unit: 'V/V' as const } : {}) },

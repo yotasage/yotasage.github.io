@@ -161,4 +161,12 @@ export const en = {
   'inl.range.pairMatched': '{p} and {n} have different ranges: P − N uses only what both have in range ({k} visits paired).',
   'inl.range.pairClock': 'The shorter side fits at more than one place in time: check the clock below.',
   'inl.range.pairPooled': '{p} and {n} have different ranges: each is pooled over its own.',
+  // K30: a log its reference cannot serve (LeftOut.tsx).
+  'inl.out.uncovered': '{name} has no results: its reference {ref} does not cover {n} of its readings, between {a} and {b} (gaps over {g} s are not bridged).',
+  'inl.out.short': '{name} has no results: its reference {ref} has fewer than two readings.',
+  'inl.out.zero': '{name} has no results: its reference {ref} reads 0 V somewhere, and a ratio cannot be taken to that.',
+  'inl.out.unfitted': 'The clock could not be fitted, so the typed offset was used.',
+  'inl.out.do': 'Under Linked logs, choose another reference for it, or None; if the reference was measured at the same time, check its clock there.',
+  'inl.out.pair': '{p} − {n} has no result, because {name} has none.',
+  'inl.out.pairBoth': '{p} − {n} has no result, because neither log has one.',
 };

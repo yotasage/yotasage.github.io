@@ -30,6 +30,7 @@ import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
 import type { HeadDoc, SourceKind } from '../../lib/inl/headline/config';
 import { HEAD } from './HeadlineSlot';
+import { SETUP } from './inspectorPart';
 import { usePart } from './lazyPart';
 import type { Pin as PinPart } from './HeadlineStrip';
 import s from '../../styles/InlPanels.module.css';
@@ -245,6 +246,8 @@ export default function ResultsRail({ x, sources, shown, adcAll, adcShown, adcOn
   const adcOpen = adcOn && adcShown ? adcShown : null;
   // H2b: the pins come with the strip's chunk (fetched at page start); none while it is collapsed and not yet loaded.
   const Pin = usePart(HEAD, false).mod?.Pin;
+  // K30: the logs a reference cannot serve, said by the Inspector's part.
+  const Out = usePart(SETUP, !!r?.leftOut).mod?.LeftOut;
   const pins = Pin && head ? { Pin, x, doc: head } : undefined;
   const common = { onPick, onSource, more, setMore, pins };
   return (
@@ -253,6 +256,7 @@ export default function ResultsRail({ x, sources, shown, adcAll, adcShown, adcOn
       {!x.noDac && (
         <div className={rs.summary} data-testid="inl-summary" data-busy={x.busy ? 'true' : 'false'} aria-busy={x.busy}>
           {x.error && <p className={s.failed} role="alert" data-testid="inl-error">{x.error}</p>}
+          {r?.leftOut && Out && <Out x={x} />}
           {x.cancelled && <p className={s.muted}>{t('inl.wait.cancelled')}</p>}
           {!r && !x.error && <p className={s.muted}>{t('inl.sum.working')}</p>}
           {x.busy && r && <p className={`${s.muted} ${rs.busyNote}`} data-testid="inl-summary-busy">{t('inl.sum.updating')}</p>}

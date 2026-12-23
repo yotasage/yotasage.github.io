@@ -8,4 +8,5 @@ export { default as StepsSection } from './InspectorSteps';
 export { AdvancedSection, CodesSection, LinearitySection, PairSection } from './InspectorStages';
 export { DriftSection } from './InspectorDrift';
 export { LinksSection } from './InspectorLinks';
+export { default as LeftOut } from './LeftOut';
 export { default as TestSection } from './InspectorAdc';

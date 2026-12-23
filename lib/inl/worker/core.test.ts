@@ -383,8 +383,10 @@ test('L12a: the drift model runs in the linearity stage; a reference log turns a
   assert.equal(withRef.stats.stages.reference.runs, 1);
   const lv = (x: AnalysePayload) => x.logs[0].linearity.value!.linearity.table.levels;
   lv(withRef).forEach((l, i) => assert.ok(Math.abs(l.value - (lv(plain)[i].value - 2)) < 1e-9, `code ${l.code}`));
-  // A reference that starts an hour late does not cover the log: a request error naming it.
+  // A reference that starts an hour late does not cover the log: no results, and why (K30; k30Reference.test.ts).
   const core2 = new InlCore({ budgetMs: Infinity });
   const logs2 = (await core2.open(files(hold(p.truth.startMs + 3_600_000, p.truth.n)))).logs;
-  await assert.rejects(core2.analyse({ v: 1, only: [logs2[0].id], logs: { [logs2[0].id]: { reference: { ...ref, log: logs2[2].id } } } }), (e: unknown) => e instanceof InlError && e.code === 'no-data' && /does not cover/.test(e.message));
+  const late = await core2.analyse({ v: 1, only: [logs2[0].id], logs: { [logs2[0].id]: { reference: { ...ref, log: logs2[2].id } } } });
+  assert.equal(late.logs.length, 0);
+  assert.deepEqual(late.leftOut!.map((q) => [q.log, q.ref, q.why]), [[logs2[0].id, logs2[2].id, 'uncovered']]);
 });

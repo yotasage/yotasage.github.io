@@ -107,3 +107,17 @@ test('client: cancel, errors and refused replies', async () => {
   client.dispose();
   await assert.rejects(client.analyse({ v: 1 }).result, InlCancelledError);
 });
+
+test('K30: the logs a reference cannot serve come through the worker, also when the rest is not sent again', async () => {
+  const client = new InlClient(clonedHost());
+  await client.ready;
+  const [a, b] = (await client.open(files()).result).logs.map((l) => l.id);
+  // Its own twin a year later as reference of the first: nothing covered.
+  const reference = { log: b, mode: 'ratio' as const, match: 'interpolate' as const, clock: { offsetMs: 365 * 86_400_000, ratePpm: 0, refMs: null, auto: false }, maxGapS: 'auto' as const };
+  const settings = { v: 1 as const, logs: { [a]: { reference } }, pairs: [{ p: a, n: b }] };
+  for (const more of [{}, { linearity: { line: 'best' as const } }]) {
+    const r = await client.analyse({ ...settings, ...more }).result;
+    assert.deepEqual([r.logs.map((l) => l.log), r.pairs.length, r.leftOut?.map((q) => [q.log, q.ref, q.why])], [[b], 0, [[a, b, 'uncovered']]]);
+  }
+  client.dispose();
+});

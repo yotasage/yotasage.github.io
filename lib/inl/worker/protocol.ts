@@ -27,7 +27,7 @@ import type { LevelSettings, LevelsResult } from '../levelTypes';
 import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../linearityTypes';
 import type { OverviewLane } from '../overview';
 import type { PairResult, PairSettings } from '../pairTypes';
-import type { AuxResult, AuxSpec, ReferenceReport, ReferenceSpec } from '../reference';
+import type { AuxResult, AuxSpec, ReferenceGap, ReferenceReport, ReferenceSpec } from '../reference';
 import { FACTOR_RANGE, OFFSET_MAX_MS, type AppliedTime, type TimeCorrection } from '../timeCorrection';
 import type { GroupReason, LogClock, PartSource, SampleMask, Selection, SettlingProfile, StepSettings, StepsResult, VisitEdit } from '../types';
 
@@ -258,9 +258,17 @@ export interface JobStats {
   ms: number;
 }
 
+/** K30: a log its reference log (`ref`) cannot serve: it has no results, nor has a pair with it; the others have theirs. */
+export interface LeftOutLog extends ReferenceGap {
+  log: string;
+  ref: string;
+}
+
 export interface AnalysePayload {
   logs: LogAnalysis[];
   pairs: PairAnalysis[];
+  /** Absent when every log could be analysed. */
+  leftOut?: LeftOutLog[];
   stats: JobStats;
 }
 
@@ -508,11 +516,17 @@ const logInfo: Check = (v, p) => obj({
 const logsPayload = obj({
   parts: arr(partInfo, 1 << 16), failed: arr(obj({ name: str(), message: str(4096) }), PROTOCOL_LIMITS.files), logs: arr(logInfo, 1 << 16), removed: arr(str(), 1 << 16), stats: jobStats,
 });
-const analysePayload = obj({
+const orNaN: Check = (v, p) => (typeof v === 'number' ? null : `${p}: a number expected`);
+const leftOutLog: Check = (v, p) => obj({
+  log: str(), ref: str(), why: lit('uncovered', 'short', 'zero'), uncovered: int(0, 2 ** 52), firstMs: orNaN, lastMs: orNaN, fromMs: orNaN, toMs: orNaN, maxGapMs: orNaN,
+  ...(isObj(v) && v.unfitted !== undefined ? { unfitted: bool } : {}),
+})(v, p);
+const analysePayload: Check = (v0, p0) => obj({
   logs: arr(obj({ log: str(), name: str(), n: int(0, 2 ** 52), mask: keyed(maskCheck), steps: keyed(stepsCheck), levels: keyed(levelsCheck), linearity: keyed(linCheck), reference: (v, p) => (v === null || isObj(v) ? null : `${p}: a reference report expected`) }), 1 << 16),
   pairs: arr(obj({ p: str(), n: str(), pair: keyed(pairCheck), linearity: keyed(linCheck) }), PROTOCOL_LIMITS.logs),
+  ...(isObj(v0) && v0.leftOut !== undefined ? { leftOut: arr(leftOutLog, PROTOCOL_LIMITS.logs) } : {}),
   stats: jobStats,
-});
+})(v0, p0);
 const share = num(0, 1);
 const typed = (C: new (length: number) => ArrayLike<number>, max: number): Check => (v, p) => (v instanceof C && (v as ArrayLike<number>).length <= max ? null : `${p}: a ${C.name} of at most ${max} items expected`);
 const COLS = PROTOCOL_LIMITS.columns;
