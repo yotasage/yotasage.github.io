@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const NEXT = resolve(here, '../../../.next');
@@ -46,7 +47,7 @@ const ROWS = []; // the budget table: { task, budget, r1, r4, verdict }
 const row = (task, budget, r1, r4, verdict) => { ROWS.push({ task, budget, r1, r4, verdict }); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const browser = await chromium.launch({ channel: 'msedge', args: ARGS });
+const browser = await chromium.launch({ channel: 'msedge', args: [...EDGE_ARGS, ...ARGS] });
 const errors = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', acceptDownloads: true });
 async function open(url = URL0, c = ctx) {

@@ -14,6 +14,7 @@ import { join } from 'node:path';
 
 import { unzipSync, strFromU8 } from 'fflate';
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 import * as importedSetup from '../../../lib/emsim/setup.ts';
 import * as importedLines from '../../../lib/emsim/lines.ts';
@@ -62,7 +63,7 @@ function nodeFigure(args) {
 }
 const pngSize = (buf) => ({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) });
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
 const errors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });

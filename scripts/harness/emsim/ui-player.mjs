@@ -27,6 +27,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -51,7 +52,7 @@ const URL1 = `${URL0}?${LK.encodeLink(pairS)}#waves`;
 const P = '[data-waves-player]';
 const q = (xs, f) => { const s = xs.slice().sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(f * s.length))] : NaN; };
 
-const browser = await chromium.launch({ channel: 'msedge', args: ARGS });
+const browser = await chromium.launch({ channel: 'msedge', args: [...EDGE_ARGS, ...ARGS] });
 const errors = [];
 try {
   const newPage = async (opt, url = URL1) => {

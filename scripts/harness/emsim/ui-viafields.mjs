@@ -14,6 +14,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -39,7 +40,7 @@ const pairS = (() => { const s = SU.defaultSetup(); s.via = V.presetVia('pair', 
 const urlOf = (s) => `${URL0}?${LK.encodeLink(s)}#via`;
 const rel = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-30);
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
 const errors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });

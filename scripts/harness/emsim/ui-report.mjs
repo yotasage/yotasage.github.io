@@ -12,6 +12,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 import * as importedSetup from '../../../lib/emsim/setup.ts';
 
@@ -36,7 +37,7 @@ function pdfPages(buf) {
   return { boxes, pages };
 }
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
 try {
   const open = async (ctx, url) => {
     const p = await ctx.newPage();

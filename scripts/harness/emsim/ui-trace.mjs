@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 import * as importedPresets from '../../../lib/emsim/presets.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -48,7 +49,7 @@ const engine = (setup) => {
   return { ok: true, key: r.n === 2 ? 'zdiff' : 'z0', v: q.v, e: q.e };
 };
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });

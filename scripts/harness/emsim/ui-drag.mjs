@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 import * as importedSetup from '../../../lib/emsim/setup.ts';
 import * as importedLines from '../../../lib/emsim/lines.ts';
@@ -45,7 +46,7 @@ const valueOf = (setup, key) => {
   return x ? x.v : null;
 };
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
 const errors = [];
 const open = async (opt = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', ...opt });

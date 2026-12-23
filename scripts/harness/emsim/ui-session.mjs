@@ -20,6 +20,7 @@
 //   10 minutes; EMSIM_SESSION_MINUTES=n any length)
 
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 const ARGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=d3d11', '--ignore-gpu-blocklist'];
 const base = process.argv[3] ?? 'http://localhost:3022';
@@ -34,7 +35,7 @@ const fails = [];
 const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } else { fails.push(what); console.log(`FAIL ${what}`); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const browser = await chromium.launch({ channel: 'msedge', args: ARGS });
+const browser = await chromium.launch({ channel: 'msedge', args: [...EDGE_ARGS, ...ARGS] });
 const errors = [];
 const counts = {};
 const did = (k) => { counts[k] = (counts[k] ?? 0) + 1; };

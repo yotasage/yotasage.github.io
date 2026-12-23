@@ -18,6 +18,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { EDGE_ARGS } from './edge.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -49,7 +50,7 @@ const noRet = SU.defaultSetup();
 noRet.via = { ...noRet.via, returns: [] };
 const TR = 35e-12;
 
-const browser = await chromium.launch({ channel: 'msedge', args: ARGS });
+const browser = await chromium.launch({ channel: 'msedge', args: [...EDGE_ARGS, ...ARGS] });
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
