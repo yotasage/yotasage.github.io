@@ -63,7 +63,7 @@ export const MIN_INSIDE = 3;
  * and at or above ½ (the rank c of steps below ½ in (0, steps)). With fewer than `MIN_INSIDE` steps inside the
  * transition the trapezoids cannot follow its shape: the median step's dx²/12 is added (`unresolved` counts them).
  */
-export function steppedLevels(groups: StepGroup[], m: number): { t: Float64Array; u: Float64Array; unresolved: number; gs: StepGroup[]; weights: number[] } {
+export function steppedLevels(groups: readonly StepGroup[], m: number): { t: Float64Array; u: Float64Array; unresolved: number; gs: StepGroup[]; weights: number[] } {
   const gs = groups.slice().sort((a, b) => a.x - b.x);
   const G = gs.length;
   const w = new Float64Array(G);

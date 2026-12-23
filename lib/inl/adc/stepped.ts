@@ -57,16 +57,16 @@ export function analyseStepped(input: ArrayLike<number>, codeOf: (i: number) => 
   if (groups.length < 2) throw new AdcError('The input never steps: a stepped test needs at least two input steps.');
   // K21: on an inverting ADC the codes fall as the input rises: the levels are found along −input and turned back.
   const falls = codesFall(groups);
-  const levelsOf = (gs: StepGroup[], correlated: boolean) => {
+  const levelsOf = (gs: readonly StepGroup[]) => {
     const along = falls ? gs.map((g) => ({ ...g, x: -g.x })) : gs;
-    const { t, u, unresolved, gs: sorted, weights } = settings.level === 'half' ? halfLevels(along, m) : steppedLevels(along, m);
-    if (falls) for (let k = 1; k < m; k++) t[k] = -t[k];
-    const { cov, cut } = correlated ? bandedCov(sorted, weights, u) : { cov: { kind: 'independent', u } as LevelCov, cut: false };
-    return { t, u, unresolved, cov, cut };
+    const lv = settings.level === 'half' ? halfLevels(along, m) : steppedLevels(along, m);
+    if (falls) for (let k = 1; k < m; k++) lv.t[k] = -lv.t[k];
+    return lv;
   };
-  const { t, unresolved, cov, cut } = levelsOf(groups, settings.correlated);
+  const { t, u, unresolved, gs: sorted, weights } = levelsOf(groups);
+  const { cov, cut } = settings.correlated ? bandedCov(sorted, weights, u) : { cov: { kind: 'independent', u } as LevelCov, cut: false };
   const tr = transitionsResult(t, cov, bits, codeMin, 'input', true, settings);
-  const hysteresis = hysteresisOf(groups, codeMin, m, tr.terminal.lsb, (gs) => levelsOf(gs, true));
+  const hysteresis = hysteresisOf(groups, codeMin, m, tr.terminal.lsb, levelsOf);
   const per = groups.map((g) => g.n).sort((a, b) => a - b);
   let from = Infinity;
   let to = -Infinity;
