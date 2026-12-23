@@ -28,7 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import '../../../lib/ui/i18nRegister/inlExportTab';
 import { CATALOG, defaultOptions, kindsFor, type KindState } from '../../../lib/inl/exportTab/catalog';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
-import { applyEdit, DEFAULT_LEGEND, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, PAIR_ID, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
+import { applyEdit, DEFAULT_LEGEND, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { canRedo, canUndo, emptyHistory, record, redo, redoLabel, undo, undoLabel } from '../../../lib/inl/exportTab/history';
 import { keptDoc, loadKept, matchFigures, readExport, saveKept } from '../../../lib/inl/exportTab/forms';
 import { resolveFigLink, type FigLink } from '../../../lib/inl/export/figLink';
@@ -51,13 +51,13 @@ import css from '../../../styles/InlExportTab.module.css';
 import type { AnalyserLink, ExportTabProps } from '../ExportTab';
 import { figureOf as slotFigure } from '../figureRegistry';
 import { IconLayers } from '../InlIcons';
-import { PAIR_SOURCE } from '../resultSources';
 import FigurePanel, { type EditOpts } from './FigurePanel';
 import FiguresPanel from './FiguresPanel';
 import LookPanel from './LookPanel';
 import { exportShown } from '../useTheoryTab';
 import { archOptions, type FigureEnv } from './figureInput';
 import { subscribeViews } from '../plotViews';
+import { figuresOnTimes } from '../../../lib/inl/export/figTimes';
 import { adcViewsKey, pageCodes } from './pageCodes';
 import { combined } from './combine';
 import { partsOf } from '../../../lib/inl/exportTab/parts';
@@ -109,7 +109,7 @@ function shownTarget(entries: readonly SourceEntry[], shown: ExportTabProps['sho
     return entry ? { entry, kind: 'sweep' } : null;
   }
   if (!shown.source) return null;
-  const id = shown.source === PAIR_SOURCE ? PAIR_ID : shown.source;
+  const id = shown.source;
   const entry = entries.find((e) => e.ref.kind === (shown.adc ? 'adc' : 'dac') && e.ref.id === id);
   if (!entry) return null;
   const ok = (k: string | undefined) => !!k && kindsFor(entry.facts).some((q) => q.kind === k && q.available);
@@ -192,7 +192,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   // them), and a new `x` each time would draw the preview again and ask again, without end.
   const xRef = useRef(x);
   xRef.current = x;
-  const facts = [x.phase, x.logs, x.result, x.adc, x.edit, x.pairKey, x.candidate] as const;
+  const facts = [x.phase, x.logs, x.result, x.adc, x.edit, x.pairKey, x.candidate, x.pairs] as const;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // K26b (BL596): the theory's figures need no log, so they are offered before any is open.
   const entries = useMemo(() => (xRef.current.phase === 'ready' ? sourceFacts(xRef.current, sources, adcAll) : [THEORY_ENTRY]), [...facts, sources, adcAll]);
@@ -221,6 +221,15 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
       return m.figures.every((f, i) => f === c.doc.figures[i]) ? c : { ...c, doc: { ...c.doc, figures: m.figures } };
     });
   }, [refs, set]);
+
+  // K28 (BL711): their markers by time follow the logs' time corrections (no undo entry: the correction has its own).
+  const figs = hold.st?.doc.figures;
+  useEffect(() => {
+    set((c) => {
+      const figures = c && figuresOnTimes(c.doc.figures, x.edit, x.logs?.logs ?? []);
+      return !c || figures === c.doc.figures ? c : { ...c, doc: { ...c.doc, figures } };
+    });
+  }, [figs, x.edit, x.logs, set]);
 
   // K19b (BL494): a link's figures whose source was not open yet (a pair not yet accepted, a log not yet opened) join
   // the list when it opens, after the others (no undo entry, as the kept figures matched again above).

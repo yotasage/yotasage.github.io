@@ -32,6 +32,8 @@ export type MarkerNote = {
   labelDx?: number;
   labelDy?: number;
   showLabel?: boolean;
+  /** K28 (BL711): the time correction `code` is on, for a marker by time in a figure of the Export tab (export/figTimes.ts). */
+  on?: { factor: number; offsetMs: number };
 };
 
 export type InlNote = TextNote | ArrowNote | MarkerNote;
@@ -95,6 +97,7 @@ export function readNote(v: unknown): InlNote | null {
       out.labelDy = v.labelDy;
     }
     if (v.showLabel === false) out.showLabel = false;
+    if (isObj(v.on) && within(v.on.factor, 0.01, 100) && within(v.on.offsetMs, -1e13, 1e13)) out.on = { factor: v.on.factor, offsetMs: v.on.offsetMs };
   } else return null;
   return JSON.stringify(out).length <= PLOTS_LIMITS.noteChars ? (out as InlNote) : null;
 }
