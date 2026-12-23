@@ -13,8 +13,7 @@ of runs on the page. Done 2026-12-07; with it N2 is done.
   path of its own over that run's samples only (`traceRunSeries`: a view of the run with its own pyramid, so the
   per-pixel reduction works within a run, whose X rises even though the record's goes back at each run start). Never a
   line from one run's end to the next run's start, on the canvas, in PNG, SVG and PDF (all drawn from the one display
-  list), in the hover emphasis and in the overview minimap. Python/TikZ code exports still take the whole record as
-  one series (BL235).
+  list), in the hover emphasis and in the overview minimap, and since BL235 in the Python and TikZ code exports.
 - **Colour by parameter.** By default the runs are coloured by the first stepped parameter on viridis (positions on a
   log scale when every value is positive and they span a decade), cut to the part that reads on the canvas
   ([0, 0.82] light, [0.2, 1] dark). Inspector › Trace › Appearance › Runs › Colour by: any stepped parameter, the run
@@ -74,7 +73,7 @@ of runs on the page. Done 2026-12-07; with it N2 is done.
 - `UI_ONLY=sweep,sweepnb,load,legend,export,multi,current`: 68 PASS, 0 FAIL. Full `npm run ui`: 637 PASS, 0 FAIL, 20 NOTE (1199 s). `npm run typecheck`,
   `npm test` (772 pass) and `npm run check:repo` pass. `npm run perf -- --only B-JS`: 274.8 kB gzip (budget 282 kB).
 - Left open: BL234 (hover, snap and cursors read the whole record, not the run under the pointer), BL235 (Python and
-  TikZ exports draw a family as one series).
+  TikZ exports drew a family as one series; done, below).
 
 ## BL234 (2026-12-23): the pointer reads the run under it
 
@@ -93,3 +92,17 @@ the page keeps it with the cursor (`CursorState.aRun`, `bRun`, and on an extra c
 with it, absent on files without it), the `cursors` request sends them, and `resolveCursorSample` and the linked rows
 read `runTraces` of that run (the first shown run when the stored one is hidden or absent). That is a change of the
 document, the protocol (a version step) and the page's pointer code, so it is a backlog row of its own.
+
+## BL235 (2026-12-24): runs apart in the Python and TikZ exports
+
+scene/sweepCode.ts writes a family as the display list draws it: each shown run a series of its own in its ramp colour,
+the envelope band under them (`bandParts`, the drawn band in data units) and the colour scale (`scaleBoxes`). The
+matplotlib script slices the runs out of the data file's column. The file's X is the first visible trace's, and a trace
+on another X is interpolated onto it, which cannot work on an X that goes back at every run: beside a family such a trace
+(and a family beside a trace that comes first) brings its own reduced points in the script (code.ts `ownRows`). The data
+file itself still has the interpolated column.
+
+The TikZ has each run reduced to the lane's columns as every series is. pdflatex runs out of memory at about 40 000
+points, so a figure's families share 120 runs and 20 000 points: past them runs evenly spaced from the first to the last,
+and lines without the points that lie on them. Four families of 200 runs then take half of TeX's memory. Bar and Stem take the record as before (as the drawn figure does), and so do X-Y, the histogram and the fill
+between two traces.

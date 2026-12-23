@@ -22,9 +22,11 @@ import {
 } from './code';
 import { captionTikz } from './caption';
 import { refLabelPlaces } from './displayPlot';
+import { drawnAsRuns } from './displaySweep';
 import { specCellFreq, specStops } from './specCode';
 import type { ExportFigure } from './export';
 import type { SceneSubplot } from './figure';
+import { familyTikz, scalesTikz } from './sweepCode';
 import { DASH, Doc, L, MARK, TIKZ_UNITS, axisOpts, clampTo, coords, font, fontOf, hiddenAxis, inDom, openAxis, plot, rich, tn, yDom } from './tikzBase';
 import { legendEntries, legendOpts, overlay } from './tikzOverlay';
 
@@ -45,6 +47,7 @@ function seriesPlots(D: Doc, s: SceneSubplot, right: boolean): void {
   analog.forEach((se) => {
     const idx = s.series.filter((t) => t.kind === 'analog').indexOf(se);
     const yd = yDom(s, right);
+    if (drawnAsRuns(se) && mode !== 'bar' && mode !== 'stem') return familyTikz(D, s, se, yd);
     const st = se.style;
     const c = D.c(st.color, '#2563eb');
     const op = tn(st.opacity * D.alpha(st.color));
@@ -443,6 +446,7 @@ export function tikzDocument(ef: ExportFigure): string {
     legendEntries(D, lg);
     D.push('\\end{axis}');
   }
+  scalesTikz(D);
   if (f.title) {
     const first = f.subplots[0];
     const cx = first ? first.x + first.width / 2 : f.width / 2;

@@ -316,14 +316,15 @@ export function traceRunView(tr: ResolvedTrace, k: number): { axis: TimeAxis; va
   return v;
 }
 
-/** N2b: `traceSeries` of run `k` of a stepped trace alone (never joined to the next run); empty without the run. */
+/** N2b: `traceSeries` of run `k` of a stepped trace alone (never joined to the next run); empty without the run. `logX`: columns equal in log10 X. */
 export function traceRunSeries(
   tr: ResolvedTrace,
   k: number,
   xMin: number,
   xMax: number,
   columns: number,
-  slot = 0
+  slot = 0,
+  logX = false
 ): { xs: Float64Array; ys: Float64Array; mode: 'raw' | 'columns' } {
   const v = traceRunView(tr, k);
   let bufs = BUFFERS.get(tr);
@@ -333,7 +334,7 @@ export function traceRunSeries(
     buf.length = 0;
     return { xs: buf.xs.subarray(0, 0), ys: buf.ys.subarray(0, 0), mode: 'raw' };
   }
-  const mode = drawSeries(getPyramid(v.values), v.values, v.axis, traceXf(tr), { xMin, xMax, columns: Math.max(1, Math.round(columns)) }, buf);
+  const mode = drawSeries(getPyramid(v.values), v.values, v.axis, traceXf(tr), { xMin, xMax, columns: Math.max(1, Math.round(columns)), logX }, buf);
   return { xs: buf.xs.subarray(0, buf.length), ys: buf.ys.subarray(0, buf.length), mode };
 }
 

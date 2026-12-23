@@ -31,12 +31,23 @@ function runPoints(xs: Float64Array, ys: Float64Array, xd: AxisDomain, yd: AxisD
   }
 }
 
-/** The envelope band where two runs or more count, reduced to the pixel columns in view (min of mins, max of maxes). */
-function bandItems(fig: SceneFigure, s: SceneSubplot, se: SceneSeries, yd: AxisDomain, out: DisplayItem[]): void {
+/** A stretch of the envelope band in data units: the lowest and highest value at each X. */
+export interface BandPart {
+  x: number[];
+  lo: number[];
+  hi: number[];
+}
+
+/**
+ * The envelope band where two runs or more count, reduced to the pixel columns in view (min of mins, max of maxes), as
+ * stretches of two points or more; none until the data worker has made the envelope. For this list and the code exports.
+ */
+export function bandParts(fig: SceneFigure, s: SceneSubplot, se: SceneSeries): BandPart[] {
   const sw = se.trace.sweep!;
   const view = se.trace.config.sweepView;
   const env = envelopeOf(se.trace, view?.hidden?.length ? shownRuns(sw, view) : null);
-  if (!env || env.x.length === 0) return;
+  const out: BandPart[] = [];
+  if (!env || env.x.length === 0) return out;
   const xd = fig.x.domain;
   const columns = Math.max(1, Math.round(s.width * fig.dpr));
   const ex = env.x;
@@ -49,20 +60,10 @@ function bandItems(fig: SceneFigure, s: SceneSubplot, se: SceneSeries, yd: AxisD
     else b = m;
   }
   const from = Math.max(0, a - 1);
-  const top: number[] = [];
-  const bottom: number[] = [];
+  let part: BandPart = { x: [], lo: [], hi: [] };
   const flush = () => {
-    if (top.length >= 4) {
-      const xy = new Float64Array(top.length + bottom.length);
-      xy.set(top);
-      for (let i = bottom.length - 2, o = top.length; i >= 0; i -= 2, o += 2) {
-        xy[o] = bottom[i];
-        xy[o + 1] = bottom[i + 1];
-      }
-      out.push({ k: 'path', xy, close: true, fill: se.style.color, alpha: 0.16 * se.style.opacity });
-    }
-    top.length = 0;
-    bottom.length = 0;
+    if (part.x.length >= 2) out.push(part);
+    part = { x: [], lo: [], hi: [] };
   };
   const width = (xd.max - xd.min) / columns;
   let col = NaN;
@@ -71,9 +72,9 @@ function bandItems(fig: SceneFigure, s: SceneSubplot, se: SceneSeries, yd: AxisD
   let hi = -Infinity;
   const emit = () => {
     if (lo <= hi) {
-      const px = mapValueToPx(cx, xd, s.x, s.width);
-      top.push(px, mapValueToPx(hi, yd, s.y, s.height, true));
-      bottom.push(px, mapValueToPx(lo, yd, s.y, s.height, true));
+      part.x.push(cx);
+      part.lo.push(lo);
+      part.hi.push(hi);
     }
   };
   for (let i = from; i < ex.length; i++) {
@@ -101,14 +102,40 @@ function bandItems(fig: SceneFigure, s: SceneSubplot, se: SceneSeries, yd: AxisD
   }
   emit();
   flush();
+  return out;
+}
+
+/** The band's opacity over the series' own. */
+export const BAND_ALPHA = 0.16;
+
+function bandItems(fig: SceneFigure, s: SceneSubplot, se: SceneSeries, yd: AxisDomain, out: DisplayItem[]): void {
+  const xd = fig.x.domain;
+  for (const p of bandParts(fig, s, se)) {
+    // Along the highest values, then back along the lowest.
+    const n = p.x.length;
+    const xy = new Float64Array(4 * n);
+    for (let i = 0, o = 4 * n - 2; i < n; i++, o -= 2) {
+      const px = mapValueToPx(p.x[i], xd, s.x, s.width);
+      xy[2 * i] = px;
+      xy[2 * i + 1] = mapValueToPx(p.hi[i], yd, s.y, s.height, true);
+      xy[o] = px;
+      xy[o + 1] = mapValueToPx(p.lo[i], yd, s.y, s.height, true);
+    }
+    out.push({ k: 'path', xy, close: true, fill: se.style.color, alpha: BAND_ALPHA * se.style.opacity });
+  }
+}
+
+/** The shown runs of family `se` with the colour each is drawn in. */
+export function runsShown(fig: SceneFigure, se: SceneSeries): { k: number; colour: string }[] {
+  const sw = se.trace.sweep!;
+  const view = se.trace.config.sweepView;
+  const colours = runColours(sw, view, darkOf(fig));
+  return shownRuns(sw, view).map((k) => ({ k, colour: colours ? colours[k] : se.style.color }));
 }
 
 /** Each shown run of family `se` as its own line (or markers in Scatter), the envelope band first. */
 export function sweepSeriesItems(fig: SceneFigure, s: SceneSubplot, se: SceneSeries, yd: AxisDomain, out: DisplayItem[]): void {
-  const sw = se.trace.sweep!;
-  const view = se.trace.config.sweepView;
-  if (view?.envelope) bandItems(fig, s, se, yd, out);
-  const colours = runColours(sw, view, darkOf(fig));
+  if (se.trace.config.sweepView?.envelope) bandItems(fig, s, se, yd, out);
   const xd = fig.x.domain;
   const mode = fig.mode;
   const columns = Math.max(1, Math.round(s.width * fig.dpr));
@@ -116,10 +143,9 @@ export function sweepSeriesItems(fig: SceneFigure, s: SceneSubplot, se: SceneSer
   const alpha = st.opacity;
   const scatter = mode === 'scatter';
   const step = mode === 'step';
-  for (const k of shownRuns(sw, view)) {
+  for (const { k, colour: color } of runsShown(fig, se)) {
     const { xs, ys } = traceRunSeries(se.trace, k, xd.min, xd.max, columns, RUN_SLOT);
     if (xs.length === 0) continue;
-    const color = colours ? colours[k] : st.color;
     const pts = new PointList(xs.length * (step ? 2 : 1));
     runPoints(xs, ys, xd, yd, s, step && !scatter, pts);
     if (scatter) {
@@ -151,21 +177,33 @@ export function sweepHoverPath(fig: SceneFigure, s: SceneSubplot, se: SceneSerie
   return starts.length > 0 ? { xy: pts.array(), starts } : null;
 }
 
+/** A family's colour scale as placed: its box, the title's and each row's middle (figure units), the ramp's strip. */
+export interface ScaleBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  title: string;
+  titleY: number;
+  /** 24 pieces from the lowest to the highest colour, `w` wide each and 6 high; null when each run has a row. */
+  ramp: { y: number; w: number; colours: string[] } | null;
+  rows: { colour: string; label: string; y: number }[];
+}
+
 /**
  * The colour scale of each coloured family, shown with the legend: a box in the lane's upper corner away from the
  * legend, the parameter's name over a row per run (a short line in its colour and its value), or over a ramp with
- * its lowest, middle and highest value when more than `SCALE_ROWS` runs are shown.
+ * its lowest, middle and highest value when more than `SCALE_ROWS` runs are shown. `stretch`: how much wider than the
+ * figure's own font the text is drawn (a script's font). For this list and the code exports.
  */
-export function sweepScaleItems(fig: SceneFigure, out: DisplayItem[]): void {
+export function scaleBoxes(fig: SceneFigure, stretch = 1): ScaleBox[] {
+  const out: ScaleBox[] = [];
   const lg = fig.legend;
-  if (!lg) return;
+  if (!lg) return out;
   const dark = darkOf(fig);
-  const theme = fig.theme;
-  const font: SceneFont = lg.font;
-  const titleFont: SceneFont = { ...font, weight: '700' };
-  const css = fontCss(font);
-  const tcss = fontCss(titleFont);
-  const rowH = Math.round(font.size * 1.5);
+  const css = fontCss(lg.font);
+  const tcss = fontCss({ ...lg.font, weight: '700' });
+  const rowH = Math.round(lg.font.size * 1.5);
   for (const s of fig.subplots) {
     if (s.content !== 'series') continue;
     const scales = s.series.filter((se) => drawnAsRuns(se) && se.trace.config.visible).map((se) => colourScale(se.trace.sweep!, se.trace.config.sweepView, dark)).filter((x) => x !== null);
@@ -173,30 +211,42 @@ export function sweepScaleItems(fig: SceneFigure, out: DisplayItem[]): void {
     const legendLeft = lg.box.x + lg.box.width / 2 < s.x + s.width / 2;
     let y = s.y + 8;
     for (const sc of scales) {
-      const labelW = Math.max(fig.measure(sc.title, tcss), ...sc.rows.map((r) => fig.measure(r.label, css) + 22));
+      const labelW = Math.max(stretch * fig.measure(sc.title, tcss), ...sc.rows.map((r) => stretch * fig.measure(r.label, css) + 22));
       const w = Math.ceil(labelW + 16);
       const rampH = sc.ramp ? 8 : 0;
       const h = 8 + rowH + rampH + sc.rows.length * rowH + 4;
       const x = legendLeft ? s.x + s.width - w - 8 : s.x + 8;
       if (h > s.height - 16) continue;
-      out.push({ k: 'rrect', x, y, w, h, r: 6, fill: theme.legendBg, stroke: { color: theme.legendBorder, width: 1 } });
-      out.push({ k: 'text', text: sc.title, x: x + 8, y: y + 4 + rowH / 2, font: titleFont, color: theme.fg, align: 'left', baseline: 'middle' });
       let ry = y + 4 + rowH;
+      let ramp: ScaleBox['ramp'] = null;
       if (sc.ramp) {
         const n = 24;
-        const bw = (w - 16) / n;
         const lo = sc.rows[0].colour;
         const hi = sc.rows[sc.rows.length - 1].colour;
-        for (let i = 0; i < n; i++) out.push({ k: 'rect', x: x + 8 + i * bw, y: ry, w: bw + 0.5, h: 6, fill: mixHex(lo, sc.rows[1].colour, hi, i / (n - 1)) });
+        ramp = { y: ry, w: (w - 16) / n, colours: Array.from({ length: n }, (_, i) => mixHex(lo, sc.rows[1].colour, hi, i / (n - 1))) };
         ry += rampH;
       }
-      for (const row of sc.rows) {
-        const cy = ry + rowH / 2;
-        out.push({ k: 'path', xy: Float64Array.of(x + 8, cy, x + 22, cy), stroke: { color: row.colour, width: 2.4 } });
-        out.push({ k: 'text', text: row.label, x: x + 28, y: cy, font, color: theme.fg, align: 'left', baseline: 'middle' });
-        ry += rowH;
-      }
+      const rows = sc.rows.map((r, i) => ({ colour: r.colour, label: r.label, y: ry + i * rowH + rowH / 2 }));
+      out.push({ x, y, w, h, title: sc.title, titleY: y + 4 + rowH / 2, ramp, rows });
       y += h + 6;
+    }
+  }
+  return out;
+}
+
+export function sweepScaleItems(fig: SceneFigure, out: DisplayItem[]): void {
+  const lg = fig.legend;
+  if (!lg) return;
+  const theme = fig.theme;
+  const font: SceneFont = lg.font;
+  for (const b of scaleBoxes(fig)) {
+    const x = b.x;
+    out.push({ k: 'rrect', x, y: b.y, w: b.w, h: b.h, r: 6, fill: theme.legendBg, stroke: { color: theme.legendBorder, width: 1 } });
+    out.push({ k: 'text', text: b.title, x: x + 8, y: b.titleY, font: { ...font, weight: '700' }, color: theme.fg, align: 'left', baseline: 'middle' });
+    if (b.ramp) for (let i = 0; i < b.ramp.colours.length; i++) out.push({ k: 'rect', x: x + 8 + i * b.ramp.w, y: b.ramp.y, w: b.ramp.w + 0.5, h: 6, fill: b.ramp.colours[i] });
+    for (const row of b.rows) {
+      out.push({ k: 'path', xy: Float64Array.of(x + 8, row.y, x + 22, row.y), stroke: { color: row.colour, width: 2.4 } });
+      out.push({ k: 'text', text: row.label, x: x + 28, y: row.y, font, color: theme.fg, align: 'left', baseline: 'middle' });
     }
   }
 }

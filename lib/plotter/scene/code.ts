@@ -6,9 +6,11 @@
  */
 import { formatDigitalValue } from '../../waveforms/vcd';
 import { visibleTransitions } from '../data/digital';
+import { axisLength, timeAt } from '../data/timeAxis';
 import { buildEyePaletteLut } from '../eyePersistence';
 import type { AxisDomain } from '../layout';
 import { axisSeries } from './displayPlot';
+import { traceAxis, traceXf } from '../traceData';
 import { formatEng, type ResolvedTrace } from '../types';
 import type { ExportFigure } from './export';
 import type { SceneCursor, SceneFigure, SceneSeries, SceneSubplot } from './figure';
@@ -25,6 +27,9 @@ export const CODE_CAPS = {
   eyePoints: 160,
   /** X-Y points in the TikZ. */
   xyPoints: 3000,
+  /** Runs drawn in the TikZ and the points of all of them together, shared by the figure's families (40 000 points are too many for pdflatex). */
+  runs: 120,
+  runPoints: 20_000,
 };
 
 /** The data file's column (`y_1`, `y_2`, … for the visible traces in order, as `exportTracesDelimited` writes it). */
@@ -33,6 +38,21 @@ export function dataColumns(traces: ResolvedTrace[]): Map<string, string> {
   let k = 0;
   for (const t of traces) if (t.config.visible) out.set(t.config.id, `y_${++k}`);
   return out;
+}
+
+/**
+ * True when the data file's rows are the trace's own samples: X is the first visible trace's, and a trace whose X has not
+ * its length and ends is interpolated onto it (exportSteps.ts `alignedColumn`).
+ */
+export function ownRows(traces: ResolvedTrace[], tr: ResolvedTrace): boolean {
+  const ref = traces.find((t) => t.config.visible);
+  if (!ref || ref === tr) return !!ref;
+  const a = traceAxis(ref);
+  const b = traceAxis(tr);
+  const n = axisLength(a);
+  const da = traceXf(ref).xOffset;
+  const db = traceXf(tr).xOffset;
+  return n > 0 && axisLength(b) === n && timeAt(a, 0) + da === timeAt(b, 0) + db && timeAt(a, n - 1) + da === timeAt(b, n - 1) + db;
 }
 
 /** Seven significant digits (a figure's numbers do not need more); non-finite values pass as they are. */

@@ -9,7 +9,7 @@
 // were never moved: one with room, one at the right edge of the plot and one under its top. Its boxes are read from a
 // compile of a copy of the TikZ that prints each node's corners, its pin and the axis's corners, and from a run of the
 // script that prints each callout's box patch and its axes: every box lies inside its plot, the one at the edge with
-// its right edge 10 units left of its pin (the page's flip), the one under the top 4 units under it. Run: `npx tsx code-run.mjs [case-name-filter]`.
+// its right edge 10 units left of its pin (the page's flip), the one under the top 4 units under it. The cases `family-…` (BL235) are families of runs. Run: `npx tsx code-run.mjs [case-name-filter]`.
 // Python: PLOTTER_PYTHON, else C:\Python314\python.exe, else python3/python on PATH. pdflatex: PLOTTER_PDFLATEX, else
 // pdflatex on PATH, else C:\texlive\2026\bin\windows\pdflatex.exe.
 import { spawn, spawnSync } from 'node:child_process';
@@ -19,12 +19,17 @@ import { cpus } from 'node:os';
 import * as importedCode from '../../../lib/plotter/exportCode.ts';
 import * as importedExporters from '../../../lib/plotter/exporters.ts';
 import * as importedFixtures from '../../../lib/plotter/render/renderFixtures.ts';
+import * as importedTraceData from '../../../lib/plotter/traceData.ts';
+import * as importedTimeAxis from '../../../lib/plotter/data/timeAxis.ts';
+import * as importedSweep from '../../../lib/plotter/sweep.ts';
+import * as importedSweepCache from '../../../lib/plotter/sweepCache.ts';
 import { expect, HERE, note, printSummary, section, skip } from './lib.mjs';
 
 const unwrap = (m) => m.default ?? m;
 const code = unwrap(importedCode);
 const exporters = unwrap(importedExporters);
 const { renderFixtures } = unwrap(importedFixtures);
+const [traceData, timeAxis, sweep, sweepCache] = [importedTraceData, importedTimeAxis, importedSweep, importedSweepCache].map(unwrap);
 const OUT_DIR = join(HERE, 'out', 'code-run');
 const FILTER = process.argv[2] ?? '';
 const t0 = performance.now();
@@ -88,6 +93,38 @@ function edgeCallouts(c) {
   return { ...c, name: `${c.name}+edge-callouts`, callouts: ['Home', 'Edge', 'Top'], figure: { ...c.figure, yLeftLim: [Math.min(...tr.y), tr.y[top]], markers: [marker('Home', at(0.3)), marker('Edge', at(0.985)), marker('Top', top)] } };
 }
 
+/**
+ * BL235: families of runs (RC charging, one run per resistor), each run drawn on its own: four runs with the envelope
+ * band on, 200 runs of 1500 samples with a ripple (the TikZ's caps against pdflatex's memory, a ramp as colour scale) and a
+ * family beside a trace on another X that comes first in the data file.
+ */
+function families(base) {
+  const family = (rs, per, ripple = 0) => {
+    const x = new Float64Array(rs.length * per);
+    const y = new Float64Array(rs.length * per);
+    const runs = rs.map((r, k) => {
+      for (let i = 0; i < per; i++) {
+        const t = 4e-3 * (i / (per - 1)) ** (1 + (k % 5) * 0.02);
+        x[k * per + i] = t;
+        y[k * per + i] = 1 - Math.exp(-t / (r * 1e-7)) + ripple * Math.sin(t * 2e4);
+      }
+      return { start: k * per, count: per, label: `r=${r}`, values: [r] };
+    });
+    const tr = traceData.makeTrace({ ...base.traces[0].config, id: 'fam', label: 'V(out)', unit: 'V', visible: true, yAxis: 'left', subplot: 0, sweepView: { envelope: true } }, timeAxis.detectTimeAxis(x), y, { xOffset: 0, gain: 1, offset: 0 }, 'analog', undefined, 'fam', { params: ['r'], runs, from: 'log' });
+    const g = sweep.envelopeSl(tr.x, tr.y, runs, null);
+    let s = g.next();
+    while (!s.done) s = g.next();
+    sweepCache.rememberEnvelope(tr, null, s.value);
+    return tr;
+  };
+  const x = Float64Array.from({ length: 900 }, (_, i) => i * 5e-6);
+  const other = traceData.makeTrace({ ...base.traces[0].config, id: 'other', label: 'Measured', color: '#0072b2', visible: true, yAxis: 'left', subplot: 0 }, timeAxis.detectTimeAxis(x), x.map((t) => 0.5 + 0.4 * Math.sin(3e3 * t)), { xOffset: 0, gain: 1, offset: 0 }, 'analog', undefined, 'other');
+  const four = family([1000, 2000, 4700, 10000], 300);
+  const figure = { ...base.figure, mode: 'line', subplotMode: 'single', subplotConfigs: {}, title: 'Family of runs', xLim: null, yLeftLim: null, yRightLim: null, spans: [], refLines: [], markers: [], annotations: [] };
+  const c = (name, traces) => ({ name, traces, figure, cursors: base.cursors });
+  return [c('family-envelope', [four]), c('family-200-runs', [family(Array.from({ length: 200 }, (_, k) => 1000 + 50 * k), 1500, 0.1)]), c('family-beside-trace', [other, four])];
+}
+
 /** The Python that runs figure.py and prints each callout's box, its pin and its axes, in figure units (y down). */
 const BOX_PY = `import json, runpy
 import matplotlib
@@ -136,6 +173,7 @@ function cases() {
     if (f.name === 'line') out.push(edgeCallouts(c));
     if (['line', 'decoders', 'line-stacked-dual', 'fit-damped-sine-residuals', 'mini-fft-cursors', 'line-log'].includes(f.name)) out.push(withOverlay(c));
   }
+  out.push(...families(out[0]));
   return out.filter((c) => c.name.includes(FILTER));
 }
 
