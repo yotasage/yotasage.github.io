@@ -2,6 +2,7 @@
 // - `change` (BL292): "Change per run" in the Inspector's Drift model section. On the linked-logs fixture D "Automatic"
 //   says none is needed and the chart keeps its two panels; "Always" gives the third panel, its readout, one undo entry
 //   each, the session file and the link. On the owner's A0 "Automatic" finds bit 5 by 0.86 mV and the offset by 0.80 mV.
+// - the linked logs (BL293, BL295, BL296, BL297): ui-k24b-links.mjs.
 // Saves k24b-*.png (≤ 1 000 px wide).
 import { chartTab } from './ui-strip.mjs';
 import { openSection, pickChoice, showLogs } from './ui-insp.mjs';
@@ -143,4 +144,8 @@ export const k24bChange = guarded('Change per run', async (browser, base, flags,
 
 export async function areaK24b(browser, base, flags, h) {
   await k24bChange(browser, base, flags, h);
+  const { k24bUnits, k24bClocks, k24bCodes } = await import('./ui-k24b-links.mjs');
+  await k24bUnits(browser, base, flags, h);
+  await k24bClocks(browser, base, flags, h);
+  await k24bCodes(browser, base, flags, h);
 }

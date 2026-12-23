@@ -30,13 +30,15 @@ import { LIMIT_ROWS_MAX } from '../limitRows';
 import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
 import { ARCH_FLAGS, type ArchEdit, type IdealDraft, type LinearityEdit, type StageEdit } from '../../../components/Inl/stageEdit';
 import type { IdealDraftMore } from '../fullscale';
-import type { LogLinks } from '../../../components/Inl/links';
+import type { LinkClock, LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
 import { readAdcMore, tidyAdcMore } from '../adc/more';
 import { timeOk, typedTimes, type TimeCorrection } from '../timeCorrection';
 export { withTimes } from '../timeCorrection'; // For useSessionFile.ts, which loads this file only when it is needed.
 import { readPlotNote } from '../plot/annotateForm';
 import type { KindLook, PlotsState } from '../plot/plotState';
+import { renamedFiles } from './sessionRename';
+export { followRenamed } from './sessionRename';
 import { linkPlots, logKey, plotsJson, readLinkPlots, readPlots } from '../plot/plotForms';
 import type { HeadDoc } from '../headline/config';
 import { headlineJson, readHeadline, withSources } from '../headline/headSession';
@@ -55,6 +57,8 @@ const NAME = 256;
 export interface SessionFile {
   name: string;
   bytes: number;
+  /** K24b (BL296): the file's hash, so a renamed file is found (sessionRename.ts); absent in older files. */
+  sha256?: string | null;
 }
 export interface SessionLog {
   id: string;
@@ -298,14 +302,23 @@ export function timesFromLink(l: Pick<LinkSettings, 'times' | 'logs'>, logIds: r
 /** L12b: one log's reference, code and auxiliary logs, checked. */
 function links(v: unknown, p: string): LogLinks {
   const o = obj(v, p);
+  // K24b (BL296): a linked log's clock, absent in older files.
+  const clockIn = (x: unknown, q: string): LinkClock => {
+    const c = obj(x, q);
+    return { offsetMs: c.offsetMs === undefined ? 0 : fin(c.offsetMs, `${q}.offsetMs`, -1e13, 1e13), ...(c.fit !== undefined && bool(c.fit, `${q}.fit`) ? { fit: true } : {}) };
+  };
   const id = (x: unknown, q: string): string | null => nul(x, (y) => str(y, q, PROTOCOL_LIMITS.name));
   const reference = nul(o.reference, (x) => {
     const r = obj(x, `${p}.reference`);
     const mode = r.mode ?? 'ratio';
     if (mode !== 'ratio' && mode !== 'difference') bad(`${p}.reference.mode: ratio or difference expected`);
-    return { log: str(r.log, `${p}.reference.log`, PROTOCOL_LIMITS.name), mode: mode as 'ratio' | 'difference', offsetMs: r.offsetMs === undefined ? 0 : fin(r.offsetMs, `${p}.reference.offsetMs`, -1e13, 1e13) };
+    if (r.match !== undefined && r.match !== 'nearest') bad(`${p}.reference.match: nearest expected`);
+    return {
+      log: str(r.log, `${p}.reference.log`, PROTOCOL_LIMITS.name), mode: mode as 'ratio' | 'difference', ...clockIn(r, `${p}.reference`), ...(r.match ? { match: 'nearest' as const } : {}),
+      ...(r.maxGapS === undefined ? {} : { maxGapS: fin(r.maxGapS, `${p}.reference.maxGapS`, 0, 1e9) }),
+    };
   });
-  return { reference, codeLog: id(o.codeLog, `${p}.codeLog`), auxiliary: id(o.auxiliary, `${p}.auxiliary`) };
+  return { reference, codeLog: id(o.codeLog, `${p}.codeLog`), auxiliary: id(o.auxiliary, `${p}.auxiliary`), ...(o.codeClock === undefined ? {} : { codeClock: clockIn(o.codeClock, `${p}.codeClock`) }), ...(o.auxClock === undefined ? {} : { auxClock: clockIn(o.auxClock, `${p}.auxClock`) }) };
 }
 
 function clock(v: unknown, p: string): LogClock {
@@ -452,7 +465,7 @@ export function parseSession(text: string): Parsed<SessionV1> & { dropped?: stri
       saved: o.saved === undefined ? '' : str(o.saved, 'session.saved', 40),
       files: list(o.files ?? [], 'session.files', MAX_FILES, (x, q) => {
         const f = obj(x, q);
-        return { name: str(f.name, `${q}.name`, PROTOCOL_LIMITS.name), bytes: int(f.bytes, `${q}.bytes`, 0, 2 ** 53 - 1) };
+        return { name: str(f.name, `${q}.name`, PROTOCOL_LIMITS.name), bytes: int(f.bytes, `${q}.bytes`, 0, 2 ** 53 - 1), ...(typeof f.sha256 === 'string' && /^[0-9a-f]{64}$/.test(f.sha256) ? { sha256: f.sha256 } : {}) };
       }),
       logs: list(o.logs ?? [], 'session.logs', MAX_LOGS, (x, q) => {
         const l = obj(x, q);
@@ -582,11 +595,12 @@ export interface OpenedPart {
   id: string;
   fileName: string;
   bytes: number;
+  sha256?: string | null;
 }
 
-/** The session's file names not among the opened parts' (by name). */
+/** The session's file names not among the opened parts' (by name; K24b: nor found under another by their hash). */
 export function missingFiles(s: SessionV1, parts: readonly OpenedPart[]): string[] {
-  const have = new Set(parts.map((q) => q.fileName));
+  const have = new Set([...parts.map((q) => q.fileName), ...renamedFiles(s, parts).keys()]);
   return [...new Set(s.files.map((f) => f.name))].filter((n) => !have.has(n));
 }
 

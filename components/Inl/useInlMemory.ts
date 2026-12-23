@@ -175,7 +175,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
         const m = await sessionModule();
         const text = m.sessionText({
           saved: new Date().toISOString(),
-          files: [...new Map(logs.parts.map((p) => [p.fileName, { name: p.fileName, bytes: p.bytes }])).values()],
+          files: [...new Map(logs.parts.map((p) => [p.fileName, { name: p.fileName, bytes: p.bytes, ...(p.sha256 ? { sha256: p.sha256 } : {}) }])).values()],
           logs: logs.logs.map((l) => ({ id: l.id, name: l.name, parts: [...l.parts] })),
           edit,
           view,

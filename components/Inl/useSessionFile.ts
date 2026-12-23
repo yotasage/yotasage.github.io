@@ -50,6 +50,8 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: Ses
       return;
     }
     pending.current = null;
+    // K24b (BL296): files renamed since are known by their content, and what was set for their logs follows them.
+    p.s = m.followRenamed(p.s, cur.logs.parts, cur.logs.logs);
     // V4b-2 (D37): the file's looks and notes with its edits (one undo entry) and its views; a file without plots keeps
     // the page's looks.
     const sp = p.s.plots;

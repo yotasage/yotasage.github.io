@@ -155,7 +155,7 @@ export function saveSession(x: InlSession, view: SessionView): string {
   const parts = x.logs?.parts ?? [];
   const text = sessionText({
     saved: new Date().toISOString(),
-    files: [...new Map(parts.map((p) => [p.fileName, { name: p.fileName, bytes: p.bytes }])).values()],
+    files: [...new Map(parts.map((p) => [p.fileName, { name: p.fileName, bytes: p.bytes, ...(p.sha256 ? { sha256: p.sha256 } : {}) }])).values()],
     logs: (x.logs?.logs ?? []).map((l) => ({ id: l.id, name: l.name, parts: [...l.parts] })),
     edit: x.edit,
     view,

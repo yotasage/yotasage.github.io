@@ -14,7 +14,7 @@ import type { Selection } from '../../lib/inl/types';
 import type { InlClient } from '../../lib/inl/worker/client';
 import type { LogInfo, PartInfo } from '../../lib/inl/worker/protocol';
 import { inlWaits } from '../../lib/inl/waits';
-import { linkedLogs } from './links';
+import { clockOf, linkedLogs } from './links';
 import type { InlEditState } from './useInlSession';
 
 /** The typed test of a log (null: automatic). */
@@ -68,7 +68,7 @@ export function adcRequestOf(edit: InlEditState, log: string, part?: PartInfo): 
   const req: AdcRequestSettings = { mode: a.mode === 'adc-histogram' ? 'histogram' : a.mode === 'adc-stepped' ? 'stepped' : 'auto', input: a.input ?? 'auto', selection: selectionOf(edit, log), ...a.more };
   if (a.mode === 'adc-stepped') {
     if (!codeLog && !a.more?.columns && !part?.columns?.length) return null;
-    req.codes = codeLog ? { log: codeLog, clock: null } : null;
+    req.codes = codeLog ? { log: codeLog, clock: clockOf(edit.links?.[log]?.codeClock?.offsetMs ?? 0) } : null;
   } else req.codes = null;
   return req;
 }

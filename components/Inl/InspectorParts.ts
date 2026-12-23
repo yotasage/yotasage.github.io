@@ -6,5 +6,6 @@ import '../../lib/ui/i18nRegister/inlLater';
 
 export { default as StepsSection } from './InspectorSteps';
 export { AdvancedSection, CodesSection, LinearitySection, PairSection } from './InspectorStages';
-export { DriftSection, LinksSection } from './InspectorDrift';
+export { DriftSection } from './InspectorDrift';
+export { LinksSection } from './InspectorLinks';
 export { default as TestSection } from './InspectorAdc';

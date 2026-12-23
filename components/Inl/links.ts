@@ -8,17 +8,30 @@ import type { LevelsResult } from '../../lib/inl/levelTypes';
 import type { LogClock } from '../../lib/inl/types';
 import type { InlSettingsV1 } from '../../lib/inl/worker/protocol';
 
-export interface RefLink {
+/** K24b (BL293, BL296): a linked log's clock. */
+export interface LinkClock {
+  /** The linked log's clock offset onto the analysed log's (ms, linked + offset = analysed); 0: the same clock. */
+  offsetMs: number;
+  /** Fitted from the readings (lib/inl/linkClock.ts), `offsetMs` the fallback. */
+  fit?: boolean;
+}
+
+export interface RefLink extends LinkClock {
   log: string;
   mode: 'ratio' | 'difference';
-  /** The reference's clock offset onto the analysed log's (ms, reference + offset = analysed); 0: the same clock. */
-  offsetMs: number;
+  /** K24b (BL296): each reading against the nearest one in time (absent: interpolated), and the largest gap bridged in s
+   *  (absent: 3 × the reference's own interval). */
+  match?: 'nearest';
+  maxGapS?: number;
 }
 
 export interface LogLinks {
   reference: RefLink | null;
   codeLog: string | null;
   auxiliary: string | null;
+  /** K24b (BL296): the code log's and the auxiliary log's clock; absent: the same clock. */
+  codeClock?: LinkClock;
+  auxClock?: LinkClock;
 }
 
 export const NO_LINKS: LogLinks = { reference: null, codeLog: null, auxiliary: null };
@@ -39,7 +52,16 @@ export function linkedLogs(links: Record<string, LogLinks> | undefined, ids: Rea
   return out;
 }
 
-const clockOf = (offsetMs: number): LogClock | null => (offsetMs ? { offsetMs, ratePpm: 0, refMs: null, auto: false } : null);
+/** `next` put in `cur`; a linked log that goes, or is another one, takes its clock with it. */
+export function withLink(cur: LogLinks, k: 'codeLog' | 'auxiliary', log: string | null): LogLinks {
+  const next = { ...cur, [k]: log };
+  if (log !== cur[k]) delete next[k === 'codeLog' ? 'codeClock' : 'auxClock'];
+  return next;
+}
+
+export const clockOf = (offsetMs: number): LogClock | null => (offsetMs ? { offsetMs, ratePpm: 0, refMs: null, auto: false } : null);
+
+const clocked = (c: LinkClock | undefined) => ({ clock: clockOf(c?.offsetMs ?? 0), ...(c?.fit ? { fit: true } : {}) });
 
 /** Puts the links into `settings.logs` and analyses only the logs no other log uses. */
 export function applyLinks(settings: InlSettingsV1, links: Record<string, LogLinks> | undefined, ids: ReadonlySet<string>): void {
@@ -47,9 +69,9 @@ export function applyLinks(settings: InlSettingsV1, links: Record<string, LogLin
   for (const [id, l] of Object.entries(links ?? {})) {
     if (!ids.has(id) || used.has(id)) continue;
     const ls = ((settings.logs ??= {})[id] ??= {});
-    if (l.reference && ids.has(l.reference.log)) ls.reference = { log: l.reference.log, mode: l.reference.mode, match: 'interpolate', clock: clockOf(l.reference.offsetMs), maxGapS: 'auto' };
-    if (l.codeLog && ids.has(l.codeLog)) ls.codeLog = { log: l.codeLog, clock: null };
-    if (l.auxiliary && ids.has(l.auxiliary)) ls.auxiliary = { log: l.auxiliary, clock: null };
+    if (l.reference && ids.has(l.reference.log)) ls.reference = { log: l.reference.log, mode: l.reference.mode, match: l.reference.match ?? 'interpolate', maxGapS: l.reference.maxGapS ?? 'auto', ...clocked(l.reference) };
+    if (l.codeLog && ids.has(l.codeLog)) ls.codeLog = { log: l.codeLog, ...clocked(l.codeClock) };
+    if (l.auxiliary && ids.has(l.auxiliary)) ls.auxiliary = { log: l.auxiliary, ...clocked(l.auxClock) };
   }
   if (used.size) settings.only = [...ids].filter((id) => !used.has(id));
 }

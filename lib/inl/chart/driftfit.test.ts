@@ -130,6 +130,15 @@ test('links and the drift edit become settings the core accepts, and a session r
   const e = readEdit({ stages: { drift: { use: true, offsetDegree: 2, gainDegree: null } }, links }, 'edit');
   assert.deepEqual(e.stages.drift, { use: true, offsetDegree: 2, gainDegree: null });
   assert.deepEqual(e.links, links);
+  // K24b (BL293, BL296): the clocks, the match and the largest gap.
+  const more = { D: { reference: { log: 'R', mode: 'ratio' as const, offsetMs: 0, fit: true, match: 'nearest' as const, maxGapS: 12 }, codeLog: 'C', auxiliary: 'T', codeClock: { offsetMs: -2000, fit: true }, auxClock: { offsetMs: 0, fit: true } } };
+  const s2: InlSettingsV1 = { v: 1 };
+  applyLinks(s2, more, ids);
+  assert.equal(checkSettings(s2), null);
+  assert.deepEqual(s2.logs?.D.reference, { log: 'R', mode: 'ratio', match: 'nearest', maxGapS: 12, clock: null, fit: true });
+  assert.deepEqual([s2.logs?.D.codeLog?.fit, s2.logs?.D.codeLog?.clock?.offsetMs, s2.logs?.D.auxiliary?.fit], [true, -2000, true]);
+  assert.deepEqual(readEdit({ links: more }, 'edit').links, more);
+  assert.throws(() => readEdit({ links: { D: { reference: { log: 'R', match: 'far' } } } }, 'edit'), /nearest/);
   assert.throws(() => readEdit({ links: { D: { reference: { log: 'R', mode: 'sum' } } } }, 'edit'), /ratio or difference/);
   assert.throws(() => readEdit({ stages: { drift: { offsetDegree: 9 } } }, 'edit'), /offsetDegree/);
 });
