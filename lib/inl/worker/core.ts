@@ -19,57 +19,38 @@
  * to `JobControl.onProgress` at most every `PROGRESS_MS` and whenever the stage or log changes, with the request's share
  * done weighted by the readings each stage still has to go through. Reading a file is sliced by `lib/waveforms`.
  */
-
 import { analyseAdcColumns, analyseAdcLog, type AdcPayload, type AdcRequestSettings } from '../adc/analyse';
 import { joinColumn, keepColumns, pickColumns } from '../adc/columns';
 import { AdcError } from '../adc/transitions';
 import { logCodes } from '../codeKind';
-import type { CodeLogSpec } from '../codelog';
 import { DEFAULT_DRIFT_SETTINGS, type DriftSettings } from '../drift';
-import { ReferenceError, type AuxSpec, type ReferenceReport, type ReferenceSpec } from '../reference';
+import { ReferenceError, type ReferenceReport } from '../reference';
 import { DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightSettings } from '../bitweights';
-import type { LevelSettings, LevelsResult } from '../levelTypes';
-import { DEFAULT_LEVEL_SETTINGS } from '../levels';
-import { DEFAULT_PAIR_LINEARITY_SETTINGS } from '../linearity';
-import type { LinearitySettings, PairLinearitySettings } from '../linearityTypes';
+import type { LevelsResult } from '../levelTypes';
 import type { LinkClockReport } from '../linkClock';
 import { groupHeld, joinLog, readPart } from '../logs';
-import type { PairResult, PairSettings } from '../pairTypes';
-import { DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
-import { defaultSelection, normalizeSelection, selectionMask, selectionMaskJob } from '../selection';
+import type { PairResult } from '../pairTypes';
+import { normalizeSelection, selectionMask, selectionMaskJob } from '../selection';
 import { visitSettling } from '../settlingBands';
-import { DEFAULT_STEP_SETTINGS } from '../steps';
 import { correctedView, correctTime, typedTimes, type TimeCorrections } from '../timeCorrection';
 import { applyVisitEdits } from '../visitEdits';
 import type * as SynthModule from '../synth';
 import type * as AdcSynth from '../adc/synth';
-import type { Log, LogClock, LogView, Part, SampleMask, Selection, StepSettings, StepsResult, VisitEdit } from '../types';
+import type { Log, LogClock, LogView, Part, SampleMask, StepsResult } from '../types';
 import { byteSource, LoadCancelledError, type ByteSource, type StreamControl } from '../../waveforms/stream/index';
 import { StreamHash } from './sha256';
 import {
-  STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
-  type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type SettlingPayload, type StageName, type StageStats,
+  STAGES, type AnalysePayload, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats,
+  type LogAnalysis, type LogInfo, type LogsPayload, type PairAnalysis, type ProgressUnit, type SettlingPayload, type StageName, type StageStats,
 } from './protocol';
 import { linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
 import { OverviewServer } from './coreOverview';
-import { clockTicks, codedLevelTicks, linkFor, referenceTicks } from './linkTicks';
+import { clockTicks, codedLevelTicks, referenceTicks } from './linkTicks';
+import { HASH_MAX_BYTES, partId, partInfo, sha256Hex, sizeOf } from './coreFiles';
+import { InlCancelled, InlError, pairSlot, planOf, stageKey, type LogPlan, type PairPlan } from './corePlan';
 
-/** The request was cancelled (between two slices). */
-export class InlCancelled extends Error {
-  constructor() {
-    super('The analysis was cancelled.');
-    this.name = 'InlCancelled';
-  }
-}
-
-/** A request the core cannot carry out, with the protocol's error code. */
-export class InlError extends Error {
-  constructor(readonly code: ErrorCode, message: string) {
-    super(message);
-    this.name = 'InlError';
-  }
-}
-
+export { InlCancelled, InlError, stableJson, stageKey } from './corePlan';
+export { HASH_MAX_BYTES, sha256Hex } from './coreFiles';
 export type { Tick } from './coreTicks';
 
 export interface CoreEnv {
@@ -102,80 +83,6 @@ export function defaultPause(): () => Promise<void> {
   });
 }
 
-// ── Keys ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** JSON with sorted keys and ±Infinity spelled out, so equal settings give equal text. */
-export function stableJson(v: unknown): string {
-  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : `"${v}"`;
-  if (v === null || typeof v !== 'object') return v === undefined ? 'null' : JSON.stringify(v);
-  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
-  const o = v as Record<string, unknown>;
-  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stableJson(o[k])}`).join(',')}}`;
-}
-
-/** 53-bit string hash (cyrb53) as 14 hex digits. */
-function hash53(s: string, seed: number): string {
-  let h1 = 0xdeadbeef ^ seed;
-  let h2 = 0x41c6ce57 ^ seed;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 2654435761);
-    h2 = Math.imul(h2 ^ c, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
-}
-
-/** A stage's key: the stage, the keys it depends on and its own settings, hashed (`steps.` + 28 hex digits). */
-export function stageKey(stage: StageName | 'adc', inputs: readonly string[], settings: unknown): string {
-  const text = `${stage}\u0000${inputs.join('\u0000')}\u0000${stableJson(settings)}`;
-  return `${stage}.${hash53(text, 1)}${hash53(text, 2)}`;
-}
-
-// ── Settings ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-interface LogPlan {
-  log: Log;
-  n: number;
-  selection: Selection;
-  steps: StepSettings;
-  levels: LevelSettings;
-  visits: VisitEdit[];
-  linearity: LinearitySettings;
-  /** L12a: the reference, code and auxiliary logs (their own logs, joined in their stages). */
-  reference: { spec: ReferenceSpec; log: Log } | null;
-  codeLog: { spec: CodeLogSpec; log: Log } | null;
-  auxiliary: { spec: AuxSpec; log: Log } | null;
-  /** `visits` is the steps key itself while the log has no hand edits (no stage runs); `reference` is the select key
-   *  without a reference log. */
-  keys: { group: string; select: string; reference: string; steps: string; visits: string; levels: string; linearity: string };
-}
-
-interface PairPlan {
-  p: LogPlan;
-  n: LogPlan;
-  settings: PairSettings;
-  /** The pair's linearity settings with each side's own typed ideal values (BL299). */
-  lin: PairLinearitySettings;
-  keys: { pairs: string; linearity: string };
-}
-
-function logSettingsOf(s: InlSettingsV1, id: string): Required<LogSettings> {
-  const d = s.defaults ?? {};
-  const l = s.logs?.[id] ?? {};
-  return {
-    selection: { ...defaultSelection(), ...d.selection, ...l.selection },
-    steps: { ...DEFAULT_STEP_SETTINGS, ...d.steps, ...l.steps },
-    levels: { ...DEFAULT_LEVEL_SETTINGS, ...d.levels, ...l.levels },
-    visits: l.visits ?? d.visits ?? [],
-    reference: linkFor(l.reference, d.reference, id),
-    codeLog: linkFor(l.codeLog, d.codeLog, id),
-    auxiliary: linkFor(l.auxiliary, d.auxiliary, id),
-    typed: l.typed ?? null,
-  };
-}
-
 function emptyStats(): JobStats {
   const stages = {} as Record<StageName, StageStats>;
   for (const s of STAGES) stages[s] = { runs: 0, hits: 0, ms: 0, steps: 0, longestStepMs: 0 };
@@ -189,30 +96,6 @@ interface JobState {
   doneWeight: number;
   weight: number;
   share: number;
-}
-
-/** Share done of the steps stage from its own report (passes of the scan take halves of what is left of 0.1–0.7). */
-function partInfo(p: Part): PartInfo {
-  return {
-    id: p.id, fileName: p.fileName, bytes: p.bytes, lastModified: p.lastModified, channel: p.channel, unit: p.unit, otherChannels: p.otherChannels.slice(),
-    n: p.values.length, flagNames: p.flagNames.slice(), flagged: p.flagged, nanCount: p.nanCount, startMs: p.startMs, endMs: p.endMs, intervalS: p.intervalS,
-    source: p.source, stem: p.stem, index: p.index, sha256: p.sha256 ?? null, ...(p.columns ? { columns: p.columns.map((c) => ({ name: c.name, unit: c.unit, kind: c.kind })) } : {}),
-  };
-}
-
-/** Files up to this size are hashed by Web Crypto (the whole file is held once more while it digests it); K12
- *  (BL281): larger ones by worker/sha256.ts as they stream. */
-export const HASH_MAX_BYTES = 512 * 1024 * 1024;
-
-/** SHA-256 of a file's bytes as lower-case hex; null over HASH_MAX_BYTES or without Web Crypto. */
-export async function sha256Hex(data: FileInput['data']): Promise<string | null> {
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle || sizeOf(data) > HASH_MAX_BYTES) return null;
-  const buf: BufferSource = data instanceof ArrayBuffer ? data : data instanceof Uint8Array ? (data as Uint8Array<ArrayBuffer>) : await (data as Blob).arrayBuffer();
-  const d = new Uint8Array(await subtle.digest('SHA-256', buf));
-  let out = '';
-  for (const b of d) out += b.toString(16).padStart(2, '0');
-  return out;
 }
 
 /** Relative weights of the stages per reading (for the share done; the steps stage is about 90 % of a fresh analysis). */
@@ -495,7 +378,7 @@ export class InlCore {
   async analyse(settings: InlSettingsV1, ctl: JobControl = {}): Promise<AnalysePayload> {
     const t0 = this.now();
     const st: JobState = { stats: emptyStats(), total: 0, doneWeight: 0, weight: 0, share: 0 };
-    const { logs, pairs } = this.plan(settings);
+    const { logs, pairs } = planOf({ logs: this.logs, groupKey: (log) => this.groupKey(log), readings: (id) => this.parts.get(id)?.values.length ?? 0 }, settings);
     // Weights of the work still to do, for the share done.
     for (const lp of logs) {
       for (const s of ['group', 'select', 'steps', 'levels', 'linearity'] as const) if (!this.has(s, lp.log.id, lp.keys[s])) st.total += WEIGHT[s] * lp.n;
@@ -515,69 +398,6 @@ export class InlCore {
 
   private has(stage: StageName, slot: string, key: string): boolean {
     return this.cache.get(`${stage}:${slot}`)?.key === key;
-  }
-
-  private plan(s: InlSettingsV1): { logs: LogPlan[]; pairs: PairPlan[] } {
-    const byId = new Map(this.logs.map((l) => [l.id, l]));
-    const want: string[] = [];
-    const add = (id: string) => {
-      if (!byId.has(id)) throw new InlError('unknown-log', `No log ${id.slice(0, 80)} is open.`);
-      if (!want.includes(id)) want.push(id);
-    };
-    for (const id of s.only ?? this.logs.map((l) => l.id)) add(id);
-    for (const p of s.pairs ?? []) {
-      add(p.p);
-      add(p.n);
-    }
-    if (!want.length) throw new InlError('no-data', 'No log to analyse.');
-    const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, assume: true, ...s.linearity } as PairLinearitySettings;
-    // L13c (D25): the core assumes the ideal line from the data unless it is typed whole; typed values replace guesses.
-    const logLin: LinearitySettings = { combine: lin.combine, weights: lin.weights, runs: lin.runs, line: lin.line, ideal: lin.ideal, assume: lin.assume, typed: lin.typed ?? null };
-    const bw: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...s.bitWeights };
-    const drift: DriftSettings = { ...DEFAULT_DRIFT_SETTINGS, ...s.drift };
-    // K7p: the arch settings join the linearity key only when some are set, so the keys of a default analysis stay.
-    const ak = s.arch && Object.keys(s.arch).length ? { arch: s.arch } : {};
-    const plans = new Map<string, LogPlan>();
-    for (const id of want) {
-      const log = byId.get(id)!;
-      const set = logSettingsOf(s, id);
-      const selection = normalizeSelection(set.selection);
-      const group = this.groupKey(log);
-      const select = stageKey('select', [group], selection);
-      const linked = <T extends { log: string }>(spec: T | null): { spec: T; log: Log } | null => {
-        if (!spec) return null;
-        const other = byId.get(spec.log);
-        if (!other || spec.log === id) throw new InlError('unknown-log', `No other log ${spec.log.slice(0, 80)} is open to link to ${log.name.slice(0, 80)}.`);
-        return { spec, log: other };
-      };
-      const ref = linked(set.reference ? { ...set.reference } : null);
-      const codeLog = linked(set.codeLog);
-      const auxiliary = linked(set.auxiliary);
-      const groupOf = (l: { log: Log } | null) => (l ? this.groupKey(l.log) : null);
-      const reference = ref ? stageKey('reference', [select, groupOf(ref)!], ref.spec) : select;
-      const steps = stageKey('steps', [reference], set.steps);
-      const visits = set.visits.length ? stageKey('visits', [steps], set.visits) : steps;
-      const levels = codeLog ? stageKey('levels', [visits, groupOf(codeLog)!], { levels: set.levels, codeLog: codeLog.spec }) : stageKey('levels', [visits], set.levels);
-      // BL299: the log's own typed ideal values in place of the shared ones.
-      const ownLin: LinearitySettings = set.typed ? { ...logLin, typed: set.typed } : logLin;
-      const linearity = auxiliary ? stageKey('linearity', [levels, groupOf(auxiliary)!], { logLin: ownLin, bw, drift, aux: auxiliary.spec, ...ak }) : stageKey('linearity', [levels], { logLin: ownLin, bw, drift, ...ak });
-      const n = log.parts.reduce((a, p) => a + (this.parts.get(p)?.values.length ?? 0), 0);
-      plans.set(id, {
-        log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, visits: set.visits, linearity: ownLin, reference: ref, codeLog, auxiliary,
-        keys: { group, select, reference, steps, visits, levels, linearity },
-      });
-    }
-    const pairs = (s.pairs ?? []).map((spec): PairPlan => {
-      if (spec.p === spec.n) throw new InlError('unknown-log', 'A pair needs two different logs.');
-      const p = plans.get(spec.p)!;
-      const n = plans.get(spec.n)!;
-      const settings: PairSettings = { ...DEFAULT_PAIR_SETTINGS, ...spec.settings, clock: { ...DEFAULT_CLOCK_SETTINGS, ...spec.settings?.clock } };
-      const pk = stageKey('pairs', [p.keys.levels, n.keys.levels], settings);
-      // BL299: each side's own typed ideal values (P's as `typed`, N's as `nTyped`).
-      const pairLin: PairLinearitySettings = { ...lin, typed: p.linearity.typed ?? null, nTyped: n.linearity.typed ?? null };
-      return { p, n, settings, lin: pairLin, keys: { pairs: pk, linearity: stageKey('linearity', [pk], { lin: pairLin, bw, drift, ...ak }) } };
-    });
-    return { logs: want.map((id) => plans.get(id)!), pairs };
   }
 
   /** L12a: the log on its reference (`ReferenceError` becomes a request error naming what is not covered). */
@@ -702,15 +522,4 @@ export class InlCore {
       }
     }
   }
-}
-
-const pairSlot = (pp: PairPlan): string => `${pp.p.log.id}\u0000${pp.n.log.id}`;
-
-function sizeOf(d: FileInput['data']): number {
-  return d instanceof ArrayBuffer ? d.byteLength : d instanceof Uint8Array ? d.byteLength : (d as Blob).size;
-}
-
-/** The read stage's key: what logs.ts makes a part's id from (file name, size, last modified). */
-function partId(f: FileInput): string {
-  return `${f.name}:${sizeOf(f.data)}:${f.lastModified ?? ''}`;
 }
