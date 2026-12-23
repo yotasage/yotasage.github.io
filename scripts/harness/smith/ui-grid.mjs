@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
@@ -38,7 +40,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 

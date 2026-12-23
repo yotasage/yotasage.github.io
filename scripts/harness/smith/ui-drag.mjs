@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 import { budgetFor, buildOf } from './timing.mjs';
 
 import * as importedState from '../../../lib/smith/state.ts';
@@ -59,7 +61,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -300,8 +302,9 @@ try {
     // Drag back to the start point (the engine's node 1 of the circuit before) through the drag API: 1e-9.
     const g0 = engine(c).gamma[1];
     await page.evaluate(([x, y]) => { const l = document.querySelector('[data-chart]').smithPath; l.beginDrag(0); l.dragTo(x, y, true); l.endDrag(true); }, g0);
-    await frame(page); await frame(page);
-    const back = (await linked(page)).parts[0].value;
+    // The link follows the drag's end a little later on a busy PC: waited for (5 s at most), not two frames.
+    let back = typed;
+    for (const until = Date.now() + 5000; back === typed && Date.now() < until;) { await frame(page); back = (await linked(page)).parts[0].value; }
     ok(rel(back, s.v) <= TOL, `${s.name}: typed ${text}, dragged back: ${back} vs ${s.v}`);
     // Now from the start value, by mouse, to where the typed value's handle was.
     await load(page, c);

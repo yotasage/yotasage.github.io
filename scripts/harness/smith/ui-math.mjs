@@ -18,6 +18,12 @@ import { fileURLToPath } from 'node:url';
 import katex from 'katex';
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import * as importedMathFormat from '../../../lib/ui/mathFormat.ts';
+
+import { followTabs, openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
@@ -26,6 +32,7 @@ import * as importedReadout from '../../../components/Smith/readout.ts';
 import * as importedRows from '../../../components/Smith/mathRows.ts';
 
 const S = importedState.default ?? importedState;
+const MF = importedMathFormat.default ?? importedMathFormat;
 const N = importedNetwork.default ?? importedNetwork;
 const P = importedParts.default ?? importedParts;
 const EQ = importedEquations.default ?? importedEquations;
@@ -56,7 +63,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -84,7 +91,9 @@ function subjectsOf(c) {
   for (let k = 0; k <= c.parts.length; k++) out.push({ t: 'node', k });
   return out;
 }
-const texOfRow = (r) => [...r.lines.map((l) => `\\displaystyle {}= ${l}`), r.bound ? `\\displaystyle ${r.result}` : `\\displaystyle {}= ${r.result}`];
+// The page draws every fraction at full size (the site's maths format, lib/ui/mathFormat.ts, since 96b08c49): the
+// TeX it keeps beside the MathML is the row's with \frac promoted to \dfrac, by the same function here.
+const texOfRow = (r) => [...r.lines.map((l) => `\\displaystyle {}= ${l}`), r.bound ? `\\displaystyle ${r.result}` : `\\displaystyle {}= ${r.result}`].map(MF.promoteFractionsToDisplay);
 
 /** KaTeX with errors on, the registry's sides against the binding, the binding against the engine. */
 function checkRows(c, s, rows, what, gr = NaN, gi = NaN) {
@@ -125,7 +134,7 @@ function checkRows(c, s, rows, what, gr = NaN, gi = NaN) {
 // ---------- the page side ----------
 
 async function open(context, query = '') {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
@@ -212,7 +221,7 @@ try {
 
   // D20 with the start circuit's exact solutions: both values marked, the centre as the goal.
   await page.goto(`${base}/smith-chart/main?${S.encodeCircuit(S.defaultCircuit())}&u=1,2`, { waitUntil: 'networkidle' });
-  await page.waitForSelector('[data-solution]');
+  await page.waitForSelector('[data-solution]', { state: 'attached' });
   await idle(page);
   ok((await page.$$('[data-solution]')).length >= 1, 'the start circuit with both values marked lists its exact solutions');
   let bad = await belowFloorShown(page);
@@ -303,6 +312,8 @@ try {
   const PAIRS = 8;
   async function timedPage() {
     const pt = await open(tall, TEN);
+    // The panel is in the Equations tab: its cost in a drag is its cost while that tab is the open one.
+    await openTab(pt, 'equations');
     const pressed = await pt.getAttribute('[data-snap-toggle]', 'aria-pressed');
     if (pressed === 'true') await pt.click('[data-snap-toggle]');
     await frame(pt);

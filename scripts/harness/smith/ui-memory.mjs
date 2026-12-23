@@ -9,6 +9,8 @@
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
@@ -23,7 +25,7 @@ const TEN = '?v=1&z0=50&f0=100e6&zl=25:25&p=cs:31.83e-12,lp:79.58e-9,tl:0.3:75,s
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); process.exit(1); }
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });

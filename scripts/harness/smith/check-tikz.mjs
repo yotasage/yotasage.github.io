@@ -662,8 +662,9 @@ export async function runTikzChecks({ section, ok, random }) {
     let browser = null;
     try {
       const { chromium } = await import('playwright-core');
+      const { SIGNED_OUT } = await import('./edge.mjs');
       for (const channel of ['msedge', 'chrome']) {
-        try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+        try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
       }
     } catch { browser = null; }
     if (!browser) console.log('tikz pixels: skipped: no Edge or Chrome');

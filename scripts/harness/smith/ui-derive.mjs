@@ -18,6 +18,12 @@ import { fileURLToPath } from 'node:url';
 import katex from 'katex';
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import * as importedMathFormat from '../../../lib/ui/mathFormat.ts';
+
+import { followTabs, openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
@@ -27,6 +33,7 @@ import * as importedEquations from '../../../lib/smith/equations.ts';
 import * as importedDerive from '../../../components/Smith/derive.ts';
 
 const S = importedState.default ?? importedState;
+const MF = importedMathFormat.default ?? importedMathFormat;
 const N = importedNetwork.default ?? importedNetwork;
 const P = importedParts.default ?? importedParts;
 const CV = importedConvert.default ?? importedConvert;
@@ -58,7 +65,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -162,7 +169,7 @@ function checkBinding(c, s, b, what, gr, gi) {
 
 // ---------- the browser ----------
 async function open(context, query = '') {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
@@ -204,9 +211,11 @@ const dialog = (page) => page.evaluate(() => {
     active: document.activeElement?.hasAttribute('data-derive-next') ? 'next' : document.activeElement?.getAttribute('data-math-eq') ?? document.activeElement?.getAttribute('data-derive-open') ?? document.activeElement?.tagName,
   };
 });
-const ds = (t) => (t ? `\\displaystyle ${t}` : null);
+// The page draws every fraction at full size (lib/ui/mathFormat.ts, since 96b08c49): the TeX it keeps beside the
+// MathML is derive.ts's with \frac promoted to \dfrac, by the same function here.
+const ds = (t) => (t ? MF.promoteFractionsToDisplay(`\\displaystyle ${t}`) : null);
 /** An equation's sides as the dialog prints them, one line each: "= " before every side but the first. */
-const lines = (xs) => xs.map((t, k) => `\\displaystyle ${k ? '{}= ' : ''}${t}`);
+const lines = (xs) => xs.map((t, k) => MF.promoteFractionsToDisplay(`\\displaystyle ${k ? '{}= ' : ''}${t}`));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let stepsChecked = 0, numbered = 0, bindingsChecked = 0;
 /** The dialog against derive.ts (all steps shown) and the engine. */
@@ -220,7 +229,7 @@ async function compareDialog(page, c, id, s, what, gr = NaN, gi = NaN) {
     const st = g.steps[k] ?? {};
     stepsChecked++;
     const text = w.why.filter((_, j) => j % 2 === 0).join(''), maths = w.why.filter((_, j) => j % 2 === 1);
-    ok(same(st.sym, lines(w.tex)) && st.why === text && same(st.whyTex, maths) && st.whyMath === maths.length,
+    ok(same(st.sym, lines(w.tex)) && st.why === text && same(st.whyTex, maths.map(MF.promoteFractionsToDisplay)) && st.whyMath === maths.length,
       () => `${what} step ${k + 1}: ${st.sym} / ${st.why} ${st.whyTex} vs ${w.tex} / ${w.why}`);
     ok(same(st.nums, lines(w.nums)) && st.value === ds(w.value || null), () => `${what} step ${k + 1}: numbers ${st.nums} ${st.value} vs ${w.nums} ${w.value}`);
     if (!w.nums.length) return;
@@ -298,6 +307,7 @@ try {
     await page.evaluate(() => document.querySelectorAll('[data-topic]').forEach((t) => { t.open = true; }));
     const links = await page.$$eval('[data-theory] [data-derive-open]', (ls) => ls.map((l) => l.dataset.deriveOpen));
     for (const id of D.DERIVATION_IDS) ok(links.includes(id), `${name}: the theory has a derive link for ${id}`);
+    await openTab(page, 'theory');
     for (const id of [...new Set(links)]) {
       const link = page.locator(`[data-theory] [data-derive-open="${id}"]`).first();
       await link.click();
@@ -355,7 +365,7 @@ try {
     await page.tap(`[data-tile="0"]`);
     await page.waitForFunction(() => document.querySelector('[data-math]').dataset.mathSubject === 'part:0');
     await page.evaluate(() => { document.querySelector('[data-math] details').open = true; });
-    await page.locator('[data-math-eq="series-adds-z"] [data-derive-open]').tap();
+    await page.tap('[data-math-eq="series-adds-z"] [data-derive-open]');
     await page.waitForFunction(() => document.querySelector('dialog[data-derive]')?.open);
     await page.tap('[data-derive-next]');
     await page.tap('[data-derive-all]');
@@ -382,10 +392,11 @@ try {
     for (const sel of ['[data-tile="2"]', '[data-tile="7"]', '[data-node-row="0"]', '[data-node-row="11"]']) {
       await page.evaluate((s) => { document.querySelector(s).click(); document.querySelector('[data-math] details').open = true; }, sel);
       await frame(page);
-      const r = await page.evaluate(() => {
+      // Since the tabs the panel and the theory are not on the screen together: each is measured with its own part open.
+      const measure = (maths) => page.evaluate((maths) => {
         const bad = [];
         let n = 0, wide = 0;
-        for (const m of document.querySelectorAll('[data-math] math, [data-theory] math')) {
+        for (const m of document.querySelectorAll(maths)) {
           const mr = m.getBoundingClientRect();
           if (!mr.width) continue;
           n++;
@@ -399,7 +410,13 @@ try {
           else wide++;
         }
         return { n, wide, bad: [...new Set(bad)] };
-      });
+      }, maths);
+      await openTab(page, 'equations');
+      const inPanel = await measure('[data-math] math');
+      await openTab(page, 'theory');
+      const inTheory = await measure('[data-theory] math');
+      const r = { n: inPanel.n + inTheory.n, wide: inPanel.wide + inTheory.wide, bad: [...inPanel.bad, ...inTheory.bad] };
+      ok(inPanel.n > 0 && inTheory.n > 0, () => `${width} px ${sel}: equations of the panel (${inPanel.n}) and of the theory (${inTheory.n}) are shown`);
       ok(r.bad.length === 0 && r.n > 100, () => `${width} px ${sel}: panel and theory ${r.bad.slice(0, 4).join(' | ')} (${r.n} equations)`);
       if (sel.endsWith('"0"]')) console.log(`panel and theory at ${width} px: ${r.n} equations shown, ${r.wide} in a box that scrolls sideways`);
     }

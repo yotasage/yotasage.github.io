@@ -23,6 +23,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import { followTabs, openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedChallenge from '../../../lib/smith/challenge.ts';
 import * as importedLesson from '../../../lib/smith/lesson.ts';
@@ -56,7 +60,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -68,7 +72,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const counts = { kinds: 0, hints: 0, links: 0, roundTrips: 0, refused: 0 };
 
 async function open(context, search = '') {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
@@ -219,6 +223,7 @@ try {
     ok(prog.two.solved === 1 && prog.two.fewest === win.parts.length && prog.two.tried === 3, () => `two: solved once with ${win.parts.length} parts (${JSON.stringify(prog.two)})`);
     // The progress after a reload, on the page.
     await p.reload({ waitUntil: 'load' });
+    await openTab(p, 'learn');
     await p.waitForSelector('[data-progress="two"]');
     await frame(p);
     const shown = await text(p, '[data-progress="two"]');

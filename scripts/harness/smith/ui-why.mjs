@@ -17,6 +17,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import { followTabs, openTab, reveal } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedWhys from '../../../components/Smith/whys.ts';
 
@@ -46,7 +50,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -73,14 +77,14 @@ const LINES = 99;
 const openLists = (page) => page.evaluate(() => { for (const s of ['[data-lists]', '[data-lesson-maker]']) { const d = document.querySelector(s); if (d) d.open = true; } });
 
 async function open(context, c = null, hash = '', extra = '') {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (msg) => { if (msg.type() === 'error') page.errors.push(msg.text()); });
   // 'load', not 'networkidle' (M9.3): on a production build the suggestion worker's script request of a challenge
   // link never reports as finished to Playwright, so the network never idles; the link's v=1 below waits for hydration.
   await page.goto(`${base}/smith-chart/main${c ? `?${S.encodeCircuit(c)}${extra}` : ''}${hash}`, { waitUntil: 'load' });
-  await page.waitForSelector('[data-theory]');
+  await page.waitForSelector('[data-theory]', { state: 'attached' });
   await page.waitForFunction(() => window.location.search.includes('v=1'));
   await frame(page);
   return page;
@@ -143,6 +147,7 @@ try {
   ok(sugKeys.has('solve-suggest'), 'solve-suggest: beside the first suggestion');
   // M6.3a: the guide's lines, with an example loaded (the answer's and the hint's link to the step's topic).
   const pg = await open(desk, ALL);
+  await openTab(pg, 'learn');
   await pg.click('[data-example="reading-a-match"]');
   await frame(pg);
   const guideKeys = new Set();
@@ -181,9 +186,11 @@ try {
     // M9.1: a page behind the context's newest gets no animation frames in this Edge, and Playwright's "stable" wait
     // (scrollIntoViewIfNeeded, click) then never ends: the page in use is brought to the front.
     await p.bringToFront();
-    if (i >= 0 && await p.getAttribute(`[data-tile="${i}"]`, 'aria-pressed') !== 'true') { await p.click(`[data-tile="${i}"]`); await frame(p); }
+    if (i >= 0 && await p.getAttribute(`[data-tile="${i}"]`, 'aria-pressed') !== 'true') { await openTab(p, 'circuit'); await p.click(`[data-tile="${i}"]`); await frame(p); }
     done.add(k);
     const sel = `button[data-why="${k}"]`;
+    // The button's part is opened by its tabs first (the solver's lines are in the Solver tab, the Learn section's in its workspace).
+    await reveal(p, sel);
     await p.locator(sel).first().scrollIntoViewIfNeeded();
     await p.locator(sel).first().click();
     await frame(p);

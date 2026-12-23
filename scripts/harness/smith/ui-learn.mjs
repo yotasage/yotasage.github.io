@@ -18,6 +18,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import { followTabs, openTab, workspaceTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedExamples from '../../../lib/smith/examples.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
@@ -57,7 +61,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -69,7 +73,7 @@ const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationF
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(context) {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
@@ -315,7 +319,7 @@ try {
     const page = await open(context);
     ok(await page.$$eval('[data-example]', (b) => b.map((e) => e.getAttribute('data-example')).join()) === X.EXAMPLES.map((e) => e.id).join(),
       'the Learn section lists the examples in their order');
-    ok(await page.$eval('nav a[href="#learn"]', (a) => a.textContent) === 'Learn', 'the nav has Learn');
+    ok((await workspaceTab(page, 'learn').textContent()).trim() === 'Learn & Challenges', 'the header has the Learn workspace');
     const before = await linked(page);
     await page.focus('[data-example="reading-a-match"]');
     await page.keyboard.press('Enter');
@@ -361,10 +365,13 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme });
     const page = await open(context);
     const cdp = await context.newCDPSession(page);
+    await openTab(page, 'learn');
     await page.locator('[data-examples]').scrollIntoViewIfNeeded();
     ok(await noScroll(page), `${width} px: the Learn section does not scroll sideways`);
-    const nav = await page.$eval('nav[aria-label="Sections"]', (n) => [n.scrollWidth, n.clientWidth]);
-    ok(nav[0] <= nav[1], `${width} px: the nav shows its four sections (${nav})`);
+    // The bar's nav is the shared header's workspace tabs since 0e12806e: a list that scrolls inside the bar on a phone
+    // (ui-theory.mjs checks every tab of it at eight widths); here, that Learn is the one marked as open.
+    const nav = await page.$eval('header [role="tablist"]', (n) => [n.scrollWidth, n.clientWidth, /auto|scroll/.test(getComputedStyle(n).overflowX), n.querySelector('[role="tab"][aria-selected="true"]')?.textContent.trim()]);
+    ok((nav[0] <= nav[1] + 1 || nav[2]) && nav[3] === 'Learn & Challenges', `${width} px: the header's tabs scroll inside the bar and Learn is the open one (${nav})`);
     await play(page, 'touch', id, cdp);
     ok(await noScroll(page), `${width} px: no sideways scroll with the guide open`);
     const fit = await page.evaluate(() => {

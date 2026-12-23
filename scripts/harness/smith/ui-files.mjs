@@ -21,6 +21,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import { openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedValues from '../../../lib/smith/values.ts';
@@ -61,7 +65,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -98,6 +102,7 @@ async function open(context, search = '') {
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
   await page.goto(`${base}/smith-chart/main${search ? `?${search}` : ''}`, { waitUntil: 'networkidle' });
+  await openTab(page, 'export');
   await page.waitForSelector('[data-export]');
   await page.waitForFunction(() => window.location.search.includes('v=1'));
   await frame(page);
@@ -162,6 +167,7 @@ try {
   const pa = await open(desk, STATE);
   await pa.evaluate((p) => window.localStorage.setItem('smith.export', JSON.stringify(p)), PREFS);
   await pa.reload({ waitUntil: 'networkidle' });
+  await openTab(pa, 'export');
   await pa.waitForSelector('[data-export]');
   await pa.waitForFunction(() => window.location.search.includes('v=1'));
   await toExport(pa);

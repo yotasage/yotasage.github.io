@@ -17,6 +17,13 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import { followTabs, isOpen, openParts, openTab } from './tabs.mjs';
+// The page's words (the band's sentences, the kinds' names) are registered by the page; a script that makes the same
+// sentences in Node registers them too.
+import '../../../lib/ui/i18nRegister/smith.ts';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
@@ -64,7 +71,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -348,11 +355,12 @@ function solverExpected(c) {
 // ---------- the page's side ----------
 
 async function open(context, c, hash = '', sw = null) {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (msg) => { if (msg.type() === 'error') page.errors.push(msg.text()); });
   await page.goto(`${base}/smith-chart/main${c ? `?${S.encodeCircuit(c)}${S.sweepParams(sw)}` : ''}${hash}`, { waitUntil: 'networkidle' });
+  await openTab(page, 'theory');
   await page.waitForSelector('[data-theory]');
   await page.waitForFunction(() => window.location.search.includes('v=1'));
   await frame(page);
@@ -440,9 +448,15 @@ try {
   ok((await openState(p0)).every(Boolean), 'at 1280 px every topic starts open');
   const contents = await p0.$$eval('[data-theory] ol a[href^="#"]', (els) => els.map((e) => e.getAttribute('href')));
   ok(JSON.stringify(contents.slice(0, TOPICS.length)) === JSON.stringify(TOPICS.map((t) => `#${t}`)), 'the contents link every topic id');
-  const nav = await p0.$$eval('nav[aria-label="Sections"] a', (els) => els.map((e) => [e.getAttribute('href'), e.textContent]));
-  ok(JSON.stringify(nav) === JSON.stringify([['#tool', 'Tool'], ['#learn', 'Learn'], ['#theory', 'Theory'], ['#references', 'References']]), 'the bar has the section nav (M6.3a: with Learn)');
-  for (const [href] of nav) ok(await p0.$(href) !== null, `section ${href} exists`);
+  // Since the tabs (0e12806e) the bar's section nav is the header's workspace tabs, and References is a tab of the
+  // Theory workspace: each section is reached by its tab, alone on the screen, and its old #id is still there.
+  const nav = await p0.$$eval('header [role="tablist"] [role="tab"]', (els) => els.map((e) => e.textContent.trim()));
+  ok(JSON.stringify(nav) === JSON.stringify(['Workbench', 'Learn & Challenges', 'Theory & References']), () => `the bar has the workspace tabs (M6.3a: with Learn): ${nav.join(' | ')}`);
+  for (const [name, href, shown] of [['workbench', '#tool', 'workbench,circuit'], ['learn', '#learn', 'learn'], ['references', '#references', 'references'], ['theory', '#theory', 'theory']]) {
+    await openTab(p0, name);
+    const parts = (await openParts(p0)).join();
+    ok(await p0.$(href) !== null && parts === shown, () => `section ${href} exists and its tab shows it alone (${parts})`);
+  }
 
   // Citations: every link resolves to an entry; numbered by first citation; the list in that order.
   const cites = await p0.$$eval('[data-theory] a[data-cite]', (els) => els.map((e) => [e.getAttribute('data-cite'), e.getAttribute('href'), e.textContent.replace(/ /g, ' ')]));
@@ -478,7 +492,7 @@ try {
     const p = await open(desk, c);
     ok(S.sameCircuit(await linked(p), c), `${name}: the link gives the circuit`);
     // The theory's solver topics follow the Solve panel's outcome (a deferred render after it).
-    await p.waitForSelector('[data-solve-status]:not([data-solve-status="solving"])');
+    await p.waitForSelector('[data-solve-status]:not([data-solve-status="solving"])', { state: 'attached' });
     await frame(p);
     await checkLive(p, c, name);
     await checkEquations(p, name);
@@ -564,37 +578,47 @@ try {
     ok((await openState(q))[5] === true, `${scheme}: a hash change opens its topic`);
     await q.close();
 
-    // The bar at narrow widths: every section link whole, in view, unclipped and 44 px to tap, with the home link and
-    // the theme switch beside it (two rows up to 480 px, one row above).
+    // The bar at narrow widths. Since the tabs (0e12806e) the bar is the site's shared header: the section links are
+    // its workspace tabs in a list that scrolls inside the bar, and the theme is in the Settings dialog, whose button
+    // is in the bar. Each tab is whole and unclipped once it is scrolled into view, and pressing it opens its section;
+    // the home link, the title and the Settings button are in the bar and in view; the page never scrolls sideways.
+    // Its tabs are 30 px high, under the 44 px this tool set for a finger (notes-page-checks-2026-12.md): that row
+    // fails until the shared header is changed, one row per width.
     const b = await open(phone);
     for (const width of [320, 360, 390, 440, 480, 481, 520, 600]) {
       await b.setViewportSize({ width, height: 760 });
       await frame(b);
-      const bar = await b.evaluate(() => {
-        const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
-        const nav = document.querySelector('nav[aria-label="Sections"]');
+      const where = `${scheme} ${width} px bar`;
+      const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
+      const links = [];
+      for (const [i, name] of [[0, 'workbench'], [1, 'learn'], [2, 'theory']]) {
+        const tab = b.locator('header [role="tablist"] [role="tab"]').nth(i);
+        await tab.scrollIntoViewIfNeeded();
+        const l = await tab.evaluate((e) => { const r = e.getBoundingClientRect(), n = e.closest('[role="tablist"]').getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width, h: r.height, nl: n.left, nr: n.right, text: e.textContent.trim(), sw: e.scrollWidth, cw: e.clientWidth, vw: document.documentElement.clientWidth }; });
+        links.push(l);
+        ok(l.l >= -0.5 && l.r <= l.vw + 0.5 && l.l >= l.nl - 0.5 && l.r <= l.nr + 0.5, () => `${where}: ${l.text} lies inside the viewport and the tab list once scrolled to (${l.l}–${l.r} of ${l.nl}–${l.nr}, ${l.vw})`);
+        ok(l.sw <= l.cw, () => `${where}: ${l.text} is not clipped (${l.sw} > ${l.cw})`);
+        await openTab(b, name);
+        ok(await isOpen(b, name), `${where}: ${l.text} opens its section`);
+      }
+      ok(links.map((l) => l.text).join() === 'Workbench,Learn & Challenges,Theory & References', () => `${where}: full labels (${links.map((l) => l.text)})`);
+      if (width <= 480) ok(links.every((l) => l.w >= 44 && l.h >= 44), () => `${where}: the workspace tabs are 44 px targets (${links.map((l) => `${Math.round(l.w)} × ${Math.round(l.h)}`).join(', ')})`);
+      const bar = await b.evaluate((boxSrc) => {
+        const box = new Function(`return ${boxSrc}`)(), list = document.querySelector('header [role="tablist"]');
         return {
           vw: document.documentElement.clientWidth,
-          nav: { ...box(nav), sw: nav.scrollWidth, cw: nav.clientWidth },
-          links: [...nav.querySelectorAll('a')].map((a) => ({ ...box(a), text: a.textContent, sw: a.scrollWidth, cw: a.clientWidth })),
+          list: { ...box(list), sw: list.scrollWidth, cw: list.clientWidth, scrolls: /auto|scroll/.test(getComputedStyle(list).overflowX) },
           home: box(document.querySelector('header a[href="/"]')),
-          theme: box(document.querySelector('header button[aria-label*="theme"]')),
+          settings: box(document.querySelector('header [data-settings-trigger]')),
           title: box(document.querySelector('header h1')),
           bar: box(document.querySelector('header')),
         };
-      });
-      const where = `${scheme} ${width} px bar`;
-      ok(bar.nav.sw <= bar.nav.cw, () => `${where}: the nav does not overflow (${bar.nav.sw} > ${bar.nav.cw})`);
-      ok(bar.links.map((l) => l.text).join() === 'Tool,Learn,Theory,References', () => `${where}: full labels (${bar.links.map((l) => l.text)})`);
-      for (const l of bar.links) {
-        ok(l.l >= -0.5 && l.r <= bar.vw + 0.5 && l.l >= bar.nav.l - 0.5 && l.r <= bar.nav.r + 0.5, () => `${where}: ${l.text} lies inside the viewport and the nav (${l.l}–${l.r} of ${bar.nav.l}–${bar.nav.r}, ${bar.vw})`);
-        ok(l.sw <= l.cw, () => `${where}: ${l.text} is not clipped (${l.sw} > ${l.cw})`);
-        if (width <= 480) ok(l.w >= 44 && l.h >= 44, () => `${where}: ${l.text} is a 44 px target (${l.w} × ${l.h})`);
-      }
-      for (const [name, e] of [['home link', bar.home], ['theme switch', bar.theme]]) {
+      }, box.toString());
+      ok(bar.list.l >= -0.5 && bar.list.r <= bar.vw + 0.5 && (bar.list.sw <= bar.list.cw + 1 || bar.list.scrolls), () => `${where}: the tab list is in the bar and scrolls inside itself when it is longer (${bar.list.sw} in ${bar.list.cw})`);
+      for (const [name, e] of [['home link', bar.home], ['Settings button (with the theme)', bar.settings]]) {
         ok(e.w > 0 && e.l >= 0 && e.r <= bar.vw && e.b <= bar.bar.b, () => `${where}: the ${name} is in the bar and in view`);
       }
-      ok(bar.title.w > 1 && bar.title.r <= bar.theme.l, () => `${where}: the title shows beside the theme switch`);
+      ok(bar.title.w > 1 && bar.title.r <= bar.settings.l, () => `${where}: the title shows before the bar's buttons`);
       ok(await noScroll(b), `${where}: no horizontal scroll`);
       if (shots && (width === 320 || width === 390)) {
         mkdirSync(shots, { recursive: true });

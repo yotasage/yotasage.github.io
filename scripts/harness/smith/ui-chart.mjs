@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 import { budgetFor, buildOf } from './timing.mjs';
 
 import * as importedConvert from '../../../lib/smith/convert.ts';
@@ -44,7 +46,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -397,7 +399,13 @@ await frame(pn);
 const fit = await pn.evaluate(() => ({
   sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
   rows: [...document.querySelectorAll('dl > div')].filter((r) => r.scrollWidth > r.clientWidth || r.getBoundingClientRect().right > document.documentElement.clientWidth).length,
-  buttons: [...document.querySelectorAll('button')].every((b) => b.getBoundingClientRect().right <= document.documentElement.clientWidth),
+  // A tab of a tab list that scrolls inside itself may lie past the edge (the header's and the inspector's lists since
+  // 0e12806e: they are swiped); the list itself is inside the screen. Every other button is.
+  buttons: [...document.querySelectorAll('button')].every((b) => {
+    const cw = document.documentElement.clientWidth, list = b.closest('[role="tablist"]');
+    if (list && /auto|scroll/.test(getComputedStyle(list).overflowX)) return list.getBoundingClientRect().right <= cw && list.getBoundingClientRect().left >= 0;
+    return b.getBoundingClientRect().right <= cw;
+  }),
 }));
 ok(fit.sw <= fit.cw && fit.rows === 0 && fit.buttons, `usable at 320 px: ${JSON.stringify(fit)}`);
 ok(pn.errors.length === 0, `no errors at 320 px: ${pn.errors.join(' | ')}`);

@@ -18,6 +18,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import { openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
@@ -52,7 +56,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -285,6 +289,7 @@ try {
     }
     ok(await pm.evaluate(() => document.activeElement?.getAttribute('data-sweep-marker')) === '0', 'the marker keeps the focus');
     // A second marker by the panel's button (at f0), then Delete on the first and the panel's Remove on the other.
+    await openTab(pm, 'sweep');
     await pm.click('[data-sweep-add]');
     await frame(pm);
     m = await marks(pm);
@@ -308,6 +313,7 @@ try {
     ok(m.length === 2 && m.every((x, i) => x === back[i]), () => `markers from the link: ${m} (${back})`);
     ok(await pm.$$eval('[data-sweep-marker]', (els) => els.every((e) => !e.hidden)), 'both are shown');
     // The band's fields: a log band from the panel, the stop typed, the markers outside left out.
+    await openTab(pm, 'sweep');
     await pm.click('[data-sweep-log="log"]');
     await pm.fill('#smith-f-sweep-stop', '120 MHz');
     await frame(pm);
@@ -392,7 +398,8 @@ try {
       await full(p);
       await p.locator('[data-chart]').scrollIntoViewIfNeeded();
       await frame(p);
-      const q = await freePoint(p, 60, 30);
+      // From the band's start: at 320 px the chart is 272 px wide and only the trace's first points are clear of the arcs.
+      const q = await freePoint(p, 0, 30);
       const vt = await viewState(p);
       const cdp = await ctx.newCDPSession(p);
       const at = client(vt, q.gr, q.gi);

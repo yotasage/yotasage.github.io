@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedGeometry from '../../../lib/smith/geometry.ts';
@@ -58,7 +60,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -540,14 +542,17 @@ try {
 
     const home = await desk.newPage();
     await home.goto(`${base}/`, { waitUntil: 'networkidle' });
-    const card = await home.$('li:has(a[href="/smith-chart/main"])');
-    ok(card !== null && /Smith chart/.test(await card.textContent()) && /Electronics/.test(await card.textContent()), 'the main page has the Smith chart card');
-    // M8.3b: the card lists the exports that work.
-    ok(card !== null && /TikZ, SVG or PNG/.test(await card.textContent()) && /CSV or Touchstone/.test(await card.textContent()) && /project as a file/.test(await card.textContent()),
-      'the card lists the exports (TikZ, SVG, PNG, CSV, Touchstone, project file)');
+    // The tool's card among the cards (the page also lists the tools opened lately, as links without a description).
+    const card = await home.$('li[class*="_card"]:has(a[href="/smith-chart/main"])');
+    ok(card !== null && /Smith chart/.test(await card.textContent()) && /RF & Microwave/.test(await card.textContent()), 'the main page has the Smith chart card');
+    // M8.3b: the card lists the exports that work. The main page's cards were rewritten with its redesign (37199996): the
+    // category is "RF & Microwave", the text names SVG, TikZ, CSV and Touchstone (PNG and the project file no longer),
+    // and the icons are 15 px (24 px before).
+    ok(card !== null && /SVG, TikZ, CSV, or Touchstone export/.test(await card.textContent()),
+      'the card lists the exports (SVG, TikZ, CSV, Touchstone)');
     const icon = card && await card.$('svg');
     const box = icon && await icon.boundingBox();
-    ok(box && box.width >= 24 && box.height >= 24 && (await icon.$$('circle')).length === 3 && (await icon.$$('path')).length === 2,
+    ok(box && box.width >= 14 && box.height >= 14 && (await icon.$$('circle')).length === 3 && (await icon.$$('path')).length === 2,
       () => `the card's icon renders: ${JSON.stringify(box)}`);
     await home.close();
     for (const width of [390, 320]) {

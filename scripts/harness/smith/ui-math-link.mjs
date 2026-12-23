@@ -23,6 +23,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
+import { followTabs, openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
@@ -63,7 +67,7 @@ const stopServer = () => {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
@@ -88,7 +92,7 @@ const CIRCUITS = [
 ];
 
 async function open(context, query = '') {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
@@ -250,6 +254,7 @@ async function checkTargets(page, s, what, gr = NaN, gi = NaN) {
 
 /** Hover each token's first variable: exactly its elements lit on the page, its places in the panel; leaving clears. */
 async function checkHovers(page, c, tokens, card, what) {
+  await openTab(page, 'equations');
   const n = c.parts.length;
   for (const t of tokens) {
     const el = await page.$(`[data-math-eq] [data-mt="${t}"]`);
@@ -366,7 +371,9 @@ try {
   // ---------- focus and the arrow keys ----------
   await select(page, { t: 'part', i: 2 });
   const rows = MR.mathRows(gc, { t: 'part', i: 2 }, 4);
-  // The pointer away from the page (a focus scrolls, and the pointer would be over something else).
+  // The pointer away from the page (a focus scrolls, and the pointer would be over something else): after the panel's
+  // tab is open, as pressing the tab leaves the pointer on it.
+  await openTab(page, 'equations');
   await page.mouse.move(1, 1);
   for (let j = 0; j < rows.length; j++) {
     await page.focus(`[data-math-eq]:nth-child(${j + 1})`);
@@ -424,6 +431,7 @@ try {
     await pp.tap('[data-nodes] summary');
     await checkShow(pp, 'node:3', { t: 'node', k: 3 }, MR.rowIds(c, { t: 'node', k: 3 })[0], `${width} px: tap show from node 3`, 'tap');
     // A tap on a variable lights it and stays; a second tap clears it.
+    await openTab(pp, 'equations');
     const v = await pp.$('[data-math-eq] [data-mt~="goal"]');
     const t = await v.getAttribute('data-mt');
     await v.scrollIntoViewIfNeeded();

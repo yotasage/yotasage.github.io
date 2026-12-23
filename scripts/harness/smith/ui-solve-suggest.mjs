@@ -193,7 +193,7 @@ export async function runSuggestChecks({ p, browser, ok, load, open, settle, lin
     await t.locator('[data-suggestion="1"] [data-value]').first().tap();
     await frame(t);
     await previewOf(t, c, r.list[1], `${width} px: a tap previews`);
-    await t.locator('[data-apply-suggestion="1"]').tap();
+    await t.tap('[data-apply-suggestion="1"]');
     await settle(t);
     const e = gammaAt(await linked(t), nodeOf(c));
     ok(Math.abs(Math.hypot(e[0], e[1]) - r.list[1].solution.gamma) <= 1e-9, `${width} px: Apply by tap`);
