@@ -51,6 +51,13 @@ async function newPage(browser, bundle) {
       // opaque origin
     }
   });
+  // BL738: UI_SLOW_INSPECTOR=1500 makes the Inspector's quarter-second read of the counters that many ms, so a row
+  // that reads a count once, without waiting for it, fails every time instead of now and then.
+  const slow = Number(process.env.UI_SLOW_INSPECTOR) || 0;
+  if (slow) await context.addInitScript((ms) => {
+    const real = window.setInterval;
+    window.setInterval = (fn, every, ...rest) => real(fn, every === 250 ? ms : every, ...rest);
+  }, slow);
   const page = await context.newPage();
   page.on('pageerror', (e) => session.pageErrors.push({ area: G, text: String(e.message).slice(0, 300) }));
   page.on('console', (m) => {
@@ -225,9 +232,15 @@ export async function runConnect(browser, base, bundle) {
       const r = await text(page, `li[data-id="${A}"] [data-testid=serial-port-rate]`);
       return /^0 B\/s in/.test(r) ? null : r;
     }, 4000);
-    const rxN = await text(page, '[data-testid=serial-insp-count-rxBytes]');
-    const txN = await text(page, '[data-testid=serial-insp-count-txBytes]');
-    record(G, 'RX and TX lights blink; rates and byte counts move', !!rx && !!tx && !!rate && rxN !== '0 B' && txN !== '0 B', `rx ${!!rx}, tx ${!!tx}, "${rate}", received ${rxN}, sent ${txN}`);
+    // The Inspector reads the counters four times a second, the row's lights and rate on a timer of their own: the
+    // counts are waited for, not read once (BL738: read once, the sent bytes were still "0 B" in two runs of five).
+    const counts = () => Promise.all([text(page, '[data-testid=serial-insp-count-rxBytes]'), text(page, '[data-testid=serial-insp-count-txBytes]')]);
+    const moved = await waitFor(page, async () => {
+      const [r, x] = await counts();
+      return r !== '0 B' && x === '6 B' ? [r, x] : null;
+    }, 4000);
+    const [rxN, txN] = moved || (await counts());
+    record(G, 'RX and TX lights blink; rates and byte counts move (6 B sent)', !!rx && !!tx && !!rate && !!moved, `rx ${!!rx}, tx ${!!tx}, "${rate}", received ${rxN}, sent ${txN}`);
     await page.evaluate(() => window.__fakeSerial.inject(0, 'FramingError'));
     const fr = await waitFor(page, async () => ((await text(page, '[data-testid=serial-insp-count-framing]')) === '1' ? true : null), 4000);
     const inputs = await text(page, '[data-testid=serial-insp-inputs]');
