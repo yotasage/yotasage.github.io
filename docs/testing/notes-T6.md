@@ -1,0 +1,194 @@
+# T6 and part of T12: a page check for every route (2026-12-23)
+
+What was built for T6 of [review-2026-12.md](review-2026-12.md) ("a page check for every route in one go") and for
+the part of T12 that gives every tool without a harness of its own its first check. How to write a check is in
+[guide.md](guide.md); the kit it stands on is [notes-T3.md](notes-T3.md).
+
+## What there is now
+
+```
+npm run build:export        the static export, as before
+npm run check:pages         every page of it, in Edge
+```
+
+`scripts/harness/site/routes.mjs` (the old route pass, grown), with `pagechecks.mjs` (what is measured inside a page),
+`tasks.mjs` (one small task per tool, shared with `npm run check:live`) and `files.mjs` (tiny files written out by
+hand for the tasks). No package was added and the kit was not changed.
+
+The routes are the pages found in the export itself (every HTML file Next.js wrote), so a new page is checked without
+anyone adding it to a list. Each route gets six rows:
+
+| Row | What must hold |
+| --- | --- |
+| `opens` | No page error, no console error, no failed request for a file of the site, **no request to another origin** (watched through all six rows). A title, one main heading, a description, the canonical address, no raw translation key, the status note where the page has one, and the footer's date, commit and hash as the export was built with; the full hash once the visitor points at it. On a few routes also Cite, the command palette, settings and share |
+| `keyboard` | Tab from the top of the page reaches the first control of the page's content within 60 presses. Every stop on the way is at least 4 × 4 px, on the screen, not covered, and looks different with the focus than without |
+| `norwegian` | The header's language button: the heading changes, at least half of the controls' and headings' words change, no raw key shows, the footer is Norwegian, and the button brings English back |
+| `themes` | The header's theme buttons: the page's background turns dark and light, and no text of the page is under 3:1 against what is painted behind it, in both (WCAG's formula; how many are under 4.5:1 is printed) |
+| `phone` | At 390 px with touch: the page is no wider than the screen, no control or text is cut off at the right edge with no way to reach the rest, the home link and the first control are inside the screen and on top, and a tap on the home link leads home |
+| `task` | One small task with an answer known beforehand, and the result still there after a switch to Norwegian and back |
+
+and five rows about the whole: every task is for a page of the export; the export was built from this checkout's page
+metadata; every address of the sitemap is a page of the export; every status note of the dictionary shows on its page;
+every route of the export was visited. A tool (a route ending in `/main`) without a task and without a reason in
+`NO_TASK` is a failed row, so a new tool cannot arrive without one.
+
+One row alone: `npm run check:pages -- /hash/main --kind task` (each failure prints its own command). `--dir` takes
+another copy of the export, `--jobs` the number of pages open at a time (4).
+
+## The last run
+
+On the export of `874d4655` (the last page fix), built and copied under the shared lock, then served from the copy:
+
+```
+71 pages in the export; 69 visited, 2 handed over to another site; 383 rows of opens, keyboard, norwegian, themes, phone, task.
+
+site-pages: 383 passed, 0 failed, 5 skipped in 86 s (Edge 159.0.4402.72, PC load 31 %, 171 deliberate pauses, 34.2 s)
+```
+
+77 to 108 s over five whole runs on this PC, four pages at a time, while two other agents' harnesses ran. The 383 rows
+are 69 pages × 5, 33 tasks and 5 rows about the whole. The five skips, each printed with its reason: the tasks of
+the INL & DNL analyser and Instrument control, the two Python hand-over routes, and one row for the 31 other PDF
+tools. The 171 pauses are 200 ms before each page is closed (errors that come just after the last row still count).
+
+`npm run check:live -- --no-wait` on this branch: 36 passed, 1 failed ("this checkout is the pushed commit", as it
+must on a branch), 2 skipped; 35 pages opened on the live site and 32 of them did a task. `npm run typecheck`,
+`npm run check:repo` and `npm test` pass.
+
+## Decisions, row by row
+
+Every row that failed while this was built was either a fault of the check or a fault of a page. These were the
+decisions.
+
+**The check's own faults, found by breaking pages on purpose**
+
+- *Phone width could not fail.* A phone shows a page that is wider than its screen zoomed out, and `innerWidth` grows
+  with the page, so "scrollWidth is larger than innerWidth" was never true: a 500 px wide bar passed. The measure is
+  now the screen's own 390 px, and a page that is zoomed out fails. The old route pass and every harness that asks
+  `scrollWidth > innerWidth` in a phone context have the same blind spot.
+- *Contrast by ancestors only was wrong* on the colour picker: its "Current" and "Previous" labels stand over a
+  coloured layer that is their sibling in the markup, not their parent. The background is now what the browser paints
+  under the text's own place (`elementsFromPoint`, with layers the pointer passes through counted too), and text
+  over a picture is left out and counted as not measured.
+- *A gradient as the plain mean of its colours was wrong too:* the current month's card in Time & date fades from 6 %
+  of the accent to the surface, and the mean made it look teal (14 texts at 2.5:1 that are 3.9:1). Each colour of
+  a gradient is now weighed by how solid it is.
+- *The focus check's first break proved nothing:* the style that took the outline away also set `border-color:
+  inherit`, which is itself a visible difference. Broken again with the outline and shadow only, ten stops failed.
+- *The language share counted names.* On `/licenses` and `/references` most "controls" are package names and links,
+  which are the same in both languages. Only headings, buttons, labels, tabs, legends and summaries count now, and
+  only texts with a plain word in them ("katex0.19.1 · MIT" is a name). `/licenses` is still a list of names
+  ("Brotli decoder (adapted in …)"), so its share is not judged, with the reason in the script; its heading, footer,
+  raw keys and the way back are.
+- *The first control on a phone* was the serial monitor's terminal, which lies under the start card. The first control
+  is now the first one that is on top where it stands; the ones behind are named in the row.
+- *A page that did not come up counted as visited.* It now does not, so "every route of the export was visited" can
+  fail (seen with a page file that is no real page).
+
+**Instrument control's status note** is behind the "Read-only" button of its own top bar, so no page shows its lead as
+it opens. It is left out of "every status note shows", with the reason in the script; the tool is another session's.
+
+**Console errors known to be harmless:** none. The list in the script is empty; nothing is filtered.
+
+## Page faults found
+
+| Tool | What a visitor saw | What was done |
+| --- | --- | --- |
+| Image editor | **Switching the language threw away every open picture and all unsaved work** (a blank "Untitled 1" took their place). The same happened to a picture opened or dropped in the page's first moment: it showed and vanished. The effect that makes the first blank document ran again whenever the words of the page changed | Fixed: it starts over only while the workspace holds nothing of the visitor's. Found by the task on the live site (slower start-up), then by the task's language switch |
+| Image editor | Tab stopped on a hidden file input: the focus vanished for one press between the header and "New" | Fixed (`tabIndex={-1}`) |
+| Time & date | The days of the neighbouring months in the calendars were nearly invisible (1.4:1 to 1.6:1; set to 34 % opacity) | Fixed: the quiet ink at full strength, the middle ink on the highlighted week (at least 3:1) |
+| Lorem ipsum | "Copy block" under each paragraph was faint until pointed at (2.7:1 to 3.0:1) | Fixed: no fading |
+| Timestamp converter | In the dark theme the small notes on the selected time-zone row ("Local", "GMT+1") were 2.7:1 | Fixed: the middle ink on the selected row |
+| Image editor | In the dark theme the selected layer's opacity figure was 3.0:1 | Fixed the same way |
+| IEEE-754 inspector | In the light theme the heading "Exponent" (amber on the grey well) was 2.8:1 | Fixed: the amber mixed towards the ink |
+| Derivative solver | In the light theme the link "Integrate expression" (orange on its own orange tint) was 2.6:1 | Fixed the same way, in the style both calculus solvers share |
+
+Not fixed, for the backlog (the coordinator writes it):
+
+- **The quiet ink of the dark theme is weak everywhere:** `--ds-ink-3` is `#71717a`, 3.7:1 on the dark surface and
+  under 3:1 on any tinted row. Text under 4.5:1 (WCAG AA for small text) is on most pages: the run prints the count
+  per page (the home page 75, the PDF hub 73, the references 201). Lifting the token is one line and changes the look
+  of every page, so it is the owner's choice.
+- **Regex tester in Norwegian:** the explanations of the pattern's parts ("Start anchor: Asserts position at the start
+  of the string", "Alternation (OR)") stay English; the page around them is Norwegian.
+- **IEEE-754 inspector in Norwegian:** the presets "Min norm" and "Max finite" stay English.
+- **Serial monitor on a phone:** the terminal under the start card can take the keyboard focus while the card covers it.
+- **Other hidden file inputs** (`srOnly` in ten components) may be Tab stops too: the keyboard row stops at the first
+  control of the content, so it saw only the image editor's.
+
+## The tasks, and what each answer was checked against
+
+33 routes do a task: 30 of the 32 tools with a page here (all but the two below), the home page and two PDF tools. 16 are new:
+
+| Route | Task | The answer comes from |
+| --- | --- | --- |
+| `/` | Search "smith" | One card left of all |
+| `/lorem-ipsum/main` | 4 paragraphs of 7 words | 4 × 7 = 28, and the paragraphs' words counted by the script itself |
+| `/time-date/main` | The calendar of 2024 | 29 February 2024 was a Thursday in ISO week 9 (Python's `datetime`) |
+| `/scratchpad/main` | A new note, two lines typed | 2 lines, 5 words, 30 characters, counted by hand |
+| `/paint/main` | Open a picture | The PNG is written out byte by byte in `files.mjs`: 7 × 5 px |
+| `/base64-image/main` | Choose the same picture | Base64 of its bytes by Node's own encoder |
+| `/3d-viewer/main` | Open a box of 10 × 20 × 30 (an STL written out by hand) | Volume 6000, surface 2·(200 + 600 + 300) = 2200 |
+| `/pcb-viewer/main` | Open the built-in demo board | 33 footprints and 16 named nets counted in the file by the script; its outline runs 56 × 38 mm |
+| `/plotter/main` | Open a CSV of a 50 Hz sine, 50 whole periods | Frequency 50 Hz, duty cycle 50 % by construction |
+| `/fft/main` | The same CSV | 50 Hz, 1.5 V peak, RMS 1.5/√2 = 1.061 V, 0.51 dBV (Python) |
+| `/qr-reader/main` | The generator's PNG of a link, read back | ZXing-C++ (not ours) gives back the text that went in |
+| `/em-sim/main` | Widen the default microstrip to 0.25 mm | Z0 must fall, and delay = √εeff / c for both (a rule of physics between two figures the page shows; no absolute value) |
+| `/serial-monitor/main` | The simulated GPS receiver | Every NMEA sentence's checksum, worked out by the script (XOR, NMEA 0183) |
+| `/pdf/main` | Search "watermark" | That tool left, Merge gone |
+| `/pdf/merge` | Merge files of 1 and 2 pages (PDFs written out by hand) | 3 pages, counted in the downloaded file's bytes with Node's zlib, without the site's code |
+| `/pdf/reader` | Open a hand-written PDF | pdf.js shows its text and "/ 2" |
+
+The 17 older tasks are unchanged. Weak by nature: `/`, `/pdf/main` and `/qrcode/main` (a count the page shows), the
+EM simulation (a rule, not a value) and the serial monitor (our own simulated device, though the checksum rule is
+NMEA's).
+
+**No task, with the reason printed as a skipped row:** the INL & DNL analyser and Instrument control (their own
+sessions), the 31 other PDF tools (their harness), the two Python hand-over routes (they forward to another site).
+
+**For `npm run check:live`:** the tasks are the same, through the same `doTask`. `/paint/main` carries `notLive`
+until the fix above is published: take the flag out after the push. The serial monitor's real port is not touched.
+
+## Seen failing on purpose
+
+On a copy of the export, broken by hand, and with two answers changed in `tasks.mjs` (all put back):
+
+| Broken | What went red |
+| --- | --- |
+| An image from `https://example.com` on `/chmod/main` | `opens`, `phone` and `task`: "request to another origin" |
+| A script that is not there on `/color/main` | "failed request: 404 for /no-such-file.js" |
+| A script that throws on `/regex/main` | "page error: broken on purpose" |
+| A 500 px wide bar on `/integral/main`; buttons of 430 px with the page's overflow hidden on `/derivative/main` | `phone`: "the page is 501 px wide on a 390 px screen", "cut off at the right edge" |
+| A Norwegian word replaced by its key; a Norwegian heading replaced by the English one | `norwegian`: "untranslated keys in Norwegian: base.title"; "the heading stays …" |
+| The dark theme given the light theme's colours on one page; all text of a page made pale in light | `themes`: "the page's background does not turn dark and light"; "172 of 174 texts are under 3:1" |
+| The focus outline and shadow taken away on one page | `keyboard`: "the focus does not show on 10 stops" |
+| The last digit of SHA-256("abc"); the box's surface as 2201 | `task`, with what the page read instead |
+| A commit changed in the export's script | `opens` of that page (the footer no longer agrees with the page as built) and "the export was built from this checkout's page metadata" |
+| A page of the sitemap deleted; a page file that is no real page; a status note's lead reworded | The three rows about the whole, and "is a page of the export and did not come up" |
+
+Real faults seen by the rows before they were fixed: the image editor's lost picture (`task`), its hidden Tab stop
+(`keyboard`), and the six faint texts (`themes`).
+
+## BL717
+
+The footers are compared with the page metadata **the export was built with**, read from the export's own script,
+so an export older than `lib/generated/page-meta.json` no longer fails seven routes with "footer lacks the hash".
+One row says it in plain words instead: how many pages were built with another commit or hash, why, that they were
+checked against their own build, and that `npm run build:export` makes the export of now.
+
+## What it would need to run in CI
+
+Not in CI in this step. It would need: a browser on the runner (GitHub's Ubuntu image has Chrome, which the kit takes
+when there is no Edge; otherwise Playwright's own Chromium), `npm ci` in `scripts/harness/plotter` for
+playwright-core, and the export of the same job (`out/`). About two to three minutes beside the deploy, never
+stopping it, as `checks.yml` does for the engines. Fonts differ on Linux, which can move a text across the 390 px
+edge; expect a first round of findings that are the runner's.
+
+## What is left
+
+- The rows look at a page as it opens. A second tab, a dialog or a result area is seen only where a task goes there.
+- `keyboard` ends at the first control of the content; the whole Tab order of a page is its own harness's work.
+- `themes` cannot judge text inside pictures (canvas, SVG) or over a picture; the high-contrast theme is not pressed.
+- `norwegian` judges by share; a single English sentence among Norwegian ones passes (the regex tester's did).
+- Tasks for the INL & DNL analyser and Instrument control, by their sessions.
+- The PCB viewer's own harness (the other part of T12) is still outside the repo (BL29).
+- T6 in CI.

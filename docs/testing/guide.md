@@ -15,6 +15,7 @@ when it would fail if the tool were wrong.
 | **Unit timing** | Is this function fast enough, alone? | `lib/**/*.timing.test.ts` | `npm run test:timing`, on a quiet PC, before a merge that touches it; never in CI |
 | **Engine** | Are the numbers and files right, against something we did not write? | `scripts/harness/<tool>/`, `npm run check` | Every step that touches the engine |
 | **Page** | Can a person do the task, by mouse, keyboard and at phone width? | `npm run ui` | Every step that touches the page |
+| **Every page** | Does each page open clean, ask no other site, work by keyboard, in Norwegian, dark, light and at phone width, and do one small task? | `npm run check:pages` | Before a merge that touches shared parts or several pages |
 | **Budget** | Is it fast and small enough? | `npm run perf` or `bench` | On a quiet PC, before a merge |
 | **Field** | Does it hold for hours, with real devices, networks and faults? | [long-runs.md](long-runs.md) | Before a tool that logs, connects or controls something is relied on |
 
@@ -108,12 +109,17 @@ Pick those that can happen to the tool; note the ones left out.
 
 **Before it goes live**
 - [ ] An independent review with probes (calculating or connecting tools).
-- [ ] English and Norwegian, light and dark, 390 px wide, keyboard only.
+- [ ] English and Norwegian, light and dark, 390 px wide, keyboard only. `npm run check:pages` (after
+      `npm run build:export`) looks at each of these on every page as it opens, and does one small task per tool;
+      the tool's own page check goes further in.
+- [ ] A small task with a known answer for the tool in `scripts/harness/site/tasks.mjs` (`check:pages` fails a
+      tool that has neither a task nor a reason).
 - [ ] The page's status note says what is checked and what is not.
 - [ ] A field run if the tool logs, connects or controls.
 
 **After the push**
-- [ ] `npm run check:live` passes, with a small task for the new tool in `scripts/harness/site/tasks.mjs`.
+- [ ] `npm run check:live` passes. The new tool's small task in `scripts/harness/site/tasks.mjs` serves both it
+      and `npm run check:pages`.
 
 **When a fault is found later**
 - [ ] A check that fails because of it is written first, then the fix.
