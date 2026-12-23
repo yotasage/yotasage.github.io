@@ -104,7 +104,9 @@ html[data-ds-theme="light"] [data-ds="v2"],
 
   --ds-ink: #0f172a;
   --ds-ink-2: #475569;
-  --ds-ink-3: #64748b;
+  /* The third ink: at least 4.5:1 on the page (5.0), a card (5.3) and a well (4.7); #64748b was 4.4 on the page
+     and 4.2 in a well (BL719). */
+  --ds-ink-3: #5d6c82;
 
   --ds-accent: var(--ds-accent-light, #2563eb);
   --ds-accent-ink: #ffffff;
@@ -154,7 +156,7 @@ html[data-ds-theme="light"] [data-ds="v2"],
 
     --ds-ink: #fafafa;
     --ds-ink-2: #a1a1aa;
-    --ds-ink-3: #71717a;
+    --ds-ink-3: #85858f; /* as in the dark theme below */
 
     --ds-accent: var(--ds-accent-dark, #60a5fa);
     --ds-accent-ink: #081221;
@@ -197,7 +199,9 @@ html[data-ds-theme="dark"] [data-ds="v2"],
 
   --ds-ink: #fafafa;
   --ds-ink-2: #a1a1aa;
-  --ds-ink-3: #71717a;
+  /* The third ink is the quiet one, for small notes: at least 4.5:1 (WCAG AA for small text) on the page (5.4),
+     a card (4.9) and a well (4.6), and still a clear step under the second (BL719: #71717a was 3.7 on a card). */
+  --ds-ink-3: #85858f;
 
   --ds-accent: var(--ds-accent-dark, #60a5fa);
   --ds-accent-ink: #081221;

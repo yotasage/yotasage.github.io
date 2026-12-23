@@ -4,10 +4,11 @@
 /**
  * The page's text against its background, as WCAG 2 counts contrast: for every element of `main` (and the page's
  * heading) that holds text of its own, the colour of the text over the first solid background behind it. Returns the
- * page background's luminance, how many texts were measured, and the weakest ones. Left out: disabled controls,
+ * page background's luminance, how many texts were measured, and the ones under what they need (`small` for small
+ * text, `large` for WCAG's large text: from 24 px, or from 18.66 px when bold). Left out: disabled controls,
  * hidden and off-screen text, text inside pictures (svg, canvas), and text over a picture background.
  */
-export function measureContrast({ limit = 700 } = {}) {
+export function measureContrast({ limit = 700, small = 4.5, large = 3 } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -105,7 +106,10 @@ export function measureContrast({ limit = 700 } = {}) {
       for (let e = el; e; e = e.parentElement) fg[3] *= Number(getComputedStyle(e).opacity);
       fg = over(fg, bg);
       const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
-      rows.push({ ratio: +((hi + 0.05) / (lo + 0.05)).toFixed(2), text: text.slice(0, 40), el: name(el), fg: hex(fg), bg: hex(bg), size: parseFloat(style.fontSize) });
+      // WCAG's large text: from 24 px, or from 18.66 px when bold. It may be weaker than small text.
+      const size = parseFloat(style.fontSize);
+      const big = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+      rows.push({ ratio: +((hi + 0.05) / (lo + 0.05)).toFixed(2), need: big ? large : small, text: text.slice(0, 40), el: name(el), fg: hex(fg), bg: hex(bg), size });
     }
   };
   // Layers the pointer passes through count as well while the stack is asked for.
@@ -123,12 +127,14 @@ export function measureContrast({ limit = 700 } = {}) {
     scrollTo(x0, y0);
   }
   rows.sort((a, b) => a.ratio - b.ratio);
+  const weak = rows.filter((r) => r.ratio < r.need);
   return {
     page: +lum(page).toFixed(3),
     measured: rows.length,
     unmeasured,
     lowest: rows[0]?.ratio ?? null,
-    weakest: rows.slice(0, 4),
+    weak: weak.length,
+    weakest: weak.slice(0, 4),
     under3: rows.filter((r) => r.ratio < 3).length,
     under45: rows.filter((r) => r.ratio < 4.5).length,
   };

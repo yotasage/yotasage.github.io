@@ -192,3 +192,41 @@ edge; expect a first round of findings that are the runner's.
 - Tasks for the INL & DNL analyser and Instrument control, by their sessions.
 - The PCB viewer's own harness (the other part of T12) is still outside the repo (BL29).
 - T6 in CI.
+
+## Later the same day: six faults the check had found (BL716, BL722, BL720, BL706, BL721, BL719)
+
+Each got a row, a task or a unit test that failed first, then its fix. What changed in the check:
+
+- **`keyboard` now looks at every Tab stop of the page as it opens**, not only the ones before the first control of
+  the content (`unseenStops` in `pagechecks.mjs`): each must be there to see (at least 4 × 4 px, not fully
+  transparent, not parked off the page, not in a box closed to nothing) and on top where it stands once brought into
+  view. Right although unseen: a stop that shows once it has the focus (the "Skip to content" link), one that stands
+  for its visible label when the label looks different with the focus (drawn checkboxes, the Smith chart's Z/Y/ZY),
+  and the places named in `SURROGATES` in `routes.mjs` (Monaco's typing place, the Smith chart's handle keys) while
+  their widget can be seen. On the export of before it failed on `/hash/main` (three hidden file inputs) and
+  `/serial-monitor/main` (the terminal under the start card). No page needed an exception (`UNSEEN_STOPS_LEFT` is
+  empty; the INL & DNL analyser and Instrument control pass). It sees a page as it opens: the colour picker's hidden
+  file input, in a part not shown then, was found by reading and mended with the others.
+- **A task may name words for the Norwegian page** (`nb: { shown, gone }` in `tasks.mjs`): texts that must show and
+  texts that must be gone while the page is in Norwegian after the task. The regex tester's explanations and the
+  IEEE-754 inspector's presets have them; both failed on the export of before.
+- **Three tasks type as a visitor who does not select first, or faster than the page gets a turn:** the stimulus
+  generator's bin emptied key by key (it read 1101), the QR generator's JPG quality typed at a person's pace over
+  the old number (it read 100; typed with no pause between the keys the old field passed, so the pace is part of
+  the check), and 450 presses of Backspace back to back in the Scratchpad (React's error #185). All three carry
+  `notLive` until the fixes are published.
+- **`themes` judges small and large text by their own limits** (large: from 24 px, or 18.66 px bold) and reads the
+  colours with transitions switched off: a page whose frames stalled was measured half changed now and then (the
+  dark ink on the light cards, 1.04:1), which failed `/` and `/paint/main` in one run of this step.
+- **`phone` waits for the first control of the content** (up to 4 s) instead of looking once as the page comes up:
+  Instrument control enables its buttons about 0.3 s later, and the row failed on it six times of six when the
+  timing shifted (it had passed by finding another button in that first moment).
+- **Small text is still held to 3:1.** With the third ink raised (`--ds-ink-3`: dark `#71717a` → `#85858f`, light
+  `#64748b` → `#5d6c82`; guarded by `lib/ui/designTokens.test.ts`), the pages with small text under 4.5:1 went from
+  65 of 69 (61 in the dark theme) to 27 (2 in the dark theme). `PAGES_SMALL=4.5 npm run check:pages -- --kind themes`
+  lists them: `/`, `/404`, `/references`, `/pdf/main` and the tools 3D viewer, base converter, Base64 image,
+  Boolean, calculator, colour, derivative, EM simulation, INL & DNL, integral, Lorem ipsum, number formats, image
+  editor, PCB viewer, QR reader, QR generator, regex, Scratchpad, simulation setup, Smith chart, stimulus, Time &
+  date and timestamp. What is left is each tool's accent colour as small text in the light theme (green `#059669`
+  is 3.8:1 on white, white on the orange button 3.6:1), the colour picker's labels on its own swatches and one badge
+  of the PDF hub in the dark theme (4.4:1). The row can go to 4.5:1 once those are mended.

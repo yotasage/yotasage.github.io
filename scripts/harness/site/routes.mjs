@@ -22,7 +22,9 @@
 //   norwegian  the header's language button: the heading and the controls' words change, no raw key shows, and the
 //              button brings English back.
 //   themes     the header's theme buttons: the page turns dark and light, and its text keeps a readable contrast
-//              against its background in both (measured, WCAG's formula).
+//              against its background in both (measured, WCAG's formula): 3:1. PAGES_SMALL=4.5 in the environment
+//              asks WCAG AA's 4.5:1 of small text instead (large text, from 24 px or 18.66 px bold, stays at 3:1);
+//              27 pages do not meet it yet, by their accent colours in the light theme (docs/testing/notes-T6.md).
 //   phone      at 390 px with touch: the page is no wider than the screen (a phone shows a wider page zoomed out, so
 //              the screen's own width is the measure), no control or text is cut off at the right edge with no way
 //              to reach the rest, the home link and the first control are inside the screen and on top, and a tap
@@ -363,8 +365,20 @@ async function norwegian(page, route, notes) {
   return bad;
 }
 
-const READABLE = 3; // WCAG's least for large text and for controls; body text wants 4.5, which is noted
+// What a text needs against its background. WCAG AA asks 4.5:1 of small text and 3:1 of large text (from 24 px, or
+// from 18.66 px when bold). Small text is held to 3:1 here until the tools' accent colours meet 4.5:1 as small text
+// in the light theme (BL719 raised the third ink; the list of pages is in docs/testing/notes-T6.md).
+const READABLE = { small: Number(process.env.PAGES_SMALL ?? 3), large: 3 };
+if (!(READABLE.small >= 3)) throw new Error(`PAGES_SMALL is "${process.env.PAGES_SMALL}": give the contrast small text needs, 3 to 21`);
 async function themes(page, notes) {
+  // Colours are read as they come to rest. A page whose frames stall (four pages share one browser) keeps a colour
+  // at the start of its transition for longer than two looks are apart, and was then measured half changed (the
+  // dark theme's ink on the light theme's cards): transitions are switched off for this row.
+  const still = await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation-duration:0s!important}' });
+  try { return await themesStill(page, notes); } finally { await still.evaluate((e) => e.remove()).catch(() => {}); }
+}
+
+async function themesStill(page, notes) {
   const bad = [];
   const seen = {};
   for (const theme of ['dark', 'light']) {
@@ -372,11 +386,10 @@ async function themes(page, notes) {
     await until(page, (t) => document.documentElement.dataset.dsTheme === t, theme, 5000, `the ${theme} theme`);
     // Colours change with a short transition: measure once two looks in a row agree.
     let last = null;
-    const m = await waitFor(`the ${theme} colours to come to rest`, async () => { const now = await page.evaluate(measureContrast, {}); const same = last && last.page === now.page && last.lowest === now.lowest; last = now; return same ? now : null; }, { timeout: 4000, every: 200 });
+    const m = await waitFor(`the ${theme} colours to come to rest`, async () => { const now = await page.evaluate(measureContrast, READABLE); const same = last && last.page === now.page && last.lowest === now.lowest; last = now; return same ? now : null; }, { timeout: 4000, every: 200 });
     seen[theme] = m;
     if (m.measured < 3) bad.push(`${theme}: only ${m.measured} texts could be measured`);
-    const weak = m.weakest.filter((w) => w.ratio < READABLE);
-    if (weak.length) bad.push(`${theme}: ${m.under3} of ${m.measured} texts are under ${READABLE}:1 against their background: ${weak.slice(0, 3).map((w) => `"${w.text}" ${w.ratio}:1 (${w.fg} on ${w.bg}, ${w.el})`).join('; ')}`);
+    if (m.weak) bad.push(`${theme}: ${m.weak} of ${m.measured} texts are under what they need against their background (${READABLE.small}:1, large text ${READABLE.large}:1): ${m.weakest.slice(0, 3).map((w) => `"${w.text}" ${w.ratio}:1 (${w.fg} on ${w.bg}, ${w.size} px, ${w.el})`).join('; ')}`);
   }
   if (seen.dark && seen.light && !(seen.dark.page < 0.2 && seen.light.page > 0.4)) bad.push(`the page's background does not turn dark and light: luminance ${seen.dark.page} in dark, ${seen.light.page} in light`);
   if (seen.dark && seen.light) notes.push(`lowest contrast ${seen.light.lowest}:1 light, ${seen.dark.lowest}:1 dark, ${seen.light.under45 + seen.dark.under45} under 4.5`);
@@ -389,7 +402,10 @@ async function phoneRow(page, route, notes) {
   const side = await page.evaluate(sideways, { screen: PHONE });
   if (side.scrollWidth > side.width + 1 || side.moved > 0 || side.zoomedOut) bad.push(`the page is ${Math.max(side.scrollWidth, side.zoomedOut)} px wide on a ${side.width} px screen${side.moved > 0 ? ' and moves sideways' : ''}${side.wide.length ? `: ${side.wide.join('; ')}` : ''}`);
   if (side.cut.length) bad.push(`cut off at the right edge of a ${side.width} px screen, with no way to bring the rest into view: ${side.cut.join('; ')}`);
-  const control = await page.evaluate(mainControl);
+  // A page may enable its first controls a moment after it is up (Instrument control does, about 0.3 s later): the
+  // first control is waited for, and judged as it is when none comes.
+  let control = null;
+  try { control = await waitFor('a control of the page\'s content that a person can use', async () => { const c = await page.evaluate(mainControl); return c?.what ? c : null; }, { timeout: 4000, every: 150 }); } catch { control = await page.evaluate(mainControl); }
   if (!control) bad.push('the page\'s content has no control a person can use');
   else if (!control.what) bad.push(`every one of the first controls of the page's content is covered by something: ${control.covered.slice(0, 4).join(', ')}`);
   else if (control.left < -1 || control.right > side.width + 1) bad.push(`the first control, ${control.what}, reaches from ${control.left} to ${control.right} px on a ${side.width} px screen`);
