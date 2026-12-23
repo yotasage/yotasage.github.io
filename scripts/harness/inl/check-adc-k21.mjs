@@ -122,6 +122,34 @@ export async function checkAdcK21({ build, ok, python }) {
     });
   }
 
+  // ── BL402: the sine fitted to the codes in time ──
+  {
+    const { normal, rng } = M('synthBase');
+    for (const [what, a, n, missing] of [['a sine 3 % over the range', 131.5, 100_000, []], ['a sine 60 % over the range, code 77 missing', 205, 20_000, [77]], ['a sine inside the range', 110, 9_000, []]]) {
+      const t = Float64Array.from({ length: 256 }, (_, k) => (k ? k - 0.5 : NaN));
+      for (const c of missing) t[c + 1] = t[c];
+      const z = normal(rng(91));
+      const f = 0.0123456789;
+      const codes = Float64Array.from({ length: n }, (_, i) => Y.quantise(t, 127.9 + a * Math.sin(2 * Math.PI * f * i + 1) + 0.5 * z()));
+      const t0 = performance.now();
+      const r = H.analyseHistogram(codes, null, S({ mode: 'histogram', input: 'sine', bits: 8, sineFit: true }));
+      const ms = performance.now() - t0;
+      const g = r.histogram.fit;
+      if (!ok(g?.kind === 'fit', `sine fit (${what}): ${JSON.stringify(g)}`)) continue;
+      const zs = [(g.amplitudeLsb - a) / g.amplitudeU, (g.offsetLsb - 0.4) / g.offsetU];
+      // A missing code bends the transfer itself, so the truth of the fit is no longer the input's to its u.
+      ok(missing.length || zs.every((v) => Math.abs(v) < 4.5), `sine fit (${what}): ${zs.map((v) => v.toFixed(2)).join(', ')} u off`);
+      const hs = r.histogram.sine;
+      cases.push({
+        name: `sine fit, ${what}`, tol: 1e-8,
+        note: `A ${g.amplitudeLsb.toFixed(4)} ± ${g.amplitudeU.toFixed(4)} against ${a}, offset ${g.offsetLsb.toFixed(4)} ± ${g.offsetU.toFixed(4)} against 0.4 LSB (from the end codes: ${hs.amplitudeLsb.toFixed(2)}, ${hs.offsetLsb.toFixed(2)}), ${g.used} of ${g.samples} readings, ${ms.toFixed(0)} ms`,
+        ask: { kind: 'sinefit', codes: Array.from(codes), m: 256 },
+        parts: (py) => [['amplitude', Math.abs(g.amplitudeLsb / py.amplitude - 1)], ['offset', Math.abs(g.offsetLsb - py.offset) / py.amplitude], ['cycles', Math.abs(g.cycles / py.cycles - 1)], ['residual', Math.abs(g.residualLsb / py.residual - 1)],
+          ['amplitude u', Math.abs(g.amplitudeU / py.amplitudeU - 1)], ['offset u', Math.abs(g.offsetU / py.offsetU - 1)], ['readings used', Math.abs(g.used - py.used)]],
+      });
+    }
+  }
+
   // ── Numpy ──
   if (!python) {
     console.log('  numpy not found: the comparison is skipped');

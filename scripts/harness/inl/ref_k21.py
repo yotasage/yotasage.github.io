@@ -158,7 +158,58 @@ def case_known(c):
     return {**levels_out(t, cov), "errors": errors(t, cov, c["fs"], c["low"])}
 
 
-KINDS = {"known": case_known, "file": case_file, "stepped": case_stepped}
+def gauss_newton(x, keep, cycles):
+    """The four-parameter sine fit of x[keep] by Gauss–Newton (numpy's lstsq), time from the first reading of x."""
+    i = np.flatnonzero(keep)
+    tn = i / len(x)
+    y = x[i]
+
+    def start(c):
+        w = 2 * np.pi * c * tn
+        A = np.column_stack([np.cos(w), np.sin(w), np.ones(len(i))])
+        p = np.linalg.lstsq(A, y, rcond=None)[0]
+        return p, float(np.sum((y - A @ p) ** 2))
+
+    p, _ = start(cycles)
+    for _ in range(50):
+        w = 2 * np.pi * cycles * tn
+        cs, sn = np.cos(w), np.sin(w)
+        J = np.column_stack([cs, sn, np.ones(len(i)), tn * (p[1] * cs - p[0] * sn)])
+        r = y - J[:, :3] @ p
+        d = np.linalg.lstsq(J, r, rcond=None)[0]
+        p = p + d[:3]
+        cycles += d[3] / (2 * np.pi)
+        if abs(d[3]) < 1e-11 * cycles:
+            break
+    w = 2 * np.pi * cycles * tn
+    J = np.column_stack([np.cos(w), np.sin(w), np.ones(len(i)), tn * (p[1] * np.cos(w) - p[0] * np.sin(w))])
+    r = y - J[:, :3] @ p
+    return p, cycles, J, r
+
+
+def case_sinefit(c):
+    """BL402: the sine of the codes in time. Readings of the end codes out for the first fit (the first 2^14 readings);
+    then twice the parts where the fit lies within half a code and four residuals of an end code."""
+    x = np.array(c["codes"], dtype=float)
+    m = c["m"]
+    head = x[: 1 << 14]
+    h = np.hanning(len(head) + 1)[:-1]
+    X = np.abs(np.fft.rfft((head - head.mean()) * h, 8 * len(head)))
+    c0 = np.argmax(X[8:]) / 8 + 1
+    p, cyc, _, r = gauss_newton(head, (head > 0) & (head < m - 1), c0)
+    cyc *= len(x) / len(head)
+    for _ in range(2):
+        w = 2 * np.pi * cyc * np.arange(len(x)) / len(x)
+        v = p[0] * np.cos(w) + p[1] * np.sin(w) + p[2]
+        lim = 0.5 + 4 * np.sqrt(np.mean(r * r))
+        p, cyc, J, r = gauss_newton(x, (v >= lim) & (v <= m - 1 - lim), cyc)
+    cov = np.linalg.inv(J.T @ J) * (r @ r) / (len(r) - 4)
+    amp = float(np.hypot(p[0], p[1]))
+    d = np.array([p[0] / amp, p[1] / amp, 0, 0])
+    return {"amplitude": amp, "amplitudeU": float(np.sqrt(d @ cov @ d)), "offset": float(p[2] - (m - 1) / 2), "offsetU": float(np.sqrt(cov[2, 2])), "cycles": float(cyc), "residual": float(np.sqrt(np.mean(r * r))), "used": len(r)}
+
+
+KINDS = {"sinefit": case_sinefit, "known": case_known, "file": case_file, "stepped": case_stepped}
 
 if __name__ == "__main__":
     data = json.load(open(sys.argv[1], encoding="utf-8"))

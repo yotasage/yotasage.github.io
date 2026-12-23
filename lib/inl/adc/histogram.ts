@@ -14,6 +14,7 @@
  */
 
 import { knownInput } from './known';
+import { fitCodeSine } from './sineFit';
 import { AdcError, transitionsResult } from './transitions';
 import type { AdcDropped, AdcHistogram, AdcInput, AdcReason, AdcResult, AdcSettings, AdcSine, AdcTransitions } from './types';
 import { rampLevels, sineLevels, Z99 } from './density';
@@ -161,7 +162,7 @@ export function analyseHistogram(values: ArrayLike<number>, ranges: Ranges, sett
     input, inputFrom: settings.input === 'auto' ? 'assumed' : 'typed', inputReason: guess.reason, counts, total, inner, hIdeal,
     lowestSeen, highestSeen, clipped, sine,
     ramp: input === 'ramp' ? { fromLsb: 0.5 - counts[0] / hIdeal, toLsb: m - 1.5 + counts[m - 1] / hIdeal } : null,
-    beta99Lsb, known: typed?.known ?? null,
+    beta99Lsb, known: typed?.known ?? null, fit: settings.sineFit && input === 'sine' ? fitCodeSine(values, ranges, codeMin, m) : null,
   };
   const dropped: AdcDropped = { nonInteger: scan.nonInteger, outside };
   const notes: AdcReason[] = [];

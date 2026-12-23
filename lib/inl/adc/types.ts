@@ -42,9 +42,11 @@ export interface AdcSettings {
   sine: { amplitude: number; centre: number | null; u: number | null } | null;
   /** K21 (BL445): a histogram's ramp as typed: its lowest and highest input and the span's standard uncertainty. */
   ramp: { from: number; to: number; u: number | null } | null;
+  /** K21 (BL402): a sine histogram's sine also fitted to its codes in time (the readings must be sampled evenly). */
+  sineFit: boolean;
 }
 
-export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null, sine: null, ramp: null }) as AdcSettings;
+export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null, sine: null, ramp: null, sineFit: false }) as AdcSettings;
 
 /** A largest |value| and where. */
 export interface AdcExtreme {
@@ -168,6 +170,31 @@ export interface AdcKnownInput {
   bestFit: Pick<AdcLine, 'lsb' | 'lsbU' | 'offset'>;
 }
 
+/** K21 (BL402): the sine fitted to the codes in time (adc/sineFit.ts), or why there is none: `fit-few` (too few readings
+ *  in a row) or `fit-no-sine` (no single sine sampled evenly fits them). Its amplitude and offset are in codes, so the
+ *  ADC's own gain is in them; the histogram's are in LSB between the end transitions. */
+export type AdcSineFit =
+  | {
+    kind: 'fit';
+    amplitudeLsb: number;
+    amplitudeU: number;
+    centreLsb: number;
+    /** From mid-scale (M − 1)/2, as `AdcSine`. */
+    offsetLsb: number;
+    offsetU: number;
+    /** Cycles in the readings fitted, and per reading. */
+    cycles: number;
+    cyclesPerSample: number;
+    /** RMS of the residual over the readings used, in codes. */
+    residualLsb: number;
+    /** Readings looked at (from reading `from` on), used, and left out where the sine reaches an end code. */
+    samples: number;
+    used: number;
+    clipped: number;
+    from: number;
+  }
+  | { kind: 'none'; why: AdcReason<'fit-few' | 'fit-no-sine'> };
+
 export interface AdcHistogram {
   input: AdcInput;
   inputFrom: 'typed' | 'assumed';
@@ -189,6 +216,8 @@ export interface AdcHistogram {
   beta99Lsb: number;
   /** K21: the levels in the input's unit; null without a typed amplitude or span, or when an end code is empty. */
   known: AdcKnownInput | null;
+  /** K21: the sine fitted in time; null when not asked for (`sineFit`) or the input is a ramp. */
+  fit: AdcSineFit | null;
 }
 
 export interface AdcStepped {
