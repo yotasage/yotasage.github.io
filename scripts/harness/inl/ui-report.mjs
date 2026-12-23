@@ -56,6 +56,9 @@ async function reportLength(page, v) {
   await toExport(page);
   const sel = '[data-testid=inl-xt-data-row][data-kind="report-pdf"] [data-testid=inl-xt-report-length]';
   await page.waitForSelector(sel, { timeout: 30000 });
+  // Scrolled to first, as a scroll closes its list.
+  await page.locator(sel).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
   await page.click(sel);
   await page.click(`[data-testid=inl-xt-report-length-list] [role=option][data-value="${v}"]`);
   await page.waitForFunction((want) => document.querySelector('[data-testid=inl-xt-data-row][data-kind="report-pdf"] [data-long]')?.dataset.long === want, v === 'long' ? 'true' : 'false', { timeout: 5000 });

@@ -390,6 +390,9 @@ export async function k26bPolyExports(browser, base, flags, h) {
     await openExport(page);
     const sel = '[data-testid=inl-xt-data-row][data-kind="report-html"] [data-testid=inl-xt-report-length]';
     await page.waitForSelector(sel, { timeout: 30000 });
+    // Scrolled to first, as a scroll closes its list.
+    await page.locator(sel).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
     await page.click(sel);
     await page.click('[data-testid=inl-xt-report-length-list] [role=option][data-value="long"]');
     const html = await download(page, () => page.click('[data-testid=inl-xt-data-row][data-kind="report-html"] [data-testid=inl-xt-data-save]'), 180000);
