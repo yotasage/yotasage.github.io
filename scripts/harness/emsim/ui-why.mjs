@@ -31,10 +31,12 @@ import * as importedStackup from '../../../lib/emsim/stackup.ts';
 import * as importedStructure from '../../../lib/emsim/structure.ts';
 import * as importedVia from '../../../lib/emsim/via.ts';
 import * as importedWhys from '../../../components/EmSim/whys.ts';
+import * as importedTopics from '../../../components/EmSim/whyTopics.ts';
 
 const d = (m) => m.default ?? m;
 const LK = d(importedLink), SU = d(importedSetup), S = d(importedStackup), ST = d(importedStructure), VI = d(importedVia);
 const { WHYS, TOPIC_TITLE } = d(importedWhys);
+const { WHY_TOPIC, TOPIC_IDS } = d(importedTopics);
 
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
 const base = process.argv[3] ?? 'http://localhost:3022';
@@ -44,7 +46,7 @@ const CARRIER = [`${PCB}/ARTI-CARRIER-PICO2/ARTI-CARRIER-PICO2.kicad_pcb`, `${PC
 const KICAD_KEYS = ['kicad-board', 'net-classes'];
 
 // Rows the script must reach (rows.mjs); two fewer without the owner's KiCad board (said in a NOTE line).
-const ROWS = 143;
+const ROWS = 145;
 let pass = 0, skipped = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -57,6 +59,13 @@ const keys = Object.keys(WHYS);
 check(keys.length === 226, `${keys.length} short lines (225 of theory-lines.md and the switch's own)`);
 check(keys.every((k) => WHYS[k].text && WHYS[k].label && (WHYS[k].topic === null || TOPIC_TITLE[WHYS[k].topic])), 'every line has a label, a text and a known topic or none');
 check(keys.every((k) => WHYS[k].text.split(/\s+/).length <= 22), 'every line at most about 20 words');
+// What the page draws a line from (its key and topic, whyTopics.ts: whys.ts is not in the page, BL732) says what whys.ts says.
+{
+  const off = keys.filter((k) => WHY_TOPIC.get(k) !== (WHYS[k].topic ?? '')), extra = [...WHY_TOPIC.keys()].filter((k) => !WHYS[k]);
+  const topics = Object.keys(TOPIC_TITLE);
+  check(off.length === 0 && extra.length === 0 && WHY_TOPIC.size === keys.length && TOPIC_IDS.size === topics.length && topics.every((t) => TOPIC_IDS.has(t)),
+    `whyTopics.ts has every line of whys.ts with its topic, and its topics (differs: ${[...off, ...extra].slice(0, 8).join(', ')}; ${WHY_TOPIC.size} of ${keys.length} lines, ${TOPIC_IDS.size} of ${topics.length} topics)`);
+}
 const fullText = (k) => `${WHYS[k].text}${WHYS[k].topic ? ' → theory' : ''}`;
 
 // WebGPU on (webgpu/runner.mjs's flags): the Waves section's result lines need a run, a few seconds on the GPU.
@@ -330,6 +339,28 @@ try {
     await reached(kp, WHYS[k].topic, `Enter on ${k}'s link`);
   } else check(false, 'Enter on a line\'s link (no link was reached by Tab)');
   await kp.close();
+
+  // ---- Norwegian: every line of every tab in Norwegian (BL732: the Via, Waves and Export tabs' lines come with their
+  // parts; a line whose words were not loaded would fall back to the English of whys.ts) ----
+  const nctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
+  const np = await open(URL0, nctx);
+  await modeButton(np, 'Teaching').click();
+  await np.locator('header button[aria-label^="Bytt til norsk"]').click();
+  await np.waitForFunction(() => document.documentElement.lang === 'nb', null, { timeout: 5000 }).catch(() => {});
+  const english = [];
+  let nbLines = 0;
+  for (const part of ['stackup', 'trace', 'via', 'waves', 'export']) {
+    await openTab(np, part);
+    if (part === 'via') await np.waitForSelector('[data-via-results][data-state="done"]:not([data-stale="true"])', { timeout: 60000 });
+    if (part === 'waves') await np.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 });
+    for (const g of await lines(np)) {
+      if (!g.open || !WHYS[g.k]) continue;
+      nbLines++;
+      if (g.t === fullText(g.k) || g.t === `${WHYS[g.k].label}: ${fullText(g.k)}`) english.push(`${g.k} [${part}]`);
+    }
+  }
+  check(await np.evaluate(() => document.documentElement.lang) === 'nb' && nbLines > 150 && english.length === 0, `in Norwegian every line of the Stackup, Trace, Via, Waves and Export tabs is in Norwegian (${nbLines} lines; still English: ${english.slice(0, 8).join(', ')})`);
+  await nctx.close();
 
   // ---- touch at 390 px: the mode is in Settings there (the header has no room for it) ----
   const tctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' });

@@ -3,9 +3,10 @@
 // equal Node's viaModel, Copy writes the same text to the clipboard; Touchstone .s2p and .s4p; Save project, then Open
 // project in a fresh context restores the setup and its link, a drop on the page does too, a broken file shows its
 // reason and changes nothing, undo after Open goes back; keys and taps; no horizontal scroll at 320/390/1440 in both
-// themes; screenshots of the Data group at 390 and 1440 in both themes. Since the page's tabs (BL711) the via and a
-// sweep are solved by opening the Via and the Trace tab and coming back to Export (tabs.mjs); until the Via tab was
-// opened the list has no via data and a note says where it comes from.
+// themes; screenshots of the Data group at 390 and 1440 in both themes. Since the page's tabs (BL711) a sweep is
+// solved by opening the Trace tab and coming back to Export (tabs.mjs). The via is solved by the Export tab itself
+// while the Via tab's part is not in the page (BL734: its data in the list, that part not loaded, the files the same
+// as after the Via tab's own solve), and by the Via tab's part once that was opened.
 //   tsx ui-data.mjs [screenshot folder | -] [base URL]      (part of npm run ui)
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,7 +33,7 @@ const SU = d(importedSetup), ST = d(importedStructure), VIA = d(importedVia), VM
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
-const ROWS = 43; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
+const ROWS = 44; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -122,8 +123,15 @@ try {
   const p = await open(`${URL0}#export`);
   await waitSet(p, 'trace');
   check(!(await options(p)).includes('sweep'), `no sweep before one has run (${(await options(p)).join(', ')})`);
-  // BL711: with the tabs the via is solved only once its tab was opened; until then the Data group says so.
-  check(!(await options(p)).some((k) => k.startsWith('via')) && await p.locator('[data-data-via-note]').isVisible() && /Via tab/.test(await p.textContent('[data-data-via-note]')), `before the Via tab was opened the list has no via data and a note says where it comes from ("${await p.locator('[data-data-via-note]').textContent().catch(() => 'no note')}")`);
+  // BL734: with the tabs the via is solved by its tab's part, which is not in the page yet; the Export tab solves it
+  // itself, so the via's data is in the list without the Via tab ever opened, and no part of that tab was loaded for it.
+  await waitSet(p, 'via-s').catch(() => {});
+  const own = await options(p);
+  check(['via', 'via-tdr', 'via-s'].every((k) => own.includes(k)) && await p.getAttribute('#via', 'data-loaded') === 'false' && await p.locator('[data-data-via-note]').count() === 0,
+    `with Export opened first the via's data is in the list by the Export tab's own solve, the Via tab's part not loaded (${own.join(', ')}; #via data-loaded ${await p.getAttribute('#via', 'data-loaded')})`);
+  // The same files as after the Via tab's own solve (compared with Node's writer below): kept to compare.
+  const ownFiles = {};
+  for (const id of ['via', 'via-tdr', 'via-s']) if (own.includes(id)) { await pick(p, id); ownFiles[id] = (await download(p, '[data-data-save]')).text; }
   await pick(p, 'trace');
   check(await p.locator('[data-data-format="touchstone"]').isDisabled() && await p.locator('[data-data-numbers="RI"]').isDisabled(), 'Touchstone is offered for the via\'s S-parameters only');
   const tr = await saveEqualsNode(p, 'trace', 'trace-results.csv');
@@ -142,11 +150,13 @@ try {
   await waitSet(p, 'via-s');
   const vo = await options(p);
   check(['trace', 'via', 'via-tdr', 'via-s'].every((k) => vo.includes(k)), `the via's data after its solve (${vo.join(', ')})`);
-  check(await p.locator('[data-data-via-note]').count() === 0, 'and the note about the Via tab is gone');
+  check(await p.getAttribute('#via', 'data-loaded') === 'true' && await p.locator('[data-data-via-note]').count() === 0, 'now by the Via tab\'s part, and no note about the via');
   await pick(p, 'via');
-  await saveEqualsNode(p, 'via results', 'via-results.csv');
+  const viaFile = await saveEqualsNode(p, 'via results', 'via-results.csv');
   await pick(p, 'via-tdr');
-  await saveEqualsNode(p, 'via TDR', 'via-tdr.csv');
+  const tdrFile = await saveEqualsNode(p, 'via TDR', 'via-tdr.csv');
+  const noDate = (t) => t.replace(/^# Date: [^\r\n]*/m, '# Date:'); // the files say when they were written
+  check(!!ownFiles.via && !!ownFiles['via-tdr'] && sameFile(noDate(ownFiles.via), noDate(viaFile.s.text)) && sameFile(noDate(ownFiles['via-tdr']), noDate(tdrFile.s.text)), 'the Export tab\'s own solve gave the same via results and TDR files as the Via tab\'s');
   await pick(p, 'via-s');
   const vs = await saveEqualsNode(p, 'via S CSV', 'via-s-params.csv');
   {

@@ -3,7 +3,9 @@
 // "→ theory" link opens (an anchor of Theory.tsx's TOPICS, or null for none). The keys are what the page marks the
 // lines with (data-why) and what scripts/harness/emsim/ui-why.mjs checks: every key is on the page exactly once in the
 // states the harness opens. A control added later gets its line here and in theory-lines.md, or the harness fails.
-// First load: text only (no KaTeX, no theory).
+// Not in the page since BL732 (the words are in lib/ui/i18n/emWhys1.ts to emWhys3.ts, where ui-why.mjs holds the
+// English equal to this file; the page takes a line's key and topic from whyTopics.ts, which the same script holds
+// equal to this file too).
 
 export interface Why {
   /** The control's name, printed before the line ("Width: …"). */

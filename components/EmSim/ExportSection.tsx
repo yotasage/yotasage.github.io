@@ -11,6 +11,11 @@
 // plain form, so it can build the same figure in Node and compare the files byte for byte.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+
+import '../../lib/ui/i18nRegister/emsimExport';
+import '../../lib/ui/i18nRegister/emsimVia';
+import '../../lib/ui/i18nRegister/emsimWaves';
+import '../../lib/ui/i18nRegister/emsimLaterWhys';
 import { strToU8, zipSync } from 'fflate';
 
 import { stackupFigure, sectionFigure, viaSideFigure, viaTopFigure } from '../../lib/emsim/figure/board';
@@ -29,6 +34,7 @@ import DataExport, { download } from './DataExport';
 import { emT } from './emText';
 import Report from './Report';
 import { useExportFeed } from './exportFeed';
+import { useExportVia } from './exportVia';
 import type { FedPlot, OpenText, OpenedNote } from './exportFeed';
 import type { Painted } from './fieldPaint';
 import { lenText, numText } from './format';
@@ -85,9 +91,10 @@ async function pngOf(svg: string, wMm: number, hMm: number, scale: number): Prom
   }
 }
 
-export default function ExportSection({ setup, unit, digits, opened, openText }: { setup: Setup; unit: ShownUnit; digits: number; opened: OpenedNote | null; openText: OpenText }) {
+export default function ExportSection({ setup, unit, digits, opened, openText, shown }: { setup: Setup; unit: ShownUnit; digits: number; opened: OpenedNote | null; openText: OpenText; shown: boolean }) {
   const { t } = useI18n();
   const feed = useExportFeed();
+  const ownVia = useExportVia(setup, shown);
   const [pick, setPick] = useState('section');
   const [size, setSize] = useState<SizeId>('column');
   const [custom, setCustom] = useState('120');
@@ -270,7 +277,7 @@ export default function ExportSection({ setup, unit, digits, opened, openText }:
         </figure>
       )}
       <Whys ks="export-preview" />
-      <DataExport setup={setup} opened={opened} openText={openText} />
+      <DataExport setup={setup} opened={opened} openText={openText} via={ownVia} />
       <Report setup={setup} unit={unit} digits={digits} />
     </div>
   );

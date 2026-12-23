@@ -14,6 +14,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import '../../lib/ui/i18nRegister/emsimWaves';
+import '../../lib/ui/i18nRegister/emsimVia';
+import '../../lib/ui/i18nRegister/emsimLaterWhys';
+
 import { FdtdClient } from '../../lib/emsim/fdtdClient';
 import type { BackendInfo, FdtdInfo, FdtdProgress, FdtdResult } from '../../lib/emsim/fdtd/job';
 import type { Frame } from '../../lib/emsim/fdtd/snapshots';

@@ -17,7 +17,7 @@ import css from '../../styles/EmSimExamples.module.css';
 import { emHasKey, topicTitle } from './emText';
 import { openEq } from './eqLinks';
 import type { EqRequest } from './eqLinks';
-import { TOPIC_TITLE } from './whys';
+import { TOPIC_IDS } from './whyTopics';
 
 /** Reads a link's query as the page reads its own and commits it as one undo step; `then` runs once it is applied. */
 export type ApplyLink = (query: string, then: () => void) => void;
@@ -84,7 +84,7 @@ export default function Examples({ apply }: { apply: ApplyLink }) {
           {ex.topics.length > 0 && (
             <p className={css.topics}>
               {t('em.ex.theory')}{' '}
-              {ex.topics.filter((top) => TOPIC_TITLE[top]).map((top, k) => (
+              {ex.topics.filter((top) => TOPIC_IDS.has(top)).map((top, k) => (
                 <React.Fragment key={top}>{k > 0 && ' · '}<a href={`#${top}`}>{topicTitle(top, locale)}</a></React.Fragment>
               ))}
             </p>

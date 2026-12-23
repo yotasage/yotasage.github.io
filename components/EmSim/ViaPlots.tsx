@@ -160,6 +160,8 @@ function ViaPlots({ r, stale, trace, tr, onTr, z0, onZ0 }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stale, r, ts, zSeries, tdtSeries, lines, S, tDomain, tScale, fDomain, fValid, pair, tdrMode, trText]);
   useEffect(() => () => feedExport({ via: [], viaRun: null }), []);
+  // From here on this part solves the via for the Export tab too (exportVia.ts stands back).
+  useEffect(() => { feedExport({ viaTab: true }); return () => feedExport({ viaTab: false }); }, []);
 
   const portShown = pair ? 2 * z0 : z0;
   const modeParen = modeName ? ` (${modeName})` : '';

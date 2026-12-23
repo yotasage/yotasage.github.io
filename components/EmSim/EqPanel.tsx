@@ -34,7 +34,7 @@ import { emT, topicTitle } from './emText';
 import { EqEnv, closeEq, coreIndex, traceEq, viaEq } from './eqLinks';
 import type { EqRequest, EqTarget } from './eqLinks';
 import { Why } from './Why';
-import { TOPIC_TITLE } from './whys';
+import { TOPIC_IDS } from './whyTopics';
 
 type Tree = EmEquation['tree'];
 interface Bound { values: Record<string, Value>; target: EqTarget | null }
@@ -196,7 +196,7 @@ export default function EqPanel({ req, trace = null, via = null, stale, digits }
   const [dOpen, setDOpen] = useState<{ n: number; from: HTMLElement } | null>(null);
   const view = useMemo(() => (dOpen && eq ? derivationOf(eq, bound ? values : null, digits) : null), [dOpen, eq, bound, values, digits, locale]);
 
-  const topic = eq && TOPIC_TITLE[eq.topic] ? eq.topic : '';
+  const topic = eq && TOPIC_IDS.has(eq.topic) ? eq.topic : '';
   return (
     <aside ref={box} className={css.panel} tabIndex={-1} aria-labelledby="em-eq-title" data-eq-panel={eq?.id ?? ''} data-eq-name={req.name}
       data-eq-stale={stale} data-eq-live={bound ? 'true' : 'false'} data-eq-bind={bound ? JSON.stringify(bound) : ''}

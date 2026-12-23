@@ -9,6 +9,10 @@
 
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 
+import '../../lib/ui/i18nRegister/emsimVia';
+import '../../lib/ui/i18nRegister/emsimWaves';
+import '../../lib/ui/i18nRegister/emsimLaterWhys';
+
 import type { Setup } from '../../lib/emsim/setup';
 import { layerIndex } from '../../lib/emsim/stackup';
 import type { Val } from '../../lib/emsim/stackup';

@@ -21,6 +21,7 @@ import { sameSetup } from '../../lib/emsim/setup';
 import type { LengthUnit } from '../../lib/emsim/units';
 import { useI18n } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/emsimTheory';
+import '../../lib/ui/i18nRegister/emsimVia';
 import css from '../../styles/EmSimTheory.module.css';
 import { emHasKey } from './emText';
 import { LadderFigure, FieldLinesFigure, PairFigure } from './TheoryFigures';
