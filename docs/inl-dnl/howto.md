@@ -77,15 +77,17 @@ instead. Each change is one step of Ctrl+Z; the looks are kept in this browser a
 settings link keeps only hidden traces and colours). On a phone the section opens in the Inspector sheet.
 
 You can write on the INL, DNL and Transfer charts, the Sweep, the More ▾ charts and the ADC charts. **Notes ▾** in the toolbar holds three tools, also on keys. **T** (text) and a click place a note,
-**A** and a drag draw an arrow from its tail to its tip, and **M** and a click pin a marker to a code: it shows the
-code and its value and follows that code when a setting changes the values (markers go on INL, DNL and Transfer). A marker's label sits beside it on a
+**A** and a drag draw an arrow from its tail to its tip, and **M** and a click pin a marker to a point of a trace: it shows the
+point and its value and follows it when a setting changes the values. What it holds on to is the chart's own X: a code
+on the charts over codes and on Noise, a visit on Drift and Auxiliary, a time on the Drift model, a bit on Bits and an
+averaging time on Averaging (not on the Sweep and the DNL histogram, which have no such points). A marker's label sits beside it on a
 dashed line; drag the label anywhere and the line turns solid, so you can tell a placed label from one put there
 for you. Click a note to select it: drag it, double-click
 to change its text, or use the small box under it for colour, size and Delete (or press Delete). Ctrl+Z undoes each
 step. A note's text can be written as in the plotter: `V_{out}` gives a subscript, `x^2` a superscript and `\mu`, `\Omega`,
 `\Delta` their symbols, drawn the same way on the chart and in every export; Shift+Enter starts a new line. By keyboard:
 with the chart focused, Tab steps through its notes, the arrow keys move the selected one (Shift: 10 px; a marker
-moves to the next code with Left and Right and its label with Up and Down), Enter edits it. Notes are saved in a
+moves to the next point with Left and Right and its label with Up and Down), Enter edits it. Notes are saved in a
 session file and drawn in exported figures and in the report.
 
 ## The panels and the toolbar
@@ -108,7 +110,8 @@ settings on the right, tables at the bottom.
 - **Right panel, tab Results**: the rail of figures for the shown source and "What stands out".
 - **Right panel, tab Inspector**: the settings of what you pressed. A press on a log, the pair or a trace row opens
   it here ("Log · A", "Pair · A − B", "Trace · INL"); its colour, line and markers, then the steps, levels and codes,
-  the line, the drift model and Advanced. × goes back to the analysis-wide settings.
+  the line, the drift model and Advanced. The settling chart under Steps shows what **Settling of** says: every visit, a
+  band of visit lengths, or one step. × goes back to the analysis-wide settings.
 - **Phone**: the bar at the bottom opens Data, Results, Inspector and the tables as sheets.
 
 ## Changing what the tool found
@@ -119,6 +122,9 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - **Inspector** (right; a press on a log or the pair opens it): the settings of each stage (steps, settling, levels,
   runs, codes, the line), the ideal line (bits and full scale), INL and DNL limits, the drift model and linked logs, and
   for an ADC log the test it holds.
+- **Times**: when you know the real timing better than the time stamps, type **Time × factor** and **Time offset** for the
+  log in the Inspector. Every time, dwell, rate, drift and pairing then uses the corrected times; an empty field is as stamped.
+- **Units**: the choice above the chart shows INL, DNL and their tables in LSB, volts or % of full scale.
 - **Dock** (bottom): the tables of visits, runs and codes, where you can leave out, split or merge a visit and choose
   the runs that count, and the Notes tab with the warnings; "What stands out" in plain sentences is in the rail.
 
@@ -142,15 +148,18 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
   looks, legend and notes). Add figure ▾ adds any chart of any log, the pair or an ADC test. The list on the left has
   a box per figure for Save all; the middle shows the chosen one at its printed size, and what you see is the file.
 - **Figure** (on the right): the chart, its source, ranges, traces, title, legend, notes and an own size if it needs
-  one. **Look**: one look for every figure: a page setup (IEEE one or two columns, ACS, Elsevier, Nature, a thesis, a
+  one; the settling chart has **Settling of** here too, and one step stays the same step when the log is split anew. **Look**: one look for every figure: a page setup (IEEE one or two columns, ACS, Elsevier, Nature, a thesis, a
   slide or your own size, text size, line width and DPI), a style (publication, greyscale, slides, poster, screen),
   grid, frame, ticks, markers, background and a palette checked for colour blindness; your own styles
   can be saved. **Files**: the formats (PDF, SVG, PNG, JPG, a Python matplotlib script, a TikZ/pgfplots file, the plotted data as CSV), DPI, JPG quality and the file names.
+- **Two charts in one figure**: Add figure ▾ has INL over DNL, Transfer over INL, Runs over Up/down and, for an ADC,
+  the histogram over the transitions; **Combine these figures…** in the list puts two of your own figures over each other.
+- **Notes** can be placed on the preview itself: a click, or on a touch screen a tap or a hold; hold a note to drag it.
 - **Save** (Ctrl+S) saves the chosen figure; **Save all ▾** saves the checked ones in a ZIP or as one PDF of a page
   each; **Copy ▾** puts the image, SVG, Python, TikZ or the data on the clipboard. The preview's menu shows the Python,
   TikZ or CSV as text. A long save shows its progress and can be cancelled. Undo and Redo in the tab are its own.
 - **Data and documents** (under the list): the codes and ADC tables as CSV or TSV, visits, runs, the levels over time
-  as a CSV the Plotter opens, a one-page report (PDF or HTML) with each file's SHA-256, and a Python script that
+  as a CSV the Plotter opens, a report of one page or, as the longer report, with every chart, the runs, the drift model and the codes after it (PDF or HTML), with each file's SHA-256, and a Python script that
   recomputes the table, each from a source you choose.
 - A figure whose log was closed says so and offers another source. The figures and their look are kept in this
   browser and in a session file.
@@ -165,9 +174,8 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - An ADC's gain error comes from a stepped test only: its line's span against 2^bits × the LSB snapped to a common full
   scale within 0.5 % (as for a DAC); a histogram scales its levels by its own end transitions, so it cannot see one.
 - The DAC standard (IEEE 1658) could not be read for this tool; its words follow IEEE 1241 and TI's application note.
-- Not done yet: one P/N pair at a time; charts and tables in LSB only (not in V or % of full scale); the report is
-  one page, without the bit weights or the drift model; ADC results are in LSB, a gain error only from a stepped test
-  and an offset only from a sine histogram, and a stepped ADC test needs its input and its codes as two logs; notes only on the Transfer, INL, DNL,
-  histogram and Sweep charts; pinch zoom on touch screens is built but not yet checked by the tests.
+- One P/N pair at a time.
+- ADC results are in LSB. A stepped ADC test needs its input and its codes as two logs, and an ADC's offset comes from a
+  sine histogram only.
 - The numbers are checked against an independent numpy computation and against synthetic logs with a known INL and
   DNL. If something looks wrong, the **Report an issue** link at the bottom of the page is very welcome.
