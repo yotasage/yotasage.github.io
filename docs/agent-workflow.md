@@ -120,10 +120,16 @@ harness was in a session's scratch folder; its contents are described in the pla
 
 **Edge started directly signs in to the owner's Microsoft account** (seen 2026-12-14, Log hub M10): a new profile
 made with `--user-data-dir` signed itself in with the Windows user's account and began syncing, so a setting written
-into a throwaway profile can reach the owner's real Edge. Every harness that starts `msedge.exe` itself passes
-`--disable-sync --disable-features=msImplicitSignin` (merged into its own `--disable-features` list); the Log hub's
-kits do (`scripts/harness/log-hub/measure/m1/browsers.mjs`), and so do the serial monitor's (`background.mjs`,
-`storage.mjs`, `pico.mjs`); whether Playwright's own launches need the second flag is BL506.
+into a throwaway profile can reach the owner's real Edge. Edge must get `--disable-sync` and the feature
+`msImplicitSignin` disabled. **The harness kit does this** (`scripts/harness/kit/`, BL506 done 2026-12-23): `launch`
+for Edge through Playwright and `spawnEdge` for `msedge.exe` started directly, each on a profile in a temporary
+folder it removes, and each asks the running browser for its command line and refuses to go on when the flags are
+not there. Start Edge through it. Do not add `--disable-features=msImplicitSignin` to Playwright's `args` by hand:
+Playwright passes a `--disable-features` list of its own (16 entries in 1.65), the browser keeps only the last
+entry on its command line, and so the hand-written one switches Playwright's off; the kit takes Playwright's entry
+out and passes one merged entry. Harnesses written before the kit still pass the flags themselves (the Log hub's
+kits in `scripts/harness/log-hub/measure/m1/browsers.mjs`, the serial monitor's `background.mjs`, `storage.mjs`
+and `pico.mjs`, the plotter's and the FFT tool's `ui-lib.mjs`); they move onto the kit when next changed.
 
 ## Limits, pauses and lost connections
 

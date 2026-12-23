@@ -78,7 +78,9 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - `npm run dev`: dev server on port 3000 bound to `0.0.0.0` (the owner tests on a phone). It stays on 3000 because the
   Gemini cloud session uses it (owner, 2026-12-04); earlier it was 3020 because the Live Preview extension of VS Code
   serves on `127.0.0.1:3000`, which wins over `0.0.0.0:3000` for `localhost`.
-- End-to-end tool verification harnesses live in `scripts/harness/`.
+- End-to-end tool verification harnesses live in `scripts/harness/`. A new harness starts its browser (Edge, signed out) and server, waits, presses and counts
+  with the shared kit `scripts/harness/kit/` (README there; `node scripts/harness/kit/selfcheck.mjs` checks the kit, `node scripts/harness/kit/results.mjs`
+  shows checks that changed between runs); an old harness moves onto it when next changed.
 - `npm run check:engines` (about 10 s): the calculator's, resistor lookup's and QR code reader's engine checks; `-- smith` for others by
   name. `.github/workflows/checks.yml` runs them on each push to `main`, with the Smith chart once a night, beside the deploy and never stopping it.
 - **After every push to `main`: `npm run check:live`** (commit first; it runs until GitHub is done, about 5 minutes). It waits for GitHub's runs and shows

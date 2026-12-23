@@ -46,14 +46,17 @@ connect or control something need the field.
    its test rig. How the existing ones were split: [notes-T2.md](notes-T2.md).
 2. **Mixing a fake clock with real background work** (compression, files, workers). Wait for the work itself, not for an
    amount of fake time.
-3. **Fixed pauses in page checks** (`waitForTimeout`). Wait for what should appear, with a time limit. A pause is
-   right only when the check is that nothing happens.
+3. **Fixed pauses in page checks** (`waitForTimeout`). Wait for what should appear, with a time limit (the kit's
+   `waitFor`, `waitForText`, `waitForDownload`). A pause is right only when the check is that nothing happens: the
+   kit's `settle(why, ms)` and `never`, which the summary counts.
 4. **"Passes on a rerun" as an ending.** Find the cause, or give it a backlog row. Twice seen is not chance.
 5. **Exact comparisons of numbers across computers.** Node versions and operating systems differ in the last digit.
    Compare within a stated tolerance; keep exact comparison for text and whole numbers.
 6. **Checks that cannot fail:** a loop over an empty list, `>= 0` on a count, a skipped part counted as passed.
 7. **Harness files named after steps** (`ui-u4b.mjs`). Name them after what they check (`ui-loggers.mjs`).
-8. **Copying another tool's launcher, server and wait helpers.** Use the shared kit once it exists (T3 in the review).
+8. **Copying another tool's launcher, server and wait helpers.** Use the shared kit, `scripts/harness/kit/` (its
+   [README](../../scripts/harness/kit/README.md) lists every export): browser, server, waits, presses, the count and
+   the results line. An old harness moves onto it when it is next changed.
 9. **Taking a push as published.** Run `npm run check:live` after every push to `main`.
 
 ## Rules for every new check
@@ -61,13 +64,19 @@ connect or control something need the field.
 - **See it fail once.** Break the code on purpose (or feed it a wrong answer) and watch the check go red before
   trusting it. For a tool's most important checks, note what was broken.
 - **Count what was checked.** Print passed, failed and skipped; fail when the count is zero or lower than expected.
-  A skip says why.
+  A skip says why. The kit's `harness()` does this (`check`, `skip`, `exit({ expect })`) and adds the run to the
+  results list; `node scripts/harness/kit/results.mjs` shows the checks that changed between runs.
 - **Check across sizes.** Engineering values run from femto to giga. Any solver, tolerance or rounding is tried at
   1e-15, 1 and 1e9; scaling the input must scale the answer.
 - **Try the edges:** zero, minus zero, negative, empty, one item, not a number, the largest allowed, one more than that.
 - **Try combinations,** not only features one at a time: most of the calculator's faults were two correct rules meeting.
-- **End everything it starts,** with a time limit on every wait: servers, browsers, timers, workers.
-- **Start Edge signed out:** `--disable-sync --disable-features=msImplicitSignin`.
+- **End everything it starts,** with a time limit on every wait: servers, browsers, timers, workers. The kit's servers
+  and browsers end on every way out, by the pid they were started with; never stop a process by its name.
+- **Start Edge through the kit** (`launch`, or `spawnEdge` for a hidden tab over raw CDP): it starts Edge signed out
+  and looks at the browser's own command line to be sure. Never put `--disable-features=…` in `args` beside
+  Playwright: a second entry replaces Playwright's own list (give the kit `disableFeatures` instead).
+- **Press like a person:** the kit's `click`, `type`, `key` and `tap` wait until the element is shown and enabled
+  and use the pointer and the keyboard; setting a value by script (`fill`, `evaluate`) skips what a visitor meets.
 - **Failures explain themselves:** what was expected, what came, the seed or file, and how to run that check alone.
 
 ## Faults to try on purpose
