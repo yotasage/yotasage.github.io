@@ -88,6 +88,7 @@ export interface GridOptions {
   mode?: number;       // MODE_Z, MODE_Y or MODE_ZY
   minPx?: number;      // least distance between neighbouring lines on screen
   fontPx?: number;     // label font size
+  linePx?: number;     // measured line box of the label font (0: fontPx + 2)
   labelGapPx?: number; // least gap between label boxes
   tickMinPx?: number;  // least distance between perimeter ticks
   scales?: boolean;    // perimeter scales
@@ -97,9 +98,9 @@ export interface GridOptions {
   repeatPx?: number;   // least distance between two labels of one line (inner labels)
 }
 
-export interface GridSettings { mode: number; minPx: number; fontPx: number; labelGapPx: number; tickMinPx: number; scales: boolean; pad: number; blocks: number; inner: boolean; repeatPx: number }
+export interface GridSettings { mode: number; minPx: number; fontPx: number; linePx: number; labelGapPx: number; tickMinPx: number; scales: boolean; pad: number; blocks: number; inner: boolean; repeatPx: number }
 
-export const GRID_DEFAULTS: GridSettings = { mode: MODE_Z, minPx: 8, fontPx: 11, labelGapPx: 6, tickMinPx: 6, scales: true, pad: 0.25, blocks: 4, inner: false, repeatPx: 280 };
+export const GRID_DEFAULTS: GridSettings = { mode: MODE_Z, minPx: 8, fontPx: 11, linePx: 0, labelGapPx: 6, tickMinPx: 6, scales: true, pad: 0.25, blocks: 4, inner: false, repeatPx: 280 };
 
 export interface GridLabel {
   x: number; y: number;  // centre, Γ
@@ -155,13 +156,15 @@ export function levelK(level: number): number {
 
 export const textWidth = (text: string, fontPx: number): number => text.length * CHAR_EM * fontPx + 2;
 
-/** Offsets (px outside the rim) of the scale rings and label rows. */
-export function scaleLayout(fontPx: number) {
-  const angleLabel = TICK_MAJOR_PX + 2 + fontPx / 2;
-  const ring = TICK_MAJOR_PX + 2 + fontPx + 3;
-  const wtl = ring + TICK_MAJOR_PX + 2 + fontPx / 2;
-  const wtg = wtl + fontPx + 2;
-  return { angleLabel, ring, wtl, wtg, outer: wtg + fontPx / 2 + 2 };
+/** Offsets (px outside the rim) of the scale rings and label rows. A row is as deep as the font's line box: fontPx + 2
+ * (the export's font, figure.ts), or a measured `linePx` when that is more (BL726, gridSvg.ts's `measureLine`). */
+export function scaleLayout(fontPx: number, linePx = 0) {
+  const more = linePx > fontPx + 2 ? linePx - fontPx - 2 : 0, half = more / 2;
+  const angleLabel = TICK_MAJOR_PX + 2 + fontPx / 2 + half;
+  const ring = TICK_MAJOR_PX + 2 + fontPx + 3 + more;
+  const wtl = ring + TICK_MAJOR_PX + 2 + fontPx / 2 + half;
+  const wtg = wtl + fontPx + 2 + more;
+  return { angleLabel, ring, wtl, wtg, outer: wtg + fontPx / 2 + 2 + half };
 }
 
 const fmt = (v: number): string => (v < 0 ? '−' + String(-v) : String(v));
@@ -631,7 +634,7 @@ function pushTick(scale: number, major: boolean, theta: number, r0: number, r1: 
 const intervals: number[] = [];
 
 function scales(kq: number, st: GridSettings, covers: GridWindow, labels: GridLabel[]): void {
-  const L = scaleLayout(st.fontPx), f = st.fontPx, gap = st.labelGapPx;
+  const L = scaleLayout(st.fontPx, st.linePx), f = st.fontPx, gap = st.labelGapPx;
   const half = 0.5 * L.outer / kq;
   const band: GridWindow = { x0: covers.x0 - half, y0: covers.y0 - half, x1: covers.x1 + half, y1: covers.y1 + half };
   if (ringIntervals(1 + half, band, intervals) === 0) return;
@@ -839,7 +842,7 @@ export function buildGrid(view: GridWindow, level: number, options?: GridOptions
   const flags = new Uint8Array(n);
   const arcs = bArcs.slice(0, n * ARC_STRIDE);
   for (let a = 0; a < n; a++) flags[a] = arcs[a * ARC_STRIDE + ARC_TURNS] ? 0 : arcFlags(arcs, a * ARC_STRIDE);
-  const L = scaleLayout(f);
+  const L = scaleLayout(f, st.linePx);
   return {
     level, k: kq, settings: st, view: { ...view }, covers, count: n, arcs, flags,
     family: bFam.slice(0, n), cls, value: bVal.slice(0, n), ends: bEnds.slice(0, 2 * n), labels,
@@ -849,7 +852,7 @@ export function buildGrid(view: GridWindow, level: number, options?: GridOptions
 }
 
 const sameSettings = (a: GridSettings, b: GridSettings): boolean =>
-  a.mode === b.mode && a.minPx === b.minPx && a.fontPx === b.fontPx && a.labelGapPx === b.labelGapPx &&
+  a.mode === b.mode && a.minPx === b.minPx && a.fontPx === b.fontPx && a.linePx === b.linePx && a.labelGapPx === b.labelGapPx &&
   a.tickMinPx === b.tickMinPx && a.scales === b.scales && a.pad === b.pad && a.blocks === b.blocks &&
   a.inner === b.inner && a.repeatPx === b.repeatPx;
 

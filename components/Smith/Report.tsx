@@ -25,7 +25,6 @@ import type { ChartView } from './chartView';
 import MarkerTable from './MarkerTable';
 import { nodeName } from './pathLayer';
 import type { PlotView } from './plotView';
-import { SCALE_ROOM_PX } from './gridSvg';
 import { complexText, gammaPolarText } from './readout';
 import { formLabel, getSmithLocale, kindName } from './smithText';
 import { Figures } from './SweepPlot';
@@ -72,8 +71,8 @@ export function reportNodeTexts(c: Circuit, d: number): string[][] {
 
 /** The plot's print size in px (its viewBox): about the width of A4 or Letter inside the margins. */
 const PLOT_W = 680, PLOT_H = 240;
-/** Room kept around the chart's disc for the rim's scales and labels (box px): the grid's own, and a little more. */
-const RIM_PX = SCALE_ROOM_PX + 4;
+/** Room kept around the chart's disc for the rim's scales and labels (box px), more than the grid's own (`roomPx`). */
+const RIM_MORE_PX = 4;
 /** The printed chart's width: 150 mm in CSS px (rc.chartFrame's width). */
 const CHART_PRINT_PX = (150 * 96) / 25.4;
 /** What of the chart's box is not printed: handles, their keys, snapping, the draw tool, the read point, the cursor. */
@@ -83,8 +82,9 @@ const DROP = '[data-handle],[data-layer="handle-keys"],[data-snap],[data-snap-la
 function chartCopy(v: ChartView): HTMLElement | null {
   // M7.4b: the disc and the grid's scale room, within the box, grown to every perimeter label drawn at the box's edge
   // (at a narrow width the side labels reach a few px past it, and the copy shows them whole: overflow visible below).
-  let x0 = Math.max(0, v.screenX(-1) - RIM_PX), x1 = Math.min(v.w, v.screenX(1) + RIM_PX);
-  let y0 = Math.max(0, v.screenY(1) - RIM_PX), y1 = Math.min(v.h, v.screenY(-1) + RIM_PX);
+  const rim = v.grid.roomPx + RIM_MORE_PX;
+  let x0 = Math.max(0, v.screenX(-1) - rim), x1 = Math.min(v.w, v.screenX(1) + rim);
+  let y0 = Math.max(0, v.screenY(1) - rim), y1 = Math.min(v.h, v.screenY(-1) + rim);
   const b = v.box.getBoundingClientRect();
   for (const t of v.box.querySelectorAll('[data-kind="scale"]')) {
     const r = t.getBoundingClientRect();

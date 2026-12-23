@@ -362,6 +362,29 @@ export function runGridChecks({ section, ok, random }) {
     const none = buildGrid(viewAt(0, 0, K0, 460, 460), densityLevel(K0), { scales: false });
     ok(none.tickCount === 0 && none.labels.every((l) => l.kind <= LBL_B), 'scales: false draws no scales');
   }
+  // BL726: the rows of labels outside the rim are spaced by the line box of the font they are drawn in (`linePx`,
+  // measured by the page; a label's box is that deep, whatever its font size). Read from the grid's own data: no box
+  // meets the next row's, a tick or the ring, and without a line box, or one no deeper than fontPx + 2, the rows are
+  // where they always were (the export's layout). Fails for 14 and up when scaleLayout leaves `linePx` out.
+  for (const line of [undefined, 0, 12, 13, 14, 14.52, 16, 22]) {
+    const kq = levelK(densityLevel(K0));
+    const g = buildGrid(viewAt(0, 0, K0, 460, 460), densityLevel(K0), line === undefined ? undefined : { linePx: line });
+    const deep = Math.max(13, line ?? 0), what = `scales with a line box of ${line} px`;
+    const row = (kind) => {
+      const r = g.labels.filter((l) => l.kind === kind).map((l) => (Math.hypot(l.x, l.y) - 1) * kq);
+      return { n: r.length, lo: Math.min(...r), hi: Math.max(...r) };
+    };
+    const angle = row(LBL_ANGLE), wtl = row(LBL_WTL), wtg = row(LBL_WTG);
+    const tickEnd = (scale) => { let far = 0; for (let i = 0; i < g.tickCount; i++) if (g.tickScale[i] === scale) far = Math.max(far, (Math.hypot(g.ticks[4 * i + 2], g.ticks[4 * i + 3]) - 1) * kq); return far; };
+    const e = 1e-9;
+    ok(angle.n > 0 && wtl.n > 0 && wtg.n > 0 && angle.hi - angle.lo < e && wtl.hi - wtl.lo < e && wtg.hi - wtg.lo < e, `${what}: three rows of labels, each at one radius`);
+    ok(angle.lo - deep / 2 >= tickEnd(SCALE_ANGLE) - e && angle.hi + deep / 2 <= g.ringPx + e, `${what}: the angles' boxes (${angle.lo - deep / 2} to ${angle.hi + deep / 2} px) lie between their ticks (${tickEnd(SCALE_ANGLE)}) and the ring (${g.ringPx})`);
+    ok(wtl.lo - deep / 2 >= tickEnd(SCALE_WAVE) - e, `${what}: the inner wavelengths' boxes start at ${wtl.lo - deep / 2} px, clear of the ring's ticks (${tickEnd(SCALE_WAVE)})`);
+    ok(wtg.lo - wtl.hi >= deep - e, `${what}: the two rows of wavelengths are ${wtg.lo - wtl.hi} px apart, at least a box`);
+    ok(g.outerPx >= wtg.hi + deep / 2 - e, `${what}: the scales' room (${g.outerPx} px) holds the outer row (to ${wtg.hi + deep / 2})`);
+    if (deep === 13) ok(Math.abs(angle.lo - 14.5) < e && g.ringPx === 23 && Math.abs(wtl.lo - 37.5) < e && Math.abs(wtg.lo - 50.5) < e && g.outerPx === 58, `${what}: the rows are where they were (14.5, 23, 37.5, 50.5, 58): ${angle.lo}, ${g.ringPx}, ${wtl.lo}, ${wtg.lo}, ${g.outerPx}`);
+    else ok(Math.abs(g.outerPx - 58 - 3 * (deep - 13)) < e, `${what}: the room grows by what its three rows are deeper and no more (${g.outerPx} px; ${58 + 3 * (deep - 13)})`);
+  }
 
   section('grid: fuzz');
   for (let t = 0; t < 300; t++) {
