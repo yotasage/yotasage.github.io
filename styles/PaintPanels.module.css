@@ -467,6 +467,11 @@
   border-color: var(--ds-accent-border);
 }
 
+/* On the selected layer's tint the quietest ink is too faint in the dark theme (under 3:1). */
+.layerItemActive .layerSub {
+  color: var(--ds-ink-2);
+}
+
 .layerItemHidden {
   opacity: 0.52;
 }
