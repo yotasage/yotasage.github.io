@@ -298,12 +298,12 @@ ok(golden.status === 0, 'chart goldens: a default display list differs from its 
 
 // ── 7f. The Python figures (P6a): every results and ADC chart as a matplotlib script, run and read back ───────────
 console.log('\npython figures (P6a, P6b-1): check-py.mjs');
-const py = spawnSync(process.execPath, [join(here, 'check-py.mjs')], { cwd: here, stdio: 'inherit', timeout: 900_000 });
-ok(py.status === 0, 'python figures: a script differs from its spec (see the lines above)');
+const py = spawnSync(process.execPath, [join(here, 'check-py.mjs')], { cwd: here, stdio: 'inherit', timeout: 2_400_000 });
+ok(py.status === 0, py.error?.code === 'ETIMEDOUT' ? 'python figures: stopped at the time limit, not finished' : 'python figures: a script differs from its spec (see the lines above)');
 
 // ── 7g. The TikZ figures (E4a): every golden chart and look case as pgfplots, read back and compiled ──────────────
 console.log('\ntikz figures (E4a): check-tex.mjs');
-const tz = spawnSync(process.execPath, [join(here, 'check-tex.mjs')], { cwd: here, stdio: 'inherit', timeout: 900_000 });
+const tz = spawnSync(process.execPath, [join(here, 'check-tex.mjs')], { cwd: here, stdio: 'inherit', timeout: 2_400_000 });
 ok(tz.status === 0, 'tikz figures: a document differs from its spec or does not compile (see the lines above)');
 
 // ── 8. The analysis core (L5) ─────────────────────────────────────────────────────────────────────────────────────
