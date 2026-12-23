@@ -37,3 +37,10 @@ export function reportWords(t: TFunc, dac: { interval: string; method: string } 
   const of = (d: string | undefined, own: string) => (d === undefined ? own : `${t('inl.rep2.dacTests', { text: d })}\n${t('inl.rep2.adcTests', { text: own })}`);
   return { interval: of(dac?.interval, a.bars), method: of(dac?.method, a.method) };
 }
+
+/** BL729: the sources the report has results for: beside an ADC test's result, a log with no line through any levels (the
+ *  test's input signal) is no DAC test. `out`: those left out, each said in the setup. */
+export function reportSources<S extends { table: { chosen: unknown } }>(all: readonly S[], adc: ReadonlyArray<Pick<AdcShown, 'result'>>): { kept: readonly S[]; out: readonly S[] } {
+  if (!adc.some((a) => a.result)) return { kept: all, out: [] };
+  return { kept: all.filter((q) => q.table.chosen), out: all.filter((q) => !q.table.chosen) };
+}

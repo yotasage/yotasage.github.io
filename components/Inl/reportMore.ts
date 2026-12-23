@@ -24,6 +24,7 @@ import { defaultOptions } from '../../lib/inl/exportTab/catalog';
 import { noiseNote, noiseOf } from './export/inputs/compare';
 import { lookSource } from './export/look';
 import { linkLines } from './reportInput';
+import { reportSources } from './reportWords';
 import { isPairId } from '../../lib/inl/pairLane';
 import type { ResultSource } from './resultSources';
 import { limitsOf, unitOf } from './stageEdit';
@@ -74,8 +75,9 @@ function chartsOf(kinds: readonly string[], ref: SourceRef, env: FigureEnv): Rep
 }
 
 /** The longer report's blocks after the first page. */
-export function reportMore(x: InlSession, sources: readonly ResultSource[], adc: readonly AdcShown[], t: TFunc): ReportBlock[] {
-  const env: FigureEnv = { x, sources, adc, t };
+export function reportMore(x: InlSession, all: readonly ResultSource[], adc: readonly AdcShown[], t: TFunc): ReportBlock[] {
+  const sources = reportSources(all, adc).kept;
+  const env: FigureEnv = { x, sources: all, adc, t };
   const st = x.edit.stages;
   const bar = st.interval === '95' ? 'U95' : 'u';
   const out: ReportBlock[] = [{ k: 'head', text: t('inl.rep2.moreHead') }];

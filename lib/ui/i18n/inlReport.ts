@@ -38,6 +38,8 @@ export const en = {
   'inl.rep2.visits': 'Visits',
   'inl.rep2.codesCut': 'The first {n} of {all} codes; every code is in the Codes CSV.',
   'inl.rep2.noCharts': 'No other chart has data for this source.',
+  // BL729 (components/Inl/reportInput.ts).
+  'inl.rep2.notDac': '{name}: a signal with no staircase of DAC levels, such as an ADC test\'s input, so it has no INL or DNL and is not in the summary.',
   // K28 (BL722): the bars and the method of the ADC tests (components/Inl/reportWords.ts).
   'inl.rep2.dacTests': 'DAC: {text}',
   'inl.rep2.adcTests': 'ADC tests: {text}',

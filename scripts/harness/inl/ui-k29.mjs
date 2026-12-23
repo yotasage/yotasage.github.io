@@ -1,11 +1,12 @@
 // K29 of the backlog sweep (docs/inl-dnl/notes-K29.md) on the real page, run by the areas it touches (`--area k29`: all):
 // - plotview (`fit`, BL727): `Y` with a code picked fits the values as it does with none, and Back takes it back;
-// - report (`report`, BL728): the legend of the report's DAC charts covers no data and no word.
+// - report (`report`, BL728, BL729): the legend of the report's DAC charts covers no data and no word; an ADC test's input
+//   log is named in the setup, not in the summary, in the one page and the longer report, English and Norwegian.
 // Saves the reports in out/k29/ and out/k29-*.png, at most 1 000 px wide.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { grabData, text } from './ui-exports.mjs';
 import { chartTab } from './ui-strip.mjs';
-import { idle } from './ui-k22.mjs';
+import { idle, openFixture } from './ui-k22.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const poll = async (page, get, pred, ms = 8000) => {
@@ -113,6 +114,11 @@ const legendsIn = (html) => {
   host.remove();
   return out;
 };
+const body = (page, html) => page.evaluate((s) => {
+  const d = new DOMParser().parseFromString(s, 'text/html');
+  return { heads: [...d.querySelectorAll('table.sum[data-k=summary] th')].map((q) => q.textContent).filter(Boolean), adc: [...d.querySelectorAll('table.sum[data-k=adc] th')].map((q) => q.textContent).filter(Boolean), text: d.body.textContent };
+}, html);
+
 async function report(h, browser, base) {
   const { ok } = h;
   mkdirSync(h.join(h.OUT, 'k29'), { recursive: true });
@@ -127,6 +133,17 @@ async function report(h, browser, base) {
   ok(dac.length === 6 && dac.every((c) => !c.covered.length) && dac.some((c) => c.major), 'BL728: no legend of the report\'s INL and DNL charts covers data or a word, "major carry" among them', JSON.stringify(dac));
   ok(o.rec.errors.length === 0, 'K29 report (DAC): no page error', o.rec.errors.join(' | '));
   await o.context.close();
+
+  const a = await openFixture(h, browser, base);
+  const en = await body(a.page, await get(a.page, 'adc'));
+  const said = en.text.match(/adc-in: a signal with no staircase[^.]*\./)?.[0];
+  ok(!!said && !en.heads.includes('adc-in') && en.adc.length > 0 && !/LSB \(\)/.test(en.text), 'BL729: the report of ADC tests names their input log in the setup, and the summary has no column of dashes for it', JSON.stringify({ said, heads: en.heads, adc: en.adc }));
+  await a.page.click('[data-testid=inl-lang]');
+  await a.page.waitForTimeout(600);
+  const nb = await body(a.page, text(await grabData(a.page, 'report-html', { ms: 120000 })));
+  ok(/adc-in: et signal uten en trapp/.test(nb.text) && !/inl\.rep2/.test(nb.text), 'BL729: in Norwegian too');
+  ok(a.rec.errors.length === 0, 'K29 report (ADC): no page error', a.rec.errors.join(' | '));
+  await a.context.close();
 }
 
 const PARTS = [[['plotview'], fit], [['report'], report]];

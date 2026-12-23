@@ -1,8 +1,13 @@
-// K29 (BL728): the report's DAC charts keep their legend off the data and every word of the chart at the sizes
-// the report draws them.
+// K29 (BL728, BL729): the report's DAC charts keep their legend off the data and every word of the chart at the sizes
+// the report draws them; an ADC test's input log is not in the summary, and the setup
+// says why.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resultsInput, resultsParts, type ResultsOptions } from '../../../components/Inl/export/inputs/results';
+import { reportSources } from '../../../components/Inl/reportWords';
+import type { ResultSource } from '../../../components/Inl/resultSources';
+import { en } from '../../ui/i18n/inlReport';
+import { nb } from '../../ui/i18n/inlReportNb';
 import type { DisplayItem, DLText } from '../../plotter/scene/list';
 import { resultsList } from '../chart/results';
 import { LIGHT_THEME } from '../chart/theme';
@@ -59,4 +64,14 @@ test('BL728: at every size of the report the legend covers no data and no word, 
     if (plain.some((i) => i.k === 'clip' && i.items.some((q) => q.k === 'text' && /major carry/.test(q.text)))) words++;
   }
   assert.ok(words > 0 && onTitle > 0, `a chart with the words (${words}), one with its legend on the title's line (${onTitle})`);
+});
+
+test('BL729: beside an ADC test a log with no line is left out of the summary (the setup names it); without one it stays', async () => {
+  const { sources, adc } = await sessionFixture();
+  const bare = { ...sources[sources.length - 1], id: 'log:in', name: 'adc-in', table: { ...sources[0].table, chosen: null } } as ResultSource;
+  const all = [...sources, bare];
+  assert.deepEqual(reportSources(all, adc).out.map((q) => q.name), ['adc-in']);
+  assert.deepEqual(reportSources(all, adc).kept, sources);
+  assert.deepEqual(reportSources(all, []), { kept: all, out: [] });
+  for (const w of [en, nb] as Record<string, string>[]) assert.match(w['inl.rep2.notDac'], /^\{name\}: .*ADC/);
 });

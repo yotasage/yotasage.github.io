@@ -23,7 +23,7 @@ import { missingCodes, missingTile } from './railRows';
 import { linksOf } from './links';
 import { logName, shownPair } from './LogsPanel';
 import { acceptedPairs } from './logLook';
-import { reportWords } from './reportWords';
+import { reportSources, reportWords } from './reportWords';
 import { summaryTiles } from './ResultTiles';
 import type { ResultSource } from './resultSources';
 import { driftOf, EMPTY_IDEAL, limitsOf, unitOf } from './stageEdit';
@@ -171,8 +171,9 @@ export function linkLines(t: TFunc, x: InlSession, src: ResultSource, anyModel =
 }
 
 /** Everything the report shows, as text and chart builders. */
-export function reportInput(x: InlSession, sources: readonly ResultSource[], logs: readonly LogTables[], t: TFunc, lang: string, adc: readonly AdcShown[] = []): ReportInput {
+export function reportInput(x: InlSession, all: readonly ResultSource[], logs: readonly LogTables[], t: TFunc, lang: string, adc: readonly AdcShown[] = []): ReportInput {
   const st = x.edit.stages;
+  const { kept: sources, out } = reportSources(all, adc);
   const meta = getPageHeadMeta(ROUTE);
   const parts = x.logs?.parts ?? [];
   const logList = x.logs?.logs ?? [];
@@ -204,6 +205,7 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
   }
   // K17 (BL298): the drift model, the reference and the auxiliary fit each source's results rest on.
   for (const src of sources) setup.push(...linkLines(t, x, src));
+  for (const src of out) setup.push(t('inl.rep2.notDac', { name: src.name }));
   const repSources: ReportSource[] = sources.map((src) => {
     const tiles = summaryTiles(t, src, st.interval, null, limitsOf(st)).map((q) => ({ k: q.k, label: q.label, value: q.value, sub: q.sub }));
     // K17 (BL418): the Results rail's missing-codes row, before the monotonicity row.
@@ -222,8 +224,8 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
     combine: t(set?.combine === 'normalised' ? 'inl.rep.combineNorm' : 'inl.rep.combinePooled'),
     line: t(`inl.line.${line}`),
   });
-  // K28 (BL722): the texts of the tests the report holds (a log with no line, as an ADC test's input, is no DAC test).
-  const words = reportWords(t, sources.some((q) => q.table.chosen) || !adc.some((a) => a.result) ? { interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'), method } : null, adc);
+  // K28 (BL722): the texts of the tests the report holds.
+  const words = reportWords(t, sources.length || !adc.some((a) => a.result) ? { interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'), method } : null, adc);
   const names = logList.map((l) => logName(x.edit, l)).join(', ');
   return {
     title: t('inl.rep.title', { names }),
