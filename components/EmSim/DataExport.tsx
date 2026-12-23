@@ -170,6 +170,7 @@ export default function DataExport({ setup, opened, openText }: { setup: Setup; 
       </div>
       <Whys ks="data-copy data-save" />
       {!sets.length && <p className={css.note} data-data-none>{t('em.dat.noneNote')}</p>}
+      {sets.length > 0 && !feed.viaRun && <p className={css.note} data-data-via-note>{t('em.dat.viaNote')}</p>}
 
       <h3 className={`${base.h3} ${css.subhead}`} id="export-project">{t('em.dat.project')}</h3>
       <div className={css.actions}>
