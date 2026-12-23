@@ -990,7 +990,7 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
         allowWideView
       />
 
-      <main>
+      <main id="main-content">
         {/* WORKSPACE 1: WORKBENCH (Hybrid Split + Non-Destructive Inspector Tabs) */}
         <div role="tabpanel" className={styles.workspacePanel} hidden={workspace !== 'workbench'}>
           <Status />
@@ -1010,12 +1010,14 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
               readoutHidden={inspectorTab !== 'circuit'}
               below={sweep && !noRead ? <SweepPlot layer={getTrace} sweep={sweep} circuit={circuit} digits={digits} onChange={setSweep} revision={revision} /> : null}
             />
-            {!noRead && <Derivation circuit={circuit} digits={digits} />}
           </div>
         </div>
 
         {/* M7.3: outside #tool, so a drag's live writes (scoped to #tool) never walk it; off screen it is not laid out. */}
         {!noRead && <Report circuit={circuit} sweep={sweep} digits={digits} search={search} layer={getTrace} chart={getChart} />}
+        {/* Outside the workspaces: the theory's "derive" links open it too, and a modal dialog inside a hidden workspace
+            opens without being shown and locks the page behind it (docs/testing/notes-page-checks-2026-12.md). */}
+        {!noRead && <Derivation circuit={circuit} digits={digits} />}
 
         {/* WORKSPACE 2: LEARN & CHALLENGES */}
         <div role="tabpanel" className={styles.workspacePanel} hidden={workspace !== 'learn'}>
