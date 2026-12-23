@@ -123,7 +123,7 @@ const viewState = (page) => page.evaluate(() => {
 });
 const client = (vs, gr, gi) => [vs.left + vs.w / 2 + (gr - vs.cx) * vs.k, vs.top + vs.h / 2 - (gi - vs.cy) * vs.k];
 /** A trace point clear of the circuit's path, its handles and the markers, from index `from` on (page's own trace). */
-const freePoint = (page, from, margin = 40) => page.evaluate(([from, margin]) => {
+const freePoint = (page, from, margin = 40, room = 16) => page.evaluate(([from, margin, room]) => {
   const box = document.querySelector('[data-chart]'), v = box.smithChart, t = box.smithTrace, path = box.smithPath, tr = t.shown;
   const step = Math.max(1, Math.floor(tr.n / 400));
   for (let i = from; i < tr.n - 1; i += step) {
@@ -132,12 +132,12 @@ const freePoint = (page, from, margin = 40) => page.evaluate(([from, margin]) =>
     if (path.pick(px, py)[0] !== 0 || path.handleAt(px, py) >= 0 || t.markerHit(px, py) >= 0) continue;
     // Clear of the arcs by more than their pick distance, so the click is the trace's.
     let clear = true;
-    for (let dx = -16; dx <= 16 && clear; dx += 8) for (let dy = -16; dy <= 16; dy += 8) if (path.pick(px + dx, py + dy)[0] !== 0) { clear = false; break; }
+    for (let dx = -room; dx <= room && clear; dx += room / 2) for (let dy = -room; dy <= room; dy += room / 2) if (path.pick(px + dx, py + dy)[0] !== 0) { clear = false; break; }
     if (!clear) continue;
     return { i, f: tr.freqs[i], lo: tr.freqs[i - 1] ?? tr.freqs[i], hi: tr.freqs[i + 1], gr: tr.gamma[2 * i], gi: tr.gamma[2 * i + 1] };
   }
   return null;
-}, [from, margin]);
+}, [from, margin, room]);
 
 // ui-drag.mjs's 4× drag (10 parts, snapping off, a 2 s circle of synthetic pointer moves every 8 ms on the handle of
 // part 3), with the trace's own frames recorded when the page has it.
@@ -398,7 +398,11 @@ try {
       await p.locator('[data-chart]').scrollIntoViewIfNeeded();
       await frame(p);
       // From the band's start: at 320 px the chart is 272 px wide and only the trace's first points are clear of the arcs.
-      const q = await freePoint(p, 0, 30);
+      // Its unit circle is 69 px in radius there (72 until BL726), where no point has 16 px to spare: 12 are enough for a
+      // tap that lands where it is sent.
+      const q = await freePoint(p, 0, 30, 12);
+      ok(q !== null, `${width} px: a point of the trace is clear of the arcs for a tap`);
+      if (!q) { await ctx.close(); continue; }
       const vt = await viewState(p);
       const cdp = await ctx.newCDPSession(p);
       const at = client(vt, q.gr, q.gi);

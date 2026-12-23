@@ -114,6 +114,9 @@ try {
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
   // M7.2a: with a band in the link, so the Sweep panel's lines are on the page.
   const p = await open(desk, ALL, '', '&sw=50e6:150e6:101');
+  // BL727: the Export panel, with its lines, loads when its tab is opened, and stays.
+  await openTab(p, 'export');
+  await openTab(p, 'circuit');
   await openLists(p);
   await frame(p);
   ok(KEYS.length === LINES, `whys.ts has the ${LINES} lines (${KEYS.length})`);
