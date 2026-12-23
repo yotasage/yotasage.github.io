@@ -105,7 +105,8 @@ test('colour rules: priority, scope, target and ANSI runs against brute force', 
 test('colour rules: lists, presets, themes, errors', () => {
   assert.ok(ruleError({ text: '(', regex: true, caseSensitive: true }));
   assert.equal(ruleError({ text: '(', regex: false, caseSensitive: true }), null);
-  const set = new ColorRuleSet([rule({ id: 'a', text: '(', regex: true }), rule({ id: 'b', text: 'x' })]);
+  // The slow-rule checks' clock stands still here and below (T2): on the real one a busy moment could turn a rule off.
+  const set = new ColorRuleSet([rule({ id: 'a', text: '(', regex: true }), rule({ id: 'b', text: 'x' })], 'light', () => 0);
   assert.ok(set.errors.has('a'));
   assert.equal(set.size, 1);
   const list: ColorRule[] = [];
@@ -121,7 +122,7 @@ test('colour rules: lists, presets, themes, errors', () => {
   assert.equal(themeColour('#bb8100', 'hc'), '#e69f00');
   assert.equal(themeColour('#dc2626', 'dark'), '#dc2626');
   // the theme's colour is what the set draws
-  const dark = new ColorRuleSet([rule({ colour: '#009e73' }), rule({ id: 's', text: 'y', colour: '#000000' })], 'hc');
+  const dark = new ColorRuleSet([rule({ colour: '#009e73' }), rule({ id: 's', text: 'y', colour: '#000000' })], 'hc', () => 0);
   assert.deepEqual(dark.colours, ['#29ae8a', '#ffffff']);
 });
 
@@ -222,48 +223,4 @@ test('colour rules (BL703): one search that runs away is turned off at once, and
   assert.deepEqual(expand(set, 'xy', out), [[0, '', ''], [0, '#009e73', '']]);
 });
 
-test('colour rules: 60 rows a frame stay under 1 ms', () => {
-  const rules: ColorRule[] = [
-    ...SUGGESTIONS.map((s, i) => ({ ...s, id: `s${i}`, on: true })),
-    rule({ id: 'nr', text: 'not ready', scope: 'line', target: 'bg', colour: '#facc15' }),
-    rule({ id: 'num', text: '-?\\d+(?:\\.\\d+)?', regex: true, colour: '#7c3aed' }),
-    rule({ id: 'temp', text: 'T1 (?<temp>-?\\d+(?:\\.\\d+)?) C', regex: true, colour: '#0f766e', target: 'bg' }),
-  ];
-  const set = new ColorRuleSet(rules);
-  const r = rng(5);
-  const lines: string[] = [];
-  for (let i = 0; i < 600; i++) {
-    const k = r();
-    lines.push(
-      k < 0.7
-        ? `Internal, 25000000 samples/s, sine ${(1000 + i).toFixed(3)} Hz (25000 samples), clock locked, T1 ${(31 + r()).toFixed(2)} C`
-        : k < 0.8
-          ? '[  OK  ] Started network service; warn: retrying in 5 s, error count 0, pass 3 of 4'
-          : k < 0.9
-            ? 'T1 not ready'
-            : 'x'.repeat(Math.floor(r() * 200)),
-    );
-  }
-  const input = lines.map((t) => spansOf(t.length ? [[0, Math.min(10, t.length), 1], ...(t.length > 10 ? [[10, t.length, 0] as [number, number, number]] : [])] : []));
-  const out = newRuleSpans();
-  // D266: a round's p95 is the machine's load as much as the code's; the code is slow only if every round is (up to
-  // three rounds of 400 frames, the best taken), so a regression still fails while one busy moment does not.
-  let median = Infinity, p95 = Infinity;
-  for (let round = 0; round < 3 && !(median < 1 && p95 < 1); round++) {
-    const frames: number[] = [];
-    for (let f = 0; f < 400; f++) {
-      const t0 = performance.now();
-      for (let i = 0; i < 60; i++) {
-        const j = (f * 61 + i) % lines.length;
-        set.apply(lines[j], input[j], out);
-      }
-      frames.push(performance.now() - t0);
-    }
-    frames.sort((a, b) => a - b);
-    median = Math.min(median, frames[frames.length >> 1]);
-    p95 = Math.min(p95, frames[Math.floor(frames.length * 0.95)]);
-  }
-  console.log(`colour rules, 6 rules, 60 rows: median ${(median * 1000).toFixed(0)} µs, p95 ${(p95 * 1000).toFixed(0)} µs a frame (best round)`);
-  assert.ok(median < 1, `median ${median} ms`);
-  assert.ok(p95 < 1, `p95 ${p95} ms`);
-});
+// How long 60 rows a frame take (under 1 ms) is in colorRules.timing.test.ts (`npm run test:timing`; T2).

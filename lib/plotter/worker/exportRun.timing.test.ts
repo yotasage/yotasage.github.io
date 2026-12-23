@@ -1,7 +1,9 @@
-// Step E2d of docs/plotter/plan.md: the data core's exports as sliced jobs. On 10M samples × 4 channels every step
-// of an SVG, PDF, TikZ or matplotlib export ends within the slice budget and a hover sent meanwhile is answered in
-// time; CSV and the ZIP bundle stream their rows in steps (1M samples here: the row step does not depend on the
-// length); the results equal the one-go exporters. PNG and the preview need a canvas (the harness's perf run).
+// Step E2d of docs/plotter/plan.md: the time limits of the data core's exports as sliced jobs, run by
+// `npm run test:timing` on a quiet PC and never by `npm test` or CI (T2, docs/testing/guide.md). On 10M samples × 4
+// channels every step of an SVG, PDF, TikZ or matplotlib export ends within the slice budget and a hover sent
+// meanwhile is answered in time; CSV and the ZIP bundle stream their rows in steps (1M samples here: the row step does
+// not depend on the length); the results equal the one-go exporters. PNG and the preview need a canvas (the harness's
+// perf run). What the exports do in counted steps, and their results on 1M samples, are in exportRun.test.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';

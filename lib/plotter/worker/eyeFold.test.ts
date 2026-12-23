@@ -189,7 +189,10 @@ test('the persistence picture and the mask in steps equal them in one step', () 
   }
 });
 
-test('the data core folds once for its frame and the eye job together, the frame asked again when ready', async () => {
+/** Three quarters of the 1873 steps the fold, the picture and the eye job took on 2026-12-23. */
+const EYE_STEPS = 1404;
+
+test('the data core folds once for its frame and the eye job together, the frame asked again when ready', async (t) => {
   const preset = PLOTTER_PRESETS.find((p) => p.id === 'serdes-eye')!;
   const built = preset.build();
   const replies: Reply[] = [];
@@ -198,10 +201,18 @@ test('the data core folds once for its frame and the eye job together, the frame
     const c = createRecordingCanvas(width, height, 1);
     return { ctx: c.getContext('2d'), frame: () => ({ width, height }) };
   };
-  const core = new DataCore({ post: (m) => replies.push(m), surface, schedule: (fn) => tasks.push(fn) });
+  // T2: the core's clock moves by 1 at every read, so a step lasts 1 and the queue (budget 6, reserve 3) ends every slice
+  // after its second step, whatever the machine's speed or load. The limit in ms is in eyeFold.timing.test.ts.
+  let tick = 0;
+  const core = new DataCore({ post: (m) => replies.push(m), surface, schedule: (fn) => tasks.push(fn), now: () => tick++ });
+  let longest = 0;
   const run = async () => {
     for (let round = 0; round < 10000; round++) {
-      while (tasks.length > 0) tasks.shift()?.();
+      while (tasks.length > 0) {
+        const before = core.jobs.steps;
+        tasks.shift()?.();
+        longest = Math.max(longest, core.jobs.steps - before);
+      }
       await new Promise((r) => setTimeout(r, 0));
       if (tasks.length === 0 && core.idle) return;
     }
@@ -232,7 +243,11 @@ test('the data core folds once for its frame and the eye job together, the frame
     assert.equal(again.length, 2);
     assert.ok(!again[1].layout.eyePending, 'the second frame has the whole eye');
     assert.ok(again[1].layout.eyeMetrics, 'with its metrics');
-    assert.ok(core.jobs.maxSliceMs < 50, `slices stay short (${core.jobs.maxSliceMs.toFixed(1)} ms)`);
+    // In steps of 256 samples: no slice ran more than two, and the fold, the picture and the job took at least
+    // EYE_STEPS between them (three quarters of the count on 2026-12-23), so none of them did its work in one step.
+    assert.equal(longest, 2, `the longest slice ran ${longest} steps`);
+    assert.ok(core.jobs.steps >= EYE_STEPS, `${core.jobs.steps} steps, under ${EYE_STEPS}: a step now does more of the work`);
+    t.diagnostic(`${core.jobs.steps} steps in ${core.jobs.slices} slices`);
   } finally {
     setSliceStep(was);
   }

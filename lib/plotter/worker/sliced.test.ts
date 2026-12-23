@@ -1,7 +1,9 @@
 // Unit tests of the data worker's sliced analysis (P3b4): every resumable computation equals its one-step function
 // bit for bit on 1000 random cases cut at random step sizes (so chunk boundaries fall everywhere: short, NaN,
-// constant, square, unsorted inputs); every analysis job on 10M samples yields at least every 10 ms; a hover sent
-// during a running job is answered within 16 ms (a fake port with timestamps).
+// constant, square, unsorted inputs); every analysis job on 2M samples runs as counted steps of bounded work (on a
+// clock that counts its own reads a slice is two steps, whatever the machine's speed) and a hover sent during a running
+// job is answered before the job's next step. The limits in ms (a slice within 10 ms, a hover within 16 ms, on 10M
+// samples) are in sliced.timing.test.ts, which `npm run test:timing` runs (T2, docs/testing/guide.md).
 
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
@@ -24,7 +26,7 @@ import { quantilesSl, selectKthSl, setSliceStep, type Sl } from './sliced';
 import { eyeDiagramSl, eyeMaskSl, segmentsOf } from './slicedEye';
 import { delaySl, measurementsSl } from './slicedMeasure';
 import { scientificFitSl, statsSl } from './slicedStats';
-import { timedMessage, timedRetry } from './timingTest';
+import { COPY_CHUNK } from './analysis';
 
 (globalThis as Record<string, unknown>).ImageData ??= class {};
 
@@ -158,10 +160,10 @@ test('every sliced computation equals its one-step function on 1000 random cases
   assert.ok(steps > 100000, `only ${steps} steps: the boundaries were not exercised`);
 });
 
-// ---- 10M samples: slices and hover -----------------------------------------------------------------------------
+// ---- 2M samples: steps, slices and hover, counted -----------------------------------------------------------------
 
 const TEMPLATE: TraceConfig = PLOTTER_PRESETS[0].build().traces[0];
-const BIG = 10_000_000;
+const BIG = 1 << 21;
 
 function bigDataset(): PlotDataset {
   const chan = (phase: number): Values => {
@@ -185,16 +187,29 @@ function bigDataset(): PlotDataset {
   };
 }
 
-test('every analysis job on 10M samples yields within 10 ms, and a hover sent meanwhile is answered within 16 ms', async (t) => {
+/**
+ * The slice in steps (T2): the core's clock moves by 1 at every read, so a step lasts 1 and `JobQueue` (budget 6,
+ * reserve 3) ends every slice after its second step, on any machine and under any load. A job whose steps did more of
+ * the work each would finish in fewer steps, so each kind's steps are counted against the fewest it may take; a slice
+ * of more than two steps is a queue that no longer keeps its budget.
+ */
+test('every analysis job on 2M samples runs in counted steps, two a slice, and a hover sent meanwhile is answered before its next step', (t) => {
   const replies: Reply[] = [];
   const tasks: Array<() => void> = [];
-  const core = new DataCore({
-    post: (m) => replies.push(m),
+  let tick = 0;
+  /** The job queue's steps when each hover reply was posted, by its seq. */
+  const hoverAt = new Map<number, number>();
+  const core: DataCore = new DataCore({
+    post: (m) => {
+      replies.push(m);
+      if (m.type === 'hover') hoverAt.set(m.seq, core.jobs.steps);
+    },
     surface: (w, h) => {
       const c = createRecordingCanvas(w, h, 1);
       return { ctx: c.getContext('2d'), frame: () => ({ width: w, height: h }) };
     },
     schedule: (fn) => tasks.push(fn),
+    now: () => tick++,
   });
   const pump = () => {
     let k = 0;
@@ -212,56 +227,65 @@ test('every analysis job on 10M samples yields within 10 ms, and a hover sent me
     pump();
   };
   const eye = { uiPeriod: 8192e-8, triggerOffset: 0, uiSpan: 2, threshold: null, mask: { enabled: true, marginX: 0.22, marginY: 0.24 } };
-  const kinds: Array<[AnalysisKey['kind'], AnalysisKey['params']?]> = [
-    ['measurements'],
-    ['delay'],
-    ['stats'],
-    ['rangeY'],
-    ['fit', { regression: { enabled: true, traceId: null, degree: 2, model: 'poly' } }],
-    ['fit', { regression: { enabled: true, traceId: null, degree: 1, model: 'exp' } }],
-    ['eye', { eye: eye as EyeConfig }],
-    ['eye', { eye: { ...eye, mask: { ...eye.mask, place: 'opening' } } as EyeConfig }],
-    ['matrixRow'],
-    ['edges', { edges: { threshold: { kind: 'auto' } } }],
-    ['edges', { edges: { threshold: { kind: 'single', level: 0.5, margin: 0 } } }],
+  // Each kind with the fewest steps it may take: three quarters of what it took when this was written (2026-12-23: 343,
+  // 411, 890, 31, 526, 1549, 475, 475, 1202, 395, 79), so a step made to do twice the work fails here while a fit that
+  // converges a pass sooner on another Node does not. A kind that honestly needs fewer steps gets a new number only
+  // after its longest step was looked at (sliced.timing.test.ts); never below a copy's chunks, the largest any step does.
+  const kinds: Array<[AnalysisKey['kind'], AnalysisKey['params'] | undefined, number]> = [
+    ['measurements', undefined, 257],
+    ['delay', undefined, 308],
+    ['stats', undefined, 667],
+    ['rangeY', undefined, 23],
+    ['fit', { regression: { enabled: true, traceId: null, degree: 2, model: 'poly' } }, 394],
+    ['fit', { regression: { enabled: true, traceId: null, degree: 1, model: 'exp' } }, 1161],
+    ['eye', { eye: eye as EyeConfig }, 356],
+    ['eye', { eye: { ...eye, mask: { ...eye.mask, place: 'opening' } } as EyeConfig }, 356],
+    ['matrixRow', undefined, 901],
+    ['edges', { edges: { threshold: { kind: 'auto' } } }, 296],
+    ['edges', { edges: { threshold: { kind: 'single', level: 0.5, margin: 0 } } }, 59],
   ];
+  assert.ok(kinds.every((k) => k[2] >= Math.ceil(BIG / COPY_CHUNK)));
   let job = 10;
   let hoverSeq = 0;
   const lines: string[] = [];
-  for (const [kind, params] of kinds) {
+  for (const [kind, params, fewest] of kinds) {
     const label = `${kind}${params?.regression ? ` ${params.regression.model}` : ''}${params?.edges ? ` ${params.edges.threshold.kind}` : ''}${params?.eye?.mask?.place ? ` ${params.eye.mask.place}` : ''}`;
-    // Each run gets a new transform, so the copies are made again, in slices (F55: up to three runs, timingTest.ts).
-    const r = await timedRetry(
-      () => {
-        doc(1.5 + job / 100);
-        core.jobs.maxSliceMs = 0;
-        const id = ++job;
-        const key: AnalysisKey = { kind, traceId: 't1', dataRev: core.rev(ds.id), range: null, params };
-        if (kind === 'delay') key.refTraceId = 't0';
-        core.handle({ v, type: 'analyse', job: id, key });
-        let worstHover = 0;
-        let slices = 0;
-        const t0 = performance.now();
-        while (tasks.length > 0) {
-          // The hover is posted as a slice starts: the worst case, it waits for the whole slice.
-          const sent = performance.now();
-          tasks.shift()?.();
-          if (++slices % 5 !== 0 || !core.jobs.busy) continue;
-          const seq = ++hoverSeq;
-          core.handle({ v, type: 'hover', seq, px: 100 + (seq % 500), py: 200, snapMode: 'closest', selectedTraceId: null, want: { samples: true, snap: true, hit: true } });
-          while (tasks.length > 0 && !replies.some((m) => m.type === 'hover' && m.seq === seq)) tasks.shift()?.();
-          worstHover = Math.max(worstHover, performance.now() - sent);
-        }
-        const errors = replies.filter((m) => m.type === 'error');
-        assert.equal(errors.length, 0, JSON.stringify(errors));
-        assert.ok(replies.some((m) => m.type === 'result' && m.job === id), `${kind}: no result`);
-        return { maxSlice: core.jobs.maxSliceMs, worstHover, slices, ms: performance.now() - t0 };
-      },
-      (m) => [m.maxSlice > 10 && `slice ${m.maxSlice.toFixed(2)} ms`, m.worstHover > 16 && `hover answered after ${m.worstHover.toFixed(2)} ms`]
-    );
-    const m = r.value;
-    lines.push(`${label}: longest slice ${m.maxSlice.toFixed(2)} ms, hover ${m.worstHover.toFixed(2)} ms, ${m.slices} slices, ${m.ms.toFixed(0)} ms${r.runs > 1 ? ` (${r.report})` : ''}`);
-    assert.deepEqual(r.problems, [], timedMessage(label, r));
+    // A new transform, so the copies are made again, in steps.
+    doc(1.5 + job / 100);
+    const id = ++job;
+    const key: AnalysisKey = { kind, traceId: 't1', dataRev: core.rev(ds.id), range: null, params };
+    if (kind === 'delay') key.refTraceId = 't0';
+    const steps0 = core.jobs.steps;
+    const slices0 = core.jobs.slices;
+    core.handle({ v, type: 'analyse', job: id, key });
+    let drains = 0;
+    let longest = 0;
+    let hovers = 0;
+    while (tasks.length > 0) {
+      const before = core.jobs.steps;
+      tasks.shift()?.();
+      longest = Math.max(longest, core.jobs.steps - before);
+      if (++drains % 5 !== 0 || !core.jobs.busy) continue;
+      // A hover posted between two slices: the next drain answers it, and only then runs the job's next slice.
+      const seq = ++hoverSeq;
+      const sentAt = core.jobs.steps;
+      core.handle({ v, type: 'hover', seq, px: 100 + (seq % 500), py: 200, snapMode: 'closest', selectedTraceId: null, want: { samples: true, snap: true, hit: true } });
+      const stepsBefore = core.jobs.steps;
+      tasks.shift()?.();
+      longest = Math.max(longest, core.jobs.steps - stepsBefore);
+      assert.equal(hoverAt.get(seq), sentAt, `${label}: hover ${seq} was answered after ${(hoverAt.get(seq) ?? NaN) - sentAt} more steps of the job`);
+      hovers++;
+    }
+    const errors = replies.filter((m) => m.type === 'error');
+    assert.equal(errors.length, 0, JSON.stringify(errors));
+    assert.ok(replies.some((m) => m.type === 'result' && m.job === id), `${kind}: no result`);
+    const steps = core.jobs.steps - steps0;
+    const slices = core.jobs.slices - slices0;
+    lines.push(`${label}: ${steps} steps in ${slices} slices, ${hovers} hovers`);
+    assert.equal(longest, 2, `${label}: the longest slice ran ${longest} steps`);
+    assert.equal(slices, Math.ceil(steps / 2), `${label}: ${steps} steps in ${slices} slices`);
+    assert.ok(steps >= fewest, `${label}: ${steps} steps for ${BIG} samples, under its ${fewest}: a step now does more of the work`);
+    assert.ok(hovers >= 1, `${label}: no hover was sent while the job ran`);
   }
   for (const l of lines) t.diagnostic(l);
 });

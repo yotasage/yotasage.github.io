@@ -117,15 +117,13 @@ describe('FFT analysis core (P1a)', () => {
     drain(core.analyse(1, 'main', SIG, a));
     const before = spectrumCounter.transforms;
     const b = { ...a, band: [1e5, 5e6] as [number, number] };
-    const t0 = performance.now();
+    // The time a band change may take is in core.timing.test.ts (`npm run test:timing`; T2); here the transforms counted.
     const cached = drain(core.analyse(1, 'main', SIG, b));
-    const ms = performance.now() - t0;
     assert.equal(spectrumCounter.transforms, before, 'no new FFT or Welch for a band change');
     const fresh = analyzeDataset(ds, SIG, b);
     const sinad = (r: typeof fresh) => r.metrics.find((x) => x.id === 'sinad')?.value;
     assert.equal(sinad(cached), sinad(fresh));
     assert.deepEqual(cached.conditions.bandHz, fresh.conditions.bandHz);
-    assert.ok(ms < 1000, `band change took ${ms.toFixed(0)} ms`);
     // The harmonics count and a convention: no new transform either; a window, N or segments: a new one.
     const after = spectrumCounter.transforms;
     drain(core.analyse(1, 'main', SIG, { ...b, conventions: { ...b.conventions, harmonicsCount: 4, snrExcludesHarmonics: false } }));

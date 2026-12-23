@@ -111,16 +111,13 @@ describe('fitToneFrequency', () => {
     approx(sub.periodSamples / p - 1, 0, 2e-5, 'sub-range period');
   });
 
-  it('fits 10 M samples quickly', () => {
+  // The time it may take is in coherent.timing.test.ts (`npm run test:timing`; T2).
+  it('fits 10 M samples to 1e-7 of the tone', () => {
     const p = 24_999.98;
     const x = square(10_000_000, p, 0.5, 20, 0.02, 3);
-    const t0 = performance.now();
     const r = fitToneFrequency(x, FS);
-    const ms = performance.now() - t0;
-    console.log(`fitToneFrequency on 10 M samples: ${ms.toFixed(1)} ms`);
     assert.ok(r.ok);
     approx(r.f0 / (FS / p) - 1, 0, 1e-7, '10 M relative f0');
-    assert.ok(ms < 1000, `took ${ms} ms`);
   });
 
   it('gives the reasons: no signal, irregular, too few crossings', () => {

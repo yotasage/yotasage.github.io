@@ -1,8 +1,8 @@
 // G7 (docs/debug-log/plan.md, "Keeping faults on long runs"): the capture windows' budget and cost on the fake clock.
 // A storm (1 000 timeouts from one meter and 50 lag events) keeps the first capture of each kind and source and counts
 // the rest; under the cap the lowest severity goes first, oldest first, never a first of its kind and source; a
-// 5-minute Mark now of four meters polled 38 times a second is formatted in slices of 2 000 lines, one a task, and
-// each slice's time is measured. The ring's memory for 5 minutes of that trace is measured too.
+// 5-minute Mark now of four meters polled 38 times a second is formatted in slices of 2 000 lines, one a task (each
+// slice's time is judged in captureBudget.timing.test.ts). The ring's memory for 5 minutes of that trace is measured too.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -133,8 +133,8 @@ test('a 5-minute Mark now of four meters at 38 polls a second is formatted in sl
   assert.ok(Math.abs(engine.list()[0].tuples - (2 * 4 * 300_000) / 26) <= 8, 'every exchange of the 5 minutes');
   const total = lines.reduce((a, b) => a + b, 0);
   t.diagnostic(`slices ${st.slices}, lines ${total}, chars ${engine.list()[0].chars}, slowest ${st.sliceMsMax.toFixed(2)} ms, mean ${st.sliceMsMean.toFixed(2)} ms a slice of 2 000 lines`);
-  // A few ms a slice on a laptop; generous here for a machine shared with other agents.
-  assert.ok(st.sliceMsMean < 15, `mean ${st.sliceMsMean} ms`);
+  // How long a slice takes (a mean under 15 ms) is in captureBudget.timing.test.ts (`npm run test:timing`; T2); the
+  // slice is bounded here in lines, counted above.
   await engine.stop();
 });
 

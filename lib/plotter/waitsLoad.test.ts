@@ -128,8 +128,10 @@ test('O3b: a read cancelled from the status line (waits.cancel) cancels the core
   const toasts: string[] = [];
   const { l, ingested } = loader(host, toasts);
   const done = l.open([new File([new Uint8Array(4000)], 'a.csv'), new File([new Uint8Array(4000)], 'b.csv')]);
-  await new Promise((r) => setTimeout(r, 3));
-  const w = waits.list().find((x) => x.what.kind === 'load');
+  // Waits for the read's own wait to be listed, not for an amount of time (T2), with a limit of 5000 turns.
+  const listed = () => waits.list().find((x) => x.what.kind === 'load');
+  for (let k = 0; k < 5000 && !listed()?.cancellable; k++) await new Promise((r) => setTimeout(r, 0));
+  const w = listed();
   assert.ok(w && w.cancellable, 'a cancellable wait');
   assert.equal(waits.cancel(w.id), true);
   await done;

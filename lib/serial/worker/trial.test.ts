@@ -96,14 +96,14 @@ test('trial: a runaway is stopped at the limit with the line it stalled on, and 
       workers.push(w);
       return w;
     });
-    const t0 = performance.now();
+    // The worker never answers after line 150, so only the limit can end the run: it ends as a timeout, having waited
+    // at least the limit (T2: that it does not wait much longer, in ms, is in trial.timing.test.ts).
     const r = await t.run('(a+)+$', '', LINES, { timeoutMs: 60 });
-    const took = performance.now() - t0;
     assert.equal(r.kind, 'timeout');
     if (r.kind === 'timeout') {
       assert.equal(r.line, 150);
       assert.equal(r.text, LINES[150]);
-      assert.ok(r.ms >= 59 && took < 1000, `ms ${r.ms}, took ${took}`);
+      assert.ok(r.ms >= 59, `ms ${r.ms}`);
     }
     assert.equal(workers[0].terminated, true);
     assert.equal(t.made, 2, 'a fresh worker is started at once');

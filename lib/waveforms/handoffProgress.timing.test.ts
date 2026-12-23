@@ -1,6 +1,7 @@
-// O3c: the share of a send's preparation (fftHandoffSteps' `report`): it rises with the work (copies, the grid's
-// interpolation, the decimation's stages), reaches 1 at the end, follows the time within a factor of two, and the
-// payload is the same with and without it.
+// O3c: the share of a send's preparation (fftHandoffSteps' `report`) against the clock, run by `npm run test:timing`
+// on a quiet PC and never by `npm test` or CI (T2, docs/testing/guide.md): the share follows the time within a factor
+// of two (between 25 % and 75 % at half the time). That it rises with the work, counted in steps, reaches 1 and leaves
+// the payload the same is in handoffProgress.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFftHandoff, fftHandoffSteps, type HandoffSource } from './handoff';
@@ -51,9 +52,4 @@ test('an uneven axis resampled onto the grid counts its interpolation', () => {
   const n = 6_000_000;
   const t = Float64Array.from({ length: n }, (_, i) => i * 1e-6 + (i % 3) * 1e-8);
   judge('uneven', source(n, { uniform: false, start: undefined, step: undefined, xAt: (i) => t[i] }), 10);
-});
-
-test('without a report nothing is counted (the plotter harness and tests)', () => {
-  const r = buildFftHandoff(source(1000));
-  assert.ok(r.ok && r.count === 1000);
 });

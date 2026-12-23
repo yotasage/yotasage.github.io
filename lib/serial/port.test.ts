@@ -50,11 +50,13 @@ test('port: waitUntil is never early and alive() ends it', async () => {
     errs.push(performance.now() - due);
   }
   assert.ok(Math.min(...errs) >= 0, 'never early');
+  // Ended by alive(), not by the clock: it comes back stopped and before the time it was to wait for (T2: no limit
+  // on how soon; were alive() ignored, it would return only at `far`).
   let stopped = false;
-  const t0 = performance.now();
+  const far = performance.now() + 10_000;
   setTimeout(() => (stopped = true), 5);
-  await waitUntil(t0 + 10_000, undefined, () => !stopped);
-  assert.ok(performance.now() - t0 < 1000, 'alive() ends the wait');
+  await waitUntil(far, undefined, () => !stopped);
+  assert.ok(stopped && performance.now() < far, 'alive() ends the wait');
 });
 
 test('port: buffer size, settings and the 1200 guard', () => {

@@ -1,13 +1,25 @@
 // Zero-dependency unit test runner for lib/**/*.test.ts on Node 22+.
 // Compiles test files (and dynamic-import targets) with the repo's TypeScript compiler (tsc)
 // into a temporary directory and executes them with Node's built-in test runner (`node --test`).
+//
+// Two kinds of test file (docs/testing/guide.md, "Stop doing" 1; T2 of review-2026-12.md):
+// - `*.test.ts`: what the code computes. `npm test` runs these, and CI before each deploy. No limit on real time.
+// - `*.timing.test.ts`: limits on how long real work takes. Only `npm run test:timing` (`--timing`) runs these, one
+//   file at a time, on a quiet PC and never in CI: such a limit fails when the machine is busy, and a failed unit
+//   test stops the deploy. It prints its own count and fails when no timing test ran.
+// Files named on the command line are run as they are, whichever kind.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const argv = process.argv.slice(2);
+const timing = argv.includes('--timing');
+const args = argv.filter((a) => a !== '--timing');
+const TIMING_SUFFIX = '.timing.test.ts';
 
 function collectTests(dir, out = []) {
   if (!existsSync(dir)) return out;
@@ -16,21 +28,20 @@ function collectTests(dir, out = []) {
     if (entry.isDirectory()) {
       if (entry.name === 'generated' || entry.name === 'node_modules') continue;
       collectTests(full, out);
-    } else if (entry.isFile() && entry.name.endsWith('.test.ts')) {
+    } else if (entry.isFile() && entry.name.endsWith('.test.ts') && entry.name.endsWith(TIMING_SUFFIX) === timing) {
       out.push(full);
     }
   }
   return out;
 }
 
-const args = process.argv.slice(2);
 const testFiles =
   args.length > 0
     ? args.map((p) => join(root, p))
     : collectTests(join(root, 'lib')).sort();
 
 if (testFiles.length === 0) {
-  console.error('No *.test.ts files found under lib/.');
+  console.error(`No ${timing ? '*.timing.test.ts' : '*.test.ts'} files found under lib/.`);
   process.exit(1);
 }
 
@@ -50,6 +61,15 @@ const dynamicTargets = [
 ].filter((p) => existsSync(p));
 
 const outDir = mkdtempSync(join(tmpdir(), 'yotasage-unit-tests-'));
+// Removed when the process ends, whichever way: every path below leaves through process.exit(), which skips a
+// `finally` (2 194 of these folders were left in the temp folder by 2026-12-23).
+process.on('exit', () => {
+  try {
+    rmSync(outDir, { recursive: true, force: true });
+  } catch {
+    // Ignore temp cleanup failures.
+  }
+});
 const tsconfigPath = join(outDir, 'tsconfig.tests.json');
 const resolveHookPath = join(outDir, 'resolve-hook.mjs');
 
@@ -124,9 +144,10 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
   const compiledTests =
     args.length > 0
       ? testFiles.map((absFile) => join(outDir, relative(root, absFile).replace(/\.tsx?$/, '.js')))
-      : [`${outDir.replace(/\\/g, '/')}/lib/**/*.test.js`];
-  // A glob that matches nothing passes with "tests 0": every test must have compiled where the glob looks, and the
-  // temp folder must hold no glob characters.
+      : [`${outDir.replace(/\\/g, '/')}/lib/**/*${timing ? '.timing' : ''}.test.js`];
+  // The other kind of test file is not compiled (nothing imports a test file), so the unit run's glob finds no
+  // timing test. A glob that matches nothing passes with "tests 0": every test must have compiled where the glob
+  // looks, and the temp folder must hold no glob characters.
   const missing = testFiles.filter((absFile) => !existsSync(join(outDir, relative(root, absFile).replace(/\.tsx?$/, '.js'))));
   if (missing.length > 0 || (args.length === 0 && /[*?[\]{}!]/.test(outDir))) {
     console.error(missing.length > 0 ? `Not compiled: ${missing.map((f) => relative(root, f)).join(', ')}` : `The temp folder ${outDir} holds glob characters.`);
@@ -140,10 +161,17 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
   // A full run passes one glob for the compiled tests: their paths, one argument each, passed Windows' 32 767-character
   // command line at about 360 test files, and the spawn then failed without a word (2026-12-16). Named files are
   // passed as they are.
-  const testArgs = args.length > 0 ? compiledTests : [`${outDir.replace(/\\/g, '/')}/**/*.test.js`];
+  const testArgs = args.length > 0 ? compiledTests : [`${outDir.replace(/\\/g, '/')}/**/*${timing ? '.timing' : ''}.test.js`];
+  // The timing run: one file at a time (files run side by side would time each other), and Node's own counts kept
+  // in a TAP file beside the usual report, for the summary below.
+  const tapPath = join(outDir, 'timing.tap');
+  const timingArgs = timing
+    ? ['--test-concurrency=1', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=tap', `--test-reporter-destination=${tapPath}`]
+    : [];
+  if (timing) console.log(`Timing tests (${testFiles.length} file${testFiles.length === 1 ? '' : 's'}, one at a time): the limits are a quiet workstation's. Close what loads the PC first.`);
   const run = spawnSync(
     process.execPath,
-    ['--no-warnings', '--import', pathToFileURL(resolveHookPath).href, '--test', ...testArgs],
+    ['--no-warnings', '--import', pathToFileURL(resolveHookPath).href, '--test', ...timingArgs, ...testArgs],
     {
       cwd: root,
       stdio: 'inherit',
@@ -158,11 +186,22 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
   );
 
   if (run.error) console.error(`Could not start node --test: ${run.error.message}`);
+  if (timing) {
+    const tap = existsSync(tapPath) ? readFileSync(tapPath, 'utf8') : '';
+    const count = (name) => Number(new RegExp(`^# ${name} (\\d+)$`, 'm').exec(tap)?.[1] ?? NaN);
+    const [tests, pass, fail, cancelled, skipped] = ['tests', 'pass', 'fail', 'cancelled', 'skipped'].map(count);
+    if (!(tests >= 0)) {
+      console.error('Timing tests: no counts came from node --test.');
+      process.exit(1);
+    }
+    console.log(`Timing tests: ${tests} run in ${testFiles.length} file${testFiles.length === 1 ? '' : 's'}: ${pass} passed, ${fail} failed, ${cancelled} cancelled, ${skipped} skipped.`);
+    if (tests === 0 || tests === skipped) {
+      console.error('Timing tests: none ran, which is a failure (a count of zero checks nothing).');
+      process.exit(1);
+    }
+    if (skipped > 0) console.log(`Timing tests: ${skipped} skipped; a skip is not a pass.`);
+  }
   process.exit(run.status ?? 1);
 } finally {
-  try {
-    rmSync(outDir, { recursive: true, force: true });
-  } catch {
-    // Ignore temp cleanup failures.
-  }
+  // The temp folder is removed by the 'exit' handler above.
 }

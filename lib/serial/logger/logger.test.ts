@@ -10,7 +10,6 @@ import { DeviceTimeRule } from './capture';
 import { fromPreset, type LoggerSpec } from './logger';
 import { BASE, csvRows, Rig } from './testkit';
 
-const enc = new TextEncoder();
 const lab = deviceById('lab-board') as NonNullable<ReturnType<typeof deviceById>>;
 
 test('logger: the lab board\'s 24 h through four loggers; the temperature CSV matches the board\'s own record', async () => {
@@ -30,14 +29,9 @@ test('logger: the lab board\'s 24 h through four loggers; the temperature CSV ma
     columns: ['time', 'temp', 'line'],
     throttle: { every: 60 },
   });
-  const t0 = performance.now();
+  // The time the day's feed may take (5 s) is in logger.timing.test.ts (`npm run test:timing`; T2).
   rig.feed(sim, BASE);
   rig.set.stopAll();
-  const ms = performance.now() - t0;
-  // The workstation's budget; on a CI runner (CI=true) it is printed, not failed, as the plotter's timing tests are.
-  if (process.env.CI === 'true') {
-    if (ms >= 5000) console.warn(`four loggers over the day took ${ms.toFixed(0)} ms (budget 5000)`);
-  } else assert.ok(ms < 5000, `four loggers over the day took ${ms.toFixed(0)} ms`);
   const sink = rig.sink;
 
   // raw: every byte as it came
@@ -144,32 +138,8 @@ test('logger: rotation at size keeps records whole, files within the size, names
   assert.ok(rawParts.length >= sim.chunks.length - 1);
 });
 
-test('logger: the stalling regex is paused with its time, the stream and the other loggers go on', () => {
-  const evil = String.raw`^(?<x>(a+)+)$`;
-  // grow the line until one exec takes at least 60 ms (exponential backtracking)
-  let n = 12;
-  for (; n < 34; n++) {
-    const t0 = performance.now();
-    new RegExp(evil).exec(`${'a'.repeat(n)}!`);
-    if (performance.now() - t0 >= 60) break;
-  }
-  const rig = new Rig();
-  rig.now = BASE;
-  const slow = rig.set.add({ name: 'slow', format: 'csv', capture: { kind: 'regex', pattern: evil } });
-  const fine = rig.set.add({ name: 'fine', format: 'text' });
-  const text = `${'a'.repeat(n)}!\n`.repeat(40);
-  const t0 = performance.now();
-  rig.push(enc.encode(text), BASE + 1);
-  rig.push(enc.encode('more\n'), BASE + 2);
-  const ms = performance.now() - t0;
-  assert.equal(slow.state, 'paused');
-  assert.equal(slow.pause?.kind, 'batch');
-  assert.ok(slow.pause && slow.pause.ms >= 50 && slow.lines < 10, JSON.stringify(slow.pause));
-  assert.equal(fine.records, 41);
-  assert.ok(ms < 1000, `${ms.toFixed(0)} ms for 40 lines`);
-  slow.resume();
-  assert.equal(slow.state, 'running');
-});
+// The stalling regex on the real clock (a pause after real work of over 50 ms) is in logger.timing.test.ts
+// (`npm run test:timing`; T2); the checks' arithmetic on scripted clocks is in slow.test.ts.
 
 test('logger: a logger over its share of the line clock is paused (fake CPU clock)', () => {
   let c = 0;

@@ -1,7 +1,8 @@
 // Step P3b2 of docs/plotter/plan.md: the data core behind the worker protocol, driven through a fake port (replies
 // collected, scheduled drains run by `pump`). Frames equal the direct renderer's on the presets in every mode;
 // newest frame wins; hover coalesces; analysis results equal the direct functions on 1000 random cases; cancel
-// stops a job at once; slices stay within budget on 10M-sample data; M1/M2 message checks; LocalHost round trip;
+// stops a job at once; jobs on 10M-sample data run in counted steps, two a slice (their limits in ms:
+// worker.timing.test.ts); M1/M2 message checks; LocalHost round trip;
 // every generated harness fixture loads (skipped when `npm run fixtures` has not been run).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -28,7 +29,6 @@ import type { FigureConfig, PlotMode, TraceConfig } from '../types';
 import { postableFit, rangeYMinMax } from './analysis';
 import { DataCore, keyString, type Surface } from './core';
 import { LocalHost } from './localHost';
-import { timedMessage, timedRetry } from './timingTest';
 import { checkRequest } from './checkRequest';
 import { PROTOCOL_VERSION as v, checkReply, type AnalysisKey, type Reply } from './protocol';
 import { sampleAllVisibleAtX } from './queries';
@@ -304,8 +304,13 @@ test('a stale revision is refused and a changed transform is not a cache hit', (
 });
 
 const BIG = 10_000_000;
+/** core.ts' PYRAMID_CHUNK: the most samples one step of the pyramid's job builds. */
+const PYRAMID_CHUNK = 1 << 19;
+/** Three quarters of the steps the Y range (229) and the stats (5181) of the 10M samples took on 2026-12-23. */
+const RANGE_STEPS = 171;
+const STATS_STEPS = 3885;
 
-function bigCore(now = () => performance.now()) {
+function bigCore(now?: () => number) {
   const h = harness(now);
   const values = new Float32Array(BIG);
   for (let i = 0; i < BIG; i++) values[i] = Math.sin(i * 1e-4) + (i % 7) * 1e-3;
@@ -314,41 +319,50 @@ function bigCore(now = () => performance.now()) {
   return { ...h, ds };
 }
 
-test('cancel stops a job within one slice; slices stay within 10 ms on 10M samples', async (t) => {
-  // F55: each timed part runs up to three times (timingTest.ts), each run with its work made anew.
-  const pyr = await timedRetry(
-    () => {
-      const b = bigCore();
-      b.pump(); // the pyramid, in slices
-      return b;
-    },
-    (b) => [b.core.jobs.maxSliceMs > 10 && `pyramid slice ${b.core.jobs.maxSliceMs.toFixed(2)} ms`]
-  );
-  assert.deepEqual(pyr.problems, [], timedMessage('pyramid', pyr));
-  const { core, pump, of, tasks, ds } = pyr.value;
-  const pyramidMax = core.jobs.maxSliceMs;
+// T2: the limits in ms (each slice within 10 ms) are in worker.timing.test.ts, run by `npm run test:timing`. Here the
+// core's clock moves by 1 at every read, so a step lasts 1 and the queue (budget 6, reserve 3) ends every slice after
+// its second step on any machine; a job whose steps did more of the work each would take fewer steps than counted here.
+test('cancel stops a job within one slice; the pyramid, a Y range and the stats on 10M samples run in counted steps, two a slice', (t) => {
+  let tick = 0;
+  const { core, of, tasks, ds } = bigCore(() => tick++);
+  /** Runs the scheduled drains; the steps and slices they ran and the most steps in one of them. */
+  const run = () => {
+    const steps0 = core.jobs.steps;
+    const slices0 = core.jobs.slices;
+    let longest = 0;
+    for (let n = 0; tasks.length > 0 && n < 1e6; n++) {
+      const before = core.jobs.steps;
+      tasks.shift()?.();
+      longest = Math.max(longest, core.jobs.steps - before);
+    }
+    return { steps: core.jobs.steps - steps0, slices: core.jobs.slices - slices0, longest };
+  };
+  const counted = (label: string, r: ReturnType<typeof run>, fewest: number) => {
+    assert.equal(r.longest, 2, `${label}: the longest slice ran ${r.longest} steps`);
+    assert.equal(r.slices, Math.ceil(r.steps / 2), `${label}: ${r.steps} steps in ${r.slices} slices`);
+    assert.ok(r.steps >= fewest, `${label}: ${r.steps} steps, under its ${fewest}: a step now does more of the work`);
+    return `${label} ${r.steps} steps in ${r.slices} slices`;
+  };
+  // The pyramid: a step builds at most PYRAMID_CHUNK samples (fewer when its 2 ms of real time run out first, so a
+  // slow machine takes more steps, never fewer), and says how far it is after each.
+  const pyr = run();
+  const pyrLine = counted('pyramid', pyr, Math.ceil(BIG / PYRAMID_CHUNK));
   const progress = of('progress');
-  assert.ok(progress.length >= 9 && progress[progress.length - 1].built === 1, JSON.stringify(progress.slice(-2)));
+  assert.ok(progress.length >= Math.ceil(BIG / PYRAMID_CHUNK) && progress[progress.length - 1].built === 1, JSON.stringify(progress.slice(-2)));
   assert.ok(of('meta').some((m) => m.meta.channels[0].min !== undefined));
   const trace = { ...TEMPLATE, id: 'tb', datasetId: ds.id, channelId: 'c0', visible: true, yGain: 2, yOffset: 0.5, xOffset: 1e-3 };
   const figure = PLOTTER_PRESETS[0].build().figure;
   let rev = 0;
   let job = 0;
   const results = (id: number) => of('result').filter((m) => m.job === id).length;
-  // Y range with a transform: copies and the scan, all in slices (a new gain per run makes the copies again).
-  const range = await timedRetry(
-    (run) => {
-      core.handle({ v, type: 'doc', rev: ++rev, figure, traces: [{ ...trace, yGain: 2 + run / 8 }], isSiteDark: false });
-      core.jobs.maxSliceMs = 0;
-      const id = ++job;
-      core.handle({ v, type: 'analyse', job: id, key: { kind: 'rangeY', traceId: 'tb', dataRev: core.rev(ds.id), range: [0.01, 0.08] } });
-      pump();
-      assert.equal(results(id), 1);
-      return core.jobs.maxSliceMs;
-    },
-    (ms) => [ms > 10 && `rangeY slice ${ms.toFixed(2)} ms`]
-  );
-  assert.deepEqual(range.problems, [], timedMessage('rangeY', range));
+  // Y range with a transform: copies and the scan, all in steps. The fewest steps: three quarters of what the job
+  // took when this was written (RANGE_STEPS, STATS_STEPS below), so a step made to do twice the work fails.
+  core.handle({ v, type: 'doc', rev: ++rev, figure, traces: [trace], isSiteDark: false });
+  const rangeJob = ++job;
+  core.handle({ v, type: 'analyse', job: rangeJob, key: { kind: 'rangeY', traceId: 'tb', dataRev: core.rev(ds.id), range: [0.01, 0.08] } });
+  const range = run();
+  assert.equal(results(rangeJob), 1);
+  const rangeLine = counted('rangeY', range, RANGE_STEPS);
   // Cancel after the first slice of a stats job (copies are cached now, so give it a new transform).
   core.handle({ v, type: 'doc', rev: ++rev, figure, traces: [{ ...trace, yGain: 3 }], isSiteDark: false });
   const cancelled = ++job;
@@ -356,27 +370,18 @@ test('cancel stops a job within one slice; slices stay within 10 ms on 10M sampl
   tasks.shift()?.();
   const steps = core.jobs.steps;
   core.handle({ v, type: 'cancel', job: cancelled });
-  pump();
+  run();
   assert.equal(core.jobs.steps, steps);
   assert.deepEqual(of('cancelled').map((c) => c.job), [cancelled]);
   assert.equal(results(cancelled), 0);
-  // The whole stats job: copies and the computation in slices (P3b4; every kind in sliced.test.ts). The first run keeps
-  // the cancelled job's transform; a later one gets a new gain.
-  const stats = await timedRetry(
-    (run) => {
-      if (run > 0) core.handle({ v, type: 'doc', rev: ++rev, figure, traces: [{ ...trace, yGain: 3 + run / 8 }], isSiteDark: false });
-      core.jobs.maxSliceMs = 0;
-      const id = ++job;
-      core.handle({ v, type: 'analyse', job: id, key: { kind: 'stats', traceId: 'tb', dataRev: core.rev(ds.id), range: null } });
-      pump();
-      assert.equal(results(id), 1);
-      return core.jobs.maxSliceMs;
-    },
-    (ms) => [ms > 10 && `stats slice ${ms.toFixed(2)} ms`]
-  );
-  assert.deepEqual(stats.problems, [], timedMessage('stats', stats));
-  t.diagnostic(`slices: pyramid ${pyramidMax.toFixed(2)} ms, rangeY ${range.value.toFixed(2)} ms, stats ${stats.value.toFixed(2)} ms`);
-  for (const r of [pyr, range, stats]) if (r.runs > 1) t.diagnostic(r.report);
+  // The whole stats job: copies and the computation in steps (P3b4; every kind in sliced.test.ts), on the cancelled
+  // job's transform.
+  const statsJob = ++job;
+  core.handle({ v, type: 'analyse', job: statsJob, key: { kind: 'stats', traceId: 'tb', dataRev: core.rev(ds.id), range: null } });
+  const stats = run();
+  assert.equal(results(statsJob), 1);
+  const statsLine = counted('stats', stats, STATS_STEPS);
+  t.diagnostic(`${pyrLine}, ${rangeLine}, ${statsLine}`);
 });
 
 // ---- M1, M2 ----------------------------------------------------------------------------------------------------
