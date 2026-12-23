@@ -20,5 +20,5 @@ export function driftCsvText(d: DriftResult, timed: boolean, delimiter: Delimite
   for (let i = 0; i < c.tMs.length; i++) {
     out.push([timeCell(c.tMs[i], timed), numCell((c.tMs[i] - d.tRefMs) / HOUR), numCell(c.o[i]), numCell(c.oU[i]), numCell(c.g[i]), numCell(c.gU[i])]);
   }
-  return { text: unitHead(d.linearity.unit, joined(out, delimiter)), rows: c.tMs.length };
+  return { text: unitHead(d.linearity?.unit, joined(out, delimiter)), rows: c.tMs.length };
 }
