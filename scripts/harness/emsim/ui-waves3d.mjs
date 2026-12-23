@@ -20,8 +20,9 @@
 //     ones too) and the GPU buffers stay as at each run's start;
 // (8) no horizontal scroll at 320/390/1440 in both themes with the view open; screenshots `emsim-waves3d-390-dark` and
 //     `emsim-waves3d-1440-light`;
-// (9) a microstrip section: its planes (above, along, across: the player's two views from above, Ez and |E| on planes
-//     11 µm apart, are one), at first from above and across without a cut; screenshot `emsim-waves3d-trace-1440-dark` (the view alone).
+// (9) a microstrip section: its player's views each named once, the one from above with Ez and |E| (BL183: on planes
+//     11 µm apart, once two views of one name); its planes (above, along, across), at first from above and across
+//     without a cut; screenshot `emsim-waves3d-trace-1440-dark` (the view alone).
 //   tsx ui-waves3d.mjs [screenshot folder | -] [base URL]      (part of npm run ui)
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -457,13 +458,22 @@ try {
   await tp.waitForTimeout(300);
   await tp.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 });
   await runToPlayer(tp);
+  // BL183: the single trace's player names each view once; the one from above holds Ez and |E|
+  const pnames = await tp.$$eval('[data-player-view-set]', (es) => es.map((e) => e.getAttribute('data-player-view-set')));
+  const plabels = await tp.$$eval('[data-player-view-set]', (es) => es.map((e) => (e.textContent ?? '').trim()));
+  const pcomps = await tp.$$eval('[data-player-comp-set]', (es) => es.map((e) => e.getAttribute('data-player-comp-set')));
+  check(pnames.join() === 'above,along,across' && new Set(plabels).size === 3 && pcomps.join() === 'Ez,E',
+    `a microstrip section's player: views ${plabels.join(', ')} (each once), from above with ${pcomps.join(' and ')}`);
+  await tp.click('[data-player-comp-set="E"]');
+  check((await tp.getAttribute('[data-player-comp-set="E"]', 'aria-pressed')) === 'true' && (await tp.getAttribute('[data-player-view-set="above"]', 'aria-pressed')) === 'true', '|E| from above is chosen in the same view');
+  await tp.click('[data-player-comp-set="Ez"]');
   await open3d(tp);
   const tnames = await tp.$$eval('[data-waves3d-plane]', (es) => es.map((e) => e.getAttribute('data-waves3d-plane')));
   const tcomps = await tp.$$eval('[data-waves3d-scale]', (es) => es.map((e) => e.getAttribute('data-comp')));
   const tview = await tp.locator('[data-player-views]').getAttribute('data-player-views');
-  check(tnames.join() === 'above,along,across' && tcomps.join() === 'Ez,E' && (await tp.getAttribute('[data-waves3d-cut]', 'aria-pressed')) === 'false'
+  check(tnames.join() === 'above,along,across' && tview === '3' && tcomps.join() === 'Ez,E' && (await tp.getAttribute('[data-waves3d-cut]', 'aria-pressed')) === 'false'
     && (await tp.getAttribute('[data-waves3d-plane="along"]', 'aria-pressed')) === 'false',
-    `a microstrip section: planes ${tnames.join(', ')} (the player's ${tview} views: Ez and |E| from above are one plane), at first from above and across (fields ${tcomps.join(', ')} with Ez chosen), the plane along the trace off and no cut`);
+    `a microstrip section: planes ${tnames.join(', ')} (the player's ${tview} views, BL183: Ez and |E| from above are one view and one plane), at first from above and across (fields ${tcomps.join(', ')} with Ez chosen), the plane along the trace off and no cut`);
   await tp.click('[data-waves3d-plane="along"]'); await tp.click('[data-waves3d-cut]');
   await tp.waitForTimeout(100);
   const tcomps2 = await tp.$$eval('[data-waves3d-scale]', (es) => es.map((e) => e.getAttribute('data-comp')));

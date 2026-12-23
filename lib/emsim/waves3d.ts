@@ -182,8 +182,9 @@ export function planeComp(v: PlayerView, comp: SnapComp): number {
   return k >= 0 ? k : 0;
 }
 
-/** The player's views as 3D planes: views of one name and normal are one plane (a trace's Ez from above lies on an
- *  edge's middle, its |E| on the nodes 11 µm away: two views in the player, one plane here, at the first's height). */
+/** The player's views as 3D planes: views of one name and normal are one plane, at the first's height. Since BL183
+ *  `playerViews` makes them so itself (a trace's Ez from above on an edge's middle and its |E| on the nodes 11 µm away
+ *  are one view there too); this keeps views put together some other way to one plane each. */
 export function planeViews(views: readonly PlayerView[]): PlayerView[] {
   const out: PlayerView[] = [];
   for (const v of views) {

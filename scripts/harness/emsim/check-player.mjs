@@ -2,7 +2,9 @@
 // lib/emsim/fullwave.ts (snapOf through preview), with snapshots.ts's per-slice components.
 // (a) a slice's own component gives the frames a recorder of that component alone gives (the engine's numbers are
 //     untouched: one gather per slice, the same quantisation);
-// (b) the slices of a via (side |E|, Ez, Ex; entry, cavity, exit Ez) and of a trace, at the planes they name;
+// (b) the slices of a via (side |E|, Ez, Ex; entry, cavity, exit Ez) and of a trace, at the planes they name; BL183:
+//     a single trace's views on the run's own slices (its Ez from above on an edge's middle, its |E| on the nodes
+//     beside it): every view named once, the one from above with both;
 // (c) the fixed scale: the PLAY_CLIP quantile of all values of all frames, within one histogram bin of a sort; with
 //     clip 1 the run's maximum; the same whatever the frames' order;
 // (d) a frame's pixels against an independent bilinear sampling of the same frame on the graded mesh (colormap.ts's
@@ -78,6 +80,22 @@ function checkSlices(t) {
   t.eq(tr.views.join(), 'above,above,along,across', 'trace slices: the views');
   const tp = tr.geom.ports;
   t.near(tr.snap.slices[3].at, (tp[0].pos + tp[1].pos) / 2, 'trace slices: across the section\'s middle');
+  // BL183: the run's own slices of the trace (the plan's, where each lies in the mesh): Ez from above is taken on the
+  // z edges' middles and |E| on the nodes, a few µm apart; the player shows them as one view "From above"
+  const bt = Pr.buildProblem(Su.defaultSetup(), 'trace', { ...tr.model, precision: 'f32' });
+  const infos = Sn.snapPlan(bt.problem, tr.snap, Ru.stepsCap(bt.problem)).slices;
+  const dz = Math.abs(infos[0].at - infos[1].at);
+  t.ok(infos[0].normal === 'z' && infos[1].normal === 'z' && dz > 1e-6 && dz < 0.05, () => `trace slices in the mesh: Ez and |E| from above lie ${(dz * 1000).toFixed(1)} µm apart`);
+  const tv = Wp.playerViews(infos, tr.views);
+  t.eq(tv.map((v) => `${v.view}:${v.comps.join('/')}`).join(' '), 'above:Ez/E along:E across:E', 'a single trace: one view from above with Ez and |E|, one along, one across');
+  t.ok(new Set(tv.map((v) => Wp.VIEW_TEXT[v.view])).size === tv.length, () => `a single trace: every view's name once (${tv.map((v) => Wp.VIEW_TEXT[v.view]).join(', ')})`);
+  t.ok(JSON.stringify(tv[0].src) === '[[0],[1]]' && tv[0].slices.join() === '0,1' && tv[0].at === infos[0].at, () => `the view from above: Ez of slice 0, |E| of slice 1, at the first's height (${JSON.stringify(tv[0])})`);
+  const eb = Wp.viewBox(infos, tv[0]);
+  t.ok(eb.u0 <= Math.min(infos[0].u[0], infos[1].u[0]) && eb.u1 >= Math.max(infos[0].u[infos[0].nu - 1], infos[1].u[infos[1].nu - 1]), 'the view from above spans both slices');
+  // the same on the default via's own slices: one view per plane, as before
+  const bv = Pr.buildProblem(via, 'via', { ...pv.model, precision: 'f32' });
+  const vinfos = Sn.snapPlan(bv.problem, pv.snap, Ru.stepsCap(bv.problem)).slices;
+  t.eq(Wp.playerViews(vinfos, pv.views).map((v) => `${v.view}:${v.comps.join('/')}`).join(' '), 'side:E/Ez/Ex entry:Ez cavity:Ez exit:Ez', 'the via\'s views on the run\'s own slices: one per plane');
   // the planned frames of the C44 run fit the budget
   const b = Pr.buildProblem(via, 'via', { trMin: 35e-12, precision: 'f32' });
   const pl = Sn.snapPlan(b.problem, pv.snap, Ru.stepsCap(b.problem));
