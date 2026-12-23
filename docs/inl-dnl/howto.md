@@ -24,7 +24,9 @@ stepped tests.
 2. When two logs look like the P and N sides of one DAC, the tool suggests the pair. Accept it to see the differential
    P − N; the meters' clocks are lined up for you. That also works when they
    run at rates up to 2 % apart; if the edges still do not match, INL and DNL say "edges do not match". The Sweep tab then shows A − B reading by reading over the whole
-   time; click A, B or (A + B)/2 in its legend, or show them in the **Traces** tab, to see them too.
+   time; click A, B or (A + B)/2 in its legend, or show them in the **Traces** tab, to see them too. With the logs of
+   more DACs open, the next likely pair among the logs left over is suggested once you accept one; **Pair with** in a log's
+   ⋯ menu pairs any two by hand. Choose the pair to look at under **Showing**.
 3. Read the result in the **Results** rail on the right (largest |INL| and |DNL| with their codes and error bars,
    missing codes, monotonic or not, offset and gain error, LSB) and on the charts in the middle: the strip above them
    has Transfer, INL, DNL, the DNL histogram and, under **More ▾**, the rest.
@@ -103,7 +105,7 @@ settings on the right, tables at the bottom.
   the same place (Back and Forward, Select, Pan, Zoom box, Notes ▾, Fit, Traces and the chart's own export), then
   "Showing" with the source, and at the right end Undo, Redo, help and the buttons that show or hide the two panels. On
   a phone the view tools have a second line of their own.
-- **Left panel, tab Data**: Open files, Paste text and Try an example; the suggested pair with its clock chip; each log
+- **Left panel, tab Data**: Open files, Paste text and Try an example; each pair, and a suggested one, with its clock chip; each log
   with its files. With nothing open it also lists the logs you opened before ("Continue where you left off").
   **Removing**: the trash button on a log, "Remove log" or "Remove file" in a ⋯ menu, or Delete on a selected row takes
   a log or one file away. One Ctrl+Z (or Undo) brings it back exactly as it was, and the status line says so. Files
@@ -122,10 +124,14 @@ settings on the right, tables at the bottom.
 
 Everything the tool picks on its own is a default you can change, with undo (Ctrl+Z) and a way back to "Automatic".
 
-- **Sweep tab**: choose the time range, leave out stretches, or let flagged readings back in.
+- **Sweep tab**: choose the time range, leave out stretches, or let flagged readings back in. The range is for every log;
+  Ctrl+drag (⌘ on a Mac) on a log's lane, or **Own range…** above the lanes, gives that log a range of its own, and **Use
+  the shared range** takes it back. When the two logs of a pair have different ranges, the pair's box says what is used.
 - **Inspector** (right; a press on a log or the pair opens it): the settings of each stage (steps, settling, levels,
   runs, codes, the line), the ideal line (bits and full scale), INL and DNL limits, the drift model and linked logs, and
   for an ADC log the test it holds (below).
+- **Settings for** (at the top of Steps and of Levels and codes, with a log selected): "Only A" gives that log settings of
+  its own, the others keep the shared ones; **Use the shared settings** goes back. The log's card says so while it has them.
 - **Times**: when you know the real timing better than the time stamps, type **Time × factor** and **Time offset** for the
   log in the Inspector. Every time, dwell, rate, drift and pairing then uses the corrected times; an empty field is as stamped.
 - **Linked logs** (a log's Inspector): another open log can be the **reference** (this log becomes its ratio to it, in V/V,
@@ -213,7 +219,7 @@ the Inspector's **Test** section: the input and the codes are two linked logs, o
 - An ADC's gain error is against the full scale you type, else 2^bits × the LSB snapped to a common full scale within 0.5 %
   (as for a DAC); a histogram has one only when its input is typed, as it scales its levels by its own end transitions.
 - The DAC standard (IEEE 1658) could not be read for this tool; its words follow IEEE 1241 and TI's application note.
-- One P/N pair at a time.
+- A log is in one P/N pair at a time, up to eight pairs. A settings link does not hold the pairs; the session file does.
 - An ADC's offset error needs the start of its range typed (and a sine's centre).
 - The numbers are checked against an independent numpy computation and against synthetic logs with a known INL and
   DNL. If something looks wrong, the **Report an issue** link at the bottom of the page is very welcome.

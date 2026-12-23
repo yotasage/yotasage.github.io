@@ -87,6 +87,7 @@ import { k27bAreas } from './ui-k27b.mjs';
 import { k27dClock } from './ui-k27d.mjs';
 import { k27cAreas } from './ui-k27c.mjs';
 import { k28Areas } from './ui-k28.mjs';
+import { k24cAreas } from './ui-k24c.mjs';
 import { k13bHeadline, k13bLooks, k13bOverview, k13bToolbar } from './ui-k13b.mjs';
 import { k13cA11y, k13cExport, k13cLegend, k13cMenu, k13cNote } from './ui-k13c.mjs';
 
@@ -198,6 +199,8 @@ try {
     const hk = { ok, openPage, waitSummary, OUT, join, want: () => true };
     for (const f of [k26bDrift, k26bTheory, k26bPoly, k26bPolyExports]) await f(browser, site.base, flags, { ...hk, dropFiles, ownerDir, existsSync, readFileSync });
   }
+  // K24c (BL251, BL255, BL256): two pairs, a log's own range and settings: ui-k24c.mjs in the areas it touches, or `k24c` alone.
+  await k24cAreas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, OUT, join }, want, areas?.has('k24c'));
   // K27b (BL599, BL702, BL703, BL593, BL594): ui-k27b.mjs in compare, drift, theoryfig and exporttab, or `k27b` alone.
   await k27bAreas(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join }, want, areas?.has('k27b'));
   // K27c (BL598, BL591, BL705–BL709): ui-k27c.mjs in the areas it touches, or `k27c` alone.
