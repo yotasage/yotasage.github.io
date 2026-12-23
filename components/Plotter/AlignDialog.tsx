@@ -52,7 +52,7 @@ let kept: Settings = { refId: null, method: 'edge', edge: 'rising', level: 'auto
 /** Below this coefficient the shapes match poorly (xcorr.ts): the result is shown, but Apply asks again. */
 const RHO_DOUBT = 0.5;
 
-type Result = (AlignEdgeResult | AlignXcorrResult) & { xOffset?: number; sameAxis?: boolean };
+type Result = (AlignEdgeResult | AlignXcorrResult) & { xOffset?: number; sameAxis?: boolean; oneCapture?: boolean };
 
 export default function AlignDialog({ c }: { c: PlotterController }) {
   const { t } = useI18n();
@@ -230,6 +230,7 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
                     data-ref-duty={ed?.refDuty ?? ''}
                     data-duty={ed?.duty ?? ''}
                     data-same-axis={r?.sameAxis === undefined ? '' : String(r.sameAxis)}
+                    data-one-capture={r?.oneCapture === undefined ? '' : String(r.oneCapture)}
                     data-warn={warn ?? ''}
                     aria-live="polite"
                     aria-busy={state === 'busy'}
@@ -247,7 +248,7 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
                           {xc?.coefficient !== null && xc?.coefficient !== undefined && `; ρ = ${xc.coefficient.toFixed(3)}`}
                           {ed && ed.pairs > 1 && ` ${t('plotter.align.pairs', { n: ed.pairs, spread: fmtSpread(ed.spread) })}`}
                         </div>
-                        {r?.sameAxis && <div className={s.note} data-testid="plotter-align-same-axis">{t('plotter.align.sameAxis', { ref: refName, trace: name })}</div>}
+                        {r?.sameAxis && <div className={s.note} data-testid="plotter-align-same-axis">{t(r.oneCapture ? 'plotter.align.sameAxis' : 'plotter.align.sameAxisApart', { ref: refName, trace: name })}</div>}
                         {ed && ed.pairs > 1 && <div className={s.note}>{t('plotter.align.pairsDetail', { se: fmtSpread(ed.stdErr), ref: refName, refDuty: fmtDuty(ed.refDuty), trace: name, duty: fmtDuty(ed.duty) })}</div>}
                         {ed && <div className={s.note}>{t(ed.pairs > 1 ? 'plotter.align.firstEdgesAt' : 'plotter.align.edgesAt', { ref: refName, at: fmtX(ed.refTime), trace: name, at2: fmtX(ed.edgeTime) })}</div>}
                         {warn && <div className={s.warn} role="alert" data-testid="plotter-align-warn">{t(warn === 'lowRho' ? 'plotter.align.warnRho' : warn === 'halfPeriod' ? 'plotter.align.warnHalf' : 'plotter.align.warnLimit', { ref: refName, trace: name })}</div>}

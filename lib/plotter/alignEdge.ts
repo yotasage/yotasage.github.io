@@ -185,8 +185,9 @@ function* pairSl(ref: Float64Array, other: Float64Array, s0: number, half: numbe
 }
 
 /**
- * N4c: whether two traces' stored time axes are the same (one capture: the same start, step and length, within a
- * millionth of a step; or the same stored times), before any X offset.
+ * N4c: whether two traces' stored time axes are the same (the same start, step and length, within a millionth of a
+ * step; or the same stored times), before any X offset. One capture gives that, and so do two captures at one scope
+ * setting (BL237): the job says `oneCapture` only for two channels of one dataset (worker/analysis.ts).
  */
 export function sameTimeAxis(a: TimeAxis | undefined, b: TimeAxis | undefined): boolean {
   if (!a || !b) return false;

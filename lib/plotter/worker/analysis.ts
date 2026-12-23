@@ -288,8 +288,11 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const res = edge && ap
         ? yield* p.rest(alignEdgeSl({ x: xr, y: yr }, { x: xt, y: yt }, ap, lo, hi))
         : yield* p.rest(alignXcorrSl({ x: xr, y: yr }, { x: xt, y: yt }, { lo, hi, maxLag: key.params?.xcorr?.maxLag ?? null }));
-      // N4c: `sameAxis` when both come from one capture (the same stored time axis): the shift is the remaining skew.
-      return { ...res, xOffset: res.shift === null ? null : (tr.transform?.xOffset ?? 0) + res.shift, sameAxis: sameTimeAxis(ref.axis, tr.axis) };
+      // N4c: `sameAxis` when both have the same stored time axis. BL237: `oneCapture` only when they are also channels
+      // of one dataset: two files of two captures at one scope setting have the same axis too, and nothing a dataset
+      // keeps tells them from two files of one capture, so for those the page says what the shift is in either case.
+      const sameAxis = sameTimeAxis(ref.axis, tr.axis);
+      return { ...res, xOffset: res.shift === null ? null : (tr.transform?.xOffset ?? 0) + res.shift, sameAxis, oneCapture: sameAxis && ref.config.datasetId === tr.config.datasetId };
     }
     case 'spectrogram':
     case 'harmonics': {
