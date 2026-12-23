@@ -392,9 +392,13 @@ const linearityCheck = obj({
 }, true);
 const bitWeightCheck = obj({ bits: nullable(int(1, 32)), thermometerMsbs: int(0, 16) }, true);
 const archCheck = obj({ allanClip: bool, polySelect: lit('ftest', 'aic'), polyEnds: bool }, true);
+// K21 (BL445): a histogram's typed input.
+const wide = num(-1e12, 1e12);
+const inputU = nullable(num(0, 1e12));
+const rampRange: Check = (v, p) => obj({ from: wide, to: wide, u: inputU })(v, p) ?? (isObj(v) && (v.to as number) > (v.from as number) ? null : `${p}.to: more than from expected`);
 const adcSettingsCheck = obj({
   mode: lit('auto', 'histogram', 'stepped'), input: lit('auto', 'ramp', 'sine'), bits: nullable(int(2, 24)), codeMin: nullable(code), line: lit('terminal', 'best-fit'),
-  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog, columns: nullable(obj({ input: str(), codes: str() })), fullScale: nullable(num(1e-12, 1e12)), rangeLow: nullable(num(-1e12, 1e12)),
+  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog, columns: nullable(obj({ input: str(), codes: str() })), fullScale: nullable(num(1e-12, 1e12)), rangeLow: nullable(wide), sine: nullable(obj({ amplitude: num(1e-12, 1e12), centre: nullable(wide), u: inputU })), ramp: nullable(rampRange),
 }, true);
 
 const settingsCheck = obj({

@@ -8,13 +8,14 @@
 import type { ColumnPair } from './columns';
 import type { AdcSettings } from './types';
 
-export interface AdcMore extends Partial<Pick<AdcSettings, 'bits' | 'codeMin' | 'groupTol' | 'fullScale' | 'rangeLow'>> {
+export interface AdcMore extends Partial<Pick<AdcSettings, 'bits' | 'codeMin' | 'groupTol' | 'fullScale' | 'rangeLow' | 'sine' | 'ramp'>> {
   /** BL401: the input and code columns of the log's own file. */
   columns?: ColumnPair | null;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, min = -Infinity, max = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+const orNull = (v: unknown, min: number): boolean => v === null || num(v, min, 1e12);
 const whole = (v: unknown, min: number, max: number): boolean => num(v, min, max) && Number.isInteger(v);
 const name = (v: unknown): boolean => typeof v === 'string' && v.length > 0 && v.length <= 1024;
 
@@ -25,6 +26,8 @@ const RULES: { [K in keyof Required<AdcMore>]: [(v: unknown) => boolean, string]
   groupTol: [(v) => num(v, 0), 'a number from 0'],
   fullScale: [(v) => num(v, 1e-12, 1e12), 'a number over 0'],
   rangeLow: [(v) => num(v, -1e12, 1e12), 'a number'],
+  sine: [(v) => isObj(v) && num(v.amplitude, 1e-12, 1e12) && orNull(v.centre, -1e12) && orNull(v.u, 0), 'an amplitude over 0, a centre and an uncertainty (numbers or null)'],
+  ramp: [(v) => isObj(v) && num(v.from, -1e12, 1e12) && num(v.to, -1e12, 1e12) && v.to > v.from && orNull(v.u, 0), 'a range that goes up and an uncertainty (a number or null)'],
   columns: [(v) => isObj(v) && name(v.input) && name(v.codes), 'the names of two columns (input, codes)'],
 };
 const KEYS = Object.keys(RULES) as Array<keyof AdcMore>;

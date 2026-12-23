@@ -13,6 +13,7 @@
  * A test needs both end bins filled (the input overdrives the ADC); when one is empty the result says so.
  */
 
+import { knownInput } from './known';
 import { AdcError, transitionsResult } from './transitions';
 import type { AdcDropped, AdcHistogram, AdcInput, AdcReason, AdcResult, AdcSettings, AdcSine, AdcTransitions } from './types';
 import { rampLevels, sineLevels, Z99 } from './density';
@@ -144,6 +145,8 @@ export function analyseHistogram(values: ArrayLike<number>, ranges: Ranges, sett
   const guess = guessInput(counts, bits, codeMin);
   const input = settings.input === 'auto' ? guess.input : settings.input;
   const { tr, hIdeal, inner, sine } = levelsFor(counts, input, bits, codeMin);
+  const typed = knownInput(counts, input, settings, bits, codeMin);
+  if (typed) Object.assign(tr, { gain: typed.gain, offset: typed.offset });
   let total = 0;
   let lowestSeen = Infinity;
   let highestSeen = -Infinity;
@@ -158,7 +161,7 @@ export function analyseHistogram(values: ArrayLike<number>, ranges: Ranges, sett
     input, inputFrom: settings.input === 'auto' ? 'assumed' : 'typed', inputReason: guess.reason, counts, total, inner, hIdeal,
     lowestSeen, highestSeen, clipped, sine,
     ramp: input === 'ramp' ? { fromLsb: 0.5 - counts[0] / hIdeal, toLsb: m - 1.5 + counts[m - 1] / hIdeal } : null,
-    beta99Lsb,
+    beta99Lsb, known: typed?.known ?? null,
   };
   const dropped: AdcDropped = { nonInteger: scan.nonInteger, outside };
   const notes: AdcReason[] = [];

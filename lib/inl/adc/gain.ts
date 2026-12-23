@@ -69,7 +69,7 @@ export function offsetLine(line: Pick<AdcLine, 'lsb' | 'lsbU' | 'first' | 'first
 export function adcOffset(m: number, gain: AdcGain, terminal: AdcLine, bestFit: AdcLine, ideal: AdcIdeal): AdcOffset {
   if (gain.kind === 'none' && gain.why.key === 'gain-hist') return { kind: 'none', why: { key: 'offset-hist', params: {} } };
   if (ideal.rangeLow === null) return { kind: 'none', why: { key: 'offset-range', params: {} } };
-  if (gain.kind === 'none') return { kind: 'none', why: gain.why as { key: 'gain-ends' | 'gain-fs'; params: Record<string, number | string> } };
+  if (gain.kind === 'none') return { kind: 'none', why: gain.why as { key: 'gain-ends' | 'gain-fs' | 'gain-clip'; params: Record<string, number | string> } };
   const { q } = gain;
   const t1Ideal = ideal.rangeLow + (Math.sign(terminal.lsb) * q) / 2;
   return { kind: 'offset', rangeLow: ideal.rangeLow, t1Ideal, q, terminal: offsetLine(terminal, m, q, t1Ideal), bestFit: offsetLine(bestFit, m, q, t1Ideal) };

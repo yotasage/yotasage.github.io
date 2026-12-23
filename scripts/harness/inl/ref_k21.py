@@ -136,7 +136,29 @@ def case_stepped(c):
     return out
 
 
-KINDS = {"file": case_file, "stepped": case_stepped}
+def case_known(c):
+    """BL445: a code density test with a typed sine or ramp, from the codes: levels in volts, their covariance from the
+    multinomial one of the bin counts through the Jacobian, plus the typed amplitude's own variance."""
+    codes = np.array(c["codes"], dtype=int)
+    m = c["m"]
+    h = np.bincount(codes, minlength=m).astype(float)
+    s = h.sum()
+    pr = h / s
+    F = np.cumsum(pr)[:-1]
+    below = np.tril(np.ones((m - 1, m)))  # F_k = sum of the shares of codes < k
+    if c["input"] == "sine":
+        about, scale = c["centre"], c["amplitude"]
+        tau, dtau = -np.cos(np.pi * F), np.pi * np.sin(np.pi * F)
+    else:
+        about, scale = c["from"], c["to"] - c["from"]
+        tau, dtau = F, np.ones(m - 1)
+    t = about + scale * tau
+    J = (scale * dtau)[:, None] * below
+    cov = J @ ((np.diag(pr) - np.outer(pr, pr)) / s) @ J.T + np.outer(tau, tau) * c["u"] ** 2
+    return {**levels_out(t, cov), "errors": errors(t, cov, c["fs"], c["low"])}
+
+
+KINDS = {"known": case_known, "file": case_file, "stepped": case_stepped}
 
 if __name__ == "__main__":
     data = json.load(open(sys.argv[1], encoding="utf-8"))

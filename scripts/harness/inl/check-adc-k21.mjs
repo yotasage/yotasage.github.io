@@ -37,10 +37,10 @@ export function compare(tr, py) {
   return parts;
 }
 /** Gain and offset errors: each value and u relative to the ideal width's (values) or its own size (u). */
-export function compareErrors(tr, py, m) {
+export function compareErrors(tr, py, m, levels = tr.t) {
   if (tr.gain.kind !== 'gain' || tr.offset.kind !== 'offset') return [['gain or offset missing', Infinity]];
   const q = tr.gain.q;
-  const lv = Math.max(...Array.from(tr.t.slice(1), Math.abs));
+  const lv = Math.max(...Array.from(levels.slice(1), Math.abs));
   return ['terminal', 'bestFit'].flatMap((l) => [['gainLsb', tr.gain[l].gainLsb, tr.gain[l].gainU, m * (lv / q)], ['offset', tr.offset[l].offset, tr.offset[l].offsetU, lv], ['g', tr.offset[l].g, tr.offset[l].gU, 1], ['vos', tr.offset[l].vos, tr.offset[l].vosU, lv]]
     .flatMap(([k, v, u, scale]) => [[`${l} ${k}`, Math.abs(v - py[l][k][0]) / scale], [`${l} ${k} u`, Math.abs(u / py[l][k][1] - 1)]]));
 }
@@ -49,7 +49,7 @@ const worst = (parts) => parts.reduce((a, b) => (b[1] > a[1] || Number.isNaN(b[1
 export async function checkAdcK21({ build, ok, python }) {
   const require = createRequire(import.meta.url);
   const M = (...p) => require(join(build, 'lib', 'inl', ...p) + '.js');
-  const [Y, St, T] = ['synth', 'stepped', 'types'].map((n) => M('adc', n));
+  const [Y, H, St, T] = ['synth', 'histogram', 'stepped', 'types'].map((n) => M('adc', n));
   const S = (o) => ({ ...T.DEFAULT_ADC_SETTINGS, ...o });
   const outDir = join(here, 'out', 'adc');
   mkdirSync(outDir, { recursive: true });
@@ -91,6 +91,35 @@ export async function checkAdcK21({ build, ok, python }) {
     const z = zOf(tr, st.tV);
     ok(zs.every((v) => Math.abs(v) < 4.5) && z < 4.5 && JSON.stringify(tr.missing) === JSON.stringify(missing), `typed range (${what}): gain ${zs[0].toFixed(2)} u, offset ${zs[1].toFixed(2)} u off, levels ${z.toFixed(2)} u, missing ${tr.missing}`);
     cases.push({ name: `typed range, ${what}`, note: `gain ${gl.gainLsb.toFixed(4)} ± ${gl.gainU.toFixed(4)} LSB, offset ${(ol.offset * 1e3).toFixed(3)} ± ${(ol.offsetU * 1e3).toFixed(3)} mV, G ${ol.g.toFixed(5)}, V_os ${(ol.vos * 1e3).toFixed(3)} mV; the truth within ${Math.max(...zs.map(Math.abs)).toFixed(2)} u, levels within ${z.toFixed(2)} u`, ask: { kind: 'stepped', x: Array.from(st.input), codes: Array.from(st.codes), m, fs, low }, parts: (py) => [...compare(tr, py), ...compareErrors(tr, py.errors, m)] });
+  }
+
+  // ── BL402, BL445: a histogram with a typed sine or ramp: levels in volts, gain and offset ──
+  for (const [input, uPct, missing] of [['sine', 0, [77]], ['sine', 0.5, []], ['ramp', 0, [20, 90]], ['ramp', 0.1, []]]) {
+    const [m, fs, g, e] = [256, 2.5, 0.013, -0.004];
+    const q = fs / m;
+    const volts = (x) => 0.5 * q + e + (x - 0.5) * q * (1 + g);
+    const t = Y.adcLevels({ bits: 8, seed: 81, dnlSigma: 0.08, bowLsb: 0.6, missing });
+    const [c, a, lo, hi] = [127.8, 130, -2, 257.5];
+    const codes = input === 'sine' ? Y.sineCodes(t, { n: 400_000, amplitudeLsb: a, centreLsb: c, seed: 82 }) : Y.rampCodes(t, { n: 400_000, fromLsb: lo, toLsb: hi, seed: 83 });
+    const amplitude = a * q * (1 + g);
+    const [from, to] = [volts(lo), volts(hi)];
+    const u = (uPct / 100) * (input === 'sine' ? amplitude : to - from);
+    const r = H.analyseHistogram(codes, null, S({ mode: 'histogram', input, bits: 8, fullScale: fs, rangeLow: 0, sine: { amplitude, centre: volts(c), u: u || null }, ramp: { from, to, u: u || null } }));
+    const k = r.histogram.known;
+    const tr = r.transitions;
+    const [gl, ol] = [tr.gain.terminal, tr.offset.terminal];
+    const zs = [(gl.gainLsb - (m - 2) * g) / gl.gainU, (ol.offset - e) / ol.offsetU];
+    const z = zOf({ m, t: k.t, tU: k.tU }, t.map(volts));
+    ok(zs.every((v) => Math.abs(v) < 4.5) && z < 4.5 && JSON.stringify(tr.missing) === JSON.stringify(missing), `typed ${input}: gain ${zs[0].toFixed(2)} u, offset ${zs[1].toFixed(2)} u off, levels ${z.toFixed(2)} u, missing ${tr.missing}`);
+    cases.push({
+      name: `typed ${input}${uPct ? ` ± ${uPct} %` : ''}`,
+      note: `gain ${gl.gainLsb.toFixed(4)} ± ${gl.gainU.toFixed(4)} LSB against ${((m - 2) * g).toFixed(4)}, offset ${(ol.offset * 1e3).toFixed(3)} ± ${(ol.offsetU * 1e3).toFixed(3)} mV against ${(e * 1e3).toFixed(3)}, levels within ${z.toFixed(2)} u, missing [${tr.missing}]`,
+      ask: { kind: 'known', input, codes: Array.from(codes), m, amplitude, centre: volts(c), from, to, u, fs, low: 0 },
+      parts: (py) => [
+        ['T', diff(nums(k.t.slice(1)), py.t, top(py.t))], ['T u', diff(nums(k.tU.slice(1)), py.tU, top(py.tU))],
+        ...['terminal', 'bestFit'].flatMap((l) => [[`${l} LSB`, Math.abs(k[l].lsb / py[l].lsb - 1)], [`${l} LSB u`, Math.abs(k[l].lsbU / py[l].lsbU - 1)]]), ...compareErrors(tr, py.errors, m, k.t),
+      ],
+    });
   }
 
   // ── Numpy ──

@@ -37,9 +37,14 @@ export interface AdcSettings {
   /** K21 (BL444): the input at the low end of the ADC's range, where the lowest code's ideal width begins, in the
    *  input's unit (0 for 0 … FS, −FS/2 for ± FS/2); null: not known, no offset error. */
   rangeLow: number | null;
+  /** K21 (BL445): a histogram's sine as typed: its amplitude (peak, > 0), its centre (null: not known, no offset error)
+   *  and the amplitude's standard uncertainty (null: exact), in the full scale's unit. Used when the input is a sine. */
+  sine: { amplitude: number; centre: number | null; u: number | null } | null;
+  /** K21 (BL445): a histogram's ramp as typed: its lowest and highest input and the span's standard uncertainty. */
+  ramp: { from: number; to: number; u: number | null } | null;
 }
 
-export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null }) as AdcSettings;
+export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null, sine: null, ramp: null }) as AdcSettings;
 
 /** A largest |value| and where. */
 export interface AdcExtreme {
@@ -110,10 +115,10 @@ export interface AdcGainLine {
 /** The gain error of a stepped test against the typed full scale (K21, BL444: `from` is `typed`), else the one assumed
  *  from the data (M × the terminal LSB snapped to a common value within 0.5 %, as D25 assumes a DAC's), or why there is none: `gain-hist` (a histogram's levels are
  *  scaled by its end transitions), `gain-ends` (the input does not reach both end transitions), `gain-fs` (no common
- *  full scale within 0.5 %). */
+ *  full scale within 0.5 %), `gain-clip` (K21: the typed input does not fill both end codes). */
 export type AdcGain =
   | { kind: 'gain'; from: 'typed' | 'assumed'; fullScale: number; fullScaleRaw: number; q: number; terminal: AdcGainLine; bestFit: AdcGainLine }
-  | { kind: 'none'; why: AdcReason<'gain-hist' | 'gain-ends' | 'gain-fs'> };
+  | { kind: 'none'; why: AdcReason<'gain-hist' | 'gain-ends' | 'gain-fs' | 'gain-clip'> };
 
 /** K21 (BL402, BL444): one line's offset error, its first transition (the line at k = 1) less the ideal one (half an
  *  ideal LSB above `rangeLow`): in the input's unit, in ideal LSB and in % of full scale. Positive: the transitions come
@@ -134,10 +139,10 @@ export interface AdcOffsetLine {
 }
 
 /** The offset error, or why there is none: `offset-hist` (a histogram's levels are on the code scale), `offset-range`
- *  (no `rangeLow` typed), and gain's `gain-ends` and `gain-fs`. */
+ *  (no `rangeLow` typed), `offset-centre` (the sine's centre is not typed), and gain's `gain-ends`, `gain-fs` and `gain-clip`. */
 export type AdcOffset =
   | { kind: 'offset'; rangeLow: number; t1Ideal: number; q: number; terminal: AdcOffsetLine; bestFit: AdcOffsetLine }
-  | { kind: 'none'; why: AdcReason<'offset-hist' | 'offset-range' | 'gain-ends' | 'gain-fs'> };
+  | { kind: 'none'; why: AdcReason<'offset-hist' | 'offset-range' | 'offset-centre' | 'gain-ends' | 'gain-fs' | 'gain-clip'> };
 
 export interface AdcSine {
   /** In LSB: the amplitude A, the centre C on the code scale and its offset from mid-scale (M − 1)/2. */
@@ -149,6 +154,18 @@ export interface AdcSine {
   /** How far the sine reaches past T[1] and T[M − 1], LSB (0: the end is not clipped). */
   overdriveLowLsb: number;
   overdriveHighLsb: number;
+}
+
+/** K21 (BL402, BL445): a histogram's levels in the input's unit from its typed amplitude or span. `positioned` false:
+ *  the sine's centre is not known, so the levels are counted from it. The DNL and INL are the result's own. */
+export interface AdcKnownInput {
+  positioned: boolean;
+  /** T[k] and u per index 1 … M − 1, index 0 NaN. */
+  t: Float64Array;
+  tU: Float64Array;
+  /** The mean code width on each line, and the line at k = 0. */
+  terminal: Pick<AdcLine, 'lsb' | 'lsbU' | 'offset'>;
+  bestFit: Pick<AdcLine, 'lsb' | 'lsbU' | 'offset'>;
 }
 
 export interface AdcHistogram {
@@ -170,6 +187,8 @@ export interface AdcHistogram {
   ramp: { fromLsb: number; toLsb: number } | null;
   /** The DNL resolution reached at 99 % confidence (Doernberg et al. eq. 2.8 for a sine; Z/√H_ideal for a ramp), LSB. */
   beta99Lsb: number;
+  /** K21: the levels in the input's unit; null without a typed amplitude or span, or when an end code is empty. */
+  known: AdcKnownInput | null;
 }
 
 export interface AdcStepped {

@@ -13,7 +13,7 @@ import { readAdcMore, tidyAdcMore, type AdcMore } from './more';
 const bad = (why: string): never => {
   throw new Error(why);
 };
-const FULL: Required<AdcMore> = { bits: 8, codeMin: -128, groupTol: 0.001, fullScale: 2.5, rangeLow: -1.25, columns: { input: 'Vin', codes: 'Code' } };
+const FULL: Required<AdcMore> = { bits: 8, codeMin: -128, groupTol: 0.001, fullScale: 2.5, rangeLow: -1.25, sine: { amplitude: 1.3, centre: 0, u: null }, ramp: { from: -1.3, to: 1.3, u: 0.001 }, columns: { input: 'Vin', codes: 'Code' } };
 
 test('typed settings go through the link and the kept settings, untyped ones leave no trace', () => {
   const adc: Record<string, AdcEdit> = { 'log:A': { mode: 'adc-stepped', input: null, more: FULL }, 'log:B': { mode: null, input: null, more: { bits: null } }, 'log:C': { mode: null, input: null, more: { bits: 10 } } };
@@ -37,7 +37,7 @@ test('each typed setting reaches the request and passes the core\'s check; bad v
   assert.ok(c.ok, JSON.stringify(c));
   assert.equal(tidyAdcMore({ bits: null, groupTol: 'auto' }), undefined);
   assert.equal(readAdcMore(undefined, 'x', bad), undefined);
-  const wrong: Record<string, unknown> = { bits: 1.5, codeMin: 0.5, groupTol: -1, fullScale: 0, rangeLow: 'x', columns: { input: 'a' } };
+  const wrong: Record<string, unknown> = { bits: 1.5, codeMin: 0.5, groupTol: -1, fullScale: 0, rangeLow: 'x', sine: { amplitude: 0, centre: 0, u: null }, ramp: { from: 1, to: 1, u: null }, columns: { input: 'a' } };
   for (const [k, v] of Object.entries(wrong)) {
     assert.throws(() => readAdcMore({ [k]: v }, 'link.adc', bad), new RegExp(`link\\.adc\\.${k}`), k);
     assert.equal(checkRequest({ v: 1, id: 1, type: 'adc', log: 'x', settings: { [k]: v } }).ok, false, k);
