@@ -12,7 +12,6 @@ export const en = {
   'serialSend.macro.repeatHint': 'repeats every {ms} ms until clicked again',
   'serialSend.macro.unnamed': 'macro',
   'serialSend.macro.bad': 'The macro "{name}" has a bad escape; it was not sent',
-  'serialSend.macro.editor': 'Macro {name}',
   'serialSend.macro.title': 'Macro',
   'serialSend.macro.onConnectShort': 'sent on connect',
   'serialSend.find.label': 'Find',

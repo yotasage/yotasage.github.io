@@ -38,8 +38,6 @@ export const en = {
   'simsetup.calc.remove': 'Remove',
   'simsetup.calc.duplicateAria': 'Duplicate {title}',
   'simsetup.calc.removeAria': 'Remove {title}',
-  'simsetup.calc.derivedSpectrum': 'Periods & resolution',
-  'simsetup.calc.derivedTiming': 'Time window & range',
 
   'simsetup.check.tooLarge': 'Too large to check',
   'simsetup.check.notInteger': 'Not an integer',
@@ -257,8 +255,6 @@ export const nb: Record<keyof typeof en, string> = {
   'simsetup.calc.remove': 'Fjern',
   'simsetup.calc.duplicateAria': 'Dupliser {title}',
   'simsetup.calc.removeAria': 'Fjern {title}',
-  'simsetup.calc.derivedSpectrum': 'Perioder og oppløsning',
-  'simsetup.calc.derivedTiming': 'Tidsvindu og område',
 
   'simsetup.check.tooLarge': 'For stort til å sjekke',
   'simsetup.check.notInteger': 'Ikke et heltall',

@@ -64,7 +64,6 @@ export const en = {
   'serialLoggers.ed.noPicks': 'No value picked: the whole line is logged.',
   'serialLoggers.ed.rename': 'Rename',
   'serialLoggers.ed.renameTitle': 'Rename the value {name} everywhere it is used',
-  'serialLoggers.ed.pattern': 'Pattern',
   'serialLoggers.ed.patternPh': 'T1 (?<temp>-?\\d+(?:\\.\\d+)?) C',
   'serialLoggers.ed.noCapture': 'No captures: the whole line is logged. Named groups (?<name>…) become columns.',
   'serialLoggers.ed.noGroups': 'The pattern has no group (?<name>…), so its one column, “match”, is the whole match.',

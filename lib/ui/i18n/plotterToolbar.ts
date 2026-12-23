@@ -1,6 +1,5 @@
 // English strings of the plotter's toolbar and key table (U3a); the Norwegian ones are in plotterToolbarNb.ts.
 export const en = {
-  'plotter.tb.toolbar': 'Plot toolbar',
   'plotter.tb.file': 'File',
   'plotter.tb.view': 'View',
   'plotter.fitY.menu': 'Fit Y',

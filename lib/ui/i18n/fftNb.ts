@@ -37,5 +37,4 @@ export const nb: Record<keyof typeof en, string> = {
 
   'fft.kpi.coherent': 'Koherent',
   'fft.kpi.nonCoherent': 'Ikke-koherent',
-  'fft.kpi.windowUsed': 'Vindu',
 };

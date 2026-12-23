@@ -7,7 +7,6 @@ export const nb: Record<keyof typeof en, string> = {
   'serialCaps.openTitle': 'Rediger fangsten {name}',
   'serialCaps.values': 'Verdiene til {name}',
   'serialCaps.readingTitle': 'Siste avlesning på {port}',
-  'serialCaps.noReadingTitle': 'Ingen avlesning: ingen flis eller logger på {port} bruker {name}',
   'serialCaps.noPort': 'Ingen port vises',
   'serialCaps.usedBy': 'Brukt av:',
   'serialCaps.unused': 'Ikke brukt ennå',

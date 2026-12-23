@@ -14,7 +14,6 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.marker.remove': 'Fjern markør {name}',
   'fft.marker.empty': 'Ingen festede markører ennå: hold pekeren over spekteret og trykk M, eller klikk frekvensmerket til pekeren, for å feste en ved den binen.',
   'fft.marker.keys': 'M fester en markør ved pekeren (Alt: binen under den) eller ved den aktive markørlinjen · et klikk på en markør velger den · Delete fjerner den valgte markøren · et navn lagres når du trykker Enter eller forlater feltet.',
-  'fft.marker.selected': 'valgt',
   'fft.marker.hidden': 'Utenfor spekteret, skjult',
   'fft.marker.dropped': 'Markør {name} er utenfor det nye området og er skjult',
   'fft.marker.droppedMany': '{count} markører er utenfor det nye området og er skjult',

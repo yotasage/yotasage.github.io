@@ -63,7 +63,6 @@ export const nb: Record<keyof typeof en, string> = {
   'serialLoggers.ed.noPicks': 'Ingen verdi valgt: hele linjen logges.',
   'serialLoggers.ed.rename': 'Gi nytt navn',
   'serialLoggers.ed.renameTitle': 'Gi verdien {name} nytt navn overalt den brukes',
-  'serialLoggers.ed.pattern': 'Mønster',
   'serialLoggers.ed.patternPh': 'T1 (?<temp>-?\\d+(?:\\.\\d+)?) C',
   'serialLoggers.ed.noCapture': 'Ingen fangster: hele linjen logges. Navngitte grupper (?<navn>…) blir kolonner.',
   'serialLoggers.ed.noGroups': 'Mønsteret har ingen gruppe (?<navn>…), så den ene kolonnen, «match», er hele treffet.',

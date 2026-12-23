@@ -12,7 +12,6 @@ export const en = {
   'fft.marker.remove': 'Remove marker {name}',
   'fft.marker.empty': 'No pinned markers yet: hover the spectrum and press M, or click the hover’s frequency badge, to pin one at that bin.',
   'fft.marker.keys': 'M pins a marker at the pointer (Alt: the bin under it) or at the active cursor · a click on a marker selects it · Delete removes the selected marker · a name is kept when you press Enter or leave the field.',
-  'fft.marker.selected': 'selected',
   'fft.marker.hidden': 'Beyond the spectrum, hidden',
   'fft.marker.dropped': 'Marker {name} is beyond the new range and is hidden',
   'fft.marker.droppedMany': '{count} markers are beyond the new range and are hidden',

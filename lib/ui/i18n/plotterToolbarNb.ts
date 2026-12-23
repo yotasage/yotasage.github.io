@@ -2,7 +2,6 @@
 import type { en } from './plotterToolbar';
 
 export const nb: Record<keyof typeof en, string> = {
-  'plotter.tb.toolbar': 'Verktøylinje for plottet',
   'plotter.tb.file': 'Fil',
   'plotter.fitY.menu': 'Tilpass Y',
   'plotter.send.quick': 'Hurtigsend {trace} til FFT',

@@ -11,7 +11,6 @@ export const nb: Record<keyof typeof en, string> = {
   'serialSend.macro.repeatHint': 'gjentas hvert {ms} ms til du klikker på den igjen',
   'serialSend.macro.unnamed': 'makro',
   'serialSend.macro.bad': 'Makroen «{name}» har en ugyldig escape-kode; den ble ikke sendt',
-  'serialSend.macro.editor': 'Makro {name}',
   'serialSend.macro.title': 'Makro',
   'serialSend.macro.onConnectShort': 'sendes ved tilkobling',
   'serialSend.find.label': 'Finn',

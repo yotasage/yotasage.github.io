@@ -67,8 +67,6 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.results.harmonicsTitle': 'Harmoniske (H2–Hn, foldet)',
   'fft.results.productsTitle': 'Forvrengningsprodukter (orden 2–{n}, foldet)',
   'fft.results.spursTitle': 'Største spurer (uten DC)',
-  'fft.results.infoClose': 'Lukk',
-  'fft.results.formula': 'Formel',
   'fft.results.reference': 'Referanse',
   // U6a-1 (P19, P41): the Harmonics and Spurs tables' headers (also the phone's stacked rows), a harmonic's overlap, the saved setups and the metrics' words (`fft.m.*`, MetricValue.words).
   'fft.table.order': 'Orden',

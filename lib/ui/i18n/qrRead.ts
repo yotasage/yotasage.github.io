@@ -25,7 +25,6 @@ export const en = {
 
   'qrread.src.pastedImage': 'Pasted image',
   'qrread.src.text': 'Text',
-  'qrread.src.exampleCodes': 'Example codes',
   'qrread.src.cameraAt': 'Camera, {time}',
   'qrread.src.pdfPage': '{name}, page {page} of {pages}',
   'qrread.src.pdfErr': 'The PDF could not be opened.',
@@ -249,7 +248,6 @@ export const nb: Record<keyof typeof en, string> = {
 
   'qrread.src.pastedImage': 'Innlimt bilde',
   'qrread.src.text': 'Tekst',
-  'qrread.src.exampleCodes': 'Eksempelkoder',
   'qrread.src.cameraAt': 'Kamera, {time}',
   'qrread.src.pdfPage': '{name}, side {page} av {pages}',
   'qrread.src.pdfErr': 'PDF-filen kunne ikke åpnes.',

@@ -27,7 +27,6 @@ export const en = {
   'plotter.undo.redone': 'Redone: {label}',
   'plotter.undo.nothing': 'Nothing to undo',
   'plotter.redo.nothing': 'Nothing to redo',
-  'plotter.edit.generic': 'Edit',
   'plotter.edit.figure': 'Edit figure',
   'plotter.edit.setLimits': 'Set axis limits',
   'plotter.edit.moveMarker': 'Move marker {name}',

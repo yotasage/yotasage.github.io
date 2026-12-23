@@ -67,8 +67,6 @@ export const en = {
   'fft.results.harmonicsTitle': 'Harmonics (H2–Hn, folded)',
   'fft.results.productsTitle': 'Distortion products (orders 2–{n}, folded)',
   'fft.results.spursTitle': 'Top non-DC spurs',
-  'fft.results.infoClose': 'Close',
-  'fft.results.formula': 'Formula',
   'fft.results.reference': 'Reference',
   // U6a-1 (P19, P41): the Harmonics and Spurs tables' headers (also the phone's stacked rows), a harmonic's overlap, the saved setups and the metrics' words (`fft.m.*`, MetricValue.words).
   'fft.table.order': 'Order',

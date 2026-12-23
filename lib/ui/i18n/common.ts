@@ -1,20 +1,13 @@
 export const en = {
   // Shared navigation & common UI actions
   'common.tools': 'Tools',
-  'common.home': 'Home',
   'common.skipToContent': 'Skip to content',
   'common.close': 'Close',
   'common.copy': 'Copy',
   'common.copied': 'Copied',
-  'common.reset': 'Reset',
   'common.undo': 'Undo',
   'common.redo': 'Redo',
-  'common.export': 'Export',
-  'common.readTheory': 'Read theory',
-  'common.learnMore': 'Learn more',
-  'common.search': 'Search',
   'common.clear': 'Clear',
-  'common.all': 'All',
   'common.back': 'Back',
 
   // Header controls & accessibility labels
@@ -96,20 +89,13 @@ export const en = {
 export const nb: Record<keyof typeof en, string> = {
   // Shared navigation & common UI actions
   'common.tools': 'Verktøy',
-  'common.home': 'Hjem',
   'common.skipToContent': 'Hopp til innhold',
   'common.close': 'Lukk',
   'common.copy': 'Kopier',
   'common.copied': 'Kopiert',
-  'common.reset': 'Tilbakestill',
   'common.undo': 'Angre',
   'common.redo': 'Gjør om',
-  'common.export': 'Eksporter',
-  'common.readTheory': 'Les teori',
-  'common.learnMore': 'Lær mer',
-  'common.search': 'Søk',
   'common.clear': 'Tøm',
-  'common.all': 'Alle',
   'common.back': 'Tilbake',
 
   // Header controls & accessibility labels

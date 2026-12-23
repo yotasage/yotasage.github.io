@@ -28,7 +28,6 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.undo.redone': 'Gjort om: {label}',
   'plotter.undo.nothing': 'Ingenting å angre',
   'plotter.redo.nothing': 'Ingenting å gjøre om',
-  'plotter.edit.generic': 'Endring',
   'plotter.edit.figure': 'Endre figuren',
   'plotter.edit.setLimits': 'Sett aksegrenser',
   'plotter.edit.moveMarker': 'Flytt markør {name}',

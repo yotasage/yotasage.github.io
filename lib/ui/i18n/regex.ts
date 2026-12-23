@@ -26,10 +26,7 @@ export const en = {
   'regex.flags.label': 'Flags',
   'regex.flags.aria': 'Regex flags',
   'regex.flags.resetDefaults': 'Default flags',
-  'regex.flags.none': 'No flags',
   'regex.examples.label': 'Examples',
-  'regex.examples.aria': 'Load example regex',
-  'regex.examples.choose': 'Load example…',
   'regex.clear': 'Clear',
   'regex.copyPattern': 'Copy regex',
   'regex.copied': 'Copied',
@@ -75,7 +72,6 @@ export const en = {
   // Code Snippet Panel
   'regex.code.heading': 'Language code ({flavor})',
   'regex.code.copy': 'Copy code',
-  'regex.code.show': 'Code snippet',
 
   // Right Inspector Tabs
   'regex.inspector.explain': 'Explanation',
@@ -83,7 +79,6 @@ export const en = {
   'regex.inspector.quickRef': 'Quick reference',
   'regex.explain.empty': 'Write a regular expression above to see a live token-by-token breakdown.',
   'regex.explain.matchesPrefix': 'Matched:',
-  'regex.explain.noMatchText': 'No span matched',
   'regex.explain.moreSpans': '+{count} more',
   'regex.explain.pinAria': 'Highlight text matched by {token}',
   'regex.matches.empty': 'No matches yet. Adjust your pattern, flags, or test string.',
@@ -241,10 +236,7 @@ export const nb: Record<keyof typeof en, string> = {
   'regex.flags.label': 'Flagg',
   'regex.flags.aria': 'Regex-flagg',
   'regex.flags.resetDefaults': 'Standardflagg',
-  'regex.flags.none': 'Ingen flagg',
   'regex.examples.label': 'Eksempler',
-  'regex.examples.aria': 'Last inn regex-eksempel',
-  'regex.examples.choose': 'Last eksempel…',
   'regex.clear': 'Tøm',
   'regex.copyPattern': 'Kopier regex',
   'regex.copied': 'Kopiert',
@@ -290,7 +282,6 @@ export const nb: Record<keyof typeof en, string> = {
   // Code Snippet Panel
   'regex.code.heading': 'Kodesnutt ({flavor})',
   'regex.code.copy': 'Kopier kode',
-  'regex.code.show': 'Kodesnutt',
 
   // Right Inspector Tabs
   'regex.inspector.explain': 'Forklaring',
@@ -298,7 +289,6 @@ export const nb: Record<keyof typeof en, string> = {
   'regex.inspector.quickRef': 'Hurtigoppslag',
   'regex.explain.empty': 'Skriv et regulært uttrykk ovenfor for å se en sanntids forklaring del for del.',
   'regex.explain.matchesPrefix': 'Treffer:',
-  'regex.explain.noMatchText': 'Ingen matchet del',
   'regex.explain.moreSpans': '+{count} flere',
   'regex.explain.pinAria': 'Marker tekst som matches av {token}',
   'regex.matches.empty': 'Ingen treff ennå. Juster mønsteret, flaggene eller testteksten.',

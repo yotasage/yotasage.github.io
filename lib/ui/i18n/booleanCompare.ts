@@ -13,7 +13,6 @@ export const en = {
   'boolean.compare.mode.pair': 'Compare two',
   'boolean.compare.mode.chain': 'Check work steps',
   'boolean.compare.swap': 'Swap A ↔ B',
-  'boolean.compare.presets': 'Try an example',
 
   // Presets
   'boolean.compare.preset.consensusValid': 'Consensus theorem',
@@ -201,7 +200,6 @@ export const nb: Record<keyof typeof en, string> = {
   'boolean.compare.mode.pair': 'Sammenlign to',
   'boolean.compare.mode.chain': 'Sjekk utregningssteg',
   'boolean.compare.swap': 'Bytt A ↔ B',
-  'boolean.compare.presets': 'Prøv et eksempel',
 
   // Presets
   'boolean.compare.preset.consensusValid': 'Konsensusteoremet',

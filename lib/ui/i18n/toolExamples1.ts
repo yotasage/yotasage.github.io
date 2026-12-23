@@ -1,6 +1,5 @@
 export const en = {
   'ex.tab': 'Examples',
-  'ex.loadAction': 'Load into workbench →',
   'ex.loading': 'Loading example…',
   'ex.errorLoad': 'Could not load example: {msg}',
 
@@ -141,7 +140,6 @@ export const en = {
 
 export const nb: Record<keyof typeof en, string> = {
   'ex.tab': 'Eksempler',
-  'ex.loadAction': 'Last inn i arbeidsflaten →',
   'ex.loading': 'Laster eksempel…',
   'ex.errorLoad': 'Kunne ikke laste eksempel: {msg}',
 

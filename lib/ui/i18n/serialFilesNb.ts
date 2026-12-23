@@ -18,7 +18,6 @@ export const nb: Record<keyof typeof en, string> = {
   'serialFiles.opened': 'Åpnet {name}: {lines} med tidene sine',
   'serialFiles.openedNoTimes': 'Åpnet {name}: {lines} (filen har ingen tider)',
   'serialFiles.cut': 'Åpnet {name}: de nyeste {n} linjene beholdes (rullehistorikken rommer {max})',
-  'serialFiles.failed': 'Kunne ikke åpne {name}: {message}',
   'serialFiles.empty': '{name} er tom',
   'serialFiles.readOnly': 'Lagret logg · skrivebeskyttet',
   'serialFiles.noSend': 'En lagret logg er skrivebeskyttet: ingenting sendes fra denne fanen. Åpne en port eller et eksempel for å sende.',
