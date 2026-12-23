@@ -137,3 +137,7 @@ Done: BL292, BL293, BL295, BL296 and BL297 (INL & DNL analyser: the drift model'
 Done: BL251, BL255 and BL256 (INL & DNL analyser: several P/N pairs at a time; a time range and Steps and Levels settings per log), done 2026-12-23 in step K24c (49400a50, 1f81ff23, 2d9ea7de). [notes-K24c.md](../inl-dnl/notes-K24c.md).
 
 Done: BL710, BL711, BL715 and BL719–BL722 (INL & DNL analyser: labels and legends in ADC and TikZ figures; exported time markers and time corrections; a typed code range on the DAC charts; combined ADC figures follow the page's codes; the report describes the tests it holds), done 2026-12-23 in step K28 (d45584af, b9190aee, b7e4cc7d, 6239d34f, 28879e73, b51307b1, 29ba2be8, d4215d52); BL726–BL729 added from K24c and K28. [notes-K28.md](../inl-dnl/notes-K28.md).
+
+Done earlier, rows closed 2026-12-23 (INL & DNL analyser; the sweep's table of 2026-12-18 names the proof of each): BL253 (pan and pinch on the Sweep), BL274, BL275 and BL414 (the Export tab's presets, batch ZIP, TikZ and matplotlib), BL422 (the Sweep's traces kept), BL456–BL459 (legends and labels of small figures).
+
+Closed as outdated 2026-12-23 (INL & DNL analyser, the design moved on): BL262 (the Sweep is a tab of its own and charts fill the stage), BL265 (a rail row leads to its chart), BL415 (the Inspector left the logs' column) and BL420 (the theory is a full-width tab).

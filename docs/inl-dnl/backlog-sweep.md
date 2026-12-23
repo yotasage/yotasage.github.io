@@ -299,6 +299,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K24 Pairs, drift, linked logs**: K24a BL292 (drift bases; **engine done 2026-12-23**, [notes-K24a.md](notes-K24a.md), its page part in K24b), K24b BL293, BL295, BL296, BL297 (**done 2026-12-23**, [notes-K24b.md](notes-K24b.md)), K24c BL251, BL255,
   BL256 (**done 2026-12-23**, [notes-K24c.md](notes-K24c.md)). Bar: `check-drift.mjs`, `ui -- --area drift`, `compare`.
 - **K28 Leftovers** (X; **done 2026-12-23**, [notes-K28.md](notes-K28.md)): BL710, BL711, BL715, BL719–BL722.
+- **K29 Page and report leftovers** (P, X): BL723, BL725, BL727, BL728, BL729. **K30 Engine leftovers** (E): BL714, BL716, BL724, BL713. BL717 and BL718 wait for a log that needs them.
 
 ### Waiting (no step)
 
