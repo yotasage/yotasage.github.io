@@ -32,6 +32,7 @@ import {
   valueAt,
 } from './code';
 import { captionTikz } from './caption';
+import { markerCallout } from './displayOverlay';
 import { refLabelPlaces } from './displayPlot';
 import { specCellFreq, specStops } from './specCode';
 import type { ExportFigure } from './export';
@@ -546,13 +547,14 @@ function overlay(D: Doc, s: SceneSubplot, right: boolean): void {
     D.push(plot(['only marks', `mark=${MARK[m.shape] ?? 'diamond*'}`, `mark size=${L(5.5)}`, `mark options={solid, fill=${col}, draw=${D.c(th.bg, '#ffffff')}, line width=${L(1.5)}}`], `(${tn(m.x)},${tn(m.y)})`));
     if (!m.showLabel) return;
     const cap = markerCaption(f, m);
-    // BL329: the box as the display list draws it (displayOverlay.ts `markerItems`): 20 units high with its top left
-    // corner at the offsets from the pin (10 right and 26 up when they are not set), the text 6 units in; the leader
-    // dashed when the label was moved (both offsets set) unless the marker says which.
-    const moved = Number.isFinite(m.labelDx) && Number.isFinite(m.labelDy);
+    // BL329, BL714: the box as the display list places it (displayOverlay.ts `markerCallout`): 20 units high, its top
+    // left corner at the offsets from the pin (10 right and 26 up when they are not set), or its top right corner
+    // 10 left of the pin where a label never moved has no room on the right; the text 6 units in.
+    const box = markerCallout(f, m);
+    if (!box) return;
     D.push(
-      `\\node[anchor=north west, inner xsep=${L(6)}, inner ysep=0pt, minimum height=${L(20)}, fill=${D.c(th.legendBg, '#ffffff')}, draw=${col}, rounded corners=${L(4)}, text=${D.c(th.fg, '#0f172a')}, ${font(10.5)}] (mk${i}) at (axis cs:${tn(m.x)},${tn(m.y)}) [xshift=${L(m.labelDx ?? 10)}, yshift=${L(-(m.labelDy ?? -26))}] {${texText(cap.label)}${texText(cap.coords)}};`,
-      `\\draw[${col}, line width=${L(1)}${(m.leaderDash ?? moved) ? `, dash pattern=on ${L(3)} off ${L(2)}` : ''}] (axis cs:${tn(m.x)},${tn(m.y)}) -- (mk${i});`
+      `\\node[anchor=north ${box.right ? 'east' : 'west'}, inner xsep=${L(6)}, inner ysep=0pt, minimum height=${L(20)}, fill=${D.c(th.legendBg, '#ffffff')}, draw=${col}, rounded corners=${L(4)}, text=${D.c(th.fg, '#0f172a')}, ${font(10.5)}] (mk${i}) at (axis cs:${tn(m.x)},${tn(m.y)}) [xshift=${L(box.dx)}, yshift=${L(-box.dy)}] {${texText(cap.label)}${texText(cap.coords)}};`,
+      `\\draw[${col}, line width=${L(1)}${box.dashed ? `, dash pattern=on ${L(3)} off ${L(2)}` : ''}] (axis cs:${tn(m.x)},${tn(m.y)}) -- (mk${i});`
     );
   });
   for (const a of f.annotations) {

@@ -4,6 +4,7 @@
  */
 import { pyColour, pyStr } from '../escape';
 import { analogLane, markerCaption } from './code';
+import { markerCallout } from './displayOverlay';
 import { type Script, mk, num, pt, rgba, str } from './matplotlibBase';
 
 /** A callout's padding in its font's size: the box is 20 units high. */
@@ -21,9 +22,12 @@ export function markers(S: Script): void {
     if (!m.showLabel) continue;
     const cap = markerCaption(f, m);
     const text = m.label ? `${str(cap.label)} + ${str(cap.coords)}` : str(cap.coords);
-    // BL329: the display list's box, as tikz.ts.
-    const moved = Number.isFinite(m.labelDx) && Number.isFinite(m.labelDy);
-    S.push(`${ax}.annotate(${text}, xy=(${num(m.x)}, ${num(m.y)}), xytext=(${pt((m.labelDx ?? 10) + BOX_PAD * 10.5)}, ${pt(-((m.labelDy ?? -26) + 10))}), textcoords="offset points", ha="left", va="center", fontsize=${pt(10.5)}, color=${pyColour(f.theme.fg, '#0f172a')}, bbox=dict(boxstyle="round,pad=${BOX_PAD}", fc=${pyColour(f.theme.legendBg, '#ffffff')}, ec=${col}, lw=${pt(1)}), arrowprops=dict(arrowstyle="-", color=${col}, lw=${pt(1)}${(m.leaderDash ?? moved) ? ', ls=(0, (3, 2))' : ''}), zorder=7)`);
+    // BL329, BL714: the display list's box, as tikz.ts: the text starts the box's padding right of its left edge, or
+    // ends as far left of its right edge where the label is flipped to the pin's left.
+    const box = markerCallout(f, m);
+    if (!box) continue;
+    const pad = BOX_PAD * 10.5;
+    S.push(`${ax}.annotate(${text}, xy=(${num(m.x)}, ${num(m.y)}), xytext=(${pt(box.right ? box.dx - pad : box.dx + pad)}, ${pt(-(box.dy + 10))}), textcoords="offset points", ha="${box.right ? 'right' : 'left'}", va="center", fontsize=${pt(10.5)}, color=${pyColour(f.theme.fg, '#0f172a')}, bbox=dict(boxstyle="round,pad=${BOX_PAD}", fc=${pyColour(f.theme.legendBg, '#ffffff')}, ec=${col}, lw=${pt(1)}), arrowprops=dict(arrowstyle="-", color=${col}, lw=${pt(1)}${box.dashed ? ', ls=(0, (3, 2))' : ''}), zorder=7)`);
   }
 }
 
