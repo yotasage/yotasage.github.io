@@ -27,14 +27,17 @@ export function measureContrast({ limit = 700 } = {}) {
   };
   const over = (top, under) => { const a = top[3]; return [top[0] * a + under[0] * (1 - a), top[1] * a + under[1] * (1 - a), top[2] * a + under[2] * (1 - a), 1]; };
   const lum = (c) => { const f = (x) => { const s = x / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-  // A gradient counts as the mean of its colours; a picture cannot be measured.
+  // A gradient counts as the mean of its colours, each weighed by how solid it is (a stop that is nearly clear
+  // adds nearly nothing); a picture cannot be measured.
   const gradient = (image) => {
     if (/url\(/.test(image)) return null;
     const stops = image.match(/(?:rgba?|hsla?|color|oklch|oklab|lab|lch)\([^()]*(?:\([^()]*\)[^()]*)*\)|#[0-9a-f]{3,8}\b/gi);
     if (!stops) return null;
     const cs = stops.map(rgba);
-    const mean = (i) => cs.reduce((s, c) => s + c[i], 0) / cs.length;
-    return [mean(0), mean(1), mean(2), mean(3)];
+    const solid = cs.reduce((s, c) => s + c[3], 0);
+    if (solid === 0) return [0, 0, 0, 0];
+    const mean = (i) => cs.reduce((s, c) => s + c[i] * c[3], 0) / solid;
+    return [mean(0), mean(1), mean(2), solid / cs.length];
   };
   // The layers of one element: its picture (a gradient, as its mean) over its colour, thinned by its own opacity.
   const layersOf = (e) => {

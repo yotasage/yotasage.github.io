@@ -58,6 +58,9 @@ const CITE_ROUTES = new Set(['/', '/plotter/main', '/text-case/main', '/pdf/merg
 const DIALOG_ROUTES = new Set(['/text-case/main', '/resistor/main']);
 // The Python playground's old addresses forward to its own site, so they ask another origin on purpose.
 const HANDED_OVER = { '/python/main': 1, '/python/harness': 1 };
+// Pages whose lists are names (packages, licences), the same in every language: the share of words that change says
+// nothing there. The heading, the footer, raw keys and the way back are still looked at.
+const NAMES = { '/licenses': 1 };
 const HANDED_OVER_WHY = 'forwards to python.yotasage.com: checked by `npm run handover` in scripts/harness/python';
 
 // Console errors that are known and harmless, each with its reason. Nothing is filtered by a blanket pattern.
@@ -309,7 +312,7 @@ async function tabToContent(page, notes) {
   return bad;
 }
 
-async function norwegian(page, notes) {
+async function norwegian(page, route, notes) {
   const bad = [];
   const en = await page.evaluate(controlWords);
   await click(page, `button[aria-label="${SWITCH_TO_NB}"]`);
@@ -323,7 +326,7 @@ async function norwegian(page, notes) {
   const share = changed();
   const stayed = en.words.filter((w) => nb.words.includes(w));
   if (nb.h1 === en.h1 && !Object.values(dict.nb).includes(nb.h1)) bad.push(`the heading stays "${nb.h1}" in Norwegian`);
-  if (en.words.length >= 4 && share < 0.5) bad.push(`only ${Math.round(share * 100)} % of the ${en.words.length} controls and headings changed language; still English: ${stayed.slice(0, 4).map((w) => `"${w.slice(0, 40)}"`).join(', ')}`);
+  if (en.words.length >= 4 && share < 0.5 && !NAMES[route]) bad.push(`only ${Math.round(share * 100)} % of the ${en.words.length} controls and headings changed language; still English: ${stayed.slice(0, 4).map((w) => `"${w.slice(0, 40)}"`).join(', ')}`);
   const raw = await rawKeysIn(page);
   if (raw.length) bad.push(`untranslated keys in Norwegian: ${raw.slice(0, 5).join(', ')}`);
   const cite = await page.locator('footer button').filter({ hasText: dict.nb['footer.citeTool'] }).count()
@@ -408,7 +411,7 @@ async function checkRoute(route) {
         opens.bad.push(...watch.take());
         rows.unshift({ kind: 'opens', ...opens });
       }
-      if (want('norwegian')) await row(rows, 'norwegian', watch, (notes) => norwegian(page, notes));
+      if (want('norwegian')) await row(rows, 'norwegian', watch, (notes) => norwegian(page, route, notes));
       if (want('themes')) await row(rows, 'themes', watch, (notes) => themes(page, notes));
       await lastLook(rows, watch);
     } catch (e) {
