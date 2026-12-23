@@ -78,4 +78,5 @@ the exports and the shared `leaderDash` field; U8c-2 adds the drag, the menu ite
   (notes-U8b's lesson). If more is needed, the reducer's checks could move behind an action that carries the new
   record built in the scene chunk.
 - BL candidate seen while reading (not changed): TikZ and matplotlib anchor the box's lower left (text baseline) at
-  pin + (dx, −dy) while the SVG's `labelDy` is its top, so they draw it about a box height higher.
+  pin + (dx, −dy) while the SVG's `labelDy` is its top, so they draw it about a box height higher. (Fixed with BL329,
+  2026-12-23: both draw the display list's box; the harness's EXP-BOX compares them with the SVG.)

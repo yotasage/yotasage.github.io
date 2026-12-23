@@ -23,6 +23,13 @@
 //   has no "?", each name reads back with plain digits ("2f1 − f2"), and each of those digits is drawn at 0.6 of the
 //   callout's size, 0.15 of it under the baseline. The names are read from the SVG of the same figure, which writes
 //   the characters themselves. Files in out/exp/char-<layout>/.
+// - EXP-BOX (BL329): the callout boxes of the 12-bit example's and the two-tone example's Spectrum figure in the TikZ
+//   and the matplotlib file against the SVG of the same figure. Per callout, in figure units from its pin: the box's
+//   left edge, its top edge and its height, and whether the leader is dashed. The SVG's are read from its markup; the
+//   TikZ's from a compile of a copy of the file that prints each node's corners and its pin (`\typeout`, calc
+//   library); matplotlib's from a run of the script that prints each annotation's box patch (get_window_extent, 100
+//   units per inch). Limit `BOX_TOL`: 1 unit for both (a TikZ node is its line width larger, matplotlib's box follows its font's line height).
+//   The boxes' widths are each writer's own font's and are not compared. Files in out/exp/box-<case>/.
 // Run alone: `npx tsx check.mjs --only=exp`.
 
 import { mkdirSync, readFileSync, rmSync, statSync, existsSync, writeFileSync } from 'node:fs';
@@ -57,6 +64,52 @@ const LOOK_ONLY = { shadows: 'the inside legend\'s drop shadow', transparent: 't
 /** The caption's words (as the Export dialog's `t`). */
 const DICT = { ...unwrap(importedResEn).en, ...unwrap(importedPlotEn).en, ...unwrap(importedExpEn).en };
 const capWords = (key, params) => (DICT[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params?.[k] ?? `{${k}}`));
+
+/** EXP-BOX: the largest difference from the SVG's box, in figure units (the old writers were 20 off). */
+const BOX_TOL = { tikz: 1, mpl: 1 };
+
+/** What names a callout in every format: its caption's digits and points (subscript digits as digits, TeX commands dropped). */
+const boxKey = (caption) => caption.replace(/\\[A-Za-z]+/g, '').replace(/[₀-₉]/g, (c) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(c))).replace(/[^0-9.]/g, '');
+
+/**
+ * The marker callouts of an SVG figure file: per text that ends in its point's coordinates "(x, y)" after a rounded
+ * box and its leader, the box from the pin and the dash (a reference line's label has one value and no pin).
+ */
+function svgCallouts(svg) {
+  const out = [];
+  const re = /<path d="M([-\d.]+) ([-\d.]+)L[-\d.]+ [-\d.]+" fill="none" stroke="[^"]*" stroke-width="[\d.]+"( stroke-dasharray="[^"]*")?\/>\n<path d="(M[^"]*Q[^"]*Z)"[^>]*\/>\n<g [^>]*>\n<text [^>]*>([^<]*)<\/text>/g;
+  for (const m of svg.matchAll(re)) {
+    if (!/\([^()]*, [^()]*\)$/.test(m[5])) continue;
+    const nums = [...m[4].matchAll(/([-\d.]+) ([-\d.]+)/g)].map((p) => [Number(p[1]), Number(p[2])]);
+    const xs = nums.map((p) => p[0]);
+    const ys = nums.map((p) => p[1]);
+    out.push({ text: m[5], left: Math.min(...xs) - Number(m[1]), top: Math.min(...ys) - Number(m[2]), h: Math.max(...ys) - Math.min(...ys), dashed: !!m[3] });
+  }
+  return out;
+}
+
+/** The Python that runs a figure script and prints each callout's box patch from its pin, in figure units (y down). */
+const BOX_PY = `import json, runpy, sys
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+ns = runpy.run_path(sys.argv[1])
+fig = ns["fig"]
+fig.canvas.draw()
+r = fig.canvas.get_renderer()
+k = 100.0 / fig.dpi
+out = []
+for ax in fig.axes:
+    for t in ax.texts:
+        patch = t.get_bbox_patch()
+        if patch is None or getattr(t, "arrow_patch", None) is None:
+            continue
+        b = patch.get_window_extent(r)
+        px, py = ax.transData.transform(t.xy)
+        ls = t.arrow_patch.get_linestyle()
+        out.append({"text": t.get_text(), "left": (b.x0 - px) * k, "top": (py - b.y1) * k, "h": b.height * k, "dashed": ls not in ("solid", "-")})
+print("EXPBOX " + json.dumps(out))
+`;
 
 const cache = new Map();
 function result(name, over = {}) {
@@ -225,6 +278,71 @@ export async function runExpChecks() {
       const want = names.reduce((n, l) => n + [...l].filter((c) => SUBS.includes(c)).length, 0);
       const worst = lowered.reduce((m, d) => Math.max(m, Math.abs(d.scale - 0.6), Math.abs(d.drop - 0.15)), 0);
       row({ budget: 'EXP-CHAR', fixture: `two-tone products ${layout}: PDF subscripts lowered`, value: lowered.length, truth: want, ok: lowered.length >= want && worst < 0.01, detail: `digits after an "f" drawn at 0.6 of its size and 0.15 of it lower (worst difference ${worst.toFixed(4)}); fonts: ${[...new Set(pdf.fonts.map((f) => f.name.replace(/^[A-Z]{6}\+/, '')))].join(', ')}` });
+    });
+  }
+
+  // EXP-BOX (BL329): the callout boxes of the TikZ and matplotlib files against the SVG's.
+  for (const [name, make] of [['coh12 spec', () => result('tone-coh-12', { band: [1e3, 4e5] })], ['two-tone spec', () => result('two-tone')]]) {
+    await guard('EXP-BOX', name, async () => {
+      const fig = figureOf(make, {}, {});
+      const dir = join(OUT, `box-${name.replace(/[^a-z0-9+_-]/gi, '_')}`);
+      mkdirSync(dir, { recursive: true });
+      const want = svgCallouts(new TextDecoder().decode(await fileBytes(fig, 'svg')));
+      // Each of the SVG's callouts against the one of the same caption in `got`.
+      const judge = (fmt, got, how) => {
+        let worst = 0;
+        let at = '';
+        let found = 0;
+        const dash = [];
+        for (const w of want) {
+          const g = got.find((x) => boxKey(x.text) === boxKey(w.text));
+          if (!g) continue;
+          found++;
+          for (const k of ['left', 'top', 'h']) {
+            const d = Math.abs(g[k] - w[k]);
+            if (d > worst) {
+              worst = d;
+              at = `"${w.text}" ${k} ${g[k].toFixed(2)} against ${w[k].toFixed(2)}`;
+            }
+          }
+          if (g.dashed !== w.dashed) dash.push(`"${w.text}" ${g.dashed ? 'dashed' : 'solid'}`);
+        }
+        const ok = want.length >= 4 && found === want.length && worst <= BOX_TOL[fmt] && dash.length === 0;
+        row({ budget: 'EXP-BOX', fixture: `${name}: ${fmt === 'tikz' ? 'TikZ' : 'matplotlib'}`, value: worst, truth: BOX_TOL[fmt], ok, detail: `figure units, the largest difference of a box's left edge, top edge or height from the SVG's, each from its pin (${found} of the SVG's ${want.length} callouts found, ${how}); ${at || 'none read'}${dash.length ? `; leader not as the SVG's: ${dash.join(', ')}` : `; leaders as the SVG's (${want.filter((w) => w.dashed).length} dashed)`}` });
+      };
+      if (!tex?.pgfplots) row({ budget: 'EXP-BOX', fixture: `${name}: TikZ`, status: 'SKIP', detail: 'no pdflatex with pgfplots found' });
+      else {
+        // A copy of the file that prints, after each callout's leader, the node's corners and its pin in points.
+        const doc = new TextDecoder().decode(await fileBytes(fig, 'tikz'));
+        const texts = new Map([...doc.matchAll(/\((mk\d+)\) at \(axis cs:[^)]*\) \[[^\]]*\] \{(.*)\};$/gm)].map((m) => [m[1], m[2]]));
+        let n = 0;
+        const dashes = [];
+        const probed = doc
+          .replace('\\begin{document}', '\\usetikzlibrary{calc}\n\\begin{document}')
+          .replace(/^\\draw\[([^\]]*)\] (\(axis cs:[^)]*\)) -- \((mk\d+)\);$/gm, (line, opts, pin, node) => {
+            n++;
+            dashes.push({ dashed: /dash pattern/.test(opts), text: texts.get(node) ?? '' });
+            return `${line}\n\\path let \\p1=(${node}.north west), \\p2=(${node}.south east), \\p3=${pin} in \\pgfextra{\\typeout{EXPBOX \\x1 \\y1 \\x2 \\y2 \\x3 \\y3}};`;
+          });
+        writeFileSync(join(dir, 'probe.tex'), probed);
+        const r = await run(tex.cmd, ['-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', 'probe.tex'], dir, process.env, 300_000);
+        const log = existsSync(join(dir, 'probe.log')) ? readFileSync(join(dir, 'probe.log'), 'latin1') : r.out;
+        // The log breaks its lines at 79 characters: read without the line ends.
+        const got = [...log.replace(/\r?\n/g, '').matchAll(/EXPBOX ([-\d.]+)pt ([-\d.]+)pt ([-\d.]+)pt ([-\d.]+)pt ([-\d.]+)pt ([-\d.]+)pt/g)].map((m, i) => {
+          const [x1, y1, , y2, x3, y3] = m.slice(1).map(Number);
+          return { left: (x1 - x3) / 0.75, top: (y3 - y1) / 0.75, h: (y1 - y2) / 0.75, ...dashes[i] };
+        });
+        judge('tikz', got, r.status === 0 ? `${n} nodes printed by a pdflatex compile` : `pdflatex exit ${r.status}`);
+      }
+      if (!py) row({ budget: 'EXP-BOX', fixture: `${name}: matplotlib`, status: 'SKIP', detail: 'no Python with matplotlib found' });
+      else {
+        const zip = unzipSync(await fileBytes(fig, 'mpl'));
+        for (const [k, v] of Object.entries(zip)) writeFileSync(join(dir, k), v);
+        writeFileSync(join(dir, 'boxes.py'), BOX_PY);
+        const r = await run(py.cmd, ['-E', '-P', 'boxes.py', Object.keys(zip).find((k) => k.endsWith('.py'))], dir, pyEnv, 300_000);
+        const line = /^EXPBOX (.*)$/m.exec(r.out)?.[1];
+        judge('mpl', line ? JSON.parse(line) : [], line ? `matplotlib ${py.version}` : `exit ${r.status}: ${r.out.trim().split('\n').slice(-2).join(' | ')}`);
+      }
     });
   }
 

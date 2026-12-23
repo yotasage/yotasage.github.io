@@ -189,6 +189,35 @@ test('hostile text stays inside Python string literals and escaped TeX', () => {
   assert.ok(!/(^|[^\\])\bnan\b/i.test(py.replace(/np\.nan/g, '')), 'no bare nan literal in the script');
 });
 
+test('a marker\'s callout is the display list\'s box in both code exports: its top left at the offsets, 20 units high, the leader dashed when it was moved (BL329)', () => {
+  const f = fx('line');
+  const tr = f.traces.find((t) => t.config.visible) ?? f.traces[0];
+  const at = (k: number) => Math.round((tr.x.length - 1) * k);
+  const marker = (id: string, k: number, more: Partial<FigureConfig['markers'][number]>): FigureConfig['markers'][number] =>
+    ({ id, x: tr.x[at(k)], y: tr.y[at(k)], traceId: tr.config.id, label: id, color: '#dc2626', subplot: tr.config.subplot ?? 0, yAxis: 'left', ...more });
+  const c = code(f, {
+    ...f.figure,
+    markers: [marker('Home', 0.3, {}), marker('Moved', 0.4, { labelDx: 40, labelDy: 30 }), marker('Solid', 0.5, { labelDx: -60, labelDy: -50, leaderDash: false }), marker('Dashed', 0.6, { leaderDash: true })],
+  });
+  const node = (label: string) => c.tex.split('\n').find((l) => l.startsWith('\\node[') && l.includes(`{${label} (`)) ?? '';
+  const leader = (label: string) => c.tex.split('\n')[c.tex.split('\n').indexOf(node(label)) + 1];
+  // The box: its top left corner at the pin plus the offsets (y down: yshift is minus the offset), 0.75 pt a unit;
+  // 10 right and 26 up when they are not set, as computeMarkerLabelRect puts it; 20 units (15 pt) high, text 6 in.
+  for (const label of ['Home', 'Moved', 'Solid', 'Dashed']) has(node(label), '\\node[anchor=north west, inner xsep=4.5pt, inner ysep=0pt, minimum height=15pt, ');
+  has(node('Home'), '[xshift=7.5pt, yshift=19.5pt]');
+  has(node('Moved'), '[xshift=30pt, yshift=-22.5pt]');
+  has(node('Solid'), '[xshift=-45pt, yshift=37.5pt]');
+  assert.deepEqual(['Home', 'Moved', 'Solid', 'Dashed'].map((l) => leader(l).includes('dash pattern=on 2.25pt off 1.5pt')), [false, true, false, true]);
+  // matplotlib: the text's left end and middle, 0.72 pt a unit: 0.476 of its 10.5 units right of the box's left edge
+  // (the box's padding) and 10 units under its top.
+  const note = (label: string) => c.py.split('\n').find((l) => l.includes(`.annotate("${label}" + `)) ?? '';
+  for (const label of ['Home', 'Moved', 'Solid', 'Dashed']) has(note(label), 'textcoords="offset points", ha="left", va="center", fontsize=7.56', 'boxstyle="round,pad=0.476"');
+  has(note('Home'), 'xytext=(10.8, 11.52)');
+  has(note('Moved'), 'xytext=(32.4, -28.8)');
+  has(note('Solid'), 'xytext=(-39.6, 28.8)');
+  assert.deepEqual(['Home', 'Moved', 'Solid', 'Dashed'].map((l) => note(l).includes('ls=(0, (3, 2))')), [false, true, false, true]);
+});
+
 test('reference-line labels at one height are stacked in both code exports (U7f, BL322); a lone one is written as before', () => {
   const f = fx('line');
   const ref = (id: string, label: string, value: number, orientation: 'h' | 'v' = 'h') =>

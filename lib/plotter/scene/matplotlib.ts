@@ -609,6 +609,9 @@ function cursors(S: Script): void {
   }
 }
 
+/** A callout's padding in its font's size: around a line of 10.5 units (matplotlib's own line height) the box is 20 high. */
+const BOX_PAD = 0.476;
+
 function markers(S: Script): void {
   const f = S.fig;
   if (f.markers.length > 0) S.push('', '# Markers');
@@ -621,7 +624,12 @@ function markers(S: Script): void {
     if (!m.showLabel) continue;
     const cap = markerCaption(f, m);
     const text = m.label ? `${str(cap.label)} + ${str(cap.coords)}` : str(cap.coords);
-    S.push(`${ax}.annotate(${text}, xy=(${num(m.x)}, ${num(m.y)}), xytext=(${pt(m.labelDx ?? 12)}, ${pt(-(m.labelDy ?? -26))}), textcoords="offset points", fontsize=${pt(10.5)}, color=${pyColour(f.theme.fg, '#0f172a')}, bbox=dict(boxstyle="round,pad=0.3", fc=${pyColour(f.theme.legendBg, '#ffffff')}, ec=${col}, lw=${pt(1)}), arrowprops=dict(arrowstyle="-", color=${col}, lw=${pt(1)}${m.leaderDash === true ? ', ls=(0, (3, 2))' : ''}), zorder=7)`);
+    // BL329: the box as the display list draws it (displayOverlay.ts `markerItems`): 20 units high with its top left
+    // corner at the offsets from the pin (10 right and 26 up when they are not set). The text is set by its left end
+    // and its middle, 10 units under the box's top, and `BOX_PAD` of its size around it makes the box 20 high. The
+    // leader is dashed when the label was moved (both offsets set) unless the marker says which.
+    const moved = Number.isFinite(m.labelDx) && Number.isFinite(m.labelDy);
+    S.push(`${ax}.annotate(${text}, xy=(${num(m.x)}, ${num(m.y)}), xytext=(${pt((m.labelDx ?? 10) + BOX_PAD * 10.5)}, ${pt(-((m.labelDy ?? -26) + 10))}), textcoords="offset points", ha="left", va="center", fontsize=${pt(10.5)}, color=${pyColour(f.theme.fg, '#0f172a')}, bbox=dict(boxstyle="round,pad=${BOX_PAD}", fc=${pyColour(f.theme.legendBg, '#ffffff')}, ec=${col}, lw=${pt(1)}), arrowprops=dict(arrowstyle="-", color=${col}, lw=${pt(1)}${(m.leaderDash ?? moved) ? ', ls=(0, (3, 2))' : ''}), zorder=7)`);
   }
 }
 
