@@ -465,7 +465,7 @@ runExplainChecks({ section, ok, random });
 // The teaching engine (M6.2): check-teach.mjs (examples, challenges, lesson links).
 runTeachChecks({ section, ok, random });
 
-runSweepChecks({ section, ok, random });
+runSweepChecks({ section, ok, random, state: () => seed });
 
 // ---------------------------------------------------------------------------------------------------------------
 // The export's figure model and standalone SVG (M8.1a): check-figure.mjs.

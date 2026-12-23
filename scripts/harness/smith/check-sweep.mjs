@@ -3,31 +3,72 @@
 // - every point of 200 random circuits' refined traces against the point engine (evaluateCircuit at that f), 1e-12;
 // - refinement: every chord and every turn within its threshold (unless at the minimum span or under ANGLE_FLOOR),
 //   frequencies ascending, the band's ends kept; a capped refinement stops at the cap with the worst splits first;
-// - band figures of 200 random circuits against a brute force over 10⁶ points of the band: worst and best |Γ| within
-//   the brute force's resolution (and never below its sample), every interval below a threshold with its edges to
-//   1e-9 (the brute force's brackets bisected here), the interval around f0, its fractional bandwidth, the loaded Q;
+// - band figures of 200 random circuits against a brute force over 10⁶ points of the band (sweep-brute.mjs): worst
+//   and best |Γ| within the brute force's resolution (and never below its sample), every interval below a threshold
+//   with its edges to 1e-9 or to what the rounding of |Γ|² allows (the brute force's brackets bisected there), the
+//   interval around f0, its fractional bandwidth, the loaded Q;
 // - closed forms (notes-M7.1.md): a series RLC's interval below |Γ| = g and its loaded Q, a λ/4 transformer's
-//   fractional bandwidth for |Γ|max; markers and picking; determinism; timing of a 10,000-point sweep and of refining.
+//   fractional bandwidth for |Γ|max; markers and picking; determinism; timing of a 10,000-point sweep and of refining;
+// - the loaded Q with f0 just either side of a top of |Γ| that lies between two samples (BL704, notes-BL704.md);
+// - the random parts again with other seeds (OTHER_SEEDS), fewer circuits each against the brute force.
+//
+// Every random case comes from one seeded stream, and a failure ends with its seed and how to run it alone:
+//   npx tsx check-sweep.mjs 3          everything but the timing with seed 3 (also 1-12 or 1,5,9: one after the other)
+//   npx tsx check-sweep.mjs 3 79       the same, with only circuit 79 against the brute force (and its circuit printed)
+// In check.mjs the first pass draws from the stream shared by all its files; that pass's seed is the stream's state
+// where the sweep checks start, so it changes when an earlier file draws more or fewer numbers.
 
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
+import { pathToFileURL } from 'node:url';
 import { retried } from './timing.mjs';
+import { bruteForce, thirds } from './sweep-brute.mjs';
 
 const S = importedSweep.default ?? importedSweep;
 const N = importedNetwork.default ?? importedNetwork;
 const P = importedParts.default ?? importedParts;
 const {
   bandProblem, bandFrequencies, sweepCircuit, Trace, sweepBand, refine, runSweep, bandFigures, markerAt, pickOnTrace,
-  nearestIndex, segmentAt, mag2At, REFINE_DEFAULTS, ANGLE_FLOOR, MAX_POINTS,
+  nearestIndex, segmentAt, REFINE_DEFAULTS, ANGLE_FLOOR, MAX_POINTS,
 } = S;
-const { evaluateCircuit, inputGamma, sweep, METRIC_STRIDE, M_GR, M_GI } = N;
+const { evaluateCircuit, inputGamma, METRIC_STRIDE, M_GR, M_GI } = N;
 const { SERIES_R, SERIES_L, SERIES_C, SHUNT_R, SHUNT_L, SHUNT_C, LINE, STUB_OPEN, STUB_SHORT, QUARTER } = P;
 const TAU = 2 * Math.PI;
 const median = (a) => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
 const rel = (a, b) => Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-300);
 
-export function runSweepChecks({ section, ok, random }) {
+/** check.mjs's generator (the same numbers as `rng` of lib/serial/page/colorRules.test.ts) from a state. */
+function stream(seed) {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The seeds of the passes after the first, and how many of each one's 200 circuits meet the brute force: few, as the
+ * brute force is the slow part (a second a circuit with Node 22, which runs it five to six times slower than Node 26).
+ */
+const OTHER_SEEDS = [1, 2, 3, 4];
+const OTHER_BRUTE = 10;
+const CIRCUITS = 200;
+
+/**
+ * One pass over the random parts with one stream. `seed` is the stream's state at the start (null when not known),
+ * `brute` how many of the 200 circuits meet the brute force (`only` ≥ 0: that one alone), `fixed` whether the parts
+ * without random numbers run too (closed forms, the cases of BL704), `timing` the timing, `quiet` no lines but the
+ * failures. The stream is drawn from the same way whatever is left out, so a circuit has one number per seed.
+ */
+function runPass({ section, ok: count, random, seed, brute, only, fixed, timing, quiet }) {
+  const say = quiet ? () => {} : (line) => console.log(line);
+  const where = seed === null ? '' : `seed ${seed}, `;
+  let alone = '';
+  const ok = (condition, what) => count(condition, condition || seed === null ? what : `${where}${what} (alone: npx tsx check-sweep.mjs ${seed}${alone} in scripts/harness/smith)`);
+  const totals = { intervals: 0, qs: 0, compared: 0 };
   const pick = (a) => a[Math.floor(random() * a.length)];
   const logU = (lo, hi) => lo * (hi / lo) ** random();
 
@@ -105,7 +146,7 @@ export function runSweepChecks({ section, ok, random }) {
       points += trace.n;
       ok(bad === 0, `circuit ${t}: ${bad} of ${trace.n} swept points off the point engine`);
     }
-    console.log(`sweep vs point engine: ${points} points of 200 refined traces (${refined} added by refinement), worst ${worst.toExponential(2)}`);
+    say(`sweep vs point engine: ${points} points of 200 refined traces (${refined} added by refinement), worst ${worst.toExponential(2)}`);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -142,7 +183,7 @@ export function runSweepChecks({ section, ok, random }) {
       ok(overTurn === 0, `circuit ${t}: ${overTurn} turns over ${opts.maxAngle} rad`);
     }
     ok(maxAngle <= REFINE_DEFAULTS.maxAngle * (1 + 1e-9) && maxStep <= REFINE_DEFAULTS.maxStep, 'largest turn and chord within the thresholds');
-    console.log(`sweep refinement: 200 traces, ${total} points; largest chord ${maxStep.toFixed(4)} (≤ ${opts.maxStep}), turn ${(maxAngle * 180 / Math.PI).toFixed(2)}° (≤ 5°); ${limitedAll} segments left at the minimum span`);
+    say(`sweep refinement: 200 traces, ${total} points; largest chord ${maxStep.toFixed(4)} (≤ ${opts.maxStep}), turn ${(maxAngle * 180 / Math.PI).toFixed(2)}° (≤ 5°); ${limitedAll} segments left at the minimum span`);
 
     // A capped refinement: exactly the cap, the worst segment of the first pass split.
     const c = { z0: 50, f0: 1e9, loadR: 10, loadX: 0, parts: [{ kind: LINE, value: 3, zc: 90 }, { kind: STUB_SHORT, value: 0.3, zc: 40 }] };
@@ -162,134 +203,60 @@ export function runSweepChecks({ section, ok, random }) {
 
   // ---------------------------------------------------------------------------------------------------------------
   section('sweep figures vs brute force');
+  const { tally, againstBrute } = bruteForce(ok);
   {
-    const NB = 1_000_000, bf = new Float64Array(NB), bg = new Float64Array(2 * NB), bm = new Float64Array(NB);
-    const trace = new Trace();
-    const g2 = new Float64Array(2);
-    const m2 = (sc, f) => { inputGamma(g2, 0, sc.parts, sc.count, sc.loadR, sc.loadX, sc.z0, f, sc.f0); return g2[0] * g2[0] + g2[1] * g2[1]; };
-    // The harness's own bisection, to the last bit.
-    const bisect = (sc, a, b, level, aBelow) => {
-      for (let i = 0; i < 200; i++) { const m = 0.5 * (a + b); if (m <= a || m >= b) break; if ((m2(sc, m) < level) === aBelow) a = m; else b = m; }
-      return 0.5 * (a + b);
-    };
-    let intervalsAll = 0, edgesAll = 0, finer = 0, worstEdge = 0, qs = 0, worstQ = 0, figTime = 0;
     const t0 = performance.now();
-    for (let t = 0; t < 200; t++) {
-      const c = randomCircuit(6), band = randomBand(c.f0), sc = sweepCircuit(c);
-      runSweep(trace, band, sc);
-      bandFrequencies(bf, band.start, band.stop, NB, band.log);
-      sweep(bg, bf, NB, sc.parts, sc.count, sc.loadR, sc.loadX, sc.z0, sc.f0);
-      let iMax = 0, iMin = 0;
-      for (let i = 0; i < NB; i++) {
-        bm[i] = bg[2 * i] * bg[2 * i] + bg[2 * i + 1] * bg[2 * i + 1];
-        if (bm[i] > bm[iMax]) iMax = i;
-        if (bm[i] < bm[iMin]) iMin = i;
-      }
+    let ran = 0;
+    for (let t = 0; t < CIRCUITS; t++) {
+      const c = randomCircuit(6), band = randomBand(c.f0);
       // Threshold between the band's best and worst (so intervals exist), or VSWR 2 now and then.
-      const lo = Math.sqrt(bm[iMin]), hi = Math.sqrt(bm[iMax]);
-      const thr = t % 5 === 0 ? 1 / 3 : lo + (hi - lo) * (0.15 + 0.7 * random());
-      const tf = performance.now();
-      const fig = bandFigures(trace, sc, thr);
-      figTime += performance.now() - tf;
-      // Resolution of the brute force around a frequency: the largest change of |Γ|² over two samples either side.
-      const res = (f) => {
-        const i = Math.min(NB - 1, Math.max(0, Math.round(band.log ? Math.log(f / band.start) / Math.log(band.stop / band.start) * (NB - 1) : (f - band.start) / (band.stop - band.start) * (NB - 1))));
-        let d = 0;
-        for (let k = Math.max(1, i - 2); k <= Math.min(NB - 1, i + 2); k++) d = Math.max(d, Math.abs(bm[k] - bm[k - 1]));
-        return d;
-      };
-      const W = fig.worst.mag ** 2, B = fig.best.mag ** 2;
-      ok(W >= bm[iMax] - 1e-14 && W - bm[iMax] <= res(fig.worst.f) + 1e-14, `circuit ${t}: worst |Γ|² ${W} vs brute force ${bm[iMax]}`);
-      ok(B <= bm[iMin] + 1e-14 && bm[iMin] - B <= res(fig.best.f) + 1e-14, `circuit ${t}: best |Γ|² ${B} vs brute force ${bm[iMin]}`);
-      ok(Math.abs(mag2At(sc, fig.worst.f) - W) <= 1e-15 && fig.worst.f >= band.start && fig.worst.f <= band.stop, `circuit ${t}: the worst point is in the band and evaluated`);
-      const wm = fig.worst.mag, wv = wm >= 1 ? Infinity : (1 + wm) / (1 - wm);
-      ok((fig.maxVswr === wv || rel(fig.maxVswr, wv) < 1e-12) && Math.abs(fig.worstRL + 20 * Math.log10(wm)) <= 1e-12 * Math.max(1, fig.worstRL), `circuit ${t}: VSWR ${fig.maxVswr} and return loss ${fig.worstRL} of the worst ${wm}`);
-
-      // Intervals below thr from the brute force, edges bisected here.
-      const level = thr * thr, brute = [];
-      let below = bm[0] < level, from = band.start, openLo = below;
-      for (let i = 1; i < NB; i++) {
-        const b = bm[i] < level;
-        if (b !== below) {
-          const e = bisect(sc, bf[i - 1], bf[i], level, below);
-          if (b) { from = e; openLo = false; } else brute.push({ lo: from, hi: e, openLo, openHi: false });
-          below = b;
-        }
-      }
-      if (below) brute.push({ lo: from, hi: band.stop, openLo, openHi: true });
-      const step = (f) => (band.log ? f * Math.log(band.stop / band.start) / (NB - 1) : (band.stop - band.start) / (NB - 1));
-      const same = (a, b) => rel(a.lo, b.lo) <= 1e-9 && rel(a.hi, b.hi) <= 1e-9 && a.openLo === b.openLo && a.openHi === b.openHi;
-      let missing = 0, extra = 0;
-      for (const b of brute) {
-        const o = fig.intervals.find((x) => same(x, b));
-        if (!o) missing++;
-        else worstEdge = Math.max(worstEdge, rel(o.lo, b.lo), rel(o.hi, b.hi));
-      }
-      for (const o of fig.intervals) {
-        if (brute.some((b) => same(o, b))) continue;
-        // Narrower than the brute force's step: it can only see it by luck.
-        if (o.hi - o.lo < 2 * step(o.hi)) finer++; else extra++;
-      }
-      intervalsAll += brute.length;
-      edgesAll += 2 * brute.length;
-      ok(missing === 0 && extra === 0, `circuit ${t}: intervals below ${thr.toFixed(4)}: ${missing} of ${brute.length} missed, ${extra} not in the brute force`);
-      let asc = true;
-      for (let k = 0; k < fig.intervals.length; k++) {
-        const iv = fig.intervals[k];
-        if (!(iv.lo < iv.hi) || (k > 0 && !(fig.intervals[k - 1].hi < iv.lo))) asc = false;
-      }
-      ok(asc, `circuit ${t}: intervals ascending and apart`);
-
-      // The interval around f0 and its fractional bandwidth.
-      const b0 = c.f0 >= band.start && c.f0 <= band.stop ? brute.find((b) => b.lo <= c.f0 && c.f0 <= b.hi) ?? null : null;
-      ok((b0 === null) === (fig.atF0 === null) && (!b0 || (same(b0, fig.atF0) && rel(fig.fractional, (b0.hi - b0.lo) / c.f0) <= 1e-8)),
-        `circuit ${t}: the interval around f0 ${JSON.stringify(fig.atF0)} vs ${JSON.stringify(b0)}`);
-
-      // Loaded Q: the brute force's minimum nearest f0 (walked downhill), half-power edges bisected here.
-      let j;
-      if (c.f0 >= band.start && c.f0 <= band.stop) {
-        const s0 = Math.min(NB - 2, Math.max(0, Math.floor(band.log ? Math.log(c.f0 / band.start) / Math.log(band.stop / band.start) * (NB - 1) : (c.f0 - band.start) / (band.stop - band.start) * (NB - 1))));
-        let s = s0; while (s < NB - 2 && bf[s + 1] <= c.f0) s++; while (s > 0 && bf[s] > c.f0) s--;
-        j = bm[s + 1] < bm[s] ? s + 1 : s;
-        if (j > 0 && bm[j - 1] < bm[j]) while (j > 0 && bm[j - 1] < bm[j]) j--;
-        else while (j < NB - 1 && bm[j + 1] < bm[j]) j++;
-      } else j = iMin;
-      let fj = bf[j], mj = bm[j];
-      // The brute force's own point is up to a step from the minimum, which moves the half-power edges of a very narrow
-      // resonance (Q of thousands) by more than the tolerance below: the minimum is narrowed down here by thirds.
-      {
-        let a = bf[Math.max(0, j - 1)], b = bf[Math.min(NB - 1, j + 1)];
-        for (let i = 0; i < 60; i++) { const u = a + (b - a) / 3, v = b - (b - a) / 3; if (m2(sc, u) <= m2(sc, v)) b = v; else a = u; }
-        const f = 0.5 * (a + b), m = m2(sc, f);
-        if (m < mj) { fj = f; mj = m; }
-      }
-      if (c.f0 >= band.start && c.f0 <= band.stop) { const m0 = m2(sc, c.f0); if (m0 - mj <= 1e-12 * mj + 1e-15) { fj = c.f0; mj = m0; } }
-      const qb = (() => {
-        if (!(mj < 1 - 1e-12)) return null;
-        const lv = 0.5 * (1 + mj);
-        let lo = band.start, hi = band.stop, oL = true, oH = true;
-        for (let i = j; i >= 0; i--) if (bf[i] < fj && bm[i] >= lv) { lo = bisect(sc, bf[i], Math.min(bf[i + 1], fj), lv, false); oL = false; break; }
-        for (let i = j; i < NB; i++) if (bf[i] > fj && bm[i] >= lv) { hi = bisect(sc, Math.max(bf[i - 1], fj), bf[i], lv, true); oH = false; break; }
-        return { f: fj, lo, hi, q: fj / (hi - lo), openLo: oL, openHi: oH };
-      })();
-      if (!qb || !fig.q) ok(!qb === !fig.q, `circuit ${t}: loaded Q ${JSON.stringify(fig.q)} vs ${JSON.stringify(qb)}`);
-      else {
-        // The brute force places the minimum to its step, and a flat minimum is placed by its polishing only to
-        // about √ε; the edges move with the level by less than that.
-        const tol = (4 * step(qb.f)) / qb.f + 1e-8;
-        const e = Math.max(rel(fig.q.q, qb.q), rel(fig.q.f, qb.f));
-        worstQ = Math.max(worstQ, e);
-        qs++;
-        ok(e <= tol && fig.q.openLo === qb.openLo && fig.q.openHi === qb.openHi && rel(fig.q.lo, qb.lo) <= tol && rel(fig.q.hi, qb.hi) <= tol,
-          `circuit ${t}: loaded Q ${JSON.stringify(fig.q)} vs ${JSON.stringify(qb)}`);
-      }
+      const threshold = (lo, hi) => (t % 5 === 0 ? 1 / 3 : lo + (hi - lo) * (0.15 + 0.7 * random()));
+      if (only >= 0 ? t !== only : t >= brute) { threshold(0, 0); continue; }
+      if (only >= 0) console.log(`${where}circuit ${t}: ${JSON.stringify(c)} over ${JSON.stringify(band)}`);
+      alone = ` ${t}`;
+      againstBrute(`circuit ${t}`, c, band, c.f0, threshold);
+      ran++;
     }
-    console.log(`sweep figures vs brute force (10⁶ points, 200 circuits, ${((performance.now() - t0) / 1000).toFixed(1)} s): ${intervalsAll} intervals, ${edgesAll} edges, worst edge ${worstEdge.toExponential(2)} relative, ${finer} intervals finer than the brute force, ${qs} loaded Qs (worst ${worstQ.toExponential(2)}); figures ${(figTime / 200).toFixed(3)} ms each`);
+    alone = '';
+    totals.intervals = tally.intervals; totals.qs = tally.qs; totals.compared = ran;
+    // (One circuit alone may have no interval below its threshold.)
+    ok(ran === (only >= 0 ? 1 : Math.min(brute, CIRCUITS)) && tally.qs === ran && (tally.intervals > 0 || ran < 10), `${ran} circuits met the brute force (${tally.qs} loaded Qs, ${tally.intervals} intervals)`);
+    say(`sweep figures vs brute force (10⁶ points, ${ran} circuits, ${((performance.now() - t0) / 1000).toFixed(1)} s): ${tally.intervals} intervals, ${tally.edges} edges, worst edge ${tally.worstEdge.toExponential(2)} relative (${tally.wideEdges} edges known less well than 2e-9, the worst to ${tally.widestEdge.toExponential(2)}), ${tally.finer} intervals finer than the brute force, ${tally.qs} loaded Qs (worst half-power edge ${tally.worstHalf.toExponential(2)}; ${tally.flat} minima flat over more than 8 steps, the widest ${tally.widestFlat.toExponential(2)} of f; ${tally.either} with f0 on a top); figures ${(tally.figTime / Math.max(1, ran)).toFixed(3)} ms each`);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // BL704: f0 beside a top of |Γ| that lies between two samples of the trace. The minimum nearest f0 is the one
+  // downhill of f0; the samples alone point to the lower of the two around f0, which is the other side of the top
+  // when f0 lies between the top and the higher sample. The two circuits are those of the row (seed 3, circuits 79
+  // and 117), with f0 moved to either side of the top, by 1e-5 to 1e-3 of f (the top itself is known to about 1e-7:
+  // |Γ|² is level there to its rounding), and with f0 a sample of a linear band.
+  section('sweep loaded Q beside a top');
+  if (fixed && only < 0) {
+    const cases = [
+      { c: { z0: 50, f0: 2099069868.0868208, loadR: 114.18079792427423, loadX: 45.1360413338989, parts: [{ kind: 1, value: 1.1781053774779823e-8 }, { kind: 0, value: 79.924606152565 }, { kind: 1, value: 6.174110884994923e-8 }, { kind: 3, value: 3.171712191525604 }, { kind: 7, value: 0.04392135501373559, zc: 92.66106691677123 }, { kind: 9, value: 83.11107366345823 }] },
+        band: { start: 1312407431.3130894, stop: 5023464370.538979, points: 381, log: true }, top: [2.0e9, 2.2e9] },
+      { c: { z0: 50, f0: 2635853117.1259356, loadR: 1.9266562164130965, loadX: -111.86485472135246, parts: [{ kind: 6, value: 0.44051570570096377, zc: 54.768611611798406 }, { kind: 2, value: 5.614318497224531e-13 }, { kind: 0, value: 5.251155893286223 }, { kind: 3, value: 3.2627671290987244 }, { kind: 9, value: 116.6023014858365 }] },
+        band: { start: 1398815770.374058, stop: 6561937669.2414, points: 831, log: true }, top: [2.5e9, 2.8e9] },
+    ];
+    let done = 0;
+    for (const [n, { c, band, top }] of cases.entries()) {
+      const [ft] = thirds(sweepCircuit(c), top[0], top[1], 1);
+      const run = (what, band2, f0, sign) => {
+        const fig = againstBrute(`top ${n} (${ft}), ${what}`, c, band2, f0, () => 1 / 3);
+        ok(!!fig.q && (sign > 0 ? fig.q.f > f0 : fig.q.f < f0), `top ${n} (${ft}), ${what}: the minimum ${fig.q?.f} is ${sign > 0 ? 'above' : 'below'} f0 ${f0}`);
+        done++;
+      };
+      for (const eps of [1e-5, 1e-4, 1e-3]) for (const sign of [-1, 1]) run(`f0 ${sign > 0 ? '+' : '−'}${eps} of the top`, band, ft * (1 + sign * eps), sign);
+      // f0 a sample (the middle of 401 points), the top within a step of it.
+      for (const sign of [-1, 1]) { const f0 = ft * (1 + sign * 1e-4); run(`f0 a sample ${sign > 0 ? '+' : '−'}1e-4 of the top`, { start: 0.5 * f0, stop: 1.5 * f0, points: 401, log: false }, f0, sign); }
+    }
+    ok(done === 16, `${done} of 16 cases beside a top ran`);
+    say(`sweep loaded Q beside a top: ${done} cases (two tops, f0 either side by 1e-5 to 1e-3 of f, and as a sample), each against the brute force`);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
   section('sweep closed forms');
-  {
+  if (fixed) {
     const trace = new Trace();
     let worst = 0, cases = 0;
     const near = (a, b, what, tol = 1e-9) => { const e = rel(a, b); worst = Math.max(worst, tol === 1e-9 ? e : 0); ok(e <= tol, `${what}: ${a} vs ${b} (${e.toExponential(2)})`); };
@@ -353,7 +320,7 @@ export function runSweepChecks({ section, ok, random }) {
         }
       }
     }
-    console.log(`sweep closed forms: ${cases} cases (series RLC intervals and loaded Q, λ/4 fractional bandwidth), worst ${worst.toExponential(2)} relative`);
+    say(`sweep closed forms: ${cases} cases (series RLC intervals and loaded Q, λ/4 fractional bandwidth), worst ${worst.toExponential(2)} relative`);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -389,7 +356,9 @@ export function runSweepChecks({ section, ok, random }) {
 
   // ---------------------------------------------------------------------------------------------------------------
   section('sweep timing');
-  {
+  if (timing) {
+    // No seed in these: a time over its budget is the computer's, and the file run alone leaves the timing out.
+    const ok = count;
     const z0 = 50, f0 = 1e8, kinds = [SERIES_L, SHUNT_C, LINE, STUB_OPEN, SERIES_C, SHUNT_L, STUB_SHORT, SERIES_R, SHUNT_R, QUARTER];
     const parts = kinds.map((kind) => {
       switch (kind) {
@@ -432,6 +401,43 @@ export function runSweepChecks({ section, ok, random }) {
     // The same 10,000 points refined from 10,000 (a dense trace has little left to split).
     sweepBand(trace, band, sc);
     const tr0 = performance.now(); refine(trace, sc, { ...REFINE_DEFAULTS, cap: 20_000 }); const denseRefine = performance.now() - tr0;
-    console.log(`sweep timing (10 parts, medians): 10,000-point sweep ${perSweep.toFixed(3)} ms, 2,000-point ${per2k.toFixed(3)} ms; refine 101 → ${refinedN} points in ${passes} passes ${perRefine.toFixed(3)} ms; figures ${perFig.toFixed(3)} ms; refine of the 10,000-point trace (${trace.n} after) ${denseRefine.toFixed(2)} ms`);
+    say(`sweep timing (10 parts, medians): 10,000-point sweep ${perSweep.toFixed(3)} ms, 2,000-point ${per2k.toFixed(3)} ms; refine 101 → ${refinedN} points in ${passes} passes ${perRefine.toFixed(3)} ms; figures ${perFig.toFixed(3)} ms; refine of the 10,000-point trace (${trace.n} after) ${denseRefine.toFixed(2)} ms`);
   }
+  return totals;
+}
+
+export function runSweepChecks({ section, ok, random, state }) {
+  // The first pass on the stream shared with check.mjs's other files; its seed is that stream's state here.
+  runPass({ section, ok, random, seed: state ? state() >>> 0 : null, brute: CIRCUITS, only: -1, fixed: true, timing: true, quiet: false });
+  // Other circuits: the random parts with streams of their own.
+  section('sweep other seeds');
+  const t0 = performance.now();
+  let compared = 0, qs = 0, intervals = 0;
+  for (const seed of OTHER_SEEDS) {
+    const totals = runPass({ section: () => {}, ok, random: stream(seed), seed, brute: OTHER_BRUTE, only: -1, fixed: false, timing: false, quiet: true });
+    compared += totals.compared; qs += totals.qs; intervals += totals.intervals;
+  }
+  console.log(`sweep other seeds (${OTHER_SEEDS.join(', ')}; ${((performance.now() - t0) / 1000).toFixed(1)} s): bands, the point engine, refinement, markers and determinism as above, ${compared} circuits against the brute force (${qs} loaded Qs, ${intervals} intervals)`);
+}
+
+// Run alone (see the head of this file).
+if (process.argv[1] && import.meta.url.toLowerCase() === pathToFileURL(process.argv[1]).href.toLowerCase()) {
+  const [spec, circuit] = process.argv.slice(2);
+  const range = /^(\d+)-(\d+)$/.exec(spec ?? '');
+  const seeds = range ? Array.from({ length: Number(range[2]) - Number(range[1]) + 1 }, (_, k) => Number(range[1]) + k) : (spec ?? '').split(',').filter((x) => /^\d+$/.test(x)).map(Number);
+  const only = circuit === undefined ? -1 : Number(circuit);
+  if (seeds.length === 0 || !Number.isInteger(only) || only < -1 || only >= CIRCUITS) {
+    console.error('npx tsx check-sweep.mjs <seed, a-b or a,b,c> [circuit 0…199 of the brute force]');
+    process.exit(1);
+  }
+  let passed = 0, total = 0, group = '';
+  const failures = [];
+  for (const [n, seed] of seeds.entries()) {
+    const before = total;
+    runPass({ section: (name) => { group = name; }, ok: (condition, what) => { total++; if (condition) passed++; else failures.push(`[${group}] ${what}`); }, random: stream(seed), seed, brute: CIRCUITS, only, fixed: n === 0, timing: false, quiet: false });
+    console.log(`seed ${seed}: ${total - before} checks`);
+  }
+  for (const f of failures) console.log(`FAIL ${f}`);
+  console.log(`sweep, seed ${spec}${only >= 0 ? `, circuit ${only}` : ''} (timing not run): ${passed} of ${total} checks passed`);
+  process.exitCode = passed === total && total > 0 ? 0 : 1;
 }

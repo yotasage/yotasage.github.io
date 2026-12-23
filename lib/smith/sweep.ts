@@ -11,9 +11,10 @@
 // - `bandFigures`: worst and best |Γ| (return loss, VSWR) polished between samples by golden-section search; every
 //   interval where |Γ| < a chosen threshold, its edges bracketed by bisection to 1e-12 relative in f (samples close to
 //   the threshold are polished first, so a dip or bump between samples is seen); the interval around f0 and its
-//   fractional bandwidth (hi − lo)/f0; the loaded Q: from the |Γ| minimum nearest f0 (f0 itself when |Γ(f0)|² is that
-//   minimum to 1e-12 relative, as for a flat |Γ| or a resonance at f0), the band where the delivered
-//   power 1 − |Γ|² stays above half its peak, i.e. |Γ|² < (1 + |Γmin|²)/2, and Q = fmin/(hi − lo) (notes-M7.1.md).
+//   fractional bandwidth (hi − lo)/f0; the loaded Q: from the |Γ| minimum nearest f0, which is the one downhill of f0
+//   (f0 itself when |Γ(f0)|² is that minimum to 1e-12 relative, as for a flat |Γ| or a resonance at f0), the band
+//   where the delivered power 1 − |Γ|² stays above half its peak, i.e. |Γ|² < (1 + |Γmin|²)/2, and Q = fmin/(hi − lo)
+//   (notes-M7.1.md, notes-BL704.md).
 //
 // Everything is deterministic: the same circuit, band and options give the same arrays and figures to the bit.
 // sweepBand and refine allocate nothing once the Trace has its capacity; bandFigures allocates only its result.
@@ -630,26 +631,48 @@ function halfBand(trace: Trace, sc: SweepCircuit, m: Float64Array, f: number, g2
   return { lo, hi, openLo, openHi };
 }
 
-/** The loaded-Q estimate around the |Γ| minimum nearest f0 (the band's best when f0 is outside the band). */
+/**
+ * The loaded-Q estimate around the |Γ| minimum nearest f0: the one downhill of f0 itself (the band's best when f0 is
+ * outside the band). |Γ(f0)|² is compared with the samples either side of f0: lower than both, the minimum is between
+ * them; higher than both, f0 is on a bump between them and the side of its top that f0 is on decides the way (the
+ * samples alone would take the lower of the two, which is the wrong side for an f0 between the top and the higher
+ * sample: BL704); else the way of the lower sample. From there downhill along the samples, polished on f0's side.
+ */
 function loadedQ(trace: Trace, sc: SweepCircuit, m: Float64Array, f0: number): LoadedQ | null {
-  const fr = trace.freqs, n = trace.n;
-  let j: number;
-  if (f0 >= trace.start && f0 <= trace.stop) {
-    const s = segmentAt(trace, f0);
-    j = m[s + 1] < m[s] ? s + 1 : s;
-    if (j > 0 && m[j - 1] < m[j]) while (j > 0 && m[j - 1] < m[j]) j--;
-    else while (j < n - 1 && m[j + 1] < m[j]) j++;
+  const fr = trace.freqs, n = trace.n, inBand = f0 >= trace.start && f0 <= trace.stop;
+  let m0 = 0;
+  if (inBand) {
+    m0 = mag2At(sc, f0);
+    // The samples either side of f0, the next ones out when f0 is a sample; none past an end of the band.
+    const s = segmentAt(trace, f0), L = fr[s] < f0 ? s : s - 1, H = fr[s + 1] > f0 ? s + 1 : s + 2;
+    const a = L >= 0 ? m[L] : Infinity, b = H < n ? m[H] : Infinity;
+    const fa = L >= 0 ? fr[L] : f0, fb = H < n ? fr[H] : f0;
+    if (m0 < a && m0 < b) polish(sc, fa, fb, -1, f0, -m0);
+    else {
+      let right = b < a || L < 0;
+      if (m0 > a && m0 > b) {
+        // The bump's top, to the rounding of |Γ|²; f0 at the top itself goes the way of the lower sample.
+        polish(sc, fa, fb, 1, f0, m0);
+        if (PF !== f0) right = PF < f0;
+      }
+      if (right) {
+        let j = H;
+        while (j < n - 1 && m[j + 1] < m[j]) j++;
+        polish(sc, Math.max(fr[j - 1], f0), fr[j < n - 1 ? j + 1 : j], -1, fr[j], -m[j]);
+      } else {
+        let j = L;
+        while (j > 0 && m[j - 1] < m[j]) j--;
+        polish(sc, fr[j > 0 ? j - 1 : 0], Math.min(fr[j + 1], f0), -1, fr[j], -m[j]);
+      }
+    }
   } else {
-    j = 0;
+    let j = 0;
     for (let i = 1; i < n; i++) if (m[i] < m[j]) j = i;
+    polishAt(trace, sc, m, j, -1);
   }
-  polishAt(trace, sc, m, j, -1);
   let fm = PF, m2 = -PV;
   // f0 itself when it is as low as the minimum (to rounding): a flat |Γ| or a minimum at f0.
-  if (f0 >= trace.start && f0 <= trace.stop) {
-    const m0 = mag2At(sc, f0);
-    if (m0 - m2 <= 1e-12 * m2 + 1e-15) { fm = f0; m2 = m0; }
-  }
+  if (inBand && m0 - m2 <= 1e-12 * m2 + 1e-15) { fm = f0; m2 = m0; }
   if (!(m2 < 1 - 1e-12)) return null;
   const level = 0.5 * (1 + m2);
   const band = halfBand(trace, sc, m, fm, level);

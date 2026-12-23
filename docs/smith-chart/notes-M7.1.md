@@ -37,7 +37,8 @@ small arrays of candidates.
   points is bracketed by bisection to 1e-12 relative in f.
 - **Around f0.** The interval holding f0; when the samples missed it but |Γ(f0)| < g, the walk out from f0 finds it.
   Fractional bandwidth (hi − lo)/f0.
-- **Loaded Q.** From the |Γ| minimum nearest f0 (walk downhill on the samples from f0, polish; **f0 itself** when
+- **Loaded Q.** From the |Γ| minimum nearest f0 (walk downhill on the samples from f0, the way chosen by |Γ(f0)|
+  itself when f0 is on a bump between two samples, notes-BL704.md; polish; **f0 itself** when
   |Γ(f0)|² is that minimum to 1e-12 relative, so a flat |Γ| or a resonance at f0 gives f0), the half-power band: the
   power delivered, 1 − |Γ|², above half its peak, i.e. |Γ|² < (1 + |Γmin|²)/2; Q = fmin/(hi − lo). Null when
   |Γmin|² ≥ 1 − 1e-12 (nothing is delivered). With an open end the band went on past the sweep and q is an upper
