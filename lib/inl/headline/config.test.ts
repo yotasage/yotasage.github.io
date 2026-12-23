@@ -29,7 +29,7 @@ test('the three presets hold exactly D41\'s figures and presetOf names them; an 
   assert.deepEqual(PRESETS.production, ['limits', 'inl', 'dnl', 'missing', 'mono']);
   assert.equal(FIG_IDS.length, 23);
   assert.equal(FIG_IDS.filter((f) => FIGS[f].dac).length, 16);
-  assert.equal(FIG_IDS.filter((f) => FIGS[f].adc).length, 14);
+  assert.equal(FIG_IDS.filter((f) => FIGS[f].adc).length, 15);
   for (const p of ['dac', 'adc', 'production'] as const) assert.equal(presetOf(doc(PRESETS[p]).tiles), p);
   assert.equal(presetOf(DEFAULT_HEAD.tiles), 'dac');
   let d = editHead(DEFAULT_HEAD, { kind: 'remove', fig: 'offset' });

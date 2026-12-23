@@ -12,13 +12,15 @@
  * V1c: listens to chartLink.ts for its two charts (`adc-hist`, `adc-trans`), asked for by the rail's rows.
  */
 import '../../lib/ui/i18nRegister/inlLater';
+import '../../lib/ui/i18nRegister/inlAdc2';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '../../lib/inl/chart/adc';
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
-import { levelText, type AdcShown } from './adcView';
+import { HIST_UNIT, levelText } from './adcTiles';
+import type { AdcShown } from './adcView';
 import { adcFigureName } from './adcFigure';
 import { adcChartWords, adcInput } from './export/inputs/adc';
 import { setFigure } from './figureRegistry';
@@ -150,7 +152,9 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
       readout = t('inl.adc.read.hist', { c: hover.code, n: data.counts[i], ideal: Number.isFinite(data.ideal?.[i] ?? NaN) ? data.ideal![i].toFixed(1) : '–' }) + miss;
     } else {
       const tr = r.transitions;
-      readout = t('inl.adc.read.trans', { c: hover.code, dnl: signed(data.dnl[i], 3), db: Number.isFinite(data.dnlBar[i]) ? data.dnlBar[i].toFixed(3) : '–', inl: signed(data.inl[i], 3), ib: Number.isFinite(data.inlBar[i]) ? data.inlBar[i].toFixed(3) : '–', t: levelText(tr.t[i], shown.unit) }) + miss;
+      // K22 (BL445): a histogram's level in the input's unit too, once its input is typed.
+      const kn = r.histogram?.known;
+      readout = t('inl.adc.read.trans', { c: hover.code, dnl: signed(data.dnl[i], 3), db: Number.isFinite(data.dnlBar[i]) ? data.dnlBar[i].toFixed(3) : '–', inl: signed(data.inl[i], 3), ib: Number.isFinite(data.inlBar[i]) ? data.inlBar[i].toFixed(3) : '–', t: levelText(tr.t[i], shown.unit) + (kn && Number.isFinite(kn.t[i]) ? ` = ${levelText(kn.t[i], HIST_UNIT)}${kn.positioned ? '' : ` ${t('inl.adc.fromCentre')}`}` : '') }) + miss;
     }
   }
 

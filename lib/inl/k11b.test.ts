@@ -8,7 +8,8 @@ import { runsData } from './chart/compare';
 import { resultBadges } from './chart/resultBadges';
 import type { ResultsLayout, ResultsSeries } from './chart/results';
 import type { AdcResult } from './adc/types';
-import { adcPickTile, adcTiles, type AdcShown } from '../../components/Inl/adcView';
+import { adcPickTile, adcTiles } from '../../components/Inl/adcTiles';
+import type { AdcShown } from '../../components/Inl/adcView';
 import { adcRows, adcTarget } from '../../components/Inl/railRows';
 
 /** A 32-code DAC with a 0.3 LSB bow; runs 1 and 2 differ from run 0 by offset and gain only (1 mV LSB). */

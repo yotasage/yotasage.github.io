@@ -4,6 +4,7 @@
  * (adcReport.ts through adcFigure.ts `adcFigureBuild`) and the Export tab's figures draw from it. Plain TypeScript, no
  * React; loaded with the ADC charts, so the page's first load carries none of it (B-JS).
  */
+import '../../../../lib/ui/i18nRegister/inlAdc2';
 import { adcChartData, type AdcChartData, type AdcChartInput, type AdcChartKind, type AdcWords } from '../../../../lib/inl/chart/adc';
 import type { ChartTheme } from '../../../../lib/inl/chart/theme';
 import type { ChartStyle, ChartView, TraceNames } from '../../../../lib/inl/plot/frame';

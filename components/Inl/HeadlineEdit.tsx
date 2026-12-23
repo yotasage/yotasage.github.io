@@ -15,12 +15,13 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom';
 import '../../lib/ui/i18nRegister/inlLater';
 import { useI18n } from '../../lib/ui/i18n';
-import { FIG_IDS, FIGS, goodLimit, PRESET_IDS, unitsOf, type FigId, type HeadDoc, type HeadLimit, type HeadUnit } from '../../lib/inl/headline/config';
-import { tileView, type HeadRows, type TileView } from '../../lib/inl/headline/view';
+import { FIG_IDS, FIGS, goodLimit, PRESET_IDS, type FigId, type HeadDoc, type HeadLimit, type HeadUnit } from '../../lib/inl/headline/config';
+import { tileView, unitsHere, type HeadRows, type TileView } from '../../lib/inl/headline/view';
 import { limitsOf } from './stageEdit';
 import { limitUnitText } from './limitWords';
 import { formOf } from '../../lib/inl/limits';
-import { commitStages, parseNumber } from './stageOps';
+import { commitStages, parseIn } from './stageOps';
+import { unitPower } from '../../lib/inl/headline/ownUnit';
 import type { HeadEditFn, HeadOpen, RefSource } from './HeadlineStrip';
 import type { InlSession } from './useInlSession';
 import PlSelect from '../Plotter/PlSelect';
@@ -137,8 +138,8 @@ function Pop({ anchor, close, trap, children, label, role, testid, wide }: {
 }
 
 /** The unit a tile shows on this kind (the stored one when the kind has it, else the row's own). */
-function unitShown(doc: HeadDoc, fig: FigId, kind: HeadRows['kind']): HeadUnit | undefined {
-  const us = unitsOf(fig, kind);
+function unitShown(doc: HeadDoc, fig: FigId, rows: HeadRows): HeadUnit | undefined {
+  const us = unitsHere(rows, fig);
   const u = doc.tiles.find((q) => q.fig === fig)?.unit;
   return u && us.includes(u) ? u : us[0];
 }
@@ -201,7 +202,7 @@ function Customize({ p }: { p: HeadPopProps }) {
   const label = (fig: FigId) => t(`inl.head.fig.${fig}`);
   const row = (fig: FigId, i: number, ticked: boolean) => {
     const what = label(fig);
-    const us = unitsOf(fig, kind);
+    const us = unitsHere(p.rows, fig);
     const away = notHere(fig);
     return (
       <li key={fig} className={e.fig} data-fig={fig} data-on={ticked ? '' : undefined} data-dragging={drag?.fig === fig ? '' : undefined}>
@@ -225,7 +226,7 @@ function Customize({ p }: { p: HeadPopProps }) {
           {away && <span className={e.away}>{t('inl.head.cz.notHere')}</span>}
         </label>
         {ticked && us.length > 1 && (
-          <PlSelect<HeadUnit> className={e.unitPick} ariaLabel={t('inl.head.cz.unit', { what })} value={unitShown(p.shown, fig, kind)} testId="inl-head-cz-unit"
+          <PlSelect<HeadUnit> className={e.unitPick} ariaLabel={t('inl.head.cz.unit', { what })} value={unitShown(p.shown, fig, p.rows)} testId="inl-head-cz-unit"
             options={us.map((u): readonly [HeadUnit, string] => [u, t(`inl.head.unit.${u}`)])} onChange={(unit) => edit({ kind: 'unit', fig, unit }, kind)} />
         )}
         {ticked && (
@@ -287,12 +288,17 @@ function LimitForm({ p, fig, back }: { p: HeadPopProps; fig: FigId; back(): void
   const lk = FIGS[fig].limit;
   const tile = p.shown.tiles.find((q) => q.fig === fig);
   const what = t(`inl.head.fig.${fig}`);
-  const cur = tile?.limit && !('mono' in tile.limit) ? tile.limit : null;
-  const unit = cur?.unit ?? unitShown(p.shown, fig, kind) ?? 'n';
+  // K22 (BL442): a volt limit on an ADC log is in its input's own unit; one typed in a unit that cannot be compared with
+  // it starts afresh.
+  const rowUnit = p.rows.tiles.find((q) => q.k === FIGS[fig][kind])?.data?.unit;
+  const kept = tile?.limit && !('mono' in tile.limit) ? tile.limit : null;
+  const cur = kept && kept.unit === 'v' && rowUnit !== undefined && unitPower(rowUnit, kept.own ?? 'V') === null ? null : kept;
+  const unit = cur?.unit ?? unitShown(p.shown, fig, p.rows) ?? 'n';
   const insp = lk === 'inspector' && (fig === 'inl' || fig === 'dnl') ? fig : null;
   // K15 (BL273): the Inspector's INL and DNL limits are in their own unit (LSB, % FS or V).
   const iu = insp ? limitUnitText(formOf(limitsOf(p.x.edit.stages), insp).unit) : '';
-  const uw = insp ? iu : unit === 'n' ? '' : t(`inl.head.unit.${unit}`);
+  const own = unit === 'v' ? (cur ? cur.own : rowUnit) : undefined;
+  const uw = insp ? iu : own ?? (unit === 'n' ? '' : t(`inl.head.unit.${unit}`));
   const [lo, setLo] = useState(cur?.lo !== undefined ? String(cur.lo) : '');
   const [hi, setHi] = useState(insp ? String(limitsOf(p.x.edit.stages)[insp] ?? '') : cur?.hi !== undefined ? String(cur.hi) : '');
   const [mono, setMono] = useState(!!tile?.limit && 'mono' in tile.limit);
@@ -302,7 +308,7 @@ function LimitForm({ p, fig, back }: { p: HeadPopProps; fig: FigId; back(): void
     const name = t(`inl.lim.${k}`);
     commitStages(p.x, v === null ? t('inl.lim.undoClear', { what: name }) : t('inl.undo.setTo', { what: name, to: `± ${v} ${iu}` }), { limits: { ...limitsOf(p.x.edit.stages), [k]: v } });
   };
-  const num = (s: string): number | undefined | null => (s.trim() === '' ? undefined : parseNumber(s));
+  const num = (s: string): number | undefined | null => (s.trim() === '' ? undefined : parseIn(s, uw));
   const set = () => {
     if (insp) {
       const v = num(hi);
@@ -318,7 +324,7 @@ function LimitForm({ p, fig, back }: { p: HeadPopProps; fig: FigId; back(): void
     const a = lk === 'hi' ? undefined : num(lo);
     const b = lk === 'lo' ? undefined : num(hi);
     if (a === null || b === null) return setBad(true);
-    const lim = a === undefined && b === undefined ? null : goodLimit(fig, { ...(a !== undefined ? { lo: a } : {}), ...(b !== undefined ? { hi: b } : {}), unit });
+    const lim = a === undefined && b === undefined ? null : goodLimit(fig, { ...(a !== undefined ? { lo: a } : {}), ...(b !== undefined ? { hi: b } : {}), unit, ...(own !== undefined ? { own } : {}) });
     if (lim === undefined) return setBad(true);
     p.edit({ kind: 'limit', fig, limit: lim as HeadLimit | null }, kind);
     p.close(true);
@@ -370,8 +376,8 @@ function TileMenu({ p, fig, onLimit, onCustomize }: { p: HeadPopProps; fig: FigI
   const kind = p.rows.kind;
   const i = p.shown.tiles.findIndex((q) => q.fig === fig);
   const n = p.shown.tiles.length;
-  const us = unitsOf(fig, kind);
-  const cur = unitShown(p.shown, fig, kind);
+  const us = unitsHere(p.rows, fig);
+  const cur = unitShown(p.shown, fig, p.rows);
   const lk = FIGS[fig].limit;
   const what = t(`inl.head.fig.${fig}`);
   const act = (f: () => void) => () => {

@@ -84,9 +84,12 @@ export function tilePart(k: string, assumed: boolean): TheoryPart | null {
   return topic && THEORY_PARTS[topic].includes(k) ? { topic, part: k } : null;
 }
 
-const ADC_PART: Record<string, string> = { 'max-dnl': 'dnl', 'max-inl': 'inl', amplitude: 'sine', offset: 'sine', steps: 'range' };
+const ADC_PART: Record<string, string> = { 'max-dnl': 'dnl', 'max-inl': 'inl', amplitude: 'sine', 'sine-offset': 'sine', offset: 'sine', steps: 'range' };
 /** An ADC tile's own paragraph (every one is in the ADC topic). */
-export function adcTilePart(k: string): TheoryPart | null {
+export function adcTilePart(k: string, error = false): TheoryPart | null {
+  // K22: the offset error against the range is a DAC's figure too; the sine's own offset is in the ADC topic.
+  if (k === 'offset' && error) return { topic: 'lines', part: 'offset' };
+  if (k === 'limits') return { topic: 'lines', part: 'limits' };
   const part = ADC_PART[k] ?? k;
   return THEORY_PARTS.adc.includes(part) ? { topic: 'adc', part } : null;
 }

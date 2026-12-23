@@ -38,9 +38,9 @@ export const FIGS: Readonly<Record<FigId, Fig>> = {
   dnl: f('dnl', 'max-dnl', ['lsb', 'v'], L, 'inspector', true),
   missing: f('missing', 'missing', N, N, 'hi', true),
   mono: f('mono', null, [], [], 'mono', false),
-  offset: f('offset', 'offset', ['lsb', 'pctfs', 'v'], L, 'lohi', true),
+  offset: f('offset', 'offset', ['lsb', 'pctfs', 'v'], ['lsb', 'pctfs'], 'lohi', true),
   gain: f('gain', 'gain', ['lsb', 'pctfs'], ['lsb', 'pctfs'], 'lohi', true),
-  limits: f('limits', null, [], [], 'own', false),
+  limits: f('limits', 'limits', [], [], 'own', false),
   lsb: f('lsb', 'lsb', V, V, 'lohi', true),
   resolution: f('resolution', null, ['bits'], [], 'lo', true),
   zero: f('zero', null, V, [], 'lohi', true),
@@ -68,8 +68,9 @@ export function unitsOf(fig: FigId, kind?: SourceKind): readonly HeadUnit[] {
 
 // ── The config ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A limit kept in the unit it was typed in (so a change of the tile's unit never moves it), or "must be monotonic". */
-export type HeadLimit = { lo?: number; hi?: number; unit: HeadUnit } | { mono: true };
+/** A limit kept in the unit it was typed in (so a change of the tile's unit never moves it), or "must be monotonic".
+ *  K22 (BL442): `own` is the unit's text where `v` is an ADC input's own unit ('' without one); absent: V. */
+export type HeadLimit = { lo?: number; hi?: number; unit: HeadUnit; own?: string } | { mono: true };
 export interface HeadTile {
   fig: FigId;
   /** Absent: the row's own unit. */
@@ -139,7 +140,7 @@ const numText = (x: number): string => String(x).replace('-', '−');
 /** A limit in words: "≤ 0.5 LSB", "≥ 9 bits", "−1 … 1 % FS", "must be monotonic". */
 export function limitText(l: HeadLimit, t: HeadWords): string {
   if ('mono' in l) return t('inl.head.lim.mono');
-  const u = l.unit === 'n' ? '' : t(`inl.head.unit.${l.unit}`);
+  const u = l.own ?? (l.unit === 'n' ? '' : t(`inl.head.unit.${l.unit}`));
   const vars = { lo: numText(l.lo ?? 0), hi: numText(l.hi ?? 0), u: u ? ` ${u}` : '' };
   return t(l.lo === undefined ? 'inl.head.lim.hi' : l.hi === undefined ? 'inl.head.lim.lo' : 'inl.head.lim.both', vars);
 }
@@ -163,7 +164,8 @@ export function goodLimit(fig: FigId, v: unknown): HeadLimit | undefined {
   const hi = v.hi === undefined ? undefined : fin(v.hi) ? v.hi : NaN;
   if (Number.isNaN(lo) || Number.isNaN(hi) || (lo === undefined && hi === undefined)) return undefined;
   if ((kind === 'lo' && hi !== undefined) || (kind === 'hi' && lo !== undefined) || (lo !== undefined && hi !== undefined && lo > hi)) return undefined;
-  return { ...(lo !== undefined ? { lo } : {}), ...(hi !== undefined ? { hi } : {}), unit };
+  if (v.own !== undefined && (typeof v.own !== 'string' || unit !== 'v' || v.own.length > 16 || CONTROL.test(v.own))) return undefined;
+  return { ...(lo !== undefined ? { lo } : {}), ...(hi !== undefined ? { hi } : {}), unit, ...(v.own !== undefined && v.own !== 'V' ? { own: v.own as string } : {}) };
 }
 
 /** A stored doc read back: every bad part dropped and named by its path (a bad tile, unit, limit, flag or

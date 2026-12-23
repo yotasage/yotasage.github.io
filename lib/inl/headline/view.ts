@@ -1,6 +1,6 @@
 /**
  * H1 (D40, D44, D45; notes-H0.md §1, §4, §7): what a headline tile shows, read from the shown source's rail rows
- * (ResultTiles' `summaryTiles` with railRows' `missingTile` for a DAC source, adcView's `adcTiles` for an ADC log) and
+ * (ResultTiles' `summaryTiles` with railRows' `missingTile` for a DAC source, adcTiles.ts' `adcTiles` for an ADC log) and
  * never computed apart (one home): the label, the value (the row's value text exactly, or in a second unit the part of
  * its sub-line that unit names) split into its large part and the rest, the sub-line in words, the home row and how
  * the value is found there, "—" with its reason in words, pass/fail of a limit on the row's `data-value` (INL and DNL:
@@ -11,6 +11,7 @@ import { formOf, limitHasRows, type Limits } from '../limits';
 import { limitText as typedLimitText } from '../../../components/Inl/limitWords';
 import { adcRows, dacRows, type RailTile } from '../../../components/Inl/railRows';
 import { signed } from '../../../components/Inl/format';
+import { inUnit } from './ownUnit';
 import { FIGS, limitText, unitsOf, type FigId, type HeadDoc, type HeadTile, type HeadUnit, type HeadWords, type SourceKind } from './config';
 
 /** The shown source's rows (and, for a reference, its name). */
@@ -87,8 +88,8 @@ function numberIn(row: RailTile | undefined, fig: FigId, kind: SourceKind, unit:
 
 /** Why a figure is "—" on a source kind (`inl.head.why.*`). */
 const WHY: Record<FigId, [string, string]> = {
-  inl: ['line', 'line'], dnl: ['line', 'line'], missing: ['none', 'none'], mono: ['none', 'onlyDac'], offset: ['ideal', 'sine'], gain: ['ideal', 'line'],
-  limits: ['limits', 'onlyDac'], lsb: ['line', 'stepped'], resolution: ['none', 'none'], zero: ['line', 'onlyDac'], rms: ['line', 'line'], runs: ['runs', 'onlyDac'],
+  inl: ['line', 'line'], dnl: ['line', 'line'], missing: ['none', 'none'], mono: ['none', 'onlyDac'], offset: ['ideal', 'adcOffset'], gain: ['ideal', 'line'],
+  limits: ['limits', 'limits'], lsb: ['line', 'adcLsb'], resolution: ['none', 'none'], zero: ['line', 'onlyDac'], rms: ['line', 'line'], runs: ['runs', 'onlyDac'],
   readings: ['none', 'onlyDac'], levels: ['none', 'onlyDac'], cm: ['pair', 'pair'], pick: ['pick', 'onlyDac'], input: ['hist', 'hist'], amplitude: ['sine', 'sine'],
   range: ['rampStep', 'rampStep'], steps: ['stepped', 'stepped'], overdrive: ['hist', 'hist'], beta: ['hist', 'hist'], samples: ['hist', 'hist'],
 };
@@ -112,9 +113,10 @@ function subOf(t: HeadWords, fig: FigId, row: RailTile, rows: HeadRows): string 
     case 'mono':
       return d.state === 'non-monotonic' ? s('firstAt', { c: d.at ?? '' }) : s(d.state === 'monotonic-inverting' ? 'falling' : 'rising');
     case 'offset':
-      return rows.kind === 'dac' ? s('atCode', { c: d.code ?? '' }) : s('mid');
+      return rows.kind === 'dac' ? s('atCode', { c: d.code ?? '' }) : s(d.ideal ? 'ideal' : 'mid');
     case 'limits':
-      return d.state === 'fail' ? s('fails', { i: d['inl-fails'], d: d['dnl-fails'] }) : s('allIn', { n: d.checked ?? '' });
+      if (d.state === 'open') return row.sub ?? '';
+      return d.state === 'fail' ? s('fails', { i: d['inl-fails'] || 0, d: d['dnl-fails'] || 0 }) : s('allIn', { n: d.checked ?? '' });
     case 'resolution':
       return s('noiseFree', { nf: Number(d['noise-free']).toFixed(1) });
     case 'input':
@@ -129,15 +131,21 @@ function subOf(t: HeadWords, fig: FigId, row: RailTile, rows: HeadRows): string 
   }
 }
 
+/** The SI prefix a value in `own` (V, or an ADC input's own unit) is shown with ("m" of " mV"), '' without one. */
+function prefixOf(rest: string, own: string): string {
+  const s = rest.trim();
+  return s.length === own.length + 1 && s.endsWith(own) && 'mµn'.includes(s[0]) ? s[0] : '';
+}
+
 /** A difference in the unit and decimals of the shown text ("+0.015 LSB", "−1.20 mV", "+3"). */
-function deltaText(t: HeadWords, d: number, unit: HeadUnit | null, big: string, rest: string): string {
+function deltaText(t: HeadWords, d: number, unit: HeadUnit | null, big: string, rest: string, own: string): string {
   const dec = (/[.,](\d+)/.exec(big)?.[1] ?? '').length;
   let scale = 1;
   let u = unit === 'n' || unit === null ? '' : t(`inl.head.unit.${unit}`);
   if (unit === 'v') {
-    const p = /([mµn]?)V\s*$/.exec(rest)?.[1] ?? '';
+    const p = prefixOf(rest, own);
     scale = p === 'm' ? 1e3 : p === 'µ' ? 1e6 : p === 'n' ? 1e9 : 1;
-    u = `${p}V`;
+    u = `${p}${own}`;
   }
   return `${signed(d * scale, dec, true)}${u ? ` ${u}` : ''}`;
 }
@@ -169,9 +177,18 @@ export function limitEdge(x: number, lo: number | undefined, hi: number | undefi
 }
 
 /** The value's decimals as shown, in a unit's own scale (a volt value shown in mV has three more). */
-function shownDecimals(big: string, rest: string, unit: HeadUnit | null): number {
-  const p = unit === 'v' ? (/([mµn]?)V\s*$/.exec(rest)?.[1] ?? '') : '';
+function shownDecimals(big: string, rest: string, unit: HeadUnit | null, own: string): number {
+  const p = unit === 'v' ? prefixOf(rest, own) : '';
   return decs(big) + (p === 'm' ? 3 : p === 'µ' ? 6 : p === 'n' ? 9 : 0);
+}
+
+/** The units a figure has on these rows: an ADC log's offset is in % FS only as the error against a typed range, not as
+ *  the sine's own offset from mid-scale (K22). */
+export function unitsHere(rows: HeadRows, fig: FigId): readonly HeadUnit[] {
+  const us = unitsOf(fig, rows.kind);
+  if (rows.kind === 'dac' || fig !== 'offset') return us;
+  const row = rows.tiles.find((q) => q.k === FIGS[fig].adc);
+  return row?.data?.pct === undefined ? us.slice(0, 1) : us;
 }
 
 /** What a tile shows on the shown source's rows, with the Δ to a reference's rows when one is given. */
@@ -179,7 +196,7 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
   const { fig } = tile;
   const kind = rows.kind;
   const key = FIGS[fig][kind];
-  const units = unitsOf(fig, kind);
+  const units = unitsHere(rows, fig);
   const unit = tile.unit && units.includes(tile.unit) ? tile.unit : (units[0] ?? null);
   const split = kind === 'dac' ? dacRows(rows.tiles) : adcRows(rows.tiles);
   const row = key === null ? undefined : key === 'pick' ? (split.pick ?? undefined) : rows.tiles.find((q) => q.k === key);
@@ -200,6 +217,8 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
     out.find = 'sub';
   } else out.find = 'value';
   const { big, rest } = splitValue(value);
+  // K22 (BL442): the unit of the row's own numbers where the headline says V (an ADC log's LSB: its input's).
+  const own = row.data?.unit ?? 'V';
   Object.assign(out, { value, big, rest, sub: subOf(t, fig, row, rows), number: numberIn(row, fig, kind, unit) });
   // Limits (D44): INL and DNL by the Inspector's limits and the verdict row's per-code fails; the verdict by its own.
   const lim = tile.limit;
@@ -223,15 +242,19 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
     out.limitShort = limitText(lim, t);
     out.limit = t('inl.head.limit', { lim: out.limitShort });
   } else if (lim) {
-    const { lo, hi, unit: lu } = lim as { lo?: number; hi?: number; unit: HeadUnit };
-    const x = units.includes(lu) ? numberIn(row, fig, kind, lu) : null;
+    const { lo, hi, unit: lu, own: limOwn } = lim as { lo?: number; hi?: number; unit: HeadUnit; own?: string };
+    const x0 = units.includes(lu) ? numberIn(row, fig, kind, lu) : null;
+    const lo1 = limOwn ?? 'V';
+    const x = x0 === null || lu !== 'v' ? x0 : inUnit(x0, own, lo1);
     if (x !== null) out.state = within(x, lo, hi) ? 'pass' : 'fail';
     out.limitShort = limitText(lim, t);
     out.limit = t('inl.head.limit', { lim: out.limitShort });
+    if (x0 !== null && x === null) out.limit += ` (${t('inl.head.limUnit', { u: own, l: lo1 })})`;
     // H3: a value that rounds onto the limit is shown with the digits that decide it.
-    const edge = x === null ? null : limitEdge(x, lo, hi, lu === unit ? shownDecimals(big, rest, unit) : null);
+    const edge = x === null ? null : limitEdge(x, lo, hi, lu === unit && (lu !== 'v' || own === lo1) ? shownDecimals(big, rest, unit, own) : null);
     if (edge) {
-      const u = lu === 'n' ? '' : ` ${t(`inl.head.unit.${lu}`)}`;
+      const uw = limOwn ?? (lu === 'n' ? '' : t(`inl.head.unit.${lu}`));
+      const u = uw ? ` ${uw}` : '';
       out.limit = t('inl.head.limitEdge', { lim: out.limitShort, x: `${edge.x}${u}` });
       out.limitShort = t('inl.head.limEdge', { ...edge, u });
     }
@@ -239,7 +262,9 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
   // Δ to the reference (D45): of the rows' numbers in the unit shown, of magnitudes for max |INL| and |DNL|.
   if (ref && FIGS[fig].delta && ref.kind === kind && out.number !== null) {
     const rk = FIGS[fig][kind];
-    const b = numberIn(ref.tiles.find((q) => q.k === rk), fig, kind, unit);
+    const refRow = ref.tiles.find((q) => q.k === rk);
+    const b0 = numberIn(refRow, fig, kind, unit);
+    const b = b0 === null || unit !== 'v' ? b0 : inUnit(b0, refRow?.data?.unit ?? 'V', own);
     const name = ref.name ?? '';
     if (b === null) {
       out.delta = t('inl.head.refNone', { name });
@@ -248,7 +273,7 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
       const mag = fig === 'inl' || fig === 'dnl';
       const d = mag ? Math.abs(out.number) - Math.abs(b) : out.number - b;
       out.deltaValue = d;
-      const dt = deltaText(t, d, unit, big, rest);
+      const dt = deltaText(t, d, unit, big, rest, own);
       out.delta = t(mag ? 'inl.head.deltaMag' : 'inl.head.delta', { name, what: fig.toUpperCase(), d: dt });
       out.deltaShort = t('inl.head.deltaShort', { d: dt });
     }

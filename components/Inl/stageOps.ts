@@ -27,6 +27,12 @@ export function parseNumber(text: string): number | null {
   return Number.isFinite(v) && s !== undefined ? v * s : null;
 }
 
+/** K22: `parseNumber` of a text that may end in the field's own unit ("640 mV" in mV: 640; "12 mA" in A: 0.012). */
+export function parseIn(text: string, unit: string): number | null {
+  const s = text.trim();
+  return parseNumber(unit && unit !== 'V' && s.endsWith(unit) ? s.slice(0, -unit.length) : s);
+}
+
 /** One undo entry for a change of the stage settings. */
 export function commitStages(x: InlSession, label: string, next: Partial<StageEdit>): void {
   x.commit(label, { ...x.edit, stages: { ...x.edit.stages, ...next } });

@@ -6,6 +6,7 @@
  * every code in full precision (also `window.__inlTsv` for the harness). L11c: the rows and the text are in
  * lib/inl/export/adcTables.ts, shared with the Export menu's CSV/TSV files.
  */
+import '../../lib/ui/i18nRegister/inlAdc2';
 import { useMemo, useState } from 'react';
 import { adcRows, adcTsv, type AdcRow } from '../../lib/inl/export/adcTables';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';

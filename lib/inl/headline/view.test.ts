@@ -16,11 +16,12 @@ import { adcLevels, rampCodes, sineCodes, steppedAdc } from '../adc/synth';
 import { DEFAULT_ADC_SETTINGS, type AdcResult, type AdcSettings } from '../adc/types';
 import { summaryTiles } from '../../../components/Inl/ResultTiles';
 import { missingCodes, missingTile, type RailTile } from '../../../components/Inl/railRows';
-import { adcTiles, type AdcShown } from '../../../components/Inl/adcView';
+import { adcTiles } from '../../../components/Inl/adcTiles';
+import type { AdcShown } from '../../../components/Inl/adcView';
 import type { ResultSource } from '../../../components/Inl/resultSources';
 import { TRANSLATIONS, type Locale } from '../../ui/translations';
 import { FIG_IDS, FIGS, PRESET_IDS, PRESETS, unitsOf, type FigId, type HeadDoc, type HeadTile, type HeadWords } from './config';
-import { DASH, limitEdge, partOf, shownTiles, splitValue, stripView, tileView, type HeadRows } from './view';
+import { DASH, limitEdge, partOf, shownTiles, splitValue, stripView, tileView, unitsHere, type HeadRows } from './view';
 
 const words = (loc: Locale): HeadWords => (k, v) => {
   const raw = (TRANSLATIONS[loc] as Record<string, string>)[k] ?? k;
@@ -78,7 +79,7 @@ function dac(): Promise<Dac> {
 }
 
 const S = (o: Partial<AdcSettings> = {}): AdcSettings => ({ ...DEFAULT_ADC_SETTINGS, ...o });
-const shown = (result: AdcResult, unit: string): AdcShown => ({ id: 'adc', name: 'ADC', colour: '#000', state: {} as AdcShown['state'], result, unit, line: 'terminal', k: 1.96 });
+const shown = (result: AdcResult, unit: string): AdcShown => ({ id: 'adc', name: 'ADC', colour: '#000', state: {} as AdcShown['state'], result, unit, line: 'terminal', k: 1.96, limits: LIMITS });
 let adcMemo: Record<'sine' | 'ramp' | 'stepped', AdcShown> | null = null;
 function adc(): Record<'sine' | 'ramp' | 'stepped', AdcShown> {
   if (adcMemo) return adcMemo;
@@ -146,7 +147,7 @@ test('every figure on every source: the row\'s value text exactly, or "—" with
   }
   // notes-H0.md §1: 16 figures on the pair, 15 on one log (no common mode), 10, 9 and 8 on the sine, ramp and stepped
   // tests (H1b: a stepped test's gain error; a histogram's gain row says why it has none).
-  assert.deepEqual(counts, { pair: 16, A: 15, B: 15, sine: 10, ramp: 9, stepped: 8 });
+  assert.deepEqual(counts, { pair: 16, A: 15, B: 15, sine: 11, ramp: 10, stepped: 9 });
 });
 
 test('the reasons a figure is "—" name what is missing', async () => {
@@ -155,10 +156,10 @@ test('the reasons a figure is "—" name what is missing', async () => {
   const why = (src: string, fig: FigId) => tileView(T, by[src], { fig }).reason;
   assert.equal(why('A', 'cm'), 'Only for a P/N pair');
   assert.equal(why('sine', 'mono'), 'Only for DAC sources');
-  assert.equal(why('sine', 'gain'), 'A histogram scales its levels by its end transitions, so it cannot see a gain error; a stepped test can');
-  assert.equal(tileView(words('nb'), all.find(([n]) => n === 'ramp')![2], { fig: 'gain' }).reason, 'Et histogram skalerer nivåene etter endeovergangene sine, så det kan ikke se en forsterkningsfeil; en trinnvis test kan');
-  assert.equal(why('ramp', 'offset'), 'Only a sine test gives it');
-  assert.equal(why('sine', 'lsb'), 'Only a stepped test gives it');
+  assert.equal(why('sine', 'gain'), 'A histogram sees a gain error only when its input’s amplitude or range is typed (the Inspector’s Test section); a stepped test sees it by itself');
+  assert.equal(tileView(words('nb'), all.find(([n]) => n === 'ramp')![2], { fig: 'gain' }).reason, 'Et histogram ser en forsterkningsfeil bare når inngangens amplitude eller område er skrevet inn (Test i inspektøren); en trinnvis test ser den av seg selv');
+  assert.equal(why('ramp', 'offset'), 'Needs a sine, or the range typed in the Inspector');
+  assert.equal(why('sine', 'lsb'), 'Needs a stepped test, or the input typed in the Inspector');
   assert.equal(why('stepped', 'samples'), 'Only for a histogram test');
   assert.equal(why('pair', 'input'), 'Only for a histogram test');
   // A DAC source without limits typed, without a pick and without a line.
@@ -213,7 +214,9 @@ test('units: % FS and V are the parts of the row\'s sub-line that name them, the
   const v = tileView(T, sine, { fig: 'offset', unit: 'pctfs' });
   assert.equal(v.unit, 'lsb');
   assert.equal(v.value, rowOf(sine, 'offset')!.value);
-  assert.deepEqual(unitsOf('offset', 'adc'), ['lsb']);
+  assert.deepEqual(unitsOf('offset', 'adc'), ['lsb', 'pctfs']);
+  // K22: in % FS only as the error against a typed range.
+  assert.deepEqual(unitsHere(sine, 'offset'), ['lsb']);
   // H1b: a stepped test's gain error in LSB and in % FS, the part of its row's sub-line and its data-pct.
   const stepped = (await sources()).find(([n]) => n === 'stepped')![1];
   const row = rowOf(stepped, 'gain')!;
@@ -243,7 +246,7 @@ test('presets resolve on every source kind: DAC static\'s monotonic is "—" on 
       const want: Record<string, Record<string, FigId[]>> = {
         dac: { pair: [], A: [], B: [], sine: ['mono', 'gain'], ramp: ['mono', 'offset', 'gain'], stepped: ['mono', 'offset'] },
         adc: { pair: [], A: [], B: [], sine: ['gain'], ramp: ['offset', 'gain'], stepped: ['offset'] },
-        production: { pair: [], A: [], B: [], sine: ['limits', 'mono'], ramp: ['limits', 'mono'], stepped: ['limits', 'mono'] },
+        production: { pair: [], A: [], B: [], sine: ['mono'], ramp: ['mono'], stepped: ['mono'] },
       };
       assert.deepEqual(dashes, want[p][name], `${p} on ${name}`);
       for (const v of views) assert.ok(v.value !== null || isWords(v.reason));
@@ -262,7 +265,7 @@ test('each limit flips pass/fail exactly at its value, in the unit it was typed 
     for (const fig of FIG_IDS) {
       const kind = FIGS[fig].limit;
       if (kind !== 'lohi' && kind !== 'lo' && kind !== 'hi') continue;
-      for (const unit of unitsOf(fig, rows.kind)) {
+      for (const unit of unitsHere(rows, fig)) {
         const base = tileView(T, rows, { fig, unit });
         if (base.number === null) continue;
         const x = base.number;

@@ -4,7 +4,7 @@
  * toolbar's toggle is `HeadToggle`, and `HeadlineSlot` is the stage's first row: a placeholder of the strip's height
  * (76 px, 73 on a phone, 0 collapsed) until the strip's chunk (HeadlineStrip.tsx, fetched at page start by
  * `prefetchHead`) and the first result are there, so the chart never moves when the strip appears. The rows it hands
- * the strip are exactly the rail's (ResultsRail's `dacRailTiles`, adcView's `adcTiles`): the one-home rule.
+ * the strip are exactly the rail's (ResultsRail's `dacRailTiles`, adcTiles.ts' `adcTiles`, K22: once the ADC part is there): the one-home rule.
  * H2b (D43): the tiles are the session's `edit.head` (each change one undo entry, made in the strip's chunk), the views
  * (collapse, meter) headState.ts's flags.
  */
@@ -13,7 +13,9 @@ import { useI18n } from '../../lib/ui/i18n';
 import type { HeadDoc } from '../../lib/inl/headline/config';
 import { headOf, headTiles, setHeadFlags, useHeadFlags } from './headState';
 import { keptHeadline, setKeptHeadline } from '../../lib/inl/memory/prefs';
-import { adcTiles, type AdcShown } from './adcView';
+import type { AdcShown } from './adcView';
+import { useAdcPart } from './adcPart';
+import type { adcTiles } from './adcTiles';
 import { dacRailTiles, sourceName } from './ResultsRail';
 import type { HeadInput } from './HeadlineStrip';
 import type * as HeadlineStripModule from './HeadlineStrip';
@@ -85,16 +87,19 @@ export interface HeadlineSlotProps {
   note(text: string): void;
 }
 
-const RAIL = { dac: dacRailTiles, adc: adcTiles };
-export type RailOf = typeof RAIL;
+export interface RailOf {
+  dac: typeof dacRailTiles;
+  adc: typeof adcTiles;
+}
 
 export default function HeadlineSlot(p: HeadlineSlotProps) {
   const { x, doc, source, adc, pick, phone } = p;
   const { t } = useI18n();
   const strip = usePart(HEAD, !doc.collapsed);
+  const adcMod = useAdcPart(!!adc);
   if (doc.collapsed) return null;
   let input: HeadInput | null = null;
-  if (adc?.result) input = { kind: 'adc', id: adc.id, name: t('inl.rail.adcName', { name: adc.name }), tiles: adcTiles(t, adc), limits: limitsOf(x.edit.stages) };
+  if (adc?.result && adcMod) input = { kind: 'adc', id: adc.id, name: t('inl.rail.adcName', { name: adc.name }), tiles: adcMod.adcTiles(t, adc), limits: limitsOf(x.edit.stages) };
   else if (!adc && source && x.result) input = { kind: 'dac', id: source.id, name: sourceName(t, source), tiles: dacRailTiles(t, x, source, pick), limits: limitsOf(x.edit.stages) };
   const Strip = strip.mod?.default;
   if (!Strip || !input) {
@@ -105,5 +110,5 @@ export default function HeadlineSlot(p: HeadlineSlotProps) {
     );
   }
   // The reference's rows are built by the same functions (handed over, so the chunk imports no first-load module).
-  return <Strip {...p} input={input} railOf={RAIL} />;
+  return <Strip {...p} input={input} railOf={{ dac: dacRailTiles, adc: adcMod?.adcTiles ?? (() => []) }} />;
 }

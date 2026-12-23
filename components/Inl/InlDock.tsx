@@ -132,8 +132,8 @@ export default function InlDock(props: DockProps) {
               <ul className={ts.noteWarns} aria-label={t('inl.warn.title')} data-testid="inl-note-warns">
                 {warns.map((w) => (
                   <li key={w.key}>
-                    <button type="button" className={ts.warn} data-testid="inl-note-warn" data-kind={w.kind} title={t('inl.warn.go')} onClick={() => props.onWarn(w)}>
-                      {w.text}
+                    <button type="button" className={ts.warn} data-testid="inl-note-warn" data-kind={w.kind} data-note={w.note} title={t('inl.warn.go')} onClick={() => props.onWarn(w)}>
+                      {w.full ?? w.text}
                     </button>
                   </li>
                 ))}

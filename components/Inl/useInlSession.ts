@@ -270,7 +270,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     setCancelled(false);
     try {
       // L11b: each log's test first (detection is quick), so a log in an ADC mode is never analysed as a DAC.
-      const a = await runAdc(c, state, list, adcRef.current);
+      const a = await runAdc(c, state, list, adcRef.current, logsRef.current?.parts, () => gen === genRef.current);
       if (gen !== genRef.current) return;
       adcRef.current = a;
       setAdc(a);

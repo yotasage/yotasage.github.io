@@ -1,6 +1,6 @@
 /**
  * V1c (D32; notes-V0.md §2): the Results rail's rows, framework-free. Each source's tiles (ResultTiles' `summaryTiles`
- * for a DAC source, adcView's `adcTiles` for an ADC log) split into the common rows, always shown in a datasheet's
+ * for a DAC source, adcTiles.ts' `adcTiles` for an ADC log) split into the common rows, always shown in a datasheet's
  * order, the folded rows under "More figures ▸" and the selected code's block; the missing-codes row of a DAC source
  * (new: the table's steps over codes missing from the data and the levels stage's `missing` reports); where each
  * row's value leads (its chart and the code to pick, through chartLink.ts); and the one line a folded source shows.
@@ -33,10 +33,10 @@ export const DAC_COMMON = ['limits', 'inl', 'dnl', 'missing', 'mono', 'offset', 
 export const DAC_FOLDED = ['zero', 'rms', 'runs', 'readings', 'levels', 'cm'] as const;
 /** An ADC log's common rows: the scale is the first of `ADC_SCALE` it has (LSB when stepped, the sine's amplitude,
  *  the ramp's range); a stepped test's range and steps are folded. */
-export const ADC_HEAD = ['max-dnl', 'max-inl', 'missing'] as const;
+export const ADC_HEAD = ['limits', 'max-dnl', 'max-inl', 'missing'] as const;
 export const ADC_SCALE = ['lsb', 'amplitude', 'range'] as const;
 export const ADC_TAIL = ['offset', 'gain', 'rms', 'input'] as const;
-export const ADC_FOLDED = ['overdrive', 'range', 'steps', 'beta', 'samples'] as const;
+export const ADC_FOLDED = ['amplitude', 'sine-offset', 'hysteresis', 'fit', 'overdrive', 'range', 'steps', 'beta', 'samples'] as const;
 
 function split<T extends RailTile>(tiles: readonly T[], common: readonly string[], folded: readonly string[]): RailRows<T> {
   const by = new Map(tiles.map((q) => [q.k, q]));
@@ -174,7 +174,12 @@ export function adcTarget(q: RailTile, hist: boolean): ChartTarget {
       return { chart: first, code: num(d.code) };
     case 'max-inl':
     case 'pick':
+    case 'hysteresis':
       return { chart: 'adc-trans', code: num(d.code) };
+    case 'limits':
+      return { chart: d.chart === 'inl' ? 'adc-trans' : first, code: firstOf(d.fails) };
+    case 'gain':
+    case 'offset':
     case 'missing':
       return { chart: first, code: firstOf(d.codes) };
     case 'lsb':

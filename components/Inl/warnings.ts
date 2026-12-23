@@ -6,7 +6,7 @@
  */
 import type { TFunc } from '../../lib/ui/i18n';
 import type { DockTab } from './dockTabs';
-import { logName } from './LogsPanel';
+import { logName } from './logLook';
 import { countText } from './format';
 import type { InlSession } from './useInlSession';
 
@@ -26,13 +26,17 @@ export interface OverviewFocus {
   seq: number;
 }
 
-export type WarnKind = 'nonmono' | 'missing' | 'partial' | 'offSchedule' | 'single' | 'flagged' | 'codeLog';
+export type WarnKind = 'nonmono' | 'missing' | 'partial' | 'offSchedule' | 'single' | 'flagged' | 'codeLog' | 'adc';
 
 export interface InlWarning {
   key: string;
   kind: WarnKind;
   log: string;
   text: string;
+  /** K22 (BL405): the whole words for the dock's Notes, when the chip's are cut short. */
+  full?: string;
+  /** The ADC note's key. */
+  note?: string;
   /** The tab to open and the row to select there. */
   tab: DockTab | null;
   pick: Omit<InlPick, 'log' | 'seq'> | null;

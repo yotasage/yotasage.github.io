@@ -60,7 +60,7 @@ import TheoryTab from './TheoryTab';
 import { analyserOff, sessionTopic, useTheoryTab } from './useTheoryTab';
 import ExportTab, { useExportHold } from './ExportTab';
 import type { BibEntry } from '../../lib/bibtex';
-import type AdcBoxComponent from './AdcBox';
+import { AdcPart, useAdcPart } from './adcPart';
 import { adcShownAll, adcShownOf } from './adcView';
 import { resultSources, shownSource } from './resultSources';
 import StartArea from './StartArea';
@@ -95,15 +95,6 @@ const DOCK = part('dock', () => import('./InlDock') as Promise<{ default: typeof
 function DockPart(props: DockProps) {
   const d = usePart(DOCK);
   return d.mod ? <d.mod.default {...props} /> : <PartLoading name="dock" failed={d.failed} />;
-}
-
-// V6d: the ADC charts load with the first ADC log shown (fetched while the files are read), the wait in their place.
-// @ts-expect-error TS2835, as KEYS.
-const ADC = part('adc', () => import('./AdcBox') as Promise<{ default: typeof AdcBoxComponent }>);
-
-function AdcPart(props: Parameters<typeof AdcBoxComponent>[0]) {
-  const a = usePart(ADC);
-  return a.mod ? <a.mod.default {...props} /> : <PartLoading name="adc" failed={a.failed} />;
 }
 
 // K16 (B-JS): the Sweep (Overview.tsx with its bar and the lanes' chart) loads with the first logs (fetched while the
@@ -328,7 +319,6 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     </div>
   );
   const head = (pane: InlPane, tabs?: ReactNode) => (phone ? <SheetHead title={paneTitle[pane]} tabs={pane === 'right' ? rightTabs : tabs} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
-  const warns = inlWarnings(x, t);
   const metas = laneMetas(x);
   // L8a: the result sources (the pair's differential first, then each log), shared by the charts, tiles and Codes tab.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -338,6 +328,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   // when it is chosen or no DAC source is left.
   const adcAll = useMemo(() => adcShownAll(x), [x.adc, x.logs, x.edit]);
   const adcShown = adcShownOf(adcAll, sourceId);
+  // K22 (BL405): the ADC notes are warnings too, once the ADC part is there.
+  const warns = [...inlWarnings(x, t), ...(useAdcPart(adcAll.length > 0)?.adcWarnings(t, adcAll) ?? [])];
   const adcCodes = adcAll.find((a) => a.id === sourceId) ?? (sources.length === 0 ? adcShown : null);
   // L9a: the session file and the settings link; a session's view picks its source and code.
   const ses = useSessionFile(x, (v, file) => {
@@ -385,6 +377,10 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const go = (w: InlWarning) => {
     if (w.pick) onPick({ log: w.log, ...w.pick });
     else setTableLog(w.log);
+    if (w.kind === 'adc') {
+      setSourceId(w.log);
+      showSweep(false);
+    }
     if (w.tab) openDock(w.tab);
     if (w.zoom) {
       setFocus({ log: w.log, fromMs: w.zoom[0], toMs: w.zoom[1], seq: ++seq.current });

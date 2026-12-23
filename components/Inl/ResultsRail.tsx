@@ -17,7 +17,8 @@ import type { ReactNode } from 'react';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { boolPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { requestChart, type ChartTarget } from './chartLink';
-import { adcTiles, adcWords, type AdcShown } from './adcView';
+import type { AdcShown } from './adcView';
+import { useAdcPart } from './adcPart';
 import { shownPair } from './LogsPanel';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import { summaryTiles } from './ResultTiles';
@@ -162,7 +163,8 @@ function AdcGroup({ a, open, pick, onPick, onSource, more, setMore, pins }: { a:
   const { t } = useI18n();
   const r = a.result;
   // K11b (BL419): the picked code's block when the pick is on this log.
-  const tiles = r ? adcTiles(t, a, pick) : [];
+  const adc = useAdcPart(true);
+  const tiles = r && adc ? adc.adcTiles(t, a, pick) : [];
   const rows = adcRows(tiles);
   const hist = !!r?.histogram;
   const go: Go = (g) => {
@@ -170,8 +172,8 @@ function AdcGroup({ a, open, pick, onPick, onSource, more, setMore, pins }: { a:
     requestChart(g);
   };
   const pin = open && pins ? { ...pins, kind: 'adc' as const } : undefined;
-  const row = (q: RailTile) => <Row key={q.k} q={q} topic={adcTileTopic()} part={adcTilePart(q.k)} target={adcTarget(q, hist)} go={go} pin={pin} />;
-  const notes = r?.notes ?? [];
+  const row = (q: RailTile) => <Row key={q.k} q={q} topic={adcTileTopic()} part={adcTilePart(q.k, !!(q.data?.ideal || q.data?.why))} target={adcTarget(q, hist)} go={go} pin={pin} />;
+  const notes = adc?.adcNotes(t, a) ?? [];
   if (!tiles.length && !notes.length && open) return null;
   return (
     <section className={rs.adcRail} data-testid="inl-adc-rail" data-log={a.id} data-shown={open ? '' : undefined} aria-current={open ? 'true' : undefined} aria-label={t('inl.adc.title')}>
@@ -191,7 +193,7 @@ function AdcGroup({ a, open, pick, onPick, onSource, more, setMore, pins }: { a:
             {rows.folded.length > 0 && <dl className={rs.rows} data-testid="inl-adc-tiles" data-folded="">{rows.folded.map(row)}</dl>}
             {notes.length > 0 && (
               <ul className={rs.adcNotes} data-testid="inl-adc-notes">
-                {notes.map((n) => <li key={n.key} data-k={n.key}>{adcWords(t, 'note', n)}</li>)}
+                {notes.map((n) => <li key={n.key} data-k={n.key}>{n.text}</li>)}
               </ul>
             )}
           </More>
