@@ -142,7 +142,11 @@ export const TASKS = {
     run: all((page) => press(page, page.getByRole('tab', { name: 'Specific year' })), fill(aria('Select calendar year'), '2024')),
     check: (page) => waitFor('the day "Thursday, 29 February 2024, Week 9" in the year\'s calendar', () => page.locator('button[aria-label="Thursday, 29 February 2024, Week 9"]').first().isVisible(), { saw: () => page.evaluate(() => [...document.querySelectorAll('button[aria-label*="February"]')].slice(-2).map((b) => b.getAttribute('aria-label')).join('; ') || 'no day of a February') }).then(() => ''),
   },
-  // A new note of five words in 30 characters (16 + the line break + 13).
+  // A new note of five words in 30 characters (16 + the line break + 13). Then keys that come faster than the page
+  // gets a turn (BL706): 450 characters pasted and 450 presses of Backspace sent with nothing between them, so the
+  // page handles them back to back across a save. It must throw nothing (React's "Maximum update depth exceeded",
+  // #185, stopped it: "Saving…" was set in an effect after every edit), be back at the 30 characters, say "Saved in
+  // browser" again and still take a key. (`notLive` until the fix of 2026-12-23 is published; then take it out.)
   '/scratchpad/main': {
     run: async (page) => {
       await press(page, button(page, '+ New note'));
@@ -150,6 +154,29 @@ export const TASKS = {
       await page.keyboard.type('alpha beta gamma\ndelta epsilon');
     },
     answer: /\b2 lines\b[\s\S]{0,8}\b5 words\b[\s\S]{0,8}\b30 chars\b/,
+    check: async (page) => {
+      const thrown = [];
+      const note = (e) => thrown.push(String(e.message).split('\n')[0].slice(0, 160));
+      page.on('pageerror', note);
+      try {
+        await page.keyboard.insertText('y'.repeat(450));
+        await waitForText(page, /\b480 chars\b/);
+        await waitForText(page, 'Saved in browser');
+        await Promise.all(Array.from({ length: 450 }, () => page.keyboard.press('Backspace')));
+        await waitFor('the note back at its 30 characters after 450 presses of Backspace', async () => /\b2 lines\b[\s\S]{0,8}\b5 words\b[\s\S]{0,8}\b30 chars\b/.test(await shownText(page)), { timeout: 20_000, saw: async () => `${/\b[\d\s,.]+ chars\b/.exec(await shownText(page))?.[0] ?? 'no count'}${thrown.length ? `; the page threw: ${thrown[0]}` : ''}` });
+        await waitForText(page, 'Saved in browser');
+        // The page still answers: one more key and its Backspace.
+        await page.keyboard.press('z');
+        await waitFor('a key typed after the burst', async () => /\b31 chars\b/.test(await shownText(page)), { timeout: 5000, saw: async () => `${/\b[\d\s,.]+ chars\b/.exec(await shownText(page))?.[0] ?? 'no count'}: the page takes no key any more${thrown.length ? ` (it threw: ${thrown[0]})` : ''}` });
+        await page.keyboard.press('Backspace');
+        await waitForText(page, /\b30 chars\b/);
+        if (thrown.length) throw new Error(`the page threw during 450 presses of Backspace: ${thrown[0]}`);
+      } finally {
+        page.off('pageerror', note);
+      }
+      return '450 presses of Backspace back to back';
+    },
+    notLive: 'the Scratchpad stands 450 presses of Backspace handled back to back only from the fix of 2026-12-23 on',
   },
   // The picture of files.mjs is 7 × 5 pixels. (Not on the live site until the fix of 2026-12-23 is published: before
   // it the editor's own start threw away a picture opened in the page's first moment. Then take `notLive` out.)
