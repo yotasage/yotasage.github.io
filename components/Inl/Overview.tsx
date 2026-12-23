@@ -35,7 +35,7 @@ import s from '../../styles/InlOverview.module.css';
 import { clockText, voltText } from './format';
 import OverviewBar from './OverviewBar';
 import { setFigure } from './figureRegistry';
-import { SWEEP_KEY, absentPairTraces, chartTheme, getBandColour, getFitValues, subscribeBandColour, subscribeFitValues, PAIR_TRACES, laneMetas, lanesKey, laneSteps, pairedVisitOf, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
+import { SWEEP_KEY, absentPairTraces, chartTheme, getBandColour, getFitValues, subscribeBandColour, subscribeFitValues, laneMetas, lanesKey, laneSteps, pairedVisitOf, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps } from './overviewLanes';
 import type { ChartTrace } from '../../lib/inl/plot/frame';
 import type { InlSession } from './useInlSession';
 import { commitOwnRange, commitSharedRange, excludeStretch, ownRange } from './rangeOps';
@@ -135,8 +135,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   // V6a: which of them are shown is the Sweep's looks (plotLooks.ts: P, N and the common mode hidden until shown), so
   // the legend and Traces ▾ are the one place; a hidden one has no lane and is listed by `absent`.
   const pairStyle = lg.style.traces;
-  const traces = useMemo(() => Object.fromEntries(PAIR_TRACES.map((k) => [k, !pairStyle[k]?.hidden])) as Record<PairTrace, boolean>,
-    [pairStyle]);
+  const traces = useCallback((id: string) => !pairStyle[id]?.hidden, [pairStyle]);
   const cmName = useCallback((p: string, n: string) => t('inl.ov.cm', { p, n }), [t]);
   const metas = useMemo(() => sweepLanes(x, logMetas, traces, cmName), [x, logMetas, traces, cmName]);
   const absent = useMemo(() => absentPairTraces(x, logMetas, metas, cmName), [x, logMetas, metas, cmName]);
@@ -607,7 +606,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const vis = st.steps.visits[i];
         // K9 (BL424): on A − B, the paired visit's difference, its SE and its code instead of P's visit level.
         const pv = pairedVisitOf(live.current.x, m.id, i);
-        if (pv) lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${Number.isFinite(pv.code) ? ` · ${t('inl.ov.hoverCode', { code: pv.code })}` : ''} · ${inUnitOf(logUnit(live.current.x, live.current.x.pairKey?.split('|')[0] ?? ''), t('inl.ov.hoverDiff', { d: voltText(pv.diff), se: voltText(pv.diffSe) }))}`);
+        if (pv) lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${Number.isFinite(pv.code) ? ` · ${t('inl.ov.hoverCode', { code: pv.code })}` : ''} · ${inUnitOf(logUnit(live.current.x, m.src), t('inl.ov.hoverDiff', { d: voltText(pv.diff), se: voltText(pv.diffSe) }))}`);
         else if (pairDiff) lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })} · ${t('inl.ov.hoverUnpaired')}`);
         else lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${code !== undefined ? ` · ${t('inl.ov.hoverCode', { code })}` : ''} · ${inUnitOf(logUnit(live.current.x, m.id), voltText(vis.mean))}`);
       } else lines.push(t('inl.ov.hoverNoVisit'));

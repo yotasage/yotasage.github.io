@@ -11,7 +11,8 @@
  */
 import { isStackKind } from '../../../lib/inl/export/stack';
 import { runBatch, type BatchProgress, type BatchRun } from '../../../lib/inl/exportTab/batch';
-import { batchOf, figureOf, PAIR_ID, type ExportDoc, type ExportFigure, type FormatId, type SourceRef } from '../../../lib/inl/exportTab/doc';
+import { pairsOf } from '../logLook';
+import { batchOf, figureOf, type ExportDoc, type ExportFigure, type FormatId, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { fileStem, localDate, safeStem, zipName } from '../../../lib/inl/exportTab/names';
 import { figureCsv } from '../../../lib/inl/export/figCsv';
 import { figureLayout } from '../../../lib/inl/export/figures';
@@ -276,14 +277,14 @@ export interface DataEnv {
   lang: string;
 }
 
-/** The logs a DAC source stands for (the pair: P and N). */
-const logsOf = (x: InlSession, ref: SourceRef): string[] => (ref.id === PAIR_ID ? (x.pairKey?.split('|') ?? []) : [ref.id]);
+/** The logs a DAC source stands for (a pair: P and N). */
+const logsOf = (x: InlSession, ref: SourceRef): string[] => pairsOf(x).find((q) => q.id === ref.id)?.key.split('|') ?? [ref.id];
 
 /** A data or document row saved with its own source (`ref` null: every log or source); `sep` a tab for the Codes
  *  and ADC tables' TSV; `long` the longer report (K17). Returns the file's name. */
 export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv, sep: ',' | '	' = ',', long = false): Promise<string> {
   const { x, sources, adc, t, lang } = d;
-  const dac = ref && ref.kind === 'dac' ? sources.find((s) => (ref.id === PAIR_ID ? s.id === 'pair' : s.id === ref.id)) : undefined;
+  const dac = ref && ref.kind === 'dac' ? sources.find((s) => s.id === ref.id) : undefined;
   const a = ref && ref.kind === 'adc' ? adc.find((q) => q.id === ref.id) : undefined;
   const only = ref && ref.kind === 'dac' ? { logs: logsOf(x, ref), stem: dac?.name ?? ref.name } : undefined;
   switch (kind) {

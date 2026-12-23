@@ -18,17 +18,17 @@ import type { ExportSetup } from '../../../lib/plotter/exportPresets';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
 import { isStackKind, onCodes, partFirst, partId, partShare, stackCharts, stackPage, STACKS, type StackPart } from '../../../lib/inl/export/stack';
 import { theoryFigSize, theoryIdOf, theoryPage } from '../../../lib/inl/export/theoryDraw';
-import { PAIR_ID, type ExportFigure, type LookFields } from '../../../lib/inl/exportTab/doc';
+import type { ExportFigure, LookFields } from '../../../lib/inl/exportTab/doc';
 import { PART_IDS, type FigurePart } from '../../../lib/inl/exportTab/parts';
 import { catalogKind } from '../../../lib/inl/exportTab/catalog';
 import { limitsOf, type ArchEdit } from '../stageEdit';
 import type { TFunc } from '../../../lib/ui/i18n';
 import type { AdcShown } from '../adcView';
 import { linksOf } from '../links';
-import { logName, shownPair } from '../logLook';
+import { logName } from '../logLook';
 import { laneMetas, sweepInput, type SweepLanes } from '../overviewLanes';
 import { traceNames } from '../plotLooks';
-import { PAIR_SOURCE, type ResultSource } from '../resultSources';
+import type { ResultSource } from '../resultSources';
 import type { InlSession } from '../useInlSession';
 import { adcChartWords, adcInput } from './inputs/adc';
 import { archInput, archView } from './inputs/arch';
@@ -99,9 +99,9 @@ const optOn = (fig: Pick<ExportFigure, 'options'>, key: string): boolean => fig.
 const RESULTS = new Set(['transfer', 'inl', 'dnl', 'hist']);
 const COMPARE = new Set(['runs', 'updown', 'drift', 'noise', 'pair', 'logs']);
 
-/** The DAC source a figure names (the pair by `PAIR_ID`), or undefined. */
+/** The DAC source a figure names (a pair by its id), or undefined. */
 export const dacOf = (fig: Pick<ExportFigure, 'source'>, sources: readonly ResultSource[]): ResultSource | undefined =>
-  sources.find((s) => (fig.source.id === PAIR_ID ? s.id === PAIR_SOURCE : s.id === fig.source.id));
+  sources.find((s) => s.id === fig.source.id);
 
 /** K18b (BL497): the Sweep's From and To (`options.from`, `options.to`) in seconds from the start of its span; to 0 (or
  *  not after from): the span's end; both 0: the whole span (undefined). */
@@ -232,7 +232,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
   }
   if (COMPARE.has(fig.kind)) {
     const kind = fig.kind as 'runs';
-    const dopt = { udBars: optOn(fig, 'udBars'), keepOffset: optOn(fig, 'keepOffset'), pairNoise: optOn(fig, 'pairNoise') && src.id === PAIR_SOURCE, ratio: optOn(fig, 'ratio') };
+    const dopt = { udBars: optOn(fig, 'udBars'), keepOffset: optOn(fig, 'keepOffset'), pairNoise: optOn(fig, 'pairNoise') && !!src.pnLogs, ratio: optOn(fig, 'ratio') };
     const data = compareData(kind, sources, src, x, laneMetas(x), interval, pick, t, dopt);
     if (!data) return 'empty';
     // K27b (BL599): the guides and the typed limit when the figure asks for them, a limit per code range named so.
@@ -267,9 +267,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
  */
 function driftPn(fig: ExportFigure, env: FigureEnv, src: ResultSource, size: FigureSize): FigureMake | FigureMiss {
   const { x, sources, t } = env;
-  const sp = src.id === PAIR_SOURCE ? shownPair(x) : null;
-  const ps = sp && sources.find((s) => s.id === sp.p.id);
-  const ns = sp && sources.find((s) => s.id === sp.n.id);
+  const [ps, ns] = (src.pnLogs ?? []).map((id) => sources.find((s) => s.id === id));
   if (!ps || !ns) return 'empty';
   const names = traceNames(t);
   const interval = x.edit.stages.interval;

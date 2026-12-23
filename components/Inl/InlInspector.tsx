@@ -21,6 +21,7 @@ import { listPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, stampText } from './format';
 import { logName, shownPair } from './LogsPanel';
+import { pairsOf } from './logLook';
 import { logColour } from './logLook';
 import { InspectorFrame } from '../Plotter/inspector/Frame';
 import { LOOK } from './lookPart';
@@ -106,7 +107,11 @@ export default function InlInspector({ x, selected, pick, reveal, pairSeq, sweep
   const log = logs.find((l) => l.id === selected) ?? logs[0] ?? null;
   const first = log ? x.logs?.parts.find((p) => p.id === log.parts[0]) : undefined;
   const la = log ? x.result?.logs.find((a) => a.log === log.id) : undefined;
-  const sp = shownPair(x);
+  // K24c (BL251): the pair whose box was pressed (its A − B trace on the Sweep), else the selected log's, else the first.
+  const pairs = pairsOf(x);
+  const at = what === 'pair' && tg ? Number(tg.id.split(':')[1] ?? 1) - 1 : Math.max(0, pairs.findIndex((q) => !!log && q.key.split('|').includes(log.id)));
+  const pairId = pairs[at]?.id ?? '';
+  const sp = shownPair(x, pairId);
   // A pair's linearity is P's and N's own (each run list is the side's); a single log's is its own.
   const lin = la?.linearity.value?.linearity ?? null;
   // The stage sections' part when one of the sections shown for this target is open (W4b-1: a log's Test and Links, the pair's Pair only with them).
@@ -119,13 +124,13 @@ export default function InlInspector({ x, selected, pick, reveal, pairSeq, sweep
   const head = what === 'log' && tgLog >= 0
     ? { kind: t('inl.shell.kindLog'), name: logName(x.edit, logs[tgLog]), colour: logColour(x.edit, logs[tgLog], tgLog) }
     : what === 'pair'
-      ? { kind: t('inl.shell.kindPair'), name: sp ? `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}` : tg?.name ?? '', colour: shownTrace(sweepKey, 'diff')?.colour ?? null }
+      ? { kind: t('inl.shell.kindPair'), name: sp ? `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}` : tg?.name ?? '', colour: shownTrace(sweepKey, tg?.id ?? 'diff')?.colour ?? null }
       : tg
         ? { kind: t('inl.shell.kindTrace'), name: tg.kind === '*' ? tg.name : `${tg.name} (${chartName(t, tg.kind)})`, colour: shownTrace(tg.key, tg.id)?.colour ?? null }
         : { kind: t('inl.shell.analysis'), name: '', colour: null };
   const pairSection = (
     <Section id="pair" title={t('inl.insp.pair')}>
-      {P ? <P.PairSection x={x} onShowLogs={onShowLogs} /> : wait}
+      {P ? <P.PairSection x={x} id={pairId} onShowLogs={onShowLogs} /> : wait}
     </Section>
   );
   return (
@@ -194,7 +199,7 @@ export default function InlInspector({ x, selected, pick, reveal, pairSeq, sweep
           {P ? <P.CodesSection x={x} log={log?.id ?? ''} levels={la?.levels.value ?? null} /> : wait}
         </Section>
         <Section id="linearity" title={t('inl.insp.linearity')}>
-          {P ? <P.LinearitySection x={x} lin={lin} paired={!!sp} pairLin={sp?.pa.linearity.value?.linearity ?? null} /> : wait}
+          {P ? <P.LinearitySection x={x} lin={lin} pair={sp ? pairId : null} pairLin={sp?.pa.linearity.value?.linearity ?? null} /> : wait}
         </Section>
         <Section id="drift" title={t('inl.insp.drift')}>
           {P ? <P.DriftSection x={x} drift={la?.linearity.value?.drift ?? (sp && log && sp.p.id === log.id ? sp.pa.linearity.value?.drift ?? null : null)} /> : wait}

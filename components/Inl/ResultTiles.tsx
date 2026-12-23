@@ -54,7 +54,7 @@ function voltTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: numb
   if (ie) {
     // L13c (D25): against a line assumed from the data the tiles say so, with the reason in the tooltip.
     const assumed = tableAssumed(table);
-    const used = src.pairLin && src.id === 'pair' ? src.pairLin.diffIdealUsed : src.lin?.idealUsed;
+    const used = src.pairLin && src.pnLogs ? src.pairLin.diffIdealUsed : src.lin?.idealUsed;
     const tag = assumed ? ` ${t('inl.fs.tag')}` : '';
     const title = assumed && used?.guess ? reasonText(t, used.guess) : undefined;
     // H1: every row a headline tile points at carries its numbers (`data-value`, `data-pct` for % FS).

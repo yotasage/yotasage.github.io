@@ -14,13 +14,16 @@ import type { PairResult } from '../../lib/inl/pairTypes';
 import type { LevelUnit } from '../../lib/inl/unitWords';
 import { linksOf, refChip } from './links';
 import { driftOf } from './stageEdit';
-import { logColour, logName, shownPair } from './logLook';
+import { acceptedPairs, logColour, logName, shownPair } from './logLook';
 import type { InlSession } from './useInlSession';
 
 export const PAIR_SOURCE = 'pair';
 
+/** The differentials' colours: the first pair's, then the further ones'. */
+export const PAIR_COLOURS = [OKABE_ITO[2], '#9c36b5', '#c2410c', '#5c7c0f', '#0c8599', '#e64980', '#364fc7', '#846358'] as const;
+
 export interface ResultSource {
-  /** `pair` or the log's id. */
+  /** The pair's id (`pair`, or K24c, BL251: a further pair's own: `isPairId`) or the log's id. */
   id: string;
   /** The log a pick from this source belongs to (P's for the pair). */
   log: string;
@@ -38,6 +41,8 @@ export interface ResultSource {
   unmet?: boolean;
   cm?: number;
   pn?: [string, string];
+  /** Pair only (K24c): P's and N's log ids. */
+  pnLogs?: [string, string];
   /** Pair only (L8b): P, N, N on P's codes, the differential and the common mode, and P's and N's colours. */
   pairLin?: PairLinearity;
   pnColours?: [string, string];
@@ -84,8 +89,6 @@ function spreadOf(lin: LinearityResult | null): Map<number, CodeSpread> {
 export function resultSources(x: InlSession): ResultSource[] {
   const out: ResultSource[] = [];
   const logs = x.logs?.logs ?? [];
-  const sp = x.candidate ? null : shownPair(x);
-  const pl = sp?.pa.linearity.value?.linearity ?? null;
   const colourOf = (log: (typeof logs)[number]) => logColour(x.edit, log, logs.indexOf(log));
   const useDrift = driftOf(x.edit.stages).use;
   // L12b: with the drift model chosen, its corrected table is the one shown and the pooled one the comparison.
@@ -99,19 +102,23 @@ export function resultSources(x: InlSession): ResultSource[] {
     const b = r ? logs.find((l) => l.id === r.log) : undefined;
     return r && a && b ? refChip(logName(x.edit, a), logName(x.edit, b), r.mode) : null;
   };
-  if (sp && pl?.differential) {
+  // K24c (BL251): every accepted pair's differential, before the logs.
+  acceptedPairs(x).forEach(({ id }, k) => {
+    const sp = shownPair(x, id);
+    const pl = sp?.pa.linearity.value?.linearity ?? null;
+    if (!sp || !pl?.differential) return;
     const drift = sp.pa.linearity.value?.drift ?? null;
     const sw = swap(pl.settings.differential === 'matched' ? pl.matched : null, drift);
     const lin = sw.lin;
     const pLevels = x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value;
     out.push({
-      id: PAIR_SOURCE, log: sp.p.id, name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, colour: OKABE_ITO[2], table: sw.driftShown ? lin!.table : pl.differential, lin,
+      id, pnLogs: [sp.p.id, sp.n.id], log: sp.p.id, name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, colour: PAIR_COLOURS[k % PAIR_COLOURS.length], table: sw.driftShown ? lin!.table : pl.differential, lin,
       drift, driftShown: sw.driftShown, other: sw.other, runList: pLevels?.runs ?? [], aux: null, chip: null, unit: pl.n.unit ? pl.p.unit : undefined,
       runsUsed: lin ? lin.runs.filter((r) => r.included).length : null, runsAll: lin ? lin.runs.length : null, readings: readingsOf(pl.differential),
       spread: spreadOf(lin), matched: pl.settings.differential === 'matched', unmet: !!sp.pa.pair.value && pairUnmet(sp.pa.pair.value, pl.settings.differential === 'matched'), cm: pl.commonMode?.median, pn: [logName(x.edit, sp.p), logName(x.edit, sp.n)],
       pairLin: pl, pnColours: [colourOf(sp.p), colourOf(sp.n)], bw: sp.pa.linearity.value?.bitWeights ?? null, arch: diffArch(sp.pa.linearity.value?.arch ?? null),
     });
-  }
+  });
   for (const la of x.result?.logs ?? []) {
     const base = la.linearity.value?.linearity ?? null;
     if (!base) continue;
@@ -128,6 +135,12 @@ export function resultSources(x: InlSession): ResultSource[] {
   }
   return out;
 }
+
+/** K24c (BL251): the pair a chart of a pair's own is about: the source itself, else the pair its log is in, else the first. */
+export const pairSource = (sources: readonly ResultSource[], source: ResultSource | null): ResultSource | undefined => {
+  const pairs = sources.filter((q) => q.pnLogs);
+  return pairs.find((q) => q.id === source?.id) ?? pairs.find((q) => !!source && q.pnLogs!.includes(source.id)) ?? pairs[0];
+};
 
 /** The source shown: the chosen one while it exists, else the pair's differential, else the first log. */
 export function shownSource(sources: readonly ResultSource[], chosen: string | null): ResultSource | null {

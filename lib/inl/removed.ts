@@ -6,10 +6,10 @@
  */
 
 import type { InlEditState } from '../../components/Inl/useInlSession';
-import { parsePairLaneId } from './pairLane';
+import { FIRST_PAIR, isPairId, parsePairLaneId } from './pairLane';
 
 /** The headline's source id of the shown pair's A − B (components/Inl/resultSources.ts `PAIR_SOURCE`). */
-export const PAIR_SOURCE_ID = 'pair';
+export const PAIR_SOURCE_ID = FIRST_PAIR;
 
 /** The record without the entries `keep` turns to null (the same object when it drops nothing). */
 function pick<T>(r: Record<string, T> | undefined, keep: (k: string, v: T) => T | null): Record<string, T> | undefined {
@@ -52,7 +52,8 @@ export function withoutRemoved(edit: InlEditState, removed: Iterable<string>): I
   const ref = head?.reference;
   if (head && ref !== undefined) {
     const lane = parsePairLaneId(ref);
-    const pairGone = ref === PAIR_SOURCE_ID && (pairs !== edit.pairs || edit.pairs.length === 0);
+    // K24c (BL251): the reference's own pair, by its id.
+    const pairGone = isPairId(ref) && !pairs.some((x) => (x.as ?? FIRST_PAIR) === ref);
     if (hit(ref) || (lane && (hit(lane.p) || hit(lane.n))) || pairGone) {
       const { reference: _drop, ...rest } = head;
       head = rest;

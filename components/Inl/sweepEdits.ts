@@ -19,7 +19,7 @@ import { visitKeyMs } from './warnings';
 
 /** A lane whose visits the Sweep edits: one log's own (its lane, or the pair's P or N trace). */
 export const editableLane = (m: LaneMeta | undefined): m is LaneMeta =>
-  !!m && m.logs.length === 1 && m.logs[0] === m.src && (!m.trace || m.trace === 'p' || m.trace === 'n');
+  !!m && m.logs.length === 1 && m.logs[0] === m.src && (!m.trace || /^[pn](:|$)/.test(m.trace));
 
 /** The visit holding the reference time `tm` on the lane's band, −1 when none. */
 export function visitIndexAt(st: LaneSteps, tm: number): number {

@@ -128,8 +128,7 @@ export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
     if (diff) lin.diffTyped = diff;
     // K10 (BL299): N's own values, over the shared ones, as the N log's own `typed` (the core's `nTyped` comes from it).
     const own = nTypedOf(st.ideal);
-    const nId = settings.pairs?.[0]?.n;
-    if (own && nId) ((settings.logs ??= {})[nId] ??= {}).typed = { ...sides, ...own };
+    if (own) for (const { n } of settings.pairs ?? []) ((settings.logs ??= {})[n] ??= {}).typed = { ...sides, ...own };
   }
   // L12b: the drift model is computed beside the pooled table and shown in its place; it fits on the pooled records.
   const dr = driftOf(st);

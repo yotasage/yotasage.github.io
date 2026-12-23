@@ -39,7 +39,7 @@ import { useChartLegend } from './useChartLegend';
 import { resultsMarkers, resultsUnit, useChartNotes } from './useChartNotes';
 import { hideTraces, useKindLook } from './plotLooks';
 import { ChartNote, MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './ChartStrip';
-import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import type { ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
 import { inUnitOf } from '../../lib/inl/unitWords';
@@ -185,7 +185,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const setUnit = (u: ValueUnit) => x.commit(t('inl.undo.setTo', { what: t('inl.unit.label'), to: unitText(u) }), { ...x.edit, stages: { ...x.edit.stages, unit: u === 'lsb' ? undefined : u } });
   // L8b: the comparison tabs a source offers (Runs with per-run results, Logs with any, Pair with an accepted pair).
   // K26a (BL585), K27a (BL700): Runs and Up/down too for the pair pooled separately, from its per-run results.
-  const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' || k === 'updown' ? !!source?.lin || !!(source?.pairLin?.pooled && source.pairLin.pooledRuns?.length) : k === 'pair' ? sources.some((q) => q.id === PAIR_SOURCE && q.pairLin) : sources.length > 0)), [sources, source]);
+  const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' || k === 'updown' ? !!source?.lin || !!(source?.pairLin?.pooled && source.pairLin.pooledRuns?.length) : k === 'pair' ? sources.some((q) => q.pairLin) : sources.length > 0)), [sources, source]);
   // L13b: Bits with bit weights, Averaging with Allan curves.
   const archOffered = useMemo(() => ARCH_KINDS.filter((k) => (k === 'bits' ? !!source?.bw?.combined : !!source?.arch?.allan?.codes.length)), [source]);
   const isCompare = (COMPARE_KINDS as readonly string[]).includes(chosenKind);

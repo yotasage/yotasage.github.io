@@ -11,6 +11,7 @@
  */
 import { useState } from 'react';
 import { catalogKind, defaultOptions, kindsFor } from '../../../lib/inl/exportTab/catalog';
+import { isPairId } from '../../../lib/inl/pairLane';
 import { FIT_VIEW, LEGEND_SPOTS, LINE_STYLES, MARKER_SHAPES, TRACE_RANGE, type ExportEdit, type ExportFigure, type ExportLook, type FigurePanelView, type LegendLook, type LegendSpot, type SourceRef, type TraceLook } from '../../../lib/inl/exportTab/doc';
 import { newNote, nextNoteId, type InlNote } from '../../../lib/inl/plot/annotate';
 import type { ChartPanel, ChartTrace } from '../../../lib/inl/plot/frame';
@@ -291,7 +292,7 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
           </>
         )}
         {/* K26b (BL592): K7p's choices (the weighted polynomial, the bounds, Up/down's bars and offset, the pair's noise). */}
-        {(spec?.options ?? []).filter((q) => q.key in ARCH_OPTIONS && (q.key !== 'pairNoise' || fig.source.id === 'pair')).map((q) => (
+        {(spec?.options ?? []).filter((q) => q.key in ARCH_OPTIONS && (q.key !== 'pairNoise' || isPairId(fig.source.id))).map((q) => (
           <CheckField key={q.key} label={t(`inl.xt.f.opt.${q.key}`)} checked={fig.options[q.key] === 'on'} onChange={(on) => option(q.key, on ? 'on' : 'off')} testId={`inl-xt-f-opt-${q.key}`} />
         ))}
         {/* K27b (BL599): a comparison chart's guides and the typed limit. */}

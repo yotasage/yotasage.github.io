@@ -19,8 +19,7 @@ import { boolPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { requestChart, type ChartTarget } from './chartLink';
 import type { AdcShown } from './adcView';
 import { useAdcPart } from './adcPart';
-import { shownPair } from './LogsPanel';
-import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import type { ResultSource } from './resultSources';
 import { summaryTiles } from './ResultTiles';
 import { adcRows, adcTarget, dacRows, dacTarget, foldText, missingCodes, missingTile, rowValue, type RailRows, type RailTile } from './railRows';
 import { limitsOf } from './stageEdit';
@@ -102,9 +101,7 @@ export const sourceName = (t: TFunc, src: ResultSource) => (src.pn ? t('inl.sum.
 /** The levels stage's missing-code reports of a source (the pair's: both logs'). */
 function reportsOf(x: InlSession, src: ResultSource) {
   const of = (id: string) => x.result?.logs.find((a) => a.log === id)?.levels.value?.missing ?? [];
-  if (src.id !== PAIR_SOURCE) return of(src.log);
-  const sp = shownPair(x);
-  return sp ? [...of(sp.p.id), ...of(sp.n.id)] : of(src.log);
+  return src.pnLogs ? src.pnLogs.flatMap(of) : of(src.log);
 }
 
 /** A DAC source's rows as the rail draws them (H2a: also the headline's, HeadlineSlot.tsx). */
@@ -135,7 +132,7 @@ function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore, pins }:
     </>
   );
   return (
-    <section className={rs.group} data-testid={src.id === PAIR_SOURCE ? 'inl-summary-pair' : 'inl-summary-log'} data-name={src.name} data-source={src.id} data-shown={open ? '' : undefined} aria-current={open ? 'true' : undefined}>
+    <section className={rs.group} data-testid={src.pnLogs ? 'inl-summary-pair' : 'inl-summary-log'} data-name={src.name} data-source={src.id} data-shown={open ? '' : undefined} aria-current={open ? 'true' : undefined}>
       {open ? (
         <h3 className={rs.groupHead}>
           <span className={rs.dot} style={{ background: src.colour }} aria-hidden="true" />

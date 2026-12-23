@@ -13,7 +13,7 @@ import { unitDecimals, unitFactor, voltPrefix, type ValueUnit } from '../../lib/
 import { useI18n } from '../../lib/ui/i18n';
 import InlTable, { type TableCol } from './InlTable';
 import { signed, voltText } from './format';
-import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import { pairSource, type ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
 import type { Limits } from '../../lib/inl/limits';
 import { NO_LIMITS } from './stageEdit';
@@ -64,15 +64,16 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
   const [copied, setCopied] = useState<string | null>(null);
   // K26a (BL585): N on P's codes, while the pair is the source.
   const [nOnP, setNOnP] = useState(false);
-  const pairSrc = sources.find((q) => q.id === PAIR_SOURCE && q.pairLin && q.pn);
+  // K24c (BL251): of the pair that is the source, or the source's log is in.
+  const pairSrc = pairSource(sources, chartSource);
   const nOnPName = pairSrc?.pn ? t('inl.cmp.nOnP', { n: pairSrc.pn[1], p: pairSrc.pn[0] }) : '';
   const source = useMemo((): ResultSource | null => {
-    if (!nOnP || !chartSource || chartSource.id !== PAIR_SOURCE || !chartSource.pairLin) return chartSource;
+    if (!nOnP || !chartSource || !chartSource.pnLogs || !chartSource.pairLin) return chartSource;
     return { ...chartSource, id: N_ON_P, name: nOnPName, colour: chartSource.pnColours?.[1] ?? chartSource.colour, table: chartSource.pairLin.nOnP, spread: new Map(), aux: null };
   }, [nOnP, chartSource, nOnPName]);
   const choose = (id: string) => {
     setNOnP(id === N_ON_P);
-    onSource(id === N_ON_P ? PAIR_SOURCE : id);
+    onSource(id === N_ON_P ? pairSrc!.id : id);
   };
   const rows = useMemo(() => (source ? codeRows(source, interval, limits, unit) : []), [source, interval, limits, unit]);
   const hasLimits = anyLimit(limits);

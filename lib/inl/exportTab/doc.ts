@@ -80,7 +80,7 @@ export const PAIR_ID = 'pair';
  *  match it by name (forms.ts `matchFigures`). */
 export interface SourceRef {
   kind: SourceKind;
-  /** A log's id, or `PAIR_ID`. */
+  /** A log's id, `PAIR_ID`, or (K24c) a further pair's own id (lib/inl/pairId.ts). */
   id: string;
   name: string;
   /** Lower-case hex, or null when not known. */

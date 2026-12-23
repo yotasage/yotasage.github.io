@@ -150,6 +150,8 @@ export const en = {
   'inl.own.undo': '{log}: {what}',
   'inl.own.undoOwn': '{log}: own {what}',
   'inl.own.undoShared': '{log}: shared {what}',
+  'inl.pair.with': 'Pair with',
+  'inl.pair.withOne': '{p} − {n}',
   'inl.range.own': 'Own range…',
   'inl.range.ownTitle': 'Give this log a range of its own: type it here or Ctrl+drag on its lane',
   'inl.range.of': '{log}’s own range',

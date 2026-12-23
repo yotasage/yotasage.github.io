@@ -26,8 +26,7 @@ import { driftView } from './export/inputs/drift';
 import { useI18n } from '../../lib/ui/i18n';
 import type { CodeChoice } from './CodeSelector';
 import type { LaneMeta } from './overviewLanes';
-import { PAIR_SOURCE, type ResultSource } from './resultSources';
-import { shownPair } from './logLook';
+import type { ResultSource } from './resultSources';
 import type { BitWeightResult } from '../../lib/inl/bitweights';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
@@ -82,25 +81,23 @@ export default function MoreChart(p: MoreChartProps) {
   // K9 (BL290): the pair's P and N bit weights for Bits side by side, found here so the first load carries none of it.
   const xr = p.x.result;
   const archSource = useMemo(() => {
-    if (p.source.id !== PAIR_SOURCE || !p.archKind) return p.source;
-    const sp = shownPair(p.x);
+    if (!p.source.pnLogs || !p.archKind) return p.source;
+    const [pl, nl] = p.source.pnLogs;
     const bw = (id: string | undefined) => xr?.logs.find((a) => a.log === id)?.linearity.value?.bitWeights ?? null;
-    return { ...p.source, pnBw: [bw(sp?.p.id), bw(sp?.n.id)] as [BitWeightResult | null, BitWeightResult | null] };
+    return { ...p.source, pnBw: [bw(pl), bw(nl)] as [BitWeightResult | null, BitWeightResult | null] };
   }, [p.source, p.archKind, p.x, xr]);
   const arch = useArch(p.archKind, archSource, p.interval, code, p.change, p.allanMore);
   // K25a (BL298): the pair's P and N drift models beside the differential's (Show ▾ "P and N beside").
   const { t } = useI18n();
-  const pnOn = p.driftKind === 'model' && p.source.id === PAIR_SOURCE && !!p.allanMore?.pn;
+  const pnOn = p.driftKind === 'model' && !!p.source.pnLogs && !!p.allanMore?.pn;
   const dpn = useMemo((): DriftPn | null => {
     if (!pnOn) return null;
-    const sp = shownPair(p.x);
-    const ps = p.sources.find((s) => s.id === sp?.p.id);
-    const ns = p.sources.find((s) => s.id === sp?.n.id);
+    const [ps, ns] = (p.source.pnLogs ?? []).map((id) => p.sources.find((s) => s.id === id));
     if (!ps || !ns) return null;
     const pv = driftView('model', ps, p.interval, null, '', t);
     const nv = driftView('model', ns, p.interval, null, '', t);
     return pv && nv ? { views: [pv, nv], sources: [ps, ns] } : null;
-  }, [pnOn, p.x, p.sources, p.interval, t]);
+  }, [pnOn, p.source, p.sources, p.interval, t]);
   const shown = p.driftKind ? dview : p.archKind ? arch : p.compareKind ? cmp : null;
   const note = shown?.note ?? null;
   const choice = shown?.choice ?? null;

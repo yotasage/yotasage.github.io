@@ -13,7 +13,7 @@ import { inUnitOf } from '../../lib/inl/unitWords';
 import { hintText } from '../../lib/inl/hintWords';
 import type { ReportBlock, ReportChart } from '../../lib/inl/export/report';
 import { codeRows } from '../../lib/inl/export/tables';
-import { emptyDoc, newFigure, PAIR_ID, type SourceRef } from '../../lib/inl/exportTab/doc';
+import { emptyDoc, newFigure, type SourceRef } from '../../lib/inl/exportTab/doc';
 import { LIGHT_THEME, type ChartTheme } from '../../lib/inl/chart/theme';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/inlReport';
@@ -24,7 +24,8 @@ import { defaultOptions } from '../../lib/inl/exportTab/catalog';
 import { noiseNote, noiseOf } from './export/inputs/compare';
 import { lookSource } from './export/look';
 import { linkLines } from './reportInput';
-import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import { isPairId } from '../../lib/inl/pairLane';
+import type { ResultSource } from './resultSources';
 import { limitsOf, unitOf } from './stageEdit';
 import { unitDecimals, unitFactor, unitText, voltPrefix } from '../../lib/inl/units';
 import type { InlSession } from './useInlSession';
@@ -44,7 +45,7 @@ function chartsOf(kinds: readonly string[], ref: SourceRef, env: FigureEnv): Rep
   const out: ReportChart[] = [];
   kinds.forEach((kind, i) => {
     // K26b (BL592): with the Analyser's Show ▾ choices of K7p (the bounds, Up/down's bars, the pair's noise, …).
-    const fig = newFigure(`r${i}`, kind, ref, env.t(`inl.xt.kind.${kind}`), { options: { ...defaultOptions(kind, ref.id === PAIR_ID), ...archOptions(kind, env.x.edit.stages.arch) } });
+    const fig = newFigure(`r${i}`, kind, ref, env.t(`inl.xt.kind.${kind}`), { options: { ...defaultOptions(kind, isPairId(ref.id)), ...archOptions(kind, env.x.edit.stages.arch) } });
     let made: ReturnType<typeof figureMake>;
     try {
       made = figureMake(fig, env);
@@ -88,7 +89,7 @@ export function reportMore(x: InlSession, sources: readonly ResultSource[], adc:
     for (const l of linkLines(t, x, src, true)) out.push({ k: 'para', text: l });
     const noise = noiseOf(x, src);
     if (noise.series.length) out.push({ k: 'para', text: u(noiseNote(t, noise)), muted: true });
-    const ref: SourceRef = { kind: 'dac', id: src.id === PAIR_SOURCE ? PAIR_ID : src.id, name, sha256: null };
+    const ref: SourceRef = { kind: 'dac', id: src.id, name, sha256: null };
     const charts = chartsOf(MORE_DAC_KINDS, ref, env);
     out.push(charts.length ? { k: 'charts', charts } : { k: 'para', text: t('inl.rep2.noCharts'), muted: true });
     // The runs: counted or not, their codes, the change from the run before.

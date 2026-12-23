@@ -25,7 +25,7 @@ import ScopeField, { nameOf } from './ScopeField';
 import { ownWords } from './ownWords';
 import PolyFacts from './InspectorPoly';
 import { commitStage, commitStages, idealLsb, parseCodes, parseNumber, stageOf, withKey } from './stageOps';
-import type { InlSession } from './useInlSession';
+import { SUGGESTED, type InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 
 const intOf = (text: string) => (/^\s*[+−-]?\d+\s*$/.test(text) ? Number(text.replace('−', '-')) : null);
@@ -116,9 +116,10 @@ export function CodesSection({ x, log, levels }: { x: InlSession; /** The select
   );
 }
 
-export function PairSection({ x, onShowLogs }: { x: InlSession; onShowLogs(): void }) {
+export function PairSection({ x, id, onShowLogs }: { x: InlSession; /** The pair's source id. */ id: string; onShowLogs(): void }) {
   const { t } = useI18n();
-  const sp = shownPair(x);
+  const sp = shownPair(x, id);
+  const candidate = id === SUGGESTED;
   if (!sp) return <p className={s.note}>{t('inl.pairs.none')}</p>;
   const { pa, p, n } = sp;
   const pr = pa.pair.value!;
@@ -127,8 +128,8 @@ export function PairSection({ x, onShowLogs }: { x: InlSession; onShowLogs(): vo
   const pName = logName(x.edit, p);
   const nName = logName(x.edit, n);
   return (
-    <div className={s.stack} data-testid="inl-insp-pair">
-      <p className={s.note}>{x.candidate ? t('inl.pairs.candidate', { p: pName, n: nName }) : t('inl.pairs.accepted', { p: pName, n: nName })}</p>
+    <div className={s.stack} data-testid="inl-insp-pair" data-id={id}>
+      <p className={s.note}>{candidate ? t('inl.pairs.candidate', { p: pName, n: nName }) : t('inl.pairs.accepted', { p: pName, n: nName })}</p>
       <ChoiceField id="differential" label={t('inl.pairs.diff')} hint={t('inl.pairs.diffHint')} value={diff} def="matched"
         choices={[{ value: 'matched', label: t('inl.pairs.matched') }, { value: 'pooled', label: t('inl.pairs.pooled') }]}
         onSet={(v) => commitStages(x, t('inl.undo.setTo', { what: t('inl.pairs.diff'), to: v === 'matched' ? t('inl.pairs.matched') : t('inl.pairs.pooled') }), { linearity: withKey(lin, 'differential', v === 'matched' ? undefined : v) })} />
@@ -136,7 +137,7 @@ export function PairSection({ x, onShowLogs }: { x: InlSession; onShowLogs(): vo
         <span className={s.mono} data-testid="inl-insp-clock">{aheadWords(t, pName, nName, -pr.clock.offsetMs)}</span>
         <button type="button" className={s.back} data-testid="inl-insp-clock-edit" onClick={onShowLogs}>{t('inl.pairs.clockEdit')}</button>
       </div>
-      {!x.candidate && (
+      {!candidate && (
         <Row>
           <button type="button" className={s.back} data-testid="inl-insp-swap" onClick={() => swapPair(x, t, p, n)}>{t('inl.pairs.swap', { p: nName, n: pName })}</button>
         </Row>
@@ -194,7 +195,8 @@ function NFields({ x, pairLin }: { x: InlSession; pairLin: PairLinearity | null 
   );
 }
 
-export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSession; lin: LinearityResult | null; paired: boolean; pairLin?: PairLinearity | null }) {
+export function LinearitySection({ x, lin, pair, pairLin = null }: { x: InlSession; lin: LinearityResult | null; /** The pair shown with the log, by its source id. */ pair: string | null; pairLin?: PairLinearity | null }) {
+  const paired = pair !== null;
   const { t: tv } = useI18n();
   // K24b (BL297): the ideal line of a ratio to a reference is typed as one.
   const t = unitT(tv, lin?.unit);
@@ -299,7 +301,7 @@ export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSes
       {/* K15 (BL273): the limits in their unit, per code range or a curve, and the check (LimitFields.tsx). */}
       <LimitFields x={x} />
       {/* K26b (BL592): the weighted polynomial's order, χ², F and AICc per order (InspectorPoly.tsx). */}
-      <PolyFacts x={x} lin={lin} paired={paired} />
+      <PolyFacts x={x} lin={lin} pair={pair} />
       {lin && <p className={s.note}>{t('inl.lin.narrow')}</p>}
     </div>
   );

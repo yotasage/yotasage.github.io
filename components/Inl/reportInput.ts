@@ -21,8 +21,8 @@ import { getPageHeadMeta } from '../../lib/ui/pageHeadMeta';
 import { bytesText, countText, signed, stampText, timeText, voltText } from './format';
 import { missingCodes, missingTile } from './railRows';
 import { linksOf } from './links';
-import { PAIR_SOURCE } from './resultSources';
 import { logName, shownPair } from './LogsPanel';
+import { acceptedPairs } from './logLook';
 import { reportWords } from './reportWords';
 import { summaryTiles } from './ResultTiles';
 import type { ResultSource } from './resultSources';
@@ -129,9 +129,7 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
 /** The levels stage's missing-code reports of a source (the pair's: both logs'), as the Results rail reads them. */
 function reportsOf(x: InlSession, src: ResultSource) {
   const of = (id: string) => x.result?.logs.find((a) => a.log === id)?.levels.value?.missing ?? [];
-  if (src.id !== PAIR_SOURCE) return of(src.log);
-  const sp = shownPair(x);
-  return sp ? [...of(sp.p.id), ...of(sp.n.id)] : of(src.log);
+  return src.pnLogs ? src.pnLogs.flatMap(of) : of(src.log);
 }
 
 /** K17 (BL298): a source's drift model, reference and auxiliary fit in one sentence each (none when not used); the
@@ -148,7 +146,7 @@ export function linkLines(t: TFunc, x: InlSession, src: ResultSource, anyModel =
       before: voltText(d.tauNoneV, 3), after: voltText(d.tauV, 3), shown: t(src.driftShown ? 'inl.rep2.driftShown' : 'inl.rep2.driftOther'),
     }));
   }
-  if (src.id === PAIR_SOURCE) return out;
+  if (src.pnLogs) return out;
   const la = x.result?.logs.find((a) => a.log === src.log);
   const logs = x.logs?.logs ?? [];
   const nameOf = (id: string) => {
@@ -185,13 +183,14 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
     sha256: p.sha256,
   }));
   const setup: string[] = [];
-  const sp = x.candidate ? null : shownPair(x);
-  const pairSrc = sources.find((q) => q.pn);
-  if (sp && pairSrc?.pn) {
-    setup.push(t('inl.rep.pair', { p: pairSrc.pn[0], n: pairSrc.pn[1], how: t(pairSrc.matched ? 'inl.rep.matched' : 'inl.rep.pooledSep') }));
-    const nTables = logs.find((g) => g.clock && g.clockOf);
+  // K24c (BL251): each pair with its own clock.
+  const pairs = sources.filter((q) => q.pn);
+  for (const { pn, matched } of pairs) {
+    setup.push(t('inl.rep.pair', { p: pn![0], n: pn![1], how: t(matched ? 'inl.rep.matched' : 'inl.rep.pooledSep') }));
+    const nTables = logs.find((g) => g.clock && g.clockOf === pn![0] && g.name === pn![1]);
     if (nTables) setup.push(t('inl.rep.clock', { log: nTables.name, clock: clockWords(nTables) }));
-  } else if (logList.length > 1) setup.push(t('inl.rep.noPair'));
+  }
+  if (!pairs.length && logList.length > 1) setup.push(t('inl.rep.noPair'));
   const changed = changedSettings(x);
   // K23: an ADC test's typed settings in the page's words, a line per log.
   const typed = adc.map((a) => typedLine(t, a)).filter((l): l is string => l !== null);
@@ -199,7 +198,7 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
   setup.push(...typed);
   // L13c (D25): an ideal line assumed from the data, with its reason, for each source that uses one.
   for (const src of sources) {
-    const note = assumedNote(t, src.lin?.idealUsed ?? (src.id === 'pair' ? src.pairLin?.diffIdealUsed : null), src.id === 'pair' && !!src.pn);
+    const note = assumedNote(t, src.lin?.idealUsed ?? (src.pn ? src.pairLin?.diffIdealUsed : null), !!src.pn);
     if (note) setup.push(`${src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name}: ${inUnitOf(src.unit, note)}`);
   }
   // K17 (BL298): the drift model, the reference and the auxiliary fit each source's results rest on.
@@ -263,10 +262,8 @@ export function scriptInput(x: InlSession, stem: string, only?: readonly string[
     }];
   });
   // K18 (BL280): the shown pair's matched differential, when the script covers both logs (its rows are in the visits CSV).
-  const sp = x.candidate ? null : shownPair(x);
-  const pl = sp?.pa.linearity.value?.linearity;
-  const pairName = sp ? `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}` : '';
-  if (sp && pl?.matched && (!only || (only.includes(sp.p.id) && only.includes(sp.n.id)))) {
+  const pairs = acceptedPairs(x).flatMap((q) => shownPair(x, q.id) ?? []).map((sp) => ({ sp, pl: sp.pa.linearity.value?.linearity, pairName: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}` }));
+  for (const { sp, pl, pairName } of pairs) if (pl?.matched && (!only || (only.includes(sp.p.id) && only.includes(sp.n.id)))) {
     logs.push({
       name: pairName, runs: pl.matched.runs.filter((r) => r.included).map((r) => r.run + 1),
       codeStep: x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value?.settings.codeStep ?? 1, bitModel: pl.matched.settings.bitModel ?? null,
@@ -290,8 +287,10 @@ export function scriptInput(x: InlSession, stem: string, only?: readonly string[
       reference: lk.reference ? { log: nameOf(lk.reference.log), mode: lk.reference.mode } : null, auxiliary: lk.auxiliary ? nameOf(lk.auxiliary) : null,
     }];
   });
-  const pd = sp?.pa.linearity.value?.drift ?? null;
-  if (pd && logs.some((l) => l.pair)) links.push({ log: pairName, drift: { offset: pd.offsetDegree, gain: pd.gainDegree, shown: useDrift, ...(pd.runTerm ? { runChange: true } : {}) }, reference: null, auxiliary: null });
+  for (const { sp, pairName } of pairs) {
+    const pd = sp.pa.linearity.value?.drift ?? null;
+    if (pd && logs.some((l) => l.pair && l.name === pairName)) links.push({ log: pairName, drift: { offset: pd.offsetDegree, gain: pd.gainDegree, shown: useDrift, ...(pd.runTerm ? { runChange: true } : {}) }, reference: null, auxiliary: null });
+  }
   return {
     logs, links, weights: set?.weights ?? 'readings', line: set?.line ?? 'terminal', combine: set?.combine ?? 'pooled',
     written: new Date().toISOString().slice(0, 19) + 'Z', commit: getPageHeadMeta(ROUTE).commitShort,

@@ -58,7 +58,7 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: Ses
     const plots = sp ? { views: {}, looks: sp.looks, notes: sp.notes } : cur.edit.plots;
     // H2b (D43): the file's headline with its edits (a file without one keeps the page's); a reference to a source that
     // did not open is dropped, and every part left out is named.
-    const hl = m.sessionHead(p.s, [PAIR_SOURCE, ...cur.logs.logs.map((q) => q.id)]);
+    const hl = m.sessionHead(p.s, [PAIR_SOURCE, ...p.s.edit.pairs.flatMap((q) => q.as ?? []), ...cur.logs.logs.map((q) => q.id)]);
     const head = hl ? hl.head : cur.edit.head;
     cur.commit(p.label ?? t('inl.exp.undoSession', { name: p.name }), { ...m.remapEdit(p.s, cur.logs.parts), ...(plots ? { plots } : {}), ...(head ? { head } : {}) });
     if (hl) setHeadFlags({ collapsed: hl.collapsed, meter: hl.meter });

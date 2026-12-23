@@ -105,7 +105,7 @@ export function withTimes(edit: InlEditState, logs: readonly LogInfo[], next: Ti
       if (clock.refMs !== null && k.endsWith(`|${log.id}`)) out.clocks = { ...out.clocks, [k]: { ...clock, refMs: move(clock.refMs) } };
     }
     // K27c (BL598): the markers kept by a visit or a time (pyspec/marks.ts) on this log's charts, and on those of a pair on its clock.
-    const keys = [log.id, ...(out.pairs?.some((q) => q.p === log.id) ? ['pair'] : [])].flatMap((id) => ['drift', 'aux', 'model'].map((k) => `${k}:${id}`));
+    const keys = [log.id, ...(out.pairs ?? []).filter((q) => q.p === log.id).map((q) => q.as ?? 'pair')].flatMap((id) => ['drift', 'aux', 'model'].map((k) => `${k}:${id}`));
     const had = out.plots?.notes;
     const moved = keys.filter((k) => had?.[k]?.some((n) => n.kind === 'marker'));
     if (had && out.plots && moved.length) {

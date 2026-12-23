@@ -24,6 +24,8 @@
  */
 
 import { checkRequest, PROTOCOL_LIMITS, type GroupEdit } from '../worker/protocol';
+import { MAX_PAIRS, namedPairs } from '../pairId';
+import { isPairId } from '../pairLane';
 import { Bad, bad, bool, core, fin, int, list, MAX_LOGS, nul, obj, partial, rec, str } from './sessionRead';
 import type { LogClock, VisitEdit } from '../types';
 import type { LimitForm, Limits } from '../limits';
@@ -357,10 +359,13 @@ export function readEdit(v: unknown, p: string): InlEditState {
     edits: groupEdits(o.edits ?? [], `${p}.edits`),
     names: rec(o.names ?? {}, `${p}.names`, (x, q) => str(x, q, 120)),
     colours: rec(o.colours ?? {}, `${p}.colours`, logColourOf),
-    pairs: list(o.pairs ?? [], `${p}.pairs`, 8, (x, q) => {
+    pairs: namedPairs(list(o.pairs ?? [], `${p}.pairs`, MAX_PAIRS, (x, q) => {
       const e = obj(x, q);
-      return { p: str(e.p, `${q}.p`, PROTOCOL_LIMITS.name), n: str(e.n, `${q}.n`, PROTOCOL_LIMITS.name) };
-    }),
+      return {
+        p: str(e.p, `${q}.p`, PROTOCOL_LIMITS.name), n: str(e.n, `${q}.n`, PROTOCOL_LIMITS.name),
+        ...(e.as === undefined ? {} : { as: isPairId(str(e.as, `${q}.as`)) ? (e.as as string) : bad(`${q}.as: a pair's id expected`) }),
+      };
+    })),
     clocks: rec(o.clocks ?? {}, `${p}.clocks`, clock),
     dismissed: list(o.dismissed ?? [], `${p}.dismissed`, MAX_LOGS, (x, q) => str(x, q, 2 * PROTOCOL_LIMITS.name + 1)),
     selections: rec(o.selections ?? {}, `${p}.selections`, selection),

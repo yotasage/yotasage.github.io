@@ -61,7 +61,7 @@ const EMPTY: Readonly<Record<string, TraceStyle>> = Object.freeze({});
  * Sweep's P, N and common mode of an accepted pair (D34: A − B alone at first), whose lanes Overview.tsx makes only when
  * shown, so the legend and the Traces tab are the one place to show them.
  */
-const DEFAULT_HIDDEN: Readonly<Record<string, ReadonlySet<string>>> = { sweep: new Set(['p', 'n', 'cm']) };
+const DEFAULT_HIDDEN: Readonly<Record<string, ReadonlySet<string>>> = { sweep: new Set(['p', 'n', 'cm'].flatMap((k) => [k, ...[2, 3, 4, 5, 6, 7, 8].map((i) => `${k}:${i}`)])) };
 export const byDefault = (kind: string, id: string): boolean => !!DEFAULT_HIDDEN[kind]?.has(id);
 /** Whether a trace of a kind is hidden now (a default-hidden one until shown). */
 export function traceHidden(kind: string, id: string): boolean {

@@ -3,6 +3,14 @@
  * pairSweep.ts so the page can name the lanes without loading the pairs stage.
  */
 
+/** The source id of the pair (K24c, BL251: of the first one; a further pair has its own, lib/inl/pairId.ts). */
+export const FIRST_PAIR = 'pair';
+/** Whether a source id is a pair's. */
+export const isPairId = (id: string | null | undefined): boolean => !!id && /^pair(:k[0-9a-z]+:k[0-9a-z]+)?$/.test(id);
+
+/** The trace id of the k-th pair's trace: `diff`, then `diff:2` (K24c, BL251). */
+export const pairTraceId = (trace: 'diff' | 'p' | 'n' | 'cm', k: number): string => (k ? `${trace}:${k + 1}` : trace);
+
 export type PairLaneKind = 'diff' | 'cm';
 
 /** The overview lane id of a pair's sweep. */

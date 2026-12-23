@@ -13,7 +13,8 @@
  * text is capped at `FIG_LINK_MAX_TEXT`, the link at `FIG_LINK_MAX_CHARS`.
  */
 import { defaultOptions } from '../exportTab/catalog';
-import { DEFAULT_FILES, emptyDoc, FIT_VIEW, isObj, PAIR_ID, type ExportDoc, type ExportFigure, type SourceKind, type SourceRef } from '../exportTab/doc';
+import { DEFAULT_FILES, emptyDoc, FIT_VIEW, isObj, type ExportDoc, type ExportFigure, type SourceKind, type SourceRef } from '../exportTab/doc';
+import { isPairId } from '../pairLane';
 import { logKey } from '../plot/plotForms';
 
 export const FIG_LINK_KEY = 'inlx';
@@ -64,7 +65,7 @@ function undiff(base: Readonly<Record<string, unknown>>, d: unknown): Record<str
   return out;
 }
 
-const isPair = (ref: SourceRef): boolean => ref.kind === 'dac' && ref.id === PAIR_ID;
+const isPair = (ref: SourceRef): boolean => ref.kind === 'dac' && isPairId(ref.id);
 
 /** A log's trace, in a combined figure (K27b) after its chart's id. */
 const LOG_TRACE = /^((?:[ab]:)?log:)(.+)$/;
@@ -171,7 +172,7 @@ export function resolveFigLink(link: FigLink, refs: readonly SourceRef[], autoNa
     if (!byKey.has(k)) byKey.set(k, r);
   }
   const logIds = new Map<string, string>();
-  for (const r of refs) if (r.kind !== 'sweep' && r.id !== PAIR_ID) logIds.set(`#${logKey(r.id)}`, r.id);
+  for (const r of refs) if (r.kind !== 'sweep' && !isPairId(r.id)) logIds.set(`#${logKey(r.id)}`, r.id);
   const figs = (link.raw.figures as Record<string, unknown>[]) ?? [];
   const out: Record<string, unknown>[] = [];
   const rest: FigLink = { raw: { ...link.raw, figures: [] }, sources: [], autoNamed: [] };

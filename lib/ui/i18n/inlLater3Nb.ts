@@ -149,6 +149,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.own.undo': '{log}: {what}',
   'inl.own.undoOwn': '{log}: egne {what}',
   'inl.own.undoShared': '{log}: felles {what}',
+  'inl.pair.with': 'Par med',
+  'inl.pair.withOne': '{p} − {n}',
   'inl.range.own': 'Eget område…',
   'inl.range.ownTitle': 'Gi loggen et eget område: skriv det her eller Ctrl+dra på sporet dens',
   'inl.range.of': 'Eget område for {log}',

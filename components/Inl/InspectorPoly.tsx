@@ -20,13 +20,13 @@ export const fText = (v: number): string => (fin(v) ? (Math.abs(v) >= 1e3 ? v.to
 export const aiccText = (v: number): string => (fin(v) ? v.toFixed(1) : '–');
 
 /** The polynomials to show: the selected log's and, when a pair is shown, its differential's. */
-function polysOf(x: InlSession, lin: LinearityResult | null, paired: boolean): { id: string; name: string; c: PolyChoice | null }[] {
+function polysOf(x: InlSession, lin: LinearityResult | null, pair: string | null): { id: string; name: string; c: PolyChoice | null }[] {
   const out: { id: string; name: string; c: PolyChoice | null }[] = [];
   const la = lin ? x.result?.logs.find((a) => a.linearity.value?.linearity === lin) : undefined;
   const log = la && x.logs?.logs.find((l) => l.id === la.log);
   if (la && log) out.push({ id: log.id, name: logName(x.edit, log), c: la.linearity.value?.arch?.poly.chosen ?? null });
-  const sp = paired ? shownPair(x) : null;
-  if (sp) out.push({ id: 'pair', name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, c: sp.pa.linearity.value?.arch?.poly.chosen ?? null });
+  const sp = pair !== null ? shownPair(x, pair) : null;
+  if (sp) out.push({ id: pair!, name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, c: sp.pa.linearity.value?.arch?.poly.chosen ?? null });
   return out;
 }
 
@@ -73,9 +73,9 @@ function OnePoly({ id, name, c, t }: { id: string; name: string; c: PolyChoice |
 }
 
 /** The Linearity section's weighted polynomials (nothing before the first result). */
-export default function PolyFacts({ x, lin, paired }: { x: InlSession; lin: LinearityResult | null; paired: boolean }) {
+export default function PolyFacts({ x, lin, pair }: { x: InlSession; lin: LinearityResult | null; /** The pair shown with it, by its source id. */ pair: string | null }) {
   const { t } = useI18n();
-  const polys = polysOf(x, lin, paired);
+  const polys = polysOf(x, lin, pair);
   if (!polys.length) return null;
   return (
     <section className={css.poly} aria-label={t('inl.poly.title')} data-testid="inl-insp-polys">

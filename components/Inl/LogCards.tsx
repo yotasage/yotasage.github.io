@@ -26,10 +26,12 @@ import { removeFile, removeLog } from './LogRemove';
 import tb from '../../styles/PlotterToolbar.module.css';
 import ClockChip from './ClockChip';
 import { bytesText, countText, durationText, stampText, timeText } from './format';
-import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
-import { swapPair } from './pairSwap';
+import { pairKeyOf, SUGGESTED, type InlEditState, type InlSession } from './useInlSession';
+import { makePair, swapPair, unpair } from './pairSwap';
 import s from '../../styles/InlPanels.module.css';
-import { logColour, logName, shownPair } from './logLook';
+import { acceptedPairs, freeLogs, logColour, logName, pairsOf, shownPair } from './logLook';
+import { pairTraceId } from '../../lib/inl/pairLane';
+import { MAX_PAIRS } from '../../lib/inl/pairId';
 import { ownWords } from './ownWords';
 import { pairRangeNote } from './rangeOps';
 import { shownIntervalS } from '../../lib/inl/timeCorrection';
@@ -57,31 +59,44 @@ function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, Par
 const SKIP = 'input, select, textarea, a, label, [role=menu], [data-row-skip], button:not([data-row-open])';
 const pressed = (ev: MouseEvent): boolean => !(ev.target as Element).closest(SKIP) && ev.detail < 2;
 
-function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; onPair(name: string): void }) {
+/** The pairs (K24c, BL251): each accepted one, the suggestion among the logs left over, else a button that makes one. */
+function PairBlocks({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; onPair(name: string, trace: string): void }) {
+  const { t } = useI18n();
+  const e = x.edit;
+  const list = pairsOf(x).map((q, k) => ({ ...q, trace: pairTraceId('diff', k) })).filter((q) => shownPair(x, q.id));
+  const logs = x.logs?.logs ?? [];
+  // The two to make a pair of: the first by name (of those in no pair, once there is one).
+  const left = list.length ? freeLogs(x) : logs;
+  const [a, b] = [...left].sort((u, v) => u.name.localeCompare(v.name, 'en', { numeric: true }));
+  const make = !x.busy && b && !list.some((q) => q.candidate) && list.length < MAX_PAIRS;
+  return (
+    <>
+      {list.map((q) => <PairBlock key={q.key} x={x} id={q.id} trace={q.trace} onAccept={onAccept} onPair={onPair} />)}
+      {make && (
+        <section className={s.pair} data-testid="inl-pair" data-state="none">
+          <button
+            type="button"
+            className={s.btn}
+            data-testid="inl-pair-make"
+            onClick={() => {
+              makePair(x, t, a, b);
+              onAccept?.();
+            }}
+          >
+            {t('inl.pair.make', { p: logName(e, a), n: logName(e, b) })}
+          </button>
+        </section>
+      )}
+    </>
+  );
+}
+
+function PairBlock({ x, id, trace, onAccept, onPair }: { x: InlSession; id: string; trace: string; onAccept?(): void; onPair(name: string, trace: string): void }) {
   const { t } = useI18n();
   const openRef = useRef<HTMLButtonElement | null>(null);
-  const logs = x.logs?.logs ?? [];
-  const sp = shownPair(x);
+  const sp = shownPair(x, id);
   const e = x.edit;
-  if (!sp) {
-    if (logs.length < 2 || x.busy) return null;
-    const [a, b] = [...logs].sort((u, v) => u.name.localeCompare(v.name, 'en', { numeric: true }));
-    return (
-      <section className={s.pair} data-testid="inl-pair" data-state="none">
-        <button
-          type="button"
-          className={s.btn}
-          data-testid="inl-pair-make"
-          onClick={() => {
-            x.commit(t('inl.undo.pair', { p: logName(e, a), n: logName(e, b) }), { ...e, pairs: [{ p: a.id, n: b.id }], dismissed: e.dismissed.filter((k) => k !== pairKeyOf(a.id, b.id)) });
-            onAccept?.();
-          }}
-        >
-          {t('inl.pair.make', { p: logName(e, a), n: logName(e, b) })}
-        </button>
-      </section>
-    );
-  }
+  if (!sp) return null;
   const { pa, p, n } = sp;
   const pr = pa.pair.value!;
   const key = pairKeyOf(p.id, n.id);
@@ -89,7 +104,7 @@ function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; 
   const nName = logName(e, n);
   const rel = pr.relation;
   const relText = rel.kind === 'mirror' ? t('inl.pair.mirror', { c: rel.constant }) : t('inl.pair.follow', { c: rel.constant });
-  const state = x.candidate ? (pr.suggestion.suggested ? 'suggested' : 'unlikely') : 'accepted';
+  const state = id === SUGGESTED ? (pr.suggestion.suggested ? 'suggested' : 'unlikely') : 'accepted';
   const nPart = x.logs?.parts.find((q) => q.id === n.parts[0]);
   const intervalMs = shownIntervalS(nPart?.intervalS || 1, n) * 1000;
   const onClock = (next: LogClock | null, label: string) => {
@@ -98,14 +113,14 @@ function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; 
     else delete clocks[key];
     x.commit(label, { ...e, clocks });
   };
-  const rangeNote = pairRangeNote(x, t);
+  const rangeNote = pairRangeNote(x, t, id);
   const open = (ev: MouseEvent) => {
     if (!pressed(ev)) return;
     openRef.current?.focus({ preventScroll: true });
-    onPair(`${pName} − ${nName}`);
+    onPair(`${pName} − ${nName}`, trace);
   };
   return (
-    <section className={`${s.pair} ${s.press}`} data-testid="inl-pair" data-state={state} data-p={pName} data-n={nName} onClick={open}>
+    <section className={`${s.pair} ${s.press}`} data-testid="inl-pair" data-state={state} data-id={id} data-p={pName} data-n={nName} onClick={open}>
       <h3 className={s.pairHead}>
         <button ref={openRef} type="button" className={s.pairOpen} data-row-open="" data-testid="inl-pair-open" title={t('inl.pair.openTip')}>
           {state === 'accepted' ? t('inl.pair.accepted', { p: pName, n: nName }) : state === 'suggested' ? t('inl.pair.suggested', { p: pName, n: nName }) : t('inl.pair.unlikely', { p: pName, n: nName })}
@@ -122,7 +137,7 @@ function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; 
       <div className={s.rowBtns}>
         {state !== 'accepted' ? (
           <>
-            <button type="button" className={`${s.btn} ${s.primary}`} data-testid="inl-pair-accept" onClick={() => { x.commit(t('inl.undo.pair', { p: pName, n: nName }), { ...e, pairs: [{ p: p.id, n: n.id }] }); onAccept?.(); }}>
+            <button type="button" className={`${s.btn} ${s.primary}`} data-testid="inl-pair-accept" onClick={() => { makePair(x, t, p, n); onAccept?.(); }}>
               {t('inl.pair.accept')}
             </button>
             <button type="button" className={s.btn} data-testid="inl-pair-dismiss" onClick={() => x.commit(t('inl.undo.notPair', { p: pName, n: nName }), { ...e, dismissed: [...e.dismissed, key] })}>
@@ -139,7 +154,7 @@ function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; 
             >
               {t('inl.pair.swap')}
             </button>
-            <button type="button" className={s.btn} data-testid="inl-pair-unpair" onClick={() => x.commit(t('inl.undo.unpair', { p: pName, n: nName }), { ...e, pairs: [], dismissed: [...e.dismissed, key] })}>
+            <button type="button" className={s.btn} data-testid="inl-pair-unpair" onClick={() => unpair(x, t, p, n)}>
               {t('inl.pair.unpair')}
             </button>
           </>
@@ -174,8 +189,11 @@ function LogCard({ x, log, index, selected, onSelect, onLook, onRemove, move, on
   const hidden = !!e.plots?.looks?.[ALL_KINDS]?.traces[`log:${log.id}`]?.hidden;
   const reasons = new Map(log.reasons.map((r) => [r.part, r]));
   const others = logs.filter((l) => l.id !== log.id);
-  const sp = shownPair(x);
-  const role = sp && !x.candidate ? (sp.p.id === log.id ? 'P' : sp.n.id === log.id ? 'N' : null) : null;
+  const pair = acceptedPairs(x).map((q) => shownPair(x, q.id)).find((q) => q && (q.p.id === log.id || q.n.id === log.id));
+  const role = pair ? (pair.p.id === log.id ? 'P' : 'N') : null;
+  // K24c (BL251): the logs this one can be paired with, when there are more than the two the buttons offer.
+  const free = freeLogs(x);
+  const mates = free.length > 2 && free.includes(log) ? free.filter((l) => l !== log) : [];
   const finishRename = () => {
     const v = renaming?.trim();
     setRenaming(null);
@@ -256,6 +274,9 @@ function LogCard({ x, log, index, selected, onSelect, onLook, onRemove, move, on
               {logName(e, o)}
             </MenuItem>
           ))}
+          {mates.length > 0 && <MenuSeparator />}
+          {mates.length > 0 && <MenuLabel>{t('inl.pair.with')}</MenuLabel>}
+          {mates.map((o) => <MenuItem key={o.id} onSelect={() => makePair(x, t, log, o)} testId="inl-log-pair-with">{t('inl.pair.withOne', { p: name, n: logName(e, o) })}</MenuItem>)}
         </ToolbarMenu>
       </div>
       <p className={`${s.muted} ${s.mono}`}>
@@ -364,7 +385,7 @@ export interface LogCardsProps {
   onSelect(id: string): void;
   onAccept?(): void;
   onLook(id: string, name: string): void;
-  onPair(name: string): void;
+  onPair(name: string, trace: string): void;
   /** The panel's Open files button, the focus's last place after a remove. */
   openRef: RefObject<HTMLButtonElement | null>;
   /** W5c: the last log is being removed (LogsPanel focuses Open files once the logs given have changed). */
@@ -406,7 +427,7 @@ export default function LogCards({ x, selected, onSelect, onAccept, onLook, onPa
   };
   return (
     <>
-      <PairBlock x={x} onAccept={onAccept} onPair={onPair} />
+      <PairBlocks x={x} onAccept={onAccept} onPair={onPair} />
       <ol className={s.logs}>
         {logs.map((l, i) => (
           <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} onLook={(n) => onLook(l.id, n)} onRemove={(part) => remove(l, i, part)} move={move} onMove={setMove} onMoveTo={moveTo} />

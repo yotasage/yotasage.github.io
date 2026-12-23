@@ -79,8 +79,8 @@ export function excludeStretch(x: InlSession, t: TFunc, which: readonly LaneMeta
 }
 
 /** What the shown pair does with two different ranges, in words (null when its sides share one). */
-export function pairRangeNote(x: InlSession, t: TFunc): string | null {
-  const sp = shownPair(x);
+export function pairRangeNote(x: InlSession, t: TFunc, id?: string): string | null {
+  const sp = shownPair(x, id);
   if (!sp || !(ownRange(x.edit, sp.p.id) || ownRange(x.edit, sp.n.id))) return null;
   const metas = laneMetas(x);
   const [p, n] = [sp.p, sp.n].map((l) => metas.find((m) => m.id === l.id)!);

@@ -7,7 +7,7 @@
  */
 import { batchStems } from '../../../lib/inl/exportTab/batch';
 import { catalogKind, defaultOptions, kindsFor } from '../../../lib/inl/exportTab/catalog';
-import { figureLike, FIT_VIEW, newFigure, PAIR_ID, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
+import { figureLike, FIT_VIEW, newFigure, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { localDate, safeStem } from '../../../lib/inl/exportTab/names';
 import { sessionScript, type SessionChart, type SessionNumbers } from '../../../lib/inl/export/pySession';
 import { inlWaits } from '../../../lib/inl/waits';
@@ -30,7 +30,7 @@ export function sessionKinds(entry: SourceEntry): string[] {
 /** The report's numbers of the source as plain text. */
 function numbersOf(ref: SourceRef, se: SaveEnv, lang: string): SessionNumbers {
   const { x, sources, adc, t } = se.env;
-  const dac = ref.kind === 'dac' ? sources.filter((s) => (ref.id === PAIR_ID ? s.id === 'pair' : s.id === ref.id)) : [];
+  const dac = ref.kind === 'dac' ? sources.filter((s) => s.id === ref.id) : [];
   const a = ref.kind === 'adc' ? adc.filter((q) => q.id === ref.id) : [];
   const r = reportInput(x, dac, logTables(x), t, lang, a);
   const src = r.sources[0] ?? r.adc?.[0];

@@ -17,9 +17,10 @@ import type { LinearityTable, PooledLevel } from '../../../../lib/inl/linearityT
 import type { ChartStyle, ChartView } from '../../../../lib/inl/plot/frame';
 import type { TFunc } from '../../../../lib/ui/i18n';
 import { signed, voltText } from '../../format';
+import { pairTraceId } from '../../../../lib/inl/pairLane';
 import { shownPair } from '../../logLook';
 import type { LaneMeta } from '../../overviewLanes';
-import { PAIR_SOURCE, type ResultSource } from '../../resultSources';
+import { pairSource, type ResultSource } from '../../resultSources';
 import type { InlSession } from '../../useInlSession';
 import { codeChoice, type CodeChoice } from './choice';
 
@@ -28,7 +29,7 @@ const levelsOf = (x: InlSession, log: string) => x.result?.logs.find((l) => l.lo
 /** The noise chart's series: the source's log, or P and N for the pair; K7p (BL272): with `cmName`, the pair's
  *  differential and common mode against the differential's level (lib/inl/noise.ts `pairNoise`, trace ids `diff`, `cm`). */
 export function noiseOf(x: InlSession, source: ResultSource, cmName?: string): NoiseData {
-  const sp = source.id === PAIR_SOURCE ? shownPair(x) : null;
+  const sp = source.pnLogs ? shownPair(x, source.id) : null;
   const pr = sp?.pa.pair.value;
   if (cmName && pr && source.pn) {
     const pz = pairNoise(pr);
@@ -116,7 +117,7 @@ export function updownOf(t: TFunc, x: InlSession, source: ResultSource, runs: Ru
       offset = ` · ${Number.isFinite(fu) ? t('inl.ud.offset', { v: voltText(f.diffV, 3), u: voltText(fu, 2) }) : t('inl.ud.offsetOne', { v: voltText(f.diffV, 3) })}`;
     }
   }
-  const pair = source.id === PAIR_SOURCE ? ` ${t('inl.ud.pairNote')}` : '';
+  const pair = source.pnLogs ? ` ${t('inl.ud.pairNote')}` : '';
   let note: string;
   if (!runs.runs.length) note = t('inl.cmp.noRuns');
   else if (data.upRuns && data.downRuns) note = t('inl.ud.both', { up: data.upRuns, down: data.downRuns, v: signed(data.maxAbs, 4), c: data.maxCode }) + offset + pair;
@@ -184,7 +185,7 @@ export interface DriftOptions {
 /** K9 (BL269): the Runs map's fixed scale (LSB), the same on every source so two maps compare. */
 export const MAP_FIXED = 0.01;
 
-function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: number, pooled: PooledLevel | null, interval: '95' | 'u', runName: (n: number) => string, pair: boolean): DriftData | null {
+function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: number, pooled: PooledLevel | null, interval: '95' | 'u', runName: (n: number) => string, pair: string | null): DriftData | null {
   const la = x.result?.logs.find((l) => l.log === log);
   const steps = la?.steps.value;
   const levels = la?.levels.value;
@@ -195,7 +196,7 @@ function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: n
   const points: DriftData['points'] = [];
   const seen = new Set<number>();
   // K11 (BL266): the pair's differential, one point per paired visit (P − N over its paired readings).
-  const pp = pair ? shownPair(x)?.pa.pair.value?.pairs ?? null : null;
+  const pp = pair ? shownPair(x, pair)?.pa.pair.value?.pairs ?? null : null;
   if (pp) {
     for (const q of pp) {
       if (q.code !== code || q.pLevel < 0) continue;
@@ -269,15 +270,18 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
       out.note = !lin ? t('inl.cmp.noLin') : out.updown?.note ?? '';
       if (pr) out.note = `${t('inl.cmp.pooledRuns', { p: source.pn?.[0] ?? 'P', n: source.pn?.[1] ?? 'N' })} · ${out.note}`;
     } else if (kind === 'logs') {
+      let pairs = 0;
       for (const q of sources) {
+        // K24c (BL251): `diff`, and a further pair's `diff:2`.
+        const id = q.pnLogs ? pairTraceId('diff', pairs++) : `log:${q.id}`;
         const s = resultsSeries(q.table, interval);
-        if (s) out.lines.push(lineOfSeries(s, q.pn ? `${q.pn[0]} − ${q.pn[1]}` : q.name, q.colour, q.id === PAIR_SOURCE, false, q.id === PAIR_SOURCE ? 'diff' : `log:${q.id}`));
+        if (s) out.lines.push(lineOfSeries(s, q.pn ? `${q.pn[0]} − ${q.pn[1]}` : q.name, q.colour, !!q.pnLogs, false, id));
         if (s) tabs.push(q.table);
       }
       out.codes = codesOf({ codes: out.lines.flatMap((l) => Array.from(l.codes)) });
       out.note = t('inl.cmp.logsNote');
     } else if (kind === 'pair') {
-      const ps = sources.find((q) => q.id === PAIR_SOURCE);
+      const ps = pairSource(sources, source);
       const pl = ps?.pairLin;
       if (ps && pl && ps.pn && ps.pnColours) {
         const p = resultsSeries(pl.p.table, interval);
@@ -302,7 +306,7 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
       if (code !== null) {
         out.choice = codeChoice(code, out.codes, pick, sug ?? out.codes[0], sug !== null ? 'spread' : 'first');
         // K11 (BL266): the pair's Drift shows P − N per paired visit on the differential's level (Show ▾ goes back to P's).
-        const pair = source.id === PAIR_SOURCE && dopt.diff !== false && !!shownPair(x)?.pa.pair.value;
+        const pair = source.pnLogs && dopt.diff !== false && shownPair(x, source.id)?.pa.pair.value ? source.id : null;
         const tab = pair ? source.table : own.table;
         const lvOf = (c: number) => tab.levels.find((lv) => lv.code === c) ?? null;
         out.drift = driftOf(x, metas, source.log, code, lvOf(code), interval, runName, pair);
@@ -311,7 +315,7 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
         const n = out.drift?.points.length ?? 0;
         out.note = [
           out.suggested ? t('inl.cmp.driftSuggested', { c: code }) : t('inl.cmp.driftPicked', { c: code }),
-          source.id === PAIR_SOURCE ? t(pair ? 'inl.cmp.driftDiff' : 'inl.cmp.driftPair', { p: source.pn?.[0] ?? '', n: source.pn?.[1] ?? '' }) : '',
+          source.pnLogs ? t(pair ? 'inl.cmp.driftDiff' : 'inl.cmp.driftPair', { p: source.pn?.[0] ?? '', n: source.pn?.[1] ?? '' }) : '',
           extra.length ? t('inl.cmp.driftMore', { codes: extra.join(', ') }) : '',
           n ? '' : t('inl.cmp.driftNone', { c: code }),
         ].filter(Boolean).join(' · ');
@@ -326,7 +330,7 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
 }
 
 export function compareWords(t: TFunc, data: CompareData, source: ResultSource, diffView: boolean): CompareInput['words'] {
-  const log = data.log ? (source.id === PAIR_SOURCE ? source.pn?.[0] ?? source.name : source.name) : '';
+  const log = data.log ? (source.pnLogs ? source.pn?.[0] ?? source.name : source.name) : '';
   return {
     code: t('inl.res.code'), inl: 'INL', diff: t(data.runs?.afterFit ? 'inl.cmp.diffAxisFit' : 'inl.cmp.diffAxis'), pooled: t('inl.cmp.pooled'), level: t('inl.res.level'), time: t('inl.cmp.time'), clock: t('inl.cmp.clock'),
     cm: t('inl.cmp.cm'), cmNote: data.cm ? t('inl.cmp.cmNote', { m: voltText(data.cm.median, 6), r: vText(data.cm.max - data.cm.min) }) : '',

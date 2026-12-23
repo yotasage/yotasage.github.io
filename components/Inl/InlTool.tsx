@@ -50,6 +50,7 @@ import { useSessionFile } from './useSessionFile';
 import { applyCharts, useChartsView } from './chartView';
 import type { SessionView } from '../../lib/inl/export/session';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
+import { acceptedPairs } from './logLook';
 import LeftPanel, { useLeftTab } from './LeftPanel';
 import type OverviewComponent from './Overview';
 import ResultCharts from './ResultCharts';
@@ -110,8 +111,8 @@ function SweepPart(props: Parameters<typeof OverviewComponent>[0]) {
 function sessionName(x: InlSession): string | null {
   const logs = x.logs?.logs ?? [];
   if (!logs.length) return null;
-  const sp = x.candidate ? null : shownPair(x);
-  if (sp) return `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`;
+  const pairs = acceptedPairs(x).flatMap((q) => shownPair(x, q.id) ?? []);
+  if (pairs.length) return pairs.map((sp) => `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`).join(', ');
   return logs.map((l) => logName(x.edit, l)).join(', ');
 }
 
@@ -322,7 +323,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const metas = laneMetas(x);
   // L8a: the result sources (the pair's differential first, then each log), shared by the charts, tiles and Codes tab.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const sources = useMemo(() => resultSources(x), [x.result, x.logs, x.edit, x.candidate, x.pairKey]);
+  const sources = useMemo(() => resultSources(x), [x.result, x.logs, x.edit, x.candidate, x.pairKey, x.pairs]);
   const source = shownSource(sources, sourceId);
   // L11b: the logs in an ADC mode; the shared choice names the one shown (else the first), and the Codes tab shows it
   // when it is chosen or no DAC source is left.
@@ -513,11 +514,11 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                     onOpen={openPicker}
                     onAccept={() => showSweep(true)}
                     onLook={(id, n) => openTrace(null, '*', `log:${id}`, n)}
-                    onPair={(n) => {
+                    onPair={(n, trace) => {
                       // W2 (D58): the pair's box opens the Pair section and the look of the Sweep's A − B.
                       setReveal((r) => ({ id: 'pair', seq: r.seq + 1 }));
                       pairNext.current = true;
-                      openTrace(SWEEP_KEY, 'sweep', 'diff', n);
+                      openTrace(SWEEP_KEY, 'sweep', trace, n);
                     }}
                   />
                 </LeftPanel>

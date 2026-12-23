@@ -21,8 +21,10 @@ import type { KindLook, PlotsState } from '../../lib/inl/plot/plotState';
 import type { HeadDoc } from '../../lib/inl/headline/config';
 import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
 import type * as FreeableModule from '../../lib/inl/freeable';
+import { FIRST_PAIR } from '../../lib/inl/pairLane';
 import { withoutRemoved } from '../../lib/inl/removed';
 import type { TimeCorrection } from '../../lib/inl/timeCorrection';
+import type { PairEdit } from '../../lib/inl/pairId';
 
 export interface InlEditState {
   edits: GroupEdit[];
@@ -30,8 +32,8 @@ export interface InlEditState {
   names: Record<string, string>;
   /** Palette index or (P5a, D53) a hex colour by log id (the log's place otherwise). */
   colours: Record<string, number | string>;
-  /** Accepted P/N pairs. */
-  pairs: Array<{ p: string; n: string }>;
+  /** Accepted P/N pairs, each log in one of them (K24c, BL251: with ids of their own, lib/inl/pairId.ts). */
+  pairs: PairEdit[];
   /** Typed clocks of N by pair key `p|n` (fitted otherwise). */
   clocks: Record<string, LogClock>;
   /** Pair keys the visitor said are not pairs. */
@@ -117,9 +119,11 @@ export interface InlSession {
   /** W5a (D59): the edit as shown and analysed, `withoutRemoved(edit, logs.removed)`: what names a removed log is left
    *  out while the remove holds (`edit` itself when nothing is removed). Read it, never commit from it. */
   view: InlEditState;
-  /** The pair shown: accepted, or the suggestion being tried (`candidate`). */
+  /** The first pair: accepted, or the suggestion being tried (`candidate`). */
   pairKey: string | null;
   candidate: boolean;
+  /** K24c (BL251): every pair analysed, the accepted ones first (logLook.ts' `pairsOf` reads it). */
+  pairs?: readonly PairRef[];
   undoLabel: string | null;
   redoLabel: string | null;
   openFiles(files: ReadonlyArray<File | FileInput>): void;
@@ -149,10 +153,33 @@ export interface InlSession {
 /** L10: told after each successful open (S6: also one that read no log) with the files given and what the core made of them. */
 export type OpenedListener = (files: ReadonlyArray<File | FileInput>, payload: LogsPayload) => void;
 
+/** The id of the pair only suggested: no source has it. */
+export const SUGGESTED = 'suggested';
+
 export const pairKeyOf = (p: string, n: string) => `${p}|${n}`;
 
-/** The settings for `analyse` and the pair key analysed (accepted pairs, else the suggestion to try). */
-export function settingsFor(edit: InlEditState, logs: readonly LogInfo[], adcIds: ReadonlySet<string> = new Set()): { settings: InlSettingsV1; pairKey: string | null; candidate: boolean } {
+/** K24c (BL251): a pair analysed: its source id (`pair` for the first), its key `p|n`, and whether it is only suggested. */
+export interface PairRef {
+  id: string;
+  key: string;
+  candidate: boolean;
+}
+
+/** The two halves' letters or signs in the names of a pair's logs. */
+const HALVES: Readonly<Record<string, string>> = { a: 'b', b: 'a', p: 'n', n: 'p', '+': '-', '-': '+' };
+/** Among several free logs, the one named as `a` but for the half ("A0" and "B0"), else the next one by name. */
+function otherHalf(a: LogInfo, rest: readonly LogInfo[]): LogInfo {
+  const x = a.name.toLowerCase();
+  return rest.find((b) => {
+    const y = b.name.toLowerCase();
+    if (y.length !== x.length) return false;
+    const at = [...x].flatMap((c, i) => (c === y[i] ? [] : [i]));
+    return at.length === 1 && HALVES[x[at[0]]] === y[at[0]];
+  }) ?? rest[0];
+}
+
+/** The settings for `analyse` and the pairs analysed: the accepted ones, then the suggestion to try among the free logs. */
+export function settingsFor(edit: InlEditState, logs: readonly LogInfo[], adcIds: ReadonlySet<string> = new Set()): { settings: InlSettingsV1; pairKey: string | null; candidate: boolean; pairs: PairRef[] } {
   const ids = new Set(logs.map((l) => l.id));
   // L12b: a log used as another's reference, code or auxiliary log is neither analysed nor paired; L11b: nor a log in an ADC mode.
   const used: Map<string, unknown> = linkedLogs(edit.links, ids);
@@ -161,18 +188,29 @@ export function settingsFor(edit: InlEditState, logs: readonly LogInfo[], adcIds
     const typed = edit.clocks[pairKeyOf(p, n)];
     return typed ? { p, n, settings: { useClock: typed } } : { p, n };
   };
-  const pairs = edit.pairs.filter((x) => ids.has(x.p) && ids.has(x.n) && x.p !== x.n && !used.has(x.p) && !used.has(x.n)).map((x) => spec(x.p, x.n));
-  let candidate = false;
-  const free = logs.filter((l) => !used.has(l.id));
-  if (pairs.length === 0 && free.length >= 2) {
-    const [a, b] = [...free].sort((x, y) => x.name.localeCompare(y.name, 'en', { numeric: true }));
-    if (!edit.dismissed.includes(pairKeyOf(a.id, b.id))) {
-      pairs.push(spec(a.id, b.id));
-      candidate = true;
-    }
+  // K24c (BL251): every accepted pair, the one with the id `pair` first; no log in two.
+  const pairs: PairSpec[] = [];
+  const refs: PairRef[] = [];
+  for (const q of [...edit.pairs].sort((u, v) => Number(!!u.as) - Number(!!v.as))) {
+    if (!ids.has(q.p) || !ids.has(q.n) || q.p === q.n || used.has(q.p) || used.has(q.n)) continue;
+    used.set(q.p, null);
+    used.set(q.n, null);
+    pairs.push(spec(q.p, q.n));
+    refs.push({ id: q.as ?? FIRST_PAIR, key: pairKeyOf(q.p, q.n), candidate: false });
+  }
+  // One suggestion at a time, among the logs left over: the first by name with its other half; past two that are not a pair.
+  const free = logs.filter((l) => !used.has(l.id)).sort((x, y) => x.name.localeCompare(y.name, 'en', { numeric: true }));
+  while (free.length >= 2 && pairs.length < 8) {
+    const a = free.shift()!;
+    const b = otherHalf(a, free);
+    free.splice(free.indexOf(b), 1);
+    if (edit.dismissed.includes(pairKeyOf(a.id, b.id))) continue;
+    pairs.push(spec(a.id, b.id));
+    refs.push({ id: SUGGESTED, key: pairKeyOf(a.id, b.id), candidate: true });
+    break;
   }
   const settings: InlSettingsV1 = { v: 1 };
-  if (pairs.length) settings.pairs = pairs.slice(0, 1);
+  if (pairs.length) settings.pairs = pairs;
   // L6b: the range, exclusions and the flags filter go to the selection stage (D11).
   for (const [id, sel] of Object.entries(edit.selections)) {
     if (!ids.has(id)) continue;
@@ -192,7 +230,7 @@ export function settingsFor(edit: InlEditState, logs: readonly LogInfo[], adcIds
   applyOwn(settings, edit.own, ids);
   applyLinks(settings, edit.links, ids);
   if (adcIds.size) settings.only = (settings.only ?? [...ids]).filter((id) => !adcIds.has(id));
-  return { settings, pairKey: pairs.length ? pairKeyOf(pairs[0].p, pairs[0].n) : null, candidate };
+  return { settings, pairKey: refs[0]?.key ?? null, candidate: !!refs[0]?.candidate, pairs: refs };
 }
 
 const sameEdits = (a: GroupEdit[], b: GroupEdit[]) => JSON.stringify(a) === JSON.stringify(b);
@@ -216,7 +254,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   const [noDac, setNoDac] = useState(false);
   const adcRef = useRef<AdcState>(NO_ADC);
   const [edit, setEdit] = useState<InlEditState>(EMPTY_EDIT);
-  const [pair, setPair] = useState<{ key: string | null; candidate: boolean }>({ key: null, candidate: false });
+  const [pair, setPair] = useState<{ key: string | null; candidate: boolean; pairs?: PairRef[] }>({ key: null, candidate: false });
   const [past, setPast] = useState<UndoEntry[]>([]);
   const [future, setFuture] = useState<UndoEntry[]>([]);
 
@@ -279,7 +317,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
       if (gen !== genRef.current) return;
       adcRef.current = a;
       setAdc(a);
-      const { settings, pairKey, candidate } = settingsFor(state, list, new Set(a.ids));
+      const { settings, pairKey, candidate, pairs } = settingsFor(state, list, new Set(a.ids));
       if (settings.only && settings.only.length === 0) {
         setResult(null);
         setPair({ key: null, candidate: false });
@@ -293,7 +331,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
       const r = await job.result;
       if (gen !== genRef.current) return;
       setResult(r);
-      setPair({ key: pairKey, candidate });
+      setPair({ key: pairKey, candidate, pairs });
       setError(null);
     } catch (e) {
       if (gen !== genRef.current) return;
@@ -530,7 +568,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
 
   return {
     phase, logs, result, busy, error, cancelled, host, edit, view, setBase, setBaseLooks, setBaseHead, adc, noDac,
-    pairKey: pair.key, candidate: pair.candidate,
+    pairKey: pair.key, candidate: pair.candidate, pairs: pair.pairs,
     undoLabel: past.length ? past[past.length - 1].label : null,
     redoLabel: future.length ? future[future.length - 1].label : null,
     openFiles, openText, openExample, closeAll, commit, commitWith, core, overview, undo, redo,

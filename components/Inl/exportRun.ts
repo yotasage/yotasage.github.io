@@ -16,8 +16,9 @@ import { linkHash, sessionText, type SessionView } from '../../lib/inl/export/se
 import { sessionPlots } from './plotLooks';
 import { CHART_SWITCHES, chartsNow } from './chartView';
 import { logName, shownPair } from './LogsPanel';
+import { acceptedPairs } from './logLook';
 import { laneMetas } from './overviewLanes';
-import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import type { ResultSource } from './resultSources';
 import { limitsOf, unitOf } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import { adcScriptInput, reportInput, scriptInput } from './reportInput';
@@ -49,7 +50,6 @@ export interface LogPick {
 /** Every analysed log's visits, levels and clock (N of the shown pair carries its clock onto P's); E5c: `only` some. */
 export function logTables(x: InlSession, only?: LogPick): LogTables[] {
   const metas = laneMetas(x);
-  const pName = x.pairKey ? metas.find((m) => m.id === x.pairKey!.split('|')[0])?.name ?? null : null;
   const out: LogTables[] = [];
   for (const la of x.result?.logs ?? []) {
     const steps = la.steps.value;
@@ -59,7 +59,7 @@ export function logTables(x: InlSession, only?: LogPick): LogTables[] {
     const time = x.logs?.logs.find((q) => q.id === la.log)?.time;
     out.push({
       name: m?.name ?? la.name, steps, levels, lin: la.linearity.value?.linearity ?? null, timed: m?.timed ?? false,
-      clock: m?.clock ?? null, firstMs: m?.first ?? 0, clockOf: m?.clock ? pName : null, ...(time ? { time } : {}),
+      clock: m?.clock ?? null, firstMs: m?.first ?? 0, clockOf: m?.onto ? metas.find((q) => q.id === m.onto)?.name ?? null : null, ...(time ? { time } : {}),
     });
   }
   return out;
@@ -112,12 +112,15 @@ export async function saveAdcScript(a: AdcShown): Promise<string> {
 
 /** K18 (BL280): the shown pair's paired visits, when the file holds both of its logs (the script's matched differential). */
 export function pairTables(x: InlSession, only?: LogPick): PairTables[] {
-  const sp = x.candidate ? null : shownPair(x);
-  const pr = sp?.pa.pair.value;
-  const pLevels = sp ? x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value : undefined;
-  if (!sp || !pr || !pLevels || (only && !(only.logs.includes(sp.p.id) && only.logs.includes(sp.n.id)))) return [];
-  const timed = laneMetas(x).find((m) => m.id === sp.p.id)?.timed ?? false;
-  return [{ name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, pairs: pr.pairs, pLevels, timed, unit: sp.pa.linearity.value?.linearity.matched?.unit }];
+  // K24c (BL251): each accepted pair's.
+  return acceptedPairs(x).flatMap((q): PairTables[] => {
+    const sp = shownPair(x, q.id);
+    const pr = sp?.pa.pair.value;
+    const pLevels = sp ? x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value : undefined;
+    if (!sp || !pr || !pLevels || (only && !(only.logs.includes(sp.p.id) && only.logs.includes(sp.n.id)))) return [];
+    const timed = laneMetas(x).find((m) => m.id === sp.p.id)?.timed ?? false;
+    return [{ name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, pairs: pr.pairs, pLevels, timed, unit: sp.pa.linearity.value?.linearity.matched?.unit }];
+  });
 }
 
 export function saveVisits(x: InlSession, only?: LogPick): string {
@@ -132,10 +135,10 @@ export function saveRuns(x: InlSession, only?: LogPick): string {
 export function levelsCsv(x: InlSession, sources: readonly ResultSource[], only?: LogPick): { text: string; rows: number } {
   const logs = logTables(x, only);
   const cols: LevelColumn[] = logs.map(visitColumn);
-  const sp = x.candidate ? null : shownPair(x);
-  const pairs = sp?.pa.pair.value?.pairs;
-  const pairSrc = sources.find((q) => q.id === PAIR_SOURCE);
-  if (sp && pairs && pairSrc && (!only || !!x.pairKey?.split('|').every((id) => only.logs.includes(id)))) cols.push(pairColumn(pairSrc.name, pairs, pairSrc.unit));
+  for (const src of sources) {
+    const pairs = src.pnLogs && shownPair(x, src.id)?.pa.pair.value?.pairs;
+    if (pairs && (!only || src.pnLogs!.every((id) => only.logs.includes(id)))) cols.push(pairColumn(src.name, pairs, src.unit));
+  }
   return levelsOverTimeText(cols, logs.length > 0 && logs.every((g) => g.timed));
 }
 

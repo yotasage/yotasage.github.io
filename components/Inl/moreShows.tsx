@@ -6,7 +6,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import rs from '../../styles/InlResults.module.css';
-import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import type { ResultSource } from './resultSources';
 import type { AllanMore } from './export/inputs/arch';
 import type { ArchEdit } from './stageEdit';
 
@@ -50,7 +50,7 @@ function box(key: string, label: string, title: string | undefined, checked: boo
 /** The items for the chart shown (none for the results charts). */
 export function moreShows(s: MoreShowState): ReactNode[] {
   const { kind, t } = s;
-  const pair = s.source.id === PAIR_SOURCE;
+  const pair = !!s.source.pnLogs;
   const am = (k: keyof AllanMore) => (v: boolean) => s.setAllanMore((m) => ({ ...m, [k]: v }));
   const out: ReactNode[] = [];
   // K7p: a Show ▾ box of an `ArchEdit` choice; the undo entry names it.

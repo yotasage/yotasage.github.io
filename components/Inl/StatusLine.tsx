@@ -14,6 +14,7 @@ import InlWait from './InlWait';
 import { ViewHint } from './ViewTools';
 import { RemoveNote } from './LogRemove';
 import { logName, shownPair } from './LogsPanel';
+import { pairsOf } from './logLook';
 import { aheadWords, clockText, timeText } from './format';
 import type { LaneMeta } from './overviewLanes';
 import type { InlSession } from './useInlSession';
@@ -47,11 +48,12 @@ export function statusChips(x: InlSession, t: TFunc): string[] {
   if (!r) return out;
   const levels = r.logs[0]?.levels.value?.levels.length;
   if (levels) out.push(t('inl.chip.levels', { n: levels }));
-  const sp = shownPair(x);
-  if (sp) {
+  for (const q of pairsOf(x)) {
+    const sp = shownPair(x, q.id);
+    if (!sp || (q.candidate && !x.candidate)) continue;
     const pr = sp.pa.pair.value!;
     out.push(aheadWords(t, logName(x.edit, sp.p), logName(x.edit, sp.n), -pr.clock.offsetMs));
-    if (!x.candidate) out.push(t('inl.chip.pair', { p: logName(x.edit, sp.p), n: logName(x.edit, sp.n) }));
+    if (!q.candidate) out.push(t('inl.chip.pair', { p: logName(x.edit, sp.p), n: logName(x.edit, sp.n) }));
   }
   // K27a (BL581): a typed time correction, wherever times are shown.
   for (const l of x.logs?.logs ?? []) if (l.time) out.push(t('inl.time.chip', { log: logName(x.edit, l), c: timeText(l.time) }));

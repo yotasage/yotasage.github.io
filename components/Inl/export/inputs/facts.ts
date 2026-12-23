@@ -8,11 +8,11 @@
  */
 import { pooledRunsSource } from '../../../../lib/inl/chart/compareData';
 import { NO_FACTS, type SourceFacts } from '../../../../lib/inl/exportTab/catalog';
-import { PAIR_ID, THEORY_ID, type SourceRef } from '../../../../lib/inl/exportTab/doc';
+import { THEORY_ID, type SourceRef } from '../../../../lib/inl/exportTab/doc';
 import type { AdcShown } from '../../adcView';
 import { logName } from '../../logLook';
 import { laneMetas, sweepLanes } from '../../overviewLanes';
-import { PAIR_SOURCE, type ResultSource } from '../../resultSources';
+import type { ResultSource } from '../../resultSources';
 import type { InlSession } from '../../useInlSession';
 
 export interface SourceEntry {
@@ -47,9 +47,9 @@ export function sourceFacts(x: InlSession, sources: readonly ResultSource[], adc
   const out: SourceEntry[] = [];
   const n = sources.length;
   for (const s of sources) {
-    const pair = s.id === PAIR_SOURCE;
+    const pair = !!s.pnLogs;
     out.push({
-      ref: { kind: 'dac', id: pair ? PAIR_ID : s.id, name: s.name, sha256: pair ? null : shaOf(s.id) },
+      ref: { kind: 'dac', id: s.id, name: s.name, sha256: pair ? null : shaOf(s.id) },
       facts: {
         ...NO_FACTS, kind: 'dac', pair: pair && !!s.pairLin, codes: s.table.levels.length, runs: runsOf(s), sources: n,
         driftModel: !!s.drift, auxiliary: !!s.aux?.codes.some((c) => c.points.length), bits: !!s.bw?.combined, allan: !!s.arch?.allan?.codes.length,
