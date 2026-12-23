@@ -4,8 +4,8 @@
 neither whole nor built from parts: the key in quotes, a head of a template or concatenation it begins with
 (`` `fft.checks.${id}` ``, `'ts.error.' + code`), a dotted stem of it as a string of its own, or a tail after an
 interpolation (`` `${stem}.label` ``). It errs on the side of "used". The tables of the INL & DNL analyser and
-Instrument control (`inl*`, `bench*`) are not looked at. It is not part of `npm run check:repo`: a session that adds
-its words a step before its code would stop every other session's verify.
+Instrument control (`inl*`, `bench*`) are not looked at. Since 2026-12-24 it is part of
+`npm run check:repo` (BL745, below).
 
 On 2026-12-23 it named 120 of 20 829 keys. 116 were taken out, in English and Norwegian (232 entries in 50 files);
 `npm run typecheck`, `npm test` and `npm run check:repo` pass without them. Four are kept, named with their reasons
@@ -17,6 +17,18 @@ Six of the 116 had a longer namesake that is used, which a plain search for the 
 `boolean.gates.marking` (`…markingNote`), `fft.setup.band` (`…bandF1`), `notepad.layout.grid` (`…gridWithDims`),
 `plotter.linked.lane` (`…laneHead`), `serialLoggers.ed.pattern` (`…patternPh`) and `timedate.marginMonthsOption`
 (`…OptionLong`).
+
+## In `check:repo` since 2026-12-24 (BL745)
+
+First its false alarms were looked for: the scan was run on five older states of the repo (60, 120, 200, 300 and 420
+commits back, 7 to 23 December). It named 149 to 157 keys in each, 162 different ones in all, and a plain search for
+each key in the components, pages and libraries of that same state found none of them in use. It errs the other way: 44
+of the 162 are still in the tables and still used nowhere, but a quoted `.close` or `.back` in some harness hides them
+now (most are `pdf.ui.*`).
+
+An unused key now fails the check, in CI as well. A session that adds its words a step before its code is not in the
+way of the others: a key of a table with uncommitted changes is named (`note`) and does not fail. Once the table is
+committed the key must be used, or stand in `KEPT` with a dated reason. Seen failing with a made-up key in a table.
 
 ## The keys taken out
 

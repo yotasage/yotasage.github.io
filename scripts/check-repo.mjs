@@ -3,13 +3,15 @@
 // generated third-party licence freshness, route/tool-card/PDF-registry/PageHead/OG wiring, EN/NB i18n parity, the
 // plotter CSS token rule (scripts/harness/plotter/check-tokens.mjs), that no unit test judges real time (those
 // limits live in *.timing.test.ts, run by `npm run test:timing` only), that every harness starts Chromium or Edge
-// through the shared kit (scripts/check-launches.mjs), and that the placeholders of translated sentences are the
-// same in both languages and filled where used (scripts/check-placeholders.mjs).
+// through the shared kit (scripts/check-launches.mjs), that the placeholders of translated sentences are the
+// same in both languages and filled where used (scripts/check-placeholders.mjs), and that no translated sentence is
+// left that nothing uses (scripts/check-i18n-unused.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, extname, join, posix, relative, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { uncommittedTables, unusedKeyProblems } from './check-i18n-unused.mjs';
 import { launchProblems } from './check-launches.mjs';
 import { placeholderProblems } from './check-placeholders.mjs';
 import { plotterCssTokenProblems } from './harness/plotter/check-tokens.mjs';
@@ -1061,6 +1063,17 @@ function checkPlaceholders() {
 }
 
 // ---------------------------------------------------------------------------
+// 13. Translation keys that nothing uses (BL731, BL745). In a table with uncommitted changes they are only named: a
+//     session may add its words a step before the code that shows them.
+// ---------------------------------------------------------------------------
+function checkUnusedKeys() {
+  const notes = [];
+  const errors = unusedKeyProblems({ open: uncommittedTables(), notes });
+  for (const n of notes) console.log(`note  ${n}`);
+  return errors;
+}
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 const checks = [
@@ -1076,6 +1089,7 @@ const checks = [
   ['No limit on real time in npm test (timing tests apart, T2)', checkTestClocks],
   ['Browsers started through the harness kit only (Edge signed out, BL506)', () => launchProblems(root)],
   ['Placeholders of translated sentences (same in EN and NB, filled where used, BL729)', checkPlaceholders],
+  ['Translation keys that nothing uses (BL731)', checkUnusedKeys],
   ['Studio CSS tokens (Plotter*, Inl*, Fft*: no raw colours or --ds-* outside StudioTokens)', plotterCssTokenProblems],
 ];
 
