@@ -78,7 +78,9 @@ export async function startSite(given) {
  * `window.__serialProbe` before the page's scripts (terminalView.ts reads it once).
  */
 export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, serial = true, probe = false, theme = 'light', bundle, init, lang, examples = false, fake = {} } = {}) {
-  const context = await browser.newContext({ viewport });
+  // UI_LOCALE (BL565): the browser's language for numbers and dates (`nb-NO` writes 16 318), as on a computer whose
+  // Edge is not in English; without it Playwright's own (en-US)
+  const context = await browser.newContext({ viewport, ...(process.env.UI_LOCALE ? { locale: process.env.UI_LOCALE } : {}) });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   if (serial) await installFakeSerial(context, { bundle, ...fake });
   else await context.addInitScript(() => {

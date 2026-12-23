@@ -217,8 +217,10 @@ export function usePorts(d: PortsDeps) {
     if (!e || e.kind !== 'port' || !c) return false;
     busy.current.add(id);
     try {
-      const st = c.mirrors.get(id)?.state.kind;
-      if (st && st !== 'closed' && st !== 'failed') await c.closeSource(id).catch(() => undefined);
+      // Always closed first, whatever the mirror says (BL615, D723): the mirror hears of an open a frame or more after
+      // the open's own answer, so just after a reopen it may still say `closed` while the worker has the port open,
+      // and an open without a close is then refused ("The source is open."). Closing a closed source does nothing.
+      await c.closeSource(id).catch(() => undefined);
       return await openWith(id, e.name, idsOf(e), touchNow);
     } finally {
       busy.current.delete(id);

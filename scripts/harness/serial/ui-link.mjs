@@ -42,6 +42,9 @@ async function loadLink(page, url) {
 
 const message = (page) => page.textContent('[data-testid=serial-status-message]').catch(() => '');
 const deepEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** A message's digits alone: the page writes a number as the browser's language does (16,318 in English, 16 318 in
+ * Norwegian), so a length is looked for by its digits (BL565: the row failed on a computer whose Edge is Norwegian). */
+const digits = (s) => String(s ?? '').replace(/\D/g, '');
 
 export async function runLink(browser, base, bundle) {
   const ctxs = [];
@@ -136,12 +139,12 @@ export async function runLink(browser, base, bundle) {
     const longMsg = await message(pa);
     const pd = c.page;
     await pd.goto(`${base}/serial-monitor/main#cfg=1j${'A'.repeat(9000)}`, { waitUntil: 'load' });
-    await waitFor(pd, async () => /9.?002/.test(await message(pd)), 8000);
+    await waitFor(pd, async () => digits(await message(pd)).includes('9002'), 8000);
     const inMsg = await message(pd);
     const reviewLong = await pd.isVisible('[data-testid=serial-review]');
     const hashLong = await pd.evaluate(() => location.hash);
     record(G, 'a setup over 8000 characters is refused with its length, and so is such a link (nothing opened, hash cleared)',
-      long?.error === 'too-long' && long.length > 8000 && longMsg.includes(long.length.toLocaleString('en-US')) && !reviewLong && /9.?002/.test(inMsg) && hashLong === '',
+      long?.error === 'too-long' && long.length > 8000 && digits(longMsg).includes(String(long.length)) && !reviewLong && digits(inMsg).includes('9002') && hashLong === '',
       `copy: ${long?.error} ${long?.length} ("${longMsg.slice(0, 70)}"); link: "${inMsg.slice(0, 70)}", review ${reviewLong}, hash "${hashLong.slice(0, 10)}"`);
   } finally {
     for (const cx of ctxs) await cx.close().catch(() => undefined);

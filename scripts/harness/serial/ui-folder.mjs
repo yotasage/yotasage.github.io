@@ -5,7 +5,10 @@
 // the 10 s copy, and at stop the joined file equals the journal file byte for byte with no parts folder left. Then Edge
 // is closed and started again with the same profile: the page asks once ("Reconnect folder"), one click and Edge's
 // "Allow" resume the copy, a reload does not ask again, and the second joined file equals its journal. When the
-// dialog cannot be driven the real-folder rows are SKIP and an OPFS folder handed over by the harness stands in.
+// dialog cannot be driven the real-folder rows are SKIP and an OPFS folder handed over by the harness stands in
+// (UI_FOLDER=standin takes the stand-in without trying the dialog). The first part is looked for in the folder itself,
+// the real one or the stand-in: the page's own list of this visit's files hears of a file's parts only when it closes
+// (BL564: the stand-in's row read that list and so never saw a part).
 // The test folder and the profile are removed afterwards, also on failure.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -77,6 +80,27 @@ async function standInBytes(page, name) {
   return Buffer.from(b64, 'base64');
 }
 
+/** What the stand-in folder holds, as `disk()` says it of the real one. */
+const standInDisk = (page) => page.evaluate(async () => {
+  const out = [];
+  try {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('serial-folder-stand-in');
+    for await (const [name, h] of dir.entries()) {
+      if (h.kind === 'file') out.push({ name, size: (await h.getFile()).size });
+      else {
+        let parts = 0;
+        // eslint-disable-next-line no-unused-vars
+        for await (const _ of h.keys()) parts++;
+        out.push({ name, parts });
+      }
+    }
+  } catch {
+    // not there yet
+  }
+  return out;
+});
+const text = (list) => list.map((x) => (x.parts !== undefined ? `${x.name}/ (${x.parts})` : `${x.name} ${x.size} B`)).join(', ') || 'empty';
+
 /** Stops the logger and waits for its file to be joined; compares it with its journal. */
 /** `skipIds`: joined names of earlier files (journal ids start again at j000001 in each session). */
 async function joinedRow(page, recId, label, standIn, skipIds = new Set()) {
@@ -114,17 +138,22 @@ export async function runFolder(browser, base) {
     await page.waitForSelector('[data-testid=serial-le-dest-folder]', { timeout: 5000 });
 
     // 1. Pick the test folder through the native dialog.
-    await page.click('[data-testid=serial-le-dest-folder]');
-    const filled = dialog('fill', { path: DISK }, 20);
-    let ready = await waitFor(page, async () => (await folderKind(page)) === 'ready', 3000);
+    const forced = process.env.UI_FOLDER === 'standin';
+    let filled = '';
+    let ready = false;
     let allow = '';
-    if (!ready) {
-      allow = dialog('allow', {}, 10);
-      ready = await waitFor(page, async () => (await folderKind(page)) === 'ready', 5000);
+    if (!forced) {
+      await page.click('[data-testid=serial-le-dest-folder]');
+      filled = dialog('fill', { path: DISK }, 20);
+      ready = await waitFor(page, async () => (await folderKind(page)) === 'ready', 3000);
+      if (!ready) {
+        allow = dialog('allow', {}, 10);
+        ready = await waitFor(page, async () => (await folderKind(page)) === 'ready', 5000);
+      }
     }
     const standIn = !ready;
     if (standIn) {
-      record(G, 'the real folder picked through the native dialog', null, `SKIP: the dialog could not be driven (${filled}; ${allow || 'no sheet'}); an OPFS folder stands in`);
+      record(G, 'the real folder picked through the native dialog', null, forced ? 'SKIP: UI_FOLDER=standin; an OPFS folder stands in' : `SKIP: the dialog could not be driven (${filled}; ${allow || 'no sheet'}); an OPFS folder stands in`);
       await page.evaluate(async () => {
         const h = await (await navigator.storage.getDirectory()).getDirectoryHandle('serial-folder-stand-in', { create: true });
         window.__serialLogs.useFolder(h);
@@ -140,10 +169,11 @@ export async function runFolder(browser, base) {
 
     // 2. A part within the 10 s copy, then the join at stop equals the journal.
     const partT0 = Date.now();
-    const part = standIn ? await waitFor(page, async () => (await live(page)).some((x) => x.logger === 'record' && x.parts >= 1), 15000, 250)
+    const part = standIn ? await waitFor(page, async () => (await standInDisk(page)).some((x) => x.parts >= 1), 15000, 250)
       : await waitFor(page, async () => disk().some((x) => x.parts >= 1), 15000, 250);
-    record(G, 'a folder logger\'s copy reaches the folder within 10 s (a part)', !!dest && !!part && Date.now() - partT0 <= 12000,
-      `dest folder ${!!dest}; first part after ${((Date.now() - partT0) / 1000).toFixed(1)} s of waiting; ${standIn ? 'stand-in' : diskText()}; "${(hint ?? '').slice(0, 80)}"`);
+    const partMs = Date.now() - partT0;
+    record(G, 'a folder logger\'s copy reaches the folder within 10 s (a part)', !!dest && !!part && partMs <= 12000,
+      `dest folder ${!!dest}; first part after ${(partMs / 1000).toFixed(1)} s of waiting; ${standIn ? `stand-in: ${text(await standInDisk(page))}` : diskText()}; "${(hint ?? '').slice(0, 80)}"`);
     const first = await joinedRow(page, recId, 'at stop the joined file in the folder matches the journal byte for byte', standIn);
 
     if (standIn) {
