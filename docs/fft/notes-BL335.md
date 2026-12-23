@@ -1,4 +1,14 @@
-# BL335: f₀ in the figure words (not changed: two writers cannot draw it)
+# BL335: f₀ in the figure words (done 2026-12-23, after BL707)
+
+> **Done.** The three words (`fft.fig.winAtF0`, `fft.fig.toneAt`, `fft.fig.f0Bin`, English and Norwegian) and the three
+> callout labels of lib/fft/plot/figure.ts say f₀, f₁, f₂; the marker ids stay `f0`, `f1`, `f2`. No figure word needed Δ
+> (the only delta is the window figure's δ, which was already the character). Each writer, checked on the 12-bit
+> example's Spectrum with the window at f₀: SVG and matplotlib write the character (unit test in
+> lib/fft/plot/figureExport.test.ts; the script's PNG looked at once: "f₀ (123.2 kHz, -0.5 dBFS)" in DejaVu Sans);
+> TikZ writes `f\textsubscript{0}` (unit test; EXP-CHAR "coh12 f0 window" compiles it); the PDF draws the digit at 0.6
+> of the size, 0.15 lower, with the standard fonts and writes STIX Two's own ₀ in the IEEE layout's legend (EXP-CHAR,
+> read back by pdf.js); the PNG is the page's canvas with the page's fonts (ui-export). The rest of this note is the
+> first look, when two writers could not draw it.
 
 > **BL707 (2026-12-23) fixed both writers**: `texText` writes Unicode sub- and superscripts as `\textsubscript{}` and
 > `\textsuperscript{}`, and the PDF writer's `pieces` draws one no font has as its plain character, smaller and lowered

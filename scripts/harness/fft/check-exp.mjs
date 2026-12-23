@@ -23,6 +23,9 @@
 //   has no "?", each name reads back with plain digits ("2f1 − f2"), and each of those digits is drawn at 0.6 of the
 //   callout's size, 0.15 of it under the baseline. The names are read from the SVG of the same figure, which writes
 //   the characters themselves. Files in out/exp/char-<layout>/.
+//   BL335: the same rows for the 12-bit example's Spectrum with the window at f₀ ("coh12 f0 window"): the tone's
+//   callout "f₀" and the legend's "Window at f₀"; a text whose embedded font has ₀ writes the character itself, which
+//   the rows count as read. Files in out/exp/char-f0-<layout>/.
 // - EXP-BOX (BL329): the callout boxes of the 12-bit example's and the two-tone example's Spectrum figure in the TikZ
 //   and the matplotlib file against the SVG of the same figure. Per callout, in figure units from its pin: the box's
 //   left edge, its top edge and its height, and whether the leader is dashed. The SVG's are read from its markup; the
@@ -262,14 +265,16 @@ export async function runExpChecks() {
 
   // EXP-CHAR (BL707): subscript digits in the TikZ and the PDF of the two-tone Products view.
   const SUBS = '₀₁₂₃₄₅₆₇₈₉';
-  for (const [layout, setup] of [['default', undefined], ['ieee', IEEE]]) {
-    await guard('EXP-CHAR', `two-tone products ${layout}`, async () => {
-      const fig = figureOf(() => result('two-tone'), { tab: 'harmonics' }, { setup });
+  // BL335: and of the 12-bit example's Spectrum with the window at f₀, whose tone callout and legend entry say "f₀".
+  const charCases = [['two-tone products', () => result('two-tone'), { tab: 'harmonics' }, { default: 4, ieee: 4 }], ['coh12 f0 window', () => result('tone-coh-12', { band: [1e3, 4e5] }), { windowAtF0: true }, { default: 2, ieee: 1 }]]; // IEEE one column has no room for the tone's callout: its legend entry only
+  for (const [what, make, over, least] of charCases) for (const [layout, setup] of [['default', undefined], ['ieee', IEEE]]) {
+    await guard('EXP-CHAR', `${what} ${layout}`, async () => {
+      const fig = figureOf(make, over, { setup });
       // The names of the callouts the figure shows, as the SVG of the same figure writes them (the characters
       // themselves): each text with a subscript digit, up to its coordinates.
       const svg = new TextDecoder().decode(await fileBytes(fig, 'svg', setup));
       const names = [...new Set([...svg.matchAll(/>([^<>]*[₀-₉][^<>]*)</g)].map((m) => m[1].replace(/\s*\([^)]*\)\s*$/, '').trim()))];
-      const dir = join(OUT, `char-${layout}`);
+      const dir = join(OUT, `char-${what === 'two-tone products' ? '' : 'f0-'}${layout}`);
       mkdirSync(dir, { recursive: true });
       const texBytes = await fileBytes(fig, 'tikz', setup);
       const pdfBytes = await fileBytes(fig, 'pdf', setup);
@@ -279,14 +284,17 @@ export async function runExpChecks() {
       const asTex = (l) => l.replace(/[₀-₉]+/g, (d) => `\\textsubscript{${[...d].map((c) => SUBS.indexOf(c)).join('')}}`).replace(/−/g, '\\ensuremath{-}');
       const texMissing = names.filter((l) => !tex.includes(asTex(l)));
       const texQ = (tex.match(/\?/g) ?? []).length;
-      row({ budget: 'EXP-CHAR', fixture: `two-tone products ${layout}: TikZ`, value: names.length - texMissing.length, truth: names.length, ok: names.length >= 4 && texMissing.length === 0 && texQ === 0, detail: `callout names with subscripts written as \\textsubscript{} (${names.join(', ')}); ${texQ} "?" in the file${texMissing.length ? `; not found: ${texMissing.map(asTex).join(', ')}` : ''}` });
+      row({ budget: 'EXP-CHAR', fixture: `${what} ${layout}: TikZ`, value: names.length - texMissing.length, truth: names.length, ok: names.length >= least[layout] && texMissing.length === 0 && texQ === 0, detail: `callout names with subscripts written as \\textsubscript{} (${names.join(', ')}); ${texQ} "?" in the file${texMissing.length ? `; not found: ${texMissing.map(asTex).join(', ')}` : ''}` });
       const pdf = await readPdf(pdfBytes);
       const bare = (t) => t.replace(/\s+/g, '');
-      const plain = bare(pdf.items.map((it) => it.str).join(''));
+      // A font that has the subscript digit itself (an embedded face's ₀) writes the character: read as its digit.
+      const all = pdf.items.map((it) => it.str).join('');
+      const plain = bare(all).replace(/[₀-₉]/g, (c) => String(SUBS.indexOf(c)));
+      const real = (all.match(/[₀-₉]/g) ?? []).length;
       const asPlain = (l) => bare(l.replace(/[₀-₉]/g, (c) => String(SUBS.indexOf(c))));
       const pdfMissing = names.filter((l) => !plain.includes(asPlain(l)));
       const pdfQ = pdf.items.filter((it) => it.str.includes('?')).length;
-      row({ budget: 'EXP-CHAR', fixture: `two-tone products ${layout}: PDF text`, value: names.length - pdfMissing.length, truth: names.length, ok: names.length >= 4 && pdfMissing.length === 0 && pdfQ === 0, detail: `callout names read back with plain digits (${names.map(asPlain).join(', ')}); ${pdfQ} texts with "?"${pdfMissing.length ? `; not read back: ${pdfMissing.map(asPlain).join(', ')}` : ''}` });
+      row({ budget: 'EXP-CHAR', fixture: `${what} ${layout}: PDF text`, value: names.length - pdfMissing.length, truth: names.length, ok: names.length >= least[layout] && pdfMissing.length === 0 && pdfQ === 0, detail: `callout names read back with plain digits (${names.map(asPlain).join(', ')}); ${pdfQ} texts with "?"${pdfMissing.length ? `; not read back: ${pdfMissing.map(asPlain).join(', ')}` : ''}` });
       // Each lowered digit: the text item right after an item ending in "f" on the same line, in the same font.
       const lowered = [];
       for (let i = 1; i < pdf.items.length; i++) {
@@ -296,7 +304,7 @@ export async function runExpChecks() {
       }
       const want = names.reduce((n, l) => n + [...l].filter((c) => SUBS.includes(c)).length, 0);
       const worst = lowered.reduce((m, d) => Math.max(m, Math.abs(d.scale - 0.6), Math.abs(d.drop - 0.15)), 0);
-      row({ budget: 'EXP-CHAR', fixture: `two-tone products ${layout}: PDF subscripts lowered`, value: lowered.length, truth: want, ok: lowered.length >= want && worst < 0.01, detail: `digits after an "f" drawn at 0.6 of its size and 0.15 of it lower (worst difference ${worst.toFixed(4)}); fonts: ${[...new Set(pdf.fonts.map((f) => f.name.replace(/^[A-Z]{6}\+/, '')))].join(', ')}` });
+      row({ budget: 'EXP-CHAR', fixture: `${what} ${layout}: PDF subscripts lowered`, value: lowered.length + real, truth: want, ok: lowered.length + real >= want && worst < 0.01, detail: `${real} subscript digits written with the font's own character; ${lowered.length} digits after an "f" drawn at 0.6 of its size and 0.15 of it lower (worst difference ${worst.toFixed(4)}); fonts: ${[...new Set(pdf.fonts.map((f) => f.name.replace(/^[A-Z]{6}\+/, '')))].join(', ')}` });
     });
   }
 

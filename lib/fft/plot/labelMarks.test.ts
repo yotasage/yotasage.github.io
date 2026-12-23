@@ -202,7 +202,7 @@ describe('exports of moved callouts (U8c-1)', () => {
     const file = await runStepsAsync(figureFileSteps(fig, 'svg', 'u8c'));
     const svg = await file.blob.text();
     const lines = svg.split(/(?=<)/);
-    const at = lines.findIndex((l) => /^<text [^>]*>f0 \(/.test(l));
+    const at = lines.findIndex((l) => /^<text [^>]*>f₀ \(/.test(l));
     assert.ok(at > 0, 'the f0 caption');
     const tx = Number(new RegExp(`x="${num}"`).exec(lines[at])![1]);
     const ty = Number(new RegExp(`y="${num}"`).exec(lines[at])![1]);

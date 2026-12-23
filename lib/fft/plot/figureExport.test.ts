@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { strFromU8, unzlibSync } from 'fflate';
+import { strFromU8, unzipSync, unzlibSync } from 'fflate';
 
 import { createDefaultSetup, runAnalysis } from '../metrics/analyze';
 import { exportDisplayList, exportFigure } from '../../plotter/scene/export';
@@ -25,6 +25,8 @@ import { computePlotLayout } from '../../plotter/layout';
 import { en as resEn } from '../../ui/i18n/fftResults';
 import { en as plotEn } from '../../ui/i18n/fftPlot';
 import { en as expEn } from '../../ui/i18n/fftExport';
+import { en as figEn } from '../../ui/i18n/fftFigure';
+import { nb as figNb } from '../../ui/i18n/fftFigureNb';
 
 const root = process.cwd();
 setFontFileLoader(async (f) => new Uint8Array(readFileSync(join(root, 'node_modules', ...f.pkg.split('/'), 'files', f.file))));
@@ -285,3 +287,33 @@ function checkApart(boxes: Box[], plot: Box): void {
     }
   }
 }
+
+describe('f₀ in the figure words and callouts (BL335)', () => {
+  it('the words, English and Norwegian, write f₀, and no figure word is left with a plain f0', () => {
+    for (const [name, dict] of [['en', figEn], ['nb', figNb]] as const) {
+      const d = dict as Record<string, string>;
+      for (const key of ['fft.fig.winAtF0', 'fft.fig.toneAt', 'fft.fig.f0Bin']) assert.ok(d[key].includes('f₀'), `${name} ${key}: ${d[key]}`);
+      for (const [key, v] of Object.entries(d)) assert.ok(!/\bf[0-9]\b/.test(v), `${name} ${key}: ${v}`);
+    }
+  });
+
+  it('the callouts name the tone f₀ (f₁, f₂ of two tones) and every text writer carries the character', async () => {
+    const one = exportFigureOf(record(), { ...VIEW, windowAtF0: true }, englishWords, 'auto');
+    assert.deepEqual(one.figure.markers.filter((m) => m.id === 'f0').map((m) => m.label), ['f₀'], 'the label; the id stays f0');
+    const svg = strFromU8(await text(await runSliced(figureFileSteps(one, 'svg', 'x'))));
+    assert.ok(/>f₀ \([^<]*\)</.test(svg) && svg.includes('Window at f₀ ('), 'SVG: the callout and the legend entry');
+    const tex = strFromU8(await text(await runSliced(figureFileSteps(one, 'tikz', 'x'))));
+    assert.ok(tex.includes('{f\\textsubscript{0} (') && tex.includes('Window at f\\textsubscript{0} ('), 'TikZ: as a subscript');
+    assert.ok(!/f\?|f0 \(/.test(tex), 'TikZ: no "f?" and no plain f0');
+    const zip = unzipSync(await text(await runSliced(figureFileSteps(one, 'mpl', 'x'))));
+    const py = strFromU8(Object.entries(zip).find(([k]) => k.endsWith('.py'))![1]);
+    assert.ok(py.includes('"f₀" + " (') && py.includes('Window at f₀ ('), 'matplotlib: the character in the strings');
+    // Two tones.
+    const n = 4096;
+    const x = new Float64Array(n);
+    for (let i = 0; i < n; i++) x[i] = 0.45 * Math.sin((2 * Math.PI * 401 * i) / n) + 0.45 * Math.sin((2 * Math.PI * 431 * i) / n + 1);
+    const two = runAnalysis({ datasetName: 'r', signalLabel: 'r', unit: 'V', time: null, samples: x, cmMonitor: null, setup: createDefaultSetup({ fs: 1e6, n, fullScale: 2, twoToneMode: true }) });
+    const labels = exportFigureOf(two, VIEW, englishWords, 'auto').figure.markers.filter((m) => m.id === 'f1' || m.id === 'f2').map((m) => m.label);
+    assert.deepEqual(labels, ['f₁', 'f₂']);
+  });
+});
