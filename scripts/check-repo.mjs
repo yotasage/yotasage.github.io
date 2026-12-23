@@ -1,13 +1,15 @@
 // Zero-dependency repository guardrail script.
 // Checks static-export/self-hosted bans, exact-case relative imports, 40 KiB file-size budget,
 // generated third-party licence freshness, route/tool-card/PDF-registry/PageHead/OG wiring, EN/NB i18n parity, the
-// plotter CSS token rule (scripts/harness/plotter/check-tokens.mjs), and that no unit test judges real time (those
-// limits live in *.timing.test.ts, run by `npm run test:timing` only).
+// plotter CSS token rule (scripts/harness/plotter/check-tokens.mjs), that no unit test judges real time (those
+// limits live in *.timing.test.ts, run by `npm run test:timing` only), and that the placeholders of translated sentences are the
+// same in both languages and filled where used (scripts/check-placeholders.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, extname, join, posix, relative, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { placeholderProblems } from './check-placeholders.mjs';
 import { plotterCssTokenProblems } from './harness/plotter/check-tokens.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -545,6 +547,11 @@ function extractExportedObjectKeys(source, exportName) {
   const keys = [];
   const duplicates = [];
   const seen = new Set();
+  // For the placeholder rule (11): each key's text, when its value is string literals only (joined with +); a value
+  // that holds anything else (a name, a call, a template with ${…}) is left out, so it is never judged.
+  const values = new Map();
+  let current = null;
+  let plain = false;
 
   function skipWsAndComments() {
     while (i < n) {
@@ -633,6 +640,9 @@ function extractExportedObjectKeys(source, exportName) {
           keys.push(key);
         }
         expectKey = false;
+        current = key;
+        plain = true;
+        values.set(key, '');
       } else if (source[i] === ',' || source[i] === '}') {
         // Shorthand property
         if (seen.has(key)) duplicates.push(key);
@@ -647,10 +657,13 @@ function extractExportedObjectKeys(source, exportName) {
 
     // Scanning value tokens until top-level ',' or '}'
     if (ch === "'" || ch === '"' || ch === '`') {
-      readString(ch);
+      const text = readString(ch);
+      if (depth === 1 && plain && !(ch === '`' && text.includes('${'))) values.set(current, values.get(current) + text);
+      else if (depth === 1) plain = false;
     } else if (ch === '{' || ch === '[' || ch === '(') {
       depth++;
       i++;
+      plain = false;
     } else if (ch === '}' || ch === ']' || ch === ')') {
       depth--;
       i++;
@@ -659,11 +672,13 @@ function extractExportedObjectKeys(source, exportName) {
       i++;
       expectKey = true;
     } else {
+      if (ch !== '+') plain = false;
       i++;
     }
+    if (!plain && current !== null) values.delete(current);
   }
 
-  return { keys, seen, duplicates };
+  return { keys, seen, duplicates, values };
 }
 
 function compareLocalePair(label, enObj, nbObj, errors) {
@@ -1023,6 +1038,27 @@ function checkTestClocks() {
 }
 
 // ---------------------------------------------------------------------------
+// 12. Placeholders of translated sentences (BL729): the same in English and Norwegian, and filled where a sentence
+//     is used with its key written out. The rule and what it leaves out are in scripts/check-placeholders.mjs.
+// ---------------------------------------------------------------------------
+function checkPlaceholders() {
+  const dictionaries = [];
+  for (const file of walkFiles('lib/ui/i18n', (_, name) => extname(name) === '.ts')) {
+    if (/Nb\.ts$/.test(file) && existsSync(file.replace(/Nb\.ts$/, '.ts'))) continue;
+    const nbTwin = file.replace(/\.ts$/, 'Nb.ts');
+    const text = readFileSync(file, 'utf8');
+    const en = extractExportedObjectKeys(text, 'en');
+    const nb = extractExportedObjectKeys(existsSync(nbTwin) ? readFileSync(nbTwin, 'utf8') : text, 'nb');
+    if (en && nb) dictionaries.push({ rel: toPosix(file), nbRel: toPosix(existsSync(nbTwin) ? nbTwin : file), en: en.values, nb: nb.values });
+  }
+  const sources = ['pages', 'components', 'lib']
+    .flatMap((dir) => walkFiles(dir, (_, name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name), true))
+    .filter((file) => !toPosix(file).startsWith('lib/ui/i18n/'))
+    .map((file) => ({ rel: toPosix(file), text: readFileSync(file, 'utf8') }));
+  return placeholderProblems(dictionaries, sources);
+}
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 const checks = [
@@ -1036,6 +1072,7 @@ const checks = [
   ['Package lockfile sync', checkLockfileSync],
   ['Exact typecheck (no incremental cache, BL546)', checkTypecheckCache],
   ['No limit on real time in npm test (timing tests apart, T2)', checkTestClocks],
+  ['Placeholders of translated sentences (same in EN and NB, filled where used, BL729)', checkPlaceholders],
   ['Studio CSS tokens (Plotter*, Inl*, Fft*: no raw colours or --ds-* outside StudioTokens)', plotterCssTokenProblems],
 ];
 

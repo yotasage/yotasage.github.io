@@ -144,7 +144,7 @@ export function useViaField(which: 'side' | 'top', f: ViaFieldSettings | undefin
         flush.current();
       }, (e: unknown) => {
         if (inflight.current === id) inflight.current = 0;
-        store.set({ state: 'error', message: emT('em.fld.computeErr', { msg: e instanceof Error ? e.message : String(e) }) });
+        store.set({ state: 'error', message: emT('em.fld.computeErr', { err: e instanceof Error ? e.message : String(e) }) });
       });
     };
     if (dragging) { waiting.current = send; flush.current(); return; }
