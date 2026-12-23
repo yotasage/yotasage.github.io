@@ -4,10 +4,13 @@
  * each visit the code in effect over its settled readings (the last entry at or before them, on the analysed log's clock
  * through a `LogClock`, null for one clock). A level takes the code most of its visits got, overriding the inferred one;
  * a visit whose code changes inside it, a visit before the first entry, and a level whose visits disagree are reported.
+ * K24b (BL295): a visit that got another code than its level's goes to that code's level (codelogLevels.ts), and the
+ * runs' first and last code and the missing codes are the code log's.
  */
 
-import type { LinkClockReport } from './linkClock';
+import { relabel } from './codelogLevels';
 import type { LevelsResult } from './levelTypes';
+import type { LinkClockReport } from './linkClock';
 import { correctedTimes } from './pairs';
 import type { LogClock, LogView, StepsResult } from './types';
 
@@ -29,8 +32,10 @@ export interface CodeLogReport {
   conflicts: Array<{ level: number; code: number; others: Array<{ code: number; visits: number }> }>;
   /** Levels whose code changed from the inferred one. */
   changed: number;
-  /** Two levels given the same code. */
+  /** Two levels given the same code (one level since K24b). */
   duplicates: number[];
+  /** K24b (BL295): visits moved to another code's level. */
+  moved?: number;
   /** K24b (BL293): how the clock was fitted, or why it was not. */
   clock?: LinkClockReport;
 }
@@ -58,7 +63,18 @@ function at(t: Float64Array, x: number): number {
 /** The levels with their codes from the code log, and what disagreed. */
 export function applyCodeLog(steps: StepsResult, levels: LevelsResult, codeView: LogView, spec: CodeLogSpec, timeOf: (sample: number) => number): { levels: LevelsResult; report: CodeLogReport } {
   const { t, c } = entries(codeView, spec.clock);
+  const codes: number[] = new Array(steps.visits.length).fill(NaN);
+  const moves = new Map<number, number>();
+  // A visit two levels hold (two codes at one level) says nothing about either of them alone.
+  const heldBy = new Map<number, number>();
+  for (const lv of levels.levels) for (const vi of lv.visits) heldBy.set(vi, (heldBy.get(vi) ?? 0) + 1);
   const report: CodeLogReport = { log: spec.log, entries: t.length, assigned: 0, uncovered: 0, changing: [], conflicts: [], changed: 0, duplicates: [] };
+  const base: number[] = [];
+  const otherCode = (vi: number, not: number): number | undefined => {
+    const v = steps.visits[vi];
+    const a = Math.max(0, at(t, timeOf(v.settledStart)));
+    return Array.from(c.subarray(a, at(t, timeOf(Math.max(v.settledStart, v.settledEnd - 1))) + 1)).find((x) => x !== not);
+  };
   const out = levels.levels.map((lv, li) => {
     const votes = new Map<number, number>();
     for (const vi of lv.visits) {
@@ -70,21 +86,29 @@ export function applyCodeLog(steps: StepsResult, levels: LevelsResult, codeView:
         report.uncovered++;
         continue;
       }
-      if (b !== a && c.subarray(a, b + 1).some((x) => x !== c[a])) report.changing.push(vi);
+      const changes = b !== a && c.subarray(a, b + 1).some((x) => x !== c[a]);
+      if (changes) report.changing.push(vi);
       report.assigned++;
+      if (heldBy.get(vi) === 1 && !changes) codes[vi] = c[b];
       votes.set(c[b], (votes.get(c[b]) ?? 0) + 1);
     }
-    if (!votes.size) return lv;
+    if (!votes.size) return NaN;
     const sorted = [...votes.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]);
     if (sorted.length > 1) report.conflicts.push({ level: li, code: sorted[0][0], others: sorted.slice(1).map(([code, visits]) => ({ code, visits })) });
-    if (sorted[0][0] !== lv.code) report.changed++;
-    return { ...lv, code: sorted[0][0] };
+    // Two codes at one visit: the level takes the one the level below it does not have.
+    const code = lv.shared && lv.visits.length === 1 && li > 0 ? otherCode(lv.visits[0], base[li - 1]) ?? sorted[0][0] : sorted[0][0];
+    if (code !== lv.code) report.changed++;
+    base[li] = code;
+    for (const vi of lv.visits) if (Number.isFinite(codes[vi]) && codes[vi] !== code) moves.set(vi, codes[vi]);
+    return code;
   });
   const seen = new Map<number, number>();
-  out.forEach((lv, i) => {
-    if (!lv.measured) return;
-    if (seen.has(lv.code)) report.duplicates.push(i);
-    else seen.set(lv.code, i);
+  out.forEach((code, i) => {
+    if (!levels.levels[i].measured) return;
+    if (seen.has(Number.isFinite(code) ? code : levels.levels[i].code)) report.duplicates.push(i);
+    else seen.set(Number.isFinite(code) ? code : levels.levels[i].code, i);
   });
-  return { levels: { ...levels, levels: out }, report };
+  if (!seen.size || !report.assigned) return { levels, report };
+  if (moves.size) report.moved = moves.size;
+  return { levels: relabel(steps, levels, out, moves), report };
 }
