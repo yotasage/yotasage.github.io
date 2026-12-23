@@ -8,7 +8,8 @@ import { analyseStepped } from '../adc/stepped';
 import { DEFAULT_ADC_SETTINGS, type AdcResult } from '../adc/types';
 import { analyseHistogram } from '../adc/histogram';
 import { caseAdc } from './k23Cases';
-import { wrap } from './report';
+import { reportPages, wrap, type ReportInput } from './report';
+import { LIGHT_THEME } from '../chart/theme';
 
 const tr = (words: Record<string, string>) => ((k: string, v?: Record<string, unknown>) => (words[k] ?? k).replace(/\{(\w+)\}/g, (m, n: string) => (v && n in v ? String(v[n]) : m))) as never;
 const DAC = { interval: 'Bars of the DAC.', method: 'Method of the DAC.' };
@@ -64,4 +65,26 @@ test('both: a paragraph each, named; a kind once; English and Norwegian alike', 
   assert.deepEqual(keys(en), keys(nb));
   // The page breaks a paragraph at the line break.
   assert.deepEqual(wrap('one\ntwo', 100, '10px x', (q) => q.length), ['one', 'two']);
+});
+
+test('a first page with no room for its charts gives them the next one; a page with room is one page, as it was', () => {
+  const pages = (words: number) => {
+    const heights: number[] = [];
+    const chart = { title: 'INL of it', build: (_: unknown, width: number, height: number) => (heights.push(height), { width, height, items: [] }) };
+    const r = {
+      title: 't', subtitle: 's', url: 'u', files: [], setup: ['set'], interval: 'bars '.repeat(words), method: 'method',
+      sources: ['A', 'B', 'C', 'D'].map((name) => ({ name, colour: '#000000', tiles: [], charts: [chart, chart] })),
+      words: { files: 'F', setup: 'S', summary: 'S', charts: 'Charts', method: 'Method', noHash: '', log: '', readings: '', times: '' }, lang: 'en',
+    } as unknown as ReportInput;
+    const lists = reportPages(r, LIGHT_THEME, (q) => q.length * 5);
+    return { heights, texts: lists.map((l) => l.items.flatMap((it) => (it.k === 'text' ? [it.text] : []))) };
+  };
+  const roomy = pages(100);
+  assert.equal(roomy.texts.length, 1);
+  assert.ok(roomy.texts[0].includes('Charts') && roomy.heights.length >= 4);
+  const tight = pages(1620);
+  assert.equal(tight.texts.length, 2);
+  assert.ok(!tight.texts[0].includes('Charts') && tight.texts[0].includes('Method'));
+  assert.equal(tight.texts[1].filter((q) => q === 'INL of it').length, 8);
+  assert.ok(tight.texts[1].includes('Charts') && tight.heights.every((h) => h > 100), String(tight.heights));
 });

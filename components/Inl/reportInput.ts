@@ -222,8 +222,8 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
     combine: t(set?.combine === 'normalised' ? 'inl.rep.combineNorm' : 'inl.rep.combinePooled'),
     line: t(`inl.line.${line}`),
   });
-  // K28 (BL722): the texts of the tests the report holds.
-  const words = reportWords(t, sources.length || !adc.some((a) => a.result) ? { interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'), method } : null, adc);
+  // K28 (BL722): the texts of the tests the report holds (a log with no line, as an ADC test's input, is no DAC test).
+  const words = reportWords(t, sources.some((q) => q.table.chosen) || !adc.some((a) => a.result) ? { interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'), method } : null, adc);
   const names = logList.map((l) => logName(x.edit, l)).join(', ');
   return {
     title: t('inl.rep.title', { names }),

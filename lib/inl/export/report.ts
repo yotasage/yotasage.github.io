@@ -97,7 +97,7 @@ export type ReportBlock =
   | { k: 'head'; text: string }
   | { k: 'source'; text: string; colour: string }
   | { k: 'para'; text: string; muted?: boolean }
-  | { k: 'charts'; charts: ReportChart[] }
+  | { k: 'charts'; charts: ReportChart[]; /** Height of a row (MORE_CHART_H without). */ h?: number }
   | { k: 'table'; id: string; head: string[]; rows: string[][]; /** Column widths as shares of the text width. */ widths: number[] };
 
 export interface ReportInput {
@@ -131,6 +131,8 @@ const LINE = 12.5;
 const GAP = 12;
 const MIN_CHART_H = 130;
 const MAX_CHART_H = 230;
+/** K28 (BL722): a first page whose tables and texts leave its charts less than this gives them a page of their own. */
+const LOW_CHART_H = 100;
 
 type Measure = (text: string, css: string) => number;
 const css = (size: number, weight: string, family: string) => `${weight} ${size}px ${family}`;
@@ -196,8 +198,14 @@ export function chartRows(rows: number, avail: number): { rows: number; h: numbe
   return { rows: n, h: Math.max(60, Math.min(MAX_CHART_H, per(n))) };
 }
 
-/** The whole page as one display list (the PDF's page). */
+/** The report's first page as one display list (the PDF's page). */
 export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): DisplayList {
+  return firstPage(r, th, measure).list;
+}
+
+/** The first page; `apart` with the charts there was no room for, which `reportPages` draws on the next. */
+function firstPage(r: ReportInput, th: ChartTheme, measure: Measure): { list: DisplayList; apart: ReportChart[] } {
+  const apart: ReportChart[] = [];
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: PAGE_W, h: PAGE_H, fill: '#ffffff' }];
   const sans = th.sans;
   const mono = th.mono;
@@ -284,10 +292,11 @@ export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): Di
   // Charts: INL and DNL of each source side by side, as many rows as fit above the method line.
   const methodLines = wrap(r.method, CW, css(10, '400', sans), measure);
   const foot = 20 + methodLines.length * LINE + 14;
-  y = heading(r.words.charts, y);
   const withCharts = [...r.sources, ...(r.adc ?? [])].filter((s) => s.charts.length);
-  if (withCharts.length) {
-    const { rows, h } = chartRows(withCharts.length, PAGE_H - M - foot - y);
+  const { rows, h } = chartRows(withCharts.length, PAGE_H - M - foot - y - 20);
+  if (withCharts.length && h < LOW_CHART_H) apart.push(...withCharts.flatMap((s) => s.charts.slice(0, 2)));
+  else y = heading(r.words.charts, y);
+  if (withCharts.length && !apart.length) {
     const cw = (CW - GAP) / 2;
     for (const s of withCharts.slice(0, rows)) {
       s.charts.slice(0, 2).forEach((c, i) => {
@@ -306,7 +315,7 @@ export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): Di
     put(l, M, y, 10, { colour: th.ink2 });
     y += LINE;
   }
-  return { width: PAGE_W, height: PAGE_H, items };
+  return { list: { width: PAGE_W, height: PAGE_H, items }, apart };
 }
 
 /** The longer report's chart rows: height of one row (title and chart) in units. */
@@ -368,14 +377,15 @@ export function morePages(r: ReportInput, th: ChartTheme, measure: Measure): Dis
         return;
       case 'charts': {
         const cw = (CW - GAP) / 2;
+        const rowH = b.h ?? MORE_CHART_H;
         for (let i = 0; i < b.charts.length; i += 2) {
-          room(MORE_CHART_H);
+          room(rowH);
           b.charts.slice(i, i + 2).forEach((c, j) => {
             const x = M + j * (cw + GAP);
             put(fit(c.title, cw, css(10, '600', sans), measure), x, y, 10, { weight: '600' });
-            items.push(...moved(c.build(th, cw, MORE_CHART_H - 14 - GAP).items, x, y + 14));
+            items.push(...moved(c.build(th, cw, rowH - 14 - GAP).items, x, y + 14));
           });
-          y += MORE_CHART_H;
+          y += rowH;
         }
         return;
       }
@@ -414,9 +424,14 @@ export function morePages(r: ReportInput, th: ChartTheme, measure: Measure): Dis
   });
 }
 
-/** The report's pages: the first, then the longer report's (K17). */
+/** The report's pages: the first, its charts when it had no room for them (K28), then the longer report's (K17). */
 export function reportPages(r: ReportInput, th: ChartTheme, measure: Measure): DisplayList[] {
-  return [reportList(r, th, measure), ...morePages(r, th, measure)];
+  const { list, apart } = firstPage(r, th, measure);
+  // All of them on one page while a row stays as high as the first page's lowest.
+  const all = (PAGE_H - 2 * M - 16 - 22) / Math.ceil(apart.length / 2);
+  const h = all >= MIN_CHART_H + GAP ? Math.min(MORE_CHART_H, all) : MORE_CHART_H;
+  const more: ReportInput['more'] = apart.length ? [{ k: 'head', text: r.words.charts }, { k: 'charts', charts: apart, h }, ...(r.more ?? [])] : r.more;
+  return [list, ...morePages({ ...r, more }, th, measure)];
 }
 
 /** The report as an A4 PDF (one page, or the longer report's pages) with STIX Two Text embedded. */
