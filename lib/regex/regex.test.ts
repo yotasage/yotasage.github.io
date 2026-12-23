@@ -234,6 +234,44 @@ test('every word of the explanations is used by some pattern, in both languages'
   const used = new Set<string>();
   const sayKey: RegexSay = (key, vars) => { used.add(key); return fillWords(explainEn[key], vars); };
   for (const extended of [false, true]) for (const pattern of [...EXPLAINED, '^\\d+ # digits\n  [a-z]+ # letters']) parseRegexPattern(pattern, extended, sayKey);
-  assert.deepEqual(Object.keys(explainEn).filter((key) => !used.has(key)), []);
+  // (The warnings' words, regex.warn.*, are the engine's and have a test of their own below.)
+  assert.deepEqual(Object.keys(explainEn).filter((key) => !key.startsWith('regex.warn.') && !used.has(key)), []);
   assert.deepEqual(Object.keys(explainNb).sort(), Object.keys(explainEn).sort());
+});
+
+// One pattern for each warning the engine gives (BL737), with the flavor, flags and delimiter that bring it out.
+const WARNED: [code: string, pattern: string, flavor: Parameters<typeof compileForExecution>[1], delimiter: Parameters<typeof compileForExecution>[3]][] = [
+  ['unescaped-delimiter', 'https://example.com', 'pcre2', '/'],
+  ['py-named-group', '(?P<word>\\w+)', 'js', 'none'],
+  ['anchor-A-js', '\\Aabc', 'js', 'none'],
+  ['anchor-Z-js', 'abc\\Z', 'js', 'none'],
+  ['possessive-unsupported', 'a++b', 'js', 'none'],
+  ['possessive-emulated', 'a++b', 'pcre2', 'none'],
+  ['lookahead-unsupported', '\\d+(?=px)', 'go', 'none'],
+  ['lookbehind-unsupported', '(?<=x)\\d+', 'go', 'none'],
+  ['backref-unsupported', '(\\w+)\\s+\\1', 'rust', 'none'],
+];
+
+test('the engine\'s warnings are English unless a language is handed in, and Norwegian with Norwegian words', () => {
+  const used = new Set<string>();
+  const sayKey: RegexSay = (key, vars) => { used.add(key); return fillWords(explainEn[key], vars); };
+  for (const [code, pattern, flavor, delimiter] of WARNED) {
+    const en = compileForExecution(pattern, flavor, ['g'], delimiter).warnings.find((w) => w.code === code);
+    const no = compileForExecution(pattern, flavor, ['g'], delimiter, sayNb).warnings.find((w) => w.code === code);
+    assert.ok(en && no, `${code}: ${pattern} in ${flavor} gives no such warning`);
+    assert.ok(no.message !== en.message, `${code}: "${no.message}" in both languages`);
+    assert.ok(!/\b(?:does not|uses|Use|found|Preview|are|the|rather than|such as)\b/.test(no.message), `${code}: "${no.message}" has English words`);
+    assert.ok(!/\{\w+\}/.test(no.message) && !/\{\w+\}/.test(en.message), `${code}: "${no.message}" has a placeholder left`);
+    compileForExecution(pattern, flavor, ['g'], delimiter, sayKey);
+    // Through the whole engine too, as the page asks it.
+    assert.equal(executeRegex(pattern, 'abc', flavor, ['g'], delimiter, sayNb).warnings.find((w) => w.code === code)?.message, no.message);
+  }
+  // The English texts are the ones the page showed before they moved to the language tables.
+  assert.equal(compileForExecution('https://example.com', 'pcre2', ['g'], '/').warnings[0].message, 'Unescaped delimiter "/" found inside the pattern. Escape it as \\/ or pick another delimiter such as ~ or #.');
+  assert.equal(compileForExecution('\\d+(?=px)', 'go', ['g'], 'none').warnings[0].message, 'Go (RE2) uses a linear-time finite automaton and does not support lookahead assertions (?=...) / (?!...). Preview still runs via ECMAScript.');
+  assert.equal(compileForExecution('(?P<word>\\w+)', 'js', ['g'], 'none').warnings[0].message, 'JavaScript uses (?<name>...) rather than (?P<name>...). Converted automatically for preview.');
+  // Every warning's words are used, and none is left over.
+  const warnKeys = Object.keys(explainEn).filter((key) => key.startsWith('regex.warn.'));
+  assert.equal(warnKeys.length, WARNED.length);
+  assert.deepEqual(warnKeys.filter((key) => !used.has(key)), []);
 });

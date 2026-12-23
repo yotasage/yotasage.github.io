@@ -7,7 +7,7 @@ export type RegexWord = keyof typeof WORDS;
 export type RegexSay = (key: RegexWord, vars?: Record<string, string | number>) => string;
 
 /** The English words, for callers without a language (the engine's own checks, unit tests). */
-const english: RegexSay = (key, vars) => (vars ? WORDS[key].replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : WORDS[key]);
+export const englishWords: RegexSay = (key, vars) => (vars ? WORDS[key].replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : WORDS[key]);
 
 interface ParseState {
   pattern: string;
@@ -730,7 +730,7 @@ function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken
 }
 
 /** The parts of a pattern with their explanations, in English unless `say` gives another language's words. */
-export function parseRegexPattern(pattern: string, extendedMode = false, say: RegexSay = english): RegexToken[] {
+export function parseRegexPattern(pattern: string, extendedMode = false, say: RegexSay = englishWords): RegexToken[] {
   if (!pattern) return [];
   const state: ParseState = {
     pattern,

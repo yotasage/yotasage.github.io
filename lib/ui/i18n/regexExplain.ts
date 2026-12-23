@@ -1,5 +1,5 @@
 // The regex tester's explanations of a pattern's parts (lib/regex/parser.ts builds them): the name of each part, what
-// it matches, and how often. The Norwegian terms follow the page's reference tab (./regex.ts).
+// it matches, and how often; and the engine's warnings (lib/regex/engine.ts). The Norwegian terms follow the page's reference tab (./regex.ts).
 export const en = {
   'regex.tok.d.label': 'Digit',
   'regex.tok.d.desc': 'Matches any ASCII digit (0–9).',
@@ -112,6 +112,17 @@ export const en = {
   'regex.tok.literal.label': 'Literal "{text}"',
   'regex.tok.literal.descOne': 'Matches the character "{text}" literally.',
   'regex.tok.literal.descMany': 'Matches the exact characters "{text}" literally (case-sensitive unless the i flag is set).',
+
+  // The engine's warnings (lib/regex/engine.ts): what the chosen flavor does not take, and what the preview does instead.
+  'regex.warn.unescapedDelimiter': 'Unescaped delimiter "{delimiter}" found inside the pattern. Escape it as \\{delimiter} or pick another delimiter such as ~ or #.',
+  'regex.warn.pyNamedGroup': '{flavor} uses (?<name>...) rather than (?P<name>...). Converted automatically for preview.',
+  'regex.warn.anchorA': 'JavaScript does not support \\A. Use ^ without the m flag to match start of string.',
+  'regex.warn.anchorZ': 'JavaScript does not support \\Z/\\z. Use $ without the m flag to match end of string.',
+  'regex.warn.possessiveUnsupported': '{flavor} does not support possessive quantifiers (*+, ++, ?+).',
+  'regex.warn.possessiveEmulated': 'Possessive quantifiers (*+, ++) are simulated as greedy in browser preview.',
+  'regex.warn.lookahead': '{flavor} uses a linear-time finite automaton and does not support lookahead assertions (?=...) / (?!...). Preview still runs via ECMAScript.',
+  'regex.warn.lookbehind': '{flavor} does not support lookbehind assertions (?<=...) / (?<!...). Preview still runs via ECMAScript.',
+  'regex.warn.backref': '{flavor} guarantees linear-time execution by disallowing backreferences (\\1, \\k<name>). Preview still runs via ECMAScript.',
 } as const;
 
 export const nb: Record<keyof typeof en, string> = {
@@ -226,4 +237,14 @@ export const nb: Record<keyof typeof en, string> = {
   'regex.tok.literal.label': 'Bokstavelig «{text}»',
   'regex.tok.literal.descOne': 'Matcher tegnet «{text}» bokstavelig.',
   'regex.tok.literal.descMany': 'Matcher nøyaktig tegnene «{text}» bokstavelig (skiller mellom store og små bokstaver med mindre i-flagget er satt).',
+
+  'regex.warn.unescapedDelimiter': 'Skilletegnet «{delimiter}» står uten omvendt skråstrek inne i mønsteret. Skriv det som \\{delimiter}, eller velg et annet skilletegn, for eksempel ~ eller #.',
+  'regex.warn.pyNamedGroup': '{flavor} skriver (?<name>...), ikke (?P<name>...). Det er gjort om automatisk for forhåndsvisningen.',
+  'regex.warn.anchorA': 'JavaScript støtter ikke \\A. Bruk ^ uten m-flagget for å matche starten av strengen.',
+  'regex.warn.anchorZ': 'JavaScript støtter ikke \\Z/\\z. Bruk $ uten m-flagget for å matche slutten av strengen.',
+  'regex.warn.possessiveUnsupported': '{flavor} støtter ikke possessive kvantifikatorer (*+, ++, ?+).',
+  'regex.warn.possessiveEmulated': 'Possessive kvantifikatorer (*+, ++) kjøres som grådige i forhåndsvisningen i nettleseren.',
+  'regex.warn.lookahead': '{flavor} bruker en endelig automat med lineær kjøretid og støtter ikke lookahead (?=...) / (?!...). Forhåndsvisningen kjører likevel med ECMAScript.',
+  'regex.warn.lookbehind': '{flavor} støtter ikke lookbehind (?<=...) / (?<!...). Forhåndsvisningen kjører likevel med ECMAScript.',
+  'regex.warn.backref': '{flavor} garanterer lineær kjøretid ved ikke å tillate tilbakereferanser (\\1, \\k<name>). Forhåndsvisningen kjører likevel med ECMAScript.',
 };
