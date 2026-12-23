@@ -20,7 +20,8 @@
  * done weighted by the readings each stage still has to go through. Reading a file is sliced by `lib/waveforms`.
  */
 
-import { analyseAdcLog, type AdcPayload, type AdcRequestSettings } from '../adc/analyse';
+import { analyseAdcColumns, analyseAdcLog, type AdcPayload, type AdcRequestSettings } from '../adc/analyse';
+import { joinColumn, keepColumns, pickColumns } from '../adc/columns';
 import { AdcError } from '../adc/transitions';
 import { applyCodeLog, type CodeLogSpec } from '../codelog';
 import { DEFAULT_DRIFT_SETTINGS, type DriftSettings } from '../drift';
@@ -192,7 +193,7 @@ function partInfo(p: Part): PartInfo {
   return {
     id: p.id, fileName: p.fileName, bytes: p.bytes, lastModified: p.lastModified, channel: p.channel, unit: p.unit, otherChannels: p.otherChannels.slice(),
     n: p.values.length, flagNames: p.flagNames.slice(), flagged: p.flagged, nanCount: p.nanCount, startMs: p.startMs, endMs: p.endMs, intervalS: p.intervalS,
-    source: p.source, stem: p.stem, index: p.index, sha256: p.sha256 ?? null,
+    source: p.source, stem: p.stem, index: p.index, sha256: p.sha256 ?? null, ...(p.columns ? { columns: p.columns.map((c) => ({ name: c.name, unit: c.unit, kind: c.kind })) } : {}),
   };
 }
 
@@ -269,7 +270,7 @@ export class InlCore {
       try {
         // K12 (BL281): a file over HASH_MAX_BYTES is hashed by our own SHA-256 as it streams through the reader.
         const big = sizes[i] > HASH_MAX_BYTES ? new StreamHash() : null;
-        const part = await readPart({ name: f.name, data: f.data, lastModified: f.lastModified }, { control, ...(big ? { wrap: (s: ByteSource) => big.wrap(s) } : {}) });
+        const part = await readPart({ name: f.name, data: f.data, lastModified: f.lastModified }, { control, keep: keepColumns, ...(big ? { wrap: (s: ByteSource) => big.wrap(s) } : {}) });
         // L9b: the file's SHA-256 (Web Crypto, in the worker) for the report and the Logs panel; K12: a big file's
         // rest the reader did not read in order is read once more, its wait shown as reading.
         part.sha256 = big ? await big.finish(byteSource(f.data), control, (done, of) => control.onProgress?.({ bytes: done, total: of, rows: 0 })) : (await sha256Hex(f.data)) ?? undefined;
@@ -384,11 +385,11 @@ export class InlCore {
    */
   adc(req: { log: string; settings: AdcRequestSettings }): AdcPayload {
     const log = this.logOf(req.log);
-    const { selection, codes: link, ...typed } = req.settings;
+    const { selection, codes: link, columns: named, ...typed } = req.settings;
     const codeLog = link ? this.logOf(link.log) : null;
     if (codeLog === log) throw new InlError('unknown-log', 'A code log must be another log.');
     const sel = normalizeSelection(selection ?? {});
-    const key = stageKey('adc', [this.groupKey(log), codeLog ? this.groupKey(codeLog) : ''], { typed, sel, link });
+    const key = stageKey('adc', [this.groupKey(log), codeLog ? this.groupKey(codeLog) : ''], { typed, sel, link, ...(named ? { named } : {}) });
     const kept = this.cache.get(`adc:${log.id}`);
     if (kept?.key === key) return kept.value as AdcPayload;
     const col = (l: Log, clock: LogClock | null) => {
@@ -397,6 +398,14 @@ export class InlCore {
     };
     const input = col(log, null);
     try {
+      // K21 (BL401): the input and the codes as two columns of the log's own files: typed, or found when no code log is linked.
+      const pair = typed.mode === 'stepped' && (named || !codeLog) ? pickColumns(log.parts.map((id) => this.parts.get(id)!), named ?? null) : null;
+      if (pair) {
+        const [x, c] = [pair.input, pair.codes].map((name) => joinColumn(log, (id) => this.parts.get(id), name));
+        const value: AdcPayload = { log: log.id, key, columns: { input: x.name, codes: c.name, inputUnit: x.unit, typed: !!named }, ...analyseAdcColumns(x, c, selectionMask(input.view, sel), typed) };
+        this.cache.set(`adc:${log.id}`, { key, value });
+        return value;
+      }
       const value: AdcPayload = { log: log.id, key, ...analyseAdcLog(input, selectionMask(input.view, sel), codeLog ? col(codeLog, link!.clock) : null, typed) };
       this.cache.set(`adc:${log.id}`, { key, value });
       return value;

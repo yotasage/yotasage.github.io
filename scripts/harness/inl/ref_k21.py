@@ -1,0 +1,111 @@
+"""K21: the ADC tests' later parts worked out here from the raw readings, by numpy alone, with dense matrices.
+
+    python ref_k21.py <in.json> <out.json>
+
+In: {"cases": [{"kind": ..., ...}]}, one of the functions of `KINDS` each. Out: {"cases": [...]} in the same order.
+Levels are arrays over k = 1 … M − 1 (NaN as null).
+"""
+import json
+import sys
+
+import numpy as np
+
+
+def nn(a):
+    return [None if not np.isfinite(v) else float(v) for v in np.asarray(a, dtype=float).ravel()]
+
+
+def steps_of(x, tol):
+    """Cut where the input moves by more than tol (None: 8 × the lower median of the moves)."""
+    d = np.abs(np.diff(x))
+    if tol is None:
+        tol = 8 * np.sort(d)[(len(d) - 1) // 2]
+    cut = np.flatnonzero(d > tol) + 1
+    return np.split(np.arange(len(x)), cut)
+
+
+def shares(x, codes, m, tol):
+    """The steps in time order: mean input, readings and the share of codes ≥ k for k = 1 … m − 1 (dense)."""
+    g = steps_of(x, tol)
+    xs = np.array([x[i].mean() for i in g])
+    n = np.array([len(i) for i in g], dtype=float)
+    p = np.array([[np.count_nonzero(codes[i] >= k) for k in range(1, m)] for i in g]) / n[:, None]
+    return xs, n, p
+
+
+def mean_levels(xs, n, p):
+    """T = x_last − ∫ share dx as a linear map of the shares; its rows, the steps' spacing part, the transitions not found."""
+    o = np.argsort(xs, kind="stable")
+    xs, n, p = xs[o], n[o], p[o]
+    G, K = p.shape
+    w = np.zeros(G)
+    w[:-1] += np.diff(xs) / 2
+    w[1:] += np.diff(xs) / 2
+    t = xs[-1] - w @ p
+    dx = np.sort(np.diff(xs))[(G - 2) // 2]
+    coarse = np.count_nonzero((p > 0) & (p < 1), axis=0) < 3
+    below = np.count_nonzero(p < 0.5, axis=0)
+    t[(below <= 0) | (below >= G)] = np.nan
+    W = np.repeat(-w[:, None], K, axis=1)
+    return t, xs, n, p, W, np.where(coarse, dx * dx / 12, 0.0)
+
+
+def cov_levels(n, p, W, extra, correlated):
+    """Cov(T_a, T_b) = Σ_steps W_a W_b · Cov(share_a, share_b), with nested shares: p_hi (1 − p_lo)/n, hi the higher code."""
+    K = p.shape[1]
+    c = np.zeros((K, K))
+    for j in range(len(n)):
+        i = np.flatnonzero((p[j] > 0) & (p[j] < 1))
+        a, b = np.meshgrid(i, i, indexing="ij")
+        c[np.ix_(i, i)] += np.outer(W[j, i], W[j, i]) * p[j, np.maximum(a, b)] * (1 - p[j, np.minimum(a, b)]) / n[j]
+    if not correlated:
+        c = np.diag(np.diag(c))
+    return c + np.diag(extra)
+
+
+def lines(t, cov):
+    """Both lines over the levels found: LSB, offset, INL, DNL and their u from the dense covariance."""
+    K = len(t)
+    f = np.flatnonzero(np.isfinite(t))
+    k = np.arange(1, K + 1, dtype=float)
+    kf, tf, cf = k[f], t[f], cov[np.ix_(f, f)]
+    out = {}
+    for name in ("terminal", "bestFit"):
+        if name == "terminal":
+            R = np.zeros((2, len(f)))  # rows: offset at k = 0, slope
+            R[1, 0], R[1, -1] = -1 / (kf[-1] - kf[0]), 1 / (kf[-1] - kf[0])
+            R[0] = -kf[0] * R[1]
+            R[0, 0] += 1
+        else:
+            X = np.column_stack([np.ones(len(f)), kf])
+            R = np.linalg.pinv(X)
+        off, lsb = R @ tf
+        L = np.column_stack([np.ones(len(f)), kf]) @ R
+        res = np.eye(len(f)) - L
+        inl, inl_u = np.full(K, np.nan), np.full(K, np.nan)
+        inl[f] = (res @ tf) / lsb
+        inl_u[f] = np.sqrt(np.maximum(0, np.einsum("ij,jk,ik->i", res, cf, res))) / abs(lsb)
+        dnl = (t[1:] - t[:-1]) / lsb - 1
+        dv = np.diag(cov)[1:] + np.diag(cov)[:-1] - 2 * np.diag(cov, 1)
+        dnl_u = np.where(np.isfinite(dnl), np.sqrt(np.maximum(0, dv)) / abs(lsb), np.nan)
+        out[name] = {"lsb": float(lsb), "lsbU": float(np.sqrt(max(0, R[1] @ cf @ R[1]))), "inl": nn(inl), "inlU": nn(inl_u), "dnl": nn(dnl), "dnlU": nn(dnl_u)}
+    return out
+
+
+def levels_out(t, cov):
+    return {"t": nn(t), "tU": nn(np.where(np.isfinite(t), np.sqrt(np.diag(cov)), np.nan)), **lines(t, cov)}
+
+
+def case_file(c):
+    """BL401: a file with the input and the codes as two columns, read here by numpy."""
+    d = np.genfromtxt(c["path"], delimiter=",", names=True, deletechars="", encoding="utf-8")
+    x, codes = d[c["input"]], d[c["codes"]]
+    t, _, n, p, W, extra = mean_levels(*shares(x, codes, c["m"], None))
+    return levels_out(t, cov_levels(n, p, W, extra, False))
+
+
+KINDS = {"file": case_file}
+
+if __name__ == "__main__":
+    data = json.load(open(sys.argv[1], encoding="utf-8"))
+    json.dump({"cases": [KINDS[c["kind"]](c) for c in data["cases"]]}, open(sys.argv[2], "w", encoding="utf-8"))

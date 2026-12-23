@@ -173,6 +173,10 @@ export async function checkAdc({ build, ok, ownerViews }) {
     }
   }
 
+  // ── K21: files with both columns, typed ideals, hysteresis (check-adc-k21.mjs) ──
+  const { checkAdcK21 } = await import('./check-adc-k21.mjs');
+  await checkAdcK21({ build, ok, python });
+
   // ── The owner's logs ──
   if (!ownerViews.length) console.log('  the owner\'s logs: not found on this machine, mode detection skipped');
   for (const o of ownerViews) {

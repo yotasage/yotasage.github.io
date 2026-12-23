@@ -12,7 +12,7 @@
 
 import { byteSource, streamWaveform, type ByteSource, type StreamControl } from '../waveforms/stream/index';
 import { basenameNoExt, type WaveformDataset } from '../waveforms/types';
-import { type Gap, type GroupReason, type Log, type LogClock, type LogView, MAX_FLAG_BITS, type Part, type PcClock } from './types';
+import { type FileColumn, type Gap, type GroupReason, type Log, type LogClock, type LogView, MAX_FLAG_BITS, type Part, type PartColumn, type PcClock } from './types';
 import type { GroupEdit } from './worker/protocol';
 
 const DAY_MS = 86_400_000;
@@ -32,7 +32,12 @@ export interface ReadPartOptions {
   control?: StreamControl;
   /** K12 (BL281): the bytes as the reader sees them (worker/sha256.ts `StreamHash.wrap` hashes each read). */
   wrap?(src: ByteSource): ByteSource;
+  /** K21 (BL401): the file's other columns to keep (adc/columns.ts `keepColumns`); none are kept without it. */
+  keep?: KeepColumns;
 }
+
+/** Picks the columns kept beside the measured one, from the other value columns and the reader's X. */
+export type KeepColumns = (own: FileColumn, others: readonly FileColumn[], x: FileColumn | null) => PartColumn[];
 
 /** The default clock: the log's own times. */
 export const DEFAULT_CLOCK: Readonly<LogClock> = Object.freeze({ offsetMs: 0, ratePpm: 0, refMs: null, auto: true });
@@ -41,7 +46,7 @@ export const DEFAULT_CLOCK: Readonly<LogClock> = Object.freeze({ offsetMs: 0, ra
 export async function readPart(input: PartInput, options: ReadPartOptions = {}): Promise<Part> {
   const src = options.wrap ? options.wrap(byteSource(input.data)) : byteSource(input.data);
   const { ds } = await streamWaveform(src, input.name, { precision: 'f64' }, options.control);
-  return partFromDataset(ds, { fileName: input.name, bytes: src.size, lastModified: input.lastModified ?? null }, options.channel);
+  return partFromDataset(ds, { fileName: input.name, bytes: src.size, lastModified: input.lastModified ?? null }, options.channel, options.keep);
 }
 
 /** D5: the stem and trailing number of a file name (`A0.CSV` → `A`, 0; `log_003.txt` → `log_`, 3; `A.csv` → `A`, null). */
@@ -75,7 +80,7 @@ export function medianStep(t: ArrayLike<number>, from = 0, to = t.length): numbe
 }
 
 /** A part from a dataset the readers made; throws when the file has no value column (or not the one asked for). */
-export function partFromDataset(ds: WaveformDataset, meta: { fileName: string; bytes: number; lastModified: number | null }, channel?: string): Part {
+export function partFromDataset(ds: WaveformDataset, meta: { fileName: string; bytes: number; lastModified: number | null }, channel?: string, keep?: KeepColumns): Part {
   const analog = ds.channels.filter((c) => c.kind === 'analog');
   if (!analog.length) throw new Error(`${meta.fileName}: no value column was found.`);
   const want = channel?.toLowerCase();
@@ -117,6 +122,8 @@ export function partFromDataset(ds: WaveformDataset, meta: { fileName: string; b
   const inst = ds.sourceInfo?.instrument;
   const instrument = inst ? `${inst.vendor} ${inst.model ?? inst.family ?? ''}`.trim() : undefined;
   const { stem, index } = nameParts(meta.fileName);
+  const f64 = (v: ArrayLike<number>) => (v instanceof Float64Array ? v : Float64Array.from(v));
+  const columns = keep?.({ name: ch.name, unit: ch.unit, values }, analog.filter((c) => c !== ch).map((c) => ({ name: c.name, unit: c.unit, values: f64(c.values as ArrayLike<number>) })), { name: ds.xName, unit: ds.xUnit, values: tRelS }) ?? [];
   const intervalS = ds.xUnit === 's' ? medianStep(tRelS) : 0;
   return {
     id: `${meta.fileName}:${meta.bytes}:${meta.lastModified ?? ''}`,
@@ -126,6 +133,7 @@ export function partFromDataset(ds: WaveformDataset, meta: { fileName: string; b
     channel: ch.name,
     unit: ch.unit,
     otherChannels: analog.filter((c) => c !== ch).map((c) => c.name),
+    ...(columns.length ? { columns } : {}),
     values,
     tAbsMs,
     tRelS,

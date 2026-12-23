@@ -29,6 +29,18 @@ export interface PartSource {
   warnings: string[];
 }
 
+/** A column of a file as the reader gives it. */
+export interface FileColumn {
+  name: string;
+  unit: string;
+  values: Float64Array;
+}
+
+/** K21 (BL401): a column kept beside the measured one, for an ADC test whose input and codes are in one file. */
+export interface PartColumn extends FileColumn {
+  kind: 'code' | 'input';
+}
+
 /** One file, read once (D4). */
 export interface Part {
   /** File name + size + last modified: the read stage's cache key. */
@@ -42,6 +54,8 @@ export interface Part {
   unit: string;
   /** The file's other value channels, which another read can choose. */
   otherChannels: string[];
+  /** K21 (BL401): the other columns kept with their values (adc/columns.ts); absent when the file has no code column. */
+  columns?: PartColumn[];
   /** The readings (always Float64, D3); a field that is not a number is NaN. */
   values: Float64Array;
   /** Ms since the epoch per reading when the file has a time origin, else null. */

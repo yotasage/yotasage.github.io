@@ -6,6 +6,7 @@
  */
 
 import { alignedTimes } from '../logs';
+import type { ColumnPair } from './columns';
 import type { LogClock, LogView, SampleMask, Selection } from '../types';
 import { detectMode, type Detected } from './detect';
 import { analyseHistogram } from './histogram';
@@ -17,6 +18,9 @@ import { DEFAULT_ADC_SETTINGS, type AdcResult, type AdcSettings } from './types'
 export interface AdcRequestSettings extends Partial<AdcSettings> {
   selection?: Partial<Selection>;
   codes?: { log: string; clock: LogClock | null } | null;
+  /** K21 (BL401): the stepped test's input and code columns in the log's own file(s), by name; they go before `codes`.
+   *  Absent or null with neither `codes`: the pair columns.ts finds, when `mode` is `stepped`. */
+  columns?: ColumnPair | null;
 }
 
 export interface AdcPayload {
@@ -24,6 +28,8 @@ export interface AdcPayload {
   /** The request's cache key (`adc.` + 28 hex digits). */
   key: string;
   detected: Detected;
+  /** K21 (BL401): the columns of the log's own file(s) a stepped test took, with the input's unit; else absent. */
+  columns?: ColumnPair & { inputUnit: string; typed: boolean };
   /** Null when the mode is a DAC staircase (detected, or nothing to test). */
   result: AdcResult | null;
 }
@@ -69,6 +75,12 @@ export function pairCodes(input: AdcColumn, codes: AdcColumn): Float64Array {
     if (best >= 0 && gap <= maxGap) out[i] = cv.values[best];
   }
   return out;
+}
+
+/** K21 (BL401): the stepped test of two columns of one log, reading by reading. */
+export function analyseAdcColumns(input: { name: string; unit: string; values: Float64Array }, codes: { name: string; unit: string; values: Float64Array }, mask: SampleMask, typed: Partial<AdcSettings>): { detected: Detected; result: AdcResult } {
+  const detected = detectMode([input, codes]);
+  return { detected, result: analyseStepped(input.values, (i) => codes.values[i], mask, { ...DEFAULT_ADC_SETTINGS, ...typed }) };
 }
 
 /** Detects the mode and runs the test it names (or the typed one). */

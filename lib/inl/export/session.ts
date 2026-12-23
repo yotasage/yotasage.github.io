@@ -32,6 +32,7 @@ import { ARCH_FLAGS, type ArchEdit, type IdealDraft, type LinearityEdit, type St
 import type { IdealDraftMore } from '../fullscale';
 import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
+import { readAdcMore, tidyAdcMore } from '../adc/more';
 import { timeOk, typedTimes, type TimeCorrection } from '../timeCorrection';
 export { withTimes } from '../timeCorrection'; // For useSessionFile.ts, which loads this file only when it is needed.
 import { readPlotNote } from '../plot/annotateForm';
@@ -243,13 +244,17 @@ function adcEdit(v: unknown, p: string): AdcEdit {
   const o = obj(v, p);
   const mode = nul(o.mode, (x) => ((MODES as readonly unknown[]).includes(x) ? (x as AdcEdit['mode']) : bad(`${p}.mode: ${MODES.join(', ')} or null expected`)));
   const input = nul(o.input, (x) => (x === 'ramp' || x === 'sine' ? x : bad(`${p}.input: ramp, sine or null expected`)));
-  return { mode, input };
+  const more = readAdcMore(o.more, `${p}.more`, bad);
+  return { mode, input, ...(more ? { more } : {}) };
 }
 
-/** L11c: the typed ADC tests only (entries with neither a mode nor an input left out); undefined when none is left. */
+/** L11c: the typed ADC tests only (entries with nothing typed left out); undefined when none is left. */
 export function typedAdc(adc: Readonly<Record<string, AdcEdit>> | undefined): Record<string, AdcEdit> | undefined {
   const out: Record<string, AdcEdit> = {};
-  for (const [k, e] of Object.entries(adc ?? {})) if (e && (e.mode !== null || e.input !== null)) out[k] = { mode: e.mode, input: e.input };
+  for (const [k, e] of Object.entries(adc ?? {})) {
+    const more = tidyAdcMore(e?.more);
+    if (e && (e.mode !== null || e.input !== null || more)) out[k] = { mode: e.mode, input: e.input, ...(more ? { more } : {}) };
+  }
   return Object.keys(out).length ? out : undefined;
 }
 const readAdc = (v: unknown, p: string): Record<string, AdcEdit> | undefined => (v === undefined ? undefined : typedAdc(rec(v, p, adcEdit)));

@@ -167,6 +167,8 @@ export interface PartInfo {
   channel: string;
   unit: string;
   otherChannels: string[];
+  /** K21 (BL401): the other columns an ADC test can take from the file; absent when it holds no code column. */
+  columns?: Array<{ name: string; unit: string; kind: 'code' | 'input' }>;
   n: number;
   flagNames: string[];
   flagged: number;
@@ -392,7 +394,7 @@ const bitWeightCheck = obj({ bits: nullable(int(1, 32)), thermometerMsbs: int(0,
 const archCheck = obj({ allanClip: bool, polySelect: lit('ftest', 'aic'), polyEnds: bool }, true);
 const adcSettingsCheck = obj({
   mode: lit('auto', 'histogram', 'stepped'), input: lit('auto', 'ramp', 'sine'), bits: nullable(int(2, 24)), codeMin: nullable(code), line: lit('terminal', 'best-fit'),
-  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog,
+  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog, columns: nullable(obj({ input: str(), codes: str() })),
 }, true);
 
 const settingsCheck = obj({
@@ -483,11 +485,12 @@ const linCheck: Check = (v, p) => (isObj(v) && isObj(v.linearity) && (v.bitWeigh
     : !linIdealOk(v.linearity as Record<string, unknown>) ? `${p}.linearity: the ideal line's origin expected` : null)
   : `${p}: a linearity result expected`);
 const pairCheck: Check = (v, p) => (isObj(v) && Array.isArray(v.pairs) && Array.isArray(v.codes) && isObj(v.clock) ? null : `${p}: a pair result expected`);
-const partInfo = obj({
+const partInfo: Check = (v, p) => obj({
   id: str(), fileName: str(), bytes: num(0), lastModified: nullable(finite), channel: str(), unit: str(), otherChannels: arr(str(), 4096), n: int(0, 2 ** 52),
   flagNames: arr(str(), 64), flagged: int(0, 2 ** 52), nanCount: int(0, 2 ** 52), startMs: nullable(finite), endMs: nullable(finite), intervalS: num(0),
   source: anyObj, stem: str(), index: nullable(int(0, 2 ** 52)), sha256: nullable(str(64)),
-});
+  ...(isObj(v) && v.columns !== undefined ? { columns: arr(obj({ name: str(), unit: str(), kind: lit('code', 'input') }), 16) } : {}),
+})(v, p);
 const logInfo: Check = (v, p) => obj({
   id: str(), name: str(), parts: arr(str(), PROTOCOL_LIMITS.files), reasons: arr(anyObj, PROTOCOL_LIMITS.files), clock: logClock, n: int(0, 2 ** 52),
   startMs: nullable(finite), endMs: nullable(finite), flagged: int(0, 2 ** 52), ...(isObj(v) && v.time !== undefined ? { time: obj({ ...timeFields, t0Ms: finite }) } : {}),
@@ -521,10 +524,11 @@ const adcResultOk = (r: Record<string, unknown>): boolean => {
 };
 const settlingOk = (v: unknown): boolean => isObj(v) && Number.isInteger(v.J) && [v.lead, v.trail].every((r) => isObj(r) && r.median instanceof Float64Array && r.p10 instanceof Float64Array && r.p90 instanceof Float64Array);
 const settlingPayload = obj({ log: str(), visit: int(0, 2 ** 31), profile: (v, p) => (v === null || settlingOk(v) ? null : `${p}: a settling profile expected`) });
-const adcPayload = obj({
+const adcPayload: Check = (v0, p0) => obj({
+  ...(isObj(v0) && v0.columns !== undefined ? { columns: obj({ input: str(), codes: str(), inputUnit: str(), typed: bool }) } : {}),
   log: str(), key: str(64), result: (v, p) => (v === null || (isObj(v) && adcResultOk(v)) ? null : `${p}: an ADC result expected`),
   detected: (v, p) => (isObj(v) && ['dac-staircase', 'adc-histogram', 'adc-stepped'].includes(v.mode as string) && isObj(v.reason) && Array.isArray(v.columns) ? null : `${p}: a detected mode expected`),
-});
+})(v0, p0);
 
 const REPLIES: Record<Reply['type'], Check> = {
   ready: obj({ v: lit(1), type: lit('ready') }),

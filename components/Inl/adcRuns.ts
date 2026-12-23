@@ -7,6 +7,7 @@
  */
 import type { AdcPayload, AdcRequestSettings } from '../../lib/inl/adc/analyse';
 import type { AdcInput, InlMode } from '../../lib/inl/adc/types';
+import type { AdcMore } from '../../lib/inl/adc/more';
 import type { Selection } from '../../lib/inl/types';
 import type { InlClient } from '../../lib/inl/worker/client';
 import type { LogInfo } from '../../lib/inl/worker/protocol';
@@ -17,6 +18,8 @@ import type { InlEditState } from './useInlSession';
 export interface AdcEdit {
   mode: InlMode | null;
   input: AdcInput | null;
+  /** K21: the test's other typed settings (lib/inl/adc/more.ts); absent when none is typed. */
+  more?: AdcMore;
 }
 
 export const NO_ADC_EDIT: AdcEdit = { mode: null, input: null };
@@ -58,10 +61,10 @@ export function selectionOf(edit: InlEditState, log: string): Partial<Selection>
 export function adcRequestOf(edit: InlEditState, log: string): AdcRequestSettings | null {
   const a = adcEditOf(edit, log);
   const codeLog = edit.links?.[log]?.codeLog ?? null;
-  const req: AdcRequestSettings = { mode: a.mode === 'adc-histogram' ? 'histogram' : a.mode === 'adc-stepped' ? 'stepped' : 'auto', input: a.input ?? 'auto', selection: selectionOf(edit, log) };
+  const req: AdcRequestSettings = { mode: a.mode === 'adc-histogram' ? 'histogram' : a.mode === 'adc-stepped' ? 'stepped' : 'auto', input: a.input ?? 'auto', selection: selectionOf(edit, log), ...a.more };
   if (a.mode === 'adc-stepped') {
-    if (!codeLog) return null;
-    req.codes = { log: codeLog, clock: null };
+    if (!codeLog && !a.more?.columns) return null;
+    req.codes = codeLog ? { log: codeLog, clock: null } : null;
   } else req.codes = null;
   return req;
 }
