@@ -10,6 +10,7 @@
     "test:timing": "node scripts/run-unit-tests.mjs --timing",
     "check:engines": "node scripts/engine-checks.mjs",
     "check:live": "node scripts/harness/site/live.mjs",
+    "check:pages": "node scripts/harness/site/routes.mjs",
     "check:repo": "node scripts/check-repo.mjs",
     "generate:meta": "node scripts/generate-page-meta.mjs",
     "build:export": "node scripts/build-export.mjs",

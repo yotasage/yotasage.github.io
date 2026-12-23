@@ -9,7 +9,8 @@
 //    first lines that failed. The engine checks' run (checks.yml) is waited for too; its failure counts here.
 // 2. Every route of page-meta.json is fetched past the cache and its footer must have the commit and the content hash
 //    this checkout gives, so the checkout must be at the pushed commit with no other changes to the site's files.
-// 3. In a browser each tool opens without errors or requests elsewhere, and those of tasks.mjs do one task.
+// 3. In a browser each tool opens without errors or requests elsewhere, and those of tasks.mjs do one task (the same
+//    tasks as `npm run check:pages` does on the local export; one marked `notLive` waits until it is published).
 //
 // Exit code 1 when anything fails. The browser, the waits and the count come from the shared kit (scripts/harness/kit:
 // Edge signed out, playwright-core from the plotter harness, `npm install` there first).
@@ -17,8 +18,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { desktop, harness, launch, ROOT, settle, shownText, waitFor, waitForText, watchPage } from '../kit/index.mjs';
-import { TASKS } from './tasks.mjs';
+import { desktop, harness, launch, ROOT, settle, waitFor, watchPage } from '../kit/index.mjs';
+import { doTask, TASKS } from './tasks.mjs';
 
 const args = process.argv.slice(2);
 const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
@@ -102,34 +103,32 @@ if (isLive) {
 // 3. The tools
 
 const { browser } = await launch();
-const has = (text, answer) => (typeof answer === 'string' ? text.includes(answer) : answer.test(text));
 
 async function openTool(route) {
   const context = await desktop(browser, { locale: 'en-GB' });
   const page = await context.newPage();
   const watch = watchPage(page, { base });
   const errors = [];
-  const task = TASKS[route];
+  const task = TASKS[route]?.notLive ? null : TASKS[route];
+  let said = '';
   try {
     page.setDefaultTimeout(10_000);
     await page.goto(base + route, { waitUntil: 'load', timeout: 45_000 });
     await waitFor('the hydrated footer', () => page.evaluate(() => !!document.querySelector('footer') && !!window.next?.router?.isReady), { timeout: 20_000, every: 100 });
-    if (task) {
-      if (has(await shownText(page), task.answer)) errors.push(`the answer ${task.answer} was there before the task`);
-      await task.run(page);
-      await waitForText(page, task.answer, { timeout: 10_000 });
-    } else await settle('no error or request elsewhere just after the tool is up', 500);
+    if (task) said = (await doTask(page, task)) ?? '';
+    else await settle('no error or request elsewhere just after the tool is up', 500);
   } catch (e) {
     errors.push(String(e.message).split('\n')[0]);
   } finally {
     await context.close();
   }
   const bad = [...watch.problems(), ...errors];
-  h.check(route, bad.length === 0, bad.length ? bad.slice(0, 4) : task ? '' : '(opened only)');
+  h.check(route, bad.length === 0, bad.length ? bad.slice(0, 4) : task ? said : TASKS[route]?.notLive ? `(opened only; its task is not for the live site yet: ${TASKS[route].notLive})` : '(opened only)');
 }
 
 // The Python playground's old address forwards to its own site (scripts/harness/python has its checks).
-const tools = routes.filter((r) => r.endsWith('/main') && r !== '/python/main');
+// Every tool, and the other pages that have a task (the home page, two PDF tools).
+const tools = routes.filter((r) => (r.endsWith('/main') || TASKS[r]) && r !== '/python/main');
 if (!only) {
   const strays = Object.keys(TASKS).filter((t) => !tools.includes(t));
   h.check('every task of tasks.mjs is for a route', strays.length === 0, strays.map((t) => `tasks.mjs has ${t}, which is not a route`));
@@ -137,5 +136,5 @@ if (!only) {
 for (const route of tools) await openTool(route);
 
 const { failed } = h.counts();
-console.log(failed ? '' : `\nAll well: ${tools.length} tools opened, ${tools.filter((t) => TASKS[t]).length} of them did a task.`);
+console.log(failed ? '' : `\nAll well: ${tools.length} pages opened (every tool, and the other pages with a task), ${tools.filter((t) => TASKS[t] && !TASKS[t].notLive).length} of them did a task.`);
 await h.exit({ expect: tools.length });
