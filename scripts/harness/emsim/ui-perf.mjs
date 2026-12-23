@@ -14,6 +14,11 @@
 // worker-side budgets is the worker's 1× time × 4 (the work is one thread and CPU-bound) beside the measured round
 // trip. Checked at 1×: every budget of §10; at 4×: the worker budgets by that model; the 4× drag rows are reported
 // (BL99, BL101, BL115). The player's and 3D views' frame rates are checked by ui-player, ui-waves3d and ui-via3d.
+// Since the page's tabs (BL711): a chunk's trigger is its tab opened (where it was a section scrolled near), every
+// part's page opens the tab its controls are on (tabs.mjs), the trace's first result is ready while the Stackup tab
+// is the one shown (waited for in the page, not for it to be visible), and a trace width typed for the via's model is
+// typed on the Trace tab while the via, on its own tab, solves again. EMSIM_NEXT names the .next folder the server
+// serves when it is not this repo's own (the chunks' sizes are read from it).
 //   tsx ui-perf.mjs [screenshot folder | -] [base URL]      (part of npm run ui)
 
 import { cpus } from 'node:os';
@@ -24,9 +29,11 @@ import { gzipSync } from 'node:zlib';
 
 import { chromium } from 'playwright-core';
 import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab, waitOpen, workspaceTab } from './tabs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const NEXT = resolve(here, '../../../.next');
+const NEXT = process.env.EMSIM_NEXT ? resolve(process.env.EMSIM_NEXT) : resolve(here, '../../../.next');
 const ARGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=d3d11', '--ignore-gpu-blocklist'];
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
@@ -34,6 +41,9 @@ const REP = Math.max(3, Number(process.env.EMSIM_PERF_REPEATS ?? 5));
 /** EMSIM_PERF_PARTS=load,solve,tools,map,drag,via,fw,info: only those parts (an A/B of one part). */
 const PARTS = process.env.EMSIM_PERF_PARTS ? new Set(process.env.EMSIM_PERF_PARTS.split(',')) : null;
 const want = (k) => !PARTS || PARTS.has(k);
+// Rows a whole run must reach (rows.mjs): load 2, solve 2, tools 3, map 2, drag 3, via 3, fw 1, no errors 1. A run of
+// parts (EMSIM_PERF_PARTS) declares none.
+const DECLARED = PARTS ? 0 : 17;
 /** engine.md §10 (ms unless named). */
 const B = { solveMs: [20, 80], solvePair: [40, 150], drag: [8, 12], mapFollow: 100, inverse: 300, sweep100: 2000, mc1000: 20000, mapFirst: 50, mapFull: 300, via: 30, fwRatio: 2 };
 
@@ -58,10 +68,11 @@ async function open(url = URL0, c = ctx) {
   await solved(p);
   return p;
 }
+// In the page, shown or not: the Trace tab's results are solved while another tab is open.
 async function solved(p) {
   await p.waitForTimeout(30);
-  await p.waitForSelector('[data-results]:not([data-stale="true"]):not([data-quick="true"])', { timeout: 30000 });
-  await p.waitForSelector('[data-dragging="false"]', { timeout: 30000 });
+  await p.waitForSelector('[data-results]:not([data-stale="true"]):not([data-quick="true"])', { state: 'attached', timeout: 30000 });
+  await p.waitForSelector('[data-dragging="false"]', { state: 'attached', timeout: 30000 });
 }
 const cdps = new WeakMap();
 async function throttle(p, rate) {
@@ -101,7 +112,7 @@ try {
         document.addEventListener('DOMContentLoaded', () => mo.observe(document.body, { attributes: true, subtree: true, childList: true }));
       });
       await p.goto(URL0);
-      await p.waitForSelector('[data-results][data-state="done"]', { timeout: 60000 });
+      await p.waitForSelector('[data-results][data-state="done"]', { state: 'attached', timeout: 60000 });
       await sleep(300);
       const t = await p.evaluate(() => ({ ...window.__first, fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime, dcl: performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd }));
       loads[rate].push(t);
@@ -109,7 +120,7 @@ try {
     }
   }
   const lrow = (k) => [loads[1].map((x) => x[k]), loads[4].map((x) => x[k])];
-  for (const [k, name] of [['fcp', 'first contentful paint'], ['lcp', 'largest contentful paint'], ['result', 'first result shown (C39 Z0)']]) {
+  for (const [k, name] of [['fcp', 'first contentful paint'], ['lcp', 'largest contentful paint'], ['result', 'first result ready (C39 Z0; shown on the Trace tab)']]) {
     const [a, b] = lrow(k);
     row(`first load: ${name}`, 'none (information)', `${f1(med(a), 0)} / ${f1(q(a, 0.95), 0)}`, `${f1(med(b), 0)} / ${f1(q(b, 0.95), 0)}`, 'info');
   }
@@ -136,15 +147,16 @@ try {
   const cp = await cc.newPage();
   cp.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   await cp.goto(URL0);
-  await cp.waitForSelector('[data-results][data-state="done"]', { timeout: 30000 });
+  await cp.waitForSelector('[data-results][data-state="done"]', { state: 'attached', timeout: 30000 });
   await sleep(1500);
   const firstUrls = [...(byStep.get('first paint') ?? [])];
   const marks = { three: 0, wgsl: 0, katex: 0 };
   for (const u of firstUrls) { const t = gz(u).text; if (t.includes('WebGLRenderer')) marks.three++; if (t.includes('@workgroup_size')) marks.wgsl++; if (t.includes('KaTeX parse error')) marks.katex++; }
   check(firstUrls.length > 0 && !marks.three && !marks.wgsl && !marks.katex, `the first load (${firstUrls.length} scripts) holds no three.js (${marks.three}), FDTD kernels (${marks.wgsl}) or KaTeX (${marks.katex})`);
-  const near = async (id) => { step = `#${id} near`; await cp.evaluate((i) => document.getElementById(i)?.scrollIntoView(), id); await cp.waitForSelector(`#${id}[data-loaded="true"]`, { timeout: 30000 }); await sleep(800); };
+  const near = async (id) => { step = `the ${id} tab opened`; await openTab(cp, id); await sleep(800); };
   const act = async (name, fn) => { step = name; await fn(); await sleep(800); };
   await act('the JLCPCB list opened', async () => { await cp.evaluate(() => window.scrollTo(0, 0)); await cp.click('[data-jlc-open]'); await cp.waitForSelector('[data-jlc-picker][data-loaded="true"]', { timeout: 30000 }); await cp.keyboard.press('Escape'); });
+  await act('the Trace tab opened', async () => { await openTab(cp, 'trace'); });
   await act('the field map switched on', async () => { await cp.check('[data-field-on]'); await cp.waitForFunction(() => document.querySelector('[data-trace-view]')?.getAttribute('data-field-state') === 'done', null, { timeout: 30000 }); await cp.uncheck('[data-field-on]'); });
   await act('an equation opened', async () => { await cp.click('[data-results] [data-eq-open="z0"]'); await cp.waitForSelector('[data-eq-panel]', { timeout: 30000 }); });
   await act('its derivation opened', async () => { await cp.click('[data-eq-derive]'); await cp.waitForSelector('dialog[open]', { timeout: 30000 }); await cp.click('dialog[open] [data-derive-close]'); await cp.click('[data-eq-close]'); });
@@ -182,8 +194,9 @@ try {
   // ---- 2: 2D solves (typed widths, each new: no cache) ----
   // Each part on a fresh page with the tools closed: an open Tolerance tool re-runs its corners in the same worker
   // after every edit, which a budget's case does not include.
-  const fresh = async (url) => {
+  const fresh = async (url, part = 'trace') => {
     const p = await open(url);
+    if (url && url.includes('#')) await waitOpen(p, part); else await openTab(p, part);
     await p.evaluate(() => {
       window.__rt = []; let t0 = 0;
     // From the typed value's input event: the field applies it as it is typed, so its result can come before Enter.
@@ -373,10 +386,9 @@ try {
 
   // ---- 6: the via model (typed drills and trace widths, each new) and the via drag ----
   if (want('via')) {
-  await page.close(); page = await fresh(`${URL0}#via`);
-  await page.evaluate(() => document.getElementById('via')?.scrollIntoView());
-  await page.waitForSelector('#via[data-loaded="true"]', { timeout: 30000 });
-  const viaSettled = async (p) => { await p.waitForTimeout(60); await p.waitForSelector('[data-via-solves][data-dragging="false"][data-quick="false"] [data-via-results][data-state="done"]:not([data-stale="true"])', { timeout: 60000 }); };
+  await page.close(); page = await fresh(`${URL0}#via`, 'via');
+  // In the page, shown or not: the via solves again on its tab while a width is typed on the Trace tab.
+  const viaSettled = async (p) => { await p.waitForTimeout(60); await p.waitForSelector('[data-via-solves][data-dragging="false"][data-quick="false"] [data-via-results][data-state="done"]:not([data-stale="true"])', { state: 'attached', timeout: 60000 }); };
   await viaSettled(page);
   // Typed edits, each value new (no cache hit): the drill (the pads solved again) and the trace's width (its feeds).
   const viaRuns = async (sel, value) => {
@@ -396,8 +408,10 @@ try {
     return out;
   };
   const viaDrill = await viaRuns('[data-field="via.drill"] input', (k) => (0.2 + 0.0021 * k).toFixed(4));
+  await openTab(page, 'trace');
   const viaTrace = await viaRuns('[data-field="trace.w"] input', (k) => (0.1377 + 0.0013 * k).toFixed(4));
   { const f = page.locator('[data-field="trace.w"] input').first(); await f.fill('0.1377'); await f.press('Enter'); await viaSettled(page); }
+  await openTab(page, 'via');
   for (const [what, via] of [['a new drill', viaDrill], ['a new trace width (feeds solved again)', viaTrace]]) {
     const m1 = med(via[1].ms), w1 = q(via[1].ms, 0.95);
     const met = m1 <= B.via && w1 <= B.via;
@@ -412,8 +426,7 @@ try {
 
   // ---- 7: the full-wave estimate against the real time on WebGPU (C44; the worker's first run calibrates) ----
   if (want('fw')) {
-  await page.evaluate(() => document.getElementById('waves')?.scrollIntoView());
-  await page.waitForSelector('#waves[data-loaded="true"]', { timeout: 30000 });
+  await openTab(page, 'waves');
   await page.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 });
   await sleep(300);
   const fw = [];
@@ -440,22 +453,23 @@ try {
   const info = { eq: { 1: [], 4: [] }, der: { 1: [], 4: [] }, save: { 1: [], 4: [] }, theory: { 1: [], 4: [] } };
   for (const rate of [1, 4]) {
     for (let i = 0; i < REP; i++) {
+      await openTab(page, 'trace');
       await page.evaluate(() => window.scrollTo(0, 0));
       info.eq[rate].push(await timed(page, rate, async () => { await page.click('[data-results] [data-eq-open="z0"]'); await page.waitForSelector('[data-eq-panel] [data-eq-derive]', { timeout: 30000 }); }));
       info.der[rate].push(await timed(page, rate, async () => { await page.click('[data-eq-derive]'); await page.waitForSelector('dialog[open] [data-derive-step]', { timeout: 30000 }); }));
       await page.click('dialog[open] [data-derive-close]');
       await page.click('[data-eq-close]');
-      await page.evaluate(() => document.getElementById('export')?.scrollIntoView());
+      await openTab(page, 'export');
       await page.waitForSelector('#export[data-loaded="true"] [data-export-save]', { timeout: 30000 });
       info.save[rate].push(await timed(page, rate, async () => { await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('[data-export-save]')]); }));
     }
     for (let i = 0; i < 3; i++) {
       const tp = await open();
-      info.theory[rate].push(await timed(tp, rate, async () => { await tp.click('nav[aria-label="Sections"] a[href="#theory"]'); await tp.waitForSelector('[data-theory]', { timeout: 30000 }); await tp.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); }));
+      info.theory[rate].push(await timed(tp, rate, async () => { await workspaceTab(tp, 'theory').click(); await tp.waitForSelector('[data-theory]', { timeout: 30000 }); await tp.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); }));
       await tp.close();
     }
   }
-  for (const [k, name] of [['theory', 'theory: nav link to the topics drawn (cold chunk and KaTeX)'], ['eq', 'equation panel opened (Z0)'], ['der', 'derivation dialog opened'], ['save', 'figure saved (Export, SVG)']]) {
+  for (const [k, name] of [['theory', 'theory: the header\'s tab to the topics drawn (cold chunk and KaTeX)'], ['eq', 'equation panel opened (Z0)'], ['der', 'derivation dialog opened'], ['save', 'figure saved (Export, SVG)']]) {
     const a = info[k][1], b = info[k][4];
     row(name, 'none (information; harness clock)', `${f1(med(a), 0)} / ${f1(q(a, 0.95), 0)} ms`, `${f1(med(b), 0)} / ${f1(q(b, 0.95), 0)} ms`, 'info');
   }
@@ -469,6 +483,4 @@ try {
 console.log('\n| task (engine.md §10) | budget | 1×: median / p95 | 4×: median / p95 | verdict |');
 console.log('|---|---|---|---|---|');
 for (const r of ROWS) console.log(`| ${r.task} | ${r.budget} | ${r.r1} | ${r.r4} | ${r.verdict} |`);
-console.log(`\nui-perf: ${pass} passed, ${fails.length} failed`);
-for (const f of fails) console.log(`FAIL ${f}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-perf', { pass, fails, declared: DECLARED });
