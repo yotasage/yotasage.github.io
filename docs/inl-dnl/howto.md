@@ -125,6 +125,12 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
   for an ADC log the test it holds (below).
 - **Times**: when you know the real timing better than the time stamps, type **Time × factor** and **Time offset** for the
   log in the Inspector. Every time, dwell, rate, drift and pairing then uses the corrected times; an empty field is as stamped.
+- **Linked logs** (a log's Inspector): another open log can be the **reference** (this log becomes its ratio to it, in V/V,
+  or its difference from it), the **code log** (clock time and the code set: its codes replace the inferred ones, visit by
+  visit) or the **auxiliary log** (a temperature, say: how much each level moves per °C). If their clocks differ, type the
+  offset or set **Clock** to *fitted from the readings*: it uses steps both logs show, else small movements they share.
+  When that is not safe, as with a steady reference, it says so and uses the typed offset. The logs of whole numbers are
+  marked in the lists.
 - **Units**: the choice above the chart shows INL, DNL and their tables in LSB, volts or % of full scale.
 - **Dock** (bottom): the tables of visits, runs and codes, where you can leave out, split or merge a visit and choose
   the runs that count, and the Notes tab with the warnings; "What stands out" in plain sentences is in the rail.
@@ -137,7 +143,9 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - **Error bars.** Each code's level pools every visit. The bars carry both the noise within a visit and how much the
   levels moved between runs, which is usually the larger part. Another run makes them narrower.
 - **Drift.** Results are shown per run as well. If the runs disagree, try "normalised per run" or the drift model in
-  the Inspector, and look at the bit weights' change between runs.
+  the Inspector, and look at the bit weights' change between runs. When the levels jump from run to run rather than
+  drift, set the drift model's **Change per run** to *Automatic*: it also fits how much the offset and each bit moved in
+  each run, if that explains the visits better, and the Drift model chart shows it.
 - **One code at a time.** Drift, Averaging and Auxiliary show one code; the line above the chart says which and why
   (picked, the largest run-to-run spread, mid-scale). Change it there with ◀ ▶, by typing a code, or with Page Up and
   Page Down on the chart; the button beside it goes back to the suggested code, and INL and DNL pick the same code.
