@@ -30,6 +30,7 @@ import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
 import { swapPair } from './pairSwap';
 import s from '../../styles/InlPanels.module.css';
 import { logColour, logName, shownPair } from './logLook';
+import { ownWords } from './ownWords';
 import { shownIntervalS } from '../../lib/inl/timeCorrection';
 
 function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, PartInfo>): string {
@@ -258,6 +259,7 @@ function LogCard({ x, log, index, selected, onSelect, onLook, onRemove, move, on
         {t('inl.log.facts', { n: countText(log.n), parts: log.parts.length })} · {stampText(log.startMs)} → {stampText(log.endMs)}
         {log.flagged > 0 ? ` · ${t('inl.log.flagged', { n: countText(log.flagged) })}` : ''}
         {log.time && <span data-testid="inl-log-time"> · {t('inl.time.on', { c: timeText(log.time) })}</span>}
+        {e.own?.[log.id] && <span data-testid="inl-log-own"> · {t('inl.own.card', { what: ownWords(t, e.own[log.id]) })}</span>}
       </p>
       <ol className={s.parts}>
         {log.parts.map((pid, k) => {

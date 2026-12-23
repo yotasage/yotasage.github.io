@@ -23,12 +23,13 @@
  * Framework-free (types only from the page); loaded on first use.
  */
 
-import { checkRequest, checkSettings, PROTOCOL_LIMITS, type GroupEdit } from '../worker/protocol';
+import { checkRequest, PROTOCOL_LIMITS, type GroupEdit } from '../worker/protocol';
+import { Bad, bad, bool, core, fin, int, list, MAX_LOGS, nul, obj, partial, rec, str } from './sessionRead';
 import type { LogClock, VisitEdit } from '../types';
 import type { LimitForm, Limits } from '../limits';
 import { LIMIT_ROWS_MAX } from '../limitRows';
 import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
-import { ARCH_FLAGS, type ArchEdit, type IdealDraft, type LinearityEdit, type StageEdit } from '../../../components/Inl/stageEdit';
+import { ARCH_FLAGS, type ArchEdit, type IdealDraft, type LinearityEdit, type OwnStages, type StageEdit } from '../../../components/Inl/stageEdit';
 import type { IdealDraftMore } from '../fullscale';
 import type { LinkClock, LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
@@ -50,9 +51,7 @@ export const SESSION_KIND = 'inl-dnl-session';
 export const LINK_KEY = 'inl';
 export const SESSION_MAX_BYTES = 256 * 1024;
 export const LINK_MAX_CHARS = 4096;
-const MAX_LOGS = 64;
 const MAX_FILES = PROTOCOL_LIMITS.files;
-const NAME = 256;
 
 export interface SessionFile {
   name: string;
@@ -107,6 +106,8 @@ export interface LinkSettings {
   adc?: Record<string, AdcEdit>;
   /** K27a (BL581): the typed time corrections, by log id or (link) by `logKey`; absent when none and in older ones. */
   times?: Record<string, TimeCorrection>;
+  /** K24c (BL256): each log's own Steps and Levels settings, by log id or (link) by `logKey`; absent when none has any. */
+  own?: Record<string, OwnStages>;
   /** V4a (D37): hidden traces and colours per chart kind (the link's short form `p`, plot/plotForms.ts); left out of a link that would pass 4 kB with it. */
   looks?: Record<string, KindLook>;
   /** K12 (BL277): each log's range, left-out stretches and visit edits, by log id (written) or by `logKey` (read from
@@ -123,48 +124,6 @@ export interface LogChoice {
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; why: string };
-
-class Bad extends Error {}
-const bad = (why: string): never => {
-  throw new Bad(why);
-};
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const obj = (v: unknown, p: string): Record<string, unknown> => (isObj(v) ? v : bad(`${p}: an object expected`));
-const str = (v: unknown, p: string, max = NAME): string => (typeof v === 'string' && v.length <= max ? v : bad(`${p}: a text of at most ${max} characters expected`));
-const bool = (v: unknown, p: string): boolean => (typeof v === 'boolean' ? v : bad(`${p}: true or false expected`));
-const fin = (v: unknown, p: string, min = -1e15, max = 1e15): number => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : bad(`${p}: a number in [${min}, ${max}] expected`));
-const int = (v: unknown, p: string, min: number, max: number): number => (Number.isInteger(v) ? fin(v, p, min, max) : bad(`${p}: an integer in [${min}, ${max}] expected`));
-const nul = <T>(v: unknown, f: (v: unknown) => T): T | null => (v === null || v === undefined ? null : f(v));
-const list = <T>(v: unknown, p: string, max: number, f: (v: unknown, p: string) => T): T[] => {
-  if (!Array.isArray(v) || v.length > max) bad(`${p}: a list of at most ${max} items expected`);
-  return (v as unknown[]).map((e, i) => f(e, `${p}[${i}]`));
-};
-const rec = <T>(v: unknown, p: string, f: (v: unknown, p: string) => T): Record<string, T> => {
-  const o = obj(v, p);
-  const keys = Object.keys(o);
-  if (keys.length > MAX_LOGS) bad(`${p}: at most ${MAX_LOGS} entries expected`);
-  const out: Record<string, T> = {};
-  for (const k of keys) out[str(k, `${p} key`)] = f(o[k], `${p}[${JSON.stringify(k.slice(0, 40))}]`);
-  return out;
-};
-/** The core's settings check on a fragment (`wrap` puts the value where the settings hold it). */
-const core = (wrap: Record<string, unknown>, p: string): void => {
-  const e = checkSettings({ v: 1, ...wrap });
-  if (e) bad(`${p}: ${e.replace(/^settings(\.[^:]*)?: /, '')}`);
-};
-/** A partial settings object: each key the core does not know dropped, each it knows checked by the core. */
-function partial(v: unknown, p: string, wrap: (o: Record<string, unknown>) => Record<string, unknown>): Record<string, unknown> {
-  const o = obj(v, p);
-  const out: Record<string, unknown> = {};
-  for (const [k, val] of Object.entries(o)) {
-    if (val === undefined) continue;
-    const e = checkSettings({ v: 1, ...wrap({ [k]: val }) });
-    if (e && /not a field of this message/.test(e)) continue;
-    if (e) bad(`${p}.${k}: ${e.replace(/^[^:]*: /, '')}`);
-    out[k] = val;
-  }
-  return out;
-}
 
 const LIMIT = (v: unknown, p: string): number | null => nul(v, (x) => fin(x, p, 1e-9, 1e6));
 const VOLT = (v: unknown, p: string): number | null => nul(v, (x) => fin(x, p, -1e6, 1e6));
@@ -287,6 +246,27 @@ function readTimes(v: unknown, p: string): { times?: Record<string, TimeCorrecti
   return times ? { times } : {};
 }
 
+/** K24c (BL256): the logs' own Steps and Levels settings, checked as the shared ones are; undefined when none has any. */
+function readOwn(v: unknown, p: string): { own?: Record<string, OwnStages> } {
+  if (v === undefined) return {};
+  const own = rec(v, p, (x, q): OwnStages => {
+    const o = obj(x, q);
+    return {
+      ...(o.steps === undefined ? {} : { steps: partial(o.steps, `${q}.steps`, (y) => ({ defaults: { steps: y } })) }),
+      ...(o.levels === undefined ? {} : { levels: partial(o.levels, `${q}.levels`, (y) => ({ defaults: { levels: y } })) }),
+    } as OwnStages;
+  });
+  const kept = Object.entries(own).filter(([, o]) => o.steps || o.levels);
+  return kept.length ? { own: Object.fromEntries(kept) } : {};
+}
+
+/** K24c: a link's own Steps and Levels settings (by `logKey`) put on the logs opened (by id). The link brings the
+ *  shared settings, so a log it does not name follows them again. */
+export function ownFromLink(own: Readonly<Record<string, OwnStages>> | undefined, logIds: readonly string[]): Record<string, OwnStages> | undefined {
+  const out = Object.fromEntries(logIds.flatMap((id) => (own?.[logKey(id)] ? [[id, own[logKey(id)]]] : [])));
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** K27a: a link's time corrections (by `logKey`) put on the logs opened (by id); a log the link does not name keeps its
  *  own, unless the link brings that log's range or visit edits (`fixed`): those are on the sender's uncorrected times. */
 export function timesFromLink(l: Pick<LinkSettings, 'times' | 'logs'>, logIds: readonly string[], own: Readonly<Record<string, TimeCorrection>> | undefined): Record<string, TimeCorrection> | undefined {
@@ -388,6 +368,7 @@ export function readEdit(v: unknown, p: string): InlEditState {
     ...(o.links === undefined ? {} : { links: rec(o.links, `${p}.links`, links) }),
     ...withAdc(readAdc(o.adc, `${p}.adc`)),
     ...readTimes(o.times, `${p}.times`),
+    ...readOwn(o.own, `${p}.own`),
   };
 }
 
@@ -516,9 +497,10 @@ export function linkHash(s: LinkSettings): string | null {
   const adc = typed ? Object.fromEntries(Object.entries(typed).map(([id, e]) => [logKey(id), e])) : undefined;
   const times = typedTimes(s.times);
   const byKey = times && Object.fromEntries(Object.entries(times).map(([id, c]) => [logKey(id), c]));
+  const own = s.own && Object.keys(s.own).length ? Object.fromEntries(Object.entries(s.own).map(([id, o]) => [logKey(id), o])) : undefined;
   const g = linkLogs(s.logs);
   const w = s.view?.filter((f) => (VIEW_FLAGS as readonly string[]).includes(f));
-  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(byKey ? { times: byKey } : {}), ...(g ? { g } : {}), ...(w?.length ? { w } : {}) };
+  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(byKey ? { times: byKey } : {}), ...(own ? { own } : {}), ...(g ? { g } : {}), ...(w?.length ? { w } : {}) };
   const p = linkPlots(s.looks);
   const hash = `#${LINK_KEY}=${b64url(JSON.stringify(base))}`;
   if (p) {
@@ -568,7 +550,7 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
     });
     // K26a (BL589): the switches on, short words; a word this page does not know is left out (a newer page's).
     const w = o.w === undefined ? [] : list(o.w, 'link.w', 16, (x, q) => str(x, q, 24)).filter((f): f is ViewFlag => (VIEW_FLAGS as readonly string[]).includes(f));
-    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...readTimes(o.times, 'link.times'), ...(looks ? { looks } : {}), ...(logs && Object.keys(logs).length ? { logs } : {}), ...(w.length ? { view: [...new Set(w)] } : {}) };
+    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...readTimes(o.times, 'link.times'), ...readOwn(o.own, 'link.own'), ...(looks ? { looks } : {}), ...(logs && Object.keys(logs).length ? { logs } : {}), ...(w.length ? { view: [...new Set(w)] } : {}) };
   });
 }
 
@@ -585,7 +567,7 @@ export function parseStoredSettings(text: string | null): Parsed<LinkSettings> |
     }
     const o = obj(raw, 'stored');
     if (o.v !== 1) bad('stored.v: version 1 expected');
-    return { stages: readStages(o.stages ?? {}, 'stored.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'stored.flagsIn'), ...withAdc(readAdc(o.adc, 'stored.adc')), ...readTimes(o.times, 'stored.times') };
+    return { stages: readStages(o.stages ?? {}, 'stored.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'stored.flagsIn'), ...withAdc(readAdc(o.adc, 'stored.adc')), ...readTimes(o.times, 'stored.times'), ...readOwn(o.own, 'stored.own') };
   });
 }
 

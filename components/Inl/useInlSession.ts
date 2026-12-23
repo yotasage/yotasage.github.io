@@ -15,7 +15,7 @@ import type { InlClient, InlJob } from '../../lib/inl/worker/client';
 import type { openInlClient as OpenInlClientFn } from '../../lib/inl/worker/spawn';
 import type * as SynthModule from '../../lib/inl/synth';
 import { inlWaits } from '../../lib/inl/waits';
-import { applyStages, EMPTY_STAGES, type StageEdit } from './stageEdit';
+import { applyOwn, applyStages, EMPTY_STAGES, type OwnStages, type StageEdit } from './stageEdit';
 import { applyLinks, linkedLogs, type LogLinks } from './links';
 import type { KindLook, PlotsState } from '../../lib/inl/plot/plotState';
 import type { HeadDoc } from '../../lib/inl/headline/config';
@@ -51,6 +51,8 @@ export interface InlEditState {
   /** K27a (BL581): the typed time correction of each log by its id (lib/inl/timeCorrection.ts); none where left out. The
    *  selections, visit edits and typed clocks above are on the corrected clock. */
   times?: Record<string, TimeCorrection>;
+  /** K24c (BL256): the Steps and Levels settings a log has of its own, by its id (stageEdit.ts); none where left out. */
+  own?: Record<string, OwnStages>;
   /**
    * V4b-2 (D37): the charts' looks per chart kind (hidden traces, colours, legend place) and V5's annotations, so each
    * change is an undo entry; `views` stay empty here (views are not undone, plotViews.ts). A change of only this field
@@ -135,7 +137,7 @@ export interface InlSession {
    * L10: the stage settings new files start with (kept per browser): the edit of a page with nothing open and after
    * Close all. Applied at once (no undo entry) while nothing has been changed by hand.
    */
-  setBase(stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>, times?: Record<string, TimeCorrection>): void;
+  setBase(stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>, times?: Record<string, TimeCorrection>, own?: Record<string, OwnStages>): void;
   /** V4b-2: the looks kept in this browser, read when the page opens: the looks of the edit (no undo entry). */
   setBaseLooks(looks: Readonly<Record<string, KindLook>>): void;
   /** H2b: the headline kept in this browser, read when the page opens: the edit's `head` (no undo entry). */
@@ -185,6 +187,7 @@ export function settingsFor(edit: InlEditState, logs: readonly LogInfo[], adcIds
     ((settings.logs ??= {})[id] ??= {}).visits = list.map((e) => ({ ...e }));
   }
   applyStages(settings, edit.stages);
+  applyOwn(settings, edit.own, ids);
   applyLinks(settings, edit.links, ids);
   if (adcIds.size) settings.only = (settings.only ?? [...ids]).filter((id) => !adcIds.has(id));
   return { settings, pairKey: pairs.length ? pairKeyOf(pairs[0].p, pairs[0].n) : null, candidate };
@@ -499,12 +502,13 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   }, [past, future]);
 
   pastLen.current = past.length;
-  const setBase = useCallback((stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>, times?: Record<string, TimeCorrection>) => {
-    if (baseRef.current.stages === stages && baseRef.current.flagsIn === flagsIn && baseRef.current.adc === adc && baseRef.current.times === times) return;
+  const setBase = useCallback((stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>, times?: Record<string, TimeCorrection>, own?: Record<string, OwnStages>) => {
+    const b = baseRef.current;
+    if (b.stages === stages && b.flagsIn === flagsIn && b.adc === adc && b.times === times && b.own === own) return;
     const cur = editRef.current;
     const untouched = cur === baseRef.current && pastLen.current === 0;
     const { plots, head } = baseRef.current;
-    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}), ...(times ? { times } : {}), ...(plots ? { plots } : {}), ...(head ? { head } : {}) };
+    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}), ...(times ? { times } : {}), ...(own ? { own } : {}), ...(plots ? { plots } : {}), ...(head ? { head } : {}) };
     if (untouched) apply(baseRef.current, cur);
   }, [apply]);
   const setBaseLooks = useCallback((looks: Readonly<Record<string, KindLook>>) => {

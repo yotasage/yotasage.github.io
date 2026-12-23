@@ -23,6 +23,7 @@ import { missingCodes, missingTile } from './railRows';
 import { linksOf } from './links';
 import { PAIR_SOURCE } from './resultSources';
 import { logName, shownPair } from './LogsPanel';
+import { reportWords } from './reportWords';
 import { summaryTiles } from './ResultTiles';
 import type { ResultSource } from './resultSources';
 import { driftOf, EMPTY_IDEAL, limitsOf, unitOf } from './stageEdit';
@@ -57,6 +58,13 @@ export function changedSettings(x: InlSession): string[] {
   const val = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 80);
   for (const [group, o] of [['steps', st.steps], ['levels', st.levels], ['linearity', st.linearity]] as const) {
     for (const [k, v] of Object.entries(o)) if (v !== undefined) out.push(`${group}.${k} = ${val(v)}`);
+  }
+  // K24c (BL256): a log's own Steps and Levels settings, in place of the shared ones above.
+  for (const l of x.logs?.logs ?? []) {
+    for (const [group, o] of Object.entries(x.edit.own?.[l.id] ?? {})) {
+      const set = Object.entries(o as object).filter(([, v]) => v !== undefined).map(([k, v]) => `${group}.${k} = ${val(v)}`);
+      out.push(`${logName(x.edit, l)}: own ${group} settings (${set.length ? set.join(', ') : 'all automatic'})`);
+    }
   }
   for (const [k, v] of Object.entries(st.ideal)) {
     // K10: N's own values only when one is typed (the tick alone holds an object of nulls).
@@ -211,14 +219,15 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
     combine: t(set?.combine === 'normalised' ? 'inl.rep.combineNorm' : 'inl.rep.combinePooled'),
     line: t(`inl.line.${line}`),
   });
+  // K28 (BL722): the texts of the tests the report holds.
+  const words = reportWords(t, sources.length || !adc.some((a) => a.result) ? { interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'), method } : null, adc);
   const names = logList.map((l) => logName(x.edit, l)).join(', ');
   return {
     title: t('inl.rep.title', { names }),
     subtitle: t('inl.rep.subtitle', { date: `${isoMinute(Date.now())} UTC`, commit: meta.commitShort || 'unknown' }),
     url: `${typeof location !== 'undefined' ? location.origin : 'https://yotasage.github.io'}${ROUTE}`,
     files, setup, sources: repSources, adc: adcReportSources(t, adc, x.edit.plots?.looks),
-    interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'),
-    method,
+    ...words,
     words: {
       files: t('inl.rep.files'), setup: t('inl.rep.setup'), summary: t('inl.rep.summary'), charts: t('inl.rep.charts'), method: t('inl.rep.methodHead'),
       noHash: t('inl.rep.noHash'), log: t('inl.rep.log'), readings: t('inl.rep.readings'), times: t('inl.rep.timesHead'), adc: t('inl.adc.rep.head'),

@@ -478,6 +478,8 @@ ${table(adc, 'adc')}${adc.flatMap((s) => (s.notes ?? []).map((n) => `
         return `<table class="more" data-k="${esc(b.id)}"><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     }
   }).join('\n');
+  // K28 (BL722): a paragraph per kind of test.
+  const lines = (s: string) => s.split('\n').map((l) => `<p class="note">${esc(l)}</p>`).join('\n');
   return `<!DOCTYPE html>
 <html lang="${esc(r.lang)}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
@@ -500,11 +502,11 @@ tr.sha td{color:#526075;padding-bottom:6px}code{font:12px ui-monospace,Consolas,
 <h2>${esc(r.words.setup)}</h2>
 ${r.setup.map((s) => `<p>${esc(s)}</p>`).join('\n')}
 ${sources}
-<p class="note">${esc(r.interval)}</p>
+${lines(r.interval)}
 <h2>${esc(r.words.charts)}</h2>
 <div class="charts">${charts}</div>
 <h2>${esc(r.words.method)}</h2>
-<p class="note">${esc(r.method)}</p>
+${lines(r.method)}
 ${more}
 </body></html>
 `;
