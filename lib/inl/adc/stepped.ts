@@ -15,7 +15,7 @@ import { CODE_TOL, forRanges, resolveCodes, scanCodes, type Ranges } from './his
 import { halfLevels } from './crossing';
 import { hysteresisOf } from './hysteresis';
 import { bandedCov } from './levelCov';
-import { codesFall, stepGroups, steppedLevels, type StepGroup } from './stepLevels';
+import { codesFall, stepGroups, steppedLevels, stepReadings, type StepGroup } from './stepLevels';
 import { AdcError, transitionsResult, type LevelCov } from './transitions';
 import type { AdcReason, AdcResult, AdcSettings, AdcStepped } from './types';
 
@@ -74,7 +74,7 @@ export function analyseStepped(input: ArrayLike<number>, codeOf: (i: number) => 
     from = Math.min(from, g.x);
     to = Math.max(to, g.x);
   }
-  const stepped: AdcStepped = { steps: groups.length, perStep: per[(per.length - 1) >> 1], groupTol: tol, inputFrom: from, inputTo: to, matched: xs.length, unmatched, unresolved, hysteresis };
+  const stepped: AdcStepped = { steps: groups.length, perStep: per[(per.length - 1) >> 1], groupTol: tol, inputFrom: from, inputTo: to, matched: xs.length, unmatched, unresolved, hysteresis, readings: stepReadings(groups, codeMin) };
   const notes: AdcReason[] = [];
   if (unmatched) notes.push({ key: 'adc-unmatched', params: { count: unmatched } });
   if (tr.notFound.length) notes.push({ key: 'adc-not-found', params: { count: tr.notFound.length, first: tr.notFound[0], last: tr.notFound[tr.notFound.length - 1] } });

@@ -328,7 +328,7 @@ export async function exportFilesChecks(browser, base, h) {
   await ad.page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 3 && document.querySelector('[data-testid=inl-summary]')?.dataset.busy === 'false', null, { timeout: 90000 }).catch(() => {});
   await ad.page.waitForTimeout(500);
   await openExport(ad.page);
-  for (const kind of ['adc-codes-csv', 'adc-hist-csv']) rows.push(await rowSave(ad.page, kind, []));
+  for (const kind of ['adc-codes-csv', 'adc-hist-csv', 'adc-script']) rows.push(await rowSave(ad.page, kind, []));
   await ad.context.close();
   ok(rows.every((r) => r.ok), 'every data and document row saves with its own source (not the Analyser\'s), its file named after it', rows.map((r) => `${r.kind}: ${r.ok ? r.name : `BAD ${JSON.stringify(r)}`}`).join('; '));
 

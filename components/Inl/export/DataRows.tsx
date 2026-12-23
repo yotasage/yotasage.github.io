@@ -32,7 +32,7 @@ const loadSession = (): Promise<typeof import('./sessionPy')> =>
 const WIDE = new Set(['visits-csv', 'runs-csv', 'levels-csv', 'numpy-script', 'report-pdf', 'report-html']);
 const ALL = '*';
 /** Items with a TSV beside their CSV. */
-const TSV = new Set(['codes-csv', 'adc-codes-csv']);
+const TSV = new Set(['codes-csv', 'adc-codes-csv', 'adc-steps-csv']);
 const keyOf = (r: SourceRef) => `${r.kind}:${r.id}`;
 /** K17: the report's length as last chosen in this visit (the rows unmount when the Analyser is shown). */
 let longChosen = false;

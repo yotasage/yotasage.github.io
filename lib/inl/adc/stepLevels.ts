@@ -4,6 +4,8 @@
  * of the share of readings at or above the code. The other way to a level, the local ½ crossing, is in crossing.ts.
  */
 
+import type { AdcStepReadings } from './types';
+
 export interface StepGroup {
   /** Mean input, readings, the code range seen and the cumulative counts over it (cum[j] = readings with code < lo + j). */
   x: number;
@@ -49,6 +51,24 @@ export function stepGroups(x: Float64Array, k: Int32Array, tol: 'auto' | number)
     i0 = i;
   }
   return { groups, tol: used };
+}
+
+/** K23 (BL407): the steps' readings per code (types.ts `AdcStepReadings`), the codes counted from `codeMin`. */
+export function stepReadings(groups: readonly StepGroup[], codeMin: number): AdcStepReadings {
+  const start = new Int32Array(groups.length + 1);
+  groups.forEach((g, j) => {
+    let kinds = 0;
+    for (let i = 1; i < g.cum.length; i++) if (g.cum[i] > g.cum[i - 1]) kinds++;
+    start[j + 1] = start[j] + kinds;
+  });
+  const code = new Int32Array(start[groups.length]);
+  const n = new Int32Array(code.length);
+  let at = 0;
+  for (const g of groups) for (let i = 1; i < g.cum.length; i++) if (g.cum[i] > g.cum[i - 1]) {
+    code[at] = codeMin + g.lo + i - 1;
+    n[at++] = g.cum[i] - g.cum[i - 1];
+  }
+  return { x: Float64Array.from(groups, (g) => g.x), start, code, n };
 }
 
 /** Fewer steps than this inside a transition (share strictly between 0 and 1) count as coarse: dx²/12 is added. */

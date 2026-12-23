@@ -90,6 +90,8 @@ export const en = {
   'inl.xt.kind.codes-csv': 'Codes table',
   'inl.xt.kind.adc-codes-csv': 'ADC codes table',
   'inl.xt.kind.adc-hist-csv': 'Code histogram data',
+  'inl.xt.kind.adc-steps-csv': 'ADC readings per input step',
+  'inl.xt.kind.adc-script': 'Python script for the ADC test',
   'inl.xt.kind.visits-csv': 'Visits of every log',
   'inl.xt.kind.runs-csv': 'Runs of every log',
   'inl.xt.kind.levels-csv': 'Levels over time, for the Plotter',
@@ -109,6 +111,7 @@ export const en = {
   'inl.exp.why.allan': 'No averaging curves were computed for this source.',
   'inl.exp.why.adc': 'The ADC log has no result yet.',
   'inl.exp.why.adcHist': 'Only a histogram test has a code histogram.',
+  'inl.exp.why.adcSteps': 'Only a stepped test has input steps.',
   'inl.exp.why.lanes': 'The Sweep has no lanes.',
   'inl.exp.why.steps': 'No steps were found in this log.',
   // K19c (BL478): the theory's figures (catalogue group `theory`, lib/inl/export/theoryDraw.ts).

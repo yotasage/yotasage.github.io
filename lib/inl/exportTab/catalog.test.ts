@@ -68,11 +68,12 @@ test('catalog: a DAC log without runs lists Runs, Up/down and the runs CSV disab
 
 test('catalog: a synth ADC log in histogram mode offers both charts; stepped mode the transitions only; no result none', () => {
   const s = byKind(adcFacts);
-  assert.deepEqual(Object.keys(s), ['adc-hist', 'adc-trans', 'adc-hist-trans', 'adc-codes-csv', 'adc-hist-csv', 'report-pdf', 'report-html', 'session-python']);
-  assert.ok(Object.values(s).every((k) => k.available));
+  assert.deepEqual(Object.keys(s), ['adc-hist', 'adc-trans', 'adc-hist-trans', 'adc-codes-csv', 'adc-hist-csv', 'adc-steps-csv', 'adc-script', 'report-pdf', 'report-html', 'session-python']);
+  assert.deepEqual(Object.values(s).filter((k) => !k.available).map((k) => [k.kind, k.reason]), [['adc-steps-csv', 'inl.exp.why.adcSteps']]);
   const st = byKind({ ...adcFacts, adcMode: 'stepped' });
   assert.deepEqual([st['adc-hist'].available, st['adc-hist'].reason], [false, 'inl.exp.why.adcHist']);
   assert.equal(st['adc-trans'].available, true);
+  assert.equal(st['adc-steps-csv'].available, true);
   const no = byKind({ ...adcFacts, adcMode: null });
   assert.deepEqual([no['adc-trans'].available, no['adc-trans'].reason], [false, 'inl.exp.why.adc']);
   assert.equal(no['report-pdf'].available, true);

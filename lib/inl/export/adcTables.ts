@@ -62,6 +62,14 @@ export const adcTsv = (rows: readonly AdcRow[], unit: string, hist: boolean, k: 
 /** The Codes table as a CSV or TSV file (the other tables' cell rule, CRLF lines). */
 export const adcCodesText = (rows: readonly AdcRow[], unit: string, hist: boolean, k: number, d: Delimiter): string => joined(adcTable(rows, unit, hist, k), d);
 
+/** K23 (BL407): a stepped test's readings: a row per input step and code read there, the steps in time order. */
+export function adcStepsText(r: AdcResult, unit: string, d: Delimiter): string {
+  const q = r.stepped?.readings;
+  const out = [['Step', `Input${unit ? ` (${unit})` : ''}`, 'Code', 'Readings']];
+  if (q) for (let j = 0; j < q.x.length; j++) for (let i = q.start[j]; i < q.start[j + 1]; i++) out.push([String(j + 1), numCell(q.x[j]), String(q.code[i]), String(q.n[i])]);
+  return joined(out, d);
+}
+
 /** The code histogram alone (histogram tests): code, samples, the ideal count and the state. */
 export function adcHistText(rows: readonly AdcRow[], d: Delimiter): string {
   const out = [['Code', 'Samples', 'Ideal samples', 'State']];

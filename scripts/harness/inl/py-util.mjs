@@ -5,6 +5,9 @@ import { existsSync, readFileSync } from 'node:fs';
 
 export const TIME_LIMIT_MS = 120_000;
 
+/** matplotlib's warning for a glyph its font lacks, and mathtext's for one none of its fonts has. */
+export const GLYPH_WARNING = /Glyph \d+ .*missing from font\(s\).*|does not have a glyph for .*substituting with a dummy symbol.*/;
+
 let failures = 0;
 export const failureCount = () => failures;
 export const fail = (msg) => {

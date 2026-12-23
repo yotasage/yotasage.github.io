@@ -111,7 +111,7 @@ const ITEMS = [
   ...['inl-adc-tiles', 'inl-adc-notes'].map((id) => [id, 'rail', 'adc']),
   ...['inl-adc-test', 'inl-adc-reason', 'inl-adc-codehint', 'inl-adc-input-reason', 'inl-adc-needcode'].map((id) => [id, 'rail', 'adc']),
   ...['inl-adc-codes', 'inl-adc-codes-table'].map((id) => [id, 'dock', 'adc']),
-  ...['adc-codes-csv', 'adc-hist-csv'].map((k) => [`inl-xt-data-${k}`, 'export', 'adc-export', `[data-testid=inl-xt-data-row][data-kind="${k}"] [data-testid=inl-xt-data-save]`]),
+  ...['adc-codes-csv', 'adc-hist-csv', 'adc-script'].map((k) => [`inl-xt-data-${k}`, 'export', 'adc-export', `[data-testid=inl-xt-data-row][data-kind="${k}"] [data-testid=inl-xt-data-save]`]),
   ['inl-xt-data-adc-codes-csv-tsv', 'export', 'adc-export', '[data-testid=inl-xt-data-row][data-kind="adc-codes-csv"] [data-testid=inl-xt-data-save-tsv]'],
   ['inl-adc-hover', 'stage', 'adc-hover'],
   // The drift fixture: linked logs and the drift model.

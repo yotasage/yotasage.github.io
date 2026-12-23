@@ -37,7 +37,7 @@ export interface SourceFacts {
 /** Facts with nothing: the base the provider fills. */
 export const NO_FACTS: Omit<SourceFacts, 'kind'> = Object.freeze({ pair: false, codes: 0, runs: 0, sources: 0, driftModel: false, auxiliary: false, bits: false, allan: false, adcMode: null, lanes: 0, steps: 0 });
 
-export type Need = 'codes' | 'codes2' | 'runs' | 'sources' | 'pair' | 'drift' | 'aux' | 'bits' | 'allan' | 'adc' | 'adcHist' | 'lanes' | 'steps';
+export type Need = 'codes' | 'codes2' | 'runs' | 'sources' | 'pair' | 'drift' | 'aux' | 'bits' | 'allan' | 'adc' | 'adcHist' | 'adcSteps' | 'lanes' | 'steps';
 
 export type CatalogGroup = 'results' | 'compare' | 'arch' | 'drift' | 'adc' | 'sweep' | 'settling' | 'theory' | 'data';
 
@@ -141,6 +141,9 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'codes-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
   { kind: 'adc-codes-csv', group: 'data', sources: ADC, needs: ['adc'], formats: 'file', ext: 'csv' },
   { kind: 'adc-hist-csv', group: 'data', sources: ADC, needs: ['adcHist'], formats: 'file', ext: 'csv' },
+  // K23 (BL407): a stepped test's readings per input step and code, and the numpy script of either test.
+  { kind: 'adc-steps-csv', group: 'data', sources: ADC, needs: ['adcSteps'], formats: 'file', ext: 'csv' },
+  { kind: 'adc-script', group: 'data', sources: ADC, needs: ['adc'], formats: 'file', ext: 'py' },
   { kind: 'visits-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
   { kind: 'runs-csv', group: 'data', sources: DAC, needs: ['runs'], formats: 'file', ext: 'csv' },
   { kind: 'levels-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
@@ -185,6 +188,8 @@ export function hasNeed(need: Need, f: SourceFacts): boolean {
       return f.adcMode !== null;
     case 'adcHist':
       return f.adcMode === 'histogram';
+    case 'adcSteps':
+      return f.adcMode === 'stepped';
     case 'lanes':
       return f.lanes >= 1;
     case 'steps':

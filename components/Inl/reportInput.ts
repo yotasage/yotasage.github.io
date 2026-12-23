@@ -9,6 +9,7 @@
 import { resultsList, type ResultsKind } from '../../lib/inl/chart/results';
 import { resultsInput, resultsParts, type ResultsOptions, type ResultsPartsOptions } from './export/inputs/results';
 import type { ReportInput, ReportSource } from '../../lib/inl/export/report';
+import type { AdcScriptInput } from '../../lib/inl/export/adcScript';
 import type { ScriptInput, ScriptLog } from '../../lib/inl/export/script';
 import { clockWords, safeFileName } from '../../lib/inl/export/tables';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -30,6 +31,7 @@ import { assumedNote } from './assumedWords';
 import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
 import { adcReportSources } from './adcReport';
+import { inputUnitOf } from './adcTiles';
 import { kindTraces, traceNames } from './plotLooks';
 import { reportLegend } from './plotLooksMore';
 import { EMPTY_PLOTS, type PlotWords } from '../../lib/inl/plot/plotState';
@@ -215,6 +217,17 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
       noHash: t('inl.rep.noHash'), log: t('inl.rep.log'), readings: t('inl.rep.readings'), times: t('inl.rep.timesHead'), adc: t('inl.adc.rep.head'),
     },
     lang,
+  };
+}
+
+/** K23 (BL407): what an ADC log's script needs: its result, the line and bars shown, and the CSV it starts from. */
+export function adcScriptInput(a: AdcShown): AdcScriptInput {
+  const r = a.result!;
+  return {
+    name: a.name, unit: inputUnitOf(a), result: r, line: a.line, k: a.k,
+    file: safeFileName(`${a.name}_${r.histogram ? 'code_histogram' : 'adc_steps'}`, 'csv'),
+    written: new Date().toISOString().slice(0, 19) + 'Z', commit: getPageHeadMeta(ROUTE).commitShort,
+    url: `${typeof location !== 'undefined' ? location.origin : 'https://yotasage.github.io'}${ROUTE}`,
   };
 }
 

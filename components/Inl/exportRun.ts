@@ -20,12 +20,12 @@ import { laneMetas } from './overviewLanes';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import { limitsOf, unitOf } from './stageEdit';
 import type { InlSession } from './useInlSession';
-import { reportInput, scriptInput } from './reportInput';
+import { adcScriptInput, reportInput, scriptInput } from './reportInput';
 import { scriptText } from '../../lib/inl/export/script';
 import { driftCsvText } from '../../lib/inl/export/driftCsv';
 import type { TFunc } from '../../lib/ui/i18n';
 import { tableAssumed } from './assumedWords';
-import { adcCodesText, adcHistText, adcRows } from '../../lib/inl/export/adcTables';
+import { adcCodesText, adcHistText, adcRows, adcStepsText } from '../../lib/inl/export/adcTables';
 import type { AdcShown } from './adcView';
 import { headOf } from './headState';
 import { sessionWorkspace } from './useTheoryTab';
@@ -86,6 +86,20 @@ export function saveAdcCodes(a: AdcShown, d: Delimiter): string {
 /** L11c: an ADC histogram test's code histogram (samples and ideal count per code). */
 export function saveAdcHist(a: AdcShown, d: Delimiter): string {
   return save(adcHistText(adcRows(a.result, a.k), d), `${a.name}_code_histogram`, d === ',' ? 'csv' : 'tsv');
+}
+
+/** K23 (BL407): a stepped ADC test's readings per input step and code. */
+export function saveAdcSteps(a: AdcShown, d: Delimiter): string {
+  return save(adcStepsText(a.result!, a.unit, d), `${a.name}_adc_steps`, d === ',' ? 'csv' : 'tsv');
+}
+
+/** K23 (BL407): the Python/numpy script that recomputes an ADC test from its CSV (the histogram's or the steps'). */
+export async function saveAdcScript(a: AdcShown): Promise<string> {
+  // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
+  const m: typeof import('../../lib/inl/export/adcScript') = await import('../../lib/inl/export/adcScript');
+  const name = safeFileName(`${a.name}_adc_test`, 'py');
+  triggerDownload(new Blob([m.adcScriptText(adcScriptInput(a))], { type: MIME.py }), name, MIME.py);
+  return name;
 }
 
 /** K18 (BL280): the shown pair's paired visits, when the file holds both of its logs (the script's matched differential). */

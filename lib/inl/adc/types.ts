@@ -261,6 +261,17 @@ export interface AdcStepped {
   unresolved: number;
   /** K21 (BL403): up and down sweeps apart. */
   hysteresis: AdcHysteresis;
+  /** K23 (BL407): what each step read, for the step table's CSV and the script that starts from it. */
+  readings: AdcStepReadings;
+}
+
+/** K23: the steps in time order: `x` the mean input of step j; its codes `code[i]`, read `n[i]` times, are at i from
+ *  `start[j]` to `start[j + 1]` − 1, ascending. */
+export interface AdcStepReadings {
+  x: Float64Array;
+  start: Int32Array;
+  code: Int32Array;
+  n: Int32Array;
 }
 
 /** Readings left out of the codes (not whole numbers, outside the code range). */

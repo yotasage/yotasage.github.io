@@ -89,6 +89,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.kind.codes-csv': 'Kodetabell',
   'inl.xt.kind.adc-codes-csv': 'ADC-kodetabell',
   'inl.xt.kind.adc-hist-csv': 'Data for kodehistogrammet',
+  'inl.xt.kind.adc-steps-csv': 'ADC-avlesninger per inngangstrinn',
+  'inl.xt.kind.adc-script': 'Python-skript for ADC-testen',
   'inl.xt.kind.visits-csv': 'Besøk i alle logger',
   'inl.xt.kind.runs-csv': 'Runder i alle logger',
   'inl.xt.kind.levels-csv': 'Nivåer over tid, for Plotteren',
@@ -108,6 +110,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.exp.why.allan': 'Ingen midlingskurver ble regnet ut for denne kilden.',
   'inl.exp.why.adc': 'ADC-loggen har ikke noe resultat ennå.',
   'inl.exp.why.adcHist': 'Bare en histogramtest har et kodehistogram.',
+  'inl.exp.why.adcSteps': 'Bare en test med trinnvis inngang har inngangstrinn.',
   'inl.exp.why.lanes': 'Sveipet har ingen baner.',
   'inl.exp.why.steps': 'Ingen trinn ble funnet i denne loggen.',
   // K19c (BL478): the theory's figures (catalogue group `theory`, lib/inl/export/theoryDraw.ts).
