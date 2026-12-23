@@ -1,12 +1,9 @@
+// The EM simulation page's words in its first load. The Theory's and the Examples' words (41 % of the tool's) come
+// with their chunks: ./emsimTheory.ts and ./emsimExamples.ts.
 import * as ee from '../i18n/ee';
 import * as emCore from '../i18n/emCore';
-import * as emExamples from '../i18n/emExamples';
 import * as emExport from '../i18n/emExport';
 import * as emStackup from '../i18n/emStackup';
-import * as emTheory1 from '../i18n/emTheory1';
-import * as emTheory2 from '../i18n/emTheory2';
-import * as emTheory3 from '../i18n/emTheory3';
-import * as emTheory4 from '../i18n/emTheory4';
 import * as emTrace from '../i18n/emTrace';
 import * as emVia from '../i18n/emVia';
 import * as emWaves from '../i18n/emWaves';
@@ -18,13 +15,8 @@ import { registerI18nModules } from '../i18nCore';
 registerI18nModules([
   ee,
   emCore,
-  emExamples,
   emExport,
   emStackup,
-  emTheory1,
-  emTheory2,
-  emTheory3,
-  emTheory4,
   emTrace,
   emVia,
   emWaves,

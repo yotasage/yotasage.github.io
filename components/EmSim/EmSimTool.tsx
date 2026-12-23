@@ -7,12 +7,13 @@
 // GROUP_MS are one undo step (a field's keystrokes). The shown unit is also in the link (`u`, not a setup parameter:
 // stripped before decodeLink), so a shared link shows the same numbers.
 
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { BibEntry } from '../../lib/bibtex';
 import type Bibliography from '../Bibliography';
-import KatexSpan from '../KatexSpan';
+import type KatexSpanComponent from '../KatexSpan';
 import PillTabs, { PillTabItem } from '../UI/PillTabs';
 import TeachingCallout from '../UI/TeachingCallout';
 import ToolHeader, { WorkspaceTab } from '../UI/ToolHeader';
@@ -47,6 +48,14 @@ export const DIGITS_KEY = 'emsim.digits';
 const UNIT_PARAM = 'u';
 const HISTORY = 200;
 const GROUP_MS = 1500;
+
+// The Teaching mode's callouts are the only maths outside the lazy parts: KaTeX (75 kB gzip) loads when one is
+// shown, not with the page (BL711; ui-equations.mjs holds the first load free of it).
+const KatexSpan = dynamic(
+  // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .tsx.
+  () => import('../KatexSpan') as Promise<{ default: typeof KatexSpanComponent }>,
+  { ssr: false },
+);
 
 type WorkspaceId = 'workbench' | 'examples' | 'theory';
 type WorkbenchTabId = 'stackup' | 'trace' | 'via' | 'waves' | 'export';

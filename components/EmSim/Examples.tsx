@@ -11,6 +11,7 @@ import React, { useEffect } from 'react';
 import { EXAMPLES, EXAMPLE_PATH } from '../../lib/emsim/examples';
 import type { Example, ExampleLink } from '../../lib/emsim/examples';
 import { useI18n } from '../../lib/ui/i18n';
+import '../../lib/ui/i18nRegister/emsimExamples';
 import type { TranslationKey } from '../../lib/ui/translations';
 import css from '../../styles/EmSimExamples.module.css';
 import { emHasKey, topicTitle } from './emText';
