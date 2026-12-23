@@ -1,11 +1,11 @@
-// Step K24a (BL292): the study of the drift model's time bases and of its per-run change term (lib/inl/drift.ts,
-// driftBasis.ts, driftRuns.ts; docs/inl-dnl/notes-K24a.md): synthetic logs with a known truth through the whole engine
-// (steps, levels, pooled linearity, drift model), the same readings to every model. Per layout, truth and model: the RMS
-// error of the terminal INL and of the DNL against the DAC's own levels (LSB), the coverage of the 95 % bars (INL
-// terminal and best fit, DNL, and the INL at the codes where the moved bit switches on), the median half-width of the
-// INL bar, and which models the cross-validation picked.
+// Step K24a (BL292): the study of the drift model's change per run (lib/inl/drift.ts, driftRuns.ts;
+// docs/inl-dnl/notes-K24a.md): synthetic logs with a known truth through the whole engine (steps, levels, pooled
+// linearity, drift model), the same readings to every model. Per layout, truth and model: the RMS error of the terminal
+// INL and of the DNL against the DAC's own levels (LSB), the coverage of the 95 % bars (INL terminal and best fit, DNL,
+// and the INL at the codes where the moved bit switches on), the median half-width of the INL bar, and which models the
+// cross-validation picked. The time bases that were left out (piecewise linear, splines) are in commit 644d7b7f.
 //   node check-driftbasis.mjs [--seeds 200] [--first 9000] [--layouts two,partial] [--truths none,bit]
-//                             [--models poly,auto] [--owner]
+//                             [--models poly,auto] [--owner --dir … --a … --b …]
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,15 +21,9 @@ const pc = (a) => (a[1] ? (100 * a[0]) / a[1] : NaN).toFixed(1);
 const MODELS = {
   pooled: null,
   poly: {},
-  linear: { basis: 'linear' },
-  spline: { basis: 'spline' },
-  auto: { basis: 'auto' },
-  'poly+offset': { runChange: 'offset' },
-  'poly+bits': { runChange: 'bits' },
-  'poly+auto': { runChange: 'auto' },
-  'auto+auto': { basis: 'auto', runChange: 'auto' },
-  'poly+auto2': { runChange: 'auto2' },
-  'auto+auto2': { basis: 'auto', runChange: 'auto2' },
+  // Every bit's change per run: always, or when the cross-validation takes it.
+  bits: { runChange: 'bits' },
+  auto: { runChange: 'auto' },
 };
 
 /** Runs of 64 codes, 22.5 min a code (135 readings 10 s apart), as the owner's. */
@@ -128,7 +122,7 @@ async function studyDriftBasis({ build, args, owner }) {
     const recs = D.withTimes(Li.levelRecords(steps, levels), (v) => (steps.visits[v].startMs + steps.visits[v].endMs) / 2);
     return { pooled, recs, runs: Li.runMeta(levels), codeStep: levels.settings.codeStep };
   };
-  const nameOf = (d) => `${d.basis ? d.basis[0] : 'p'}${d.offsetDegree},${d.gainDegree}${d.runTerm ? `+${d.runTerm.columns.length > 2 ? 'all' : d.runTerm.columns.map((c) => (c ? `b${c - 1}` : 'o')).join('')}` : ''}`;
+  const nameOf = (d) => `p${d.offsetDegree},${d.gainDegree}${d.runTerm ? '+bits' : ''}`;
 
   if (args.includes('--owner')) {
     const L = M('logs');
@@ -147,7 +141,7 @@ async function studyDriftBasis({ build, args, owner }) {
         const x = (e) => `${e.value.toFixed(5)} @${e.code} ±${(e.k * e.u).toFixed(5)}`;
         const press = d ? Math.sqrt(Math.min(...d.models.map((q) => (Number.isFinite(q.press) ? q.press : Infinity))) / d.records) : NaN;
         console.log(`  ${m.padEnd(12)} ${(d ? nameOf(d) : '—').padEnd(12)} max |INL| ${x(T.maxInl)}, max |DNL| ${x(T.maxDnl)}${d ? `; spread RMS ${(d.before.rmsV * 1e6).toFixed(1)} → ${(d.after.rmsV * 1e6).toFixed(1)} µV, smallest PRESS RMS ${(press * 1e6).toFixed(1)} µV, o ${d.oRangeV.map((v) => (v * 1e3).toFixed(3)).join(' … ')} mV; ${d.models.length} models, ${ms.toFixed(0)} ms` : ''}`);
-        if (d?.runTerm) console.log(`      changes per run (mV): ${d.runTerm.runs.map((r, i) => `${r + 1}: ${d.runTerm.beta[i].map((v, c) => `${d.runTerm.columns[c] ? `bit ${d.runTerm.columns[c] - 1}` : 'offset'} ${(v * 1e3).toFixed(3)} ± ${(d.runTerm.u[i][c] * 1e3).toFixed(3)}`).join(', ')}`).join('; ')}`);
+        if (d?.runTerm) console.log(`      changes per run (mV): ${d.runTerm.runs.map((r, i) => `${r + 1}: ${d.runTerm.beta[i].map((v, c) => `${c ? `bit ${c - 1}` : 'offset'} ${(v * 1e3).toFixed(3)} ± ${(d.runTerm.u[i][c] * 1e3).toFixed(3)}`).join(', ')}`).join('; ')}`);
         for (const n of d?.notes ?? []) console.log(`      ${n}`);
       }
     }

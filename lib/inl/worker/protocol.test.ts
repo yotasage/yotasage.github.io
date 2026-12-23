@@ -64,6 +64,9 @@ test('requests: malformed ones are refused with the reason', () => {
   const clock = { offsetMs: -500, ratePpm: 0, refMs: null, auto: false };
   assert.equal(checkSettings({ v: 1, drift: { offsetDegree: 'auto', gainDegree: 2 }, logs: { A: { reference: { log: 'R', mode: 'ratio', match: 'nearest', clock, maxGapS: 'auto' }, codeLog: null, auxiliary: { log: 'T', clock: null } } } }), null);
   bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, drift: { offsetDegree: 9 } } }, /offsetDegree/);
+  // K24a: the change per run.
+  for (const runChange of ['none', 'auto', 'bits']) assert.equal(checkSettings({ v: 1, drift: { runChange } }), null);
+  bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, drift: { runChange: 'offset' } } }, /runChange/);
   bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, logs: { A: { reference: { log: 'R', mode: 'product', match: 'nearest', clock: null, maxGapS: 1 } } } } }, /mode/);
 });
 

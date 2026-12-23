@@ -1,37 +1,57 @@
-// The per-run change of the drift model (step K24a, BL292): which bit weights moved between runs, fitted together with
-// o(t) and g(t), and its part of the error bars.
+// The per-run change of the drift model (step K24a, BL292; docs/inl-dnl/notes-K24a.md has the study behind it):
 //
-// The changes β_run are fitted as fixed effects that sum to 0 over the runs (driftBasis.ts), so the corrected visits hold
-// none of them and the run model of the corrected table (runModel.ts), which would otherwise show the same changes in
-// Σβ, finds only what is left. What the bars still need is that the runs' mean change is not 0 about the levels the DAC
-// scatters about: Var(β̄) = Σβ/R with Σβ the sample covariance of the fitted changes on R − 1 degrees of freedom. It
-// joins every bar through the drift model's term (linearityModel.ts, `ModelTerm.runs`), once. Framework-free.
-import type { RunTerm } from './driftBasis';
-import { termColumns } from './driftBasis';
+//   level(code, t) = L(code) + o(t) + g(t)·(code − c0) + x(code)·β_run
+//
+// x(code) the design of the bit-weight fit (bitweights.ts `activeColumns`: 0 the offset, then the binary bits, then the
+// thermometer segments), β_run each run's change of the offset and of every weight. A polynomial in time cannot hold
+// such a change (the owner's logs: bit 5 moved between runs) and bends to follow it. β sums to 0 over the runs, so
+// L(code) is the levels averaged over the runs, each run counted once, also at codes a partial run did not reach.
+//
+// The changes are fitted as fixed effects, so the corrected visits hold none of them and the run model of the corrected
+// table (runModel.ts), which otherwise shows the same changes in its Σβ, finds only what is left. What the bars still
+// need is that the runs' mean change is not 0 about the levels the runs scatter about: Var(β̄) = Σβ/R, Σβ the sample
+// covariance of the fitted changes on R − 1 degrees of freedom. It joins every bar through the drift model's term
+// (linearityModel.ts, `ModelTerm.runs`), once. Framework-free.
+import { activeColumns } from './bitweights';
 import type { ModelTerm } from './linearityModel';
 import type { RunModelBits } from './runModel';
 
-/** none; `offset` a step per run; `bits` every weight; `auto` cross-validation among none, the offset, the offset with one
- *  bit (or segment) and all; or the design columns to fit (0 the offset, 1 + b bit b, then the segments). */
-export type RunChange = 'none' | 'offset' | 'bits' | 'auto' | number[];
+/** `none`; `bits`: always; `auto`: cross-validation decides, with the degrees of o(t) and g(t). */
+export type RunChange = 'none' | 'auto' | 'bits';
 
-export interface RunTermResult {
-  columns: number[];
-  binary: number;
-  segments: number;
+export interface RunTerm {
+  /** Runs that hold visits in the fit, ascending; the last one's change is minus the sum of the others'. */
   runs: number[];
-  /** Per run its change of every column (V) and the fit's standard uncertainty; the changes sum to 0 over the runs. */
-  beta: number[][];
-  u: number[][];
-  /** Sample covariance of the changes, columns × columns row-major (V²), on runs − 1 degrees of freedom. */
-  sigma: number[];
+  /** Binary bits and thermometer MSBs of the design, and its columns q: 1 + bits + segments. */
+  binary: number;
+  thermometerMsbs: number;
+  q: number;
 }
 
-/** Most columns the changes may take ((runs − 1) × columns): beyond, the runs' mean already averages them out. */
-export const MAX_TERM = 96;
+export interface RunTermResult {
+  binary: number;
+  thermometerMsbs: number;
+  runs: number[];
+  /** Per run its change (V) of the offset, of each binary bit's weight from the lowest and of each segment's, with the
+   *  fit's standard uncertainty; the changes sum to 0 over the runs. */
+  beta: number[][];
+  u: number[][];
+  /** Sample covariance of the changes, q × q row-major (V²), on runs − 1 degrees of freedom. */
+  sigma: number[];
+  /** Powers of time left out of o(t) and g(t) because the changes per run already hold them. */
+  heldOffset: number[];
+  heldGain: number[];
+}
 
-export function runTermCandidates(change: RunChange, t: { code: number[]; run: number[] }, bits: Partial<RunModelBits>, notes: string[]): Array<RunTerm | null> {
-  if (change === 'none' || (Array.isArray(change) && !change.length)) return [null];
+/** The largest fit: visits × columns², one pass of one candidate (four passes, 15 candidates). */
+export const MAX_RUN_WORK = 1e8;
+const MAX_COLUMNS = 200;
+
+export const termSize = (t: RunTerm | null): number => (t ? (t.runs.length - 1) * t.q : 0);
+
+/** The changes per run to try beside no change (null), and a note when they cannot be fitted. */
+export function runTerms(change: RunChange, t: { code: number[]; run: number[] }, bits: Partial<RunModelBits>, notes: string[]): Array<RunTerm | null> {
+  if (change === 'none') return [null];
   const runs = [...new Set(t.run)].filter((r) => r >= 0).sort((a, b) => a - b);
   let max = 0;
   let whole = true;
@@ -40,52 +60,64 @@ export function runTermCandidates(change: RunChange, t: { code: number[]; run: n
     if (!Number.isInteger(c) || c < 0) whole = false;
   }
   const n = bits.bits ?? Math.max(1, Math.ceil(Math.log2(max + 1)));
-  if (runs.length < 2 || !whole || max >= 2 ** n) {
-    notes.push(runs.length < 2 ? 'The change per run needs two runs or more; it is left out.' : 'The change per run needs codes that are whole numbers from 0 within the bit model; it is left out.');
-    return [null];
+  const thermometerMsbs = Math.max(0, Math.min(Math.floor(bits.thermometerMsbs ?? 0), 8, n));
+  const binary = n - thermometerMsbs;
+  const term: RunTerm = { runs, binary, thermometerMsbs, q: binary + 2 ** thermometerMsbs };
+  const p = termSize(term);
+  const why = runs.length < 2 ? 'it needs two runs or more'
+    : !whole || max >= 2 ** n ? 'it needs codes that are whole numbers from 0 within the bit model'
+    : p > MAX_COLUMNS || t.code.length * p * p > MAX_RUN_WORK ? `${runs.length} runs of ${t.code.length} visits are too large a fit${runs.length > 8 ? ', and so many runs average the change out' : ''}`
+    : null;
+  if (why) notes.push(`The change per run is left out of the drift model: ${why}.`);
+  return why ? [null] : change === 'auto' ? [null, term] : [term];
+}
+
+const act: number[] = [];
+
+/** A visit's columns of the changes, run by run, into out[off …]. */
+export function termRow(t: RunTerm, code: number, run: number, out: Float64Array, off: number): void {
+  const last = t.runs.length - 1;
+  out.fill(0, off, off + last * t.q);
+  const r = t.runs.indexOf(run);
+  if (r < 0) return;
+  const n = activeColumns(code, t.binary, t.thermometerMsbs, act);
+  for (let a = 0; a < n; a++) {
+    if (r < last) out[off + r * t.q + act[a]] = 1;
+    else for (let i = 0; i < last; i++) out[off + i * t.q + act[a]] = -1;
   }
-  const segments = Math.max(0, Math.min(Math.floor(bits.thermometerMsbs ?? 0), 8, n));
-  const binary = n - segments;
-  const P = 1 + binary + 2 ** segments - 1;
-  const all = Array.from({ length: P }, (_, i) => i);
-  const lists = (change as string) === 'auto2' ? [all] : change === 'auto' ? [[0], ...all.slice(1).map((c) => [0, c]), all] : change === 'offset' ? [[0]] : change === 'bits' ? [all] : [change.filter((c) => c < P)];
-  const fit = lists.filter((l) => l.length && (runs.length - 1) * l.length <= MAX_TERM);
-  if (fit.length < lists.length) notes.push(`The change per run is not fitted for ${runs.length} runs with every bit: so many runs average it out.`);
-  const out: Array<RunTerm | null> = fit.map((columns) => ({ columns, runs, binary, segments }));
-  return change === 'auto' || (change as string) === 'auto2' || !out.length ? [null, ...out] : out;
 }
 
 /** The changes per run out of the fit's coefficients (its last columns) and their covariance (p × p). */
-export function runTermResult(t: RunTerm, theta: ArrayLike<number>, cov: ArrayLike<number>, p: number): RunTermResult {
-  const q = t.columns.length;
-  const R = t.runs.length;
-  const off = p - (R - 1) * q;
-  const beta = t.runs.map((_, r) => t.columns.map((_, c) => {
-    if (r < R - 1) return theta[off + r * q + c];
-    let s = 0;
-    for (let i = 0; i < R - 1; i++) s -= theta[off + i * q + c];
-    return s;
-  }));
-  const u = t.runs.map((_, r) => t.columns.map((_, c) => {
+export function runTermResult(t: RunTerm, theta: ArrayLike<number>, cov: ArrayLike<number>, p: number): Omit<RunTermResult, 'heldOffset' | 'heldGain'> {
+  const { q } = t;
+  const last = t.runs.length - 1;
+  const off = p - last * q;
+  const beta = t.runs.map(() => new Array<number>(q).fill(0));
+  const u = t.runs.map(() => new Array<number>(q).fill(0));
+  for (let c = 0; c < q; c++) {
     let v = 0;
-    if (r < R - 1) v = cov[(off + r * q + c) * (p + 1)];
-    else for (let i = 0; i < R - 1; i++) for (let k = 0; k < R - 1; k++) v += cov[(off + i * q + c) * p + off + k * q + c];
-    return Math.sqrt(Math.max(0, v));
-  }));
+    for (let i = 0; i < last; i++) {
+      const at = off + i * q + c;
+      beta[i][c] = theta[at];
+      beta[last][c] -= theta[at];
+      u[i][c] = Math.sqrt(Math.max(0, cov[at * p + at]));
+      for (let k = 0; k < last; k++) v += cov[at * p + off + k * q + c];
+    }
+    u[last][c] = Math.sqrt(Math.max(0, v));
+  }
   const sigma = new Array<number>(q * q).fill(0);
-  for (const b of beta) for (let i = 0; i < q; i++) for (let j = 0; j < q; j++) sigma[i * q + j] += (b[i] * b[j]) / (R - 1);
-  return { columns: t.columns.slice(), binary: t.binary, segments: t.segments, runs: t.runs.slice(), beta, u, sigma };
+  for (const b of beta) for (let i = 0; i < q; i++) for (let j = 0; j < q; j++) sigma[i * q + j] += (b[i] * b[j]) / last;
+  return { binary: t.binary, thermometerMsbs: t.thermometerMsbs, runs: t.runs.slice(), beta, u, sigma };
 }
 
 /** The bars' part: each code's active columns, Σβ/R, runs − 1 degrees of freedom. */
-export function runTermModel(t: RunTerm, r: RunTermResult, codes: ReadonlyArray<number>): ModelTerm {
-  const q = t.columns.length;
-  const R = t.runs.length;
+export function runTermModel(t: RunTerm, sigma: ReadonlyArray<number>, codes: ReadonlyArray<number>): ModelTerm {
   const rows = new Map<number, Float64Array>();
   for (const code of codes) {
-    const x = new Float64Array(q);
-    termColumns(t, code, x);
+    const x = new Float64Array(t.q);
+    const n = activeColumns(code, t.binary, t.thermometerMsbs, act);
+    for (let a = 0; a < n; a++) x[act[a]] = 1;
     rows.set(code, x);
   }
-  return { rows, cov: Float64Array.from(r.sigma, (v) => v / R), p: q, df: R - 1 };
+  return { rows, cov: Float64Array.from(sigma, (v) => v / t.runs.length), p: t.q, df: t.runs.length - 1 };
 }

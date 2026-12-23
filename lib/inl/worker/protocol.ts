@@ -377,7 +377,7 @@ const logSettings = obj({
   selection: selectionCheck, steps: stepCheck, levels: levelCheck, visits: arr(visitEditCheck, PROTOCOL_LIMITS.list), reference: referenceCheck, codeLog: linkedLog, auxiliary: linkedLog,
   typed: nullable(idealTyped),
 }, true);
-const driftCheck = obj({ offsetDegree: anyOf(lit('auto'), int(0, 6)), gainDegree: anyOf(lit('auto'), int(0, 6)), maxOffsetDegree: int(0, 6), maxGainDegree: int(0, 6) }, true);
+const driftCheck = obj({ offsetDegree: anyOf(lit('auto'), int(0, 6)), gainDegree: anyOf(lit('auto'), int(0, 6)), maxOffsetDegree: int(0, 6), maxGainDegree: int(0, 6), runChange: lit('none', 'auto', 'bits') }, true);
 const clockCheck = obj({
   maxVoteEdges: int(1, 1e6), candidates: int(1, 256), matchIntervals: num(1e-6, 1e6), minMatchShare: num(0, 1), rate: lit('auto', 'never'), fallbackOffsetMs: finite,
 }, true);

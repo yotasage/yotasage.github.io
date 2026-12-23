@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkK24a } from './check-k24a.mjs';
 import { compareTable } from './check-linearity.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -218,6 +219,8 @@ export async function checkDrift({ build, ok, ownerViews }) {
     // The Student t factors differ by up to 4e-9 between scipy versions (notes-K5.md): 1e-9 for the rest, 1e-8 for them.
     ok(rest[1] <= 1e-9 && worst <= 1e-8, `${c.name}: corrected bars with the model, TS and numpy differ by ${rest[1].toExponential(2)} in ${rest[0]} (${worst.toExponential(2)} in ${what})`);
   }
+
+  checkK24a({ build, ok, python, cases });
 
   // ── BL300: space-separated numbers with decimal commas ──
   const rows = [];
