@@ -7,11 +7,9 @@
 // when it was read, with Reload (D465). While a log is read the tab shows the share and the time left, with Stop. On a
 // phone one log at a time with a picker of the open ones. The tabs live in logViewer.ts for the visit (D462).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type Ref } from 'react';
-import { ColorRuleSet } from '../../lib/serial/page/colorRules';
 import { tabMove } from '../../lib/serial/page/logTabs';
 import type { LogRow } from '../../lib/serial/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
-import { useTheme } from '../../lib/ui/theme';
 import { estimateTimeLeft } from '../../lib/waits/timeLeft';
 import lg from '../../styles/SerialLoggers.module.css';
 import v from '../../styles/SerialLogView.module.css';
@@ -71,7 +69,6 @@ function Progress({ t, run, name, onStop }: { t: TFunc; run: TabRun; name: strin
 export default function LogTabs({ t, lo, rd, wrap, onAsk, onBack, headRef }: LogTabsProps) {
   const s = useSyncExternalStore(viewer.subscribe, viewer.get, viewer.get);
   const L = lo.logs;
-  const { theme } = useTheme();
   const viewRef = useRef<TerminalView | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -90,13 +87,10 @@ export default function LogTabs({ t, lo, rd, wrap, onAsk, onBack, headRef }: Log
     setFilters, keep: keepLog, say: rd.say,
   });
 
-  // the page's colour rules, as on the Monitor
-  const rules = rd.settings.rules.list;
-  const ruleSet = useMemo(() => {
-    const list = rules.filter((r) => r.on);
-    return list.length ? new ColorRuleSet(list, theme) : null;
-  }, [rules, theme]);
-  useEffect(() => viewRef.current?.setRules(ruleSet), [ruleSet, mirror]);
+  // the page's colour rules, as on the Monitor: its own set (BL668, D727), so a rule turned off as too slow is off here
+  // too and is shown, with its way back, in Inspector › Colour rules
+  const ruleSet = rd.ruleSet;
+  useEffect(() => viewRef.current?.setRules(ruleSet, true), [ruleSet, mirror, rd.rulesRev]);
   // no "Log this value" here: no logger runs over a saved log (D253, BL601); the terminal's menu reads the same flag
   useEffect(() => {
     if (viewRef.current) viewRef.current.picks = false;

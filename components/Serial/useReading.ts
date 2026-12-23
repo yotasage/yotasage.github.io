@@ -93,6 +93,8 @@ const editable = (el: Element | null): boolean =>
 const filterKey = (list: readonly FilterSpec[]): string => JSON.stringify(list.filter((f) => f.on && f.text).map((f) => [f.text, f.regex, f.caseSensitive, f.mode]));
 const queryOf = (f: Pick<FilterSpec, 'text' | 'regex' | 'caseSensitive'>): Query => ({ text: f.text, regex: f.regex, caseSensitive: f.caseSensitive });
 
+const NO_SLOW: ReadonlyMap<string, number> = new Map();
+
 export function useReading(d: ReadingDeps) {
   const { t, hub, settings, clientRef, viewRef, entry, mirror, active, say } = d;
   const [history] = useState(() => new UndoHistory());
@@ -173,11 +175,34 @@ export function useReading(d: ReadingDeps) {
   }, [hub]);
 
   // --- colour rules (D129) ---------------------------------------------------------------------------------------------
+  // BL668 (D727): a rule the set turned off as too slow (D721) is told: the status line says so once, and Inspector ›
+  // Colour rules shows it on the rule with "Turn on again" (`slowRules`: id → ms of the search that did it). One set
+  // serves the Monitor's and the Logs tab's terminals, so a rule is off, and on again, in both.
+  const [slowRules, setSlowRules] = useState<ReadonlyMap<string, number>>(NO_SLOW);
+  const [rulesRev, setRulesRev] = useState(0);
+  const told = useRef({ say, t });
+  told.current = { say, t };
   const ruleSet = useMemo(() => {
     const list = settings.rules.list.filter((r) => r.on);
-    return list.length ? new ColorRuleSet(list, d.theme) : null;
+    if (!list.length) return null;
+    const set = new ColorRuleSet(list, d.theme);
+    set.onPause = (id) => {
+      setSlowRules(new Map(set.paused));
+      told.current.say(told.current.t('serialSend.rules.slowSay', { what: list.find((r) => r.id === id)?.text ?? '' }));
+    };
+    return set;
   }, [settings.rules.list, d.theme]);
-  useEffect(() => viewRef.current?.setRules(ruleSet), [ruleSet, viewRef]);
+  useEffect(() => {
+    setSlowRules(NO_SLOW);
+    viewRef.current?.setRules(ruleSet);
+  }, [ruleSet, viewRef]);
+  /** "Turn on again": the rule searches again, judged anew; the rows in view are drawn again with it. */
+  const resumeRule = useCallback((id: string) => {
+    if (!ruleSet?.resume(id)) return;
+    setSlowRules(new Map(ruleSet.paused));
+    setRulesRev((n) => n + 1);
+    viewRef.current?.setRules(ruleSet, true);
+  }, [ruleSet, viewRef]);
 
   /**
    * An example's macros, colour rules and view filters, the first time it opens (not an undo entry for macros), and on
@@ -547,7 +572,7 @@ export function useReading(d: ReadingDeps) {
     t, hub, settings, history, entry, mirror, active, clientRef, viewRef, say,
     find, setFind, findInfo, findNext, openFind, closeFind, findFocus,
     filterOpen, setFilterOpen, filterList, setFilters, filterInfo, openFilter,
-    typing, setTyping, sendFocus, macroEdit, setMacroEdit, rulesOpen, setRulesOpen, inspectTick, inspectWhat, sendEnd, autoEnd, macros, setMacros, macroKey, macroSend, connectFor, seedExample,
+    typing, setTyping, sendFocus, macroEdit, setMacroEdit, rulesOpen, setRulesOpen, ruleSet, rulesRev, slowRules, resumeRule, inspectTick, inspectWhat, sendEnd, autoEnd, macros, setMacros, macroKey, macroSend, connectFor, seedExample,
     toggleMark, jumpMark, markList, marksTick, undo, redo,
     /** S5e2: the shown port's filter query (its visible lines in `list`, `done` once scanned), or null with no filter on. */
     filterHandle: (): QueryHandle | null => {

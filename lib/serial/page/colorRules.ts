@@ -166,7 +166,9 @@ function grow(o: RuleSpans, n: number): void {
 }
 
 interface Compiled {
+  /** The rule's regex, or NEVER while it is turned off as too slow (`own` keeps it for `resume`). */
   re: RegExp;
+  own: RegExp;
   line: boolean;
   bg: boolean;
   /** 1 + index in `colours`. */
@@ -190,6 +192,8 @@ export class ColorRuleSet {
   readonly errors = new Map<string, string>();
   /** Rules turned off as too slow (id → ms of the search that did it). */
   readonly paused = new Map<string, number>();
+  /** BL668 (D727): told when a rule is turned off as too slow (its id, the ms of the search that did it). */
+  onPause: ((id: string, ms: number) => void) | null = null;
   private rules: Compiled[] = [];
   private fgOwn = new Uint8Array(256);
   private bgOwn = new Uint8Array(256);
@@ -209,13 +213,28 @@ export class ColorRuleSet {
       const c = themeColour(r.colour, theme);
       let k = this.colours.indexOf(c);
       if (k < 0) k = this.colours.push(c) - 1;
-      this.rules.push({ re, line: r.scope === 'line', bg: r.target === 'bg', colour: k + 1, id: r.id, slow: 0, slowText: null });
+      this.rules.push({ re, own: re, line: r.scope === 'line', bg: r.target === 'bg', colour: k + 1, id: r.id, slow: 0, slowText: null });
       if (this.rules.length >= 255) break;
     }
   }
 
   get size(): number {
     return this.rules.length;
+  }
+
+  /**
+   * BL668 (D727): a rule turned off as too slow searches again (the visitor's "Turn on again"), judged anew by the
+   * same check. False when it was not off.
+   */
+  resume(id: string): boolean {
+    if (!this.paused.delete(id)) return false;
+    for (const c of this.rules) {
+      if (c.id !== id) continue;
+      c.re = c.own;
+      c.slow = 0;
+      c.slowText = null;
+    }
+    return true;
   }
 
   private pushHit(n: number, rule: number, s: number, e: number): number {
@@ -261,6 +280,7 @@ export class ColorRuleSet {
           this.paused.set(c.id, ms);
           c.re = NEVER;
           c.slowText = null;
+          this.onPause?.(c.id, ms);
         } else c.slowText = text;
       } else if (c.slow !== 0 || c.slowText !== null) {
         c.slow = 0;

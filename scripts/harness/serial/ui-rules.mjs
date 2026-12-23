@@ -78,6 +78,42 @@ export async function runRules(browser, base, bundle) {
     await shot(page, 'rules-1440-dark');
     await page.click('[data-testid=serial-theme-light]');
 
+    // BL668 (D727): a rule the terminal turned off as too slow says so on the rule and in the status line, the other
+    // rules colour on, and "Turn on again" brings it back. The rule's regex backtracks about 2^n times on a run of n
+    // a's that does not end its line (over 250 ms for 26: turned off at once, D721).
+    {
+      await page.click('[data-testid=serial-tb-colours]');
+      await page.waitForSelector('#serial-right-pane [data-testid=serial-rules]');
+      await page.click('[data-testid=serial-rule-add]');
+      const rs = page.locator('[data-testid=serial-rule]');
+      const mine = rs.nth((await rs.count()) - 1);
+      await mine.locator('[data-testid=serial-rule-regex]').click();
+      await mine.locator('[data-testid=serial-rule-target]').selectOption('bg');
+      await mine.locator('[data-testid=serial-rule-text]').fill('(a+)+$');
+      const sendLine = async (text) => {
+        await page.fill('[data-testid=serial-send-field]', text);
+        await page.press('[data-testid=serial-send-field]', 'Enter');
+      };
+      const notes = () => page.locator('[data-testid=serial-rule-slow]').count();
+      const quiet = await notes();
+      await sendLine(`${'a'.repeat(26)}!`);
+      const note = await waitFor(page, async () => ((await mine.locator('[data-testid=serial-rule-slow]').count()) ? mine.locator('[data-testid=serial-rule-slow]').textContent() : null), 60000, 200);
+      const said = (await page.textContent('[data-testid=serial-status-message]')) ?? '';
+      const warnOn = (await painted(page, /WARN/))[0];
+      // the slow line out of the terminal, then "Turn on again": the note goes, and the rule colours a line it is quick on
+      await page.click('[data-testid=serial-clear]');
+      await mine.locator('[data-testid=serial-rule-resume]').click();
+      const gone = await waitFor(page, async () => (await notes()) === 0, 4000);
+      await sendLine('aaa');
+      const again = await waitFor(page, async () => (await painted(page, /aaa$/)).some((r) => r.bg.includes(red)), 8000);
+      const stays = (await notes()) === 0;
+      record(G, 'BL668: a rule turned off as too slow says so on the rule and in the status line, the other rules colour on, and Turn on again brings it back',
+        quiet === 0 && /Turned off: one line took \d+ ms/.test(note ?? '') && /turned off for being slow: \(a\+\)\+\$/.test(said) && warnOn?.fg[0] === amber && !!gone && !!again && stays,
+        `before ${quiet} notes; note "${(note ?? '').slice(0, 60)}"; status "${said.slice(0, 70)}"; WARN ${warnOn?.fg[0]}; after Turn on again: note gone ${!!gone}, aaa coloured ${!!again}, still on ${stays}`);
+      await mine.locator('[data-testid=serial-rule-remove]').click();
+      await page.keyboard.press('Escape');
+    }
+
     // Kept after a reload.
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('[data-testid=serial-shell]');

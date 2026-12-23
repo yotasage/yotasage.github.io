@@ -224,3 +224,40 @@ test('colour rules (BL703): one search that runs away is turned off at once, and
 });
 
 // How long 60 rows a frame take (under 1 ms) is in colorRules.timing.test.ts (`npm run test:timing`; T2).
+
+test('colour rules (BL668): a rule turned off is told once, with its id and time, and searches again when resumed', () => {
+  const k = searchClock();
+  const set = new ColorRuleSet([rule({ id: 'r', text: 'x' }), rule({ id: 'other', text: 'y', colour: '#009e73' })], 'light', k.clock);
+  const told: [string, number][] = [];
+  set.onPause = (id, ms) => void told.push([id, ms]);
+  const out = newRuleSpans();
+  const RUNAWAY = RULE_RUNAWAY_MS + 1;
+  const line = spansOf([[0, 3, 0]]);
+  const first = (): string => expand(set, 'x y', out)[0][1];
+  assert.equal(set.resume('r'), false, 'a rule that is on has nothing to resume');
+  k.next(RUNAWAY, 0);
+  set.apply('x y', line, out);
+  assert.deepEqual(told, [['r', RUNAWAY]]);
+  assert.deepEqual([...set.paused.keys()], ['r']);
+  // off: it colours nothing and is not searched (no time read for it), the other rule goes on
+  for (let i = 0; i < 5; i++) {
+    k.next(0);
+    set.apply('x y', line, out);
+  }
+  assert.equal(told.length, 1, 'told once');
+  assert.equal(first(), '', 'x is not coloured while the rule is off');
+  assert.equal(expand(set, 'x y', out)[2][1], '#009e73', 'the other rule colours on');
+  assert.equal(set.resume('r'), true);
+  assert.equal(set.paused.size, 0);
+  k.next(0, 0);
+  set.apply('x y', line, out);
+  assert.equal(first(), '#dc2626', 'x is coloured again');
+  // judged anew: two slow searches of other lines leave it on, the third in a row turns it off and tells again
+  for (const [i, text] of ['x a', 'x b', 'x c'].entries()) {
+    k.next(SLOW, 0);
+    set.apply(text, one, out);
+    assert.equal(set.paused.has('r'), i === 2, text);
+  }
+  assert.deepEqual(told, [['r', RUNAWAY], ['r', SLOW]]);
+  assert.equal(set.resume('none'), false);
+});

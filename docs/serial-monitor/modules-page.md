@@ -153,7 +153,7 @@ Key map and the Inspector’s reading sections (S6d2):
   KeyMap.tsx (the part); `keyMapKey.ts` holds
   `opensKeyMap` apart from the table, for the first load.
 - `InspectorFrame.tsx` (head, ×, rail, Escape, focus in and back; D323), `RulesInspector.tsx` (Inspector › Colour
-  rules, lazy part `RulesInspector`, `serial-rules`), `MacroEditor.tsx` (Inspector › Macro, lazy part `MacroEditor`,
+  rules, lazy part `RulesInspector`, `serial-rules`; D727: a rule turned off as too slow says so there, `serial-rule-slow`, with Turn on again, `serial-rule-resume`; useReading.ts holds the one `ruleSet` of both terminals, `slowRules` and `resumeRule`), `MacroEditor.tsx` (Inspector › Macro, lazy part `MacroEditor`,
   `serial-macro-editor`); `styles/SerialInspect.module.css`. `useReading.ts` returns `rulesOpen`, `setRulesOpen`,
   `inspectTick`; `ReadingTools.tsx` takes `rulesShown`; SerialTool.tsx's Inspector tabs since U1b: Port, Logger, Tile, Colours, Macro (D380).
 - `SerialStatusLine.tsx` takes `state` (D324).
