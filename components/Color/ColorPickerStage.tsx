@@ -18,6 +18,7 @@ import { getHarmonyAngles } from '../../lib/color/palette';
 import { formatCssRgba, formatHex } from '../../lib/color/parse';
 import type { HarmonyKind, PickerMode, RGBA, SliderSpace } from '../../lib/color/types';
 import { useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/Color.module.css';
 
 export interface ColorPickerStageProps {
@@ -481,19 +482,7 @@ export default function ColorPickerStage({
                 className={styles.rangeInput}
               />
             </div>
-            <input
-              type="number"
-              min={0}
-              max={360}
-              value={Math.round(effectiveHsvHue)}
-              onChange={(e) => {
-                const h = clamp(Number(e.target.value), 0, 360);
-                setStableHsvHue(h);
-                onChange(hsvToRgb({ h, s: hsvNow.s, v: hsvNow.v }, color.a), true);
-              }}
-              aria-label={t('color.picker.hue')}
-              className={styles.numInput}
-            />
+            <NumberInput integer min={0} max={360} value={Math.round(effectiveHsvHue)} onChange={(h) => { setStableHsvHue(h); onChange(hsvToRgb({ h, s: hsvNow.s, v: hsvNow.v }, color.a), true); }} ariaLabel={t('color.picker.hue')} className={styles.numInput} />
           </div>
         )}
 
@@ -523,18 +512,7 @@ export default function ColorPickerStage({
                 className={styles.rangeInput}
               />
             </div>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={Math.round(hsvNow.v)}
-              onChange={(e) => {
-                const v = clamp(Number(e.target.value), 0, 100);
-                onChange(hsvToRgb({ h: effectiveHsvHue, s: hsvNow.s, v }, color.a), true);
-              }}
-              aria-label={t('color.picker.value')}
-              className={styles.numInput}
-            />
+            <NumberInput integer min={0} max={100} value={Math.round(hsvNow.v)} onChange={(v) => onChange(hsvToRgb({ h: effectiveHsvHue, s: hsvNow.s, v }, color.a), true)} ariaLabel={t('color.picker.value')} className={styles.numInput} />
           </div>
         )}
 
@@ -566,19 +544,7 @@ export default function ColorPickerStage({
                 className={styles.rangeInput}
               />
             </div>
-            <input
-              type="number"
-              min={0}
-              max={360}
-              value={Math.round(effectiveOkHue)}
-              onChange={(e) => {
-                const h = clamp(Number(e.target.value), 0, 360);
-                setStableOkHue(h);
-                onChange(oklchToRgb({ l: oklchNow.l, c: oklchNow.c, h }, color.a), true);
-              }}
-              aria-label={t('color.picker.oklchHue')}
-              className={styles.numInput}
-            />
+            <NumberInput integer min={0} max={360} value={Math.round(effectiveOkHue)} onChange={(h) => { setStableOkHue(h); onChange(oklchToRgb({ l: oklchNow.l, c: oklchNow.c, h }, color.a), true); }} ariaLabel={t('color.picker.oklchHue')} className={styles.numInput} />
           </div>
         )}
 
@@ -605,15 +571,7 @@ export default function ColorPickerStage({
               className={styles.rangeInput}
             />
           </div>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={Math.round(color.a * 100)}
-            onChange={(e) => onChange({ ...color, a: clamp(Number(e.target.value), 0, 100) / 100 }, true)}
-            aria-label={t('color.picker.alpha')}
-            className={styles.numInput}
-          />
+          <NumberInput integer min={0} max={100} value={Math.round(color.a * 100)} onChange={(a) => onChange({ ...color, a: a / 100 }, true)} ariaLabel={t('color.picker.alpha')} className={styles.numInput} />
         </div>
       </div>
 
@@ -932,19 +890,7 @@ function ChannelSlider({ id, label, value, min, max, step, gradient, onChange }:
           className={styles.rangeInput}
         />
       </div>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (Number.isFinite(n)) onChange(clamp(n, min, max));
-        }}
-        aria-label={label}
-        className={styles.numInput}
-      />
+      <NumberInput integer={Number.isInteger(step)} min={min} max={max} step={step} value={value} onChange={onChange} ariaLabel={label} className={styles.numInput} />
     </div>
   );
 }

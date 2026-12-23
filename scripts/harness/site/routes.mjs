@@ -27,6 +27,7 @@
 //              27 pages do not meet it yet, by their accent colours in the light theme (docs/testing/notes-T6.md).
 //   names      every aria-controls, aria-labelledby, aria-describedby and for names an element of the page, as it
 //              opens and with each of the header's workspaces open (rows.mjs, BL733).
+//   fields     every number field shown keeps a number typed over it key by key, whatever its limits (fields.mjs, BL735).
 //   tabs       at 390 and at 320 px: every tab is 44 px high or more and inside the screen, or inside a row of its
 //              own that scrolls sideways, and no box cuts it off (rows.mjs, BL724).
 //   phone      at 390 px with touch: the page is no wider than the screen (a phone shows a wider page zoomed out, so
@@ -46,10 +47,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, shownText, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
 import { controlWords, mainControl, measureContrast, sideways, unseenStops } from './pagechecks.mjs';
+import { FIELDS_LEFT, fieldsRow } from './fields.mjs';
 import { namesRow, tabsRow, tabToContent } from './rows.mjs';
 import { doTask, NO_TASK, TASKS } from './tasks.mjs';
 
-const KINDS = ['opens', 'keyboard', 'norwegian', 'themes', 'names', 'tabs', 'phone', 'task'];
+const KINDS = ['opens', 'keyboard', 'norwegian', 'themes', 'names', 'fields', 'tabs', 'phone', 'task'];
 const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const dir = resolve(ROOT, option('--dir') ?? OUT);
@@ -412,7 +414,7 @@ async function checkRoute(route) {
   const want = (k) => kinds.includes(k);
   const t0 = Date.now();
 
-  const DESK = ['opens', 'keyboard', 'norwegian', 'themes', 'names'];
+  const DESK = ['opens', 'keyboard', 'norwegian', 'themes', 'names', 'fields'];
   if (DESK.some(want)) {
     const context = await desktop(browser, { locale: 'en-GB' });
     const page = await context.newPage();
@@ -435,6 +437,7 @@ async function checkRoute(route) {
       if (want('norwegian')) await row(rows, 'norwegian', watch, (notes) => norwegian(page, route, notes));
       if (want('themes')) await row(rows, 'themes', watch, (notes) => themes(page, notes));
       if (want('names')) await row(rows, 'names', watch, (notes) => namesRow(page, notes, { left: NAMES_LEFT[route] }));
+      if (want('fields')) await row(rows, 'fields', watch, (notes) => fieldsRow(page, notes, { left: FIELDS_LEFT[route] }));
       await lastLook(rows, watch);
     } catch (e) {
       // The page did not come up: every row asked for on it fails with the reason.

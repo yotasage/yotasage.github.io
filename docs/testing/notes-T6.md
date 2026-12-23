@@ -25,6 +25,7 @@ anyone adding it to a list. Each route gets eight rows (six until the `names` an
 | `norwegian` | The header's language button: the heading changes, at least half of the controls' and headings' words change, no raw key shows, the footer is Norwegian, and the button brings English back |
 | `themes` | The header's theme buttons: the page's background turns dark and light, and no text of the page is under 3:1 against what is painted behind it, in both (WCAG's formula; how many are under 4.5:1 is printed) |
 | `names` | Every `aria-controls`, `aria-labelledby`, `aria-describedby` and `for` of an element a person or a screen reader meets names an element that is in the page, as the page opens and with each of the header's workspaces open in turn (BL733, below) |
+| `fields` | Every number field that is shown, as the page opens and with each of the header's workspaces open in turn, holds exactly the number typed over it key by key, whatever its limits; once left it shows a number again (BL735, below) |
 | `tabs` | At 390 and at 320 px: every tab (`role="tab"`) that is shown is 44 px high or more, and inside the screen or inside a row of its own that scrolls sideways; no box cuts it off (BL724, below) |
 | `phone` | At 390 px with touch: the page is no wider than the screen, no control or text is cut off at the right edge with no way to reach the rest, the home link and the first control are inside the screen and on top, and a tap on the home link leads home |
 | `task` | One small task with an answer known beforehand, and the result still there after a switch to Norwegian and back |
@@ -277,3 +278,31 @@ it opens and each workspace's first view).
 
 The whole run with both new rows, on an export of `18ebb3fd` served from a copy: 71 pages, 69 visited, **521 passed,
 0 failed, 5 skipped** in 63 s (the 383 rows of before and 69 pages × 2).
+
+## The number fields (BL735, 2026-12-23)
+
+The row `fields` is in a file of its own, `scripts/harness/site/fields.mjs` (`fieldsMark` runs in the page, `fieldsRow`
+types): for each `input[type=number]` and each text field that asks for a number pad, it clicks the field, selects what
+it shows, types a number of one digit more than it showed (from a 1, at most five digits) at a person's pace of 45 ms a
+key, and reads the field. Tab then leaves it, it must show a number, and the value it had is typed back, so the page
+ends as it opened. `PAGES_FIELDS_LIST=99` names every field of a page instead of the first six.
+
+On the export from before the fix it failed on 5 pages: the colour picker (hue, opacity, a channel), the image editor
+(8 of the 11 fields it shows as it opens: 185 over a hardness of 85 read 100), the timestamp converter (12026 typed
+into the year read 1980: the card wrote the date back into its fields after every key), the number formats' Q-format
+widths, and the hash tool's CRC width (116 read 11: a number outside 1 to 64 was thrown away with the key). 69 pages
+pass since, 132 fields typed in (65 of them the EM simulation's, 12 each the FFT tool's and the stimulus generator's).
+
+The fix moved 55 plain inputs onto the shared `NumberInput` (`components/UI/Fields.tsx`, which got `format`, `testId`,
+`title`, `disabled` and a red mark that also shows on a page's own field style): the image editor (26), the timestamp
+converter (8), the Boolean tool's delays (6), the colour picker (5), the serial monitor's capture steps and macro
+repeat (5), the number formats (2), the Scratchpad's grid size (2) and the CRC width (1). **The row sees a page as it
+opens and each workspace's first view:** the fields of dialogs (the image editor's 16), of the Boolean tool's timing
+panel and of the serial monitor's capture builder and macro editor were found and moved by reading, and no check
+types into them yet. Looked at and left, since they keep a text of their own while typed in: Lorem ipsum, the
+simulation setup's digits, the PDF tools' page jumps, the settings' math size, Time & date's year, the base
+converter's radix, the resistor drawing's width, the serial monitor's stale time and capture test value.
+
+Exceptions, named and dated in `FIELDS_LEFT` of `fields.mjs`: the INL & DNL analyser and Instrument control (other
+sessions'). Neither shows a number field as it opens; by reading, Instrument control's "entries" field of the debug
+dialog (`components/Bench/DebugDialog.tsx`) brings each key's number inside its limits at once.

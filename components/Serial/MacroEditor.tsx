@@ -6,6 +6,7 @@
 import { encodeSend } from '../../lib/serial/page/escapes';
 import { assignKey, KEY_NOTES, MAX_MACRO_NAME, MAX_MACRO_TEXT, MAX_REPEAT_MS, MIN_REPEAT_MS, type Macro } from '../../lib/serial/page/macros';
 import '../../lib/ui/i18nRegister/serialMacro';
+import { NumberInput } from '../UI/Fields';
 import css from '../../styles/SerialSend.module.css';
 import ic from '../../styles/SerialInspect.module.css';
 import InspectorFrame from './InspectorFrame';
@@ -75,13 +76,11 @@ export default function MacroEditor({ rd, m, open }: { rd: Reading; m: Macro; op
           {m.repeat && (
             <>
               <label className={css.inline}>
-                <input className={`${css.input} ${css.num}`} type="number" min={MIN_REPEAT_MS} max={MAX_REPEAT_MS} step={10} value={m.repeat.every}
-                  onChange={(e) => put({ repeat: { ...m.repeat!, every: Math.min(MAX_REPEAT_MS, Math.max(MIN_REPEAT_MS, Math.round(Number(e.target.value) || MIN_REPEAT_MS))) } }, t('serialSend.undo.macroRepeat', { name }))} data-testid="serial-macro-every" />
+                <NumberInput className={`${css.input} ${css.num}`} integer min={MIN_REPEAT_MS} max={MAX_REPEAT_MS} step={10} value={m.repeat.every} onChange={(every) => put({ repeat: { ...m.repeat!, every } }, t('serialSend.undo.macroRepeat', { name }))} testId="serial-macro-every" />
                 <span>{t('serialSend.macro.ms')}</span>
               </label>
               <label className={css.inline}>
-                <input className={`${css.input} ${css.num}`} type="number" min={0} step={1} value={m.repeat.count}
-                  onChange={(e) => put({ repeat: { ...m.repeat!, count: Math.max(0, Math.round(Number(e.target.value) || 0)) } }, t('serialSend.undo.macroRepeat', { name }))} data-testid="serial-macro-times" />
+                <NumberInput className={`${css.input} ${css.num}`} integer min={0} step={1} value={m.repeat.count} onChange={(count) => put({ repeat: { ...m.repeat!, count } }, t('serialSend.undo.macroRepeat', { name }))} testId="serial-macro-times" />
                 <span>{t('serialSend.macro.times')}</span>
               </label>
             </>

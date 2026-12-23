@@ -16,6 +16,7 @@ import type {
   FixedRoundingMode,
 } from '../../lib/numformat/types';
 import { useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/NumberFormats.module.css';
 
 export interface FixedInspectorRequest {
@@ -256,18 +257,7 @@ export default function FixedPointInspector({
               <span>{t('nf.fixed.wordWidth')}</span>
               <span>2–64</span>
             </label>
-            <input
-              id="nf-q-width"
-              type="number"
-              min={2}
-              max={64}
-              className={styles.monoInput}
-              value={spec.totalBits}
-              onChange={(e) => {
-                const v = Number.parseInt(e.target.value, 10);
-                if (Number.isFinite(v)) updateSpec({ totalBits: v });
-              }}
-            />
+            <NumberInput integer id="nf-q-width" min={2} max={64} className={styles.monoInput} value={spec.totalBits} onChange={(v) => updateSpec({ totalBits: v })} />
           </div>
 
           <div className={styles.field}>
@@ -275,18 +265,7 @@ export default function FixedPointInspector({
               <span>{t('nf.fixed.fracBits')}</span>
               <span>0–{maxFrac}</span>
             </label>
-            <input
-              id="nf-q-frac"
-              type="number"
-              min={0}
-              max={maxFrac}
-              className={styles.monoInput}
-              value={spec.fracBits}
-              onChange={(e) => {
-                const v = Number.parseInt(e.target.value, 10);
-                if (Number.isFinite(v)) updateSpec({ fracBits: v });
-              }}
-            />
+            <NumberInput integer id="nf-q-frac" min={0} max={maxFrac} className={styles.monoInput} value={spec.fracBits} onChange={(v) => updateSpec({ fracBits: v })} />
           </div>
 
           <div className={styles.field}>

@@ -163,6 +163,16 @@
   box-shadow: 0 0 0 3px var(--ds-bad-soft, rgba(248, 113, 113, 0.14));
 }
 
+/* The same mark on a NumberInput that wears a page's own field style, whatever that style says about its border. */
+.notTaken,
+.notTaken:hover,
+.notTaken:focus,
+.notTaken:focus-visible {
+  border-color: var(--ds-bad, #f87171) !important;
+  outline-color: var(--ds-bad, #f87171) !important;
+  box-shadow: 0 0 0 3px var(--ds-bad-soft, rgba(248, 113, 113, 0.14)) !important;
+}
+
 .input:disabled,
 .select:disabled,
 .textarea:disabled {

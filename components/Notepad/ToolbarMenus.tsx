@@ -7,6 +7,7 @@ import { getLanguageLabel, groupLanguagesByLetter } from '../../lib/notepad/lang
 import { MimeToolAction } from '../../lib/notepad/mimeTools';
 import { FileEncoding, MAX_GRID_DIM, SymbolSettings } from '../../lib/notepad/types';
 import { useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/Notepad.module.css';
 
 export type OpenMenuId = 'grid' | 'symbols' | 'language' | 'encoding' | 'mime' | 'data' | 'tools' | null;
@@ -184,26 +185,12 @@ export function GridMenuControl({
           <div className={styles.gridInputsRow}>
             <label className={styles.gridDimLabel}>
               <span>{t('notepad.grid.rows')}</span>
-              <input
-                type="number"
-                min={1}
-                max={MAX_GRID_DIM}
-                value={customRows}
-                onChange={(e) => setCustomRows(Math.max(1, Math.min(MAX_GRID_DIM, Number(e.target.value) || 1)))}
-                className={styles.gridDimInput}
-              />
+              <NumberInput integer min={1} max={MAX_GRID_DIM} value={customRows} onChange={setCustomRows} className={styles.gridDimInput} />
             </label>
             <span aria-hidden="true">×</span>
             <label className={styles.gridDimLabel}>
               <span>{t('notepad.grid.cols')}</span>
-              <input
-                type="number"
-                min={1}
-                max={MAX_GRID_DIM}
-                value={customCols}
-                onChange={(e) => setCustomCols(Math.max(1, Math.min(MAX_GRID_DIM, Number(e.target.value) || 1)))}
-                className={styles.gridDimInput}
-              />
+              <NumberInput integer min={1} max={MAX_GRID_DIM} value={customCols} onChange={setCustomCols} className={styles.gridDimInput} />
             </label>
             <button
               type="button"

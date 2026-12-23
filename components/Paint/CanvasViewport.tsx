@@ -3,6 +3,7 @@ import type React from 'react';
 import { rgbaToCss } from '../../lib/paint/color';
 import type { Point, Rect, RGBA, ToolId, ToolOptions } from '../../lib/paint/types';
 import { useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/Paint.module.css';
 
 export type CropHandle = 'move' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
@@ -236,18 +237,7 @@ export function StatusBar({
         >
           +
         </button>
-        <input
-          type="number"
-          min={10}
-          max={1600}
-          value={Math.round(zoom * 100)}
-          onChange={(e) => {
-            const pct = Math.max(10, Math.min(1600, Math.round(Number(e.target.value) || 100)));
-            onZoomChange(pct / 100);
-          }}
-          className={styles.zoomNumInput}
-          aria-label={t('paint.zoom.pctAria')}
-        />
+        <NumberInput integer min={10} max={1600} value={Math.round(zoom * 100)} onChange={(pct) => onZoomChange(pct / 100)} className={styles.zoomNumInput} ariaLabel={t('paint.zoom.pctAria')} />
         <span className={styles.optUnit}>%</span>
         <button type="button" className={styles.zoomFitBtn} onClick={onFitZoom}>
           {t('paint.action.fit')}
