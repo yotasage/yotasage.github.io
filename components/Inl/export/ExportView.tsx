@@ -24,7 +24,7 @@
  * note offering "Replace with the Analyser's view" (`inl-xt-replace`). The root's `data-sel-*` name the selected
  * figure's kind, source, view, looks and notes (the harness).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../../lib/ui/i18nRegister/inlExportTab';
 import { CATALOG, defaultOptions, kindsFor, type KindState } from '../../../lib/inl/exportTab/catalog';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
@@ -57,6 +57,8 @@ import FiguresPanel from './FiguresPanel';
 import LookPanel from './LookPanel';
 import { exportShown } from '../useTheoryTab';
 import { archOptions, type FigureEnv } from './figureInput';
+import { subscribeViews } from '../plotViews';
+import { adcViewsKey, pageCodes } from './pageCodes';
 import { combined } from './combine';
 import { partsOf } from '../../../lib/inl/exportTab/parts';
 import { shownGuides } from './inputs/guides';
@@ -89,6 +91,7 @@ function shownCopy(views: ReturnType<AnalyserLink['getViews']>, plots: PlotsStat
   };
 }
 
+const adcViewsKey0 = () => adcViewsKey();
 const keyOf = (r: Pick<SourceRef, 'kind' | 'id'>) => `${r.kind}:${r.id}`;
 const READ = { readNote: readPlotNote };
 type Pane = 'figure' | 'look' | 'files';
@@ -342,8 +345,10 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     return () => window.removeEventListener('keydown', key);
   }, [step]);
 
+  // K23: the ADC figures follow the codes the page's charts show.
+  const adcViews = useSyncExternalStore(subscribeViews, adcViewsKey0, adcViewsKey0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const env = useMemo<FigureEnv>(() => ({ x: xRef.current, sources, adc: adcAll, t }), [...facts, sources, adcAll, t]);
+  const env = useMemo<FigureEnv>(() => ({ x: xRef.current, sources, adc: adcAll, t }), [...facts, sources, adcAll, t, adcViews]);
   const label = useCallback((r: SourceRef) => (r.kind === 'sweep' ? t('inl.xt.sweep') : r.kind === 'settling' ? t('inl.xt.settlingOf', { name: r.name }) : r.kind === 'theory' ? t('inl.xt.theory') : r.name), [t]);
   // The Sweep's figure is "Sweep", a settling chart's "<log> · Settling", any other "<source> · <chart>".
   const autoName = useMemo(() => autoNameWith(t), [t]);
@@ -491,7 +496,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
         >
           {pane === 'figure' ? (
             fig ? (
-              <FigurePanel key={fig.id} x={x} fig={fig} look={doc.look} entries={entries} built={builtNow} label={label} autoName={autoName} edit={edit} placing={placing} onPlace={setPlacing} noLimit={!limitSet(limitsOf(x.edit.stages), 'inl')} />
+              <FigurePanel key={fig.id} x={x} fig={fig} look={doc.look} entries={entries} built={builtNow} label={label} autoName={autoName} edit={edit} placing={placing} onPlace={setPlacing} noLimit={!limitSet(limitsOf(x.edit.stages), 'inl')} pageRange={pageCodes(fig, adcAll)} />
             ) : (
               <p className={`${ps.muted} ${css.pick}`}>{t('inl.xt.pickFigure')}</p>
             )

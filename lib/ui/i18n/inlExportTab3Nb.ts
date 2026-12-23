@@ -162,6 +162,13 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.undo.noteMove': 'Flytt en merknad i {name}',
   'inl.xt.undo.notePlace': 'Legg til en merknad i {name}',
   // K19b (BL494): the figures in a link.
+  // K23.
+  'inl.xt.f.codes': 'Koder',
+  'inl.xt.f.codes.page': 'Analysator: alle',
+  'inl.xt.f.codes.pageAt': 'Analysator: {a} til {b}',
+  'inl.xt.f.codes.all': 'Alle koder',
+  'inl.xt.f.codes.own': 'Som skrevet under Akser',
+  'inl.xt.undo.codes': 'Koder i {name}',
   'inl.xt.copyWhat.link': 'lenken med figurene',
   'inl.xt.copy.link': 'Lenke med disse figurene',
   'inl.xt.copy.linkTip': 'En lenke til denne siden med innstillingene og hver figur i lista (kilder, diagrammer, utsnitt, utseende, merknader og stilen), uten dataene: den som åpner den, åpner de samme filene for å se dem',

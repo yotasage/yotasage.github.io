@@ -81,6 +81,9 @@ const onOff = (key: string, on = false): OptionSpec => ({ key, type: 'choice', v
  *  default (Add the chart shown copies the Analyser's). */
 const GUIDES: readonly OptionSpec[] = ['half', 'one', 'limit'].map((k) => onOff(k));
 
+/** K23: an ADC figure's codes: those the page's chart shows (components/Inl/export/pageCodes.ts), or all of them. */
+const CODES: OptionSpec = { key: 'codes', type: 'choice', values: ['page', 'all'], default: 'page' };
+
 const DAC: readonly SourceKind[] = ['dac'];
 const ADC: readonly SourceKind[] = ['adc'];
 const THEORY: readonly SourceKind[] = ['theory'];
@@ -119,9 +122,9 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   // log's clock (stack.ts); not in the session script.
   { kind: 'model-pn', group: 'drift', sources: DAC, pairOnly: true, needs: ['drift'], formats: 'figure', composed: true, options: [{ key: 'letters', type: 'choice', values: ['on', 'off'], default: 'on' }] },
   { kind: 'aux', group: 'drift', sources: DAC, oneCode: true, needs: ['aux'], formats: 'figure' },
-  { kind: 'adc-hist', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure' },
-  { kind: 'adc-trans', group: 'adc', sources: ADC, needs: ['adc'], formats: 'figure' },
-  { kind: 'adc-hist-trans', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true)] },
+  { kind: 'adc-hist', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure', options: [CODES] },
+  { kind: 'adc-trans', group: 'adc', sources: ADC, needs: ['adc'], formats: 'figure', options: [CODES] },
+  { kind: 'adc-hist-trans', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true), CODES] },
   // K27b (BL593): two figures of the list as one (parts.ts); of no source type, so Add figure never lists it.
   { kind: 'combined', group: 'results', sources: [], needs: [], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true)] },
   {

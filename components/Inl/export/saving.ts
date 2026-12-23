@@ -25,6 +25,7 @@ import type { InlSession } from '../useInlSession';
 import { isTheoryKind } from '../../../lib/inl/export/theoryDraw';
 import { settlingLoad } from './inputs/settling';
 import { theoryLoad, theoryReady } from './theory';
+import { followPage } from './pageCodes';
 import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
 import { autoNameWith, FORMAT_NAME, nameValues } from './fileNames';
 import { figLinkText, FIG_LINK_KEY, FIG_LINK_MAX_CHARS } from '../../../lib/inl/export/figLink';
@@ -105,7 +106,9 @@ export function filesCtx(se: SaveEnv): FilesContext {
 }
 
 /** `fig` as a file figure (null when its source is gone or gives nothing), with the Sweep's `lanes` when it is one. */
-export function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof figureMake>[2], date: string): FileFigure | null {
+export function fileFigure(given: ExportFigure, se: SaveEnv, lanes: Parameters<typeof figureMake>[2], date: string): FileFigure | null {
+  // K23: an ADC figure's codes as the page shows them, in every file.
+  const fig = followPage(given, se.env.adc);
   const made = figureMake(fig, se.env, lanes, se.doc.look);
   if (typeof made === 'string') return null;
   const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size || isStackKind(fig.kind) || isTheoryKind(fig.kind) ? ownSetup(se.doc.look.setup, fig, se.doc.look) : undefined };

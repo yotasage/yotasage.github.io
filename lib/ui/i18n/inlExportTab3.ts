@@ -162,6 +162,13 @@ export const en = {
   'inl.xt.f.noteTailY': 'Tail y',
   'inl.xt.undo.noteMove': 'Move a note on {name}',
   'inl.xt.undo.notePlace': 'Add a note to {name}',
+  // K23: an ADC figure's codes.
+  'inl.xt.f.codes': 'Codes',
+  'inl.xt.f.codes.page': 'Analyser: all',
+  'inl.xt.f.codes.pageAt': 'Analyser: {a} to {b}',
+  'inl.xt.f.codes.all': 'All codes',
+  'inl.xt.f.codes.own': 'As typed under Axes',
+  'inl.xt.undo.codes': 'Codes of {name}',
   // K19b (BL494): the figures in a link.
   'inl.xt.copyWhat.link': 'the link with the figures',
   'inl.xt.copy.link': 'Link with these figures',

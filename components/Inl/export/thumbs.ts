@@ -15,6 +15,7 @@ import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { legendMeasure, legendMore } from '../plotLooks';
 import { settlingLoad } from './inputs/settling';
 import { theoryLoad } from './theory';
+import { followPage } from './pageCodes';
 import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces, type FigureEnv } from './figureInput';
 import type { SweepRequests } from './inputs/sweep';
 import { lookSource } from './look';
@@ -47,7 +48,8 @@ export function thumbSize(widthPt: number, heightPt: number, width = THUMB_W): {
 export type ThumbOutcome = { k: 'drawn'; lay: FigureLayout } | { k: 'gone' } | { k: 'empty' } | { k: 'cancelled' };
 
 /** The figure's display list at its page, or why it has none. `live()` false: stop (a newer drawing won). */
-async function figureListOf(figure: ExportFigure, look: ExportLook, env: FigureEnv, sweep: SweepRequests, live: () => boolean): Promise<{ list: DisplayList; lay: FigureLayout } | 'gone' | 'empty' | 'cancelled'> {
+async function figureListOf(given: ExportFigure, look: ExportLook, env: FigureEnv, sweep: SweepRequests, live: () => boolean): Promise<{ list: DisplayList; lay: FigureLayout } | 'gone' | 'empty' | 'cancelled'> {
+  const figure = followPage(given, env.adc);
   const m = await loadFigures();
   const lay = m.figureLayout(ownSetup(look.setup, figure, look), ownSize(figure, look));
   const set = await m.pubFont(lay.font);

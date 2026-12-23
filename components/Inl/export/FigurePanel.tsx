@@ -27,6 +27,7 @@ import pl from '../../../styles/Plotter.module.css';
 import s from '../../../styles/InlSettings.module.css';
 import css from '../../../styles/InlExportTab.module.css';
 import { getViews } from '../plotViews';
+import { ownView, takesCodes } from './pageCodes';
 import { Buttons, CheckField, ChoiceField, fmt, NumField, TextField } from './fields';
 import { ARCH_OPTIONS, SWEEP_LANES, stackOn, sweepTraces } from './figureInput';
 import { isStackKind, stackSharesX } from '../../../lib/inl/export/stack';
@@ -123,12 +124,14 @@ export interface FigurePanelProps {
   onPlace?(kind: 'textbox' | 'arrow' | null): void;
   /** K27b (BL599): no INL limit is typed in the Analyser (the limit's check box says so). */
   noLimit?: boolean;
+  /** K23: the codes the page's chart of an ADC figure shows, null when all. */
+  pageRange?: readonly [number, number] | null;
 }
 
 /** K19b (BL490): a note's place in data units for its fields (6 significant digits). */
 const placeNum = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? null : Number(v.toPrecision(6)));
 
-export default function FigurePanel({ x, fig, look, entries, built, label, autoName, edit, placing = null, onPlace, noLimit = false }: FigurePanelProps) {
+export default function FigurePanel({ x, fig, look, entries, built, label, autoName, edit, placing = null, onPlace, noLimit = false, pageRange = null }: FigurePanelProps) {
   const { t, locale } = useI18n();
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
@@ -186,7 +189,13 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
     if (!pv.x && !pv.y) delete all[pid];
     edit({ kind: 'view', id, view: { panels: all } });
   };
+  // K23: which codes an ADC figure shows; a choice takes its own axes away, and Fit all shows all codes.
+  const codes = takesCodes(fig.kind) ? (ownView(fig) ? 'own' : fig.options.codes === 'all' ? 'all' : 'page') : null;
+  const setCodes = (v: string) =>
+    v !== 'own' && edit({ kind: 'replace', id, figure: { ...rest, kind: fig.kind, source: fig.source, options: { ...fig.options, codes: v }, view: FIT_VIEW } }, { label: t('inl.xt.undo.codes', { name: fig.name }) });
+  const follows = codes === 'page' && !!pageRange;
   const fit = (p: ChartPanel | null) => {
+    if (!p && codes) return setCodes('all');
     if (!p) return edit({ kind: 'view', id, view: FIT_VIEW });
     const all = { ...fig.view.panels };
     delete all[p.id];
@@ -282,6 +291,11 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
           GUIDE_OPTIONS.map((k) => (
             <CheckField key={k} label={t(`inl.xt.f.opt.${k}`)} hint={k === 'limit' && noLimit ? t('inl.xt.f.opt.noLimit') : undefined} checked={fig.options[k] === 'on'} onChange={(on) => option(k, on ? 'on' : 'off')} testId={`inl-xt-f-opt-${k}`} />
           ))}
+        {codes && (
+          <ChoiceField label={t('inl.xt.f.codes')} value={codes}
+            options={[['page', pageRange ? t('inl.xt.f.codes.pageAt', { a: pageRange[0], b: pageRange[1] }) : t('inl.xt.f.codes.page')] as const, ['all', t('inl.xt.f.codes.all')] as const, ...(codes === 'own' ? [['own', t('inl.xt.f.codes.own')] as const] : [])]}
+            onChange={setCodes} testId="inl-xt-f-codes" />
+        )}
         {isStackKind(fig.kind) && (
           <>
             <CheckField label={t('inl.xt.f.letters')} checked={stackOn(fig.options, 'letters')} onChange={(on) => option('letters', on ? 'on' : 'off')} testId="inl-xt-f-letters" />
@@ -329,7 +343,7 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
           </div>
         ))}
         <Buttons>
-          <button type="button" className={s.back} disabled={!Object.keys(fig.view.panels).length} onClick={() => fit(null)} data-testid="inl-xt-f-fitall">
+          <button type="button" className={s.back} disabled={!Object.keys(fig.view.panels).length && !follows} onClick={() => fit(null)} data-testid="inl-xt-f-fitall">
             {t('inl.xt.f.fitAll')}
           </button>
           <button type="button" className={s.back} title={hasZoom ? t('inl.xt.f.copyZoomTip') : t('inl.xt.f.copyZoomNone')} disabled={!hasZoom} onClick={() => edit({ kind: 'view', id, view: analyserView }, { label: t('inl.xt.undo.copyZoom', { name: fig.name }) })} data-testid="inl-xt-f-copyzoom">

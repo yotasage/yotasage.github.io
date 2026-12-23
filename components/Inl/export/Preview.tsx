@@ -39,6 +39,7 @@ import type { Built } from '../../../lib/inl/plot/frameLook';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
 import { dragNote, newNote, nextNoteId, noteHit, noteLayout, type NoteBox, type NoteHandle, type NoteLayout, type NoteOptions } from '../../../lib/inl/plot/annotate';
 import type { ChartPanel } from '../../../lib/inl/plot/frame';
+import { followPage } from './pageCodes';
 import { figureMake, ownSetup, ownSize, sweepRange, sweepTraces } from './figureInput';
 
 type FiguresMod = typeof import('../../../lib/inl/export/figures');
@@ -170,7 +171,8 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
       if (touch.current) window.clearTimeout(touch.current.timer);
     };
   }, []);
-  const figure = useMemo(() => (given && live ? { ...given, notes: live } : given), [given, live]);
+  // K23: an ADC figure with the page's codes, when it follows them (`env` is a new one when they change).
+  const figure = useMemo(() => given && followPage(live ? { ...given, notes: live } : given, env.adc), [given, live, env]);
   useEffect(() => {
     setLive(null);
     press.current = null;
