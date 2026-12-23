@@ -90,7 +90,7 @@ interface TargetRun { r: InverseResult; rel: number; ms: number; total: number; 
 
 function TargetTool({ setup, invalid, commit, unit, client }: ToolProps) {
   const { t, locale } = useI18n();
-  const ch = useMemo(() => targetChoices(setup, locale), [setup, locale]);
+  const ch = useMemo(() => targetChoices(setup, locale), [setup, locale, t]);
   const [key, setKey] = useState<InverseKey>(ch.keys[0]?.key ?? 'z0');
   const [vary, setVary] = useState<InverseVary>('w');
   const [text, setText] = useState(String(TARGET_DEFAULT[ch.keys[0]?.key ?? 'z0']));
@@ -210,7 +210,7 @@ function SweepTool({ setup, invalid, unit, client }: ToolProps) {
   const { t, locale } = useI18n();
   const inputs = useMemo(() => inputsOf(setup, true), [setup]);
   const n = linesOf(setup);
-  const outs = useMemo(() => outputsOf(n, locale), [n, locale]);
+  const outs = useMemo(() => outputsOf(n, locale), [n, locale, t]);
   const [inputId, setInputId] = useState(inputs[0]?.id ?? 'w');
   const inp = inputs.find((i) => i.id === inputId) ?? inputs[0];
   const shownOf = (x: number, kind: 'length' | 'er') => (kind === 'er' ? x : fromMm(x, unit));

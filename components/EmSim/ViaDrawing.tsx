@@ -260,7 +260,7 @@ function ViaView({ which, s, v, traceW, unit, digits, edit, fields }: ViewProps)
     if (!hoverRaf.current) hoverRaf.current = requestAnimationFrame(() => { hoverRaf.current = 0; probeAtPx(px, py); });
   };
 
-  const defs = useMemo(() => (top ? topHandles(s, v, g as TopGeom) : sideHandles(s, v, g as SideGeom)), [top, s, v, g, locale]);
+  const defs = useMemo(() => (top ? topHandles(s, v, g as TopGeom) : sideHandles(s, v, g as SideGeom)), [top, s, v, g, tr]);
   const defsRef = useRef(defs);
   defsRef.current = defs;
   const angle = useMemo(() => (top ? freeAngle(v, g as TopGeom) : 0), [top, v, g]);

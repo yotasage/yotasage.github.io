@@ -194,7 +194,7 @@ export default function EqPanel({ req, trace = null, via = null, stale, digits }
   useEffect(() => (box.current ? watchWide(box.current, LINE) : undefined), []);
 
   const [dOpen, setDOpen] = useState<{ n: number; from: HTMLElement } | null>(null);
-  const view = useMemo(() => (dOpen && eq ? derivationOf(eq, bound ? values : null, digits) : null), [dOpen, eq, bound, values, digits, locale]);
+  const view = useMemo(() => (dOpen && eq ? derivationOf(eq, bound ? values : null, digits) : null), [dOpen, eq, bound, values, digits, t]);
 
   const topic = eq && TOPIC_IDS.has(eq.topic) ? eq.topic : '';
   return (

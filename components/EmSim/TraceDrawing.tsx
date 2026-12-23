@@ -192,7 +192,7 @@ function TraceDrawing({ s, st, sec, reason, unit, digits, widen, edit, sel = nul
   useLayoutEffect(() => { content.current?.removeAttribute('transform'); }, [view]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const defs = useMemo(() => (sec && !still ? traceHandles(s, st) : []), [s, st, sec, still, locale]);
+  const defs = useMemo(() => (sec && !still ? traceHandles(s, st) : []), [s, st, sec, still, t]);
   const defsRef = useRef(defs);
   defsRef.current = defs;
 
