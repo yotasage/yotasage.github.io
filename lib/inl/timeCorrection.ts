@@ -96,7 +96,7 @@ export function withTimes(edit: InlEditState, logs: readonly LogInfo[], next: Ti
     if (sel) {
       out.selections = {
         ...out.selections,
-        [log.id]: { fromMs: sel.fromMs === null ? null : move(sel.fromMs), toMs: sel.toMs === null ? null : move(sel.toMs), exclusions: sel.exclusions.map(([p, q]): [number, number] => [move(p), move(q)]) },
+        [log.id]: { ...sel, fromMs: sel.fromMs === null ? null : move(sel.fromMs), toMs: sel.toMs === null ? null : move(sel.toMs), exclusions: sel.exclusions.map(([p, q]): [number, number] => [move(p), move(q)]) },
       };
     }
     const visits = out.visitEdits[log.id];

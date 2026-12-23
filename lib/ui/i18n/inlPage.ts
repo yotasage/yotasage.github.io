@@ -111,7 +111,7 @@ export const en = {
   'inl.ov.fitTitle': 'While zoomed in, each lane’s value axis spans the readings shown; off, it keeps the whole log’s range',
   'inl.ov.fullscreen': 'Fullscreen',
   'inl.ov.exitFullscreen': 'Leave fullscreen',
-  'inl.ov.help': 'Drag to choose the range, Shift+drag to leave a stretch out; Ctrl+wheel zooms, Shift+wheel pans. On a log’s lane, Alt+click splits a visit, Alt+click on an edge merges, Alt+drag moves an edge (keys with a visit picked: S, M, [ and ]).',
+  'inl.ov.help': 'Drag to choose the range (Ctrl+drag: the lane’s own), Shift+drag to leave a stretch out; Ctrl+wheel zooms, Shift+wheel pans. On a log’s lane, Alt+click splits a visit, Alt+click on an edge merges, Alt+drag moves an edge (keys with a visit picked: S, M, [ and ]).',
   'inl.ov.exclusions': 'Left out',
   'inl.ov.remove': 'Use {what} again',
   'inl.ov.used': '{name}: {kept} of {n} readings used',

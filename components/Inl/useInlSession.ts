@@ -83,6 +83,8 @@ export interface LogSelectionEdit {
   fromMs: number | null;
   toMs: number | null;
   exclusions: Array<[number, number]>;
+  /** K24c (BL255): `fromMs` and `toMs` are this log's own; the shared range leaves them alone (rangeOps.ts). */
+  own?: true;
 }
 
 export const EMPTY_SELECTION: LogSelectionEdit = { fromMs: null, toMs: null, exclusions: [] };

@@ -31,6 +31,7 @@ import { swapPair } from './pairSwap';
 import s from '../../styles/InlPanels.module.css';
 import { logColour, logName, shownPair } from './logLook';
 import { ownWords } from './ownWords';
+import { pairRangeNote } from './rangeOps';
 import { shownIntervalS } from '../../lib/inl/timeCorrection';
 
 function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, PartInfo>): string {
@@ -97,6 +98,7 @@ function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; 
     else delete clocks[key];
     x.commit(label, { ...e, clocks });
   };
+  const rangeNote = pairRangeNote(x, t);
   const open = (ev: MouseEvent) => {
     if (!pressed(ev)) return;
     openRef.current?.focus({ preventScroll: true });
@@ -113,6 +115,7 @@ function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; 
         {t('inl.pair.facts', { pct: Math.round(pr.suggestion.coincide * 100), relation: relText })}
         {state === 'accepted' ? ` ${t('inl.pair.shown', { p: pName, n: nName })}` : ''}
       </p>
+      {rangeNote && <p className={s.muted} data-testid="inl-pair-ranges">{rangeNote}</p>}
       <div data-row-skip="" style={{ display: 'contents' }}>
         <ClockChip pName={pName} nName={nName} pair={pr} typed={pr.settings.useClock ?? null} intervalMs={intervalMs} onClock={onClock} />
       </div>

@@ -2,17 +2,18 @@
  * L6b: the overview's controls: what a drag does (choose the range, leave a stretch out, pan), the whole log, the
  * range typed as clock times, the flags filter (D11: flagged readings left out by default) and fullscreen; under them
  * the readings each log uses and why the others are not, and the stretches left out, each with a button to use it
- * again. Every change of the selection is one undo entry. V6a: the band colours are in the strip's Show ▾, zoom and
+ * again; K24c (BL255): a log's own range on its line. Every change of the selection is one undo entry. V6a: the band colours are in the strip's Show ▾, zoom and
  * Show all its view tools and keys, the pair's traces its Traces ▾, so this row keeps one line at 1280 px.
  */
 import { useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { ownTime } from '../../lib/inl/overview';
 import { IconHand, IconMaximize, IconMinimize, IconSearch, IconX } from './InlIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, parseClock } from './format';
 import type { DragMode } from './Overview';
+import LaneRange from './LaneRange';
+import { commitSharedRange, ownRange, sharedRange } from './rangeOps';
 import { laneSelection, type LaneMeta } from './overviewLanes';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 
@@ -25,7 +26,7 @@ interface Props {
   onFullscreen(on: boolean): void;
 }
 
-function RangeField({ label, hint, value, start, timed, testId, onSet }: { label: string; hint: string; value: string; start: number; timed: boolean; testId: string; onSet(ms: number | null): void }) {
+export function RangeField({ label, hint, value, start, timed, testId, onSet, off }: { off?: boolean; label: string; hint: string; value: string; start: number; timed: boolean; testId: string; onSet(ms: number | null): void }) {
   const { t } = useI18n();
   const [text, setText] = useState(value);
   const [shown, setShown] = useState(value);
@@ -53,6 +54,7 @@ function RangeField({ label, hint, value, start, timed, testId, onSet }: { label
         inputMode={timed ? 'text' : 'decimal'}
         value={text}
         placeholder="–"
+        disabled={off}
         title={bad ? t('inl.ov.badTime') : hint}
         aria-invalid={bad || undefined}
         data-testid={testId}
@@ -70,28 +72,16 @@ function RangeField({ label, hint, value, start, timed, testId, onSet }: { label
 export default function OverviewBar({ x, metas, mode, onMode, fullscreen, onFullscreen }: Props) {
   const { t } = useI18n();
   const timed = metas.length > 0 && metas.every((m) => m.timed);
-  const first = metas[0];
-  const sel = first ? laneSelection(x, first) : null;
   const start = Math.min(...metas.map((m) => (m.startMs ?? 0) + (m.clock?.offsetMs ?? 0)));
   const end = Math.max(...metas.map((m) => (m.endMs ?? 0) + (m.clock?.offsetMs ?? 0)));
   const multi = timed && new Date(start).toDateString() !== new Date(end).toDateString();
   const text = (ms: number) => (Number.isFinite(ms) ? clockText(ms, timed, multi) : '');
 
-  const setRange = (from: number | null, to: number | null) => {
-    const selections = { ...x.edit.selections };
-    for (const m of metas) {
-      const cur = selections[m.id] ?? EMPTY_SELECTION;
-      selections[m.id] = { ...cur, fromMs: from === null ? null : ownTime(from, m.clock, m.first), toMs: to === null ? null : ownTime(to, m.clock, m.first) };
-    }
-    const label = from === null && to === null ? t('inl.undo.wholeLog') : t('inl.undo.range', { from: from === null ? '–' : text(from), to: to === null ? '–' : text(to) });
-    x.commit(label, { ...x.edit, selections });
-  };
-  const ranged = metas.some((m) => {
-    const e = x.edit.selections[m.id];
-    return !!e && (e.fromMs !== null || e.toMs !== null);
-  });
-  const fromRef = sel && Number.isFinite(sel.range.fromMs) ? sel.range.fromMs : null;
-  const toRef = sel && Number.isFinite(sel.range.toMs) ? sel.range.toMs : null;
+  // K24c (BL255): the shared range, of every log without one of its own.
+  const { from: fromRef, to: toRef } = sharedRange(x, metas);
+  const setRange = (from: number | null, to: number | null) => commitSharedRange(x, t, metas, from, to);
+  const ranged = fromRef !== null || toRef !== null;
+  const noShared = metas.length > 0 && metas.every((m) => ownRange(x.edit, m.id));
 
   const removeExclusion = (m: LaneMeta, k: number, what: string) => {
     const cur = x.edit.selections[m.id] ?? EMPTY_SELECTION;
@@ -117,8 +107,8 @@ export default function OverviewBar({ x, metas, mode, onMode, fullscreen, onFull
         <button type="button" className={s.btn} onClick={() => setRange(null, null)} disabled={!ranged} title={t('inl.ov.wholeTitle')} data-testid="inl-ov-whole">
           {t('inl.ov.whole')}
         </button>
-        <RangeField label={t('inl.ov.from')} hint={timed ? t('inl.ov.timeHint') : t('inl.ov.secondsHint')} value={fromRef === null ? '' : text(fromRef)} start={start} timed={timed} testId="inl-ov-from" onSet={(ms) => setRange(ms, toRef)} />
-        <RangeField label={t('inl.ov.to')} hint={timed ? t('inl.ov.timeHint') : t('inl.ov.secondsHint')} value={toRef === null ? '' : text(toRef)} start={start} timed={timed} testId="inl-ov-to" onSet={(ms) => setRange(fromRef, ms)} />
+        <RangeField label={t('inl.ov.from')} hint={timed ? t('inl.ov.timeHint') : t('inl.ov.secondsHint')} value={fromRef === null ? '' : text(fromRef)} start={start} timed={timed} testId="inl-ov-from" off={noShared} onSet={(ms) => setRange(ms, toRef)} />
+        <RangeField label={t('inl.ov.to')} hint={timed ? t('inl.ov.timeHint') : t('inl.ov.secondsHint')} value={toRef === null ? '' : text(toRef)} start={start} timed={timed} testId="inl-ov-to" off={noShared} onSet={(ms) => setRange(fromRef, ms)} />
         <label className={s.check} title={t('inl.ov.flagsTitle')}>
           <input
             type="checkbox"
@@ -164,7 +154,7 @@ export default function OverviewBar({ x, metas, mode, onMode, fullscreen, onFull
               data-range={mask.dropped.range}
             >
               {t('inl.ov.used', { name: m.name, kept: countText(mask.kept), n: countText(mask.n) })}
-              {why.length ? ` (${why.join(', ')})` : ''}
+              {why.length ? ` (${why.join(', ')})` : ''} <LaneRange x={x} m={m} metas={metas} />
             </li>
           );
         })}

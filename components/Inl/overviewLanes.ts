@@ -42,6 +42,8 @@ export interface LaneMeta {
   /** V2b: the pair's trace the lane is, and what the core made its sweep with (a new one reads it again). */
   trace?: PairTrace;
   sweep?: string;
+  /** K24c (BL255): on the pair's A − B and common mode, N's lane: their range is where both sides' meet. */
+  other?: LaneMeta;
 }
 
 /** V2b (D34): the traces of an accepted pair on the Sweep tab: A − B (the main lane), P, N and the common mode. */
@@ -90,7 +92,7 @@ export function sweepLanes(x: InlSession, metas: readonly LaneMeta[], shown: Rea
   const { p, n, sweep } = pr;
   const pair = (trace: 'diff' | 'cm'): LaneMeta => ({
     ...p, id: pairLaneId(trace, p.id, n.id), name: trace === 'diff' ? `${p.name} − ${n.name}` : cmName(p.name, n.name), colour: trace === 'diff' ? DIFF_COLOUR : CM_COLOUR,
-    src: p.id, logs: [p.id, n.id], trace, sweep,
+    src: p.id, logs: [p.id, n.id], trace, sweep, other: n,
   });
   const out: LaneMeta[] = [];
   if (shown.diff || !(shown.p || shown.n || shown.cm)) out.push(pair('diff'));
@@ -203,8 +205,12 @@ export function pairedVisitOf(x: InlSession, laneId: string, i: number): PairedV
 export function laneSelection(x: InlSession, m: LaneMeta): { range: { fromMs: number; toMs: number }; exclusions: Array<[number, number]>; edit: LogSelectionEdit } {
   const sel = x.edit.selections[m.src] ?? EMPTY_SELECTION;
   const r = (t: number | null, open: number) => (t === null ? open : refTime(t, m.clock, m.first));
+  const n = m.other ? laneSelection(x, m.other).range : null;
+  const range = { fromMs: r(sel.fromMs, -Infinity), toMs: r(sel.toMs, Infinity) };
+  // P's and N's shared range differ by rounding only: N's side counts where one of them has its own.
+  const both = n && (sel.own || x.edit.selections[m.other!.id]?.own) ? { fromMs: Math.max(range.fromMs, n.fromMs), toMs: Math.min(range.toMs, n.toMs) } : range;
   return {
-    range: { fromMs: r(sel.fromMs, -Infinity), toMs: r(sel.toMs, Infinity) },
+    range: both,
     exclusions: sel.exclusions.map(([a, b]): [number, number] => [r(a, -Infinity), r(b, Infinity)]),
     edit: sel,
   };

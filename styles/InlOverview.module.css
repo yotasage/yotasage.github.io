@@ -292,3 +292,25 @@
   }
 }
 
+/* K24c (BL255): a log's own range on its line. */
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pl-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.ownRange {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+}

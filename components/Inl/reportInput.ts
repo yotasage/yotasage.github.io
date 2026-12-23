@@ -66,6 +66,9 @@ export function changedSettings(x: InlSession): string[] {
       out.push(`${logName(x.edit, l)}: own ${group} settings (${set.length ? set.join(', ') : 'all automatic'})`);
     }
   }
+  // K24c (BL255): the logs with a range of their own.
+  const ranged = (x.logs?.logs ?? []).filter((l) => x.edit.selections[l.id]?.own).map((l) => logName(x.edit, l));
+  if (ranged.length) out.push(`own time range: ${ranged.join(', ')}`);
   for (const [k, v] of Object.entries(st.ideal)) {
     // K10: N's own values only when one is typed (the tick alone holds an object of nulls).
     if (k === 'n' && v && Object.values(v).every((x) => x === null)) continue;

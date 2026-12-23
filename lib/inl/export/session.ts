@@ -316,6 +316,8 @@ function selection(v: unknown, p: string): LogSelectionEdit {
       if (!Array.isArray(e) || e.length !== 2) bad(`${q}: [from, to] expected`);
       return [fin((e as unknown[])[0], `${q}[0]`), fin((e as unknown[])[1], `${q}[1]`)] as [number, number];
     }),
+    // K24c (BL255): a range of the log's own, only when it is one.
+    ...(o.own !== undefined && bool(o.own, `${p}.own`) ? { own: true as const } : {}),
   };
 }
 
@@ -483,7 +485,7 @@ function unb64url(s: string): string {
 function linkLogs(logs: Readonly<Record<string, LogChoice>> | undefined): Record<string, { s?: LogSelectionEdit; e?: VisitEdit[] }> | undefined {
   const out: Record<string, { s?: LogSelectionEdit; e?: VisitEdit[] }> = {};
   for (const [id, c] of Object.entries(logs ?? {})) {
-    const sel = c.selection && (c.selection.fromMs !== null || c.selection.toMs !== null || c.selection.exclusions.length) ? c.selection : null;
+    const sel = c.selection && (c.selection.fromMs !== null || c.selection.toMs !== null || c.selection.exclusions.length || c.selection.own) ? c.selection : null;
     const e = c.visits?.length ? c.visits : null;
     if (sel || e) out[logKey(id)] = { ...(sel ? { s: sel } : {}), ...(e ? { e } : {}) };
   }

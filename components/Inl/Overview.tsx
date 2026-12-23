@@ -29,7 +29,7 @@ import { usePlotInput } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { useChartNotes } from './useChartNotes';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
-import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/overview';
+import { lowerBound, refTime, type OverviewLane } from '../../lib/inl/overview';
 import { parsePairLaneId } from '../../lib/inl/pairLane';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, voltText } from './format';
@@ -37,7 +37,9 @@ import OverviewBar from './OverviewBar';
 import { setFigure } from './figureRegistry';
 import { SWEEP_KEY, absentPairTraces, chartTheme, getBandColour, getFitValues, subscribeBandColour, subscribeFitValues, PAIR_TRACES, laneMetas, lanesKey, laneSteps, pairedVisitOf, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
 import type { ChartTrace } from '../../lib/inl/plot/frame';
-import { EMPTY_SELECTION, type InlSession } from './useInlSession';
+import type { InlSession } from './useInlSession';
+import { commitOwnRange, commitSharedRange, excludeStretch, ownRange } from './rangeOps';
+import { drawMinimap, MINI_H, miniNow, MINI_ZOOMED } from './sweepMini';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
 import { edgeAtPx, editCursor, editableLane, fitLanes, laneOwn, mergeVisit, moveEdge, splitVisit, visitIndexAt, visitKey } from './sweepEdits';
 
@@ -70,69 +72,6 @@ function marksFor(ls: LaneSteps, pick: InlPick): Uint8Array {
 
 /** Columns of the whole-span envelope (drawn while a view's own is on its way, and outside it). */
 const FRAME_LOG = 600;
-/** V1a (D29): the minimap's height and the view's share of the span below which it shows. */
-const MINI_H = 28;
-const MINI_ZOOMED = 0.98;
-
-/** K8: where the view's middle is in the span, 0–100 (the minimap slider's value). */
-const miniNow = (v: [number, number] | null, span: [number, number] | null): number =>
-  v && span && span[1] > span[0] ? Math.round(Math.max(0, Math.min(100, (100 * ((v[0] + v[1]) / 2 - span[0])) / (span[1] - span[0])))) : 50;
-
-/** V1a: the minimap: each lane's whole-span envelope in its own strip, and the view's window over the plot's width. */
-function drawMinimap(canvas: HTMLCanvasElement, L: OverviewLayout, span: [number, number], view: [number, number], lanes: readonly { lane: OverviewLane | undefined; colour: string }[], ink: { accent: string; line: string }) {
-  const w = canvas.clientWidth;
-  if (w < 10) return;
-  const dpr = window.devicePixelRatio || 1;
-  const W = Math.round(w * dpr);
-  const H = Math.round(MINI_H * dpr);
-  if (canvas.width !== W || canvas.height !== H) {
-    canvas.width = W;
-    canvas.height = H;
-  }
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, MINI_H);
-  const sw = span[1] - span[0];
-  const xOf = (t: number) => L.plotX + ((t - span[0]) / sw) * L.plotW;
-  const n = Math.max(1, lanes.length);
-  const lh = (MINI_H - 4) / n;
-  lanes.forEach(({ lane, colour }, k) => {
-    if (!lane || !(lane.hi >= lane.lo)) return;
-    const y0 = 2 + k * lh;
-    const yOf = (v: number) => y0 + lh - 1 - ((v - lane.lo) / (lane.hi - lane.lo || 1)) * (lh - 2);
-    ctx.fillStyle = colour;
-    if (lane.kind === 'envelope') {
-      const cw = (lane.toMs - lane.fromMs) / lane.width;
-      for (let i = 0; i < lane.width; i++) {
-        const a = lane.min[i];
-        const b = lane.max[i];
-        if (!(b >= a)) continue;
-        const x = xOf(lane.fromMs + i * cw);
-        const top = yOf(b);
-        ctx.fillRect(x, top, Math.max(1, xOf(lane.fromMs + (i + 1) * cw) - x), Math.max(1, yOf(a) - top));
-      }
-    } else {
-      for (let i = 0; i < lane.t.length; i++) ctx.fillRect(xOf(lane.t[i]), yOf(lane.v[i]), 1, 1);
-    }
-  });
-  const a = Math.max(L.plotX, xOf(view[0]));
-  const b = Math.min(L.plotX + L.plotW, xOf(view[1]));
-  ctx.globalAlpha = 0.18;
-  ctx.fillStyle = ink.accent;
-  ctx.fillRect(a, 0, Math.max(2, b - a), MINI_H);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = ink.accent;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(a + 0.75, 0.75, Math.max(2, b - a) - 1.5, MINI_H - 1.5);
-  ctx.strokeStyle = ink.line;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, 0.5);
-  ctx.lineTo(w, 0.5);
-  ctx.stroke();
-}
-
 export type DragMode = 'range' | 'exclude' | 'zoom' | 'pan';
 
 interface Held {
@@ -213,7 +152,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const held = useRef<Held>({ key: '', span: null, full: new Map(), view: new Map() });
   const viewRef = useRef<[number, number] | null>(null);
   const hoverRef = useRef<number | null>(null);
-  const dragRef = useRef<{ kind: DragMode; x0: number; t0: number; lane: number; from: number; to: number; view: [number, number]; moved: boolean } | null>(null);
+  const dragRef = useRef<{ kind: DragMode; own: boolean; x0: number; t0: number; lane: number; from: number; to: number; view: [number, number]; moved: boolean } | null>(null);
   // BL259: an Alt press on a lane: a split (edge −1) or an edge's merge or move, decided on release.
   const editRef = useRef<{ lane: number; edge: number; x0: number; t0: number; moved: boolean } | null>(null);
   const layoutRef = useRef<OverviewLayout | null>(null);
@@ -475,31 +414,19 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     return { px: e.clientX - r.left, py: e.clientY - r.top };
   };
 
-  const commitRange = useCallback((a: number, b: number) => {
-    // The range is every log's (V2b: the same from any lane, A − B included).
-    const { x: xs, logMetas: ms } = live.current;
-    const timed = ms.every((m) => m.timed);
-    const selections = { ...xs.edit.selections };
-    for (const m of ms) {
-      const cur = selections[m.id] ?? EMPTY_SELECTION;
-      selections[m.id] = { ...cur, fromMs: ownTime(a, m.clock, m.first), toMs: ownTime(b, m.clock, m.first) };
-    }
-    const multi = new Date(a).toDateString() !== new Date(b).toDateString();
-    xs.commit(t('inl.undo.range', { from: clockText(a, timed, multi), to: clockText(b, timed, multi) }), { ...xs.edit, selections });
+  // K24c (BL255): the shared range is every log's without one of its own (rangeOps.ts); Ctrl+drag, or a drag on a lane
+  // whose logs have their own, sets the lane's logs' own.
+  const commitRange = useCallback((a: number, b: number, lane: number, own: boolean) => {
+    const { x: xs, logMetas: ms, metas: lanes } = live.current;
+    const at = lane >= 0 && lanes[lane] ? ms.filter((m) => lanes[lane].logs.includes(m.id)) : [];
+    if (at.length && (own || at.every((m) => ownRange(xs.edit, m.id)))) commitOwnRange(xs, t, at, a, b);
+    else commitSharedRange(xs, t, ms, a, b);
   }, [t]);
 
   const commitExclusion = useCallback((a: number, b: number, lane: number) => {
     // A stretch of a lane leaves out its logs' readings (V2b: both of the pair from A − B or the common mode).
     const { x: xs, metas: lanes, logMetas: ms } = live.current;
-    const timed = ms.every((m) => m.timed);
-    const selections = { ...xs.edit.selections };
-    const which = lane >= 0 && lanes[lane] ? ms.filter((m) => lanes[lane].logs.includes(m.id)) : ms;
-    for (const m of which) {
-      const cur = selections[m.id] ?? EMPTY_SELECTION;
-      selections[m.id] = { ...cur, exclusions: [...cur.exclusions, [ownTime(a, m.clock, m.first), ownTime(b, m.clock, m.first)]] };
-    }
-    const what = `${which.map((m) => m.name).join(', ')} ${clockText(a, timed, false)} – ${clockText(b, timed, false)}`;
-    xs.commit(t('inl.undo.exclude', { what }), { ...xs.edit, selections });
+    excludeStretch(xs, t, lane >= 0 && lanes[lane] ? ms.filter((m) => lanes[lane].logs.includes(m.id)) : ms, ms.every((m) => m.timed), a, b);
   }, [t]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -520,9 +447,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         return;
       }
     }
-    const kind: DragMode = e.shiftKey ? 'exclude' : live.current.mode;
+    const kind: DragMode = e.shiftKey ? 'exclude' : e.ctrlKey || e.metaKey ? 'range' : live.current.mode;
     const t0 = timeOfX(L, v[0], v[1], px);
-    dragRef.current = { kind, x0: px, t0, lane: laneAt(L, py), from: t0, to: t0, view: [v[0], v[1]], moved: false };
+    dragRef.current = { kind, own: e.ctrlKey || e.metaKey, x0: px, t0, lane: laneAt(L, py), from: t0, to: t0, view: [v[0], v[1]], moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
     hideTip();
   };
@@ -572,7 +499,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     if (d.kind !== 'pan' && d.moved) {
       const a = Math.min(d.from, d.to);
       const b = Math.max(d.from, d.to);
-      if (d.kind === 'range') commitRange(a, b);
+      if (d.kind === 'range') commitRange(a, b, d.lane, d.own);
       // K13b (BL453): the Zoom mode's drag is a view of the stretch (Back gives the view before), no edit.
       else if (d.kind === 'zoom') setView([a, b], { tag: 'ov-zoom', at: e.timeStamp });
       else commitExclusion(a, b, d.lane);

@@ -63,17 +63,22 @@ export function statusChips(x: InlSession, t: TFunc): string[] {
 /** BL416 (D29): the chosen range of the logs on the shown clock, and how many stretches are left out; null for all. */
 export function rangeText(x: InlSession, metas: readonly LaneMeta[], t: TFunc): string | null {
   let range: string | null = null;
+  const own: string[] = [];
   let left = 0;
   for (const m of metas) {
     const sel = x.edit.selections[m.id];
     if (!sel) continue;
     left = Math.max(left, sel.exclusions.length);
-    if (range !== null || (sel.fromMs === null && sel.toMs === null)) continue;
+    if (!sel.own && (range !== null || (sel.fromMs === null && sel.toMs === null))) continue;
     const a = sel.fromMs === null ? null : refTime(sel.fromMs, m.clock, m.first);
     const b = sel.toMs === null ? null : refTime(sel.toMs, m.clock, m.first);
     const multi = a !== null && b !== null && new Date(a).toDateString() !== new Date(b).toDateString();
-    range = t('inl.chip.range', { from: a === null ? '…' : clockText(a, m.timed, multi), to: b === null ? '…' : clockText(b, m.timed, multi) });
+    const words = t('inl.chip.range', { from: a === null ? '…' : clockText(a, m.timed, multi), to: b === null ? '…' : clockText(b, m.timed, multi) });
+    // K24c (BL255): a log's own range by its name.
+    if (sel.own) own.push(`${m.name}: ${words}`);
+    else range = words;
   }
+  if (own.length) range = [range, ...own].filter(Boolean).join(' · ');
   const leftText = left ? t('inl.chip.left', { n: left }) : null;
   return range && leftText ? `${range} · ${leftText}` : range ?? leftText;
 }

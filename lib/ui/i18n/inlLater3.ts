@@ -150,4 +150,13 @@ export const en = {
   'inl.own.undo': '{log}: {what}',
   'inl.own.undoOwn': '{log}: own {what}',
   'inl.own.undoShared': '{log}: shared {what}',
+  'inl.range.own': 'Own range…',
+  'inl.range.ownTitle': 'Give this log a range of its own: type it here or Ctrl+drag on its lane',
+  'inl.range.of': '{log}’s own range',
+  'inl.range.shared': 'Use the shared range',
+  'inl.range.undoOwn': '{log}: own range {from} – {to}',
+  'inl.range.undoShared': '{log}: shared range',
+  'inl.range.pairMatched': '{p} and {n} have different ranges: P − N uses only what both have in range ({k} visits paired).',
+  'inl.range.pairClock': 'The shorter side fits at more than one place in time: check the clock below.',
+  'inl.range.pairPooled': '{p} and {n} have different ranges: each is pooled over its own.',
 };

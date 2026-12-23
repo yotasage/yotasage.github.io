@@ -149,4 +149,13 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.own.undo': '{log}: {what}',
   'inl.own.undoOwn': '{log}: egne {what}',
   'inl.own.undoShared': '{log}: felles {what}',
+  'inl.range.own': 'Eget område…',
+  'inl.range.ownTitle': 'Gi loggen et eget område: skriv det her eller Ctrl+dra på sporet dens',
+  'inl.range.of': 'Eget område for {log}',
+  'inl.range.shared': 'Bruk det felles området',
+  'inl.range.undoOwn': '{log}: eget område {from} – {to}',
+  'inl.range.undoShared': '{log}: felles område',
+  'inl.range.pairMatched': '{p} og {n} har ulike områder: P − N bruker bare det begge har i området ({k} besøk paret).',
+  'inl.range.pairClock': 'Den korteste siden passer flere steder i tid: sjekk klokken under.',
+  'inl.range.pairPooled': '{p} og {n} har ulike områder: hver samles over sitt eget.',
 };
