@@ -339,7 +339,7 @@ export type Reply =
   /** O2b: a running job's share done (0–1), posted when it moved by at least `PROGRESS_STEP` (jobs.ts) since the last. */
   | { v: number; type: 'jobProgress'; job: number; done: number; count?: ProgressCount }
   /**
-   * O2e: the frame's eye is being made in steps (its fold, mask or persistence picture; core.ts `eyePrep`): its share
+   * O2e: the frame's eye is being made in steps (its fold, mask or persistence picture; eyePrep.ts): its share
    * done, and `ready` once it is all there, when the page asks for the frame again.
    */
   | { v: number; type: 'eyePrep'; done: number; ready: boolean }

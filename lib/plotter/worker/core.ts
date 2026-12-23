@@ -10,9 +10,8 @@
  * schedules itself again while work is left; `idle` is answered once nothing is.
  */
 
-import { datasetBytes, type PlotDataset } from '../data/dataset';
-import { cachedPyramid, getPyramid, minPositiveAll, progressiveBuilder, rangeMinMax, type PyramidBuilder } from '../data/pyramid';
-import { axisLength, axisRange, axisSorted, timeAt } from '../data/timeAxis';
+import type { PlotDataset } from '../data/dataset';
+import { cachedPyramid, progressiveBuilder, type PyramidBuilder } from '../data/pyramid';
 import { withView } from '../figureView';
 import type { EyeNeeds, PlotLayout } from '../layout';
 import { pxToFigureX } from '../layoutMap';
@@ -28,11 +27,10 @@ import { resolvePlotTheme, type ResolvedTrace } from '../types';
 import type { KvStore } from '../storage/kv';
 import { WorkspaceStore, checkStored } from '../storage/workspace';
 import { analysisJob } from './analysis';
-import { eyeFoldKey, eyeFoldSl, eyeImageFor, eyeMaskFor } from './eyeFold';
+import { datasetMeta } from './datasetMeta';
+import { EyePrep } from './eyePrep';
 import { SpecPrep } from './specPrep';
 import { specHoverSamples } from '../specLookup';
-import { scaledProgress } from './sliced';
-import type { Steps } from '../scene/steps';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
 import { JobQueue, PROGRESS_STEP, type JobGen } from './jobs';
 import { loadDataset } from './load';
@@ -109,16 +107,13 @@ export class DataCore {
   readonly counts = { frames: 0, hovers: 0, cursors: 0, minimaps: 0, ignored: 0, refused: 0 };
   private fonts = 0;
   private nextInternalJob = -1;
-  /**
-   * O2e: the job making what the frame's eye still needs (its fold, mask, picture), the newest needs it works for and
-   * the fold it makes; the frame drawn last (its request and surface), which it lays out again to learn the picture's
-   * size once the fold is there.
-   */
-  private eyePrep: { job: number; needs: EyeNeeds; foldKey: string } | null = null;
+  /** O2e: makes what the frame's eye still needs. */
+  private readonly eye: EyePrep;
   /** N7a: makes the frame's spectrogram. */
   private readonly spec: SpecPrep;
   /** O2e: the longest drain since the last `idle` reply, ms (the harness checks a switch to the Eye with it). */
   private longestDrain = 0;
+  /** The frame drawn last (its request and surface): the eye's making lays it out again to learn its picture's size. */
   private lastFrame: { f: Msg<'frame'>; ctx: Ctx2D } | null = null;
   /** Revisions are unique over every dataset, so a removed and re-added id never meets an old cached result. */
   private revs = 0;
@@ -131,13 +126,16 @@ export class DataCore {
   constructor(private readonly env: CoreEnv) {
     this.now = env.now ?? (() => performance.now());
     this.jobs = new JobQueue(this.now);
-    this.spec = new SpecPrep(this.jobs, (m) => this.post(m), (m) => this.error(undefined, 'spectrogram', m), () => this.kick(), () => this.nextInternalJob--);
+    const post = (m: Reply) => this.post(m);
+    const kick = () => this.kick();
+    const nextJob = () => this.nextInternalJob--;
+    this.eye = new EyePrep(this.jobs, post, (m) => this.error(undefined, 'eye', m), kick, nextJob, () => this.eyeNeedsNow());
+    this.spec = new SpecPrep(this.jobs, post, (m) => this.error(undefined, 'spectrogram', m), kick, nextJob);
     this.jobs.wake = () => this.kick();
     // O2b: a page job's share done (internal jobs have negative numbers and no listener).
     this.jobs.onProgress = (job, done, count) => {
       if (job > 0) this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job, done, count });
-      else if (job === this.eyePrep?.job) this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done, ready: false });
-      else this.spec.progress(job, done);
+      else if (!this.eye.progress(job, done)) this.spec.progress(job, done);
     };
   }
 
@@ -288,40 +286,7 @@ export class DataCore {
   /** The dataset's description; with `bounds`, each channel's raw bounds from its (complete) pyramid. */
   meta(id: string, bounds: boolean): DatasetMeta | null {
     const s = this.datasets.get(id);
-    if (!s) return null;
-    const { ds, rev } = s;
-    const t = ds.time;
-    const n = axisLength(t);
-    const r = axisRange(t);
-    const meta: DatasetMeta = {
-      id: ds.id,
-      name: ds.name,
-      runLabel: ds.runLabel,
-      rev,
-      xName: ds.xName,
-      xUnit: ds.xUnit,
-      time: { kind: t.kind, n, sorted: axisSorted(t), min: r.min, max: r.max, first: n > 0 ? timeAt(t, 0) : Number.NaN, last: n > 0 ? timeAt(t, n - 1) : Number.NaN, maxError: ds.maxError },
-      channels: ds.channels.map((c) => {
-        const cm: DatasetMeta['channels'][number] = { id: c.id, name: c.name, unit: c.unit, kind: c.kind, precision: c.precision, length: c.values.length };
-        if (bounds && c.kind === 'analog') {
-          const p = getPyramid(c.values);
-          const mm = rangeMinMax(p, c.values, 0, p.n - 1);
-          cm.min = mm.min;
-          cm.max = mm.max;
-          cm.minPositive = minPositiveAll(p, c.values, { gain: 1, offset: 0 });
-        }
-        return cm;
-      }),
-      bytes: datasetBytes(ds).total,
-      warnings: ds.warnings.slice(0, 100),
-      precision: ds.precision,
-      precisionSetting: ds.precisionSetting,
-    };
-    if (t.kind === 'uniform') {
-      meta.time.t0 = t.t0;
-      meta.time.dt = t.dt;
-    }
-    return meta;
+    return s ? datasetMeta(s.ds, s.rev, bounds) : null;
   }
 
   /** Builds the dataset's pyramids in slices, posting `progress { built }`, then `meta` with the bounds. */
@@ -683,7 +648,7 @@ export class DataCore {
     const surface = this.env.surface(Math.round(w * f.dpr), Math.round(h * f.dpr));
     surface.ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
     const figure = withView(doc.figure, f.view);
-    // O2e: the eye only as kept (eyeFold.ts); what it still needs is made in steps by the `eyePrep` job.
+    // O2e: the eye only as kept (eyeFold.ts); what it still needs is made in steps by eyePrep.ts.
     const layout = renderPlotBaseCanvas(surface.ctx, this.traces(), figure, w, h, {
       isSiteDark: doc.isSiteDark,
       cursors: f.cursors,
@@ -692,13 +657,7 @@ export class DataCore {
     });
     this.layout = layout;
     this.lastFrame = { f, ctx: surface.ctx };
-    if (layout.eyeNeeds) this.prepareEye(layout.eyeNeeds);
-    else if (!layout.isEye && this.eyePrep) {
-      // Out of Eye mode: nothing to make any more (the page's note is cleared by `ready`).
-      this.jobs.cancel(this.eyePrep.job);
-      this.eyePrep = null;
-      this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done: 1, ready: true });
-    }
+    this.eye.frame(layout);
     this.spec.frame(layout);
     this.counts.frames++;
     const bitmap = surface.frame();
@@ -706,62 +665,6 @@ export class DataCore {
       { v: PROTOCOL_VERSION, type: 'frame', seq: f.seq, docRev: f.docRev, bitmap, layout: snapshotOf(layout), ms: this.now() - t0, built: this.built() },
       isBitmap(bitmap) ? [bitmap] : []
     );
-  }
-
-  /**
-   * O2e: makes in steps what the frame's eye needs (eyeFold.ts: the fold, shared with the dock's `eye` job, then the
-   * mask and the persistence picture), posting its share done (`eyePrep`) and, once all is kept, `ready`, when the page
-   * asks for the frame again. It is urgent (jobs.ts: before the others, about 0.8 s on 10 M samples). A running job
-   * keeps going for newer needs of the same fold; one for another fold (another trace, UI, offset, span or threshold)
-   * is cancelled.
-   */
-  private prepareEye(needs: EyeNeeds): void {
-    const foldKey = `${needs.trace.config.id}|${eyeFoldKey(needs.trace, needs.eye)}`;
-    const running = this.eyePrep;
-    if (running && running.foldKey === foldKey) {
-      running.needs = needs;
-      return;
-    }
-    if (running) this.jobs.cancel(running.job);
-    // A new making starts at 0 (the page's time left counts from here).
-    this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done: 0, ready: false });
-    const job = this.nextInternalJob--;
-    const state = { job, needs, foldKey };
-    this.eyePrep = state;
-    const end = () => {
-      if (this.eyePrep === state) this.eyePrep = null;
-    };
-    this.jobs.start(
-      job,
-      null,
-      this.eyePrepJob(state),
-      () => {
-        end();
-        this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done: 1, ready: true });
-      },
-      (err) => {
-        end();
-        this.error(undefined, 'eye', err instanceof Error ? err.message : String(err));
-      },
-      // The plot waits for it: it goes before the other jobs (the dock's eye job waits for its fold anyway).
-      true
-    );
-    this.kick();
-  }
-
-  private *eyePrepJob(state: { needs: EyeNeeds }): Steps<void> {
-    for (let round = 0; round < 4; round++) {
-      const n = state.needs;
-      const fold = yield* scaledProgress(eyeFoldSl(n.trace, n.eye), 0, 0.8);
-      if (n.mask) yield* scaledProgress(eyeMaskFor(fold, n.eye), 0.8, 0.85);
-      // The picture's domain and size follow from the fold's range: lay the last frame out again (no drawing).
-      const now = n.image ? null : this.eyeNeedsNow();
-      const sameFold = !!now && now.trace.config.id === n.trace.config.id && eyeFoldKey(now.trace, now.eye) === eyeFoldKey(n.trace, n.eye);
-      const want = n.image ?? (sameFold ? now.image : null);
-      if (want) yield* scaledProgress(eyeImageFor(fold, want), 0.85, 1);
-      // Newer needs of the same fold (a frame drawn meanwhile) are made too.
-      if (state.needs === n) return;
-    }
   }
 
   /** O2e: what the eye of the last frame drawn would still need now (its layout and scene again, without drawing). */
