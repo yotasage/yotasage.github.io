@@ -173,6 +173,28 @@ describe('the FFT figure export at a preset (E1a)', () => {
     assert.ok(moved > 0, 'a view whose callouts sit elsewhere at 600 units than at 960 (so the TikZ row tells the two apart)');
   });
 
+  it('BL742: the matplotlib script and the SVG in its ZIP are laid out at the script\'s 960 units at every setup', async () => {
+    const r = record();
+    let moved = 0;
+    for (const view of VIEWS) {
+      for (const setup of [defaultSetup(), presetSetup('ieee-single'), presetSetup('ieee-double')]) {
+        const L = exportLayout(setup);
+        const fig = exportFigureOf(r, view, englishWords, 'auto', L);
+        const at960 = exportFigureOf(r, view, englishWords, 'auto', { ...L, widthU: 960, heightU: Math.round((960 * L.heightU) / L.widthU), textSize: undefined });
+        const place = (f: ExportFigure) => JSON.stringify(f.figure.markers.map((m) => [m.showLabel, m.labelDx, m.labelDy]));
+        if (place(at960) !== place(fig)) moved++;
+        const o = { isSiteDark: false, transparentBg: false, name: 'x' } as const;
+        const want = unzipSync((await runSliced(exportJob(at960.traces, at960.figure, at960.cursors, 'zip', o))).bytes!);
+        const got = unzipSync(await text(await runSliced(figureFileSteps(fig, 'mpl', 'x', setup))));
+        assert.deepEqual(Object.keys(got), Object.keys(want));
+        for (const k of Object.keys(want)) assert.equal(strFromU8(got[k]), strFromU8(want[k]), `${view.tab} ${setup.preset} ${k}`);
+        const py = Object.keys(got).find((k) => k.endsWith('.py'))!;
+        assert.ok(strFromU8(got[py]).includes('W, H = 960, '), 'the size the script draws');
+      }
+    }
+    assert.ok(moved > 0, 'a view whose callouts sit elsewhere at a preset than at 960 units');
+  });
+
   it('IEEE one column: a 252 × 180 pt PDF, every text 8 pt or more but the title, STIX Two Text embedded', async () => {
     const r = record();
     const setup = presetSetup('ieee-single');

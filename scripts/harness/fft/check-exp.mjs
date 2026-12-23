@@ -33,6 +33,8 @@
 //   library); matplotlib's from a run of the script that prints each annotation's box patch (get_window_extent, 100
 //   units per inch). Limit `BOX_TOL`: 1 unit for both (a TikZ node is its line width larger, matplotlib's box follows its font's line height).
 //   The boxes' widths are each writer's own font's and are not compared. Files in out/exp/box-<case>/.
+//   BL742: both examples also at the IEEE one-column preset; the script is compared with the SVG of the figure at the
+//   960 units it is drawn at.
 //   BL713: the TikZ document is drawn 600 units wide, so its callouts are compared with the SVG of the same figure
 //   built 600 × 450 units (the matplotlib script's with the 960 × 720 one), and per file two more rows: no two
 //   callout boxes overlap (as none do in the SVG), and every box lies inside its plot (1 unit of slack).
@@ -309,14 +311,17 @@ export async function runExpChecks() {
   }
 
   // EXP-BOX (BL329): the callout boxes of the TikZ and matplotlib files against the SVG's.
-  for (const [name, make] of [['coh12 spec', () => result('tone-coh-12', { band: [1e3, 4e5] })], ['two-tone spec', () => result('two-tone')]]) {
+  // BL742: also at the IEEE one-column preset, whose own figure is laid out for a much smaller size than the scripts draw.
+  const boxCases = [['coh12 spec', () => result('tone-coh-12', { band: [1e3, 4e5] })], ['two-tone spec', () => result('two-tone')]];
+  for (const [name, make, setup] of [...boxCases, ...boxCases.map(([n, m]) => [`${n} IEEE`, m, IEEE])]) {
     await guard('EXP-BOX', name, async () => {
-      const fig = figureOf(make, {}, {});
+      const fig = figureOf(make, {}, { setup });
       const dir = join(OUT, `box-${name.replace(/[^a-z0-9+_-]/gi, '_')}`);
       mkdirSync(dir, { recursive: true });
       const svgOf = async (f) => svgCallouts(new TextDecoder().decode(await fileBytes(f, 'svg')));
       // BL713: each code file against the SVG of the figure at the size that file is drawn at.
-      const wants = { mpl: await svgOf(fig), tikz: await svgOf(X.exportFigureOf(make(), VIEW, F.englishWords, 'auto', { ...fig.layout, widthU: 600, heightU: 450 })) };
+      const drawnAt = (w) => svgOf(X.exportFigureOf(make(), VIEW, F.englishWords, 'auto', { ...fig.layout, widthU: w, heightU: Math.round((w * fig.layout.heightU) / fig.layout.widthU), textSize: undefined }));
+      const wants = { mpl: await drawnAt(960), tikz: await drawnAt(600) };
       // Each of the SVG's callouts against the one of the same caption in `got`.
       const judge = (fmt, got, how) => {
         const want = wants[fmt];
@@ -350,7 +355,7 @@ export async function runExpChecks() {
       if (!tex?.pgfplots) row({ budget: 'EXP-BOX', fixture: `${name}: TikZ`, status: 'SKIP', detail: 'no pdflatex with pgfplots found' });
       else {
         // A copy of the file that prints, after each callout's leader, the node's corners and its pin in points.
-        const doc = new TextDecoder().decode(await fileBytes(fig, 'tikz'));
+        const doc = new TextDecoder().decode(await fileBytes(fig, 'tikz', setup));
         const texts = new Map([...doc.matchAll(/\((mk\d+)\) at \(axis cs:[^)]*\) \[[^\]]*\] \{(.*)\};$/gm)].map((m) => [m[1], m[2]]));
         let n = 0;
         const dashes = [];
@@ -373,7 +378,7 @@ export async function runExpChecks() {
       }
       if (!py) row({ budget: 'EXP-BOX', fixture: `${name}: matplotlib`, status: 'SKIP', detail: 'no Python with matplotlib found' });
       else {
-        const zip = unzipSync(await fileBytes(fig, 'mpl'));
+        const zip = unzipSync(await fileBytes(fig, 'mpl', setup));
         for (const [k, v] of Object.entries(zip)) writeFileSync(join(dir, k), v);
         writeFileSync(join(dir, 'boxes.py'), BOX_PY);
         const r = await run(py.cmd, ['-E', '-P', 'boxes.py', Object.keys(zip).find((k) => k.endsWith('.py'))], dir, pyEnv, 300_000);
