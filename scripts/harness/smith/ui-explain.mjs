@@ -22,6 +22,7 @@ import { launchEdge } from './edge.mjs';
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedExplain from '../../../lib/smith/explain.ts';
 import * as importedEquations from '../../../lib/smith/equations.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const X = importedExplain.default ?? importedExplain;
@@ -242,6 +243,7 @@ try {
       for (const el of ex.querySelectorAll('p, h4, li, [data-explain-move]')) { const r = el.getBoundingClientRect(); worst = Math.max(worst, r.right - card.right); }
       return { worst, page: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
+    fit.page = (await screenFit(page)).over; // The kit's measure (BL723): what reaches past the screen, also where a box hides its overflow.
     ok(fit.worst <= 0.5 && fit.page <= 0, `${width} px: the explanation fits the card (${fit.worst}) and the page does not scroll sideways (${fit.page})`);
     if (shots && width === 390) await page.locator('[data-card]').screenshot({ path: join(shots, 'explain-390-dark.png') });
     ok(page.errors.length === 0, `${width} px: no page errors: ${page.errors.join(' | ')}`);

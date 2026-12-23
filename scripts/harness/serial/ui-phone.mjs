@@ -9,6 +9,7 @@
 import { record } from './lib.mjs';
 import { f1, mirrorOf, openArea, shot, waitFor } from './ui-lib.mjs';
 import { worstContrast } from './ui-logs.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const G = 'phone';
 // The weather station: short lines (`temp=21.4,hum=48.2,press=1013.2` every 2 s) whose first value is in sight at a
@@ -28,7 +29,9 @@ const focusIn = (page) => page.evaluate(() => {
   const a = document.activeElement;
   return a ? (a.getAttribute('data-testid') ?? (a.hasAttribute('data-sheet-title') ? `title:${a.textContent}` : a.tagName)) : null;
 });
-const pageWidth = (page) => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth, vw: window.innerWidth }));
+// The kit's measure (BL723): the screen's width against what is on the page, so a part that a box cuts off counts too
+// (the shell hides its overflow, so the document's scrollWidth never grew). `sw` and `bw` are the width the page needs.
+const pageWidth = (page) => screenFit(page).then((f) => ({ sw: f.pageWidth, bw: f.pageWidth, vw: f.width, ...(f.fits ? {} : { why: f.problems.join('; ') }) }));
 
 /** Each bar's box and its own overflow (the toolbar row and the values strip scroll sideways by design, D232). */
 function bars(page) {

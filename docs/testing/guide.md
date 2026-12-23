@@ -53,7 +53,8 @@ connect or control something need the field.
 4. **"Passes on a rerun" as an ending.** Find the cause, or give it a backlog row. Twice seen is not chance.
 5. **Exact comparisons of numbers across computers.** Node versions and operating systems differ in the last digit.
    Compare within a stated tolerance; keep exact comparison for text and whole numbers.
-6. **Checks that cannot fail:** a loop over an empty list, `>= 0` on a count, a skipped part counted as passed.
+6. **Checks that cannot fail:** a loop over an empty list, `>= 0` on a count, a skipped part counted as passed,
+   `scrollWidth > innerWidth` for a page's width (use the kit's `screenFit`).
 7. **Harness files named after steps** (`ui-u4b.mjs`). Name them after what they check (`ui-loggers.mjs`).
 8. **Copying another tool's launcher, server and wait helpers.** Use the shared kit, `scripts/harness/kit/` (its
    [README](../../scripts/harness/kit/README.md) lists every export): browser, server, waits, presses, the count and
@@ -73,9 +74,15 @@ connect or control something need the field.
 - **Try combinations,** not only features one at a time: most of the calculator's faults were two correct rules meeting.
 - **End everything it starts,** with a time limit on every wait: servers, browsers, timers, workers. The kit's servers
   and browsers end on every way out, by the pid they were started with; never stop a process by its name.
-- **Start Edge through the kit** (`launch`, or `spawnEdge` for a hidden tab over raw CDP): it starts Edge signed out
-  and looks at the browser's own command line to be sure. Never put `--disable-features=…` in `args` beside
-  Playwright: a second entry replaces Playwright's own list (give the kit `disableFeatures` instead).
+- **Start Edge through the kit** (`launch`, `launchPersistent` for a profile that is kept, or `spawnEdge` for a
+  hidden tab over raw CDP): it starts Edge signed out and looks at the browser's own command line to be sure. A
+  harness has one launch place that its scripts import (`edge.mjs`, or `launchBrowser` in its `ui-lib.mjs`). Never
+  call `chromium.launch` yourself, and never put `--disable-features=…` beside Playwright: a second entry replaces
+  Playwright's own list. Give the kit your switches in `args`; it merges `--disable-features` and
+  `--enable-features` into one entry each. `npm run check:repo` refuses a script that starts Chromium or Edge any
+  other way.
+- **Ask the kit whether a page fits its screen** (`screenFit(page)`), never `scrollWidth > innerWidth`: that cannot
+  fail on a phone, which shows a wide page zoomed out, nor on a page that hides its overflow and cuts a part off.
 - **Press like a person:** the kit's `click`, `type`, `key` and `tap` wait until the element is shown and enabled
   and use the pointer and the keyboard; setting a value by script (`fill`, `evaluate`) skips what a visitor meets.
 - **Failures explain themselves:** what was expected, what came, the seed or file, and how to run that check alone.

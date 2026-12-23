@@ -29,6 +29,7 @@ import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedConvert from '../../../lib/smith/convert.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedReadout from '../../../components/Smith/readout.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const SW = importedSweep.default ?? importedSweep;
@@ -189,7 +190,7 @@ function tableTexts(c, markers, d) {
   });
 }
 const pageTable = (page) => page.$$eval('[data-marker-row]', (rows) => rows.map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent)));
-const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noSideScroll = (page) => screenFit(page).then((f) => f.fits);
 
 try {
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 
 import { chromium } from 'playwright-core';
 
+import { screenFit } from '../kit/index.mjs';
 import { launchEdge } from './edge.mjs';
 
 import { combinationChecks } from './ui-combos.mjs';
@@ -327,7 +328,8 @@ await third.close();
     const element = [...document.querySelectorAll('table')].find((t) => t.textContent.includes('3rd'));
     return { page: document.documentElement.scrollWidth, table: element.getBoundingClientRect().width, room: element.parentElement.clientWidth };
   });
-  ok(fit.page <= 390 && fit.table <= fit.room + 0.5, `at 390 px the table fits and the page does not scroll sideways: ${JSON.stringify(fit)}`);
+  const screen = await screenFit(page);
+  ok(screen.fits && fit.table <= fit.room + 0.5, `at 390 px the table fits and the page does not scroll sideways: ${JSON.stringify(fit)}${screen.fits ? '' : ` (${screen.problems.join('; ')})`}`);
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // 3. Examples of markings and the EIA-96 table: a chip, marked in that system, of a size that is marked.

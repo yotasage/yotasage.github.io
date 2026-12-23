@@ -1,6 +1,7 @@
 // The Theory and References sections of /resistor/main: that they are there, that every citation leads to an entry
 // and the entries are numbered by first citation, that the live items follow the value, and that an EIA-96 marking
 // with R or S offers both readings. Called by ui.mjs.
+import { screenFit } from '../kit/index.mjs';
 
 const BOLTZMANN = 1.380649e-23;
 const compact = (text) => text.replace(/\s/g, '');
@@ -146,8 +147,8 @@ export async function theoryChecks({ browser, base, ok }) {
   ok(await small.locator('#theory details[open]').count() === 0, 'on a phone the topics start folded');
   await small.getByRole('button', { name: 'Open all' }).click();
   await small.waitForTimeout(150);
-  const overflow = await small.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  ok(await small.locator('#theory details[open]').count() === 14 && overflow <= 1, `opened on a phone the page is not wider than the screen: ${overflow} px`);
+  const screen = await screenFit(small);
+  ok(await small.locator('#theory details[open]').count() === 14 && screen.fits, `opened on a phone the page is not wider than the screen: ${screen.over} px${screen.fits ? '' : ` (${screen.problems.join('; ')})`}`);
   await phone.close();
 
   ok(errors.length === 0, `no errors in the console with the theory: ${errors.join(' | ')}`);

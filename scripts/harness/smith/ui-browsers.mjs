@@ -31,6 +31,7 @@ import { followTabs, isOpen, partOf, partTab, waitOpen, workspaceTab } from './t
 
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedExamples from '../../../lib/smith/examples.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const X = importedExamples.default ?? importedExamples;
@@ -90,7 +91,7 @@ const query = (page) => page.evaluate(() => window.location.search.slice(1));
 const linked = async (page) => S.decodeCircuit(await query(page)).circuit;
 const changed = (page, before) => page.waitForFunction((b) => window.location.search.slice(1) !== b, before, { timeout: 5000 }).then(() => true).catch(() => false);
 const has = async (page, sel) => (await page.$(sel)) !== null;
-const noScroll = (page) => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+const noScroll = (page) => screenFit(page).then((f) => ({ sw: f.pageWidth, cw: f.width }));
 const view = (page) => page.evaluate(() => {
   const box = document.querySelector('[data-chart]'), v = box.smithChart, r = box.getBoundingClientRect();
   return { cx: v.cx, cy: v.cy, k: v.k, left: r.left, top: r.top, w: r.width, h: r.height, scrollY: window.scrollY, scale: window.visualViewport?.scale ?? 1 };

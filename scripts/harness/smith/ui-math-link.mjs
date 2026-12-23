@@ -34,6 +34,7 @@ import * as importedConvert from '../../../lib/smith/convert.ts';
 import * as importedEquations from '../../../lib/smith/equations.ts';
 import * as importedRows from '../../../components/Smith/mathRows.ts';
 import * as importedLink from '../../../components/Smith/mathLink.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -442,7 +443,7 @@ try {
     lit = await litNow(pp);
     ok(lit.page.length === 0 || same(lit.page, wanted(await pp.evaluate(() => document.activeElement?.dataset?.mathT ?? ''), c.parts.length, 3)),
       () => `${width} px: a second tap clears it (${JSON.stringify(lit.page)})`);
-    const sw = await pp.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    const sw = await screenFit(pp).then((f) => [f.pageWidth, f.width]);
     ok(sw[0] <= sw[1], `${width} px: no horizontal scroll (${sw[0]} > ${sw[1]})`);
     if (shots) {
       mkdirSync(shots, { recursive: true });

@@ -284,41 +284,9 @@ export function mainControl() {
   return covered.length ? { what: null, covered } : null;
 }
 
-/**
- * Whether the page fits the screen's width: whether it can be moved sideways (and what sticks out then), and the
- * controls and texts that are cut off at the right edge with no way to bring the rest into view (the page or a box
- * around them clips, and nothing around them scrolls sideways).
- */
-export function sideways({ screen }) {
-  // A phone shows a page that is wider than its screen zoomed out, and innerWidth grows with it: the screen's own
-  // width is the measure.
-  const doc = document.documentElement;
-  const width = screen ?? innerWidth;
-  scrollTo(600, scrollY);
-  const moved = scrollX;
-  scrollTo(0, scrollY);
-  const name = (e) => `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? `.${e.className.trim().split(/\s+/)[0]}` : ''}${(e.innerText ?? '').trim() ? ` "${e.innerText.trim().replace(/\s+/g, ' ').slice(0, 24)}"` : ''}`;
-  // An ancestor that scrolls sideways makes the rest reachable; one that only clips does not.
-  const scrolls = (e) => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if ((o === 'auto' || o === 'scroll') && p.scrollWidth > p.clientWidth) return true; } return false; };
-  const clipped = (e) => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return true; return false; };
-  const wide = [];
-  const cut = [];
-  const overflows = doc.scrollWidth > width + 1 || moved > 0;
-  for (const e of document.querySelectorAll('body *')) {
-    const b = e.getBoundingClientRect();
-    if (b.width <= 0 || b.height <= 0 || b.right <= width + 1) continue;
-    if (overflows && wide.length < 3 && !clipped(e)) wide.push(`${name(e)} reaches ${Math.round(b.right)} px`);
-    // Cut off: a control or a text of its own that begins on the screen and ends past it.
-    if (cut.length >= 3 || b.left >= width - 8 || b.right <= width + 8) continue;
-    const own = e.matches('button,input,select,textarea,a[href],[role=button],[role=tab]') || [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim().length > 1);
-    if (!own || e.closest('[aria-hidden="true"],[inert],svg') || (typeof e.checkVisibility === 'function' && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) continue;
-    if (getComputedStyle(e).position === 'fixed' || scrolls(e)) continue;
-    const top = document.elementFromPoint(width - 2, Math.min(Math.max(b.top + b.height / 2, 0), innerHeight - 1));
-    if (b.top >= 0 && b.bottom <= innerHeight && top && !(top === e || e.contains(top) || top.contains(e))) continue; // hidden behind something else there
-    cut.push(`${name(e)} runs from ${Math.round(b.left)} to ${Math.round(b.right)} px`);
-  }
-  return { width, zoomedOut: innerWidth > width + 1 ? innerWidth : 0, scrollWidth: Math.max(doc.scrollWidth, document.body.scrollWidth), moved, wide, cut };
-}
+// Whether the page fits the screen's width: the harness kit's measure (scripts/harness/kit/measure.mjs, BL723), which
+// the tools' own harnesses use too. It came from here (T6, docs/testing/notes-T6.md).
+export { sideways } from '../kit/measure.mjs';
 
 /**
  * The words of the page's controls and headings (in `main`, or the whole page when it has few): what must change

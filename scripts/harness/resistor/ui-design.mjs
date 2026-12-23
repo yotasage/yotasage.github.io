@@ -2,6 +2,7 @@
 
 // The page's words are registered by the page; a script that makes the page's sentences in Node registers them too.
 import '../../../lib/ui/i18nRegister/resistor.ts';
+import { screenFit } from '../kit/index.mjs';
 import * as imported from '../../../lib/resistor/index.ts';
 import * as importedState from '../../../components/Resistor/design.ts';
 
@@ -210,9 +211,10 @@ export async function designChecks({ browser, base, ok }) {
   await page.waitForTimeout(200);
   const fits = await page.evaluate(() => {
     const within = [...document.querySelectorAll('#design [role=table]')].every((table) => table.scrollWidth <= table.parentElement.clientWidth + 1 && table.getBoundingClientRect().right <= window.innerWidth);
-    return within && document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+    return within;
   });
-  ok(fits, 'at 390 px an opened suggestion fits the window: its tables are not cut off');
+  const screen = await screenFit(page);
+  ok(fits && screen.fits, `at 390 px an opened suggestion fits the window: its tables are not cut off${screen.fits ? '' : ` (${screen.problems.join('; ')})`}`);
   await page.goto(`${base}/resistor/main?q=628.75&cs=e24&cv=12`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: /Combinations/i }).click();
   await page.waitForFunction(() => document.querySelector('#combinations [data-testid=search-status]')?.getAttribute('data-busy') === 'false', null, { timeout: 15000 });

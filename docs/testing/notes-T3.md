@@ -6,22 +6,24 @@ that Edge is started signed out, and what the kit does not do yet. How to use th
 
 ## What there is now
 
-`scripts/harness/kit/` (plain `.mjs`, no packages, 11 files, the largest 29 kB):
+`scripts/harness/kit/` (plain `.mjs`, no packages, 12 files, the largest 34 kB):
 
 | File | Holds |
 | --- | --- |
 | `index.mjs` | Every export, for `import { … } from '../kit/index.mjs'` |
-| `browser.mjs` | `launch` (Edge through Playwright, signed out), `signedOut`, `playwrightDisabledFeatures`, `commandLineOf`, `signedOutProblems`, `spawnEdge` and `cdpClient` (msedge.exe over raw CDP), `desktop`, `phone`, `playwright`, `edgePath` |
+| `browser.mjs` | `launch` (Edge through Playwright, signed out), `launchPersistent` (the same on a profile that is kept), `signedOut`, `playwrightDisabledFeatures`, `playwrightEnabledFeatures`, `commandLineOf`, `signedOutProblems`, `spawnEdge` and `cdpClient` (msedge.exe over raw CDP), `desktop`, `phone`, `playwright`, `edgePath` |
+| `measure.mjs` | `screenFit` and `sideways`: whether a page fits its screen's width (BL723, below) |
 | `server.mjs` | `serveStatic`, `startNext`, `buildNext`, `startProcess`, `portInUse`, `freePort` |
 | `wait.mjs` | `waitFor`, `waitForText`, `waitForDownload`, `watchPage`, `shownText`, `settle`, `never`, `withLimit` |
 | `press.mjs` | `click`, `type`, `key`, `tap` |
 | `count.mjs` | `harness(tool)`: `check`, `skip`, `guard`, `done`, `exit` |
 | `results.mjs` | The results line of T7 and the command that prints what changed between runs |
 | `cleanup.mjs`, `orphan.mjs` | Ending what was started, on every way out; a Node server ending itself when its harness is gone |
-| `selfcheck.mjs` | 67 checks of the kit itself (68 with `--next`) |
+| `selfcheck.mjs` | 78 checks of the kit itself (79 with `--next`) |
 
 First users: `scripts/harness/site/routes.mjs`, `live.mjs` (`npm run check:live`), `serve.mjs`, `tasks.mjs` and
-`firstload.mjs`. No tool's own harness was changed.
+`firstload.mjs`. No tool's own harness was changed in T3; the tools' launches moved on 2026-12-23 ("The old harnesses'
+launches", below).
 
 ## What was taken from where
 
@@ -86,8 +88,8 @@ the other way round, the old way is refused (three entries) and its first entry 
 lines without the feature or without `--disable-sync` are refused.
 
 **Not tested:** whether Edge started through Playwright *without* `msImplicitSignin` signs in. Finding out means
-starting it that way on the owner's PC. 39 harness files still do (below); Playwright's own `--disable-sync` and
-`msForceBrowserSignIn` are all they have.
+starting it that way on the owner's PC. 39 harness files did when this was written; two still do (below), and
+Playwright's own `--disable-sync` and `msForceBrowserSignIn` are all they have.
 
 ## Seen failing on purpose
 
@@ -137,14 +139,17 @@ What changed in what they do, all of it:
   `npm install` write `lib/generated/page-meta.json` again; when commits came in between, the footers in `out/` no
   longer match it and seven routes fail with "footer lacks the hash". It says nothing about why. T6 could compare
   with the metadata the export was built with.
-- **`scripts/harness/emsim/edge.mjs`** (new today, another agent's) keeps its own copy of Playwright's list; it can
-  become `launch` or `signedOut` of the kit when that harness is next changed.
+- **`scripts/harness/emsim/edge.mjs`** (new that day, another agent's) kept its own copy of Playwright's list; it
+  is the kit's `launch` since the move below.
 
 ## What the kit does not do yet
 
-- **Persistent contexts.** `signedOut(chromium)` gives the options for `launchPersistentContext`, but there is no
-  helper and no look at the command line for it (the serial monitor's `pico.mjs` keeps a profile with the owner's one
-  grant, the only profile that is not temporary).
+- **Persistent contexts** got `launchPersistent` on 2026-12-23 (the serial monitor's `pico.mjs` keeps a profile with
+  the owner's one grant, the only profile that is not temporary). A persistent context has no browser to ask, so its
+  command line is read from the page `chrome://version`.
+- **A profile of the caller's for `spawnEdge`:** it makes and removes its own, so the serial monitor's `storage.mjs`
+  (which opens one profile twice, and whose native folder dialog is found by the profile's name) and `background.mjs`
+  still start `msedge.exe` themselves.
 - **WebKit and Firefox** (the plotter's `PLOTTER_BROWSER=webkit`).
 - **Hover, drag, wheel and pinch.** Only click, tap, type and key.
 - **What is tool-specific stays with the tool:** fake devices (the serial monitor's Web Serial), canvas pixels,
@@ -159,20 +164,93 @@ What changed in what they do, all of it:
 - **`expect`** is a number kept by hand in each harness.
 - **No filter for check names:** each harness reads its own arguments and says in `alone` how one check is run.
 
+## The old harnesses' launches (BL506, 2026-12-23)
+
+Every harness that could be moved starts Chromium or Edge through the kit now, and `npm run check:repo` refuses a
+script under `scripts/` that starts one any other way (`scripts/check-launches.mjs`: `chromium.launch(`,
+`launchPersistentContext(`, a `channel: 'msedge'`, or a browser's own `--remote-debugging-port` or `--user-data-dir`
+in a string; a dated list holds the files that still do, each with the number of such lines it may have, never more).
+
+"The simple pair of flags" that several harnesses were given in the meantime (`--disable-sync`,
+`--disable-features=msImplicitSignin` in `args`) was the second `--disable-features` that replaces Playwright's list:
+signed out, but without Playwright's 16. They pass through the kit's merged entry now.
+
+| Harness | Launch place | Scripts behind it | Seen on the browser's own command line |
+| --- | --- | --- | --- |
+| Smith chart | `smith/edge.mjs`, `launchEdge(chromium)` | 26 | one `--disable-features` of 17 (Playwright's 16 and `msImplicitSignin`), `--disable-sync`; `ui.mjs` run against an export |
+| Resistor lookup | `resistor/edge.mjs`, `launchEdge(chromium)` | 6 | the same; `ui.mjs` 193 of 193 |
+| QR code reader | `qr-reader/ui.mjs` (the kit's `launch` with the fake camera's three switches) | 1 | the same, and the camera rows pass; 32 of 32 |
+| PDF tools | `pdf/ui.mjs`, `launchBrowser` | 1 | the same; 38 of 39 (row 18 fails with the old launch too, see below) |
+| Plotter | `plotter/ui-lib.mjs`, `launchBrowser(args)` | every area, `perf`, `bench`, `shots` | the same, with `perf.mjs`'s `--enable-precise-memory-info --enable-blink-features=ForceEagerMeasureMemory` kept |
+| FFT | `fft/ui-lib.mjs`, `launchBrowser(args)` | every area, `perf`, `bench`, `shots` | the same |
+| Python playground | `python/edge.mjs`, `launchEdge(chromium)` | 3 (`check`, `ui`, `handover`); Firefox and WebKit as before | the same |
+| EM simulation | `emsim/edge.mjs`, `launchEdge(chromium, { args })` (its copy of Playwright's list is gone) | 31 | the same, and for the WebGPU scripts one `--enable-features` of Playwright's two and `Vulkan`, with `--enable-unsafe-webgpu --use-angle=d3d11 --ignore-gpu-blocklist` kept; `ui-calc.mjs` 43 of 43, `ui-via3d.mjs` 42 of 42 |
+| Serial monitor | `serial/lib.mjs`, `launchEdge()`; `pico.mjs` through `launchPersistent` | every area; `pico.mjs` by reading only (the real board) | the same for `lib.mjs`; `launchPersistent` in the kit's self-check on a temporary profile |
+
+Read back with `HARNESS_SHOW_FLAGS=1`, which makes the kit print the feature switches of each start, and with a
+script that starts each launch place and asks `commandLineOf` and `signedOutProblems`.
+
+`--enable-features` has the same trap: a harness's own entry replaces Playwright's (`CDPScreenshotNewSurface`,
+`SkipListAccountsWithoutGaiaCookies` in 1.65). The kit merges the two into one entry when a harness asks for a
+feature, and looks for it on the command line.
+
 ## What is left for the old harnesses
 
-They move when next changed (the review's rule), not in one go. Counted today, outside the Log hub's folder:
+Counted on 2026-12-23, after the move:
 
 | What | Count |
 | --- | --- |
-| Fixed pauses (`waitForTimeout`) | 1,139 (none in the kit or `site/`) |
-| Files that start a browser through Playwright themselves | 74 in 10 folders |
-| … of them without `msImplicitSignin` | 39 (the review said three): Smith chart 26, resistor 6, INL & DNL 2, Python 2, PDF 1, QR reader 1, serial monitor 1 (`lib.mjs`, used by all its areas) |
-| … passing it the old way, which drops Playwright's 16 | 4: `plotter/ui-lib.mjs`, `fft/ui-lib.mjs`, `python/handover.mjs`, `serial/pico.mjs` |
-| … through a helper with its own copy of Playwright's list | The EM simulation's 31, through its new `edge.mjs` (another agent's, not committed when this was counted) |
-| Files that start `msedge.exe` directly (one entry, correct) | `serial/background.mjs`, `serial/storage.mjs`, `bench/ui/cdp.mjs` |
+| Fixed pauses (`waitForTimeout`) | not counted again (1,139 before) |
+| Files that start a browser through Playwright themselves | 3: `inl/check-py.mjs`, `inl/ui.mjs`, `log-hub/reach/ui.mjs` (74 in 10 folders before) |
+| … of them without `msImplicitSignin` | 2: the INL & DNL analyser's `check-py.mjs` and `ui.mjs` |
+| … passing it the old way, which drops Playwright's 16 | 1: `log-hub/reach/ui.mjs` |
+| … through a helper with its own copy of Playwright's list | none (the EM simulation's 31 before) |
+| Files that start `msedge.exe` (or another browser) directly, one entry, correct | `serial/background.mjs`, `serial/storage.mjs`, `bench/ui/cdp.mjs`, and the Log hub's `csp/run.mjs`, `protocol/wc.mjs`, `measure/m1/browsers.mjs`, `m10/lib.mjs`, `m11/run.mjs` (Firefox), `m17`, `m21`, `p5` |
 | `next build` and `next start` launchers of their own | One per tool with a page check (plotter, FFT, INL & DNL, serial monitor, Smith chart, EM simulation, …), each on a fixed port |
+| Page-width checks of the old form (`scrollWidth` against `innerWidth`) | see "Phone width" below |
 
-The cheapest first move for a tool is its launcher: replace the body of its `launchBrowser`/`launchEdge` with the kit's
-`launch({ chromium })` (one file for the plotter, the FFT tool and the serial monitor; every script for the Smith
-chart and the resistor lookup, which have no shared launcher).
+All of them are on the rule's list in `scripts/check-launches.mjs`. The INL & DNL analyser's, Instrument control's
+and the Log hub's folders were left alone on purpose (each has a session of its own).
+
+## Phone width: the kit's measure (BL723, 2026-12-23)
+
+`screenFit(page)` (`measure.mjs`; the measure that `site/pagechecks.mjs` got in T6, moved here) replaces
+`document.documentElement.scrollWidth > innerWidth`, which cannot fail on a phone (the page is shown zoomed out and
+`innerWidth` grows with it) nor on a page whose root or a box hides its overflow (what sticks out is cut off, and the
+document never gets wider). Text that the page itself shortens with an ellipsis is not counted as cut off: the serial
+monitor's Inspector title at 1024 px showed that the first time the measure met it.
+
+| Harness | Checks moved | Run | Result |
+| --- | --- | --- | --- |
+| Resistor lookup | 5 (`ui.mjs`, `ui-design.mjs`, `ui-theory.mjs`, `shots.mjs`, `shots-design.mjs`) | `ui.mjs` whole | 193 of 193 |
+| QR code reader | 2 (320 and 390 px) | `ui.mjs` whole | 32 of 32 |
+| PDF tools | 1 (34 routes at 390 px) | `ui.mjs` whole | the row passes |
+| Smith chart | 29 in 23 scripts | `node ui.mjs - <base>`, all 22 scripts against an export | every row that asks for the page's width passes; what fails is what failed before (23 label boxes, 10 tabs of 30 px, 28 rows of contrast and 200 % text) and frame-time limits on a PC that was busy |
+| FFT | the phone area's `sideways` (7 calls) and its Export sheet; `ui-window.mjs` | `--area=phone,window` | 45 of 45 |
+| Plotter | the phone area (4 sizes) | `UI_ONLY=phone` | 2 rows fail: a fault of the page, below |
+| Serial monitor | the phone area's `pageWidth` (5 rows), `ui-shellfix.mjs` (2 rows) | `UI_ONLY=phone,connect` | all pass |
+| Python playground | the hand-over page's 375 px row | `node handover.mjs --no-build` | 6 of 6 |
+
+**What the measure found:** the plotter on a phone. The measurement chips along the bottom of the plot are a row that
+hides its overflow (`.measChips`, `overflow: hidden`, as wide as the plot): at 390 × 844 the chip "Rise (10–90%)
+122.1 ns" runs from 284 to 430 px, 40 px past the screen, and at 360 × 740 70 px past it, with nothing to bring the
+rest into view. Not fixed here (a row that wraps or scrolls is the plotter's own design choice).
+
+**Not moved**, each a read of the document's `scrollWidth` beside a larger measurement of one part: 11 in the FFT
+tool's other areas, 5 in the plotter's, 18 in the serial monitor's, 27 in the EM simulation's scripts (one per
+script, at 320, 390 and 1440 px), 12 in the Python playground's page check (which needs a standalone build to run),
+the Smith chart's print row and its 200 % text pass (`ui-a11y.mjs`, which has its own cut-off measure), and
+everything in the INL & DNL analyser's and Instrument control's folders. Each needs its area run afterwards, since
+the measure is stricter: BL723's rest.
+
+**Found on the way, not of these changes:**
+
+- *PDF tools, Edit metadata:* the Download button sometimes goes away a moment after "Save metadata" shows it (seen
+  gone within 100 ms in 1 of 3 tries, and row 18 of `pdf/ui.mjs` failed 2 of 2 runs on an export, with the old way of
+  starting Edge as with the kit's). The page clears its result in an effect that follows every field
+  (`pages/pdf/edit-metadata.tsx`), and that effect can run after the result has come.
+- *Smith chart, `ui-derive.mjs`:* the row "panel and theory: scrolls without a Tab stop" at 320 px failed three
+  times while the PC was busy and passes on a quiet one (four runs, with and without these changes): the Tab stop of
+  a wide equation is set in an effect after the tab opens, and the row reads at once.
+- *Serial monitor, `connect`:* "RX and TX lights blink" and the pressed toggles' contrast each failed once in three
+  runs beside another harness, on rows these changes do not touch.

@@ -17,6 +17,7 @@ import { launchEdge } from './edge.mjs';
 
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedReadout from '../../../components/Smith/readout.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const R = importedReadout.default ?? importedReadout;
@@ -269,7 +270,7 @@ try {
     const p = await open(ctx, '?v=1&z0=50&f0=100e6&zl=25:25&p=cs:31.83e-12,lp:79.58e-9,tl:0.125:50,so:0.1:75,qw:35.36,rp:1k');
     await p.click('[data-tile="2"]');
     await frame(p);
-    const sw = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+    const sw = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
     ok(sw.s <= sw.c, `no horizontal scroll at ${width} px (${sw.s} > ${sw.c})`);
     const below = await p.evaluate(() => document.querySelector('[data-circuit]').getBoundingClientRect().top > document.querySelector('[data-chart]').getBoundingClientRect().bottom);
     ok(below, `the circuit panel is below the chart at ${width} px`);

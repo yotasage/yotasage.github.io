@@ -28,6 +28,7 @@ import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedGrid from '../../../lib/smith/grid.ts';
 import * as importedSeries from '../../../lib/resistor/eseries.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -518,7 +519,7 @@ try {
       const got = (await linked(p)).parts[0].value;
       ok(got === 33e-12 && held.shown && held.code === 2, `touch: the start circuit's C snaps to 33 pF: ${got} (${JSON.stringify(held)})`);
     }
-    const sw = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+    const sw = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
     ok(sw.s <= sw.c, `${width} px: no horizontal scroll (${sw.s} > ${sw.c})`);
     ok(p.errors.length === 0, `${width} px: no errors: ${p.errors.join(' | ')}`);
     await ctx.close();

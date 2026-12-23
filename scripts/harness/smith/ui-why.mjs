@@ -23,6 +23,7 @@ import { followTabs, openTab, reveal } from './tabs.mjs';
 
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedWhys from '../../../components/Smith/whys.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const { WHYS } = importedWhys.default ?? importedWhys;
@@ -100,7 +101,7 @@ const inView = (page, selector) => page.evaluate((s) => {
   const r = document.querySelector(s)?.getBoundingClientRect();
   return !!r && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < document.documentElement.clientWidth;
 }, selector);
-const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noScroll = (page) => screenFit(page).then((f) => f.fits);
 const bubbleBox = (page) => page.evaluate(() => {
   const r = document.querySelector('[data-why-bubble]')?.getBoundingClientRect();
   return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: document.documentElement.clientWidth, vh: window.innerHeight } : null;

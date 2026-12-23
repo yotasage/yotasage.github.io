@@ -31,6 +31,7 @@ import * as importedConvert from '../../../lib/smith/convert.ts';
 import * as importedGoal from '../../../lib/smith/goal.ts';
 import * as importedEquations from '../../../lib/smith/equations.ts';
 import * as importedDerive from '../../../components/Smith/derive.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const MF = importedMathFormat.default ?? importedMathFormat;
@@ -372,7 +373,7 @@ try {
     const box = await page.$eval('dialog[data-derive]', (d) => { const r = d.getBoundingClientRect(); return [r.left, r.right, document.documentElement.clientWidth]; });
     ok(box[0] >= 0 && box[1] <= box[2] + 0.5, `${width} px: the dialog fits the screen (${box})`);
     ok(g.scroll <= 0 && g.body <= 0, `${width} px: the dialog does not scroll sideways (${g.scroll}, ${g.body})`);
-    ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width} px: no horizontal scroll`);
+    ok(await screenFit(page).then((f) => f.fits), `${width} px: no horizontal scroll`);
     const v = page.locator('dialog [data-derive-step="2"] [data-mt~="p0"]').first();
     if (await v.count()) {
       await v.tap();

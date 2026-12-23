@@ -35,6 +35,7 @@ import * as importedValues from '../../../lib/smith/values.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedBandText from '../../../components/Smith/bandText.ts';
 import { exampleTexts } from './sweep-examples.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -403,7 +404,7 @@ const typeLoad = async (page, field, text) => {
   await page.keyboard.press('Tab');
   await frame(page);
 };
-const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noScroll = (page) => screenFit(page).then((f) => f.fits);
 const openState = (page) => page.$$eval('[data-topic]', (els) => els.map((e) => e.open));
 const animated = (page, id) => page.evaluate((i) => {
   const a = document.getElementById(i).getAnimations();

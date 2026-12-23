@@ -27,6 +27,7 @@ import * as importedSolve from '../../../lib/smith/solve.ts';
 import * as importedGoal from '../../../lib/smith/goal.ts';
 import { runChartChecks, chartCounts } from './ui-solve-chart.mjs';
 import { runSuggestChecks, suggestCounts, SUGGEST } from './ui-solve-suggest.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -166,7 +167,7 @@ const panel = (page) => page.evaluate(() => {
   };
 });
 const readRaw = (t) => (t === 'inf' ? Infinity : t === '-inf' ? -Infinity : Number(t));
-const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noScroll = (page) => screenFit(page).then((f) => f.fits);
 
 const seen = new Set();
 const counts = { solutions: 0, values: 0, applied: 0 };

@@ -32,6 +32,7 @@ import * as importedCsv from '../../../lib/smith/export/csv.ts';
 import * as importedTs from '../../../lib/smith/export/touchstone.ts';
 import * as importedProject from '../../../lib/smith/export/project.ts';
 import { readTouchstone } from './check-export.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const SW = importedSweep.default ?? importedSweep;
@@ -373,6 +374,7 @@ try {
       const n = document.querySelector('[data-file-note]').getBoundingClientRect();
       return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, left: n.left, right: n.right };
     });
+    st.sw = st.cw + (await screenFit(page)).over; // The kit's measure (BL723): what reaches past the screen, also where a box hides its overflow.
     ok(st.sw <= st.cw, `${width} px: no horizontal scroll (${st.sw} > ${st.cw})`);
     ok(st.left >= 0 && st.right <= st.cw, () => `${width} px: the message fits the screen (${JSON.stringify(st)})`);
     if (shots) await page.screenshot({ path: join(shots, `files-${width}-${theme}.png`) }).catch(() => {});

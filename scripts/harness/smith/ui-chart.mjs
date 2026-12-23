@@ -19,6 +19,7 @@ import { launchEdge } from './edge.mjs';
 import { budgetFor, buildOf } from './timing.mjs';
 
 import * as importedConvert from '../../../lib/smith/convert.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const cv = importedConvert.default ?? importedConvert;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -372,7 +373,7 @@ t = await state(pp);
 const gTap = gammaAt(t, tx, ty);
 ok(Math.abs(t.readX - gTap[0]) < 1e-9 && Math.abs(t.readY - gTap[1]) < 1e-9, `a tap places the readout (${t.readX}, ${t.readY} vs ${gTap})`);
 ok((await texts(pp)).z !== '–', 'a tap fills the readout');
-const sc = await pp.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+const sc = await screenFit(pp).then((f) => ({ sw: f.pageWidth, cw: f.width }));
 ok(sc.sw <= sc.cw, `no horizontal scroll at 390 px: ${sc.sw} > ${sc.cw}`);
 ok(pp.errors.length === 0, `no errors on the phone: ${pp.errors.join(' | ')}`);
 
@@ -405,6 +406,7 @@ const fit = await pn.evaluate(() => ({
     return b.getBoundingClientRect().right <= cw;
   }),
 }));
+fit.sw = fit.cw + (await screenFit(pn)).over; // The kit's measure (BL723): what reaches past the screen, also where a box hides its overflow.
 ok(fit.sw <= fit.cw && fit.rows === 0 && fit.buttons, `usable at 320 px: ${JSON.stringify(fit)}`);
 ok(pn.errors.length === 0, `no errors at 320 px: ${pn.errors.join(' | ')}`);
 

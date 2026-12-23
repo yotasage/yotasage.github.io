@@ -31,6 +31,7 @@ import * as importedConvert from '../../../lib/smith/convert.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedReadout from '../../../components/Smith/readout.ts';
 import * as importedBandText from '../../../components/Smith/bandText.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const SW = importedSweep.default ?? importedSweep;
@@ -334,7 +335,7 @@ try {
     await frame(p);
     const fits = await p.evaluate(() => { const r = document.querySelector('[data-report]').getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth + 0.5; });
     ok(fits, `${width} px: the report fits the width`);
-    ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width} px: no horizontal scroll`);
+    ok(await screenFit(p).then((f) => f.fits), `${width} px: no horizontal scroll`);
     const cut = await cutCells(p);
     ok(cut.length === 0, () => `${width} px: no table cell cut (${cut.slice(0, 4).join(' | ')})`);
     if (outArg && outArg !== '-') await p.screenshot({ path: join(out, `report-${width}.png`) });

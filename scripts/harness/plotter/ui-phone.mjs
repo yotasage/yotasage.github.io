@@ -10,6 +10,7 @@
 
 import { expect, note, section } from './lib.mjs';
 import { BROWSER, CANVAS, closeArea, frames, openArea, waitFor } from './ui-lib.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const SHELL = '[data-testid=plotter-shell]';
 const NAV = { left: 'plotter-toggle-left-drawer', right: 'plotter-toggle-right-drawer', dock: 'plotter-dock-toggle' };
@@ -107,11 +108,14 @@ async function layout(page, L, size) {
       rows: [...document.querySelectorAll('[data-testid=plotter-title-bar], [data-testid=plotter-toolbar-row], [data-testid=plotter-status-line], [data-testid=plotter-phone-nav]')].map((e) => Math.round(e.getBoundingClientRect().height)),
     };
   }, [CANVAS]);
+  // The kit's measure (BL723): the screen's width against what is on the page; the shell hides its overflow, so the
+  // document's scrollWidth never grew.
+  const screen = await screenFit(page);
   expect(`${L.tag}${size.width}×${size.height}: the plot first, at least 60 % of the height, no sideways scroll`, [
     m.mode === 'phone' ? '' : `mode ${m.mode}`,
     m.top >= 0 && m.bottom <= m.innerH + 0.5 ? '' : `canvas ${Math.round(m.top)}–${Math.round(m.bottom)} outside the first screen`,
     m.share >= 0.6 ? '' : `canvas ${Math.round(m.h)} px = ${(m.share * 100).toFixed(1)} %`,
-    m.scrollW <= m.innerW + 1 ? '' : `page ${m.scrollW} px wide`,
+    m.scrollW <= m.innerW + 1 && screen.fits ? '' : `page ${Math.max(m.scrollW, screen.pageWidth)} px wide${screen.fits ? '' : `: ${screen.problems.join('; ')}`}`,
   ], `canvas ${Math.round(m.w)}×${Math.round(m.h)} = ${(m.share * 100).toFixed(1)} % of the height; title bar, top bar, status line, bottom bar ${m.rows.join(', ')} px`);
   return m;
 }

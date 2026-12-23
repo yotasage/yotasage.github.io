@@ -30,6 +30,7 @@ import { followTabs, openTab } from './tabs.mjs';
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedChallenge from '../../../lib/smith/challenge.ts';
 import * as importedLesson from '../../../lib/smith/lesson.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const C = importedChallenge.default ?? importedChallenge;
@@ -84,7 +85,7 @@ async function open(context, search = '') {
 }
 const search = (page) => page.evaluate(() => window.location.search);
 const linked = async (page) => S.decodeCircuit(await search(page));
-const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noScroll = (page) => screenFit(page).then((f) => f.fits);
 const has = async (page, sel) => (await page.$(sel)) !== null;
 const key = async (page, sel, k = 'Enter') => { await page.focus(sel); await page.keyboard.press(k); await frame(page); };
 const progress = async (page) => JSON.parse(await page.evaluate(() => window.localStorage.getItem('smith.challenges')) ?? '{}');

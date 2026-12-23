@@ -17,6 +17,7 @@ import { check, closeArea, closeExport, idle, note, openArea, openExport, openMe
 import { reportPhone } from './ui-report-files.mjs';
 import { CONDITIONS, DOCK_TABS, VIEWS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
 import { CHECK_IDS } from './ui-numbers.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const A = 'phone';
 const PHONE = { width: 390, height: 844 };
@@ -81,8 +82,18 @@ const shellData = (page) => page.evaluate(() => ({ ...document.querySelector('[d
 const box = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
 const focusIn = (page) => page.evaluate(() => { const a = document.activeElement; return { id: a?.dataset?.testid ?? '', title: a?.hasAttribute('data-sheet-title') ?? false, pane: a?.closest('#fft-left-pane, #fft-right-pane, #fft-dock')?.id ?? '' }; });
 // U5b-2 (BL308): a table scrolling sideways inside its own box counts too (it was a NOTE until then).
+/**
+ * `sideways` with the kit's measure of the page (BL723): the screen's width against what is on the page, so a part
+ * that a box cuts off counts too (the shell hides its overflow, so the document's scrollWidth never grew).
+ */
+async function sidewaysOf(page) {
+  const s = await page.evaluate(sideways, BODY);
+  const fit = await screenFit(page);
+  if (!fit.fits) { s.page = Math.max(s.page, fit.over); s.why = fit.problems.join('; '); }
+  return s;
+}
 const isSideways = (s) => s.page > 0 || s.sheet > 1 || s.body > 1 || s.more > 1 || s.inner.length > 0;
-const fmtSide = (s) => `page +${s.page}, sheet +${s.sheet}, body +${s.body}, More +${s.more}${s.inner.length ? `, inside ${s.inner.join(', ')}` : ''}`;
+const fmtSide = (s) => `page +${s.page}${s.why ? ` (${s.why})` : ''}, sheet +${s.sheet}, body +${s.body}, More +${s.more}${s.inner.length ? `, inside ${s.inner.join(', ')}` : ''}`;
 async function closedWithFocus(page, id) {
   const gone = await waitFor(page, async () => (await openSheetId(page)) === null, 3000);
   const f = await focusIn(page);
@@ -102,7 +113,7 @@ async function arrival(page) {
       vh: innerHeight, vw: innerWidth,
     };
   });
-  const s = await page.evaluate(sideways, BODY);
+  const s = await sidewaysOf(page);
   const d = await shellData(page);
   const area = m.vw * m.vh;
   // U4d-1: the plot is the stage under the headline strip (the strip is the stage's first row).
@@ -133,7 +144,7 @@ async function statusNote(page) {
   await page.locator('[data-testid=fft-status-note-more]').click();
   await page.waitForSelector('[data-testid=fft-status-note-detail]', { state: 'visible', timeout: 10_000 }).catch(() => {});
   const b = await m();
-  const s = await page.evaluate(sideways, BODY);
+  const s = await sidewaysOf(page);
   await page.locator('[data-testid=fft-title-bar] h1').click();
   await page.waitForSelector('[data-testid=fft-status-note-detail]', { state: 'detached', timeout: 3000 }).catch(() => {});
   const c = await m();
@@ -175,7 +186,7 @@ async function sheets(page) {
         await page.locator(`[data-testid=fft-dock-tab-${tab}]`).click();
         await page.waitForTimeout(250);
       }
-      const s = await page.evaluate(sideways, BODY);
+      const s = await sidewaysOf(page);
       s.inner.forEach((x) => inner.add(`${NAME[id]}${tab ? ` ${tab}` : ''}: ${x}`));
       if (isSideways(s)) bad.push(`${tab ?? 'content'}: ${fmtSide(s)}`);
       states.push(tab ?? 'content');
@@ -249,7 +260,7 @@ async function tables(page) {
         checks: [...box.querySelectorAll('[data-testid=fft-compare-checks]')].map((c) => c.textContent.replace(/\s+/g, ' ').trim()),
       };
     }, tab);
-    const s = await page.evaluate(sideways, BODY);
+    const s = await sidewaysOf(page);
     if (isSideways(s) || m.scroll > m.client + 1 || !m.named || !m.inside || m.head !== 'absolute' || m.rows < 3) bad.push(`${tab}: ${JSON.stringify(m)}; ${fmtSide(s)}`);
     if (tab === 'compare' && (m.checks.length !== 3 || m.checks.some((c) => new RegExp(CHECK_IDS.source).test(c)) || !m.checks.some((c) => /to look at/.test(c)))) bad.push(`compare checks: ${m.checks.join(' | ')}`);
     got.push(`${tab} ${m.rows} stacked rows in ${m.table} px (box ${m.scroll}/${m.client})`);
@@ -277,7 +288,7 @@ async function menus(page) {
     const r = e?.getClientRects().length ? e.getBoundingClientRect() : null;
     return r ? { id, w: r.width, h: r.height, r: r.right } : { id, missing: true };
   }));
-  const ms = await page.evaluate(sideways, BODY);
+  const ms = await sidewaysOf(page);
   const toolsOk = tools.every((x) => !x.missing && x.w >= 39.5 && x.h >= 39.5 && x.r <= PHONE.width + 0.5) && ms.more <= 1 && ms.page === 0;
   check(A, 'More holds the notes’ Text and Arrow tools at 40 px or more within the screen, and More does not scroll sideways (D43)', toolsOk,
     `${tools.map((x) => (x.missing ? `${x.id} missing` : `${x.id} ${Math.round(x.w)}×${Math.round(x.h)}`)).join(', ')}; ${fmtSide(ms)}`);
@@ -287,7 +298,7 @@ async function menus(page) {
   for (const m of ['fft-show-menu']) {
     await openMenu(page, m);
     const pb = await box(page, `[data-testid=${m}-panel]`);
-    const s = await page.evaluate(sideways, BODY);
+    const s = await sidewaysOf(page);
     if (!pb || pb.l < 0 || pb.r > PHONE.width + 0.5 || isSideways(s)) bad.push(`${m}: ${JSON.stringify(pb)}, ${fmtSide(s)}`);
     got.push(`${m.slice(4, -5)} ${Math.round(pb?.w)} px`);
     await page.keyboard.press('Escape');
@@ -326,7 +337,7 @@ async function reach(page, want) {
   const take = async (route) => {
     states++;
     for (const [k] of await page.evaluate(controlsInPage)) if (want.has(k) && !how.has(k)) how.set(k, route);
-    const s = await page.evaluate(sideways, BODY);
+    const s = await sidewaysOf(page);
     if (isSideways(s)) side.push(`${route}: ${fmtSide(s)}`);
     // U5b-2 (P36): every target shown in this state at least 40 px both ways.
     const t = await page.evaluate(smallTargets);
@@ -466,6 +477,7 @@ async function exportSheet(browser, base, lang) {
         page: document.documentElement.scrollWidth - innerWidth, scrolls, title: document.getElementById('fft-export-title')?.textContent ?? '',
       };
     });
+    m.page = Math.max(m.page, (await screenFit(page)).over); // the kit's measure (BL723), as sidewaysOf
     await page.waitForTimeout(150);
     const foot = await page.evaluate(() => { const f = document.querySelector('[data-testid=fft-export-download]').getBoundingClientRect(); return f.bottom <= innerHeight + 0.5 && f.top >= 0; });
     const smallHere = await page.evaluate(() => {

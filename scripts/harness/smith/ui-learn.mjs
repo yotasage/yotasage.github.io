@@ -28,6 +28,7 @@ import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedGeometry from '../../../lib/smith/geometry.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedSeries from '../../../lib/resistor/eseries.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const X = importedExamples.default ?? importedExamples;
@@ -82,7 +83,7 @@ async function open(context) {
   return page;
 }
 const linked = async (page) => S.decodeCircuit(new URL(page.url()).search).circuit;
-const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noScroll = (page) => screenFit(page).then((f) => f.fits);
 const guideState = (page) => page.evaluate(() => {
   const g = document.querySelector('[data-guide]');
   if (!g) return null;

@@ -17,6 +17,7 @@ import * as importedGeometry from '../../../lib/smith/geometry.ts';
 import * as importedGoalView from '../../../lib/smith/goalView.ts';
 import * as importedValues from '../../../lib/smith/values.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -297,7 +298,7 @@ export async function runChartChecks({ p, browser, ok, load, open, settle, linke
     await frame(t);
     const after = await s.getAttribute('data-t'), pos = Number(await s.inputValue());
     ok(after !== before && pos > 600, `390 px: a tap on the slider moves it (${before} → ${after}, position ${pos})`);
-    ok(await t.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), '390 px: no horizontal scroll with the slider');
+    ok(await screenFit(t).then((f) => f.fits), '390 px: no horizontal scroll with the slider');
     ok(t.errors.length === 0, () => `390 px chart checks: no errors: ${t.errors.join(' | ')}`);
   }
   await phone.close();

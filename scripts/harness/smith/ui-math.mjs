@@ -30,6 +30,7 @@ import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedEquations from '../../../lib/smith/equations.ts';
 import * as importedReadout from '../../../components/Smith/readout.ts';
 import * as importedRows from '../../../components/Smith/mathRows.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const MF = importedMathFormat.default ?? importedMathFormat;
@@ -412,7 +413,7 @@ try {
       await pp.waitForFunction((k) => document.querySelector('[data-math]').dataset.mathSubject === k, subjectKey(s));
       await pp.$eval('[data-math]', (e) => e.scrollIntoView());
       await idle(pp);
-      const sw = await pp.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+      const sw = await screenFit(pp).then((f) => [f.pageWidth, f.width]);
       ok(sw[0] <= sw[1], `${width} px, ${subjectKey(s)}: no horizontal scroll (${sw[0]} > ${sw[1]})`);
     }
     if (shots) {

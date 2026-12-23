@@ -33,6 +33,7 @@ import * as importedSvg from '../../../lib/smith/figureSvg.ts';
 import * as importedTikz from '../../../lib/smith/figureTikz.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const P = importedParts.default ?? importedParts;
@@ -555,12 +556,16 @@ try {
     await openTab(page, 'export');
     await page.waitForSelector('[data-export]');
     await toExport(page);
-    const st = () => page.evaluate(() => ({
-      sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
-      frame: document.querySelector('[data-export-frame]').getBoundingClientRect().width,
-      wrap: document.querySelector('[data-export-wrap]').getBoundingClientRect().width,
-      note: document.querySelector('[data-export-size-note]').textContent, fit: !!document.querySelector('[data-export-fit]'),
-    }));
+    const st = async () => {
+      const v = await page.evaluate(() => ({
+        sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+        frame: document.querySelector('[data-export-frame]').getBoundingClientRect().width,
+        wrap: document.querySelector('[data-export-wrap]').getBoundingClientRect().width,
+        note: document.querySelector('[data-export-size-note]').textContent, fit: !!document.querySelector('[data-export-fit]'),
+      }));
+      v.sw = v.cw + (await screenFit(page)).over; // The kit's measure (BL723): what reaches past the screen, also where a box hides its overflow.
+      return v;
+    };
     let s = await st();
     ok(s.sw <= s.cw, `${width} px, fitted: no horizontal scroll (${s.sw} > ${s.cw})`);
     ok(s.fit && s.frame <= s.wrap + 0.5 && /scaled to \d+ %/.test(s.note), () => `${width} px: 180 mm is fitted and says it is scaled (${JSON.stringify(s)})`);

@@ -25,6 +25,7 @@ import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedConvert from '../../../lib/smith/convert.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedReadout from '../../../components/Smith/readout.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -400,12 +401,12 @@ try {
     const scheme = width === 390 ? 'dark' : 'light';
     const ctx = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: scheme, hasTouch: true, isMobile: true });
     const p = await open(ctx, '?v=1&z0=50&f0=100e6&zl=25:25&p=cs:31.83e-12,lp:79.58e-9,tl:0.3:75,so:0.1:50,rs:10,ls:20n,cp:5p,ss:0.2:60,qw:35,rp:200');
-    const sw = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+    const sw = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
     ok(sw.s <= sw.c, `no horizontal scroll at ${width} px (${sw.s} > ${sw.c})`);
     const closed = await p.evaluate(() => !document.querySelector('[data-nodes] details').open);
     ok(closed, `${width} px: the node table starts closed`);
     await p.click('[data-nodes] summary');
-    const sw2 = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+    const sw2 = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
     ok(sw2.s <= sw2.c, `no horizontal scroll at ${width} px with the table open (${sw2.s} > ${sw2.c})`);
     await p.evaluate(() => window.scrollTo(0, 0)); await frame(p);
     const target = await p.evaluate(() => {

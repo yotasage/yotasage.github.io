@@ -11,6 +11,7 @@ import * as importedState from '../../../lib/smith/state.ts';
 import * as importedGoal from '../../../lib/smith/goal.ts';
 import * as importedSuggest from '../../../lib/smith/suggest.ts';
 import { applied } from './ui-solve-chart.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const GL = importedGoal.default ?? importedGoal;
@@ -189,7 +190,7 @@ export async function runSuggestChecks({ p, browser, ok, load, open, settle, lin
     const phone = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' });
     const t = await open(phone, SUGGEST.start);
     const c = await linked(t), r = want(c);
-    ok(await t.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width} px: no horizontal scroll with the suggestions`);
+    ok(await screenFit(t).then((f) => f.fits), `${width} px: no horizontal scroll with the suggestions`);
     await t.locator('[data-suggestion="1"] [data-value]').first().tap();
     await frame(t);
     await previewOf(t, c, r.list[1], `${width} px: a tap previews`);

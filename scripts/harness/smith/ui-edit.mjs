@@ -27,6 +27,7 @@ import * as importedGeometry from '../../../lib/smith/geometry.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedSeries from '../../../lib/resistor/eseries.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -494,7 +495,7 @@ try {
         () => `${width} px: one finger draws a ${s.name}: ${got[1]?.value} vs ${exp.value} (${exp.moves} moves)`);
     }
     await arm(p, P.LINE);
-    const sw = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+    const sw = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
     ok(sw.s <= sw.c, `${width} px, draw tool armed: no horizontal scroll (${sw.s} > ${sw.c})`);
     ok(p.errors.length === 0, `${width} px: no errors: ${p.errors.join(' | ')}`);
     await ctx.close();
@@ -559,7 +560,7 @@ try {
         const q = await ctx.newPage();
         await q.goto(`${base}${path}`, { waitUntil: 'networkidle' });
         await frame(q);
-        const sw = await q.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+        const sw = await screenFit(q).then((f) => ({ s: f.pageWidth, c: f.width }));
         ok(sw.s <= sw.c, `${width} px, ${path}: no horizontal scroll (${sw.s} > ${sw.c})`);
         if (path !== '/') {
           // The status note (components/Smith/Status.tsx): present, under the bar and above the tool, inside the
@@ -581,6 +582,7 @@ try {
           await frame(q);
           const more = await q.evaluate(() => ({ open: document.querySelector('#status details').open, text: document.getElementById('status').innerText,
             s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+          more.s = more.c + (await screenFit(q)).over; // The kit's measure (BL723): what reaches past the screen, also where a box hides its overflow.
           ok(more.open && /ideal parts, lossless lines and a real Z0/.test(more.text) && /real Z0/.test(more.text) && /Every planned feature is in/.test(more.text),
             () => `${width} px, ${path}: More shows the assumptions and what is coming: ${more.text}`);
           ok(more.s <= more.c, `${width} px, ${path}: no horizontal scroll with More open (${more.s} > ${more.c})`);

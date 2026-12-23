@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
-import { launch } from '../kit/index.mjs';
+import { launch, screenFit } from '../kit/index.mjs';
 import { zlibSync } from 'fflate';
 
 import * as encMod from '../../../lib/qr/encoder.ts';
@@ -209,8 +209,9 @@ await page.getByRole('button', { name: 'Stop camera' }).click();
 for (const width of [320, 390]) {
   await page.setViewportSize({ width, height: 800 });
   await page.waitForTimeout(200);
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  ok(over <= 0, `${width} px: no horizontal scroll (${over} px too wide)`);
+  // The kit's measure (BL723): what is on the page against the screen's width, also where a box hides its overflow.
+  const fit = await screenFit(page);
+  ok(fit.fits, `${width} px: no horizontal scroll and nothing cut off (${fit.over} px too wide: ${fit.problems.join('; ')})`);
   const wide = await page.evaluate(() => [...document.querySelectorAll('article, section, aside')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
   ok(wide.length === 0, `${width} px: every card fits (${wide.join(', ')})`);
 }

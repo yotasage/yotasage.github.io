@@ -6,6 +6,7 @@
 
 import { record } from './lib.mjs';
 import { mirrorOf, openArea, shot, waitFor } from './ui-lib.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const LAB = 'dev-lab-board';
 /** Closes a context without the fake serial's route handlers failing on a chunk still loading (the idle preload). */
@@ -13,7 +14,9 @@ async function shut(context) {
   await context.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => undefined);
   await context.close();
 }
-const pageWidth = (page) => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: window.innerWidth }));
+// The kit's measure (BL723): the screen's width against what is on the page, so a part that a box cuts off counts too
+// (the shell hides its overflow, so the document's scrollWidth never grew). `sw` is the width the page needs.
+const pageWidth = (page) => screenFit(page).then((f) => ({ sw: f.pageWidth, vw: f.width, why: f.fits ? '' : `: ${f.problems.join('; ')}` }));
 
 async function openLab(page) {
   await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
@@ -204,7 +207,7 @@ export async function shellConnect(browser, base, bundle) {
     await shot(page, 'shell-1024-light');
     record(G, '1024 px: the Inspector sits beside the terminal (not over find, send or macros), Save ▾ in sight, no sideways scroll',
       !!insp && !overlaps(insp, find) && !overlaps(insp, send) && !overlaps(insp, macros) && findClose && sendBtn && !!save && save.right <= 1024 && saveSeen && w.sw <= 1024,
-      `mode ${mode}; Inspector ${insp?.left}–${insp?.right}; find ${find?.left}–${find?.right}; send ${send?.left}–${send?.right}; × ${findClose}, Send ${sendBtn}; Save ${save?.left}–${save?.right} seen ${saveSeen}; page ${w.sw}`);
+      `mode ${mode}; Inspector ${insp?.left}–${insp?.right}; find ${find?.left}–${find?.right}; send ${send?.left}–${send?.right}; × ${findClose}, Send ${sendBtn}; Save ${save?.left}–${save?.right} seen ${saveSeen}; page ${w.sw}${w.why}`);
     await page.click('[data-testid=serial-find-close]').catch(() => undefined);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(300);
@@ -273,7 +276,7 @@ export async function shellPhone(browser, base, bundle) {
     const hide = await page.isVisible('#serial-right-pane [data-testid=serial-insp-hide]');
     const w = await pageWidth(page);
     await shot(page, 'shell-phone-inspector-sheet');
-    record(G, 'the Inspector\'s sheet shows no hide-panel icon beside its size and close buttons; no sideways scroll', !!insp && !hide && w.sw <= 390, `Inspector ${!!insp}, hide icon ${hide}, page ${w.sw}`);
+    record(G, 'the Inspector\'s sheet shows no hide-panel icon beside its size and close buttons; no sideways scroll', !!insp && !hide && w.sw <= 390, `Inspector ${!!insp}, hide icon ${hide}, page ${w.sw}${w.why}`);
     await page.click('[data-testid=serial-sheet-close-right]');
     await waitFor(page, async () => !(await page.evaluate(() => document.querySelector('[data-testid=serial-shell]').dataset.sheet)), 2000);
 

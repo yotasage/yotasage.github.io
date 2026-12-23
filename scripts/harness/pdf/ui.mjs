@@ -11,7 +11,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { chromium } from 'playwright-core';
 
-import { launch } from '../kit/index.mjs';
+import { launch, screenFit } from '../kit/index.mjs';
 
 import {
   makeAnnotatedFormPdf,
@@ -215,14 +215,10 @@ async function main() {
     const phoneRoutes = ['/pdf/main', ...ALL_TOOLS.map((t) => t.href)];
     for (const route of phoneRoutes) {
       await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' });
-      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-      }));
-      assert(
-        scrollWidth <= innerWidth + 1,
-        `${route} overflowed at 390px: scrollWidth=${scrollWidth}, innerWidth=${innerWidth}`,
-      );
+      // The kit's measure (BL723): the right edge of what is on the page against the 390 px screen, so a page that
+      // hides its overflow and cuts a control off fails too (scrollWidth against innerWidth never did).
+      const fit = await screenFit(page);
+      assert(fit.fits, `${route} does not fit a 390 px screen (${fit.over} px over): ${fit.problems.join('; ')}`);
     }
     await page.setViewportSize({ width: 1280, height: 800 });
   });

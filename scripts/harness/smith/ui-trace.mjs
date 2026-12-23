@@ -26,6 +26,7 @@ import * as importedState from '../../../lib/smith/state.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const SW = importedSweep.default ?? importedSweep;
@@ -408,7 +409,7 @@ try {
       await frame(p);
       const tm = await marks(p);
       ok(tm.length === 2 && tm[1] >= q.lo && tm[1] <= q.hi && linkOf(p).sweep.markers.length === 2, () => `${width} px: a tap on the trace adds a marker (${tm}; ${q.lo}…${q.hi})`);
-      const sw = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+      const sw = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
       ok(sw.s <= sw.c, `${width} px: no horizontal scroll (${sw.s} > ${sw.c})`);
       const panel = await p.$eval('[data-sweep]', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, vw: document.documentElement.clientWidth }; });
       ok(panel.l >= 0 && panel.r <= panel.vw, `${width} px: the Sweep panel fits (${JSON.stringify(panel)})`);

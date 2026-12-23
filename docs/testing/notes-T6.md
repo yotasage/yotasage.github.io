@@ -64,7 +64,10 @@ decisions.
 - *Phone width could not fail.* A phone shows a page that is wider than its screen zoomed out, and `innerWidth` grows
   with the page, so "scrollWidth is larger than innerWidth" was never true: a 500 px wide bar passed. The measure is
   now the screen's own 390 px, and a page that is zoomed out fails. The old route pass and every harness that asks
-  `scrollWidth > innerWidth` in a phone context have the same blind spot.
+  `scrollWidth > innerWidth` in a phone context have the same blind spot. (Since 2026-12-23 the measure is the kit's,
+  `scripts/harness/kit/measure.mjs`, which `pagechecks.mjs` imports; the tools' harnesses that moved to it are
+  listed in [notes-T3.md](notes-T3.md), "Phone width". Text that a page shortens with an ellipsis is no longer
+  counted as cut off.)
 - *Contrast by ancestors only was wrong* on the colour picker: its "Current" and "Previous" labels stand over a
   coloured layer that is their sibling in the markup, not their parent. The background is now what the browser paints
   under the text's own place (`elementsFromPoint`, with layers the pointer passes through counted too), and text
