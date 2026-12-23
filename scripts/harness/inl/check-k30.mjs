@@ -29,10 +29,11 @@ export async function checkK30({ build, ok }) {
   for (const [family, seed, off] of [['whole-noisy', 7, 0], ['partial-noisy', 7, 0], ['whole', 3, 0], ['whole', 3, 9000], ['same-dwell', 4, 0], ['any', 6, 0], ['long-dwell', 9, 0]]) {
     const p = F.madePair(family, seed);
     const [a, b] = [V.edgeList(p.a.steps), V.edgeList(p.b.steps)];
-    const span = (v) => [v.tMs[0], v.tMs[v.n - 1]];
+    // Every second map leaves a stretch out of each log, as an exclusion does.
+    const span = (v, cut) => (seed % 2 ? [[v.tMs[0], v.tMs[v.n - 1]]] : [[v.tMs[0], v.tMs[Math.floor(cut * v.n)]], [v.tMs[Math.floor((cut + 0.1) * v.n)], v.tMs[v.n - 1]]]);
     const map = { x0: a.t[0], at: a.t[0] + (p.truth?.aheadMs ?? b.t[0] - a.t[0]) + off, rate: 1 + (p.truth?.ppm ?? 300) * 1e-6 };
     for (const rel of [1, -1]) {
-      const q = { a: list(a), b: list(b), sa: span(p.a.view), sb: span(p.b.view), map, rel, iv: F.K30_IV, trials: 1234 };
+      const q = { a: list(a), b: list(b), sa: span(p.a.view, 0.3), sb: span(p.b.view, 0.55), map, rel, iv: F.K30_IV, trials: 1234 };
       got.evidence.push(run(C.evidenceJob(a, q.sa, b, q.sb, map, rel, q.iv, q.trials)));
       jobs.evidence.push(q);
     }

@@ -61,6 +61,10 @@ export interface Meter {
   miss?: number;
   late?: number;
   extra?: number;
+  /** Edges the log has of its own before the staircase (setting up), and a range its steps were looked for in (readings of
+   *  the schedule); its view stays the whole log. */
+  own?: number;
+  range?: [number, number];
 }
 
 /** What a meter's steps stage gives of the schedule. */
@@ -79,8 +83,12 @@ export function meterLog(sc: Schedule, m: Meter, seed: number): MadeLog {
   }
   const extra = Math.round((m.extra ?? 0) * at.size);
   for (let q = 0; q < extra; q++) put(1 + Math.floor(r() * (n - 1)), 0.7 * g());
+  const first = sc.edges[0].t;
+  for (let q = 0; q < (m.own ?? 0); q++) put(1 + Math.floor(r() * (first - m.from - 2)), (r() < 0.5 ? -1 : 1) * (0.5 + 5 * r()));
+  if (m.range) for (const k of [...at.keys()]) if (k + m.from <= m.range[0] + 1 || k + m.from >= m.range[1] - 1) at.delete(k);
+  const domains = m.range ? { domains: [{ start: Math.max(0, Math.ceil(m.range[0] - m.from)), end: Math.min(n, Math.floor(m.range[1] - m.from)), after: null }] } : {};
   const edges = [...at].sort((x, y) => x[0] - y[0]).map(([k, s]) => ({ at: k, tMs: tMs[k], stepV: s, strength: 10, flagged: false, placed: false, schedule: 'none' }));
-  return { view: { n, tMs, intervalMs: K30_IV * (1 + m.ppm * 1e-6) } as unknown as LogView, steps: { edges } as unknown as StepsResult };
+  return { view: { n, tMs, intervalMs: K30_IV * (1 + m.ppm * 1e-6) } as unknown as LogView, steps: { edges, ...domains } as unknown as StepsResult };
 }
 
 /** One made pair, the clock its logs truly have (null: they share nothing), and the schedule's repeat in readings. */
@@ -94,7 +102,7 @@ export interface MadePair {
 }
 
 export const UNRELATED = ['any', 'near-dwell', 'multiple', 'same-dwell', 'random-codes', 'no-staircase'] as const;
-export const RELATED = ['whole', 'whole-noisy', 'partial', 'partial-noisy', 'few-edges', 'long-dwell', 'uneven'] as const;
+export const RELATED = ['whole', 'whole-noisy', 'partial', 'partial-noisy', 'few-edges', 'long-dwell', 'uneven', 'range', 'setup'] as const;
 export type Family = (typeof UNRELATED)[number] | (typeof RELATED)[number];
 
 /** Pair number `seed` of a family. */
@@ -144,10 +152,19 @@ export function madePair(family: Family, seed: number): MadePair {
   const long = family === 'long-dwell';
   const o = { codes: codes(), dwell: long ? between(60, 300) : between(5, 20), runs: long ? pick([1, 2, 3]) : runs(), shape: shape() as Shape, jitter: 0, seed: seed + 1 };
   if (family === 'few-edges') Object.assign(o, { codes: pick([5, 6, 8]), runs: 1, dwell: between(8, 60) });
+  // One log's own range, of a staircase whose runs differ a little (K24c's fixture), or a stretch of disturbances before it.
+  if (family === 'range') Object.assign(o, { codes: pick([16, 32]), dwell: between(8, 60), runs: pick([3, 5]), jitter: 0.05 });
+  if (family === 'setup') Object.assign(o, { codes: pick([16, 32, 64]), dwell: between(20, 200), runs: pick([1, 2, 3]) });
   if (family === 'uneven') Object.assign(o, { jitter: pick([0.1, 0.3]), shape: pick(['saw', 'triangle', 'random'] as const) });
   const partial = family.startsWith('partial') || (family === 'uneven' && r() < 0.5);
   const noisy = family.endsWith('noisy');
   const sc = schedule(o);
+  if (family === 'setup') {
+    // Up to 200 readings of setting up go before the first step.
+    const lead = between(60, 200);
+    for (const e of sc.edges) e.t += lead;
+    sc.end += lead;
+  }
   // The rate moves the logs at most four readings apart, and is at most 200 ppm.
   const ppm = (2 * r() - 1) * Math.min(200, (4e6 / sc.end) * 0.9);
   const truth = { aheadMs: ahead(), ppm };
@@ -156,8 +173,14 @@ export function madePair(family: Family, seed: number): MadePair {
   const bad = noisy ? { miss: between(0, 0.2), late: between(0, 0.3), extra: between(0, 0.15) } : {};
   const mx: Meter = { ...meter(sc), ...bad, from: c1 * sc.end };
   const my: Meter = { ...meter(sc), ...bad, ...truth, sign: pick([1, -1]), to: (1 - c2) * sc.end + (c2 ? 0 : 5) };
+  if (family === 'setup') [mx.own, my.own] = [Math.floor(between(0, 20)), Math.floor(between(0, 20))];
+  if (family === 'range') {
+    const from = between(0, 0.6);
+    my.range = [from * sc.end, (from + between(0.3, 0.4)) * sc.end];
+  }
   const flip = r() < 0.5;
   if (flip) [mx.from, mx.to, my.from, my.to] = [my.from, my.to, mx.from, mx.to];
+  if (flip) [mx.own, my.own, mx.range, my.range] = [my.own, mx.own, my.range, mx.range];
   return { ...done(sc, sc, mx, my, truth, (o.shape === 'triangle' ? 2 : 1) * o.codes * o.dwell, `${JSON.stringify(o)} cut ${c1.toFixed(2)} ${c2.toFixed(2)}${flip ? ' flipped' : ''} ${JSON.stringify(bad)}`), triangle: o.shape === 'triangle' };
 }
 

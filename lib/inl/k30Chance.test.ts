@@ -29,7 +29,7 @@ test('BL714: logs that share nothing are not matched, at 5 to 20 readings a code
 });
 
 test('BL714: two logs of one staircase are matched and placed as before', () => {
-  for (const [family, least] of [['whole', 59], ['few-edges', 59], ['long-dwell', 57], ['uneven', 54]] as const) {
+  for (const [family, least] of [['whole', 59], ['few-edges', 59], ['long-dwell', 57], ['uneven', 54], ['range', 58], ['setup', 48]] as const) {
     assert.ok(RELATED.includes(family));
     const { placed } = matched(family, 60);
     assert.ok(placed >= least, `${family}: ${placed} of 60 placed`);
@@ -44,7 +44,7 @@ const both = (phase: number, dwell: number, codes = 32) => {
 };
 const say = (p: ReturnType<typeof both>, aheadMs: number) => {
   const { cand, mt } = refine(p.a, p.b, aheadMs, 0, 5 * K30_IV, K30_IV);
-  const span = (v: { tMs: ArrayLike<number>; n: number }) => [v.tMs[0], v.tMs[v.n - 1]] as const;
+  const span = (v: { tMs: ArrayLike<number>; n: number }) => [[v.tMs[0], v.tMs[v.n - 1]] as const];
   const job = matchEvidenceJob(p.a, span(p.x.view), p.b, span(p.y.view), mt, cand.relation, K30_IV, 0, 10);
   let r = job.next();
   while (!r.done) r = job.next();

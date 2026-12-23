@@ -24,7 +24,7 @@ import type {
 } from './pairTypes';
 import { clockReference, flipClockSettings, flipFit, IDENTITY_CLOCK, invertClock } from './pairClocks';
 import { marksMatched, marksOf, nearHeader, wholeRuns } from './pairRepeat';
-import { likelier, matchEvidenceJob, type Evidence } from './pairChance';
+import { coverOf, likelier, matchEvidenceJob, type Evidence } from './pairChance';
 import { markOffsets, MAX_RATE, rateSearchJob, type RateSearch } from './pairRate';
 import { edgeList, KEY_WORK, refine, voteJob, voteRows, type EdgeList, type Matches, type VoteResult } from './pairVote';
 import { median, medianSigma } from './robust';
@@ -154,8 +154,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
   const refined: Array<{ cand: ClockCandidate; mt: Matches }> = [];
   const score = (c: ClockCandidate) => c.matched + c.agree;
   // K30 (BL714): what a match says against chance (pairChance.ts).
-  const spanOf = (v: LogView): [number, number] => [v.tMs[0], v.tMs[v.n - 1]];
-  const [sa, sb] = [spanOf(ref.view), spanOf(other.view)];
+  const [sa, sb] = [coverOf(ref.view, ref.steps), coverOf(other.view, other.steps)];
   const dh = -cs.fallbackOffsetMs;
   const judge = function* (mt: Matches, relation: 'same' | 'opposite', leans = 2 * cs.matchIntervals): Generator<PairProgress, Evidence, void> {
     const job = matchEvidenceJob(a, sa, b, sb, mt, relation, iv, dh, leans);
@@ -182,7 +181,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     for (; !q.done; q = job.next()) yield progress();
     const { found, unsureMs, note } = q.value as RateSearch;
     // K30: every rate within 2 % was tried, one a reading over the log apart.
-    const e = found ? yield* judge(found.mt, found.rel, Math.max(2 * cs.matchIntervals, (2 * MAX_RATE * (sa[1] - sa[0])) / iv)) : null;
+    const e = found ? yield* judge(found.mt, found.rel, Math.max(2 * cs.matchIntervals, (2 * MAX_RATE * (sa[sa.length - 1][1] - sa[0][0])) / iv)) : null;
     if (e && !e.pass) {
       fit.notes.push(`${found!.good} edges match at a rate of ${((found!.rate - 1) * 1e6).toFixed(0)} ppm, too few to tell from chance`);
       return null;

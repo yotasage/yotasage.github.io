@@ -2,9 +2,9 @@
 
     python ref_k30.py <in.json> <out.json>
 
-`evidence` (BL714): two logs' edges (`t` ms, `s` signed step), the time each log covers, a map t_b = at + rate (t − x0),
+`evidence` (BL714): two logs' edges (`t` ms, `s` signed step), the stretches each log covers, a map t_b = at + rate (t − x0),
 the sign relation and the places tried. ln of how much likelier the edges are for two meters on the same steps than for
-logs that share nothing, over their common time less three readings at each end.
+logs that share nothing, over the time both cover less three readings at each end of a stretch.
 
 `alias` (BL716): one log's visits as the drift model had them (columns x, weights w, what it leaves r). The bends' part
 from whole n × n covariances and the codes' levels from a regression on the codes and x, not the engine's reduced sums.
@@ -38,9 +38,8 @@ def evidence(q):
     cb, rb = classes(q["b"]["s"])
     f = lambda t: q["map"]["at"] + q["map"]["rate"] * (t - q["map"]["x0"])
     at = f(ta)
-    lo = max(q["sb"][0], f(q["sa"][0])) + 3 * iv
-    hi = min(q["sb"][1], f(q["sa"][1])) - 3 * iv
-    ina, inb = (at >= lo) & (at <= hi), (tb >= lo) & (tb <= hi)
+    inside = lambda t: np.any([(t >= max(b[0], f(a[0])) + 3 * iv) & (t <= min(b[1], f(a[1])) - 3 * iv) for a in q["sa"] for b in q["sb"]], axis=0)
+    ina, inb = inside(at), inside(tb)
     # Mutual nearest neighbours within three readings.
     d = np.abs(at[:, None] - tb[None, :])
     j = d.argmin(1)
@@ -49,19 +48,26 @@ def evidence(q):
     e = (tb[j] - at[i]) / iv
     pdf = lambda s: np.exp(-0.5 * (e / s) ** 2) / (s * math.sqrt(2 * math.pi))
     step = np.minimum(step_at(ta, iv)[i], step_at(tb, iv)[j])
-    time = np.log((0.8 * pdf(0.5) + 0.2 * pdf(2.0)) * step).sum()
+    time = np.log((0.8 * pdf(0.5) + 0.2 * pdf(2.0)) * step)
     share = {c: (0.25 + np.sum(cb[inb] == c)) / (1 + inb.sum()) for c in range(-2, 3)}
     large = (np.abs(ca[i]) == 2) | (np.abs(cb[j]) == 2)
     same = (cb[j] == q["rel"] * ca[i]) & ((np.abs(ca[i]) < 2) | (np.abs(np.log(ra[i] / rb[j])) <= math.log(1.25)))
     wrong = min(0.05, (np.sum(~same & ~large) + 0.5) / (len(i) + 1))
-    cls = 0.0
+    cls = np.zeros(len(i))
     for k in range(len(i)):
         if same[k]:
-            cls += math.log((1 - (0.02 if large[k] else wrong)) / share[cb[j[k]]])
+            cls[k] = math.log((1 - (0.02 if large[k] else wrong)) / share[cb[j[k]]])
         else:
-            cls += math.log(0.02) if large[k] else min(0.0, math.log(wrong / max(1e-9, 1 - share[q["rel"] * ca[i[k]]])))
-    met, na, nb = len(i), int(ina.sum()), int(inb.sum())
-    ln = cls + max(time + met * math.log(1 - x) + (na + nb - 2 * met) * math.log(x) for x in (0.02, 0.1, 0.3))
+            cls[k] = math.log(0.02) if large[k] else min(0.0, math.log(wrong / max(1e-9, 1 - share[q["rel"] * ca[i[k]]])))
+    na, nb = int(ina.sum()), int(inb.sum())
+    best = None
+    for x in (0.02, 0.1, 0.3):
+        one = time + cls + math.log(1 - x)
+        met = same | (one >= 2 * math.log(x))
+        ln = one[met].sum() + (na + nb - 2 * met.sum()) * math.log(x)
+        if best is None or ln > best[0]:
+            best = (ln, cls[met].sum(), int(met.sum()))
+    ln, cls, met = best
     return {"ln": ln, "cls": cls, "need": math.log(3 * max(1, q["trials"]) / 0.05), "met": met, "of": max(na, nb)}
 
 
