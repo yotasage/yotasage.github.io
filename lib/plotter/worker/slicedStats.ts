@@ -463,7 +463,8 @@ function* fitOfSl(xs: Float64Array, ys: Float64Array, n: number, model: CurveFit
     }
     const fwhm = Math.max((xs[n - 1] - xs[0]) * 0.02, rightX - leftX);
     let bestMu = mu;
-    let bestSig = fwhm / 2.35482;
+    // BL509: no width of 0, as curveFit.ts.
+    let bestSig = fwhm / 2.35482 || 1e-18;
     const gauss = (m0: number, s0: number) => (xv: number) => a * Math.exp(-0.5 * ((xv - m0) / s0) ** 2) + cg;
     let bestRmse = yield* rmseSl(xs, ys, gauss(bestMu, bestSig));
     for (let iter = 0; iter < 12; iter++) {

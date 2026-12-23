@@ -201,7 +201,9 @@ export function computeScientificFit(
     for (let i = maxIdx; i < n; i++) { if (ys[i] <= halfLevel) { rightX = xs[i]; break; } }
     const fwhm = Math.max((xs[n - 1] - xs[0]) * 0.02, rightX - leftX);
     let bestMu = mu;
-    let bestSig = fwhm / 2.35482;
+    // BL509: without a spread in x the width is 0 and the model 0/0 at the peak (every score NaN, so no step of the
+    // search was ever taken, and a NaN among the residuals); the narrowest width the search allows instead.
+    let bestSig = fwhm / 2.35482 || 1e-18;
     let bestRmse = scoreFit(xs, ys, (xv) => a * Math.exp(-0.5 * ((xv - bestMu) / bestSig) ** 2) + c).rmse;
     for (let iter = 0; iter < 12; iter++) {
       const step = bestSig * 0.25 * Math.pow(0.7, iter);
