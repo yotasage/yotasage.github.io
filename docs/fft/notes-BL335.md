@@ -1,5 +1,10 @@
 # BL335: f₀ in the figure words (not changed: two writers cannot draw it)
 
+> **BL707 (2026-12-23) fixed both writers**: `texText` writes Unicode sub- and superscripts as `\textsubscript{}` and
+> `\textsuperscript{}`, and the PDF writer's `pieces` draws one no font has as its plain character, smaller and lowered
+> or raised (lib/plotter/scene/chars.test.ts, the harness's EXP-CHAR). `SYNTH` was not extended: an embedded face
+> without ₁…₉ gets them the same way. What is left of BL335 is the words step at the end of this note.
+
 Backlog row BL335: the FFT's figure words write "f0" in plain ASCII (`fft.fig.winAtF0`, `fft.fig.toneAt`,
 `fft.fig.f0Bin` in lib/ui/i18n/fftFigure*.ts; the callouts' labels `f0`, `f1`, `f2` in lib/fft/plot/figure.ts) and no
 figure word has Δ; the figures could use f₀ like the page. The row's condition was that every export writer draws the

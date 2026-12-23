@@ -6,13 +6,14 @@
  * as cubics (control points at 2/3) with the drop shadow as three translucent offset copies, clip groups are
  * `q … re W n … Q`, markers are the shapes of `drawMarker` in one path per item (circles as four cubics), images are
  * RGB image XObjects with an SMask, and text uses the standard fonts (Helvetica, Times or Courier as the family says,
- * Symbol for Greek and maths signs), always through pdf-lib's `encodeText` hex strings (security.md X4): characters
- * no font has become `pdfText`'s ASCII. Rich text is its parsed runs (smaller size and text rise), `rotate` turns
+ * Symbol for Greek and maths signs), always through pdf-lib's `encodeText` hex strings (security.md X4): a Unicode
+ * sub- or superscript no font has (f₁, 10⁻⁴) is its plain character drawn smaller and lowered or raised (BL707), and
+ * other characters no font has become `pdfText`'s ASCII. Rich text is its parsed runs (smaller size and text rise), `rotate` turns
  * clockwise on screen, the baseline keywords come from the font's ascender and descender, and `maxWidth` squeezes with
  * `Tz` only when the text is wider. Numbers are rounded to 0.01 and never `NaN` or infinite.
  */
 import type { PDFDocument, PDFFont, PDFPage } from '@cantoo/pdf-lib';
-import { parseColour, pdfText } from '../escape';
+import { parseColour, pdfText, scriptChar } from '../escape';
 import { parseScientificRichText } from '../richText';
 import type { SceneFont } from './figure';
 import type { PubFontSet } from '../fonts/load';
@@ -46,12 +47,23 @@ interface Colour {
 
 type Face = 'Helvetica' | 'Times' | 'Courier';
 
-/** A text run in one font: what it shows (encoded) and its width at size 1. */
+/**
+ * A text run in one font: what it shows (encoded) and its width at size 1. `scale` and `rise` (em of the text's size,
+ * up) are 1 and 0 but for a sub- or superscript drawn from its plain character (BL707).
+ */
 interface Piece {
   font: PDFFont;
   text: string;
   em: number;
+  scale: number;
+  rise: number;
 }
+
+// A sub- or superscript character no font has, drawn from its plain character: the size and heights `augmentFace`
+// (fonts/subset.ts) gives the ones it makes inside an embedded face without a `²` to measure.
+const SCRIPT_SCALE = 0.6;
+const SUP_RISE = 0.33;
+const SUB_RISE = -0.15;
 
 /**
  * The standard fonts of one document, embedded on first use, with the measure the export's layout uses (so legend
@@ -66,6 +78,7 @@ export class PdfFonts {
   /** E3a: the publication font's faces, each embedded once, and the lookup order behind each weight's first face. */
   private pubFonts = new Map<unknown, PdfPubFont>();
   private chains = new Map<PDFFont, PdfPubFont[]>();
+  private sym: Set<number> | null = null;
   /** The layout's measure: the standard fonts' widths, or the publication font's (fonts/load.ts) for its family. */
   readonly measure: (text: string, css: string) => number;
 
@@ -143,7 +156,27 @@ export class PdfFonts {
     return a;
   }
 
-  /** `text` split into runs the main font or Symbol can show; any other character becomes `pdfText`'s ASCII. */
+  /** The font that draws `cp` for text in `font`: the font itself, a face of its chain, Symbol, or for a publication
+   *  font the standard Times; null when none has it. */
+  private fontOf(cp: number, font: PDFFont, main: Set<number>, chain: PdfPubFont[] | undefined): PDFFont | null {
+    if (main.has(cp)) return font;
+    let alt: PdfPubFont | undefined;
+    if (chain && (alt = chain.find((c) => c.face.cps.has(cp)))) return alt as unknown as PDFFont;
+    this.sym ??= this.charset(this.embed(this.lib.StandardFonts.Symbol));
+    if (this.sym.has(cp)) return this.embed(this.lib.StandardFonts.Symbol);
+    if (chain) {
+      // What a publication font and Symbol both lack († ‡ ‰) from the standard Times of its weight.
+      const S = this.lib.StandardFonts;
+      const std = this.embed(chain[0].face.bold ? S.TimesRomanBold : S.TimesRoman);
+      if (this.charset(std).has(cp)) return std;
+    }
+    return null;
+  }
+
+  /**
+   * `text` split into runs the main font or Symbol can show. A sub- or superscript character none of them has is its
+   * plain character, smaller and lowered or raised (BL707); any other such character becomes `pdfText`'s ASCII.
+   */
   pieces(text: string, font: PDFFont): Piece[] {
     const key = `${font.name}\u0000${text}`;
     let out = this.cache.get(key);
@@ -151,31 +184,37 @@ export class PdfFonts {
     out = [];
     const main = this.charset(font);
     const chain = this.chains.get(font);
-    let sym: Set<number> | null = null;
     let cur: PDFFont | null = null;
+    let curScale = 1;
+    let curRise = 0;
     let buf = '';
     const flush = () => {
-      if (cur && buf) out!.push({ font: cur, text: buf, em: cur.widthOfTextAtSize(buf, 1) });
+      if (cur && buf) out!.push({ font: cur, text: buf, em: curScale === 1 ? cur.widthOfTextAtSize(buf, 1) : cur.widthOfTextAtSize(buf, 1) * curScale, scale: curScale, rise: curRise });
       buf = '';
     };
     for (let ch of text) {
       if (ch === 'μ' && !chain) ch = 'µ';
-      const cp = ch.codePointAt(0)!;
-      let f: PDFFont;
-      let alt: PdfPubFont | undefined;
-      if (main.has(cp)) f = font;
-      else if (chain && (alt = chain.find((c) => c.face.cps.has(cp)))) f = alt as unknown as PDFFont;
-      else {
-        if (!sym) sym = this.charset(this.embed(this.lib.StandardFonts.Symbol));
-        if (sym.has(cp)) f = this.embed(this.lib.StandardFonts.Symbol);
-        else {
+      let scale = 1;
+      let rise = 0;
+      let f = this.fontOf(ch.codePointAt(0)!, font, main, chain);
+      if (!f) {
+        const sc = scriptChar(ch);
+        const g = sc ? this.fontOf(sc.base.codePointAt(0)!, font, main, chain) : null;
+        if (g) {
+          f = g;
+          ch = sc!.base;
+          scale = SCRIPT_SCALE;
+          rise = sc!.sub ? SUB_RISE : SUP_RISE;
+        } else {
           f = font;
           ch = [...pdfText(ch)].filter((c) => main.has(c.codePointAt(0)!)).join('') || '?';
         }
       }
-      if (f !== cur) {
+      if (f !== cur || scale !== curScale || rise !== curRise) {
         flush();
         cur = f;
+        curScale = scale;
+        curRise = rise;
       }
       buf += ch;
     }
@@ -404,9 +443,15 @@ class PdfWriter {
     return n;
   }
 
-  show(pieces: Piece[], size: number): void {
+  /** Shows `pieces` at `size` with the text rise `ts` (a raised or lowered piece adds its own, at its own size). */
+  show(pieces: Piece[], size: number, ts: number): void {
     for (const p of pieces) {
-      const tf = `${this.fontName(p.font)} ${num(size)}`;
+      const rise = p.rise === 0 ? ts : Math.round((ts + p.rise * size) * 100) / 100;
+      if (this.known.ts !== rise) {
+        this.out.push(`${num(rise)} Ts`);
+        this.known.ts = rise;
+      }
+      const tf = `${this.fontName(p.font)} ${num(p.scale === 1 ? size : size * p.scale)}`;
       if (this.known.tf !== tf) {
         this.out.push(`${tf} Tf`);
         this.known.tf = tf;
@@ -463,12 +508,7 @@ class PdfWriter {
     // Glyph space (y up) to figure units (y down), turned clockwise on screen by `rot`.
     this.out.push(`BT ${num4(c)} ${num4(s)} ${num4(s)} ${num4(-c)} ${num(e)} ${num(f)} Tm`);
     for (const run of runs) {
-      const ts = Math.round((ly0 - run.dy) * 100) / 100;
-      if (this.known.ts !== ts) {
-        this.out.push(`${num(ts)} Ts`);
-        this.known.ts = ts;
-      }
-      this.show(run.pieces, run.size);
+      this.show(run.pieces, run.size, Math.round((ly0 - run.dy) * 100) / 100);
     }
     this.out.push('ET');
   }

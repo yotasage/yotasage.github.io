@@ -17,6 +17,12 @@
 //   E1c-2: a long Y label on two lines), and no legend text squeezed under 0.9 of its width (E51, fixed in E1c-2).
 //   F4 (BL341): every harmonic marker H2–H6 of the figure named, by its full callout or its short label ("H3"); with the
 //   caption (a plot 80 units tall) one has no room even short, XFAIL BL347.
+// - EXP-CHAR (BL707): the two-tone Products view, whose callouts name the products with subscript digits ("2f₁ − f₂"),
+//   at the Default layout (standard fonts) and IEEE one column (embedded STIX Two): the TikZ has no "?" and each
+//   callout's name with `\textsubscript{}` (its compile is EXP-TEX's row "two-tone products"); the PDF read by pdf.js
+//   has no "?", each name reads back with plain digits ("2f1 − f2"), and each of those digits is drawn at 0.6 of the
+//   callout's size, 0.15 of it under the baseline. The names are read from the SVG of the same figure, which writes
+//   the characters themselves. Files in out/exp/char-<layout>/.
 // Run alone: `npx tsx check.mjs --only=exp`.
 
 import { mkdirSync, readFileSync, rmSync, statSync, existsSync, writeFileSync } from 'node:fs';
@@ -181,6 +187,46 @@ export async function runExpChecks() {
     const lines = csv ? new TextDecoder().decode(csv).split('\n').filter((l) => l.trim()).length - 1 : 0;
     row({ budget: 'EXP-E31', fixture: 'ideal1M matplotlib CSV', value: lines, truth: bins, ok: lines >= bins, detail: 'rows in the script\'s CSV: every bin' });
   });
+
+  // EXP-CHAR (BL707): subscript digits in the TikZ and the PDF of the two-tone Products view.
+  const SUBS = '₀₁₂₃₄₅₆₇₈₉';
+  for (const [layout, setup] of [['default', undefined], ['ieee', IEEE]]) {
+    await guard('EXP-CHAR', `two-tone products ${layout}`, async () => {
+      const fig = figureOf(() => result('two-tone'), { tab: 'harmonics' }, { setup });
+      // The names of the callouts the figure shows, as the SVG of the same figure writes them (the characters
+      // themselves): each text with a subscript digit, up to its coordinates.
+      const svg = new TextDecoder().decode(await fileBytes(fig, 'svg', setup));
+      const names = [...new Set([...svg.matchAll(/>([^<>]*[₀-₉][^<>]*)</g)].map((m) => m[1].replace(/\s*\([^)]*\)\s*$/, '').trim()))];
+      const dir = join(OUT, `char-${layout}`);
+      mkdirSync(dir, { recursive: true });
+      const texBytes = await fileBytes(fig, 'tikz', setup);
+      const pdfBytes = await fileBytes(fig, 'pdf', setup);
+      writeFileSync(join(dir, 'figure.tex'), texBytes);
+      writeFileSync(join(dir, 'figure.pdf'), pdfBytes);
+      const tex = new TextDecoder().decode(texBytes);
+      const asTex = (l) => l.replace(/[₀-₉]+/g, (d) => `\\textsubscript{${[...d].map((c) => SUBS.indexOf(c)).join('')}}`).replace(/−/g, '\\ensuremath{-}');
+      const texMissing = names.filter((l) => !tex.includes(asTex(l)));
+      const texQ = (tex.match(/\?/g) ?? []).length;
+      row({ budget: 'EXP-CHAR', fixture: `two-tone products ${layout}: TikZ`, value: names.length - texMissing.length, truth: names.length, ok: names.length >= 4 && texMissing.length === 0 && texQ === 0, detail: `callout names with subscripts written as \\textsubscript{} (${names.join(', ')}); ${texQ} "?" in the file${texMissing.length ? `; not found: ${texMissing.map(asTex).join(', ')}` : ''}` });
+      const pdf = await readPdf(pdfBytes);
+      const bare = (t) => t.replace(/\s+/g, '');
+      const plain = bare(pdf.items.map((it) => it.str).join(''));
+      const asPlain = (l) => bare(l.replace(/[₀-₉]/g, (c) => String(SUBS.indexOf(c))));
+      const pdfMissing = names.filter((l) => !plain.includes(asPlain(l)));
+      const pdfQ = pdf.items.filter((it) => it.str.includes('?')).length;
+      row({ budget: 'EXP-CHAR', fixture: `two-tone products ${layout}: PDF text`, value: names.length - pdfMissing.length, truth: names.length, ok: names.length >= 4 && pdfMissing.length === 0 && pdfQ === 0, detail: `callout names read back with plain digits (${names.map(asPlain).join(', ')}); ${pdfQ} texts with "?"${pdfMissing.length ? `; not read back: ${pdfMissing.map(asPlain).join(', ')}` : ''}` });
+      // Each lowered digit: the text item right after an item ending in "f" on the same line, in the same font.
+      const lowered = [];
+      for (let i = 1; i < pdf.items.length; i++) {
+        const a = pdf.items[i - 1];
+        const b = pdf.items[i];
+        if (/f$/.test(a.str) && /^\d$/.test(b.str) && a.font === b.font && Math.abs(b.x - (a.x + a.width)) < 0.5) lowered.push({ scale: b.size / a.size, drop: (a.y - b.y) / a.size });
+      }
+      const want = names.reduce((n, l) => n + [...l].filter((c) => SUBS.includes(c)).length, 0);
+      const worst = lowered.reduce((m, d) => Math.max(m, Math.abs(d.scale - 0.6), Math.abs(d.drop - 0.15)), 0);
+      row({ budget: 'EXP-CHAR', fixture: `two-tone products ${layout}: PDF subscripts lowered`, value: lowered.length, truth: want, ok: lowered.length >= want && worst < 0.01, detail: `digits after an "f" drawn at 0.6 of its size and 0.15 of it lower (worst difference ${worst.toFixed(4)}); fonts: ${[...new Set(pdf.fonts.map((f) => f.name.replace(/^[A-Z]{6}\+/, '')))].join(', ')}` });
+    });
+  }
 
   // EXP-PDF: the IEEE one-column PDF read by pdf.js.
   const pdfCases = [

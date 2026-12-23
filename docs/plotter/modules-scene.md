@@ -87,14 +87,22 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   ids `<prefix>c<n>`). Colours through `parseColour` (else `#808080`); root `xml:space="preserve"`, miter limit 10. `displayListSvgSteps` (E2d): the same writer as steps, one item per step, the eye's PNG (`encodePngSteps`) and its base64 in chunks.
 - [pdf.ts](../../lib/plotter/scene/pdf.ts) (E2b): `writeDisplayListPdf(doc, list, fonts, ptPerUnit = 0.75)` → `{ page, content }`
   and `PdfFonts(doc, lib)` (standard fonts embedded on use: Helvetica, Times or Courier by the family's first name, bold
-  and italic, Symbol for Greek and maths signs; `measure(text, css)` for the layout; `pieces` splits text by font, any
-  other character through `pdfText`). One `cm` to y-down figure units; rect, path (`B`/`f`/`S`, non-finite points
+  and italic, Symbol for Greek and maths signs; `measure(text, css)` for the layout; `pieces` splits text by font, a
+  Unicode sub- or superscript no font has (f₁, 10⁻⁴) as its plain character at 0.6 of the size, lowered 0.15 em or
+  raised 0.33 em (BL707: `scale` and `rise` of a piece, `Tf` and `Ts` in `show`), for a publication font † ‡ ‰ from
+  the standard Times, any other character through `pdfText`). One `cm` to y-down figure units; rect, path (`B`/`f`/`S`, non-finite points
   skipped), rounded rect (cubic corners; shadow as three translucent offset copies), clip `q re W n … Q`, alpha by one
   ExtGState per (fill, stroke) alpha (colour alpha × item alpha), markers (circle as four cubics), images (RGB XObject +
   SMask, `Interpolate`), text (`encodeText` hex only, X4; `Tm` with the rotation, baseline from ascender/descender, rich
   runs with `Ts`, `maxWidth` by `Tz`); state set only when it changes, saved with `q`/`Q`. `writeDisplayListPdfSteps` (E2d): one item per step, the image planes split and deflated (`zlibSteps`, a `FlateDecode` stream), the content stream encoded and deflated in chunks without a join (`content` is a getter).
 - [pdf.test.ts](../../lib/plotter/scene/pdf.test.ts) (E2b, 4 tests): every item kind's operators, hostile text, every
   render fixture balanced and readable by pdf-lib, page size per preset and the fonts' measure.
+- [chars.test.ts](../../lib/plotter/scene/chars.test.ts) (BL707, 7 tests): no writer turns a character of the tools'
+  own words into "?": every character outside ASCII of `lib/ui/i18n/plotter*.ts` and `fft*.ts` (read as text), of
+  `LABEL_CHARS` and the Unicode sub- and superscripts, through `texText` and through `PdfFonts.pieces` with the
+  standard fonts of each family and weight and with both publication fonts; the subscripts' `\textsubscript{}` and
+  their size and rise in a PDF content stream; plain text written as before. The same characters compiled with
+  pdflatex and a PDF read back by pdf.js: the FFT harness's EXP-CHAR.
 - [svg.test.ts](../../lib/plotter/scene/svg.test.ts) (E2a, 6 tests): every item kind, numbers and colours, every render
   fixture well-formed with one element per drawn item, the features the SVG gained, the overlay's items, hostile text.
 - [scene.test.ts](../../lib/plotter/scene/scene.test.ts): every feature's entry in the semantic figure (axes and ticks,

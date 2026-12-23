@@ -106,21 +106,76 @@ for (const [ch, name] of Object.entries({
   ε: 'epsilon', ζ: 'zeta', η: 'eta', ι: 'iota', κ: 'kappa', ν: 'nu', ξ: 'xi', ρ: 'rho', υ: 'upsilon', χ: 'chi',
   ψ: 'psi', Γ: 'Gamma', Θ: 'Theta', Λ: 'Lambda', Ξ: 'Xi', Π: 'Pi', Σ: 'Sigma', Υ: 'Upsilon', Φ: 'Phi', Ψ: 'Psi',
 })) TEX_CHARS[ch] = `\\ensuremath{\\${name}}`;
-
-// Characters beyond Latin-1 and Latin Extended-A that pdflatex's default UTF-8 input reads; any other one would stop
-// the compile ("not set up for use with LaTeX"), so it becomes `?`.
-const TEX_UNICODE_OK = new Set('–—‘’‚“”„…•€™‰†‡′″');
+// BL707: the rest of what the tools' own words and labels use (fonts/registry.ts LABEL_CHARS): the Greek capitals TeX
+// draws with Latin letters, arrows, and characters pdflatex's UTF-8 input does not read.
+Object.assign(TEX_CHARS, {
+  'δ': '\\ensuremath{\\delta}', 'ς': '\\ensuremath{\\varsigma}', 'ο': 'o', '\u2206': '\\ensuremath{\\Delta}',
+  'Α': 'A', 'Β': 'B', 'Ε': 'E', 'Ζ': 'Z', 'Η': 'H', 'Ι': 'I', 'Κ': 'K', 'Μ': 'M', 'Ν': 'N', 'Ο': 'O', 'Ρ': 'P', 'Τ': 'T', 'Χ': 'X',
+  '↑': '\\ensuremath{\\uparrow}', '↓': '\\ensuremath{\\downarrow}', '↔': '\\ensuremath{\\leftrightarrow}',
+  '\u2010': '-', '\u2011': '-', '\u2009': '\\,', '\u202f': '\\,',
+  // Characters pdflatex's UTF-8 input knows but its default font encoding (OT1) has no glyph or command for: each one
+  // stopped the compile. Guillemets and primes from the math fonts, the letters as their plain look-alikes.
+  '«': '\\ensuremath{\\ll}', '»': '\\ensuremath{\\gg}', '‹': '\\ensuremath{<}', '›': '\\ensuremath{>}', '‚': ',', '„': ',,',
+  '′': '\\ensuremath{\'}', '″': '\\ensuremath{\'\'}',
+  'Ð': 'D', 'ð': 'd', 'Þ': 'Th', 'þ': 'th', 'Ą': 'A', 'ą': 'a', 'Đ': 'D', 'đ': 'd', 'Ę': 'E', 'ę': 'e', 'Ħ': 'H', 'ħ': 'h', 'Į': 'I', 'į': 'i',
+  'ĸ': 'k', 'Ŀ': 'L', 'ŀ': 'l', 'ŉ': 'n', 'Ŋ': 'N', 'ŋ': 'n', 'Ŧ': 'T', 'ŧ': 't', 'Ų': 'U', 'ų': 'u', 'ſ': 's',
+});
 
 /**
- * Plain text for TeX: every special character (`\ { } $ & # ^ _ % ~`, and `< > |`, which OT1 fonts misprint) becomes
+ * Unicode sub- and superscript characters and the plain character each one stands for (BL707). The TeX and PDF writers
+ * draw them as real sub- and superscripts of that character where their fonts have no glyph for the character itself.
+ */
+const SCRIPT_CHARS = new Map<string, { base: string; sub: boolean }>();
+{
+  const sub = ['₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼ', '0123456789+−=()aeoxhklmnpstij'];
+  const sup = ['⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ', '0123456789+−=()abcdefghijklmnoprstuvwxyz'];
+  [...sub[0]].forEach((c, i) => SCRIPT_CHARS.set(c, { base: [...sub[1]][i], sub: true }));
+  [...sup[0]].forEach((c, i) => SCRIPT_CHARS.set(c, { base: [...sup[1]][i], sub: false }));
+}
+
+/** The plain character a Unicode sub- or superscript character stands for, and which of the two it is. */
+export function scriptChar(ch: string): { base: string; sub: boolean } | undefined {
+  return SCRIPT_CHARS.get(ch);
+}
+
+// Characters beyond Latin-1 and Latin Extended-A that pdflatex's default UTF-8 input reads; any other one would stop
+// the compile ("not set up for use with LaTeX"), so it becomes `?`. (TEX_CHARS writes ‚ „ ′ ″ another way.)
+const TEX_UNICODE_OK = new Set('–—‘’“”…•€™‰†‡');
+
+/**
+ * Plain text for TeX: every special character (`\\ { } $ & # ^ _ % ~`, and `< > |`, which OT1 fonts misprint) becomes
  * a command that prints it, common engineering symbols become math commands, line breaks become spaces and other
- * control characters are dropped, so no label can start a control sequence of its own. Characters pdflatex cannot
- * read without extra packages (CJK, emoji, most symbols) become `?`.
+ * control characters are dropped, so no label can start a control sequence of its own. Unicode sub- and superscripts
+ * (f₁, 10⁻¹²) become `\\textsubscript{}` and `\\textsuperscript{}` of their plain characters, a run of them in one
+ * command (BL707; a lone ¹, ² or ³ stays as it was written before). Characters pdflatex cannot read without extra
+ * packages (CJK, emoji, most symbols) become `?`.
  */
 export function texText(value: unknown): string {
   const s = typeof value === 'string' ? value : value == null ? '' : String(value);
   let out = '';
+  // The open run of sub- or superscript characters: its body, its kind, and whether it is only ¹, ² and ³ so far.
+  let run = '';
+  let runRaw = '';
+  let runSub = false;
+  let latin1 = true;
+  const close = () => {
+    if (!runRaw) return;
+    if (latin1) for (const c of runRaw) out += TEX_CHARS[c] ?? c;
+    else out += `\\text${runSub ? 'sub' : 'super'}script{${run}}`;
+    run = runRaw = '';
+    latin1 = true;
+  };
   for (const ch of s) {
+    const sc = SCRIPT_CHARS.get(ch);
+    if (sc) {
+      if (runRaw && sc.sub !== runSub) close();
+      runSub = sc.sub;
+      runRaw += ch;
+      run += TEX_CHARS[sc.base] ?? sc.base;
+      if (ch !== '¹' && ch !== '²' && ch !== '³') latin1 = false;
+      continue;
+    }
+    close();
     const mapped = TEX_CHARS[ch];
     if (mapped !== undefined) out += mapped;
     else if (ch === '\n' || ch === '\r' || ch === '\t') out += ' ';
@@ -130,6 +185,7 @@ export function texText(value: unknown): string {
       out += c > 0x17f && !TEX_UNICODE_OK.has(ch) ? '?' : ch;
     }
   }
+  close();
   return out;
 }
 
@@ -191,14 +247,15 @@ export function xmlAttr(value: unknown): string {
 // ---------------------------------------------------------------------------------------------- PDF (X4)
 
 /**
- * Text for pdf-lib's standard Helvetica (WinAnsi): a few symbols spelled out, anything outside printable ASCII as
- * `?`. pdf-lib then encodes the string itself (hex string in the content stream), so nothing is spliced by hand.
+ * Text for pdf-lib's standard Helvetica (WinAnsi): a few symbols spelled out (a thin space as a space, the Unicode
+ * hyphens as `-`), anything else outside printable ASCII as `?`. pdf-lib then encodes the string itself (hex string in the content stream), so nothing is spliced by hand.
  */
 export function pdfText(value: unknown): string {
   const s = typeof value === 'string' ? value : value == null ? '' : String(value);
   return s
     .replace(/µ|μ/g, 'u')
-    .replace(/—|–/g, '-')
+    .replace(/—|–|\u2010|\u2011/g, '-')
+    .replace(/\u2009|\u202f/g, ' ')
     .replace(/°/g, ' deg')
     .replace(/²/g, '^2')
     .replace(/·/g, '*')
