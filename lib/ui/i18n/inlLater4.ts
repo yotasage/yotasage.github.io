@@ -37,4 +37,13 @@ export const en = {
   'inl.adc.range.set': 'Show',
   'inl.adc.range.all': 'All codes',
   'inl.adc.range.bad': 'Codes from {a} to {b}, the first below the last.',
+  // K29 (BL725): the reference that holds for every log (InspectorLinks.tsx).
+  'inl.link.all': 'Reference for every log',
+  'inl.link.allHint': 'One reference for all the open logs but itself. A log can still take another one, or none, under Reference log.',
+  'inl.link.allRemoved': 'Reference for every log removed',
+  'inl.link.asAll': 'As every log: {name}',
+  'inl.link.follows': 'The settings below hold for every log that uses this reference.',
+  'inl.link.apart': 'With a choice of their own: {names}.',
+  'inl.link.notOpen': '{name} (not open)',
+  'inl.link.usedAs.all': 'Used as the reference for every log: not analysed on its own.',
 };

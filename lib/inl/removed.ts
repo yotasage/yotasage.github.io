@@ -46,7 +46,7 @@ export function withoutRemoved(edit: InlEditState, removed: Iterable<string>): I
     const codeLog = l.codeLog && hit(l.codeLog) ? null : l.codeLog;
     const auxiliary = l.auxiliary && hit(l.auxiliary) ? null : l.auxiliary;
     return reference === l.reference && codeLog === l.codeLog && auxiliary === l.auxiliary ? l
-      : { reference, codeLog, auxiliary, ...(codeLog && l.codeClock ? { codeClock: l.codeClock } : {}), ...(auxiliary && l.auxClock ? { auxClock: l.auxClock } : {}) };
+      : { reference, codeLog, auxiliary, ...(codeLog && l.codeClock ? { codeClock: l.codeClock } : {}), ...(auxiliary && l.auxClock ? { auxClock: l.auxClock } : {}), ...(l.noRef ? { noRef: l.noRef } : {}) };
   });
   let head = edit.head;
   const ref = head?.reference;

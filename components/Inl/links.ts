@@ -32,15 +32,29 @@ export interface LogLinks {
   /** K24b (BL296): the code log's and the auxiliary log's clock; absent: the same clock. */
   codeClock?: LinkClock;
   auxClock?: LinkClock;
+  /** BL725: takes no reference though one holds for every log. */
+  noRef?: true;
 }
 
 export const NO_LINKS: LogLinks = { reference: null, codeLog: null, auxiliary: null };
 export const LINK_KINDS = ['reference', 'codeLog', 'auxiliary'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
-export const linksOf = (links: Record<string, LogLinks> | undefined, log: string): LogLinks => links?.[log] ?? NO_LINKS;
+/** BL725: the key of the links that hold for every log (only `reference` is used); a log's own goes first. */
+export const EVERY = '*';
 
-/** The log ids another log uses as reference, code or auxiliary log (with the kind and the user). */
+/** A log's own links, as set. */
+export const ownLinks = (links: Record<string, LogLinks> | undefined, log: string): LogLinks => links?.[log] ?? NO_LINKS;
+
+/** The links in effect for a log: its own, with the reference of every log when it has none of its own. */
+export function linksOf(links: Record<string, LogLinks> | undefined, log: string): LogLinks {
+  const own = ownLinks(links, log);
+  const all = links?.[EVERY]?.reference;
+  return !all || own.reference || own.noRef || all.log === log ? own : { ...own, reference: all };
+}
+
+/** The log ids another log uses as reference, code or auxiliary log (with the kind and the user, `EVERY` for the
+ *  reference of every log). */
 export function linkedLogs(links: Record<string, LogLinks> | undefined, ids: ReadonlySet<string>): Map<string, { kind: LinkKind; by: string }> {
   const out = new Map<string, { kind: LinkKind; by: string }>();
   for (const [by, l] of Object.entries(links ?? {})) {
@@ -49,6 +63,8 @@ export function linkedLogs(links: Record<string, LogLinks> | undefined, ids: Rea
     if (l.codeLog && ids.has(l.codeLog)) out.set(l.codeLog, { kind: 'codeLog', by });
     if (l.auxiliary && ids.has(l.auxiliary)) out.set(l.auxiliary, { kind: 'auxiliary', by });
   }
+  const all = links?.[EVERY]?.reference;
+  if (all && ids.has(all.log) && !out.has(all.log) && [...ids].some((id) => !out.has(id) && linksOf(links, id).reference === all)) out.set(all.log, { kind: 'reference', by: EVERY });
   return out;
 }
 
@@ -63,13 +79,19 @@ export const clockOf = (offsetMs: number): LogClock | null => (offsetMs ? { offs
 
 const clocked = (c: LinkClock | undefined) => ({ clock: clockOf(c?.offsetMs ?? 0), ...(c?.fit ? { fit: true } : {}) });
 
+const refSpec = (r: RefLink) => ({ log: r.log, mode: r.mode, match: r.match ?? ('interpolate' as const), maxGapS: r.maxGapS ?? ('auto' as const), ...clocked(r) });
+
 /** Puts the links into `settings.logs` and analyses only the logs no other log uses. */
 export function applyLinks(settings: InlSettingsV1, links: Record<string, LogLinks> | undefined, ids: ReadonlySet<string>): void {
   const used = linkedLogs(links, ids);
+  const all = links?.[EVERY]?.reference;
+  const every = !!all && ids.has(all.log);
+  if (every) (settings.defaults ??= {}).reference = refSpec(all);
   for (const [id, l] of Object.entries(links ?? {})) {
     if (!ids.has(id) || used.has(id)) continue;
     const ls = ((settings.logs ??= {})[id] ??= {});
-    if (l.reference && ids.has(l.reference.log)) ls.reference = { log: l.reference.log, mode: l.reference.mode, match: l.reference.match ?? 'interpolate', maxGapS: l.reference.maxGapS ?? 'auto', ...clocked(l.reference) };
+    if (l.reference && ids.has(l.reference.log)) ls.reference = refSpec(l.reference);
+    else if (every && (l.reference || l.noRef)) ls.reference = null;
     if (l.codeLog && ids.has(l.codeLog)) ls.codeLog = { log: l.codeLog, ...clocked(l.codeClock) };
     if (l.auxiliary && ids.has(l.auxiliary)) ls.auxiliary = { log: l.auxiliary, ...clocked(l.auxClock) };
   }

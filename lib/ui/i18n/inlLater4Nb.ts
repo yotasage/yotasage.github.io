@@ -37,4 +37,13 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.adc.range.set': 'Vis',
   'inl.adc.range.all': 'Alle koder',
   'inl.adc.range.bad': 'Koder fra {a} til {b}, den første under den siste.',
+  // K29 (BL725): the reference that holds for every log (InspectorLinks.tsx).
+  'inl.link.all': 'Referanse for alle logger',
+  'inl.link.allHint': 'Én referanse for alle de åpne loggene unntatt seg selv. En logg kan fortsatt ta en annen, eller ingen, under Referanselogg.',
+  'inl.link.allRemoved': 'Referanse for alle logger fjernet',
+  'inl.link.asAll': 'Som alle logger: {name}',
+  'inl.link.follows': 'Innstillingene under gjelder for alle logger som bruker denne referansen.',
+  'inl.link.apart': 'Med eget valg: {names}.',
+  'inl.link.notOpen': '{name} (ikke åpen)',
+  'inl.link.usedAs.all': 'Brukes som referanse for alle logger: analyseres ikke for seg selv.',
 };

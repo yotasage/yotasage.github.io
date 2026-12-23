@@ -140,6 +140,8 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
   offset or set **Clock** to *fitted from the readings*: it uses steps both logs show, else small movements they share.
   When that is not safe, as with a steady reference, it says so and uses the typed offset. The logs of whole numbers are
   marked in the lists.
+  With three logs or more, **Reference for every log** gives one reference to all of them; a log can still take another
+  one or none under its own Reference log, and *Default* there puts it back with the others.
 - **Units**: the choice above the chart shows INL, DNL and their tables in LSB, volts or % of full scale.
 - **Dock** (bottom): the tables of visits, runs and codes, where you can leave out, split or merge a visit and choose
   the runs that count, and the Notes tab with the warnings; "What stands out" in plain sentences is in the rail.

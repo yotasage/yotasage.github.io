@@ -300,7 +300,7 @@ function links(v: unknown, p: string): LogLinks {
       ...(r.maxGapS === undefined ? {} : { maxGapS: fin(r.maxGapS, `${p}.reference.maxGapS`, 0, 1e9) }),
     };
   });
-  return { reference, codeLog: id(o.codeLog, `${p}.codeLog`), auxiliary: id(o.auxiliary, `${p}.auxiliary`), ...(o.codeClock === undefined ? {} : { codeClock: clockIn(o.codeClock, `${p}.codeClock`) }), ...(o.auxClock === undefined ? {} : { auxClock: clockIn(o.auxClock, `${p}.auxClock`) }) };
+  return { reference, codeLog: id(o.codeLog, `${p}.codeLog`), auxiliary: id(o.auxiliary, `${p}.auxiliary`), ...(o.codeClock === undefined ? {} : { codeClock: clockIn(o.codeClock, `${p}.codeClock`) }), ...(o.auxClock === undefined ? {} : { auxClock: clockIn(o.auxClock, `${p}.auxClock`) }), ...(o.noRef !== undefined && bool(o.noRef, `${p}.noRef`) ? { noRef: true as const } : {}) };
 }
 
 function clock(v: unknown, p: string): LogClock {

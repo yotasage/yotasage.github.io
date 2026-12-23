@@ -3,7 +3,8 @@
  * and an auxiliary log, each with what the core reported. K24b (BL293, BL296): each linked log's clock is typed or fitted
  * (lib/inl/linkClock.ts) with how it was found, its uncertainty, or why there is no fit; the reference's match and largest
  * gap; and logs of whole numbers are marked as they are opened (lib/inl/codeKind.ts): offered as the code log when they
- * fit the log, else left to the visitor. Each change is one undo entry.
+ * fit the log, else left to the visitor. BL725: a reference for every log, which one log can leave (another, or none) and
+ * follow again. Each change is one undo entry.
  */
 import { codeKind } from '../../lib/inl/codeKind';
 import type { LevelsResult } from '../../lib/inl/levelTypes';
@@ -14,7 +15,7 @@ import { inUnitOf, type LevelUnit } from '../../lib/inl/unitWords';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { auxUnitText } from './export/inputs/drift';
 import { countText, durationText, signed, voltText as volts } from './format';
-import { linkedLogs, linksOf, looksLikeCodeLog, refChip, withLink, type LinkClock, type LinkKind, type LogLinks, type RefLink } from './links';
+import { EVERY, linkedLogs, linksOf, looksLikeCodeLog, NO_LINKS, ownLinks, refChip, withLink, type LinkClock, type LinkKind, type LogLinks, type RefLink } from './links';
 import { logName } from './LogsPanel';
 import { logUnit } from './resultSources';
 import { ChoiceField, Facts, NumField } from './SettingFields';
@@ -23,6 +24,9 @@ import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 
 type FactRow = [string, string, string];
+
+/** BL725: the choice of no reference for a log while one holds for every log. */
+const NONE = '-';
 
 const secondsOf = (text: string): number | null => {
   const v = Number(text.trim().replace(',', '.').replace('−', '-').replace(/s\s*$/, ''));
@@ -95,9 +99,25 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
   const commitTo = (id: string, label: string, next: LogLinks) => x.commit(label, { ...e, links: { ...e.links, [id]: next } });
   const commit = (label: string, next: LogLinks) => commitTo(log.id, label, next);
   const mine = used.get(log.id);
+  // BL725: the reference that holds for every log, and its way back (each log keeps the links it has of its own).
+  const all = e.links?.[EVERY]?.reference ?? null;
+  const dropAll = () => {
+    const links = Object.fromEntries(Object.entries(e.links ?? {}).flatMap(([id, { noRef: _n, ...l }]) => (id === EVERY ? [] : [[id, l]])));
+    x.commit(t('inl.link.allRemoved'), { ...e, links });
+  };
+  if (mine?.by === EVERY) {
+    return (
+      <div className={s.stack} data-testid="inl-insp-links" data-used="reference">
+        <p className={s.note}>{t('inl.link.usedAs.all')}</p>
+        <Row>
+          <button type="button" className={s.back} data-testid="inl-link-unuse" onClick={dropAll}>{t('inl.link.remove')}</button>
+        </Row>
+      </div>
+    );
+  }
   if (mine) {
     const byName = nameOf(mine.by);
-    const cur = linksOf(e.links, mine.by);
+    const cur = ownLinks(e.links, mine.by);
     return (
       <div className={s.stack} data-testid="inl-insp-links" data-used={mine.kind}>
         <p className={s.note}>{t(`inl.link.usedAs.${mine.kind}`, { name: byName })}</p>
@@ -110,7 +130,7 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
       </div>
     );
   }
-  const cur = linksOf(e.links, log.id);
+  const cur = ownLinks(e.links, log.id);
   const others = logs.filter((l) => l.id !== log.id);
   const analysed = (id: string) => x.result?.logs.find((a) => a.log === id) ?? null;
   // K24b (BL296): what each log's readings say as it is opened, and the steps of the log it would be linked to.
@@ -118,7 +138,7 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
   const kinds = new Map(others.map((l) => [l.id, kindFor(l, log)]));
   const sure = others.filter((l) => kinds.get(l.id) === 'code-log');
   // This log's own codes: the log they fit.
-  const fits = log.codes ? others.filter((l) => !l.codes && !linksOf(e.links, l.id).codeLog && kindFor(log, l) === 'code-log') : [];
+  const fits = log.codes ? others.filter((l) => !l.codes && !ownLinks(e.links, l.id).codeLog && kindFor(log, l) === 'code-log') : [];
   const mark: Record<'code-log' | 'either', string> = { 'code-log': t('inl.link.codeLike'), either: t('inl.link.codeEither') };
   const choices = (none: string) => [{ value: '', label: none }, ...others.map((l) => {
     const k = kinds.get(l.id);
@@ -131,8 +151,24 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
     const { [k]: _, ...rest } = cur;
     commit(t('inl.undo.setTo', { what, to }), next.fit || next.offsetMs ? { ...rest, [k]: next } : rest);
   };
-  const ref = cur.reference;
-  const setRef = (next: RefLink, what: string, to: string) => commit(t('inl.undo.setTo', { what, to }), { ...cur, reference: next });
+  // BL725: the reference this log would follow, whether it does, and the logs that have a choice of their own.
+  const shared = all && all.log !== log.id && ids.has(all.log) ? all : null;
+  const ref = cur.reference ?? (cur.noRef ? null : shared);
+  const follows = !!shared && ref === shared;
+  const { noRef: _n, ...curRef } = cur;
+  const setOwn = (next: RefLink | null, what: string, to: string) => commit(t('inl.undo.setTo', { what, to }), { ...curRef, reference: next });
+  const setRef = (next: RefLink, what: string, to: string) => (follows
+    ? commitTo(EVERY, t('inl.undo.setTo', { what: what === t('inl.link.reference') ? t('inl.link.all') : what, to }), { ...NO_LINKS, reference: next })
+    : setOwn(next, what, to));
+  const apart = all ? logs.filter((l) => l.id !== all.log && !used.has(l.id) && linksOf(e.links, l.id).reference !== all) : [];
+  const setAll = (v: string) => {
+    if (!v) return dropAll();
+    // It starts from this log's own settings for the same log; logs with just those follow it from now on.
+    const next: RefLink = { ...(cur.reference?.log === v ? cur.reference : all ?? { mode: 'ratio' as const, offsetMs: 0 }), log: v };
+    const same = JSON.stringify(next);
+    const links = Object.fromEntries(Object.entries(e.links ?? {}).map(([id, l]) => [id, JSON.stringify(l.reference) === same ? { ...l, reference: null } : l]));
+    x.commit(t('inl.undo.setTo', { what: t('inl.link.all'), to: nameOf(v) }), { ...e, links: { ...links, [EVERY]: { ...NO_LINKS, reference: next } } });
+  };
   const { match: _m, ...noMatch } = ref ?? ({} as RefLink);
   const { maxGapS: _g, ...noGap } = ref ?? ({} as RefLink);
   return (
@@ -142,18 +178,29 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
           <p className={s.note} data-testid="inl-link-codes-of">{t('inl.link.codesOf', { name: logName(e, l) })}</p>
           <Row>
             <button type="button" className={s.back} data-testid="inl-link-use-for"
-              onClick={() => commitTo(l.id, t('inl.undo.setTo', { what: t('inl.link.codeLog'), to: name }), withLink(linksOf(e.links, l.id), 'codeLog', log.id))}>
+              onClick={() => commitTo(l.id, t('inl.undo.setTo', { what: t('inl.link.codeLog'), to: name }), withLink(ownLinks(e.links, l.id), 'codeLog', log.id))}>
               {t('inl.link.useFor', { name: logName(e, l) })}
             </button>
           </Row>
         </div>
       ))}
-      <ChoiceField id="link-reference" label={t('inl.link.reference')} hint={t('inl.link.referenceHint')} value={ref?.log ?? ''} def=""
-        choices={choices(t('inl.link.none'))}
-        onSet={(v) => (v ? setRef({ ...(ref ?? { mode: 'ratio' as const, offsetMs: 0 }), log: v }, t('inl.link.reference'), refChip(name, nameOf(v), ref?.mode ?? 'ratio'))
-          : commit(t('inl.link.undoRemove', { what: t('inl.link.reference'), name }), { ...cur, reference: null }))} />
+      {(all || others.length > 1) && (
+        <ChoiceField id="link-reference-all" label={t('inl.link.all')} hint={t('inl.link.allHint')} value={all?.log ?? ''} def=""
+          choices={[{ value: '', label: t('inl.link.none') }, ...(all && !ids.has(all.log) ? [{ value: all.log, label: t('inl.link.notOpen', { name: all.log.replace(/^log:/, '') }) }] : []), ...logs.map((l) => ({ value: l.id, label: logName(e, l) }))]} onSet={setAll} />
+      )}
+      {all && apart.length > 0 && <p className={s.note} data-testid="inl-link-apart">{t('inl.link.apart', { names: apart.map((l) => logName(e, l)).join(', ') })}</p>}
+      <ChoiceField id="link-reference" label={t('inl.link.reference')} hint={t('inl.link.referenceHint')} value={shared ? cur.reference?.log ?? (cur.noRef ? NONE : '') : ref?.log ?? ''} def=""
+        choices={shared ? [{ value: '', label: t('inl.link.asAll', { name: nameOf(shared.log) }) }, { value: NONE, label: t('inl.link.none') }, ...choices('').slice(1)] : choices(t('inl.link.none'))}
+        onSet={(v) => {
+          const what = t('inl.link.reference');
+          if (v === NONE) commit(t('inl.undo.setTo', { what, to: t('inl.link.none') }), { ...cur, reference: null, noRef: true });
+          else if (v) setOwn({ ...(ref ?? { mode: 'ratio' as const, offsetMs: 0 }), log: v }, what, refChip(name, nameOf(v), ref?.mode ?? 'ratio'));
+          else if (shared) setOwn(null, what, t('inl.link.asAll', { name: nameOf(shared.log) }));
+          else commit(t('inl.link.undoRemove', { what, name }), { ...curRef, reference: null });
+        }} />
       {ref && (
         <>
+          {follows && <p className={s.note} data-testid="inl-link-follows">{t('inl.link.follows')}</p>}
           <ChoiceField id="link-mode" label={t('inl.link.mode')} value={ref.mode} def="ratio"
             choices={[{ value: 'ratio', label: t('inl.link.ratio') }, { value: 'difference', label: t('inl.link.difference') }]}
             onSet={(v) => setRef({ ...ref, mode: v }, t('inl.link.reference'), refChip(name, nameOf(ref.log), v))} />
