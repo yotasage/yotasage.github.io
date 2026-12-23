@@ -871,7 +871,7 @@ export class SerialCore {
       const t = lg.valueTime;
       if (!lg.capture || t !== t || this.valueTimes.get(key) === t) continue;
       this.valueTimes.set(key, t);
-      (out ??= []).push({ key, time: t, columns: lg.capture.columns.map((c) => c.name), texts: lg.valueTexts.slice(), nums: lg.valueNums.slice() });
+      (out ??= []).push({ key, time: t, columns: lg.capture.columns.map((c) => c.name), texts: lg.valueTexts.slice(), nums: lg.valueNums.slice(), last: lg.lastTexts.slice(), lastTimes: lg.lastTimes.slice() });
     }
     return out;
   }

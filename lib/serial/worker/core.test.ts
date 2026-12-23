@@ -178,6 +178,8 @@ test('client: the first 12 000 lines of the fire hose arrive whole, find and val
   const v = c.values.get(key)!;
   assert.ok(v && v.count > 10, 'a value per batch');
   assert.equal(v.nums[0], texts.length - 1, 'the latest value is the last line');
+  // BL624: each column's own newest text and its time come with the batch
+  assert.deepEqual([v.last, v.lastTimes], [[v.texts[0]], [v.time]]);
   const info = c.loggers.find((l) => l.key === key)!;
   assert.equal(info.records, texts.length);
   assert.ok(c.recv.batches > 20, `${c.recv.batches} batches`);

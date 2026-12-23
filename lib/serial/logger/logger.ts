@@ -160,6 +160,10 @@ export class Logger {
   valueTime = NaN;
   valueTexts: string[] = [];
   valueNums: number[] = [];
+  /** BL624 (D728): each column's newest text that was not empty, and its time (NaN: none yet): the reading of a
+   * value the newest record did not give (another capture's line came after it). */
+  lastTexts: string[] = [];
+  lastTimes: number[] = [];
   file: LogFile | null = null;
   pause: PauseReason | null = null;
   // counters
@@ -497,10 +501,17 @@ export class Logger {
       if (this.valueTexts.length !== n) {
         this.valueTexts = new Array<string>(n);
         this.valueNums = new Array<number>(n);
+        this.lastTexts = new Array<string>(n).fill('');
+        this.lastTimes = new Array<number>(n).fill(NaN);
       }
       for (let k = 0; k < n; k++) {
-        this.valueTexts[k] = cap.texts[k];
+        const tx = cap.texts[k];
+        this.valueTexts[k] = tx;
         this.valueNums[k] = cap.nums[k];
+        if (tx !== '') {
+          this.lastTexts[k] = tx;
+          this.lastTimes[k] = t;
+        }
       }
       this.valueTime = t;
       if (this.all) {

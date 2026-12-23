@@ -191,6 +191,9 @@ export interface ValueInfo {
   columns: string[];
   texts: string[];
   nums: number[];
+  /** BL624 (D728): each column's newest text that was not empty ('' when none yet), and its time (NaN then). */
+  last?: string[];
+  lastTimes?: number[];
 }
 
 export type StorageEvent =

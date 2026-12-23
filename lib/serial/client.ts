@@ -301,7 +301,7 @@ export class SerialClient {
       for (const v of b.values) {
         let t = this.values.get(v.key);
         if (!t) this.values.set(v.key, (t = new ValueTrack()));
-        t.push(v.time, v.columns, v.texts, v.nums);
+        t.push(v.time, v.columns, v.texts, v.nums, v.last, v.lastTimes);
         this.emit('values', v.key, t);
       }
     }
