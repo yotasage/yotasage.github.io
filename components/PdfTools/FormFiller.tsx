@@ -861,7 +861,7 @@ export function FormFiller() {
             <div className={styles.fileBanner}>
               <strong>{doc.name}</strong>
               <span className={styles.fileBannerMeta}>
-                {pageCount === 1 ? t('pdf.ff.pagesOne') : t('pdf.ff.pagesMany', { count: pageCount })} · {formatBytes(doc.bytes.length)}
+                {pageCount === 1 ? t('pdf.ff.pagesOne') : t('pdf.ff.pagesMany', { n: pageCount })} · {formatBytes(doc.bytes.length)}
               </span>
               <span
                 className={[

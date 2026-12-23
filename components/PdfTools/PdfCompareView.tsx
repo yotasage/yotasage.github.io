@@ -842,7 +842,7 @@ export function PdfCompareView() {
           <div className={styles.slotBody}>
             <div className={styles.slotFileName}>{loaded.name}</div>
             <div className={styles.slotMeta}>
-              {loaded.numPages === 1 ? t('pdf.ff.pagesOne') : t('pdf.ff.pagesMany', { count: loaded.numPages })} · {formatBytes(loaded.bytes.length)}
+              {loaded.numPages === 1 ? t('pdf.ff.pagesOne') : t('pdf.ff.pagesMany', { n: loaded.numPages })} · {formatBytes(loaded.bytes.length)}
             </div>
             <div className={styles.slotActions}>
               <FilePickerButton
