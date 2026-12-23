@@ -3,7 +3,7 @@
 // U4b, with "Edit the logger", or a port's counter), its place in the strip and Remove. Every change is one undo entry; a typed label joins its
 // keystrokes until the field is left (D109).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { valuesOf } from '../../lib/serial/page/captureList';
+import { narrowerLoggers, valuesOf } from '../../lib/serial/page/captureList';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import { portChoices } from '../../lib/serial/page/portChoices';
 import { portKey } from '../../lib/serial/page/readingSettings';
@@ -172,12 +172,15 @@ function TileFrom({ t, v, lo, tile, sources, openCapture }: { t: TFunc; v: Value
   const open = sources.some((x) => portKey(x) === tile.port);
   const port = choices.find((c) => c.key === tile.port);
   const portName = port ? (port.key.startsWith('device:') ? simPortName(port.key.slice(7)) : port.name) : shownPort(tile.port, tile.portName);
+  const narrow = narrowerLoggers(tile, lo.list);
   return (
     <>
       <p className={ins.hint} data-testid="serial-ti-from" data-port={tile.port} data-value={tile.value} data-capture={capture?.id ?? ''}>
         {capture ? <FromText t={t} value={tile.value} port={portName} capture={captureText(capture, t)} onCapture={openCapture && (() => openCapture(capture.id))} /> : t('serialValues.ins.noValue', { value: tile.value, port: portName })}
       </p>
       {!open && <p className={ins.hint} role="note" data-testid="serial-ti-waits">{t('serialValues.waits', { port: portName })}</p>}
+      {/* BL667 (D730): a tile reads every line of its port; a logger of that port with include or exclude steps does not */}
+      {narrow.length > 0 && <p className={ins.hint} role="note" data-testid="serial-ti-every">{t('serialValues.ins.everyLine', { port: portName, loggers: narrow.map((e) => e.spec.name).join(', ') })}</p>}
       <Field label={t('serialValues.ins.portField')} wide>
         <PortSelect t={t} choices={choices} value={tile.port} otherLabel={t('serialValues.ins.portOther')} onChange={(c) => v.setPort(tile.id, c)} testId="serial-ti-port" />
       </Field>

@@ -117,7 +117,7 @@ function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: 
   );
 }
 
-export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }: { t: TFunc; lo: Loggers; open: boolean; pin?: (column: string) => ReactNode; captures: readonly ListCapture[]; openCapture?: (id: string | null) => void }) {
+export default function LoggerEditor({ t, lo, open, pin, pinned, captures, openCapture }: { t: TFunc; lo: Loggers; open: boolean; pin?: (column: string) => ReactNode; /** BL667: whether a value has (or, on a new logger, will have) a tile of the logger's port. */ pinned?: (value: string) => boolean; captures: readonly ListCapture[]; openCapture?: (id: string | null) => void }) {
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const draft = lo.draft;
   // S6c1 (D289): Escape closes the editor from anywhere on the page, as × does, once nothing else took the key (the
@@ -270,6 +270,8 @@ export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }
                 openCapture(null);
               } : undefined} waiting={!!draft.waitFor} />
               : <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} />}
+            {/* BL667 (D730): a pinned tile is a tile of the port and the value: it does not follow this logger's steps */}
+            {valuesMode && pinned && steps.some((x) => x.text !== '') && (e.values ?? []).some(pinned) && <p className={ins.hint} role="note" data-testid="serial-le-pin-every">{t('serialLoggers.ed.pinEvery')}</p>}
             {/* V4 (R29, R32): what one row holds and when it is written */}
             <RowSection t={t} e={e} names={row.names} setEntry={lo.setDraft} problem={row.problem} />
           </Section>

@@ -240,7 +240,7 @@ Key map and the Inspector’s reading sections (S6d2):
   and the logger's port, `take` (the offer: `offerParts`, D569), `captures` on the API. `tileBoard.ts` keeps a tile's
   statistics while its port and value stay; `noteOf` replaces `hasLogger`.
 - `ValuesStrip.tsx`: "+ Tile" (`serial-values-tile`, D565), the title names value and port, colour from a logger of the
-  port picking the value. `TileInspector.tsx`: `TileFrom` (Comes from `serial-ti-from[data-port][data-value][data-capture]`,
+  port picking the value. `TileInspector.tsx`: `TileFrom` (Comes from `serial-ti-from[data-port][data-value][data-capture]`, D730's note `serial-ti-every` when a logger of the port with steps picks the value, and `serial-le-pin-every` in LoggerEditor.tsx at the pin,
   `serial-ti-waits`, Port `serial-ti-port`, Value `serial-ti-pick`, "Edit the capture" `serial-ti-logger`).
   `PortSelect.tsx` (the Port field's grouped list, shared with LoggerEditor's PortField). `captureText.ts` (a capture in a
   few words; registers serialCapture's words). `LoggerCaptures.tsx`: `ValuesSection` (`serial-le-values`,

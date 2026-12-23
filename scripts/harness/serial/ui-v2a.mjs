@@ -151,6 +151,41 @@ export async function v2aValues(browser, base, bundle) {
       await shut(context);
     }
   }
+
+  // --- BL667 (D730): a tile reads every line of its port; when a logger of that port that picks its value takes only
+  // some lines (an include step), the tile's Inspector says so, naming the logger, and so does the editor at the pin ---
+  {
+    const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en', examples: true });
+    try {
+      await openDevice(page, 'lab-board');
+      await waitFor(page, async () => (await hubParts(page)).tiles.some((x) => x.kind === 'value'), 8000);
+      const tile = (await hubParts(page)).tiles.find((x) => x.kind === 'value');
+      const every = () => page.locator('[data-testid=serial-ti-every]');
+      await page.click(tileSel(tile.id));
+      await page.waitForSelector('[data-testid=serial-tile-inspector] [data-testid=serial-ti-from]', { timeout: 10000 });
+      const before = await every().count();
+      // the temperature logger gets an include step; its pinned value says in the editor what the tile reads
+      const lg = (await hubParts(page)).loggers.find((e) => e.port === tile.port && e.values?.includes(tile.value));
+      await page.click(`[data-testid=serial-logger-row][data-id="${lg?.id}"] [data-testid=serial-logger-edit]`);
+      await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 5000 });
+      const name = await page.inputValue('[data-testid=serial-le-name]');
+      const hintBefore = await page.locator('[data-testid=serial-le-pin-every]').count();
+      await page.click('[data-testid=serial-le-add-include]');
+      await page.fill('[data-testid=serial-le-step-text]', 'clock locked');
+      const hint = await waitFor(page, async () => ((await page.locator('[data-testid=serial-le-pin-every]').count()) ? page.textContent('[data-testid=serial-le-pin-every]') : null), 4000);
+      await waitFor(page, () => page.isEnabled('[data-testid=serial-le-apply]'), 6000);
+      await page.click('[data-testid=serial-le-apply]');
+      await waitFor(page, async () => (await hubParts(page)).loggers.some((e) => e.spec.name === name && e.spec.rule?.steps?.length === 1), 4000);
+      await page.click(tileSel(tile.id));
+      await page.waitForSelector('[data-testid=serial-tile-inspector] [data-testid=serial-ti-from]', { timeout: 10000 });
+      const said = await waitFor(page, async () => ((await every().count()) ? every().textContent() : null), 4000);
+      record(G, 'BL667: a tile of a port whose logger takes only some lines says that it reads every line and names the logger; the editor says so at the pin',
+        !!tile && before === 0 && hintBefore === 0 && /reads every line of the port/.test(hint ?? '') && /reads every line of /.test(said ?? '') && (said ?? '').includes(`(${name})`),
+        `tile ${tile?.label} of ${tile?.value}; before the step: ${before} notes on the tile, ${hintBefore} in the editor; editor "${(hint ?? '').slice(0, 50)}"; tile "${(said ?? '').slice(0, 110)}"`);
+    } finally {
+      await shut(context);
+    }
+  }
 }
 
 /** A tile and a logger as the page kept them before V2a (a logger with its own capture, a tile of its column). */

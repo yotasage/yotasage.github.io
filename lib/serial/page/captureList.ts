@@ -156,3 +156,13 @@ export function usedBy(parts: Pick<ModelParts, 'loggers' | 'tiles'>, value: stri
     loggers: parts.loggers.filter((e) => e.values?.includes(value)).map((e) => e.id),
   };
 }
+
+/**
+ * BL667 (D730): the saving loggers of a tile's port that pick its value and take only some lines (include or exclude
+ * steps). A tile is a port and a value (D500) and reads every line of the port, so it can show a value from a line
+ * such a logger does not write: the tile's Inspector and the logger editor's pin say so. A raw logger is not one: it
+ * writes the port's bytes as they came, whatever its steps.
+ */
+export function narrowerLoggers(tile: { port: string; value: string }, loggers: readonly LoggerEntry[]): LoggerEntry[] {
+  return loggers.filter((e) => e.port === tile.port && e.spec.save !== false && e.spec.format !== 'raw' && (e.spec.rule?.steps?.length ?? 0) > 0 && !!e.values?.includes(tile.value));
+}

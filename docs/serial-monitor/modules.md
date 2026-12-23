@@ -239,7 +239,7 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/explain.ts` (V1a, D528): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`; loaded on first use with its words (`lib/ui/i18n/serialCapture.ts` + Nb, registered by `lib/ui/i18nRegister/serialCapture.ts`); test `explain.test.ts` (F5's pieces, both languages, step words).
 - V1b, the captures list and its model (D540–D557, API in [notes-V1b.md](notes-V1b.md); not on the first load):
   `lib/serial/page/captureList.ts` (types `ListCapture`, `ModelParts`, `valuesOf`, `regexColumns`, `watchName`,
-  `tileSourceOf`, `usedBy`); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
+  `tileSourceOf`, `usedBy`, `narrowerLoggers`: the loggers whose steps a tile does not follow, D730); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
   `uniqueValueName`, `renameValue`); `capturePlan.ts` (`planCaptures` → loggers' inline captures and a hidden watch
   per port, `plannedSpec`, `pickCaptures`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
   and port tiles, D506; `withLines`: an old watch's steps into its regex captures, D722); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);

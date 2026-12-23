@@ -60,6 +60,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialLoggers.ed.secCapture': 'Fangster',
   'serialLoggers.ed.secValues': 'Verdier og rad',
   'serialLoggers.ed.noValues': 'Fangstene har ingen verdier ennå: lag en med Ny fangst…, eller bruk Fang denne verdien på et tall i terminalen.',
+  'serialLoggers.ed.pinEvery': 'En festet flis leser hver linje fra porten, også linjene stegene over utelater, så den kan vise en verdi denne loggeren ikke skriver.',
   'serialLoggers.ed.noPicks': 'Ingen verdi valgt: hele linjen logges.',
   'serialLoggers.ed.rename': 'Gi nytt navn',
   'serialLoggers.ed.renameTitle': 'Gi verdien {name} nytt navn overalt den brukes',

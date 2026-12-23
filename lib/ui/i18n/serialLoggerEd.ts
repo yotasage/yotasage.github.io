@@ -61,6 +61,7 @@ export const en = {
   'serialLoggers.ed.secCapture': 'Captures',
   'serialLoggers.ed.secValues': 'Values and row',
   'serialLoggers.ed.noValues': 'The captures have no values yet: make one with New capture…, or use Capture this value on a number in the terminal.',
+  'serialLoggers.ed.pinEvery': 'A pinned tile reads every line of the port, also the lines the steps above leave out, so it can show a value this logger does not write.',
   'serialLoggers.ed.noPicks': 'No value picked: the whole line is logged.',
   'serialLoggers.ed.rename': 'Rename',
   'serialLoggers.ed.renameTitle': 'Rename the value {name} everywhere it is used',

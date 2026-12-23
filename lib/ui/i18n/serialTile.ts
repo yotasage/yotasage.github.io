@@ -36,6 +36,7 @@ export const en = {
   'serialValues.ins.staleAutoHint': 'Automatic: stale after 3 × the usual time between its values.',
   'serialValues.ins.secSource': 'Comes from',
   'serialValues.ins.from': '{value} on {port}, from the capture {capture}',
+  'serialValues.ins.everyLine': 'It reads every line of {port}. A logger with include or exclude steps ({loggers}) writes only some of them, so this tile can show a value that is not in the log file.',
   'serialValues.ins.noValue': '{value} on {port}: the captures have no such value',
   'serialValues.ins.portField': 'Port',
   'serialValues.ins.portOther': 'This tile\'s port',
