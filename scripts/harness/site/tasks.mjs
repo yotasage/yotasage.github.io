@@ -150,6 +150,9 @@ export const TASKS = {
   '/scratchpad/main': {
     run: async (page) => {
       await press(page, button(page, '+ New note'));
+      // The editor is loaded when a note is first shown: the new, empty note must be the one in it before the keys
+      // (on a busy PC the editor came up with the starter note and the typing went astray).
+      await waitForText(page, /\b0 words\b[\s\S]{0,8}\b0 chars\b/);
       await press(page, page.locator('main .monaco-editor').first());
       await page.keyboard.type('alpha beta gamma\ndelta epsilon');
     },
