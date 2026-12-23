@@ -86,7 +86,7 @@ export const undo = async (page) => {
 export const near = (a, b, tol = 1e-9) => a !== undefined && a !== '' && Math.abs(Number(a) - b) <= tol * Math.max(1, Math.abs(b));
 
 /** Screenshots (≤ 1 000 px wide) in light and dark. */
-async function shots(page, flags, h, name, clip) {
+export async function shots(page, flags, h, name, clip) {
   if (!flags.shots) return;
   for (const th of ['light', 'dark']) {
     await page.evaluate((v) => { document.documentElement.dataset.dsTheme = v; }, th);
@@ -218,7 +218,7 @@ async function histogram(h, browser, base, flags) {
 }
 
 /** Limit… on a headline tile. */
-async function setHeadLimit(page, fig, v) {
+export async function setHeadLimit(page, fig, v) {
   await page.click(`[data-testid=inl-head-menu][data-fig=${fig}]`);
   await page.click('[data-testid=inl-head-menu-limit]');
   const label = await page.locator('[data-testid=inl-head-limit]').textContent();

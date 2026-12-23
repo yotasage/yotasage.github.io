@@ -11,7 +11,7 @@
 // (in turn) each return with the focus on the link; a round trip keeps the Sweep's view, the chart tab, the rail's and
 // the dock's scroll, the pick and the undo label, and the worker gets no message. The ADC fixture's "i"s open `adc`.
 // A reload on `#theory` and on `#inl-theory-bits` opens the tab there. K20 (BL421): every "i" opens its figure's own
-// paragraph (`#inl-theory-<topic>-<part>`, its title focused), `#inl-theory-adc-beta` on a reload too, and the 30
+// paragraph (`#inl-theory-<topic>-<part>`, its title focused), `#inl-theory-adc-beta` on a reload too, and the 33
 // paragraphs have their words in EN and NB and their formulas drawn. A session file with `workspace` opens the tab,
 // one saved on the analyser has none and opens the analyser, saved again byte for byte (but its time); the recent
 // logs' session kept on the tab continues on it. At 1440, 1024, 390 and 360 px in EN and NB the tabs fit the title
@@ -458,7 +458,7 @@ export async function areaTheory(browser, base, flags, h) {
     const nb = flat('nb');
     const raw = [...en, ...nb].filter((p) => !p.t || p.p.length < 40 || /inl\.th\./.test(p.t + p.p) || p.err);
     const same = en.filter((p, i) => nb[i]?.p === p.p);
-    ok(en.length === 30 && nb.length === 30 && raw.length === 0 && same.length === 0 && en.filter((p) => p.eq).length >= 20 && words.en.every((g) => g.head && g.head !== words.nb[0].head), 'every Results figure has its own paragraph (30, in six topics) with a title, its words in English and in Norwegian and, for most, a formula drawn without a KaTeX error', JSON.stringify({ en: en.length, nb: nb.length, raw: raw.slice(0, 2), same: same.slice(0, 2).map((p) => p.id), eqs: en.filter((p) => p.eq).length }));
+    ok(en.length === 33 && nb.length === 33 && raw.length === 0 && same.length === 0 && en.filter((p) => p.eq).length >= 20 && words.en.every((g) => g.head && g.head !== words.nb[0].head), 'every Results figure has its own paragraph (33, in six topics) with a title, its words in English and in Norwegian and, for most, a formula drawn without a KaTeX error', JSON.stringify({ en: en.length, nb: nb.length, raw: raw.slice(0, 2), same: same.slice(0, 2).map((p) => p.id), eqs: en.filter((p) => p.eq).length }));
     await hs.context.close();
   }
 

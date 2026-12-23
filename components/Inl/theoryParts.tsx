@@ -35,6 +35,9 @@ const EQ: Record<string, string> = {
   'adc.beta': r`\beta_{99} = Z_{0.005} \sqrt{\frac{\pi\, 2^{N-1}}{N_t}}, \qquad \beta_{99} = \frac{Z_{0.005}}{\sqrt{H_\mathrm{ideal}}}`,
   'adc.samples': r`S = \sum_{k=0}^{M-1} H[k]`,
   'adc.gain': r`E_\mathrm{gain} = \frac{(M-2)\,\bigl(|b| - Q\bigr)}{Q}\ \mathrm{LSB}, \qquad \frac{100\,E_\mathrm{gain}}{M}\ \%`,
+  'adc.offset': r`E_\mathrm{off} = \frac{L[1] - \left(x_\mathrm{low} + Q_0/2\right)}{Q_0}\ \mathrm{LSB}, \qquad \frac{100\,E_\mathrm{off}}{M}\ \%`,
+  'adc.hysteresis': r`H[k] = \frac{T_\mathrm{up}[k] - T_\mathrm{down}[k]}{Q}\ \mathrm{LSB}`,
+  'adc.fit': r`x[i] = C + A \cos\!\left(\frac{2\pi J i}{S} + \varphi\right), \qquad \min_{A,\,C,\,J,\,\varphi} \sum_i \bigl(c_i - x[i]\bigr)^2`,
   'fullscale.assumed': r`Q_0 = \operatorname{median}_i \bigl(V[2i+1] - V[2i]\bigr), \qquad \mathrm{FS} = 2^N Q_0`,
 };
 

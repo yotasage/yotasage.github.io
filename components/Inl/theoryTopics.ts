@@ -66,7 +66,7 @@ export const THEORY_PARTS: Record<TheoryTopic, readonly string[]> = {
   runs: ['runs'],
   bits: [],
   allan: ['resolution'],
-  adc: ['input', 'dnl', 'inl', 'missing', 'sine', 'overdrive', 'range', 'lsb', 'rms', 'beta', 'samples', 'gain', 'pick'],
+  adc: ['input', 'dnl', 'inl', 'missing', 'sine', 'overdrive', 'range', 'lsb', 'rms', 'beta', 'samples', 'gain', 'offset', 'hysteresis', 'fit', 'pick'],
   fullscale: ['assumed'],
 };
 export interface TheoryPart {
@@ -87,8 +87,8 @@ export function tilePart(k: string, assumed: boolean): TheoryPart | null {
 const ADC_PART: Record<string, string> = { 'max-dnl': 'dnl', 'max-inl': 'inl', amplitude: 'sine', 'sine-offset': 'sine', offset: 'sine', steps: 'range' };
 /** An ADC tile's own paragraph (every one is in the ADC topic). */
 export function adcTilePart(k: string, error = false): TheoryPart | null {
-  // K22: the offset error against the range is a DAC's figure too; the sine's own offset is in the ADC topic.
-  if (k === 'offset' && error) return { topic: 'lines', part: 'offset' };
+  // K23: `offset` is the offset error against the typed range, or the sine's own offset where the log has no error.
+  if (k === 'offset' && error) return { topic: 'adc', part: 'offset' };
   if (k === 'limits') return { topic: 'lines', part: 'limits' };
   const part = ADC_PART[k] ?? k;
   return THEORY_PARTS.adc.includes(part) ? { topic: 'adc', part } : null;

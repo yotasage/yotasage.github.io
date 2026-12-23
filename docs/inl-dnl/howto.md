@@ -182,7 +182,14 @@ the Inspector's **Test** section: the input and the codes are two linked logs, o
   and uncertainties that count the readings neighbouring levels share. Both are off until you choose them.
 - **Limits** on INL and DNL give an ADC log a verdict in the Results, on the tiles and in the Production headline. A limit
   in the input's unit follows the input column's unit, as a headline limit on the LSB does (mV, mA).
+  The DNL and INL charts draw them as red dash-dot lines, and the Codes tab and its CSV say for each code whether it passed.
 - **Codes** above the chart shows only the codes you type; dragging on the chart does the same, and Fit shows them all.
+- **In the Export tab**, a figure of the code histogram or the transition levels shows the codes the Analyser shows, and
+  follows it; **Codes** in the Figure settings has "All codes", and a range typed under Axes goes first.
+- **Files of an ADC test**: the codes, the results in full with the settings you typed, a stepped test's readings per input
+  step, and a **Python script** that works the test out again with numpy from the file saved beside it (the samples per code,
+  or the readings per step).
+- The "i" beside a result opens its paragraph in the Theory tab, with the formula and how to read it.
 - The test's notes (missing codes, an end not reached) are warnings at the bottom of the page; press one to go there.
 
 ## Limits

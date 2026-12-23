@@ -4,9 +4,10 @@
 // by ui-k22.mjs. Saves k23-*.png, at most 1 000 px wide, with --shots; the PDFs in out/k23/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { findPython, runPy } from './py-util.mjs';
-import { grab, grabData, SESSION, text, toExport } from './ui-exports.mjs';
+import { chartToTab, grab, grabData, saveSelected, SESSION, text, toAnalyser, toExport } from './ui-exports.mjs';
 import { openSection, pickChoice, showResults } from './ui-insp.mjs';
-import { idle, logId, near, openFixture, selectLog, sineRun, sweepCsv, type, untilTiles } from './ui-k22.mjs';
+import { engine, idle, logId, near, openFixture, selectLog, setHeadLimit, sineRun, sweepCsv, type, untilTiles } from './ui-k22.mjs';
+import { openTheory } from './ui-theory.mjs';
 
 const rowsOf = (d) => text(d).trim().split(/\r?\n/).map((l) => {
   const out = [];
@@ -143,7 +144,180 @@ async function report(h, browser, base) {
   await s.context.close();
 }
 
-const PARTS = [['exports', files], ['report', report]];
+const setCodes = async (page, a, b) => {
+  await page.click('[data-testid=inl-adc-range]');
+  if (a === null) await page.click('[data-testid=inl-adc-range-all]');
+  else {
+    await page.fill('[data-testid=inl-adc-range-from]', String(a));
+    await page.fill('[data-testid=inl-adc-range-to]', String(b));
+    await page.click('[data-testid=inl-adc-range-set]');
+  }
+  await page.waitForTimeout(250);
+};
+const pic = async (page, flags, h, name, clip) => {
+  if (flags.shots) await page.screenshot({ path: h.join(h.OUT, `k23-${name}.png`), clip: clip ?? { x: 440, y: 0, width: 1000, height: 900 } });
+};
+
+/** The figures' codes: the page's by default, all, typed axes, undo; the preview's axis and the saved files. */
+async function figures(h, browser, base, flags) {
+  const { ok } = h;
+  const { page, context, rec } = await openFixture(h, browser, base);
+  await selectLog(page, 'adc-sine');
+  await page.click('[data-testid=inl-adc-tab-trans]');
+  await setCodes(page, 60, 90);
+  const F = '[data-testid=inl-xt-figure-panel]';
+  const state = async () => {
+    await page.waitForTimeout(400);
+    if (!(await page.locator(F).count())) await page.click('[data-testid=inl-xt-tab-figure]');
+    await page.waitForSelector('[data-testid=inl-xt-f-codes]', { timeout: 10000 });
+    return page.evaluate(() => {
+      const x = [...document.querySelectorAll('[data-testid=inl-xt-f-range][data-axis=x]')].map((q) => (q.matches('input') ? q : q.querySelector('input')));
+      const c = document.querySelector('[data-testid=inl-xt-f-codes]');
+      return { codes: c.dataset.value ?? c.querySelector('[data-value]')?.dataset.value, text: c.textContent, x: x.map((q) => q.value || q.placeholder), fitAll: !document.querySelector('[data-testid=inl-xt-f-fitall]').disabled };
+    });
+  };
+  const files = async () => {
+    const out = {};
+    for (const f of ['python', 'tikz', 'svg']) {
+      const d = await saveSelected(page, f);
+      out[f] = text(d);
+      mkdirSync(h.join(h.OUT, 'k23'), { recursive: true });
+    }
+    return { out, py: /59\.25, 90\.75/.test(out.python), tikz: /xmin\s*=\s*59\.25/.test(out.tikz) && /xmax\s*=\s*90\.75/.test(out.tikz), svg: />80</.test(out.svg) && !/>200</.test(out.svg) };
+  };
+  await toExport(page);
+  await page.click('[data-testid=inl-xt-add]');
+  await page.waitForSelector('[data-testid=inl-xt-add-panel]');
+  const key = `adc:${await logId(page, 'adc-sine')}`;
+  if ((await page.getAttribute('[data-testid=inl-xt-add-panel]', 'data-source')) !== key) {
+    await page.click('[data-testid=inl-xt-add-source]');
+    await page.click(`[data-testid=inl-xt-add-source-list] [role=option][data-value="${key}"]`);
+  }
+  await page.click('[data-testid=inl-xt-kind][data-kind="adc-trans"]');
+  const is = (q, codes, a, b) => q.codes === codes && q.x.length >= 2 && Math.abs(Number(q.x[0].replace('−', '-')) - a) < 0.3 && Math.abs(Number(q.x[1]) - b) < 0.3;
+  const s1 = await state();
+  await pic(page, flags, h, 'figure-page');
+  ok(is(s1, 'page', 59.25, 90.75) && /60 to 90/.test(s1.text) && s1.fitAll, 'a new transition figure shows the codes the Analyser shows, and its Codes field says so', JSON.stringify(s1));
+  const f1 = await files();
+  ok(f1.py && f1.tikz && f1.svg, 'its SVG, Python and TikZ have the axis of codes 60 to 90', JSON.stringify({ py: f1.py, tikz: f1.tikz, svg: f1.svg, l: f1.out.python.match(/.*xlim.*/)?.[0], t: f1.out.tikz.match(/xmin.{0,40}/)?.[0] }));
+  await state();
+  await pickChoice(page, 'inl-xt-f-codes', 'all');
+  const s2 = await state();
+  await pic(page, flags, h, 'figure-all');
+  // Undone before any file is saved: the choice of formats is a step of its own.
+  await page.click('[data-testid=inl-export-view] [data-testid=inl-xt-undo]');
+  ok(is(await state(), 'page', 59.25, 90.75), 'undo takes the choice back');
+  await page.click('[data-testid=inl-export-view] [data-testid=inl-xt-redo]');
+  const f2 = await files();
+  ok(s2.codes === 'all' && Number(s2.x[1]) > 250 && !f2.py && !f2.tikz && !f2.svg, 'All codes shows them all, in the files too', JSON.stringify(s2));
+  await state();
+  await pickChoice(page, 'inl-xt-f-codes', 'page');
+  await state();
+  await page.click('[data-testid=inl-xt-f-fitall]');
+  ok((await state()).codes === 'all', 'Fit all shows all codes while the figure follows the Analyser');
+  await pickChoice(page, 'inl-xt-f-codes', 'page');
+  await state();
+  const input = page.locator('[data-testid=inl-xt-f-range][data-axis=x][data-end="0"]').first();
+  const box = (await input.evaluate((q) => q.matches('input'))) ? input : input.locator('input');
+  await box.fill('70');
+  await box.press('Enter');
+  const s3 = await state();
+  ok(s3.codes === 'own' && Number(s3.x[0]) === 70, 'an axis typed goes first, and the field says so', JSON.stringify(s3));
+  await pickChoice(page, 'inl-xt-f-codes', 'page');
+  ok(is(await state(), 'page', 59.25, 90.75), 'the Analyser\'s codes can be chosen again');
+  await toAnalyser(page);
+  await setCodes(page, 100, 140);
+  await toExport(page);
+  const s4 = await state();
+  ok(is(s4, 'page', 99.25, 140.75), 'the figure follows the range changed in the Analyser', JSON.stringify(s4));
+  ok(rec.errors.length === 0, 'K23 figures: no page error', rec.errors.join(' | '));
+  await context.close();
+}
+
+/** The limits on the chart, in the Codes tab and its CSV, against checkAdcLimits. */
+async function limits(h, browser, base, flags) {
+  const { ok } = h;
+  const { page, context, rec, id } = await openFixture(h, browser, base);
+  await selectLog(page, 'adc-sine');
+  await page.click('[data-testid=inl-adc-tab-trans]');
+  const lim = () => page.evaluate(() => JSON.parse(document.querySelector('[data-testid=inl-adc-chart]').dataset.limits || '{}'));
+  const none = await lim();
+  await setHeadLimit(page, 'inl', '0.5');
+  await setHeadLimit(page, 'dnl', '0.3');
+  await page.waitForTimeout(300);
+  const l = await lim();
+  ok(!none.inl && !none.dnl && l.inl?.value === 0.5 && l.dnl?.value === 0.3, 'the ADC chart draws ±0.5 LSB INL and ±0.3 LSB DNL once they are typed, and none before', JSON.stringify(l));
+  if (!(await page.locator('[data-testid=inl-dock-body]').count())) await page.click('[data-testid=inl-toggle-dock]');
+  await page.click('[data-testid=inl-dock-tab-codes]');
+  await page.waitForSelector('[data-testid=inl-adc-codes]');
+  const heads = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-adc-codes] [role=columnheader], [data-testid=inl-adc-codes] th')].map((q) => q.textContent.trim()));
+  ok(heads.some((q) => /^Limits/.test(q)), 'the Codes tab has the verdict per code', heads.join(' | '));
+  await pic(page, flags, h, 'limits-light', { x: 0, y: 0, width: 1000, height: 900 });
+  await page.evaluate(() => { document.documentElement.dataset.dsTheme = 'dark'; });
+  await page.waitForTimeout(400);
+  await pic(page, flags, h, 'limits-dark', { x: 0, y: 0, width: 1000, height: 900 });
+  await page.evaluate(() => { document.documentElement.dataset.dsTheme = 'light'; });
+  const c = rowsOf(await grabData(page, 'adc-codes-csv', { source: `adc:${id}` }));
+  const i = c[0].findIndex((q) => /^Limits/.test(q));
+  const chk = engine().checkAdcLimits(sineRun({}), 'terminal', { inl: 0.5, dnl: 0.3 });
+  const bad = c.slice(1).filter((r, k) => {
+    const [a, b] = [chk.inl[k], chk.dnl[k]];
+    const want = a === 'fail' && b === 'fail' ? 'fail INL and DNL' : a === 'fail' ? 'fail INL' : b === 'fail' ? 'fail DNL' : a || b ? 'pass' : '';
+    return r[i] !== want;
+  });
+  ok(i > 0 && c.length === 257 && bad.length === 0 && chk.failCodes.length > 0, `the Codes CSV has the engine's verdict on all 256 codes (${chk.failCodes.length} fail)`, `${c[0][i]}: ${JSON.stringify([...new Set(c.slice(1).map((r) => r[i]))])} ${bad.slice(0, 3).join(' / ')}`);
+  await setCodes(page, 60, 90);
+  const f = await chartToTab(page, 'inl-adc-export');
+  const svg = text(await saveSelected(page, 'svg'));
+  await pic(page, flags, h, 'limits-figure');
+  ok(f.kind === 'adc-trans' && /INL ±0\.5 LSB/.test(svg) && /DNL ±0\.3 LSB/.test(svg), 'the figure has the limits, named in its legend', f.kind);
+  ok(rec.errors.length === 0, 'K23 limits: no page error', rec.errors.join(' | '));
+  await context.close();
+}
+
+/** The new paragraphs and the results' links to them, on a swept test and on a sine fitted in time. */
+async function theory(h, browser, base, flags) {
+  const { ok } = h;
+  const follow = async (page, k, part) => {
+    await showResults(page);
+    const more = page.locator('[data-testid=inl-adc-rail][data-shown] [data-testid=inl-rail-more]:not([open]) > summary');
+    while (await more.count()) await more.first().click();
+    const a = page.locator(`[data-testid=inl-adc-rail][data-shown] [data-k="${k}"] [data-testid=inl-rail-info]`).first();
+    const href = await a.getAttribute('href', { timeout: 5000 }).catch(() => null);
+    if (href) await a.click();
+    await page.waitForFunction((q) => document.activeElement?.closest('section[data-part]')?.id === q, `inl-theory-adc-${part}`, { timeout: 8000 }).catch(() => {});
+    const q = await page.evaluate((i) => {
+      const s = document.getElementById(i);
+      const b = s?.getBoundingClientRect();
+      return { focus: document.activeElement?.closest('section[data-part]')?.id, seen: !!b && b.top >= 0 && b.top < innerHeight, eq: !!s?.querySelector('.katex') && !s.querySelector('.katex-error'), p: s?.querySelector('p')?.textContent ?? '' };
+    }, `inl-theory-adc-${part}`);
+    await pic(page, flags, h, `theory-${part}`, { x: 220, y: 0, width: 1000, height: 900 });
+    ok(href === `#inl-theory-adc-${part}` && q.focus === `inl-theory-adc-${part}` && q.seen && q.eq, `the ${k} result links to its own paragraph, with its formula`, JSON.stringify({ href, ...q, p: q.p.slice(0, 60) }));
+    await page.click('[data-testid=inl-ws-analyser]');
+    await page.waitForTimeout(300);
+    return q.p;
+  };
+  const s = await sweepPage(h, browser, base);
+  const hyst = await follow(s.page, 'hysteresis', 'hysteresis');
+  ok(/tool’s own definition/.test(hyst) && !/IEEE/.test(hyst), 'the hysteresis paragraph calls its definition the tool\'s own');
+  await follow(s.page, 'offset', 'offset');
+  await LANG(s.page);
+  await openTheory(s.page);
+  await s.page.waitForTimeout(400);
+  const nb = await s.page.evaluate(() => ['offset', 'hysteresis', 'fit'].map((p) => document.querySelector(`#inl-theory-adc-${p} p`)?.textContent ?? ''));
+  ok(/ideelle/.test(nb[0]) && /verktøyets egen definisjon/.test(nb[1]) && /minste kvadraters/.test(nb[2]), 'the three paragraphs are there in Norwegian', nb.map((q) => q.slice(0, 40)).join(' | '));
+  ok(s.rec.errors.length === 0, 'K23 theory: no page error', s.rec.errors.join(' | '));
+  await s.context.close();
+  const o = await openFixture(h, browser, base);
+  await selectLog(o.page, 'adc-sine');
+  await openSection(o.page, 'test');
+  await o.page.check('[data-testid=inl-set-adc-sineFit]');
+  await untilTiles(o.page, (q) => !!q.fit);
+  await follow(o.page, 'fit', 'fit');
+  await o.context.close();
+}
+
+const PARTS = [['adc', limits], ['exports', files], ['report', report], ['exporttab', figures], ['theory', theory]];
 
 export async function k23Areas(browser, base, flags, h, want, all) {
   for (const [area, part] of PARTS) {
