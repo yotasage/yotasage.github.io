@@ -191,7 +191,7 @@ async function studyDriftBasis({ build, args, owner }) {
         const rms = (x) => (1e3 * Math.sqrt(x[0] / x[1])).toFixed(3);
         q.hw.sort((x, y) => x - y);
         const picks = [...q.picks].sort((x, y) => y[1] - x[1]);
-        console.log(`  ${m.padEnd(12)} INL ${rms(q.e).padStart(7)} DNL ${rms(q.d).padStart(7)} | ${[q.cT, q.cB, q.cD, q.cF].map(pc).join(' / ')} | ±${(1e3 * q.hw[q.hw.length >> 1]).toFixed(3)} | ${picks.slice(0, 6).map(([k, v]) => `${k} ×${v}`).join(', ')}${picks.length > 6 ? ` … (${picks.length} kinds)` : ''} | ${(q.ms / seeds).toFixed(0)} ms`);
+        console.log(`  ${m.padEnd(12)} INL ${rms(q.e).padStart(7)} DNL ${rms(q.d).padStart(7)} | ${[q.cT, q.cB, q.cD, q.cF].map(pc).join(' / ')} | ±${(1e3 * q.hw[q.hw.length >> 1]).toFixed(3)} | ${picks.slice(0, 6).map(([k, v]) => `${k} ×${v}`).join(', ')}${picks.length > 6 ? ` … (${picks.length} kinds)` : ''}${m === 'auto' ? `; with the changes ${picks.reduce((v, [k, c]) => v + (k.endsWith('+bits') ? c : 0), 0)}` : ''} | ${(q.ms / seeds).toFixed(0)} ms`);
       }
     }
   }
