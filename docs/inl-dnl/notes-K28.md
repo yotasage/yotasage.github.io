@@ -53,7 +53,7 @@ The final runs were on the tree with K24c's commits in it (852f645a and later).
 | check-py | all pass, after b9190aee |
 | check-tex | all pass; not run again after b9190aee, which changes only Python |
 | ui: adc, plotview, annotate, exports, exporttab, report, results, a11y, bjs | 1 033 checks, all pass; B-JS 113.1 kB of 113.5; before b9190aee's last change |
-| ui: exports, exporttab after it | 2 checks of exporttab failed, a race in the harness; with it mended exporttab passed twice (114 checks each) |
+| ui: exports, exporttab after it | 2 checks of exporttab failed, a race in the harness; with it mended exporttab passed twice (171 checks each) |
 
 - The first full check-tex and check-py failed on the names over their panel. In TikZ the harness took the text's anchor for
   a data point. In Python it took the text for left out; read rightly, it then showed a real fault: at the screen preset
