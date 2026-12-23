@@ -19,6 +19,7 @@
 import type { AdcPayload, AdcRequestSettings } from '../adc/analyse';
 import type { ArchResult, ArchSettings } from '../arch';
 import type { BitWeightResult, BitWeightSettings } from '../bitweights';
+import type { CodeShape } from '../codeKind';
 import type { CodeLogSpec } from '../codelog';
 import type { DriftResult, DriftSettings } from '../drift';
 import type { IdealTyped } from '../fullscale';
@@ -58,8 +59,8 @@ export interface LogSettings {
   levels?: Partial<LevelSettings>;
   /** L7b: hand edits of the log's visits, in order (`VisitEdit`, keyed by time on the log's own clock); the `visits` stage. */
   visits?: VisitEdit[];
-  /** L12a: another open log as reference by clock time (the log becomes V/Vref or V − Vref; the `reference` stage). The
-   *  reference, code and auxiliary logs are per log: `defaults` does not carry them. */
+  /** L12a: another open log as reference by clock time (the log becomes V/Vref or V − Vref; the `reference` stage). K24b
+   *  (BL293): in `defaults`, the reference, code and auxiliary logs hold for every log but themselves; null gives none. */
   reference?: ReferenceSpec | null;
   /** L12a (D6): an open log of codes by clock time that overrides the inferred codes (in the `levels` stage). */
   codeLog?: CodeLogSpec | null;
@@ -196,6 +197,8 @@ export interface LogInfo {
   flagged: number;
   /** K27a (BL581): the typed time correction `startMs` and `endMs` (and every result) are given with; absent without one. */
   time?: AppliedTime;
+  /** K24b (BL296): the log holds whole numbers by clock time: codes, of a code log or of an ADC (lib/inl/codeKind.ts). */
+  codes?: CodeShape;
 }
 
 /** The reply to `open`, `group` and `close`: every part held, the files that could not be read, the logs. */
@@ -371,10 +374,13 @@ const levelCheck = obj({
   firstCode: code, codeStep: int(1, BIG), direction: lit('up', 'down'), codes: nullable(arr(code, PROTOCOL_LIMITS.list)), fillGaps: bool, expectedCodes: nullable(int(1, BIG)), useNoisy: bool, allClasses: bool,
 }, true);
 const visitEditCheck = obj({ kind: lit('exclude', 'split', 'merge'), atMs: finite });
-const referenceCheck = nullable(obj({ log: str(), mode: lit('ratio', 'difference'), match: lit('interpolate', 'nearest'), clock: nullable(logClock), maxGapS: anyOf(lit('auto'), num(0)) }));
 const linkedLog = nullable(obj({ log: str(), clock: nullable(logClock) }));
+// K24b (BL293): `fit` may be left out.
+const withFit = (fields: Record<string, Check>): Check => nullable(anyOf(obj(fields), obj({ ...fields, fit: bool })));
+const referenceCheck = withFit({ log: str(), mode: lit('ratio', 'difference'), match: lit('interpolate', 'nearest'), clock: nullable(logClock), maxGapS: anyOf(lit('auto'), num(0)) });
+const fittedLog = withFit({ log: str(), clock: nullable(logClock) });
 const logSettings = obj({
-  selection: selectionCheck, steps: stepCheck, levels: levelCheck, visits: arr(visitEditCheck, PROTOCOL_LIMITS.list), reference: referenceCheck, codeLog: linkedLog, auxiliary: linkedLog,
+  selection: selectionCheck, steps: stepCheck, levels: levelCheck, visits: arr(visitEditCheck, PROTOCOL_LIMITS.list), reference: referenceCheck, codeLog: fittedLog, auxiliary: fittedLog,
   typed: nullable(idealTyped),
 }, true);
 const driftCheck = obj({ offsetDegree: anyOf(lit('auto'), int(0, 6)), gainDegree: anyOf(lit('auto'), int(0, 6)), maxOffsetDegree: int(0, 6), maxGainDegree: int(0, 6), runChange: lit('none', 'auto', 'bits') }, true);
@@ -498,6 +504,7 @@ const partInfo: Check = (v, p) => obj({
 const logInfo: Check = (v, p) => obj({
   id: str(), name: str(), parts: arr(str(), PROTOCOL_LIMITS.files), reasons: arr(anyObj, PROTOCOL_LIMITS.files), clock: logClock, n: int(0, 2 ** 52),
   startMs: nullable(finite), endMs: nullable(finite), flagged: int(0, 2 ** 52), ...(isObj(v) && v.time !== undefined ? { time: obj({ ...timeFields, t0Ms: finite }) } : {}),
+  ...(isObj(v) && v.codes !== undefined ? { codes: obj({ entries: int(0, 2 ** 52), changes: int(0, 2 ** 52), distinct: int(0, 2 ** 52) }) } : {}),
 })(v, p);
 const logsPayload = obj({
   parts: arr(partInfo, 1 << 16), failed: arr(obj({ name: str(), message: str(4096) }), PROTOCOL_LIMITS.files), logs: arr(logInfo, 1 << 16), removed: arr(str(), 1 << 16), stats: jobStats,

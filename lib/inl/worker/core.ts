@@ -23,14 +23,16 @@
 import { analyseAdcColumns, analyseAdcLog, type AdcPayload, type AdcRequestSettings } from '../adc/analyse';
 import { joinColumn, keepColumns, pickColumns } from '../adc/columns';
 import { AdcError } from '../adc/transitions';
-import { applyCodeLog, type CodeLogSpec } from '../codelog';
+import { logCodes } from '../codeKind';
+import type { CodeLogSpec } from '../codelog';
 import { DEFAULT_DRIFT_SETTINGS, type DriftSettings } from '../drift';
-import { applyReference, ReferenceError, type AuxSpec, type ReferenceReport, type ReferenceSpec } from '../reference';
+import { ReferenceError, type AuxSpec, type ReferenceReport, type ReferenceSpec } from '../reference';
 import { DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightSettings } from '../bitweights';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
 import { DEFAULT_LEVEL_SETTINGS } from '../levels';
 import { DEFAULT_PAIR_LINEARITY_SETTINGS } from '../linearity';
 import type { LinearitySettings, PairLinearitySettings } from '../linearityTypes';
+import type { LinkClockReport } from '../linkClock';
 import { groupHeld, joinLog, readPart } from '../logs';
 import type { PairResult, PairSettings } from '../pairTypes';
 import { DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
@@ -48,8 +50,9 @@ import {
   STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
   type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type SettlingPayload, type StageName, type StageStats,
 } from './protocol';
-import { levelTicks, linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
+import { linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
 import { OverviewServer } from './coreOverview';
+import { clockTicks, codedLevelTicks, linkFor, referenceTicks } from './linkTicks';
 
 /** The request was cancelled (between two slices). */
 export class InlCancelled extends Error {
@@ -166,9 +169,9 @@ function logSettingsOf(s: InlSettingsV1, id: string): Required<LogSettings> {
     steps: { ...DEFAULT_STEP_SETTINGS, ...d.steps, ...l.steps },
     levels: { ...DEFAULT_LEVEL_SETTINGS, ...d.levels, ...l.levels },
     visits: l.visits ?? d.visits ?? [],
-    reference: l.reference ?? null,
-    codeLog: l.codeLog ?? null,
-    auxiliary: l.auxiliary ?? null,
+    reference: linkFor(l.reference, d.reference, id),
+    codeLog: linkFor(l.codeLog, d.codeLog, id),
+    auxiliary: linkFor(l.auxiliary, d.auxiliary, id),
     typed: l.typed ?? null,
   };
 }
@@ -471,13 +474,14 @@ export class InlCore {
         const startMs = starts.every((s) => s !== null) && starts.length ? Math.min(...(starts as number[])) : null;
         const endMs = ends.every((s) => s !== null) && ends.length ? Math.max(...(ends as number[])) : null;
         const c = this.times[l.id];
+        const codes = logCodes(ps);
         // The first reading as stamped: the first part's (joinLog), or 0 when a part has no times.
         const t0Ms = startMs === null ? 0 : (starts[0] as number);
         return {
           id: l.id, name: l.name, parts: l.parts.slice(), reasons: l.reasons.slice(), clock: { ...l.clock },
           n: ps.reduce((a, p) => a + p.values.length, 0), flagged: ps.reduce((a, p) => a + p.flagged, 0),
           startMs: startMs === null ? null : correctTime(startMs, c, t0Ms), endMs: endMs === null ? null : correctTime(endMs, c, t0Ms),
-          ...(c ? { time: { ...c, t0Ms } } : {}),
+          ...(c ? { time: { ...c, t0Ms } } : {}), ...(codes ? { codes } : {}),
         };
       }),
       removed: this.removed.slice(),
@@ -496,6 +500,7 @@ export class InlCore {
     for (const lp of logs) {
       for (const s of ['group', 'select', 'steps', 'levels', 'linearity'] as const) if (!this.has(s, lp.log.id, lp.keys[s])) st.total += WEIGHT[s] * lp.n;
       if (lp.visits.length && !this.has('visits', lp.log.id, lp.keys.visits)) st.total += WEIGHT.visits * lp.n;
+      if (lp.reference?.spec.fit && !this.has('reference', lp.log.id, lp.keys.reference)) st.total += WEIGHT.steps * lp.n;
     }
     for (const pp of pairs) {
       const slot = pairSlot(pp);
@@ -576,13 +581,22 @@ export class InlCore {
   }
 
   /** L12a: the log on its reference (`ReferenceError` becomes a request error naming what is not covered). */
-  private referenced(view: LogView, mask: SampleMask, ref: { spec: ReferenceSpec; log: Log }): { view: LogView; report: ReferenceReport } {
+  private *referenced(lp: LogPlan, view: LogView, mask: SampleMask): Generator<Tick, { view: LogView; report: ReferenceReport }, void> {
     try {
-      return applyReference(view, mask, this.joined(ref.log), ref.spec);
+      return yield* referenceTicks(lp.log.id, view, mask, this.joined(lp.reference!.log), lp.reference!.spec);
     } catch (e) {
       if (e instanceof ReferenceError) throw new InlError('no-data', e.message);
       throw e;
     }
+  }
+
+  /** K24b (BL293): an auxiliary log's fitted clock, kept in a slot of its own so a linearity setting does not fit it again. */
+  private auxClock(st: JobState, lp: LogPlan, side: { view: LogView; steps: StepsResult; levels: LevelsResult }): Generator<Tick, LinkClockReport, void> {
+    const aux = lp.auxiliary!;
+    const id = lp.log.id;
+    const of = side.levels.levels.length;
+    return this.stage(st, 'linearity', `${id}\u0000${aux.log.id}\u0000${aux.log.id}`, stageKey('linearity', [lp.keys.levels, this.groupKey(aux.log)], aux.spec), 0,
+      () => clockTicks(side, this.joined(aux.log), 'auxiliary', aux.spec.clock, { stage: 'linearity', log: id, of, unit: 'items', from: 0, to: 1 }));
   }
 
   /** A stage for one slot: the kept result when its key matches, else `run`, kept under the key once it ends. */
@@ -612,20 +626,17 @@ export class InlCore {
       const n = lp.n;
       const view0 = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => this.joined(lp.log)));
       const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => ticksOf('select', id, n, 'readings', selectionMaskJob(view0, lp.selection)));
-      const refd = lp.reference
-        ? yield* this.stage(st, 'reference', id, lp.keys.reference, WEIGHT.reference * n, () => once('reference', id, n, 'readings', () => this.referenced(view0, mask, lp.reference!)))
-        : null;
+      const refd = lp.reference ? yield* this.stage(st, 'reference', id, lp.keys.reference, (lp.reference.spec.fit ? WEIGHT.steps : WEIGHT.reference) * n, () => this.referenced(lp, view0, mask)) : null;
       const view = refd ? refd.view : view0;
       const raw = yield* this.stage(st, 'steps', id, lp.keys.steps, WEIGHT.steps * n, () => stepTicks(view, mask, lp.steps, id));
       const steps = lp.visits.length
         ? yield* this.stage(st, 'visits', id, lp.keys.visits, WEIGHT.visits * n, () => once('visits', id, raw.visits.length, 'visits', () => applyVisitEdits(view, mask, raw, lp.steps, lp.visits)))
         : raw;
-      const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => levelTicks(id, steps, lp.levels, (found) => {
-        if (!lp.codeLog) return found;
-        const r = applyCodeLog(steps, found, this.joined(lp.codeLog.log), lp.codeLog.spec, (i) => view.tMs[i]);
-        return { ...r.levels, codeLog: r.report };
-      }));
-      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: this.joined(lp.auxiliary.log), unit: this.parts.get(lp.auxiliary.log.parts[0])?.unit ?? '' } : null, s.arch));
+      const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => codedLevelTicks(id, view, steps, lp.levels, lp.codeLog && { spec: lp.codeLog.spec, view: this.joined(lp.codeLog.log) }));
+      const auxClock = lp.auxiliary?.spec.fit && !this.has('linearity', id, lp.keys.linearity) ? yield* this.auxClock(st, lp, { view, steps, levels }) : undefined;
+      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? {
+        spec: auxClock ? { ...lp.auxiliary.spec, clock: auxClock.clock } : lp.auxiliary.spec, view: this.joined(lp.auxiliary.log), unit: this.parts.get(lp.auxiliary.log.parts[0])?.unit ?? '', clock: auxClock,
+      } : null, s.arch));
       sides.set(id, { view, mask, steps, levels });
       const set = lp.steps.settling;
       this.stepped.set(id, { key: lp.keys.visits, view, steps, tolLsb: set.mode === 'auto' ? set.tolLsb : 0.1 });

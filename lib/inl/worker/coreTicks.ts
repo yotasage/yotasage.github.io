@@ -7,6 +7,7 @@ import { allanOf, allanPlan, allanResult, analyseArchJob, analysePairArchJob, ty
 import { analyseBitWeightsJob, type BitWeightResult, type BitWeightSettings } from '../bitweights';
 import { analyseDriftJob, withTimesJob, type DriftResult, type DriftSettings } from '../drift';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
+import type { LinkClockReport } from '../linkClock';
 import { findLevelsJob } from '../levels';
 import { analyseLinearityJob, analysePairLinearityJob, includeFn, levelRecordsJob, pairRecordsJob, runMeta } from '../linearity';
 import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
@@ -75,10 +76,9 @@ export function* stepTicks(view: LogView, mask: SampleMask, settings: StepSettin
   }
 }
 
-/** K25b (BL248): the levels stage's ticks, the sliced `findLevelsJob` in unit `visits`, then `then` (the code log) in one call. */
-export function* levelTicks(log: string, steps: StepsResult, settings: Partial<LevelSettings>, then: (found: LevelsResult) => LevelsResult): Generator<Tick, LevelsResult, void> {
-  const found = yield* ticksOf('levels', log, steps.visits.length, 'visits', findLevelsJob(steps, settings));
-  return then(found);
+/** K25b (BL248): the levels stage's ticks, the sliced `findLevelsJob` in unit `visits` (a code log is linkTicks.ts's). */
+export function levelTicks(log: string, steps: StepsResult, settings: Partial<LevelSettings>): Generator<Tick, LevelsResult, void> {
+  return ticksOf('levels', log, steps.visits.length, 'visits', findLevelsJob(steps, settings));
 }
 
 /** The pairs stage's ticks: the clock vote's reference edges (unit `edges`, a wait of its own on the page), then P's visits paired. */
@@ -100,7 +100,7 @@ export interface LogLinearity { linearity: LinearityResult; bitWeights: BitWeigh
 /** The linearity stage of a log: linearity, bit weights, the architecture view (L13a) with a tick after every Allan
  *  series (each at most `ALLAN_LIMITS.seriesMax` readings), then the drift model and the auxiliary fit (L12a). */
 export function* linearityTicks(
-  id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView; unit: string } | null, archSet: ArchSettings = {},
+  id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView; unit: string; clock?: LinkClockReport } | null, archSet: ArchSettings = {},
 ): Generator<Tick, LogLinearity, void> {
   const of = levels.levels.length;
   const linearity = yield* ticksOf('linearity', id, of, 'items', analyseLinearityJob(steps, levels, { ...lin, bitModel: bw }), 0, 0.25);
@@ -117,6 +117,7 @@ export function* linearityTicks(
   }
   const arch = yield* ticksOf('linearity', id, of, 'items', analyseArchJob({ table: linearity.table, bitWeights, steps, levels, allan: allanResult(curves, plan), settings: archSet }), 0.35, 0.36);
   const extra = yield* ticksOf('linearity', id, of, 'items', logDrift(steps, levels, lin, linearity, drift, aux), 0.36, 1);
+  if (extra.aux && aux?.clock) extra.aux.clock = aux.clock;
   return { linearity: inUnit(linearity, view.unit), bitWeights, arch, ...extra, drift: extra.drift && { ...extra.drift, linearity: inUnit(extra.drift.linearity, view.unit) } };
 }
 

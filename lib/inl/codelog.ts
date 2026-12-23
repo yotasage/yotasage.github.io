@@ -6,6 +6,7 @@
  * a visit whose code changes inside it, a visit before the first entry, and a level whose visits disagree are reported.
  */
 
+import type { LinkClockReport } from './linkClock';
 import type { LevelsResult } from './levelTypes';
 import { correctedTimes } from './pairs';
 import type { LogClock, LogView, StepsResult } from './types';
@@ -13,6 +14,8 @@ import type { LogClock, LogView, StepsResult } from './types';
 export interface CodeLogSpec {
   log: string;
   clock: LogClock | null;
+  /** K24b (BL293): fit the clock (linkClock.ts); `clock` is then the fallback. */
+  fit?: boolean;
 }
 
 export interface CodeLogReport {
@@ -28,6 +31,8 @@ export interface CodeLogReport {
   changed: number;
   /** Two levels given the same code. */
   duplicates: number[];
+  /** K24b (BL293): how the clock was fitted, or why it was not. */
+  clock?: LinkClockReport;
 }
 
 /** The code log's entries in time order on the analysed clock (whole codes; others dropped). */

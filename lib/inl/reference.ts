@@ -16,6 +16,7 @@
  */
 
 import { correctedTimes } from './pairs';
+import type { LinkClockReport } from './linkClock';
 import type { LogClock, LogView, SampleMask } from './types';
 
 export interface ReferenceSpec {
@@ -27,6 +28,8 @@ export interface ReferenceSpec {
   clock: LogClock | null;
   /** Largest gap between reference readings bridged, s; `auto`: 3 × the reference's median interval. */
   maxGapS: number | 'auto';
+  /** K24b (BL293): fit the clock (linkClock.ts); `clock` is then the fallback, and tells offsets that fit alike apart. */
+  fit?: boolean;
 }
 
 export const DEFAULT_REFERENCE: Readonly<Omit<ReferenceSpec, 'log'>> = Object.freeze({ mode: 'ratio', match: 'interpolate', clock: null, maxGapS: 'auto' });
@@ -44,6 +47,8 @@ export interface ReferenceReport {
   medianV: number;
   minV: number;
   maxV: number;
+  /** K24b (BL293): how the clock was fitted, or why it was not (only when a fit was asked for). */
+  clock?: LinkClockReport;
 }
 
 export class ReferenceError extends Error {
@@ -142,6 +147,8 @@ export function applyReference(view: LogView, mask: SampleMask, ref: LogView, sp
 export interface AuxSpec {
   log: string;
   clock: LogClock | null;
+  /** K24b (BL293): as in `ReferenceSpec`. */
+  fit?: boolean;
 }
 
 export interface AuxCode {
@@ -168,6 +175,8 @@ export interface AuxResult {
   df: number;
   /** Visits the auxiliary log does not cover (left out). */
   uncovered: number;
+  /** K24b (BL293): how the clock was fitted, or why it was not. */
+  clock?: LinkClockReport;
 }
 
 /** The auxiliary value of one visit: the mean of its readings in [fromMs, toMs], else interpolated at the middle. */

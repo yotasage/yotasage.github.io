@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkK24a } from './check-k24a.mjs';
+import { checkK24b } from './check-k24b.mjs';
 import { compareTable } from './check-linearity.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -221,6 +222,7 @@ export async function checkDrift({ build, ok, ownerViews }) {
   }
 
   checkK24a({ build, ok, python, cases });
+  checkK24b({ build, ok, python, ownerViews });
 
   // ── BL300: space-separated numbers with decimal commas ──
   const rows = [];
