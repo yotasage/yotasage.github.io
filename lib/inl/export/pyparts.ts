@@ -334,6 +334,8 @@ def legend_above(handles, labels, frameon=True):
     """The legend above the panels in as many columns as fit the width: outside them, or, under the figure's title
     (whose place an outside legend would share), over the top panel and no wider than it."""
     top = max(PANELS, key=lambda a: a.get_position().y1)
+    # K28: a text of the chart written over the top panel (fit_corner's over) keeps a gap to the legend, which moves up.
+    over = any(a.get_visible() and a.get_text().strip() and not str(a.get_gid()).startswith("n") and a.get_window_extent().y0 >= top.bbox.y1 - 1 for a in top.texts)
     for cols in range(min(len(labels), 6), 0, -1):
         if fig._suptitle is not None and fig._suptitle.get_text().strip():
             # Under the figure's title: over the top panel and its letter, no wider than the panel (the layout would
@@ -349,7 +351,7 @@ def legend_above(handles, labels, frameon=True):
             leg.set_in_layout(True)
         else:
             try:
-                leg = fig.legend(handles, labels, loc="outside upper center", ncols=cols, frameon=frameon)
+                leg = fig.legend(handles, labels, loc="outside upper center", ncols=cols, frameon=frameon, borderaxespad=0.25 if over else None)
             except ValueError:  # matplotlib before 3.7: over the top panel
                 leg = top.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=cols, frameon=frameon)
             fig.canvas.draw()
@@ -461,7 +463,8 @@ if os.environ.get("INL_PY_CHECK") == "1":
             out.update(text=a.get_text(), xy=nums(xy), color=colour(a.get_color()), size=n1(a.get_fontsize()), weight=str(a.get_fontweight()), box=box(note_box(a)))
             # K18c (BL496): a chart's own text (not a note) is clear of every data point and line drawn, or backed.
             if a.axes in PANELS and not re.match(r"n[0-9]", str(a.get_gid())):
-                nb = note_box(a)
+                # K28: one over its panel's top edge is outside the panel, and drawn.
+                nb = note_box(a) or (a.get_window_extent() if a.get_gid() in OVER else None)
                 out.update(backed=a.get_bbox_patch() is not None, shown=bool(a.get_visible()) and nb is not None, clear=not a.get_visible() or nb is None or not covers(nb, pad=0.5, legends=a.get_gid() in OVER, guides=a.get_gid() in OVER))
             arrow = getattr(a, "arrow_patch", None)
             if arrow is not None:

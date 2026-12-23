@@ -344,7 +344,7 @@ for (const k of cases) {
     const block = tex.slice(mark, mark + 1 + next);
     // K18c: a label left out (no free place; the legend names its point) is a comment only.
     if (s.kind === 'text' && s.drop && tex.startsWith('% Left out:', tex.indexOf('\n', mark) + 1)) continue;
-    const got = [...block.matchAll(/axis cs:([^,]+),([^)}]+)/g)].map((m) => [Number(m[1] === 'nan' ? NaN : m[1]), Number(m[2] === 'nan' ? NaN : m[2])]);
+    const got = [...block.matchAll(/(?<!rel )axis cs:([^,]+),([^)}]+)/g)].map((m) => [Number(m[1] === 'nan' ? NaN : m[1]), Number(m[2] === 'nan' ? NaN : m[2])]);
     const same = got.length === pts.length && pts.every((q, i) => close(got[i][0], q[0]) && close(got[i][1], q[1]));
     ok(same, `${k.name} ${s.id} (${s.kind}): its points ${JSON.stringify(got.slice(0, 4))} differ from the spec ${JSON.stringify(pts.slice(0, 4))}`);
     tally.points += pts.length;
