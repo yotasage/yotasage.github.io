@@ -17,6 +17,10 @@
 //   in every browser: `emsim-browsers-<browser>-<what>-<width>-<theme>.png`.
 //   tsx ui-browsers.mjs [screenshot folder | -] [base URL]      (part of npm run ui)
 // EMSIM_BROWSERS=firefox,webkit runs only those; EMSIM_BROWSERS_ACCESS=0 skips the ui-access runs.
+// Since the page's tabs (BL711) each feature opens the tab it is on (tabs.mjs: by the mouse at 1440 px, by taps at
+// 390 px), the bar's section links became the header's and the Workbench's tabs, and the phone width is measured on
+// every part with the kit's screenFit. A browser that is not installed in this harness's playwright-core is not a
+// pass: its rows are counted as skipped and the script says "skipped: not installed" (nothing is installed here).
 
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -24,7 +28,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
+import { screenFit } from '../kit/index.mjs';
 import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { isOpen, openTab, PART_NAMES, partTab, waitOpen, workspaceTab } from './tabs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
@@ -35,6 +42,9 @@ const WHICH = (process.env.EMSIM_BROWSERS ?? 'chromium,firefox,webkit').split(',
 const ACCESS = process.env.EMSIM_BROWSERS_ACCESS !== '0';
 if (shots) mkdirSync(shots, { recursive: true });
 
+// Rows per browser (the features of walk()), and one per ui-access run in Firefox and WebKit.
+const FEATURES = 20;
+let skipped = 0;
 let passed = 0, failed = 0;
 const failures = [];
 const ok = (condition, what) => {
@@ -57,23 +67,36 @@ async function feature(b, name, fn) {
   return good;
 }
 const EDGE = {}; // Edge's values, the others compared with them
+const roSaid = new WeakSet();
 
 async function open(ctx, url = URL0) {
   const page = await ctx.newPage();
   page.errors = [];
-  page.on('pageerror', (e) => page.errors.push(String(e).slice(0, 200)));
-  page.on('console', (m) => { if (m.type() === 'error') page.errors.push(`console: ${m.text().slice(0, 200)}`); });
+  // "ResizeObserver loop completed with undelivered notifications" (WebKit reports it as an error of the page) is the
+  // engine saying that a resize is delivered a frame later; nothing fails. Said once in the log, not counted.
+  const real = (t) => { if (!/ResizeObserver loop/.test(t)) return true; if (!roSaid.has(ctx)) { roSaid.add(ctx); console.log(`KNOWN ${ctx.browser()?.browserType().name()}: "ResizeObserver loop completed with undelivered notifications" (a resize delivered a frame later; no error of the page)`); } return false; };
+  page.on('pageerror', (e) => { if (real(String(e))) page.errors.push(String(e).slice(0, 200)); });
+  page.on('console', (m) => { if (m.type() === 'error' && real(m.text())) page.errors.push(`console: ${m.text().slice(0, 200)}`); });
   await page.goto(url);
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
   return page;
 }
-async function loadAll(page) {
-  for (const id of ['via', 'waves', 'export', 'examples', 'theory']) {
-    await page.evaluate((i) => document.getElementById(i)?.scrollIntoView(), id);
-    await page.waitForSelector(`#${id}[data-loaded="true"]`, { timeout: 30000 });
+/** Opens a part of the page by its tabs: by the mouse, or by taps (a phone). */
+async function go(page, how, name) {
+  if (how !== 'touch') { await openTab(page, name); return; }
+  const ws = workspaceTab(page, name);
+  if ((await ws.getAttribute('aria-selected')) !== 'true') await ws.tap();
+  const t = partTab(page, name);
+  if (t && (await t.getAttribute('aria-selected')) !== 'true') await t.tap();
+  await waitOpen(page, name, 30000);
+}
+/** Loads every lazy part (each opened by its tab once, the via solved and the waves' estimate there). */
+async function loadAll(page, how = 'mouse') {
+  for (const name of ['via', 'waves', 'export', 'examples', 'theory']) {
+    await go(page, how, name);
+    if (name === 'via') await page.waitForSelector('[data-via-results][data-state="done"]', { timeout: 30000 });
+    if (name === 'waves') await page.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 });
   }
-  await page.waitForSelector('[data-via-results][data-state="done"]', { timeout: 30000 });
-  await page.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 });
 }
 const linkOf = (page) => page.evaluate(() => window.location.search);
 const changed = (page, before, ms = 8000) => page.waitForFunction((b) => window.location.search !== b, before, { timeout: ms }).then(() => true).catch(() => false);
@@ -169,7 +192,8 @@ async function shot(page, b, what, w, theme, sel, above = 40, below = 40) {
   await page.screenshot({ path: join(shots, `emsim-browsers-${b}-${what}-${w}-${theme}.png`), clip: { x: 0, y, width: vp.width, height: h } });
 }
 /** The quickest full-wave case (the trace 1 mm long at 100 ps), by mouse. */
-async function smallCase(page) {
+async function smallCase(page, how = 'mouse') {
+  await go(page, how, 'waves');
   await hit(page, 'mouse', '[data-waves-kind-set="trace"]');
   await page.locator('#waves-length').fill('1');
   await page.locator('#waves-length').press('Enter');
@@ -184,6 +208,7 @@ async function walk(b, browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true });
   const page = await open(ctx);
   await feature(b, 'trace results (same as Edge)', async (note) => {
+    await go(page, 'mouse', 'trace');
     await page.waitForSelector('[data-results][data-state="done"]', { timeout: 30000 });
     const t = (await page.$eval('[data-results] dl', (e) => e.textContent)).replace(/\s+/g, ' ').trim();
     if (cr) EDGE.trace = t;
@@ -197,25 +222,33 @@ async function walk(b, browser) {
   });
   await loadAll(page);
   await feature(b, 'via results (same as Edge)', async () => {
+    await go(page, 'mouse', 'via');
     const t = (await page.$eval('[data-via-results] dl', (e) => e.textContent)).replace(/\s+/g, ' ').trim();
     if (cr) EDGE.via = t;
     return !EDGE.via || t === EDGE.via || `"${t.slice(0, 80)}" against Edge's "${EDGE.via.slice(0, 80)}"`;
   });
   await feature(b, 'via handle by mouse and by keys', async () => {
+    await go(page, 'mouse', 'via');
     let q = await linkOf(page);
     await mouseDrag(page, '[data-via-handle="pad:L1"]', 16, 0);
     if (!(await changed(page, q))) return 'a mouse drag did not change the link';
     await page.waitForSelector('[data-via-results][data-state="done"]', { timeout: 30000 });
     q = await linkOf(page);
-    await page.focus('[data-via-handle="pad:L1"]');
+    // To the handle by Tab from the Via tab, as a keyboard user comes to it: the ring of a keyboard focus is
+    // :focus-visible, which a focus set by script after a mouse drag is not in every engine (Firefox).
+    await page.focus('#emsim-wb-tab-via');
+    let at = false;
+    for (let i = 0; i < 400 && !at; i++) { await page.keyboard.press('Tab'); at = await page.evaluate(() => document.activeElement?.getAttribute('data-via-handle') === 'pad:L1'); }
+    if (!at) return 'Tab from the Via tab does not reach the pad\'s handle';
     await page.keyboard.press('ArrowLeft');
     if (!(await changed(page, q))) return 'ArrowLeft did not change the link';
     const shown = await page.$eval('[data-via-handle="pad:L1"]', (e) => { const o = getComputedStyle(e).outlineStyle; return e.matches(':focus-visible') || o !== 'none'; });
     return shown || 'the focused handle shows no :focus-visible';
   });
-  await feature(b, 'via labels inside the drawing (1440)', async () => labelsFit(page));
+  await feature(b, 'via labels inside the drawing (1440)', async () => { await go(page, 'mouse', 'via'); return labelsFit(page); });
   await shot(page, b, 'via', 1440, 'light', 'svg[data-via-side]', 20, 20);
   await feature(b, 'equation and derivation dialog', async () => {
+    await go(page, 'mouse', 'trace');
     await page.evaluate(() => window.scrollTo(0, 0));
     await hit(page, 'mouse', '[data-results] [data-eq-open="z0"]');
     await hit(page, 'mouse', '[data-eq-derive]');
@@ -227,7 +260,7 @@ async function walk(b, browser) {
     return (k.n > 0 && !k.err && !k.empty && closed) || `KaTeX ${k.n}, errors ${k.err}, unsized ${k.empty}, closed ${closed}`;
   });
   await feature(b, 'theory MathML (KaTeX) laid out', async (note) => {
-    await page.evaluate(() => document.getElementById('theory')?.scrollIntoView());
+    await go(page, 'mouse', 'theory');
     await page.addStyleTag({ content: '[data-theory] *{content-visibility:visible!important}' });
     await sleep(500);
     // KaTeX writes MathML here (KatexSpan): every shown <math> sized, no error node, each fraction stacked.
@@ -244,6 +277,7 @@ async function walk(b, browser) {
     return (k.shown > 50 && !k.unsized && !k.err && k.lines > 5 && !k.flat) || JSON.stringify(k);
   });
   await feature(b, 'via 3D view (WebGL)', async (note) => {
+    await go(page, 'mouse', 'via');
     await hit(page, 'mouse', '[data-via3d-open]');
     const r = await page.waitForSelector('[data-via3d-ready="true"], [data-via3d-error]', { timeout: 30000 }).then((e) => e.evaluate((x) => (x.hasAttribute('data-via3d-error') ? `says: ${x.textContent}` : true)));
     if (r === true) {
@@ -258,6 +292,7 @@ async function walk(b, browser) {
     return r;
   });
   await feature(b, 'files saved (figure, data, project)', async (note) => {
+    await go(page, 'mouse', 'export');
     const names = [];
     for (const sel of ['[data-export-save]', '[data-data-save]', '[data-project-save]']) {
       const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), hit(page, 'mouse', sel)]);
@@ -345,34 +380,54 @@ async function walk(b, browser) {
   // ---- by touch at 390 px, dark ----
   const tctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'dark' });
   const tp = await open(tctx);
-  await feature(b, 'taps: a section link in the bar', async () => {
-    await hit(tp, 'touch', 'nav a[href="#via"]');
-    return (await tp.waitForFunction(() => window.location.hash === '#via', null, { timeout: 5000 }).then(() => true).catch(() => false)) || 'the hash did not become #via';
+  // The page's navigation is its tabs: the header's Examples, then back to the Workbench and its Via tab, by taps.
+  await feature(b, 'taps: the header\'s and the Workbench\'s tabs', async () => {
+    await go(tp, 'touch', 'examples');
+    if (!(await isOpen(tp, 'examples'))) return 'a tap on the header\'s Examples tab does not show the examples';
+    await go(tp, 'touch', 'via');
+    return ((await isOpen(tp, 'via')) && !(await isOpen(tp, 'examples'))) || 'taps on Workbench and Via do not show the Via part';
   });
-  await loadAll(tp);
+  await loadAll(tp, 'touch');
   await feature(b, `via handle by a finger (${cr ? 'CDP touch' : 'touch PointerEvents'})`, async () => {
+    await go(tp, 'touch', 'via');
     const q = await linkOf(tp);
     await touchDrag(tp, cr, '[data-via-handle="pad:L1"]', 14, 0);
     return (await changed(tp, q)) || 'the link did not change';
   });
-  await feature(b, 'via labels inside the drawing (390)', async () => labelsFit(tp));
+  await feature(b, 'via labels inside the drawing (390)', async () => { await go(tp, 'touch', 'via'); return labelsFit(tp); });
   await shot(tp, b, 'via', 390, 'dark', 'svg[data-via-side]', 20, 20);
-  await smallCase(tp);
+  await smallCase(tp, 'touch');
   await shot(tp, b, 'waves', 390, 'dark', '[data-waves-estimate]', 300, 120);
+  // Every part in turn: nothing reaches past the 390 px screen (the kit's measure; scrollWidth cannot fail on a phone).
   await feature(b, 'no sideways scroll (390)', async () => {
-    const r = await tp.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth }));
-    return r.sw <= r.vw + 1 || `${r.sw} of ${r.vw}`;
+    const wide = [];
+    for (const name of PART_NAMES) {
+      await go(tp, 'touch', name);
+      const fit = await screenFit(tp, { screen: 390 });
+      if (!fit.fits) wide.push(`${name}: ${fit.problems ?? `${fit.over} px over`}`);
+    }
+    return wide.length === 0 || wide.slice(0, 3).join(' | ');
   });
   await feature(b, 'no page or console errors (390, touch)', async () => tp.errors.length === 0 || tp.errors.slice(0, 3).join(' | '));
   await tctx.close();
 }
 
+const notInstalled = [];
 for (const b of WHICH) {
   console.log(`=== ${b}`);
   let browser = null;
   try {
     browser = b === 'chromium' ? await launchEdge(chromium, { args: ARGS }) : await (b === 'firefox' ? firefox : webkit).launch();
-  } catch (e) { ok(false, `${b}: not installed (npx playwright-core install ${b}): ${String(e).split('\n')[0]}`); continue; }
+  } catch (e) {
+    // Not a pass and not a failure of the page: said, and counted as skipped rows (finish() and ui.mjs show them).
+    const why = String(e).split('\n')[0];
+    if (!/Executable doesn't exist|not installed|is not found/i.test(String(e))) { ok(false, `${b}: could not be started: ${why}`); continue; }
+    skipped += FEATURES + (ACCESS && b !== 'chromium' ? 1 : 0);
+    notInstalled.push(b);
+    console.log(`SKIPPED ${b}: skipped: not installed in this harness's playwright-core (${why}); its ${FEATURES} rows${ACCESS && b !== 'chromium' ? ' and its ui-access run' : ''} were not checked`);
+    cell('version', b, 'skipped: not installed');
+    continue;
+  }
   console.log(`${b} ${browser.version()}`);
   cell('version', b, browser.version());
   try { await walk(b, browser); } finally { await browser.close(); }
@@ -380,7 +435,7 @@ for (const b of WHICH) {
 
 // ui-access.mjs in Firefox and WebKit, one after the other (their full-wave runs are on the CPU).
 if (ACCESS) {
-  for (const b of WHICH.filter((x) => x !== 'chromium')) {
+  for (const b of WHICH.filter((x) => x !== 'chromium' && !notInstalled.includes(x))) {
     console.log(`=== ui-access.mjs in ${b}`);
     const out = await new Promise((res) => {
       const p = spawn('npx', ['tsx', 'ui-access.mjs', shots ?? '-', base], { cwd: here, shell: true, env: { ...process.env, EMSIM_BROWSER: b } });
@@ -404,6 +459,5 @@ if (ACCESS) {
 
 console.log(`\nFeature × browser:\n| Feature | ${WHICH.map((b) => (b === 'chromium' ? 'Edge' : b[0].toUpperCase() + b.slice(1))).join(' | ')} |\n| --- |${WHICH.map(() => ' --- |').join('')}`);
 for (const [f, r] of TABLE) console.log(`| ${f} | ${WHICH.map((b) => r[b] ?? '–').join(' | ')} |`);
-console.log(`\n${passed} passed, ${failed} failed.`);
-for (const f of failures) console.log(`FAILED ${f}`);
-process.exit(failed ? 1 : 0);
+if (notInstalled.length) console.log(`\nSKIPPED: ${notInstalled.join(', ')} skipped: not installed`);
+finish('ui-browsers', { pass: passed, fails: failures, skipped, declared: WHICH.length * FEATURES + (ACCESS ? WHICH.filter((x) => x !== 'chromium').length : 0) });

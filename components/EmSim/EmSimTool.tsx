@@ -278,7 +278,8 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
   }, [scrollTarget]);
 
   // M9.1b: a control that Tab moves the focus to, off screen or under the sticky bar, is scrolled into view a frame
-  // later, for engines that do not do it themselves (Playwright's WebKit leaves the page where it was).
+  // later, for engines that do not do it themselves (Playwright's WebKit leaves the page where it was): to the
+  // middle of the window, as Edge does, so that one above the window does not land under the sticky header.
   useEffect(() => {
     let tabbing = false;
     const down = (e: KeyboardEvent) => { if (e.key === 'Tab') tabbing = true; };
@@ -295,7 +296,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
         const r = target.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) return;
         const bar = head ? head.getBoundingClientRect().bottom : 0;
-        if (r.bottom <= bar + 1 || r.top >= window.innerHeight - 1) target.scrollIntoView({ block: 'nearest' });
+        if (r.bottom <= bar + 1 || r.top >= window.innerHeight - 1) target.scrollIntoView({ block: 'center' });
       });
     };
     document.addEventListener('keydown', down, true);

@@ -67,7 +67,7 @@ const BROWSER = process.env.EMSIM_BROWSER || 'chromium';
 const CR = BROWSER === 'chromium';
 const TAG = CR ? '' : `-${BROWSER}`;
 // Rows a whole run must reach in each browser (rows.mjs); a run of parts (EMSIM_ACCESS_ONLY) declares none.
-const ROWS = { chromium: 228, firefox: 0, webkit: 0 };
+const ROWS = { chromium: 228, firefox: 228, webkit: 228 };
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -77,6 +77,7 @@ const ok = (condition, what) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+const KNOWN = []; // engine behaviours that differ and are not the page's (printed at the end)
 const counts = { pairs: 0, texts: 0, fields: 0, marks: 0, axNodes: 0, axStates: 0, tabStops: 0, targets: 0, layouts: 0 };
 
 // The setups: the default (microstrip, C44 via), the pair (C45 with the fixture's feeds, as ui-player).
@@ -120,7 +121,10 @@ console.log(`Browser: ${BROWSER} (${browser.version()}), WebGPU adapter: ${GPU ?
 async function open(ctx, url = URL0) {
   const page = await ctx.newPage();
   page.errors = [];
-  page.on('pageerror', (e) => page.errors.push(String(e)));
+  // WebKit reports "ResizeObserver loop completed with undelivered notifications" as an error of the page: it is the
+  // engine saying that a size it reported changed the layout again in the same frame, which is then delivered a frame
+  // later; nothing fails. Listed as KNOWN, not counted with the page's errors.
+  page.on('pageerror', (e) => { if (/ResizeObserver loop/.test(String(e))) KNOWN.push(`${BROWSER}: the engine reports "ResizeObserver loop completed with undelivered notifications" (a resize delivered a frame later; no error of the page)`); else page.errors.push(String(e)); });
   await page.goto(url);
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
   await page.bringToFront();
@@ -595,7 +599,6 @@ const focused = (page, sel) => page.evaluate((s) => !!document.activeElement?.ma
 
 // The table: task → { keys, touch } ('ok', 'FAIL …', or the script that covers it).
 const TASKS = new Map();
-const KNOWN = []; // engine behaviours that differ and are not the page's (printed at the end)
 const mark = (task, how, result) => { const r = TASKS.get(task) ?? {}; r[how] = result; TASKS.set(task, r); };
 async function task(page, name, how, fn) {
   let res;
@@ -1564,7 +1567,7 @@ if (part('layout')) {
       for (const t of svg.querySelectorAll('[data-via-label]')) {
         n++;
         const r = t.getBoundingClientRect(), txt = [...t.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('');
-        if (r.width < 1 || r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) bad.push(`"${txt}" ${r.left.toFixed(1)}–${r.right.toFixed(1)} of ${b.left.toFixed(1)}–${b.right.toFixed(1)}`);
+        if (r.width < 1 || r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) bad.push(`"${txt}" ${r.left.toFixed(1)}–${r.right.toFixed(1)} of ${b.left.toFixed(1)}–${b.right.toFixed(1)} across, ${r.top.toFixed(1)}–${r.bottom.toFixed(1)} of ${b.top.toFixed(1)}–${b.bottom.toFixed(1)} down`);
       }
     }
     return { n, bad };
