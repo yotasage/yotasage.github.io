@@ -14,6 +14,7 @@
 import { chartToTab, figureOk, grab, grabData, saveSelected, text, toAnalyser } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
 import { areaAdcK11b } from './ui-k11b.mjs';
+import { areaAdcK22 } from './ui-k22.mjs';
 
 const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
 const logId = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
@@ -413,4 +414,6 @@ export async function areaAdc(browser, base, flags, h) {
   await ph.context.close();
   // K11b (BL419): the ADC rail's picked-code block (ui-k11b.mjs).
   await areaAdcK11b(browser, base, flags, h);
+  // K22 (BL401–BL406, BL442–BL445, BL448, BL712): the fields, verdict, warnings, code range and wait (ui-k22.mjs).
+  await areaAdcK22(browser, base, flags, h);
 }

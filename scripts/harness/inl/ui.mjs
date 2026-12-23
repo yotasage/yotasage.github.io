@@ -49,6 +49,7 @@ import { areaArch } from './ui-arch.mjs';
 import { areaDrift } from './ui-drift.mjs';
 import { areaCodesel } from './ui-codesel.mjs';
 import { areaAdc } from './ui-adc.mjs';
+import { areaAdcK22 } from './ui-k22.mjs';
 import { areaExports } from './ui-exports.mjs';
 import { areaReport } from './ui-report.mjs';
 import { areaMemory } from './ui-memory.mjs';
@@ -177,6 +178,8 @@ try {
   if (want('drift')) await k26bDrift(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('codesel')) await areaCodesel(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('adc')) await areaAdc(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  // K22's part of the area adc on its own (`--area k22`).
+  else if (areas?.has('k22')) await areaAdcK22(browser, site.base, flags, { ok, openPage, dropFiles, noOverflow, OUT, join });
   if (want('inventory')) await areaInventory(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('theory')) await areaTheory(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, dropFiles, ownerDir, join, existsSync, readFileSync });
   // T2 (D72): the theory's figures: numbering, words against the engine, links, the slider, contrast, the part's size.

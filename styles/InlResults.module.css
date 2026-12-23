@@ -1102,3 +1102,20 @@
   outline-offset: 1px;
   background: color-mix(in srgb, var(--pl-focus) 12%, transparent);
 }
+
+/* K22 (BL406): the code range's two fields in a column and its buttons. */
+.rangeForm label {
+  justify-content: space-between;
+  gap: var(--pl-space-3);
+}
+
+.rangeForm input {
+  flex: none;
+  width: 6rem;
+}
+
+.rangeFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+}

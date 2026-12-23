@@ -9,6 +9,7 @@
  * V1b (D31): the stage shows it in place of the DAC charts when the toolbar's source switch names an ADC log (or no DAC
  * source is left): `inl-charts` with `data-adc`, the strip Sweep, Code histogram, Transition levels, the note and the
  * export; the log is chosen only in the toolbar.
+ * K22 (BL406): `inl-adc-range` in the strip shows and sets the codes in view (AdcRange.tsx).
  * V1c: listens to chartLink.ts for its two charts (`adc-hist`, `adc-trans`), asked for by the rail's rows.
  */
 import '../../lib/ui/i18nRegister/inlLater';
@@ -33,6 +34,7 @@ import { useChartLegend } from './useChartLegend';
 import { useChartNotes } from './useChartNotes';
 import { adcMarkersOf, markerCache } from './noteSpec';
 import { ChartNote, SweepShow } from './ChartStrip';
+import AdcRange from './AdcRange';
 import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
 import { useDsTheme } from './useDsTheme';
@@ -173,6 +175,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
           ))}
         </div>
         {sweepOn && <SweepShow />}
+        {!sweepOn && data && <AdcRange chart={chartKey(`adc-${kind}`, shown.id)} kind={kind} data={data} view={view} />}
         {!sweepOn && <ChartNote id="inl-adc-note" testId="inl-adc-note" text={note} />}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>

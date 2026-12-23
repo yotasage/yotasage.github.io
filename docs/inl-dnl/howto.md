@@ -122,7 +122,7 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - **Sweep tab**: choose the time range, leave out stretches, or let flagged readings back in.
 - **Inspector** (right; a press on a log or the pair opens it): the settings of each stage (steps, settling, levels,
   runs, codes, the line), the ideal line (bits and full scale), INL and DNL limits, the drift model and linked logs, and
-  for an ADC log the test it holds.
+  for an ADC log the test it holds (below).
 - **Times**: when you know the real timing better than the time stamps, type **Time × factor** and **Time offset** for the
   log in the Inspector. Every time, dwell, rate, drift and pairing then uses the corrected times; an empty field is as stamped.
 - **Units**: the choice above the chart shows INL, DNL and their tables in LSB, volts or % of full scale.
@@ -167,16 +167,33 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - **Session file** and **settings link** (File ▾): save everything to open later, or share the settings without the data.
 - The settings are kept in this browser, and "Continue where you left off" opens the last files again.
 
+## ADC tests
+
+A log of whole numbers is read as an ADC's codes and tested by their histogram. For a stepped test, choose **ADC stepped** in
+the Inspector's **Test** section: the input and the codes are two linked logs, or two columns of one file.
+
+- **What you know about the input** goes in the Test section, and only the fields of the chosen test show: the bits and the
+  lowest code, the step size that starts a new step, the full scale and where the range starts, and for a histogram the
+  sine's amplitude and centre or the ramp's ends, with their uncertainty. Each is empty or automatic until you type it.
+- **What you get for it**: the full scale and the range's start give the gain and offset errors; a histogram's typed input
+  gives its levels and LSB in volts. An input stepped up and down gives the hysteresis. A figure that cannot be had says why.
+- **Fit the sine in time** also fits a sine to the readings in their order (they must be evenly spaced).
+- **Advanced** (stepped tests): the level as the fitted ½ crossing instead of the mean of the transition, for skewed noise,
+  and uncertainties that count the readings neighbouring levels share. Both are off until you choose them.
+- **Limits** on INL and DNL give an ADC log a verdict in the Results, on the tiles and in the Production headline. A limit
+  in the input's unit follows the input column's unit, as a headline limit on the LSB does (mV, mA).
+- **Codes** above the chart shows only the codes you type; dragging on the chart does the same, and Fit shows them all.
+- The test's notes (missing codes, an end not reached) are warnings at the bottom of the page; press one to go there.
+
 ## Limits
 
 - The tool reads the static levels a meter sees: a 1 s reading averages the DAC's noise, so glitches and settling are
   not measured.
 - An ADC histogram test assumes the ADC is monotonic and has no hysteresis, as the standard does.
-- An ADC's gain error comes from a stepped test only: its line's span against 2^bits × the LSB snapped to a common full
-  scale within 0.5 % (as for a DAC); a histogram scales its levels by its own end transitions, so it cannot see one.
+- An ADC's gain error is against the full scale you type, else 2^bits × the LSB snapped to a common full scale within 0.5 %
+  (as for a DAC); a histogram has one only when its input is typed, as it scales its levels by its own end transitions.
 - The DAC standard (IEEE 1658) could not be read for this tool; its words follow IEEE 1241 and TI's application note.
 - One P/N pair at a time.
-- ADC results are in LSB. A stepped ADC test needs its input and its codes as two logs, and an ADC's offset comes from a
-  sine histogram only.
+- An ADC's offset error needs the start of its range typed (and a sine's centre).
 - The numbers are checked against an independent numpy computation and against synthetic logs with a known INL and
   DNL. If something looks wrong, the **Report an issue** link at the bottom of the page is very welcome.
