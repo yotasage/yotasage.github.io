@@ -16,7 +16,7 @@ npm run check:pages         every page of it, in Edge
 hand for the tasks). No package was added and the kit was not changed.
 
 The routes are the pages found in the export itself (every HTML file Next.js wrote), so a new page is checked without
-anyone adding it to a list. Each route gets six rows:
+anyone adding it to a list. Each route gets eight rows (six until the `names` and `tabs` rows of 2026-12-23):
 
 | Row | What must hold |
 | --- | --- |
@@ -274,3 +274,6 @@ Exception, named and dated in `NAMES_LEFT` of `routes.mjs`: Instrument control's
 is made only while open (`components/Bench`, another session's). Not looked at: `aria-owns`, `aria-activedescendant`,
 `aria-details`, `aria-errormessage`, and what a second tab, a dialog or a result area names (the row sees a page as
 it opens and each workspace's first view).
+
+The whole run with both new rows, on an export of `18ebb3fd` served from a copy: 71 pages, 69 visited, **521 passed,
+0 failed, 5 skipped** in 63 s (the 383 rows of before and 69 pages × 2).
