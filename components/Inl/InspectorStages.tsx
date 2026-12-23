@@ -21,19 +21,21 @@ import { CheckField, ChoiceField, Facts, Line, NumField } from './SettingFields'
 import { Row } from '../Plotter/inspector/Field';
 import { driftOf, type IdealDraft, type LinearityEdit } from './stageEdit';
 import LimitFields from './LimitFields';
+import ScopeField, { nameOf } from './ScopeField';
+import { ownWords } from './ownWords';
 import PolyFacts from './InspectorPoly';
-import { commitStages, idealLsb, parseCodes, parseNumber, withKey } from './stageOps';
+import { commitStage, commitStages, idealLsb, parseCodes, parseNumber, stageOf, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 
 const intOf = (text: string) => (/^\s*[+−-]?\d+\s*$/.test(text) ? Number(text.replace('−', '-')) : null);
 const plain = (v: number) => String(Number(v.toPrecision(9)));
 
-function useLevelSetter(x: InlSession) {
+function useLevelSetter(x: InlSession, log: string) {
   const { t } = useI18n();
-  const lv = x.edit.stages.levels;
+  const lv = stageOf(x.edit, log, 'levels');
   return <K extends keyof LevelSettings>(k: K, v: LevelSettings[K] | undefined, what: string, to: string) =>
-    commitStages(x, v === undefined ? t('inl.undo.setAuto', { what }) : t('inl.undo.setTo', { what, to }), { levels: withKey(lv, k, v) });
+    commitStage(x, t, log, nameOf(x, log), 'levels', v === undefined ? t('inl.undo.setAuto', { what }) : t('inl.undo.setTo', { what, to }), withKey(lv, k, v));
 }
 
 /** K10 (BL257, BL240): the typed code count against what the runs show, in words. */
@@ -46,10 +48,10 @@ export function expectedText(t: TFunc, e: ExpectedCodes): string {
   return out.join(' ');
 }
 
-export function CodesSection({ x, levels }: { x: InlSession; levels: LevelsResult | null }) {
+export function CodesSection({ x, log, levels }: { x: InlSession; /** The selected log ('' with none). */ log: string; levels: LevelsResult | null }) {
   const { t } = useI18n();
-  const lv = x.edit.stages.levels;
-  const set = useLevelSetter(x);
+  const lv = stageOf(x.edit, log, 'levels');
+  const set = useLevelSetter(x, log);
   const [codesText, setCodesText] = useState(lv.codes ? lv.codes.join(', ') : '');
   const [badCodes, setBadCodes] = useState(false);
   useEffect(() => setCodesText(lv.codes ? lv.codes.join(', ') : ''), [lv.codes]);
@@ -71,7 +73,7 @@ export function CodesSection({ x, levels }: { x: InlSession; levels: LevelsResul
   const dir = lv.direction ?? 'up';
   return (
     <div className={s.stack} data-testid="inl-insp-codes">
-      <p className={s.note}>{t('inl.set.everyLog')}</p>
+      <ScopeField x={x} log={log} stage="levels" />
       {levels && (
         <Facts rows={[
           [t('inl.codes.levels'), <span key="l" className={s.mono} data-testid="inl-codes-levels" data-n={n}>{countText(n)}</span>],
@@ -303,24 +305,29 @@ export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSes
   );
 }
 
-export function AdvancedSection({ x }: { x: InlSession }) {
+export function AdvancedSection({ x, log }: { x: InlSession; log: string }) {
   const { t } = useI18n();
   const st = x.edit.stages;
-  const set = useLevelSetter(x);
+  const set = useLevelSetter(x, log);
+  // K24c (BL256): the steps' and levels' own settings where the selected log has them.
+  const steps = stageOf(x.edit, log, 'steps');
+  const lv = stageOf(x.edit, log, 'levels');
+  const mine = x.edit.own?.[log];
   const num = (v: number) => String(Number(v.toPrecision(6)));
   const le = st.linearity;
-  const gap = st.steps.gapFactor;
+  const gap = steps.gapFactor;
   const weights = le.weights ?? 'readings';
-  const thr = typeof st.levels.threshold === 'number' ? st.levels.threshold : undefined;
+  const thr = typeof lv.threshold === 'number' ? lv.threshold : undefined;
   return (
     <div className={s.stack} data-testid="inl-insp-advanced">
+      {mine && <p className={s.note} data-testid="inl-own-advanced">{t('inl.own.advanced', { log: nameOf(x, log), what: ownWords(t, mine) })}</p>}
       <NumField id="gap" label={t('inl.adv.gap')} hint={t('inl.adv.gapHint')} value={gap} auto={String(DEFAULT_STEP_SETTINGS.gapFactor)} show={num} parse={parseNumber} valid={(v) => v >= 1}
-        onSet={(v) => commitStages(x, v === undefined ? t('inl.undo.setAuto', { what: t('inl.adv.gap') }) : t('inl.undo.setTo', { what: t('inl.adv.gap'), to: String(v) }), { steps: withKey(st.steps, 'gapFactor', v) })} />
+        onSet={(v) => commitStage(x, t, log, nameOf(x, log), 'steps', v === undefined ? t('inl.undo.setAuto', { what: t('inl.adv.gap') }) : t('inl.undo.setTo', { what: t('inl.adv.gap'), to: String(v) }), withKey(steps, 'gapFactor', v))} />
       <NumField id="threshold" label={t('inl.adv.threshold')} hint={t('inl.adv.thresholdHint')} value={thr} auto={t('inl.adv.naturalBreak')} show={(v) => voltText(v, 6)} parse={parseNumber} valid={(v) => v >= 0}
         onSet={(v) => set('threshold', v, t('inl.adv.threshold'), v === undefined ? '' : voltText(v, 4))} />
-      <NumField id="dwellFactor" label={t('inl.adv.dwell')} hint={t('inl.adv.dwellHint')} value={st.levels.dwellFactor} auto={String(DEFAULT_LEVEL_SETTINGS.dwellFactor)} show={num} parse={parseNumber} valid={(v) => v >= 1 && v <= 1000}
+      <NumField id="dwellFactor" label={t('inl.adv.dwell')} hint={t('inl.adv.dwellHint')} value={lv.dwellFactor} auto={String(DEFAULT_LEVEL_SETTINGS.dwellFactor)} show={num} parse={parseNumber} valid={(v) => v >= 1 && v <= 1000}
         onSet={(v) => set('dwellFactor', v, t('inl.adv.dwell'), String(v))} />
-      <CheckField id="allClasses" label={t('inl.adv.allClasses')} hint={t('inl.adv.allClassesHint')} checked={!!st.levels.allClasses}
+      <CheckField id="allClasses" label={t('inl.adv.allClasses')} hint={t('inl.adv.allClassesHint')} checked={!!lv.allClasses}
         onSet={(v) => set('allClasses', v || undefined, t('inl.adv.allClasses'), v ? t('inl.set.on') : t('inl.set.off'))} />
       <ChoiceField id="weights" label={t('inl.adv.weights')} hint={t('inl.adv.weightsHint')} value={weights} def="readings"
         choices={[{ value: 'readings', label: t('inl.adv.byReadings') }, { value: 'visits', label: t('inl.adv.byVisits') }]}

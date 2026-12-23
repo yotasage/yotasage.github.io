@@ -100,7 +100,10 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: Ses
     // K27a (BL581): first the time corrections, which move what the page already holds; the link's ranges are on them.
     const edit = l.m.withTimes(cur.edit, cur.logs?.logs ?? [], l.m.timesFromLink(l, ids, cur.edit.times));
     const lg = l.logs ? l.m.logsFromLink(l.logs, ids, edit) : null;
-    cur.commit(t('inl.exp.undoLink'), { ...edit, stages: l.stages, flagsIn: l.flagsIn, ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}), ...(lg ? { selections: lg.selections, visitEdits: lg.visitEdits } : {}) });
+    // K24c (BL256): the logs' own Steps and Levels settings come with the shared ones they differ from.
+    const { own: _own, ...rest } = edit;
+    const own = l.m.ownFromLink(l.own, ids);
+    cur.commit(t('inl.exp.undoLink'), { ...rest, stages: l.stages, flagsIn: l.flagsIn, ...(own ? { own } : {}), ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}), ...(lg ? { selections: lg.selections, visitEdits: lg.visitEdits } : {}) });
     // K26a (BL589): the sender's chart switches (an older link has none and leaves the receiver's as they are).
     if (l.view) applyCharts({ link: true, ...Object.fromEntries(l.view.map((f) => [f, true])) });
     setMsg({ kind: 'info', text: lg?.missed ? t('inl.exp.linkLogsMissed', { n: lg.missed }) : t('inl.exp.linkApplied') });

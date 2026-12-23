@@ -191,7 +191,7 @@ export default function InlInspector({ x, selected, pick, reveal, pairSeq, sweep
           {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} stepsKey={la?.steps.key ?? ''} timed={log.startMs !== null} pick={pick} intervalMs={shownIntervalS(first?.intervalS ?? 1, log) * 1000} /> : wait)}
         </Section>
         <Section id="levels" title={t('inl.insp.levels')}>
-          {P ? <P.CodesSection x={x} levels={la?.levels.value ?? null} /> : wait}
+          {P ? <P.CodesSection x={x} log={log?.id ?? ''} levels={la?.levels.value ?? null} /> : wait}
         </Section>
         <Section id="linearity" title={t('inl.insp.linearity')}>
           {P ? <P.LinearitySection x={x} lin={lin} paired={!!sp} pairLin={sp?.pa.linearity.value?.linearity ?? null} /> : wait}
@@ -200,7 +200,7 @@ export default function InlInspector({ x, selected, pick, reveal, pairSeq, sweep
           {P ? <P.DriftSection x={x} drift={la?.linearity.value?.drift ?? (sp && log && sp.p.id === log.id ? sp.pa.linearity.value?.drift ?? null : null)} /> : wait}
         </Section>
         <Section id="advanced" title={t('inl.insp.advanced')}>
-          {P ? <P.AdvancedSection x={x} /> : wait}
+          {P ? <P.AdvancedSection x={x} log={log?.id ?? ''} /> : wait}
         </Section>
     </InspectorFrame>
     </OpenCtx.Provider>

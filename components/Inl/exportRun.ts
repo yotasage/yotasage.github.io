@@ -177,7 +177,7 @@ export function settingsLink(x: InlSession, logs = false): string | null {
   // K26a (BL589): the chart's switches that are on.
   const cv = chartsNow();
   const view = cv ? CHART_SWITCHES.filter((k) => cv[k]) : [];
-  const hash = linkHash({ stages: e.stages, flagsIn: e.flagsIn, adc: e.adc, times: e.times, looks: e.plots?.looks, ...(choices ? { logs: choices } : {}), ...(view.length ? { view } : {}) });
+  const hash = linkHash({ stages: e.stages, flagsIn: e.flagsIn, adc: e.adc, times: e.times, own: e.own, looks: e.plots?.looks, ...(choices ? { logs: choices } : {}), ...(view.length ? { view } : {}) });
   return hash ? `${location.origin}${location.pathname}${hash}` : null;
 }
 

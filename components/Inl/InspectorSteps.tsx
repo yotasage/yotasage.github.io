@@ -1,7 +1,8 @@
 /**
  * L7a: the Inspector's Steps section (design.md "Inspector"): the detection settings with their automatic values
  * (window, threshold k, smallest step, clipping, settling automatic or fixed with the trims), the facts they give (noise
- * scale, edges, visits, dwell), the settling chart (InspectorSettling.tsx, K27a) and the schedule (D21). Settings apply to every log; the facts and the chart are the selected log's.
+ * scale, edges, visits, dwell), the settling chart (InspectorSettling.tsx, K27a) and the schedule (D21). Settings apply to every log, or (K24c) to
+ * the selected log alone (ScopeField.tsx); the facts and the chart are the selected log's.
  */
 import { useRef, type ReactNode } from 'react';
 import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/types';
@@ -11,8 +12,9 @@ import { countText, durationText, voltText as volts } from './format';
 import { inUnitOf } from '../../lib/inl/unitWords';
 import { logUnit } from './resultSources';
 import InspectorSettling from './InspectorSettling';
+import ScopeField, { nameOf } from './ScopeField';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
-import { commitStages, parseNumber, withKey } from './stageOps';
+import { commitStage, parseNumber, stageOf, withKey } from './stageOps';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
 import s from '../../styles/InlSettings.module.css';
@@ -26,9 +28,10 @@ export default function StepsSection({ x, logId, sr, stepsKey, timed, pick, inte
   const voltText = (v: number, d?: number) => inUnitOf(logUnit(x, logId), volts(v, d));
   // The automatic window and smallest step last seen per log, shown while a typed value replaces them.
   const seen = useRef<Record<string, { w: number; minStep: number }>>({});
-  const st = x.edit.stages.steps;
+  const st = stageOf(x.edit, logId, 'steps');
+  const name = nameOf(x, logId);
   const set = <K extends keyof StepSettings>(k: K, v: StepSettings[K] | undefined, what: string, from: string, to: string) =>
-    commitStages(x, v === undefined ? t('inl.undo.setAuto', { what }) : t('inl.undo.set', { what, from, to }), { steps: withKey(st, k, v) });
+    commitStage(x, t, logId, name, 'steps', v === undefined ? t('inl.undo.setAuto', { what }) : t('inl.undo.set', { what, from, to }), withKey(st, k, v));
   const r = sr?.resolved;
   const typedW = typeof st.w === 'number' ? st.w : undefined;
   const typedMin = typeof st.minStep === 'number' ? st.minStep : undefined;
@@ -45,7 +48,7 @@ export default function StepsSection({ x, logId, sr, stepsKey, timed, pick, inte
   const clipLabel = t('inl.steps.clip');
   return (
     <div className={s.stack} data-testid="inl-insp-steps">
-      <p className={s.note}>{t('inl.set.everyLog')}</p>
+      <ScopeField x={x} log={logId} stage="steps" />
       {sr && (
         <Facts
           testid="inl-steps-facts"

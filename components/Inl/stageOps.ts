@@ -3,8 +3,9 @@
  * of stageEdit.ts so the page's first load does not carry them: those parts load on first use.
  */
 import type { IdealSpec } from '../../lib/inl/linearityTypes';
-import type { InlSession } from './useInlSession';
-import type { StageEdit } from './stageEdit';
+import type { TFunc } from '../../lib/ui/i18n';
+import type { InlEditState, InlSession } from './useInlSession';
+import type { OwnStages, StageEdit } from './stageEdit';
 
 /** The ideal line's LSB (V, positive). */
 export const idealLsb = (spec: Pick<IdealSpec, 'bits' | 'fullScaleV' | 'divisor'>): number => Math.abs(spec.fullScaleV) / (spec.divisor === 'codes' ? 2 ** spec.bits : 2 ** spec.bits - 1);
@@ -36,6 +37,29 @@ export function parseIn(text: string, unit: string): number | null {
 /** One undo entry for a change of the stage settings. */
 export function commitStages(x: InlSession, label: string, next: Partial<StageEdit>): void {
   x.commit(label, { ...x.edit, stages: { ...x.edit.stages, ...next } });
+}
+
+/** K24c (BL256): the stages a log can have settings of its own for. */
+export type OwnKey = keyof OwnStages;
+
+/** The Steps or Levels settings a log is analysed with: its own, else the shared ones. */
+export const stageOf = <K extends OwnKey>(edit: InlEditState, log: string, k: K): StageEdit[K] => (edit.own?.[log]?.[k] as StageEdit[K] | undefined) ?? edit.stages[k];
+
+/** The edit with a log's own settings of a stage put in place (null: the shared ones again). */
+export function withOwn(edit: InlEditState, log: string, k: OwnKey, v: OwnStages[OwnKey] | null): InlEditState {
+  const { [k]: _was, ...rest } = edit.own?.[log] ?? {};
+  const mine = (v ? { ...rest, [k]: v } : rest) as OwnStages;
+  const { [log]: _log, ...others } = edit.own ?? {};
+  const own = Object.keys(mine).length ? { ...others, [log]: mine } : others;
+  const { own: _own, ...e } = edit;
+  return Object.keys(own).length ? { ...e, own } : e;
+}
+
+/** One undo entry for a change of a log's Steps or Levels settings: its own when it has any (named in the label), else
+ *  the shared ones. */
+export function commitStage<K extends OwnKey>(x: InlSession, t: TFunc, log: string, name: string, k: K, label: string, next: StageEdit[K]): void {
+  if (x.edit.own?.[log]?.[k]) x.commit(t('inl.own.undo', { log: name, what: label }), withOwn(x.edit, log, k, next));
+  else commitStages(x, label, { [k]: next } as Partial<StageEdit>);
 }
 
 /** `o` with `k` set to `v`, or left out (automatic) when `v` is undefined. */

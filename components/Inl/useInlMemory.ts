@@ -114,7 +114,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
         const r = m.parseStoredSettings(loadItem(INL_SETTINGS_KEY));
         if (!r) return;
         if (r.ok === false) dropItem(INL_SETTINGS_KEY);
-        else xRef.current.setBase(r.value.stages, r.value.flagsIn, r.value.adc, r.value.times);
+        else xRef.current.setBase(r.value.stages, r.value.flagsIn, r.value.adc, r.value.times, r.value.own);
       });
     }
     return () => {
@@ -123,14 +123,14 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
   }, [refresh, full]);
 
   // The settings kept after each change while files are open.
-  const { stages, flagsIn, adc, times } = x.edit;
+  const { stages, flagsIn, adc, times, own } = x.edit;
   useEffect(() => {
     if (x.phase !== 'ready') return;
     const id = setTimeout(() => {
-      if (storeItem(INL_SETTINGS_KEY, settingsText(stages, flagsIn, adc, times)) === 'ok') xRef.current.setBase(stages, flagsIn, adc, times);
+      if (storeItem(INL_SETTINGS_KEY, settingsText(stages, flagsIn, adc, times, own)) === 'ok') xRef.current.setBase(stages, flagsIn, adc, times, own);
     }, SETTINGS_MS);
     return () => clearTimeout(id);
-  }, [x.phase, stages, flagsIn, adc, times]);
+  }, [x.phase, stages, flagsIn, adc, times, own]);
 
   // V4b-2: the looks kept after each change (whether files are open or not).
   const looks = x.edit.plots?.looks;

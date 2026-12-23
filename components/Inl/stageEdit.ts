@@ -151,6 +151,30 @@ export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
   }
 }
 
+/** K24c (BL256): the Steps and Levels settings a log has of its own, each whole in place of the shared ones (a field left
+ *  out is automatic); a stage left out follows the shared settings. By log id in `InlEditState.own`. */
+export interface OwnStages {
+  steps?: Partial<StepSettings>;
+  levels?: Partial<LevelSettings>;
+}
+
+/** Puts the logs' own Steps and Levels settings into `settings` (after `applyStages`). Where one log has its own, the
+ *  shared ones go to each other log by name, not to `defaults`: the core lays a log's settings over the defaults, and an
+ *  automatic field of the log's own must not take the shared value. */
+export function applyOwn(settings: InlSettingsV1, own: Readonly<Record<string, OwnStages>> | undefined, ids: Iterable<string>): void {
+  const list = [...ids];
+  for (const k of ['steps', 'levels'] as const) {
+    if (!own || !list.some((id) => own[id]?.[k])) continue;
+    const { [k]: shared, ...rest } = settings.defaults ?? {};
+    if (Object.keys(rest).length) settings.defaults = rest;
+    else delete settings.defaults;
+    for (const id of list) {
+      const v = own[id]?.[k] ?? shared;
+      if (v && Object.keys(v).length) ((settings.logs ??= {})[id] ??= {})[k] = { ...v };
+    }
+  }
+}
+
 /** Degrees of freedom whose 95 % Student t factor is `k` (the inverse of `studentT975`, for the bars' tooltips). */
 export function dfOfK(k: number): number {
   if (!(k > 1.96)) return Infinity;
