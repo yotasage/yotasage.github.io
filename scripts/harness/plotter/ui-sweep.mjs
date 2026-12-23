@@ -162,6 +162,26 @@ async function flow(browser, base, lang) {
       control > 0 ? '' : `no pixel of the 10k run at ${y10k.toFixed(3)} V (control; lane ${lane} box ${box.map((v) => v.toFixed(0))} y ${yd.map((v) => v.toFixed(3))} x ${dom.x.map((v) => v.toExponential(2))})`,
     ], `t = 1 ms: ${inGap} px in the gap, ${control} px on the 10k run`);
 
+    // BL234: the hover reads the run whose line is under the pointer: at t = 1 ms, the pointer on each run's own
+    // line in turn, the core's answer for V(out) against that run's samples (interpolated within the run).
+    const runAt = (rr, t) => {
+      let i = rr.start + 1;
+      while (i < rr.start + rr.count - 1 && ref.x[i] < t) i++;
+      return ref.y[i - 1] + ((ref.y[i] - ref.y[i - 1]) * (t - ref.x[i - 1])) / (ref.x[i] - ref.x[i - 1]);
+    };
+    const hoverBad = [];
+    const hoverSaid = [];
+    for (const [k, rr] of ref.runs.entries()) {
+      const want = runAt(rr, t1);
+      const reply = await page.evaluate(([x, y]) => window.__plotter.hover(x, y), [pxX(t1), pxY(want)]);
+      const got = reply?.samples?.find((x) => x.traceId === vout.id)?.y;
+      // The pointer's X is a whole pixel's worth of time off at most: the run's slope there times that.
+      const tol = Math.abs(runAt(rr, t1 + (dom.x[1] - dom.x[0]) / bw) - want) + 1e-6;
+      hoverSaid.push(`${wantLabels[k]}: ${Number(got).toFixed(4)}`);
+      if (!(Math.abs(got - want) <= tol)) hoverBad.push(`on ${wantLabels[k]} the hover reads ${got}, the run has ${want.toFixed(5)} V (±${tol.toExponential(1)})`);
+    }
+    expect(`${area}: the hover reads the run under the pointer (each run on its own, BL234)`, hoverBad, hoverSaid.join(', '));
+
     // The envelope band.
     let before = await readState(page);
     await snap(page, 'envOff');

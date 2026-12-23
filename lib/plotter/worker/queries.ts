@@ -3,12 +3,19 @@
  * cursor and marker snapping, cursor samples and the hover HUD's samples at X. They read samples, so they run where
  * the arrays are: in the data worker (core.ts answers `hover` and `cursors` with them) and, until P3c moves the page
  * onto replies, on the page through interaction.ts's re-exports.
+ *
+ * N2b (BL234): a family of runs is read run by run, as it is drawn: the record's X goes back at every run start, so a
+ * search over the whole record reads a run the pointer is not on. Each shown run is a trace of its own here
+ * (`runTraces`: the run's axis and values, searched by halving), and the snap, the hit test and the hover's sample
+ * take the run whose line is nearest the pointer. A pointer move costs a search and a short window per shown run
+ * (`runWindow`), never a pass over the samples.
  */
 
 import { formatDigitalValue } from '../../waveforms/vcd';
 import type { PlotLayout, SubplotRect } from '../layout';
 import { mapPxToValue, mapValueToPx, pxToFigureX, figureXToPx } from '../layoutMap';
-import { traceLength, traceNearestIndex, traceSampleAt, traceTimeAt, traceValueAt } from '../traceData';
+import { isFamily, shownRuns } from '../sweepView';
+import { makeTrace, traceLength, traceNearestIndex, traceRunView, traceSampleAt, traceTimeAt, traceValueAt, traceXf } from '../traceData';
 import type { CursorSnapMode, ResolvedTrace, TraceInfo } from '../types';
 
 export interface SnappedPoint {
@@ -44,14 +51,66 @@ export function findSubplotAtPx<T extends TraceInfo>(
   return null;
 }
 
-/** Find nearest sample index to targetX on a monotonic or semi-monotonic X array. */
-/** Find the closest sample of a single trace in pixel space around (px, py). */
+const RUN_TRACES = new WeakMap<ResolvedTrace, ResolvedTrace[]>();
+
+/**
+ * BL234: the shown runs of a family as traces of their own (each a view of its run, with the trace's transform), as
+ * the drawing takes them; null for any other trace. Kept per trace, so a pointer move makes none.
+ */
+export function runTraces(tr: ResolvedTrace): ResolvedTrace[] | null {
+  const sw = tr.sweep;
+  if (tr.kind !== 'analog' || !isFamily(sw)) return null;
+  let runs = RUN_TRACES.get(tr);
+  if (!runs) {
+    runs = [];
+    for (const k of shownRuns(sw, tr.config.sweepView)) {
+      const v = traceRunView(tr, k);
+      if (v && v.values.length > 0) runs.push(makeTrace(tr.config, v.axis, v.values, traceXf(tr), 'analog', undefined, tr.runLabel));
+    }
+    RUN_TRACES.set(tr, runs);
+  }
+  return runs;
+}
+
+/** BL234: the samples searched on either side of the pointer's X in each of `runs` runs: `whole` for a few runs, fewer for many (about 4096 in all), at least 2. */
+export const runWindow = (whole: number, runs: number): number => Math.max(2, Math.min(whole, Math.floor(4096 / Math.max(1, runs))));
+
+/** Whether `x` lies within the trace's own X range (a run is not drawn beyond its ends). */
+function covers(tr: ResolvedTrace, x: number): boolean {
+  const n = traceLength(tr);
+  if (n === 0) return false;
+  const a = traceTimeAt(tr, 0);
+  const b = traceTimeAt(tr, n - 1);
+  return x >= Math.min(a, b) && x <= Math.max(a, b);
+}
+
+/** Find the closest sample of a trace in pixel space around (px, py); of a family, on the run that has it. */
 function closestSampleOnTrace(
   px: number,
   py: number,
   tr: ResolvedTrace,
   sub: SubplotRect,
   layout: PlotLayout
+): { x: number; y: number; px: number; py: number; distPx: number } | null {
+  const runs = runTraces(tr);
+  if (!runs) return closestSampleOnOne(px, py, tr, sub, layout, 48);
+  const half = runWindow(48, runs.length);
+  let best: ReturnType<typeof closestSampleOnOne> = null;
+  for (const r of runs) {
+    const c = closestSampleOnOne(px, py, r, sub, layout, half);
+    if (c && (!best || c.distPx < best.distPx)) best = c;
+  }
+  return best;
+}
+
+/** Find the closest sample of a single trace (or run) in pixel space around (px, py). */
+function closestSampleOnOne(
+  px: number,
+  py: number,
+  tr: ResolvedTrace,
+  sub: SubplotRect,
+  layout: PlotLayout,
+  half: number
 ): { x: number; y: number; px: number; py: number; distPx: number } | null {
   const n = traceLength(tr);
   if (n === 0) return null;
@@ -60,7 +119,7 @@ function closestSampleOnTrace(
 
   // Search a local window around the nearest X index for accuracy & speed on large arrays
   const centerIdx = traceNearestIndex(tr, targetX);
-  const windowHalf = Math.min(n, 48);
+  const windowHalf = Math.min(n, half);
   const start = Math.max(0, centerIdx - windowHalf);
   const end = Math.min(n - 1, centerIdx + windowHalf);
 
@@ -159,14 +218,31 @@ export function snapPointToTrace(
     }
     if (targetTrace) {
       // For 'selected' mode, snap strictly to the X sample directly under pointer X
-      const idx = traceNearestIndex(targetTrace, freeX);
+      const yDom =
+        targetTrace.config.yAxis === 'right' && targetSub.yRight
+          ? targetSub.yRight
+          : targetSub.yLeft;
+      // BL234: of a family, that sample on the run whose sample is nearest the pointer.
+      let one: ResolvedTrace = targetTrace;
+      let idx = -1;
+      const runs = runTraces(targetTrace);
+      if (!runs) idx = traceNearestIndex(targetTrace, freeX);
+      else {
+        let bestDist = Infinity;
+        for (const r of runs) {
+          const i = traceNearestIndex(r, freeX);
+          if (i < 0) continue;
+          const d = Math.hypot(figureXToPx(traceTimeAt(r, i), layout.xDomain, targetSub) - clampedPx, mapValueToPx(traceValueAt(r, i), yDom, targetSub.y, targetSub.height, true) - clampedPy);
+          if (d < bestDist) {
+            bestDist = d;
+            one = r;
+            idx = i;
+          }
+        }
+      }
       if (idx >= 0) {
-        const sx = traceTimeAt(targetTrace, idx);
-        const sy = traceValueAt(targetTrace, idx);
-        const yDom =
-          targetTrace.config.yAxis === 'right' && targetSub.yRight
-            ? targetSub.yRight
-            : targetSub.yLeft;
+        const sx = traceTimeAt(one, idx);
+        const sy = traceValueAt(one, idx);
         return {
           x: sx,
           y: sy,
@@ -282,21 +358,28 @@ export function hitTestTrace(
 
   for (const tr of sub.traces) {
     if (!tr.config.visible || tr.kind !== 'analog') continue;
-    const n = traceLength(tr);
-    if (n < 2) continue;
     const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const centerIdx = traceNearestIndex(tr, targetX);
-    const start = Math.max(1, centerIdx - 18);
-    const end = Math.min(n - 1, centerIdx + 18);
-
+    // BL234: a family's line is each shown run's own; never the stroke from a run's end to the next run's start.
+    const runs = runTraces(tr);
+    const half = runs ? runWindow(18, runs.length) : 18;
     let minDist = Infinity;
-    for (let i = start; i <= end; i++) {
-      const x0 = figureXToPx(traceTimeAt(tr, i - 1), layout.xDomain, sub);
-      const y0 = mapValueToPx(traceValueAt(tr, i - 1), yDom, sub.y, sub.height, true);
-      const x1 = figureXToPx(traceTimeAt(tr, i), layout.xDomain, sub);
-      const y1 = mapValueToPx(traceValueAt(tr, i), yDom, sub.y, sub.height, true);
-      const d = pointToSegmentDist(px, py, x0, y0, x1, y1);
-      if (d < minDist) minDist = d;
+    for (let k = 0, m = runs ? runs.length : 1; k < m; k++) {
+      const one = runs ? runs[k] : tr;
+      const n = traceLength(one);
+      if (n < 2) continue;
+      const centerIdx = traceNearestIndex(one, targetX);
+      const start = Math.max(1, centerIdx - half);
+      const end = Math.min(n - 1, centerIdx + half);
+      let x1 = figureXToPx(traceTimeAt(one, start - 1), layout.xDomain, sub);
+      let y1 = mapValueToPx(traceValueAt(one, start - 1), yDom, sub.y, sub.height, true);
+      for (let i = start; i <= end; i++) {
+        const x0 = x1;
+        const y0 = y1;
+        x1 = figureXToPx(traceTimeAt(one, i), layout.xDomain, sub);
+        y1 = mapValueToPx(traceValueAt(one, i), yDom, sub.y, sub.height, true);
+        const d = pointToSegmentDist(px, py, x0, y0, x1, y1);
+        if (d < minDist) minDist = d;
+      }
     }
 
     if (minDist <= thresholdPx && (!best || minDist < best.distPx)) {
@@ -317,8 +400,34 @@ export interface HoverTraceSample {
   digitalValue?: string;
 }
 
-/** Sample all visible traces at a given X coordinate for the multi-trace floating hover HUD. */
-export function sampleAllVisibleAtX(traces: ResolvedTrace[], xVal: number): HoverTraceSample[] {
+/**
+ * BL234: a family's value at `xVal`: of the shown run whose line there is nearest the pointer's height (among the
+ * runs that reach `xVal`; without a pointer the first of them), interpolated within that run.
+ */
+function familySampleAt(tr: ResolvedTrace, runs: ResolvedTrace[], xVal: number, pointer: { py: number; layout: PlotLayout } | undefined): number {
+  const sub = pointer?.layout.subplots.find((s) => s.traces.some((t) => t.config.id === tr.config.id));
+  const yDom = sub ? (tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft) : null;
+  let best = Number.NaN;
+  let bestDist = Infinity;
+  for (const r of runs) {
+    if (!covers(r, xVal)) continue;
+    const y = traceSampleAt(r, xVal);
+    if (!Number.isFinite(y)) continue;
+    if (!sub || !yDom || !pointer) return y;
+    const d = Math.abs(mapValueToPx(y, yDom, sub.y, sub.height, true) - pointer.py);
+    if (d < bestDist) {
+      bestDist = d;
+      best = y;
+    }
+  }
+  return best;
+}
+
+/**
+ * Sample all visible traces at a given X coordinate for the multi-trace floating hover HUD; `pointer` (its height and
+ * the layout it is in) says which run of a family is read (BL234).
+ */
+export function sampleAllVisibleAtX(traces: ResolvedTrace[], xVal: number, pointer?: { py: number; layout: PlotLayout }): HoverTraceSample[] {
   const out: HoverTraceSample[] = [];
   for (const tr of traces) {
     if (!tr.config.visible) continue;
@@ -339,7 +448,8 @@ export function sampleAllVisibleAtX(traces: ResolvedTrace[], xVal: number): Hove
         digitalValue: dig.width > 1 ? formatDigitalValue(rawVal, dig.width, radix) : rawVal,
       });
     } else {
-      const y = traceSampleAt(tr, xVal);
+      const runs = runTraces(tr);
+      const y = runs ? familySampleAt(tr, runs, xVal, pointer) : traceSampleAt(tr, xVal);
       if (Number.isFinite(y)) {
         out.push({
           traceId: tr.config.id,

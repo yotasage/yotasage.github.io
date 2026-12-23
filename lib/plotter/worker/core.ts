@@ -806,7 +806,7 @@ export class DataCore {
       reply.x = pxToFigureX(q.px, layout.xDomain, sub);
       if (q.want.samples) {
         // N7b: in Spectrogram mode the level under the pointer (specLookup.ts).
-        reply.samples = layout.isSpectrogram ? specHoverSamples(layout, sub, reply.x, q.py) : sampleAllVisibleAtX(this.traces(), reply.x).map((s) => (s.digitalValue === undefined ? { traceId: s.traceId, y: s.y } : { traceId: s.traceId, y: s.y, digitalValue: s.digitalValue }));
+        reply.samples = layout.isSpectrogram ? specHoverSamples(layout, sub, reply.x, q.py) : sampleAllVisibleAtX(this.traces(), reply.x, { py: q.py, layout }).map((s) => (s.digitalValue === undefined ? { traceId: s.traceId, y: s.y } : { traceId: s.traceId, y: s.y, digitalValue: s.digitalValue }));
       }
       if (q.want.snap) {
         const p = snapPointToTrace(q.px, q.py, layout, q.snapMode, q.selectedTraceId);

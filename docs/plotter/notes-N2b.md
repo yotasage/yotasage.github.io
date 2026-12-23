@@ -75,3 +75,21 @@ of runs on the page. Done 2026-12-07; with it N2 is done.
   `npm test` (772 pass) and `npm run check:repo` pass. `npm run perf -- --only B-JS`: 274.8 kB gzip (budget 282 kB).
 - Left open: BL234 (hover, snap and cursors read the whole record, not the run under the pointer), BL235 (Python and
   TikZ exports draw a family as one series).
+
+## BL234 (2026-12-23): the pointer reads the run under it
+
+The hover's value, the snap (nearest sample and the selected trace's sample) and the trace hit test read a family run
+by run (lib/plotter/worker/queries.ts): each shown run is a trace of its own over the run's samples (`runTraces`, on
+`traceRunView`, the views the drawing uses), searched by halving, and the run whose line is nearest the pointer is
+the one read; a hidden run is not read, and the hit test no longer finds the stroke from one run's end to the next
+run's start, which is not drawn. The cost per pointer move is a search and a short window per shown run (`runWindow`:
+about 4096 samples in all): 3 ms on 2000 runs of 2000 samples (queriesRuns.timing.test.ts, budget 8 ms). No change
+of the worker's protocol.
+
+**Not done: cursors A and B and the linked cursor rows.** A cursor is stored as an X and a trace; the `cursors`
+query has no pointer, so `resolveCursorSample` and `cursorRowsOf` still read the whole record (`traceSampleAt` on an
+X that goes back). The design that fixes it: the `hover` reply's snap carries the run it snapped to (`run?: number`),
+the page keeps it with the cursor (`CursorState.aRun`, `bRun`, and on an extra cursor; saved, undone and validated
+with it, absent on files without it), the `cursors` request sends them, and `resolveCursorSample` and the linked rows
+read `runTraces` of that run (the first shown run when the stored one is hidden or absent). That is a change of the
+document, the protocol (a version step) and the page's pointer code, so it is a backlog row of its own.
