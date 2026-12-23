@@ -519,11 +519,12 @@ try {
     await clearPrefs(page);
     await page.reload({ waitUntil: 'networkidle' });
     // The page starts on the Circuit tab: the toolbar's Export button (a link to #export before the tabs) opens the Export tab.
-    await page.waitForSelector('[data-export]', { state: 'attached' });
+    // The panel itself loads with the tab (BL727).
+    await page.waitForSelector('[data-export-link]');
     ok(!(await isOpen(page, 'export')), 'a fresh page does not start on the Export tab');
     await page.focus('[data-export-link]');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.querySelector('[data-export]').smithExport.builds > 0, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelector('[data-export]')?.smithExport?.builds > 0, null, { timeout: 5000 }).catch(() => {});
     ok(await isOpen(page, 'export') && await page.evaluate(() => { const r = document.querySelector('#export').getBoundingClientRect(); return r.height > 0 && r.top < window.innerHeight; }), 'Enter on the toolbar\'s Export link goes to the section');
     const tabTo = async (sel) => {
       for (let i = 0; i < 80; i++) {
@@ -587,9 +588,9 @@ try {
     const page = await open(desk, SWEPT);
     await setPrefs(page, { area: 'view', size: 'page', detail: 'full' });
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('[data-export]', { state: 'attached' });
+    await page.waitForSelector('[data-export-link]');
     await frame(page);
-    ok((await builds(page)) === 0, 'A/B: nothing is built before the section is near the screen');
+    ok((await page.$('[data-export]')) === null, 'A/B: the section is not on the page before its tab is opened (BL727)');
     await openTab(page, 'export');
     await toExport(page);
     ok((await builds(page)) > 0, 'A/B: the figure was built');

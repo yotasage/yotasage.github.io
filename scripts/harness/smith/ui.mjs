@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
-const SCRIPTS = ['ui-grid.mjs', 'ui-chart.mjs', 'ui-strip.mjs', 'ui-path.mjs', 'ui-drag.mjs', 'ui-trace.mjs', 'ui-plot.mjs', 'ui-report.mjs', 'ui-export.mjs', 'ui-files.mjs', 'ui-edit.mjs', 'ui-theory.mjs', 'ui-why.mjs', 'ui-solve.mjs', 'ui-math.mjs', 'ui-math-link.mjs', 'ui-derive.mjs', 'ui-explain.mjs', 'ui-learn.mjs', 'ui-challenge.mjs', 'ui-a11y.mjs', 'ui-browsers.mjs'];
+const SCRIPTS = ['ui-grid.mjs', 'ui-chart.mjs', 'ui-strip.mjs', 'ui-path.mjs', 'ui-drag.mjs', 'ui-trace.mjs', 'ui-plot.mjs', 'ui-report.mjs', 'ui-export.mjs', 'ui-files.mjs', 'ui-lazy.mjs', 'ui-edit.mjs', 'ui-theory.mjs', 'ui-why.mjs', 'ui-solve.mjs', 'ui-math.mjs', 'ui-math-link.mjs', 'ui-derive.mjs', 'ui-explain.mjs', 'ui-learn.mjs', 'ui-challenge.mjs', 'ui-a11y.mjs', 'ui-browsers.mjs'];
 // The rows each script checks when it runs to its end (passed and failed together, on a PC with Edge, Firefox and
 // WebKit and TeX Live's pdftotext), recorded on 2026-12-23. A script that checks fewer fails the run: between
 // 2026-11-21, when the page got its tabs, and that day most of these scripts stopped at their first hidden part and
@@ -20,7 +20,7 @@ const SCRIPTS = ['ui-grid.mjs', 'ui-chart.mjs', 'ui-strip.mjs', 'ui-path.mjs', '
 // why in the commit. ui-math.mjs checks 1990 when its timing passes at the first attempt and 207 more for each further one (three at most).
 const ROWS = {
   'ui-grid.mjs': 21425, 'ui-chart.mjs': 309, 'ui-strip.mjs': 347, 'ui-path.mjs': 1114, 'ui-drag.mjs': 145, 'ui-trace.mjs': 62, 'ui-plot.mjs': 96,
-  'ui-report.mjs': 114, 'ui-export.mjs': 220, 'ui-files.mjs': 65, 'ui-edit.mjs': 3735, 'ui-theory.mjs': 7997, 'ui-why.mjs': 1124, 'ui-solve.mjs': 587,
+  'ui-report.mjs': 114, 'ui-export.mjs': 220, 'ui-files.mjs': 65, 'ui-lazy.mjs': 35, 'ui-edit.mjs': 3735, 'ui-theory.mjs': 7997, 'ui-why.mjs': 1124, 'ui-solve.mjs': 587,
   'ui-math.mjs': 1990, 'ui-math-link.mjs': 2776, 'ui-derive.mjs': 38893, 'ui-explain.mjs': 77, 'ui-learn.mjs': 197, 'ui-challenge.mjs': 344,
   'ui-a11y.mjs': 445, 'ui-browsers.mjs': 377,
 };

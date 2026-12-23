@@ -46,6 +46,8 @@ async function load(page, search) {
   if (process.env.SMITH_PERF_HIDE) await page.addStyleTag({ content: `${process.env.SMITH_PERF_HIDE} { display: none !important; }` });
   if (process.env.SMITH_PERF_CSS) await page.addStyleTag({ content: process.env.SMITH_PERF_CSS });
   if (process.env.SMITH_PERF_EXPORT) {
+    await page.click('[data-export-link]'); // The panel loads with its tab (BL727).
+    await page.waitForSelector('[data-export]');
     await page.evaluate(() => document.querySelector('#export').scrollIntoView());
     await page.waitForFunction(() => document.querySelector('[data-export]').smithExport?.builds > 0);
     await page.evaluate(() => window.scrollTo(0, 0));

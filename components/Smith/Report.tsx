@@ -166,7 +166,7 @@ function Report({ circuit, sweep, digits, search, layer, chart }: ReportProps) {
 
   const d = digits, n = circuit.parts.length;
   const nodes = useMemo(() => reportNodeTexts(circuit, d), [circuit, d]);
-  const parts = useMemo(() => circuit.parts.map((_, i) => partText(circuit, i, d, locale)), [circuit, d, locale]);
+  const parts = useMemo(() => circuit.parts.map((_, i) => partText(circuit, i, d, locale)), [circuit, d, t]);
   const nodeHeads = ['z', 'Z', 'Γ', 'VSWR', t('sm.rp.returnLoss')];
   const input = nodes[n];
   const band = sweep?.band;

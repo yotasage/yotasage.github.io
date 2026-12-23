@@ -28,7 +28,7 @@ import { chromium } from 'playwright-core';
 
 import { launchEdge } from './edge.mjs';
 
-import { followTabs, isOpen, openPartByKeys, partOf } from './tabs.mjs';
+import { followTabs, isOpen, openPartByKeys, openTab, partOf } from './tabs.mjs';
 
 import * as importedState from '../../../lib/smith/state.ts';
 
@@ -309,6 +309,7 @@ for (const theme of ['light', 'dark']) {
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await open(ctx, FULL);
+  await openTab(page, 'export'); // Its panel loads with the tab (BL727).
   const live = await page.evaluate(() => {
     const polite = (sel) => {
       const e = document.querySelector(sel);
@@ -653,7 +654,8 @@ const focusIn = (page, sel) => page.evaluate((s) => !!document.activeElement?.cl
     if (await task(page, 'the toolbar\'s Export link', '[data-export-link]')) {
       await page.keyboard.press('Enter');
       // The Export button opens the Export tab and keeps the focus (it was a link to #export before the tabs): Tab
-      // goes on through the toolbar and the tab list into the panel.
+      // goes on through the toolbar and the tab list into the panel, which loads with the tab (BL727).
+      await page.waitForSelector('[data-export]', { timeout: 10000 }).catch(() => {});
       let presses = 0;
       do { await page.keyboard.press('Tab'); presses++; } while (presses < 60 && !(await focusIn(page, '[data-export]')));
       ok(await focusIn(page, '[data-export]'), `keys: Enter on Export, then Tab (${presses} presses): the focus is in the export`);

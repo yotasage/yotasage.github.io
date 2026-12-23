@@ -25,11 +25,10 @@ import { translate, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Smith.module.css';
 import css from '../../styles/SmithMath.module.css';
 import { mathHtml as sharedMathHtml } from '../Equations/math';
-import { openDerivation } from './Derivation';
-import { hasDerivation } from './derive';
+import { openDerivation } from './DerivationHost';
 import { mathLink } from './mathLink';
 import type { ShowRequest } from './mathLink';
-import { COLOUR_KEYS, MathRow, Spec, Subject, rowOf, specsFor, subjectName } from './mathRows';
+import { COLOUR_KEYS, MathRow, Spec, Subject, hasDerivation, rowOf, specsFor, subjectName } from './mathRows';
 import { getSmithLocale } from './smithText';
 import { Why } from './Why';
 import { markWide, watchWide } from '../Equations/wide';
@@ -225,7 +224,7 @@ function MathPanel({ circuit, subject: selected, digits, live }: MathPanelProps)
   // The rows' frames: the symbolic lines from the committed circuit (they do not depend on the numbers).
   const rows = useMemo(() => specsFor(circuit, subject, 0, 0).map((s) => rowOf(s, digits)),
     // The shape changes with the subject, the selected part's kind and the goal only.
-    [subject.t, subject.t === 'part' ? subject.i : subject.t === 'node' ? subject.k : -1, subject.t === 'part' ? circuit.parts[subject.i]?.kind : -1, circuit.parts.length, goalKey, locale]);
+    [subject.t, subject.t === 'part' ? subject.i : subject.t === 'node' ? subject.k : -1, subject.t === 'part' ? circuit.parts[subject.i]?.kind : -1, circuit.parts.length, goalKey, t]);
   const sKey = subjectKey(subject);
   const key = rows.map((r) => r.id).join(',') + `|${sKey}|${goalKey}`;
   const symbolic = useMemo(() => rows.map((r) => ({ lhs: mathHtml(r.lhs, r.targets), rhs: mathHtml(`{}= ${r.rhs}`, r.targets) })), [key]);
@@ -315,7 +314,7 @@ function MathPanel({ circuit, subject: selected, digits, live }: MathPanelProps)
     io.observe(el.querySelector('ol') ?? el);
     return () => { io.disconnect(); live.setRoot(null); };
   }, [live, open]);
-  useLayoutEffect(() => { live.set(circuit, subject, digits, rows.length); }, [circuit, key, digits, live, locale]);
+  useLayoutEffect(() => { live.set(circuit, subject, digits, rows.length); }, [circuit, key, digits, live, t]);
   // An equation wider than a phone scrolls sideways in its row with a Tab stop (wide.ts): checked after a render (the
   // lines are written just above) and when the panel's width changes, never in a drag's frames.
   useLayoutEffect(() => { if (open && section.current) markWide(section.current, WIDE); });

@@ -103,8 +103,8 @@ export default function Nodes({ circuit, selected, onSelect, onHover, digits }: 
   const { t, locale } = useI18n();
   const n = circuit.parts.length;
   const rows = useMemo(() => nodeTexts(circuit), [circuit, digits]);
-  const line = useMemo(() => goalLine(circuit, locale), [circuit, digits, locale]);
-  const words = useMemo(() => goalWords(circuit, locale), [circuit, digits, locale]);
+  const line = useMemo(() => goalLine(circuit, locale), [circuit, digits, t]);
+  const words = useMemo(() => goalWords(circuit, locale), [circuit, digits, t]);
   // Open beside the chart, closed on phones (read after mount, so the static page and the first render agree).
   const [open, setOpen] = useState(true);
   useEffect(() => { if (window.matchMedia('(max-width: 599px)').matches) setOpen(false); }, []);

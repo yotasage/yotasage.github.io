@@ -10,49 +10,37 @@
 // modal it fixes the numbers it shows: nothing on the page can be dragged while it is open, so it costs drag frames
 // nothing, and nothing of it renders until it is opened.
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 
 import DerivationDialog, { reasonHtml, sidesHtml } from '../Equations/DerivationDialog';
 import type { DerivationLink, DerivationView } from '../Equations/DerivationDialog';
 import type { Circuit } from '../../lib/smith/network';
 import { useI18n } from '../../lib/ui/i18n';
 import { derivation, theorySubject } from './derive';
+import type { DerivationRequest } from './DerivationHost';
 import { mathLink } from './mathLink';
 import { MATH_CLASSES } from './MathPanel';
-import type { Subject } from './mathRows';
-
-interface Request {
-  id: string;
-  /** The panel's subject; undefined: the theory's place for this equation (theorySubject). */
-  subject: Subject | undefined;
-  gr: number;
-  gi: number;
-  from: HTMLElement | null;
-}
-
-let opener: ((r: Request) => void) | null = null;
-
-/** Opens the derivation of a registry entry; `from` gets the focus back when it closes. */
-export function openDerivation(id: string, from: HTMLElement | null, subject?: Subject, gr = NaN, gi = NaN): void {
-  opener?.({ id, subject, gr, gi, from });
-}
 
 /** The target tokens under a pointer or a tap ('' off a variable). */
 const tokensAt = (target: EventTarget | null): string => (target as Element | null)?.closest?.('[data-mt]')?.getAttribute('data-mt') ?? '';
 
-function Derivation({ circuit, digits }: { circuit: Circuit; digits: number }) {
+/** Loaded and rendered by DerivationHost.tsx, which holds the request (`n` counts the openings; null: closed). */
+export interface DerivationProps {
+  circuit: Circuit;
+  digits: number;
+  req: DerivationRequest | null;
+  opening: number;
+  onClosed: () => void;
+}
+
+function Derivation({ circuit, digits, req, opening, onClosed }: DerivationProps) {
   const { t, locale } = useI18n();
-  const [req, setReq] = useState<(Request & { n: number }) | null>(null);
-  useEffect(() => {
-    opener = (r) => setReq((was) => ({ ...r, n: (was?.n ?? 0) + 1 }));
-    return () => { opener = null; };
-  }, []);
 
   const d = useMemo(() => {
     if (!req) return null;
     const subject = req.subject === undefined ? theorySubject(circuit, req.id) : req.subject;
     return derivation(circuit, req.id, subject, digits, req.gr, req.gi);
-  }, [req, circuit, digits, locale]);
+  }, [req, circuit, digits, t]);
   const view = useMemo<DerivationView | null>(() => d && {
     id: d.id,
     title: d.title,
@@ -111,7 +99,7 @@ function Derivation({ circuit, digits }: { circuit: Circuit; digits: number }) {
     },
   }), []);
 
-  return <DerivationDialog view={view} opening={req?.n ?? 0} from={req?.from ?? null} onClosed={() => setReq(null)} titleId="smith-derive-title" link={link} />;
+  return <DerivationDialog view={view} opening={opening} from={req?.from ?? null} onClosed={onClosed} titleId="smith-derive-title" link={link} />;
 }
 
 export default React.memo(Derivation);

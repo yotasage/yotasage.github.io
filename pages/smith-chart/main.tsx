@@ -6,8 +6,8 @@ import Bibliography from '../../components/Bibliography';
 import KatexSpan from '../../components/KatexSpan';
 import PageHead from '../../components/PageHead';
 import Chart from '../../components/Smith/Chart';
-import Derivation from '../../components/Smith/Derivation';
-import ExportPanel from '../../components/Smith/ExportPanel';
+import DerivationHost from '../../components/Smith/DerivationHost';
+import ExportTab from '../../components/Smith/ExportTab';
 import { ChallengePanel, NO_PROGRESS, PROGRESS_KEY, addProgress, readProgress } from '../../components/Smith/Challenge';
 import type { Progress, ProgressEvent } from '../../components/Smith/Challenge';
 import { Guide, LearnSection } from '../../components/Smith/Learn';
@@ -49,7 +49,7 @@ import type { Lesson, Lock } from '../../lib/smith/lesson';
 import { MODE_Y, MODE_Z, MODE_ZY } from '../../lib/smith/grid';
 import { Circuit, decodeCircuit, defaultCircuit, sameCircuit, sameNetwork, sweepParams } from '../../lib/smith/state';
 import type { SweepSetting } from '../../lib/smith/state';
-import { PROJECT_MAX_BYTES, TOO_LARGE, openProject } from '../../lib/smith/export/project';
+import type * as ProjectFile from '../../lib/smith/export/project';
 import type { ExportSettings, Opened } from '../../lib/smith/export/project';
 import { choiceFromText, choiceToText, defaultChoice } from '../../lib/smith/values';
 import type { ValueChoice } from '../../lib/smith/values';
@@ -490,11 +490,16 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
     setFileNote({ ok: true, seq: n, text: t('sm.main.openedNote', { what, name, left }) });
     setWorkspace('workbench');
   };
+  // The reader of project files loads with the first file (BL727).
   const openFile = async (file: File) => {
-    if (file.size > PROJECT_MAX_BYTES) { applyOpened({ project: null, issues: [], version: null, message: TOO_LARGE }, file.name); return; }
-    let text: string;
-    try { text = await file.text(); } catch { applyOpened({ project: null, issues: [], version: null, message: t('sm.main.fileReadErr') }, file.name); return; }
-    applyOpened(openProject(text), file.name);
+    let text: string, P: typeof ProjectFile;
+    try {
+      // @ts-expect-error TS2835: Turbopack resolves the path without an extension (CLAUDE.md, tsconfig bullet).
+      P = await (import('../../lib/smith/export/project') as Promise<typeof ProjectFile>);
+      if (file.size > P.PROJECT_MAX_BYTES) { applyOpened({ project: null, issues: [], version: null, message: P.TOO_LARGE }, file.name); return; }
+      text = await file.text();
+    } catch { applyOpened({ project: null, issues: [], version: null, message: t('sm.main.fileReadErr') }, file.name); return; }
+    applyOpened(P.openProject(text), file.name);
   };
   const openRef = useRef(openFile);
   openRef.current = openFile;
@@ -631,7 +636,7 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
     setSmithLocale(locale);
     path.current?.refreshLocale();
     traceLayer.current?.refreshLocale();
-  }, [locale]);
+  }, [t]);
   // Repaint the chart cleanly when switching back to the Workbench from Learn or Theory.
   useEffect(() => {
     if (workspace !== 'workbench') return undefined;
@@ -897,7 +902,7 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
           aria-labelledby="smith-inspector-tab-export"
           hidden={inspectorTab !== 'export'}
         >
-          <ExportPanel circuit={circuit} sweep={sweep} outcome={outcome} chart={getChart} busy={stable.busy}
+          <ExportTab shown={inspectorTab === 'export'} circuit={circuit} sweep={sweep} outcome={outcome} chart={getChart} busy={stable.busy}
             search={search} lists={lists} digits={digits} opened={opened} onOpen={openStable} />
         </div>
       )}
@@ -910,9 +915,9 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
   const theorySweep = useDeferredValue(noRead ? null : sweep);
   const theoryNode = useMemo(
     () => <Theory bib={bib} circuit={noRead ? START : theoryCircuit} outcome={theoryOutcome} lists={lists} sweep={theorySweep} layer={getTrace} />,
-    [bib, theoryCircuit, theoryOutcome, lists, noRead, theorySweep, getTrace, locale],
+    [bib, theoryCircuit, theoryOutcome, lists, noRead, theorySweep, getTrace, t],
   );
-  const refsNode = useMemo(() => bib.list(), [bib, theoryCircuit, theoryOutcome, lists, noRead, theorySweep, locale]);
+  const refsNode = useMemo(() => bib.list(), [bib, theoryCircuit, theoryOutcome, lists, noRead, theorySweep, t]);
 
   const modes = (
     <>
@@ -1020,7 +1025,7 @@ export default function SmithChart({ references }: { references: BibEntry[] }) {
         {!noRead && <Report circuit={circuit} sweep={sweep} digits={digits} search={search} layer={getTrace} chart={getChart} />}
         {/* Outside the workspaces: the theory's "derive" links open it too, and a modal dialog inside a hidden workspace
             opens without being shown and locks the page behind it (docs/testing/notes-page-checks-2026-12.md). */}
-        {!noRead && <Derivation circuit={circuit} digits={digits} />}
+        {!noRead && <DerivationHost circuit={circuit} digits={digits} />}
 
         {/* WORKSPACE 2: LEARN & CHALLENGES */}
         <div id="smith-ws-panel-learn" role="tabpanel" aria-labelledby="smith-ws-tab-learn" className={styles.workspacePanel} hidden={workspace !== 'learn'}>

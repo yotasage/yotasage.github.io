@@ -60,7 +60,7 @@ export const LearnSection = memo(function LearnSection({ open, onLoad, challenge
         </li>
       ))}
     </ol>
-  ), [open, onLoad, blocked, locale]);
+  ), [open, onLoad, blocked, t]);
   const list = useMemo(() => <ChallengeList {...challenges} />, [challenges]);
   return (
     <div className={learn.wrap}>

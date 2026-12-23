@@ -29,8 +29,8 @@ import bibCss from '../../styles/Bibliography.module.css';
 import css from '../../styles/SmithTheory.module.css';
 import Bibliography from '../Bibliography';
 import KatexSpan from '../KatexSpan';
-import { openDerivation } from './Derivation';
-import { hasDerivation } from './derive';
+import { openDerivation } from './DerivationHost';
+import { hasDerivation } from './mathRows';
 import { GOAL_VSWR } from './pathLayer';
 import { onFollowTopic, returnFromTopic } from './Why';
 import { markWide, watchWide } from '../Equations/wide';
@@ -720,12 +720,12 @@ function Theory({ bib, circuit: c, outcome, lists, sweep, layer }: Props) {
       {/* Memoised on what they show: a change of the network alone (every drag's commit) does not render them again. */}
       <SolverTopics topic={(id, children) => topic(id, children, TOPICS.findIndex((x) => x.id === id) + 1)} cite={cite} L={L} jump={jump} Eq={Eq}
         outcome={outcome} lists={lists} bib={bib} folded={SOLVER_IDS.map((id) => (closed[id] ? '1' : '0')).join('')}
-        back={back && SOLVER_IDS.includes(back.id) ? `${back.id}:${back.n}` : ''} locale={locale} />
+        back={back && SOLVER_IDS.includes(back.id) ? `${back.id}:${back.n}` : ''} locale={locale} words={t} />
       {/* M7.4b: after the solver's, so their citations are numbered in page order. */}
       <SweepCircuitContext.Provider value={c}>
         <SweepTopics topic={(id, children) => topic(id, children, TOPICS.findIndex((x) => x.id === id) + 1)} cite={cite} L={L} jump={jump} Eq={Eq}
           sweep={sweep} layer={layer} bib={bib} folded={SWEEP_IDS.map((id) => (closed[id] ? '1' : '0')).join('')}
-          back={back && SWEEP_IDS.includes(back.id) ? `${back.id}:${back.n}` : ''} locale={locale} />
+          back={back && SWEEP_IDS.includes(back.id) ? `${back.id}:${back.n}` : ''} locale={locale} words={t} />
       </SweepCircuitContext.Provider>
     </div>
   );

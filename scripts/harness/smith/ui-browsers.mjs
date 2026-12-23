@@ -425,8 +425,9 @@ async function walk(name, ctx, how, cdpFor) {
     const names = [];
     page.on('download', (d) => { downloads++; names.push(d.suggestedFilename()); });
     // The figure is built only when the section comes near the screen (its buttons are disabled until then): since the
-    // tabs, when its tab is opened.
-    await show(page, how, '[data-export]');
+    // tabs, when its tab is opened. The panel itself loads with the tab (BL727).
+    await show(page, how, '[data-tab-panel="export"]');
+    await page.waitForSelector('[data-export]', { timeout: 10000 }).catch(() => {});
     await page.evaluate(() => document.querySelector('[data-export]')?.scrollIntoView({ block: 'start' }));
     ok(await page.waitForFunction(() => document.querySelector('[data-export]')?.smithExport?.builds > 0, null, { timeout: 8000 }).then(() => true, () => false), 'the export figure is built near the screen');
     const files = ['[data-export-svg]', '[data-export-png]', '[data-export-tex-save]', '[data-export-csv="nodes"]', '[data-export-csv="trace"]', '[data-export-csv="markers"]', '[data-export-s1p]', '[data-export-project]'];

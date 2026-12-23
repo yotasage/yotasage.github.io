@@ -300,7 +300,7 @@ export default function Strip({ circuit, onChange, issues, issuesOf, selected: c
     circuitInputGamma(g, 0, c);
     readoutTexts(g[0], g[1], c.z0, out);
     return out;
-  }, [c, digits, locale]);
+  }, [c, digits, t]);
 
   const param = (name: string, label: string, unit: string, value: number, problem: (v: number) => string, set: (v: number) => Circuit, infinite = false, why = '', locked = '') => (
     <Field name={name} label={label} why={why || undefined} revision={revision} locked={locked} shown={formatAmount(value, unit, DIGITS)} edit={(txt) => {

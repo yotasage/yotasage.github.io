@@ -16,7 +16,7 @@ const PARTS = {
   solver: { ws: WORKBENCH, tab: '#smith-inspector-tab-solver', panel: '[data-tab-panel="solver"]' },
   sweep: { ws: WORKBENCH, tab: '#smith-inspector-tab-sweep', panel: '[data-tab-panel="sweep"]' },
   equations: { ws: WORKBENCH, tab: '#smith-inspector-tab-equations', panel: '[data-tab-panel="equations"]' },
-  export: { ws: WORKBENCH, tab: '#smith-inspector-tab-export', panel: '[data-tab-panel="export"]' },
+  export: { ws: WORKBENCH, tab: '#smith-inspector-tab-export', panel: '[data-tab-panel="export"]', content: '[data-export]' },
   learn: { ws: LEARN, tab: null, panel: '#learn' },
   theory: { ws: THEORY, tab: '#smith-theory-tab-theory', panel: '#theory' },
   references: { ws: THEORY, tab: '#smith-theory-tab-references', panel: '#references' },
@@ -40,12 +40,16 @@ export const openParts = (page) => page.evaluate((parts) => parts.filter(([, sel
 export const waitOpen = (page, name, timeout = 15000) => page.waitForFunction((sel) => { const el = document.querySelector(sel); return !!el && !el.closest('[hidden]'); }, part(name).panel, { timeout })
   .catch((e) => { throw new Error(`tabs.mjs: the part "${name}" did not open (${String(e.message).split('\n')[0]})`); });
 
+/** Waits for what a part loads when it is first shown (the Export tab's panel, BL727). */
+const waitContent = async (page, name, timeout) => { if (part(name).content) await page.waitForSelector(part(name).content, { state: 'attached', timeout }); };
+
 /**
  * Opens a part by its tabs, as a visitor does (the workspace in the header first when another is open), and waits
  * for it. `{ tap: true }` presses with a finger (a context with `hasTouch`), else with the mouse. Returns true when
- * a tab was pressed, false when the part was open already.
+ * a tab was pressed, false when the part was open already. A part that loads when it is first shown is waited for
+ * too, unless `content` is false.
  */
-export async function openTab(page, name, { tap = false, timeout = 15000 } = {}) {
+export async function openTab(page, name, { tap = false, timeout = 15000, content = true } = {}) {
   const p = part(name);
   let pressed = false;
   const press = async (tab, what) => {
@@ -56,6 +60,7 @@ export async function openTab(page, name, { tap = false, timeout = 15000 } = {})
   await press(workspaceTab(page, name), `workspace tab for "${name}"`);
   if (p.tab) await press(page.locator(p.tab), `tab "${name}"`);
   await waitOpen(page, name, timeout);
+  if (content) await waitContent(page, name, timeout);
   return pressed;
 }
 
@@ -133,6 +138,7 @@ export async function openTabByKeys(page, name, { max = 150 } = {}) {
   if (side !== 0) throw new Error(`tabs.mjs: ${max} presses of ${key} did not reach the tab list of "${name}"`);
   for (let i = 0; i < 8 && await page.getAttribute(p.tab, 'aria-selected') !== 'true'; i++) { await page.keyboard.press('ArrowRight'); keys++; }
   await waitOpen(page, name);
+  await waitContent(page, name, 15000);
   return keys;
 }
 
@@ -155,5 +161,6 @@ export async function openPartByKeys(page, name, { max = 150 } = {}) {
   }
   if (p.tab) keys += await openTabByKeys(page, name, { max });
   await waitOpen(page, name);
+  await waitContent(page, name, 15000);
   return keys;
 }
