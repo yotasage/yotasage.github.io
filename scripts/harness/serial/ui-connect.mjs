@@ -302,6 +302,37 @@ export async function runConnect(browser, base, bundle) {
     }, 8000);
     record(G, 'unplug → waiting → replug reopens', !!waiting && !!back, `"${waiting}" → ${back ? 'open, 1 reconnect' : JSON.stringify(await info(page, A))}`);
 
+    // BL669 (D726): a baud rate chosen while the port waits for its device is what the port opens with when the
+    // device is back: one open, at the new rate, and none at the old one. Then back to 115200 the same way.
+    {
+      const opens = () => page.evaluate(() => window.__fakeSerial.opened(0));
+      const lostAndBack = async (baud) => {
+        const n0 = (await opens()).length;
+        await page.evaluate(() => window.__fakeSerial.unplug(0));
+        const lost = await waitFor(page, async () => (await rowState(page, A)) === 'waiting', 5000);
+        await page.selectOption('[data-testid=serial-insp-baud]', String(baud));
+        const keptIt = await waitFor(page, async () => (await kept(page)).find((p) => p.id === 'usb:2e8a:0009')?.baud === baud, 4000);
+        // the worker has heard of the change before the device is back (the page's own answer from it)
+        const heard = await waitFor(page, async () => (await info(page, A))?.baud === baud, 4000);
+        await page.evaluate(() => window.__fakeSerial.replug(0));
+        const open = await waitFor(page, async () => {
+          const i = await info(page, A);
+          return i?.state === 'open' && (await rowState(page, A)) === 'open' && (await rowText(page, A)).startsWith(`${baud} 8N1`);
+        }, 8000);
+        await page.waitForTimeout(600); // the check is that nothing opens the port a second time
+        return { ok: !!lost && !!keptIt && !!heard && !!open, since: (await opens()).slice(n0), lost: !!lost, keptIt: !!keptIt, heard: !!heard, open: !!open };
+      };
+      const down = await lostAndBack(9600);
+      const lines = await waitFor(page, async () => {
+        const n = (await info(page, A))?.counters?.rxBytes ?? 0;
+        return n > 0;
+      }, 6000);
+      const up = await lostAndBack(115200);
+      record(G, 'BL669: a baud rate chosen while the port waits for its device is the one it opens with (one open each time, never at the old rate)',
+        down.ok && up.ok && down.since.join() === '9600' && up.since.join() === '115200' && !!lines,
+        `to 9600: opens ${JSON.stringify(down.since)} (lost ${down.lost}, kept ${down.keptIt}, worker heard ${down.heard}, open ${down.open}), reads ${!!lines}; back to 115200: opens ${JSON.stringify(up.since)} (lost ${up.lost}, kept ${up.keptIt}, worker heard ${up.heard}, open ${up.open}); row "${await rowText(page, A)}"`);
+    }
+
     // 6. A second, identical board: its own row, told apart by number.
     const b = await connect(page, 1, '[data-testid=serial-ports-connect]');
     record(G, 'a second identical board opens with a numbered name', !!b && b.name === `${PICO_NAME} · 2`, b ? b.name : 'not open');

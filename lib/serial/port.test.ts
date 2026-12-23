@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { checkPacing, paceSchedule, waitUntil } from './pacing';
 import { SerialLink, TouchGuardError, type InputSignals, type LinkEvent, type OutputSignals, type SerialPortLike } from './port';
 import { PortManager, type SerialLike } from './ports';
+import { PortSource } from './worker/sources';
 import {
   assignSaved, bufferSizeFor, checkSettings, classifyReadError, idsKey, isBootselTouch, pickReconnect, pickRequested, requestFilter, settingsLabel,
   type Candidate, type LineSettings, type PortIds,
@@ -279,4 +280,81 @@ test('port: reconnect by D16 through the manager (one match, two match, Reconnec
   assert.equal(a.counters.reconnects, 3);
   await m.dispose();
   assert.equal(m.links.size, 0);
+});
+
+// BL669 (D726): a profile changed while its port waits for the device is what the port opens with when it is back.
+test('port: settings changed while the link waits are what it opens with (BL669)', async () => {
+  const serial = new StubSerial();
+  const p1 = new StubPort();
+  serial.ports.push(p1);
+  const m = new PortManager(serial);
+  await m.prime();
+  const a = await m.open(p1, { settings: S(115200), onChunk: () => {}, connectCommands: [enc.encode('old\n')], reconnectHintMs: 50 });
+  assert.equal(a.retune({ settings: S(9600) }), false, 'an open port keeps its settings');
+  assert.equal(a.settings.baudRate, 115200);
+  p1.connected = false;
+  p1.fail('NetworkError');
+  serial.dispatchEvent(Object.assign(new Event('disconnect'), { port: p1 }));
+  await until(() => a.state.kind === 'waiting');
+  assert.equal(a.retune({ settings: S(9600, { parity: 'even', dataBits: 7 }), dtr: false, connectCommands: [enc.encode('new\n')], connectDelay: 0, pacing: { charDelay: 0, lineDelay: 0 } }), true);
+  const p1b = new StubPort();
+  serial.ports.push(p1b);
+  serial.dispatchEvent(Object.assign(new Event('connect'), { port: p1b }));
+  await until(() => a.state.kind === 'open');
+  assert.deepEqual(p1b.options, { ...S(9600, { parity: 'even', dataBits: 7 }), bufferSize: bufferSizeFor(S(9600)) }, 'opened once, with the new settings');
+  assert.deepEqual(p1b.signalsSet[0], { dataTerminalReady: false, requestToSend: true }, 'DTR as the new profile says');
+  await until(() => p1b.written.length === 1);
+  assert.deepEqual(p1b.written.map((w) => w.text), ['new\n'], 'the new command on connect, at the new baud rate');
+  // two free ports: the link asks, and a change made then is used by the port chosen
+  p1b.connected = false;
+  p1b.fail('NetworkError');
+  await until(() => a.state.kind === 'waiting');
+  const p1c = new StubPort();
+  const p1d = new StubPort();
+  serial.ports.push(p1c, p1d);
+  serial.dispatchEvent(Object.assign(new Event('connect'), { port: p1c }));
+  await until(() => a.state.kind === 'ask');
+  assert.equal(a.retune({ settings: S(57600) }), true);
+  await a.choose(1);
+  assert.equal(a.port, p1d);
+  assert.equal((p1d.options as LineSettings).baudRate, 57600);
+  assert.equal((p1d.options as LineSettings).parity, 'none');
+  assert.equal(p1c.options, null, 'the other port was never opened');
+  await m.dispose();
+  // a Raspberry Pi board is never opened at 1200 baud by a changed profile (D17)
+  const pico = new StubPort({ usbVendorId: 0x2e8a, usbProductId: 9 });
+  const link = await SerialLink.open(pico, { settings: S(115200), onChunk: () => {} });
+  pico.connected = false;
+  pico.fail('NetworkError');
+  await until(() => link.state.kind === 'waiting');
+  assert.throws(() => link.retune({ settings: S(1200) }), TouchGuardError);
+  assert.equal(link.settings.baudRate, 115200);
+  await link.close();
+  assert.equal(link.retune({ settings: S(9600) }), false, 'a closed link takes nothing');
+});
+
+test('port: a waiting source takes another spec, an open one refuses it (BL669)', async () => {
+  const serial = new StubSerial();
+  const p1 = new StubPort();
+  serial.ports.push(p1);
+  const m = new PortManager(serial);
+  const states: string[] = [];
+  const host = { chunk: () => {}, event: () => {}, state: (s: { kind: string }) => void states.push(s.kind) };
+  const spec = (baudRate: number) => ({ kind: 'port' as const, ...LAB, settings: { baudRate }, pacing: { char: 0, line: 0 } });
+  const src = new PortSource(spec(115200), m, host);
+  assert.equal(src.retune(spec(9600)), false, 'not opened yet');
+  await src.start();
+  assert.equal(src.retune(spec(9600)), false, 'open: the page closes and opens it');
+  assert.equal(src.retune({ ...spec(1200), confirmTouch: true }), false);
+  p1.connected = false;
+  p1.fail('NetworkError');
+  await until(() => states.at(-1) === 'waiting');
+  assert.equal(src.retune(spec(9600)), true);
+  const p1b = new StubPort();
+  serial.ports.push(p1b);
+  serial.dispatchEvent(Object.assign(new Event('connect'), { port: p1b }));
+  await until(() => states.at(-1) === 'open');
+  assert.equal((p1b.options as LineSettings).baudRate, 9600);
+  await src.close();
+  await m.dispose();
 });

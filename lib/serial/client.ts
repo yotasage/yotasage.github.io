@@ -482,6 +482,17 @@ export class SerialClient {
     return this.call({ type: 'rescan', req: ++this.req, id });
   }
 
+  /**
+   * BL669 (D726): the spec a port that waits for its device (`waiting`, `ask`) opens with when it comes back. Resolves
+   * false when the worker's port does not wait (it came back, or was closed, before this was heard).
+   */
+  async retune(id: string, spec: Extract<SourceSpec, { kind: 'port' }>): Promise<boolean> {
+    const ok = await this.call<boolean>({ type: 'retune', req: ++this.req, id, spec });
+    const s = this.specs.get(id);
+    if (ok && s) s.spec = spec;
+    return ok;
+  }
+
   sendBreak(id: string, ms = 250): Promise<void> {
     return this.call({ type: 'break', req: ++this.req, id, ms });
   }

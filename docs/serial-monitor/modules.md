@@ -186,7 +186,7 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 
 - [port.ts](../../lib/serial/port.ts) (21 kB): `SerialLink` (`SerialLink.open(port, LinkOptions, host, confirmTouch)`,
   `state`, `port`, `ids`, `settings`, `counters`, `out`, `inputs`, `send(bytes, pacing?)`, `queued`, `clearQueue`,
-  `setSignals`, `sendBreak`, `choose(i)`, `rescan`, `resume`, `close`); `LinkOptions` (settings, `dtr`/`rts`, pacing,
+  `setSignals`, `sendBreak`, `choose(i)`, `rescan`, `resume`, `retune` (D726: other settings while it waits), `close`); `LinkOptions` (settings, `dtr`/`rts`, pacing,
   `connectCommands`, `connectDelay`, `onChunk(bytes, t)`, `onEvent`, `signalPollMs`, `reconnectHintMs`); `LinkState`
   (closed, opening, open, waiting with `reconnect`, ask with `choices`, failed); `LinkEvent` (state, error, lost, gap,
   signals); `LinkCounters` (D29); `stamp()` (D8); `TouchGuardError`, `PortBusyError`; `SerialPortLike`, `LinkHost`.
@@ -212,7 +212,7 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 - [protocol.ts](../../lib/serial/worker/protocol.ts) (12 kB): `Command`, `WorkerEvent`, `Batch`, `SourceBatch`, `Rows`, `SourceSpec`, `SourceCounters`, `LoggerInfo`, `ValueInfo`, `StorageEvent`, `QueryUpdate`, `WorkerStats`, `ReopenKind`, `WORKER_MARKER`, `TAIL_ROWS`, `FRAME_MS` (D60–D63). U2a: `logger` remove takes `reason: 'move'`; test `move.test.ts`.
 - [pause.ts](../../lib/serial/worker/pause.ts) (3 kB): `PauseGate` (`pause`, `resume`, `take`, `since`, `dropped`, `busy`), `SKIP_MAX` (U4a, D440, D441); test `pause.test.ts`. U4a also: protocol `pause` command and event, `SourceCounters.paused`/`dropped`; core `pause()` and the gate before `chunk()`'s hot path; client `pause(id, on, note)` (paused again after a restart).
 - [core.ts](../../lib/serial/worker/core.ts) (25 kB): `SerialCore` (`handle`; sources, LoggerSet, journal, disk copy, batches with backpressure, stats); marks a source dirty after `signals` and during and after `break` (D124, D137, `touchKept`).
-- [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager), `Source`, `SourceHost`.
+- [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager; `retune`, D726), `Source`, `SourceHost`.
 - [rows.ts](../../lib/serial/worker/rows.ts) (6 kB): `packRows`, `appendRows`, `mergeRows`, `emptyRows`, `rowsMemory`.
 - [queries.ts](../../lib/serial/worker/queries.ts) (5 kB): `Queries` (find and filter in slices, list deltas, `nearest`).
 - [serial.worker.ts](../../lib/serial/worker/serial.worker.ts) (1 kB): the worker entry (holds `__SERIAL_WORKER__`).

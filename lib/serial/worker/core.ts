@@ -244,6 +244,8 @@ export class SerialCore {
       case 'rescan':
         void this.live(cmd.id).rescan().then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
         return;
+      case 'retune':
+        return this.reply(cmd.req, this.sources.get(cmd.id)?.source?.retune?.(cmd.spec) ?? false);
       case 'break': {
         // D124: break on and break off each ride the next batch (counters.brk), even on a silent source.
         const s = this.src(cmd.id);
