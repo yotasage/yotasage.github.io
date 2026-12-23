@@ -1,4 +1,13 @@
+import { en as WORDS } from '../ui/i18n/regexExplain';
 import { QuantifierMode, RegexQuantifier, RegexToken } from './types';
+
+/** A key of the explanations' words (lib/ui/i18n/regexExplain.ts). */
+export type RegexWord = keyof typeof WORDS;
+/** Gives the words of an explanation in the visitor's language: the page hands in its `t`. */
+export type RegexSay = (key: RegexWord, vars?: Record<string, string | number>) => string;
+
+/** The English words, for callers without a language (the engine's own checks, unit tests). */
+const english: RegexSay = (key, vars) => (vars ? WORDS[key].replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : WORDS[key]);
 
 interface ParseState {
   pattern: string;
@@ -6,57 +15,28 @@ interface ParseState {
   nextTokenId: number;
   nextGroupIndex: number;
   extendedMode: boolean;
+  say: RegexSay;
 }
 
-const SHORTHAND_DESCRIPTIONS: Record<string, { label: string; desc: string }> = {
-  '\\d': { label: 'Digit', desc: 'Matches any ASCII digit (0–9).' },
-  '\\D': { label: 'Non-digit', desc: 'Matches any character that is not a digit ([^0-9]).' },
-  '\\w': { label: 'Word character', desc: 'Matches any letter, digit, or underscore ([A-Za-z0-9_]).' },
-  '\\W': { label: 'Non-word character', desc: 'Matches any character except letters, digits, and underscore.' },
-  '\\s': { label: 'Whitespace', desc: 'Matches any space, tab, newline, or Unicode whitespace character.' },
-  '\\S': { label: 'Non-whitespace', desc: 'Matches any character that is not whitespace.' },
-  '\\t': { label: 'Tab', desc: 'Matches a horizontal tab character (U+0009).' },
-  '\\n': { label: 'Line feed', desc: 'Matches a newline / line-feed character (U+000A).' },
-  '\\r': { label: 'Carriage return', desc: 'Matches a carriage-return character (U+000D).' },
-  '\\f': { label: 'Form feed', desc: 'Matches a form-feed character (U+000C).' },
-  '\\v': { label: 'Vertical tab', desc: 'Matches a vertical tab character (U+000B).' },
-  '\\0': { label: 'Null byte', desc: 'Matches the NUL character (U+0000).' },
+// The stem of each shorthand's and anchor's words: `regex.tok.<stem>.label` and `.desc`.
+type Stem = 'd' | 'D' | 'w' | 'W' | 's' | 'S' | 't' | 'n' | 'r' | 'f' | 'v' | 'nul' | 'caret' | 'dollar' | 'b' | 'B' | 'A' | 'Z' | 'z' | 'G';
+const SHORTHAND_STEMS: Record<string, Stem> = {
+  '\\d': 'd', '\\D': 'D', '\\w': 'w', '\\W': 'W', '\\s': 's', '\\S': 'S',
+  '\\t': 't', '\\n': 'n', '\\r': 'r', '\\f': 'f', '\\v': 'v', '\\0': 'nul',
+};
+const ANCHOR_STEMS: Record<string, Stem> = {
+  '^': 'caret', '$': 'dollar', '\\b': 'b', '\\B': 'B', '\\A': 'A', '\\Z': 'Z', '\\z': 'z', '\\G': 'G',
 };
 
-const ANCHOR_DESCRIPTIONS: Record<string, { label: string; desc: string }> = {
-  '^': { label: 'Start anchor', desc: 'Asserts position at the start of the string (or start of a line with the m flag).' },
-  '$': { label: 'End anchor', desc: 'Asserts position at the end of the string (or end of a line with the m flag).' },
-  '\\b': { label: 'Word boundary', desc: 'Asserts a boundary between a word character (\\w) and a non-word character or edge.' },
-  '\\B': { label: 'Non-word boundary', desc: 'Asserts a position that is NOT a word boundary.' },
-  '\\A': { label: 'Start of string', desc: 'Asserts position strictly at the very beginning of the entire input string.' },
-  '\\Z': { label: 'End of string', desc: 'Asserts position at the end of the string (or before a final trailing newline).' },
-  '\\z': { label: 'Absolute end', desc: 'Asserts position strictly at the absolute end of the input string.' },
-  '\\G': { label: 'End of previous match', desc: 'Asserts position where the previous match ended (or start of string).' },
-};
-
-function describeQuantifier(q: RegexQuantifier): string {
-  let rangeText: string;
-  if (q.min === 0 && q.max === null) {
-    rangeText = '0 or more times';
-  } else if (q.min === 1 && q.max === null) {
-    rangeText = '1 or more times';
-  } else if (q.min === 0 && q.max === 1) {
-    rangeText = '0 or 1 time (optional)';
-  } else if (q.max === null) {
-    rangeText = `at least ${q.min} times`;
-  } else if (q.min === q.max) {
-    rangeText = `exactly ${q.min} ${q.min === 1 ? 'time' : 'times'}`;
-  } else {
-    rangeText = `between ${q.min} and ${q.max} times`;
-  }
-
-  if (q.mode === 'lazy') {
-    return `Matches ${rangeText}, as few times as possible (lazy / non-greedy).`;
-  }
-  if (q.mode === 'possessive') {
-    return `Matches ${rangeText}, without giving back matched characters (possessive).`;
-  }
-  return `Matches ${rangeText}, as many times as possible (greedy).`;
+function describeQuantifier(q: RegexQuantifier, say: RegexSay): string {
+  let range: string;
+  if (q.min === 0 && q.max === null) range = say('regex.tok.q.zeroOrMore');
+  else if (q.min === 1 && q.max === null) range = say('regex.tok.q.oneOrMore');
+  else if (q.min === 0 && q.max === 1) range = say('regex.tok.q.optional');
+  else if (q.max === null) range = say('regex.tok.q.atLeast', { min: q.min });
+  else if (q.min === q.max) range = q.min === 1 ? say('regex.tok.q.exactlyOne') : say('regex.tok.q.exactly', { min: q.min });
+  else range = say('regex.tok.q.between', { min: q.min, max: q.max });
+  return say(q.mode === 'lazy' ? 'regex.tok.q.lazy' : q.mode === 'possessive' ? 'regex.tok.q.possessive' : 'regex.tok.q.greedy', { range });
 }
 
 function tryReadQuantifier(state: ParseState): RegexQuantifier | undefined {
@@ -113,10 +93,10 @@ function tryReadQuantifier(state: ParseState): RegexQuantifier | undefined {
   return { raw, min, max, mode, start: pos, end };
 }
 
-function describeCharClass(raw: string, negated: boolean): string {
+function describeCharClass(raw: string, negated: boolean, say: RegexSay): string {
   const inner = raw.slice(negated ? 2 : 1, raw.endsWith(']') ? -1 : undefined);
   if (!inner) {
-    return negated ? 'Negated empty character class.' : 'Empty character class.';
+    return say(negated ? 'regex.tok.class.negEmpty' : 'regex.tok.class.empty');
   }
 
   const parts: string[] = [];
@@ -124,8 +104,8 @@ function describeCharClass(raw: string, negated: boolean): string {
   while (i < inner.length) {
     if (inner[i] === '\\' && i + 1 < inner.length) {
       const seq = inner.slice(i, i + 2);
-      if (SHORTHAND_DESCRIPTIONS[seq]) {
-        parts.push(SHORTHAND_DESCRIPTIONS[seq].label.toLowerCase());
+      if (SHORTHAND_STEMS[seq]) {
+        parts.push(say(`regex.tok.${SHORTHAND_STEMS[seq]}.label`).toLowerCase());
       } else {
         parts.push(`"${inner[i + 1]}"`);
       }
@@ -135,7 +115,7 @@ function describeCharClass(raw: string, negated: boolean): string {
     if (i + 2 < inner.length && inner[i + 1] === '-' && inner[i + 2] !== ']') {
       const from = inner[i];
       const to = inner[i + 2];
-      parts.push(`range ${from}–${to}`);
+      parts.push(say('regex.tok.class.range', { from, to }));
       i += 3;
       continue;
     }
@@ -143,10 +123,8 @@ function describeCharClass(raw: string, negated: boolean): string {
     i += 1;
   }
 
-  const summary = parts.slice(0, 6).join(', ') + (parts.length > 6 ? `, … (+${parts.length - 6} more)` : '');
-  return negated
-    ? `Matches any single character NOT in the set: ${summary}.`
-    : `Matches any single character from the set: ${summary}.`;
+  const summary = parts.slice(0, 6).join(', ') + (parts.length > 6 ? say('regex.tok.class.more', { count: parts.length - 6 }) : '');
+  return say(negated ? 'regex.tok.class.negDesc' : 'regex.tok.class.desc', { summary });
 }
 
 function readCharClass(state: ParseState): RegexToken {
@@ -188,16 +166,16 @@ function readCharClass(state: ParseState): RegexToken {
     start,
     end,
     quantifier,
-    label: negated ? 'Negated character class' : 'Character class',
-    description: describeCharClass(coreRaw, negated),
-    quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+    label: state.say(negated ? 'regex.tok.class.negLabel' : 'regex.tok.class.label'),
+    description: describeCharClass(coreRaw, negated, state.say),
+    quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
     matchable: true,
   };
 }
 
 function readEscape(state: ParseState): RegexToken {
   const start = state.pos;
-  const { pattern } = state;
+  const { pattern, say } = state;
   const next = pattern[start + 1];
 
   if (next === undefined) {
@@ -209,8 +187,8 @@ function readEscape(state: ParseState): RegexToken {
       coreRaw: '\\',
       start,
       end: state.pos,
-      label: 'Trailing backslash',
-      description: 'Incomplete escape sequence at end of pattern.',
+      label: say('regex.tok.trailing.label'),
+      description: say('regex.tok.trailing.desc'),
       matchable: false,
     };
   }
@@ -218,7 +196,7 @@ function readEscape(state: ParseState): RegexToken {
   const two = pattern.slice(start, start + 2);
 
   // Anchors like \b, \B, \A, \Z, \z, \G
-  if (ANCHOR_DESCRIPTIONS[two]) {
+  if (ANCHOR_STEMS[two]) {
     state.pos += 2;
     return {
       id: `tok_${state.nextTokenId++}`,
@@ -227,14 +205,14 @@ function readEscape(state: ParseState): RegexToken {
       coreRaw: two,
       start,
       end: state.pos,
-      label: ANCHOR_DESCRIPTIONS[two].label,
-      description: ANCHOR_DESCRIPTIONS[two].desc,
+      label: say(`regex.tok.${ANCHOR_STEMS[two]}.label`),
+      description: say(`regex.tok.${ANCHOR_STEMS[two]}.desc`),
       matchable: false,
     };
   }
 
   // Shorthands like \d, \w, \s, \t, \n
-  if (SHORTHAND_DESCRIPTIONS[two]) {
+  if (SHORTHAND_STEMS[two]) {
     state.pos += 2;
     const quantifier = tryReadQuantifier(state);
     const end = state.pos;
@@ -246,9 +224,9 @@ function readEscape(state: ParseState): RegexToken {
       start,
       end,
       quantifier,
-      label: SHORTHAND_DESCRIPTIONS[two].label,
-      description: SHORTHAND_DESCRIPTIONS[two].desc,
-      quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+      label: say(`regex.tok.${SHORTHAND_STEMS[two]}.label`),
+      description: say(`regex.tok.${SHORTHAND_STEMS[two]}.desc`),
+      quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
       matchable: true,
     };
   }
@@ -271,9 +249,9 @@ function readEscape(state: ParseState): RegexToken {
         end,
         groupName: name,
         quantifier,
-        label: `Backreference "${name}"`,
-        description: `Matches the exact same text previously captured by named group "${name}".`,
-        quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+        label: say('regex.tok.backrefName.label', { name }),
+        description: say('regex.tok.backrefName.desc', { name }),
+        quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
         matchable: true,
       };
     }
@@ -297,11 +275,9 @@ function readEscape(state: ParseState): RegexToken {
         start,
         end,
         quantifier,
-        label: negated ? `Negated Unicode property (${prop})` : `Unicode property (${prop})`,
-        description: negated
-          ? `Matches any Unicode character that does NOT have property "${prop}".`
-          : `Matches any Unicode character with property "${prop}".`,
-        quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+        label: say(negated ? 'regex.tok.uniProp.negLabel' : 'regex.tok.uniProp.label', { prop }),
+        description: say(negated ? 'regex.tok.uniProp.negDesc' : 'regex.tok.uniProp.desc', { prop }),
+        quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
         matchable: true,
       };
     }
@@ -322,9 +298,9 @@ function readEscape(state: ParseState): RegexToken {
       start,
       end,
       quantifier,
-      label: `Hex character 0x${hex}`,
-      description: `Matches character with hexadecimal code 0x${hex} (decimal ${Number.parseInt(hex, 16)}).`,
-      quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+      label: say('regex.tok.hex.label', { hex }),
+      description: say('regex.tok.hex.desc', { hex, decimal: Number.parseInt(hex, 16) }),
+      quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
       matchable: true,
     };
   }
@@ -346,9 +322,9 @@ function readEscape(state: ParseState): RegexToken {
         start,
         end,
         quantifier,
-        label: `Unicode U+${hex.toUpperCase()}`,
-        description: `Matches Unicode code point U+${hex.toUpperCase()}.`,
-        quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+        label: say('regex.tok.uni.label', { hex: hex.toUpperCase() }),
+        description: say('regex.tok.uni.desc', { hex: hex.toUpperCase() }),
+        quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
         matchable: true,
       };
     }
@@ -381,9 +357,9 @@ function readEscape(state: ParseState): RegexToken {
       end,
       refIndex,
       quantifier,
-      label: `Backreference #${refIndex}`,
-      description: `Matches the exact same text most recently captured by group #${refIndex}.`,
-      quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+      label: say('regex.tok.backrefNum.label', { index: refIndex }),
+      description: say('regex.tok.backrefNum.desc', { index: refIndex }),
+      quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
       matchable: true,
     };
   }
@@ -401,16 +377,16 @@ function readEscape(state: ParseState): RegexToken {
     start,
     end,
     quantifier,
-    label: `Escaped "${next}"`,
-    description: `Matches the literal character "${next}" (escaped so it loses special regex meaning).`,
-    quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+    label: say('regex.tok.escaped.label', { char: next }),
+    description: say('regex.tok.escaped.desc', { char: next }),
+    quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
     matchable: true,
   };
 }
 
 function readGroup(state: ParseState): RegexToken {
   const start = state.pos;
-  const { pattern } = state;
+  const { pattern, say } = state;
   state.pos += 1; // consume '('
 
   let kind: RegexToken['kind'] = 'group';
@@ -435,8 +411,8 @@ function readGroup(state: ParseState): RegexToken {
         coreRaw: raw,
         start,
         end: state.pos,
-        label: 'Inline comment',
-        description: 'Ignored by the regex engine; documents the pattern inline.',
+        label: say('regex.tok.inlineComment.label'),
+        description: say('regex.tok.inlineComment.desc'),
         matchable: false,
       };
     }
@@ -457,9 +433,9 @@ function readGroup(state: ParseState): RegexToken {
         end,
         groupName: pyBackref[1],
         quantifier,
-        label: `Backreference "${pyBackref[1]}"`,
-        description: `Matches the exact same text previously captured by Python named group "${pyBackref[1]}".`,
-        quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+        label: say('regex.tok.backrefName.label', { name: pyBackref[1] }),
+        description: say('regex.tok.backrefPy.desc', { name: pyBackref[1] }),
+        quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
         matchable: true,
       };
     }
@@ -476,8 +452,8 @@ function readGroup(state: ParseState): RegexToken {
         coreRaw: raw,
         start,
         end: state.pos,
-        label: `Inline flags (${inlineMod[1]})`,
-        description: `Modifies active pattern flags (${inlineMod[1]}) for the remainder of the scope.`,
+        label: say('regex.tok.inlineFlags.label', { flags: inlineMod[1] }),
+        description: say('regex.tok.inlineFlags.desc', { flags: inlineMod[1] }),
         matchable: false,
       };
     }
@@ -487,34 +463,32 @@ function readGroup(state: ParseState): RegexToken {
     if (scopedNonCap) {
       kind = 'nonCapturingGroup';
       state.pos += scopedNonCap[0].length;
-      label = scopedNonCap[1] ? `Scoped group (?${scopedNonCap[1]}:)` : 'Non-capturing group';
-      description = scopedNonCap[1]
-        ? `Groups tokens with scoped flags (${scopedNonCap[1]}) without creating a numbered capture.`
-        : 'Groups tokens together for quantifiers or alternation without capturing a numbered group.';
+      label = scopedNonCap[1] ? say('regex.tok.scoped.label', { flags: scopedNonCap[1] }) : say('regex.tok.nonCap.label');
+      description = scopedNonCap[1] ? say('regex.tok.scoped.desc', { flags: scopedNonCap[1] }) : say('regex.tok.nonCap.desc');
     } else if (rest.startsWith('?=')) {
       kind = 'lookahead';
       state.pos += 2;
       matchable = false;
-      label = 'Positive lookahead';
-      description = 'Asserts that the following text matches this subpattern, without consuming characters.';
+      label = say('regex.tok.lookahead.label');
+      description = say('regex.tok.lookahead.desc');
     } else if (rest.startsWith('?!')) {
       kind = 'negLookahead';
       state.pos += 2;
       matchable = false;
-      label = 'Negative lookahead';
-      description = 'Asserts that the following text does NOT match this subpattern, without consuming characters.';
+      label = say('regex.tok.negLookahead.label');
+      description = say('regex.tok.negLookahead.desc');
     } else if (rest.startsWith('?<=')) {
       kind = 'lookbehind';
       state.pos += 3;
       matchable = false;
-      label = 'Positive lookbehind';
-      description = 'Asserts that the text immediately before this position matches this subpattern.';
+      label = say('regex.tok.lookbehind.label');
+      description = say('regex.tok.lookbehind.desc');
     } else if (rest.startsWith('?<!')) {
       kind = 'negLookbehind';
       state.pos += 3;
       matchable = false;
-      label = 'Negative lookbehind';
-      description = 'Asserts that the text immediately before this position does NOT match this subpattern.';
+      label = say('regex.tok.negLookbehind.label');
+      description = say('regex.tok.negLookbehind.desc');
     } else {
       // Named capturing group (?<name>...) or (?P<name>...)
       const namedMatch = rest.match(/^\?P?<([A-Za-z_][A-Za-z0-9_]*)>/);
@@ -523,21 +497,21 @@ function readGroup(state: ParseState): RegexToken {
         groupIndex = state.nextGroupIndex++;
         groupName = namedMatch[1];
         state.pos += namedMatch[0].length;
-        label = `Named group #${groupIndex} "${groupName}"`;
-        description = `Captures its matched substring as both group #${groupIndex} and named group "${groupName}".`;
+        label = say('regex.tok.named.label', { index: groupIndex, name: groupName });
+        description = say('regex.tok.named.desc', { index: groupIndex, name: groupName });
       } else {
         // Fallback capturing group
         kind = 'group';
         groupIndex = state.nextGroupIndex++;
-        label = `Capturing group #${groupIndex}`;
-        description = `Groups tokens and captures the matched substring as group #${groupIndex}.`;
+        label = say('regex.tok.group.label', { index: groupIndex });
+        description = say('regex.tok.group.desc', { index: groupIndex });
       }
     }
   } else {
     kind = 'group';
     groupIndex = state.nextGroupIndex++;
-    label = `Capturing group #${groupIndex}`;
-    description = `Groups tokens and captures the matched substring as group #${groupIndex} (accessible as $${groupIndex}).`;
+    label = say('regex.tok.group.label', { index: groupIndex });
+    description = say('regex.tok.group.descDollar', { index: groupIndex });
   }
 
   const children = parseSequence(state, true);
@@ -562,7 +536,7 @@ function readGroup(state: ParseState): RegexToken {
     quantifier,
     label,
     description,
-    quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+    quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
     children,
     matchable,
   };
@@ -597,7 +571,7 @@ function isQuantifierStart(pattern: string, idx: number): boolean {
 
 function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken[] {
   const tokens: RegexToken[] = [];
-  const { pattern } = state;
+  const { pattern, say } = state;
 
   while (state.pos < pattern.length) {
     const ch = pattern[state.pos];
@@ -625,8 +599,8 @@ function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken
           coreRaw: raw,
           start,
           end: state.pos,
-          label: 'Verbose comment',
-          description: 'Ignored comment in extended (/x) mode until end of line.',
+          label: say('regex.tok.verbose.label'),
+          description: say('regex.tok.verbose.desc'),
           matchable: false,
         });
         continue;
@@ -643,8 +617,8 @@ function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken
         coreRaw: '|',
         start,
         end: state.pos,
-        label: 'Alternation (OR)',
-        description: 'Matches either the expression on the left or the expression on the right.',
+        label: say('regex.tok.alt.label'),
+        description: say('regex.tok.alt.desc'),
         matchable: false,
       });
       continue;
@@ -660,8 +634,8 @@ function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken
         coreRaw: ch,
         start,
         end: state.pos,
-        label: ANCHOR_DESCRIPTIONS[ch].label,
-        description: ANCHOR_DESCRIPTIONS[ch].desc,
+        label: say(`regex.tok.${ANCHOR_STEMS[ch]}.label`),
+        description: say(`regex.tok.${ANCHOR_STEMS[ch]}.desc`),
         matchable: false,
       });
       continue;
@@ -680,9 +654,9 @@ function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken
         start,
         end,
         quantifier,
-        label: 'Any character',
-        description: 'Matches any single character except line terminators (or any character including newlines with the s flag).',
-        quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+        label: say('regex.tok.dot.label'),
+        description: say('regex.tok.dot.desc'),
+        quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
         matchable: true,
       });
       continue;
@@ -719,9 +693,9 @@ function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken
         start,
         end,
         quantifier,
-        label: `Literal "${coreRaw}"`,
-        description: `Matches the character "${coreRaw}" literally.`,
-        quantifierDescription: quantifier ? describeQuantifier(quantifier) : undefined,
+        label: say('regex.tok.literal.label', { text: coreRaw }),
+        description: say('regex.tok.literal.descOne', { text: coreRaw }),
+        quantifierDescription: quantifier ? describeQuantifier(quantifier, state.say) : undefined,
         matchable: true,
       });
       continue;
@@ -746,11 +720,8 @@ function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken
       coreRaw,
       start,
       end: litEnd,
-      label: coreRaw.length === 1 ? `Literal "${coreRaw}"` : `Literal "${coreRaw}"`,
-      description:
-        coreRaw.length === 1
-          ? `Matches the character "${coreRaw}" literally.`
-          : `Matches the exact characters "${coreRaw}" literally (case-sensitive unless the i flag is set).`,
+      label: say('regex.tok.literal.label', { text: coreRaw }),
+      description: say(coreRaw.length === 1 ? 'regex.tok.literal.descOne' : 'regex.tok.literal.descMany', { text: coreRaw }),
       matchable: true,
     });
   }
@@ -758,7 +729,8 @@ function parseSequence(state: ParseState, stopAtCloseParen: boolean): RegexToken
   return tokens;
 }
 
-export function parseRegexPattern(pattern: string, extendedMode = false): RegexToken[] {
+/** The parts of a pattern with their explanations, in English unless `say` gives another language's words. */
+export function parseRegexPattern(pattern: string, extendedMode = false, say: RegexSay = english): RegexToken[] {
   if (!pattern) return [];
   const state: ParseState = {
     pattern,
@@ -766,6 +738,7 @@ export function parseRegexPattern(pattern: string, extendedMode = false): RegexT
     nextTokenId: 1,
     nextGroupIndex: 1,
     extendedMode,
+    say,
   };
   return parseSequence(state, false);
 }

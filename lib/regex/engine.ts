@@ -1,5 +1,5 @@
 import { filterFlagsForFlavor, FLAVORS } from './flavors';
-import { flattenTokens, parseRegexPattern } from './parser';
+import { flattenTokens, parseRegexPattern, type RegexSay } from './parser';
 import {
   DelimiterOption,
   ExecutionResult,
@@ -425,11 +425,12 @@ export function executeRegex(
   flavor: RegexFlavorId,
   flags: readonly RegexFlagId[],
   delimiter: DelimiterOption,
+  say?: RegexSay,
 ): ExecutionResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const activeFlags = filterFlagsForFlavor(flags, flavor);
   const extended = activeFlags.includes('x');
-  const tokens = parseRegexPattern(pattern, extended);
+  const tokens = parseRegexPattern(pattern, extended, say);
 
   const flatTokens = flattenTokens(tokens);
   const groupNames: { index: number; name?: string }[] = [];

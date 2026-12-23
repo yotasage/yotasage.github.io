@@ -10,6 +10,7 @@ import {
   RegexFlavorId,
   RegexFlagId,
 } from '../../lib/regex/types';
+import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Regex.module.css';
 import ExplanationPanel, { InspectorTab } from './ExplanationPanel';
 import ExtractionPanel from './ExtractionPanel';
@@ -56,6 +57,8 @@ export default function RegexWorkbench({
   quickMode,
   resetVersion = 0,
 }: RegexWorkbenchProps) {
+  // The explanations of the pattern's parts are written by the engine, in the page's language.
+  const { t } = useI18n();
   const [inspectorTab, setInspectorTab] = React.useState<InspectorTab>('explain');
   const [hoveredTokenId, setHoveredTokenId] = React.useState<string | null>(null);
   const [pinnedTokenId, setPinnedTokenId] = React.useState<string | null>(null);
@@ -89,8 +92,9 @@ export default function RegexWorkbench({
         state.flavor,
         state.flags,
         state.delimiter,
+        t,
       ),
-    [state.pattern, state.testText, state.flavor, state.flags, state.delimiter],
+    [state.pattern, state.testText, state.flavor, state.flags, state.delimiter, t],
   );
 
   const extraction = React.useMemo(

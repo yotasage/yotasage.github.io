@@ -37,7 +37,7 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
+import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, shownText, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
 import { controlWords, focusState, mainControl, measureContrast, sideways, unseenStops } from './pagechecks.mjs';
 import { doTask, NO_TASK, TASKS } from './tasks.mjs';
 
@@ -476,6 +476,14 @@ async function checkRoute(route) {
       if (answer !== undefined) {
         await click(page, `button[aria-label="${SWITCH_TO_NB}"]`);
         await until(page, () => document.documentElement.lang === 'nb', null, 10_000, 'Norwegian after the task');
+        // Words the task brought out, which must be Norwegian now (and the English ones gone).
+        const words = TASKS[route].nb;
+        if (words) {
+          const state = async () => { const t = await shownText(page); return { missing: (words.shown ?? []).filter((w) => !t.includes(w)), english: (words.gone ?? []).filter((w) => t.includes(w)) }; };
+          let last = { missing: [], english: [] };
+          try { await waitFor('the task\'s words in Norwegian', async () => { last = await state(); return last.missing.length + last.english.length === 0; }, { timeout: 5000, every: 150 }); } catch { throw new Error(`in Norwegian after the task${last.english.length ? `, still English: ${last.english.map((w) => `"${w}"`).join(', ')}` : ''}${last.missing.length ? `, not shown: ${last.missing.map((w) => `"${w}"`).join(', ')}` : ''}`); }
+          notes.push(`${(words.shown ?? []).length + (words.gone ?? []).length} words Norwegian`);
+        }
         await click(page, `button[aria-label="${SWITCH_TO_EN}"]`);
         await until(page, () => document.documentElement.lang === 'en', null, 10_000, 'English back after the task');
         try { await waitForText(page, answer, { timeout: 5000 }); } catch (e) { throw new Error(`after a switch to Norwegian and back the task's result is gone: ${first(e)}`); }

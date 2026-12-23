@@ -11,6 +11,9 @@
 //   check(page, r) for an answer the page does not show as text: gets what `run` returned, throws when it is wrong, and
 //                  may return a few words for the row;
 //   timeout        ms to wait for the answer (10 s unless said);
+//   nb             { shown, gone }: texts that must show, and texts that must be gone, while the page is in Norwegian
+//                  after the task (words the page builds from what was typed, which the page check's share of changed
+//                  controls cannot see). Looked at by routes.mjs only, since the live site is not switched;
 //   notLive        a reason: the task is left out of `npm run check:live` until what it needs is published.
 // A new tool gets a task here, or a line in NO_TASK with the reason: routes.mjs fails a tool that has neither.
 
@@ -57,10 +60,15 @@ export const TASKS = {
   // d/dx x⁵ at 3 = 5·81
   '/derivative/main': { run: all(fill('#derivative-expr-input', 'x^5'), fill('#derivative-eval-input', '3'), click(/^Solve/)), answer: /\b405\b/ },
   '/integral/main': { run: all(fill('#integral-expr-input', 'cos(13*x)'), click(/^Solve/)), answer: /sin[^a-z]{0,4}13/ },
-  '/regex/main': { run: all(fill(aria('Regular expression pattern'), 'b(\\d+)'), fill(aria('Test string input'), 'a1 b22 b333 c4')), answer: /\b2 matches/i },
+  // In Norwegian the explanations of the pattern's parts are Norwegian too (BL720: they stayed English).
+  '/regex/main': {
+    run: all(fill(aria('Regular expression pattern'), 'b(\\d+)'), fill(aria('Test string input'), 'a1 b22 b333 c4')),
+    answer: /\b2 matches/i,
+    nb: { shown: ['Fangstgruppe #1', 'Matcher 1 eller flere ganger'], gone: ['Capturing group', 'Literal "b"', 'Matches', 'Digit'] },
+  },
   '/chmod/main': { run: all(fill('input[placeholder^="755"]', '215'), click(/^Apply/)), answer: '-w---xr-x' },
   // 0.15625 = 1.25 · 2⁻³ in binary32
-  '/number-formats/main': { run: fill('#nf-float-dec', '0.15625'), answer: '3E200000' },
+  '/number-formats/main': { run: fill('#nf-float-dec', '0.15625'), answer: '3E200000', nb: { shown: ['Største endelige', 'Minste norm.'], gone: ['Max finite', 'Min norm', 'Min sub'] } },
   // Fs = f0 · 2¹⁴ / 7
   '/simsetup/main': { run: fill('input[id$="-f0"]', '2000'), answer: '4681142.8571' },
   // 101 · 48 kHz / 4096. The field is emptied key by key before 101 is typed, as by a visitor who does not select

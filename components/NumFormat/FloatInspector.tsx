@@ -380,9 +380,9 @@ export default function FloatInspector({ quickMode, exampleRequest = null }: Flo
           <button type="button" className={styles.buttonSmall} onClick={() => handleSpecial('zero')}>+0</button>
           <button type="button" className={styles.buttonSmall} onClick={() => handleSpecial('negZero')}>−0</button>
           <button type="button" className={styles.buttonSmall} onClick={() => handleSpecial('one')}>1.0</button>
-          <button type="button" className={styles.buttonSmall} onClick={() => handleSpecial('minSubnormal')}>Min sub</button>
-          <button type="button" className={styles.buttonSmall} onClick={() => handleSpecial('minNormal')}>Min norm</button>
-          <button type="button" className={styles.buttonSmall} onClick={() => handleSpecial('maxFinite')}>Max finite</button>
+          <button type="button" className={styles.buttonSmall} title={t('nf.float.quick.minSubTitle')} onClick={() => handleSpecial('minSubnormal')}>{t('nf.float.quick.minSub')}</button>
+          <button type="button" className={styles.buttonSmall} title={t('nf.float.quick.minNormTitle')} onClick={() => handleSpecial('minNormal')}>{t('nf.float.quick.minNorm')}</button>
+          <button type="button" className={styles.buttonSmall} title={t('nf.float.quick.maxFiniteTitle')} onClick={() => handleSpecial('maxFinite')}>{t('nf.float.quick.maxFinite')}</button>
           {spec.hasInfinity && (
             <>
               <button type="button" className={styles.buttonSmall} onClick={() => handleSpecial('posInf')}>+Inf</button>
