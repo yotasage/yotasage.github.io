@@ -28,7 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import '../../../lib/ui/i18nRegister/inlExportTab';
 import { CATALOG, defaultOptions, kindsFor, type KindState } from '../../../lib/inl/exportTab/catalog';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
-import { applyEdit, DEFAULT_LEGEND, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
+import { applyEdit, DEFAULT_LEGEND, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, PAIR_ID, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { canRedo, canUndo, emptyHistory, record, redo, redoLabel, undo, undoLabel } from '../../../lib/inl/exportTab/history';
 import { keptDoc, loadKept, matchFigures, readExport, saveKept } from '../../../lib/inl/exportTab/forms';
 import { resolveFigLink, type FigLink } from '../../../lib/inl/export/figLink';
@@ -51,6 +51,7 @@ import css from '../../../styles/InlExportTab.module.css';
 import type { AnalyserLink, ExportTabProps } from '../ExportTab';
 import { figureOf as slotFigure } from '../figureRegistry';
 import { IconLayers } from '../InlIcons';
+import { PAIR_SOURCE } from '../resultSources';
 import FigurePanel, { type EditOpts } from './FigurePanel';
 import FiguresPanel from './FiguresPanel';
 import LookPanel from './LookPanel';
@@ -109,7 +110,7 @@ function shownTarget(entries: readonly SourceEntry[], shown: ExportTabProps['sho
     return entry ? { entry, kind: 'sweep' } : null;
   }
   if (!shown.source) return null;
-  const id = shown.source;
+  const id = shown.source === PAIR_SOURCE ? PAIR_ID : shown.source;
   const entry = entries.find((e) => e.ref.kind === (shown.adc ? 'adc' : 'dac') && e.ref.id === id);
   if (!entry) return null;
   const ok = (k: string | undefined) => !!k && kindsFor(entry.facts).some((q) => q.kind === k && q.available);
@@ -192,7 +193,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   // them), and a new `x` each time would draw the preview again and ask again, without end.
   const xRef = useRef(x);
   xRef.current = x;
-  const facts = [x.phase, x.logs, x.result, x.adc, x.edit, x.pairKey, x.candidate, x.pairs] as const;
+  const facts = [x.phase, x.logs, x.result, x.adc, x.edit, x.pairKey, x.candidate] as const;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // K26b (BL596): the theory's figures need no log, so they are offered before any is open.
   const entries = useMemo(() => (xRef.current.phase === 'ready' ? sourceFacts(xRef.current, sources, adcAll) : [THEORY_ENTRY]), [...facts, sources, adcAll]);
