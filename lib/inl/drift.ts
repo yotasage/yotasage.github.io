@@ -24,6 +24,8 @@
  * pass; `analyseDrift` runs it in one call.
  */
 
+import { driftSpec, knotPart, modelRow, NO_PART, partColumns, polyPart, type DriftBasis, type DriftSpec, type RunTerm, type TimePart } from './driftBasis';
+import { runTermCandidates, runTermModel, runTermResult, type RunChange, type RunTermResult } from './driftRuns';
 import { includeFn, linearityOfRecordsJob, type RunMeta } from './linearity';
 import type { ModelTerm } from './linearityModel';
 import type { LinearityRecord, LinearityResult, LinearitySettings } from './linearityTypes';
@@ -35,6 +37,11 @@ export interface DriftSettings {
   gainDegree: 'auto' | number;
   maxOffsetDegree: number;
   maxGainDegree: number;
+  /** BL292: the time basis of o(t) and g(t); absent is `poly`. With `linear` the degrees are segments between knots at
+   *  runs' starts (0 none, 1 a line). `auto` also tries the piecewise-linear ones beside the polynomials. */
+  basis?: 'poly' | 'linear' | 'spline' | 'auto';
+  /** BL292: a change of the levels from run to run fitted with o(t) and g(t); absent is `none` (driftRuns.ts). */
+  runChange?: RunChange;
 }
 
 export const DEFAULT_DRIFT_SETTINGS: Readonly<DriftSettings> = Object.freeze({ offsetDegree: 'auto', gainDegree: 'auto', maxOffsetDegree: 4, maxGainDegree: 2 });
@@ -51,6 +58,14 @@ export interface DriftModel {
   /** Leave-one-visit-out sum of squares (V²) of the equal-weight fit; NaN when the model is singular. */
   press: number;
   singular: boolean;
+  /** BL292, on models other than the polynomials: the basis of o and g, and the per-run change's design columns. */
+  basis?: DriftBasis;
+  runColumns?: number[];
+}
+
+/** BL292: o(t) and g(t) at the knots of a piecewise model. */
+export interface DriftKnots extends DriftCurve {
+  basis: DriftBasis;
 }
 
 export interface DriftCurve {
@@ -105,6 +120,12 @@ export interface DriftResult {
   after: SpreadSummary;
   notes: string[];
   ms: number;
+  /** BL292: the basis of the chosen o and g when it is not the polynomials, with the values at its knots. */
+  basis?: DriftBasis;
+  oKnots?: DriftKnots;
+  gKnots?: DriftKnots;
+  /** BL292: the change per run, when the chosen model holds one. */
+  runTerm?: RunTermResult;
 }
 
 /** The inputs of the fit after the unique-visit and run filter, for the numpy check (`ref.py drift`). */
@@ -113,6 +134,8 @@ export interface DriftTable {
   tMs: number[];
   mean: number[];
   se: number[];
+  /** The visit's run (−1 outside every run). */
+  run: number[];
 }
 
 const CURVE_POINTS = 64;
@@ -125,7 +148,7 @@ export function driftTable(records: ReadonlyArray<DriftRecord>, include: (run: n
 
 function* driftTableJob(records: ReadonlyArray<DriftRecord>, include: (run: number) => boolean): Work<DriftTable> {
   const seen = new Set<string>();
-  const t: DriftTable = { code: [], tMs: [], mean: [], se: [] };
+  const t: DriftTable = { code: [], tMs: [], mean: [], se: [], run: [] };
   const N = records.length;
   for (let i = 0; i < N; i++) {
     const r = records[i];
@@ -138,6 +161,7 @@ function* driftTableJob(records: ReadonlyArray<DriftRecord>, include: (run: numb
     t.tMs.push(r.tMs);
     t.mean.push(r.mean);
     t.se.push(r.se);
+    t.run.push(r.run);
   }
   return t;
 }
@@ -184,21 +208,28 @@ interface Design {
   groups: number;
 }
 
-function* design(t: DriftTable, c0: number, tRef: number, half: number, dO: number, dG: number): Work<Design> {
+const isPoly = (m: DriftSpec): boolean => m.o.basis === 'poly' && m.g.basis === 'poly' && !m.term;
+
+function* design(t: DriftTable, c0: number, tRef: number, half: number, m: DriftSpec): Work<Design> {
   const n = t.code.length;
-  const p = dO + dG;
+  const p = m.p;
+  const dO = m.o.n;
+  const dG = m.g.n;
+  const poly = isPoly(m);
   const x = new Float64Array(n * p);
   const idx = new Map<number, number>();
   const grp = new Int32Array(n);
   for (let i = 0; i < n; i++) {
     if ((i & (CHUNK - 1)) === CHUNK - 1) yield i / n;
     const s = (t.tMs[i] - tRef) / half;
-    let sj = 1;
-    for (let j = 0; j < Math.max(dO, dG); j++) {
-      sj *= s;
-      if (j < dO) x[i * p + j] = sj;
-      if (j < dG) x[i * p + dO + j] = sj * (t.code[i] - c0);
-    }
+    if (poly) {
+      let sj = 1;
+      for (let j = 0; j < Math.max(dO, dG); j++) {
+        sj *= s;
+        if (j < dO) x[i * p + j] = sj;
+        if (j < dG) x[i * p + dO + j] = sj * (t.code[i] - c0);
+      }
+    } else modelRow(m, s, t.code[i], c0, t.run[i], x.subarray(i * p, i * p + p));
     let gI = idx.get(t.code[i]);
     if (gI === undefined) idx.set(t.code[i], (gI = idx.size));
     grp[i] = gI;
@@ -290,13 +321,61 @@ function tauSq(f: Fit, t: DriftTable, d: Design): number {
 }
 
 /** The two passes of a model: equal weights (PRESS, τ²), then w = 1/(se² + τ²). */
-type ModelFit = { d: Design; f: Fit; press: number; tau2: number; w: Float64Array };
+type ModelFit = { d: Design; f: Fit; press: number; tau2: number; w: Float64Array; kept: number[] };
 
-function* fitModel(t: DriftTable, c0: number, tRef: number, half: number, dO: number, dG: number): Work<ModelFit> {
-  const d = yield* part(design(t, c0, tRef, half, dO, dG), 0, 0.1);
+/** BL292: with a change per run in the model, columns of o(t) and g(t) that follow from it (runs all in one direction
+ *  at one pace: a line in time is an offset and a gain per run) are left out, their coefficients 0, in place of the
+ *  whole model: what is left over, as a bend of the gain within the runs, is still fitted. The term's own columns come
+ *  first; a column is kept when more than `ALIAS` of its square is left after the kept ones and the codes. */
+function* independent(d: Design, from: number): Work<number[]> {
+  const { n, p, x, grp, groups } = d;
+  const cnt = new Float64Array(groups);
+  const bar = new Float64Array(groups * p);
+  for (let i = 0; i < n; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield (0.3 * i) / n;
+    cnt[grp[i]]++;
+    for (let j = 0; j < p; j++) bar[grp[i] * p + j] += x[i * p + j];
+  }
+  const a = new Float64Array(p * p);
+  const c = new Float64Array(p);
+  for (let i = 0; i < n; i++) {
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.3 + (0.7 * i) / n;
+    const g = grp[i];
+    for (let j = 0; j < p; j++) c[j] = x[i * p + j] - bar[g * p + j] / cnt[g];
+    for (let j = 0; j < p; j++) if (c[j]) for (let k = 0; k < p; k++) a[j * p + k] += c[j] * c[k];
+  }
+  const order = [...Array.from({ length: p - from }, (_, j) => from + j), ...Array.from({ length: from }, (_, j) => j)];
+  const own = Float64Array.from({ length: p }, (_, j) => a[j * p + j]);
+  const kept: number[] = [];
+  for (const j of order) {
+    const v = a[j * p + j];
+    if (!(v > ALIAS * own[j])) continue;
+    kept.push(j);
+    const row = a.slice(j * p, j * p + p);
+    for (let r = 0; r < p; r++) {
+      const q = row[r] / v;
+      if (q) for (let k = 0; k < p; k++) a[r * p + k] -= q * row[k];
+    }
+  }
+  return kept.sort((q, r) => q - r);
+}
+
+const ALIAS = 1e-6;
+
+function columnsOf(d: Design, kept: number[]): Design {
+  const q = kept.length;
+  const x = new Float64Array(d.n * q);
+  for (let i = 0; i < d.n; i++) for (let j = 0; j < q; j++) x[i * q + j] = d.x[i * d.p + kept[j]];
+  return { ...d, p: q, x };
+}
+
+function* fitModel(t: DriftTable, c0: number, tRef: number, half: number, m: DriftSpec): Work<ModelFit> {
+  const full = yield* part(design(t, c0, tRef, half, m), 0, 0.1);
+  const kept = m.term ? yield* part(independent(full, m.o.n + m.g.n), 0.1, 0.1) : Array.from({ length: m.p }, (_, j) => j);
+  const d = m.term && kept.length < m.p ? columnsOf(full, kept) : full;
   const ones = new Float64Array(d.n).fill(1);
   const f1 = yield* part(solve(d, t.mean, ones), 0.1, 0.35);
-  if (!f1.ok) return { d, f: f1, press: NaN, tau2: NaN, w: ones };
+  if (!f1.ok) return { d, f: f1, press: NaN, tau2: NaN, w: ones, kept };
   let press = 0;
   for (let i = 0; i < d.n; i++) {
     if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.35 + (0.4 * i) / d.n;
@@ -306,7 +385,7 @@ function* fitModel(t: DriftTable, c0: number, tRef: number, half: number, dO: nu
   const tau2 = tauSq(f1, t, d);
   const w = new Float64Array(d.n);
   for (let i = 0; i < d.n; i++) w[i] = 1 / Math.max(t.se[i] ** 2 + tau2, 1e-30);
-  return { d, f: yield* part(solve(d, t.mean, w), 0.75, 1), press, tau2, w };
+  return { d, f: yield* part(solve(d, t.mean, w), 0.75, 1), press, tau2, w, kept };
 }
 
 function spreadOf(res: LinearityResult): SpreadSummary {
@@ -322,14 +401,34 @@ function spreadOf(res: LinearityResult): SpreadSummary {
   return { maxV: n ? mx : NaN, rmsV: n ? Math.sqrt(s2 / n) : NaN, codes: n };
 }
 
-/** The candidate degree pairs, fewest terms first. */
-function candidates(set: DriftSettings): Array<[number, number]> {
-  const os = set.offsetDegree === 'auto' ? Array.from({ length: set.maxOffsetDegree + 1 }, (_, i) => i) : [set.offsetDegree];
-  const gs = set.gainDegree === 'auto' ? Array.from({ length: set.maxGainDegree + 1 }, (_, i) => i) : [set.gainDegree];
-  const out: Array<[number, number]> = [];
-  for (const o of os) for (const g of gs) out.push([o, g]);
-  return out.sort((a, b) => a[0] + a[1] - (b[0] + b[1]) || a[1] - b[1]);
+/** The candidate models, fewest columns first: every pair of degrees, the piecewise pairs of `linear`, `spline` or `auto`
+ *  (up to `MAX_SEGMENTS`, with more runs than that every second, fourth … start), each with every per-run change. */
+function candidates(set: DriftSettings, starts: number[], terms: Array<RunTerm | null>): DriftSpec[] {
+  const upTo = (v: 'auto' | number, max: number) => (v === 'auto' ? Array.from({ length: max + 1 }, (_, i) => i) : [v]);
+  const basis = set.basis ?? 'poly';
+  const pairs: Array<[TimePart, TimePart]> = [];
+  if (basis === 'poly' || basis === 'auto') {
+    for (const o of upTo(set.offsetDegree, set.maxOffsetDegree)) for (const g of upTo(set.gainDegree, set.maxGainDegree)) pairs.push([polyPart(o), polyPart(g)]);
+  }
+  const most = Math.min(starts.length + 1, MAX_SEGMENTS);
+  const segments = [0, 1, 2, 3, 4, 6, 8].filter((k) => k <= most);
+  for (const kind of basis === 'auto' ? (['linear'] as const) : basis === 'poly' ? [] : [basis]) {
+    for (const o of set.offsetDegree === 'auto' ? segments : [Math.min(set.offsetDegree, most)]) {
+      for (const g of set.gainDegree === 'auto' ? segments : [Math.min(set.gainDegree, most)]) {
+        // `auto` has the lines among the polynomials.
+        if (basis === 'auto' && o < 2 && g < 2) continue;
+        pairs.push([knotPart(kind, starts, o), knotPart(kind, starts, g)]);
+      }
+    }
+  }
+  const out: DriftSpec[] = [];
+  for (const [o, g] of pairs) for (const term of terms) out.push(driftSpec(o, g, term));
+  return out.sort((a, b) => a.p - b.p || a.g.n - b.g.n);
 }
+
+const MAX_SEGMENTS = 8;
+
+const basisOf = (m: DriftSpec): DriftBasis => (m.o.basis !== 'poly' ? m.o.basis : m.g.basis);
 
 /**
  * The drift model on the records of one log (or a pair's differential): `records` as the pooled path's, each with its
@@ -368,39 +467,54 @@ export function* analyseDriftJob(
   const groups = new Set(t.code).size;
 
   const models: DriftModel[] = [];
-  let best: { dO: number; dG: number; press: number; params: number } | null = null;
-  const fits = new Map<string, ModelFit>();
-  const cands = candidates(set);
+  let best: { m: DriftSpec; press: number; fit: ModelFit | null } | null = null;
+  let none: ModelFit | null = null;
+  // BL292: the later runs' first visits (knots), and the per-run changes to try.
+  const starts = set.basis && set.basis !== 'poly' ? runStarts(t).map((x) => (x - tRef) / half) : [];
+  const bitModel = lin.bitModel ?? pooled.settings.bitModel ?? {};
+  const terms = runTermCandidates(set.runChange ?? 'none', t, bitModel, notes);
+  const cands = candidates(set, starts, terms);
   const fitShare = (k: number) => 0.03 + (0.72 * k) / cands.length;
   for (let k = 0; k < cands.length; k++) {
-    const [dO, dG] = cands[k];
-    const params = dO + dG;
+    const c = cands[k];
+    const params = c.p;
+    const about = {
+      offsetDegree: c.o.n, gainDegree: c.g.n, params,
+      ...(basisOf(c) !== 'poly' ? { basis: basisOf(c) } : {}), ...(c.term ? { runColumns: c.term.columns.slice() } : {}),
+    };
     if (n - groups - params < 2 && params > 0) {
-      models.push({ offsetDegree: dO, gainDegree: dG, params, press: NaN, singular: true });
+      models.push({ ...about, press: NaN, singular: true });
       continue;
     }
-    const m = yield* part(fitModel(t, c0, tRef, half, dO, dG), fitShare(k), fitShare(k + 1));
-    fits.set(`${dO},${dG}`, m);
+    const m = yield* part(fitModel(t, c0, tRef, half, c), fitShare(k), fitShare(k + 1));
+    if (!params) none = m;
     const singular = !m.f.ok;
-    models.push({ offsetDegree: dO, gainDegree: dG, params, press: m.press, singular });
+    if (c.term) about.params = m.d.p;
+    models.push({ ...about, press: m.press, singular });
     if (singular || !Number.isFinite(m.press)) continue;
-    if (!best || m.press < best.press * (1 - PRESS_SLACK)) best = { dO, dG, press: m.press, params };
+    if (!best || m.press < best.press * (1 - PRESS_SLACK)) best = { m: c, press: m.press, fit: m };
   }
-  if (!best) best = { dO: 0, dG: 0, press: NaN, params: 0 };
+  if (!best) best = { m: driftSpec(NO_PART, NO_PART), press: NaN, fit: null };
   const skipped = models.filter((m) => m.singular && m.params > 0).length;
   if (skipped) notes.push(`${skipped} model(s) left out: their drift cannot be told apart from the INL with these visits (or too few repeated visits).`);
-  const chosen = fits.get(`${best.dO},${best.dG}`) ?? (yield* part(fitModel(t, c0, tRef, half, best.dO, best.dG), 0.75, 0.75));
-  const none = fits.get('0,0') ?? (yield* part(fitModel(t, c0, tRef, half, 0, 0), 0.75, 0.75));
-  const { d, f } = chosen;
-  const p = d.p;
+  const spec = best.m;
+  const dO = spec.o.n;
+  const dG = spec.g.n;
+  const chosen = best.fit ?? (yield* part(fitModel(t, c0, tRef, half, spec), 0.75, 0.75));
+  if (!none) none = yield* part(fitModel(t, c0, tRef, half, driftSpec(NO_PART, NO_PART)), 0.75, 0.75);
+  const { d, f, kept } = chosen;
+  const p = spec.p;
+  const q = d.p;
+  const theta = new Float64Array(p);
+  for (let j = 0; j < q; j++) theta[kept[j]] = f.theta[j];
 
   // Covariance (X̃ᵀWX̃)⁻¹ and the final τ from the weighted fit's residuals (same rule).
   const cov = new Float64Array(p * p);
-  for (let j = 0; j < p; j++) {
-    const e = new Float64Array(p);
+  for (let j = 0; j < q; j++) {
+    const e = new Float64Array(q);
     e[j] = 1;
-    const col = cholSolve(f.chol, p, e);
-    for (let k = 0; k < p; k++) cov[k * p + j] = col[k];
+    const col = cholSolve(f.chol, q, e);
+    for (let k = 0; k < q; k++) cov[kept[k] * p + kept[j]] = col[k];
   }
   const tau2 = tauSq(f, t, d);
   let rr = 0;
@@ -409,32 +523,35 @@ export function* analyseDriftJob(
   // o(t) and g(t) with their uncertainties on a grid over the span.
   const basis = (s: number, which: 'o' | 'g'): Float64Array => {
     const v = new Float64Array(p);
-    let sj = 1;
-    const deg = which === 'o' ? best!.dO : best!.dG;
-    const off = which === 'o' ? 0 : best!.dO;
-    for (let j = 0; j < deg; j++) {
-      sj *= s;
-      v[off + j] = sj;
-    }
+    if (which === 'o') partColumns(spec.o, s, v, 0);
+    else partColumns(spec.g, s, v, dO);
     return v;
   };
   const quad = (v: Float64Array): [number, number] => {
     let m = 0;
     let q = 0;
     for (let j = 0; j < p; j++) {
-      m += v[j] * f.theta[j];
+      m += v[j] * theta[j];
       for (let k = 0; k < p; k++) q += v[j] * cov[j * p + k] * v[k];
     }
     return [m, Math.sqrt(Math.max(0, q))];
   };
-  const curve: DriftCurve = { tMs: new Float64Array(CURVE_POINTS), o: new Float64Array(CURVE_POINTS), oU: new Float64Array(CURVE_POINTS), g: new Float64Array(CURVE_POINTS), gU: new Float64Array(CURVE_POINTS) };
+  const curveOf = (at: ArrayLike<number>): DriftCurve => {
+    const K = at.length;
+    const c: DriftCurve = { tMs: new Float64Array(K), o: new Float64Array(K), oU: new Float64Array(K), g: new Float64Array(K), gU: new Float64Array(K) };
+    for (let k = 0; k < K; k++) {
+      c.tMs[k] = tRef + at[k] * half;
+      [c.o[k], c.oU[k]] = quad(basis(at[k], 'o'));
+      [c.g[k], c.gU[k]] = quad(basis(at[k], 'g'));
+    }
+    return c;
+  };
+  // A piecewise curve also has its knots among the points, so a line drawn through them shows the bends.
+  const grid = Array.from({ length: CURVE_POINTS }, (_, k) => -1 + (2 * k) / (CURVE_POINTS - 1));
+  const curve = curveOf(isPoly(spec) || basisOf(spec) === 'poly' ? grid : [...new Set([...grid, ...spec.o.knots, ...spec.g.knots])].sort((a, b) => a - b));
   const oR: [number, number] = [0, 0];
   const gR: [number, number] = [0, 0];
-  for (let k = 0; k < CURVE_POINTS; k++) {
-    const s = -1 + (2 * k) / (CURVE_POINTS - 1);
-    curve.tMs[k] = tRef + s * half;
-    [curve.o[k], curve.oU[k]] = quad(basis(s, 'o'));
-    [curve.g[k], curve.gU[k]] = quad(basis(s, 'g'));
+  for (let k = 0; k < curve.tMs.length; k++) {
     oR[0] = Math.min(oR[0], curve.o[k]);
     oR[1] = Math.max(oR[1], curve.o[k]);
     gR[0] = Math.min(gR[0], curve.g[k]);
@@ -449,12 +566,12 @@ export function* analyseDriftJob(
   for (let i = 0; i < n; i++) counts[d.grp[i]]++;
   for (let g = 0; g < d.groups; g++) {
     let corr = 0;
-    let q = 0;
-    for (let j = 0; j < p; j++) {
-      corr += f.xbar[g * p + j] * f.theta[j];
-      for (let k = 0; k < p; k++) q += f.xbar[g * p + j] * cov[j * p + k] * f.xbar[g * p + k];
+    let v = 0;
+    for (let j = 0; j < q; j++) {
+      corr += f.xbar[g * q + j] * f.theta[j];
+      for (let k = 0; k < q; k++) v += f.xbar[g * q + j] * cov[kept[j] * p + kept[k]] * f.xbar[g * q + k];
     }
-    const uModel = Math.sqrt(Math.max(0, q));
+    const uModel = Math.sqrt(Math.max(0, v));
     levels.push({ code: codeOf.get(g)!, value: f.ybar[g] - corr, u: Math.sqrt(1 / f.W[g] + uModel * uModel), uModel, visits: counts[g] });
   }
   levels.sort((a, b) => a.code - b.code);
@@ -466,20 +583,26 @@ export function* analyseDriftJob(
   const sumX = new Map<number, Float64Array>();
   const seen = new Map<number, Set<number>>();
   const xr = new Float64Array(p);
+  const poly = isPoly(spec);
   const corrected: LinearityRecord[] = [];
   for (let i = 0; i < records.length; i++) {
     if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.75 + (0.03 * i) / records.length;
     const r = records[i];
     const s = (r.tMs - tRef) / half;
     let c = 0;
-    let sj = 1;
-    for (let j = 0; j < Math.max(best!.dO, best!.dG); j++) {
-      sj *= s;
-      if (j < best!.dO) c += f.theta[j] * (xr[j] = sj);
-      if (j < best!.dG) {
-        c += f.theta[best!.dO + j] * sj * (r.code - c0);
-        xr[best!.dO + j] = sj * (r.code - c0);
+    if (poly) {
+      let sj = 1;
+      for (let j = 0; j < Math.max(dO, dG); j++) {
+        sj *= s;
+        if (j < dO) c += theta[j] * (xr[j] = sj);
+        if (j < dG) {
+          c += theta[dO + j] * sj * (r.code - c0);
+          xr[dO + j] = sj * (r.code - c0);
+        }
       }
+    } else {
+      modelRow(spec, s, r.code, c0, r.run, xr);
+      for (let j = 0; j < p; j++) c += theta[j] * xr[j];
     }
     const fin = Number.isFinite(c);
     corrected.push({ row: r.row, code: r.code, visit: r.visit, run: r.run, n: r.n, mean: fin ? r.mean - c : r.mean, se: r.se });
@@ -498,7 +621,7 @@ export function* analyseDriftJob(
   if (p) {
     const rows = new Map<number, Float64Array>();
     for (const [code, x] of sumX) rows.set(code, x.map((v) => v / sumW.get(code)!));
-    model = { rows, cov, p, df: n - d.groups - p };
+    model = { rows, cov, p, df: n - d.groups - q };
     let lo = Infinity;
     let hi = -Infinity;
     for (const l of levels) {
@@ -513,13 +636,32 @@ export function* analyseDriftJob(
     }
     if (!model) notes.push("The drift model's coefficients are too poorly fixed to carry into the error bars; the corrected bars leave them out.");
   }
-  const linearity = yield* part(linearityOfRecordsJob(corrected, runs, lset, codeStep, pooled.idealUsed, model, p ? Math.max(best!.dO, best!.dG + 1) : 0), 0.78, 1);
+  // BL292: the change per run is out of the corrected visits, so the run model below no longer sees it; its scatter about
+  // the levels it was drawn from joins the bars here, once (driftRuns.ts).
+  const term = spec.term ? runTermResult(spec.term, theta, cov, p) : null;
+  if (spec.term && term) model = { ...(model ?? { rows: new Map(), cov: new Float64Array(p * p), p, df: Infinity }), runs: runTermModel(spec.term, term, levels.map((l) => l.code)) };
+  const smooth = !dO && !dG ? 0 : Math.max(withinRun(spec.o), withinRun(spec.g) + 1);
+  const linearity = yield* part(linearityOfRecordsJob(corrected, runs, lset, codeStep, pooled.idealUsed, model, smooth), 0.78, 1);
   if (p === 0) notes.push('No drift term is supported by the repeated visits: the model equals the pooled levels.');
   return {
-    settings: set, offsetDegree: best.dO, gainDegree: best.dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(f.theta), cov: Array.from(cov),
+    settings: set, offsetDegree: dO, gainDegree: dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(theta), cov: Array.from(cov),
     tauV: Math.sqrt(tau2), tauNoneV: Math.sqrt(none.f.ok ? tauSq(none.f, t, none.d) : NaN), residualRmsV: n ? Math.sqrt(rr / n) : NaN, records: n,
     levels, curve, oRangeV: oR, gRangeV: gR, linearity, before: spreadOf(pooled), after: spreadOf(linearity), notes, ms: performance.now() - t0,
+    ...(basisOf(spec) !== 'poly' ? {
+      basis: basisOf(spec), oKnots: { basis: spec.o.basis, ...curveOf(spec.o.knots) }, gKnots: { basis: spec.g.basis, ...curveOf(spec.g.knots) },
+    } : {}),
+    ...(term ? { runTerm: term } : {}),
   };
+}
+
+/** Degree in time a part has within one run: a piecewise-linear one bends at runs' starts only. */
+const withinRun = (t: TimePart): number => (t.basis === 'poly' ? t.n : t.basis === 'linear' ? 1 : 3);
+
+/** The first visit's time of every run in the table but the first run, ascending (ms). */
+function runStarts(t: DriftTable): number[] {
+  const at = new Map<number, number>();
+  for (let i = 0; i < t.code.length; i++) if (t.run[i] >= 0) at.set(t.run[i], Math.min(at.get(t.run[i]) ?? Infinity, t.tMs[i]));
+  return [...at.values()].sort((a, b) => a - b).slice(1);
 }
 
 /** Records of a log with their visit's middle time (`levelRecords` plus `steps.visits[visit]`). */

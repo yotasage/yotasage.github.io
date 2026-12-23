@@ -190,22 +190,23 @@ export function* linearityTableJob(levelsIn: ReadonlyArray<PooledLevel>, setting
   // BL291: the drift model's part (V²) on top of every bar, with the fit's residual degrees of freedom; the levels' own
   // u then carries it too (ub, udf: without it, for the ideal line's DNL and the gain error).
   const mvar = extra.model ? modelVariances(lv.map((l) => l.code), extra.model) : null;
+  const byRuns = !!extra.model?.runs;
   const ub = lv.map((l) => l.u);
   const udf = lv.map((l) => l.df);
   if (mvar) {
     for (let i = 0; i < L - 1; i++) {
-      dnlDen[i] = denWith(dnlVar[i], dnlDen[i], mvar.dnl[i], mvar.dnlDf[i]);
+      dnlDen[i] = denWith(dnlVar[i], dnlDen[i], mvar.dnl[i], mvar.dnlDf[i], byRuns);
       dnlVar[i] += mvar.dnl[i];
     }
     for (let i = 0; i < L; i++) {
       const u2 = ub[i] ** 2 + mvar.level[i];
-      const df = wsDf(u2, denWith(ub[i] ** 2, over(ub[i] ** 2, udf[i]), mvar.level[i], mvar.levelDf[i]));
+      const df = wsDf(u2, denWith(ub[i] ** 2, over(ub[i] ** 2, udf[i]), mvar.level[i], mvar.levelDf[i], byRuns));
       lv[i] = { ...lv[i], u: Math.sqrt(u2), df, k95: studentT975(df) };
     }
   }
   const addModel = (v: LineVar, m: Float64Array, df: Float64Array) => {
     for (let i = 0; i < L; i++) {
-      v.inlDen[i] = denWith(v.inl[i], v.inlDen[i], m[i], df[i]);
+      v.inlDen[i] = denWith(v.inl[i], v.inlDen[i], m[i], df[i], byRuns);
       v.inl[i] += m[i];
     }
   };
@@ -296,7 +297,7 @@ export function* linearityTableJob(levelsIn: ReadonlyArray<PooledLevel>, setting
     const vI: LineVar = {
       inl: Float64Array.from(lv, (l) => l.u * l.u), inlDen: Float64Array.from(lv, (l) => over(l.u * l.u, l.df)),
       dnl: Float64Array.from(steps, (_, i) => ub[i + 1] ** 2 + ub[i] ** 2 + (mvar ? mvar.dnl[i] : 0)),
-      dnlDen: Float64Array.from(steps, (_, i) => denWith(ub[i + 1] ** 2 + ub[i] ** 2, over(ub[i + 1] ** 2, udf[i + 1]) + over(ub[i] ** 2, udf[i]), mvar ? mvar.dnl[i] : 0, mvar ? mvar.dnlDf[i] : Infinity)),
+      dnlDen: Float64Array.from(steps, (_, i) => denWith(ub[i + 1] ** 2 + ub[i] ** 2, over(ub[i + 1] ** 2, udf[i + 1]) + over(ub[i] ** 2, udf[i]), mvar ? mvar.dnl[i] : 0, mvar ? mvar.dnlDf[i] : Infinity, byRuns)),
     };
     idealLine = lineResult('ideal', lv, steps, q0, ideal.zeroV, vI, fullScaleV);
     const offsetV = first.value - (ideal.zeroV + first.code * q0);

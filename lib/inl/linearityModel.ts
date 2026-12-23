@@ -13,9 +13,11 @@
  *  what keeps the degrees of freedom of `v` alone: adding a well-known term raises Welch–Satterthwaite's df, and with a
  *  run-to-run term on 1 or 2 df the 95 % interval could narrow although u grew. So the coverage factor is the larger of
  *  the bar's without and with the term, and adding the term never narrows an interval. */
-export function denWith(v: number, den: number, m: number, df: number): number {
+export function denWith(v: number, den: number, m: number, df: number, runs = false): number {
   if (!(m > 0)) return den;
-  const plain = den + (df < Infinity ? (m * m) / df : 0);
+  // BL292: with the runs' changes in the term, its few degrees of freedom hold for the whole bar once it is the larger
+  // part, as in the run model (runModel.ts rule 5); Welch–Satterthwaite covers too little there.
+  const plain = runs && m >= v ? Math.max(den, ((v + m) * (v + m)) / df) : den + (df < Infinity ? (m * m) / df : 0);
   return v > 0 && den > 0 ? Math.max(plain, (den * (v + m) * (v + m)) / (v * v)) : plain;
 }
 
@@ -27,6 +29,9 @@ export interface ModelTerm {
   cov: Float64Array;
   p: number;
   df: number;
+  /** BL292: a second, independent part: the levels' change per run, taken out of the visits, about the levels the runs
+   *  scatter about (driftRuns.ts), with its own few degrees of freedom. */
+  runs?: ModelTerm;
 }
 
 /** The term's variances (V²) on a table's codes (ascending): per level, per line's INL, per step, and of the gain error. */
@@ -44,6 +49,26 @@ export interface ModelVariances {
 }
 
 export function modelVariances(codes: ReadonlyArray<number>, m: ModelTerm): ModelVariances {
+  if (!m.runs) return ownVariances(codes, m);
+  const a = ownVariances(codes, m);
+  const b = ownVariances(codes, m.runs);
+  // The runs' own t when their part is the larger (runModel.ts rule 5), else Welch–Satterthwaite.
+  const join = (v: Float64Array, df: Float64Array, w: Float64Array, wdf: Float64Array) => {
+    for (let i = 0; i < v.length; i++) {
+      const s = v[i] + w[i];
+      if (w[i] > 0) df[i] = w[i] >= v[i] ? wdf[i] : (s * s) / ((v[i] * v[i]) / df[i] + (w[i] * w[i]) / wdf[i]);
+      v[i] = s;
+    }
+  };
+  join(a.level, a.levelDf, b.level, b.levelDf);
+  join(a.terminal, a.terminalDf, b.terminal, b.terminalDf);
+  join(a.best, a.bestDf, b.best, b.bestDf);
+  join(a.dnl, a.dnlDf, b.dnl, b.dnlDf);
+  a.gain += b.gain;
+  return a;
+}
+
+function ownVariances(codes: ReadonlyArray<number>, m: ModelTerm): ModelVariances {
   const L = codes.length;
   const p = m.p;
   const A = new Float64Array(L * p);
