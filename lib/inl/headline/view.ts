@@ -72,7 +72,7 @@ export function splitValue(value: string): { big: string; rest: string } {
   return m ? { big: m[0], rest: value.slice(m[0].length) } : { big: value, rest: '' };
 }
 
-const UNIT_PART: Partial<Record<HeadUnit, RegExp>> = { pctfs: /% FS$/, v: /\d [mµn]?V$/ };
+const UNIT_PART: Partial<Record<HeadUnit, RegExp>> = { pctfs: /% FS$/, v: /\d [mµn]?V(\/V)?$/ };
 /** The index of the sub-line's part (split at " · ") in a unit, or −1. */
 export function partOf(sub: string | undefined, unit: HeadUnit): number {
   const re = UNIT_PART[unit];

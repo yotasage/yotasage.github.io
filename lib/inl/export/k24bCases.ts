@@ -2,6 +2,7 @@
  * K24b's figures as look cases (k27bCases.ts `caseOf`), for check-py.mjs, check-tex.mjs and the unit tests: BL292, the
  * Drift model chart with a change per run: a binary DAC whose top bit moved, one with thermometer segments and drift
  * beside it (many categories, so some names are left out on a narrow figure), and the chart low in a combined figure.
+ * BL297: charts in volts drawn for a ratio to a reference log (`ratio`), their axes, legends and readouts in V/V.
  * Test support only: never imported by the page.
  */
 import { LIGHT_THEME } from '../chart/theme';
@@ -65,5 +66,14 @@ export function k24bCases(): LookCase[] {
   const at = (id: string, fi: FigureInput, preset: 'screen' | 'ieee-single' | 'thesis-a4') => caseOf(`k24b-${id}`, MODEL, fi, { width: 760, height: 440 }, PLAIN, preset);
   const low = stackOf('combined', [goldenPart('inl-owner-all', 'inl', 0, 'a', { poly: undefined, compare: undefined, carries: undefined }), goldenPart(MODEL, 'model', 1, 'b', { data: (bin.input as DriftModelInput).data, words: (bin.input as DriftModelInput).words })], false, true);
   const s = low.input as FigureSize;
-  return (cached = [at('change', bin, 'screen'), at('change', bin, 'ieee-single'), at('segments', seg, 'thesis-a4'), at('segments', seg, 'ieee-single'), caseOf('k24b-low', 'combined', low, { width: s.width, height: s.height }, PLAIN, 'ieee-double', (q) => stackPage(q, 2))]);
+  // BL297: one golden chart in volts per family, and the drift model above, as a ratio's.
+  const RATIO = ['transfer-owner', 'inl-owner-volts-ranges', 'compare-noise-two', 'driftfit-aux'];
+  const ratio = goldenCases().filter((g) => RATIO.includes(g.name) && g.input).map((g) => {
+    const fi = g.input!();
+    const { width, height } = fi.input as FigureSize;
+    const words = g.name === 'driftfit-aux' ? { words: { x: 'T (°C)', y: 'Level (V)', fit: 'fit' } } : {};
+    return caseOf(`k24b-ratio-${g.name}`, g.name, { ...fi, input: { ...fi.input, ...words, ratio: true } } as FigureInput, { width, height }, PLAIN, 'screen');
+  });
+  const model = at('ratio-model', { ...bin, input: { ...bin.input, ratio: true } } as FigureInput, 'screen');
+  return (cached = [...ratio, model, at('change', bin, 'screen'), at('change', bin, 'ieee-single'), at('segments', seg, 'thesis-a4'), at('segments', seg, 'ieee-single'), caseOf('k24b-low', 'combined', low, { width: s.width, height: s.height }, PLAIN, 'ieee-double', (q) => stackPage(q, 2))]);
 }

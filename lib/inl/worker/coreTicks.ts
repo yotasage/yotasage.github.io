@@ -92,12 +92,15 @@ export function* pairTicks(p: PairSide, n: PairSide, settings: Partial<PairSetti
   }
 }
 
+/** K24b (BL297): `lin` marked with its levels' unit (unchanged for volts). */
+const inUnit = (lin: LinearityResult, unit: LogView['unit']): LinearityResult => (unit ? { ...lin, unit } : lin);
+
 export interface LogLinearity { linearity: LinearityResult; bitWeights: BitWeightResult; arch: ArchResult; drift: DriftResult | null; aux: AuxResult | null }
 
 /** The linearity stage of a log: linearity, bit weights, the architecture view (L13a) with a tick after every Allan
  *  series (each at most `ALLAN_LIMITS.seriesMax` readings), then the drift model and the auxiliary fit (L12a). */
 export function* linearityTicks(
-  id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null, archSet: ArchSettings = {},
+  id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView; unit: string } | null, archSet: ArchSettings = {},
 ): Generator<Tick, LogLinearity, void> {
   const of = levels.levels.length;
   const linearity = yield* ticksOf('linearity', id, of, 'items', analyseLinearityJob(steps, levels, { ...lin, bitModel: bw }), 0, 0.25);
@@ -114,11 +117,11 @@ export function* linearityTicks(
   }
   const arch = yield* ticksOf('linearity', id, of, 'items', analyseArchJob({ table: linearity.table, bitWeights, steps, levels, allan: allanResult(curves, plan), settings: archSet }), 0.35, 0.36);
   const extra = yield* ticksOf('linearity', id, of, 'items', logDrift(steps, levels, lin, linearity, drift, aux), 0.36, 1);
-  return { linearity, bitWeights, arch, ...extra };
+  return { linearity: inUnit(linearity, view.unit), bitWeights, arch, ...extra, drift: extra.drift && { ...extra.drift, linearity: inUnit(extra.drift.linearity, view.unit) } };
 }
 
 /** L12a: the drift model and the auxiliary fit of a log, on the pooled path's records with their visits' times. */
-function* logDrift(steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, pooled: LinearityResult, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null): Work<{ drift: DriftResult | null; aux: AuxResult | null }> {
+function* logDrift(steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, pooled: LinearityResult, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView; unit: string } | null): Work<{ drift: DriftResult | null; aux: AuxResult | null }> {
   const raw = yield* levelRecordsJob(steps, levels);
   yield 0.03;
   const records = yield* withTimesJob(raw, (v) => (steps.visits[v].startMs + steps.visits[v].endMs) / 2);
@@ -148,7 +151,7 @@ function* logDrift(steps: StepsResult, levels: LevelsResult, lin: LinearitySetti
       const v = steps.visits[r.visit];
       visits.push({ code: r.code, fromMs: v.startMs, toMs: v.endMs, mean: r.mean });
     }
-    a = auxiliaryFit(visits, aux.view, aux.spec);
+    a = auxiliaryFit(visits, aux.view, aux.spec, aux.unit);
   }
   return { drift: d, aux: a };
 }
@@ -184,5 +187,11 @@ export function* pairLinearityTicks(
     diffAllan = allanResult(curves, plan);
   }
   const arch = res.matched ? yield* ticksOf('linearity', slot, of, 'items', analysePairArchJob(res.matched.table, bitWeights, pair, diffAllan, archSet), 0.99, 1) : null;
-  return { linearity: res, bitWeights, arch, drift };
+  // K24b (BL297): P − N is a ratio when both sides are; one ratio and one voltage have no difference worth a unit.
+  const unit = n.view.unit ? p.view.unit : undefined;
+  const both: PairLinearity = !p.view.unit && !n.view.unit ? res : {
+    ...res, p: inUnit(res.p, p.view.unit), n: inUnit(res.n, n.view.unit), matched: res.matched && inUnit(res.matched, unit),
+    ...(unit ? {} : { notes: [...res.notes, 'One log of the pair is a ratio to its reference and the other is in volts, so their difference means nothing: give both a reference, or neither.'] }),
+  };
+  return { linearity: both, bitWeights, arch, drift: drift && { ...drift, linearity: inUnit(drift.linearity, unit) } };
 }

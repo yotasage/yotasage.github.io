@@ -7,7 +7,9 @@ import { useRef, type ReactNode } from 'react';
 import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/types';
 import type { StepSettings, StepsResult } from '../../lib/inl/types';
 import { useI18n } from '../../lib/ui/i18n';
-import { countText, durationText, voltText } from './format';
+import { countText, durationText, voltText as volts } from './format';
+import { inUnitOf } from '../../lib/inl/unitWords';
+import { logUnit } from './resultSources';
 import InspectorSettling from './InspectorSettling';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
 import { commitStages, parseNumber, withKey } from './stageOps';
@@ -20,6 +22,8 @@ const int = (text: string) => (/^\s*\d+\s*$/.test(text) ? Number(text) : null);
 
 export default function StepsSection({ x, logId, sr, stepsKey, timed, pick, intervalMs }: { x: InlSession; logId: string; sr: StepsResult | null; /** K27a: the steps result's key, for a question about it. */ stepsKey: string; timed: boolean; pick: InlPick | null; intervalMs: number }) {
   const { t } = useI18n();
+  // K24b (BL297): a ratio to a reference reads V/V.
+  const voltText = (v: number, d?: number) => inUnitOf(logUnit(x, logId), volts(v, d));
   // The automatic window and smallest step last seen per log, shown while a typed value replaces them.
   const seen = useRef<Record<string, { w: number; minStep: number }>>({});
   const st = x.edit.stages.steps;

@@ -15,6 +15,9 @@ import { compareSpec } from '../../lib/inl/export/pyspec/compare';
 import { MARKER_COMPARE, specMarkers, type SpecMarkers } from '../../lib/inl/export/pyspec/markers';
 import { SEGMENT_KEY } from '../../lib/inl/export/pyspec/marks';
 import { allanSpec, auxSpec, bitsSpec, driftModelSpec } from '../../lib/inl/export/pyspec/more';
+import { ratioFigure } from '../../lib/inl/export/pyspec/ratio';
+import type { PyFigure } from '../../lib/inl/export/pyspec/types';
+import { inUnitOf } from '../../lib/inl/unitWords';
 import { secondsText, weightName } from '../../lib/inl/hintWords';
 import { noteNumber, type NoteOptions } from '../../lib/inl/plot/annotate';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -27,10 +30,12 @@ export const compareMarkers = (kind: string): boolean => MARKER_COMPARE.includes
 
 type Build<T> = (theme: ChartTheme, width: number, height: number) => T;
 const plain = (th: ChartTheme) => [th.ink, th.ink2];
+/** The spec of an input, of a ratio to a reference in its unit (K24b, BL297). */
+const specOf = <T extends { ratio?: boolean }>(input: T, spec: (i: T) => PyFigure): PyFigure => (input.ratio ? ratioFigure(spec(input)) : spec(input));
 
 /** The markers of a comparison chart's input builder (null: the kind takes none). */
 export function compareMarkersOf(kind: string, build: Build<CompareInput>, th: ChartTheme): SpecMarkers | null {
-  return compareMarkers(kind) ? specMarkers(compareSpec(build(th, 640, 400)), plain(th)) : null;
+  return compareMarkers(kind) ? specMarkers(specOf(build(th, 640, 400), compareSpec), plain(th)) : null;
 }
 
 /** The markers of an ADC chart's input builder. */
@@ -41,7 +46,7 @@ export function adcMarkersOf(build: Build<AdcChartInput>, th: ChartTheme): SpecM
 /** K27c (BL598): the markers of Bits, Averaging, Drift model and the Auxiliary chart, from their input builder. */
 export type MoreBuild = { bits: Build<BitsInput> } | { allan: Build<AllanInput> } | { model: Build<DriftModelInput> } | { aux: Build<AuxInput> };
 export function moreMarkersOf(b: MoreBuild, th: ChartTheme): SpecMarkers {
-  const spec = 'bits' in b ? bitsSpec(b.bits(th, 640, 400)) : 'allan' in b ? allanSpec(b.allan(th, 640, 400)) : 'model' in b ? driftModelSpec(b.model(th, 640, 400)) : auxSpec(b.aux(th, 640, 400));
+  const spec = 'bits' in b ? specOf(b.bits(th, 640, 400), bitsSpec) : 'allan' in b ? specOf(b.allan(th, 640, 400), allanSpec) : 'model' in b ? specOf(b.model(th, 640, 400), driftModelSpec) : specOf(b.aux(th, 640, 400), auxSpec);
   return specMarkers(spec, plain(th));
 }
 
@@ -55,7 +60,7 @@ export function markLabel(m: SpecMarkers | null, t: TFunc): NoteOptions['label']
   return (key, v, trace, x) => {
     // A visit now on another trace (counted, left out) reads as on its own.
     const M = marks[trace] ?? Object.values(marks)[0];
-    const value = M.unit === 'V' ? voltText(v, M.digits) : `${noteNumber(v)}${M.unit ? ` ${M.unit}` : ''}`;
+    const value = M.unit === 'V' || M.unit === 'V/V' ? inUnitOf(M.unit === 'V' ? undefined : 'V/V', voltText(v, M.digits)) : `${noteNumber(v)}${M.unit ? ` ${M.unit}` : ''}`;
     if (M.of === 'code') return t('inl.ann.markerLabel', { code: key, value });
     const at =
       M.of === 'visit' ? t('inl.ann.atVisit', { at: M.aux ? String(Number(x.toPrecision(6))) : clockText(M.timed ? Math.round(x / 1000) * 1000 : x, !!M.timed, false) })

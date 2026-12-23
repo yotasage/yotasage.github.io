@@ -15,6 +15,8 @@
  * fitted to the view", on by default; a lane's own y zoom wins). BL259: visits are split, merged and their edges moved on
  * the lanes with Alt and by keys (sweepEdits.ts), each one undo entry of the Visits tab's kind.
  */
+import { logUnit } from './resultSources';
+import { inUnitOf } from '../../lib/inl/unitWords';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
@@ -678,9 +680,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const vis = st.steps.visits[i];
         // K9 (BL424): on A − B, the paired visit's difference, its SE and its code instead of P's visit level.
         const pv = pairedVisitOf(live.current.x, m.id, i);
-        if (pv) lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${Number.isFinite(pv.code) ? ` · ${t('inl.ov.hoverCode', { code: pv.code })}` : ''} · ${t('inl.ov.hoverDiff', { d: voltText(pv.diff), se: voltText(pv.diffSe) })}`);
+        if (pv) lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${Number.isFinite(pv.code) ? ` · ${t('inl.ov.hoverCode', { code: pv.code })}` : ''} · ${inUnitOf(logUnit(live.current.x, live.current.x.pairKey?.split('|')[0] ?? ''), t('inl.ov.hoverDiff', { d: voltText(pv.diff), se: voltText(pv.diffSe) }))}`);
         else if (pairDiff) lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })} · ${t('inl.ov.hoverUnpaired')}`);
-        else lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${code !== undefined ? ` · ${t('inl.ov.hoverCode', { code })}` : ''} · ${voltText(vis.mean)}`);
+        else lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${code !== undefined ? ` · ${t('inl.ov.hoverCode', { code })}` : ''} · ${inUnitOf(logUnit(live.current.x, m.id), voltText(vis.mean))}`);
       } else lines.push(t('inl.ov.hoverNoVisit'));
     }
     tip.textContent = lines.join('\n');

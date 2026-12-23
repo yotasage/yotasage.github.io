@@ -129,7 +129,7 @@ export function applyReference(view: LogView, mask: SampleMask, ref: LogView, sp
   if (spec.mode === 'ratio' && used.some((r) => r === 0)) throw new ReferenceError(`The reference log ${spec.log} reads 0 V where a ratio is taken.`, 0, NaN, NaN);
   used.sort((a, b) => a - b);
   return {
-    view: { ...view, values: out },
+    view: { ...view, values: out, ...(spec.mode === 'ratio' ? { unit: 'V/V' as const } : {}) },
     report: {
       log: spec.log, mode: spec.mode, match: spec.match, matched: used.length, fromMs: t[0], toMs: t[t.length - 1], maxGapMs: maxGap,
       medianV: used.length ? used[used.length >> 1] : NaN, minV: used.length ? used[0] : NaN, maxV: used.length ? used[used.length - 1] : NaN,

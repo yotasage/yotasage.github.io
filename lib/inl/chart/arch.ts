@@ -7,6 +7,7 @@
  * when the smallest value is at the longest time). Also the DNL chart's major-carry marks (`carryMarks`) and the INL
  * chart's polynomial overlays (`polyOverlays`), drawn by results.ts.
  */
+import { ratioItems } from '../unitWords';
 import { logTicks } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { AllanCurve, ArchResult } from '../arch';
@@ -252,7 +253,7 @@ export interface BitsChart extends FrameOutput {
 
 export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data, input.width, input.height, input.view)): BitsChart {
   const { data: d, theme: th, words: w } = input;
-  const T = new TraceSink(input.style, input.names);
+  const T = new TraceSink(input.style, input.names, input.ratio);
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   const inner: DisplayItem[] = [];
   const Y = (v: number) => L.plotY + L.plotH - ((v - L.y0) / (L.y1 - L.y0)) * L.plotH;
@@ -327,7 +328,7 @@ export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data
     if (strip) T.put(rInner, 'residual', { k: 'markers', shape: 'circle', xy: Float64Array.from(xy), size: 2, color: input.colour });
     items.push({ k: 'clip', x: R.plotX, y: L.resY, w: R.plotW, h: L.resH, items: rInner });
   }
-  return { list: { width: input.width, height: input.height, items }, layout: L, bars, dots, intervals, strip, traces: T.done(), panels: bitsPanels(L) };
+  return { list: { width: input.width, height: input.height, items: ratioItems(items, input.ratio) }, layout: L, bars, dots, intervals, strip, traces: T.done(), panels: bitsPanels(L) };
 }
 
 // ---- Averaging time ----
@@ -486,7 +487,7 @@ function logAxis(items: DisplayItem[], th: ChartTheme, L: AllanLayout, vertical:
 
 export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.data, input.width, input.height, input.view, !!input.words.title)): AllanChart {
   const { data: d, theme: th, words: w, colour } = input;
-  const T = new TraceSink(input.style, input.names);
+  const T = new TraceSink(input.style, input.names, input.ratio);
   T.add('adev', w.adev, 'line', colour, 'main');
   T.add('bm', w.bm, 'line', colour, 'main');
   T.add('white', w.white, 'guide', th.ink2, 'main');
@@ -553,5 +554,5 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
   if (input.ownLegend !== false) ([[`● ${w.adev}`, colour, 'adev'], [`■ ${w.bm}`, colour, 'bm'], [`┄ ${w.white}`, th.ink2, 'white']] as const).forEach(([s, col, id], j) => {
     T.put(items, id, textItem(s, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), col, 'right', 'top', { maxWidth: L.plotW / 2 }));
   });
-  return { list: { width: input.width, height: input.height, items }, layout: L, points, curves: d.curves.length, falling, traces: T.done(), panels: allanPanels(L) };
+  return { list: { width: input.width, height: input.height, items: ratioItems(items, input.ratio) }, layout: L, points, curves: d.curves.length, falling, traces: T.done(), panels: allanPanels(L) };
 }

@@ -27,6 +27,8 @@ export interface ScriptLog {
   bitModel?: { bits: number | null; thermometerMsbs: number } | null;
   /** K18 (BL280): the shown pair's matched differential (its rows in the visits CSV), with the differential shown. */
   pair?: { differential: 'matched' | 'pooled' };
+  /** K24b (BL297): its levels are a ratio to a reference (V/V), not volts. */
+  unit?: 'V/V';
 }
 
 /** K17 (BL298): what the analyser did to a log beyond pooling its visits (names are the visitor's: written as data). */
@@ -63,7 +65,7 @@ export function scriptText(s: ScriptInput): string {
   const analysis = s.logs.map((l) => {
     const bm = l.bitModel ? `{"bits": ${l.bitModel.bits === null ? 'None' : whole(l.bitModel.bits, 1, 52, 0) || 'None'}, "thermometer_msbs": ${whole(l.bitModel.thermometerMsbs, 0, 8, 0)}}` : 'None';
     const pair = l.pair ? `, "pair": True, "differential": ${pyStr(l.pair.differential === 'pooled' ? 'pooled' : 'matched')}` : '';
-    return `    ${pyStr(l.name)}: {"code_step": ${whole(l.codeStep, -1e6, 1e6, 1) || 1}, "bit_model": ${bm}${pair}},`;
+    return `    ${pyStr(l.name)}: {"code_step": ${whole(l.codeStep, -1e6, 1e6, 1) || 1}, "bit_model": ${bm}${pair}${l.unit ? ', "unit": "V/V"' : ''}},`;
   }).join('\n');
   const written = clean(s.written, /^[0-9T:.Z -]{1,40}$/);
   const commit = clean(s.commit, /^[0-9a-f]{1,40}$/);
@@ -223,6 +225,8 @@ def read_visits(path):
         rows = list(csv.DictReader(f))
     if not rows:
         sys.exit(f"{path}: no visits")
+    # The heads of a log that is a ratio to its reference say V/V; the numbers are used as they are.
+    rows = [{k.replace("V or V/V", "V").replace("(V/V", "(V") if k else k: v for k, v in r.items()} for r in rows]
     missing = [c for c in COLUMNS if c not in rows[0]]
     if missing:
         sys.exit(f"{path}: not a visit CSV of the INL & DNL analyser (no column {', '.join(missing)})")
@@ -682,9 +686,12 @@ def main():
     rows = read_visits(a.visits)
     names = a.log or list(dict.fromkeys(r["Log"] for r in rows))
     out = []
+    units = set()
     for log in names:
         counted = None if a.all_runs else COUNTED_RUNS.get(log)
         setup = ANALYSIS.get(log, {})
+        unit = setup.get("unit", "V")
+        units.add(unit)
         t = analyse(records(rows, log), counted, a.weights, a.combine, setup.get("code_step", 1), setup.get("bit_model"))
         if t is None:
             print(f"{log}: fewer than two codes measured")
@@ -702,10 +709,10 @@ def main():
             print(f"NOTE {log}: the analyser showed the differential pooled separately (P's table less N's); these numbers are the matched one")
         rm = t["model"]
         if rm is not None:
-            print(f"Run model: {rm['R']} runs, {rm['X'].shape[1]} columns, residual sd {math.sqrt(rm['psi']):.4g} V on {rm['dfPsi']:.4g} df")
+            print(f"Run model: {rm['R']} runs, {rm['X'].shape[1]} columns, residual sd {math.sqrt(rm['psi']):.4g} {unit} on {rm['dfPsi']:.4g} df")
         else:
             print("Run model: fewer than two runs fitted; the INL bars are D23's")
-        print(f"{'Code':>6} {'Level (V)':>14} {'DNL (LSB)':>10} {'+-95 %':>8} {'INL end-point':>14} {'INL best fit':>13} {'+-95 %':>8} {'Visits':>6}")
+        print(f"{'Code':>6} {f'Level ({unit})':>14} {'DNL (LSB)':>10} {'+-95 %':>8} {'INL end-point':>14} {'INL best fit':>13} {'+-95 %':>8} {'Visits':>6}")
         for i, c in enumerate(codes):
             d = f"{C['dnl'][i - 1]:10.4f} {C['dnlU95'][i - 1]:8.4f}" if i else " " * 19
             print(f"{int(c):6d} {lv[i]['value']:14.9f} {d} {T['inl'][i]:14.4f} {B['inl'][i]:13.4f} {C['inlU95'][i]:8.4f} {lv[i]['visits']:6d}")
@@ -713,14 +720,14 @@ def main():
                         C["inlU95"][i], lv[i]["visits"], lv[i]["readings"]))
         for name, L in (("end-point", T), ("best-fit", B)):
             di, ii = extreme(L["dnl"]), extreme(L["inl"])
-            print(f"SUMMARY {log} {name}: LSB={float(L['lsb'])!r} V zero={float(L['zero'])!r} V maxDNL={float(L['dnl'][di])!r} U95={float(L['dnlU95'][di])!r} "
+            print(f"SUMMARY {log} {name}: LSB={float(L['lsb'])!r} {unit} zero={float(L['zero'])!r} {unit} maxDNL={float(L['dnl'][di])!r} U95={float(L['dnlU95'][di])!r} "
                   f"step={int(codes[di])}->{int(codes[di + 1])} maxINL={float(L['inl'][ii])!r} U95={float(L['inlU95'][ii])!r} code={int(codes[ii])} rmsDNL={L['rms']!r}")
         chosen = "end-point" if a.line == "terminal" else "best-fit"
         print(f"({chosen} is the line the analyser showed; DNL and the bars in the table are against it)")
     if a.out:
         with open(a.out, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(["Log", "Code", "Level (V)", "DNL (LSB)", "DNL U95 (LSB)", "INL end-point (LSB)", "INL best fit (LSB)", "INL U95 (LSB)", "Visits", "Readings"])
+            w.writerow(["Log", "Code", f"Level ({' or '.join(sorted(units))})", "DNL (LSB)", "DNL U95 (LSB)", "INL end-point (LSB)", "INL best fit (LSB)", "INL U95 (LSB)", "Visits", "Readings"])
             fin = lambda v: repr(float(v)) if math.isfinite(v) else ""
             for r in out:
                 w.writerow([r[0], r[1], repr(r[2]), fin(r[3]), fin(r[4]), fin(r[5]), fin(r[6]), fin(r[7]), r[8], r[9]])

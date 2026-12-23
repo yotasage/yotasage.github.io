@@ -3,6 +3,7 @@
  * note for the code chosen by the caller) and `archInput` (the chart at any theme and size, without hover; Averaging
  * names its code above the plot unless drawn for the screen, where the code selector is the title).
  */
+import { inUnitOf, type LevelUnit } from '../../../../lib/inl/unitWords';
 import { allanData, bitsData, bitsPnData, type AllanData, type AllanInput, type AllanWords, type ArchKind, type BitCat, type BitsData, type BitsInput, type BitsWords } from '../../../../lib/inl/chart/arch';
 import type { ChartTheme } from '../../../../lib/inl/chart/theme';
 import { secondsText, weightName } from '../../../../lib/inl/hintWords';
@@ -34,6 +35,8 @@ export interface ArchView {
   note: string;
   /** V6c: Averaging's code, the codes with series and mid-scale, for the code selector and the title. */
   choice: CodeChoice | null;
+  /** K24b (BL297): `V/V` for a ratio to a reference. */
+  unit?: LevelUnit;
 }
 
 export const catShort = (t: TFunc) => (c: BitCat) => (c.kind === 'segment' ? t('inl.arch.segShort', { j: c.index }) : t('inl.arch.bitShort', { k: c.index }));
@@ -54,6 +57,11 @@ export function bitsWords(t: TFunc, d: BitsData): BitsWords {
 }
 
 export function archView(kind: ArchKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, change: boolean, t: TFunc, extra?: AllanMore): ArchView | null {
+  const v = voltView(kind, source, interval, pick, change, t, extra);
+  return v && source?.unit ? { ...v, note: inUnitOf(source.unit, v.note), unit: source.unit } : v;
+}
+
+function voltView(kind: ArchKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, change: boolean, t: TFunc, extra?: AllanMore): ArchView | null {
     if (!kind || !source) return null;
     const bars = t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU');
     if (kind === 'bits') {
@@ -117,16 +125,17 @@ export function archInput(v: ArchView, colour: string, o: ArchOptions, t: TFunc)
   const { view } = o;
   const style = o.style ?? { traces: {} };
   const names = o.names ?? {};
+  const ratio = v.unit && { ratio: true };
   if (v.bits) {
     const data = v.bits;
     const words = bitsWords(t, data);
-    return { bits: (theme, width, height) => ({ width, height, data, theme, colour, words, hover: null, view, style, names, ownLegend: false }) };
+    return { bits: (theme, width, height) => ({ width, height, data, theme, colour, words, hover: null, view, style, names, ownLegend: false, ...ratio }) };
   }
   if (v.allan) {
     const data = v.allan;
     const words = allanWords(t, data);
     const plainWords = { ...words, title: t('inl.pick.code', { c: data.code }) };
-    return { allan: (theme, width, height, screen = false) => ({ width, height, data, theme, colour, words: screen ? words : plainWords, hover: null, view, style, names, ownLegend: false }) };
+    return { allan: (theme, width, height, screen = false) => ({ width, height, data, theme, colour, words: screen ? words : plainWords, hover: null, view, style, names, ownLegend: false, ...ratio }) };
   }
   return null;
 }

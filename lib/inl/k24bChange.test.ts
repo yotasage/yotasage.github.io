@@ -93,7 +93,7 @@ test('BL292: the setting: off by default, one field, read back from a session, r
 });
 
 test('BL292: every figure case has its three panels, and names that do not fit are left out', () => {
-  for (const c of k24bCases()) {
+  for (const c of k24bCases().filter((q) => !q.name.startsWith('k24b-ratio'))) {
     const spec = figureSpec(c.fi, c.extra ?? {});
     assert.ok(spec.panels.some((p) => p.id.endsWith('change')), c.name);
   }
@@ -113,5 +113,19 @@ test('BL292: the legend keeps off the dots of the change per run', () => {
   for (const it of c.list.items) {
     if (it.k !== 'clip' || it.y !== p.y) continue;
     for (const m of it.items) if (m.k === 'markers') for (let i = 0; i < m.xy.length; i += 2) assert.ok(!(m.xy[i] >= L.x && m.xy[i] <= L.x + L.w && m.xy[i + 1] >= L.y && m.xy[i + 1] <= L.y + L.h), `dot ${i / 2} under the legend`);
+  }
+});
+
+test("BL297: a ratio's figures say V/V in every axis, legend and text, and numbers and ids stay", () => {
+  const list = k24bCases().filter((q) => q.name.startsWith('k24b-ratio'));
+  assert.equal(list.length, 5);
+  for (const c of list) {
+    const words = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(words) : v && typeof v === 'object' ? Object.values(v).flatMap(words) : []);
+    const spec = figureSpec(c.fi, c.extra ?? {});
+    const said = words(spec.panels.map((p) => [p.yLabel, p.xLabel]));
+    assert.ok(said.some((s) => /V\/V/.test(s)), `${c.name}: ${said.join(' | ')}`);
+    assert.ok(!said.some((s) => /\([nµm]?V\)/.test(s)), `${c.name}: ${said.join(' | ')}`);
+    const drawn = c.draw().list.items.flatMap((i) => words(i));
+    assert.ok(drawn.some((s) => /V\/V/.test(s)) && !drawn.some((s) => /\([nµm]?V\)/.test(s)), `${c.name} as drawn: ${drawn.filter((s) => /V/.test(s)).join(' | ')}`);
   }
 });

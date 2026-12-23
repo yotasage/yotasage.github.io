@@ -81,6 +81,6 @@ export function resultsInput(src: ResultSource, kind: ResultsKind, o: ResultsOpt
   return (theme, width, height) => ({
     width, height, kind, series: parts.series, theme, colour: src.colour, guides: o.guides, pick: null, hover: null, words: resultsWords(t, parts.series.line),
     carries: kind === 'dnl' ? parts.carries : undefined, poly: kind === 'inl' ? parts.poly : undefined, compare: kind === 'inl' ? parts.compare : null,
-    view: o.view, style: o.style, names: o.names,
+    view: o.view, style: o.style, names: o.names, ...(src.unit && { ratio: true }),
   });
 }

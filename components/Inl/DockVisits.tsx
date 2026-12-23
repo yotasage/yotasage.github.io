@@ -5,6 +5,8 @@
  * visits stage (`VisitEdit`, keyed by time): leave it out or use it again, split it at a typed time (its middle by
  * default), merge it with the next visit, show it in the overview. The log's hand edits are listed, each with ×.
  */
+import { unitCols } from '../../lib/inl/unitWords';
+import { logUnit } from './resultSources';
 import { useEffect, useMemo, useState } from 'react';
 import {
   VISIT_CUT, VISIT_DRIFTING, VISIT_EXCLUDED, VISIT_FEW, VISIT_FLAGGED, VISIT_NOISY, VISIT_OFF_SCHEDULE, VISIT_OUTLIERS,
@@ -60,7 +62,8 @@ export default function DockVisits({ x, log, name, timed, steps, levels, pick, o
     const code = a && a.level >= 0 ? levels.levels[a.level]?.code ?? null : null;
     return { i, v, a, code };
   }), [vs, levels]);
-  const cols = useMemo<Array<TableCol<VisitRow>>>(() => [
+  const unit = logUnit(x, log);
+  const cols = useMemo<Array<TableCol<VisitRow>>>(() => unitCols([
     { id: 'n', label: '#', width: 52, num: true, text: (r) => String(r.i + 1), sort: (r) => r.i },
     { id: 'log', label: t('inl.vis.col.log'), width: 64, text: () => name },
     { id: 'run', label: t('inl.vis.col.run'), width: 44, num: true, text: (r) => (r.a && r.a.run >= 0 ? String(r.a.run + 1) : '–'), sort: (r) => (r.a && r.a.run >= 0 ? r.a.run : NaN) },
@@ -76,7 +79,7 @@ export default function DockVisits({ x, log, name, timed, steps, levels, pick, o
     { id: 'quality', label: t('inl.vis.col.quality'), width: 150, text: (r) => qualityText(t, r.v.quality), sort: (r) => r.v.quality },
     { id: 'dwell', label: t('inl.vis.col.dwell'), title: t('inl.vis.col.dwellTitle'), width: 72, num: true, text: (r) => dwellText(steps, r.v.dwellClass), sort: (r) => r.v.dwellClass },
     { id: 'role', label: t('inl.vis.col.role'), width: 110, text: (r) => (r.a ? t(`inl.vis.role.${r.a.role}`) : '–') },
-  ], [t, name, timed, steps]);
+  ], unit), [t, name, timed, steps, unit]);
 
   const sel = pick && pick.log === log ? visitAt(vs, pick.visitMs) : -1;
   const cur = sel >= 0 ? vs[sel] : null;

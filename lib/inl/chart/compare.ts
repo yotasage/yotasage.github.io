@@ -14,6 +14,7 @@
  * mode strip with its range, median and note); Drift and Noise list theirs in their files. Not traces: axes, grid,
  * zero lines, the pick and hover marks, the Runs map and its row names.
  */
+import { ratioItems } from '../unitWords';
 import { textItem, type DisplayItem } from '../../plotter/scene/list';
 import { freeCorner, type TextCorner } from '../plot/fitText';
 import { TraceSink } from '../plot/frame';
@@ -159,7 +160,7 @@ export function cmNoteCorner(input: CompareInput, P: { x: number; y: number; w: 
 export function compareList(input: CompareInput, L: CompareLayout = compareLayout(input)): CompareChart {
   const th = input.theme;
   const w = input.words;
-  const T = new TraceSink(input.style, input.names);
+  const T = new TraceSink(input.style, input.names, input.ratio);
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   const lsbTicks: string[] = [];
   let marks = 0;
@@ -189,5 +190,5 @@ export function compareList(input: CompareInput, L: CompareLayout = compareLayou
     else if (input.kind === 'runs' && input.runs && !input.runs.runs.length) items.push(textItem(w.noRuns, input.width / 2, input.height / 2, font(th.sans, 12), th.ink2, 'center', 'middle'));
     if (input.kind === 'pair' && input.cm && L.strip) drawCm(input, T, items, L.strip);
   }
-  return { list: { width: input.width, height: input.height, items }, layout: L, marks, cells, lsbTicks, traces: T.done(), panels: comparePanels(L) };
+  return { list: { width: input.width, height: input.height, items: ratioItems(items, input.ratio) }, layout: L, marks, cells, lsbTicks, traces: T.done(), panels: comparePanels(L) };
 }

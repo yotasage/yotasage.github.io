@@ -8,6 +8,7 @@
  * plot rect (`plotClip`), so a zoomed domain never draws over the axes.
  * A panel that shares its x axis with another (`ChartPanel.xFrom`) reads its x domain from that panel's view.
  */
+import { ratioText } from '../unitWords';
 import { dashOf, type DisplayItem, type DLClip } from '../../plotter/scene/list';
 import type { LineStyle, MarkerShape } from '../../plotter/types';
 
@@ -139,6 +140,8 @@ export interface FrameInput {
   /** Axis labels by `<panel>.<x|y>`, over the chart's own. */
   labels?: Readonly<Record<string, string>>;
   legend?: { place: FrameLegendPlace; columns?: number; frame?: boolean };
+  /** K24b (BL297): the levels are a ratio to a reference log: where the chart writes volts it writes V/V. */
+  ratio?: boolean;
 }
 
 /** The outputs every builder on the frame adds. */
@@ -242,7 +245,7 @@ export class TraceSink {
   private readonly lists = new Set<DisplayItem[]>();
   private drawnN = 0;
 
-  constructor(style: ChartStyle | null | undefined, private readonly names: TraceNames | null | undefined) {
+  constructor(style: ChartStyle | null | undefined, private readonly names: TraceNames | null | undefined, private readonly ratio?: boolean) {
     this.styled = style && Object.keys(style.traces).length ? style.traces : null;
     this.order = style?.order?.length ? style.order : null;
   }
@@ -258,7 +261,7 @@ export class TraceSink {
 
   add(id: string, label: string, kind: TraceKind, colour: string, panel: string): void {
     if (this.byId.has(id)) return;
-    const t: ChartTrace = { id, label: this.styled?.[id]?.label || (this.names?.[id] ?? label), kind, colour, panel };
+    const t: ChartTrace = { id, label: this.styled?.[id]?.label || (this.names?.[id] ?? (this.ratio ? ratioText(label) : label)), kind, colour, panel };
     this.byId.set(id, t);
     this.traces.push(t);
   }

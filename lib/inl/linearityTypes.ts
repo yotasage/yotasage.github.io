@@ -262,6 +262,9 @@ export interface LinearityResult {
   ms: number;
   /** L13c (D25): the ideal line used (typed, assumed from the data, or both), with the guess and its reason. */
   idealUsed: ResolvedIdeal | null;
+  /** K24b (BL297): the unit of its levels, `V/V` when the log is a ratio to its reference, and of a pair both sides are
+   *  (absent: volts). Every field in V here is in it. */
+  unit?: 'V/V';
 }
 
 /** Common mode against code (D18). */

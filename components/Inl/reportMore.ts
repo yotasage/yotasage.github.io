@@ -9,6 +9,7 @@
  * the runs (counted or not, their codes, the change from the run before) and the Codes table (the first `CODES_MAX`
  * codes; the CSV has them all). Per ADC test: its other charts.
  */
+import { inUnitOf } from '../../lib/inl/unitWords';
 import { hintText } from '../../lib/inl/hintWords';
 import type { ReportBlock, ReportChart } from '../../lib/inl/export/report';
 import { codeRows } from '../../lib/inl/export/tables';
@@ -78,13 +79,15 @@ export function reportMore(x: InlSession, sources: readonly ResultSource[], adc:
   const bar = st.interval === '95' ? 'U95' : 'u';
   const out: ReportBlock[] = [{ k: 'head', text: t('inl.rep2.moreHead') }];
   for (const src of sources) {
+    // K24b (BL297): a ratio to a reference reads V/V.
+    const u = (s: string) => inUnitOf(src.unit, s);
     const name = src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name;
     out.push({ k: 'source', text: name, colour: src.colour });
     const hints = src.arch?.hints ?? [];
-    if (hints.length) out.push({ k: 'para', text: t('inl.rep2.hints', { list: hints.map((h) => hintText(t, h)).join(' ') }) });
+    if (hints.length) out.push({ k: 'para', text: t('inl.rep2.hints', { list: u(hints.map((h) => hintText(t, h)).join(' ')) }) });
     for (const l of linkLines(t, x, src, true)) out.push({ k: 'para', text: l });
     const noise = noiseOf(x, src);
-    if (noise.series.length) out.push({ k: 'para', text: noiseNote(t, noise), muted: true });
+    if (noise.series.length) out.push({ k: 'para', text: u(noiseNote(t, noise)), muted: true });
     const ref: SourceRef = { kind: 'dac', id: src.id === PAIR_SOURCE ? PAIR_ID : src.id, name, sha256: null };
     const charts = chartsOf(MORE_DAC_KINDS, ref, env);
     out.push(charts.length ? { k: 'charts', charts } : { k: 'para', text: t('inl.rep2.noCharts'), muted: true });
@@ -95,7 +98,7 @@ export function reportMore(x: InlSession, sources: readonly ResultSource[], adc:
       out.push({ k: 'para', text: t('inl.rep2.runsHead', { name }) });
       out.push({
         k: 'table', id: 'runs', widths: [1, 1, 1, 1, 2.4, 1.3, 1],
-        head: [t('inl.rep2.run'), t('inl.rep2.counted'), t('inl.rep2.full'), t('inl.rep2.codes'), t('inl.rep2.diffMedian'), t('inl.rep2.diffMax'), t('inl.rep2.diffAt')],
+        head: [t('inl.rep2.run'), t('inl.rep2.counted'), t('inl.rep2.full'), t('inl.rep2.codes'), t('inl.rep2.diffMedian'), t('inl.rep2.diffMax'), t('inl.rep2.diffAt')].map(u),
         rows: lin.runs.map((r) => {
           const d = diff.get(r.run);
           return [String(r.run + 1), t(r.included ? 'inl.rep2.yes' : 'inl.rep2.no'), t(r.full ? 'inl.rep2.yes' : 'inl.rep2.no'), String(r.table.levels.length), d ? sig(d.medianV, 4) : '', d ? fix(d.maxAbsLsb, 4) : '', d ? String(d.maxAbsCode) : ''];
@@ -116,7 +119,7 @@ export function reportMore(x: InlSession, sources: readonly ResultSource[], adc:
       out.push({ k: 'para', text: t('inl.rep2.codesHead', { name }), muted: false });
       out.push({
         k: 'table', id: 'codes', widths: [0.8, 1.6, 1.1, 1.1, 1.1, 1.1, 0.8],
-        head: [t('inl.rep2.code'), t('inl.rep2.level'), U(t('inl.rep2.dnl')), U(t('inl.rep2.bar', { bar })), U(t('inl.rep2.inl')), U(t('inl.rep2.bar', { bar })), t('inl.rep2.visits')],
+        head: [t('inl.rep2.code'), t('inl.rep2.level'), U(t('inl.rep2.dnl')), U(t('inl.rep2.bar', { bar })), U(t('inl.rep2.inl')), U(t('inl.rep2.bar', { bar })), t('inl.rep2.visits')].map(u),
         rows: rows.slice(0, CODES_MAX).map((r) => [String(r.code), sig(r.level, 9), fix(r.dnl * vf, dd), fix(r.dnlBar * vf, dd), fix((kind === 'best' ? r.inlB : kind === 'ideal' ? r.inlI : r.inlT) * vf, dd), fix(r.inlBar * vf, dd), String(r.visits)]),
       });
       if (rows.length > CODES_MAX) out.push({ k: 'para', text: t('inl.rep2.codesCut', { n: CODES_MAX, all: rows.length }), muted: true });

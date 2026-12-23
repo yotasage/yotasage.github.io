@@ -5,6 +5,7 @@
  * that number). Levels: per code the pooled level, u, spread, visits, runs and readings used, and each run's level at
  * the code against the pooled one (µV, the first 12 runs); a row click selects the code everywhere.
  */
+import { unitCols, type LevelUnit } from '../../lib/inl/unitWords';
 import { useMemo } from 'react';
 import type { LevelsResult, Run } from '../../lib/inl/levelTypes';
 import type { LinearityResult } from '../../lib/inl/linearityTypes';
@@ -107,13 +108,15 @@ interface LevelRow {
   perRun: Float64Array;
 }
 
-export function DockLevels({ log, name, steps, levels, pick, onPick }: {
+export function DockLevels({ log, name, steps, levels, pick, onPick, unit }: {
   log: string;
   name: string;
   steps: StepsResult;
   levels: LevelsResult;
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
+  /** K24b (BL297): the levels' unit (a ratio to a reference). */
+  unit?: LevelUnit;
 }) {
   const { t } = useI18n();
   const nRuns = Math.min(PER_RUN_MAX, levels.runs.length);
@@ -151,8 +154,8 @@ export function DockLevels({ log, name, steps, levels, pick, onPick }: {
       out.push({ id: `r${k}`, label: t('inl.lev.col.run', { n: k + 1 }), title: t('inl.lev.col.runTitle', { n: k + 1 }), width: 64, num: true,
         text: (r) => (Number.isFinite(r.perRun[k]) ? signed(r.perRun[k] * 1e6, 1) : '–'), sort: (r) => r.perRun[k] });
     }
-    return out;
-  }, [t, nRuns]);
+    return unitCols(out, unit);
+  }, [t, nRuns, unit]);
   const sel = pick && pick.log === log && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;
   return (
     <div className={s.tab} data-testid="inl-levels" data-log={log} data-count={rows.length}>

@@ -4,6 +4,7 @@
  * own), `compareWords` and `compareInput` (the chart at any theme and size, without pick and hover). L8c's Noise and
  * Up/down data (`noiseOf`, `noiseNote`, `updownOf`) moved here from compareMore.ts.
  */
+import { inUnitOf } from '../../../../lib/inl/unitWords';
 import { compareInUnit, lineOfSeries, pooledRunsSource, runsData, updownData, type CompareUnit, type CodeLine, type CompareInput, type CompareKind, type DriftData, type RunsData, type UpDownData } from '../../../../lib/inl/chart/compare';
 import { resultsSeries, type Guides } from '../../../../lib/inl/chart/results';
 import type { NoiseData } from '../../../../lib/inl/chart/noise';
@@ -318,6 +319,9 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
     }
     // K26a (BL595): Runs, Up/down, Logs and Pair in the Analyser's unit (V or % FS), each line by its own LSB.
     if (kind === 'runs' || kind === 'updown' || kind === 'logs' || kind === 'pair') compareInUnit(out, x.edit?.stages?.unit ?? 'lsb', source.table, tabs, runsTab);
+    // K24b (BL297): a ratio to a reference has no volts.
+    out.note = inUnitOf(source.unit, out.note);
+    if (out.updown && source.unit) out.updown = { ...out.updown, note: inUnitOf(source.unit, out.updown.note) };
     return out;
 }
 
@@ -356,6 +360,6 @@ export function compareInput(kind: CompareKind, data: CompareData, source: Resul
     width, height, kind, theme, guides, pick: null, hover: null, words,
     runs: kind === 'runs' ? data.runs : null, diffView, lines: data.lines, side, cm: data.cm, drift: data.drift, noise: data.noise, view,
     unit: data.unit ? { label: data.unit.label, k: data.unit.k, ...(kind === 'pair' && side ? { panelK: data.unit.lineK } : {}) } : null,
-    style, names, ownLegend: false,
+    style, names, ownLegend: false, ...(source.unit && { ratio: true }),
   });
 }

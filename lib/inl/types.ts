@@ -136,6 +136,8 @@ export interface LogView {
   /** BL577: every part is Instrument control's own file (`#Logged By;… PC clock`): the stamps are the PC's clock, the
    *  same for every meter, with the header's `#UTC Offset` in minutes (null when it gives none or the parts differ). */
   pcClock?: PcClock | null;
+  /** K24b (BL297): `V/V` when the values are a ratio to a reference log (absent: the meter's own, volts). */
+  unit?: 'V/V';
 }
 
 /** BL577: a log stamped by a PC's clock (`pcClockOf` in logs.ts). */

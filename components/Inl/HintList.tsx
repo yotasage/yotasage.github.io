@@ -5,6 +5,7 @@
  * V1c (D32): moved from the dock's Notes into the Results rail, one list per source group (ResultsRail.tsx): the first
  * `first` hints, then "All (n)" unfolds the rest in place (they stay in the page, hidden, until then).
  */
+import { inUnitOf } from '../../lib/inl/unitWords';
 import { useState } from 'react';
 import { hintTarget, hintText, targetText } from '../../lib/inl/hintWords';
 import { useI18n } from '../../lib/ui/i18n';
@@ -30,7 +31,7 @@ export default function HintList({ src, onPick, first = 3 }: { src: ResultSource
               const g = hintTarget(h);
               return (
                 <li key={i} data-key={h.key} hidden={!all && i >= first}>
-                  {hintText(t, h)}
+                  {inUnitOf(src.unit, hintText(t, h))}
                   <button
                     type="button"
                     className={rs.hintLink}

@@ -5,6 +5,7 @@
  * export (L9) writes the same list as SVG or PDF. `resultsSeries` takes a linearity table and the bar choice (95 %
  * interval or u); pieces break at missing codes (no line or band across them), the pick and the hover are marked.
  */
+import { ratioItems } from '../unitWords';
 import { linearTicks, prefixedAxisLabel, type TickSet } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { LinearityTable } from '../linearityTypes';
@@ -484,7 +485,7 @@ export function vline(out: DisplayItem[], x: number, top: number, h: number, col
 
 export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayout(input.kind, input.width, input.height, input.series, input.guides, input.view)): ResultsChart {
   const { series: s, theme: th, colour: c, words: w } = input;
-  const T = new TraceSink(input.style, input.names);
+  const T = new TraceSink(input.style, input.names, input.ratio);
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   const inner: DisplayItem[] = [];
   const X = (v: number) => xOfValue(L, v);
@@ -730,5 +731,5 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (hoverX !== null) vline(inner, hoverX, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-  return { list: { width: input.width, height: input.height, items }, marks, gaps, lsbTicks, carries, carryLabels, polys, compared, predicted, codeTicks: xTicks, traces: T.done(), panels: resultsPanels(L) };
+  return { list: { width: input.width, height: input.height, items: ratioItems(items, input.ratio) }, marks, gaps, lsbTicks, carries, carryLabels, polys, compared, predicted, codeTicks: xTicks, traces: T.done(), panels: resultsPanels(L) };
 }

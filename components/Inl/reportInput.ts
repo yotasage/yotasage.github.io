@@ -6,6 +6,8 @@
  * (D23) and the method. lib/inl/export/report.ts lays it out; lib/inl/export/script.ts writes the script. L11c: the
  * ADC tests from adcReport.ts.
  */
+import { inUnitOf, unitT } from '../../lib/inl/unitWords';
+import { auxUnitText } from './export/inputs/drift';
 import { resultsList, type ResultsKind } from '../../lib/inl/chart/results';
 import { resultsInput, resultsParts, type ResultsOptions, type ResultsPartsOptions } from './export/inputs/results';
 import type { ReportInput, ReportSource } from '../../lib/inl/export/report';
@@ -101,7 +103,8 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
     build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) => {
       const style = { traces: kindTraces(looks, kind) };
       const c = resultsList(resultsInput(src, kind, { ...base, style, names }, t, parts)(theme, width, height));
-      const unit = kind === 'inl' || kind === 'dnl' ? series.unitLabel ?? 'LSB' : resultsUnit(kind);
+      const own = kind === 'inl' || kind === 'dnl' ? series.unitLabel ?? 'LSB' : resultsUnit(kind);
+      const unit = src.unit && own.endsWith('V') ? `${own}/V` : own;
       const NL = noteLayout(notesOf(x.edit.plots ?? EMPTY_PLOTS, chartKey(kind, src.id)), c.panels, theme, {
         measure: noteMeasure(), source: resultsSource(kind, series, src.colour, style), unit, placeholder: t('inl.ann.placeholder'),
         label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)} ${unit}` }),
@@ -127,7 +130,7 @@ export function linkLines(t: TFunc, x: InlSession, src: ResultSource, anyModel =
   const name = src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name;
   const d = src.drift;
   if (d && (src.driftShown || anyModel)) {
-    out.push(t('inl.rep2.drift', {
+    out.push(unitT(t, src.unit)('inl.rep2.drift', {
       name, od: d.offsetDegree, gd: d.runTerm ? `${d.gainDegree} ${t('inl.drift.change.with')}` : d.gainDegree, tref: stampText(d.tRefMs),
       o: `${voltText(d.oRangeV[0], 3)} … ${voltText(d.oRangeV[1], 3)}`,
       g: d.gainDegree > 0 ? t('inl.rep2.driftG', { g: `${signed(d.gRangeV[0] * 1e6, 3)} … ${signed(d.gRangeV[1] * 1e6, 3)} µV` }) : '',
@@ -150,8 +153,8 @@ export function linkLines(t: TFunc, x: InlSession, src: ResultSource, anyModel =
   }
   const aux = src.aux;
   if (aux && linksOf(x.edit.links, src.log).auxiliary) {
-    out.push(t('inl.rep2.aux', {
-      name, aux: nameOf(aux.log), slope: Number.isFinite(aux.slope) ? voltText(aux.slope, 3) : '–', u: Number.isFinite(aux.slopeU) ? voltText(aux.slopeU, 2) : '–', uncovered: String(aux.uncovered),
+    out.push(unitT(t, src.unit)('inl.rep2.aux', {
+      name, aux: nameOf(aux.log), slope: Number.isFinite(aux.slope) ? voltText(aux.slope, 3) : '–', u: Number.isFinite(aux.slopeU) ? voltText(aux.slopeU, 2) : '–', uncovered: String(aux.uncovered), unit: auxUnitText(t, aux.unit),
     }));
   }
   return out;
@@ -186,7 +189,7 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
   // L13c (D25): an ideal line assumed from the data, with its reason, for each source that uses one.
   for (const src of sources) {
     const note = assumedNote(t, src.lin?.idealUsed ?? (src.id === 'pair' ? src.pairLin?.diffIdealUsed : null), src.id === 'pair' && !!src.pn);
-    if (note) setup.push(`${src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name}: ${note}`);
+    if (note) setup.push(`${src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name}: ${inUnitOf(src.unit, note)}`);
   }
   // K17 (BL298): the drift model, the reference and the auxiliary fit each source's results rest on.
   for (const src of sources) setup.push(...linkLines(t, x, src));
@@ -244,7 +247,7 @@ export function scriptInput(x: InlSession, stem: string, only?: readonly string[
     if (!lin) return [];
     return [{
       name: log ? logName(x.edit, log) : la.name, runs: lin.runs.filter((r) => r.included).map((r) => r.run + 1),
-      codeStep: la.levels.value?.settings.codeStep ?? 1, bitModel: lin.settings.bitModel ?? null,
+      codeStep: la.levels.value?.settings.codeStep ?? 1, bitModel: lin.settings.bitModel ?? null, ...(lin.unit && { unit: lin.unit }),
     }];
   });
   // K18 (BL280): the shown pair's matched differential, when the script covers both logs (its rows are in the visits CSV).
@@ -255,7 +258,7 @@ export function scriptInput(x: InlSession, stem: string, only?: readonly string[
     logs.push({
       name: pairName, runs: pl.matched.runs.filter((r) => r.included).map((r) => r.run + 1),
       codeStep: x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value?.settings.codeStep ?? 1, bitModel: pl.matched.settings.bitModel ?? null,
-      pair: { differential: pl.settings.differential },
+      pair: { differential: pl.settings.differential }, ...(pl.matched.unit && { unit: pl.matched.unit }),
     });
   }
   const set = (x.result?.logs ?? []).map((la) => la.linearity.value?.linearity?.settings).find(Boolean);

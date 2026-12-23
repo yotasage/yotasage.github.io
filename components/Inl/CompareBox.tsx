@@ -5,6 +5,7 @@
  * `CompareBox` draws it, reads the pointer (a code, or a visit on Drift), picks a code on a click and steps the pick
  * with ←/→, Home and End while focused. The wrapper carries `data-*` for the harness.
  */
+import { inUnitOf } from '../../lib/inl/unitWords';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { compareLayout, compareList, comparePath, driftPointAt, nearestCode, panelAt, runLines, type CodeLine, type CompareInput, type CompareKind, type CompareLayout } from '../../lib/inl/chart/compare';
@@ -303,6 +304,8 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     }
   }
 
+  // K24b (BL297): a ratio to a reference reads V/V.
+  if (readout) readout = inUnitOf(source.unit, readout);
   return (
     <>
     <div

@@ -5,6 +5,7 @@
  * spread of the level over the runs. One source at a time (the charts' choice, shared); a row picks its code. "Copy as
  * TSV" writes a header row with units and one row per code, numbers in full precision with a decimal point.
  */
+import { unitCols, unitHead } from '../../lib/inl/unitWords';
 import { useMemo, useState } from 'react';
 import { codeRows as tableRows, codesHead, type CodeRow } from '../../lib/inl/export/tables';
 import { anyLimit } from '../../lib/inl/limits';
@@ -89,10 +90,12 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
   // L12b: each code's slope against the auxiliary log (µV per unit) with its standard uncertainty.
   const aux = source?.aux ?? null;
   const slopes = useMemo(() => new Map((aux?.codes ?? []).map((q) => [q.code, q])), [aux]);
+  const auxU = aux?.unit || t('inl.aux.unit');
   const cols = useMemo<Array<TableCol<CodeRow>>>(() => {
     const bar = interval === '95' ? 'U95' : 'u';
     const c = (id: string, label: string, width: number, text: (r: CodeRow) => string, sort: (r: CodeRow) => number, title?: string): TableCol<CodeRow> => ({ id, label, width, num: true, text, sort, title });
-    return [
+    // K24b (BL297): a ratio to a reference in V/V, the auxiliary slope per its log's unit.
+    return unitCols([
       c('code', t('inl.vis.col.code'), 52, (r) => String(r.code), (r) => r.code),
       c('level', t('inl.lev.col.value'), 116, (r) => voltText(r.level, 7), (r) => r.level),
       c('levelBar', `${bar} (µV)`, 72, (r) => (Number.isFinite(r.levelBar) ? (r.levelBar * 1e6).toFixed(1) : '–'), (r) => r.levelBar, t(interval === '95' ? 'inl.res.col.bar95' : 'inl.res.col.barU')),
@@ -106,17 +109,17 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
       c('readings', t('inl.lev.col.readings'), 76, (r) => String(r.readings), (r) => r.readings),
       c('spread', t('inl.res.col.spread'), 84, (r) => (Number.isFinite(r.spread) ? (r.spread * 1e6).toFixed(1) : '–'), (r) => r.spread, t('inl.res.col.spreadTitle')),
       ...(aux ? [
-        c('auxSlope', t('inl.aux.col'), 96, (r) => { const q = slopes.get(r.code); return q && Number.isFinite(q.slope) ? (q.slope * 1e6).toFixed(2) : '–'; }, (r) => slopes.get(r.code)?.slope ?? NaN, t('inl.aux.colTitle')),
+        c('auxSlope', t('inl.aux.col', { u: auxU }), 96, (r) => { const q = slopes.get(r.code); return q && Number.isFinite(q.slope) ? (q.slope * 1e6).toFixed(2) : '–'; }, (r) => slopes.get(r.code)?.slope ?? NaN, t('inl.aux.colTitle', { u: auxU })),
         c('auxSlopeU', 'u', 64, (r) => { const q = slopes.get(r.code); return q && Number.isFinite(q.slopeU) ? (q.slopeU * 1e6).toFixed(2) : '–'; }, (r) => slopes.get(r.code)?.slopeU ?? NaN),
       ] : []),
       ...(hasLimits ? [{ ...c('limit', t('inl.lim.col'), 92, (r) => (r.limit ? t(`inl.lim.state.${r.limit}`) : '–'), (r) => ['pass', 'dnl', 'inl', 'both', ''].indexOf(r.limit), t(limits.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title')), num: false }] : []),
-    ];
+    ], source?.unit);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, interval, ideal, assumed, hasLimits, aux, slopes, ul, vf, dd, iw, limits.check, span]);
+  }, [t, interval, ideal, assumed, hasLimits, aux, slopes, ul, vf, dd, iw, limits.check, span, auxU, source?.unit]);
   if (!source) return <p className={s.info}>{t('inl.sum.working')}</p>;
   const sel = pick && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;
   const copy = async () => {
-    const text = codesTsv(rows, ideal, interval, unit, limits.check, source.table.fullScaleFrom === 'measured');
+    const text = unitHead(source.unit, codesTsv(rows, ideal, interval, unit, limits.check, source.table.fullScaleFrom === 'measured'));
     (window as unknown as { __inlTsv?: string }).__inlTsv = text;
     try {
       await navigator.clipboard.writeText(text);

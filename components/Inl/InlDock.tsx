@@ -106,7 +106,7 @@ function Tables({ x, tab, log, onLog, timed, pick, onPick, onShow }: DockProps) 
       {choose && <div className={ts.bar}>{choose}</div>}
       {tab === 'visits' && <DockVisits x={x} timed={timed} {...common} onShow={(a, b) => onShow(la.log, a, b)} />}
       {tab === 'runs' && <DockRuns x={x} timed={timed} lin={la.linearity.value?.linearity ?? null} {...common} />}
-      {tab === 'levels' && <DockLevels {...common} />}
+      {tab === 'levels' && <DockLevels {...common} unit={la.linearity.value?.linearity.unit} />}
     </div>
   );
 }

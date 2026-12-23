@@ -4,6 +4,7 @@
  * registers the same chart for the figure exports (print look, no hover). Bits: a click on a bit's column has no pick
  * (a bit is not a code); Averaging: the picked code's curves, or the mid-scale code's when the pick has none.
  */
+import { inUnitOf } from '../../lib/inl/unitWords';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { allanIndexAt, allanList, allanLayout, bitsCatAt, bitsLayout, bitsList, type ArchKind } from '../../lib/inl/chart/arch';
@@ -167,6 +168,8 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
     }
   }
 
+  // K24b (BL297): a ratio to a reference reads V/V.
+  if (readout) readout = inUnitOf(view.unit, readout);
   return (
     <>
     <div

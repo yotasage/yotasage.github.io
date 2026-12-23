@@ -17,6 +17,7 @@ import { dfOfK } from './stageEdit';
 import { checkLimits, type Limits } from '../../lib/inl/limits';
 import { limitsText } from './limitWords';
 import { voltForm, withVolt, type VoltForm } from '../../lib/inl/headline/volt';
+import { ratioText } from '../../lib/inl/unitWords';
 
 type Tile = { k: string; label: string; value: string; sub?: string; title?: string; data?: Record<string, string> };
 
@@ -35,7 +36,15 @@ export function barTitle(t: TFunc, k: number, u: number, interval: '95' | 'u'): 
   return t(interval === '95' ? 'inl.sum.bar95' : 'inl.sum.barU', { k: k.toFixed(2), df: dfText, u: u.toFixed(4) });
 }
 
+/** K24b (BL297): the tiles of a ratio to a reference say V/V where they would say volts (`data-unit` too). */
 export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: number | null, limits: Limits): Tile[] {
+  const out = voltTiles(t, src, interval, pick, limits);
+  if (!src.unit) return out;
+  const u = (s: string | undefined) => (s === undefined ? s : ratioText(s));
+  return out.map((q) => ({ ...q, value: ratioText(q.value), ...(q.sub !== undefined && { sub: u(q.sub) }), ...(q.title !== undefined && { title: u(q.title) }), label: ratioText(q.label), data: { ...q.data, unit: src.unit! } }));
+}
+
+function voltTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: number | null, limits: Limits): Tile[] {
   const table: LinearityTable = src.table;
   const line = table.chosen;
   // K26a (BL586): `fs` says where the full scale comes from ("measured": % FS is of the measured span; no ideal line).

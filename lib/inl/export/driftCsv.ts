@@ -4,6 +4,7 @@
  * log has clock times, else seconds), the hours from t_ref (the model's reference time, where o and g are zero), o in V,
  * g in V per code, and each one's standard uncertainty u from the coefficients' covariance (the chart's bars are k·u).
  */
+import { unitHead } from '../unitWords';
 import type { DriftResult } from '../drift';
 import { joined, numCell, timeCell, type Delimiter } from './tables';
 
@@ -19,5 +20,5 @@ export function driftCsvText(d: DriftResult, timed: boolean, delimiter: Delimite
   for (let i = 0; i < c.tMs.length; i++) {
     out.push([timeCell(c.tMs[i], timed), numCell((c.tMs[i] - d.tRefMs) / HOUR), numCell(c.o[i]), numCell(c.oU[i]), numCell(c.g[i]), numCell(c.gU[i])]);
   }
-  return { text: joined(out, delimiter), rows: c.tMs.length };
+  return { text: unitHead(d.linearity.unit, joined(out, delimiter)), rows: c.tMs.length };
 }

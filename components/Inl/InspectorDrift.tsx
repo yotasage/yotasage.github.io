@@ -10,21 +10,27 @@ import type { LevelsResult } from '../../lib/inl/levelTypes';
 import type { AuxResult, ReferenceReport } from '../../lib/inl/reference';
 import type { LogInfo } from '../../lib/inl/worker/protocol';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
-import { countText, signed, stampText, voltText } from './format';
+import { countText, signed, stampText, voltText as volts } from './format';
 import { linkedLogs, linksOf, looksLikeCodeLog, refChip, type LogLinks } from './links';
 import { logName } from './LogsPanel';
 import { ChoiceField, Facts, NumField } from './SettingFields';
 import { Row } from '../Plotter/inspector/Field';
+import { logUnit } from './resultSources';
 import { driftOf, type DriftEdit } from './stageEdit';
 import { commitStages } from './stageOps';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
-import { changeWords, spreadWords } from './export/inputs/drift';
+import { inUnitOf, unitT, type LevelUnit } from '../../lib/inl/unitWords';
+import { auxUnitText, changeWords, spreadWords } from './export/inputs/drift';
 
 const degOf = (text: string) => (/^\s*\d\s*$/.test(text) ? Number(text) : null);
 
 export function DriftSection({ x, drift }: { x: InlSession; drift: DriftResult | null }) {
-  const { t } = useI18n();
+  const { t: tv } = useI18n();
+  // K24b (BL297): a ratio to a reference reads V/V.
+  const u = drift?.linearity.unit;
+  const t = unitT(tv, u);
+  const voltText = (v: number, d?: number) => inUnitOf(u, volts(v, d));
   const st = x.edit.stages;
   const dr = driftOf(st);
   const set = (next: Partial<DriftEdit>, what: string, to: string) => commitStages(x, t('inl.undo.setTo', { what, to }), { drift: { ...dr, ...next } });
@@ -54,7 +60,7 @@ export function DriftSection({ x, drift }: { x: InlSession; drift: DriftResult |
         <Facts testid="inl-drift-facts" rows={[
           [t('inl.drift.tRef'), stampText(drift.tRefMs), 'tref'],
           [t('inl.drift.oRange'), `${voltText(drift.oRangeV[0], 3)} … ${voltText(drift.oRangeV[1], 3)}`, 'orange'],
-          [t('inl.drift.gRange'), `${signed(drift.gRangeV[0] * 1e6, 3)} … ${signed(drift.gRangeV[1] * 1e6, 3)} µV`, 'grange'],
+          [t('inl.drift.gRange'), `${signed(drift.gRangeV[0] * 1e6, 3)} … ${signed(drift.gRangeV[1] * 1e6, 3)} ${u ? 'µV/V' : 'µV'}`, 'grange'],
           ...(change && !drift.runLeft ? [[t('inl.drift.change.fact'), change, 'change'] as [string, string, string]] : []),
           [t('inl.drift.tau'), `${voltText(drift.tauNoneV, 3)} → ${voltText(drift.tauV, 3)}`, 'tau'],
           [t('inl.drift.spreadHead'), sw!.text, 'spread'],
@@ -77,7 +83,7 @@ export function DriftSection({ x, drift }: { x: InlSession; drift: DriftResult |
 function refFacts(t: TFunc, r: ReferenceReport): Array<[string, string, string]> {
   return [
     [t('inl.link.matched'), countText(r.matched), 'matched'],
-    [t('inl.link.refValue'), `${voltText(r.medianV, 5)} (${voltText(r.minV, 4)} … ${voltText(r.maxV, 4)})`, 'refv'],
+    [t('inl.link.refValue'), `${volts(r.medianV, 5)} (${volts(r.minV, 4)} … ${volts(r.maxV, 4)})`, 'refv'],
   ];
 }
 
@@ -91,9 +97,9 @@ function codeLogFacts(t: TFunc, lv: LevelsResult | null): Array<[string, string,
   ];
 }
 
-function auxFacts(t: TFunc, a: AuxResult): Array<[string, string, string]> {
+function auxFacts(t: TFunc, a: AuxResult, unit?: LevelUnit): Array<[string, string, string]> {
   return [
-    [t('inl.link.shared'), Number.isFinite(a.slope) ? `${voltText(a.slope, 3)} ± ${voltText(a.slopeU, 2)} ${t('inl.link.perUnit')}` : '–', 'slope'],
+    [t('inl.link.shared'), Number.isFinite(a.slope) ? inUnitOf(unit, `${volts(a.slope, 3)} ± ${volts(a.slopeU, 2)} ${t('inl.link.perUnit', { u: auxUnitText(t, a.unit) })}`) : '–', 'slope'],
     [t('inl.link.uncovered'), String(a.uncovered), 'uncovered'],
   ];
 }
@@ -166,7 +172,7 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
       )}
       {cur.codeLog && <Facts testid="inl-link-code-facts" rows={codeLogFacts(t, levels)} />}
       <ChoiceField id="link-auxiliary" label={t('inl.link.auxiliary')} hint={t('inl.link.auxiliaryHint')} value={cur.auxiliary ?? ''} def="" choices={choices(t('inl.link.none'))} onSet={(v) => setLink('auxiliary', v)} />
-      {cur.auxiliary && aux && <Facts testid="inl-link-aux-facts" rows={auxFacts(t, aux)} />}
+      {cur.auxiliary && aux && <Facts testid="inl-link-aux-facts" rows={auxFacts(t, aux, logUnit(x, log.id))} />}
     </div>
   );
 }

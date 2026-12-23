@@ -149,7 +149,7 @@ export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'> & Partial<Pi
  * E6m: a results chart's markers find their code's point (as noteSources.ts `resultsSource` does for the page, kept here
  * so the part imports no first-load module) and are labelled in the page's words, in the preview and every drawn file.
  */
-function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null, colour: string, looks: ExportFigure['looks'], t: TFunc): NoteOptions {
+function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null, colour: string, looks: ExportFigure['looks'], t: TFunc, ratio = false): NoteOptions {
   const col = (id: string) => looks[id]?.colour ?? colour;
   const source =
     kind === 'inl'
@@ -159,7 +159,8 @@ function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null,
         : kind === 'transfer'
           ? seriesSource({ level: { codes: s.codes, y: s.levels, colour: col('level') } })
           : null;
-  const unit = kind === 'transfer' ? 'V' : kind === 'hist' ? '' : s.unitLabel ?? 'LSB';
+  const own = kind === 'transfer' ? 'V' : kind === 'hist' ? '' : s.unitLabel ?? 'LSB';
+  const unit = ratio && own.endsWith('V') ? `${own}/V` : own;
   return { source, unit, placeholder: t('inl.ann.placeholder'), label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }) };
 }
 
@@ -227,7 +228,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     const parts = resultsParts(src, { interval, unit, ...(fig.kind === 'inl' && optOn(fig, 'wpoly') ? { wpoly: true } : {}) }, t);
     if (!parts) return 'empty';
     const b = resultsInput(src, fig.kind as 'inl', { guides: { half: false, one: false } }, t, parts);
-    return { look: true, size, make: (th: ChartTheme, w: number, h: number): FigureInput => ({ family: 'results', input: b(th, w, h) }), notes: resultsNotes(fig.kind, parts.series, parts.compare?.series ?? null, src.colour, fig.looks, t) };
+    return { look: true, size, make: (th: ChartTheme, w: number, h: number): FigureInput => ({ family: 'results', input: b(th, w, h) }), notes: resultsNotes(fig.kind, parts.series, parts.compare?.series ?? null, src.colour, fig.looks, t, !!src.unit) };
   }
   if (COMPARE.has(fig.kind)) {
     const kind = fig.kind as 'runs';

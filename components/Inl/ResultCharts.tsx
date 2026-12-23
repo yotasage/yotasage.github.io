@@ -41,6 +41,7 @@ import { ChartNote, MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './Cha
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
+import { inUnitOf } from '../../lib/inl/unitWords';
 import { limitsOf, unitOf, type ArchEdit } from './stageEdit';
 import { chartLimits } from './limitWords';
 import { limitHasRows } from '../../lib/inl/limits';
@@ -74,6 +75,9 @@ export interface ChartsProps {
   /** K11 (BL268): Show in overview for a visit picked on Drift (the log's own clock). */
   onShow?(log: string, fromMs: number, toMs: number): void;
 }
+
+/** K24b (BL297): a volt unit's name on a source (`mV`; of a ratio to a reference `mV/V`). */
+const noteUnit = (src: ResultSource, u: string): string => (src.unit && u.endsWith('V') ? `${u}/V` : u);
 
 export default function ResultCharts({ sources, source, interval, pick, onPick, x, metas, sweep, onShow }: ChartsProps) {
   const { t } = useI18n();
@@ -272,7 +276,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     pv.drawn(c.panels, c.list.items);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const colour = input.colour;
-    const nd = { th, results: { kind: rkind, series, colour, style, compare: cmpIn }, traces: c.traces, style, unit: rkind === 'inl' || rkind === 'dnl' ? series.unitLabel ?? 'LSB' : resultsUnit(rkind) };
+    const nd = { th, results: { kind: rkind, series, colour, style, compare: cmpIn }, traces: c.traces, style, unit: noteUnit(source, rkind === 'inl' || rkind === 'dnl' ? series.unitLabel ?? 'LSB' : resultsUnit(rkind)) };
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ ...nd, panels: c.panels }), ...lg.draw(c, c.list.items, th)] });
     const d = el.dataset;
     // K11b (BL263): the crosshair's code and value as badges on the axes, over everything.
@@ -283,7 +287,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       ctx.font = bm.BADGE_FONT;
       // K9: a hidden trace gives no value badge (the badge is in its colour, and the trace is not drawn).
       const off = (of: string) => !!style.traces[of === 'residual' ? 'residual' : tid]?.hidden;
-      const bs = bm.resultBadges(L, series, hoverCode, th.ink, bc, { code: (q) => String(q), lsb: (v) => signed(v, unitDecimals(series.k ?? 1)), volts: (v) => voltText(v, 7) }, (q) => ctx.measureText(q).width, style.traces.residual?.colour || colour).filter((q) => q.axis === 'x' || !off(q.of));
+      const bs = bm.resultBadges(L, series, hoverCode, th.ink, bc, { code: (q) => String(q), lsb: (v) => signed(v, unitDecimals(series.k ?? 1)), volts: (v) => inUnitOf(source.unit, voltText(v, 7)) }, (q) => ctx.measureText(q).width, style.traces.residual?.colour || colour).filter((q) => q.axis === 'x' || !off(q.of));
       bm.drawBadges(ctx, bs);
       d.badges = bs.map((b) => `${b.axis}:${b.text}`).join('|');
     } else d.badges = '';
@@ -398,8 +402,10 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     if (si >= 0) parts.push(`DNL ${series.stepPrev[si]}→${hover.code} ${signed(series.dnl[si], dd)} ± ${series.dnlBar[si].toFixed(dd)}`);
     readout = `${parts.join(' · ')} ${series.unitLabel ?? 'LSB'}`;
     // L13b: a major carry's bit and what the bit weights predict for it.
+    // K24b (BL297): a ratio to a reference reads V/V.
+    readout = inUnitOf(source.unit, readout as string);
     const cm = kind === 'dnl' ? rp?.carries?.find((m) => m.code === hover.code) : undefined;
-    if (cm) readout += ` · ${t('inl.arch.carryRead', { bit: weightName(t, cm.kind === 'segment' ? 'segment' : 'bit', cm.index), p: `${signed(cm.predicted * (series.k ?? 1), dd)} ${series.unitLabel ?? 'LSB'}` })}`;
+    if (cm) readout += ` · ${t('inl.arch.carryRead', { bit: weightName(t, cm.kind === 'segment' ? 'segment' : 'bit', cm.index), p: inUnitOf(source.unit, `${signed(cm.predicted * (series.k ?? 1), dd)} ${series.unitLabel ?? 'LSB'}`) })}`;
     readData = { 'data-code': String(hover.code), 'data-inl': li >= 0 ? String(series.inl[li]) : '', 'data-dnl': si >= 0 ? String(series.dnl[si]) : '' };
   }
   const tip = (() => {
@@ -474,7 +480,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
         {(!moreOn || unitKinds) && (
           <span className={rs.stripItem} data-testid="inl-chart-unit-wrap" title={spanFs ? t('inl.unit.pctSpan') : undefined}>
-            <LazyPick<ValueUnit> id="inl-chart-unit" label={t('inl.unit.label')} value={unit} options={VALUE_UNITS.map((u) => [u, unitText(u)] as const)} onChange={setUnit} />
+            <LazyPick<ValueUnit> id="inl-chart-unit" label={t('inl.unit.label')} value={unit} options={VALUE_UNITS.map((u) => [u, noteUnit(source, unitText(u))] as const)} onChange={setUnit} />
           </span>
         )}
         <ChartNote id="inl-chart-note" testId="inl-chart-note" text={noteText} />

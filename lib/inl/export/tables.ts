@@ -13,6 +13,7 @@ import { studentT975 } from '../robust';
 import { checkLimits, type Limits } from '../limits';
 import { unitFactor, unitText, type ValueUnit } from '../units';
 import { refTime } from '../overview';
+import { ratioText, type LevelUnit } from '../unitWords';
 import type { TimeCorrection } from '../timeCorrection';
 import type { LinearityResult, LinearityTable, CodeSpread } from '../linearityTypes';
 import type { LevelsResult, Run } from '../levelTypes';
@@ -162,6 +163,8 @@ export interface PairTables {
   /** P's levels (the pair's codes and runs are P's). */
   pLevels: LevelsResult;
   timed: boolean;
+  /** K24b (BL297): `V/V` when both logs are ratios to a reference. */
+  unit?: LevelUnit;
 }
 
 /**
@@ -176,6 +179,13 @@ export function visitsText(logs: readonly LogTables[], d: Delimiter, pairs: read
   const unit = logs.every((g) => g.timed) ? 'ISO 8601, UTC' : 's';
   const head = ['Log', 'Visit', 'Run', 'Code', `Start (${unit}, own clock)`, `End (${unit}, own clock)`, `Start (${unit}, reference clock)`, `End (${unit}, reference clock)`, 'Clock',
     'First reading', 'Last reading', 'Readings used', 'Clipped', 'Flagged left out', 'Mean (V)', 'Median (V)', 'u (V)', 'Sigma (V)', 'n_eff', 'Slope (V/s)', 'Slope u (V/s)', 'Step in (V)', 'Quality', 'Dwell class', 'Role', 'In runs'];
+  // K24b (BL297): a log that is a ratio to its reference has no volts: the heads say so, with a unit per row where only some are.
+  const units = [...logs.map((g) => g.lin?.unit), ...pairs.map((q) => q.unit)];
+  const some = units.some(Boolean);
+  const mixed = some && !units.every(Boolean);
+  if (some) for (let i = 9; i < head.length; i++) head[i] = mixed ? head[i].replace('(V', '(V or V/V').replace('V/s', 'V/V per s') : ratioText(head[i]);
+  if (mixed) head.push('Value unit');
+  const own = (u: LevelUnit | undefined) => (mixed ? [u ?? 'V'] : []);
   const out = [head];
   for (const g of logs) {
     const vs = g.steps.visits;
@@ -196,7 +206,7 @@ export function visitsText(logs: readonly LogTables[], d: Delimiter, pairs: read
         g.name, String(i + 1), a && a.run >= 0 ? String(a.run + 1) : '', code === null ? '' : String(code), timeCell(v.startMs, g.timed), timeCell(v.endMs, g.timed),
         timeCell(refTime(v.startMs, g.clock, g.firstMs), g.timed), timeCell(refTime(v.endMs, g.clock, g.firstMs), g.timed), cw,
         String(v.start), String(v.end), String(v.n), String(v.clipped), String(v.flaggedOut), numCell(v.mean), numCell(v.median), numCell(v.se), numCell(v.sigma), numCell(v.nEff),
-        numCell(v.slope), numCell(v.sigmaSlope), numCell(v.stepIn), qualityWords(v.quality), String(v.dwellClass + 1), a ? a.role : '', (inRuns.get(i) ?? []).join(' '),
+        numCell(v.slope), numCell(v.sigmaSlope), numCell(v.stepIn), qualityWords(v.quality), String(v.dwellClass + 1), a ? a.role : '', (inRuns.get(i) ?? []).join(' '), ...own(g.lin?.unit),
       ]);
     }
   }
@@ -207,7 +217,7 @@ export function visitsText(logs: readonly LogTables[], d: Delimiter, pairs: read
       out.push([
         q.name, String(i + 1), run, lv ? String(lv.code) : '', timeCell(v.startMs, q.timed), timeCell(v.endMs, q.timed), timeCell(v.startMs, q.timed), timeCell(v.endMs, q.timed), "P's",
         String(v.pFrom), String(v.pTo), String(v.count), String(v.clipped), '', numCell(v.diff), '', numCell(v.diffSe), numCell(v.diffSigma), '', '', '', '', '', '',
-        v.consistent && lv ? 'matched' : 'not matched', run,
+        v.consistent && lv ? 'matched' : 'not matched', run, ...own(q.unit),
       ]);
     });
   }
@@ -240,6 +250,7 @@ export function runsText(logs: readonly LogTables[], d: Delimiter): string {
 /** A column of the plotter's CSV: spans of time (on the reference clock) at a level. */
 export interface LevelColumn {
   name: string;
+  unit?: LevelUnit;
   spans: Array<{ fromMs: number; toMs: number; value: number }>;
 }
 
@@ -250,12 +261,12 @@ export function visitColumn(g: LogTables): LevelColumn {
     if (!Number.isFinite(v.mean) || v.quality & VISIT_EXCLUDED) continue;
     spans.push({ fromMs: refTime(v.startMs, g.clock, g.firstMs), toMs: refTime(v.endMs, g.clock, g.firstMs), value: v.mean });
   }
-  return { name: g.name, spans };
+  return { name: g.name, spans, unit: g.lin?.unit };
 }
 
 /** The pair's paired visits' P − N (on P's clock). */
-export function pairColumn(name: string, pairs: readonly PairedVisit[]): LevelColumn {
-  return { name, spans: pairs.filter((q) => Number.isFinite(q.diff) && q.count > 0).map((q) => ({ fromMs: q.startMs, toMs: q.endMs, value: q.diff })) };
+export function pairColumn(name: string, pairs: readonly PairedVisit[], unit?: LevelUnit): LevelColumn {
+  return { name, unit, spans: pairs.filter((q) => Number.isFinite(q.diff) && q.count > 0).map((q) => ({ fromMs: q.startMs, toMs: q.endMs, value: q.diff })) };
 }
 
 /**
@@ -269,7 +280,7 @@ export function levelsOverTimeText(cols: readonly LevelColumn[], timed: boolean)
   const ts = [...times].sort((a, b) => a - b);
   const sorted = cols.map((c) => [...c.spans].sort((a, b) => a.fromMs - b.fromMs));
   const at = cols.map(() => 0);
-  const out: string[][] = [[timed ? 'Time' : 'Time (s)', ...cols.map((c) => `${c.name} (V)`)]];
+  const out: string[][] = [[timed ? 'Time' : 'Time (s)', ...cols.map((c) => `${c.name} (${c.unit ?? 'V'})`)]];
   for (const t of ts) {
     const row = [timeCell(t, timed)];
     for (let k = 0; k < cols.length; k++) {

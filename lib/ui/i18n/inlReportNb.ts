@@ -16,7 +16,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.rep2.reference': '{name}: målingene som {chip}, {matched} parret med referansen {ref} (median {median}, {min} … {max}).',
   'inl.rep2.refRatio': 'forhold',
   'inl.rep2.refDiff': 'differanse',
-  'inl.rep2.aux': '{name}: hjelpelogg {aux}, én helning over alle koder {slope} ± {u} per enhet; {uncovered} besøk ikke dekket.',
+  'inl.rep2.aux': '{name}: hjelpelogg {aux}, én helning over alle koder {slope} ± {u} per {unit}; {uncovered} besøk ikke dekket.',
   'inl.rep2.chartsOf': 'Diagrammer for {name}',
   'inl.rep2.runsHead': 'Runder i {name}',
   'inl.rep2.run': 'Runde',

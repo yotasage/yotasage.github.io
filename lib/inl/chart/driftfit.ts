@@ -9,6 +9,7 @@
  * panel `main`; traces `points` (the visits' means) and `fit` (the fitted line and its name). Not traces: the axes,
  * the zero lines and the hover marks. K24b (BL292): with a change per run a third panel `change` (driftChange.ts).
  */
+import { ratioItems } from '../unitWords';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { DriftResult } from '../drift';
 import type { AuxCode, AuxResult } from '../reference';
@@ -229,7 +230,7 @@ function driftWords(input: DriftModelInput, L: DriftModelLayout, curve: boolean)
 
 export function driftModelList(input: DriftModelInput, L: DriftModelLayout = driftModelLayout(input.data, input.width, input.height, input.view)): DriftModelChart {
   const { data: d, theme: th, colour: c, words: w } = input;
-  const T = new TraceSink(input.style, input.names);
+  const T = new TraceSink(input.style, input.names, input.ratio);
   const runId = (r: { n: number }) => `run:${r.n - 1}`;
   T.add('o', w.o, 'line', c, 'o');
   T.add('band:o', `${w.o} ±`, 'band', c, 'o');
@@ -278,7 +279,7 @@ export function driftModelList(input: DriftModelInput, L: DriftModelLayout = dri
   // The word sits outside the clips: with a set x domain, left out when tRef is outside it.
   const tx = X(d.tRefH);
   if (at.ref && (!viewDomain(input.view, 'o', 'x') || (tx >= L.plotX - 0.5 && tx <= L.plotX + L.plotW + 0.5))) T.put(items, 'tref', textItem(w.tRef, at.ref.x, at.ref.y, font(th.sans, 10), th.ink2, at.ref.align, at.ref.base, { maxWidth: L.plotW / 3 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, points, bands, runs: d.runs.length, changes, traces: T.done(), panels: driftModelPanels(L) };
+  return { list: { width: input.width, height: input.height, items: ratioItems(items, input.ratio) }, layout: L, points, bands, runs: d.runs.length, changes, traces: T.done(), panels: driftModelPanels(L) };
 }
 
 /** The curve point nearest to `px`, or over the change per run its category after the curve's points (−1 outside). */
@@ -347,7 +348,7 @@ export interface AuxChart extends FrameOutput {
 
 export function auxList(input: AuxInput, L: AuxLayout = auxLayout(input.code, input.width, input.height, input.view, !!input.words.title)): AuxChart {
   const { code: c, theme: th, colour, words: w } = input;
-  const T = new TraceSink(input.style, input.names);
+  const T = new TraceSink(input.style, input.names, input.ratio);
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, w.y, w.x, true, false);
   if (w.title) items.push(textItem(w.title, L.plotX, L.plotY - 4, font(th.sans, 11, '600'), th.ink, 'left', 'bottom', { maxWidth: L.plotW }));
@@ -367,7 +368,7 @@ export function auxList(input: AuxInput, L: AuxLayout = auxLayout(input.code, in
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
   if (line) T.put(items, 'fit', textItem(`╌ ${w.fit}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW * 0.7 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, points: xy.length / 2, line, traces: T.done(), panels: [linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, L.x0, L.x1, L.y0, L.y1)] };
+  return { list: { width: input.width, height: input.height, items: ratioItems(items, input.ratio) }, layout: L, points: xy.length / 2, line, traces: T.done(), panels: [linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, L.x0, L.x1, L.y0, L.y1)] };
 }
 
 /** The visit nearest to the pointer (−1 when none is within 12 px). */

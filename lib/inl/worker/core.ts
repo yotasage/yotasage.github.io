@@ -625,7 +625,7 @@ export class InlCore {
         const r = applyCodeLog(steps, found, this.joined(lp.codeLog.log), lp.codeLog.spec, (i) => view.tMs[i]);
         return { ...r.levels, codeLog: r.report };
       }));
-      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: this.joined(lp.auxiliary.log) } : null, s.arch));
+      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: this.joined(lp.auxiliary.log), unit: this.parts.get(lp.auxiliary.log.parts[0])?.unit ?? '' } : null, s.arch));
       sides.set(id, { view, mask, steps, levels });
       const set = lp.steps.settling;
       this.stepped.set(id, { key: lp.keys.visits, view, steps, tolLsb: set.mode === 'auto' ? set.tolLsb : 0.1 });

@@ -23,6 +23,7 @@ import type { InlSession } from './useInlSession';
 import { adcScriptInput, reportInput, scriptInput } from './reportInput';
 import { scriptText } from '../../lib/inl/export/script';
 import { driftCsvText } from '../../lib/inl/export/driftCsv';
+import { unitHead } from '../../lib/inl/unitWords';
 import type { TFunc } from '../../lib/ui/i18n';
 import { tableAssumed } from './assumedWords';
 import { adcCodesText, adcExtraOf, adcHistText, adcResultsText, adcRows, adcStepsText } from '../../lib/inl/export/adcTables';
@@ -77,7 +78,7 @@ export function saveCodes(x: InlSession, src: ResultSource, d: Delimiter): strin
   const st = x.edit.stages;
   // K15 (BL264): the INL and DNL in the charts' unit (V in volts).
   const rows = codeRows(src.table, src.spread, st.interval, limitsOf(st), unitOf(st));
-  return save(codesText(rows, src.table.ideal ? (tableAssumed(src.table) ? 'assumed' : true) : false, st.interval, d, unitOf(st), limitsOf(st).check, src.table.fullScaleFrom === 'measured'), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
+  return save(unitHead(src.unit, codesText(rows, src.table.ideal ? (tableAssumed(src.table) ? 'assumed' : true) : false, st.interval, d, unitOf(st), limitsOf(st).check, src.table.fullScaleFrom === 'measured')), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
 }
 
 /** L11c: an ADC log's Codes (transition levels, DNL, INL, state; samples and ideal counts of a histogram test). */
@@ -116,7 +117,7 @@ export function pairTables(x: InlSession, only?: LogPick): PairTables[] {
   const pLevels = sp ? x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value : undefined;
   if (!sp || !pr || !pLevels || (only && !(only.logs.includes(sp.p.id) && only.logs.includes(sp.n.id)))) return [];
   const timed = laneMetas(x).find((m) => m.id === sp.p.id)?.timed ?? false;
-  return [{ name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, pairs: pr.pairs, pLevels, timed }];
+  return [{ name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, pairs: pr.pairs, pLevels, timed, unit: sp.pa.linearity.value?.linearity.matched?.unit }];
 }
 
 export function saveVisits(x: InlSession, only?: LogPick): string {
@@ -134,7 +135,7 @@ export function levelsCsv(x: InlSession, sources: readonly ResultSource[], only?
   const sp = x.candidate ? null : shownPair(x);
   const pairs = sp?.pa.pair.value?.pairs;
   const pairSrc = sources.find((q) => q.id === PAIR_SOURCE);
-  if (sp && pairs && pairSrc && (!only || !!x.pairKey?.split('|').every((id) => only.logs.includes(id)))) cols.push(pairColumn(pairSrc.name, pairs));
+  if (sp && pairs && pairSrc && (!only || !!x.pairKey?.split('|').every((id) => only.logs.includes(id)))) cols.push(pairColumn(pairSrc.name, pairs, pairSrc.unit));
   return levelsOverTimeText(cols, logs.length > 0 && logs.every((g) => g.timed));
 }
 

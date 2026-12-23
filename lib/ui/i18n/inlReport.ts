@@ -17,7 +17,7 @@ export const en = {
   'inl.rep2.reference': '{name}: readings as {chip}, {matched} matched to the reference {ref} (median {median}, {min} … {max}).',
   'inl.rep2.refRatio': 'ratio',
   'inl.rep2.refDiff': 'difference',
-  'inl.rep2.aux': '{name}: auxiliary log {aux}, one slope over every code {slope} ± {u} per unit; {uncovered} visits not covered.',
+  'inl.rep2.aux': '{name}: auxiliary log {aux}, one slope over every code {slope} ± {u} per {unit}; {uncovered} visits not covered.',
   'inl.rep2.chartsOf': 'Charts of {name}',
   'inl.rep2.runsHead': 'Runs of {name}',
   'inl.rep2.run': 'Run',

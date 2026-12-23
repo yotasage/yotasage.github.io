@@ -4,6 +4,7 @@
  * honest line when most of it remains; the code shown with its slope ± u), `DriftBox` draws it with the canvas writer,
  * reads the hovered time or visit, and registers the same chart for the figure exports (print look, no hover).
  */
+import { inUnitOf } from '../../lib/inl/unitWords';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { auxIndexAt, auxLayout, auxList, driftIndexAt, driftModelLayout, driftModelList, type DriftKind } from '../../lib/inl/chart/driftfit';
@@ -175,6 +176,8 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
     readData = { 'data-aux': String(p.aux), 'data-v': String(p.v) };
   }
 
+  // K24b (BL297): a ratio to a reference reads V/V.
+  if (readout) readout = inUnitOf(view.unit, readout);
   return (
     <>
     <div

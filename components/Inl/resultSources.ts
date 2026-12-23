@@ -11,6 +11,7 @@ import type { DriftResult } from '../../lib/inl/drift';
 import type { AuxResult } from '../../lib/inl/reference';
 import type { Run } from '../../lib/inl/levelTypes';
 import type { PairResult } from '../../lib/inl/pairTypes';
+import type { LevelUnit } from '../../lib/inl/unitWords';
 import { linksOf, refChip } from './links';
 import { driftOf } from './stageEdit';
 import { logColour, logName, shownPair } from './logLook';
@@ -55,6 +56,8 @@ export interface ResultSource {
   runList: Run[];
   aux: AuxResult | null;
   chip: string | null;
+  /** K24b (BL297): `V/V` when its levels are a ratio to a reference (absent: volts). */
+  unit?: LevelUnit;
 }
 
 /**
@@ -103,7 +106,7 @@ export function resultSources(x: InlSession): ResultSource[] {
     const pLevels = x.result?.logs.find((a) => a.log === sp.p.id)?.levels.value;
     out.push({
       id: PAIR_SOURCE, log: sp.p.id, name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, colour: OKABE_ITO[2], table: sw.driftShown ? lin!.table : pl.differential, lin,
-      drift, driftShown: sw.driftShown, other: sw.other, runList: pLevels?.runs ?? [], aux: null, chip: null,
+      drift, driftShown: sw.driftShown, other: sw.other, runList: pLevels?.runs ?? [], aux: null, chip: null, unit: pl.n.unit ? pl.p.unit : undefined,
       runsUsed: lin ? lin.runs.filter((r) => r.included).length : null, runsAll: lin ? lin.runs.length : null, readings: readingsOf(pl.differential),
       spread: spreadOf(lin), matched: pl.settings.differential === 'matched', unmet: !!sp.pa.pair.value && pairUnmet(sp.pa.pair.value, pl.settings.differential === 'matched'), cm: pl.commonMode?.median, pn: [logName(x.edit, sp.p), logName(x.edit, sp.n)],
       pairLin: pl, pnColours: [colourOf(sp.p), colourOf(sp.n)], bw: sp.pa.linearity.value?.bitWeights ?? null, arch: diffArch(sp.pa.linearity.value?.arch ?? null),
@@ -117,7 +120,7 @@ export function resultSources(x: InlSession): ResultSource[] {
     const lin = sw.lin!;
     const log = logs.find((l) => l.id === la.log);
     out.push({
-      drift, driftShown: sw.driftShown, other: sw.other, runList: la.levels.value?.runs ?? [], aux: la.linearity.value?.aux ?? null, chip: chipOf(la.log),
+      drift, driftShown: sw.driftShown, other: sw.other, runList: la.levels.value?.runs ?? [], aux: la.linearity.value?.aux ?? null, chip: chipOf(la.log), unit: base.unit,
       id: la.log, log: la.log, name: log ? logName(x.edit, log) : la.name, colour: log ? logColour(x.edit, log, logs.indexOf(log)) : OKABE_ITO[0], table: lin.table, lin,
       runsUsed: lin.runs.filter((r) => r.included).length, runsAll: lin.runs.length, readings: readingsOf(lin.table), spread: spreadOf(lin),
       bw: la.linearity.value?.bitWeights ?? null, arch: la.linearity.value?.arch ?? null,
@@ -131,3 +134,6 @@ export function shownSource(sources: readonly ResultSource[], chosen: string | n
   // L12b: by default the first with at least two codes (a temperature or code log opened beside has one level or none).
   return sources.find((q) => q.id === chosen) ?? sources.find((q) => q.table.levels.length >= 2) ?? sources[0] ?? null;
 }
+
+/** K24b (BL297): the unit of an analysed log's levels (`V/V` as a ratio to its reference; undefined: volts). */
+export const logUnit = (x: InlSession, log: string): LevelUnit | undefined => x.result?.logs.find((a) => a.log === log)?.linearity.value?.linearity.unit;

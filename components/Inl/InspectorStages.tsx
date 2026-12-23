@@ -5,6 +5,7 @@
  * scale, D9 combining runs, which runs count, the 95 % interval or the standard uncertainty) and Advanced. Each change
  * is one undo entry; the core reruns only the stages it affects.
  */
+import { inUnitOf, unitT } from '../../lib/inl/unitWords';
 import '../../lib/ui/i18nRegister/inlLater3';
 import { useEffect, useState } from 'react';
 import { DEFAULT_LEVEL_SETTINGS } from '../../lib/inl/levelTypes';
@@ -192,7 +193,9 @@ function NFields({ x, pairLin }: { x: InlSession; pairLin: PairLinearity | null 
 }
 
 export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSession; lin: LinearityResult | null; paired: boolean; pairLin?: PairLinearity | null }) {
-  const { t } = useI18n();
+  const { t: tv } = useI18n();
+  // K24b (BL297): the ideal line of a ratio to a reference is typed as one.
+  const t = unitT(tv, lin?.unit);
   const st = x.edit.stages;
   const le = st.linearity;
   const id = st.ideal;
@@ -211,7 +214,7 @@ export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSes
   const auto = sides?.auto ?? null;
   const dAuto = diff?.auto ?? null;
   const why = auto ? reasonText(t, auto) : '';
-  const autoField = (v: string | null) => (v === null ? { auto: '', noAuto: true } : { auto: v, autoText: t('inl.fs.autoIs', { v }) });
+  const autoField = (v: string | null) => (v === null ? { auto: '', noAuto: true } : { auto: inUnitOf(lin?.unit, v), autoText: t('inl.fs.autoIs', { v }) });
   const runsMode = le.runs === undefined ? 'dominant' : Array.isArray(le.runs) ? 'list' : le.runs;
   const runs = lin?.runs ?? [];
   const chosen = Array.isArray(le.runs) ? le.runs : runs.filter((r) => r.included).map((r) => r.run);
@@ -260,7 +263,7 @@ export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSes
       )}
       {paired && <NFields x={x} pairLin={pairLin} />}
       {sides && <p className={s.note} data-testid="inl-ideal-lsb" data-fs={String(sides.spec.fullScaleV)} data-bits={String(sides.spec.bits)} data-zero={String(sides.spec.zeroV)}>
-        {t('inl.lin.idealLsb', { lsb: voltText(idealLsb(sides.spec), 4), diff: diff ? t('inl.lin.idealDiff') : '' })}{diff ? ` ${fsText(diff.spec.fullScaleV)}, ${voltText(idealLsb(diff.spec), 4)}.` : ''}
+        {t('inl.lin.idealLsb', { lsb: voltText(idealLsb(sides.spec), 4), diff: diff ? t('inl.lin.idealDiff') : '' })}{diff ? inUnitOf(lin?.unit, ` ${fsText(diff.spec.fullScaleV)}, ${voltText(idealLsb(diff.spec), 4)}.`) : ''}
       </p>}
       {assumedNote(t, sides) && <p className={s.note} data-testid="inl-ideal-assumed">{`${assumedNote(t, sides)} ${t('inl.fs.override')}`}</p>}
       {paired && assumedNote(t, diff, true) && <p className={s.note} data-testid="inl-ideal-assumed-diff" data-fs={String(diff!.spec.fullScaleV)} data-zero={String(diff!.spec.zeroV)}>{assumedNote(t, diff, true)}</p>}

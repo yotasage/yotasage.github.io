@@ -5,7 +5,7 @@
  * unit is compared number against number.
  */
 const PREFIX: Record<string, number> = { p: -12, n: -9, u: -6, µ: -6, μ: -6, m: -3, '': 0, k: 3, M: 6, G: 9 };
-const RE = /^([pnuµμmkMG]?)(V|A|W|Hz|Ω|[oO]hm|Pa|F|H|N|s|T|C)$/;
+const RE = /^([pnuµμmkMG]?)(V\/V|V|A|W|Hz|Ω|[oO]hm|Pa|F|H|N|s|T|C)$/;
 
 /** A unit's base and power of ten ("mV": V, −3); a unit not known here is its own base. */
 function split(unit: string): { base: string; p: number } {

@@ -3,6 +3,7 @@
  * the note for the code chosen by the caller), `driftInput` (the chart at any theme and size, without hover; Auxiliary
  * names its code above the plot unless drawn for the screen) and `spreadWords` (moved from InspectorDrift.tsx).
  */
+import { inUnitOf, type LevelUnit } from '../../../../lib/inl/unitWords';
 import { auxCodeOf, driftModelData, type AuxInput, type DriftKind, type DriftModelData, type DriftModelInput, type DriftModelWords } from '../../../../lib/inl/chart/driftfit';
 import { largestChanges, type ChangeCat } from '../../../../lib/inl/chart/driftChange';
 import { weightName } from '../../../../lib/inl/hintWords';
@@ -41,15 +42,27 @@ export interface DriftView {
   note: string;
   /** V6c: Auxiliary's code, the codes with visits and mid-scale, for the code selector and the title. */
   choice: CodeChoice | null;
+  /** K24b (BL297): `V/V` for a ratio to a reference, and the auxiliary value's unit in words ("°C", "unit"). */
+  unit?: LevelUnit;
+  auxUnit?: string;
+  /** Its axis: its name with the unit when it has one. */
+  auxAxis?: string;
 }
 
 export const modelWords = (t: TFunc): DriftModelWords => ({
   time: t('inl.drift.time'), o: t('inl.drift.oAxis'), g: t('inl.drift.gAxis'), tRef: t('inl.drift.tRefShort'), run: (n) => t('inl.cmp.run', { n }),
   change: t('inl.drift.change.axis'), cat: (c) => (c.kind === 'offset' ? t('inl.drift.change.offset') : c.kind === 'segment' ? t('inl.arch.segShort', { j: c.index }) : t('inl.drift.change.bit', { k: c.index })),
 });
+/** K24b (BL297): the auxiliary value's unit after "per": its own, or "unit". */
+export const auxUnitText = (t: TFunc, unit: string | undefined): string => unit || t('inl.aux.unit');
 export const slopeText = (c: AuxCode) => (Number.isFinite(c.slope) ? `${voltText(c.slope, 3)} ± ${voltText(c.slopeU, 2)}` : '–');
 
 export function driftView(kind: DriftKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, auxName: string, t: TFunc): DriftView | null {
+  const v = voltView(kind, source, interval, pick, auxName, t);
+  return v && source?.unit ? { ...v, note: inUnitOf(source.unit, v.note), unit: source.unit } : v;
+}
+
+function voltView(kind: DriftKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, auxName: string, t: TFunc): DriftView | null {
     if (!kind || !source) return null;
     if (kind === 'model') {
       const d = source.drift;
@@ -67,7 +80,7 @@ export function driftView(kind: DriftKind | null, source: ResultSource | null, i
     const head = pick !== null && pick !== c.code ? t('inl.arch.notePick', { pick, c: c.code }) : '';
     const codes = (source.aux?.codes ?? []).filter((q) => q.points.length > 0).map((q) => q.code).sort((x, y) => x - y);
     const choice = codeChoice(c.code, codes, pick, auxCodeOf(source.aux, null)?.code ?? c.code, 'mid');
-    return { kind, model: null, aux: c, auxName, note: head + t('inl.aux.note', { c: c.code, n: c.points.length, slope: slopeText(c), name: auxName }), choice };
+    return { kind, model: null, aux: c, auxName, note: head + t('inl.aux.note', { c: c.code, n: c.points.length, slope: slopeText(c), name: auxName, u: auxUnitText(t, source.aux?.unit) }), choice, auxUnit: auxUnitText(t, source.aux?.unit), ...(source.aux?.unit && { auxAxis: `${auxName} (${source.aux.unit})` }) };
 }
 
 
@@ -84,16 +97,17 @@ export function driftInput(v: DriftView, colour: string, o: DriftOptions, t: TFu
   const { view } = o;
   const style = o.style ?? { traces: {} };
   const names = o.names ?? {};
+  const ratio = v.unit && { ratio: true };
   if (v.model) {
     const data = v.model;
     const words = modelWords(t);
-    return { model: (theme, width, height) => ({ width, height, data, theme, colour, words, hover: null, view, style, names }) };
+    return { model: (theme, width, height) => ({ width, height, data, theme, colour, words, hover: null, view, style, names, ...ratio }) };
   }
   if (v.aux) {
     const code = v.aux;
-    const words = { x: v.auxName, y: t('inl.aux.y', { c: code.code }), fit: t('inl.aux.fit', { slope: slopeText(code) }) };
+    const words = { x: v.auxAxis ?? v.auxName, y: t('inl.aux.y', { c: code.code }), fit: t('inl.aux.fit', { slope: slopeText(code), u: v.auxUnit ?? t('inl.aux.unit') }) };
     const plainWords = { ...words, title: t('inl.pick.code', { c: code.code }) };
-    return { aux: (theme, width, height, screen = false) => ({ width, height, code, theme, colour, words: screen ? words : plainWords, hover: null, view, style, names }) };
+    return { aux: (theme, width, height, screen = false) => ({ width, height, code, theme, colour, words: screen ? words : plainWords, hover: null, view, style, names, ...ratio }) };
   }
   return null;
 }
