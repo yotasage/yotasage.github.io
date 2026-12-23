@@ -12,6 +12,11 @@
  *
  * T is linear in the shares to first order, T ≈ T₀ + Σ W·δp, and the weights W go out with it for the uncertainty and
  * the covariances of neighbouring levels (levelCov.ts).
+ *
+ * K30 (BL713): u is that of the fit in the window it got. The window's centre and width come from the same readings, which
+ * u does not know: over 200 seeds of 31 levels, 10 to 200 readings a step, T ± 1.96 u holds the truth in 89 to 94 %, not
+ * 95 (mean z² 1.08 to 1.57). No correction tried holds for every noise and count (scripts/harness/inl/study-k30-half.mjs,
+ * docs/inl-dnl/notes-K30.md), so none is made.
  */
 
 import { MIN_INSIDE, shareAtLeast, type StepGroup } from './stepLevels';
