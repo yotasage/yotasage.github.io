@@ -169,6 +169,69 @@ export function focusState() {
 }
 
 /**
+ * The Tab stops of the page as it stands that a person cannot see (BL722): every element the Tab key stops on must be
+ * there to look at, at least 4 × 4 px, not fully transparent, not parked off the page and not inside a box closed to
+ * nothing. A stop that cannot be seen itself is right in three cases: it shows once it has the focus (a "skip to
+ * content" link), it stands for its visible label and the label looks different with the focus than without (a file
+ * button, a drawn checkbox), or it stands for a part of a widget named in `surrogates` ({ selector, widget, what }:
+ * an editor's typing place, a chart's handles) whose widget can be seen. Run after a key was pressed, so the browser shows the focus as it does for the keyboard.
+ */
+export function unseenStops({ surrogates = [] } = {}) {
+  const name = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${e.getAttribute('type') ? `[type=${e.getAttribute('type')}]` : ''}${typeof e.className === 'string' && e.className ? `.${e.className.trim().split(/\s+/)[0]}` : ''}`;
+  const label = (e) => (e.getAttribute('aria-label') || e.innerText || e.getAttribute('placeholder') || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  // Why a person cannot see an element; '' when they can.
+  const unseen = (e) => {
+    const b = e.getBoundingClientRect();
+    if (b.width < 4 || b.height < 4) return `${+b.width.toFixed(1)} × ${+b.height.toFixed(1)} px`;
+    if (typeof e.checkVisibility === 'function' && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return 'fully transparent';
+    if (b.right + scrollX <= 0 || b.bottom + scrollY <= 0) return `parked off the page at ${Math.round(b.left + scrollX)}, ${Math.round(b.top + scrollY)}`;
+    for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if ((s.overflowX !== 'visible' || s.overflowY !== 'visible') && (p.clientWidth < 4 || p.clientHeight < 4)) return `inside ${name(p)}, which is closed to ${p.clientWidth} × ${p.clientHeight} px`;
+    }
+    return '';
+  };
+  const look = (e) => { const s = getComputedStyle(e); return [s.outlineStyle === 'none' ? '' : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`, s.boxShadow, s.borderColor, s.backgroundColor, s.color, s.textDecorationLine].join('|'); };
+  const stops = [...document.querySelectorAll('a[href],area[href],button,input,select,textarea,summary,iframe,audio[controls],video[controls],[tabindex],[contenteditable]:not([contenteditable="false"])')]
+    .filter((e) => e.tabIndex >= 0 && e.type !== 'hidden' && !e.matches(':disabled') && !e.closest('[inert]') && (typeof e.checkVisibility !== 'function' || e.checkVisibility({ checkVisibilityCSS: true })));
+  const bad = [];
+  const fine = [];
+  const before = document.activeElement;
+  for (const e of stops) {
+    const what = `${name(e)}${label(e) ? ` "${label(e)}"` : ''}`;
+    const known = surrogates.find((k) => e.matches(k.selector));
+    if (known) {
+      const widget = e.closest(known.widget);
+      const hidden = widget ? unseen(widget) : 'not there';
+      if (hidden) bad.push(`Tab stops on ${what}, which stands for ${known.what}, which a person cannot see (${hidden})`);
+      else fine.push(`${known.what}`);
+      continue;
+    }
+    const why = unseen(e);
+    if (!why) continue;
+    e.focus({ preventScroll: true });
+    if (document.activeElement !== e) continue; // takes no focus after all
+    const still = unseen(e);
+    let shows = !still; // shows itself once it has the focus
+    if (!shows) {
+      const own = e.labels?.[0] ?? e.closest('label');
+      if (own && !unseen(own)) {
+        const parts = [own, ...own.querySelectorAll('*')].slice(0, 24);
+        const withFocus = parts.map(look).join('#');
+        e.blur();
+        shows = withFocus !== parts.map(look).join('#');
+        if (!shows) { bad.push(`Tab stops on ${what}, which a person cannot see (${still}), and its label "${own.innerText.trim().replace(/\s+/g, ' ').slice(0, 30)}" looks the same with the focus as without`); continue; }
+        fine.push(`the label "${own.innerText.trim().replace(/\s+/g, ' ').slice(0, 30)}"`);
+      }
+    }
+    e.blur();
+    if (!shows) bad.push(`Tab stops on ${what}, which a person cannot see (${still})`);
+  }
+  if (before && before !== document.body && document.activeElement !== before) before.focus?.({ preventScroll: true });
+  return { stops: stops.length, bad, fine: [...new Set(fine)] };
+}
+
+/**
  * The first control of the page's content a person can press: usable, and on top where it stands once brought into
  * view (a control under a start card or a dialog is not the one a person meets first). Returns where it is; with
  * `covered`, the controls before it that something lies over.

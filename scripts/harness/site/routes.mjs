@@ -16,7 +16,8 @@
 //              the export was built with (the full hash once the visitor points at it). On a few routes also Cite,
 //              the command palette, settings and share.
 //   keyboard   Tab from the top of the page reaches the first control of the page's content; every stop on the way
-//              is on the screen, not covered, and looks different with the focus than without.
+//              is on the screen, not covered, and looks different with the focus than without. And no Tab stop of
+//              the whole page as it opens is one a person cannot see (a hidden file input behind a button).
 //   norwegian  the header's language button: the heading and the controls' words change, no raw key shows, and the
 //              button brings English back.
 //   themes     the header's theme buttons: the page turns dark and light, and its text keeps a readable contrast
@@ -37,7 +38,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
-import { controlWords, focusState, mainControl, measureContrast, sideways } from './pagechecks.mjs';
+import { controlWords, focusState, mainControl, measureContrast, sideways, unseenStops } from './pagechecks.mjs';
 import { doTask, NO_TASK, TASKS } from './tasks.mjs';
 
 const KINDS = ['opens', 'keyboard', 'norwegian', 'themes', 'phone', 'task'];
@@ -277,10 +278,32 @@ async function opensB(page, route, notes) {
 }
 
 const MOST_TABS = 60;
-async function keyboard(page, notes) {
+// Tab stops that cannot be seen themselves and are right so: the place a widget takes its keys in, while the widget
+// shows where the focus is (the editor's caret, the ring round a handle on the chart). The widget around it must be
+// there to see.
+const SURROGATES = [
+  { selector: '.monaco-editor textarea, .monaco-editor .native-edit-context', widget: '.monaco-editor', what: 'the code editor (Monaco)' },
+  { selector: '[data-layer="handle-keys"] > span', widget: ':has(> [data-layer="handle-keys"])', what: 'the handles on the Smith chart' },
+];
+// Pages whose unseen Tab stops are left to their own sessions: { route: { since, why } }. A row for one of them names
+// the stops and passes; take the route out when its page is mended.
+const UNSEEN_STOPS_LEFT = {};
+async function keyboard(page, route, notes) {
   // The look with and without the focus is compared at once, so transitions are switched off for this row.
   const still = await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation-duration:0s!important}html{scroll-behavior:auto!important}' });
-  try { return await tabToContent(page, notes); } finally { await still.evaluate((e) => e.remove()).catch(() => {}); }
+  try {
+    const bad = await tabToContent(page, notes);
+    // A key that does nothing, so the browser shows the focus as for the keyboard also where no Tab was needed.
+    await page.keyboard.press('Shift');
+    const stops = await page.evaluate(unseenStops, { surrogates: SURROGATES });
+    if (stops.stops === 0) bad.push('the page has no Tab stop at all');
+    const left = UNSEEN_STOPS_LEFT[route];
+    if (stops.bad.length && left) notes.push(`LEFT since ${left.since} (${left.why}): ${stops.bad.slice(0, 3).join('; ')}`);
+    else if (stops.bad.length) bad.push(...stops.bad.slice(0, 4), ...(stops.bad.length > 4 ? [`and ${stops.bad.length - 4} more Tab stops a person cannot see`] : []));
+    else if (left) notes.push(`UNSEEN_STOPS_LEFT still names this page, which has no unseen Tab stop any more: take it out`);
+    notes.push(`${stops.stops} Tab stops${stops.fine.length ? `, unseen but right: ${stops.fine.join(', ')}` : ''}`);
+    return bad;
+  } finally { await still.evaluate((e) => e.remove()).catch(() => {}); }
 }
 
 async function tabToContent(page, notes) {
@@ -405,7 +428,7 @@ async function checkRoute(route) {
       const opens = { notes: [], bad: status === 200 || (route === '/404' && status === 404) ? [] : [`the server answered ${status}`] };
       try { opens.bad.push(...await opensA(page, route, opens.notes)); } catch (e) { opens.bad.push(first(e)); }
       opens.bad.push(...watch.take());
-      if (want('keyboard')) await row(rows, 'keyboard', watch, (notes) => keyboard(page, notes));
+      if (want('keyboard')) await row(rows, 'keyboard', watch, (notes) => keyboard(page, route, notes));
       if (want('opens')) {
         try { opens.bad.push(...await opensB(page, route, opens.notes)); } catch (e) { opens.bad.push(first(e)); }
         opens.bad.push(...watch.take());
