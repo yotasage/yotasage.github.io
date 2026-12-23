@@ -214,8 +214,10 @@ export async function choicesCheck(browser, base, h) {
   const t0 = await undoTitle();
   const line = p.locator('[data-testid=inl-set-line]');
   await line.scrollIntoViewIfNeeded();
+  // A scroll closes an open list (as in the plotter), and its event can come after the key that opened it: let it pass first.
+  await p.waitForTimeout(250);
   await line.focus();
-  // Each key waits for the one before it to show, as a person's do (sent with no gap, a loaded machine once lost the choice).
+  // Each key waits for the one before it to show, as a person's do.
   await p.keyboard.press('ArrowDown');
   await p.waitForSelector('[data-testid=inl-set-line-list] [role=option]', { timeout: 5000 }).catch(() => {});
   await p.waitForTimeout(60);
@@ -240,6 +242,7 @@ export async function choicesCheck(browser, base, h) {
   const m0 = await undoTitle();
   const dash = p.locator('[data-testid=inl-inspector] [data-testid=inl-look-dash]');
   await dash.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(250);
   await dash.click();
   await p.locator('[data-testid=inl-look-dash-list] [role=option][data-value=dashed]').click({ timeout: 5000 }).catch(() => {});
   await p.waitForFunction(() => document.querySelector('[data-testid=inl-look-dash]')?.dataset.value === 'dashed', null, { timeout: 8000 }).catch(() => {});

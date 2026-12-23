@@ -14,9 +14,9 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a–K27d, K21, K22, K23, K24a, K24b, K24c and K28 done (2026-12-23; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next the full verify, then the leftovers that need no owner decision; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text;  BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a–K27d, K21, K22, K23, K24a, K24b, K24c and K28 done (2026-12-23; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next K29 and K30; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text;  BL408's owner parts open
 
-The verify runs and the early steps' record are in [backlog-sweep-log.md](backlog-sweep-log.md); the last full verify was after K27 and K21 (2026-12-23).
+The verify runs and the early steps' record are in [backlog-sweep-log.md](backlog-sweep-log.md); the last full verify was after K24c and K28 (2026-12-23).
 
 ## Counts
 
