@@ -16,7 +16,10 @@ const ROW = '[data-testid=inl-xt-data-row][data-kind="session-python"]';
 async function sourcesOf(page) {
   const sel = `${ROW} [data-testid=inl-xt-data-source]`;
   if (!(await page.locator(sel).count())) return [{ v: await page.getAttribute(ROW, 'data-pick'), l: await page.evaluate((r) => document.querySelector(`${r} [class*=src]`)?.textContent ?? '', ROW) }];
+  // K28: as saveFor, the row in view first (a scroll by the click closes the list), and the list there before it is read.
+  await page.locator(ROW).scrollIntoViewIfNeeded();
   await page.click(sel);
+  await page.waitForSelector('[data-testid=inl-xt-data-source-list] [role=option]', { timeout: 5000 }).catch(() => {});
   const opts = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-xt-data-source-list] [role=option]')].map((e) => ({ v: e.dataset.value, l: e.textContent.trim() })));
   await page.keyboard.press('Escape');
   return opts;
