@@ -143,7 +143,8 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`, `PauseReason`, `fromPreset`
   (D6, D45). U2a: `LoggerSpec.captures`, `keepLast`, `LegacyLoggerSpec`; `LoggerSet.remove(lg, reason)`; tests `captures.test.ts`.
 - [testkit.ts](../../lib/serial/logger/testkit.ts) (3.8 kB): for tests: `Rig` (store, splitter, LoggerSet, MemorySink,
-  settable clock; `line`, `push`, `feed`), `euZone` (EU daylight-saving rules), `BASE`, `csvRows`.
+  settable clock; `line`, `push`, `feed`; the CPU clock of the time checks stands still unless a test gives one, T2),
+  `euZone` (EU daylight-saving rules), `BASE`, `csvRows`.
 - [files.ts](../../lib/serial/logger/files.ts) (3.3 kB): `SyncHandle`, `WritableLike`, `FileLike`, `DirLike` (the File
   System API's parts the storage uses, so tests run on fakefs.ts), `asDir`, `serialRoot()` (OPFS `serial/`), `taken`,
   `removeIfThere`, `syncHandle`, `splitExt`, `errName`.
@@ -171,7 +172,12 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   [format.test.ts](../../lib/serial/logger/format.test.ts) (times, both DST changes, TZ=Europe/Oslo, CSV quoting and
   round trip, names, midnights, rotation), [suggest.test.ts](../../lib/serial/logger/suggest.test.ts),
   [logger.test.ts](../../lib/serial/logger/logger.test.ts) (the day through four loggers against the board's record,
-  sent lines, size rotation, the stalling regex, the share check, watches, device time, presets, tick).
+  sent lines, size rotation, the share check, watches, device time, presets, tick),
+  [logger.timing.test.ts](../../lib/serial/logger/logger.timing.test.ts) (the day's feed within 5 s, the stalling regex
+  on the real clock). **Time limits live in `*.timing.test.ts`**, run by `npm run test:timing` on a quiet PC and never
+  by `npm test` or CI (T2, [docs/testing/notes-T2.md](../testing/notes-T2.md)): also `page/colorRules.timing.test.ts`
+  (60 rows a frame under 1 ms), `worker/core.timing.test.ts` (a signal change within 500 ms, the fire hose's rate and
+  batch time, a stall within 2 s) and `worker/trial.timing.test.ts` (a runaway stopped within 1 s).
 
 ## lib/serial/ — the port layer (S4a)
 

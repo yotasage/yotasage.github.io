@@ -24,7 +24,8 @@ decimate.ts, fftSender wiring) is in [../plotter/modules-handoff.md](../plotter/
 - [diffPair.ts](../../lib/waveforms/diffPair.ts) (2.4): `polarityOf(name)`, `pairByPolarity`, `guessDiffPair` (P/N
   by name; the FFT tool's `detectDifferentialPair` and the send's pair guess).
 - Tests: `handoffMulti.test.ts` (hostile multi-column payloads, the common grid, the pair guess, the FFT dataset and
-  `keepReceived`), `fftChannel.test.ts`, `handoffProgress.test.ts`, `decimate.test.ts`.
+  `keepReceived`), `fftChannel.test.ts`, `handoffProgress.test.ts` (the share by the work, in steps; by the clock in
+  `handoffProgress.timing.test.ts`, `npm run test:timing`, T2), `decimate.test.ts`.
 
 ## Checks today (in the plotter's harness, `scripts/harness/plotter/`)
 

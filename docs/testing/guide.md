@@ -7,11 +7,12 @@ instruments or cross the internet have their own rules in [long-runs.md](long-ru
 The owner does not review code, so the checks are what stands between a mistake and the site. A check is worth having
 when it would fail if the tool were wrong.
 
-## The five kinds of check
+## The kinds of check
 
 | Kind | Answers | Where | When it runs |
 | --- | --- | --- | --- |
 | **Unit** | Does this function do what it says? | `lib/**/*.test.ts` | Every `npm test`, and CI before each deploy |
+| **Unit timing** | Is this function fast enough, alone? | `lib/**/*.timing.test.ts` | `npm run test:timing`, on a quiet PC, before a merge that touches it; never in CI |
 | **Engine** | Are the numbers and files right, against something we did not write? | `scripts/harness/<tool>/`, `npm run check` | Every step that touches the engine |
 | **Page** | Can a person do the task, by mouse, keyboard and at phone width? | `npm run ui` | Every step that touches the page |
 | **Budget** | Is it fast and small enough? | `npm run perf` or `bench` | On a quiet PC, before a merge |
@@ -38,7 +39,11 @@ connect or control something need the field.
 ## Stop doing
 
 1. **Wall-clock limits in `npm test`.** They fail when the PC or CI is busy, and a failed test stops the deploy. Count
-   steps or use a counting clock; time belongs in `npm run perf`.
+   steps or use a counting clock (a slice is "two steps", not "10 ms"); time belongs in `npm run test:timing` for one
+   function (a `*.timing.test.ts` file beside the unit test, same runner, one file at a time) and in `npm run perf`
+   for the tool. `npm run check:repo` refuses an `assert` on elapsed real time in a `*.test.ts` file. A code path
+   that reads the real clock by default (a logger's time check, a slow-rule check) gets a clock that stands still in
+   its test rig. How the existing ones were split: [notes-T2.md](notes-T2.md).
 2. **Mixing a fake clock with real background work** (compression, files, workers). Wait for the work itself, not for an
    amount of fake time.
 3. **Fixed pauses in page checks** (`waitForTimeout`). Wait for what should appear, with a time limit. A pause is

@@ -1,7 +1,8 @@
 // Zero-dependency repository guardrail script.
 // Checks static-export/self-hosted bans, exact-case relative imports, 40 KiB file-size budget,
-// generated third-party licence freshness, route/tool-card/PDF-registry/PageHead/OG wiring, EN/NB i18n parity, and the
-// plotter CSS token rule (scripts/harness/plotter/check-tokens.mjs).
+// generated third-party licence freshness, route/tool-card/PDF-registry/PageHead/OG wiring, EN/NB i18n parity, the
+// plotter CSS token rule (scripts/harness/plotter/check-tokens.mjs), and that no unit test judges real time (those
+// limits live in *.timing.test.ts, run by `npm run test:timing` only).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, extname, join, posix, relative, resolve, sep } from 'node:path';
@@ -952,6 +953,76 @@ function checkTypecheckCache() {
 }
 
 // ---------------------------------------------------------------------------
+// 10. No limit on real time in `npm test` (T2 of docs/testing/review-2026-12.md; docs/testing/guide.md, "Stop doing" 1)
+//     A unit test that judges how long real work took fails when the PC or the CI runner is busy, and a failed unit
+//     test stops the deploy. Such a limit belongs in a `*.timing.test.ts` file, which only `npm run test:timing`
+//     runs; a `*.test.ts` file counts steps or reads a counting clock instead. The pattern is kept narrow on purpose
+//     (a false alarm here blocks a deploy too): an `assert` line that holds an elapsed real time under an upper limit,
+//     written in the line or through a name the file gave it; the plotter's `timedRetry`; and the three statistics of
+//     production code that are elapsed times. Lower limits ("never early") and waits with a limit are not matched,
+//     nor is a clock the test made itself. It misses limits spread over several lines or kept in an array.
+// ---------------------------------------------------------------------------
+const REAL_ELAPSED = String.raw`(?:performance|Date)\.now\(\)\s*-\s*[\w.$]+`;
+const UPPER_LIMIT = String.raw`\s*<=?\s*(?:[\d(]|[A-Z][A-Z0-9_]*\b)`;
+const ELAPSED_STATS_RE = new RegExp(String.raw`\.(?:maxSliceMs|sliceMsMean|sliceMsMax)${UPPER_LIMIT}`);
+const ELAPSED_INLINE_RE = new RegExp(REAL_ELAPSED + UPPER_LIMIT);
+const ELAPSED_NAME_RE = new RegExp(String.raw`(?<![\w.$])([A-Za-z_$][\w$]*)\s*=\s*[^;=]*` + REAL_ELAPSED, 'g');
+
+// Ratcheted, as KNOWN_LARGE: the lines each file may hold, never more. Start: what the pattern finds in lib/inl and
+// lib/bench on 2026-12-23 (lib/bench only; their own sessions move them as the rest was moved, docs/testing/notes-T2.md).
+// Lower a count, or take the file off, when its lines go.
+const WALL_CLOCK_ALLOWED = new Map([
+  // 50 rows a second are needed, the limit is 60 s for 500 000 rows: loose, but a limit on real time.
+  ['lib/bench/log/store.test.ts', 1],
+  // A close that never returns is given up after closeTimeoutMs 80 on the real clock; under 500 ms.
+  ['lib/bench/transport/webserial.test.ts', 1],
+  // D73's night of logs combined within its time budget (BUDGET_MS).
+  ['lib/bench/log/combinePerf.test.ts', 1],
+]);
+
+/** The lines of a unit test file that put an upper limit on real elapsed time, as `[line number, text]`. */
+function wallClockLimits(text) {
+  const lines = text.split('\n');
+  const names = new Set();
+  for (const line of lines) for (const m of line.matchAll(ELAPSED_NAME_RE)) names.add(m[1]);
+  const named = names.size > 0 ? new RegExp(String.raw`(?<![\w.$])(?:${[...names].map((n) => n.replace(/\$/g, '\\$')).join('|')})${UPPER_LIMIT}`) : null;
+  const out = [];
+  lines.forEach((line, i) => {
+    const code = line.trim();
+    if (code.startsWith('//') || code.startsWith('*')) return;
+    if (/from '[^']*\/timingTest'/.test(code)) out.push([i + 1, code]);
+    else if (/\bassert\b/.test(code) && (ELAPSED_INLINE_RE.test(code) || ELAPSED_STATS_RE.test(code) || (named !== null && named.test(code)))) out.push([i + 1, code]);
+  });
+  return out;
+}
+
+function checkTestClocks() {
+  const errors = [];
+  const tests = walkFiles('lib', (_full, name) => name.endsWith('.test.ts') && !name.endsWith('.timing.test.ts'), true);
+  for (const file of tests) {
+    const rel = toPosix(file);
+    const found = wallClockLimits(readFileSync(file, 'utf8'));
+    const allowed = WALL_CLOCK_ALLOWED.get(rel) ?? 0;
+    if (found.length <= allowed) continue;
+    for (const [n, code] of found) {
+      errors.push(`${rel}:${n} judges real time in \`npm test\` (${found.length} such line${found.length === 1 ? '' : 's'}, ${allowed} allowed): move the limit to ${rel.replace(/\.test\.ts$/, '.timing.test.ts')} and count steps here: ${code.slice(0, 120)}`);
+    }
+  }
+  // The timing run stays out of CI and out of `npm run verify`.
+  const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts ?? {};
+  if (!/run-unit-tests\.mjs --timing\b/.test(scripts['test:timing'] ?? '')) errors.push('package.json: "test:timing" must run scripts/run-unit-tests.mjs --timing');
+  for (const name of ['test', 'verify', 'build', 'build:export', 'postinstall']) {
+    if (/test:timing|--timing\b/.test((scripts[name] ?? '').replace(/--no-timing\b/g, ''))) errors.push(`package.json: "${name}" must not run the timing tests (they fail on a busy machine)`);
+  }
+  for (const file of walkFiles('.github/workflows')) {
+    const text = readFileSync(file, 'utf8');
+    if (/test:timing|run-unit-tests\.mjs[^\n]*\s--timing\b/.test(text)) errors.push(`${toPosix(file)} runs the timing tests: they are for a quiet PC, never CI`);
+  }
+  if (!tests.length) errors.push('no lib/**/*.test.ts file was found');
+  return errors;
+}
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 const checks = [
@@ -964,6 +1035,7 @@ const checks = [
   ['Generated page metadata', checkPageMeta],
   ['Package lockfile sync', checkLockfileSync],
   ['Exact typecheck (no incremental cache, BL546)', checkTypecheckCache],
+  ['No limit on real time in npm test (timing tests apart, T2)', checkTestClocks],
   ['Studio CSS tokens (Plotter*, Inl*, Fft*: no raw colours or --ds-* outside StudioTokens)', plotterCssTokenProblems],
 ];
 
