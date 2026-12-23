@@ -390,6 +390,17 @@
   border-color: var(--ds-accent);
 }
 
+/* A text that is not taken as it stands (SiInput's inputError, NumberInput's aria-invalid): the red border shows
+   while the field is typed in too, which is when it matters. */
+.inputError:focus,
+.input[aria-invalid='true'],
+.input[aria-invalid='true']:focus,
+.compactInput[aria-invalid='true'],
+.compactInput[aria-invalid='true']:focus {
+  border-color: var(--ds-bad);
+  box-shadow: 0 0 0 3px var(--ds-bad-soft);
+}
+
 /* Info strip */
 .infoStrip {
   margin-top: 8px;

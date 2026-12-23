@@ -153,6 +153,16 @@
   box-shadow: var(--ds-focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.3));
 }
 
+/* A number field whose text is not taken as it stands (NumberInput): the value in use stays until it is. */
+.input[aria-invalid='true'],
+.input[aria-invalid='true']:hover,
+.input[aria-invalid='true']:focus,
+.input[aria-invalid='true']:focus-visible {
+  border-color: var(--ds-bad, #f87171);
+  outline-color: var(--ds-bad, #f87171);
+  box-shadow: 0 0 0 3px var(--ds-bad-soft, rgba(248, 113, 113, 0.14));
+}
+
 .input:disabled,
 .select:disabled,
 .textarea:disabled {

@@ -36,6 +36,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import PillTabs, { type PillTabItem } from '../UI/PillTabs';
 import BitStreamControls from './BitStreamControls';
 import styles from '../../styles/Stimulus.module.css';
+import { NumberInput } from '../UI/Fields';
 
 export interface ExportPanelProps {
   config: StimulusConfig;
@@ -481,19 +482,14 @@ export default function ExportPanel({
 
           <label className={styles.field} htmlFor="exp-spice-prec">
             <span className={styles.fieldLabel}>{t('stim.exp.spicePrecision')}</span>
-            <input
+            <NumberInput
               id="exp-spice-prec"
-              type="number"
               min={4}
               max={14}
+              integer
               className={styles.input}
               value={spiceOptions.precision}
-              onChange={(e) => {
-                const v = Math.round(Number(e.target.value));
-                if (Number.isFinite(v) && v >= 4 && v <= 14) {
-                  onSpiceChange({ ...spiceOptions, precision: v });
-                }
-              }}
+              onChange={(precision) => onSpiceChange({ ...spiceOptions, precision })}
             />
           </label>
 
@@ -603,19 +599,14 @@ export default function ExportPanel({
 
           <label className={styles.field} htmlFor="exp-csv-prec">
             <span className={styles.fieldLabel}>{t('stim.exp.spicePrecision')}</span>
-            <input
+            <NumberInput
               id="exp-csv-prec"
-              type="number"
               min={4}
               max={15}
+              integer
               className={styles.input}
               value={csvOptions.precision}
-              onChange={(e) => {
-                const v = Math.round(Number(e.target.value));
-                if (Number.isFinite(v) && v >= 4 && v <= 15) {
-                  onCsvChange({ ...csvOptions, precision: v });
-                }
-              }}
+              onChange={(precision) => onCsvChange({ ...csvOptions, precision })}
             />
           </label>
 
@@ -740,19 +731,13 @@ export default function ExportPanel({
           {wavOptions.scaling === 'fullscale' && (
             <label className={styles.field} htmlFor="exp-wav-fspeak">
               <span className={styles.fieldLabel}>{t('stim.exp.wavFullScale')}</span>
-              <input
+              <NumberInput
                 id="exp-wav-fspeak"
-                type="number"
                 min={0.001}
                 step={0.1}
                 className={styles.input}
                 value={wavOptions.fullScalePeakV}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v > 0) {
-                    onWavChange({ ...wavOptions, fullScalePeakV: v });
-                  }
-                }}
+                onChange={(fullScalePeakV) => onWavChange({ ...wavOptions, fullScalePeakV })}
               />
             </label>
           )}

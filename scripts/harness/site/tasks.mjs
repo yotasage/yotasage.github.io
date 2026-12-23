@@ -63,9 +63,57 @@ export const TASKS = {
   '/number-formats/main': { run: fill('#nf-float-dec', '0.15625'), answer: '3E200000' },
   // Fs = f0 · 2¹⁴ / 7
   '/simsetup/main': { run: fill('input[id$="-f0"]', '2000'), answer: '4681142.8571' },
-  // 101 · 48 kHz / 4096
-  '/stimulus/main': { run: fill(aria('Bin (Ncyc) 1'), '101'), answer: /1\.18359\s*kHz/ },
-  '/qrcode/main': { run: fill('input[placeholder="https://example.com"]', 'https://example.org/abc'), answer: /23 characters/ },
+  // 101 · 48 kHz / 4096. The field is emptied key by key before 101 is typed, as by a visitor who does not select
+  // first: it must stay empty meanwhile, marked as not taken (BL716: it filled with 1, and 101 became 1101). A bin
+  // past half the samples is not taken either (the last one in range stays in use), and Enter brings it to the
+  // last bin, 2047. (`notLive` until the fix
+  // of 2026-12-23 is published; then take it out.)
+  '/stimulus/main': {
+    run: async (page) => {
+      const field = page.locator(aria('Bin (Ncyc) 1')).first();
+      await press(page, field);
+      await page.keyboard.press('End');
+      for (let i = 0; i < 8 && (await field.inputValue()) !== ''; i++) await page.keyboard.press('Backspace');
+      const emptied = { value: await field.inputValue(), marked: await field.getAttribute('aria-invalid') };
+      await page.keyboard.type('101', { delay: 30 });
+      return { field, emptied, typed: await field.inputValue() };
+    },
+    answer: /1\.18359\s*kHz/,
+    check: async (page, { field, emptied, typed }) => {
+      if (emptied.value !== '' || emptied.marked !== 'true') throw new Error(`the emptied field read "${emptied.value}" with aria-invalid ${emptied.marked}, not an empty field marked as not taken`);
+      if (typed !== '101' || (await field.getAttribute('aria-invalid')) !== null) throw new Error(`101 typed into the emptied field read "${typed}"`);
+      // Two more digits: 1010 is a bin of 4096 samples and is taken (1010 · 48 kHz / 4096), 10101 is past the last one.
+      await page.keyboard.type('01', { delay: 30 });
+      const past = { value: await field.inputValue(), marked: await field.getAttribute('aria-invalid'), shown: /\b11\.8359\s*kHz/.test(await shownText(page)) };
+      if (past.value !== '10101' || past.marked !== 'true' || !past.shown) throw new Error(`bin 10101 of 4096 samples read "${past.value}" with aria-invalid ${past.marked}, and bin 1010 ${past.shown ? 'stayed' : 'did not stay'} in use: it must be marked as not taken and change nothing`);
+      await page.keyboard.press('Enter');
+      await waitFor('the last bin, 2047, in the field after Enter', async () => (await field.inputValue()) === '2047', { saw: () => field.inputValue() });
+      await type(page, field, '101'); // the answer back, for the look after the change of language
+      await waitForText(page, /1\.18359\s*kHz/);
+      return 'emptied, 101 typed; 10101 not taken, Enter gives 2047';
+    },
+    notLive: 'the field keeps what is typed into it once emptied only from the fix of 2026-12-23 on',
+  },
+  // The link's length, then a number typed over another in a field with a lowest value: JPG quality runs from 10 to
+  // 100, and 85 typed over the 92 must read 85 (the shared field raised the 8 to 10 as it was typed, so 85 became
+  // 100) and still read 85 when the field is left. (`notLive` until the fix of 2026-12-23 is published; then take
+  // it out.)
+  '/qrcode/main': {
+    run: fill('input[placeholder="https://example.com"]', 'https://example.org/abc'),
+    answer: /23 characters/,
+    check: async (page) => {
+      await press(page, '#qrgen-tab-style');
+      const field = page.getByLabel('JPG quality (%)');
+      await type(page, field, '85', { delay: 120 }); // at a person's pace: the field must stand what happens between two keys
+      const read = await field.inputValue();
+      if (read !== '85') throw new Error(`85 typed over the JPG quality reads "${read}"`);
+      await page.keyboard.press('Tab');
+      if ((await field.inputValue()) !== '85') throw new Error(`the JPG quality reads "${await field.inputValue()}" once the field is left, not the 85 typed`);
+      await press(page, '#qrgen-tab-content');
+      return 'JPG quality 85 typed';
+    },
+    notLive: 'the shared number field keeps a number typed digit by digit only from the fix of 2026-12-23 on',
+  },
   '/color/main': { run: all(fill(aria('R'), '255'), fill(aria('G'), '128'), fill(aria('B'), '0')), answer: /#FF8000/i },
   // Γ = (150 − 50) / (150 + 50) = 0.5
   '/smith-chart/main': { run: all(fill('#smith-f-loadR', '150'), fill('#smith-f-loadX', '0')), answer: /0\.5000\s*∠\s*0°/ },

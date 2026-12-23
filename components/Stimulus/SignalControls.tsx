@@ -21,6 +21,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import PillTabs, { type PillTabItem } from '../UI/PillTabs';
 import SiInput from './SiInput';
 import styles from '../../styles/Stimulus.module.css';
+import { NumberInput } from '../UI/Fields';
 
 const SAMPLE_PRESETS = [512, 1024, 4096, 16384] as const;
 
@@ -149,20 +150,15 @@ export default function SignalControls({ config, stats, onChange }: SignalContro
           <label className={styles.fieldLabel} htmlFor="stim-n-input">
             {t('stim.samples')}
           </label>
-          <input
+          <NumberInput
             id="stim-n-input"
-            type="number"
             min={16}
             max={131072}
             step={1}
+            integer
             className={styles.input}
             value={config.nSamples}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v) && v >= 16) {
-                onChange({ ...config, nSamples: clampSamples(v) });
-              }
-            }}
+            onChange={(v) => onChange({ ...config, nSamples: clampSamples(v) })}
           />
           <div className={styles.chipRow}>
             {SAMPLE_PRESETS.map((n) => (
@@ -194,16 +190,12 @@ export default function SignalControls({ config, stats, onChange }: SignalContro
 
         <label className={styles.field} htmlFor="stim-dc-input">
           <span className={styles.fieldLabel}>{t('stim.dcOffset')}</span>
-          <input
+          <NumberInput
             id="stim-dc-input"
-            type="number"
-            step="0.05"
+            step={0.05}
             className={styles.input}
             value={config.dcOffset}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v)) onChange({ ...config, dcOffset: v });
-            }}
+            onChange={(dcOffset) => onChange({ ...config, dcOffset })}
           />
         </label>
       </div>
@@ -292,21 +284,15 @@ export default function SignalControls({ config, stats, onChange }: SignalContro
                     />
 
                     {config.multitone.coherentSnap ? (
-                      <input
-                        type="number"
+                      <NumberInput
+                        ariaLabel={`${t('stim.mt.colBin')} ${idx + 1}`}
                         min={1}
                         max={Math.max(1, Math.floor(config.nSamples / 2) - 1)}
                         step={1}
-                        aria-label={`${t('stim.mt.colBin')} ${idx + 1}`}
+                        integer
                         className={styles.compactInput}
                         value={Math.max(1, Math.round(tone.cycles))}
-                        onChange={(e) => {
-                          const c = Math.max(1, Math.round(Number(e.target.value) || 1));
-                          updateTone(tone.id, {
-                            cycles: c,
-                            freqHz: (c * config.fs) / config.nSamples,
-                          });
-                        }}
+                        onChange={(cycles) => updateTone(tone.id, { cycles, freqHz: (cycles * config.fs) / config.nSamples })}
                       />
                     ) : (
                       <SiInput
@@ -325,29 +311,21 @@ export default function SignalControls({ config, stats, onChange }: SignalContro
                       />
                     )}
 
-                    <input
-                      type="number"
-                      step="0.05"
+                    <NumberInput
+                      ariaLabel={`${t('stim.mt.colAmp')} ${idx + 1}`}
                       min={0}
-                      aria-label={`${t('stim.mt.colAmp')} ${idx + 1}`}
+                      step={0.05}
                       className={styles.compactInput}
                       value={tone.amplitude}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        if (Number.isFinite(v) && v >= 0) updateTone(tone.id, { amplitude: v });
-                      }}
+                      onChange={(amplitude) => updateTone(tone.id, { amplitude })}
                     />
 
-                    <input
-                      type="number"
-                      step="5"
-                      aria-label={`${t('stim.mt.colPhase')} ${idx + 1}`}
+                    <NumberInput
+                      ariaLabel={`${t('stim.mt.colPhase')} ${idx + 1}`}
+                      step={5}
                       className={styles.compactInput}
                       value={Number(tone.phaseDeg.toFixed(1))}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        if (Number.isFinite(v)) updateTone(tone.id, { phaseDeg: v });
-                      }}
+                      onChange={(phaseDeg) => updateTone(tone.id, { phaseDeg })}
                     />
 
                     <button
@@ -429,33 +407,23 @@ export default function SignalControls({ config, stats, onChange }: SignalContro
 
             <label className={styles.field} htmlFor="stim-prbs-vlow">
               <span className={styles.fieldLabel}>{t('stim.prbs.vLow')}</span>
-              <input
+              <NumberInput
                 id="stim-prbs-vlow"
-                type="number"
-                step="0.1"
+                step={0.1}
                 className={styles.input}
                 value={config.prbs.vLow}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) onChange({ ...config, prbs: { ...config.prbs, vLow: v } });
-                }}
+                onChange={(vLow) => onChange({ ...config, prbs: { ...config.prbs, vLow } })}
               />
             </label>
 
             <label className={styles.field} htmlFor="stim-prbs-vhigh">
               <span className={styles.fieldLabel}>{t('stim.prbs.vHigh')}</span>
-              <input
+              <NumberInput
                 id="stim-prbs-vhigh"
-                type="number"
-                step="0.1"
+                step={0.1}
                 className={styles.input}
                 value={config.prbs.vHigh}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) {
-                    onChange({ ...config, prbs: { ...config.prbs, vHigh: v } });
-                  }
-                }}
+                onChange={(vHigh) => onChange({ ...config, prbs: { ...config.prbs, vHigh } })}
               />
             </label>
 
@@ -548,74 +516,50 @@ export default function SignalControls({ config, stats, onChange }: SignalContro
 
             <label className={styles.field} htmlFor="stim-ramp-cycles">
               <span className={styles.fieldLabel}>{t('stim.ramp.cycles')}</span>
-              <input
+              <NumberInput
                 id="stim-ramp-cycles"
-                type="number"
                 min={0.5}
                 max={1000}
                 step={1}
                 className={styles.input}
                 value={config.ramp.cycles}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v > 0) {
-                    onChange({ ...config, ramp: { ...config.ramp, cycles: v } });
-                  }
-                }}
+                onChange={(cycles) => onChange({ ...config, ramp: { ...config.ramp, cycles } })}
               />
             </label>
 
             <label className={styles.field} htmlFor="stim-ramp-vstart">
               <span className={styles.fieldLabel}>{t('stim.ramp.vStart')}</span>
-              <input
+              <NumberInput
                 id="stim-ramp-vstart"
-                type="number"
-                step="0.1"
+                step={0.1}
                 className={styles.input}
                 value={config.ramp.vStart}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) {
-                    onChange({ ...config, ramp: { ...config.ramp, vStart: v } });
-                  }
-                }}
+                onChange={(vStart) => onChange({ ...config, ramp: { ...config.ramp, vStart } })}
               />
             </label>
 
             <label className={styles.field} htmlFor="stim-ramp-vend">
               <span className={styles.fieldLabel}>{t('stim.ramp.vEnd')}</span>
-              <input
+              <NumberInput
                 id="stim-ramp-vend"
-                type="number"
-                step="0.1"
+                step={0.1}
                 className={styles.input}
                 value={config.ramp.vEnd}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) {
-                    onChange({ ...config, ramp: { ...config.ramp, vEnd: v } });
-                  }
-                }}
+                onChange={(vEnd) => onChange({ ...config, ramp: { ...config.ramp, vEnd } })}
               />
             </label>
 
             {config.ramp.mode === 'triangle' && (
               <label className={styles.field} htmlFor="stim-ramp-sym">
                 <span className={styles.fieldLabel}>{t('stim.ramp.symmetry')}</span>
-                <input
+                <NumberInput
                   id="stim-ramp-sym"
-                  type="number"
                   min={0.05}
                   max={0.95}
                   step={0.05}
                   className={styles.input}
                   value={config.ramp.symmetry}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v) && v >= 0.05 && v <= 0.95) {
-                      onChange({ ...config, ramp: { ...config.ramp, symmetry: v } });
-                    }
-                  }}
+                  onChange={(symmetry) => onChange({ ...config, ramp: { ...config.ramp, symmetry } })}
                 />
               </label>
             )}
@@ -623,59 +567,42 @@ export default function SignalControls({ config, stats, onChange }: SignalContro
             {config.ramp.mode === 'staircase' && (
               <label className={styles.field} htmlFor="stim-ramp-steps">
                 <span className={styles.fieldLabel}>{t('stim.ramp.steps')}</span>
-                <input
+                <NumberInput
                   id="stim-ramp-steps"
-                  type="number"
                   min={2}
                   max={4096}
                   step={1}
+                  integer
                   className={styles.input}
                   value={config.ramp.steps}
-                  onChange={(e) => {
-                    const v = Math.round(Number(e.target.value));
-                    if (Number.isFinite(v) && v >= 2) {
-                      onChange({ ...config, ramp: { ...config.ramp, steps: v } });
-                    }
-                  }}
+                  onChange={(steps) => onChange({ ...config, ramp: { ...config.ramp, steps } })}
                 />
               </label>
             )}
 
             <label className={styles.field} htmlFor="stim-ramp-hold-start">
               <span className={styles.fieldLabel}>{t('stim.ramp.holdStart')}</span>
-              <input
+              <NumberInput
                 id="stim-ramp-hold-start"
-                type="number"
                 min={0}
                 max={40}
                 step={1}
                 className={styles.input}
                 value={config.ramp.holdStartPct}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v >= 0 && v <= 40) {
-                    onChange({ ...config, ramp: { ...config.ramp, holdStartPct: v } });
-                  }
-                }}
+                onChange={(holdStartPct) => onChange({ ...config, ramp: { ...config.ramp, holdStartPct } })}
               />
             </label>
 
             <label className={styles.field} htmlFor="stim-ramp-hold-end">
               <span className={styles.fieldLabel}>{t('stim.ramp.holdEnd')}</span>
-              <input
+              <NumberInput
                 id="stim-ramp-hold-end"
-                type="number"
                 min={0}
                 max={40}
                 step={1}
                 className={styles.input}
                 value={config.ramp.holdEndPct}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v >= 0 && v <= 40) {
-                    onChange({ ...config, ramp: { ...config.ramp, holdEndPct: v } });
-                  }
-                }}
+                onChange={(holdEndPct) => onChange({ ...config, ramp: { ...config.ramp, holdEndPct } })}
               />
             </label>
           </div>
