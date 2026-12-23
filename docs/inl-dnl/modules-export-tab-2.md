@@ -49,3 +49,4 @@ Part of [modules-export-tab.md](modules-export-tab.md): what the backlog sweep's
 `inl.xt.th.note` reworded; inlExportTab3.ts `inl.xt.kind.transfer-inl|runs-updown|adc-hist-trans|combined`, `inl.xt.cb.*`,
 `inl.xt.dragHint`, three hints reworded; inlTheoryFig3.ts `inl.th.fig.lg.*`.
 - K27c ([notes-K27c.md](notes-K27c.md)): catalog.ts options `of`, `bandLen`, `atMs`; components/Inl/export: SettlingFields.tsx (test ids `inl-xt-f-settling-of`, `inl-xt-f-visit`, `-visit-prev`, `-visit-next`, `-visit-is` with `data-visit`); inputs/settling.ts `settlingLoad`, `stepProfile`; inputs/facts.ts `runsOf`.
+- K23 (ADC script, tables, report, limits, page codes): listed in [modules-adc.md](modules-adc.md).

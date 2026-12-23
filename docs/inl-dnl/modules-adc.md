@@ -37,3 +37,12 @@ Part of [modules.md](modules.md): one line per file of `lib/inl/adc/` (step L11a
 - `AdcRange.tsx`: Codes ▾. `adcRuns.ts`: also the waits and the mode kept after a failure.
 - Words: `inlAdc.ts` (first load), `inlAdc2.ts` (the rest; `i18nRegister/inlAdc2.ts`).
 - lib/inl: `chart/adcRange.ts` (`codesOfView`, `goodRange`, `rangeView`); `headline/ownUnit.ts` (`unitPower`, `inUnit`); `headline/view.ts` `unitsHere`; `HeadLimit.own`.
+## K23: script, export and report (2026-12-23, [notes-K23.md](notes-K23.md))
+
+- `export/adcScript.ts`, `adcScriptParts.ts`: the numpy script (BL407). `export/adcTables.ts`: also `adcStepsText`, `adcResultsText`, `adcExtraOf`, the verdict in `AdcRow.limit`. `AdcStepped.readings` (`adc/types.ts`).
+- `chart/adcLimits.ts`: `adcLimitLines`. `chart/adc.ts`: `LIMIT_TRACE`, `adcLimitName`.
+- `export/k23Cases.ts`: seven ADC look cases (limits, codes). Tests: `adcScript.test.ts`, `k23.test.ts`.
+- `components/Inl/adcSetWords.ts`: `typedSettings`, `typedLine`, `adcResultRows`.
+- `components/Inl/export/pageCodes.ts`: `takesCodes`, `ownView`, `pageCodes`, `followPage`, `adcViewsKey`.
+- `theoryTopics.ts`: ADC parts `offset`, `hysteresis`, `fit`.
+- Harness: `py-adc.mjs` (the script against the engine), `py-more.mjs` (`batchCheck`, `theoryChecks`, out of check-py.mjs), `ui-k23.mjs` (parts of the areas adc, exports, report, exporttab and theory; `k23` alone).

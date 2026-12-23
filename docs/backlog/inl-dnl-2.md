@@ -33,3 +33,7 @@ Open backlog items for the INL & DNL analyser (`/inl-dnl/main`) from BL457 on, s
 | BL716 | INL & DNL analyser | The bars of the drift-corrected INL are too narrow with two runs one way under a quadratic drift (67 % coverage), or a drift that bends at the runs' starts (53–87 %): say on the page when the runs cannot separate drift from INL | 2026-12-23, step K24a (notes-K24a.md) |
 | BL717 | INL & DNL analyser | A change per run for logs above the size cap (12 bits × 6 runs), by eliminating the runs one by one instead of one dense matrix; only if such a log turns up | 2026-12-23, step K24a (notes-K24a.md) |
 | BL718 | INL & DNL analyser | A bit weight that moves in the middle of a run (a step at a found time) | 2026-12-23, step K24a (notes-K24a.md) |
+| BL719 | INL & DNL analyser | The report's small ADC charts: the legend covers "end-point line" and some of the DNL | 2026-12-23, step K23 (notes-K23.md) |
+| BL720 | INL & DNL analyser | In narrow ADC figures the DNL limit can run through "end-point line": place the corner words clear of the guides | 2026-12-23, step K23 (notes-K23.md) |
+| BL721 | INL & DNL analyser | Two ADC figures combined by hand in the Export tab follow the page's codes, as a single one does | 2026-12-23, step K23 (notes-K23.md) |
+| BL722 | INL & DNL analyser | The report's paragraph on the error bars and its Method speak of a DAC's visits and runs also when it holds ADC tests only | 2026-12-23, step K23 (notes-K23.md) |
