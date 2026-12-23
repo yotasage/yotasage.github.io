@@ -9,6 +9,8 @@ import path from 'node:path';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 const out = process.argv[2];
 const base = process.argv[3] ?? 'http://localhost:3020';
 if (!out) { console.error('Usage: node shots-theory.mjs <folder> [base URL]'); process.exit(1); }
@@ -16,7 +18,7 @@ mkdirSync(out, { recursive: true });
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); process.exit(1); }
 

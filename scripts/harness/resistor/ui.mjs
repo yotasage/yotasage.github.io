@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 import { combinationChecks } from './ui-combos.mjs';
 import { designChecks } from './ui-design.mjs';
 import { theoryChecks } from './ui-theory.mjs';
@@ -13,7 +15,7 @@ import { theoryChecks } from './ui-theory.mjs';
 const base = process.argv[2] ?? 'http://localhost:3020';
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); process.exit(1); }
 
@@ -402,6 +404,13 @@ await designChecks({ browser, base, ok });
 // The Theory and References sections, the citations and the EIA-96 letters R and S (ui-theory.mjs).
 await theoryChecks({ browser, base, ok });
 await browser.close();
+// The rows this script checks when it runs to its end (with ui-combos.mjs, ui-design.mjs and ui-theory.mjs), recorded
+// on 2026-12-23. Fewer means it ended early or a part of it ran over nothing, and fails the run; a thrown error ends
+// the script without this count, with exit code 1. Rows added: raise the number. Removed on purpose: lower it, and
+// say why in the commit.
+const DECLARED = 193;
+if (passed + failures.length < DECLARED) failures.push(`the script checked ${passed + failures.length} rows, fewer than the ${DECLARED} it declares: it ended early, or a part of it ran over nothing`);
+else if (passed + failures.length > DECLARED) console.log(`the script checked ${passed + failures.length} rows, more than the ${DECLARED} it declares: raise DECLARED in ui.mjs`);
 for (const failure of failures) console.log(`FAIL ${failure}`);
 console.log(`resistor page: ${passed} of ${passed + failures.length} checks passed`);
 process.exit(failures.length ? 1 : 0);

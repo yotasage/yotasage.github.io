@@ -7,6 +7,8 @@ import { join, resolve } from 'node:path';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 import * as imported from '../../../lib/resistor/index.ts';
 
 const { drawAxial, drawChip, encodeBands, AXIAL_BODIES, CHIP_SIZES, BODY_COATS } = imported.default ?? imported;
@@ -37,7 +39,7 @@ for (const style of ['realistic', 'flat']) {
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); process.exit(1); }
 const page = await browser.newPage({ viewport: { width: 1500, height: 800 } });

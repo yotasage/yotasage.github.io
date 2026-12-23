@@ -8,6 +8,8 @@ import { join, resolve } from 'node:path';
 
 import { chromium } from 'playwright-core';
 
+import { SIGNED_OUT } from './edge.mjs';
+
 const folder = process.argv[2];
 const base = process.argv[3] ?? 'http://localhost:3020';
 if (!folder) {
@@ -26,7 +28,7 @@ const widths = [[390, 844, 2], [1440, 900, 1000 / 1440]];
 
 let browser;
 for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
+  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
 }
 if (!browser) {
   console.error('Neither Edge nor Chrome could be started.');
