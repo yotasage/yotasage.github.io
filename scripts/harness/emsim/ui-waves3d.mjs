@@ -13,8 +13,9 @@
 //     intervals and main-thread work per frame (the 2D and 3D pictures and the 3D draw), budget at 1×: interval p95
 //     ≤ 20 ms and work p95 ≤ 8 ms; 4× CPU throttle reported, not checked;
 // (6) mouse drag turns, the wheel zooms, keys turn and zoom and Home resets, Reset view; at 390 px touch turns and
-//     pinches; the planes' switches hide and show a plane; the loop rests while both views are off screen and runs
-//     with only the 3D view in view; under reduced motion nothing plays by itself;
+//     pinches; the planes' switches hide and show a plane; the loop rests while both views are off screen (another
+//     tab of the Workbench open, tabs.mjs), plays on back on the Waves tab, and runs with only the 3D view in view;
+//     under reduced motion nothing plays by itself;
 // (7) five open/close cycles: every WebGL context lost, the canvas gone, the renderer's geometries and textures back
 //     to zero; a new run during 3D playback closes the view, and its cancel frees every frame (the planes' combined
 //     ones too) and the GPU buffers stay as at each run's start;
@@ -31,6 +32,8 @@ import { gzipSync } from 'node:zlib';
 
 import { chromium } from 'playwright-core';
 import { EDGE_ARGS } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -44,6 +47,7 @@ const ARGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
+const ROWS = 50; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -341,11 +345,22 @@ try {
   await phone.context().close();
   // off screen: both views out of view rest the loop (and the renderer's idle loop); the 3D view alone keeps it going
   await play(page);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(400);
+  // Since the page's tabs (BL711) the top of the page no longer hides the views (the Waves tab's page is short):
+  // another tab open is what takes both off screen.
+  const running = (p, want) => p.waitForFunction(([sel, w]) => document.querySelector(sel)?.getAttribute('data-player-running') === w, [P, want], { timeout: 5000 }).then(() => true, () => false);
+  await openTab(page, 'stackup');
+  await running(page, 'false');
+  // the renderer's own loop rests a frame or two later (its own observer, and one last draw after the resize)
+  await page.waitForFunction((sel) => document.querySelector(sel)?.emsimWaves3d?.view.looping === false, HOST, { timeout: 5000 }).catch(() => {});
   const offA = await A(page, 'data-player-running'), offL = await v3(page, (el) => el.emsimWaves3d.view.looping), offF = await frame3(page);
-  await page.waitForTimeout(400);
-  check(offA === 'false' && offL === false && await frame3(page) === offF && (await A(page, 'data-player-playing')) === 'true', 'with both views off screen the loop rests (still set to play) and the 3D renderer\'s idle loop too');
+  await page.waitForTimeout(400); // nothing may happen: the frame holds
+  const offF2 = await frame3(page), offP = await A(page, 'data-player-playing');
+  check(offA === 'false' && offL === false && offF2 === offF && offP === 'true', `with both views off screen (another tab of the Workbench open) the loop rests (running ${offA}, still set to play ${offP}, frame ${offF} then ${offF2}) and the 3D renderer's idle loop too (looping ${offL})`);
+  await openTab(page, 'waves');
+  await page.locator(W).scrollIntoViewIfNeeded(); // the other tab's page is shorter: the 3D view may be below the window now
+  const onA = await running(page, 'true');
+  const onL = await page.waitForFunction((sel) => document.querySelector(sel)?.emsimWaves3d?.view.looping === true, HOST, { timeout: 5000 }).then(() => true, () => false);
+  check(onA && onL, `back on the Waves tab, the 3D view in the window, both play on (the player running ${onA}, the 3D renderer's loop ${onL})`);
   await page.evaluate(() => { const h = document.querySelector('[data-waves3d-host]'); window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 10); });
   await page.waitForTimeout(400);
   const fig = await page.locator('[data-player-canvas]').boundingBox();
@@ -493,5 +508,4 @@ try {
   await browser.close();
 }
 for (const r of report) console.log(`  ${r}`);
-console.log(`ui-waves3d: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-waves3d', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

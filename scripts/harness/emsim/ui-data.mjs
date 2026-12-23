@@ -3,7 +3,9 @@
 // equal Node's viaModel, Copy writes the same text to the clipboard; Touchstone .s2p and .s4p; Save project, then Open
 // project in a fresh context restores the setup and its link, a drop on the page does too, a broken file shows its
 // reason and changes nothing, undo after Open goes back; keys and taps; no horizontal scroll at 320/390/1440 in both
-// themes; screenshots of the Data group at 390 and 1440 in both themes.
+// themes; screenshots of the Data group at 390 and 1440 in both themes. Since the page's tabs (BL711) the via and a
+// sweep are solved by opening the Via and the Trace tab and coming back to Export (tabs.mjs); until the Via tab was
+// opened the list has no via data and a note says where it comes from.
 //   tsx ui-data.mjs [screenshot folder | -] [base URL]      (part of npm run ui)
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,6 +14,8 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
 import { EDGE_ARGS } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab, waitOpen } from './tabs.mjs';
 
 import * as importedSetup from '../../../lib/emsim/setup.ts';
 import * as importedStructure from '../../../lib/emsim/structure.ts';
@@ -28,6 +32,7 @@ const SU = d(importedSetup), ST = d(importedStructure), VIA = d(importedVia), VM
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
+const ROWS = 43; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -90,7 +95,7 @@ try {
     p.on('pageerror', (e) => errors.push(String(e)));
     await p.goto(url);
     await p.waitForSelector('[data-ready="true"]', { timeout: 30000 });
-    await p.locator('#export').scrollIntoViewIfNeeded();
+    await waitOpen(p, 'export'); // every link here ends in #export, which opens the Export tab
     await p.waitForSelector('[data-data-ready]', { timeout: 30000 });
     return p;
   };
@@ -117,6 +122,8 @@ try {
   const p = await open(`${URL0}#export`);
   await waitSet(p, 'trace');
   check(!(await options(p)).includes('sweep'), `no sweep before one has run (${(await options(p)).join(', ')})`);
+  // BL711: with the tabs the via is solved only once its tab was opened; until then the Data group says so.
+  check(!(await options(p)).some((k) => k.startsWith('via')) && await p.locator('[data-data-via-note]').isVisible() && /Via tab/.test(await p.textContent('[data-data-via-note]')), `before the Via tab was opened the list has no via data and a note says where it comes from ("${await p.locator('[data-data-via-note]').textContent().catch(() => 'no note')}")`);
   await pick(p, 'trace');
   check(await p.locator('[data-data-format="touchstone"]').isDisabled() && await p.locator('[data-data-numbers="RI"]').isDisabled(), 'Touchstone is offered for the via\'s S-parameters only');
   const tr = await saveEqualsNode(p, 'trace', 'trace-results.csv');
@@ -129,12 +136,13 @@ try {
   check(await clip(p) === nodeText(await last(p)).replace(/\r\n/g, '\n'), `Copy puts the CSV on the clipboard (${await p.textContent('[data-data-msg]')})`);
 
   // ---- 2: the via ----
-  await p.locator('#via').scrollIntoViewIfNeeded();
+  await openTab(p, 'via');
   await p.waitForSelector('[data-via-plots][data-stale="false"]', { timeout: 60000 });
-  await p.locator('#export').scrollIntoViewIfNeeded();
+  await openTab(p, 'export');
   await waitSet(p, 'via-s');
   const vo = await options(p);
   check(['trace', 'via', 'via-tdr', 'via-s'].every((k) => vo.includes(k)), `the via's data after its solve (${vo.join(', ')})`);
+  check(await p.locator('[data-data-via-note]').count() === 0, 'and the note about the Via tab is gone');
   await pick(p, 'via');
   await saveEqualsNode(p, 'via results', 'via-results.csv');
   await pick(p, 'via-tdr');
@@ -163,11 +171,11 @@ try {
   await p.click('[data-data-format="csv"]');
 
   // ---- 3: a sweep ----
-  await p.locator('[data-tool-tab="sweep"]').scrollIntoViewIfNeeded();
+  await openTab(p, 'trace');
   await p.click('[data-tool-tab="sweep"]');
   await p.click('[data-sweep-run]');
   await p.waitForSelector('[data-sweep-result][data-state="done"]', { timeout: 60000 });
-  await p.locator('#export').scrollIntoViewIfNeeded();
+  await openTab(p, 'export');
   await waitSet(p, 'sweep');
   await pick(p, 'sweep');
   const sw = await download(p, '[data-data-save]');
@@ -189,9 +197,9 @@ try {
   // ---- 5: a pair: .s4p; Save project; Copy link ----
   const pair = pairSetup();
   const pp = await open(`${URL0}?${LK.encodeLink(pair)}#export`);
-  await pp.locator('#via').scrollIntoViewIfNeeded();
+  await openTab(pp, 'via');
   await pp.waitForSelector('[data-via-plots][data-stale="false"]', { timeout: 60000 });
-  await pp.locator('#export').scrollIntoViewIfNeeded();
+  await openTab(pp, 'export');
   await waitSet(pp, 'via-s');
   await pick(pp, 'via-s');
   await saveEqualsNode(pp, 'pair S CSV (mixed-mode too)', 'via-s-params.csv');
@@ -299,5 +307,4 @@ try {
   await browser.close();
   rmSync(dl, { recursive: true, force: true });
 }
-console.log(`ui-data: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-if (fails.length) process.exit(1);
+finish('ui-data', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

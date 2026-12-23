@@ -14,6 +14,8 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
 import { EDGE_ARGS } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab, partTab } from './tabs.mjs';
 
 import * as importedPresets from '../../../lib/emsim/presets.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -36,6 +38,7 @@ const PCB = 'E:/OneDrive - NTNU/ULDAC/PCB';
 const CARRIER = [`${PCB}/ARTI-CARRIER-PICO2/ARTI-CARRIER-PICO2.kicad_pcb`, `${PCB}/ARTI-CARRIER-PICO2/ARTI-CARRIER-PICO2.kicad_pro`];
 const MEZZ = [`${PCB}/2026_ARTIFICER_TC1/2026_ARTIFICER_TC1.kicad_pcb`, `${PCB}/2026_ARTIFICER_TC1/2026_ARTIFICER_TC1.kicad_pro`];
 
+const ROWS = 65; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -77,13 +80,14 @@ try {
   // ---- the default: C39 on the 3313A preset, in the worker ----
   await page.goto(URL0);
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await openTab(page, 'trace'); // the page opens on Stackup (tabs.mjs)
   await solved();
   let cur = ST.defaultSetup();
   const d = await matches(cur, 'default C39');
   check(d && Math.abs(d.v - 51.50) <= 0.005 && d.e <= 0.06 && d.text.startsWith('51.50 ± 0.05'), `C39 on the preset shows 51.50 ± 0.05 Ω (${d?.text})`);
   check(await results().getAttribute('data-where') === 'worker', `solved in the worker (${await results().getAttribute('data-where')})`);
   check(await page.locator('[data-trace-drawing] svg polygon[data-conductor]').count() === 1 && await page.locator('[data-plane="below"]').count() === 1, 'drawing: one conductor and the plane below');
-  check(await page.locator('nav a[href="#trace"]').count() === 1, 'section link in the nav');
+  check(await partTab(page, 'trace').count() === 1 && await partTab(page, 'trace').getAttribute('aria-selected') === 'true', 'Trace among the Workbench tabs, chosen');
 
   // ---- every preset ----
   for (const k of T.KINDS) {
@@ -127,6 +131,7 @@ try {
   const p2 = await ctx2.newPage();
   await p2.goto(url);
   await p2.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await openTab(p2, 'trace'); // the page opens on Stackup (tabs.mjs)
   await solved(p2);
   const back = await shown('zdiff', p2);
   check(back && typed && back.v === typed.v && (await p2.locator('[data-trace-controls]').getAttribute('data-kind')) === 'pair-microstrip' && (await p2.locator('[data-field="trace.w"] input').first().inputValue()) === '0.15', `link round trip (${back?.v})`);
@@ -157,7 +162,9 @@ try {
   const projectOf = (f) => K.readKicadProject(readFileSync(f, 'utf8'), f);
   const boardOf = (f) => K.readKicadStackup(readFileSync(f, 'utf8'), f).stackup;
   const pick = async (file, cls, which, stackup, what) => {
+    await openTab(page, 'stackup'); // the board files are opened on the Stackup tab, their classes are buttons on the Trace tab
     await page.locator('[data-kicad-input]').setInputFiles(file);
+    await openTab(page, 'trace');
     await page.waitForSelector(`[data-class-structure="${cls}:${which}"]`, { timeout: 15000 });
     await page.click(`[data-class-structure="${cls}:${which}"]`);
     await solved();
@@ -169,7 +176,9 @@ try {
   };
   if (CARRIER.every(existsSync) && MEZZ.every(existsSync)) {
     const pre = P.presetStackup(P.DEFAULT_PRESET);
+    await openTab(page, 'stackup');
     await page.selectOption('[data-preset]', P.DEFAULT_PRESET);
+    await openTab(page, 'trace');
     const a = await pick(CARRIER[1], '50R_SE', 'single', pre, 'carrier 50R_SE on the preset');
     check(a && Math.abs(a.v - 51.50) <= 0.005 && a.text.startsWith('51.50 ± 0.05'), `C39 51.50 ± 0.05 Ω (${a?.text})`);
     const b = await pick(MEZZ[1], 'LVDS_100R', 'pair', pre, 'mezzanine LVDS_100R on the preset');
@@ -185,6 +194,7 @@ try {
   const tp = await tctx.newPage();
   await tp.goto(page.url());
   await tp.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await openTab(tp, 'trace'); // the page opens on Stackup (tabs.mjs)
   await solved(tp);
   await tp.locator('[data-matrices] summary').scrollIntoViewIfNeeded();
   await tp.tap('[data-matrices] summary');
@@ -231,5 +241,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-trace: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-trace', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

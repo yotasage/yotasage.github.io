@@ -1,5 +1,5 @@
-// The EM simulation page's Via section in the installed Edge (step M3.1a): the section loads only when it comes near
-// (or by #via); the default via (C44: barrel 59.71 ± 0.08 Ω, section 69.38 Ω since M6.5) and the pair preset (C45: barrel Zdiff
+// The EM simulation page's Via section in the installed Edge (step M3.1a): the section loads only when its tab in
+// the Workbench is opened (or by #via; tabs.mjs); the default via (C44: barrel 59.71 ± 0.08 Ω, section 69.38 Ω since M6.5) and the pair preset (C45: barrel Zdiff
 // 92.23 Ω) equal the engine's viaModel in Node with the page's options (barrel Z or Zdiff/Zcm and
 // their errors, the section, ΣΔC and every crossing's ΔC, the stub resonance); typed changes (all antipads, the drill,
 // an exit layer that leaves a stub) each equal the engine of the setup the link then holds; a return via added and
@@ -15,6 +15,8 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
 import { EDGE_ARGS } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { isOpen, openTab, partTab } from './tabs.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -31,6 +33,7 @@ const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : nul
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 
+const ROWS = 108; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -95,18 +98,18 @@ try {
   const field = (p, name) => p.locator(`[data-field="${name}"] input`).first();
   const type = async (p, name, text) => { const f = field(p, name); await f.fill(text); await f.press('Enter'); await settled(p); };
 
-  // ---- loading: not in the first view, loaded when near ----
+  // ---- loading: not with the page, loaded when its tab is opened ----
   const p0 = await ctx.newPage();
   watch(p0);
   await p0.goto(URL0);
   await p0.waitForSelector('[data-ready="true"]', { timeout: 30000 });
-  await p0.waitForTimeout(500);
-  check(await p0.locator('#via').getAttribute('data-loaded') === 'false', 'the Via section is not loaded at the top of the page');
-  check(await p0.locator('nav a[href="#via"]').count() === 1, 'Via in the section nav');
-  await p0.click('nav a[href="#via"]');
+  await p0.waitForLoadState('networkidle', { timeout: 30000 }); // nothing more is on its way: the chunk was not asked for
+  check(await p0.locator('#via').getAttribute('data-loaded') === 'false' && !(await isOpen(p0, 'via')), 'the Via section is not loaded with the page, and not shown');
+  check(await partTab(p0, 'via').count() === 1 && await partTab(p0, 'via').isVisible(), 'Via among the Workbench tabs');
+  await openTab(p0, 'via');
   await p0.waitForSelector('[data-via-results]', { timeout: 30000 });
   await settled(p0);
-  check(await p0.locator('#via').getAttribute('data-loaded') === 'true', 'the nav link loads it');
+  check(await p0.locator('#via').getAttribute('data-loaded') === 'true' && await p0.locator('[data-via-results]').isVisible(), 'its tab loads and shows it');
   await p0.close();
 
   // ---- C44 ----
@@ -274,5 +277,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-via: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-via', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

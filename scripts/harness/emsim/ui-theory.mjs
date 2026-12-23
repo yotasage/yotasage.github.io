@@ -1,9 +1,10 @@
 // The EM simulation page's Theory and References sections in the installed Edge (step M2.4c): the Theory chunk and
-// KaTeX are not in the first load (no first-load script holds KaTeX's or the theory's text) and load when the nav's
-// Theory link is followed; every topic and sub-anchor exists and the contents links reach them; every citation links
-// to a References entry and the numbers follow the first citation on the page; the live equations equal
+// KaTeX are not in the first load (no first-load script holds KaTeX's or the theory's text) and load when the header's
+// Theory & References workspace is opened (tabs.mjs); every topic and sub-anchor exists and the contents links reach
+// them; every citation links to a References entry and the numbers follow the first citation on the page; a clicked
+// citation opens the References tab with its entry on screen and Back returns to the theory; the live equations equal
 // lib/emsim/eqvalues.ts's emBinding in Node for the linked setup on the default microstrip and the default pair (at
-// least 10 numbers from different equations each); a typed width updates the live numbers; the field figures draw;
+// least 10 numbers from different equations each); a width typed in the Trace tab updates the live numbers; the field figures draw;
 // no horizontal scroll at 320/390/1440 in both themes; screenshots `emsim-theory-*` of two topics with equations and
 // a figure at 390 and 1440 in both themes. M4.3b: the via topics 7–13 (anchors in the contents, their sources cited and
 // numbered with the rest), their equations' numbers equal lib/emsim/eqvaluesVia.ts viaBinding in Node for the default
@@ -21,6 +22,8 @@ import { gzipSync } from 'node:zlib';
 
 import { chromium } from 'playwright-core';
 import { EDGE_ARGS } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { isOpen, openParts, openTab, waitOpen, workspaceTab } from './tabs.mjs';
 
 import * as importedLines from '../../../lib/emsim/lines.ts';
 import * as importedLink from '../../../lib/emsim/link.ts';
@@ -57,6 +60,7 @@ const VIA_KEYS = ['WikiCapacitance', 'Fan2014', 'Kok1993', 'Vardapetyan2020', 'C
   'Miller2004', 'SteerVol2', 'Ellingson2018', 'Huddar2021', 'Zhang2020', 'Park2017', 'BockelmanEisenstadt1995', 'Cartier2007', 'Duan2014'];
 const VIA_FIGURES = ['via-side', 'via-cut', 'via-pads', 'via-return', 'via-stub-s21', 'via-backdrill', 'via-tdr', 'via-s', 'via-mixed'];
 
+const ROWS = 185; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -83,7 +87,8 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)));
   const scripts = () => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'script' || e.name.endsWith('.js')).map((e) => e.name));
   const textOf = (u) => page.evaluate(async (x) => (await fetch(x)).text(), u);
-  const solved = async () => { await page.waitForTimeout(30); await page.waitForSelector('[data-results]:not([data-stale="true"])', { timeout: 30000 }); };
+  // The Trace tab's results, solved also while another tab is shown (the section stays mounted, hidden).
+  const solved = async () => { await page.waitForTimeout(30); await page.waitForSelector('[data-results]:not([data-stale="true"])', { state: 'attached', timeout: 30000 }); };
 
   // ---- the first load: no theory, no KaTeX ----
   await page.goto(URL0);
@@ -95,11 +100,12 @@ try {
     const t = await textOf(u);
     if (/KaTeX parse error|Telegrapher|Kirschning and Jansen’s coupled/.test(t)) inFirst.push(u);
   }
-  check((await page.locator('#theory').getAttribute('data-loaded')) === 'false' && (await page.locator('[data-theory]').count()) === 0, 'theory not loaded before it is near');
+  check((await page.locator('#theory').getAttribute('data-loaded')) === 'false' && (await page.locator('[data-theory]').count()) === 0 && !(await isOpen(page, 'theory')), 'theory not loaded before it is opened, and not shown');
   check(inFirst.length === 0, `no first-load script holds KaTeX or the theory (${inFirst.join(', ')})`);
 
-  // ---- loaded by the nav's link ----
-  await page.click('nav[aria-label="Sections"] a[href="#theory"]');
+  // ---- loaded by its workspace in the header ----
+  check(await workspaceTab(page, 'theory').isVisible() && /Theory/.test(await workspaceTab(page, 'theory').innerText()), 'Theory & References among the header\'s workspaces');
+  await openTab(page, 'theory');
   await page.waitForSelector('[data-theory]', { timeout: 30000 });
   const later = (await scripts()).filter((u) => !first.includes(u));
   let gz = 0, hasKatex = false;
@@ -126,6 +132,19 @@ try {
   for (const c of cites) if (!order.includes(c.key)) order.push(c.key);
   check(cites.length >= 40, `${cites.length} citations in the theory`);
   check(cites.every((c) => c.href === `#ref-${c.key}` && refs.includes(`ref-${c.key}`)), 'every citation links to its References entry');
+  {
+    // A citation clicked: the References tab opens with the entry on screen, and the browser's Back returns to the theory.
+    const c = cites[Math.floor(cites.length / 2)];
+    const a = page.locator(`[data-theory] [data-cite="${c.key}"]`).first();
+    await a.scrollIntoViewIfNeeded();
+    await a.click();
+    await waitOpen(page, 'references').catch(() => {});
+    const at = await page.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return { top: r.top, n: document.getElementById(id).getClientRects().length, h: window.innerHeight, bar: document.querySelector('header').getBoundingClientRect().bottom }; }, `ref-${c.key}`);
+    check((await openParts(page)).join() === 'references' && at.n > 0 && at.top >= at.bar - 1 && at.top < at.h, `a clicked citation [${c.n}] opens the References tab with its entry on screen (shown: ${(await openParts(page)).join()}, top ${at.top.toFixed(0)} px of ${at.h})`);
+    await page.goBack();
+    await waitOpen(page, 'theory').catch(() => {});
+    check((await openParts(page)).join() === 'theory', `Back returns to the theory (shown: ${(await openParts(page)).join()})`);
+  }
   check(cites.every((c) => c.n === order.indexOf(c.key) + 1), 'citations numbered by first citation');
   check(refs.length === order.length && refs.every((id, i) => id === `ref-${order[i]}`), `References lists the ${refs.length} cited sources in that order`);
   const viaCites = await page.$$eval('[data-theory-vias] [data-cite]', (as) => as.map((a) => a.getAttribute('data-cite')));
@@ -160,10 +179,12 @@ try {
   check(rel(z1, LN.solveSetup(linked(page)).lines[0].z0.v) < 1e-12, `"your structure now" ${z1} equals Node`);
 
   // a typed width updates the live numbers
+  await openTab(page, 'trace'); // the width is the Trace tab's field; the theory keeps its place in its own workspace
   const wIn = page.locator('[data-field="trace.w"] input').first();
   await wIn.fill('0.2');
   await wIn.press('Tab');
   await solved();
+  await openTab(page, 'theory');
   let z2 = z1;
   for (let i = 0; i < 50 && z2 === z1; i++) { await page.waitForTimeout(100); z2 = await nowV(); }
   check(z2 !== z1 && rel(z2, LN.solveSetup(linked(page)).lines[0].z0.v) < 1e-12, `a typed width updates the theory (${z1} → ${z2})`);
@@ -181,7 +202,7 @@ try {
   // ---- the figures draw (scrolled through so each mounts) ----
   await page.goto(URL0);
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
-  await page.click('nav[aria-label="Sections"] a[href="#theory"]');
+  await openTab(page, 'theory');
   await page.waitForSelector('[data-theory]', { timeout: 30000 });
   for (const f of ['field-lines', 'pair-modes', 'mask']) {
     await page.locator(`[data-figure="${f}"]`).scrollIntoViewIfNeeded();
@@ -286,7 +307,7 @@ try {
     check((await wp.locator('dialog[data-derive]').count()) === 0 && await wp.evaluate(() => document.activeElement?.getAttribute('data-eq-derive-theory') === 'fdtd-courant'), 'Escape closes it and gives the focus back to its button');
     // a run on the GPU: the run's own numbers
     await wp.evaluate(() => { window.location.hash = 'waves'; });
-    await wp.waitForTimeout(300);
+    await waitOpen(wp, 'waves');
     const gpu = (await wp.locator('[data-waves-estimate]').getAttribute('data-backend')) === 'webgpu';
     check(gpu, 'the Waves section runs on WebGPU here');
     if (gpu) {
@@ -397,5 +418,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-theory: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-theory', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

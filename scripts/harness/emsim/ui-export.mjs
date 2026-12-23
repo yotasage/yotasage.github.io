@@ -15,6 +15,8 @@ import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { chromium } from 'playwright-core';
 import { EDGE_ARGS } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 import * as importedSetup from '../../../lib/emsim/setup.ts';
 import * as importedLines from '../../../lib/emsim/lines.ts';
@@ -31,6 +33,7 @@ const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : nul
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 const PX = 96 / 25.4;
+const ROWS = 56; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -72,7 +75,7 @@ try {
     p.on('pageerror', (e) => errors.push(String(e)));
     await p.goto(url);
     await p.waitForSelector('[data-ready="true"]', { timeout: 30000 });
-    await p.locator('#export').scrollIntoViewIfNeeded();
+    await openTab(p, 'export');
     await p.waitForSelector('[data-export-ready] [data-export-preview]', { timeout: 30000 });
     return p;
   };
@@ -99,9 +102,9 @@ try {
   check(['stackup', 'section', 'via-side', 'via-top'].every((k) => ids.includes(k)), `the drawings are offered (${ids.join(', ')})`);
   check(!ids.some((k) => k.endsWith('-map') || k.startsWith('sweep-')), 'no field map and no sweep before they exist');
   check(await p.locator('[data-export-maps-note]').count() === 1, 'the note says how to get a field map');
-  await p.locator('#via').scrollIntoViewIfNeeded();
+  await openTab(p, 'via');
   await p.waitForSelector('[data-via-plots][data-stale="false"]', { timeout: 60000 });
-  await p.locator('#export').scrollIntoViewIfNeeded();
+  await openTab(p, 'export');
   await p.waitForFunction(() => document.querySelectorAll('[data-export-figure] option[value^="via-"]').length >= 5, null, { timeout: 30000 });
   ids = await options(p);
   check(['via-tdr', 'via-tdt', 'via-s'].every((k) => ids.includes(k)), `the via's plots after its solve (${ids.join(', ')})`);
@@ -180,11 +183,11 @@ try {
   check((await save(p)).buf.toString('utf8') === tdr.svg && tdr.a.spec.series[0].xs.length > 10, 'the via TDR plot saved as the model draws it');
   await pick(p, 'via-s');
   await sameAsNode(p, 'via S-parameters');
-  await p.locator('[data-tool-tab="sweep"]').scrollIntoViewIfNeeded();
+  await openTab(p, 'trace');
   await p.click('[data-tool-tab="sweep"]');
   await p.click('[data-sweep-run]');
   await p.waitForSelector('[data-sweep-result][data-state="done"]', { timeout: 60000 });
-  await p.locator('#export').scrollIntoViewIfNeeded();
+  await openTab(p, 'export');
   await p.waitForFunction(() => !!document.querySelector('[data-export-figure] option[value^="sweep-"]'), null, { timeout: 10000 });
   const sw = (await options(p)).find((k) => k.startsWith('sweep-'));
   await pick(p, sw);
@@ -194,10 +197,11 @@ try {
   check(swt.buf.toString('utf8') === TZ.figureTikz(swf.fig).document, `the sweep's plot ${sw} saved as .tex`);
 
   // ---- 6: the field map ----
+  await openTab(p, 'trace');
   await p.locator('[data-field-on]').scrollIntoViewIfNeeded();
   await p.check('[data-field-on]');
   await p.waitForFunction(() => document.querySelector('[data-trace-view]')?.getAttribute('data-field-state') === 'done', null, { timeout: 60000 });
-  await p.locator('#export').scrollIntoViewIfNeeded();
+  await openTab(p, 'export');
   await p.waitForFunction(() => !!document.querySelector('[data-export-figure] option[value="section-map"]'), null, { timeout: 15000 });
   check(await p.locator('[data-export-maps-note]').count() === 0, 'the note goes once a map exists');
   await pick(p, 'section-map');
@@ -272,7 +276,7 @@ try {
       const sw2 = await page.evaluate(() => document.documentElement.scrollWidth);
       check(sw2 <= width, `no horizontal scroll at ${width} px with a 180 mm preview, ${scheme} (${sw2})`);
       if (shots && width !== 320) {
-        await page.locator('#export').scrollIntoViewIfNeeded();
+        await openTab(page, 'export');
         const b = await page.$eval('#export', (el) => { const r = el.getBoundingClientRect(); return { x: r.left + window.scrollX, y: r.top + window.scrollY, width: r.width, height: r.height }; });
         writeFileSync(join(shots, `emsim-export-${width}-${scheme}.png`), await shrink(await page.screenshot({ fullPage: true, clip: { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, 1600) } }), c2));
       }
@@ -285,5 +289,4 @@ try {
   await browser.close();
   rmSync(dl, { recursive: true, force: true });
 }
-console.log(`ui-export: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-if (fails.length) process.exit(1);
+finish('ui-export', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });
