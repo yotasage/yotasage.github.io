@@ -5,7 +5,7 @@
 // and the full hash in the hash button's tooltip once the visitor points at it (lib/citation.ts loaded on first use).
 // On a few routes it also opens Cite (the dialog names the route's URL) and switches to Norwegian with the header's
 // button (the footer and the page's own words change, no raw keys).
-//   node scripts/harness/site/routes.mjs [route …]
+//   node scripts/harness/site/routes.mjs [route …]      (in Git Bash with MSYS_NO_PATHCONV=1, or /hash/main becomes a path)
 // One check per route. Browser, server, waits, presses and the count come from the shared kit (scripts/harness/kit:
 // Edge signed out, playwright-core from the plotter harness, `npm install` there first). Exits 1 when a check fails
 // or when fewer routes were checked than asked for.

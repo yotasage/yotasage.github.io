@@ -115,6 +115,9 @@ A target is a selector (its first match) or a Playwright locator.
 
 The exit code is 1 when a check failed, **when no check ran**, or when fewer ran than `expect`.
 
+In Git Bash an argument that starts with a slash (a route, as in `node scripts/harness/site/routes.mjs /hash/main`)
+is turned into a Windows path before Node sees it: put `MSYS_NO_PATHCONV=1` in front of the command there.
+
 ## The results list (`results.mjs`)
 
 Every run that ends through `h.done()` adds one JSON line to `.local/harness-results.jsonl` (git-ignored): date,
