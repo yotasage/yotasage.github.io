@@ -36,3 +36,4 @@ The page's part of the module map, split from [modules.md](modules.md) in step L
 - K27d ([notes-K27d.md](notes-K27d.md)): resultSources.ts `pairUnmet`, `ResultSource.unmet`; ResultTiles.tsx and ResultsRail.tsx show it. Words `inl.sum.unmet`, `inl.sum.unmetNote` (inlHeadView.ts).
 - K27c: 20 words moved from inlPage.ts to inlLater3.ts (first load).
 - K22: the ADC page's files are in [modules-adc.md](modules-adc.md).
+- K24b: [InspectorLinks.tsx](../../components/Inl/InspectorLinks.tsx) (K24b): the Linked logs section, split out of InspectorDrift.tsx; links.ts holds `LinkClock`, `match`, `maxGapS`.

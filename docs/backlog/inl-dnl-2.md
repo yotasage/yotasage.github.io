@@ -37,3 +37,6 @@ Open backlog items for the INL & DNL analyser (`/inl-dnl/main`) from BL457 on, s
 | BL720 | INL & DNL analyser | In narrow ADC figures the DNL limit can run through "end-point line": place the corner words clear of the guides | 2026-12-23, step K23 (notes-K23.md) |
 | BL721 | INL & DNL analyser | Two ADC figures combined by hand in the Export tab follow the page's codes, as a single one does | 2026-12-23, step K23 (notes-K23.md) |
 | BL722 | INL & DNL analyser | The report's paragraph on the error bars and its Method speak of a DAC's visits and runs also when it holds ADC tests only | 2026-12-23, step K23 (notes-K23.md) |
+| BL723 | INL & DNL analyser | A session opened on other logs asks which log takes the place of each link (reference, code, auxiliary); today links follow files of the same name or content and are dropped otherwise | 2026-12-23, step K24b (notes-K24b.md) |
+| BL724 | INL & DNL analyser | The ADC stepped test uses a code log's fitted clock (today its typed offset) | 2026-12-23, step K24b (notes-K24b.md) |
+| BL725 | INL & DNL analyser | One control for a reference that holds for every log (the engine's `defaults.reference`) | 2026-12-23, step K24b (notes-K24b.md) |
