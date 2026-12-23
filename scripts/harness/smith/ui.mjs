@@ -21,7 +21,7 @@ const SCRIPTS = ['ui-grid.mjs', 'ui-chart.mjs', 'ui-strip.mjs', 'ui-path.mjs', '
 const ROWS = {
   'ui-grid.mjs': 21425, 'ui-chart.mjs': 309, 'ui-strip.mjs': 347, 'ui-path.mjs': 1114, 'ui-drag.mjs': 145, 'ui-trace.mjs': 62, 'ui-plot.mjs': 96,
   'ui-report.mjs': 114, 'ui-export.mjs': 220, 'ui-files.mjs': 65, 'ui-lazy.mjs': 35, 'ui-edit.mjs': 3735, 'ui-theory.mjs': 7997, 'ui-why.mjs': 1124, 'ui-solve.mjs': 587,
-  'ui-math.mjs': 1990, 'ui-math-link.mjs': 2776, 'ui-derive.mjs': 38893, 'ui-explain.mjs': 77, 'ui-learn.mjs': 197, 'ui-challenge.mjs': 344,
+  'ui-math.mjs': 1990, 'ui-math-link.mjs': 2778, 'ui-derive.mjs': 38893, 'ui-explain.mjs': 77, 'ui-learn.mjs': 197, 'ui-challenge.mjs': 344,
   'ui-a11y.mjs': 445, 'ui-browsers.mjs': 377,
 };
 const PROD_PORT = 3021;

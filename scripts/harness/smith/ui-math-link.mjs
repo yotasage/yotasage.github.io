@@ -34,7 +34,7 @@ import * as importedConvert from '../../../lib/smith/convert.ts';
 import * as importedEquations from '../../../lib/smith/equations.ts';
 import * as importedRows from '../../../components/Smith/mathRows.ts';
 import * as importedLink from '../../../components/Smith/mathLink.ts';
-import { screenFit } from '../kit/index.mjs';
+import { never, screenFit, waitFor } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -74,6 +74,17 @@ let passed = 0, failed = 0;
 const failures = [];
 const ok = (condition, what) => { if (condition) passed++; else if (failed++ < 60) failures.push(typeof what === 'function' ? what() : what); };
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+// SMITH_SLOW_TAP=<ms>: from the phones' tap on a variable on, every animation frame of the page comes that many ms
+// late, as on a busy PC. A tapped variable lights its node's marker on the chart in the path layer's next frame
+// (pathLayer.ts's `light`), the rest at once: with 400 the row "a tap on … lights it and it stays" failed every time
+// while it read the page 250 ms after the tap (BL741: the marker was the one place not lit); it waits for the light
+// now, and passes. With 6000 it fails: the frame then comes after its wait has ended.
+const SLOW_TAP = Number(process.env.SMITH_SLOW_TAP ?? 0);
+const slowFrames = (page) => page.evaluate((ms) => {
+  const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), late = new Map();
+  window.requestAnimationFrame = (cb) => { const id = raf(() => late.set(id, setTimeout(() => { late.delete(id); cb(performance.now()); }, ms))); return id; };
+  window.cancelAnimationFrame = (id) => { caf(id); clearTimeout(late.get(id)); late.delete(id); };
+}, SLOW_TAP);
 const close = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 const counts = { variables: 0, hovers: 0, shows: 0 };
 
@@ -434,10 +445,16 @@ try {
     const v = await pp.$('[data-math-eq] [data-mt~="goal"]');
     const t = await v.getAttribute('data-mt');
     await v.scrollIntoViewIfNeeded();
+    if (SLOW_TAP > 0) await slowFrames(pp);
     await v.tap();
-    await pp.waitForTimeout(250);
+    // The tap lights it, on the chart in the next frame: waited for (up to 5 s; on a busy PC a fixed 250 ms can end
+    // before that frame, BL741), then watched for 250 ms, in which nothing may put it out.
+    const want = wanted(t, c.parts.length, 3);
     let lit = await litNow(pp);
-    ok(same(lit.page, wanted(t, c.parts.length, 3)), () => `${width} px: a tap on ${t} lights it and it stays (${JSON.stringify(lit.page)})`);
+    await waitFor('the tapped variable\'s places to light', async () => { lit = await litNow(pp); return same(lit.page, want); }, { timeout: 5000 }).catch(() => {});
+    ok(same(lit.page, want), () => `${width} px: a tap on ${t} lights it (${JSON.stringify(lit.page)})`);
+    const out = await never('the light of the tapped variable to go out', async () => { lit = await litNow(pp); return !same(lit.page, want); }, { during: 250 }).then(() => false, () => true);
+    ok(!out, () => `${width} px: the tapped ${t} stays lit (${JSON.stringify(lit.page)})`);
     await v.tap();
     await frame(pp);
     lit = await litNow(pp);

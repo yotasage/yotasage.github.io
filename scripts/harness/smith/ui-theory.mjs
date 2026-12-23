@@ -580,9 +580,8 @@ try {
     // The bar at narrow widths. Since the tabs (0e12806e) the bar is the site's shared header: the section links are
     // its workspace tabs in a list that scrolls inside the bar, and the theme is in the Settings dialog, whose button
     // is in the bar. Each tab is whole and unclipped once it is scrolled into view, and pressing it opens its section;
-    // the home link, the title and the Settings button are in the bar and in view; the page never scrolls sideways.
-    // Its tabs are 30 px high, under the 44 px this tool set for a finger (notes-page-checks-2026-12.md): that row
-    // fails until the shared header is changed, one row per width.
+    // up to 480 px it is 44 px high and wide, for a finger; the home link, the title and the Settings button are in
+    // the bar and in view; the page never scrolls sideways.
     const b = await open(phone);
     for (const width of [320, 360, 390, 440, 480, 481, 520, 600]) {
       await b.setViewportSize({ width, height: 760 });

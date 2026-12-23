@@ -72,6 +72,11 @@ let passed = 0, failed = 0;
 const failures = [];
 const ok = (condition, what) => { if (condition) passed++; else if (failed++ < 60) failures.push(typeof what === 'function' ? what() : what); };
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+// SMITH_SLOW_WIDE=<ms>: every ResizeObserver of the page answers that many ms late. A box that scrolls sideways gets
+// its Tab stop from one when its part is shown (components/Equations/wide.ts), in the frame the part appears in; with
+// 300 the rows on "scrolls without a Tab stop" failed every time while they read the boxes at once (BL741), and with
+// 5000 they fail as they are now: the Tab stop then comes after their wait has ended.
+const SLOW_WIDE = Number(process.env.SMITH_SLOW_WIDE ?? 0);
 const close = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 const closeC = (a, b, tol = 1e-9) => !!a && !!b && close(a[0], b[0], tol * Math.max(1, Math.hypot(...b))) && close(a[1], b[1], tol * Math.max(1, Math.hypot(...b)));
 
@@ -172,6 +177,7 @@ async function open(context, query = '') {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
+  if (SLOW_WIDE > 0) await page.addInitScript((ms) => { const RO = window.ResizeObserver; window.ResizeObserver = class extends RO { constructor(cb) { super((entries, o) => setTimeout(() => cb(entries, o), ms)); } }; }, SLOW_WIDE);
   await page.goto(`${base}/smith-chart/main${query}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-math-eq]', { state: 'attached' });
   await page.waitForFunction(() => window.location.search.includes('v=1'));
@@ -410,10 +416,20 @@ try {
         }
         return { n, wide, bad: [...new Set(bad)] };
       }, maths);
+      // A box gets its Tab stop when its width is known: wide.ts's observer answers in the frame its part is shown
+      // in, before that frame is painted, so no visitor meets the box without it. Read at once after the tab's press,
+      // the row came before that answer in 4 runs of 9 (BL741): it waits for the Tab stops, up to 3 s, then judges
+      // what is there (SMITH_SLOW_WIDE above makes the answer late on purpose).
+      const settled = async (maths) => {
+        const until = Date.now() + 3000;
+        let r = await measure(maths);
+        while (r.bad.some((b) => b.startsWith('scrolls without a Tab stop')) && Date.now() < until) { await frame(page); r = await measure(maths); }
+        return r;
+      };
       await openTab(page, 'equations');
-      const inPanel = await measure('[data-math] math');
+      const inPanel = await settled('[data-math] math');
       await openTab(page, 'theory');
-      const inTheory = await measure('[data-theory] math');
+      const inTheory = await settled('[data-theory] math');
       const r = { n: inPanel.n + inTheory.n, wide: inPanel.wide + inTheory.wide, bad: [...inPanel.bad, ...inTheory.bad] };
       ok(inPanel.n > 0 && inTheory.n > 0, () => `${width} px ${sel}: equations of the panel (${inPanel.n}) and of the theory (${inTheory.n}) are shown`);
       ok(r.bad.length === 0 && r.n > 100, () => `${width} px ${sel}: panel and theory ${r.bad.slice(0, 4).join(' | ')} (${r.n} equations)`);
