@@ -8,7 +8,8 @@
 // and the stream and the other loggers go on.
 
 import { CLEAR, NOTE, SENT, type LineStore } from '../store';
-import { capturesOf, createCaptures, DeviceTimeRule, type Capture, type CaptureSpec } from './capture';
+import { capturesOf, createCaptures, type Capture, type CaptureSpec } from './capture';
+import type { DeviceTimeRule } from './deviceTime';
 import {
   clockLine, CsvWriter, EOL, jsonValue, LOCAL_ZONE, TimeWriter, type ClockPair, type LogFormat, type TimeKind, type TimeZone,
 } from './format';

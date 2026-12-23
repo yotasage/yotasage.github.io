@@ -105,7 +105,7 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   `RuleSpec` (steps, sources), `Rule` (`test`, `takesSource`, `every`) (D39).
 - [capture.ts](../../lib/serial/logger/capture.ts) (10.4 kB): `CaptureSpec` (regex or values), `ColumnSpec`,
   `createCapture` → `Capture` (`exec`, `columns`, `texts`, `nums`, `devTime`), `captureError`, `regexGroups`,
-  `DeviceTimeRule` (a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `readValueSpans` (the same reading with positions, D729), `toNumber`,
+  `DeviceTimeRule` (deviceTime.ts; a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `readValueSpans` (valueSpans.ts, off the first load: the same reading with positions, D729), `toNumber`,
   `NUMBER`, `JSON_NUMBER`. U2a: `createCaptures` (one capture as it is, several as `CaptureList`: columns in order, a shared name one column, `keep`), `capturesOf` (the old `capture` as a list of one), `capturesError`.
   V1a: the types `ValueMod`, `ColumnSpec.mods`/`read` (`NumberRead`), `ValuesCaptureSpec.mods`, and the hook
   `registerMods` (D521, D522, D532).
@@ -218,7 +218,7 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 - [serial.worker.ts](../../lib/serial/worker/serial.worker.ts) (1 kB): the worker entry (holds `__SERIAL_WORKER__`).
 - [spawn.ts](../../lib/serial/worker/spawn.ts) (1 kB): `openSerialClient`, `spawnSerialWorker`, `loadPageCore` (import.meta; never in the harness bundle).
 - [../client.ts](../../lib/serial/client.ts) (21 kB): `SerialClient`, `QueryHandle`, `WorkerLike`, `ClientOptions` (D45 watchdog, D64).
-- [../mirror.ts](../../lib/serial/mirror.ts) (13 kB): `SourceMirror` (RowSource), `ValueTrack` (D728: `last`, `lastTimes`, each column's newest text that was not empty; `newerText` picks the newest among tracks).
+- [../mirror.ts](../../lib/serial/mirror.ts) (13 kB): `SourceMirror` (RowSource), `ValueTrack` (D728: `last`, `lastTimes`, each column's newest text that was not empty; page/newerText.ts, with the Captures rows, picks the newest among tracks).
 - Tests: [core.test.ts](../../lib/serial/worker/core.test.ts), [rows.test.ts](../../lib/serial/worker/rows.test.ts).
 - Harness: [check-worker.mjs](../../scripts/harness/serial/check-worker.mjs) (port 3052; `--seconds`, `--long`, `--only`) and [page/worker-check.js](../../scripts/harness/serial/page/worker-check.js); `node check.mjs --worker`. logger.ts gained the pause reason `restart` and times only the rule in D45's checks (D67).
 - S4c additions: `repeats.ts` (`Repeats`, `RepeatSchedule` moved here and re-exported by page/macros.ts, `RepeatInfo`, `checkRepeat`; D110), `trial.ts` + `trial.worker.ts` (`trialRegExp`, `runTrial`, `serveTrial`; D113), `trialClient.ts` (`RegexTrial`, `TrialResult`); spawn.ts `spawnTrialWorker`, `regexTrial`, `trialRegex`. Tests repeats.test.ts, trial.test.ts; harness check-s4c.mjs (port 3053, `--only`), page/s4c-check.js, `node check.mjs --s4c`.

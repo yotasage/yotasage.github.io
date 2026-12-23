@@ -94,7 +94,7 @@ const remoteError = (name: string, message: string): Error => {
   return K ? new K(message) : Object.assign(new Error(message), { name });
 };
 const now = (): number => performance.now();
-const hasRegex = (s: LoggerSpec): boolean => capturesOf(s).some((c) => c.kind === 'regex') || !!s.rule?.steps?.some((x) => x.regex);
+const hasRegex = (s: LoggerSpec): boolean => capturesOf(s).some((c) => c.kind === 'regex' || c.lines?.some((x) => x.regex)) || !!s.rule?.steps?.some((x) => x.regex);
 
 export class SerialClient {
   kind: 'worker' | 'local' = 'worker';

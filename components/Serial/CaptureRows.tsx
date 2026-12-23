@@ -8,7 +8,7 @@
 // undo entry that also removes those tiles and unpicks those values (model.ts `deleteCapture`, BL622).
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
-import { newerText } from '../../lib/serial/mirror';
+import { newerText } from '../../lib/serial/page/newerText';
 import { captureValues, type ListCapture } from '../../lib/serial/page/captureList';
 import type { LoggerEntry, PortRef } from '../../lib/serial/page/loggers';
 import type { StripTileSpec } from '../../lib/serial/page/tiles';

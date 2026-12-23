@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createCapture, DeviceTimeRule, parseDeviceTime, readValues, regexGroups, toNumber, captureError } from './capture';
+import { createCapture, parseDeviceTime, readValues, regexGroups, toNumber, captureError } from './capture';
+import { DeviceTimeRule } from './deviceTime';
 import { patternError, Rule } from './rule';
 import { Throttle } from './throttle';
 import { BASE, Rig } from './testkit';

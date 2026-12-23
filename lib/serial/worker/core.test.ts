@@ -215,6 +215,9 @@ test('watchdog: a silent worker is called stalled; restart brings sources, logge
   }));
   const raw = await c.addLogger({ name: 'raw', format: 'raw' });
   const rx = await c.addLogger({ name: 'temp', format: 'csv', captures: [{ kind: 'regex', pattern: String.raw`T1 (?<t>[\d.]+) C` }] });
+  // BL666: label=value pairs that read only the lines a regex takes; and plain pairs
+  const lines = await c.addLogger({ name: 'lines', format: 'csv', captures: [{ kind: 'values', names: ['a'], lines: [{ kind: 'include', text: 'a=\\d', regex: true }] }] });
+  const pairs = await c.addLogger({ name: 'pairs', format: 'csv', captures: [{ kind: 'values', names: ['a'] }] });
   const m = await c.openSource('lab', { kind: 'device', device: 'lab-board' });
   await until('help text', () => m.size > 5);
   let stalledAfter = -1;
@@ -236,6 +239,7 @@ test('watchdog: a silent worker is called stalled; restart brings sources, logge
   assert.equal(byKey.get(raw)!.state, 'running');
   assert.equal(byKey.get(rx)!.state, 'paused');
   assert.equal(byKey.get(rx)!.pause!.kind, 'restart');
+  assert.deepEqual([byKey.get(lines)!.state, byKey.get(pairs)!.state], ['paused', 'running'], 'held when a regex of its own may have stopped the worker');
   await c.dispose();
 });
 
