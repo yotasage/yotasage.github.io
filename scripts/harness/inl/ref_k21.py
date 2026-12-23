@@ -186,6 +186,20 @@ def errors(t, cov, fs, low):
     return out
 
 
+def verdict(out, lim, m):
+    """BL443: 1 pass, 0 fail, None not checked, per transition and per code 1 … M − 2: |v| + 1.96·u inside the limit, a
+    curve over the codes (numpy's interp) in % of the full scale or in the input's unit."""
+    res = {}
+    for k in ("inl", "dnl"):
+        o, f = out[lim["line"]], lim[k]
+        v, u = (np.array(o[n], dtype=float) for n in (k, k + "U"))
+        code = lim["codeMin"] + np.arange(1, len(v) + 1)
+        q = lim["fs"] / 100 if f["unit"] == "pctfs" else 1.0
+        at = np.interp(code, f["x"], f["y"]) * q / abs(o["lsb"])
+        res[k] = [None if not np.isfinite(a) else int(abs(a) + 1.96 * b <= c) for a, b, c in zip(v, u, at)]
+    return res
+
+
 def case_file(c):
     """BL401: a file with the input and the codes as two columns, read here by numpy."""
     d = np.genfromtxt(c["path"], delimiter=",", names=True, deletechars="", encoding="utf-8")
@@ -203,6 +217,8 @@ def case_stepped(c):
     out = levels_out(s * t, cov)
     if "fs" in c:
         out["errors"] = errors(s * t, cov, c["fs"], c["low"])
+    if "limits" in c:
+        out["limits"] = verdict(out, c["limits"], c["m"])
     return out
 
 

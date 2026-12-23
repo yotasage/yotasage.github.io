@@ -115,6 +115,19 @@ export async function checkAdcK21({ build, ok, python }) {
     }
   }
 
+  // ── BL443: the typed INL and DNL limits per code, in % FS and in volts, over a curve ──
+  {
+    const st = Y.steppedAdc(Y.adcLevels({ bits: 7, seed: 95, dnlSigma: 0.15, bowLsb: 0.6, missing: [50] }), { fromLsb: -1, toLsb: 128, stepLsb: 0.1, perStep: 20, noiseLsb: 0.4, seed: 96, lsbV: 0.0199, zeroV: 0.01 });
+    const r = St.analyseStepped(st.input, (i) => st.codes[i] - 64, null, S({ mode: 'stepped', bits: 7, codeMin: -64, fullScale: 2.56, rangeLow: 0 }));
+    const curve = (unit, pts) => ({ unit, curve: true, rows: pts.map(([from, v]) => ({ from, to: from, v })) });
+    const pts = { inl: [[-64, 0.3], [0, 0.6], [63, 0.4]], dnl: [[-64, 0.006], [63, 0.009]] };
+    const v = M('adc', 'limits').checkAdcLimits(r, 'bestFit', { inl: null, dnl: null, inlForm: curve('pctfs', pts.inl), dnlForm: curve('v', pts.dnl) });
+    ok(v.pass === false && v.failCodes.includes(-14) && v.inlFails > 3 && v.inlFails < 124 && v.dnlFails > 3 && v.dnlFails < 122, `limits: ${v.inlFails} INL and ${v.dnlFails} DNL fails, the missing code among them`);
+    const num = (a) => a.map((x) => (x === null ? null : x === 'pass' ? 1 : 0));
+    const xy = (k, unit) => ({ unit, x: pts[k].map((p) => p[0]), y: pts[k].map((p) => p[1]) });
+    cases.push({ name: 'limits per code, a curve in % FS and one in volts', note: `${v.inlFails} of 127 INL and ${v.dnlFails} of 126 DNL outside, ${v.failCodes.length} codes`, ask: { kind: 'stepped', x: Array.from(st.input), codes: Array.from(st.codes), m: 128, limits: { line: 'bestFit', codeMin: -64, fs: 2.56, inl: xy('inl', 'pctfs'), dnl: xy('dnl', 'v') } }, parts: (py) => [...compare(r.transitions, py), ['INL verdict', diff(num(v.inl.slice(1)), py.limits.inl, 1)], ['DNL verdict', diff(num(v.dnl.slice(1, -1)), py.limits.dnl, 1)]] });
+  }
+
   // ── BL402, BL445: a histogram with a typed sine or ramp: levels in volts, gain and offset ──
   for (const [input, uPct, missing] of [['sine', 0, [77]], ['sine', 0.5, []], ['ramp', 0, [20, 90]], ['ramp', 0.1, []]]) {
     const [m, fs, g, e] = [256, 2.5, 0.013, -0.004];
