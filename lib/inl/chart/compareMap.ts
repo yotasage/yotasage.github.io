@@ -57,10 +57,13 @@ export function drawMap(input: CompareInput, items: DisplayItem[], S: ComparePan
   const X = (v: number) => xOfValue(S, v);
   let cells = 0;
   const tf = font(input.theme.sans, 10);
-  // K27c (BL708): a row's name in the colour its run's line is drawn in (the look's palette, a colour chosen for it).
+  // K27c (BL708): a row's name in the colour its run's line is drawn in (the look's palette, a colour chosen for it),
+  // muted while that line is hidden: the row stays.
   d.runs.forEach((r, k) => {
     const y = S.plotY + k * rowH;
-    items.push(textItem(r.name, S.plotX - 4, y + rowH / 2, tf, input.style?.traces[`run:${r.run}`]?.colour ?? r.colour, 'right', 'middle', { maxWidth: S.plotX - 6 }));
+    const look = input.style?.traces[`run:${r.run}`];
+    const ink = look?.hidden ? input.theme.ink2 : look?.colour ?? r.colour;
+    items.push(textItem(r.name, S.plotX - 4, y + rowH / 2, tf, ink, 'right', 'middle', { maxWidth: S.plotX - 6 }));
     for (let i = 0; i < r.diff.length; i++) {
       const v = r.diff[i];
       if (!finite(v)) continue;

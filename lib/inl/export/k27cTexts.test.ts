@@ -65,6 +65,10 @@ test("BL708: the Runs map names its rows in its runs' line colours: the palette'
     assert.deepEqual(names(input).map((n) => n.color), want, id);
     assert.notDeepEqual(want, own.runs!.runs.map((r) => r.colour), `${id}: another palette`);
   }
+  // A run whose line is hidden keeps its row, named in the muted ink whatever colour was chosen for it.
+  const id = `run:${own.runs!.runs[0].run}`;
+  const off = names({ ...own, style: { traces: { [id]: { colour: '#ff00ff', hidden: true } } } } as CompareInput);
+  assert.deepEqual(off.map((n) => n.color), own.runs!.runs.map((r, i) => (i === 0 ? own.theme.ink2 : r.colour)));
 });
 
 test('BL709: on the drift model the run names and the reference time are off the curve, or left to the legend', () => {
