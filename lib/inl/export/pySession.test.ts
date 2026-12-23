@@ -27,7 +27,7 @@ test('every chart in a function of its own with its own statements, the helpers 
   const charts = [chart('inl-owner-all', 'inl'), chart('compare-runs-diff', 'runs'), chart('compare-drift-code', 'drift'), chart('inl-owner-all', 'inl')];
   const py = sessionScript(charts, numbers, 'A_all_charts_matplotlib');
   assert.deepEqual([...py.matchAll(/^def (chart_\w+)\(\):$/gm)].map((m) => m[1]), ['chart_inl', 'chart_runs', 'chart_drift', 'chart_inl_']);
-  assert.equal((py.match(/^    global fig, PANELS, DATA, LEGEND, W_IN, H_IN, DPI$/gm) ?? []).length, 4);
+  assert.equal((py.match(/^    global fig, PANELS, DATA, GUIDES, OVER, LEGEND, W_IN, H_IN, DPI$/gm) ?? []).length, 4);
   for (const name of ['split', 'si', 'tag', 'points_of', 'place_legend', 'check', 'mesh', 'seconds', 'print_report', 'main']) assert.equal((py.match(new RegExp(`^def ${name}\\(`, 'gm')) ?? []).length, 1, name);
   assert.equal((py.match(/^class Clock/gm) ?? []).length, 1, 'the time helper once (the drift chart has a time axis)');
   // Each chart's body is its own script's body, indented.

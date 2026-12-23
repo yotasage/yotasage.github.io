@@ -1,7 +1,7 @@
 /**
  * E2a (D83; moved from adcFigure.ts): an ADC chart's words and its input from an ADC log of the session (AdcShown), its
  * kind, the view and the looks, never from what the Analyser shows: AdcBox (its figure and Python input), the report
- * (adcReport.ts through adcFigure.ts `adcFigureBuild`) and the Export tab's figures draw from it. Plain TypeScript, no
+ * (adcReport.ts `adcFigureBuild`) and the Export tab's figures draw from it. Plain TypeScript, no
  * React; loaded with the ADC charts, so the page's first load carries none of it (B-JS).
  */
 import '../../../../lib/ui/i18nRegister/inlAdc2';

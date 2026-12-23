@@ -15,6 +15,7 @@ import { textItem, type DisplayItem, type DisplayList, type DLText } from '../..
 import { hasRichFormatting } from '../../plotter/richText';
 import { TICK_PX } from '../chart/results';
 import { font, type ChartTheme } from '../chart/theme';
+import { textsClearOf } from '../chart/adcWords';
 import { fitStack, type StackSlot } from './fitText';
 import type { ChartPanel, ChartTrace, FrameInput, FrameLegendPlace, FrameOutput } from './frame';
 import { cornerBox, CORNERS, LEGEND, legendEntries, legendItems, legendLayout, legendRoom, occupancy, panelItems, roomItems, type Corner, type LegendEntry, type LegendLayout, type LegendPlace, type LegendRow, type Measure, type MoreLabel, type Rect } from './legend';
@@ -386,6 +387,7 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
   let g: LegendGrid | null = null;
   // E4d: the plain chart at the whole size, built once; it is the figure itself when the look leaves no room around it.
   let probe: Built | null = null;
+  let need = 0;
   const plain = looked || cols !== 1;
   if (title || place === 'outside-right' || place === 'below' || place === 'auto' || above) {
     probe = make(W, H);
@@ -402,12 +404,18 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
       else if (place === 'below') padB = Math.ceil(out + grow + fitGrid(entries, cols, W, measure).h + 4 + LOOK.edge);
       else if (place === 'above') g = fitGrid(entries, 6, W, measure);
     }
-    const need = (title ? titlePx * 1.2 + LOOK.titleGap : 0) + (g ? g.h + 4 : 0);
+    need = (title ? titlePx * 1.2 + LOOK.titleGap : 0) + (g ? g.h + 4 : 0);
     if (need) padT = Math.max(0, Math.ceil(LOOK.edge + need - topFree(probe)));
   }
   const rw = Math.max(40, W - padL - padR);
-  const rh = Math.max(40, H - padT - padB);
-  const c = probe && rw === W && rh === H ? probe : make(rw, rh);
+  let rh = Math.max(40, H - padT - padB);
+  let c = probe && rw === W && rh === H ? probe : make(rw, rh);
+  if (need && probe && topFree(c) < topFree(probe) - TOL) {
+    // K28 (BL720): the smaller chart has a text over its top plot that the first build had in it: its room too.
+    padT = Math.ceil(padT + topFree(probe) - topFree(c));
+    rh = Math.max(40, H - padT - padB);
+    c = make(rw, rh);
+  }
   const items = parted(textItems(c, f, th, measure, out, ls, looked), c.panels, measure);
   const tf = topFree(c);
 
@@ -451,7 +459,7 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
   let legend = L ? legendItems(L, th) : [];
   if (L && f.legend?.frame === false) legend = legend.slice(1);
 
-  const all = [...items, ...legend];
+  const all = [...textsClearOf(items, c.texts, L), ...legend];
   if (!padL && !padT && !padR && !padB && !title) return { list: { width: c.list.width, height: c.list.height, items: all }, traces: c.traces, panels: c.panels, legend: L };
   // Moved to the room the look left; the background over the whole figure.
   const res: DisplayItem[] = all.map((it, i) => {

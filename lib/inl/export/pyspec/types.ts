@@ -145,6 +145,9 @@ export interface PyText extends SeriesBase {
   /** K18c (BL496): where no place is free the text is left out rather than backed: the legend names its point in the
    *  same words (the Allan chart's minimum). */
   drop?: boolean;
+  /** K28 (BL720): a corner text also kept clear of the guide lines and the legend, and with no free corner written over
+   *  the panel's top edge at its right rather than backed (the ADC's "end-point line"; chart/adcWords.ts). */
+  over?: boolean;
 }
 
 /** P6b-1: shaded y ranges across the panel (`y0[i]`…`y1[i]`). */

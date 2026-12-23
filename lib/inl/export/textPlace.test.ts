@@ -85,5 +85,5 @@ test('the Python script fits the moving texts, and the y labels and texts again 
   assert.equal((py.match(/    fit_point\(t, \*how\)/g) ?? []).length, 2);
   const cp = pythonScript(spec('compare-pair-over'), presetSetup('ieee-single')).script;
   assert.match(cp, /CORNER\.append\(\([\s\S]*?\), \["[^"\]]*\\n[^"\]]*"\]\)\)/);
-  assert.equal((cp.match(/    fit_corner\(t, alts\)/g) ?? []).length, 2);
+  assert.equal((cp.match(/    fit_corner\(t, \*how\)/g) ?? []).length, 2);
 });

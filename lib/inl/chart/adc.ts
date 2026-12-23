@@ -10,10 +10,11 @@ import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scen
 import type { AdcResult } from '../adc/types';
 import type { Limits } from '../limits';
 import { adcLimitLines, type AdcLimitLine, type AdcLimitLines } from './adcLimits';
-import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
+import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput, type PlacedText } from '../plot/frame';
 import { axes, hline, hlineItem, LIMIT_DASH, padded, pieces, vline, xOfValue, type CodeAxis } from './results';
 import { font, type ChartTheme } from './theme';
 import { idealCounts } from '../adc/density';
+import { placeText } from './adcWords';
 
 export { idealCounts } from '../adc/density';
 
@@ -237,6 +238,7 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
   let bars = 0;
   let ideal = 0;
   let inlPoints = 0;
+  let texts: PlacedText[] | undefined;
   // Missing codes: a shaded column over each panel and a triangle at the panel's foot.
   const markMissing = (out: DisplayItem[], top: number, h: number) => {
     const tri: number[] = [];
@@ -313,6 +315,9 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
       if (err.length) T.put(top, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
     }
     limit(top, 'dnl', Y, L.y0, L.y1);
+    // K28 (BL720): the line's name where nothing is drawn (the pick and hover lines come and go: not counted).
+    const line = textItem(w.line, 0, 0, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 });
+    texts = [placeText(line, Math.min(L.plotW / 2, w.line.length * 10.5 * 0.62), { x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH }, top, d.missing.length > 0 && input.ownLegend !== false)];
     pickHover(top, L.plotY, L.plotH);
     items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: top });
     const low: DisplayItem[] = [];
@@ -338,8 +343,8 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
     limit(low, 'inl', LY, L.l0, L.l1);
     pickHover(low, L.lowY, L.lowH);
     items.push({ k: 'clip', x: L.plotX, y: L.lowY, w: L.plotW, h: L.lowH, items: low });
-    items.push(textItem(w.line, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
+    items.push(texts[0].item);
   }
   if (d.missing.length && input.ownLegend !== false) T.put(items, 'missing', textItem(`▲ ${w.missing}`, L.plotX + 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.excluded, 'left', 'top', { maxWidth: L.plotW / 2 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, bars, missing: d.missing.length, ideal, inlPoints, traces: T.done(), panels: adcPanels(L) };
+  return { list: { width: input.width, height: input.height, items }, layout: L, bars, missing: d.missing.length, ideal, inlPoints, traces: T.done(), panels: adcPanels(L), ...(texts ? { texts } : {}) };
 }

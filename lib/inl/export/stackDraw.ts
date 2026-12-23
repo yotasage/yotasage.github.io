@@ -11,7 +11,7 @@
  */
 import { textItem, type DisplayItem } from '../../plotter/scene/list';
 import { font } from '../chart/theme';
-import type { ChartPanel } from '../plot/frame';
+import type { ChartPanel, PlacedText } from '../plot/frame';
 import { moved, type Built, type StackTrace } from '../plot/frameLook';
 import type { FigureInput } from './pyspec/index';
 import { LETTER_PX, LETTER_ROOM, STACK_GAP, legendAs, partInput, partTitle, stackPanelId, stackTitled, traceIdIn, unionX, viewX, type StackInput } from './stack';
@@ -89,6 +89,7 @@ export function stackBuilt(s: StackInput, chart: (fi: FigureInput) => Built): Bu
   const named = new Map<string, string>();
   const taken = new Map<string, string>();
   const letters: DisplayItem[] = [];
+  const texts: PlacedText[] = [];
   let plotTop = lift + tops[0];
   for (let i = 0; i < n; i++) {
     const part = s.parts[i];
@@ -100,7 +101,10 @@ export function stackBuilt(s: StackInput, chart: (fi: FigureInput) => Built): Bu
     b.list.items.forEach((it, j) => {
       if (j === 0 && it.k === 'rect' && it.x === 0 && it.y === 0 && !it.stroke) return;
       if (drop && underText(it, span.bottom, b.panels)) return;
-      items.push(dy ? moved(it, 0, dy) : it);
+      const at = dy ? moved(it, 0, dy) : it;
+      items.push(at);
+      const t = b.texts?.find((q) => q.item === it);
+      if (t && at.k === 'text') texts.push({ ...t, item: at, spots: t.spots.map((q) => ({ ...q, y: q.y + dy })) });
     });
     const ids = new Map(b.panels.map((p) => [p.id, stackPanelId(part, p.id)]));
     b.panels.forEach((p) => {
@@ -133,5 +137,5 @@ export function stackBuilt(s: StackInput, chart: (fi: FigureInput) => Built): Bu
     }
     plotTop = span.bottom + dy + gap + (s.shareX ? under[i] : bottoms[i]);
   }
-  return { list: { width: W, height: H, items: [...items, ...letters] }, traces, panels };
+  return { list: { width: W, height: H, items: [...items, ...letters] }, traces, panels, ...(texts.length ? { texts } : {}) };
 }

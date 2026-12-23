@@ -98,10 +98,10 @@ def points_of(a, dense):
     return np.vstack(pts), []
 
 
-def drawn_points(dense):
-    """Every data artist's points drawn inside its panel, and the bars' boxes."""
+def drawn_points(dense, guides=False):
+    """Every data artist's points drawn inside its panel, and the bars' boxes (guides: the guide lines' too)."""
     pts, boxes = [np.zeros((0, 2))], []
-    for a in fig.findobj(lambda a: a.get_gid() in DATA and a.axes in PANELS):
+    for a in fig.findobj(lambda a: a.axes in PANELS and (a.get_gid() in DATA or guides and a.get_gid() in GUIDES)):
         p, b = points_of(a, dense)
         pts.append(p)
         boxes += b
@@ -138,10 +138,10 @@ def text_boxes():
     return out
 
 
-def covers(e, pad=1.0, texts=False, legends=False):
+def covers(e, pad=1.0, texts=False, legends=False, guides=False):
     """Whether the box e (display px) covers a data point, a line, a bar or a note (E4d: with texts, any text of
-    text_boxes too; K18c: with legends, a legend placed)."""
-    pts, boxes = drawn_points(True)
+    text_boxes too; K18c: with legends, a legend placed; K28: with guides, a guide line)."""
+    pts, boxes = drawn_points(True, guides)
     if legends:
         for leg in [a.get_legend() for a in PANELS] + list(fig.legends):
             if leg is not None:
@@ -234,11 +234,11 @@ def fit_note(t, alts):
     put(last, put(last, True) < put(last, False))
 
 
-def fit_corner(t, alts=()):
+def fit_corner(t, alts=(), over=False):
     """E4d: a text in a corner of its panel goes to the first corner where it covers no data, from where the chart put
     it, then top right, top left, bottom right, bottom left (fitText.ts' freeCorner); K18c: then each shorter form of
     it (alts) in the same corners, clear of a legend too; with none free it stays where it was, on a backing of the
-    panel's colour. Run again once the legend is placed (the panels may have moved)."""
+    panel's colour. K28 (over): clear of the guide lines too, and with no corner free over the panel's top edge. Run again once the legend is placed (the panels may have moved)."""
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     off = t.anncoords == "offset points"
@@ -254,9 +254,14 @@ def fit_corner(t, alts=()):
             t.xyann = (-dx if cx == 1 else dx, -dy if cy == 1 else dy) if off else (cx, cy)
             t.set_ha("right" if cx == 1 else "left")
             t.set_va("top" if cy == 1 else "bottom")
-            if not covers(t.get_window_extent(r), legends=True):
+            if not covers(t.get_window_extent(r), legends=True, guides=over):
                 return
     t.set_text(forms[0])
+    if over:
+        t.xy, t.xyann = (1, 1), (0, 2)
+        t.set_ha("right")
+        t.set_va("bottom")
+        return
     t.xy, t.xyann = xy, xyann
     t.set_ha(ha)
     t.set_va(va)
@@ -333,7 +338,8 @@ def legend_above(handles, labels, frameon=True):
         if fig._suptitle is not None and fig._suptitle.get_text().strip():
             # Under the figure's title: over the top panel and its letter, no wider than the panel (the layout would
             # make every panel narrower for it).
-            above = [t for t in (top.title, top._left_title, top._right_title) if t.get_text().strip()]
+            # K28: with a text of the chart written over it (fit_corner's over).
+            above = [t for t in [top.title, top._left_title, top._right_title] + [a for a in top.texts if a.get_window_extent().y0 >= top.bbox.y1 - 1] if t.get_text().strip()]
             lift = max([0] + [t.get_window_extent().y1 - top.bbox.y1 for t in above])
             at = top.transAxes + matplotlib.transforms.ScaledTranslation(0, lift / fig.dpi, fig.dpi_scale_trans)
             leg = top.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), bbox_transform=at, ncols=cols, frameon=frameon)
@@ -456,7 +462,7 @@ if os.environ.get("INL_PY_CHECK") == "1":
             # K18c (BL496): a chart's own text (not a note) is clear of every data point and line drawn, or backed.
             if a.axes in PANELS and not re.match(r"n[0-9]", str(a.get_gid())):
                 nb = note_box(a)
-                out.update(backed=a.get_bbox_patch() is not None, shown=bool(a.get_visible()) and nb is not None, clear=not a.get_visible() or nb is None or not covers(nb, pad=0.5))
+                out.update(backed=a.get_bbox_patch() is not None, shown=bool(a.get_visible()) and nb is not None, clear=not a.get_visible() or nb is None or not covers(nb, pad=0.5, legends=a.get_gid() in OVER, guides=a.get_gid() in OVER))
             arrow = getattr(a, "arrow_patch", None)
             if arrow is not None:
                 out.update(leader=str(arrow.get_linestyle()))

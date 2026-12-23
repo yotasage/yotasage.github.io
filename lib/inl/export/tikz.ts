@@ -20,7 +20,7 @@ import { NOTE_LOOK } from '../plot/annotate';
 import { cornerText } from '../plot/fitText';
 import { fitSide } from '../plot/fitSide';
 import type { PyFigure, PyLook, PyNote, PyPanel, PySeries, PyText } from './pyspec/types';
-import { barTick, covered, fracOf, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
+import { barTick, cornerFree, cornerRect, cornersOf, covered, fracOf, legendFrac, textSize, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
 
 /** K14 (BL432, BL434): a note's text as the chart draws it: each line the plotter's rich text (`V_{out}`, `\mu`) as
  *  `\textsubscript`/`\textsuperscript` (escape.ts `texRuns`) or plain `texText`, lines joined by `\\` (the node
@@ -111,6 +111,8 @@ interface Ctx {
   out: string[];
   /** Texts and notes of the panel, drawn in a scope clipped to it. */
   texts: string[];
+  /** K28 (BL720): texts over the panel, drawn after its axis (which clips what is in it), at the coordinate `above`. */
+  above: string[];
   /** K18c: where the corner texts and points' labels went (`TikzFile.placed`). */
   placed: TextPlace[];
 }
@@ -329,24 +331,15 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
       let backed = false;
       let dropped = false;
       if (box && (corner || s.around)) {
-        const sized = (t: string): [number, number] => {
-          const ls = t.split('\n');
-          return [(1.15 * Math.max(...ls.map((l) => textWidth(l, s.size * S.k))) * (s.bold ? 1.08 : 1)) / box.w, (1.4 * ls.length * s.size * S.k) / box.h];
-        };
+        const sized = (t: string) => textSize(s, t, box, S);
         let placed: [number, number, number, number] | null = null;
         if (corner) {
-          const ox = Math.abs(dx * S.k) / box.w;
-          const oy = Math.abs(dy * S.k) / box.h;
-          const rect = (t: string, cx: number, cy: number): [number, number, number, number] => {
-            const [tw, th] = sized(t);
-            const x0 = cx === 1 ? 1 - ox - tw : ox;
-            const y0 = cy === 1 ? 1 - oy - th : oy;
-            return [x0, y0, x0 + tw, y0 + th];
-          };
-          const order: [number, number][] = [[s.x, s.y], ...([[1, 1], [0, 1], [1, 0], [0, 0]] as [number, number][]).filter(([a, b]) => a !== s.x || b !== s.y)];
+          const rect = (t: string, cx: number, cy: number) => cornerRect(s, t, cx, cy, box, S);
+          const q = D.plan.panels.find((o) => o.p === p);
+          const lg = q ? legendFrac(D.plan.legend, q) : null;
           let free: [number, number] | undefined;
-          for (const form of [text, ...(s.alt ?? [])]) {
-            free = order.find(([a, b]) => !covered(p, rect(form, a, b)));
+          for (const form of D.plan.over.has(s.id) ? [] : [text, ...(s.alt ?? [])]) {
+            free = cornersOf(s).find(([a, b]) => cornerFree(s, p, rect(form, a, b), lg));
             if (free) {
               text = form;
               break;
@@ -359,6 +352,12 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
             dx = (free[0] === 1 ? -1 : 1) * Math.abs(dx);
             dy = (free[1] === 1 ? -1 : 1) * Math.abs(dy);
             placed = rect(text, free[0], free[1]);
+          } else if (s.over) {
+            // K28 (BL720): over the panel's top edge at its right, where the plan left room; outside the panel's clip.
+            const [tw, th] = sized(text);
+            D.above.push(head, `\\node[anchor=south east, inner sep=0pt, text=${c.name}, font=${font(s.size * S.k, s.bold)}, yshift=${pt(2 * S.k)}${opacity(s.look, c.alpha).map((o) => `, ${o}`).join('')}] at (above) {${texText(text)}};`);
+            D.placed.push({ panel: p.id, id: s.id, text, rect: [1 - tw, 1 + (2 * S.k) / box.h, 1, 1 + (2 * S.k) / box.h + th], backed: false });
+            break;
           } else {
             backed = true;
             placed = rect(text, s.x, s.y);
@@ -577,7 +576,7 @@ export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}
   }
   const rows = [...tables.values()].reduce((a, t) => a + t.rows.length, 0);
   const limit = o.inlineLimit ?? INLINE_LIMIT;
-  const D: Ctx = { fig, plan, S, C, tables, dat: rows > limit, stem, out: [], texts: [], placed: [] };
+  const D: Ctx = { fig, plan, S, C, tables, dat: rows > limit, stem, out: [], texts: [], above: [], placed: [] };
   const th = fig.frame;
   const look = fig.look;
 
@@ -624,6 +623,7 @@ export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}
     const lg = plan.legend && plan.legend.panel === qi ? plan.legend : null;
     D.out = [];
     D.texts = [];
+    D.above = [];
     clockOrigin = origins.get(q.p.id) ?? null;
     if (clockOrigin !== null) D.out.push(`% Time axis: seconds from ${new Date(clockOrigin).toISOString()} [origin=${clockOrigin}]; the tables keep the times in ms since 1970 in column x.`);
     for (const s of q.p.series) seriesText(D, s, q.p);
@@ -631,11 +631,12 @@ export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}
       if (n.panel === q.p.id) noteText(D, n, i, q.p, q.box);
     });
     if (D.texts.length) D.out.push('% Texts and notes, clipped to the panel', '\\begin{scope}', '\\clip (rel axis cs:0,0) rectangle (rel axis cs:1,1);', ...D.texts, '\\end{scope}');
+    if (D.above.length) D.out.push('\\coordinate (above) at (rel axis cs:1,1);');
     if (lg) {
       D.out.push(`% The legend, ${lg.where}`);
       for (const s of lg.entries) D.out.push(`\\addlegendimage{${legendImage(D, s)}}`, `\\addlegendentry{${texText(s.label ?? '')}}`);
     }
-    body.push('', `% Panel ${cmt(q.p.id)}: ${cmt(q.p.yLabel)}`, `\\begin{axis}[\n  panel,\n  ${axisOpts(D, q, lg).join(',\n  ')},\n]`, ...D.out, '\\end{axis}');
+    body.push('', `% Panel ${cmt(q.p.id)}: ${cmt(q.p.yLabel)}`, `\\begin{axis}[\n  panel,\n  ${axisOpts(D, q, lg).join(',\n  ')},\n]`, ...D.out, '\\end{axis}', ...(D.above.length ? ['% Over the panel, whose corners the data and guides fill', ...D.above] : []));
     clockOrigin = null;
   });
   if (look?.title) body.push('', '% The title', `\\node[anchor=north, font=${font(12 * (look.titleScale ?? 1) * S.k)}, text=${ink}] at (${pt(plan.W / 2)},${pt(plan.H - plan.edge)}) {${texText(look.title)}};`);

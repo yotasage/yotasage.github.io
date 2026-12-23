@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '../../lib/inl/chart/adc';
+import { textsClearOf } from '../../lib/inl/chart/adcWords';
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
 import { HIST_UNIT, levelText } from './adcTiles';
@@ -111,7 +112,13 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
     const c = adcList({ ...input(th, size.w, size.h), pick: pickCode, hover: hv });
     const m = marks(markBuild, th);
     pv.drawn(c.panels, c.list.items);
-    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: m?.source ?? null, traces: c.traces, unit: m?.unit }), ...lg.draw(c, c.list.items, th)] });
+    const legend = lg.draw(c, c.list.items, th);
+    // K28 (BL719): the legend's box is its first item; the line's name stays clear of it.
+    const box = legend[0]?.k === 'rrect' ? legend[0] : null;
+    const items = textsClearOf(c.list.items, c.texts, box);
+    drawDisplayList(ctx, { ...c.list, items: [...items, ...nt.draw({ panels: c.panels, th: th, source: m?.source ?? null, traces: c.traces, unit: m?.unit }), ...legend] });
+    const word = items.find((it) => it.k === 'text' && it.text === words.line);
+    el.dataset.lineAt = word?.k === 'text' ? JSON.stringify([word.x, word.y, word.align, word.baseline]) : '';
     el.dataset.markerTraces = m ? m.traces.join(' ') : '';
     const L = c.layout;
     Object.assign(el.dataset, {

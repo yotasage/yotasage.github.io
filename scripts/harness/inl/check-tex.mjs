@@ -43,7 +43,7 @@ writeFileSync(cfg, JSON.stringify({
     jsx: 'react-jsx', resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/inl/export/k27bCases.ts', 'lib/inl/export/k27cCases.ts', 'lib/inl/export/k23Cases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/settlingCases.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/inl/export/stackCases.ts', 'lib/inl/export/k27bCases.ts', 'lib/inl/export/k27cCases.ts', 'lib/inl/export/k23Cases.ts', 'lib/inl/export/k28Cases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts', 'lib/inl/export/theoryCases.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -72,7 +72,7 @@ for (const sc of lib('lib/inl/export/stackCases.js').stackCases()) cases.push({ 
 // K26b (BL592): K7p's results as TikZ (the same inputs as check-py.mjs: k26b-cases.mjs).
 for (const [name, fi] of k26bInputs(G)) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: { name, input: () => fi }, spec: X.figureSpec(fi), preset, k26b: true });
 // K27b: the comparison charts with their guides and limits (BL599), as look cases.
-for (const lk of [...lib('lib/inl/export/k27bCases.js').k27bCases(), ...lib('lib/inl/export/k27cCases.js').k27cCases(), ...lib('lib/inl/export/k23Cases.js').k23Cases()]) cases.push({ name: lk.name, look: lk, stack: lk.fi.family === 'stack', spec: X.figureSpec(lk.fi, lk.extra ?? {}), preset: lk.preset });
+for (const lk of [...lib('lib/inl/export/k27bCases.js').k27bCases(), ...lib('lib/inl/export/k27cCases.js').k27cCases(), ...lib('lib/inl/export/k23Cases.js').k23Cases(), ...lib('lib/inl/export/k28Cases.js').k28Cases()]) cases.push({ name: lk.name, look: lk, stack: lk.fi.family === 'stack', spec: X.figureSpec(lk.fi, lk.extra ?? {}), preset: lk.preset });
 {
   const g = G.goldenCases().find((q) => q.name === 'inl-owner-all');
   const fi = g.input({ style: { traces: { inl: { label: HOSTILE } } } });
@@ -184,6 +184,8 @@ console.log(`tikz figures (E4a): ${cases.length} documents (${new Set(cases.map(
   let placed = 0;
   let backed = 0;
   let dropped = 0;
+  let overs = 0;
+  let guided = 0;
   for (const k of cases) for (const t of k.tz.placed) {
     placed++;
     if (t.backed) { backed++; continue; }
@@ -194,10 +196,21 @@ console.log(`tikz figures (E4a): ${cases.length} documents (${new Set(cases.map(
     }
     const p = k.spec.panels.find((q) => q.id === t.panel);
     const r = t.rect;
+    // K28 (BL720): the ADC's line name clear of the guide lines too, or over the panel's top edge (`over`).
+    const over = p.series.find((s) => s.id === t.id)?.over;
+    if (over) {
+      const [a, b] = p.yLim;
+      const line = p.series.filter((s) => s.kind === 'hline').flatMap((s) => s.y).find((v) => (v - a) / (b - a) > r[1] && (v - a) / (b - a) < r[3]);
+      ok(line === undefined || r[1] >= 1, `${k.name}: the text "${t.text}" ${r.map((v) => v.toFixed(3))} sits on the line at ${line}`);
+      if (r[1] >= 1) { overs++; continue; }
+      guided++;
+    }
     ok(r[0] >= -1e-9 && r[1] >= -1e-9 && r[2] <= 1 + 1e-9 && r[3] <= 1 + 1e-9, `${k.name}: the text "${t.text}" ${r.map((v) => v.toFixed(3))} runs out of its panel`);
     const hit = onData(p, r);
     ok(!hit, `${k.name}: the text "${t.text}" ${r.map((v) => v.toFixed(3))} sits on ${hit}`);
   }
+  console.log(`  K28 (BL720): ${guided} line names in a corner clear of the guide lines, ${overs} over their panel`);
+  ok(guided > 0 && overs > 0, 'K28: no line name in a corner, or none over its panel');
   // The Allan chart's minimum label: never on a backing (free of data, or left out for the legend's same words).
   const allan = cases.filter((k) => k.name.startsWith('allan-'));
   ok(allan.length > 0 && allan.every((k) => k.tz.placed.some((t) => k.spec.panels[0].series.some((s) => s.id === t.id && s.around === 'sides') && !t.backed)), `an Allan chart's minimum label is on a backing`);

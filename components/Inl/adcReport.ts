@@ -10,15 +10,29 @@ import type { ReportSource } from '../../lib/inl/export/report';
 import type { TFunc } from '../../lib/ui/i18n';
 import { adcTiles, adcWords, modeShort } from './adcTiles';
 import type { AdcShown } from './adcView';
-import { adcFigureBuild } from './adcFigure';
-import { adcChartWords } from './export/inputs/adc';
-import { kindTraces, traceNames } from './plotLooks';
+import { adcList, type AdcChartKind, type AdcWords } from '../../lib/inl/chart/adc';
+import type { ChartTheme } from '../../lib/inl/chart/theme';
+import { lookFigure } from '../../lib/inl/plot/frameLook';
+import type { DisplayList } from '../../lib/plotter/scene/list';
+import { adcChartWords, adcInput, type AdcLook } from './export/inputs/adc';
+import { kindTraces, legendMeasure, legendMore, traceNames } from './plotLooks';
 import type { KindLook, PlotWords } from '../../lib/inl/plot/plotState';
 
 /** The tiles the report keeps (β99 and the sample count stay on the page and in the tables). */
 const KEEP = new Set(['input', 'max-dnl', 'max-inl', 'missing', 'amplitude', 'offset', 'range', 'steps', 'lsb', 'overdrive', 'rms', 'limits', 'gain', 'sine-offset', 'hysteresis', 'fit']);
 /** Rows whose second line is more than a place: set off by a dot in the report's one line. */
 const DOT = new Set(['limits', 'gain', 'hysteresis', 'fit', 'lsb', 'steps']);
+
+/** L11c: a chart of an ADC test as the report draws it (no pick, no hover), with the looks. K23: without the chart's own
+ *  corner words, which the legend says again. K28 (BL719): the legend is strictly off the data (frameLook.ts), above the
+ *  plots when no corner of so small a chart is free. */
+export function adcFigureBuild(a: AdcShown, kind: AdcChartKind, words: AdcWords, look: AdcLook): ((theme: ChartTheme, width: number, height: number) => DisplayList) | null {
+  const input = adcInput(a, kind, words, undefined, look);
+  return input && ((theme, width, height) => {
+    const make = (w: number, h: number) => adcList({ ...input(theme, w, h), ownLegend: false });
+    return lookFigure(make, { style: look.style }, theme, width, height, legendMeasure(theme), legendMore(), true).list;
+  });
+}
 
 export function adcReportSources(t: TFunc, all: readonly AdcShown[], looks?: Readonly<Record<string, KindLook>>): ReportSource[] {
   const out: ReportSource[] = [];
@@ -33,7 +47,7 @@ export function adcReportSources(t: TFunc, all: readonly AdcShown[], looks?: Rea
     const words = adcChartWords(t, a);
     const charts: ReportSource['charts'] = [];
     for (const kind of r.histogram ? (['hist', 'trans'] as const) : (['trans'] as const)) {
-      const build = adcFigureBuild(a, kind, words, undefined, { style: { traces: kindTraces(looks, `adc-${kind}`) }, names: traceNames(t as PlotWords) });
+      const build = adcFigureBuild(a, kind, words, { style: { traces: kindTraces(looks, `adc-${kind}`) }, names: traceNames(t as PlotWords) });
       if (build) charts.push({ title: t(kind === 'hist' ? 'inl.adc.rep.histOf' : 'inl.adc.rep.transOf', { name: a.name }), build });
     }
     out.push({ name: t('inl.adc.source', { name: a.name }), colour: a.colour, tiles, charts, notes: [...r.notes.map((n) => adcWords(t, 'note', n, r.settings.level === 'half')), ...whys] });

@@ -9,7 +9,7 @@
  * A panel that shares its x axis with another (`ChartPanel.xFrom`) reads its x domain from that panel's view.
  */
 import { ratioText } from '../unitWords';
-import { dashOf, type DisplayItem, type DLClip } from '../../plotter/scene/list';
+import { dashOf, type DisplayItem, type DLClip, type DLText } from '../../plotter/scene/list';
 import type { LineStyle, MarkerShape } from '../../plotter/types';
 
 export type Domain = readonly [number, number];
@@ -144,10 +144,25 @@ export interface FrameInput {
   ratio?: boolean;
 }
 
+/** K28 (BL719): a place a text of the chart can stand at, and a text with its free places in order (the first is where it
+ *  is), so a legend put over the finished chart can move it on (chart/adcWords.ts); `w`: its width in px. */
+export interface TextSpot {
+  x: number;
+  y: number;
+  align: 'left' | 'right';
+  baseline: 'top' | 'bottom';
+}
+export interface PlacedText {
+  item: DLText;
+  w: number;
+  spots: TextSpot[];
+}
+
 /** The outputs every builder on the frame adds. */
 export interface FrameOutput {
   traces: ChartTrace[];
   panels: ChartPanel[];
+  texts?: PlacedText[];
 }
 
 const goodDomain = (d: Domain | null | undefined, log: boolean): d is Domain =>

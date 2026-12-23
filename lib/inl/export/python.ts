@@ -86,7 +86,7 @@ const KEYWORDS = new Set(
   'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' ')
 );
 /** Names the script itself uses. */
-const RESERVED = new Set(['np', 'plt', 'ticker', 'os', 'fig', 'axs', 'gs', 'matplotlib', 'HERE', 'DPI', 'W_IN', 'H_IN', 'D', 'split', 'si', 'tag', 'read_data', 'handles', 'labels', 'eb', 'a', 'b', 'v', 'h', 'l', 'mesh', 'clock', 'seconds', 'points_of', 'drawn_points', 'text_boxes', 'covers', 'place_legend', 'FIT', 'CORNER', 'fit_corner', 'fit_note', 'fit_labels', 't', 'alts']);
+const RESERVED = new Set(['np', 'plt', 'ticker', 'os', 'fig', 'axs', 'gs', 'matplotlib', 'HERE', 'DPI', 'W_IN', 'H_IN', 'D', 'split', 'si', 'tag', 'read_data', 'handles', 'labels', 'eb', 'a', 'b', 'v', 'h', 'l', 'mesh', 'clock', 'seconds', 'points_of', 'drawn_points', 'text_boxes', 'covers', 'place_legend', 'FIT', 'CORNER', 'fit_corner', 'fit_note', 'fit_labels', 't', 'alts', 'how']);
 
 /** A Python identifier from an id (`stepCode` → `step_code`, `poly:2` → `poly_2`). */
 export function pyName(id: string): string {
@@ -334,7 +334,7 @@ function seriesLines(D: DataSet, s: PySeries, ax: string, S: Scale): string[] {
       // E4d: a text in a corner of its panel moves to a corner free of data (fit_corner); K18c (BL496): trying its
       // shorter forms too, and a point's label (`around`) moves to a side of its point free of data (fit_point).
       const alts = `[${(s.alt ?? []).map(pyText).join(', ')}]`;
-      L.push(cornerText(s) ? `CORNER.append((${note}, ${alts}))` : s.around ? `POINT.append((${note}, ${s.around === 'stay' ? 1 : 4}, ${alts}${s.drop ? ', True' : ''}))` : s.alt?.length ? `FIT.append((${note}, ${alts}))` : note);
+      L.push(cornerText(s) ? `CORNER.append((${note}, ${alts}${s.over ? ', True' : ''}))` : s.around ? `POINT.append((${note}, ${s.around === 'stay' ? 1 : 4}, ${alts}${s.drop ? ', True' : ''}))` : s.alt?.length ? `FIT.append((${note}, ${alts}))` : note);
       break;
     }
   }
@@ -494,7 +494,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
   if (points) body.push('POINT = []');
   const marks = fig.notes.some((nt) => nt.kind === 'marker' && !!nt.text && (nt.dx === undefined || nt.dy === undefined) && axName.has(nt.panel));
   if (marks) body.push('MARK = []');
-  const again = [...(corners ? ['for t, alts in CORNER:', '    fit_corner(t, alts)'] : []), ...(points ? ['for t, *how in POINT:', '    fit_point(t, *how)'] : []), ...(marks ? ['for t in MARK:', '    fit_mark(t)'] : [])];
+  const again = [...(corners ? ['for t, *how in CORNER:', '    fit_corner(t, *how)'] : []), ...(points ? ['for t, *how in POINT:', '    fit_point(t, *how)'] : []), ...(marks ? ['for t in MARK:', '    fit_mark(t)'] : [])];
   for (const p of fig.panels) {
     const ax = axName.get(p.id) as string;
     body.push('', `# Panel ${p.id.replace(/[^A-Za-z0-9_:-]/g, '')}`);
@@ -624,7 +624,9 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     LEGEND_HELPER.trimEnd(),
     ...(uses.stack ? ['', STACK_LEGEND_HELPER.trimEnd()] : []),
   ];
-  const dataLine = `DATA = {${dataIds.map((id) => pyStr(id)).join(', ')}}`;
+  const set = (ids: string[]) => (ids.length ? `{${ids.map((id) => pyStr(id)).join(', ')}}` : 'set()');
+  // K28 (BL720): the guide lines, and the texts kept clear of them too.
+  const dataLine = `DATA = {${dataIds.map((id) => pyStr(id)).join(', ')}}\nGUIDES = ${set(all.filter((s) => s.kind === 'hline').map((s) => s.id))}\nOVER = ${set(all.filter((s) => s.kind === 'text' && !!s.over).map((s) => s.id))}`;
   const head = [...intro, ...imports, 'HERE = os.path.dirname(os.path.abspath(__file__))', ...consts, '', ...rc, '', '', ...helpers, '', '', '# The artists that are data (the legend keeps clear of them).', dataLine, ''];
 
   const tail = ['', 'fig.savefig(os.path.join(HERE, ' + pyStr(`${stem}.pdf`) + '))', 'fig.savefig(os.path.join(HERE, ' + pyStr(`${stem}.png`) + '), dpi=DPI)', CHECK.trimEnd(), ''];

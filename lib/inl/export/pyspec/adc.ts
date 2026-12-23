@@ -83,7 +83,7 @@ export function adcSpec(input: AdcChartInput, extra: PyExtras = {}): PyFigure {
     }
     limit(pd, 'dnl');
     pickLine(pd);
-    sink.add<PyText>(pd, null, { colour: th.ink2 }, { kind: 'text', text: w.line, x: 1, y: 1, frame: 'axes', dx: -6, dy: -4, ha: 'right', va: 'top', size: LABEL, bold: true });
+    sink.add<PyText>(pd, null, { colour: th.ink2 }, { kind: 'text', text: w.line, x: 1, y: 1, frame: 'axes', dx: -6, dy: -4, ha: 'right', va: 'top', size: LABEL, bold: true, over: true });
     missing(pi, low.h);
     const tcodes = Array.from(adcField(input, 'tcode'));
     sink.add<PyBand>(pi, 'band', { colour: c, alpha: 0.18 }, { kind: 'band', x: tcodes, y: Array.from(d.inl), err: Array.from(d.inlBar), src: { fields: { x: 'tcode', y: 'inl', err: 'inlBar' } } });

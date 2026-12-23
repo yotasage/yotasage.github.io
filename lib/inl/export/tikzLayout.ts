@@ -10,7 +10,7 @@
  */
 import { exp10 } from '../../plotter/ticks';
 import type { SetupLayout } from '../../plotter/exportPresets';
-import type { PyFigure, PyLegend, PyNote, PyPanel, PySeries } from './pyspec/types';
+import type { PyFigure, PyLegend, PyNote, PyPanel, PySeries, PyText } from './pyspec/types';
 import { fitStack, type StackFit } from '../plot/fitText';
 
 /** The Default's tick text is its width over this (as python.ts, P6b-1). */
@@ -234,6 +234,8 @@ export interface TexPlan {
   edge: number;
   /** The colour bar's width and its gap from the panel. */
   bar: { w: number; gap: number };
+  /** K28 (BL720): the corner texts (`PyText.over`) with no free corner, by id: written over their panel. */
+  over: ReadonlySet<string>;
 }
 
 const INSIDE: Record<string, [number, number, string]> = {
@@ -273,6 +275,46 @@ function hits(ax: number, ay: number, bx: number, by: number, r: [number, number
     }
   }
   return true;
+}
+
+type Frac = [number, number, number, number];
+
+/** The corners a corner text may go to (panel fractions), its own first, and its box there in panel fractions. */
+export const cornersOf = (s: PyText): [number, number][] => [[s.x, s.y], ...([[1, 1], [0, 1], [1, 0], [0, 0]] as [number, number][]).filter(([a, b]) => a !== s.x || b !== s.y)];
+export function cornerRect(s: PyText, t: string, cx: number, cy: number, box: { w: number; h: number }, S: TexScale): Frac {
+  const [tw, th] = textSize(s, t, box, S);
+  const ox = Math.abs((s.dx ?? 0) * S.k) / box.w;
+  const oy = Math.abs((s.dy ?? 0) * S.k) / box.h;
+  const x0 = cx === 1 ? 1 - ox - tw : ox;
+  const y0 = cy === 1 ? 1 - oy - th : oy;
+  return [x0, y0, x0 + tw, y0 + th];
+}
+/** A chart text's size in panel fractions, with some room. */
+export function textSize(s: PyText, t: string, box: { w: number; h: number }, S: TexScale): [number, number] {
+  const ls = t.split('\n');
+  return [(1.15 * Math.max(...ls.map((l) => textWidth(l, s.size * S.k))) * (s.bold ? 1.08 : 1)) / box.w, (1.4 * ls.length * s.size * S.k) / box.h];
+}
+
+/** K28 (BL720): whether a corner text is free at `r`: of the data and, with `over`, of the guide lines and the legend. */
+export function cornerFree(s: PyText, p: PyPanel, r: Frac, legend: Frac | null): boolean {
+  if (covered(p, r)) return false;
+  if (!s.over) return true;
+  if (legend && legend[0] < r[2] && legend[2] > r[0] && legend[1] < r[3] && legend[3] > r[1]) return false;
+  const F = fracOf(p);
+  return !p.series.some((g) => g.kind === 'hline' && g.y.some((v) => {
+    const y = F(0, v)[1];
+    // As far from a line as a fifth of the text's height.
+    const gap = (r[3] - r[1]) / 5;
+    return y > r[1] - gap && y < r[3] + gap;
+  }));
+}
+
+/** The legend's box in the fractions of panel `q`, or null without one. */
+export function legendFrac(L: LegendPlan | null, q: PanelPlan): Frac | null {
+  if (!L) return null;
+  const x0 = (L.x - (L.anchor.includes('east') ? L.w : L.anchor.includes('west') ? 0 : L.w / 2) - q.box.x) / q.box.w;
+  const y0 = (L.y - (L.anchor.includes('north') ? L.h : L.anchor.includes('south') ? 0 : L.h / 2) - q.box.y) / q.box.h;
+  return [x0, y0, x0 + L.w / q.box.w, y0 + L.h / q.box.h];
 }
 
 /** Does any data series of the panel cover the rectangle (panel fractions x0, y0, x1, y1)? */
@@ -328,7 +370,7 @@ export function covered(p: PyPanel, r: [number, number, number, number]): boolea
  * E4d: the boxes of a panel's texts in its fractions (x0, y0, x1, y1, y up): the builders' texts (the carry names, the
  * common mode's note) as the writer anchors them, and the notes' texts around their points, estimated as textWidth.
  */
-function textFracs(q: PanelPlan, S: TexScale, notes: readonly PyNote[]): [number, number, number, number][] {
+function textFracs(q: PanelPlan, S: TexScale, notes: readonly PyNote[], over: ReadonlySet<string>): [number, number, number, number][] {
   const p = q.p;
   const F = fracOf(p);
   const out: [number, number, number, number][] = [];
@@ -339,7 +381,7 @@ function textFracs(q: PanelPlan, S: TexScale, notes: readonly PyNote[]): [number
     out.push([x0, y0, x0 + w, y0 + h]);
   };
   for (const s of p.series) {
-    if (s.kind !== 'text') continue;
+    if (s.kind !== 'text' || over.has(s.id)) continue;
     const z = s.size * S.k;
     const fx = s.frame === 'axes' ? s.x : F(s.x, 0)[0];
     const fy = s.frame === 'data' ? F(0, s.y)[1] : s.y;
@@ -354,8 +396,15 @@ function textFracs(q: PanelPlan, S: TexScale, notes: readonly PyNote[]): [number
   return out;
 }
 
-/** The figure's plan: every panel's rectangle and ticks, and the legend's place. */
+/** The figure's plan: every panel's rectangle and ticks, and the legend's place. K28 (BL720): planned again with room over
+ *  the panel of a corner text that finds no free corner (`PyText.over`). */
 export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
+  const plan = planOver(fig, lay, new Set());
+  const none = plan.panels.flatMap((q) => q.p.series.filter((s): s is PyText => s.kind === 'text' && !!s.over && !cornersOf(s).some(([a, b]) => cornerFree(s, q.p, cornerRect(s, s.text, a, b, q.box, plan.S), legendFrac(plan.legend, q)))).map((s) => s.id));
+  return none.length ? planOver(fig, lay, new Set(none)) : plan;
+}
+
+function planOver(fig: PyFigure, lay: SetupLayout, over: ReadonlySet<string>): TexPlan {
   const S = texScale(fig, lay);
   const W = lay.widthPt;
   const H = lay.heightPt;
@@ -364,6 +413,8 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
   const bar = { w: 0.035 * W, gap: 0.015 * W + 2 };
   const look = fig.look;
   const n = fig.panels.length;
+  // The room of the texts over a panel.
+  const lift = (p: PyPanel): number => Math.max(0, ...p.series.map((s) => (s.kind === 'text' && over.has(s.id) ? 1.35 * s.size * S.k : 0)));
   const cells = fig.grid ? fig.grid.cells.filter((c) => fig.panels.some((p) => p.id === c.panel)) : fig.panels.map((p, i) => ({ panel: p.id, row: i, col: 0, colSpan: 1 }));
   const rows = fig.grid ? fig.grid.rows : n;
   const cols = fig.grid ? fig.grid.cols : 1;
@@ -406,7 +457,7 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
       const xh = q.xTicks ? tickOut + 0.4 * S.fs + (q.xt.log && !q.xt.explicit ? 1.35 : 1.0) * S.fs : 0;
       const last = c.row === rows - 1;
       bottom[c.row] = Math.max(bottom[c.row], xh + (q.xLabel ? 0.35 * S.ls + 1.2 * S.ls : 0) + (last ? edge : q.xTicks ? 0.5 * S.fs : 0.6 * S.fs));
-      top[c.row] = Math.max(top[c.row], 0.6 * S.fs + (p.title ? 1.45 * 11 * S.k : 0) + (c.row === 0 ? edge : 0));
+      top[c.row] = Math.max(top[c.row], 0.6 * S.fs + Math.max(p.title ? 1.45 * 11 * S.k : 0, lift(p)) + (c.row === 0 ? edge : 0));
       const lastLabel = q.xTicks && q.xt.text.length ? textWidth(q.xt.text[q.xt.text.length - 1], S.fs) / 2 : 0;
       let r = edge + lastLabel;
       const mesh = p.series.find((s) => s.kind === 'mesh');
@@ -454,7 +505,7 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
   };
   const twice = (above: number, extra: { right: number; below: number }) => layout(above, layout(above, null, extra), extra);
 
-  if (!lg) return { S, W, H, panels: twice(0, { right: 0, below: 0 }), legend: null, edge, bar };
+  if (!lg) return { S, W, H, over, panels: twice(0, { right: 0, below: 0 }), legend: null, edge, bar };
   const box = lg.frameon !== false;
   const li = (plans: PanelPlan[]) => Math.max(0, plans.findIndex((q) => q.p.id === lg.panel));
   const span = (plans: PanelPlan[]) => [Math.min(...plans.map((q) => q.box.x)), Math.max(...plans.map((q) => q.box.x + q.box.w))];
@@ -463,7 +514,7 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
     const sz = legendSize(entries, lg.ncols ?? 1, S);
     const panels = twice(0, { right: sz.w + 4 * S.k, below: 0 });
     const topY = Math.max(...panels.map((q) => q.box.y + q.box.h));
-    return { S, W, H, panels, edge, bar, legend: { entries, panel: li(panels), x: W - edge - sz.w, y: topY, anchor: 'north west', cols: lg.ncols ?? 1, box, ...sz, where: 'right of the panels' } };
+    return { S, W, H, over, panels, edge, bar, legend: { entries, panel: li(panels), x: W - edge - sz.w, y: topY, anchor: 'north west', cols: lg.ncols ?? 1, box, ...sz, where: 'right of the panels' } };
   }
   if (lg.loc === 'below') {
     let colsN = Math.min(entries.length, lg.ncols ?? 1);
@@ -471,7 +522,7 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
     while (colsN > 1 && sz.w > W - 2 * edge) sz = legendSize(entries, --colsN, S);
     const panels = twice(0, { right: 0, below: sz.h + 2 * S.k });
     const [a, b] = span(panels);
-    return { S, W, H, panels, edge, bar, legend: { entries, panel: li(panels), x: (a + b) / 2, y: edge, anchor: 'south', cols: colsN, box, ...sz, where: 'below the panels' } };
+    return { S, W, H, over, panels, edge, bar, legend: { entries, panel: li(panels), x: (a + b) / 2, y: edge, anchor: 'south', cols: colsN, box, ...sz, where: 'below the panels' } };
   }
   const inside = (panels: PanelPlan[], loc: string, at = li(panels)): LegendPlan => {
     const q = panels[at];
@@ -483,20 +534,20 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
     return { entries, panel: at, x, y, anchor, cols: lg.ncols ?? 1, box, ...sz, where: `in the panel, ${loc}` };
   };
   const panels = twice(0, { right: 0, below: 0 });
-  if (lg.keep || lg.loc !== 'best') return { S, W, H, panels, edge, bar, legend: inside(panels, lg.loc) };
+  if (lg.keep || lg.loc !== 'best') return { S, W, H, over, panels, edge, bar, legend: inside(panels, lg.loc) };
   // K27b (BL593): a stack's places in order (the drawn figure's first), else the corners of the legend's panel.
   const tries = lg.places ? lg.places.map((p) => ({ at: panels.findIndex((q) => q.p.id === p.panel), loc: p.loc as string })).filter((p) => p.at >= 0) : CORNERS.map((loc) => ({ at: li(panels), loc }));
   const wordsOf = new Map<number, ReturnType<typeof textFracs>>();
   for (const { at, loc } of tries) {
     const q = panels[at];
-    if (!wordsOf.has(at)) wordsOf.set(at, textFracs(q, S, fig.notes.filter((nt) => nt.panel === q.p.id)));
+    if (!wordsOf.has(at)) wordsOf.set(at, textFracs(q, S, fig.notes.filter((nt) => nt.panel === q.p.id), over));
     const words = wordsOf.get(at)!;
     const meets = (r: [number, number, number, number]) => words.some((b) => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1]);
     const L = inside(panels, loc, at);
     const x0 = L.anchor.includes('east') ? L.x - L.w : L.x;
     const y0 = L.anchor.includes('north') ? L.y - L.h : L.y;
     const r: [number, number, number, number] = [(x0 - q.box.x - 1) / q.box.w, (y0 - q.box.y - 1) / q.box.h, (x0 + L.w - q.box.x + 1) / q.box.w, (y0 + L.h - q.box.y + 1) / q.box.h];
-    if (L.w <= q.box.w * 0.9 && L.h <= q.box.h * 0.9 && !covered(q.p, r) && !meets(r)) return { S, W, H, panels, edge, bar, legend: L };
+    if (L.w <= q.box.w * 0.9 && L.h <= q.box.h * 0.9 && !covered(q.p, r) && !meets(r)) return { S, W, H, over, panels, edge, bar, legend: L };
   }
   // No corner is free of data and texts: above the panels, in as many columns as fit.
   const cell = legendSize(entries, 1, S).cell;
@@ -504,8 +555,8 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
   const sz = legendSize(entries, colsN, S);
   const up = twice(sz.h + 2 * S.k, { right: 0, below: 0 });
   const [a, b] = span(up);
-  const topY = Math.max(...up.map((p) => p.box.y + p.box.h + (p.p.title ? 1.45 * 11 * S.k : 0)));
-  return { S, W, H, panels: up, edge, bar, legend: { entries, panel: li(up), x: (a + b) / 2, y: topY + 0.6 * S.fs + 1, anchor: 'south', cols: colsN, box, ...sz, where: 'above the panels (no corner is free of data and texts)' } };
+  const topY = Math.max(...up.map((p) => p.box.y + p.box.h + Math.max(p.p.title ? 1.45 * 11 * S.k : 0, lift(p.p))));
+  return { S, W, H, over, panels: up, edge, bar, legend: { entries, panel: li(up), x: (a + b) / 2, y: topY + 0.6 * S.fs + 1, anchor: 'south', cols: colsN, box, ...sz, where: 'above the panels (no corner is free of data and texts)' } };
 }
 
 /** A colour bar's tick label (`%.2g`, as python.ts). */
