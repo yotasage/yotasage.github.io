@@ -1520,3 +1520,15 @@
     overflow-x: auto;
   }
 }
+
+/* On a phone a tab is 44 px high for a finger, and a row of tabs wider than the screen wraps (BL724). */
+@media (max-width: 640px) {
+  .segmented {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .segBtn {
+    min-height: 44px;
+  }
+}

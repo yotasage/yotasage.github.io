@@ -489,3 +489,15 @@
     max-height: 260px;
   }
 }
+
+/* On a phone a picture's tab is 44 px high for a finger (BL724). */
+@media (max-width: 640px) {
+  .docTab {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .tabSelectBtn {
+    min-height: 44px;
+  }
+}

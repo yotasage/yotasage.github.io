@@ -1482,3 +1482,10 @@
     height: 320px;
   }
 }
+
+/* On a phone a tab is 44 px high for a finger (BL724). */
+@media (max-width: 640px) {
+  .segBtn {
+    min-height: 44px;
+  }
+}

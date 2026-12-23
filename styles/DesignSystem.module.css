@@ -677,6 +677,46 @@
   color: #ffe600;
 }
 
+/* On a phone (BL724): every tab is 44 px high for a finger, and a row of tabs that does not fit wraps onto more rows
+   instead of scrolling the last tabs off the screen (the fades above then have nothing to show). A label wider than
+   its row breaks into lines. The header's workspace tabs take the header's width and share it: a long label goes on
+   two lines before the tabs take a second row, so the sticky header stays low. */
+@media (max-width: 640px) {
+  .pillTabsWrap {
+    border-radius: 22px;
+  }
+
+  .pillTabs {
+    flex-wrap: wrap;
+    border-radius: 25px;
+  }
+
+  .pillTab,
+  .pillTabSm {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 44px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: center;
+  }
+
+  .headerCenter .pillTabsWrap,
+  .headerCenter .pillTabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .headerCenter .pillTab {
+    flex: 1 1 0%;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
 /* --------------------------------------------------------------------------
    TeachingCallout
    -------------------------------------------------------------------------- */

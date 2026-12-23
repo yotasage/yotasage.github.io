@@ -1382,3 +1382,10 @@
     top: 100%;
   }
 }
+
+/* On a phone a file's tab is 44 px high for a finger (BL724). */
+@media (max-width: 640px) {
+  .docTab {
+    height: 46px;
+  }
+}

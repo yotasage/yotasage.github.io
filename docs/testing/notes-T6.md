@@ -24,6 +24,7 @@ anyone adding it to a list. Each route gets six rows:
 | `keyboard` | Tab from the top of the page reaches the first control of the page's content within 60 presses. Every stop on the way is at least 4 × 4 px, on the screen, not covered, and looks different with the focus than without |
 | `norwegian` | The header's language button: the heading changes, at least half of the controls' and headings' words change, no raw key shows, the footer is Norwegian, and the button brings English back |
 | `themes` | The header's theme buttons: the page's background turns dark and light, and no text of the page is under 3:1 against what is painted behind it, in both (WCAG's formula; how many are under 4.5:1 is printed) |
+| `tabs` | At 390 and at 320 px: every tab (`role="tab"`) that is shown is 44 px high or more, and inside the screen or inside a row of its own that scrolls sideways; no box cuts it off (BL724, below) |
 | `phone` | At 390 px with touch: the page is no wider than the screen, no control or text is cut off at the right edge with no way to reach the rest, the home link and the first control are inside the screen and on top, and a tap on the home link leads home |
 | `task` | One small task with an answer known beforehand, and the result still there after a switch to Norwegian and back |
 
@@ -233,3 +234,21 @@ Each got a row, a task or a unit test that failed first, then its fix. What chan
   date and timestamp. What is left is each tool's accent colour as small text in the light theme (green `#059669`
   is 3.8:1 on white, white on the orange button 3.6:1), the colour picker's labels on its own swatches and one badge
   of the PDF hub in the dark theme (4.4:1). The row can go to 4.5:1 once those are mended.
+
+## The tabs on a phone (BL724, 2026-12-23)
+
+A row of its own, `tabs`, in `scripts/harness/site/rows.mjs` (`tabsMeasure` runs in the page, `tabsRow` asks it at 390
+and then at 320 px in the kit's phone, whose page is made narrower with `setViewportSize`; the `phone` row then loads
+the page again at 390 px). `rows.mjs` also took the Tab walk of the `keyboard` row, so `routes.mjs` stays under 40 kB.
+
+On the export from before the fix it failed on 32 pages: every page with the shared `PillTabs` (30 px tabs, 26 px for
+the small size; the header's last tab past the screen's edge in a row that scrolled), and the own tab strips of the
+Boolean simplifier (34 px), the colour picker (28), the regex tester (28, and "Quick reference" reaching 354 px on a
+320 px screen), Time & date (36), the image editor (26) and the Scratchpad (28).
+
+The fix is in `styles/DesignSystem.module.css` (the spec said nothing about a row that does not fit, so it wraps:
+docs/ui-redesign/plan.md has the rule now) and six small rules in those tools' own style files.
+
+Exceptions, named and dated in `TABS_LEFT` of `routes.mjs`: the plotter, the FFT tool and the serial monitor are asked
+40 px (the studio tools' own touch size, docs/plotter/design.md; every other fault of their tabs still fails), and
+the INL & DNL analyser's title bar (32 px by `styles/InlShell.module.css`, another session's) is left with a note.

@@ -25,6 +25,8 @@
 //              against its background in both (measured, WCAG's formula): 3:1. PAGES_SMALL=4.5 in the environment
 //              asks WCAG AA's 4.5:1 of small text instead (large text, from 24 px or 18.66 px bold, stays at 3:1);
 //              27 pages do not meet it yet, by their accent colours in the light theme (docs/testing/notes-T6.md).
+//   tabs       at 390 and at 320 px: every tab is 44 px high or more and inside the screen, or inside a row of its
+//              own that scrolls sideways, and no box cuts it off (rows.mjs, BL724).
 //   phone      at 390 px with touch: the page is no wider than the screen (a phone shows a wider page zoomed out, so
 //              the screen's own width is the measure), no control or text is cut off at the right edge with no way
 //              to reach the rest, the home link and the first control are inside the screen and on top, and a tap
@@ -41,10 +43,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, shownText, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
-import { controlWords, focusState, mainControl, measureContrast, sideways, unseenStops } from './pagechecks.mjs';
+import { controlWords, mainControl, measureContrast, sideways, unseenStops } from './pagechecks.mjs';
+import { tabsRow, tabToContent } from './rows.mjs';
 import { doTask, NO_TASK, TASKS } from './tasks.mjs';
 
-const KINDS = ['opens', 'keyboard', 'norwegian', 'themes', 'phone', 'task'];
+const KINDS = ['opens', 'keyboard', 'norwegian', 'themes', 'tabs', 'phone', 'task'];
 const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const dir = resolve(ROOT, option('--dir') ?? OUT);
@@ -280,7 +283,6 @@ async function opensB(page, route, notes) {
   return bad;
 }
 
-const MOST_TABS = 60;
 // Tab stops that cannot be seen themselves and are right so: the place a widget takes its keys in, while the widget
 // shows where the focus is (the editor's caret, the ring round a handle on the chart). The widget around it must be
 // there to see.
@@ -307,35 +309,6 @@ async function keyboard(page, route, notes) {
     notes.push(`${stops.stops} Tab stops${stops.fine.length ? `, unseen but right: ${stops.fine.join(', ')}` : ''}`);
     return bad;
   } finally { await still.evaluate((e) => e.remove()).catch(() => {}); }
-}
-
-async function tabToContent(page, notes) {
-  const bad = [];
-  let state = await page.evaluate(focusState);
-  let tabs = 0;
-  let before = '';
-  const unseen = [];
-  // A page may put the focus in its first field itself: then no Tab is needed.
-  while (state.lost || !state.inContent) {
-    if (tabs === MOST_TABS) return [...bad, `${MOST_TABS} Tabs from the top did not reach a control of the page's content; the last stop was ${state.lost ? 'nowhere' : state.what}`];
-    await page.keyboard.press('Tab');
-    tabs++;
-    // A stop may slide or scroll into view: wait for it to be on the screen before judging.
-    try { state = await waitFor('the focused element on the screen', async () => { const s = await page.evaluate(focusState); return !s.lost && s.onScreen ? s : null; }, { timeout: 1500, every: 60 }); } catch { state = await page.evaluate(focusState); }
-    if (state.lost) return [...bad, `the focus was lost after ${tabs} Tab${tabs === 1 ? '' : 's'} (after ${before || 'the top of the page'})`];
-    if (state.what === before) return [...bad, `Tab ${tabs} did not leave ${state.what}`];
-    if (!state.onScreen) bad.push(`Tab ${tabs} went to ${state.what}, which a person cannot see (${state.size.join(' × ')} px at ${state.at.join(', ')})`);
-    else if (state.covered) bad.push(`Tab ${tabs} went to ${state.what}, which is covered by ${state.covered}`);
-    else if (!state.shown) unseen.push(state.what);
-    before = state.what;
-  }
-  if (tabs === 0) {
-    if (!state.onScreen) bad.push(`the page starts with the focus in ${state.what}, which is not on the screen`);
-    else if (!state.shown) unseen.push(state.what);
-  }
-  if (unseen.length) bad.push(`the focus does not show on ${unseen.length} stop${unseen.length === 1 ? '' : 's'}: ${unseen.slice(0, 4).join(', ')}`);
-  notes.push(`${tabs} Tab${tabs === 1 ? '' : 's'} to ${state.what}`);
-  return bad;
 }
 
 async function norwegian(page, route, notes) {
@@ -396,6 +369,10 @@ async function themesStill(page, notes) {
   return bad;
 }
 
+// Pages whose tabs on a phone (TABS_LEFT) are left to their own sessions:
+// { route: { since, why } }. The row names the faults and passes; take the route out when its page is mended.
+const STUDIO = { since: '2026-12-23', need: 40, why: 'the studio tools ask 40 × 40 px of a control on a phone: docs/plotter/design.md' };
+const TABS_LEFT = { '/plotter/main': STUDIO, '/fft/main': STUDIO, '/serial-monitor/main': STUDIO, '/inl-dnl/main': { since: '2026-12-23', why: 'its title bar\'s tabs are 32 px high by its own styles/InlShell.module.css, another session\'s' } };
 const PHONE = 390; // px, the width of the kit's phone
 async function phoneRow(page, route, notes) {
   const bad = [];
@@ -432,7 +409,8 @@ async function checkRoute(route) {
   const want = (k) => kinds.includes(k);
   const t0 = Date.now();
 
-  if (want('opens') || want('keyboard') || want('norwegian') || want('themes')) {
+  const DESK = ['opens', 'keyboard', 'norwegian', 'themes'];
+  if (DESK.some(want)) {
     const context = await desktop(browser, { locale: 'en-GB' });
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
@@ -456,23 +434,20 @@ async function checkRoute(route) {
       await lastLook(rows, watch);
     } catch (e) {
       // The page did not come up: every row asked for on it fails with the reason.
-      for (const k of ['opens', 'keyboard', 'norwegian', 'themes']) if (want(k) && !rows.some((r) => r.kind === k)) rows.push({ kind: k, bad: [first(e), ...watch.take()], notes: [] });
+      for (const k of DESK) if (want(k) && !rows.some((r) => r.kind === k)) rows.push({ kind: k, bad: [first(e), ...watch.take()], notes: [] });
     } finally {
       await context.close();
     }
   }
 
-  if (want('phone')) {
+  if (want('phone') || want('tabs')) {
     const context = await phone(browser, { locale: 'en-GB' });
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
     const watch = watching(page);
-    await row(rows, 'phone', watch, async (notes) => {
-      await page.goto(base + route, { waitUntil: 'load', timeout: 45_000 });
-      await hydrated(page);
-      up = true;
-      return phoneRow(page, route, notes);
-    });
+    const open = async () => { await page.setViewportSize({ width: PHONE, height: 844 }); await page.goto(base + route, { waitUntil: 'load', timeout: 45_000 }); await hydrated(page); up = true; };
+    if (want('tabs')) await row(rows, 'tabs', watch, async (notes) => { await open(); return tabsRow(page, notes, { widths: [PHONE, 320], left: TABS_LEFT[route] }); });
+    if (want('phone')) await row(rows, 'phone', watch, async (notes) => { await open(); return phoneRow(page, route, notes); });
     await lastLook(rows, watch);
     await context.close();
   }
