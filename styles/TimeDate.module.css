@@ -804,13 +804,15 @@
   font-weight: 550;
 }
 
+/* Days of the neighbouring months: quieter than the month's own days, yet readable (at least 3:1 in both themes). */
 .dayOutside {
   color: var(--ds-ink-3);
-  opacity: 0.34;
+  font-weight: 400;
 }
 
-.dayOutside:hover {
-  opacity: 0.78;
+.weekRowCurrent .dayOutside,
+.weekRowSelected .dayOutside {
+  color: var(--ds-ink-2);
 }
 
 .daySelected {
