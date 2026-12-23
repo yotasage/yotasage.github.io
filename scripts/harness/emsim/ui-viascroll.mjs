@@ -8,7 +8,7 @@
 //   tsx ui-viascroll.mjs [screenshot folder | -] [base URL]      (part of npm run ui)
 
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 
@@ -23,7 +23,7 @@ const fails = [];
 const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } else { fails.push(what); console.log(`FAIL ${what}`); } };
 const H = (key) => `[data-via-handle="${key}"]`;
 
-const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });

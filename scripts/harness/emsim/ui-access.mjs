@@ -36,7 +36,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -131,7 +131,7 @@ for (const [what, , , need] of PAIRS) console.log(`| ${what} (${need}) | ${table
 
 // ---------- the page ----------
 
-const browser = CR ? await chromium.launch({ channel: 'msedge', args: [...EDGE_ARGS, ...ARGS] }) : await (BROWSER === 'firefox' ? firefox : webkit).launch();
+const browser = CR ? await launchEdge(chromium, { args: ARGS }) : await (BROWSER === 'firefox' ? firefox : webkit).launch();
 // Whether a full-wave run can be on the GPU here; without, every run is the CPU's quickest case (cpuSmall).
 const GPU = await (async () => {
   const c = await browser.newContext(); const p = await c.newPage();

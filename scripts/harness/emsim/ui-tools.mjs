@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 import { finish } from './rows.mjs';
 import { openTab } from './tabs.mjs';
 
@@ -41,7 +41,7 @@ const same = (a, b, tol = 1e-9) => Math.abs(Number(a) - b) <= tol * Math.max(1, 
 const linked = (p) => LK.decodeLink(new URL(p.url()).search).setup;
 const mainOf = (r, key) => (!r || !r.ok ? null : key === 'z0' ? r.lines[0].z0 : key === 'zdiff' ? r.pair.zdiff : r.pair.zcm);
 
-const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });

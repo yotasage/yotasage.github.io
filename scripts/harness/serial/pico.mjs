@@ -24,7 +24,10 @@ if (!/^http/.test(base)) {
 const t0 = performance.now();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { chromium } = await import('playwright-core');
-const context = await chromium.launchPersistentContext(PROFILE, { channel: 'msedge', headless: !grant, viewport: { width: 1440, height: 900 }, args: ['--disable-sync', '--disable-features=msImplicitSignin'] });
+// Through the shared kit, on this harness's own kept profile: Edge signed out, with one --disable-features that holds
+// Playwright's own list and msImplicitSignin, seen on chrome://version before the kit hands the context over (BL506).
+const { launchPersistent } = await import('../kit/index.mjs');
+const { context } = await launchPersistent(PROFILE, { chromium, headless: !grant, viewport: { width: 1440, height: 900 } });
 const page = context.pages()[0] ?? (await context.newPage());
 
 const picoSource = () => page.evaluate(async () => {

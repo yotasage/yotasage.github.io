@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
@@ -371,7 +371,7 @@ for (const b of WHICH) {
   console.log(`=== ${b}`);
   let browser = null;
   try {
-    browser = b === 'chromium' ? await chromium.launch({ channel: 'msedge', args: [...EDGE_ARGS, ...ARGS] }) : await (b === 'firefox' ? firefox : webkit).launch();
+    browser = b === 'chromium' ? await launchEdge(chromium, { args: ARGS }) : await (b === 'firefox' ? firefox : webkit).launch();
   } catch (e) { ok(false, `${b}: not installed (npx playwright-core install ${b}): ${String(e).split('\n')[0]}`); continue; }
   console.log(`${b} ${browser.version()}`);
   cell('version', b, browser.version());

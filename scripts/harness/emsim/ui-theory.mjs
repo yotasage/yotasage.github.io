@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 import { finish } from './rows.mjs';
 import { isOpen, openParts, openTab, waitOpen, workspaceTab } from './tabs.mjs';
 
@@ -79,7 +79,7 @@ function nodeBinding(s) {
   return EV.emBinding({ result: r, kind: s.trace.kind, reduced: cf.reduced, formula: f && field !== undefined ? { value: f.values[key], field } : undefined });
 }
 
-const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
@@ -253,7 +253,7 @@ try {
   }
 
   // ---- M7.2d: topic 14 against the Waves section's estimate and run, in an Edge with WebGPU on ----
-  const gpuBrowser = await chromium.launch({ channel: 'msedge', args: [...EDGE_ARGS, ...GPU_ARGS] });
+  const gpuBrowser = await launchEdge(chromium, { args: GPU_ARGS });
   const wctx = await gpuBrowser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
   const wp = await wctx.newPage();
   wp.on('pageerror', (e) => errors.push(String(e)));

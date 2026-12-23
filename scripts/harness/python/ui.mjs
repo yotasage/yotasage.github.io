@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
 import { startHarnessServers } from './servers.mjs';
 import { runFilesUiSuite } from './ui-files-checks.mjs';
 import { runLayoutUiSuite } from './ui-layout-checks.mjs';
@@ -91,7 +93,7 @@ async function record(browser, name, fn, note = '', timeoutMs = 60000) {
 
 async function launchBrowser(name) {
   if (name === 'edge' || name === 'msedge' || name === 'chromium') {
-    return chromium.launch({ channel: 'msedge' });
+    return launchEdge(chromium);
   }
   if (name === 'firefox') {
     return firefox.launch();

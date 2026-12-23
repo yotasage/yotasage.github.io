@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
 import { startHarnessServers } from './servers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,7 +48,7 @@ async function check(browserName, name, fn) {
 }
 
 function launch(name) {
-  if (name === 'edge') return chromium.launch({ channel: 'msedge', args: ['--disable-sync', '--disable-features=msImplicitSignin'] });
+  if (name === 'edge') return launchEdge(chromium);
   if (name === 'firefox') return firefox.launch();
   if (name === 'webkit') return webkit.launch();
   throw new Error(`Unknown browser: ${name}`);

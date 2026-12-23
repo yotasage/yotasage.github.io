@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 
 import { chromium } from 'playwright-core';
 
-import { SIGNED_OUT } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 
 const out = resolve(process.argv[2] ?? 'shots');
 const zoom = Number(process.argv[3] ?? 1);
@@ -17,9 +17,7 @@ const base = process.env.SMITH_URL ?? 'http://localhost:3020';
 mkdirSync(out, { recursive: true });
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) throw new Error('No Edge or Chrome found');
 
 for (const width of widths) {

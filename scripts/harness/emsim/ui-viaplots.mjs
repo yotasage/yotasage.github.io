@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -45,7 +45,7 @@ longFeeds.via.feeds = longFeeds.via.feeds.map((f) => ({ ...f, length: S.val(25) 
 const pairS = SU.defaultSetup();
 pairS.via = V.presetVia('pair', pairS.stackup);
 
-const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });

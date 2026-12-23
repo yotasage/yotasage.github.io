@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
 
-import { SIGNED_OUT } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 
 import { followTabs, isOpen, partOf, partTab, waitOpen, workspaceTab } from './tabs.mjs';
 
@@ -559,7 +559,7 @@ try {
   for (const [name, type] of BROWSERS) {
     let browser = null;
     if (name === 'chromium') {
-      for (const channel of ['msedge', 'chrome']) { try { browser = await chromium.launch({ channel, args: SIGNED_OUT }); break; } catch { /* next */ } }
+      browser = await launchEdge(chromium);
     } else {
       try { browser = await type.launch(); } catch (e) { console.log(`${name}: not installed (npx playwright-core install ${name}): ${e.message.split('\n')[0]}`); }
     }

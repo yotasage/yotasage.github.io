@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 import { unzipSync, strFromU8 } from 'fflate';
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 import { finish } from './rows.mjs';
 import { openTab } from './tabs.mjs';
 
@@ -66,7 +66,7 @@ function nodeFigure(args) {
 }
 const pngSize = (buf) => ({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) });
 
-const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
+const browser = await launchEdge(chromium);
 const errors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });

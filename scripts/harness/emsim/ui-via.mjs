@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 import { finish } from './rows.mjs';
 import { isOpen, openTab, partTab } from './tabs.mjs';
 
@@ -42,7 +42,7 @@ const urlOf = (s, hash = '#via') => `${URL0}?${LK.encodeLink(s)}${hash}`;
 const core = (r) => r.pieces.filter((p) => p.part === 'through').sort((a, b) => b.zTop - b.zBot - (a.zTop - a.zBot))[0];
 const engineOf = (s) => VM.viaModel(s.stackup, s.via, s.trace, OPT);
 
-const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });

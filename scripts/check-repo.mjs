@@ -2,13 +2,15 @@
 // Checks static-export/self-hosted bans, exact-case relative imports, 40 KiB file-size budget,
 // generated third-party licence freshness, route/tool-card/PDF-registry/PageHead/OG wiring, EN/NB i18n parity, the
 // plotter CSS token rule (scripts/harness/plotter/check-tokens.mjs), that no unit test judges real time (those
-// limits live in *.timing.test.ts, run by `npm run test:timing` only), and that the placeholders of translated sentences are the
+// limits live in *.timing.test.ts, run by `npm run test:timing` only), that every harness starts Chromium or Edge
+// through the shared kit (scripts/check-launches.mjs), and that the placeholders of translated sentences are the
 // same in both languages and filled where used (scripts/check-placeholders.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, extname, join, posix, relative, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { launchProblems } from './check-launches.mjs';
 import { placeholderProblems } from './check-placeholders.mjs';
 import { plotterCssTokenProblems } from './harness/plotter/check-tokens.mjs';
 
@@ -1072,6 +1074,7 @@ const checks = [
   ['Package lockfile sync', checkLockfileSync],
   ['Exact typecheck (no incremental cache, BL546)', checkTypecheckCache],
   ['No limit on real time in npm test (timing tests apart, T2)', checkTestClocks],
+  ['Browsers started through the harness kit only (Edge signed out, BL506)', () => launchProblems(root)],
   ['Placeholders of translated sentences (same in EN and NB, filled where used, BL729)', checkPlaceholders],
   ['Studio CSS tokens (Plotter*, Inl*, Fft*: no raw colours or --ds-* outside StudioTokens)', plotterCssTokenProblems],
 ];

@@ -13,7 +13,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 import { finish } from './rows.mjs';
 import { isOpen, openParts, openTab, waitOpen, workspaceTab } from './tabs.mjs';
 
@@ -45,7 +45,7 @@ const OPENS = { 'ex-microstrip/stackup': 'z0', 'ex-lvds-pair/pair': 'zdiff', 'ex
 const queryOf = (l) => l.link.slice(EX.EXAMPLE_PATH.length);
 const setupOf = (p) => LK.decodeLink(new URL(p.url()).search).setup;
 
-const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });

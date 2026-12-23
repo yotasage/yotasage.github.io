@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launch } from '../kit/index.mjs';
 import { zlibSync } from 'fflate';
 
 import * as encMod from '../../../lib/qr/encoder.ts';
@@ -74,14 +75,14 @@ const videoFile = join(work, 'camera.y4m');
 writeFileSync(videoFile, y4m(grey([encode(CAMERA_TEXT, opts({}))], 8, 40, 640, 480)));
 
 let browser;
-// Edge is started signed out (a new profile otherwise signs in to the Windows user's Microsoft account and syncs, BL506).
-// The second --disable-features replaces Playwright's own list; the shared kit (scripts/harness/kit) passes one merged
-// entry, and this harness moves onto it when it is next changed.
-const args = ['--disable-sync', '--disable-features=msImplicitSignin', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${videoFile}`];
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel, args }); break; } catch { /* Try the next browser. */ }
-}
-if (!browser) { console.error('Neither Edge nor Chrome could be started.'); process.exit(1); }
+// Edge is started signed out (a new profile otherwise signs in to the Windows user's Microsoft account and syncs, BL506)
+// through the shared kit (scripts/harness/kit): one --disable-features that holds Playwright's own list and
+// msImplicitSignin, seen on the browser's own command line before the kit hands the browser over. The camera's
+// switches are this script's own.
+const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${videoFile}`];
+try {
+  browser = (await launch({ chromium, channels: ['msedge', 'chrome'], args })).browser;
+} catch (e) { console.error(`Neither Edge nor Chrome could be started: ${e.message}`); process.exit(1); }
 
 let passed = 0;
 const failures = [];

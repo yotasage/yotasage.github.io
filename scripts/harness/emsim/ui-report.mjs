@@ -12,7 +12,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 import { finish } from './rows.mjs';
 import { openTab } from './tabs.mjs';
 
@@ -40,7 +40,7 @@ function pdfPages(buf) {
   return { boxes, pages };
 }
 
-const browser = await chromium.launch({ channel: 'msedge', args: EDGE_ARGS });
+const browser = await launchEdge(chromium);
 try {
   const open = async (ctx, url) => {
     const p = await ctx.newPage();

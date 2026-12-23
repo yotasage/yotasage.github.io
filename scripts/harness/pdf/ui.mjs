@@ -11,6 +11,8 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { chromium } from 'playwright-core';
 
+import { launch } from '../kit/index.mjs';
+
 import {
   makeAnnotatedFormPdf,
   makeBookmarkedPdf,
@@ -107,17 +109,14 @@ function startNextServer() {
 }
 
 async function launchBrowser() {
-  for (const channel of ['msedge', 'chrome']) {
-    try {
-      // Signed out: a new Edge profile otherwise signs in to the Windows user's Microsoft account and syncs (BL506). The
-      // second --disable-features replaces Playwright's own list; the shared kit (scripts/harness/kit) merges them, and
-      // this harness moves onto it when it is next changed.
-      return await chromium.launch({ channel, headless: true, args: ['--disable-sync', '--disable-features=msImplicitSignin'] });
-    } catch {
-      // Try next installed Chromium channel.
-    }
+  // Signed out: a new Edge profile otherwise signs in to the Windows user's Microsoft account and syncs (BL506). The
+  // shared kit (scripts/harness/kit) passes one --disable-features that holds Playwright's own list and
+  // msImplicitSignin, and looks at the browser's own command line before it hands the browser over.
+  try {
+    return (await launch({ chromium, channels: ['msedge', 'chrome'] })).browser;
+  } catch (e) {
+    throw new Error(`Could not launch installed Edge (msedge) or Chrome (chrome) via playwright-core: ${e.message}`);
   }
-  throw new Error('Could not launch installed Edge (msedge) or Chrome (chrome) via playwright-core.');
 }
 
 async function readDownloadBytes(page, triggerClick) {

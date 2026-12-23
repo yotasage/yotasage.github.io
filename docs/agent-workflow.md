@@ -127,9 +127,14 @@ folder it removes, and each asks the running browser for its command line and re
 not there. Start Edge through it. Do not add `--disable-features=msImplicitSignin` to Playwright's `args` by hand:
 Playwright passes a `--disable-features` list of its own (16 entries in 1.65), the browser keeps only the last
 entry on its command line, and so the hand-written one switches Playwright's off; the kit takes Playwright's entry
-out and passes one merged entry. Harnesses written before the kit still pass the flags themselves (the Log hub's
-kits in `scripts/harness/log-hub/measure/m1/browsers.mjs`, the serial monitor's `background.mjs`, `storage.mjs`
-and `pico.mjs`, the plotter's and the FFT tool's `ui-lib.mjs`); they move onto the kit when next changed.
+out and passes one merged entry (and does the same for `--enable-features`, which has the same trap). Every tool's
+harness starts its browser through the kit since 2026-12-23, each from one launch place (`edge.mjs`, or
+`launchBrowser`/`launchEdge` in its `ui-lib.mjs` or `lib.mjs`), and **`npm run check:repo` refuses a script under
+`scripts/` that starts Chromium or Edge any other way** (`scripts/check-launches.mjs`). Its dated list holds the
+files that still do: the Log hub's kits, Instrument control's `cdp.mjs` and the serial monitor's `background.mjs` and
+`storage.mjs` start `msedge.exe` themselves with the right flags in one entry, and the INL & DNL analyser's two
+scripts start Edge through Playwright without `msImplicitSignin`; they move when next changed. To see the flags of
+any harness script, run it with `HARNESS_SHOW_FLAGS=1`.
 
 ## Limits, pauses and lost connections
 

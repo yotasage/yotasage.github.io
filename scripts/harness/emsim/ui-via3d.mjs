@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { chromium } from 'playwright-core';
-import { EDGE_ARGS } from './edge.mjs';
+import { launchEdge } from './edge.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -50,7 +50,7 @@ const trackGl = () => {
   };
 };
 
-const browser = await chromium.launch({ channel: 'msedge', args: [...EDGE_ARGS, ...ARGS] });
+const browser = await launchEdge(chromium, { args: ARGS });
 const errors = [];
 const report = [];
 try {
