@@ -650,13 +650,11 @@
   padding: 2px 6px;
   border-radius: 6px;
   cursor: pointer;
-  opacity: 0.75;
-  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
 .proseBlock:hover .blockCopyBtn,
 .blockCopyBtn:focus-visible {
-  opacity: 1;
   color: var(--ds-accent);
   background: var(--ds-accent-soft);
 }
