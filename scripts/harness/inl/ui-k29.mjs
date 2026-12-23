@@ -2,13 +2,14 @@
 // - plotview (`fit`, BL727): `Y` with a code picked fits the values as it does with none, and Back takes it back;
 // - report (`report`, BL728, BL729): the legend of the report's DAC charts covers no data and no word; an ADC test's input
 //   log is named in the setup, not in the summary, in the one page and the longer report, English and Norwegian.
-// - drift, settings (`every`, BL725): ui-k29-links.mjs.
+// - drift, settings (`every`, BL725): ui-k29-links.mjs; memory, exports (`asks`, BL723): ui-k29-session.mjs.
 // Saves the reports in out/k29/ and out/k29-*.png, at most 1 000 px wide.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { grabData, text } from './ui-exports.mjs';
 import { chartTab } from './ui-strip.mjs';
 import { idle, openFixture } from './ui-k22.mjs';
 import { every } from './ui-k29-links.mjs';
+import { asks } from './ui-k29-session.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const poll = async (page, get, pred, ms = 8000) => {
@@ -148,7 +149,7 @@ async function report(h, browser, base) {
   await a.context.close();
 }
 
-const PARTS = [[['plotview'], fit], [['report'], report], [['drift', 'settings'], every]];
+const PARTS = [[['plotview'], fit], [['report'], report], [['drift', 'settings'], every], [['memory', 'exports'], asks]];
 
 export async function k29Areas(browser, base, flags, h, want, alone) {
   for (const [areas, part] of PARTS) {

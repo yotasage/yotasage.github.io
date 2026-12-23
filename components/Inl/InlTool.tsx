@@ -441,6 +441,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
           {/* K8 (BL410): the note and the toolbar rows in a landmark of their own. */}
           <section className={s.top} aria-label={t('inl.shell.top')} data-testid="inl-top">
           {noteOpen && !(fullscreen && !empty) && <StatusNote onClose={() => setNoteOpen(false)} />}
+          {ses.ask && <ses.ask.View key={ses.ask.key} x={x} ask={ses.ask} onClose={() => ses.setAsk(null)} />}
           {/* W1 (D57): the plotter's toolbar (PlotStageToolbar.tsx's wrap, bar, groups and end, PlotterToolbar.module.css):
               [◧] | File ▾ Export | View | Tools | Traces export | source ······ | Undo Redo ? headline [◨]. */}
           <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">

@@ -2,7 +2,7 @@
 // - `every` (BL725, areas drift and settings): the reference for every log in the Linked logs section, one log that takes
 //   none or another one and goes back, its settings, the reference's own side, undo, the session file, English and
 //   Norwegian, and a phone's width.
-// Saves k29-every*.png (at most 1 000 px wide).
+// `logFiles` also serves ui-k29-session.mjs. Saves k29-every*.png (at most 1 000 px wide).
 import { grab, SESSION, text, tiles, untilTiles } from './ui-exports.mjs';
 import { openSection } from './ui-insp.mjs';
 import { choose, idle, logId, RAW, selectLog, textOf, undo, until } from './ui-k24b.mjs';

@@ -3,17 +3,15 @@
  * A session is read and checked; when its files are open (matched by name among the opened parts) its hand edits
  * become one undo entry and its view (source, picked code) is shown, else the page says which files to open and
  * applies it once they are. A `#inl=` link in the address is read when the page opens: its stage settings are applied
- * to the files opened next, as one undo entry. Anything refused says why in the toolbar's message.
+ * to the files opened next, as one undo entry. Anything refused says why in the toolbar's message. K29: what applies
+ * them is sessionApply.ts, loaded with the first one; it also asks for the linked logs that are not open (BL723).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { LinkSettings, SessionV1, SessionView } from '../../lib/inl/export/session';
-import { looksPlots, type InlSession } from './useInlSession';
-import { viewsFrom } from '../../lib/inl/plot/view';
-import { setViews } from './plotViews';
-import { setHeadFlags } from './headState';
-import { PAIR_SOURCE } from './resultSources';
-import { applyCharts } from './chartView';
+import type * as SessionApply from './sessionApply';
+import type { PendingSession, SessionAskState } from './sessionApply';
+import type { InlSession } from './useInlSession';
 
 type SessionModule = typeof import('../../lib/inl/export/session');
 let mod: Promise<SessionModule> | null = null;
@@ -22,6 +20,9 @@ export function sessionModule(): Promise<SessionModule> {
   mod ??= import('../../lib/inl/export/session') as Promise<SessionModule>;
   return mod;
 }
+
+// @ts-expect-error -- as above.
+const applyModule = () => import('./sessionApply') as Promise<typeof SessionApply>;
 
 export interface ExportMessage {
   kind: 'info' | 'error';
@@ -32,52 +33,35 @@ export interface ExportMessage {
 export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: SessionV1) => void) {
   const { t } = useI18n();
   const [msg, setMsg] = useState<ExportMessage | null>(null);
-  const pending = useRef<{ s: SessionV1; name: string; label?: string; done?: string; dropped?: string[] } | null>(null);
-  const link = useRef<(LinkSettings & { m: SessionModule }) | null>(null);
+  /** K29 (BL723): the question after a session opened on other logs (SessionAsk.tsx). */
+  const [ask, setAsk] = useState<SessionAskState | null>(null);
+  const pending = useRef<PendingSession | null>(null);
+  const link = useRef<(LinkSettings & { m: typeof SessionApply }) | null>(null);
   const xRef = useRef(x);
   xRef.current = x;
   const viewRef = useRef(applyView);
   viewRef.current = applyView;
 
-  const tryApply = useCallback(async () => {
+  const tryApply = useCallback(async (here = false) => {
+    if (!pending.current || xRef.current.phase !== 'ready' || !xRef.current.logs) return;
+    const m = await applyModule();
     const p = pending.current;
     const cur = xRef.current;
     if (!p || cur.phase !== 'ready' || !cur.logs) return;
-    const m = await sessionModule();
-    const missing = m.missingFiles(p.s, cur.logs.parts);
-    if (missing.length) {
-      setMsg({ kind: 'info', text: t('inl.exp.sessionNeeds', { name: p.name, files: missing.join(', ') }) });
-      return;
-    }
-    pending.current = null;
-    // K24b (BL296): files renamed since are known by their content, and what was set for their logs follows them.
-    p.s = m.followRenamed(p.s, cur.logs.parts, cur.logs.logs);
-    // V4b-2 (D37): the file's looks and notes with its edits (one undo entry) and its views; a file without plots keeps
-    // the page's looks.
-    const sp = p.s.plots;
-    const plots = sp ? { views: {}, looks: sp.looks, notes: sp.notes } : cur.edit.plots;
-    // H2b (D43): the file's headline with its edits (a file without one keeps the page's); a reference to a source that
-    // did not open is dropped, and every part left out is named.
-    const hl = m.sessionHead(p.s, [PAIR_SOURCE, ...p.s.edit.pairs.flatMap((q) => q.as ?? []), ...cur.logs.logs.map((q) => q.id)]);
-    const head = hl ? hl.head : cur.edit.head;
-    cur.commit(p.label ?? t('inl.exp.undoSession', { name: p.name }), { ...m.remapEdit(p.s, cur.logs.parts), ...(plots ? { plots } : {}), ...(head ? { head } : {}) });
-    if (hl) setHeadFlags({ collapsed: hl.collapsed, meter: hl.meter });
-    if (sp) setViews(viewsFrom(sp.views));
-    viewRef.current(p.s.view, p.s);
-    const dropped = [...(p.dropped ?? []), ...(hl?.dropped ?? [])];
-    const done = p.done ?? t('inl.exp.sessionApplied', { name: p.name });
-    setMsg({ kind: 'info', text: dropped.length ? `${done} ${t('inl.head.droppedFile', { name: p.name, parts: dropped.join(', ') })}` : done });
+    if (m.applyPending(p, cur, t, here, viewRef.current, (text) => setMsg({ kind: 'info', text }), setAsk, () => void tryRef.current(true))) pending.current = null;
   }, [t]);
+  const tryRef = useRef(tryApply);
+  tryRef.current = tryApply;
 
   // A settings link in the address: read once when the page opens.
   useEffect(() => {
     if (!/[#&]inl=/.test(location.hash)) return;
-    void sessionModule().then((m) => {
+    void Promise.all([sessionModule(), applyModule()]).then(([m, am]) => {
       const r = m.parseLinkHash(location.hash);
       if (!r) return;
       if (r.ok === false) setMsg({ kind: 'error', text: t('inl.exp.linkBad', { why: r.why }) });
       else {
-        link.current = { ...r.value, m };
+        link.current = { ...r.value, m: am };
         setMsg({ kind: 'info', text: t('inl.exp.linkWaiting') });
         if (xRef.current.phase === 'ready') applyLink();
       }
@@ -90,27 +74,12 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: Ses
     const cur = xRef.current;
     if (!l || cur.phase !== 'ready') return;
     link.current = null;
-    const ids = cur.logs?.logs.map((q) => q.id) ?? [];
-    const adc = l.m.adcFromLink(l.adc, ids, cur.edit.adc);
-    // V4b-2: the link's hidden, shown and coloured traces over the page's looks (legend places kept); K12 (BL427): a
-    // log's traces on the opened log of its key.
-    const ll = l.m.linkLooksOn(l.looks, ids);
-    const looks = ll ? looksPlots(l.m.withLinkLooks(cur.edit.plots?.looks ?? {}, ll)) : null;
-    // K12 (BL277): each log's range, left-out stretches and visit edits, on the opened log of its key.
-    // K27a (BL581): first the time corrections, which move what the page already holds; the link's ranges are on them.
-    const edit = l.m.withTimes(cur.edit, cur.logs?.logs ?? [], l.m.timesFromLink(l, ids, cur.edit.times));
-    const lg = l.logs ? l.m.logsFromLink(l.logs, ids, edit) : null;
-    // K24c (BL256): the logs' own Steps and Levels settings come with the shared ones they differ from.
-    const { own: _own, ...rest } = edit;
-    const own = l.m.ownFromLink(l.own, ids);
-    cur.commit(t('inl.exp.undoLink'), { ...rest, stages: l.stages, flagsIn: l.flagsIn, ...(own ? { own } : {}), ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}), ...(lg ? { selections: lg.selections, visitEdits: lg.visitEdits } : {}) });
-    // K26a (BL589): the sender's chart switches (an older link has none and leaves the receiver's as they are).
-    if (l.view) applyCharts({ link: true, ...Object.fromEntries(l.view.map((f) => [f, true])) });
-    setMsg({ kind: 'info', text: lg?.missed ? t('inl.exp.linkLogsMissed', { n: lg.missed }) : t('inl.exp.linkApplied') });
+    l.m.applyLinkTo(l, cur, t, (text) => setMsg({ kind: 'info', text }));
   };
 
   // Files opened: the link's settings, then a waiting session.
   useEffect(() => {
+    if (x.phase === 'empty') setAsk(null);
     if (x.phase !== 'ready' || !x.logs) return;
     applyLink();
     void tryApply();
@@ -139,5 +108,5 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: Ses
     void tryApply();
   }, [tryApply]);
 
-  return { msg, setMsg, openSession, applySession };
+  return { msg, setMsg, ask, setAsk, openSession, applySession };
 }

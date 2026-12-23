@@ -186,6 +186,8 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - A figure whose log was closed says so and offers another source. The figures and their look are kept in this
   browser and in a session file.
 - **Session file** and **settings link** (File ▾): save everything to open later, or share the settings without the data.
+  A session opened without some of its linked logs asks which open log takes each place, and links nothing you did not
+  choose. When other files are missing it says which, and can also be used on the logs that are open.
 - The settings are kept in this browser, and "Continue where you left off" opens the last files again.
 
 ## ADC tests
