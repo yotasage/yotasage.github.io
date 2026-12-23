@@ -28,4 +28,13 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.noise.ratioTitle': 'Forhold for gruppegjennomsnitt (1 = hvit støy): per kode, hvor mye mer middelet av avlesningene varierer enn hvit støy ville; over 1 er 1/f-støy eller vandring',
   'inl.noise.ratioRead': 'forhold {r}',
   'inl.noise.ratioNote': '{name}: forhold for gruppegjennomsnitt {m} (største {r} ved kode {c})',
+  // K22 (BL406), K28 (BL715): the codes a chart shows, typed (CodeRange.tsx).
+  'inl.adc.range.btn': 'Koder',
+  'inl.adc.range.tip': 'Kodene diagrammet viser: skriv inn et område, eller dra på diagrammets akse',
+  'inl.adc.range.of': 'Koder {a}–{b}',
+  'inl.adc.range.from': 'Fra kode',
+  'inl.adc.range.to': 'Til kode',
+  'inl.adc.range.set': 'Vis',
+  'inl.adc.range.all': 'Alle koder',
+  'inl.adc.range.bad': 'Koder fra {a} til {b}, den første under den siste.',
 };

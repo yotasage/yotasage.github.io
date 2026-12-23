@@ -28,4 +28,13 @@ export const en = {
   'inl.noise.ratioTitle': 'Batch-means ratio (1 = white noise): per code, how much more the mean of its readings varies than white noise would; above 1 is 1/f noise or a walk',
   'inl.noise.ratioRead': 'ratio {r}',
   'inl.noise.ratioNote': '{name}: batch-means ratio {m} (largest {r} at code {c})',
+  // K22 (BL406), K28 (BL715): the codes a chart shows, typed (CodeRange.tsx).
+  'inl.adc.range.btn': 'Codes',
+  'inl.adc.range.tip': 'The codes the chart shows: type a range, or drag on the chart’s axis',
+  'inl.adc.range.of': 'Codes {a}–{b}',
+  'inl.adc.range.from': 'From code',
+  'inl.adc.range.to': 'To code',
+  'inl.adc.range.set': 'Show',
+  'inl.adc.range.all': 'All codes',
+  'inl.adc.range.bad': 'Codes from {a} to {b}, the first below the last.',
 };

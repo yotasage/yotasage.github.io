@@ -60,6 +60,9 @@ Y fits Y to what is in view, and the arrows (B, Shift+B) step back and forward t
 the middle. On the Sweep, Fit is the way back to the whole time. On a phone, two fingers pan and pinch, and the
 strip's buttons sit in a row under its tabs. A chart's export button takes the chart as you see it to the Export tab; the report always shows the whole chart.
 
+To show certain codes on Transfer, INL, DNL, Runs, Up/down, Logs and Pair, type them under **Codes** in the chart's strip,
+as on the ADC charts: the values fit the codes shown, Back and Fit go back, and **All codes** shows them all.
+
 Every chart has a legend in a corner with little data. Click a name to hide or show that trace (a hidden one stays in
 the legend, faded), click its colour to pick another, and drag the legend where you like it. The **Traces** tab (the
 layers button in the toolbar opens it) does the same with an eye per trace, and puts the defaults back. Ctrl+Z undoes each change.
@@ -163,12 +166,14 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
   can be saved. **Files**: the formats (PDF, SVG, PNG, JPG, a Python matplotlib script, a TikZ/pgfplots file, the plotted data as CSV), DPI, JPG quality and the file names.
 - **Two charts in one figure**: Add figure ▾ has INL over DNL, Transfer over INL, Runs over Up/down and, for an ADC,
   the histogram over the transitions; **Combine these figures…** in the list puts two of your own figures over each other.
+  An ADC's charts combined this way follow the codes shown in the Analyser too (**Codes**: "All codes" for all of them).
 - **Notes** can be placed on the preview itself: a click, or on a touch screen a tap or a hold; hold a note to drag it.
+  A marker on a visit or a time stays on it when you type a time correction later.
 - **Save** (Ctrl+S) saves the chosen figure; **Save all ▾** saves the checked ones in a ZIP or as one PDF of a page
   each; **Copy ▾** puts the image, SVG, Python, TikZ or the data on the clipboard. The preview's menu shows the Python,
   TikZ or CSV as text. A long save shows its progress and can be cancelled. Undo and Redo in the tab are its own.
 - **Data and documents** (under the list): the codes and ADC tables as CSV or TSV, visits, runs, the levels over time
-  as a CSV the Plotter opens, a report of one page or, as the longer report, with every chart, the runs, the drift model and the codes after it (PDF or HTML), with each file's SHA-256, and a Python script that
+  as a CSV the Plotter opens, a report of one page (its charts on a second when the first is full) or, as the longer report, with every chart, the runs, the drift model and the codes after it (PDF or HTML), with each file's SHA-256, and a Python script that
   recomputes the table, each from a source you choose.
 - A figure whose log was closed says so and offers another source. The figures and their look are kept in this
   browser and in a session file.

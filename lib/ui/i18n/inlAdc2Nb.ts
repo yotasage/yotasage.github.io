@@ -183,12 +183,4 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.adc.set.correlatedHint': 'Tar med målingene som to nivåer deler der støyen dekker flere koder, noe som oftest gjør DNL-usikkerheten mindre. Verdiene er de samme.',
   'inl.adc.set.on': 'på',
   'inl.adc.set.off': 'av',
-  'inl.adc.range.btn': 'Koder',
-  'inl.adc.range.tip': 'Kodene diagrammet viser: skriv inn et område, eller dra på diagrammets akse',
-  'inl.adc.range.of': 'Koder {a}–{b}',
-  'inl.adc.range.from': 'Fra kode',
-  'inl.adc.range.to': 'Til kode',
-  'inl.adc.range.set': 'Vis',
-  'inl.adc.range.all': 'Alle koder',
-  'inl.adc.range.bad': 'Koder fra {a} til {b}, den første under den siste.',
 };

@@ -184,12 +184,4 @@ export const en = {
   'inl.adc.set.correlatedHint': 'Counts the readings that two levels share where the noise spans several codes, which usually narrows the DNL’s bars. The values stay the same.',
   'inl.adc.set.on': 'on',
   'inl.adc.set.off': 'off',
-  'inl.adc.range.btn': 'Codes',
-  'inl.adc.range.tip': 'The codes the chart shows: type a range, or drag on the chart’s axis',
-  'inl.adc.range.of': 'Codes {a}–{b}',
-  'inl.adc.range.from': 'From code',
-  'inl.adc.range.to': 'To code',
-  'inl.adc.range.set': 'Show',
-  'inl.adc.range.all': 'All codes',
-  'inl.adc.range.bad': 'Codes from {a} to {b}, the first below the last.',
 } as const;

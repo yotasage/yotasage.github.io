@@ -23,6 +23,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import type MoreChartComponent from './MoreChart';
 import type { moreShows as MoreShows } from './moreShows';
 import type CodeSelectorComponent from './CodeSelector';
+import type DacRangeComponent from './DacRange';
 import type { MoreInfo } from './MoreChart';
 import { part, PartLoading, usePart } from './lazyPart';
 import { codeJumps, keyStep, stepCode } from './export/inputs/choice';
@@ -56,7 +57,7 @@ const NO_ARCH: ArchEdit = {};
 // V6d: the More ▾ charts load on first use. With "module": "node16" TypeScript wants a file extension in import(),
 // which Turbopack does not resolve (CLAUDE.md).
 // @ts-expect-error TS2835, see above.
-const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent; moreShows: typeof MoreShows; CodeSelector: typeof CodeSelectorComponent; limitGuides: typeof LimitGuidesFn }>);
+const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent; moreShows: typeof MoreShows; CodeSelector: typeof CodeSelectorComponent; DacRange: typeof DacRangeComponent; limitGuides: typeof LimitGuidesFn }>);
 // K11b (BL263): the crosshair's axis badges (the plotter's badge parts) load on the first hover over a chart.
 // @ts-expect-error TS2835, see above.
 const BADGES = part('badges', () => import('../../lib/inl/chart/resultBadges') as Promise<typeof import('../../lib/inl/chart/resultBadges')>);
@@ -478,6 +479,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         {sweepOn && <SweepShow />}
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
+        {more.mod && <more.mod.DacRange kind={kind} source={source} sources={sources} />}
         {(!moreOn || unitKinds) && (
           <span className={rs.stripItem} data-testid="inl-chart-unit-wrap" title={spanFs ? t('inl.unit.pctSpan') : undefined}>
             <LazyPick<ValueUnit> id="inl-chart-unit" label={t('inl.unit.label')} value={unit} options={VALUE_UNITS.map((u) => [u, noteUnit(source, unitText(u))] as const)} onChange={setUnit} />

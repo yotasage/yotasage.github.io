@@ -9,6 +9,8 @@ import '../../lib/ui/i18nRegister/inlLater';
 export { moreShows } from './moreShows';
 // K9 (B-JS): the code selector of Drift, Averaging and Auxiliary comes with this part (ResultCharts.tsx draws it).
 export { default as CodeSelector } from './CodeSelector';
+// K28 (BL715): the codes shown, typed, on the charts drawn against the code (ResultCharts.tsx puts it in the strip).
+export { default as DacRange } from './DacRange';
 // K15 (BL273): the limits' paths (per code range or a curve) come with this part, asked for when a limit has rows.
 export { limitGuides } from '../../lib/inl/limitPath';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
