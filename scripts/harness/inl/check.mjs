@@ -253,11 +253,11 @@ await checkLinearity({ build, ok, ownerViews });
 // Codes of one seed share its run-to-run changes, so the shares move by a few per cent between seed sets: each case's
 // INL and DNL shares must lie in its `bounds` here (with drift 88–99 %, without below 99.9 %; K6b's cases where D23's
 // bars cover too little, the baseline of K6c's run model, from their 200-seed share less 4 %: notes-K6b.md).
-// `--coverage N` seeds per case, `--cov-cases key,key` some of them (keys in check-coverage.mjs).
+// `--coverage N` seeds per case, `--cov-cases key,key` some of them (keys in check-coverage.mjs), `--cov-first N` other seeds.
 const { checkCoverage } = await import('./check-coverage.mjs');
 const argCov = process.argv.indexOf('--coverage');
 const argCovCases = process.argv.indexOf('--cov-cases');
-const cov = await checkCoverage({ build, ok, seeds: argCov > 0 ? Number(process.argv[argCov + 1]) : 24, only: argCovCases > 0 ? process.argv[argCovCases + 1].split(',') : null });
+const cov = await checkCoverage({ build, ok, seeds: argCov > 0 ? Number(process.argv[argCov + 1]) : 24, only: argCovCases > 0 ? process.argv[argCovCases + 1].split(',') : null, first: process.argv.includes('--cov-first') ? Number(process.argv[process.argv.indexOf('--cov-first') + 1]) : 7000 });
 for (const r of cov) {
   const [lo, hi] = r.bounds;
   ok(r.shares.every((x) => x >= lo && x < hi), `coverage ${r.name}: ${r.shares.map((x) => (100 * x).toFixed(1)).join(', ')} % outside ${100 * lo}–${100 * hi} %`);
@@ -279,6 +279,9 @@ await checkDrift({ build, ok, ownerViews });
 // K27a (BL581): a typed time correction (ref_k27a.py).
 const { checkK27a } = await import('./check-k27a.mjs');
 await checkK27a({ build, ok });
+// K27d (BL704): the pair's clock at a large rate difference (ref_k27d.py).
+const { checkK27d } = await import('./check-k27d.mjs');
+await checkK27d({ build, ok });
 
 // ── 7d. ADC tests (L11a) ──────────────────────────────────────────────────────────────────────────────────────────
 const { checkAdc } = await import('./check-adc.mjs');

@@ -30,7 +30,8 @@ export interface Marks {
   stepGap: number;
 }
 
-const classOf = (s: number) => (s > 0 ? 1 : -1) * (Math.abs(s) >= LARGE_STEP ? 2 : 1);
+/** The class of a step: its sign, ×2 when it is a large one. */
+export const classOf = (s: number) => (s > 0 ? 1 : -1) * (Math.abs(s) >= LARGE_STEP ? 2 : 1);
 
 export function marksOf(e: EdgeList): Marks {
   const n = e.t.length;

@@ -10,6 +10,7 @@ import type { CodeSpread, LinearityResult, LinearityTable, PairLinearity } from 
 import type { DriftResult } from '../../lib/inl/drift';
 import type { AuxResult } from '../../lib/inl/reference';
 import type { Run } from '../../lib/inl/levelTypes';
+import type { PairResult } from '../../lib/inl/pairTypes';
 import { linksOf, refChip } from './links';
 import { driftOf } from './stageEdit';
 import { logColour, logName, shownPair } from './logLook';
@@ -32,6 +33,8 @@ export interface ResultSource {
   spread: Map<number, CodeSpread>;
   /** Pair only: matched in time or pooled separately, and the common mode's median. */
   matched?: boolean;
+  /** Pair only (K27d, BL704): the logs did not meet in time (`pairUnmet`), so its figures may set different codes together. */
+  unmet?: boolean;
   cm?: number;
   pn?: [string, string];
   /** Pair only (L8b): P, N, N on P's codes, the differential and the common mode, and P's and N's colours. */
@@ -53,6 +56,14 @@ export interface ResultSource {
   aux: AuxResult | null;
   chip: string | null;
 }
+
+/**
+ * K27d (BL704): whether a pair's figures rest on visits that do not belong together: the edges did not match and no clock
+ * is typed (matched in time), or fewer than 90 % of the visits paired in time follow one relation of the levels. Pooled
+ * separately with nothing overlapping in time needs neither.
+ */
+export const pairUnmet = (pr: PairResult, matched: boolean): boolean =>
+  (matched && pr.fit.method === 'header' && !pr.fit.known && !pr.settings.useClock) || (pr.relation.share < 0.9 && (matched || pr.relation.pairs > 0));
 
 /** K7p (BL285): the pair's Averaging reads its differential's Allan curves (`diffAllan`, P − N of the paired readings). */
 const diffArch = (a: ArchResult | null): ArchResult | null => (a && !a.allan && a.diffAllan ? { ...a, allan: a.diffAllan } : a);
@@ -94,7 +105,7 @@ export function resultSources(x: InlSession): ResultSource[] {
       id: PAIR_SOURCE, log: sp.p.id, name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, colour: OKABE_ITO[2], table: sw.driftShown ? lin!.table : pl.differential, lin,
       drift, driftShown: sw.driftShown, other: sw.other, runList: pLevels?.runs ?? [], aux: null, chip: null,
       runsUsed: lin ? lin.runs.filter((r) => r.included).length : null, runsAll: lin ? lin.runs.length : null, readings: readingsOf(pl.differential),
-      spread: spreadOf(lin), matched: pl.settings.differential === 'matched', cm: pl.commonMode?.median, pn: [logName(x.edit, sp.p), logName(x.edit, sp.n)],
+      spread: spreadOf(lin), matched: pl.settings.differential === 'matched', unmet: !!sp.pa.pair.value && pairUnmet(sp.pa.pair.value, pl.settings.differential === 'matched'), cm: pl.commonMode?.median, pn: [logName(x.edit, sp.p), logName(x.edit, sp.n)],
       pairLin: pl, pnColours: [colourOf(sp.p), colourOf(sp.n)], bw: sp.pa.linearity.value?.bitWeights ?? null, arch: diffArch(sp.pa.linearity.value?.arch ?? null),
     });
   }

@@ -9,7 +9,9 @@
 // with the per-code inputs of both D18 results (matched in time and pooled separately). The pair uses P's code numbering.
 // K1: the vote, edge lists and matching are in pairVote.ts, the checks of a staircase that repeats in pairRepeat.ts, and
 // the clock is fitted onto the log whose readings start first (pairClocks.ts, BL242), so a swap of P and N keeps each
-// log's correction; `PairResult.fit` is still N's clock onto P's. Framework-free. The vote is 512 × edges comparisons
+// log's correction; `PairResult.fit` is still N's clock onto P's. 
+// K27d (BL704): a pair whose clocks' rates differ too much for one offset gets both from a search (pairRate.ts).
+// Framework-free. The vote is 512 × edges comparisons
 // and the pairing linear in the readings (on the owner's A3/B3 1.2–2.5 s and 0.5–1.2 s), so `pairJob` and
 // `fitClockJob` are generators that yield their progress after a bounded amount of work (BL514, as the steps stage's L5
 // slicing) for the worker to drive in slices; `analysePair` and `fitClock` run them to the end.
@@ -21,6 +23,7 @@ import type {
 } from './pairTypes';
 import { clockReference, flipClockSettings, flipFit, IDENTITY_CLOCK, invertClock } from './pairClocks';
 import { marksMatched, marksOf, nearHeader, wholeRuns } from './pairRepeat';
+import { rateSearchJob, type RateSearch } from './pairRate';
 import { edgeList, KEY_WORK, refine, voteJob, voteRows, type EdgeList, type Matches, type VoteResult } from './pairVote';
 import { median, medianSigma } from './robust';
 import { maskBits } from './selection';
@@ -93,6 +96,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     relation: 'mixed', diffMs: { median: NaN, min: NaN, max: NaN }, rate: { ppm: 0, sePpm: NaN, significant: false, shiftReadings: 0, kept: false },
     residual: { rmsReadings: NaN, maxReadings: NaN, offsetOnlyRms: NaN }, notes: [], ms: 0,
   };
+  const blank = { ...fit, edges: { ...fit.edges } };
   const finish = function* (): Generator<PairProgress, ClockFit, void> {
     fit.ms = now() - t0;
     frac = 1;
@@ -157,7 +161,24 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     if (!best || score(r.cand) > score(best.cand) || (score(r.cand) === score(best.cand) && r.cand.rmsReadings < best.cand.rmsReadings)) best = r;
   }
   fit.candidates.sort((x, y) => score(y) - score(x));
+  // K27d (BL704): the rates may differ by more than one offset can follow; a rate is looked for then (pairRate.ts).
+  const rateSearch = function* (): Generator<PairProgress, 'found' | 'unsure' | null, void> {
+    if (cs.rate !== 'auto') return null;
+    const job = rateSearchJob(a, b, iv, -cs.fallbackOffsetMs, cs.minMatchShare, cost);
+    let q = job.next();
+    for (; !q.done; q = job.next()) yield progress();
+    const { found, unsureMs, note } = q.value as RateSearch;
+    if (found) {
+      fit.notes = [];
+      fromMatches(fit, a, b, found.mt, iv, other.view, cs, null);
+      fit.candidates = [{ aheadMs: fit.diffMs.median, votes: 0, matched: found.good, agree: found.good, relation: found.rel, rmsReadings: found.rms }];
+      fit.notes.push(`the rate found by a search: ${found.good} edges match with ${found.misfit} misfits`);
+    }
+    if (note) fit.notes.push(note);
+    return found ? 'found' : unsureMs > tol ? 'unsure' : null;
+  };
   if (!best || best.cand.matched < cs.minMatchShare * minEdges) {
+    if ((yield* rateSearch()) === 'found') return yield* finish();
     return yield* header(`only ${best?.cand.matched ?? 0} of ${minEdges} edges match at the best offset`);
   }
 
@@ -189,6 +210,14 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
 
   // 3. Offset (median) and rate (least squares of t_other − t_ref against t_ref, centred).
   fromMatches(fit, a, b, best.mt, iv, other.view, cs, null);
+  // K27d: a fit that leaves doubt (another offset as good, edges or readings far apart, a rate beyond the tolerance) is
+  // looked at again with a rate. When that shows a large rate but not which steps meet, one offset is a wrong lock.
+  if (rival || fit.edges.share < SUGGEST_COINCIDE || fit.residual.rmsReadings > 1 || fit.relation === 'mixed' || (fit.rate.kept && fit.rate.shiftReadings > cs.matchIntervals)) {
+    if ((yield* rateSearch()) === 'unsure') {
+      Object.assign(fit, { ...blank, notes: fit.notes, candidates: fit.candidates, vote: fit.vote });
+      return yield* header('the clocks run at rates too different for one offset');
+    }
+  }
   return yield* finish();
 }
 
@@ -248,7 +277,7 @@ function fromMatches(fit: ClockFit, a: EdgeList, b: EdgeList, mt: Matches, iv: n
   const se = m >= 3 && sxx > 0 ? Math.sqrt((ss1 * iv * iv) / (m - 2) / sxx) : NaN;
   const span = ov.n > 1 ? ov.tMs[ov.n - 1] - ov.tMs[0] : 0;
   const shift = (Math.abs(s) * span) / iv;
-  const significant = se > 0 && Math.abs(s) > 3 * se;
+  const significant = se >= 0 && Math.abs(s) > 3 * se;
   const kept = !known && cs.rate === 'auto' && significant && shift > 0.5;
   fit.method = 'edges';
   fit.edges.matched = m;

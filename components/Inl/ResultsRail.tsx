@@ -128,7 +128,7 @@ function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore, pins }:
   const row = (q: RailTile) => <Row key={q.k} q={q} topic={q.k === 'missing' ? 'lines' : tileTopic(q.k, q.data?.assumed === 'true')} part={tilePart(q.k, q.data?.assumed === 'true')} target={dacTarget(q)} go={go} pin={pin} />;
   const notes = (
     <>
-      {src.matched !== undefined && <span className={rs.groupNote}>{t(src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
+      {src.matched !== undefined && <span className={rs.groupNote}>{t(src.unmet ? 'inl.sum.unmetNote' : src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
       {src.chip && <span className={rs.groupNote} data-testid="inl-summary-chip">{src.chip}</span>}
       {src.driftShown && <span className={rs.groupNote} data-testid="inl-summary-drift">{t('inl.drift.chip')}</span>}
     </>

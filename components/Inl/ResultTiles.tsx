@@ -55,9 +55,11 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
     out.push({ k: 'offset', label: `${t('inl.sum.offset', { c: ie.atCode })}${tag}`, value: `${signed(ie.offsetLsb, 3)} LSB`, sub: withVolt(`${signed(ie.offsetPctFs, 3)} % FS`, ov), title, data: withV({ ...data, value: String(ie.offsetLsb), pct: String(ie.offsetPctFs), code: String(ie.atCode) }, ov) });
     out.push({ k: 'gain', label: `${t('inl.sum.gain')}${tag}`, value: `${signed(ie.gainLsb, 3)} LSB`, sub: `${signed(ie.gainPctFs, 3)} % FS`, title, data: { ...data, value: String(ie.gainLsb), pct: String(ie.gainPctFs) } });
   }
+  // K27d (BL704): said in the figure's own sub-line, so the rail, the headline and the report all say it.
+  const unmet = src.unmet ? `${t('inl.sum.unmet')} · ` : '';
   for (const [k, e, dnl] of [['dnl', line?.maxDnl ?? null, true], ['inl', line?.maxInl ?? null, false]] as const) {
     out.push(e
-      ? ((f) => ({ k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: extremeText(e, interval), sub: withVolt(dnl ? t('inl.sum.atStep', { a: e.prevCode, b: e.code }) : t('inl.sum.atCode', { c: e.code }), f), title: barTitle(t, e.k, e.u, interval), data: withV({ value: String(e.value), code: String(e.code), prev: String(e.prevCode) }, f) }))(line ? voltForm(e.value, line.lsb) : null)
+      ? ((f) => ({ k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: extremeText(e, interval), sub: unmet + withVolt(dnl ? t('inl.sum.atStep', { a: e.prevCode, b: e.code }) : t('inl.sum.atCode', { c: e.code }), f), title: barTitle(t, e.k, e.u, interval), data: withV({ value: String(e.value), code: String(e.code), prev: String(e.prevCode), ...(src.unmet && { unmet: '1' }) }, f) }))(line ? voltForm(e.value, line.lsb) : null)
       : { k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: '–' });
   }
   if (line) out.push({ k: 'rms', label: t('inl.res.rms'), value: `${line.rmsDnl.toFixed(4)} LSB`, data: { value: String(line.rmsDnl) } });

@@ -82,6 +82,7 @@ import { k20Print } from './ui-k20.mjs';
 import { k27aCompare, k27aFree, k27aSettling, k27aTables, k27aTime } from './ui-k27a.mjs';
 import { k26bDrift, k26bPoly, k26bPolyExports, k26bTheory } from './ui-k26b.mjs';
 import { k27bAreas } from './ui-k27b.mjs';
+import { k27dClock } from './ui-k27d.mjs';
 import { k27cAreas } from './ui-k27c.mjs';
 import { k13bHeadline, k13bLooks, k13bOverview, k13bToolbar } from './ui-k13b.mjs';
 import { k13cA11y, k13cExport, k13cLegend, k13cMenu, k13cNote } from './ui-k13c.mjs';
@@ -196,6 +197,8 @@ try {
   await k27bAreas(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join }, want, areas?.has('k27b'));
   // K27c (BL598, BL591, BL705–BL709): ui-k27c.mjs in the areas it touches, or `k27c` alone.
   await k27cAreas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, existsSync, readFileSync, OUT, join }, want, areas?.has('k27c'));
+  // K27d (BL704): the pair's clock at a large rate difference: ui-k27d.mjs in compare, or `k27d` alone.
+  if (want('compare') || areas?.has('k27d')) await k27dClock(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.
   if (want('exporttab')) await areaExportTab(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, join });
   // E5c: the Export tab's files alone (part of `exporttab`; named only, never in a full run).

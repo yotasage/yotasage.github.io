@@ -138,7 +138,7 @@ export function voteRows(n: number, maxVoteEdges: number): Int32Array {
 }
 
 /** First index of `t` with t[i] ≥ x. */
-function lowerBound(t: Float64Array, x: number): number {
+export function lowerBound(t: Float64Array, x: number): number {
   let lo = 0;
   let hi = t.length;
   while (lo < hi) {

@@ -196,18 +196,19 @@ export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
   ok(!!s3 && !!s4 && s4.cards.every((q) => !q) && JSON.stringify(s4.inl) === JSON.stringify(s0.inl), 'K27a (BL581): one Undo takes the offset back, one more the factor', JSON.stringify(s4));
   const vis2 = csv(await grabData(page, 'visits-csv'));
   ok(JSON.stringify(vis2.rows) === JSON.stringify(vis0.rows), 'K27a (BL581): undone, the Visits CSV is the first one to the digit');
-  // The example's two clocks agree, so A alone corrected no longer matches B: the pair says so. Both corrected: as before.
+  // The example's two clocks agree; A alone corrected still matches B, at the rate the clock fit finds (K27d, BL704). Both
+  // corrected: as before.
   await showLogs(page);
   await openSection(page, 'data');
   await type(page, 'timeFactor', String(FACTOR));
   const pct = (s) => +(/(\d+)\s*%/.exec(s?.pair ?? '')?.[1] ?? NaN);
-  const p1 = await until(page, () => timeState(page), (s) => !s.busy && s.on && pct(s) < 0.8 * pct(s0));
+  const p1 = await until(page, () => timeState(page), (s) => !s.busy && s.on && /ppm/.test(s.pair));
   await page.locator('[data-testid=inl-log-name]').nth(1).click();
   await openSection(page, 'data');
   await until(page, () => timeState(page), (s) => !s.on);
   await type(page, 'timeFactor', String(FACTOR));
   const p2 = await until(page, () => timeState(page), (s) => !s.busy && s.cards.filter(Boolean).length === 2 && pct(s) === pct(s0));
-  ok(pct(p1) < 0.8 * pct(s0) && pct(p2) === pct(s0), 'K27a (BL581): with only one of two agreeing clocks corrected, the pair\'s box shows that fewer steps coincide; with both, as before', JSON.stringify({ before: s0?.pair, one: p1?.pair }));
+  ok(Math.abs(pct(p1) - pct(s0)) <= 3 && Math.abs(p1.inl[0] - s0.inl[0]) < 1e-3 && pct(p2) === pct(s0) && !/ppm/.test(p2.pair), 'K27a (BL581): with only one of two agreeing clocks corrected, the pair\'s clock is fitted with the rate (K27d, BL704) and its INL stays; with both, as before', JSON.stringify({ before: s0?.pair, one: p1?.pair }));
   ok(!!p2 && Math.abs(p2.inl[0] / s0.inl[0] - 1) < 1e-3 && sides(p2) === sides(s0), 'K27a (BL581): both logs corrected by the same factor: the pair\'s INL is the uncorrected one', `${p2?.inl[0]} against ${s0?.inl[0]} LSB`);
   ok(o.rec.errors.length === 0 && o.rec.outside.length === 0, 'K27a time: no page error', [...o.rec.errors, ...o.rec.outside].slice(0, 3).join(' '));
   await o.context.close();

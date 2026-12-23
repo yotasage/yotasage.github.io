@@ -106,4 +106,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.head.refChip': 'Δ {name}',
   'inl.head.refClear': 'Slutt å sammenligne med {name}',
   'inl.head.refGone': 'Nøkkeltallene sammenlignes ikke lenger med {name}: den er ikke åpen.',
+  'inl.sum.unmet': 'flankene passer ikke',
+  'inl.sum.unmetNote': 'flankene passer ikke, så ulike koder kan være satt sammen: sjekk klokken',
 };

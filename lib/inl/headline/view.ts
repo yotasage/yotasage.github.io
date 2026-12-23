@@ -97,11 +97,13 @@ const WHY: Record<FigId, [string, string]> = {
 function subOf(t: HeadWords, fig: FigId, row: RailTile, rows: HeadRows): string {
   const d = row.data ?? {};
   const s = (k: string, v?: Record<string, string | number>) => t(`inl.head.sub.${k}`, v);
+  // K27d (BL704): a pair whose edges do not match says so before the code.
+  const unmet = d.unmet ? `${t('inl.sum.unmet')} · ` : '';
   switch (fig) {
     case 'inl':
-      return s('atCode', { c: d.code });
+      return unmet + s('atCode', { c: d.code });
     case 'dnl':
-      return rows.kind === 'dac' ? s('atStep', { a: d.prev, b: d.code }) : s('atCode', { c: d.code });
+      return unmet + (rows.kind === 'dac' ? s('atStep', { a: d.prev, b: d.code }) : s('atCode', { c: d.code }));
     case 'missing': {
       const codes = (d.codes ?? '').split(',').filter(Boolean);
       if (codes.length) return s('codes', { codes: codes.slice(0, 4).join(', ') + (codes.length > 4 ? ' …' : '') });
