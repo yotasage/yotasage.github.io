@@ -171,6 +171,13 @@ export function usePaintDocuments({ zoomRef, onSetZoom }: UsePaintDocumentsOptio
   );
 
   const initDefaultDocument = useCallback(() => {
+    // The effect that calls this runs again whenever the language changes (this callback follows `t`), also when
+    // the saved language is applied just after the page comes up. Starting over is right only while the workspace
+    // holds nothing of the visitor's: no document, or the one untouched blank document. Without this, switching
+    // the language threw away every open picture, and so did opening a picture in the page's first moment.
+    const open = docsRef.current;
+    const untouched = open.length === 1 && !open[0].pinned && docsRuntimeRef.current.get(open[0].id)?.isPristineBlank === true;
+    if (open.length > 0 && !untouched) return;
     docsRuntimeRef.current.clear();
     const id = nextDocId();
     const rt = createBlankDocumentRuntime(960, 640, 'white', t('paint.layer.background'), true);
