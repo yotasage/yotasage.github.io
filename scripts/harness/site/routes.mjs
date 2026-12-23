@@ -17,7 +17,8 @@
 //              the command palette, settings and share.
 //   keyboard   Tab from the top of the page reaches the first control of the page's content; every stop on the way
 //              is on the screen, not covered, and looks different with the focus than without. And no Tab stop of
-//              the whole page as it opens is one a person cannot see (a hidden file input behind a button).
+//              the whole page as it opens is one a person cannot see (a hidden file input behind a button, a
+//              control under a card that covers it).
 //   norwegian  the header's language button: the heading and the controls' words change, no raw key shows, and the
 //              button brings English back.
 //   themes     the header's theme buttons: the page turns dark and light, and its text keeps a readable contrast

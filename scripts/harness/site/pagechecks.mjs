@@ -169,9 +169,10 @@ export function focusState() {
 }
 
 /**
- * The Tab stops of the page as it stands that a person cannot see (BL722): every element the Tab key stops on must be
- * there to look at, at least 4 × 4 px, not fully transparent, not parked off the page and not inside a box closed to
- * nothing. A stop that cannot be seen itself is right in three cases: it shows once it has the focus (a "skip to
+ * The Tab stops of the page as it stands that a person cannot see (BL722, BL721): every element the Tab key stops on
+ * must be there to look at, at least 4 × 4 px, not fully transparent, not parked off the page, not inside a box closed
+ * to nothing, and on top where it stands once it is brought into view (not under a card or a panel). A stop that
+ * cannot be seen itself is right in three cases: it shows once it has the focus (a "skip to
  * content" link), it stands for its visible label and the label looks different with the focus than without (a file
  * button, a drawn checkbox), or it stands for a part of a widget named in `surrogates` ({ selector, widget, what }:
  * an editor's typing place, a chart's handles) whose widget can be seen. Run after a key was pressed, so the browser shows the focus as it does for the keyboard.
@@ -192,11 +193,24 @@ export function unseenStops({ surrogates = [] } = {}) {
     return '';
   };
   const look = (e) => { const s = getComputedStyle(e); return [s.outlineStyle === 'none' ? '' : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`, s.boxShadow, s.borderColor, s.backgroundColor, s.color, s.textDecorationLine].join('|'); };
+  // What lies over an element's middle once it is brought into view ('' when it is on top there). Its own parts, a
+  // box around it and its label are the element as a person sees it.
+  const coveredBy = (e) => {
+    e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const b = e.getBoundingClientRect();
+    const x = b.left + b.width / 2;
+    const y = b.top + b.height / 2;
+    if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) return ''; // cannot be brought into view: not judged here
+    const top = document.elementFromPoint(x, y);
+    if (!top || top === e || e.contains(top) || top.contains(e) || (top.closest('label') && top.closest('label').contains(e))) return '';
+    return `${name(top)}${label(top) ? ` "${label(top)}"` : ''}`;
+  };
   const stops = [...document.querySelectorAll('a[href],area[href],button,input,select,textarea,summary,iframe,audio[controls],video[controls],[tabindex],[contenteditable]:not([contenteditable="false"])')]
     .filter((e) => e.tabIndex >= 0 && e.type !== 'hidden' && !e.matches(':disabled') && !e.closest('[inert]') && (typeof e.checkVisibility !== 'function' || e.checkVisibility({ checkVisibilityCSS: true })));
   const bad = [];
   const fine = [];
   const before = document.activeElement;
+  const [x0, y0] = [scrollX, scrollY];
   for (const e of stops) {
     const what = `${name(e)}${label(e) ? ` "${label(e)}"` : ''}`;
     const known = surrogates.find((k) => e.matches(k.selector));
@@ -208,7 +222,13 @@ export function unseenStops({ surrogates = [] } = {}) {
       continue;
     }
     const why = unseen(e);
-    if (!why) continue;
+    if (!why) {
+      // There to see, but is it on top where it stands? A stop under a card or a panel is one a person cannot see
+      // either (BL721: the serial monitor's terminal under its start card).
+      const over = coveredBy(e);
+      if (over) bad.push(`Tab stops on ${what}, which lies under ${over}`);
+      continue;
+    }
     e.focus({ preventScroll: true });
     if (document.activeElement !== e) continue; // takes no focus after all
     const still = unseen(e);
@@ -228,6 +248,7 @@ export function unseenStops({ surrogates = [] } = {}) {
     if (!shows) bad.push(`Tab stops on ${what}, which a person cannot see (${still})`);
   }
   if (before && before !== document.body && document.activeElement !== before) before.focus?.({ preventScroll: true });
+  scrollTo(x0, y0);
   return { stops: stops.length, bad, fine: [...new Set(fine)] };
 }
 

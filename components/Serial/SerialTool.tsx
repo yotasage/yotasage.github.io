@@ -462,31 +462,37 @@ export default function SerialTool() {
         <>
           <RecoverBar t={t} s={ss} />
           {ss.review && <SessionReview t={t} s={ss} />}
-          <ValuesStrip t={t} v={values} loggers={lo.list} canAdd={!!entry && entry.kind !== 'file'} tileShown={shown === 'tile' && L.rightOpen} />
-          {rd.find.open && <FindBar rd={rd} />}
-          {!!rd.active && (rd.filterOpen || rd.filterList.length > 0) && <FilterBar rd={rd} />}
-          <Terminal
-            t={t}
-            sources={names}
-            active={active}
-            states={states}
-            onActivate={setActive}
-            onClose={(id) => void closeSource(id)}
-            mirror={mirror}
-            view={view}
-            wrap={wrap}
-            start={start}
-            frozen={frozen}
-            onFrozen={setFrozen}
-            viewRef={viewRef}
-            onCopy={onCopy}
-            onLogValue={onLogValue}
-            onCaptureValue={onCaptureValue}
-            onValuesIn={values.valuesIn}
-            onCloseView={() => setShowStart(true)}
-          />
-          {entry && <SendBar rd={rd} open={isOpen} />}
-          {entry && <MacroRow rd={rd} open={isOpen} />}
+          {/* The start card lies over all of this (the recover bar above stays on top of it): while it shows, nothing
+              under it takes the focus or a key (BL721: Tab stopped on the covered terminal, and over an open port
+              also on the tiles', the filters' and the send bar's buttons). The box itself is not laid out, so the
+              stage's column is as before. */}
+          <div style={COVERED_BOX} inert={startShown} data-testid="serial-under-start">
+            <ValuesStrip t={t} v={values} loggers={lo.list} canAdd={!!entry && entry.kind !== 'file'} tileShown={shown === 'tile' && L.rightOpen} />
+            {rd.find.open && <FindBar rd={rd} />}
+            {!!rd.active && (rd.filterOpen || rd.filterList.length > 0) && <FilterBar rd={rd} />}
+            <Terminal
+              t={t}
+              sources={names}
+              active={active}
+              states={states}
+              onActivate={setActive}
+              onClose={(id) => void closeSource(id)}
+              mirror={mirror}
+              view={view}
+              wrap={wrap}
+              start={start}
+              frozen={frozen}
+              onFrozen={setFrozen}
+              viewRef={viewRef}
+              onCopy={onCopy}
+              onLogValue={onLogValue}
+              onCaptureValue={onCaptureValue}
+              onValuesIn={values.valuesIn}
+              onCloseView={() => setShowStart(true)}
+            />
+            {entry && <SendBar rd={rd} open={isOpen} />}
+            {entry && <MacroRow rd={rd} open={isOpen} />}
+          </div>
           {startShown && (
             <StartScreen
               t={t}
@@ -505,6 +511,9 @@ export default function SerialTool() {
     />
   );
 }
+
+/** A box that is not laid out: its children stand in the stage's column as if it were not there. */
+const COVERED_BOX = { display: 'contents' } as const;
 
 function safeStorage(): Storage | null {
   try {

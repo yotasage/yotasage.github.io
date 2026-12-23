@@ -212,16 +212,11 @@ export async function installFakeSerial(context, options = {}) {
 
 /** Headless Edge (Chrome, then Playwright's Chromium, when Edge is missing). */
 export async function launchEdge() {
+  // Through the shared kit, so Edge starts signed out and without sync (BL506; scripts/harness/kit/README.md), with
+  // this harness's own playwright-core.
   const { chromium } = await import('playwright-core');
-  let last;
-  for (const channel of ['msedge', 'chrome', undefined]) {
-    try {
-      return await chromium.launch({ channel, headless: true });
-    } catch (e) {
-      last = e;
-    }
-  }
-  throw last;
+  const { launch } = await import('../kit/index.mjs');
+  return (await launch({ chromium })).browser;
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };

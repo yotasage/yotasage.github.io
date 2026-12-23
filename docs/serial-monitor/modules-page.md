@@ -19,7 +19,9 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `serial.layout`, splitters.
 - [SerialTitleBar.tsx](../../components/Serial/SerialTitleBar.tsx) (5 kB), [SerialToolbar.tsx](../../components/Serial/SerialToolbar.tsx)
   (7 kB: Ports panel, Port ▾, Time ▾, View ▾, Freeze, Copy, Clear; `DEVICE_IDS`, `viewLabel`, `setView`),
-  [StartScreen.tsx](../../components/Serial/StartScreen.tsx) (3 kB), [PortsPanel.tsx](../../components/Serial/PortsPanel.tsx)
+  [StartScreen.tsx](../../components/Serial/StartScreen.tsx) (3 kB; while it shows, `SerialTool.tsx` makes what lies
+  under it inert in the box `serial-under-start`: tiles, find and filter bars, terminal, send bar, macro row; BL721),
+  [PortsPanel.tsx](../../components/Serial/PortsPanel.tsx)
   (2.5 kB, S5a1's short Ports list and the rail), [SerialStatusLine.tsx](../../components/Serial/SerialStatusLine.tsx)
   (4.5 kB, read twice a second), [SerialWait.tsx](../../components/Serial/SerialWait.tsx) (2.5 kB),
   [icons.tsx](../../components/Serial/icons.tsx) (2.4 kB), [types.ts](../../components/Serial/types.ts) (`SourceEntry`).
