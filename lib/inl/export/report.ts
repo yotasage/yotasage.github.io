@@ -20,6 +20,7 @@ import { PdfFonts, writeDisplayListPdf } from '../../plotter/scene/pdf';
 import { SvgPubFonts } from '../../plotter/fonts/svg';
 import { xmlText } from '../../plotter/escape';
 import { font, LIGHT_THEME, type ChartTheme } from '../chart/theme';
+import { TITLE_LINE } from './reportLegend';
 import { pdfGlyphs, PT_PER_UNIT, pubFont, roughMeasure } from './figures';
 
 export interface ReportTile {
@@ -53,7 +54,8 @@ export const plainSpaces = (s: string): string => s.replace(/\s*\u2192\s*/g, '\u
 
 export interface ReportChart {
   title: string;
-  build(theme: ChartTheme, width: number, height: number): DisplayList;
+  /** `head`: the title's width on the line of `TITLE_LINE` above the chart, whose right end the chart may use (BL728). */
+  build(theme: ChartTheme, width: number, height: number, head?: number): DisplayList;
 }
 
 export interface ReportSource {
@@ -301,9 +303,10 @@ function firstPage(r: ReportInput, th: ChartTheme, measure: Measure): { list: Di
     for (const s of withCharts.slice(0, rows)) {
       s.charts.slice(0, 2).forEach((c, i) => {
         const x = M + i * (cw + GAP);
-        put(fit(c.title, cw, css(10, '600', sans), measure), x, y, 10, { weight: '600' });
-        const list = c.build(th, cw, h - 14);
-        items.push(...moved(list.items, x, y + 14));
+        const title = fit(c.title, cw, css(10, '600', sans), measure);
+        put(title, x, y, 10, { weight: '600' });
+        const list = c.build(th, cw, h - TITLE_LINE, measure(plainSpaces(title), css(10, '600', sans)));
+        items.push(...moved(list.items, x, y + TITLE_LINE));
       });
       y += h + GAP;
     }

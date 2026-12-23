@@ -111,7 +111,8 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
   // V5b: the chart's notes on it, as on screen (in data units, so they sit on the fitted chart where they belong).
   const chart = (kind: ResultsKind, title: string) => ({
     title,
-    build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) => {
+    // BL728: the notes are part of each size the legend is tried at, so it stands clear of them as of the data.
+    build: (theme: Parameters<typeof resultsList>[0]['theme'], W: number, H: number, head?: number) => reportLegend((width, height) => {
       const style = { traces: kindTraces(looks, kind) };
       const c = resultsList(resultsInput(src, kind, { ...base, style, names }, t, parts)(theme, width, height));
       const own = kind === 'inl' || kind === 'dnl' ? series.unitLabel ?? 'LSB' : resultsUnit(kind);
@@ -120,8 +121,8 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
         measure: noteMeasure(), source: resultsSource(kind, series, src.colour, style), unit, placeholder: t('inl.ann.placeholder'),
         label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)} ${unit}` }),
       });
-      return reportLegend({ ...c, list: withNotes(c.list, NL) }, theme, looks, kind);
-    },
+      return { ...c, list: withNotes(c.list, NL) };
+    }, theme, W, H, head, looks, kind),
   });
   return [chart('inl', t('inl.rep.inlOf', { name: src.name })), chart('dnl', t('inl.rep.dnlOf', { name: src.name }))];
 }

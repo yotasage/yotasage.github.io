@@ -2,7 +2,7 @@
  * K12 (BL583): the trace ops of plotLooks.ts that only parts loaded later use (the Traces tab's solo and reset, the
  * report's legend), moved here so they are not on the page's first load; they change the looks through plotLooks.ts.
  */
-import { listWithLegend } from '../../lib/inl/plot/legend';
+import { reportFigure } from '../../lib/inl/export/reportLegend';
 import type { DisplayList } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import { resetLook, setHidden, type KindLook } from '../../lib/inl/plot/plotState';
@@ -28,7 +28,7 @@ export function resetKind(kind: string): void {
   sendLook({ kind: 'reset' }, (p) => resetLook(p, kind));
 }
 
-/** A built chart's list with the kind's looks' legend in its automatic place (the report). */
-export function reportLegend(c: Parameters<typeof listWithLegend>[0], th: ChartTheme, looks: Readonly<Record<string, KindLook>> | undefined, kind: string): DisplayList {
-  return listWithLegend(c, th, { traces: kindTraces(looks, kind) }, null, legendMeasure(th), legendMore());
+/** The report's chart of `make` with the kind's looks' legend, off the data and every word (reportLegend.ts, BL728). */
+export function reportLegend(make: Parameters<typeof reportFigure>[0], th: ChartTheme, width: number, height: number, head: number | undefined, looks: Readonly<Record<string, KindLook>> | undefined, kind: string): DisplayList {
+  return reportFigure(make, { traces: kindTraces(looks, kind) }, th, width, height, head, legendMeasure(th), legendMore());
 }

@@ -1,5 +1,9 @@
 // K29 of the backlog sweep (docs/inl-dnl/notes-K29.md) on the real page, run by the areas it touches (`--area k29`: all):
-// - plotview (`fit`, BL727): `Y` with a code picked fits the values as it does with none, and Back takes it back.
+// - plotview (`fit`, BL727): `Y` with a code picked fits the values as it does with none, and Back takes it back;
+// - report (`report`, BL728): the legend of the report's DAC charts covers no data and no word.
+// Saves the reports in out/k29/ and out/k29-*.png, at most 1 000 px wide.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { grabData, text } from './ui-exports.mjs';
 import { chartTab } from './ui-strip.mjs';
 import { idle } from './ui-k22.mjs';
 
@@ -64,7 +68,68 @@ async function fit(h, browser, base) {
   await context.close();
 }
 
-const PARTS = [[['plotview'], fit]];
+/** In a page: every chart of a report's HTML whose legend covers a word or a mark, and the words seen. */
+const legendsIn = (html) => {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;left:0;top:0;width:900px;background:#fff';
+  host.innerHTML = new DOMParser().parseFromString(html, 'text/html').querySelector('.charts').innerHTML;
+  document.body.append(host);
+  const out = [];
+  for (const fig of host.querySelectorAll('figure')) {
+    const svg = fig.querySelector('svg');
+    // The legend's box: the last filled rounded path, in the grid's colour.
+    const box = [...svg.querySelectorAll('path[fill="#ffffff"][fill-opacity="0.92"]')].pop();
+    if (!box) {
+      out.push({ title: fig.querySelector('figcaption').textContent, covered: ['no legend'] });
+      continue;
+    }
+    const L = box.getBoundingClientRect();
+    const after = (e) => !!(box.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const covered = [];
+    for (const e of svg.querySelectorAll('text')) {
+      if (after(e)) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width && r.left < L.right && L.left < r.right && r.top < L.bottom && L.top < r.bottom) covered.push(e.textContent);
+    }
+    // Marks with a fill (bars, dots): any point of the legend's box in one.
+    const pt = svg.createSVGPoint();
+    for (const e of svg.querySelectorAll('path,circle,rect')) {
+      if (after(e) || e === box || getComputedStyle(e).fill === 'none' || e.closest('defs,clipPath')) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width > 0.5 * svg.getBoundingClientRect().width && e.tagName === 'rect') continue;
+      const m = e.getScreenCTM()?.inverse();
+      if (!m) continue;
+      let hit = false;
+      for (let x = L.left + 1; !hit && x < L.right; x += 3) for (let y = L.top + 1; !hit && y < L.bottom; y += 3) {
+        pt.x = x;
+        pt.y = y;
+        hit = e.isPointInFill(pt.matrixTransform(m));
+      }
+      if (hit) covered.push(`<${e.tagName} ${e.getAttribute('fill')}>`);
+    }
+    const seen = [...svg.querySelectorAll('text')].filter((e) => !after(e)).map((e) => e.textContent);
+    out.push({ title: fig.querySelector('figcaption').textContent, covered, major: seen.some((q) => /major carry|største mente/.test(q)) });
+  }
+  host.remove();
+  return out;
+};
+async function report(h, browser, base) {
+  const { ok } = h;
+  mkdirSync(h.join(h.OUT, 'k29'), { recursive: true });
+  const get = async (page, name) => {
+    const html = text(await grabData(page, 'report-html', { ms: 120000 }));
+    writeFileSync(h.join(h.OUT, 'k29', `${name}.html`), html);
+    writeFileSync(h.join(h.OUT, 'k29', `${name}.pdf`), (await grabData(page, 'report-pdf', { ms: 120000 })).bytes);
+    return html;
+  };
+  const o = await example(h, browser, base);
+  const dac = await o.page.evaluate(legendsIn, await get(o.page, 'dac'));
+  ok(dac.length === 6 && dac.every((c) => !c.covered.length) && dac.some((c) => c.major), 'BL728: no legend of the report\'s INL and DNL charts covers data or a word, "major carry" among them', JSON.stringify(dac));
+  ok(o.rec.errors.length === 0, 'K29 report (DAC): no page error', o.rec.errors.join(' | '));
+  await o.context.close();
+}
+
+const PARTS = [[['plotview'], fit], [['report'], report]];
 
 export async function k29Areas(browser, base, flags, h, want, alone) {
   for (const [areas, part] of PARTS) {
