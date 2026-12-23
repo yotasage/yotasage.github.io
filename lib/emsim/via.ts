@@ -43,6 +43,9 @@ export type ViaPreset = (typeof VIA_PRESETS)[number];
 // passed in `ids`): 'single' is the carrier's 0.6/0.3 via of C44 (through, pads kept on every layer, antipad Ø1.8 on
 // the planes, two return vias 0.8 away), 'pair' the mezzanine's LVDS pair of C45 (Ø0.5/0.22, pitch 0.7, pads only on
 // the signal layers, a stadium antipad 1.22 × 1.92 and six return vias). Planes: the second and second-to-last copper.
+// Both presets' feeds leave along −x on the first copper and +x on the last, between their return vias (a pair's two
+// traces side by side at the pitch), as the openEMS fixtures `via-c44` and `via-c45` run them (BL142: the pair's feeds
+// once ran along ±y, over return vias 3 and 6).
 export function presetVia(kind: ViaPreset, s: Stackup): ViaStructure | null {
   const C = s.layers.filter((l) => l.kind === 'copper').map((l) => l.id);
   const n = C.length;
@@ -66,7 +69,7 @@ export function presetVia(kind: ViaPreset, s: Stackup): ViaStructure | null {
     antipads: planes.map((id) => ({ layer: id, d: typed(1.22), shape: 'oblong' as const, bridge: null })),
     backdrill: null,
     returns: [ret(0.67, -0.47), ret(-0.67, -0.47), ret(0, -0.81), ret(0.67, 1.17), ret(-0.67, 1.17), ret(0, 1.51)],
-    feeds: [{ layer: C[0], length: typed(2), angle: 270 }, { layer: C[n - 1], length: typed(2), angle: 90 }],
+    feeds: [{ layer: C[0], length: typed(2), angle: 180 }, { layer: C[n - 1], length: typed(2), angle: 0 }],
   };
 }
 
@@ -89,8 +92,45 @@ export function viaStubs(s: Stackup, v: ViaStructure): { top: number; bottom: nu
   return { top, bottom };
 }
 
-// What makes a via structure unusable (errors) or doubtful (warnings) on this stackup.
-export function viaIssues(s: Stackup, v: ViaStructure): Issue[] {
+/** A feed trace that runs over a return via (BL142). `feed` indexes `v.feeds`, `ret` `v.returns`; `barrel` is '' for
+ *  one via. */
+export interface FeedOverReturn { feed: number; side: 'entry' | 'exit'; barrel: '' | 'A' | 'B'; ret: number }
+
+/** The feeds that run over a return via's barrel: each feed as the drawings and the full-wave mesh put it (a trace
+ *  `traceW` wide from its barrel's centre to pad radius + length along its angle; a pair's feed that points at the
+ *  other via leaves mirrored across the line between the vias) against each return via's drill. A return via's barrel
+ *  runs through all the copper, so such a feed is joined to the planes. `traceW` 0: the feeds' centre lines. */
+export function feedsOverReturns(v: ViaStructure, traceW = 0): FeedOverReturn[] {
+  const out: FeedOverReturn[] = [];
+  if (!(v.drill?.v > 0)) return out;
+  const half = traceW > 0 ? traceW / 2 : 0;
+  const by = v.pitch && v.pitch.v > 0 ? [0, v.pitch.v] : [0];
+  v.feeds.forEach((f, fi) => {
+    if ((f.layer !== v.entry && f.layer !== v.exit) || !(f.length?.v > 0) || !Number.isFinite(f.angle)) return;
+    const a = (f.angle * Math.PI) / 180, dx = Math.cos(a), dy0 = Math.sin(a);
+    const pad = v.pads.find((p) => p.layer === f.layer);
+    const t1 = Math.max(pad && pad.d ? pad.d.v / 2 : 0, v.drill.v / 2) + f.length.v;
+    by.forEach((y0, k) => {
+      const dy = by.length > 1 && dy0 * (by[1 - k] - y0) > 1e-9 ? -dy0 : dy0;
+      v.returns.forEach((r, ri) => {
+        if (!Number.isFinite(r.x?.v) || !Number.isFinite(r.y?.v) || !(r.drill?.v > 0)) return;
+        const px = r.x.v, py = r.y.v - y0;
+        const t = px * dx + py * dy, u = py * dx - px * dy; // along and across the feed
+        const dt = t < 0 ? -t : t > t1 ? t - t1 : 0, du = Math.max(0, Math.abs(u) - half);
+        if (Math.hypot(dt, du) < r.drill.v / 2) out.push({ feed: fi, side: f.layer === v.entry ? 'entry' : 'exit', barrel: by.length > 1 ? (k ? 'B' : 'A') : '', ret: ri });
+      });
+    });
+  });
+  return out;
+}
+
+/** The warning's words for a feed over a return via (the Via section's translation `em.via.feedOverReturn` in English). */
+export const feedOverReturnText = (feed: string, ret: number): string =>
+  `The ${feed} feed runs over return via ${ret}, which joins it to the planes: turn the feed (its direction) or move the return via. The results here do not see where a feed points; a full-wave run does.`;
+
+// What makes a via structure unusable (errors) or doubtful (warnings) on this stackup. `traceW` (mm): the feed traces'
+// width, for the feeds over return vias (0: their centre lines).
+export function viaIssues(s: Stackup, v: ViaStructure, traceW = 0): Issue[] {
   const out: Issue[] = [];
   const cu = (id: string, what: string): number => {
     const i = layerIndex(s, id);
@@ -171,6 +211,7 @@ export function viaIssues(s: Stackup, v: ViaStructure): Issue[] {
     num(f.length, `The length of feed ${k + 1}`);
     if (!Number.isFinite(f.angle)) out.push(issue('error', 'number', `feed ${k + 1}`, 'The feed’s direction is not a number.'));
   });
+  for (const o of feedsOverReturns(v, traceW)) out.push(issue('warn', 'feed-over-return', `feed ${o.feed + 1}`, feedOverReturnText(`${o.side}${o.barrel ? ` ${o.barrel}` : ''}`, o.ret + 1)));
   return out;
 }
 

@@ -7,8 +7,8 @@ the derivation named in its claim row. Equations are ids of [equations-list.md](
 full-wave runs"). **Live numbers** are fields of `Preview` (`lib/emsim/fullwave.ts`, `preview(setup, spec, dev)`:
 `est` is the `Estimate` of `lib/emsim/fdtd/estimate.ts`) before a run and of `FdtdResult` (`lib/emsim/fdtd/job.ts`) after
 it, unless named otherwise. Values in brackets are those of **V**, the default via (theory-vias.md's V: 0.6/0.3,
-antipads Ø1.8, two returns at 0.8 mm, on JLC061611-3313A) run at 35 ps, or of **C45**, the via-pair preset with its
-feeds turned to 180° and 0° as the openEMS fixture has them; every one checked in Node or against
+antipads Ø1.8, two returns at 0.8 mm, on JLC061611-3313A) run at 35 ps, or of **C45**, the via-pair preset, whose
+feeds are at 180° and 0° as the openEMS fixture has them (the preset's own since BL142); every one checked in Node or against
 `scripts/harness/emsim/openems/compare.json` ([notes-M7.2c.md](notes-M7.2c.md) "Numbers checked"). Step M7.2d puts
 this topic on the page after §13 and links the Waves section's short lines to it (done: `components/EmSim/TheoryWaves.tsx`,
 [notes-M7.2d.md](notes-M7.2d.md)).

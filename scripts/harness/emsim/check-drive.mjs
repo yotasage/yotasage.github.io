@@ -64,6 +64,21 @@ function checkSlices(t) {
   const single = Fw.preview(Su.defaultSetup(), { kind: 'via', tr: 35e-12, length: 10, backend: 'js' }, DEV);
   t.ok(!single.pair && !single.snap.runs && single.snap.slices.map((s) => s.comp).join() === 'E,Ez,Ex,Ez,Ez,Ez', 'a single via: entry A only, the slices of M7.1b');
   t.ok(single.snapBytes > 0 && via.snapBytes > 0 && via.snapBytes <= Sn.SNAP_BUDGET, () => `frames memory: C44 ${(single.snapBytes / 1048576).toFixed(1)} MiB, C45 pair ${(via.snapBytes / 1048576).toFixed(1)} MiB (both runs)`);
+  // BL142: the pair preset is this structure (the openEMS fixture's feeds), and in the run's mesh no preset's feed
+  // touches a return via; with the pair's feeds as they were (along ±y) the mesh's own answer (fullwave.ts overReturns)
+  // names the feeds and return vias that via.ts feedsOverReturns names.
+  const preS = Su.defaultSetup();
+  preS.via = V.presetVia('pair', preS.stackup);
+  t.ok(V.sameVia(preS.via, pairVia().via), 'the pair preset has the fixture\'s feeds (180° on L1, 0° on L6)');
+  const overOf = (pv) => pv.notes.filter((n) => n.code === 'feed-over-return').map((n) => { const m = /^The (.+) feed runs over return via (\d+)/.exec(n.message); return m ? `${m[1]}>${m[2]}` : n.message; }).join(' ');
+  const geomOf = (s) => V.feedsOverReturns(s.via, s.trace.w.v).map((o) => `${o.side}${o.barrel ? ` ${o.barrel}` : ''}>${o.ret + 1}`).join(' ');
+  t.eq(overOf(via), '', 'the pair preset\'s run: no feed over a return via');
+  t.eq(overOf(single), '', 'the single preset\'s run: no feed over a return via');
+  const oldS = { ...preS, via: { ...preS.via, feeds: [{ ...preS.via.feeds[0], angle: 270 }, { ...preS.via.feeds[1], angle: 90 }] } };
+  const oldOver = overOf(Fw.preview(oldS, { kind: 'via', tr: 35e-12, length: 10, backend: 'js' }, DEV));
+  t.eq(oldOver, 'entry A>3 entry B>6 exit A>3 exit B>6', 'the pair with its feeds along ±y: the run\'s mesh has all four over return vias 3 and 6');
+  t.eq(geomOf(oldS), oldOver, 'feedsOverReturns names the same feeds and return vias as the run\'s mesh');
+  t.ok(geomOf(preS) === '' && geomOf(Su.defaultSetup()) === '', 'feedsOverReturns: none for the presets at the setup\'s trace width');
 
   const su = pairTrace();
   const tr = Fw.preview(su, { kind: 'trace', tr: 35e-12, length: 3, backend: 'js' }, DEV);

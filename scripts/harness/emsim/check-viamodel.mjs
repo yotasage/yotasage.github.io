@@ -123,6 +123,27 @@ export async function run(t) {
     // The wall: Σ line C′ℓ + Σ ΔC equals the axisymmetric total (one via).
     t.near(r.lumped.lineC + r.lumped.dCsum, r.axiTotal, `${name}: cascade's total C vs the axisymmetric total`, 1e-12);
   }
+  // BL142: the model does not see where a feed points. The pair preset (its feeds at 180° and 0° since then) against
+  // the same via with its feeds as before (270° and 90°) and at angles off the axes, with each kind of feed line: every
+  // number the same to the last bit, so nothing the page or the docs quote of the preset moved.
+  {
+    const lv = SR.presetStructure('pair-microstrip', st, 0.11);
+    const bits = (r) => JSON.stringify({ ...r, ms: 0, parts: null, nport: null, mixed: null, tdr: null, elements: null }, (k, x) => (k === 'ms' || k === 'cached' ? 0 : x instanceof Float64Array ? Array.from(x) : x));
+    const arr = (x, y) => x.length === y.length && x.every((q, i) => Object.is(q, y[i]));
+    let n = 0;
+    for (const [name, trace] of [['no feed line', null], ['the default microstrip', su.trace], ['the 0.11/0.2 pair', lv]]) {
+      const ref = VM.viaModel(st, pair, trace, { nf: 401 });
+      for (const [a0, a1] of [[270, 90], [90, 270], [0, 180], [37.5, -112]]) {
+        const r = VM.viaModel(st, { ...pair, feeds: [{ ...pair.feeds[0], angle: a0 }, { ...pair.feeds[1], angle: a1 }] }, trace, { nf: 401 });
+        const same = ref.ok && r.ok && bits(r) === bits(ref) && arr(r.nport.s, ref.nport.s) && arr(r.mixed.s, ref.mixed.s) && arr(r.tdr.z, ref.tdr.z) && arr(r.tdr.t, ref.tdr.t);
+        t.ok(same, `C45 pair with ${name}: the model with its feeds at ${a0}° and ${a1}° equals the preset's bit for bit`);
+        n += same ? 1 : 0;
+      }
+    }
+    const one = VM.viaModel(st, su.via, su.trace), up = VM.viaModel(st, { ...su.via, feeds: [{ ...su.via.feeds[0], angle: 90 }, { ...su.via.feeds[1], angle: 270 }] }, su.trace);
+    t.ok(bits(one) === bits(up) && arr(one.nport.s, up.nport.s) && arr(one.tdr.z, up.tdr.z), 'C44 with its feeds turned to 90° and 270°: the model is the same bit for bit');
+    rows.push(`BL142: the model with the pair's feeds at 4 other pairs of angles, on 3 feed lines: ${n} of 12 equal to the preset's bit for bit (S on 401 points, mixed mode, TDR, every other field)`);
+  }
   // Low-frequency limit of the through section: C and B of the chain at 1 MHz are jωC and jωL of the lumped section.
   {
     const r = VM.buildVia(FX.stackup, FX.via, null, { feeds: 'none' });

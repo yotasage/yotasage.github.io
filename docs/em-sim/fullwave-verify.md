@@ -7,7 +7,8 @@ held by the check group "Full-wave against openEMS (M6.4c)", `check-compare.mjs`
 
 ## 1. How the three are compared
 - **Same structure:** `defaultSetup()` with the fixture's via (C44 preset; without returns; exit L3; the L3 stub
-  backdrilled 1.2 mm, Ø0.5; the C45 pair with its feeds along −x/+x as the fixture, BL161), our FDTD at tr_min 30 ps
+  backdrilled 1.2 mm, Ø0.5; the C45 pair with its feeds along −x/+x as the fixture, BL161, the pair preset's own since
+  BL142: [notes-BL142.md](notes-BL142.md)), our FDTD at tr_min 30 ps
   (S valid to 41 GHz), conformal barrels as the product, and again with `staircase: true` (harness option of
   `model.ts`: every cut edge whole or copper, as openEMS meshes metal) to split mesh error from model error.
 - **Same planes:** our waves at the second measurement plane are moved to the via axis with our feed's own Z and γ

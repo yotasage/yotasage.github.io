@@ -205,6 +205,8 @@ Abbreviations as above, and: V = the default via (0.6/0.3, Ø1.8, two returns at
 preset with the 0.11/0.2 pair's feeds, V25/VP25 = the same with 25 mm feeds, E = V leaving on L3 with the L1 feed only,
 Eb = E backdrilled from the bottom 1.2 mm deep. "engine" = the via model at its defaults (35 ps, 50 Ω ports, level 1),
 listed in notes-M4.1.md "Numbers checked". Equation ids are those of [equations-list.md](equations-list.md).
+The preset's feeds were turned from 270° and 90° to 180° and 0° (BL142): the via model does not read a feed's
+direction (check-viamodel.mjs holds its results equal bit for bit), so no VP number here moved ([notes-BL142.md](notes-BL142.md)).
 
 | # | Kind | Where it comes from |
 |---|---|---|
@@ -330,7 +332,8 @@ carries its own sources and derivations per entry and has no `⟨n⟩`. **In all
 
 ## Full-wave runs and the waves (theory-waves.md §14, step M7.2c)
 
-V = the default via run at 35 ps, C45 = the via-pair preset with its feeds at 180° and 0° (the openEMS fixture's).
+V = the default via run at 35 ps, C45 = the via-pair preset, whose feeds are at 180° and 0° as the openEMS fixture's
+(since BL142 the preset's own; before it they were turned so for these numbers, so none of them moved: notes-BL142.md).
 "engine" = `preview()` / `buildProblem()` in Node, "compare.json" = `scripts/harness/emsim/openems/compare.json`
 (version 2), both listed in notes-M7.2c.md "Numbers checked". Equation ids are those of equations-list.md "New for
 full-wave runs". Sources opened in M7.2c: `WikiFDTD`, `OpenEMSDocs`; the others are "not opened" (sources.md).

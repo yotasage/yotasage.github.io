@@ -64,7 +64,7 @@ const r3 = (x, n = 3) => Number(x.toFixed(n));
 const fmtS = (S, f, pick) => L.FREQS.map((g) => { const k = L.at(f, g); return S && S[k] ? r3(L.db(pick(S[k])), 2) : null; });
 
 /** One via fixture: openEMS, FDTD, the model (step M6.5: with each feed's run over its antipad) and the model as M6.4c had it. */
-function viaRow(id, S, run, runStair) {
+export function viaRow(id, S, run, runStair) {
   const fx = L.readFixture(id), O = L.fixtureS(fx), P = O.P, f = O.f;
   const feeds = Array.from({ length: P }, (_, n) => L.fixtureFeed(fx, n));
   const v = S.vias[id];

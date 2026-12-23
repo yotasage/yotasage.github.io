@@ -42,10 +42,12 @@ const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } e
 const near = (a, b, tol) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
 const urlOf = (s, hash = '#waves') => `${URL0}?${LK.encodeLink(s)}${hash}`;
 const pairS = SU.defaultSetup();
-// The C45 fixture's feeds (compare-lib.mjs setups): the preset's run over two return vias (BL161), which the page warns of.
+// The C45 fixture's feeds (compare-lib.mjs setups), the preset's own since BL142. Turned along ±y, as the preset once
+// had them, they run over return vias 3 and 6 (BL161), which the page warns of.
 const preset = V.presetVia('pair', pairS.stackup);
 pairS.via = { ...preset, feeds: [{ ...preset.feeds[0], angle: 180 }, { ...preset.feeds[1], angle: 0 }] };
 const presetS = { ...pairS, via: preset };
+const overS = { ...pairS, via: { ...preset, feeds: [{ ...preset.feeds[0], angle: 270 }, { ...preset.feeds[1], angle: 90 }] } };
 const noRet = SU.defaultSetup();
 noRet.via = { ...noRet.via, returns: [] };
 const TR = 35e-12;
@@ -134,15 +136,16 @@ try {
   console.log(`  C45 Sdd TDR peak ${zMax.toFixed(1)} Ω in 0–100 ps (M6.4c: 102.7–108.2 at the fixture's planes); shift ${view.shift.map((x) => x.toFixed(2)).join(', ')} mm`);
   check(zMax > 95 && zMax < 115, `the C45 Sdd TDR peaks at ${zMax.toFixed(1)} Ω near 100 Ω`);
 
-  // ---- 2b: the preset's feeds over return vias are warned of before the run (BL161) ----
+  // ---- 2b: feeds over return vias are warned of before the run (BL161); the pair preset's are over none (BL142) ----
+  await page.goto(urlOf(overS));
+  await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await estimate(page);
+  check(await page.locator('[data-waves-note="feed-over-return"]').count() === 4, `the pair with its feeds along ±y: all four over return vias are warned of (${await page.locator('[data-waves-note="feed-over-return"]').count()})`);
+  check(V.sameVia(preset, pairS.via), "the pair preset has the fixture's feeds (180° on L1, 0° on L6)");
   await page.goto(urlOf(presetS));
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
   await estimate(page);
-  check(await page.locator('[data-waves-note="feed-over-return"]').count() === 4, `the pair preset's four feeds over its return vias are warned of (${await page.locator('[data-waves-note="feed-over-return"]').count()})`);
-  await page.goto(urlOf(pairS));
-  await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
-  await estimate(page);
-  check(await page.locator('[data-waves-note="feed-over-return"]').count() === 0, 'the fixture feeds get no such warning');
+  check(await page.locator('[data-waves-note="feed-over-return"]').count() === 0, 'the pair preset gets no such warning');
 
   // ---- 3: Cancel mid-run frees the GPU buffers (three runs, each cancelled) ----
   const helds = [];

@@ -12,7 +12,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import type { Setup } from '../../lib/emsim/setup';
 import { layerIndex } from '../../lib/emsim/stackup';
 import type { Val } from '../../lib/emsim/stackup';
-import { VIA_PRESETS, presetVia, viaIssues } from '../../lib/emsim/via';
+import { VIA_PRESETS, feedsOverReturns, presetVia, viaIssues } from '../../lib/emsim/via';
 import type { ViaPreset, ViaStructure } from '../../lib/emsim/via';
 import { VIA_TR, VIA_Z0 } from '../../lib/emsim/viamodel';
 import type { ViaModelOptions, ViaModelResult } from '../../lib/emsim/viamodel';
@@ -65,7 +65,17 @@ export default function ViaSection({ setup, commit, unit, digits }: Props) {
   const { t: tr } = useI18n();
   const s = setup.stackup, v = setup.via, t = setup.trace;
   const cu = useMemo(() => s.layers.filter((l) => l.kind === 'copper'), [s]);
-  const issues = useMemo(() => (v ? viaIssues(s, v) : []), [s, v]);
+  const traceW = t.kind === 'general' ? (t.signals?.[0]?.w?.v ?? 0.15) : t.w?.v ?? 0.15;
+  // viaIssues' words are the engine's (English); a feed over a return via (BL142) is said in the page's language
+  const issues = useMemo(() => {
+    if (!v) return [];
+    const over = feedsOverReturns(v, traceW);
+    let k = 0;
+    return viaIssues(s, v, traceW).map((x) => {
+      const o = x.code === 'feed-over-return' ? over[k++] : null;
+      return o ? { ...x, message: tr('em.via.feedOverReturn', { feed: `${tr(o.side === 'entry' ? 'em.via.entry' : 'em.via.exit')}${o.barrel ? ` ${o.barrel}` : ''}`, n: o.ret + 1 }) } : x;
+    });
+  }, [s, v, traceW, tr]);
   const [refused, setRefused] = useState('');
 
   // ---- handle drags (M3.1b): a live via only the drawings and the results see, committed once at the end ----
@@ -113,7 +123,6 @@ export default function ViaSection({ setup, commit, unit, digits }: Props) {
   const ap0 = v.antipads[0]?.d ?? null;
   const allSame = ap0 && v.antipads.every((a) => a.d.v === ap0.v) ? ap0 : null;
   const sigs = [v.entry, v.exit];
-  const traceW = t.kind === 'general' ? (t.signals?.[0]?.w?.v ?? 0.15) : t.w?.v ?? 0.15;
   const layerSelect = (label: string, attr: string, value: string, on: (id: string) => void, filter: (i: number) => boolean = () => true) => (
     <label className={css.ctl}>
       {label}

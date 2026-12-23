@@ -16,7 +16,7 @@ export function caseJob(name: string): { setup: any; kind: 'trace' | 'via'; mode
   if (name === 'micro3') return { setup: su, kind: 'trace', model: { length: 3 } };
   if (name === 'c44') return { setup: su, kind: 'via', model: {} };
   if (name === 'c45') return { setup: { ...su, via: V.presetVia('pair', su.stackup) }, kind: 'via', model: {} };
-  if (name === 'c45f') { // the C45 fixture's feeds (entry feeds to −x, exit feeds to +x), as the page's checks use it
+  if (name === 'c45f') { // the C45 fixture's feeds (entry feeds to −x, exit feeds to +x), as the page's checks use it; the preset's own since BL142
     const pre = V.presetVia('pair', su.stackup);
     return { setup: { ...su, via: { ...pre, feeds: [{ ...pre.feeds[0], angle: 180 }, { ...pre.feeds[1], angle: 0 }] } }, kind: 'via', model: {} };
   }
