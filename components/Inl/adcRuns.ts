@@ -15,7 +15,6 @@ import type { InlClient } from '../../lib/inl/worker/client';
 import type { LogInfo, PartInfo } from '../../lib/inl/worker/protocol';
 import { inlWaits } from '../../lib/inl/waits';
 import { linkedLogs } from './links';
-import { logName } from './logLook';
 import type { InlEditState } from './useInlSession';
 
 /** The typed test of a log (null: automatic). */
@@ -94,7 +93,8 @@ export async function runAdc(c: InlClient, edit: InlEditState, list: readonly Lo
   for (const l of list) {
     if (used.has(l.id)) continue;
     if (!live()) break;
-    const name = logName(edit, l);
+    // logLook.ts' logName, not imported: the engine checks compile this file, and that one brings the page's words along.
+    const name = edit.names[l.id] ?? l.name;
     const had = before.logs[l.id] ?? null;
     const a = adcEditOf(edit, l.id);
     const req = adcRequestOf(edit, l.id, parts.find((p) => p.id === l.parts[0]));
