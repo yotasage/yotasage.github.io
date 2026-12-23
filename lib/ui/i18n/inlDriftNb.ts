@@ -10,6 +10,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.drift.after': 'Etter driftkorrigering',
   'inl.drift.afterTitle': 'Tegner INL for de driftkorrigerte nivåene svakt under den samlede',
   'inl.drift.shownNote': 'driftkorrigert (offsetgrad {o}, forsterkningsgrad {g})',
+  'inl.drift.change.with': 'med en endring per kjøring',
   'inl.drift.chip': 'driftkorrigert',
   'inl.aux.value': 'hjelpeverdi',
   'inl.warn.codeLog': '{log}: kodeloggen er i konflikt (nivåer med flere koder: {n}, koder på to nivåer: {d}, besøk der koden endres: {v}){codes}',

@@ -9,6 +9,7 @@ export const en = {
   'inl.drift.after': 'After drift correction',
   'inl.drift.afterTitle': 'Draws the INL of the drift-corrected levels faint under the pooled one',
   'inl.drift.shownNote': 'drift-corrected (offset degree {o}, gain degree {g})',
+  'inl.drift.change.with': 'with a change per run',
   'inl.drift.chip': 'drift-corrected',
   'inl.aux.value': 'auxiliary value',
   'inl.warn.codeLog': '{log}: the code log conflicts (levels with several codes: {n}, codes on two levels: {d}, visits where the code changes: {v}){codes}',

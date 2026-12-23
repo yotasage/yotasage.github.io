@@ -7,6 +7,7 @@
 import { allanList, bitsList, type AllanInput, type BitsInput } from '../../chart/arch';
 import { compareList, type CompareInput } from '../../chart/compare';
 import { auxList, driftModelList, type AuxInput, type DriftModelInput } from '../../chart/driftfit';
+import { changeLabels, changeShift } from '../../chart/driftChange';
 import { noiseCodeX, noiseSeriesId } from '../../chart/noise';
 import { TICK_PX } from '../../chart/results';
 import { runColour } from '../../chart/theme';
@@ -207,9 +208,10 @@ export function allanSpec(input: AllanInput, extra: PyExtras = {}): PyFigure {
 
 // ---- Drift model ----
 
-/** An array of the drift model's input: `tH`, `o`, `oBar`, `g`, `gBar`. */
+/** An array of the drift model's input: `tH`, `o`, `oBar`, `g`, `gBar`; K24b: `change.beta`, `change.bar` (run by run). */
 export function driftModelField(input: DriftModelInput, name: string): ArrayLike<number> {
-  return arr((input.data as unknown as Record<string, unknown>)[name], name);
+  const change = /^change\.(\w+)$/.exec(name);
+  return arr(((change ? input.data.change : input.data) as unknown as Record<string, unknown> | undefined)?.[change ? change[1] : name], name);
 }
 
 /** The drift model: o(t) over g(t) with their k·u bands, the runs shaded, tRef dashed. */
@@ -217,7 +219,7 @@ export function driftModelSpec(input: DriftModelInput, extra: PyExtras = {}): Py
   const chart = driftModelList(input);
   const { data: d, theme: th, colour: c, words: w } = input;
   const sink = new SeriesSink(chart.traces, input.style);
-  const [co, cg] = chart.panels;
+  const [co, cg, cc] = chart.panels;
   const ol = prefixed(w.o, co.y0, co.y1, co.h, TICK_PX);
   const po = panelOf(co, null, ol.label, { yExp: ol.exp });
   const pg = panelOf(cg, w.time, w.g);
@@ -237,7 +239,27 @@ export function driftModelSpec(input: DriftModelInput, extra: PyExtras = {}): Py
   // K18c (BL496): t_ref's word goes to a side of its line, at the foot or the top, where it covers no data; K27c (BL709): with none free it is left to the
   // legend, which names its line in the same word.
   if (d.tRefH >= co.x0 && d.tRefH <= co.x1) sink.add<PyText>(po, 'tref', { colour: th.ink2 }, { kind: 'text', text: w.tRef, x: d.tRefH, y: 0, frame: 'xdata', dx: 4, dy: 4, ha: 'left', va: 'bottom', size: 10, around: 'sides', ...(extra.noLegend ? {} : { drop: true }) });
-  return fig('drift-model', input.width, input.height, frameOf(th), [po, pg], extra, 'V');
+  const panels = [po, pg];
+  const ch = d.change;
+  const cl = chart.layout.change;
+  if (ch && cl && cc) {
+    // K24b (BL292): one dot per run at its change of each category, beside the category's place as the chart draws it.
+    const yl = prefixed(w.change ?? 'Δ (V)', cc.y0, cc.y1, cc.h, TICK_PX);
+    const p = panelOf(cc, null, yl.label, { yExp: yl.exp });
+    const names = changeLabels(ch, cl, w.cat ?? ((c) => `${c.kind} ${c.index}`));
+    p.xCategories = { at: names.map((q) => q.at), labels: names.map((q) => q.text) };
+    panels.push(p);
+    sink.add<PyHline>(p, null, { colour: th.axis, width: 1.5 }, { kind: 'hline', y: [0] });
+    const n = ch.cats.length;
+    ch.runs.forEach((run, j) => {
+      const colour = runColour(Math.max(0, d.runs.findIndex((r) => r.n === run + 1)));
+      const idx = Array.from({ length: n }, (_, i) => j * n + i);
+      const x = idx.map((_, i) => i + changeShift(cl, ch.runs.length, j));
+      sink.add<PyErrorbar>(p, `run:${run}`, { colour, width: 1.25 }, { kind: 'errorbar', x, y: pick(ch.beta, idx), err: pick(ch.bar, idx), cap: 0, src: { fields: { y: 'change.beta', err: 'change.bar' }, idx } }, false);
+      sink.add<PyPoints>(p, `run:${run}`, { colour, marker: 'circle', markerSize: 3 }, { kind: 'points', x, y: pick(ch.beta, idx), src: { fields: { y: 'change.beta' }, idx } });
+    });
+  }
+  return fig('drift-model', input.width, input.height, frameOf(th), panels, extra, 'V');
 }
 
 // ---- Auxiliary value ----

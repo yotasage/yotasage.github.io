@@ -9,6 +9,7 @@
 // has no sideways overflow. Called by ui.mjs with its helpers.
 import { sourceId, tab as tabOf, waitBox } from './ui-compare.mjs';
 import { areaDriftK11 } from './ui-k11.mjs';
+import { areaK24b } from './ui-k24b.mjs';
 import { chartShow, offered, untilOffered } from './ui-strip.mjs';
 import { figureOk, grabFigure, tiles, untilTiles } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
@@ -209,4 +210,6 @@ export async function areaDrift(browser, base, flags, h) {
   await ph.context.close();
   // K11 (BL268, BL266): the comparison Drift chart's visits, readings, codes and the pair's differential (ui-k11.mjs).
   await areaDriftK11(browser, base, flags, h);
+  // K24b (BL292, BL293, BL295, BL296, BL297): the change per run and the linked logs (ui-k24b.mjs).
+  await areaK24b(browser, base, flags, h);
 }

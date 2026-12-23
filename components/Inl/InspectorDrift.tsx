@@ -19,7 +19,7 @@ import { driftOf, type DriftEdit } from './stageEdit';
 import { commitStages } from './stageOps';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
-import { spreadWords } from './export/inputs/drift';
+import { changeWords, spreadWords } from './export/inputs/drift';
 
 const degOf = (text: string) => (/^\s*\d\s*$/.test(text) ? Number(text) : null);
 
@@ -29,6 +29,8 @@ export function DriftSection({ x, drift }: { x: InlSession; drift: DriftResult |
   const dr = driftOf(st);
   const set = (next: Partial<DriftEdit>, what: string, to: string) => commitStages(x, t('inl.undo.setTo', { what, to }), { drift: { ...dr, ...next } });
   const sw = drift ? spreadWords(t, drift) : null;
+  const change = drift ? changeWords(t, drift) : null;
+  const held = drift?.runTerm && drift.runTerm.heldOffset.length + drift.runTerm.heldGain.length > 0;
   const models = drift ? drift.models.filter((m) => !m.singular && Number.isFinite(m.press)).sort((p, q) => p.press - q.press).slice(0, 4) : [];
   const singular = drift ? drift.models.filter((m) => m.singular).length : 0;
   return (
@@ -41,21 +43,30 @@ export function DriftSection({ x, drift }: { x: InlSession; drift: DriftResult |
             ? commitStages(x, t('inl.undo.setAuto', { what: t(`inl.drift.${k}`) }), { drift: { ...dr, [k]: null } })
             : set({ [k]: v }, t(`inl.drift.${k}`), String(v)))} />
       ))}
+      <ChoiceField id="drift-runChange" label={t('inl.drift.change.head')} hint={t('inl.drift.change.hint')} value={dr.runChange ?? 'none'} def="none"
+        choices={(['none', 'auto', 'bits'] as const).map((v) => ({ value: v, label: t(`inl.drift.change.${v}`) }))}
+        onSet={(v) => {
+          const { runChange: _, ...rest } = dr;
+          commitStages(x, t('inl.undo.setTo', { what: t('inl.drift.change.head'), to: t(`inl.drift.change.${v}`) }), { drift: v === 'none' ? rest : { ...rest, runChange: v } });
+        }} />
       {!drift && <p className={s.note}>{t('inl.drift.none')}</p>}
       {drift && (
         <Facts testid="inl-drift-facts" rows={[
           [t('inl.drift.tRef'), stampText(drift.tRefMs), 'tref'],
           [t('inl.drift.oRange'), `${voltText(drift.oRangeV[0], 3)} … ${voltText(drift.oRangeV[1], 3)}`, 'orange'],
           [t('inl.drift.gRange'), `${signed(drift.gRangeV[0] * 1e6, 3)} … ${signed(drift.gRangeV[1] * 1e6, 3)} µV`, 'grange'],
+          ...(change && !drift.runLeft ? [[t('inl.drift.change.fact'), change, 'change'] as [string, string, string]] : []),
           [t('inl.drift.tau'), `${voltText(drift.tauNoneV, 3)} → ${voltText(drift.tauV, 3)}`, 'tau'],
           [t('inl.drift.spreadHead'), sw!.text, 'spread'],
           [t('inl.drift.records'), countText(drift.records), 'records'],
         ]} />
       )}
-      {sw?.remains && <p className={s.note} data-testid="inl-drift-remains">{t('inl.drift.remains')}</p>}
+      {drift?.runLeft && <p className={s.note} data-testid="inl-drift-left">{change}</p>}
+      {held && <p className={s.note} data-testid="inl-drift-held">{t('inl.drift.change.held')}</p>}
+      {sw?.remains && <p className={s.note} data-testid="inl-drift-remains">{t('inl.drift.remains')}{!dr.runChange ? ` ${t('inl.drift.change.try')}` : ''}</p>}
       {models.length > 0 && (
         <p className={s.note} data-testid="inl-drift-models">
-          {t('inl.drift.models', { list: models.map((m) => `o ${m.offsetDegree}, g ${m.gainDegree}: ${(m.press * 1e6).toPrecision(3)} µV²`).join(' · ') })}
+          {t('inl.drift.models', { list: models.map((m) => `o ${m.offsetDegree}, g ${m.gainDegree}${m.runChange ? `, ${t('inl.drift.change.per')}` : ''}: ${voltText(Math.sqrt(m.press / Math.max(1, drift!.records)), 3)}`).join(' · ') })}
           {singular > 0 ? ` ${t('inl.drift.singular', { n: singular })}` : ''}
         </p>
       )}

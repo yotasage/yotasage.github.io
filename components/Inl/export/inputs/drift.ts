@@ -4,6 +4,8 @@
  * names its code above the plot unless drawn for the screen) and `spreadWords` (moved from InspectorDrift.tsx).
  */
 import { auxCodeOf, driftModelData, type AuxInput, type DriftKind, type DriftModelData, type DriftModelInput, type DriftModelWords } from '../../../../lib/inl/chart/driftfit';
+import { largestChanges, type ChangeCat } from '../../../../lib/inl/chart/driftChange';
+import { weightName } from '../../../../lib/inl/hintWords';
 import type { ChartTheme } from '../../../../lib/inl/chart/theme';
 import type { DriftResult } from '../../../../lib/inl/drift';
 import type { AuxCode } from '../../../../lib/inl/reference';
@@ -20,6 +22,17 @@ export function spreadWords(t: TFunc, d: DriftResult): { text: string; remains: 
   return { text, remains: a.maxV > 0.5 * b.maxV || a.rmsV > 0.5 * b.rmsV };
 }
 
+/** K24b (BL292): "bit 5", "segment 2" or "offset" of the change per run. */
+export const changeName = (t: TFunc, c: ChangeCat): string => (c.kind === 'offset' ? t('inl.drift.change.offset') : weightName(t, c.kind, c.index));
+
+/** What the change per run is, in one line: the largest moves, none needed, or why it is not in the model (null: not asked for). */
+export function changeWords(t: TFunc, d: DriftResult): string | null {
+  if (d.runLeft) return t(`inl.drift.change.left.${d.runLeft.why}`, { runs: d.runLeft.runs, visits: d.runLeft.visits });
+  if (!d.runTerm) return d.settings.runChange && d.settings.runChange !== 'none' ? t('inl.drift.change.notNeeded') : null;
+  const big = largestChanges(d);
+  return big.length ? big.map((q) => t('inl.drift.change.by', { what: changeName(t, q.cat), v: voltText(q.spanV, 3) })).join(', ') : t('inl.drift.change.small');
+}
+
 export interface DriftView {
   kind: DriftKind;
   model: DriftModelData | null;
@@ -32,6 +45,7 @@ export interface DriftView {
 
 export const modelWords = (t: TFunc): DriftModelWords => ({
   time: t('inl.drift.time'), o: t('inl.drift.oAxis'), g: t('inl.drift.gAxis'), tRef: t('inl.drift.tRefShort'), run: (n) => t('inl.cmp.run', { n }),
+  change: t('inl.drift.change.axis'), cat: (c) => (c.kind === 'offset' ? t('inl.drift.change.offset') : c.kind === 'segment' ? t('inl.arch.segShort', { j: c.index }) : t('inl.drift.change.bit', { k: c.index })),
 });
 export const slopeText = (c: AuxCode) => (Number.isFinite(c.slope) ? `${voltText(c.slope, 3)} ± ${voltText(c.slopeU, 2)}` : '–');
 
@@ -43,7 +57,9 @@ export function driftView(kind: DriftKind | null, source: ResultSource | null, i
       if (!d || !model) return { kind, model: null, aux: null, auxName, note: t('inl.drift.none'), choice: null };
       const sw = spreadWords(t, d);
       const bars = t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU');
-      const note = `${t('inl.drift.noteModel', { o: d.offsetDegree, g: d.gainDegree, tref: stampText(d.tRefMs), bars })} · ${sw.text}${sw.remains ? ` · ${t('inl.drift.remainsShort')}` : ''}`;
+      const change = changeWords(t, d);
+      const per = change ? ` · ${t('inl.drift.change.head')}: ${change}${d.runTerm && !d.offsetDegree && !d.gainDegree ? ` · ${t('inl.drift.change.flat')}` : ''}` : '';
+      const note = `${t('inl.drift.noteModel', { o: d.offsetDegree, g: d.gainDegree, tref: stampText(d.tRefMs), bars })}${per} · ${sw.text}${sw.remains ? ` · ${t('inl.drift.remainsShort')}` : ''}`;
       return { kind, model, aux: null, auxName, note, choice: null };
     }
     const c = auxCodeOf(source.aux, pick);

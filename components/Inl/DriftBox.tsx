@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { auxIndexAt, auxLayout, auxList, driftIndexAt, driftModelLayout, driftModelList, type DriftKind } from '../../lib/inl/chart/driftfit';
 import { useI18n } from '../../lib/ui/i18n';
-import { driftInput, driftView, slopeText, type DriftView } from './export/inputs/drift';
+import { changeName, driftInput, driftView, slopeText, type DriftView } from './export/inputs/drift';
 import { signed, stampText, voltText } from './format';
 import { chartTheme } from './overviewLanes';
 import { setFigure } from './figureRegistry';
@@ -108,7 +108,7 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ panels: c.panels, th: th, source: m?.source ?? null, traces: c.traces, label: markLabel(m, t) }), ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, {
-        marks: String(c.points), bands: String(c.bands), runs: String(c.runs), od: String(data.offsetDegree), gd: String(data.gainDegree),
+        marks: String(c.points), bands: String(c.bands), changes: String(c.changes), runs: String(c.runs), od: String(data.offsetDegree), gd: String(data.gainDegree),
         plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length),
         spreadBefore: String(source.drift?.before.rmsV ?? ''), spreadAfter: String(source.drift?.after.rmsV ?? ''),
       });
@@ -133,12 +133,12 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
     let i = -1;
-    if (view.model) i = driftIndexAt(driftModelLayout(view.model, size.w, size.h, cview), view.model, x);
+    if (view.model) i = driftIndexAt(driftModelLayout(view.model, size.w, size.h, cview), view.model, x, y);
     else if (view.aux) i = auxIndexAt(auxLayout(view.aux, size.w, size.h, cview), view.aux, x, y);
     setHover(i >= 0 ? { x, i } : null);
   };
   const onKey = (e: React.KeyboardEvent) => {
-    const n = view.model ? view.model.tH.length : view.aux ? view.aux.points.length : 0;
+    const n = view.model ? view.model.tH.length + (view.model.change?.cats.length ?? 0) : view.aux ? view.aux.points.length : 0;
     if (!n) return;
     const cur = hover?.i ?? -1;
     let next = -1;
@@ -154,7 +154,17 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
 
   let readout: string | null = null;
   let readData: Record<string, string> = {};
-  if (hover && view.model) {
+  if (hover && view.model?.change && hover.i >= view.model.tH.length) {
+    // K24b (BL292): one category of the change per run, every run's change with its interval.
+    const c = view.model.change;
+    const i = hover.i - view.model.tH.length;
+    const cat = c.cats[i];
+    if (cat) {
+      const at = (j: number) => j * c.cats.length + i;
+      readout = t('inl.drift.change.read', { what: changeName(t, cat), list: c.runs.map((r, j) => t('inl.drift.change.readRun', { n: r + 1, v: voltText(c.beta[at(j)], 3), b: voltText(c.bar[at(j)], 2) })).join(' · ') });
+      readData = { 'data-change': c.runs.map((_, j) => c.beta[at(j)]).join(' ') };
+    }
+  } else if (hover && view.model && hover.i < view.model.tH.length) {
     const m = view.model;
     const i = hover.i;
     readout = t('inl.drift.read', { t: stampText(m.t0Ms + m.tH[i] * 3_600_000), o: voltText(m.o[i], 3), ob: voltText(m.oBar[i], 2), g: signed(m.g[i], 3), gb: m.gBar[i].toFixed(3) });

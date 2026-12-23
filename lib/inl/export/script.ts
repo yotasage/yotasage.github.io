@@ -33,7 +33,7 @@ export interface ScriptLog {
 export interface ScriptLink {
   log: string;
   /** The joint drift model: its degrees and whether its corrected table was the one shown. */
-  drift: { offset: number; gain: number; shown: boolean } | null;
+  drift: { offset: number; gain: number; shown: boolean; runChange?: boolean } | null;
   /** The reference log the readings were divided by (ratio) or had subtracted (difference). */
   reference: { log: string; mode: 'ratio' | 'difference' } | null;
   /** The auxiliary log the levels were fitted against. */
@@ -95,7 +95,7 @@ ${analysis}
   const pyBool = (b: boolean) => (b ? 'True' : 'False');
   const int = (n: number) => (Number.isInteger(n) && n >= 0 && n < 100 ? String(n) : '0');
   const links = (s.links ?? []).filter((l) => l.drift || l.reference || l.auxiliary).map((l) => {
-    const d = l.drift ? `{"offset_degree": ${int(l.drift.offset)}, "gain_degree": ${int(l.drift.gain)}, "shown": ${pyBool(l.drift.shown)}}` : 'None';
+    const d = l.drift ? `{"offset_degree": ${int(l.drift.offset)}, "gain_degree": ${int(l.drift.gain)}, ${l.drift.runChange ? '"run_change": True, ' : ''}"shown": ${pyBool(l.drift.shown)}}` : 'None';
     const r = l.reference ? `{"log": ${pyStr(l.reference.log)}, "mode": ${pyStr(l.reference.mode === 'difference' ? 'difference' : 'ratio')}}` : 'None';
     return `    ${pyStr(l.log)}: {"drift": ${d}, "reference": ${r}, "auxiliary": ${l.auxiliary === null ? 'None' : pyStr(l.auxiliary)}},`;
   }).join('\n');

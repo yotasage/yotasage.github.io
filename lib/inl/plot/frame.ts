@@ -110,6 +110,8 @@ export interface ChartPanel {
   categorical?: boolean;
   /** K9 (BL429): the panel draws no y view (the Runs map's rows): no y wheel, key zoom, pan or box side changes it. */
   yFixed?: boolean;
+  /** K24b (BL292): a few single dots, each a result: the legend keeps off them before it keeps off lines and shades. */
+  sparse?: boolean;
 }
 
 /** Names of the traces by id, from the page's words; a builder's own label is used where none is given. */

@@ -450,7 +450,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     const c = stepCode(oneCode.codes, oneCode.code, e.key === 'PageDown' ? 1 : -1, keyStep(e.shiftKey));
     if (c !== null) pickCodeAt(c);
   };
-  const noteText = moreOn ? info?.note ?? '' : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`;
+  const noteText = moreOn ? info?.note ?? '' : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}${source.drift.runTerm ? ` ${t('inl.drift.change.with')}` : ''}` : ''}`;
 
   return (
     <section className={rs.charts} data-fill={sweepOn ? undefined : ''} data-testid="inl-charts" aria-label={t('inl.res.title')}>

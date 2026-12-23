@@ -128,7 +128,7 @@ export function linkLines(t: TFunc, x: InlSession, src: ResultSource, anyModel =
   const d = src.drift;
   if (d && (src.driftShown || anyModel)) {
     out.push(t('inl.rep2.drift', {
-      name, od: d.offsetDegree, gd: d.gainDegree, tref: stampText(d.tRefMs),
+      name, od: d.offsetDegree, gd: d.runTerm ? `${d.gainDegree} ${t('inl.drift.change.with')}` : d.gainDegree, tref: stampText(d.tRefMs),
       o: `${voltText(d.oRangeV[0], 3)} … ${voltText(d.oRangeV[1], 3)}`,
       g: d.gainDegree > 0 ? t('inl.rep2.driftG', { g: `${signed(d.gRangeV[0] * 1e6, 3)} … ${signed(d.gRangeV[1] * 1e6, 3)} µV` }) : '',
       before: voltText(d.tauNoneV, 3), after: voltText(d.tauV, 3), shown: t(src.driftShown ? 'inl.rep2.driftShown' : 'inl.rep2.driftOther'),
@@ -271,12 +271,12 @@ export function scriptInput(x: InlSession, stem: string, only?: readonly string[
     const d = la.linearity.value?.drift ?? null;
     const lk = linksOf(x.edit.links, la.log);
     return [{
-      log: nameOf(la.log), drift: d ? { offset: d.offsetDegree, gain: d.gainDegree, shown: useDrift } : null,
+      log: nameOf(la.log), drift: d ? { offset: d.offsetDegree, gain: d.gainDegree, shown: useDrift, ...(d.runTerm ? { runChange: true } : {}) } : null,
       reference: lk.reference ? { log: nameOf(lk.reference.log), mode: lk.reference.mode } : null, auxiliary: lk.auxiliary ? nameOf(lk.auxiliary) : null,
     }];
   });
   const pd = sp?.pa.linearity.value?.drift ?? null;
-  if (pd && logs.some((l) => l.pair)) links.push({ log: pairName, drift: { offset: pd.offsetDegree, gain: pd.gainDegree, shown: useDrift }, reference: null, auxiliary: null });
+  if (pd && logs.some((l) => l.pair)) links.push({ log: pairName, drift: { offset: pd.offsetDegree, gain: pd.gainDegree, shown: useDrift, ...(pd.runTerm ? { runChange: true } : {}) }, reference: null, auxiliary: null });
   return {
     logs, links, weights: set?.weights ?? 'readings', line: set?.line ?? 'terminal', combine: set?.combine ?? 'pooled',
     written: new Date().toISOString().slice(0, 19) + 'Z', commit: getPageHeadMeta(ROUTE).commitShort,

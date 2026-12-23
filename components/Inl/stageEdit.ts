@@ -71,6 +71,8 @@ export interface DriftEdit {
   use: boolean;
   offsetDegree: number | null;
   gainDegree: number | null;
+  /** K24b (BL292): fit a change of the offset and every bit weight per run with the drift; absent: none. */
+  runChange?: 'auto' | 'bits';
 }
 
 export const EMPTY_DRIFT: DriftEdit = { use: false, offsetDegree: null, gainDegree: null };
@@ -141,10 +143,11 @@ export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
     if (ar.polySelect === 'aic') settings.arch.polySelect = 'aic';
     if (ar.polyEnds) settings.arch.polyEnds = true;
   }
-  if (dr.offsetDegree !== null || dr.gainDegree !== null) {
+  if (dr.offsetDegree !== null || dr.gainDegree !== null || dr.runChange) {
     settings.drift = {};
     if (dr.offsetDegree !== null) settings.drift.offsetDegree = dr.offsetDegree;
     if (dr.gainDegree !== null) settings.drift.gainDegree = dr.gainDegree;
+    if (dr.runChange) settings.drift.runChange = dr.runChange;
   }
 }
 

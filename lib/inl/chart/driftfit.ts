@@ -7,13 +7,14 @@
  * since `t0Ms`; traces `o`, `g` (the curves), `band:o`, `band:g` (their k·u bands), `run:<k>` (a run's shading in both
  * panels and its number; k the engine's run index, n − 1), `tref` (the reference time's lines and word). Auxiliary:
  * panel `main`; traces `points` (the visits' means) and `fit` (the fitted line and its name). Not traces: the axes,
- * the zero lines and the hover marks.
+ * the zero lines and the hover marks. K24b (BL292): with a change per run a third panel `change` (driftChange.ts).
  */
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { DriftResult } from '../drift';
 import type { AuxCode, AuxResult } from '../reference';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import { axes, hline, padded, range, vlineItem, xOfValue, type CodeAxis } from './results';
+import { changeIndexAt, changeLayout, changePanel, drawChange, driftChangeData, type ChangeCat, type ChangeLayout, type DriftChangeData } from './driftChange';
 import { font, runColour, type ChartTheme } from './theme';
 
 export { DRIFT_KINDS, type DriftKind } from './kinds';
@@ -34,6 +35,8 @@ export interface DriftModelData {
   runs: Array<{ n: number; fromH: number; toH: number }>;
   offsetDegree: number;
   gainDegree: number;
+  /** K24b (BL292): the change per run, when the model holds one. */
+  change?: DriftChangeData;
 }
 
 /** The curve with k·u bands (k 1.96 for the 95 % interval, 1 for u) and the runs that fall in its span. */
@@ -44,6 +47,7 @@ export function driftModelData(d: DriftResult | null, runs: ReadonlyArray<{ star
   const t0 = c.tMs[0];
   const t1 = c.tMs[c.tMs.length - 1];
   const hours = (ms: number) => (ms - t0) / H;
+  const change = driftChangeData(d, interval);
   return {
     t0Ms: t0,
     tH: Float64Array.from(c.tMs, hours),
@@ -55,6 +59,7 @@ export function driftModelData(d: DriftResult | null, runs: ReadonlyArray<{ star
     runs: runs.map((r, i) => ({ n: i + 1, fromH: hours(Math.max(r.startMs, t0)), toH: hours(Math.min(r.endMs, t1)) })).filter((r) => r.toH > r.fromH),
     offsetDegree: d.offsetDegree,
     gainDegree: d.gainDegree,
+    ...(change ? { change } : {}),
   };
 }
 
@@ -67,6 +72,8 @@ export interface DriftModelLayout extends CodeAxis {
   o1: number;
   g0: number;
   g1: number;
+  /** K24b: the panel of the change per run. */
+  change?: ChangeLayout;
 }
 
 function bandRange(v: Float64Array, bar: Float64Array, min: number): [number, number] {
@@ -87,9 +94,13 @@ export function driftModelLayout(d: DriftModelData, width: number, height: numbe
   const top = 14;
   const bottom = 36;
   const gap = 18;
-  const total = Math.max(40, height - top - bottom - gap);
-  const oH = Math.round(total * 0.55);
-  const gH = total - oH;
+  // K24b: the change per run takes the foot of the chart, its categories' names below it.
+  const cRoom = d.change ? 18 : 0;
+  const total = Math.max(d.change ? 60 : 40, height - top - bottom - gap - cRoom);
+  // The largest panel where nothing drifts over time beside it.
+  const cH = d.change ? Math.round(total * (d.offsetDegree || d.gainDegree ? 0.38 : 0.5)) : 0;
+  const oH = Math.round((total - cH) * 0.55);
+  const gH = total - cH - oH;
   const [x0, x1] = range(d.tH);
   const [o0, o1] = bandRange(d.o, d.oBar, 1e-6);
   const [g0, g1] = bandRange(d.g, d.gBar, 0.01);
@@ -100,12 +111,13 @@ export function driftModelLayout(d: DriftModelData, width: number, height: numbe
   if (vo) [L.o0, L.o1] = vo;
   const vg = viewDomain(view, 'g', 'y');
   if (vg) [L.g0, L.g1] = vg;
+  if (d.change) L.change = changeLayout(d.change, plotX, plotW, L.gY + gH + bottom, cH, view);
   return L;
 }
 
 /** V3b: the drift model's panels, `o` over `g` (x from `o`). */
 export function driftModelPanels(L: DriftModelLayout): ChartPanel[] {
-  return [linearPanel('o', L.plotX, L.oY, L.plotW, L.oH, L.x0, L.x1, L.o0, L.o1), linearPanel('g', L.plotX, L.gY, L.plotW, L.gH, L.x0, L.x1, L.g0, L.g1, { xFrom: 'o' })];
+  return [linearPanel('o', L.plotX, L.oY, L.plotW, L.oH, L.x0, L.x1, L.o0, L.o1), linearPanel('g', L.plotX, L.gY, L.plotW, L.gH, L.x0, L.x1, L.g0, L.g1, { xFrom: 'o' }), ...(L.change ? [changePanel(L.change)] : [])];
 }
 
 export interface DriftModelWords {
@@ -114,6 +126,9 @@ export interface DriftModelWords {
   g: string;
   tRef: string;
   run(n: number): string;
+  /** K24b: the third panel's axis and its categories' names. */
+  change?: string;
+  cat?(c: ChangeCat): string;
 }
 
 export interface DriftModelInput extends FrameInput {
@@ -123,6 +138,7 @@ export interface DriftModelInput extends FrameInput {
   theme: ChartTheme;
   colour: string;
   words: DriftModelWords;
+  /** The curve's point, or from `data.tH.length` on the change per run's category (K24b). */
   hover: number | null;
 }
 
@@ -132,6 +148,8 @@ export interface DriftModelChart extends FrameOutput {
   points: number;
   bands: number;
   runs: number;
+  /** K24b: the dots of the change per run drawn. */
+  changes: number;
 }
 
 function band(xs: Float64Array, v: Float64Array, bar: Float64Array, X: (v: number) => number, Y: (v: number) => number, colour: string): DisplayItem | null {
@@ -250,14 +268,25 @@ export function driftModelList(input: DriftModelInput, L: DriftModelLayout = dri
   };
   panel('o', L.oY, L.oH, L.o0, L.o1, d.o, d.oBar, w.o, true, null);
   panel('g', L.gY, L.gH, L.g0, L.g1, d.g, d.gBar, w.g, false, w.time);
+  let changes = 0;
+  if (d.change && L.change) {
+    // A run's dots have the colour of its shading.
+    const colourOf = (run: number) => runColour(Math.max(0, d.runs.findIndex((r) => r.n === run + 1)));
+    for (const run of d.change.runs) T.add(`run:${run}`, w.run(run + 1), 'points', colourOf(run), 'change');
+    changes = drawChange(items, T, d.change, L.change, th, { y: w.change ?? 'Δ (V)', cat: w.cat ?? ((c) => `${c.kind} ${c.index}`) }, colourOf, input.hover === null ? -1 : input.hover - d.tH.length);
+  }
   // The word sits outside the clips: with a set x domain, left out when tRef is outside it.
   const tx = X(d.tRefH);
   if (at.ref && (!viewDomain(input.view, 'o', 'x') || (tx >= L.plotX - 0.5 && tx <= L.plotX + L.plotW + 0.5))) T.put(items, 'tref', textItem(w.tRef, at.ref.x, at.ref.y, font(th.sans, 10), th.ink2, at.ref.align, at.ref.base, { maxWidth: L.plotW / 3 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, points, bands, runs: d.runs.length, traces: T.done(), panels: driftModelPanels(L) };
+  return { list: { width: input.width, height: input.height, items }, layout: L, points, bands, runs: d.runs.length, changes, traces: T.done(), panels: driftModelPanels(L) };
 }
 
-/** The curve point nearest to `px` (−1 outside the plot). */
-export function driftIndexAt(L: DriftModelLayout, d: DriftModelData, px: number): number {
+/** The curve point nearest to `px`, or over the change per run its category after the curve's points (−1 outside). */
+export function driftIndexAt(L: DriftModelLayout, d: DriftModelData, px: number, py = -1): number {
+  if (d.change && L.change && py >= L.change.y - 18) {
+    const i = changeIndexAt(d.change, L.change, px, py);
+    return i < 0 ? -1 : d.tH.length + i;
+  }
   if (px < L.plotX || px > L.plotX + L.plotW) return -1;
   const h = L.x0 + ((px - L.plotX) / L.plotW) * (L.x1 - L.x0);
   let best = -1;

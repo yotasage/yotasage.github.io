@@ -43,6 +43,13 @@ export interface RunTermResult {
   heldGain: number[];
 }
 
+/** K24b: why the change per run was not fitted, for the page's words (the note says it in English). */
+export interface RunChangeLeft {
+  why: 'runs' | 'codes' | 'size';
+  runs: number;
+  visits: number;
+}
+
 /** The largest fit: visits × columns², one pass of one candidate (four passes, 15 candidates). */
 export const MAX_RUN_WORK = 1e8;
 const MAX_COLUMNS = 200;
@@ -50,7 +57,7 @@ const MAX_COLUMNS = 200;
 export const termSize = (t: RunTerm | null): number => (t ? (t.runs.length - 1) * t.q : 0);
 
 /** The changes per run to try beside no change (null), and a note when they cannot be fitted. */
-export function runTerms(change: RunChange, t: { code: number[]; run: number[] }, bits: Partial<RunModelBits>, notes: string[]): Array<RunTerm | null> {
+export function runTerms(change: RunChange, t: { code: number[]; run: number[] }, bits: Partial<RunModelBits>, notes: string[], left?: (why: RunChangeLeft) => void): Array<RunTerm | null> {
   if (change === 'none') return [null];
   const runs = [...new Set(t.run)].filter((r) => r >= 0).sort((a, b) => a - b);
   let max = 0;
@@ -64,9 +71,11 @@ export function runTerms(change: RunChange, t: { code: number[]; run: number[] }
   const binary = n - thermometerMsbs;
   const term: RunTerm = { runs, binary, thermometerMsbs, q: binary + 2 ** thermometerMsbs };
   const p = termSize(term);
-  const why = runs.length < 2 ? 'it needs two runs or more'
-    : !whole || max >= 2 ** n ? 'it needs codes that are whole numbers from 0 within the bit model'
-    : p > MAX_COLUMNS || t.code.length * p * p > MAX_RUN_WORK ? `${runs.length} runs of ${t.code.length} visits are too large a fit${runs.length > 8 ? ', and so many runs average the change out' : ''}`
+  const cause: RunChangeLeft['why'] | null = runs.length < 2 ? 'runs' : !whole || max >= 2 ** n ? 'codes' : p > MAX_COLUMNS || t.code.length * p * p > MAX_RUN_WORK ? 'size' : null;
+  if (cause) left?.({ why: cause, runs: runs.length, visits: t.code.length });
+  const why = cause === 'runs' ? 'it needs two runs or more'
+    : cause === 'codes' ? 'it needs codes that are whole numbers from 0 within the bit model'
+    : cause === 'size' ? `${runs.length} runs of ${t.code.length} visits are too large a fit${runs.length > 8 ? ', and so many runs average the change out' : ''}`
     : null;
   if (why) notes.push(`The change per run is left out of the drift model: ${why}.`);
   return why ? [null] : change === 'auto' ? [null, term] : [term];

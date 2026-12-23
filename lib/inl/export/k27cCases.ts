@@ -12,6 +12,7 @@ import type { TFunc } from '../../ui/i18n';
 import type { MarkerNote } from '../plot/annotate';
 import { goldenCases } from '../plot/goldenCases';
 import type { FigureSize } from './figures';
+import { k24bCases } from './k24bCases';
 import { caseOf, goldenPart, PLAIN, stackOf } from './k27bCases';
 import type { DriftModelInput } from '../chart/driftfit';
 import type { PaletteId } from '../exportTab/palettes';
@@ -102,5 +103,5 @@ export function textCases(): LookCase[] {
   ]);
 }
 
-/** Every case of the step. */
-export const k27cCases = (): LookCase[] => [...markerCases(), ...textCases()];
+/** Every case of the step, and K24b's (k24bCases.ts), so the checks that run these run them too. */
+export const k27cCases = (): LookCase[] => [...markerCases(), ...textCases(), ...k24bCases()];

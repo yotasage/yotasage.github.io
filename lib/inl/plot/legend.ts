@@ -258,7 +258,14 @@ export function legendRoom(panels: readonly ChartPanel[]): Rect | null {
 /** The data items of every panel (what the legend keeps clear of). */
 export function roomItems(items: readonly DisplayItem[], panels: readonly ChartPanel[]): DisplayItem[] {
   const out: DisplayItem[] = [];
-  for (const p of panels) out.push(...panelItems(items, p));
+  // K24b: beside a panel of a few dots (`sparse`) shades do not count, and each dot counts for the room around it.
+  const sparse = panels.some((p) => p.sparse);
+  const r = LEGEND.cell * 2;
+  for (const p of panels)
+    for (const it of panelItems(items, p)) {
+      if (!sparse || it.k !== 'rect') out.push(it);
+      if (p.sparse && it.k === 'markers') for (let i = 0; i + 1 < it.xy.length; i += 2) out.push({ k: 'rect', x: it.xy[i] - r, y: it.xy[i + 1] - r, w: 2 * r, h: 2 * r, fill: '' });
+    }
   return out;
 }
 

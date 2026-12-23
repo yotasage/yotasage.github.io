@@ -225,6 +225,8 @@ export function readStages(v: unknown, p: string): StageEdit {
     const d = obj(o.drift, `${p}.drift`);
     const deg = (v: unknown, q: string): number | null => nul(v, (x) => int(x, q, 0, 6));
     out.drift = { use: d.use === undefined ? false : bool(d.use, `${p}.drift.use`), offsetDegree: deg(d.offsetDegree, `${p}.drift.offsetDegree`), gainDegree: deg(d.gainDegree, `${p}.drift.gainDegree`) };
+    // K24b (BL292): the change per run, only when it is on.
+    if (d.runChange !== undefined) out.drift.runChange = d.runChange === 'auto' || d.runChange === 'bits' ? d.runChange : bad(`${p}.drift.runChange: auto or bits expected`);
   }
   // K7p: the Averaging, polynomial, up/down and Noise choices, each only when present.
   if (o.arch !== undefined) {

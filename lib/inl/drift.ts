@@ -29,7 +29,7 @@
  * pass; `analyseDrift` runs it in one call.
  */
 
-import { runTermModel, runTermResult, runTerms, termRow, termSize, type RunChange, type RunTerm, type RunTermResult } from './driftRuns';
+import { runTermModel, runTermResult, runTerms, termRow, termSize, type RunChange, type RunTerm, type RunChangeLeft, type RunTermResult } from './driftRuns';
 import { includeFn, linearityOfRecordsJob, type RunMeta } from './linearity';
 import type { ModelTerm } from './linearityModel';
 import type { LinearityRecord, LinearityResult, LinearitySettings } from './linearityTypes';
@@ -119,6 +119,8 @@ export interface DriftResult {
   ms: number;
   /** K24a (BL292): the changes per run, when the chosen model holds them. */
   runTerm?: RunTermResult;
+  /** K24b: asked for and not possible for this log. */
+  runLeft?: RunChangeLeft;
 }
 
 /** The inputs of the fit after the unique-visit and run filter, for the numpy check (`ref.py drift`). */
@@ -452,7 +454,8 @@ export function* analyseDriftJob(
   let best: { c: Candidate; press: number; fit: ModelFit | null } | null = null;
   let none: ModelFit | null = null;
   const plain: Candidate = { dO: 0, dG: 0, term: null, p: 0 };
-  const cands = candidates(set, runTerms(set.runChange ?? 'none', t, lin.bitModel ?? pooled.settings.bitModel ?? {}, notes));
+  let runLeft: RunChangeLeft | undefined;
+  const cands = candidates(set, runTerms(set.runChange ?? 'none', t, lin.bitModel ?? pooled.settings.bitModel ?? {}, notes, (why) => (runLeft = why)));
   // Progress by the work: a model's passes cost its columns squared.
   const cost = cands.map((c) => 1 + c.p + c.p * c.p * 0.25);
   const total = cost.reduce((a, b) => a + b, 0);
@@ -620,7 +623,7 @@ export function* analyseDriftJob(
     settings: set, offsetDegree: dO, gainDegree: dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(theta), cov: Array.from(cov),
     tauV: Math.sqrt(tau2), tauNoneV: Math.sqrt(none.f.ok ? tauSq(none.f, t, none.d) : NaN), residualRmsV: n ? Math.sqrt(rr / n) : NaN, records: n,
     levels, curve, oRangeV: oR, gRangeV: gR, linearity, before: spreadOf(pooled), after: spreadOf(linearity), notes, ms: performance.now() - t0,
-    ...(runTerm ? { runTerm } : {}),
+    ...(runTerm ? { runTerm } : {}), ...(runLeft ? { runLeft } : {}),
   };
 }
 
