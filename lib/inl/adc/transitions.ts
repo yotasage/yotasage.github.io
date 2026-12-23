@@ -11,7 +11,7 @@
  * included), divided by lsb² (the lsb's own uncertainty is second order). The DNL of code k is (T[k + 1] − T[k])/lsb − 1.
  */
 
-import { adcGain } from './gain';
+import { adcGain, adcOffset, NO_IDEAL, type AdcIdeal } from './gain';
 import type { AdcExtreme, AdcLine, AdcTransitions } from './types';
 
 export { AdcError } from './error';
@@ -71,7 +71,11 @@ function dnlOf(t: Float64Array, cov: LevelCov, lsb: number): { dnl: Float64Array
   return { dnl, dnlU };
 }
 
-function finishLine(kind: AdcLine['kind'], lsb: number, lsbU: number, offset: number, t: Float64Array, cov: LevelCov, inl: Float64Array, inlU: Float64Array, codeMin: number): AdcLine {
+/** The line at the first transition: its value, variance and covariance with the slope. */
+type AtFirst = Pick<AdcLine, 'first' | 'firstU' | 'firstLsbCov'>;
+const NO_FIRST: AtFirst = { first: NaN, firstU: NaN, firstLsbCov: NaN };
+
+function finishLine(kind: AdcLine['kind'], lsb: number, lsbU: number, offset: number, at: AtFirst, t: Float64Array, cov: LevelCov, inl: Float64Array, inlU: Float64Array, codeMin: number): AdcLine {
   const { dnl, dnlU } = dnlOf(t, cov, lsb);
   let s2 = 0;
   let n = 0;
@@ -79,7 +83,7 @@ function finishLine(kind: AdcLine['kind'], lsb: number, lsbU: number, offset: nu
     s2 += dnl[k] * dnl[k];
     n++;
   }
-  return { kind, lsb, lsbU, offset, dnl, dnlU, inl, inlU, maxDnl: extreme(dnl, dnlU, codeMin), maxInl: extreme(inl, inlU, codeMin), rmsDnl: n ? Math.sqrt(s2 / n) : NaN };
+  return { kind, lsb, lsbU, offset, ...at, dnl, dnlU, inl, inlU, maxDnl: extreme(dnl, dnlU, codeMin), maxInl: extreme(inl, inlU, codeMin), rmsDnl: n ? Math.sqrt(s2 / n) : NaN };
 }
 
 /** The line through the first and last level found (T[1] and T[M − 1] when both are there). */
@@ -93,7 +97,7 @@ export function terminalLine(t: Float64Array, cov: LevelCov, codeMin: number): A
     if (a < 0) a = k;
     b = k;
   }
-  if (a < 0 || b === a) return finishLine('terminal', NaN, NaN, NaN, t, cov, inl, inlU, codeMin);
+  if (a < 0 || b === a) return finishLine('terminal', NaN, NaN, NaN, NO_FIRST, t, cov, inl, inlU, codeMin);
   const lsb = (t[b] - t[a]) / (b - a);
   const offset = t[a] - a * lsb;
   const eaa = covEntry(cov, a, a);
@@ -108,7 +112,14 @@ export function terminalLine(t: Float64Array, cov: LevelCov, codeMin: number): A
   }
   // H1b: Var(lsb) = Var(T_b − T_a)/(b − a)².
   const lsbU = Math.sqrt(Math.max(0, eaa + ebb - 2 * eab)) / (b - a);
-  return finishLine('terminal', lsb, lsbU, offset, t, cov, inl, inlU, codeMin);
+  // K21: the line at k = 1 is (1 − w)·T_a + w·T_b (T[1] itself when it was found).
+  const w1 = (1 - a) / (b - a);
+  const at: AtFirst = {
+    first: a === 1 ? t[1] : offset + lsb,
+    firstU: Math.sqrt(Math.max(0, (1 - w1) ** 2 * eaa + w1 * w1 * ebb + 2 * w1 * (1 - w1) * eab)),
+    firstLsbCov: ((1 - w1) * (eab - eaa) + w1 * (ebb - eab)) / (b - a),
+  };
+  return finishLine('terminal', lsb, lsbU, offset, at, t, cov, inl, inlU, codeMin);
 }
 
 /** The least-squares line T ≈ a + b·k over the levels found (IEEE 1241's independently based line). */
@@ -119,7 +130,7 @@ export function bestFitLine(t: Float64Array, cov: LevelCov, codeMin: number): Ad
   const list: number[] = [];
   for (let k = 1; k < m; k++) if (t[k] === t[k]) list.push(k);
   const n = list.length;
-  if (n < 2) return finishLine('best-fit', NaN, NaN, NaN, t, cov, inl, inlU, codeMin);
+  if (n < 2) return finishLine('best-fit', NaN, NaN, NaN, NO_FIRST, t, cov, inl, inlU, codeMin);
   const idx = Int32Array.from(list);
   // Centred abscissa for a well-conditioned fit: x = k − x̄.
   let xm = 0;
@@ -164,11 +175,13 @@ export function bestFitLine(t: Float64Array, cov: LevelCov, codeMin: number): Ad
     const v = covEntry(cov, k, k) - 2 * cross + c00 + 2 * x * c01 + x * x * c11;
     inlU[k] = Math.sqrt(Math.max(0, v)) / Math.abs(lsb);
   }
-  return finishLine('best-fit', lsb, Math.sqrt(Math.max(0, c11)), offset, t, cov, inl, inlU, codeMin);
+  const x1 = 1 - xm;
+  const at: AtFirst = { first: ym + b * x1, firstU: Math.sqrt(Math.max(0, c00 + 2 * x1 * c01 + x1 * x1 * c11)), firstLsbCov: c01 + x1 * c11 };
+  return finishLine('best-fit', lsb, Math.sqrt(Math.max(0, c11)), offset, at, t, cov, inl, inlU, codeMin);
 }
 
 /** Both lines, the missing codes and the monotonicity of a set of transition levels. */
-export function transitionsResult(t: Float64Array, cov: LevelCov, bits: number, codeMin: number, unit: AdcTransitions['unit'], stepped: boolean): AdcTransitions {
+export function transitionsResult(t: Float64Array, cov: LevelCov, bits: number, codeMin: number, unit: AdcTransitions['unit'], stepped: boolean, ideal: AdcIdeal = NO_IDEAL): AdcTransitions {
   const m = t.length;
   const terminal = terminalLine(t, cov, codeMin);
   const bestFit = bestFitLine(t, cov, codeMin);
@@ -184,5 +197,6 @@ export function transitionsResult(t: Float64Array, cov: LevelCov, bits: number, 
   }
   const tU = new Float64Array(m).fill(NaN);
   for (let k = 1; k < m; k++) if (t[k] === t[k]) tU[k] = Math.sqrt(Math.max(0, covEntry(cov, k, k)));
-  return { bits, codeMin, m, unit, t, tU, terminal, bestFit, missing, nonMonotonic, notFound, gain: adcGain(m, codeMin, stepped, notFound, terminal, bestFit) };
+  const gain = adcGain(m, codeMin, stepped, notFound, terminal, bestFit, ideal);
+  return { bits, codeMin, m, unit, t, tU, terminal, bestFit, missing, nonMonotonic, notFound, gain, offset: adcOffset(m, gain, terminal, bestFit, ideal) };
 }

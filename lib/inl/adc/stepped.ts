@@ -120,6 +120,20 @@ export function steppedLevels(groups: StepGroup[], m: number): { t: Float64Array
   return { t, u, unresolved };
 }
 
+/** Whether the mean code falls as the input rises (their covariance over the steps). */
+export function codesFall(groups: readonly StepGroup[]): boolean {
+  const mean = groups.map((g) => {
+    let s = g.hi;
+    for (let j = 1; j < g.cum.length - 1; j++) s -= g.cum[j] / g.n;
+    return s;
+  });
+  const mx = groups.reduce((s, g) => s + g.x, 0) / groups.length;
+  const mc = mean.reduce((s, c) => s + c, 0) / groups.length;
+  let sxy = 0;
+  groups.forEach((g, j) => (sxy += (g.x - mx) * (mean[j] - mc)));
+  return sxy < 0;
+}
+
 /**
  * The stepped test of an input column and a code column. `codeOf(i)` gives reading i's code (NaN when no code reading
  * is paired with it); the readings are taken in the ranges' order (time order).
@@ -154,8 +168,15 @@ export function analyseStepped(input: ArrayLike<number>, codeOf: (i: number) => 
   });
   const { groups, tol } = stepGroups(Float64Array.from(xs), Int32Array.from(ks), settings.groupTol);
   if (groups.length < 2) throw new AdcError('The input never steps: a stepped test needs at least two input steps.');
+  // K21: on an inverting ADC the codes fall as the input rises: the levels are found along −input and turned back.
+  const falls = codesFall(groups);
+  if (falls) for (const g of groups) g.x = -g.x;
   const { t, u, unresolved } = steppedLevels(groups, m);
-  const tr = transitionsResult(t, { kind: 'independent', u }, bits, codeMin, 'input', true);
+  if (falls) {
+    for (const g of groups) g.x = -g.x;
+    for (let k = 1; k < m; k++) t[k] = -t[k];
+  }
+  const tr = transitionsResult(t, { kind: 'independent', u }, bits, codeMin, 'input', true, settings);
   const per = groups.map((g) => g.n).sort((a, b) => a - b);
   let from = Infinity;
   let to = -Infinity;

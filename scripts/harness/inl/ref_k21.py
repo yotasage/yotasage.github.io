@@ -96,6 +96,26 @@ def levels_out(t, cov):
     return {"t": nn(t), "tU": nn(np.where(np.isfinite(t), np.sqrt(np.diag(cov)), np.nan)), **lines(t, cov)}
 
 
+def errors(t, cov, fs, low):
+    """Gain and offset errors of an M-code ADC with full scale fs from `low` (all levels found), each a map of the
+    levels: (M − 2)(|b| − Q)/Q, L(1) − T1, G = Q/|b| and V_os = T1 − G·L(1), u by the gradient through the covariance."""
+    m = len(t) + 1
+    q = fs / m
+    k = np.arange(1, m, dtype=float)
+    end = np.zeros((2, m - 1))
+    end[0, 0], end[1, 0], end[1, -1] = 1, -1 / (m - 2), 1 / (m - 2)
+    fit = np.linalg.pinv(np.column_stack([np.ones(m - 1), k - 1]))
+    out = {}
+    for name, R in (("terminal", end), ("bestFit", fit)):
+        first, b = R @ t
+        s = np.sign(b)
+        t1 = low + s * q / 2
+        g = q / abs(b)
+        rows = {"gainLsb": ((m - 2) * (abs(b) - q) / q, (m - 2) * R[1] / q), "offset": (first - t1, R[0]), "g": (g, -g * R[1] / b), "vos": (t1 - g * first, -g * (R[0] - first * R[1] / b))}
+        out[name] = {n: [float(v), float(np.sqrt(d @ cov @ d))] for n, (v, d) in rows.items()}
+    return out
+
+
 def case_file(c):
     """BL401: a file with the input and the codes as two columns, read here by numpy."""
     d = np.genfromtxt(c["path"], delimiter=",", names=True, deletechars="", encoding="utf-8")
@@ -104,7 +124,19 @@ def case_file(c):
     return levels_out(t, cov_levels(n, p, W, extra, False))
 
 
-KINDS = {"file": case_file}
+def case_stepped(c):
+    """BL444: a stepped test from its raw readings, with the gain and offset errors against the typed range."""
+    x, codes = np.array(c["x"]), np.array(c["codes"])
+    s = -1.0 if np.cov(x, codes)[0, 1] < 0 else 1.0
+    t, _, n, p, W, extra = mean_levels(*shares(s * x, codes, c["m"], None))
+    cov = cov_levels(n, p, W, extra, False)
+    out = levels_out(s * t, cov)
+    if "fs" in c:
+        out["errors"] = errors(s * t, cov, c["fs"], c["low"])
+    return out
+
+
+KINDS = {"file": case_file, "stepped": case_stepped}
 
 if __name__ == "__main__":
     data = json.load(open(sys.argv[1], encoding="utf-8"))

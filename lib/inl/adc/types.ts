@@ -31,9 +31,15 @@ export interface AdcSettings {
   line: 'terminal' | 'best-fit';
   /** Stepped: an input change larger than this starts a new step; `auto`: 8 × the median change between readings. */
   groupTol: 'auto' | number;
+  /** K21 (BL444): the ADC's full scale (all 2^bits code widths) in the input's unit, > 0; null: assumed from the data
+   *  (D48). */
+  fullScale: number | null;
+  /** K21 (BL444): the input at the low end of the ADC's range, where the lowest code's ideal width begins, in the
+   *  input's unit (0 for 0 … FS, −FS/2 for ± FS/2); null: not known, no offset error. */
+  rangeLow: number | null;
 }
 
-export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto' }) as AdcSettings;
+export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null }) as AdcSettings;
 
 /** A largest |value| and where. */
 export interface AdcExtreme {
@@ -51,6 +57,10 @@ export interface AdcLine {
   lsb: number;
   lsbU: number;
   offset: number;
+  /** K21: the line at the first transition (k = 1), its u, and its covariance with the slope. */
+  first: number;
+  firstU: number;
+  firstLsbCov: number;
   /** Per code (index), NaN at the end codes and where a level is missing; in LSB of `lsb`. */
   dnl: Float64Array;
   dnlU: Float64Array;
@@ -82,6 +92,8 @@ export interface AdcTransitions {
   notFound: number[];
   /** H1b (D47, D48): the gain error on both lines, or why there is none. */
   gain: AdcGain;
+  /** K21 (BL402, BL444): the offset error on both lines against the typed range, or why there is none. */
+  offset: AdcOffset;
 }
 
 /** One line's gain error (D48): its span T[1] … T[M − 1] against the ideal M − 2 code widths, in LSB of the ideal
@@ -95,13 +107,37 @@ export interface AdcGainLine {
   pctFsU: number;
 }
 
-/** The gain error of a stepped test against the full scale assumed from the data (M × the terminal LSB snapped to a
- *  common value within 0.5 %, as D25 assumes a DAC's), or why there is none: `gain-hist` (a histogram's levels are
+/** The gain error of a stepped test against the typed full scale (K21, BL444: `from` is `typed`), else the one assumed
+ *  from the data (M × the terminal LSB snapped to a common value within 0.5 %, as D25 assumes a DAC's), or why there is none: `gain-hist` (a histogram's levels are
  *  scaled by its end transitions), `gain-ends` (the input does not reach both end transitions), `gain-fs` (no common
  *  full scale within 0.5 %). */
 export type AdcGain =
-  | { kind: 'gain'; fullScale: number; fullScaleRaw: number; q: number; terminal: AdcGainLine; bestFit: AdcGainLine }
+  | { kind: 'gain'; from: 'typed' | 'assumed'; fullScale: number; fullScaleRaw: number; q: number; terminal: AdcGainLine; bestFit: AdcGainLine }
   | { kind: 'none'; why: AdcReason<'gain-hist' | 'gain-ends' | 'gain-fs'> };
+
+/** K21 (BL402, BL444): one line's offset error, its first transition (the line at k = 1) less the ideal one (half an
+ *  ideal LSB above `rangeLow`): in the input's unit, in ideal LSB and in % of full scale. Positive: the transitions come
+ *  at a higher input than ideal. `g` and `vos` are IEEE 1241's static gain and offset, G = Q·(M − 2)/(T[M − 1] − T[1])
+ *  and V_os = T₁ − G·T[1] (eq. 37, 38) on the terminal line; on the best-fit line the same two formulas with that line's
+ *  slope and first transition. */
+export interface AdcOffsetLine {
+  offset: number;
+  offsetU: number;
+  offsetLsb: number;
+  offsetLsbU: number;
+  pctFs: number;
+  pctFsU: number;
+  g: number;
+  gU: number;
+  vos: number;
+  vosU: number;
+}
+
+/** The offset error, or why there is none: `offset-hist` (a histogram's levels are on the code scale), `offset-range`
+ *  (no `rangeLow` typed), and gain's `gain-ends` and `gain-fs`. */
+export type AdcOffset =
+  | { kind: 'offset'; rangeLow: number; t1Ideal: number; q: number; terminal: AdcOffsetLine; bestFit: AdcOffsetLine }
+  | { kind: 'none'; why: AdcReason<'offset-hist' | 'offset-range' | 'gain-ends' | 'gain-fs'> };
 
 export interface AdcSine {
   /** In LSB: the amplitude A, the centre C on the code scale and its offset from mid-scale (M − 1)/2. */

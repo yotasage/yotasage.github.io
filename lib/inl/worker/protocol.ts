@@ -394,7 +394,7 @@ const bitWeightCheck = obj({ bits: nullable(int(1, 32)), thermometerMsbs: int(0,
 const archCheck = obj({ allanClip: bool, polySelect: lit('ftest', 'aic'), polyEnds: bool }, true);
 const adcSettingsCheck = obj({
   mode: lit('auto', 'histogram', 'stepped'), input: lit('auto', 'ramp', 'sine'), bits: nullable(int(2, 24)), codeMin: nullable(code), line: lit('terminal', 'best-fit'),
-  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog, columns: nullable(obj({ input: str(), codes: str() })),
+  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog, columns: nullable(obj({ input: str(), codes: str() })), fullScale: nullable(num(1e-12, 1e12)), rangeLow: nullable(num(-1e12, 1e12)),
 }, true);
 
 const settingsCheck = obj({

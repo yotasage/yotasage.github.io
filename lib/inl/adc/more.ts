@@ -8,7 +8,7 @@
 import type { ColumnPair } from './columns';
 import type { AdcSettings } from './types';
 
-export interface AdcMore extends Partial<Pick<AdcSettings, 'bits' | 'codeMin' | 'groupTol'>> {
+export interface AdcMore extends Partial<Pick<AdcSettings, 'bits' | 'codeMin' | 'groupTol' | 'fullScale' | 'rangeLow'>> {
   /** BL401: the input and code columns of the log's own file. */
   columns?: ColumnPair | null;
 }
@@ -23,6 +23,8 @@ const RULES: { [K in keyof Required<AdcMore>]: [(v: unknown) => boolean, string]
   bits: [(v) => whole(v, 2, 24), 'a whole number from 2 to 24'],
   codeMin: [(v) => whole(v, -(2 ** 31), 2 ** 31), 'a whole number'],
   groupTol: [(v) => num(v, 0), 'a number from 0'],
+  fullScale: [(v) => num(v, 1e-12, 1e12), 'a number over 0'],
+  rangeLow: [(v) => num(v, -1e12, 1e12), 'a number'],
   columns: [(v) => isObj(v) && name(v.input) && name(v.codes), 'the names of two columns (input, codes)'],
 };
 const KEYS = Object.keys(RULES) as Array<keyof AdcMore>;
