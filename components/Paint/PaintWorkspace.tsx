@@ -954,6 +954,8 @@ export default function PaintWorkspace({ exampleRequest }: PaintWorkspaceProps) 
         multiple
         accept="image/*,.img.json,.paint.json,application/json"
         className={styles.srOnly}
+        tabIndex={-1}
+        aria-hidden="true"
         onChange={(e) => { void actions.handleFiles(e.target.files, openAsLayerRef.current); e.target.value = ''; }}
       />
 
