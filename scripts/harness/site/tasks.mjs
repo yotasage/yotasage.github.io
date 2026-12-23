@@ -1,12 +1,15 @@
 // One small task per tool with an answer known beforehand (worked out by hand or from the standard named), for
 // live.mjs: enough to see that a tool loads its code and calculates, not a check of the tool (that is its own harness).
-// `run` does what a visitor does; `answer` (a text or a pattern) must then show in the page or in one of its fields,
-// and must not be there before.
+// `run` does what a visitor does, with the kit's presses (scripts/harness/kit/press.mjs: the field is clicked and the
+// text typed key by key, a button is clicked once it is shown and enabled); `answer` (a text or a pattern) must then
+// show in the page or in one of its fields, and must not be there before.
 
-const fill = (selector, text) => (page) => page.locator(selector).first().fill(text);
+import { click as press, type } from '../kit/index.mjs';
+
+const fill = (selector, text) => (page) => type(page, selector, text);
 const aria = (name) => `[aria-label="${name}"]`;
 const all = (...steps) => async (page) => { for (const s of steps) await s(page); };
-const click = (name) => (page) => page.getByRole('button', { name }).first().click();
+const click = (name) => (page) => press(page, page.getByRole('button', { name }).first());
 
 export const TASKS = {
   // 3 V / 2 kΩ = 1.5 mA
@@ -24,14 +27,14 @@ export const TASKS = {
   '/derivative/main': { run: all(fill('#derivative-expr-input', 'x^5'), fill('#derivative-eval-input', '3'), click(/^Solve/)), answer: /\b405\b/ },
   '/integral/main': { run: all(fill('#integral-expr-input', 'cos(13*x)'), click(/^Solve/)), answer: /sin[^a-z]{0,4}13/ },
   '/regex/main': { run: all(fill(aria('Regular expression pattern'), 'b(\\d+)'), fill(aria('Test string input'), 'a1 b22 b333 c4')), answer: /\b2 matches/i },
-  '/chmod/main': { run: all((page) => page.locator('input[placeholder^="755"]').first().fill('215'), click(/^Apply/)), answer: '-w---xr-x' },
+  '/chmod/main': { run: all(fill('input[placeholder^="755"]', '215'), click(/^Apply/)), answer: '-w---xr-x' },
   // 0.15625 = 1.25 · 2⁻³ in binary32
   '/number-formats/main': { run: fill('#nf-float-dec', '0.15625'), answer: '3E200000' },
   // Fs = f0 · 2¹⁴ / 7
-  '/simsetup/main': { run: (page) => page.locator('input[id$="-f0"]').first().fill('2000'), answer: '4681142.8571' },
+  '/simsetup/main': { run: fill('input[id$="-f0"]', '2000'), answer: '4681142.8571' },
   // 101 · 48 kHz / 4096
   '/stimulus/main': { run: fill(aria('Bin (Ncyc) 1'), '101'), answer: /1\.18359\s*kHz/ },
-  '/qrcode/main': { run: (page) => page.locator('input[placeholder="https://example.com"]').first().fill('https://example.org/abc'), answer: /23 characters/ },
+  '/qrcode/main': { run: fill('input[placeholder="https://example.com"]', 'https://example.org/abc'), answer: /23 characters/ },
   '/color/main': { run: all(fill(aria('R'), '255'), fill(aria('G'), '128'), fill(aria('B'), '0')), answer: /#FF8000/i },
   // Γ = (150 − 50) / (150 + 50) = 0.5
   '/smith-chart/main': { run: all(fill('#smith-f-loadR', '150'), fill('#smith-f-loadX', '0')), answer: /0\.5000\s*∠\s*0°/ },

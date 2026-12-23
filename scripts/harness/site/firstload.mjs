@@ -11,7 +11,7 @@ const detail = args.includes('--detail');
 const routes = args.filter((a) => !a.startsWith('--'));
 if (routes.length === 0) routes.push('/', '/text-case/main', '/pdf/main', '/plotter/main');
 
-const { base, stop } = await serveOut(3028);
+const { base, stop } = await serveOut();
 try {
   for (const route of routes) {
     const html = await (await fetch(base + route)).text();
