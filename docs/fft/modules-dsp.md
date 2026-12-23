@@ -46,7 +46,11 @@ rather than the code.
   band, or when its main lobe meets an earlier component's; otherwise it takes its region's unclaimed and skirt bins), the
   floor (median ÷ c(ν), clamped at P_s·1e−30), D11's local floor (513 unclaimed bins, exact at the bins over half the
   threshold of a grid every 256, decided there by counting the window's bins under the threshold instead of selecting
-  its median: `LocalFloor.exceeds`, P1b), harmonics under that local floor marked, spurs with their regions, noise with fill (D9),
+  its median: `LocalFloor.exceeds`, P1b), harmonics under that local floor marked, spurs with their regions, noise with fill (D9;
+  `account`: `nadPower`, SINAD's and THD+N's denominator, is the unclaimed bins + the counted harmonics or products + the fill only in
+  the other claimed bins, for one tone as for two, D48 and BL330: lib/fft's `figures` and the plotter's harmonic table divide by it, and
+  lib/fft/metrics/measure.ts marks the counted components' bins 2 in the spectrum's `noiseMask` so lib/fft/cursors.ts `bandNoise` takes
+  them at their own power where the SNR convention counts the harmonics),
   SNR, SINAD, THD, SFDR (or its bound), the leakage left in the unclaimed bins (complex two-image model with the fit's
   a, b on one DFT, a power sum for Welch) and its limit, and `measureAt(centre)` for IMD products and interleaving spurs.
   Test `metrics.test.ts`.

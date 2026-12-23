@@ -382,7 +382,8 @@ export type DerivedSpectrumArray = (typeof DERIVED_SPECTRUM_ARRAYS)[number];
 /** What a spectrum is made of: the power per bin, the noise mask and the scalars (posted with the power transferred). */
 export interface SpectrumWire {
   power: Float64Array;
-  /** 1 for the bins counted as noise (the cumulative noise curve). */
+  /** 1 for the bins counted as noise (the cumulative noise curve), 2 for the bins of a counted harmonic or product
+   * (SINAD takes them at their own power, D48), 0 for the other claimed bins and those outside the band. */
   noiseMask: Uint8Array;
   df: number;
   nyquist: number;

@@ -22,7 +22,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.cond.enobFs': 'ENOB referert til fullskala',
   'fft.cond.enobNoFs': 'ENOB fra SINAD, ikke referert til fullskala',
   'fft.cond.enobNoScale': 'ENOB fra SINAD (ingen fullskala satt)',
-  'fft.cond.fill': 'Støy under DC, tonen og de harmoniske fylt inn fra resten',
+  'fft.cond.fill': 'Støy under DC, tonen og de harmoniske fylt inn fra resten; SINAD og THD+N tar de harmoniskes bøtter slik de er målt',
   'fft.cond.noFill': 'Støy under DC, tonen og de harmoniske utelatt, ikke fylt inn',
   'fft.cond.zref': 'Effekt inn i {r}',
   'fft.conv.bins': 'Tonens effekt summert over bøtte {a} til {b}',

@@ -104,12 +104,13 @@ export async function startSite(given) {
   return { base, stop };
 }
 
-/** Edge headless, else Chrome, else Playwright's Chromium. */
+/** Edge headless, else Chrome, else Playwright's Chromium; signed out and without sync (a new Edge profile otherwise
+ * signs in to the Microsoft account of the machine, docs/agent-workflow.md). */
 export async function launchBrowser(args = []) {
   const tried = [];
   for (const channel of ['msedge', 'chrome', undefined]) {
     try {
-      const browser = await chromium.launch({ channel, headless: true, args });
+      const browser = await chromium.launch({ channel, headless: true, args: ['--disable-sync', '--disable-features=msImplicitSignin', ...args] });
       return { browser, name: channel ?? 'playwright chromium', version: browser.version() };
     } catch (e) { tried.push(`${channel ?? 'chromium'}: ${String(e.message).split('\n')[0]}`); }
   }

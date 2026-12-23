@@ -26,6 +26,9 @@ interface Rec {
   /** Power of the tone (A²/2) and the noise's mean square (its power). */
   ps: number;
   pn: number;
+  /** Mean square of everything added to the tone (the extra tones and the noise, their cross term too): the noise and
+   * distortion of this record in the time domain, as IEEE 1241's sine fit leaves it. */
+  nad: number;
 }
 
 /** A tone of `cycles` and amplitude amp, extra tones [cycles, dBc], Gaussian noise for `snrDb`. */
@@ -34,14 +37,17 @@ function record(n: number, cycles: number, amp: number, snrDb: number, extra: [n
   const sigma = amp / Math.SQRT2 / 10 ** (snrDb / 20);
   const x = new Float64Array(n);
   let pn = 0;
+  let nad = 0;
   for (let i = 0; i < n; i++) {
-    let v = amp * Math.sin((2 * Math.PI * cycles * i) / n + 0.4);
+    const tone = amp * Math.sin((2 * Math.PI * cycles * i) / n + 0.4);
+    let v = tone;
     for (const [c, dbc] of extra) v += amp * 10 ** (dbc / 20) * Math.sin((2 * Math.PI * c * i) / n + 1.1);
     const e = sigma * g();
     pn += e * e;
     x[i] = v + e;
+    nad += (x[i] - tone) ** 2;
   }
-  return { x, ps: (amp * amp) / 2, pn: pn / n };
+  return { x, ps: (amp * amp) / 2, pn: pn / n, nad: nad / n };
 }
 
 /** The noise-correct one-sided spectrum and measureTone with the window `kind`. */
@@ -268,13 +274,70 @@ describe('lib/dsp/metrics: two tones (D45, U7h)', () => {
     assert.ok(truth.sinad - twice > 0.2, `SINAD counting the noise twice ${twice}`);
   });
 
-  it('one tone keeps its account: no products, SINAD over noise + harmonics', () => {
+  it('one tone has no products, and its account is the same one: the harmonics over the noise outside them', () => {
     const r = record(8192, 1001, 0.9, 90, [[2002, -70]], 9);
     const t = measure(r, 'rectangular', 1001, true);
     assert.equal(t.tone2, null);
     assert.ok(t.harmonics.every((h) => h.m === undefined && h.n === undefined));
-    assert.equal(t.nadPower, t.noisePower + t.harmonicPower);
-    assert.equal(t.sinadDb, db(t.signalPower / (t.noisePower + t.harmonicPower)));
+    const bins = t.harmonics.filter((h) => h.counted).length;
+    assert.equal(bins, 9);
+    const nad = t.noisePower + t.harmonicPower - t.fillDensity * bins;
+    assert.ok(Math.abs(t.nadPower / nad - 1) < 1e-12, `P_NAD ${t.nadPower} against ${nad}`);
+    assert.equal(t.sinadDb, db(t.signalPower / t.nadPower));
+  });
+});
+
+describe('lib/dsp/metrics: one tone, no noise counted twice (BL330, D48)', () => {
+  // A tone at bin 401 of 4096 with H2 … H10 at −50 dBc each (9·10⁻⁵ of the tone together) in white noise 30 dB under
+  // the tone (10⁻³ of it), rectangular window, every component given 17 bins (a fixed half width of 8): the nine
+  // harmonics hold 153 of the 2049 bins. In closed form SINAD = −10·log10(10⁻³ + 9·10⁻⁵) = 29.626 dB. Filling the
+  // harmonics' bins on top of their own power (the account before BL330) adds 153/2048 of the noise once more:
+  // SINAD 0.29 dB low.
+  const N = 4096;
+  const F0 = 401;
+  const HARMONICS: [number, number][] = [2, 3, 4, 5, 6, 7, 8, 9, 10].map((k) => [k * F0, -50]);
+  const CLOSED = -10 * Math.log10(1e-3 + 9e-5);
+  const SEEDS = [21, 22, 23, 24, 25, 26, 27, 28];
+  const one = (seed: number, over: Partial<ToneMetricsInput> = {}) => {
+    const r = record(N, F0, 0.9, 30, HARMONICS, seed);
+    return { r, t: measure(r, 'rectangular', F0, true, { toneBins: 8, ...over }) };
+  };
+
+  it('SINAD equals the record\'s own noise and distortion in the time domain within 0.05 dB, record by record', () => {
+    // Rectangular and coherent, the bins outside the tone's and DC's sum to the time-domain residual exactly (Parseval)
+    // but for those 18 bins, which the fill replaces by the mean bin: 18 bins of χ²₂ noise scatter by √18 bins of 2230
+    // (0.19 %, 0.008 dB); the noise on the tone's own bin moves P_s by √(2·P_n/(P_s·2048)) (0.1 %, 0.004 dB).
+    // Together 0.0094 dB (3000 records measured the same, the largest 0.041 dB): 0.05 dB is five standard deviations.
+    for (const seed of SEEDS) {
+      const { r, t } = one(seed);
+      assert.equal(t.harmonics.filter((h) => h.counted).length, 9, `seed ${seed}`);
+      const truth = db(r.ps / r.nad);
+      assert.ok(Math.abs(t.sinadDb - truth) < 0.05, `seed ${seed}: SINAD ${t.sinadDb} against ${truth}`);
+      // THD+N is the same ratio: nadPower is what the FFT tool and the plotter divide by.
+      assert.equal(t.sinadDb, db(t.signalPower / t.nadPower));
+      // The old sum counted the fill of the harmonics' 153 bins as well: a quarter of a dB low on every record.
+      const twice = db(t.signalPower / (t.noisePower + t.harmonicPower));
+      assert.ok(truth - twice > 0.2, `seed ${seed}: counting the noise twice ${twice} against ${truth}`);
+    }
+  });
+
+  it('the mean SINAD of eight records equals the closed form within 0.1 dB, SNR too', () => {
+    // One record's noise power scatters by √(2/N) = 2.2 % (0.088 dB of SINAD) and its cross term with the harmonics
+    // by 2·√(P_h·P_n/N) (0.037 dB): 0.096 dB together, 0.034 dB for the mean of eight. 0.1 dB is three of those.
+    let sinad = 0;
+    let snr = 0;
+    for (const seed of SEEDS) {
+      const { t } = one(seed);
+      sinad += t.sinadDb / SEEDS.length;
+      snr += t.snrDb / SEEDS.length;
+    }
+    assert.ok(Math.abs(sinad - CLOSED) < 0.1, `mean SINAD ${sinad} against ${CLOSED}`);
+    assert.ok(Math.abs(snr - 30) < 0.1, `mean SNR ${snr} against 30`);
+  });
+
+  it('without the fill nothing is added: SINAD over the unclaimed bins and the harmonics', () => {
+    const { t } = one(21, { fill: false });
+    assert.ok(Math.abs(t.nadPower / (t.noisePower + t.harmonicPower) - 1) < 1e-12);
   });
 });
 

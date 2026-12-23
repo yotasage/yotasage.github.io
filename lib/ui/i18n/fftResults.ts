@@ -22,7 +22,7 @@ export const en = {
   'fft.cond.enobFs': 'ENOB referred to full scale',
   'fft.cond.enobNoFs': 'ENOB from SINAD, not referred to full scale',
   'fft.cond.enobNoScale': 'ENOB from SINAD (no full scale set)',
-  'fft.cond.fill': 'Noise under DC, the tone and the harmonics filled in from the rest',
+  'fft.cond.fill': 'Noise under DC, the tone and the harmonics filled in from the rest; SINAD and THD+N take the harmonics’ bins as measured',
   'fft.cond.noFill': 'Noise under DC, the tone and the harmonics left out, not filled in',
   'fft.cond.zref': 'Power into {r}',
   'fft.conv.bins': 'The tone’s power summed over bins {a} to {b}',

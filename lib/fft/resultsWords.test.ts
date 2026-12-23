@@ -100,7 +100,7 @@ describe('conditionsLines (P17)', () => {
     assert.match(d[2], /^Window: [^,]+(, chosen by Auto)?$/);
     assert.equal(d[3], 'Band: the whole spectrum, up to 500 kHz');
     assert.deepEqual(d.slice(4), ['SNR leaves out H2–H10', 'THD sums H2–H10, as negative dBc', 'ENOB referred to full scale',
-      'Noise under DC, the tone and the harmonics filled in from the rest', 'Power into 50 Ω']);
+      'Noise under DC, the tone and the harmonics filled in from the rest; SINAD and THD+N take the harmonics’ bins as measured', 'Power into 50 Ω']);
     assert.match(w[1], /^Welch: \d+ segments of \d+ with 50 % overlap \(N = 4096, fs = 1 MHz\)$/);
     assert.equal(w[2], 'Each segment’s straight-line trend taken out');
     assert.equal(c[2], 'Zoom (CZT) from 20 kHz to 40 kHz in 256 points, for the plot only');

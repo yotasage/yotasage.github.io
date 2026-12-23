@@ -8,7 +8,7 @@ import * as importedFacts from '../../../lib/dsp/windowFacts.ts';
 import * as importedHarmonics from '../../../lib/plotter/harmonics.ts';
 import * as importedSliced from '../../../lib/plotter/worker/sliced.ts';
 import * as importedPresets from '../../../lib/fft/data/presetGen.ts';
-import { FIXTURES, fixture, makeTwoToneNoise, stamp, FS_PP } from './fixtures/families.mjs';
+import { FIXTURES, HARM_NOISE, fixture, makeToneHarmNoise, makeTwoToneNoise, stamp, FS_PP } from './fixtures/families.mjs';
 import { guard, loadRef, rel, row, unwrap } from './lib.mjs';
 
 const A = unwrap(importedAnalyze);
@@ -223,6 +223,56 @@ export async function runToneChecks() {
     const thd = mv(r, 'M-THD');
     row({ budget: 'A-HARM', fixture: 'tone-overlap THD', value: thd, truth: fx.truth.thdDb, diff: thd - fx.truth.thdDb, ok: Math.abs(thd - fx.truth.thdDb) <= 0.1, xfail: XF['A-HARM'].overlapThd ?? '', detail: 'THD without the overlapping H5 (H4 and H7 land on H2 and the tone)' });
   });
+  // --- A-NAD: one tone, no noise counted twice (D48, BL330) --------------------------------------------------------
+  // `twice`: noise + harmonics, D9's fill of the harmonics' bins on top of their own power (the account before D48).
+  const twice = (r) => -10 * Math.log10(10 ** (-mv(r, 'M-SNR') / 10) + 10 ** (-Math.abs(mv(r, 'M-THD')) / 10));
+  await guard('A-NAD', 'tone-harm-noise', () => {
+    const fx = fixture('tone-harm-noise');
+    const t = fx.truth;
+    // Rectangular and coherent, the bins outside the tone's and DC's sum to the time-domain residual exactly; the fill
+    // of those bins scatters by √18 bins of 2230 (0.008 dB) and the noise on the tone's bin by 0.004 dB: ±0.05 dB.
+    for (const [label, conventions, tol] of [[`±${HARM_NOISE.half} bins`, { signalBinsOverride: HARM_NOISE.half }, 0.05], ['one bin each', {}, 0.05]]) {
+      const r = analyse(fx, { conventions });
+      const sinad = mv(r, 'M-SNDR'), thdn = mv(r, 'M-THDN'), enob = mv(r, 'M-ENOB'), snr = mv(r, 'M-SNR');
+      const counted = r.harmonics.filter((h) => h.counted).length;
+      const ok = r.resolvedWindow === 'rectangular' && counted === 9 && Math.abs(sinad - t.sinadDb) <= tol && Math.abs(thdn + sinad) <= 1e-9 && Math.abs(enob - t.enob) <= 0.01 && Math.abs(snr - t.snrDb) <= 0.1;
+      row({ budget: 'A-NAD', fixture: `tone-harm-noise (${label})`, value: sinad, truth: t.sinadDb, diff: sinad - t.sinadDb, ok, detail: `SINAD ±${tol} dB of the record's noise and distortion in the time domain (closed form ${t.sinadNominalDb.toFixed(3)}); THD+N ${thdn.toFixed(3)}, ENOB ${(enob - t.enob).toFixed(4)} bit off, SNR ${(snr - t.snrDb).toFixed(3)} dB off; ${r.noise.claimedBins} of ${r.noise.bandBins} bins claimed; noise + harmonics would read ${(twice(r) - t.sinadDb).toFixed(3)} dB off` });
+    }
+    const ref = mref['tone-harm-noise'];
+    if (!ref) row({ budget: 'A-NAD', fixture: 'tone-harm-noise numpy', status: 'SKIP', detail: 'no reference: npm run refs' });
+    else {
+      row({ budget: 'A-NAD', fixture: 'tone-harm-noise numpy', value: ref.sinadDb, truth: t.sinadDb, diff: ref.sinadDb - t.sinadDb, ok: Math.abs(ref.sinadDb - t.sinadDb) <= 0.05, detail: `numpy's account (ref-metrics.py, ±${HARM_NOISE.half} bins, ${ref.window}) within ±0.05 dB` });
+      // IEEE 1241's time-domain method: the residual of numpy's 4-parameter sine fit (IEEE 1057) holds every sample's
+      // noise and distortion once, whatever the bins. The engine's ±${HARM_NOISE.half}-bin reading against it.
+      const r8 = analyse(fx, { conventions: { signalBinsOverride: HARM_NOISE.half } });
+      const d = mv(r8, 'M-SNDR') - ref.fit4.sinadDb;
+      row({ budget: 'A-NAD', fixture: 'tone-harm-noise 1057 fit', value: mv(r8, 'M-SNDR'), truth: ref.fit4.sinadDb, diff: d, ok: Math.abs(d) <= 0.05 && Math.abs(ref.fit4.sinadDb - t.sinadDb) <= 0.02, detail: `the tool against the residual of numpy's 4-parameter sine fit, ±0.05 dB (the fit against the truth ${(ref.fit4.sinadDb - t.sinadDb).toFixed(4)} dB); noise + harmonics would read ${(twice(r8) - ref.fit4.sinadDb).toFixed(3)} dB off` });
+      row({ budget: 'A-NAD', fixture: 'tone-harm-noise MATLAB port', value: ref.matlabLike.sinad, truth: t.sinadDb, diff: ref.matlabLike.sinad - t.sinadDb, status: 'NOTE', detail: "the numpy port of MATLAB's sinad (Kaiser 38, its own bins; MATLAB itself was not run on this record)" });
+    }
+  });
+  // The same account where the regions are the windows' own: 256 records of 1024 samples, the tone off the grid. One
+  // record's windowed noise scatters by about 0.25 dB against its own time-domain power, so the mean of 256 is judged:
+  // ±0.1 dB is about six standard deviations of that mean (printed).
+  for (const window of ['blackman-harris', 'hann', 'auto']) {
+    await guard('A-NAD', `mean ${window}`, () => {
+      const M = HARM_NOISE.many;
+      let sum = 0, sq = 0, old = 0, worstThdn = 0, counted = 9, claimed = 0;
+      for (let j = 0; j < M.records; j++) {
+        const fx = makeToneHarmNoise('tone-harm-noise-many', { n: M.n, cycles: M.cycles, hDbc: M.hDbc, snrDb: M.snrDb, seedName: `tone-harm-noise-${j}` });
+        const r = analyse(fx, { window });
+        const d = mv(r, 'M-SNDR') - fx.truth.sinadDb;
+        sum += d;
+        sq += d * d;
+        old += twice(r) - fx.truth.sinadDb;
+        worstThdn = Math.max(worstThdn, Math.abs(mv(r, 'M-THDN') + mv(r, 'M-SNDR')));
+        counted = Math.min(counted, r.harmonics.filter((h) => h.counted).length);
+        claimed += r.noise.claimedBins / M.records;
+      }
+      const mean = sum / M.records;
+      const sd = Math.sqrt(Math.max(0, sq / M.records - mean * mean) / (M.records - 1));
+      row({ budget: 'A-NAD', fixture: `${M.records} × ${M.n} samples, ${window}`, value: mean, truth: 0, diff: mean, ok: Math.abs(mean) <= 0.1 && worstThdn <= 1e-9 && counted === 9, detail: `mean SINAD − truth, ±0.1 dB (σ of the mean ${sd.toFixed(3)} dB); ${claimed.toFixed(0)} of ${M.n / 2 + 1} bins claimed on average, 9 harmonics counted; noise + harmonics would read ${(old / M.records).toFixed(3)} dB` });
+    });
+  }
   await guard('A-ILV', 'interleave-4', () => {
     const fx = fixture('interleave-4');
     const r = analyse(fx);

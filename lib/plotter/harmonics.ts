@@ -173,7 +173,7 @@ function tableOf(sf: SpectrumFacts, est: ToneEstimate, tm: ToneMetrics, fs: numb
     harmonics,
     thdDb: tm.thdDb,
     thdPercent: 100 * Math.sqrt(Math.max(0, tm.harmonicPower) / pSig),
-    thdnDb: 10 * Math.log10((tm.noisePower + tm.harmonicPower) / pSig),
+    thdnDb: 10 * Math.log10(tm.nadPower / pSig),
     sinadDb: tm.sinadDb,
     snrDb: tm.snrDb,
     sfdrDbc: sd.dbc,

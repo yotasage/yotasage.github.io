@@ -17,7 +17,7 @@ hand in A2a; MATLAB's behaviour is confirmed from its source, §2; the rules beh
 | Harmonic power P_hk | Power of the k-th harmonic, at k·f0 folded into the first Nyquist zone, its bins summed; harmonics 2…H (H default 10, MATLAB's 6 shown in the convention line) |
 | Noise power P_n | Everything else in the band except DC, the fundamental and harmonics 2…H, **spurs included**, with the excluded bins filled at the mean noise per bin of the bins outside every component (D9) |
 | SNR | 10·log10(P_s / P_n) |
-| SINAD (SNDR) | 10·log10(P_s / (P_n + Σ P_hk)) = signal to everything else but DC |
+| SINAD (SNDR) | 10·log10(P_s / P_NAD), signal to everything else but DC: P_NAD = the bins outside every component + Σ P_hk + the fill only in the bins of DC, the fundamental and the harmonics left out (D48). A counted harmonic's bins hold their own noise, so P_NAD is P_n + Σ P_hk less the fill of those bins: no noise is counted twice |
 | THD | 10·log10(Σ P_hk / P_s) (dBc) and its % |
 | THD+N | the inverse of SINAD, in dB and % |
 | SFDR | level of the fundamental minus the largest other detected component (harmonic or spur, D11, its bins' power; its peak bin beside it), in dBc; also in dBFS; "> X dBc" when none stands above the noise |
@@ -25,7 +25,7 @@ hand in A2a; MATLAB's behaviour is confirmed from its source, §2; the rules beh
 | Noise floor / NSD / ASD | mean noise power per bin; per hertz: the noise-scale power per bin ÷ fs/N (= the amplitude-scale power ÷ ENBW·fs/N, D6); its square root; in V/√Hz, dBFS/Hz, dBm/Hz |
 | Integrated noise | √(Σ noise PSD · Δf) over a band, in V rms |
 | IMD2, IMD3, OIP3 | two tones f1, f2: products at f2 ± f1, 2f1 − f2, 2f2 − f1 relative to the tones; OIP3 = P_tone + (P_tone − P_IMD3)/2 in dB, the weaker tone and the stronger product |
-| Two tones (D45) | P_s = P(f1) + P(f2); the distortion every product m·f1 + n·f2 of orders 2…H (H the Harmonics count, folded, the tones' harmonics included), dBc to the weaker tone; P_n as above without the products; SINAD = P_s / P_NAD with P_NAD = unclaimed bins + counted products + fill · (DC's, the tones' and the left-out products' bins); THD+N its inverse; ENOB with A = √(2·P_s); SFDR to the stronger tone |
+| Two tones (D45) | P_s = P(f1) + P(f2); the distortion every product m·f1 + n·f2 of orders 2…H (H the Harmonics count, folded, the tones' harmonics included), dBc to the weaker tone; P_n as above without the products; SINAD = P_s / P_NAD with P_NAD as for one tone: unclaimed bins + counted products + fill · (DC's, the tones' and the left-out products' bins); THD+N its inverse; ENOB with A = √(2·P_s); SFDR to the stronger tone |
 
 The sine fit (IEEE 1057, 3-parameter at a known f0, 4-parameter with f0 free) gives A, phase, offset and f0; its
 residual's rms gives SINAD and ENOB independently of any window, as the standard's time-domain method.
@@ -38,10 +38,10 @@ knowledge. Details and numbers: [notes-A2a.md](notes-A2a.md) §1.
 
 | Program | What differs from §1 | Effect on the fixtures |
 |---|---|---|
-| MATLAB `snr`, `sinad`, `thd` | Symmetric Kaiser β = 38 always (no rectangular for coherent records), mean removed, DC's lobe removed; each component's bins: the peak rolled down to the first local minimum on each side; f0 the power centroid; harmonics 2…6 ("6 including the fundamental"); harmonics past Nyquist are **noise** in `snr` and **ignored** in `thd` unless `'aliased'`; no overlap check; removed bins refilled with the median of the rest (no ln 2 correction, so SNR reads high by +0.007 dB at N = 65 536, up to +0.1 dB at 4096) | `tone-harm` SNR 88.45 (94.85 with `'aliased'`, = the tool with 6 harmonics); `tone-coh-12-m60` 15.33 (15.45 aliased, tool 15.45); with `'aliased'` a harmonic folding onto the tone gives THD 0 dB (`tone-overlap`) |
+| MATLAB `snr`, `sinad`, `thd` | (`sinad` removes only DC and the fundamental before it refills, so it counts a harmonic's noise once, as the tool since D48.) Symmetric Kaiser β = 38 always (no rectangular for coherent records), mean removed, DC's lobe removed; each component's bins: the peak rolled down to the first local minimum on each side; f0 the power centroid; harmonics 2…6 ("6 including the fundamental"); harmonics past Nyquist are **noise** in `snr` and **ignored** in `thd` unless `'aliased'`; no overlap check; removed bins refilled with the median of the rest (no ln 2 correction, so SNR reads high by +0.007 dB at N = 65 536, up to +0.1 dB at 4096) | `tone-harm` SNR 88.45 (94.85 with `'aliased'`, = the tool with 6 harmonics); `tone-coh-12-m60` 15.33 (15.45 aliased, tool 15.45); with `'aliased'` a harmonic folding onto the tone gives THD 0 dB (`tone-overlap`) |
 | MATLAB `sfdr` | Mean kept; the largest bin after DC and the fundamental, its rolled-down lobe's power: harmonics count, and on a spur-free record the "spur" is a noise bump of a few bins (no threshold) | THD and SFDR differ wherever the harmonics are under the noise: each program sums noise in its own bins (NOTE rows in A-MATLAB) |
 | MATLAB `toi` | dB of the signal's unit² (no 50 Ω); mean of the two tones and of the two products, in dB | `two-tone` 29.99 against 43.00 dBm: 10·log10(1000/50) = 13.01 dB |
-| scipy / numpy scripts | No standard routine: each script chooses its window and bins; the harness's numpy reference follows §1 | — |
+| scipy / numpy scripts | No standard routine: each script chooses its window and bins; the harness's numpy reference follows §1 (SINAD's P_NAD as D48 since BL330; before, P_n + Σ P_hk as the tool) | — |
 | Oscilloscope FFTs (the owner's RTB2004) | Usually flat-top or Hann, peak per bin, often in dBm; no SNR or ENOB (General knowledge) | not compared |
 | ADC evaluation software (TI HSDC Pro, ADI VisualAnalog/ACE) | Coherent captures, rectangular window, a set number of bins around DC and the tone, noise compensation (General knowledge, not confirmed: no manuals here) | not compared |
 
@@ -60,6 +60,7 @@ with its truth.
 | `tone-nc-<δ>` | non-coherent sine, fractional offset δ = 1e-5…0.5 bins, true SNR 60, 96, 130 dB | SNR as added; the tone's f0 |
 | `tone-harm` | sine with H2…H9 at −60…−130 dBc, phases random, some aliased past Nyquist, one non-harmonic spur | each harmonic's level, THD, SFDR |
 | `tone-overlap` | a tone whose 5th harmonic folds onto the fundamental's bins | the overlap reported, THD without it |
+| `tone-harm-noise` | a coherent tone (bin 401 of 4096, −1 dBFS) with H2…H10 at −50 dBc each in white noise 30 dB under it; for A-NAD's means also 256 records of 1024 samples made in the check (101.37 cycles, harmonics −60 dBc, noise 40 dB under) | SINAD and THD+N from the mean square of everything added to the tone (IEEE 1241's time-domain noise and distortion); the closed form −10·log10(10⁻³ + 9·10⁻⁵) = 29.626 dB beside it |
 | `two-tone` | two tones with IMD2 and IMD3 products at known levels | IMD2, IMD3, OIP3 |
 | `two-tone-noise`, `-nc`, `-welch` | two tones at −7 dBFS (bins 1999/2111 of 16384; 1999.37/2111.71; the same on 2^18 samples in 16 Hann segments), IM3 −80, IM2 −90, each tone's H2/H3 −85 dBc, σ 1e-4 | SNR, SINAD, ENOB of D45 from the components as added; numpy's D45 account (`ref-metrics.py`) equals it within ±0.05 dB |
 | `noise-white` / `noise-pink` | Gaussian noise of known density, 1 M and 10 M samples, 32- and 64-bit | NSD, ASD, integrated noise over set bands |
@@ -83,6 +84,7 @@ JSON so the checks run without MATLAB.
 | A-SNR-NC | SNR on non-coherent tones with the Auto window | `tone-nc-*`, true SNR up to 130 dB | within ±0.2 dB |
 | A-SNR-W | SNR with each fixed window | `tone-nc-*` | within ±0.2 dB, **or** the check "leakage-limited" fires naming the window's limit L (dB) and the measured SNR is within ±0.2 dB of −10·log10(10^(−SNR_true/10) + 10^(−L/10)) |
 | A-HARM | Harmonic levels, THD, SFDR | `tone-harm` | each harmonic ±0.05 dB, THD ±0.1 dB, SFDR ±0.1 dB; the spur found at its frequency ±0.5 bin |
+| A-NAD | No noise counted twice on one tone (D48, BL330) | `tone-harm-noise` with 17 bins a component (the tone-bins convention at ±8) and with one bin each; numpy's account and numpy's 4-parameter sine fit on the same record; the mean of 256 records of 1024 samples with 4-term Blackman–Harris, Hann and Auto | SINAD ±0.05 dB of the record's time-domain noise and distortion (rectangular and coherent the bins sum to it exactly but for DC's and the tone's, whose fill scatters by 0.008 dB), THD+N = −SINAD, ENOB ±0.01 bit, SNR ±0.1 dB; numpy's account ±0.05 dB; the tool within ±0.05 dB of the sine fit's residual; each mean within ±0.1 dB (six standard deviations of the mean of 256). P_n + Σ P_hk reads 0.29 dB low on the first and 0.20–0.44 dB low on the means |
 | A-NOSPUR | No false spurs | `tone-coh-*` and `tone-nc-*` without spurs | SFDR within 1 dB of the peak-bin value; no sidelobe reported as a spur (where C10 "leakage-limited" fires, the skirt is everywhere: then only no sidelobe reported as a spur or harmonic) |
 | A-F0 | Reported tone frequency | `tone-nc-*` at SNR ≥ 60 dB | within 1e-3 bin for every window, within 1e-5 bin with the sine fit; never the typed hint (E12) |
 | A-SINE | IEEE 1057 sine fit | `tone-*` | A, offset within 1e-6 relative, f0 as A-F0, SINAD from the residual within ±0.1 dB of truth |
