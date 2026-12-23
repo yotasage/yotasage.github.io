@@ -10,8 +10,10 @@ when it is next changed. What was taken from which harness, and what the kit doe
 import { … } from '../kit/index.mjs';
 ```
 
-Check the kit itself with `node scripts/harness/kit/selfcheck.mjs` (67 checks, about 30 s; a group alone:
-`… selfcheck.mjs flags`; `--next` also tries `next start`).
+Check the kit itself with `node scripts/harness/kit/selfcheck.mjs` (77 checks, about 35 s; a group alone:
+`… selfcheck.mjs flags`; `--next` also tries `next start`). `npm run check:repo` refuses a script under `scripts/`
+that starts Chromium or Edge any other way than through the kit (`scripts/check-launches.mjs`, with its dated list
+of the files that still do).
 
 ## An example
 
@@ -42,9 +44,10 @@ await h.exit({ expect: process.argv[2] ? 1 : 3 }); // summary, results line, bro
 
 | Export | What it does |
 | --- | --- |
-| `launch({ chromium, channels, headless, args, disableFeatures, … })` | Starts Edge through Playwright (else Chrome, else Playwright's Chromium), **signed out**, and returns `{ browser, name, version, commandLine, features, close }`. `chromium` is the caller's; without it, playwright-core of the plotter harness (or the first harness that has it). Other options go to `chromium.launch` |
-| `signedOut(chromium, { args, disableFeatures })` | The `{ args, ignoreDefaultArgs }` that `launch` uses, for a harness that must call `chromium.launchPersistentContext` itself |
-| `playwrightDisabledFeatures(chromium)` | The features Playwright disables itself, read from this playwright-core at run time |
+| `launch({ chromium, channels, headless, args, disableFeatures, enableFeatures, … })` | Starts Edge through Playwright (else Chrome, else Playwright's Chromium), **signed out**, and returns `{ browser, name, channel, version, commandLine, features, enabled, close }`. `chromium` is the caller's; without it, playwright-core of the plotter harness (or the first harness that has it). Other options go to `chromium.launch`. A harness's own switches go in `args` as they are (GPU, fake camera, memory info) |
+| `launchPersistent(profile, { chromium, channel, headless, args, … })` | The same for a profile that is kept between runs (`chromium.launchPersistentContext`; the serial monitor's `pico.mjs`, where the owner granted a port once). `profile` is a folder of the harness's own. The command line is read from `chrome://version`. Returns `{ context, commandLine, features, enabled, close }` |
+| `signedOut(chromium, { args, disableFeatures, enableFeatures })` | The `{ args, ignoreDefaultArgs, features, enabled }` that both use |
+| `playwrightDisabledFeatures(chromium)`, `playwrightEnabledFeatures(chromium)` | The features Playwright disables and enables itself, read from this playwright-core at run time |
 | `commandLineOf(browser)`, `signedOutProblems(commandLine, features)` | The running browser's own command line, and what is wrong with one (an empty list when nothing is) |
 | `spawnEdge({ headless, args, disableFeatures, url })` | Starts `msedge.exe` itself for what Playwright cannot test (a hidden or minimised tab), signed out, on a profile in a temporary folder. Returns `{ pid, port, endpoint, cdp, profile, commandLine, close }`; `close()` ends it by its pid and removes the profile |
 | `cdpClient(url)` | A small CDP client: `send(method, params, sessionId)`, `on(listener)`, `close()` |
@@ -57,7 +60,29 @@ await h.exit({ expect: process.argv[2] ? 1 : 3 }); // summary, results line, bro
 the last). So never write `args: ['--disable-features=…']` beside Playwright: `launch` takes Playwright's entry out and
 passes one merged entry (features given in `disableFeatures` or the old way in `args` join it), then asks the browser
 for its command line and closes it again unless the single `--disable-features` there holds Playwright's entries and
-`msImplicitSignin`. Every profile is a temporary folder that is removed; the kit never opens the owner's own profile.
+`msImplicitSignin`. `--enable-features` is replaced by a later one in the same way, so a harness's own
+(`--enable-features=Vulkan` in `args`, or `enableFeatures`) is merged with Playwright's into one entry too, and looked
+for on the command line. Every profile is a temporary folder that is removed (`launchPersistent` keeps the folder it
+is given); the kit never opens the owner's own profile. With `HARNESS_SHOW_FLAGS=1` each start prints the feature
+switches of the browser's own command line, for any harness script:
+
+```
+HARNESS_SHOW_FLAGS=1 npx tsx ui.mjs http://127.0.0.1:3020     (in scripts/harness/resistor)
+[kit] Edge 159.0.4402.72 started signed out: --disable-features=…,msImplicitSignin --enable-features=… --disable-sync
+```
+
+## Measuring (`measure.mjs`)
+
+| Export | What it does |
+| --- | --- |
+| `screenFit(page, { screen })` | Whether the page fits its screen's width: `{ fits, over, pageWidth, width, problems, … }`. `over` is how many px reach past the screen, `problems` says it in words and names up to three elements. `screen` is the page's own viewport width unless given |
+| `sideways({ screen })` | The measure itself, for `page.evaluate(sideways, { screen })`: `{ width, zoomedOut, scrollWidth, moved, wide, cut, reach }` |
+
+Never ask `document.documentElement.scrollWidth > innerWidth` (BL723). On a phone it cannot fail: a page wider than
+the screen is shown zoomed out and `innerWidth` grows with it. And on a page whose root or a box hides its overflow
+the document never gets wider: what sticks out is cut off. `screenFit` compares the screen's own width with the right
+edge of what is on the page: it fails when the page moves sideways or is zoomed out, and when a control or a text
+begins on the screen and ends past it with nothing around it that scrolls sideways.
 
 ## Server (`server.mjs`)
 

@@ -37,11 +37,12 @@ export async function playwright(from = null) {
 
 const own = new WeakMap();
 /**
- * The features Playwright itself disables in Chromium, read from this playwright-core at run time, so no copy here
- * can go stale: a start is asked for with Node as the "browser"; Node refuses the first switch and ends, and
- * Playwright's error carries the command line it used. No browser is started for it.
+ * The features Playwright itself disables and enables in Chromium (`{ disabled, enabled }`), read from this
+ * playwright-core at run time, so no copy here can go stale: a start is asked for with Node as the "browser"; Node
+ * refuses the first switch and ends, and Playwright's error carries the command line it used. No browser is started
+ * for it.
  */
-export function playwrightDisabledFeatures(chromium) {
+function playwrightFeatures(chromium) {
   let list = own.get(chromium);
   if (!list) {
     own.set(chromium, list = (async () => {
@@ -54,31 +55,53 @@ export function playwrightDisabledFeatures(chromium) {
       }
       const line = log.split('\n').find((l) => l.startsWith('<launching> '));
       if (!line) throw new Error(`playwright-core did not say how it starts a browser (the kit reads "<launching> …" from the error of a start that cannot work); it said: ${log.split('\n')[0].slice(0, 200) || 'nothing'}`);
-      const entries = [...line.matchAll(/\s--disable-features=(\S+)/g)];
-      if (entries.length > 1) throw new Error(`playwright-core passes ${entries.length} --disable-features entries itself; the kit merges one`);
-      return entries.length ? entries[0][1].split(',').filter(Boolean) : [];
+      const read = (which) => {
+        const entries = [...line.matchAll(new RegExp(`\\s--${which}-features=(\\S+)`, 'g'))];
+        if (entries.length > 1) throw new Error(`playwright-core passes ${entries.length} --${which}-features entries itself; the kit merges one`);
+        return entries.length ? entries[0][1].split(',').filter(Boolean) : [];
+      };
+      return { disabled: read('disable'), enabled: read('enable') };
     })());
   }
   return list;
 }
 
+/** The features Playwright disables itself in Chromium, read from this playwright-core at run time. */
+export const playwrightDisabledFeatures = async (chromium) => (await playwrightFeatures(chromium)).disabled;
+/** The features Playwright enables itself in Chromium, read the same way. */
+export const playwrightEnabledFeatures = async (chromium) => (await playwrightFeatures(chromium)).enabled;
+
 const FEATURES = /^--disable-features=/;
+const ENABLED = /^--enable-features=/;
 const unique = (list) => [...new Set(list.filter(Boolean))];
 
 /**
  * Launch options that start Edge signed out through Playwright without losing Playwright's own disabled features:
- * `{ args, ignoreDefaultArgs, features }`. Features asked for in `args` (`--disable-features=A,B`) or in
- * `disableFeatures` are merged into the one entry. For `chromium.launch` and `chromium.launchPersistentContext`.
+ * `{ args, ignoreDefaultArgs, features, enabled }`. Features asked for in `args` (`--disable-features=A,B`) or in
+ * `disableFeatures` are merged into the one entry. The same holds for `--enable-features`: a harness's own
+ * (`--enable-features=Vulkan` in `args`, or `enableFeatures`) would replace Playwright's entry, so the two are
+ * merged into one; `enabled` is that entry's list, empty when the harness asked for none and Playwright's stays as
+ * it is. For `chromium.launch` and `chromium.launchPersistentContext`.
  */
-export async function signedOut(chromium, { args = [], disableFeatures = [], ignoreDefaultArgs = [] } = {}) {
+export async function signedOut(chromium, { args = [], disableFeatures = [], enableFeatures = [], ignoreDefaultArgs = [] } = {}) {
   if (!Array.isArray(ignoreDefaultArgs)) throw new Error('ignoreDefaultArgs: true would drop --disable-sync and Playwright\'s other switches; name the ones to leave out');
-  const theirs = await playwrightDisabledFeatures(chromium);
+  const { disabled: theirs, enabled: theirsOn } = await playwrightFeatures(chromium);
   const asked = args.filter((a) => FEATURES.test(a)).flatMap((a) => a.replace(FEATURES, '').split(','));
+  const askedOn = unique([...enableFeatures, ...args.filter((a) => ENABLED.test(a)).flatMap((a) => a.replace(ENABLED, '').split(','))]);
   const features = unique([...theirs, SIGN_IN_FEATURE, ...disableFeatures, ...asked]);
+  const enabled = askedOn.length ? unique([...theirsOn, ...askedOn]) : [];
   return {
     features,
-    ignoreDefaultArgs: [...(theirs.length ? [`--disable-features=${theirs.join(',')}`] : []), ...ignoreDefaultArgs],
-    args: [`--disable-features=${features.join(',')}`, ...args.filter((a) => !FEATURES.test(a))],
+    enabled,
+    ignoreDefaultArgs: [
+      ...(theirs.length ? [`--disable-features=${theirs.join(',')}`] : []),
+      ...(enabled.length && theirsOn.length ? [`--enable-features=${theirsOn.join(',')}`] : []),
+      ...ignoreDefaultArgs,
+    ],
+    args: [
+      `--disable-features=${features.join(',')}`, ...(enabled.length ? [`--enable-features=${enabled.join(',')}`] : []),
+      ...args.filter((a) => !FEATURES.test(a) && !ENABLED.test(a)),
+    ],
   };
 }
 
@@ -91,10 +114,18 @@ export async function commandLineOf(browser) {
 /**
  * What is wrong with a browser's command line for a signed-out start; an empty list when nothing is:
  * `--disable-sync` is there, and there is exactly one `--disable-features`, which holds every feature of `features`.
+ * With `enabled` (the features a harness asked to have on, merged with Playwright's): there is exactly one
+ * `--enable-features` too, and it holds them all.
  */
-export function signedOutProblems(commandLine, features = [SIGN_IN_FEATURE]) {
+export function signedOutProblems(commandLine, features = [SIGN_IN_FEATURE], enabled = []) {
   const problems = [];
   const entries = [...String(commandLine).matchAll(/--disable-features=("[^"]*"|\S+)/g)].map((m) => m[1].replace(/"/g, '').split(','));
+  if (enabled.length) {
+    const on = [...String(commandLine).matchAll(/--enable-features=("[^"]*"|\S+)/g)].map((m) => m[1].replace(/"/g, '').split(','));
+    if (on.length !== 1) problems.push(`there are ${on.length} --enable-features entries, and the browser keeps only the last`);
+    const lacking = enabled.filter((f) => !(on[on.length - 1] ?? []).includes(f));
+    if (on.length && lacking.length) problems.push(`--enable-features lacks ${lacking.join(', ')}`);
+  }
   if (!/--disable-sync(?=\s|"|$)/.test(commandLine)) problems.push('--disable-sync is not on the command line');
   if (entries.length === 0) problems.push('there is no --disable-features');
   if (entries.length > 1) problems.push(`there are ${entries.length} --disable-features entries, and the browser keeps only the last (${entries[entries.length - 1].join(',')})`);
@@ -108,12 +139,13 @@ export function signedOutProblems(commandLine, features = [SIGN_IN_FEATURE]) {
  * Starts a browser through Playwright, signed out: Edge, else Chrome, else Playwright's Chromium (`channels`).
  * `chromium` is the caller's playwright-core `chromium`; without it the kit takes playwright-core from a harness
  * that has it. Other options go to `chromium.launch` (`headless` is true unless given). Returns
- * `{ browser, name, version, commandLine, features, close }`. `verify: false` skips the look at the command line.
+ * `{ browser, name, channel, version, commandLine, features, enabled, close }`. `verify: false` skips the look at
+ * the command line.
  */
-export async function launch({ chromium = null, channels = ['msedge', 'chrome', undefined], headless = true, args = [], disableFeatures = [], ignoreDefaultArgs = [], verify = true, ...rest } = {}) {
+export async function launch({ chromium = null, channels = ['msedge', 'chrome', undefined], headless = true, args = [], disableFeatures = [], enableFeatures = [], ignoreDefaultArgs = [], verify = true, ...rest } = {}) {
   chromium ??= (await playwright()).chromium;
   await loadSample();
-  const flags = await signedOut(chromium, { args, disableFeatures, ignoreDefaultArgs });
+  const flags = await signedOut(chromium, { args, disableFeatures, enableFeatures, ignoreDefaultArgs });
   const tried = [];
   for (const channel of channels) {
     let browser;
@@ -128,7 +160,7 @@ export async function launch({ chromium = null, channels = ['msedge', 'chrome', 
     if (verify) {
       try {
         commandLine = await commandLineOf(browser);
-        const problems = signedOutProblems(commandLine, unique([...flags.features, SIGN_IN_FEATURE]));
+        const problems = signedOutProblems(commandLine, unique([...flags.features, SIGN_IN_FEATURE]), flags.enabled);
         if (problems.length) throw new Error(problems.join('; '));
       } catch (e) {
         await close().catch(() => {});
@@ -137,9 +169,42 @@ export async function launch({ chromium = null, channels = ['msedge', 'chrome', 
     }
     const name = NAMES[channel] ?? 'Chromium';
     run.browser = `${name} ${browser.version()}`;
-    return { browser, name, version: browser.version(), commandLine, features: flags.features, close };
+    // HARNESS_SHOW_FLAGS=1: the feature switches of the browser's own command line, for any harness script.
+    if (process.env.HARNESS_SHOW_FLAGS && commandLine) console.error(`[kit] ${name} ${browser.version()} started signed out: ${[...commandLine.matchAll(/--(?:disable-sync|(?:disable|enable)-features=(?:"[^"]*"|\S+))/g)].map((m) => m[0]).join(' ')}`);
+    return { browser, name, channel, version: browser.version(), commandLine, features: flags.features, enabled: flags.enabled, close };
   }
   throw new Error(`no browser: ${tried.join('; ')}`);
+}
+
+/**
+ * A persistent context through Playwright (`chromium.launchPersistentContext`), signed out in the same way, for the
+ * one case where a profile must be kept between runs (a device the owner granted once). `profile` is a folder of
+ * the harness's own, never the owner's own Edge profile. The command line is read from the page chrome://version,
+ * as a persistent context has no browser to ask. Returns `{ context, commandLine, features, enabled, close }`.
+ */
+export async function launchPersistent(profile, { chromium = null, channel = 'msedge', headless = true, args = [], disableFeatures = [], enableFeatures = [], ignoreDefaultArgs = [], verify = true, ...rest } = {}) {
+  if (!profile) throw new Error('launchPersistent needs the folder of the profile');
+  chromium ??= (await playwright()).chromium;
+  await loadSample();
+  const flags = await signedOut(chromium, { args, disableFeatures, enableFeatures, ignoreDefaultArgs });
+  const context = await chromium.launchPersistentContext(profile, { ...rest, channel, headless, args: flags.args, ignoreDefaultArgs: flags.ignoreDefaultArgs });
+  const close = track(() => {}, () => context.close());
+  let commandLine = '';
+  if (verify) {
+    try {
+      const page = await context.newPage();
+      await page.goto('chrome://version', { timeout: 15_000 });
+      commandLine = await withLimit('the browser\'s command line', page.evaluate(() => document.querySelector('#command_line')?.textContent ?? ''), 15_000);
+      await page.close();
+      const problems = commandLine ? signedOutProblems(commandLine, unique([...flags.features, SIGN_IN_FEATURE]), flags.enabled) : ['chrome://version did not show a command line'];
+      if (problems.length) throw new Error(problems.join('; '));
+    } catch (e) {
+      await close().catch(() => {});
+      throw new Error(`the browser was not started signed out, so it was closed: ${e.message}`);
+    }
+  }
+  if (process.env.HARNESS_SHOW_FLAGS && commandLine) console.error(`[kit] ${NAMES[channel] ?? 'Chromium'} started signed out on a kept profile: ${[...commandLine.matchAll(/--(?:disable-sync|(?:disable|enable)-features=(?:"[^"]*"|\S+))/g)].map((m) => m[0]).join(' ')}`);
+  return { context, commandLine, features: flags.features, enabled: flags.enabled, close };
 }
 
 /** A desktop window: 1280 × 900. */

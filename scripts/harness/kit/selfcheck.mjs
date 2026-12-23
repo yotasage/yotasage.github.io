@@ -1,6 +1,6 @@
 // The kit's own checks: what it promises a harness, each seen to hold and, where a check judges something, seen to
 // refuse the wrong thing too (the old way of passing flags, a wait that ends, a run without checks, a port in use).
-//   node scripts/harness/kit/selfcheck.mjs [flags|edge|wait|count|results|server|exits|page …] [--next]
+//   node scripts/harness/kit/selfcheck.mjs [flags|edge|wait|count|results|server|exits|page|measure …] [--next]
 // --next also starts `next start` on the build in .next (a `next build` must be there). About 30 s; every wait has
 // a limit; servers, browsers and temporary folders are removed at the end.
 
@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  alive, changes, click, commandLineOf, freePort, harness, key, killTree, launch, never, pauses, phone, playwright,
-  playwrightDisabledFeatures, portInUse, ROOT, serveStatic, settle, SIGN_IN_FEATURE, signedOutProblems, spawnEdge, startNext,
+  alive, changes, click, commandLineOf, freePort, harness, key, killTree, launch, launchPersistent, never, pauses, phone, playwright,
+  playwrightDisabledFeatures, playwrightEnabledFeatures, portInUse, ROOT, screenFit, serveStatic, settle, SIGN_IN_FEATURE, signedOutProblems, spawnEdge, startNext,
   startProcess, tap, type, waitFor, waitForDownload, waitForText, watchPage, withLimit,
 } from './index.mjs';
 
@@ -63,6 +63,26 @@ await group('flags', async () => {
   h.check('flags: a harness\'s own features join the one entry', merged.length === 1 && ['Translate', 'WebUSB', 'CalculateNativeWinOcclusion', SIGN_IN_FEATURE, ...theirs].every((f) => merged[0].includes(f)), `${merged.length} entries`);
   h.check('flags: a feature in the one entry is off in the page (WebUSB: no navigator.usb)', (await hasUsb(c.browser)) === false);
   await c.close();
+
+  // --enable-features is replaced by a later one in the same way: a harness's own joins Playwright's in one entry,
+  // and Playwright's own stays as it is when the harness asks for none.
+  const enabledIn = (commandLine) => [...commandLine.matchAll(/--enable-features=("[^"]*"|\S+)/g)].map((m) => m[1].replace(/"/g, '').split(','));
+  const theirsOn = await playwrightEnabledFeatures(chromium);
+  h.check('flags: without features of its own to enable, Playwright\'s --enable-features is left as it is', enabledIn(cl).length === 1 && enabledIn(cl)[0].join() === theirsOn.join() && theirsOn.length > 0, `${enabledIn(cl).length} entries; Playwright's: ${theirsOn.join(',')}`);
+  const g = await launch({ chromium, args: ['--enable-features=Vulkan', '--ignore-gpu-blocklist'], enableFeatures: ['WebMachineLearningNeuralNetwork'] });
+  const on = enabledIn(g.commandLine);
+  h.check('flags: a harness\'s own --enable-features joins Playwright\'s in one entry, and its other switches stay', on.length === 1 && ['Vulkan', 'WebMachineLearningNeuralNetwork', ...theirsOn].every((f) => on[0].includes(f)) && featuresIn(g.commandLine).length === 1 && g.commandLine.includes('--ignore-gpu-blocklist'), `${on.length} entries: ${on.map((e) => e.join(',')).join(' AND ')}`);
+  await g.close();
+
+  // A profile that is kept (the serial monitor's one grant) is started the same way, on a folder given by the harness.
+  const kept = mkdtempSync(join(tmpdir(), 'harness-kit-kept-'));
+  const k = await launchPersistent(kept, { chromium, disableFeatures: ['Translate'] });
+  const keptEntries = featuresIn(k.commandLine);
+  h.check('flags: a kept profile gets the same single entry, with a feature of the harness\'s own', keptEntries.length === 1 && [...theirs, SIGN_IN_FEATURE, 'Translate'].every((f) => keptEntries[0].includes(f)) && /--disable-sync(\s|$)/.test(k.commandLine), `${keptEntries.length} entries`);
+  h.check('flags: a kept profile is the folder that was given', (/--user-data-dir=("[^"]*"|\S+)/.exec(k.commandLine)?.[1].replace(/"/g, '') ?? '').toLowerCase() === kept.toLowerCase(), k.commandLine.slice(0, 200));
+  await k.close();
+  h.check('flags: a kept profile is still there after the close', existsSync(join(kept, 'Default')) || existsSync(join(kept, 'Local State')), kept);
+  try { rmSync(kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* left for the system's own clean-up */ }
 
   // The old way, to see the judge refuse it: a second --disable-features in `args`. Edge keeps only the last.
   const old = await chromium.launch({ channel: b.name === 'Edge' ? 'msedge' : undefined, headless: true, args: ['--disable-features=WebUSB', '--disable-sync', '--disable-features=msImplicitSignin'] });
@@ -320,5 +340,45 @@ await group('page', async () => {
   await s.stop();
 });
 
+// --- measure: whether a page fits its screen's width, where the old form cannot fail (BL723) ----------------------
+await group('measure', async () => {
+  const head = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>kit</title>';
+  const s = await serveStatic({ dir: tmp, virtual: {
+    '/fits.html': `${head}<body style="margin:0"><p>Short words.</p><div style="overflow-x:auto;width:100%"><table style="width:900px"><tr><td>A wide table in a box that scrolls sideways</td></tr></table></div>`,
+    '/dots.html': `${head}<body style="margin:0"><div style="display:flex"><div style="flex:0 0 200px">Side</div><p style="flex:1 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Port <span>· a kind of port whose name is much longer than the room the title has on this screen</span></p></div>`,
+    '/bar.html': `${head}<body style="margin:0"><p>Short words.</p><div id="bar" style="width:500px;height:20px;background:#888"></div>`,
+    '/cut.html': `${head}<body style="margin:0"><div style="overflow:hidden"><button id="long" style="width:430px;height:40px">A button that is wider than the screen</button></div>`,
+  } });
+  const b = await launch();
+  // What the old harnesses asked: true means "no sideways scroll".
+  const old = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  const small = await phone(b.browser);
+  const page = await small.newPage();
+  await page.goto(`${s.base}/fits.html`);
+  let fit = await screenFit(page);
+  h.check('measure: a page that fits, with a wide table in a box that scrolls, fits', fit.fits && fit.over === 0 && fit.pageWidth === 390 && fit.problems.length === 0, JSON.stringify(fit));
+  await page.goto(`${s.base}/dots.html`);
+  fit = await screenFit(page);
+  h.check('measure: a title that the page shortens with an ellipsis is not cut off', fit.fits && fit.over === 0, JSON.stringify(fit));
+  await page.goto(`${s.base}/bar.html`);
+  fit = await screenFit(page);
+  h.check('measure: a 500 px bar on a phone is 110 px over, though the old form finds nothing (the phone zooms out to 501 px)', (await old(page)) === true && !fit.fits && fit.over >= 110 && fit.over <= 111 && fit.zoomedOut > 390 && /the page is 50[01] px wide on a 390 px screen.*div.*reaches 500 px/.test(fit.problems.join()), `old form: ${await old(page)}; ${JSON.stringify(fit)}`);
+  await page.goto(`${s.base}/cut.html`);
+  fit = await screenFit(page);
+  h.check('measure: a 430 px button in a box that hides its overflow is cut off by 40 px, though the old form finds nothing', (await old(page)) === true && !fit.fits && fit.over === 40 && /cut off at the right edge of a 390 px screen.*button "A button that is wider.*runs from 0 to 430 px/.test(fit.problems.join()), `old form: ${await old(page)}; ${JSON.stringify(fit)}`);
+  await small.close();
+  // A window that is no phone (no touch, no zoom): the same answers, and the screen can be given.
+  const plain = await b.browser.newContext({ viewport: { width: 390, height: 800 } });
+  const narrow = await plain.newPage();
+  await narrow.goto(`${s.base}/bar.html`);
+  fit = await screenFit(narrow);
+  h.check('measure: the same bar in a plain 390 px window is 110 px over', !fit.fits && fit.over === 110 && fit.moved > 0, JSON.stringify(fit));
+  fit = await screenFit(narrow, { screen: 320 });
+  h.check('measure: against a screen of 320 px it is 180 px over', !fit.fits && fit.over === 180 && fit.width === 320, JSON.stringify(fit));
+  await plain.close();
+  await b.close();
+  await s.stop();
+});
+
 try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* left for the system's own clean-up */ }
-await h.exit({ expect: only.length ? 1 : 67 });
+await h.exit({ expect: only.length ? 1 : 78 });
