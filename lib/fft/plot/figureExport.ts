@@ -16,7 +16,8 @@
 import type { AnalysisResult, PlotThemeId } from '../types';
 import { resolvePlotTheme, type CursorState, type FigureConfig, type PlotThemeChoice, type ResolvedTrace } from '../../plotter/types';
 import type { Steps } from '../../plotter/scene/steps';
-import { exportJob } from '../../plotter/worker/exportRun';
+import { TIKZ_UNITS } from '../../plotter/scene/tikz';
+import { exportJob, type TikzSource } from '../../plotter/worker/exportRun';
 import { defaultSetup, setupLayout, type ExportSetup, type SetupLayout } from '../../plotter/exportPresets';
 import { computeLegendBox } from '../../plotter/interaction';
 import type { ExportFormat, ExportOpts } from '../../plotter/worker/protocol';
@@ -49,6 +50,12 @@ export interface ExportFigure {
   cursors: CursorState;
   /** E1a: the layout the figure was built at (its size in units, text size, points per unit). */
   layout: SetupLayout;
+  /**
+   * BL713: the same figure laid out for the TikZ document, which the plotter's writer draws `TIKZ_UNITS` wide at the
+   * figure's own text sizes: its callouts, short names and legend are placed in that plot area (built at the first
+   * call, then kept). Without it the TikZ is written from `figure`.
+   */
+  tikz?: () => TikzSource;
 }
 
 /** E1b: what the figure carries besides the view. */
@@ -65,6 +72,20 @@ export interface FigureExtras {
  * given) and in `theme`'s export look; E1b: with the conditions caption when `extras.caption` gives its words.
  */
 export function exportFigureOf(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId, layout: SetupLayout = exportLayout(defaultSetup()), extras: FigureExtras = {}): ExportFigure {
+  const fig = figureAt(result, view, words, theme, layout, extras);
+  let tikz: TikzSource | undefined;
+  fig.tikz = () => {
+    if (!tikz) {
+      // The writer's size: `TIKZ_UNITS` wide, the height from the figure's aspect ratio, no text floor.
+      const { layout: _, ...t } = figureAt(result, view, words, theme, { ...layout, widthU: TIKZ_UNITS, heightU: Math.round((TIKZ_UNITS * layout.heightU) / layout.widthU), textSize: undefined }, extras);
+      tikz = t;
+    }
+    return tikz;
+  };
+  return fig;
+}
+
+function figureAt(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId, layout: SetupLayout, extras: FigureExtras): ExportFigure {
   const look = exportLook(theme);
   // U3c: the pinned markers come with the view; cursors A and B too, in the look's cursor colours.
   if (view.cursors) {
@@ -145,7 +166,7 @@ export function figureExportOpts(fig: ExportFigure, setup?: ExportSetup): Export
  * setup's PDF, SVG, PNG, TikZ and the matplotlib script with its data in one ZIP).
  */
 export function* figureFileSteps(fig: ExportFigure, fmt: FigureFormat, base: string, setup?: ExportSetup): Steps<FigureFile> {
-  const out = yield* exportJob(fig.traces, fig.figure, fig.cursors, JOB[fmt], { ...figureExportOpts(fig, setup), name: base });
+  const out = yield* exportJob(fig.traces, fig.figure, fig.cursors, JOB[fmt], { ...figureExportOpts(fig, setup), name: base }, fig.tikz);
   const bytes = (b: Uint8Array | undefined) => (b ? (b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer) : new ArrayBuffer(0));
   switch (fmt) {
     case 'png':

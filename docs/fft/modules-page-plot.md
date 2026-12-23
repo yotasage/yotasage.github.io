@@ -103,6 +103,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   figure height).
 - [export/waited.ts](../../components/Fft/export/waited.ts) (1.3, E2c-2, moved from ExportDialog.tsx): `waited(steps, wait)`
   (the steps' `reportProgress` to the wait; throws `Cancelled` once cancelled), shared by the dialog and the report.
+- lib/fft/plot/figureExport.ts, BL713: `ExportFigure.tikz()` is the same figure laid out `TIKZ_UNITS` (600) wide at the layout's aspect ratio without a text floor, built at the first call and kept; `figureFileSteps` hands it to the plotter's `exportJob`, so the TikZ document (alone and in the bundle) has its callouts, short names and legend placed for the plot it draws, while the SVG, PNG, PDF and the matplotlib script keep the figure at the layout's size.
 - [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (32.5, E1d-1, E1d-2, E1e, E2c-2; its chunk with lib/fft/plot/figureExport.ts,
   the plotter's writers, pdf-lib, fflate, fonts, ExportSetupFields and the words `fft.export.*` of lib/ui/i18n/fftExport.ts
   and `plotter.export.*`, both registered here): `fft-export-dialog` (`role=dialog`, `aria-modal`; `data-format`,

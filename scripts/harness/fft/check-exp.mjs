@@ -30,6 +30,9 @@
 //   library); matplotlib's from a run of the script that prints each annotation's box patch (get_window_extent, 100
 //   units per inch). Limit `BOX_TOL`: 1 unit for both (a TikZ node is its line width larger, matplotlib's box follows its font's line height).
 //   The boxes' widths are each writer's own font's and are not compared. Files in out/exp/box-<case>/.
+//   BL713: the TikZ document is drawn 600 units wide, so its callouts are compared with the SVG of the same figure
+//   built 600 × 450 units (the matplotlib script's with the 960 × 720 one), and per file two more rows: no two
+//   callout boxes overlap (as none do in the SVG), and every box lies inside its plot (1 unit of slack).
 // Run alone: `npx tsx check.mjs --only=exp`.
 
 import { mkdirSync, readFileSync, rmSync, statSync, existsSync, writeFileSync } from 'node:fs';
@@ -83,7 +86,19 @@ function svgCallouts(svg) {
     const nums = [...m[4].matchAll(/([-\d.]+) ([-\d.]+)/g)].map((p) => [Number(p[1]), Number(p[2])]);
     const xs = nums.map((p) => p[0]);
     const ys = nums.map((p) => p[1]);
-    out.push({ text: m[5], left: Math.min(...xs) - Number(m[1]), top: Math.min(...ys) - Number(m[2]), h: Math.max(...ys) - Math.min(...ys), dashed: !!m[3] });
+    out.push({ text: m[5], left: Math.min(...xs) - Number(m[1]), top: Math.min(...ys) - Number(m[2]), h: Math.max(...ys) - Math.min(...ys), dashed: !!m[3], abs: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+  }
+  return out;
+}
+
+/** BL713: the pairs of boxes ([left, top, right, bottom], y down) that overlap by more than half a unit each way. */
+function overlaps(boxes) {
+  const out = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, b] = [boxes[i].abs, boxes[j].abs];
+      if (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.5) out.push(`"${boxes[i].text}" over "${boxes[j].text}"`);
+    }
   }
   return out;
 }
@@ -99,15 +114,19 @@ fig.canvas.draw()
 r = fig.canvas.get_renderer()
 k = 100.0 / fig.dpi
 out = []
+H = fig.bbox.height
 for ax in fig.axes:
+    a = ax.get_window_extent(r)
     for t in ax.texts:
         patch = t.get_bbox_patch()
         if patch is None or getattr(t, "arrow_patch", None) is None:
             continue
         b = patch.get_window_extent(r)
         px, py = ax.transData.transform(t.xy)
+        if not a.contains(px, py):
+            continue  # matplotlib draws no callout whose pin is outside its axes
         ls = t.arrow_patch.get_linestyle()
-        out.append({"text": t.get_text(), "left": (b.x0 - px) * k, "top": (py - b.y1) * k, "h": b.height * k, "dashed": ls not in ("solid", "-")})
+        out.append({"text": t.get_text(), "left": (b.x0 - px) * k, "top": (py - b.y1) * k, "h": b.height * k, "dashed": ls not in ("solid", "-"), "abs": [b.x0 * k, (H - b.y1) * k, b.x1 * k, (H - b.y0) * k], "plot": [a.x0 * k, (H - a.y1) * k, a.x1 * k, (H - a.y0) * k]})
 print("EXPBOX " + json.dumps(out))
 `;
 
@@ -287,9 +306,12 @@ export async function runExpChecks() {
       const fig = figureOf(make, {}, {});
       const dir = join(OUT, `box-${name.replace(/[^a-z0-9+_-]/gi, '_')}`);
       mkdirSync(dir, { recursive: true });
-      const want = svgCallouts(new TextDecoder().decode(await fileBytes(fig, 'svg')));
+      const svgOf = async (f) => svgCallouts(new TextDecoder().decode(await fileBytes(f, 'svg')));
+      // BL713: each code file against the SVG of the figure at the size that file is drawn at.
+      const wants = { mpl: await svgOf(fig), tikz: await svgOf(X.exportFigureOf(make(), VIEW, F.englishWords, 'auto', { ...fig.layout, widthU: 600, heightU: 450 })) };
       // Each of the SVG's callouts against the one of the same caption in `got`.
       const judge = (fmt, got, how) => {
+        const want = wants[fmt];
         let worst = 0;
         let at = '';
         let found = 0;
@@ -309,6 +331,13 @@ export async function runExpChecks() {
         }
         const ok = want.length >= 4 && found === want.length && worst <= BOX_TOL[fmt] && dash.length === 0;
         row({ budget: 'EXP-BOX', fixture: `${name}: ${fmt === 'tikz' ? 'TikZ' : 'matplotlib'}`, value: worst, truth: BOX_TOL[fmt], ok, detail: `figure units, the largest difference of a box's left edge, top edge or height from the SVG's, each from its pin (${found} of the SVG's ${want.length} callouts found, ${how}); ${at || 'none read'}${dash.length ? `; leader not as the SVG's: ${dash.join(', ')}` : `; leaders as the SVG's (${want.filter((w) => w.dashed).length} dashed)`}` });
+        // BL713: no two boxes overlap (none do in the SVG) and each lies inside its plot.
+        const file = fmt === 'tikz' ? 'TikZ' : 'matplotlib';
+        const over = overlaps(got);
+        const svgOver = overlaps(want);
+        row({ budget: 'EXP-BOX', fixture: `${name}: ${file} boxes apart`, value: over.length, truth: svgOver.length, ok: got.length >= 4 && over.length === 0 && svgOver.length === 0, detail: `pairs of callout boxes that overlap by more than half a unit, of ${got.length} boxes (the SVG at this file's size: ${svgOver.length} of ${want.length})${over.length ? `: ${over.slice(0, 4).join('; ')}` : ''}` });
+        const outside = got.filter((g) => g.abs[0] < g.plot[0] - 1 || g.abs[1] < g.plot[1] - 1 || g.abs[2] > g.plot[2] + 1 || g.abs[3] > g.plot[3] + 1);
+        row({ budget: 'EXP-BOX', fixture: `${name}: ${file} boxes inside the plot`, value: outside.length, truth: 0, ok: got.length >= 4 && outside.length === 0, detail: `callout boxes that reach more than 1 unit outside their plot, of ${got.length}${outside.length ? `: ${outside.slice(0, 3).map((g) => `"${g.text}" ${g.abs.map((v) => v.toFixed(0))} in ${g.plot.map((v) => v.toFixed(0))}`).join('; ')}` : ''}` });
       };
       if (!tex?.pgfplots) row({ budget: 'EXP-BOX', fixture: `${name}: TikZ`, status: 'SKIP', detail: 'no pdflatex with pgfplots found' });
       else {
@@ -322,15 +351,15 @@ export async function runExpChecks() {
           .replace(/^\\draw\[([^\]]*)\] (\(axis cs:[^)]*\)) -- \((mk\d+)\);$/gm, (line, opts, pin, node) => {
             n++;
             dashes.push({ dashed: /dash pattern/.test(opts), text: texts.get(node) ?? '' });
-            return `${line}\n\\path let \\p1=(${node}.north west), \\p2=(${node}.south east), \\p3=${pin} in \\pgfextra{\\typeout{EXPBOX \\x1 \\y1 \\x2 \\y2 \\x3 \\y3}};`;
+            return `${line}\n\\path let \\p1=(${node}.north west), \\p2=(${node}.south east), \\p3=${pin}, \\p4=(rel axis cs:0,1), \\p5=(rel axis cs:1,0) in \\pgfextra{\\typeout{EXPBOX \\x1 \\y1 \\x2 \\y2 \\x3 \\y3 \\x4 \\y4 \\x5 \\y5}};`;
           });
         writeFileSync(join(dir, 'probe.tex'), probed);
         const r = await run(tex.cmd, ['-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', 'probe.tex'], dir, process.env, 300_000);
         const log = existsSync(join(dir, 'probe.log')) ? readFileSync(join(dir, 'probe.log'), 'latin1') : r.out;
         // The log breaks its lines at 79 characters: read without the line ends.
-        const got = [...log.replace(/\r?\n/g, '').matchAll(/EXPBOX ([-\d.]+)pt ([-\d.]+)pt ([-\d.]+)pt ([-\d.]+)pt ([-\d.]+)pt ([-\d.]+)pt/g)].map((m, i) => {
-          const [x1, y1, , y2, x3, y3] = m.slice(1).map(Number);
-          return { left: (x1 - x3) / 0.75, top: (y3 - y1) / 0.75, h: (y1 - y2) / 0.75, ...dashes[i] };
+        const got = [...log.replace(/\r?\n/g, '').matchAll(/EXPBOX ((?:[-\d.]+pt ?){10})/g)].map((m, i) => {
+          const [x1, y1, x2, y2, x3, y3, x4, y4, x5, y5] = m[1].trim().split(' ').map((v) => parseFloat(v) / 0.75);
+          return { left: x1 - x3, top: y3 - y1, h: y1 - y2, abs: [x1, -y1, x2, -y2], plot: [x4, -y4, x5, -y5], ...dashes[i] };
         });
         judge('tikz', got, r.status === 0 ? `${n} nodes printed by a pdflatex compile` : `pdflatex exit ${r.status}`);
       }

@@ -145,13 +145,20 @@ describe('the FFT figure export at a preset (E1a)', () => {
 
   it('Default: SVG, TikZ and the PDF\'s content byte for byte as the menu\'s exportJob call', async () => {
     const r = record();
+    let moved = 0;
     for (const view of VIEWS) {
       const fig = exportFigureOf(r, view, englishWords, 'auto');
+      // BL713: the TikZ document is drawn 600 units wide by the plotter's writer, so it is written from the figure
+      // laid out at 600 × 450 (its callouts placed in that plot area), not from the 960 × 720 one of the other files.
+      const at600 = exportFigureOf(r, view, englishWords, 'auto', { ...exportLayout(defaultSetup()), widthU: 600, heightU: 450 });
+      const place = (f: ExportFigure) => JSON.stringify(f.figure.markers.map((m) => [m.showLabel, m.labelDx, m.labelDy]));
+      if (place(at600) !== place(fig)) moved++;
       // U2a-3b's call, as it was before E1a.
       const old = { isSiteDark: false, transparentBg: false, dpi: 300, widthPx: EXPORT_W, heightPx: EXPORT_H, name: 'x' } as const;
       for (const fmt of ['svg', 'tikz', 'pdf'] as FigureFormat[]) {
         const job = fmt === 'pdf' ? 'pdf' : fmt === 'svg' ? 'svg' : 'tikz';
-        const want = await runSliced(exportJob(fig.traces, fig.figure, fig.cursors, job, old));
+        const src = fmt === 'tikz' ? at600 : fig;
+        const want = await runSliced(exportJob(src.traces, src.figure, src.cursors, job, old));
         const wantBytes = want.bytes ?? new TextEncoder().encode(want.text ?? '');
         for (const setup of [undefined, defaultSetup()]) {
           const got = await text(await runSliced(figureFileSteps(exportFigureOf(r, view, englishWords, 'auto', setup && exportLayout(setup)), fmt, 'x', setup)));
@@ -161,6 +168,7 @@ describe('the FFT figure export at a preset (E1a)', () => {
         }
       }
     }
+    assert.ok(moved > 0, 'a view whose callouts sit elsewhere at 600 units than at 960 (so the TikZ row tells the two apart)');
   });
 
   it('IEEE one column: a 252 × 180 pt PDF, every text 8 pt or more but the title, STIX Two Text embedded', async () => {

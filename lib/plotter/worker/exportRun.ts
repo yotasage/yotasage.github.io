@@ -84,8 +84,22 @@ function* svgSteps(traces: ResolvedTrace[], figure: FigureConfig, cursors: Curso
   return yield* itemsCounted(displayListSvgSteps(list, svgOpts), countItems(list.items), 0.2, 1);
 }
 
-/** One export as a job for `JobQueue`. */
-export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, format: ExportFormat, o: ExportOpts): Steps<ExportOut> {
+/**
+ * BL713: the figure the TikZ document is written from when it is not the drawn one: a tool that places its callouts
+ * itself places them for the size each file is drawn at (the FFT's figureExport.ts; the TikZ is `TIKZ_UNITS` wide).
+ */
+export interface TikzSource {
+  traces: ResolvedTrace[];
+  figure: FigureConfig;
+  cursors: CursorState;
+}
+
+/** One export as a job for `JobQueue`; `tikz` (called when a TikZ document is written) gives its own figure. */
+export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, format: ExportFormat, o: ExportOpts, tikz?: () => TikzSource): Steps<ExportOut> {
+  const texOf = (): string => {
+    const t = tikz?.() ?? { traces, figure, cursors };
+    return exportPlotTikz(t.traces, t.figure, t.cursors);
+  };
   switch (format) {
     case 'png':
       return { blob: yield* plotPngSteps(traces, figure, cursors, o.dpi ?? 300, o.transparentBg, rasterOf(o)) };
@@ -95,7 +109,7 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
       return { bytes: yield* plotPdfSteps(traces, figure, cursors, pdfOf(o)) };
     case 'tikz':
       // The figure and the writer in one step: a few ms on 10M samples (series are the lane's columns, the rest capped).
-      return cut(exportPlotTikz(traces, figure, cursors), o.limit);
+      return cut(texOf(), o.limit);
     case 'python':
       return cut(generateMatplotlibCode(traces, figure, cursors), o.limit);
     case 'zip':
@@ -108,7 +122,7 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
       const pdf = yield* scaledProgress(plotPdfSteps(traces, figure, cursors, pdfOf(o)), 0.15, 0.35);
       const png = yield* scaledProgress(plotPngSteps(traces, figure, cursors, dpi, o.transparentBg, rasterOf(o)), 0.35, 0.55);
       const pngBytes = new Uint8Array(yield* awaitStep(png.arrayBuffer()));
-      const tex = exportPlotTikz(traces, figure, cursors);
+      const tex = texOf();
       yield;
       const files: BundleFile[] = [
         { name: `${name}.pdf`, bytes: pdf, stored: true },
