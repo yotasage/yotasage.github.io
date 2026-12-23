@@ -109,7 +109,10 @@ function startNextServer() {
 async function launchBrowser() {
   for (const channel of ['msedge', 'chrome']) {
     try {
-      return await chromium.launch({ channel, headless: true });
+      // Signed out: a new Edge profile otherwise signs in to the Windows user's Microsoft account and syncs (BL506). The
+      // second --disable-features replaces Playwright's own list; the shared kit (scripts/harness/kit) merges them, and
+      // this harness moves onto it when it is next changed.
+      return await chromium.launch({ channel, headless: true, args: ['--disable-sync', '--disable-features=msImplicitSignin'] });
     } catch {
       // Try next installed Chromium channel.
     }
@@ -920,7 +923,7 @@ async function main() {
     await page.locator('input[aria-label="Typed signature text"]').fill('Ada Lovelace');
     await page.getByRole('button', { name: 'Save signature', exact: true }).click();
 
-    await page.getByText(/Click anywhere on the page to place/).waitFor({ timeout: 10000 });
+    await page.getByText(/Click on the page to place "/).waitFor({ timeout: 10000 });
     const canvasEl = page.locator('canvas[class*="previewCanvas"]').first();
     await canvasEl.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
     const box = await canvasEl.boundingBox();
@@ -1017,4 +1020,10 @@ const passed = results.filter((r) => r.pass).length;
 const failed = results.filter((r) => !r.pass).length;
 console.log('─'.repeat(64));
 console.log(`${passed} passed, ${failed} failed.`);
-process.exit(failed ? 1 : 0);
+// The tests this script runs when it runs to its end (1 to 39, with ui-p4.mjs's 31 to 38). Fewer means a part was
+// left out or the run ended early, and fails; an error outside a test ends the script with exit code 1. Tests
+// added: raise the number. Removed on purpose: lower it, and say why in the commit.
+const DECLARED = 39;
+if (results.length < DECLARED) console.log(`FAIL  ${results.length} tests ran, fewer than the ${DECLARED} this script declares: it ended early, or a part of it was left out`);
+else if (results.length > DECLARED) console.log(`${results.length} tests ran, more than the ${DECLARED} this script declares: raise DECLARED in ui.mjs`);
+process.exit(failed || results.length < DECLARED ? 1 : 0);
