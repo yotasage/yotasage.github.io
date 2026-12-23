@@ -141,6 +141,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.drift.records': 'Besøk tilpasset',
   'inl.drift.spread': '{b} → {a} RMS, {bm} → {am} største',
   'inl.drift.remains': 'Det meste av den største spredningen blir igjen: det som endres mellom kjøringene er ikke en jevn drift i offset eller forsterkning. Bits → Endring mellom kjøringer viser om en bitvekt flyttet seg.',
+  'inl.drift.alias': 'Disse kjøringene kan ikke skille en drift som bøyer seg fra INL: omtrent {v} (RMS) av den korrigerte INL-en kan være drift, og feilstolpene regner ikke med det. Flere kjøringer, eller kjøringer den andre veien, ville skilt dem.',
   'inl.drift.remainsShort': 'det meste av den største spredningen blir igjen (ikke jevn drift)',
   'inl.drift.models': 'Beste modeller (feil når ett besøk holdes ute): {list}.',
   'inl.drift.singular': '{n} kan ikke skilles fra INL, hoppet over.',

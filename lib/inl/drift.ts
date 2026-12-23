@@ -29,6 +29,7 @@
  * pass; `analyseDrift` runs it in one call.
  */
 
+import { ALIAS_WARN, driftAliasJob, type DriftAlias } from './driftAlias';
 import { runTermModel, runTermResult, runTerms, termRow, termSize, type RunChange, type RunTerm, type RunChangeLeft, type RunTermResult } from './driftRuns';
 import { includeFn, linearityOfRecordsJob, type RunMeta } from './linearity';
 import type { ModelTerm } from './linearityModel';
@@ -119,6 +120,8 @@ export interface DriftResult {
   ms: number;
   /** K24a (BL292): the changes per run, when the chosen model holds them. */
   runTerm?: RunTermResult;
+  /** K30 (BL716): what a bend of the drift could hide in the INL (driftAlias.ts); `note`, the words' key, when that is worth a warning. */
+  alias?: DriftAlias & { note?: 'inl.drift.alias' };
   /** K24b: asked for and not possible for this log. */
   runLeft?: RunChangeLeft;
 }
@@ -617,13 +620,35 @@ export function* analyseDriftJob(
     runTerm = { ...runTermResult(term, theta, cov, p), heldOffset: held(0, dO), heldGain: held(dO, dG) };
     model = { ...(model ?? { rows: new Map(), cov: new Float64Array(p * p), p, df: Infinity }), runs: runTermModel(term, runTerm.sigma, levels.map((l) => l.code)) };
   }
-  const linearity = yield* part(linearityOfRecordsJob(corrected, runs, lset, codeStep, pooled.idealUsed, model, dO + dG ? Math.max(dO, dG + 1) : 0), 0.78, 1);
+  const linearity = yield* part(linearityOfRecordsJob(corrected, runs, lset, codeStep, pooled.idealUsed, model, dO + dG ? Math.max(dO, dG + 1) : 0), 0.78, 0.97);
+  let alias: DriftResult['alias'];
+  const T = linearity.table.terminal;
+  if (T && q && n - groups - q > 0) {
+    // What the model takes off each visit about its code's mean level, with the uncertainty of the coefficients.
+    const correction = new Float64Array(n);
+    const correctionU = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.97;
+      let v = 0;
+      for (let j = 0; j < q; j++) {
+        const xj = d.x[i * q + j];
+        correction[i] += xj * f.theta[j];
+        for (let k = 0; k < q; k++) v += xj * cov[kept[j] * p + kept[k]] * d.x[i * q + k];
+      }
+      correctionU[i] = Math.sqrt(Math.max(0, v));
+    }
+    const a = yield* part(driftAliasJob({
+      code: t.code, tMs: t.tMs, run: t.run, x: d.x, q, w: chosen.w, resid: f.resid, df: n - groups - q, correction, correctionU, c0, tRef, half, offsetDegree: dO, gainDegree: dG,
+      codes: linearity.table.levels.map((l) => l.code), barsV: Array.from(T.inlU, (v, i) => v * T.inlK[i] * Math.abs(T.lsb)),
+    }), 0.97, 1);
+    alias = { ...a, ...(a.ratio >= ALIAS_WARN ? { note: 'inl.drift.alias' as const } : {}) };
+  }
   if (p === 0) notes.push('No drift term is supported by the repeated visits: the model equals the pooled levels.');
   return {
     settings: set, offsetDegree: dO, gainDegree: dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(theta), cov: Array.from(cov),
     tauV: Math.sqrt(tau2), tauNoneV: Math.sqrt(none.f.ok ? tauSq(none.f, t, none.d) : NaN), residualRmsV: n ? Math.sqrt(rr / n) : NaN, records: n,
     levels, curve, oRangeV: oR, gRangeV: gR, linearity, before: spreadOf(pooled), after: spreadOf(linearity), notes, ms: performance.now() - t0,
-    ...(runTerm ? { runTerm } : {}), ...(runLeft ? { runLeft } : {}),
+    ...(runTerm ? { runTerm } : {}), ...(alias ? { alias } : {}), ...(runLeft ? { runLeft } : {}),
   };
 }
 

@@ -145,6 +145,7 @@ export const en = {
   'inl.drift.records': 'Visits fitted',
   'inl.drift.spread': '{b} → {a} RMS, {bm} → {am} largest',
   'inl.drift.remains': 'Most of the largest spread remains: what changes between runs is not a smooth drift of offset or gain. Bits → Change between runs shows whether a bit weight moved.',
+  'inl.drift.alias': 'These runs cannot tell a drift that bends from INL: about {v} (RMS) of the corrected INL could be drift, and its bars leave that out. More runs, or runs the other way, would tell them apart.',
   'inl.drift.remainsShort': 'most of the largest spread remains (not a smooth drift)',
   'inl.drift.models': 'Best models (leave-one-visit-out error): {list}.',
   'inl.drift.singular': '{n} not separable from the INL, skipped.',

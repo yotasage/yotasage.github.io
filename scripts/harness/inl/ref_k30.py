@@ -5,6 +5,9 @@
 `evidence` (BL714): two logs' edges (`t` ms, `s` signed step), the time each log covers, a map t_b = at + rate (t − x0),
 the sign relation and the places tried. ln of how much likelier the edges are for two meters on the same steps than for
 logs that share nothing, over their common time less three readings at each end.
+
+`alias` (BL716): one log's visits as the drift model had them (columns x, weights w, what it leaves r). The bends' part
+from whole n × n covariances and the codes' levels from a regression on the codes and x, not the engine's reduced sums.
 """
 import json
 import math
@@ -62,7 +65,48 @@ def evidence(q):
     return {"ln": ln, "cls": cls, "need": math.log(3 * max(1, q["trials"]) / 0.05), "met": met, "of": max(na, nb)}
 
 
-JOBS = {"evidence": evidence}
+def alias(q):
+    code, t, r = np.array(q["code"]), np.array(q["tMs"], float), np.array(q["resid"], float)
+    run, w, n = np.array(q["run"]), np.array(q["w"], float), len(q["code"])
+    x = np.array(q["x"], float).reshape(n, q["q"])
+    corr, cu = np.array(q["correction"]), np.array(q["correctionU"])
+    hi, lo = corr.argmax(), corr.argmin()
+    a = np.ptp(corr) / 2
+    if (2 * a) ** 2 <= 9 * (cu[hi] ** 2 + cu[lo] ** 2):
+        return {"ratio": 0.0, "hiddenV": 0.0, "sizeV": 0.0}
+    s, c = (t - q["tRef"]) / q["half"], (code - q["c0"]) / np.abs(code - q["c0"]).max()
+    plain = [s**j * f for deg, f in ((q["offsetDegree"], 1), (q["gainDegree"], c)) for j in (1, 2) if j > deg]
+    starts = sorted(s[run == k].min() for k in set(run[run >= 0]))[1:]
+    kink = [np.maximum(0, s - k) / (1 - k) * f for k in (starts if len(starts) <= 7 else []) for f in (1, c)]
+    e = np.array(plain + kink).T
+    # Every bend after a weighted regression on one level per code and the model's columns.
+    names = np.unique(code)
+    base = np.hstack([(code[:, None] == names).astype(float), x / np.abs(x).max(0)])
+    rw = np.sqrt(w)[:, None]
+    fit = np.linalg.lstsq(base * rw, e * rw, rcond=None)[0]
+    left = (e - base @ fit) * rw
+    rr = r * rw[:, 0]
+    v = rr @ rr / q["df"]
+    out, lns = [], []
+    grid = (0, 0.25, 0.5, 0.75, 1)
+    for f in grid if plain else (0,):
+        for g in grid if kink else (0,):
+            d = np.diag(np.r_[np.full(len(plain), f * a), np.full(len(kink), g * a)] ** 2)
+            k = v * np.eye(n) + left @ d @ left.T
+            ki = np.linalg.inv(k)
+            out.append(d - d @ left.T @ ki @ left @ d)
+            lns.append(-0.5 * np.linalg.slogdet(k / v)[1] - 0.5 * rr @ ki @ rr)
+    p = np.exp(np.array(lns) - max(lns))
+    mom = np.tensordot(p / p.sum(), np.array(out), 1)
+    z = fit[np.searchsorted(names, q["codes"])]
+    f = (np.array(q["codes"]) - q["codes"][0]) / (q["codes"][-1] - q["codes"][0])
+    z = z - np.outer(1 - f, z[0]) - np.outer(f, z[-1])
+    hidden = np.einsum("ij,jk,ik->i", z, mom, z)[1:-1]
+    bars = np.array(q["barsV"])[1:-1]
+    return {"ratio": math.sqrt(hidden.sum() / (bars**2).sum()), "hiddenV": math.sqrt(hidden.mean()), "sizeV": a}
+
+
+JOBS = {"evidence": evidence, "alias": alias}
 
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf8") as f:

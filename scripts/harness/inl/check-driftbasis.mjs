@@ -5,7 +5,7 @@
 // and the INL at the codes where the moved bit switches on), the median half-width of the INL bar, and which models the
 // cross-validation picked. The time bases that were left out (piecewise linear, splines) are in commit 644d7b7f.
 //   node check-driftbasis.mjs [--seeds 200] [--first 9000] [--layouts two,partial] [--truths none,bit]
-//                             [--models poly,auto] [--owner --dir … --a … --b …]
+//                             [--models poly,auto] [--sweep] [--owner --dir … --a … --b …]
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,7 +36,8 @@ const LAYOUTS = {
   updown: [run(1), run(-1, { from: 62, to: 0 }), run(1, { from: 1, to: 63 }), run(-1, { from: 62, to: 0 })],
   six: Array.from({ length: 6 }, () => run(-1)),
 };
-const TRUTHS = ['none', 'smooth', 'kink', 'top', 'bit', 'both'];
+// `line` (K30): o and g straight lines in time.
+const TRUTHS = ['none', 'line', 'smooth', 'kink', 'top', 'bit', 'both'];
 
 /** Compiles the engine files the study needs, with the repo's TypeScript, into its own folder. */
 function compile() {
@@ -93,8 +94,9 @@ async function studyDriftBasis({ build, args, owner }) {
     const span = t.tTrueMs[t.n - 1] - t.startMs;
     let o = () => 0;
     let gain = () => 0;
-    if (truth === 'smooth' || truth === 'both') {
-      const [a, b, c, d] = [g(), g(), g(), g()];
+    if (truth === 'smooth' || truth === 'both' || truth === 'line') {
+      const bend = truth === 'line' ? 0 : 1;
+      const [a, b, c, d] = [g(), bend * g(), g(), bend * g()];
       o = (x) => 0.8e-3 * (a * x + b * x * x);
       gain = (x) => 15e-6 * (c * x + d * x * x);
     } else if (truth === 'kink') {
@@ -152,7 +154,7 @@ async function studyDriftBasis({ build, args, owner }) {
   for (const lay of layouts) {
     for (const truth of truths) {
       const t0 = performance.now();
-      const tl = new Map(models.map((m) => [m, { e: [0, 0], d: [0, 0], cT: [0, 0], cB: [0, 0], cD: [0, 0], cF: [0, 0], hw: [], picks: new Map(), ms: 0 }]));
+      const tl = new Map(models.map((m) => [m, { e: [0, 0], d: [0, 0], cT: [0, 0], cB: [0, 0], cD: [0, 0], cF: [0, 0], hw: [], alias: [], picks: new Map(), ms: 0 }]));
       for (let s = 0; s < seeds; s++) {
         const t = make(lay, truth, first + 97 * s);
         const a = analyse(S.synthView(t));
@@ -168,6 +170,7 @@ async function studyDriftBasis({ build, args, owner }) {
             c[0] += Math.abs(e) <= k * u ? 1 : 0;
             c[1]++;
           };
+          const before = q.cT.slice();
           levels.forEach((l, i) => {
             const e = T.inl[i] - tr.inl.get(l.code);
             q.e[0] += e * e;
@@ -177,6 +180,8 @@ async function studyDriftBasis({ build, args, owner }) {
             hit(q.cB, B.inl[i] - tr.inlBest.get(l.code), B.inlU[i], B.inlK[i]);
             if (T.inlU[i] > 0) q.hw.push(T.inlK[i] * T.inlU[i]);
           });
+          // K30 (BL716): per log the figure of driftAlias.ts and the share of codes whose bar misses the truth.
+          if (d) q.alias.push([d.alias?.ratio ?? 0, 1 - (q.cT[0] - before[0]) / (q.cT[1] - before[1]), !!d.alias?.note]);
           steps.forEach((x, i) => {
             const e = T.dnl[i] - tr.dnl.get(x.code);
             q.d[0] += e * e;
@@ -192,6 +197,13 @@ async function studyDriftBasis({ build, args, owner }) {
         q.hw.sort((x, y) => x - y);
         const picks = [...q.picks].sort((x, y) => y[1] - x[1]);
         console.log(`  ${m.padEnd(12)} INL ${rms(q.e).padStart(7)} DNL ${rms(q.d).padStart(7)} | ${[q.cT, q.cB, q.cD, q.cF].map(pc).join(' / ')} | ±${(1e3 * q.hw[q.hw.length >> 1]).toFixed(3)} | ${picks.slice(0, 6).map(([k, v]) => `${k} ×${v}`).join(', ')}${picks.length > 6 ? ` … (${picks.length} kinds)` : ''}${m === 'auto' ? `; with the changes ${picks.reduce((v, [k, c]) => v + (k.endsWith('+bits') ? c : 0), 0)}` : ''} | ${(q.ms / seeds).toFixed(0)} ms`);
+        if (!q.alias.length) continue;
+        // A log is bad when the bars miss more than a quarter of its codes.
+        const of = (f) => q.alias.filter(f).length;
+        const rs = q.alias.map((v) => v[0]).sort((x, y) => x - y);
+        const held = (w) => { const v = q.alias.filter((y) => y[2] === w); return v.length ? (100 * (1 - v.reduce((y, x) => y + x[1], 0) / v.length)).toFixed(1) : '–'; };
+        console.log(`      K30 warned ${of((v) => v[2])} of ${seeds} (bad ${of((v) => v[2] && v[1] > 0.25)}), silent and bad ${of((v) => !v[2] && v[1] > 0.25)}; bars hold ${held(true)} % warned, ${held(false)} % silent; figure ${[0.1, 0.25, 0.5, 0.75, 0.9].map((f) => rs[Math.floor(f * (rs.length - 1))].toFixed(2)).join(' ')}`);
+        if (args.includes('--sweep')) console.log(`      ${[0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3].map((c) => `≥${c}: ${of((v) => v[0] >= c)}/${of((v) => v[0] >= c && v[1] > 0.25)}, missed ${of((v) => v[0] < c && v[1] > 0.25)}`).join('; ')}`);
       }
     }
   }

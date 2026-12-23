@@ -61,6 +61,7 @@ export function DriftSection({ x, drift }: { x: InlSession; drift: DriftResult |
       )}
       {drift?.runLeft && <p className={s.note} data-testid="inl-drift-left">{change}</p>}
       {held && <p className={s.note} data-testid="inl-drift-held">{t('inl.drift.change.held')}</p>}
+      {drift?.alias?.note && <p className={s.note} data-testid="inl-drift-alias">{t(drift.alias.note, { v: voltText(drift.alias.hiddenV, 2) })}</p>}
       {sw?.remains && <p className={s.note} data-testid="inl-drift-remains">{t('inl.drift.remains')}{!dr.runChange ? ` ${t('inl.drift.change.try')}` : ''}</p>}
       {models.length > 0 && (
         <p className={s.note} data-testid="inl-drift-models">
