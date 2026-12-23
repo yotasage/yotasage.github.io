@@ -11,7 +11,7 @@ import {
   CAPTURES_KEY, captureValues, isCaptureId, MAX_CAPTURE_VALUES, MAX_LIST_CAPTURES, MAX_LIST_VALUES, regexColumns, valueMap,
   type CapturesSettings, type ListCapture, type ModelParts, type PairValue,
 } from './captureList';
-import { MAX_PATTERN, type ProblemCode } from './loggerCheck';
+import { MAX_PATTERN, ruleSteps, type ProblemCode } from './loggerCheck';
 import type { LoggerEntry } from './loggers';
 
 /** Why a capture was left out: loggerCheck's code, a sentence for the log and, for steps and modifiers, V1a's word key. */
@@ -134,6 +134,10 @@ export function checkListCapture(x: unknown, compile: CompilePattern): CheckedCa
     } else if (x.kind === 'regex') c = regex(x, x.id);
     else if (x.kind === 'pairs') c = pairs(x, x.id);
     else throw new Bad({ code: 'unknown', detail: 'The kind of capture is unknown.' });
+    if (c.kind !== 'steps' && x.lines !== undefined) {
+      const lines = ruleSteps(x.lines);
+      if (lines.length > 0) c.lines = lines;
+    }
     const names = captureValues(c).map((v) => v.name);
     const dup = names.find((n, i) => names.indexOf(n) !== i);
     if (dup) throw new Bad({ code: 'duplicate', detail: `The capture gives “${dup}” twice.` });

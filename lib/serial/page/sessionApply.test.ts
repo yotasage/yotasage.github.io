@@ -168,3 +168,11 @@ test('recovery offers each earlier interrupted or unsaved log once, resumed into
   assert.deepEqual(readSeen('{"x":1}'), []);
   assert.deepEqual(readSeen('not json'), []);
 });
+
+test('BL666: the regexes of the lines a capture takes go to the trial too', () => {
+  const s = sessionPatterns({
+    saved: '', sources: [], profiles: [], loggers: [], macros: [], colours: [], tiles: [], filters: [], view: null,
+    captures: [{ id: 'c1', kind: 'pairs', values: [{ name: 'temp' }], lines: [{ kind: 'include', text: 'plain' }, { kind: 'exclude', text: '(.+)+X', regex: true, caseSensitive: false }] }],
+  });
+  assert.deepEqual(s.map((p) => [p.part, p.index, p.name, p.pattern, p.flags]), [['captures', 0, 'c1', '(.+)+X', 'i']]);
+});

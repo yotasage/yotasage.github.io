@@ -242,7 +242,7 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   `tileSourceOf`, `usedBy`, `narrowerLoggers`: the loggers whose steps a tile does not follow, D730); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
   `uniqueValueName`, `renameValue`); `capturePlan.ts` (`planCaptures` → loggers' inline captures and a hidden watch
   per port, `plannedSpec`, `pickCaptures`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
-  and port tiles, D506; `withLines`: an old watch's steps into its regex captures, D722); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
+  and port tiles, D506; `withLines`: an old watch's steps into its regex captures, D722, else kept as the capture's `lines`, D731); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
   `portTiles.ts` (`checkPortTile`, `checkAnyTiles`, `portTile`, `moveTile`, `tileWaitsFor`). Types: tiles.ts
   `PortTileSpec`, `StripTileSpec`, `TileLook`; loggers.ts `LoggerEntry.values`/`headers`. Tests
   `captureModel.test.ts`, `captureMigrate.test.ts` (old forms write the same bytes).

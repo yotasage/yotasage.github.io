@@ -121,7 +121,7 @@ export const offers = (s: Parts, port: string, names: readonly string[]): boolea
 export function offerParts(s: Parts, port: PortRef, labels: readonly string[]): Parts {
   const list = [...s.captures.list];
   const key = labels.join('\u0000');
-  let c = list.find((x): x is PairsListCapture => x.kind === 'pairs' && x.values.map((v) => v.label ?? v.name).join('\u0000') === key);
+  let c = list.find((x): x is PairsListCapture => x.kind === 'pairs' && !x.lines && x.values.map((v) => v.label ?? v.name).join('\u0000') === key);
   if (!c) {
     const taken = new Set(valuesOf(list).map((v) => v.name));
     c = { id: newCaptureId(list), kind: 'pairs', values: labels.map((l) => {

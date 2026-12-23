@@ -21,7 +21,7 @@ import cl from '../../styles/SerialCapList.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import vs from '../../styles/SerialValues.module.css';
-import { captureText } from './captureText';
+import { captureText, linesText } from './captureText';
 import { portLabel } from './LoggersPanel';
 import { loadModel } from './modelLoad';
 import type { Loggers } from './useLoggers';
@@ -35,7 +35,7 @@ const nameOf = (c: ListCapture): string => captureValues(c).map((v) => v.name).j
 
 /** The capture in a few words: steps as V1a's sentences, a regex as itself, pairs as "label=value pairs: …". */
 function shortText(c: ListCapture, t: TFunc): string {
-  return c.kind === 'pairs' ? t('serialCaps.pairs', { labels: c.values.map((v) => v.label ?? v.name).join(', ') }) : captureText(c, t);
+  return c.kind === 'pairs' ? linesText(c, t) + t('serialCaps.pairs', { labels: c.values.map((v) => v.label ?? v.name).join(', ') }) : captureText(c, t);
 }
 
 /**

@@ -29,6 +29,7 @@ import ins from '../../styles/PlotterInspector.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import c from '../../styles/SerialCapture.module.css';
 import { CaptureLines, marked, shownLines, type Line } from './CaptureLines';
+import { lineText } from './captureText';
 import { Examples, RegexField, RegexSection } from './CaptureRegex';
 import { StepCards } from './CaptureSteps';
 import { ValueFields, type UsedLinks } from './CaptureValue';
@@ -378,6 +379,23 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
           <StepCards t={t} steps={cap.steps} setSteps={(steps) => set({ ...cap, steps })} run={stepRun} sample={sample?.text ?? null}
             problem={stepProblem && stepAt >= 0 ? { at: stepAt, text: t(stepProblem.key, stepProblem.params) } : null} onGuide={guide} />
           {general && <p className={c.err} role="alert" data-testid="serial-cb-steps-err">{general}</p>}
+        </Sec>
+      )}
+      {/* BL666 (D731): the include and exclude steps an old watch had, each with its way out */}
+      {cap.kind !== 'steps' && cap.lines && (
+        <Sec title={t('serialCapture.b.secLines')} testId="serial-cb-lines-sec">
+          <p className={ins.hint}>{t('serialCapture.b.linesNote')}</p>
+          {cap.lines.map((s, i) => {
+            const text = lineText(s, t);
+            const left = cap.lines?.filter((_, k) => k !== i) ?? [];
+            return (
+              <div key={`${i}${text}`} className={lg.step} data-testid="serial-cb-line">
+                <span className={c.lineRule}>{text}</span>
+                <button type="button" className={lg.x} aria-label={t('serialCapture.b.lineRemove', { text })} title={t('serialCapture.b.lineRemove', { text })}
+                  onClick={() => set({ ...cap, lines: left.length > 0 ? left : undefined })} data-testid="serial-cb-line-remove">×</button>
+              </div>
+            );
+          })}
         </Sec>
       )}
       {cap.kind === 'regex' && (

@@ -5,7 +5,8 @@
 // `temperature temp` → `temperature_temp`), the logger picks those values, with its old column names kept as headers
 // where a value's name differs, so it writes the same bytes; its pinned columns become tiles of its port and value;
 // and today's watches (`save: false`) become captures with tiles, the watch itself leaving the list; a watch's include
-// and exclude steps go into its regex captures (BL620, D722: `withLines`), so its tiles see the lines they saw. A
+// and exclude steps go into its regex captures (BL620, D722: `withLines`) or, where a regex cannot hold them exactly
+// (label=value pairs and the like), beside the capture as its `lines` (BL666, D731), so its tiles see the lines they saw. A
 // logger whose captures cannot be picked as values (a values capture without names, a column named as a logger's own
 // column, a column its spec names that no capture has) keeps them inline, unchanged (D551). Pure and idempotent.
 
@@ -26,9 +27,8 @@ import type { PortTileSpec, StripTileSpec, TileSpec, ValueTileSpec } from './til
 
 export interface MigrateNote {
   /** inline: a logger kept its captures (D551); watch: a watch left the loggers; tile: a tile with nothing to show was
-   * left out; limit: the list was full; rule: a watch's include and exclude steps could not go with its captures
-   * (D722), so its tiles see every line of the port. */
-  kind: 'inline' | 'watch' | 'tile' | 'limit' | 'rule';
+   * left out; limit: the list was full. */
+  kind: 'inline' | 'watch' | 'tile' | 'limit';
   logger?: string;
   tile?: string;
   detail: string;
@@ -61,17 +61,21 @@ function groupIndex(pattern: string, g: string | number | undefined): string | n
 const regexRecipe = (pattern: string, caseSensitive: boolean | undefined, deviceTime: string | undefined, cols: readonly ColumnSpec[]): string =>
   JSON.stringify(['r', pattern, caseSensitive === false, deviceTime ?? '', cols.map((c) => [groupIndex(pattern, c.group), c.type ?? 'auto', c.unit ?? '', c.read ?? '', c.mods ?? []])]);
 
+/** The lines a capture reads, as part of its recipe (BL666). */
+const linesRecipe = (lines: readonly RuleStep[] | undefined): string =>
+  lines && lines.length > 0 ? JSON.stringify(lines.map((s) => [s.kind, s.text, !!s.regex, s.caseSensitive !== false])) : '';
+
 /** The recipe of an engine capture (null: a values capture without names, whose values are known only at run time). */
 function specRecipe(s: CaptureSpec): string | null {
-  if (s.kind === 'regex') return regexRecipe(s.pattern, s.caseSensitive, s.deviceTime, regexColumns(s.pattern, s.columns));
+  if (s.kind === 'regex') return regexRecipe(s.pattern, s.caseSensitive, s.deviceTime, regexColumns(s.pattern, s.columns)) + linesRecipe(s.lines);
   if (!s.names || s.names.length === 0) return null;
   const mods = new Map((s.mods ?? []).map((m) => [m.name, m.mods]));
-  return JSON.stringify(['p', s.names.map((n, i) => [n, s.units?.[i] ?? '', mods.get(s.as?.[i] || n) ?? []])]);
+  return JSON.stringify(['p', s.names.map((n, i) => [n, s.units?.[i] ?? '', mods.get(s.as?.[i] || n) ?? []])]) + linesRecipe(s.lines);
 }
 
 function listRecipe(c: ListCapture): string {
-  if (c.kind === 'regex') return regexRecipe(c.pattern, c.caseSensitive, c.deviceTime, regexColumns(c.pattern, c.columns));
-  if (c.kind === 'pairs') return JSON.stringify(['p', c.values.map((v) => [v.label ?? v.name, v.unit ?? '', v.mods ?? []])]);
+  if (c.kind === 'regex') return regexRecipe(c.pattern, c.caseSensitive, c.deviceTime, regexColumns(c.pattern, c.columns)) + linesRecipe(c.lines);
+  if (c.kind === 'pairs') return JSON.stringify(['p', c.values.map((v) => [v.label ?? v.name, v.unit ?? '', v.mods ?? []])]) + linesRecipe(c.lines);
   return JSON.stringify(['s', c.steps, c.unit ?? '', c.mods ?? []]);
 }
 
@@ -118,7 +122,7 @@ const groupCount = (source: string): number => (new RegExp(`${source}|`).exec(''
  * so its groups, their numbers and what they hold are the same. null when that cannot be said exactly: a values
  * capture (no regex), a regex step with groups of its own (they would be columns), a step and a capture that differ
  * in minding case where no class of letters can say it, a column that is the whole match of a regex with groups, or a
- * result over the list's pattern length.
+ * result over the list's pattern length. The steps are then kept beside the capture (its `lines`, BL666).
  */
 export function withLines(s: CaptureSpec, steps: readonly RuleStep[]): RegexCaptureSpec | null {
   if (s.kind !== 'regex') return null;
@@ -216,6 +220,7 @@ class Joiner {
         }),
       };
     }
+    if (s.lines && s.lines.length > 0) c.lines = [...s.lines];
     this.list.push(c);
     this.recipes.set(key, id);
     this.values += cols.length;
@@ -275,15 +280,9 @@ export function migrate(parts: OldParts): ModelParts & { notes: MigrateNote[] } 
       continue;
     }
     let specs = capturesOf(e.spec);
-    // BL620 (D722): a watch's steps go with each of its captures; a capture that cannot hold them stays as it is
+    // BL620, BL666 (D722, D731): a watch's steps go with each of its captures, in its regex or beside it
     const steps = e.spec.save === false ? e.spec.rule?.steps : undefined;
-    if (steps && steps.length > 0 && specs.length > 0) {
-      const held = specs.map((s) => withLines(s, steps));
-      specs = specs.map((s, k) => held[k] ?? s);
-      if (held.includes(null)) {
-        notes.push({ kind: 'rule', logger: e.spec.name, detail: `The watch “${e.spec.name}” took only some lines: ${held.every((h) => h === null) ? 'its tiles' : 'some of its tiles'} now see every line of the port.` });
-      }
-    }
+    if (steps && steps.length > 0) specs = specs.map((s) => withLines(s, steps) ?? { ...s, lines: steps });
     const joined = specs.map((s) => j.join(s, e.spec.name));
     const map = new Map<string, string>();
     specs.forEach((s, k) => {
@@ -293,7 +292,7 @@ export function migrate(parts: OldParts): ModelParts & { notes: MigrateNote[] } 
         // the values come from the first line: the columns pinned as tiles are the labels to read (for the tiles)
         const labels = [...new Set(pinned.get(e.spec.name) ?? [])].filter((l) => !map.has(l));
         if (labels.length === 0) return;
-        const got = j.join({ kind: 'values', names: labels }, e.spec.name);
+        const got = j.join({ kind: 'values', names: labels, ...(s.lines ? { lines: s.lines } : {}) }, e.spec.name);
         if (got) labels.forEach((l, i) => map.set(l, got[i]));
       }
     });

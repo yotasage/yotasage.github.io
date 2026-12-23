@@ -10,6 +10,7 @@
 // again from the line's own text at each exec, so a value kept from an earlier line (`keep`) is not changed twice.
 
 import { parseDeviceTime, registerMods, toNumber, type Capture, type CaptureColumn, type CaptureSpec, type NumberRead, type ValueMod } from './capture';
+import { Rule } from './rule';
 
 const HEX_TEXT = /^(?:0[xX])?([0-9a-fA-F]+)$/;
 const BIN_TEXT = /^(?:0[bB])?([01]+)$/;
@@ -142,6 +143,12 @@ export function hasMods(spec: CaptureSpec): boolean {
 
 /** A capture with modifiers wrapped to run them, else the capture itself (registered with capture.ts). */
 export function withMods(spec: CaptureSpec, capture: Capture): Capture {
+  if (spec.lines && spec.lines.length > 0) {
+    // BL666 (D731): only the lines its own steps take
+    const rule = new Rule({ steps: spec.lines });
+    const exec = capture.exec.bind(capture);
+    capture.exec = (text) => rule.test(text) && exec(text);
+  }
   if (spec.kind === 'values' && (spec.as || spec.units) && spec.names) {
     // V1b (D545): a values capture's columns named and given units by position (its columns are known: names given).
     const cols = capture.columns as CaptureColumn[];

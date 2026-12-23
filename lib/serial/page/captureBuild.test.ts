@@ -10,9 +10,12 @@ import {
   addable, applyCapture, emptyCapture, exampleCapture, kindsAt, lineRunner, markerOf, moveStep, newStep, orderOk,
   problemStep, regexWithColumns, suggestedCapture, toRegex, checkSteps, compilePattern,
 } from './captureBuild';
+import { checkListCapture } from './captureCheck';
 import { CAPTURE_EXAMPLES } from './captureExamples';
 import type { ListCapture, ModelParts, StepsListCapture } from './captureList';
 import { explainRegex } from './explain';
+import { markLines } from './loggerPreview';
+import { offerParts } from './model';
 
 const LAB = 'Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 31.25 C';
 const T1 = 'T1 (?<temp>-?\\d+(?:\\.\\d+)?) C';
@@ -184,4 +187,42 @@ test('captureBuild (BL628): readValueSpans reads a line as the engine\'s readVal
     if (n > 1) good++;
   }
   assert.ok(good > 200, `${good} lines of two or more values`);
+});
+
+test('captureBuild (BL666): a capture with lines of its own reads, marks and is kept with only those lines', () => {
+  const lines = [{ kind: 'include' as const, text: 'locked', caseSensitive: false }, { kind: 'exclude' as const, text: 'not (ready|on)$', regex: true }];
+  const cases: ListCapture[] = [
+    { id: 'c1', kind: 'pairs', values: [{ name: 'temp' }, { name: 'Locked', unit: 'V' }], lines },
+    { id: 'c1', kind: 'regex', pattern: 'temp=(?<temp>\\d+)', lines },
+  ];
+  const all = ['temp=1 Locked=2', 'temp=3', 'temp=4 Locked=5 not ready', 'locked temp=6', 'locked temp=7 not on'];
+  const want = [['temp=1 Locked=2'], ['temp=1 Locked=2', 'locked temp=6']];
+  cases.forEach((c, k) => {
+    const mark = markerOf(c)!;
+    const run = lineRunner(c)!;
+    assert.deepEqual(all.filter((x) => run.run(x).ok), want[k]);
+    assert.deepEqual(all.filter((x) => mark(x) !== null), want[k], 'marked exactly where it is read');
+    // kept, sent in a session and applied as it is; its lines taken away it reads every line
+    assert.deepEqual(checkListCapture(JSON.parse(JSON.stringify(c)), compilePattern).value, c);
+    assert.deepEqual(applyCapture(parts([]), c).value?.captures, [c]);
+    const { lines: _l, ...free } = c as Exclude<ListCapture, { kind: 'steps' }>;
+    assert.ok(all.filter((x) => lineRunner(free as ListCapture)!.run(x).ok).length > want[k].length);
+  });
+  // the check from outside: an unknown kind of step, a regex that does not compile, too many
+  for (const bad of [[{ kind: 'maybe', text: 'x' }], [{ kind: 'include', text: '(', regex: true }], [{ kind: 'include', text: '' }], Array.from({ length: 33 }, () => ({ kind: 'include', text: 'x' })), 'x']) {
+    assert.ok(checkListCapture({ ...cases[0], lines: bad }, compilePattern).problem, JSON.stringify(bad).slice(0, 60));
+  }
+  assert.equal('lines' in checkListCapture({ ...cases[0], lines: [] }, compilePattern).value!, false);
+});
+
+test('captureBuild (BL666): the strip’s offer makes its own pairs capture beside one that reads only some lines, and the preview marks only those', () => {
+  const lines = [{ kind: 'include' as const, text: 'locked' }];
+  const some: ListCapture = { id: 'c1', kind: 'pairs', values: [{ name: 'temp' }], lines };
+  const s = { captures: { list: [some] }, loggers: { list: [] }, tiles: { list: [] } } as unknown as Parameters<typeof offerParts>[0];
+  const made = offerParts(s, { key: 'p1', name: 'P1' }, ['temp']);
+  assert.equal(made.captures.list.length, 2);
+  assert.equal((made.captures.list[1] as { lines?: unknown }).lines, undefined);
+  assert.equal(offerParts(made, { key: 'p2', name: 'P2' }, ['temp']).captures.list.length, 2, 'the one that reads every line is taken again');
+  const marked = markLines({ name: 'x', format: 'csv', captures: [{ kind: 'regex', pattern: 'T(?<t>\\d)', lines }] }, [{ text: 'T1 locked', time: 0 }, { text: 'T2', time: 1 }] as never);
+  assert.deepEqual(marked.map((m) => m.groups.length), [1, 0]);
 });

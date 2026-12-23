@@ -331,7 +331,7 @@ test('BL620: an old watch’s include and exclude steps go with its regex captur
   assert.equal(m.captures.filter((c) => c.kind === 'regex' && c.pattern.endsWith(`(?:${TEMP_RE})`) && c.pattern.includes('clock locked')).length, 2);
 });
 
-test('BL620: steps that cannot be part of a capture are told in a note, and the tile stays', () => {
+test('BL666: steps that cannot be part of a capture’s regex go beside it, and the tile sees the lines it saw', () => {
   const loggers: LoggerEntry[] = [
     // label=value pairs have no regex to carry the steps
     watchOf('l1', 'pairs', [{ kind: 'include', text: 'clock locked' }], [{ kind: 'values', names: ['temp', 'hum'] }]),
@@ -345,10 +345,27 @@ test('BL620: steps that cannot be part of a capture are told in a note, and the 
     entry('l6', 'usb:2e8a-0009', { name: 'plain', format: 'csv', save: false, captures: [{ kind: 'regex', pattern: String.raw`hum=(?<hum>\d+)` }] }),
   ];
   const tiles: TileSpec[] = [oldTile('t1', 'pairs', 'hum'), oldTile('t2', 'grouped', 'temp'), oldTile('t3', 'minds', 't'), oldTile('t4', 'ignores', 't2'), oldTile('t5', 'zero', 'all'), oldTile('t6', 'plain', 'hum')];
-  const { m, now } = watchTracks({ loggers, tiles });
+  const { m, now, old } = watchTracks({ loggers, tiles });
   assert.deepEqual(Object.keys(now), tiles.map((t) => t.id), 'every tile is fed');
-  assert.deepEqual(m.notes.filter((n) => n.kind === 'rule').map((n) => n.logger), ['pairs', 'grouped', 'minds', 'ignores', 'zero']);
-  for (const n of m.notes) if (n.kind === 'rule') assert.match(n.detail, /every line/);
+  for (const t of tiles) assert.deepEqual(now[t.id], old[t.id], `${t.id}: the tile’s values line by line`);
+  assert.deepEqual(m.captures.map((c) => (c.kind === 'steps' ? null : c.lines ?? null)), [...loggers.slice(0, 5).map((e) => e.spec.rule?.steps), null]);
+  assert.deepEqual([...new Set(m.notes.map((n) => n.kind))], ['watch'], 'nothing left to tell but that the watches became captures');
+});
+
+test('BL666: the same capture with other lines, or none, is another capture; a values capture without names carries its lines too', () => {
+  const pairs: CaptureSpec = { kind: 'values', names: ['temp', 'hum'] };
+  const locked = [{ kind: 'include' as const, text: 'clock locked' }];
+  const m = migrate({
+    loggers: [
+      watchOf('l1', 'a', locked, [pairs]), watchOf('l2', 'b', [{ kind: 'exclude', text: 'clock locked' }], [pairs]), watchOf('l3', 'c', locked, [pairs]),
+      entry('l4', 'usb:2e8a-0009', { name: 'saved', format: 'csv', captures: [pairs] }),
+      watchOf('l5', 'd', locked, [{ kind: 'values' }]),
+    ],
+    tiles: [oldTile('t1', 'a', 'hum'), oldTile('t2', 'b', 'hum'), oldTile('t3', 'c', 'hum'), oldTile('t4', 'd', 'v1')],
+  });
+  assert.deepEqual(m.captures.map((c) => (c.kind === 'pairs' ? [c.values.map((v) => v.label ?? v.name).join(), c.lines?.[0].kind ?? null] : null)), [['temp,hum', 'include'], ['temp,hum', 'exclude'], ['temp,hum', null], ['v1', 'include']]);
+  const [t1, , t3] = m.tiles;
+  assert.ok(t1.kind === 'value' && t3.kind === 'value' && t1.value === t3.value, 'the same capture and lines are one');
 });
 
 test('BL620: random steps over random captures against the watch as it was', () => {
@@ -364,13 +381,14 @@ test('BL620: random steps over random captures against the watch as it was', () 
   })();
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const texts = ['clock locked', 'not ready', 'T1', 'hum', 'C', ' ', '[a.b]', 'µs', '(', '3', 'Clock', 'READY'];
-  const regexes = [String.raw`^\d`, 'locked$', String.raw`\bT1\b`, 'hum=4[0-2]', String.raw`(?<!not )ready`, String.raw`\d{2}\.\d`, '[A-Z]{3}', String.raw`(?:C|c) `];
+  const regexes = [String.raw`^\d`, 'locked$', String.raw`\bT1\b`, 'hum=4[0-2]', String.raw`(?<!not )ready`, String.raw`\d{2}\.\d`, '[A-Z]{3}', String.raw`(?:C|c) `, String.raw`(T1|hum)`];
   const captures: CaptureSpec[] = [
     { kind: 'regex', pattern: TEMP_RE }, { kind: 'regex', pattern: String.raw`hum=(?<hum>\d+)` }, { kind: 'regex', pattern: String.raw`\d+` },
     { kind: 'regex', pattern: 't1 (?<t>\\d+) c', caseSensitive: false }, { kind: 'regex', pattern: String.raw`(\d+) (C|c)` }, { kind: 'regex', pattern: String.raw`^(?<head>\S+) ` },
     { kind: 'regex', pattern: String.raw`(?<a>abc) (?<n>\d+) \k<a>` },
+    { kind: 'values', names: ['hum'] }, { kind: 'values', names: ['temp', 'hum'] }, { kind: 'values', names: ['v1'] },
   ];
-  let carried = 0;
+  let beside = 0;
   for (let k = 0; k < 300; k++) {
     const cap = pick(captures);
     const steps = Array.from({ length: 1 + Math.floor(r() * 3) }, () => {
@@ -382,9 +400,8 @@ test('BL620: random steps over random captures against the watch as it was', () 
     });
     const col = new Rig().set.add({ name: 'x', format: 'csv', save: false, captures: [cap] }).capture!.columns[0].name;
     const { m, now, old } = watchTracks({ loggers: [watchOf('l1', 'w', steps, [cap])], tiles: [oldTile('t1', 'w', col)] });
-    if (m.notes.some((n) => n.kind === 'rule')) continue;
-    carried++;
+    if (m.captures.some((c) => c.kind !== 'steps' && c.lines)) beside++;
     assert.deepEqual(now.t1, old.t1, `${JSON.stringify(steps)} over ${JSON.stringify(cap)}`);
   }
-  assert.ok(carried > 150, `${carried} of 300 carried`);
+  assert.ok(beside > 60 && beside < 240, `${beside} of 300 carried beside the regex, the rest in it`);
 });

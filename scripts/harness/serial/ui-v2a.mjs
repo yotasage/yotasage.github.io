@@ -238,6 +238,54 @@ export async function v2aSession(browser, base, bundle) {
     }
   }
 
+  // --- BL666 (D731): an old watch of label=value pairs that left some lines out keeps leaving them out; the builder
+  // shows the condition, and taking it away lets the tile read every line, one undo entry ---------------------------------
+  {
+    const watch = { id: 'l1', port: W_KEY, portName: 'Weather station', spec: { name: 'air', format: 'csv', save: false, rule: { steps: [{ kind: 'exclude', text: 'hum=' }] }, captures: [{ kind: 'values', names: ['temp', 'hum'] }] }, on: true, colour: '#0072b2', dest: 'browser' };
+    const init = ([lg, tile]) => {
+      try {
+        if (sessionStorage.getItem('v2a.kept')) return;
+        sessionStorage.setItem('v2a.kept', '1');
+        localStorage.setItem('serial.loggers', JSON.stringify({ v: 1, list: [lg] }));
+        localStorage.setItem('serial.tiles', JSON.stringify({ list: [tile], collapsed: false }));
+      } catch {
+        // opaque origin
+      }
+    };
+    const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en', init: script(init, [watch, { ...OLD_TILE, logger: 'air' }]) });
+    try {
+      await openDevice(page, 'weather-station');
+      const cap = await waitFor(page, async () => (await hubParts(page)).captures[0] ?? null, 8000);
+      // three of its lines have come (each holds hum=) and the tile, as the watch did, shows none of them
+      await page.waitForFunction(() => !!window.__serialValues, null, { timeout: 10000 });
+      const came = await waitFor(page, async () => {
+        const m = await mirrorOf(page, 'dev-weather-station');
+        return m && m.end >= 3 ? m.end : null;
+      }, 12000);
+      const before = await tileView(page, 't1');
+      const row = `[data-testid=serial-captures] [data-testid=serial-capture-row][data-id="${cap?.id}"] [data-testid=serial-capture-open]`;
+      const title = await page.getAttribute(row, 'title');
+      await page.click(row);
+      await page.waitForSelector('[data-testid=serial-cb-line]', { timeout: 10000 });
+      const said = await page.textContent('[data-testid=serial-cb-line] span');
+      await page.click('[data-testid=serial-cb-line-remove]');
+      await page.click('[data-testid=serial-cb-apply]');
+      const after = await waitFor(page, async () => {
+        const v = await tileView(page, 't1');
+        return v?.state === 'number' ? v : null;
+      }, 10000);
+      const free = (await hubParts(page)).captures[0];
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press('Control+z');
+      const back = await waitFor(page, async () => (await hubParts(page)).captures[0]?.lines ?? null, 4000);
+      record(G, 'BL666: an old watch of pairs that left some lines out still does; the builder shows which, and taking it away is one undo entry',
+        cap?.kind === 'pairs' && cap.lines?.length === 1 && !!came && !!before && before.state !== 'number' && /do not contain “hum=”/.test(title ?? '') && said === 'Lines that do not contain “hum=”' && !!after && !free?.lines && back?.length === 1,
+        `${came} lines, the tile ${before?.state}; "${said}"; without it ${after?.value?.text ?? 'nothing'}; after undo ${back?.length ?? 0} condition(s)`);
+    } finally {
+      await shut(context);
+    }
+  }
+
   // --- a session file and a link from before ----------------------------------------------------------------------------
   {
     const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en' });

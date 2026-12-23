@@ -38,12 +38,14 @@ function engineCapture(c: ListCapture, picks: readonly { index: number; header: 
     if (vs.some((x) => x.v.unit)) out.units = vs.map((x) => x.v.unit ?? '');
     const mods = vs.filter((x) => x.v.mods && x.v.mods.length > 0).map((x) => ({ name: x.header, mods: x.v.mods ?? [] }));
     if (mods.length > 0) out.mods = mods;
+    if (c.lines) out.lines = c.lines;
     return out;
   }
   const all = regexColumns(c.pattern, c.columns);
   const base: RegexCaptureSpec = { kind: 'regex', pattern: c.pattern };
   if (c.caseSensitive === false) base.caseSensitive = false;
   if (c.deviceTime) base.deviceTime = c.deviceTime;
+  if (c.lines) base.lines = c.lines;
   // every column in its own order under its own name: the capture as it is kept (an old logger's, byte for byte)
   if (picks.length === all.length && picks.every((p, i) => p.index === i && p.header === all[i].name)) return c.columns ? { ...base, columns: c.columns } : base;
   return { ...base, columns: picks.map((p) => ({ ...all[p.index], name: p.header })) };

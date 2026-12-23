@@ -7,6 +7,7 @@
 
 import '../logger/mods';
 import { createCapture, readValueSpans, type Capture, type CaptureSpec, type ColumnSpec } from '../logger/capture';
+import { Rule } from '../logger/rule';
 import { checkSteps, LINE_KINDS, type Step, type StepKind, type StepsProblem } from '../logger/steps';
 import { compilePattern, compileSteps } from '../logger/stepsCompile';
 import { runSteps, type StepRun } from '../logger/stepsRun';
@@ -221,8 +222,16 @@ export type SpanFinder = (text: string, out: ValueSpan[]) => ValueSpan[];
  * The finder of a capture's value spans. Steps and a regex: the capture's regex with indices. Pairs (BL628, D729): the
  * engine's own reading of the line with positions (`readValueSpans`), so a value is marked exactly when it is
  * captured: a value without a label (v1, v2…), none on a line that holds a word, the last of a label given twice.
+ * A capture with lines of its own (BL666) marks nothing on the others.
  */
 export function spanFinder(c: ListCapture): SpanFinder | null {
+  const find = finderOf(c);
+  if (!find || c.kind === 'steps' || !c.lines) return find;
+  const rule = new Rule({ steps: c.lines });
+  return (text, out) => (rule.test(text) ? find(text, out) : out);
+}
+
+function finderOf(c: ListCapture): SpanFinder | null {
   if (c.kind === 'pairs') {
     const names = new Map<string, string>();
     for (const v of c.values) names.set(v.label ?? v.name, v.name);

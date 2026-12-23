@@ -480,6 +480,13 @@
   }
 }
 
+/* BL666: one of the lines' conditions beside its remove button */
+.lineRule {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 767px) {
   .line {
     grid-template-columns: minmax(0, 1fr);

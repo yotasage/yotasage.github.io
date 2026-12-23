@@ -8,6 +8,7 @@
 // Framework-free; loaded only where the list is used (B-JS, D549).
 
 import { regexGroups, type ColumnSpec, type DeviceTimeFormat, type ValueMod } from '../logger/capture';
+import type { RuleStep } from '../logger/rule';
 import type { StepCapture } from '../logger/steps';
 import type { LoggerEntry } from './loggers';
 import { isWatchName, WATCH_PREFIX, type StripTileSpec, type TileSpec } from './tiles';
@@ -38,12 +39,16 @@ export interface RegexListCapture {
   deviceTime?: DeviceTimeFormat;
   /** Absent: one value per named group (or g1…), as the engine names them; else these, each with its group. */
   columns?: ColumnSpec[];
+  /** BL666 (D731): the lines it reads (include and exclude steps, from an old watch); absent: every line. */
+  lines?: RuleStep[];
 }
 
 export interface PairsListCapture {
   id: string;
   kind: 'pairs';
   values: PairValue[];
+  /** BL666: as in RegexListCapture. */
+  lines?: RuleStep[];
 }
 
 export type ListCapture = StepsListCapture | RegexListCapture | PairsListCapture;

@@ -8,6 +8,8 @@
 // (D521, D522, D532): a column may have a `read` (hex, binary, h:mm:ss) and modifiers, run after the match by
 // mods.ts when it is loaded (`registerMods`); a capture with none is the same as before.
 
+import type { RuleStep } from './rule';
+
 export type ColumnType = 'auto' | 'number' | 'text';
 
 /** V1a (R25, D521): a modifier on a captured value, run in order after the match by mods.ts (`modValue`). */
@@ -49,6 +51,9 @@ export interface RegexCaptureSpec {
   columns?: readonly ColumnSpec[];
   /** Format of the `devtime` group; default: hms when it holds a colon, else seconds. */
   deviceTime?: DeviceTimeFormat;
+  /** BL666 (D731): include and exclude steps of the capture's own: it reads only the lines that pass them (absent:
+   * every line). Applied by mods.ts, as `as` and `units` are. */
+  lines?: readonly RuleStep[];
 }
 
 export interface ValuesCaptureSpec {
@@ -61,6 +66,8 @@ export interface ValuesCaptureSpec {
    * serial.captures) and its unit. Applied by mods.ts (the worker), as modifiers are (D532). */
   as?: readonly string[];
   units?: readonly string[];
+  /** BL666: as in RegexCaptureSpec. */
+  lines?: readonly RuleStep[];
 }
 
 export type CaptureSpec = RegexCaptureSpec | ValuesCaptureSpec;
