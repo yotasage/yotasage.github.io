@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { readValues, readValueSpans } from '../logger/capture';
 import type { Step } from '../logger/steps';
 import {
   addable, applyCapture, emptyCapture, exampleCapture, kindsAt, lineRunner, markerOf, moveStep, newStep, orderOk,
@@ -111,4 +112,76 @@ test('captureBuild: Apply adds, changes in place and carries a rename to tiles a
   // Edit applied: the steps become a regex in place, the value keeps its name
   const ed = applyCapture(parts([lab()]), toRegex(lab()));
   assert.deepEqual([ed.value?.captures[0].kind, ed.value?.captures[0].id, ed.value?.loggers[0].values], ['regex', 'c1', ['temp']]);
+});
+
+/** Lines of labels, numbers, separators and words in a seeded random order (BL628). */
+function valueLines(seed: number, count: number): string[] {
+  let s = seed >>> 0;
+  const rnd = (n: number): number => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % n;
+  };
+  const labels = ['temp', 'hum', 'v1', 'v2', 'x', 'T1'];
+  const joins = ['=', ':', '= ', ': ', ' ', '=', ':'];
+  const numbers = ['21.4', '-3', '0x1F', '1e3', '.5', '40', '7'];
+  const noise = ['ok', '7C', '=', ':', '+', 'temp', 'hum:', 'x=', 'a=b=3'];
+  const between = [' ', ' ', ',', ', ', '\t', ';', '\u00a0', ' \u2003', ',,', '\r'];
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    let line = '';
+    for (let k = rnd(5); k >= 0; k--) {
+      const kind = rnd(20);
+      line += kind < 13 ? labels[rnd(labels.length)] + joins[rnd(joins.length)] + numbers[rnd(numbers.length)] : kind < 17 ? numbers[rnd(numbers.length)] : noise[rnd(noise.length)];
+      if (k > 0) line += between[rnd(between.length)];
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+test('captureBuild (BL628): a pairs capture marks in the terminal exactly the values the engine captures', () => {
+  const c: ListCapture = { id: 'p1', kind: 'pairs', values: [{ name: 'temp' }, { name: 'humidity', label: 'hum' }, { name: 'first', label: 'v1' }, { name: 'x' }] };
+  const run = lineRunner(c)!;
+  const mark = markerOf(c)!;
+  const marked = (text: string): string[] => {
+    const m = mark(text) ?? [];
+    const out: string[] = [];
+    for (let i = 0; i < m.length; i += 2) out.push(text.slice(m[i], m[i + 1]));
+    return out.sort();
+  };
+  const captured = (text: string): string[] => run.run(text).values.map((v) => v.text).filter((t) => t !== '').sort();
+  // written as two tokens, without a label, twice on a line, beside a word, split by a semicolon
+  assert.deepEqual(marked('temp: 21.4 hum=40'), ['21.4', '40']);
+  assert.deepEqual(marked('1.5, 2.5'), ['1.5'], 'the first value without a label is v1');
+  assert.deepEqual(marked('temp=1 temp=2'), ['2'], 'the engine keeps the last');
+  assert.deepEqual(marked('temp=21.4 ok'), [], 'a line with a word in it is not a line of values');
+  assert.deepEqual(marked('temp=21.4C'), []);
+  assert.deepEqual(marked('temp=1;hum=2'), []);
+  // the spans the builder shows on its sample are the same, by name
+  assert.deepEqual(run.run('hum=40, temp=3').spans.map((s) => [s.name, 'hum=40, temp=3'.slice(s.start, s.end)]), [['humidity', '40'], ['temp', '3']]);
+  let some = 0;
+  for (const [i, line] of valueLines(628, 4000).entries()) {
+    const want = captured(line);
+    assert.deepEqual(marked(line), want, `seed 628, line ${i}: ${JSON.stringify(line)}`);
+    if (want.length > 0) some++;
+  }
+  assert.ok(some > 300, `${some} lines with a captured value`);
+});
+
+test('captureBuild (BL628): readValueSpans reads a line as the engine\'s readValues does and says where each value stands', () => {
+  const labels: string[] = [], values: string[] = [], labels2: string[] = [], at: number[] = [];
+  const fixed = ['temp: 21.4', 'temp=21.4,hum=40', '1.5, 2.5 ,3', 'temp=21.4 ok', 'a=1;b=2', 'temp= 5', 'temp : 5', '', '  ', 'x=0x1F y:-3e2', 'temp=1 temp=2', '=5', 'a=b=3', 'a:', 'a: ,5', ' ,temp=1, ', 'temp=\u00a05', '\ufeff7', 'a:\u30005'];
+  let good = 0;
+  for (const text of [...fixed, ...valueLines(6280, 4000)]) {
+    const n = readValues(text, labels, values);
+    const m = readValueSpans(text, labels2, at);
+    assert.equal(m, n, JSON.stringify(text));
+    if (n < 0) continue;
+    assert.deepEqual(labels2.slice(0, n), labels, JSON.stringify(text));
+    assert.deepEqual(values.map((_, k) => text.slice(at[2 * k], at[2 * k + 1])), values, JSON.stringify(text));
+    if (n > 1) good++;
+  }
+  assert.ok(good > 200, `${good} lines of two or more values`);
 });

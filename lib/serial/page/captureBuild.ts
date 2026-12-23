@@ -6,7 +6,7 @@
 // Apply: the capture checked, its renamed values carried to tiles and loggers (renameValue), put in the list.
 
 import '../logger/mods';
-import { createCapture, type Capture, type CaptureSpec, type ColumnSpec } from '../logger/capture';
+import { createCapture, readValueSpans, type Capture, type CaptureSpec, type ColumnSpec } from '../logger/capture';
 import { checkSteps, LINE_KINDS, type Step, type StepKind, type StepsProblem } from '../logger/steps';
 import { compilePattern, compileSteps } from '../logger/stepsCompile';
 import { runSteps, type StepRun } from '../logger/stepsRun';
@@ -182,16 +182,10 @@ export interface LineValues {
   spans: ValueSpan[];
 }
 
-const NUM_SRC = String.raw`[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|[-+]?0[xX][0-9a-fA-F]+`;
-const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
-/** A RegExp with indices finding the capture's values; group names to value names. */
-export function spanRegex(c: ListCapture): { re: RegExp; groups: { group: string | number; name: string }[] } | null {
+/** A RegExp with indices finding the values of a steps or regex capture; group names to value names. */
+export function spanRegex(c: Exclude<ListCapture, { kind: 'pairs' }>): { re: RegExp; groups: { group: string | number; name: string }[] } | null {
   try {
-    if (c.kind === 'pairs') {
-      const alts = c.values.map((v, i) => `(?<![^\\s,;])${esc(v.label ?? v.name)}(?:[:=]\\s*|[:=]?[\\s,]+)(?<p${i}>${NUM_SRC})`);
-      return { re: new RegExp(alts.join('|'), 'dg'), groups: c.values.map((v, i) => ({ group: `p${i}`, name: v.name })) };
-    }
     const pattern = c.kind === 'steps' ? compilePattern(c) : c.pattern;
     const cols = c.kind === 'steps' ? [{ group: c.name, name: c.name }] : regexColumns(c.pattern, c.columns).map((col) => ({ group: col.group ?? col.name, name: col.name }));
     const flags = c.kind === 'regex' && c.caseSensitive === false ? 'di' : 'd';
@@ -220,12 +214,48 @@ export function spansOn(s: { re: RegExp; groups: { group: string | number; name:
   return out;
 }
 
+/** Finds a capture's value spans on a line, pushed onto `out`. */
+export type SpanFinder = (text: string, out: ValueSpan[]) => ValueSpan[];
+
+/**
+ * The finder of a capture's value spans. Steps and a regex: the capture's regex with indices. Pairs (BL628, D729): the
+ * engine's own reading of the line with positions (`readValueSpans`), so a value is marked exactly when it is
+ * captured: a value without a label (v1, v2…), none on a line that holds a word, the last of a label given twice.
+ */
+export function spanFinder(c: ListCapture): SpanFinder | null {
+  if (c.kind === 'pairs') {
+    const names = new Map<string, string>();
+    for (const v of c.values) names.set(v.label ?? v.name, v.name);
+    const labels: string[] = [];
+    const at: number[] = [];
+    return (text, out) => {
+      const n = readValueSpans(text, labels, at);
+      const first = out.length;
+      for (let k = 0; k < n; k++) {
+        const name = names.get(labels[k] || `v${k + 1}`);
+        if (name === undefined) continue;
+        for (let j = first; j < out.length; j++) {
+          if (out[j].name !== name) continue;
+          out.splice(j, 1);
+          break;
+        }
+        out.push({ name, start: at[2 * k], end: at[2 * k + 1] });
+      }
+      return out;
+    };
+  }
+  const s = spanRegex(c);
+  return s ? (text, out) => spansOn(s, text, out) : null;
+}
+
 /** A marker for the terminal's rows (D582): the value spans of a line as [start, end…], or null when it gives none. */
 export function markerOf(c: ListCapture): ((text: string) => number[] | null) | null {
-  const s = spanRegex(c);
-  if (!s) return null;
+  const find = spanFinder(c);
+  if (!find) return null;
+  const sp: ValueSpan[] = [];
   return (text) => {
-    const sp = spansOn(s, text);
+    if (sp.length !== 0) sp.length = 0;
+    find(text, sp);
     if (sp.length === 0) return null;
     const out: number[] = [];
     for (const x of sp) out.push(x.start, x.end);
@@ -247,7 +277,7 @@ export function lineRunner(c: ListCapture): LineRunner | null {
   } catch {
     return null;
   }
-  const spans = spanRegex(c);
+  const find = spanFinder(c);
   const units = captureValues(c);
   return {
     run(text: string): LineValues {
@@ -259,7 +289,7 @@ export function lineRunner(c: ListCapture): LineRunner | null {
       }
       if (!ok) return { ok: false, values: [], spans: [] };
       const values = cap.columns.map((col, i) => ({ name: col.name, unit: units[i]?.unit ?? col.unit ?? '', text: cap.texts[i] ?? '', num: cap.nums[i] }));
-      return { ok: values.some((v) => v.text !== ''), values, spans: spans ? spansOn(spans, text) : [] };
+      return { ok: values.some((v) => v.text !== ''), values, spans: find ? find(text, []) : [] };
     },
   };
 }

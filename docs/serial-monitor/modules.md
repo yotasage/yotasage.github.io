@@ -105,7 +105,7 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   `RuleSpec` (steps, sources), `Rule` (`test`, `takesSource`, `every`) (D39).
 - [capture.ts](../../lib/serial/logger/capture.ts) (10.4 kB): `CaptureSpec` (regex or values), `ColumnSpec`,
   `createCapture` → `Capture` (`exec`, `columns`, `texts`, `nums`, `devTime`), `captureError`, `regexGroups`,
-  `DeviceTimeRule` (a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `toNumber`,
+  `DeviceTimeRule` (a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `readValueSpans` (the same reading with positions, D729), `toNumber`,
   `NUMBER`, `JSON_NUMBER`. U2a: `createCaptures` (one capture as it is, several as `CaptureList`: columns in order, a shared name one column, `keep`), `capturesOf` (the old `capture` as a list of one), `capturesError`.
   V1a: the types `ValueMod`, `ColumnSpec.mods`/`read` (`NumberRead`), `ValuesCaptureSpec.mods`, and the hook
   `registerMods` (D521, D522, D532).
@@ -320,7 +320,7 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 
 - `lib/serial/page/captureBuild.ts` (loaded with the builder; imports mods.ts so previews run modifiers): the step kinds
   that fit at a place (`orderOk`, `kindsAt`, `addable`, D520's order), `newStep`, `moveStep`, `problemStep`;
-  `suggestedCapture` (Capture this value, D581), `exampleCapture` (an example with free names, D588), `toRegex`
+  `spanFinder` (a pairs capture's spans by the engine's reading, D729), `suggestedCapture` (Capture this value, D581), `exampleCapture` (an example with free names, D588), `toRegex`
   (Edit, D583), `regexWithColumns`; `engineSpec` (through capturePlan's `pickCaptures`) and `lineRunner` (values as the
   worker gives them), `spanRegex` / `spansOn` / `markerOf` (value spans, the terminal's marker, D582); `applyCapture`
   (D580, D587: checked, names free, renames carried by `renameValue`). Tests: `captureBuild.test.ts`.
