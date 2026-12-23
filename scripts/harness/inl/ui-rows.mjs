@@ -215,14 +215,18 @@ export async function choicesCheck(browser, base, h) {
   const line = p.locator('[data-testid=inl-set-line]');
   await line.scrollIntoViewIfNeeded();
   await line.focus();
+  // Each key waits for the one before it to show, as a person's do (sent with no gap, a loaded machine once lost the choice).
   await p.keyboard.press('ArrowDown');
+  await p.waitForSelector('[data-testid=inl-set-line-list] [role=option]', { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(60);
   await p.keyboard.press('ArrowDown');
+  await p.waitForTimeout(60);
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => document.querySelector('[data-testid=inl-set-line]')?.dataset.value === 'best', null, { timeout: 8000 }).catch(() => {});
   const k1 = { value: await p.evaluate(choiceValue, 'inl-set-line'), text: await p.evaluate(choiceText, 'inl-set-line'), undo: await undoTitle() };
   await p.waitForSelector('[data-testid=inl-set-line-reset]', { timeout: 5000 }).catch(() => {});
   const inlBtns = await p.evaluate(`(() => { const f = ${btnLook.toString()}; return ['inl-look-reset', 'inl-set-line-reset'].map((id) => f(document.querySelector('[data-testid=inl-inspector] [data-testid=' + id + ']'))); })()`);
-  await p.click('[data-testid=inl-undo]');
+  await p.click('[data-testid=inl-undo]', { timeout: 8000 }).catch(() => {});
   await p.waitForFunction(() => document.querySelector('[data-testid=inl-set-line]')?.dataset.value === 'terminal', null, { timeout: 8000 }).catch(() => {});
   const k2 = { value: await p.evaluate(choiceValue, 'inl-set-line'), undo: await undoTitle() };
   ok(k1.value === 'best' && !!k1.text && !/\(default\)/.test(k1.text) && k1.undo !== t0 && k2.value === 'terminal' && k2.undo === t0,
@@ -240,7 +244,7 @@ export async function choicesCheck(browser, base, h) {
   await p.locator('[data-testid=inl-look-dash-list] [role=option][data-value=dashed]').click({ timeout: 5000 }).catch(() => {});
   await p.waitForFunction(() => document.querySelector('[data-testid=inl-look-dash]')?.dataset.value === 'dashed', null, { timeout: 8000 }).catch(() => {});
   const m1 = { value: await p.evaluate(choiceValue, 'inl-look-dash'), undo: await undoTitle() };
-  await p.click('[data-testid=inl-undo]');
+  await p.click('[data-testid=inl-undo]', { timeout: 8000 }).catch(() => {});
   await p.waitForFunction(() => document.querySelector('[data-testid=inl-look-dash]')?.dataset.value === 'solid', null, { timeout: 8000 }).catch(() => {});
   const m2 = { value: await p.evaluate(choiceValue, 'inl-look-dash'), undo: await undoTitle() };
   ok(m1.value === 'dashed' && m1.undo !== m0 && m2.value === 'solid' && m2.undo === m0,
