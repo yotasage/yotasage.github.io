@@ -711,6 +711,11 @@
   background: var(--ds-accent-soft);
 }
 
+/* On the selected row's tint the quietest ink is too faint in the dark theme (under 3:1). */
+.zoneActiveRow .subMeta {
+  color: var(--ds-ink-2);
+}
+
 /* --------------------------------------------------------------------------
    Difference & Offset Math Panel
    -------------------------------------------------------------------------- */
