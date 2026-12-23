@@ -27,7 +27,6 @@ import fieldStyles from '../../styles/Fields.module.css';
 interface LoadedDoc {
   name: string;
   bytes: Uint8Array;
-  pageCount: number | null;
   meta: PdfMetadata;
   password?: string;
 }
@@ -82,6 +81,9 @@ export default function EditMetadataPage() {
   const [doc, setDoc] = React.useState<LoadedDoc | null>(null);
   const [locked, setLocked] = React.useState<LockedFile | null>(null);
   const [loading, setLoading] = React.useState(false);
+  // The page count comes from pdf.js, often after a quick Save is done. It is kept beside the document, not in it:
+  // `doc` is what the result is made from, and a new `doc` clears the result (BL740).
+  const [counted, setCounted] = React.useState<{ bytes: Uint8Array; pages: number } | null>(null);
 
   const [title, setTitle] = React.useState('');
   const [author, setAuthor] = React.useState('');
@@ -124,11 +126,11 @@ export default function EditMetadataPage() {
     try {
       const meta = await runReadPdfMetadata(bytes, password);
       setLocked(null);
-      setDoc({ name, bytes, pageCount: null, meta, password });
+      setDoc({ name, bytes, meta, password });
       populateForm(meta);
       setFileName(`${baseName(name)}-metadata`);
       void pdfPreview(bytes, 160, password)
-        .then((p) => setDoc((prev) => (prev && prev.bytes === bytes ? { ...prev, pageCount: p.pageCount } : prev)))
+        .then((p) => setCounted({ bytes, pages: p.pageCount }))
         .catch(() => undefined);
     } catch (e) {
       if (isPasswordError(e)) {
@@ -203,6 +205,8 @@ export default function EditMetadataPage() {
   const collidingKeys = customRows
     .map((r) => r.key.trim())
     .filter((k) => k && STANDARD_KEYS.has(k));
+
+  const pageCount = doc && counted && counted.bytes === doc.bytes ? counted.pages : null;
 
   const outputName = `${safeFileName(fileName, 'metadata').replace(/\.pdf$/i, '')}.pdf`;
 
@@ -356,7 +360,7 @@ export default function EditMetadataPage() {
             <div className={styles.fileBanner}>
               <strong>{doc.name}</strong>
               <span className={styles.fileBannerMeta}>
-                {doc.pageCount !== null ? `${t(doc.pageCount === 1 ? 'pdf.ff.pagesOne' : 'pdf.ff.pagesMany', { n: doc.pageCount })} · ` : ''}
+                {pageCount !== null ? `${t(pageCount === 1 ? 'pdf.ff.pagesOne' : 'pdf.ff.pagesMany', { n: pageCount })} · ` : ''}
                 {formatBytes(doc.bytes.length)}
               </span>
               {doc.meta.hasXmp ? (

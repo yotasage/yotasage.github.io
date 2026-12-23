@@ -94,7 +94,7 @@ Companion reference to [pdf-tools-plan.md](pdf-tools-plan.md) (ground rules, arc
 - `check.mjs` — Node verification suite for Phase 1–3 `lib/pdf/*` modules (Checks 1–28).
 - `check-p4.mjs` — Node verification suite for Phase 4 WASM/OCR/compression/linearize/repair/compare/redact/PDF/A/OCR modules and self-hosted assets (Checks 29–37; `npm run check` runs all **37 checks**).
 - `ui.mjs` — Headless Edge/Chrome Playwright suite covering `/pdf/main` and all 33 routes, 390px phone overflow checks, Phase 1–3 interactive E2E flows, and final zero-errors/zero-third-party-requests verification.
-- `ui-p4.mjs` — Phase 4 browser E2E suite invoked by `ui.mjs` covering `/licenses`, Ghostscript compression, QPDF linearization & repair, Compare PDFs, Redact PDF, Ghostscript PDF/A-2b, and real self-hosted Tesseract.js OCR (`npm run ui` runs all **39 checks**).
+- `ui-p4.mjs` — Phase 4 browser E2E suite invoked by `ui.mjs` covering `/licenses`, Ghostscript compression, QPDF linearization & repair, Compare PDFs, Redact PDF, Ghostscript PDF/A-2b, and real self-hosted Tesseract.js OCR (`npm run ui` runs all **40 checks**: 1 to 39 and 18b, Edit metadata's result staying when pdf.js's page count arrives after Save, BL740; `PDF_UI_ONLY=18,18b npx tsx ui.mjs [base URL]` runs tests alone, and a base URL may be a served copy of the static export).
 
 ## Phase 2 & vector/reader execution history (complete)
 

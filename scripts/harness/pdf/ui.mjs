@@ -1,6 +1,7 @@
 // Browser verification harness for /pdf/* pages.
 //   npm run ui            (spawns `next start -p 3024` automatically)
 //   tsx ui.mjs <baseUrl>  (runs against an already running server)
+//   PDF_UI_ONLY=18,18b tsx ui.mjs [baseUrl]  (only the tests with these numbers)
 
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -50,7 +51,11 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
+// The numbers of the tests to run alone (PDF_UI_ONLY=18,18b), or null for all of them.
+const ONLY = process.env.PDF_UI_ONLY ? new Set(process.env.PDF_UI_ONLY.split(',').map((s) => s.trim()).filter(Boolean)) : null;
+
 async function runTest(name, fn) {
+  if (ONLY && !ONLY.has(name.split('.')[0])) return;
   try {
     await fn();
     results.push({ name, pass: true });
@@ -661,6 +666,49 @@ async function main() {
     );
   });
 
+  // 18b. The result stays when the page count arrives after Save (BL740). pdf.js counts the pages for the file
+  // banner and is slower to start than the save itself now and then; the count used to make a new document object,
+  // which cleared the result, so the Download button vanished. Here pdf.js's worker file is held back until the
+  // result shows, which makes the late count happen every time.
+  await runTest('18b. Edit metadata: the result stays when the page count arrives after Save', async () => {
+    let release;
+    const held = new Promise((r) => (release = r));
+    let heldBack = 0;
+    const pattern = '**/pdfjs/pdf.worker*';
+    await context.route(pattern, async (route) => {
+      heldBack++;
+      await held;
+      await route.continue();
+    });
+    try {
+      await page.goto(`${baseUrl}/pdf/edit-metadata`, { waitUntil: 'networkidle' });
+      await page.locator('input[type="file"]').setInputFiles(pdfUpload('meta.pdf', metadataPdf));
+      const titleInput = page.locator('input[placeholder="Document title"]');
+      await titleInput.waitFor({ timeout: 15000 });
+      await titleInput.fill('Late count');
+      await page.getByRole('button', { name: 'Save metadata', exact: true }).click();
+      const dlBtn = page.getByRole('button', { name: /^Download meta-metadata\.pdf$/ });
+      await dlBtn.waitFor({ timeout: 20000 });
+      const banner = page.locator('strong', { hasText: 'meta.pdf' }).locator('xpath=..');
+      const before = await banner.innerText();
+      assert(!/1 page/.test(before), `the page count showed before pdf.js's worker was let through: "${before}"`);
+      assert(heldBack > 0, 'pdf.js asked for no worker file, so the late count was not made to happen');
+      release();
+      await page.waitForFunction(
+        () => [...document.querySelectorAll('strong')].some((s) => s.textContent === 'meta.pdf' && /1 page/.test(s.parentElement.textContent)),
+        null,
+        { timeout: 20000 },
+      );
+      // Two frames for the effect that cleared the result to have run.
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      assert(await dlBtn.isVisible(), 'the Download button vanished when the page count arrived after Save');
+      assert((await titleInput.inputValue()) === 'Late count', 'the typed title was lost');
+    } finally {
+      release();
+      await context.unroute(pattern);
+    }
+  });
+
   // 19. Remove annotations (inspect breakdown, strip all, verify download).
   await runTest('19. Remove annotations (breakdown renders + strip all annotations)', async () => {
     await page.goto(`${baseUrl}/pdf/remove-annotations`, { waitUntil: 'networkidle' });
@@ -1015,10 +1063,10 @@ const passed = results.filter((r) => r.pass).length;
 const failed = results.filter((r) => !r.pass).length;
 console.log('─'.repeat(64));
 console.log(`${passed} passed, ${failed} failed.`);
-// The tests this script runs when it runs to its end (1 to 39, with ui-p4.mjs's 31 to 38). Fewer means a part was
+// The tests this script runs when it runs to its end (1 to 39 and 18b, with ui-p4.mjs's 31 to 38). Fewer means a part was
 // left out or the run ended early, and fails; an error outside a test ends the script with exit code 1. Tests
 // added: raise the number. Removed on purpose: lower it, and say why in the commit.
-const DECLARED = 39;
+const DECLARED = ONLY ? ONLY.size : 40;
 if (results.length < DECLARED) console.log(`FAIL  ${results.length} tests ran, fewer than the ${DECLARED} this script declares: it ended early, or a part of it was left out`);
 else if (results.length > DECLARED) console.log(`${results.length} tests ran, more than the ${DECLARED} this script declares: raise DECLARED in ui.mjs`);
 process.exit(failed || results.length < DECLARED ? 1 : 0);
