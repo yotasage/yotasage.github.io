@@ -11,7 +11,7 @@
 // gives none) and, for comparison, within ±2 standard uncertainties. `focus` codes are where a moved bit or segment
 // switches on (K6a: the average over the codes hides an under-coverage there, which K6c's run model is for).
 // Called by check.mjs with the compiled modules; `--coverage N` sets the seeds per case; `--cases a,b` picks cases by
-// their key.
+// their key; `--cov-first N` starts the seeds elsewhere (7000; K27d looked at others too).
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
@@ -42,7 +42,7 @@ export function truthOn(levels, codes) {
   return { inl, inlBest, dnl };
 }
 
-export async function checkCoverage({ build, seeds = 40, quiet = false, only = null }) {
+export async function checkCoverage({ build, seeds = 40, quiet = false, only = null, first = 7000 }) {
   const require = createRequire(import.meta.url);
   const St = require(join(build, 'lib', 'inl', 'steps.js'));
   const S = require(join(build, 'lib', 'inl', 'synth.js'));
@@ -207,7 +207,7 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
     const T = [tally(), tally()];
     const tc = performance.now();
     for (let s = 0; s < seeds; s++) {
-      const seed = 7000 + 97 * s;
+      const seed = first + 97 * s;
       const got = cs.kind === 'path' ? pathSeed(seed) : ownerSeed(cs, seed);
       got.forEach(([table, levels], j) => count(T[j], table, levels, cs.focus, cs.codeStep * (cs.step2 ? 2 : 1)));
     }
@@ -215,7 +215,7 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
   }
   const ms = performance.now() - t0;
   if (!quiet) {
-    console.log(`\ncoverage of the error bars (L4b, K6b): ${seeds} synth seeds per case, truth = the DAC's expected transfer; share of codes within the 95 % interval (within ±2 u)`);
+    console.log(`\ncoverage of the error bars (L4b, K6b): ${seeds} synth seeds per case from ${first}, truth = the DAC's expected transfer; share of codes within the 95 % interval (within ±2 u)`);
     for (const r of results) {
       for (const [who, t] of [['P', r.P], ['A − B matched', r.D]]) {
         if (!t) continue;
