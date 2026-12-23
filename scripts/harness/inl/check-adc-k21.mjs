@@ -93,6 +93,28 @@ export async function checkAdcK21({ build, ok, python }) {
     cases.push({ name: `typed range, ${what}`, note: `gain ${gl.gainLsb.toFixed(4)} ± ${gl.gainU.toFixed(4)} LSB, offset ${(ol.offset * 1e3).toFixed(3)} ± ${(ol.offsetU * 1e3).toFixed(3)} mV, G ${ol.g.toFixed(5)}, V_os ${(ol.vos * 1e3).toFixed(3)} mV; the truth within ${Math.max(...zs.map(Math.abs)).toFixed(2)} u, levels within ${z.toFixed(2)} u`, ask: { kind: 'stepped', x: Array.from(st.input), codes: Array.from(st.codes), m, fs, low }, parts: (py) => [...compare(tr, py), ...compareErrors(tr, py.errors, m)] });
   }
 
+  // ── BL403: sweeps both ways: ½ crossing, correlated levels, hysteresis ──
+  {
+    const W = M('adc', 'synthSweep');
+    const mid = Y.adcLevels({ bits: 6, seed: 91, dnlSigma: 0.1, bowLsb: 0.3, missing: [33] });
+    const h = (k) => 0.3 + 0.2 * Math.sin(k / 9);
+    for (const [level, correlated, skew, hyst, missing] of [['mean', true, false, true, [33]], ['half', false, true, false, [33]], ['half', true, true, true, [33]]]) {
+      const [up, down] = [1, -1].map((s) => mid.map((v, k) => v + (hyst ? (s * h(k)) / 2 : 0)));
+      const o = { fromLsb: -2, toLsb: 65, stepLsb: 0.1, perStep: 30, sweeps: [1, -1, 1, -1], noise: skew ? W.skewed(0.6) : (z) => 0.4 * z, seed: 92, lsbV: 0.01, zeroV: 0.1 };
+      const st = W.sweptAdc(up, down, o);
+      const r = St.analyseStepped(st.input, (i) => st.codes[i], null, S({ mode: 'stepped', bits: 6, level, correlated }));
+      const [tr, g] = [r.transitions, r.stepped.hysteresis];
+      const zh = Math.max(...Array.from({ length: 63 }, (_, i) => Math.abs(g.h[i + 1] - (hyst ? 0.01 * h(i + 1) : 0)) / g.hU[i + 1]));
+      // The level found over both directions together is the middle of the two only for symmetric noise.
+      const z = level === 'half' && hyst ? NaN : zOf(tr, mid.map((v) => 0.1 + 0.01 * v));
+      ok(zh < 4.8 && !(z >= 4.8) && JSON.stringify(tr.missing) === JSON.stringify(missing), `sweeps (${level}${correlated ? ', correlated' : ''}): H within ${zh.toFixed(2)} u, levels ${z.toFixed(2)} u, missing ${tr.missing}`);
+      cases.push({ name: `two sweeps each way, ${skew ? 'skewed' : 'normal'} noise, level ${level}${correlated ? ', correlated' : ''}`, note: `H mean ${(g.mean * 1e3).toFixed(3)} ± ${(g.meanU * 1e3).toFixed(3)} mV, largest ${(g.max.value * 1e3).toFixed(2)} mV at ${g.max.k}, within ${zh.toFixed(2)} u of the truth${z === z ? `, levels within ${z.toFixed(2)} u` : ''}`, ask: { kind: 'sweeps', x: Array.from(st.input), codes: Array.from(st.codes), m: 64, level, correlated }, parts: (py) => {
+        const lv = top(py.t);
+        return [...compare(tr, py), ['H', diff(nums(g.h.slice(1)), py.h, lv)], ['H u', diff(nums(g.hU.slice(1)), py.hU, top(py.hU))], ['mean H', Math.abs(g.mean - py.mean[0]) / lv], ['mean H u', Math.abs(g.meanU / py.mean[1] - 1)]];
+      } });
+    }
+  }
+
   // ── BL402, BL445: a histogram with a typed sine or ramp: levels in volts, gain and offset ──
   for (const [input, uPct, missing] of [['sine', 0, [77]], ['sine', 0.5, []], ['ramp', 0, [20, 90]], ['ramp', 0.1, []]]) {
     const [m, fs, g, e] = [256, 2.5, 0.013, -0.004];

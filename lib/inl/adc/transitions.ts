@@ -1,11 +1,12 @@
 /**
  * Step L11a: transition levels → DNL and INL on the terminal and the best-fit line (research-methods.md §2, IEEE 1241
- * eq. 37–45), with the uncertainty of the levels carried through exactly for both covariance shapes the tests give:
+ * eq. 37–45), with the uncertainty of the levels carried through exactly for the covariance shapes the tests give:
  *
  * - `cumulative` (code density): T[k] = f(Hc[k]) with Hc a cumulative count, so Cov(T_i, T_j) = g_i·g_j·c·F_i·(1 − F_j)
  *   for i ≤ j (multinomial counts: c the number of trials, F_k = Hc[k]/c, g_k = dT/dHc). Every product with this matrix
  *   is two running sums, so the best fit's residual variances are O(M).
  * - `independent` (stepped input): a variance per level.
+ * - `banded` (stepped input, K21: levelCov.ts): Cov(T_i, T_i+d) for d up to `bw` at c[i·(bw + 1) + d]; O(M·bw).
  *
  * The INL of a transition is (T[k] − line(k))/lsb; its variance is that of the residual (the line's own estimate
  * included), divided by lsb² (the lsb's own uncertainty is second order). The DNL of code k is (T[k + 1] − T[k])/lsb − 1.
@@ -18,7 +19,8 @@ export { AdcError } from './error';
 
 export type LevelCov =
   | { kind: 'cumulative'; F: Float64Array; g: Float64Array; c: number }
-  | { kind: 'independent'; u: Float64Array };
+  | { kind: 'independent'; u: Float64Array }
+  | { kind: 'banded'; bw: number; c: Float64Array };
 
 /** IEEE 1241 eq. 44: a code is missing when its DNL is at most −0.9 LSB. */
 export const MISSING_DNL = -0.9;
@@ -27,6 +29,7 @@ export const MISSING_DNL = -0.9;
 export function covEntry(cov: LevelCov, i: number, j: number): number {
   if (cov.kind === 'independent') return i === j ? cov.u[i] * cov.u[i] : 0;
   const [a, b] = i <= j ? [i, j] : [j, i];
+  if (cov.kind === 'banded') return b - a <= cov.bw ? cov.c[a * (cov.bw + 1) + b - a] : 0;
   return cov.g[a] * cov.g[b] * cov.c * cov.F[a] * (1 - cov.F[b]);
 }
 
@@ -36,6 +39,18 @@ function sigmaTimes(cov: LevelCov, idx: Int32Array, v: Float64Array): Float64Arr
   const out = new Float64Array(n);
   if (cov.kind === 'independent') {
     for (let p = 0; p < n; p++) out[p] = cov.u[idx[p]] ** 2 * v[p];
+    return out;
+  }
+  if (cov.kind === 'banded') {
+    for (let p = 0; p < n; p++) {
+      const row = idx[p] * (cov.bw + 1) - idx[p];
+      out[p] += cov.c[row + idx[p]] * v[p];
+      for (let q = p + 1; q < n && idx[q] - idx[p] <= cov.bw; q++) {
+        const e = cov.c[row + idx[q]];
+        out[p] += e * v[q];
+        out[q] += e * v[p];
+      }
+    }
     return out;
   }
   const { F, g, c } = cov;

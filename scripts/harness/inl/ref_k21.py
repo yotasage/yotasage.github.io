@@ -63,6 +63,76 @@ def cov_levels(n, p, W, extra, correlated):
     return c + np.diag(extra)
 
 
+def half_levels(xs, n, p):
+    """BL403: the ½ crossing of a logistic curve fitted by maximum likelihood (Fisher scoring on numpy's solve, in x
+    itself rather than a scaled one) in the window of crossing.ts; as `mean_levels`."""
+    o = np.argsort(xs, kind="stable")
+    xs, n, p = xs[o], n[o], p[o]
+    G, K = p.shape
+    dx = np.sort(np.diff(xs))[(G - 2) // 2]
+    rank = {q: np.count_nonzero(p < q, axis=0) for q in (0.16, 0.5, 1 - 0.16)}
+    c = rank[0.5]
+    ok = (c > 0) & (c < G)
+    own = np.where(ok, (xs[np.clip(rank[1 - 0.16] - 1, 0, G - 1)] - xs[np.clip(rank[0.16], 0, G - 1)]) / 2, np.nan)
+    t, W, extra, var = np.full(K, np.nan), np.zeros((G, K)), np.zeros(K), np.zeros(K)
+    for k in np.flatnonzero(ok):
+        near = own[max(0, k - 5):k + 6]
+        near = np.sort(near[np.isfinite(near)])
+        h = 2 * near[len(near) // 2]
+        xc = (xs[c[k] - 1] + xs[c[k]]) / 2
+        i = np.flatnonzero(np.abs(xs - xc) <= h * (1 + 1e-9))
+        i = np.arange(min(i.min(), c[k]) if len(i) else c[k], (i.max() if len(i) else c[k] - 1) + 1)
+        fit = None
+        if len(i) >= 6:
+            fit = logistic(xs[i] - xc, p[i, k], n[i], 2, h)
+        coarse = fit is None
+        if fit is None and len(i) >= 3:
+            fit = logistic(xs[i] - xc, p[i, k], n[i], 1, h)
+        if fit is None:
+            i = np.array([c[k] - 1, c[k]])
+            (xa, xb), (pa, pb) = xs[i], p[i, k]
+            if not (pa < 0.5 <= pb):
+                t[k] = xc
+            else:
+                t[k] = np.interp(0.5, [pa, pb], [xa, xb])
+                W[i, k] = -(xb - xa) * np.array([pb - 0.5, 0.5 - pa]) / (pb - pa) ** 2
+            var[k] = np.sum(W[:, k] ** 2 * p[:, k] * (1 - p[:, k]) / n)
+        else:
+            t[k], W[i, k], var[k] = xc + fit[0], fit[1], fit[2]
+        if coarse or np.count_nonzero((p[:, k] > 0) & (p[:, k] < 1)) < 3:
+            extra[k] = dx * dx / 12
+    return t, xs, n, p, W, extra, var
+
+
+def logistic(x, p, n, deg, h):
+    """p = 1/(1 + e^−(a + b x + c x²)): the crossing nearest 0, its derivative by each share, its variance."""
+    X = np.vander(x, deg + 1, increasing=True)
+    a = np.zeros(deg + 1)
+    a[1] = 3.4 / h
+    for _ in range(40):
+        q = 1 / (1 + np.exp(-X @ a))
+        w = np.maximum(1e-12, q * (1 - q)) * n
+        F = (X * w[:, None]).T @ X
+        step = np.linalg.solve(F, X.T @ (n * (p - q)))
+        a = a + step
+        if not np.all(np.isfinite(a)) or np.max(np.abs(step) * h ** np.arange(deg + 1)) > 1e3:
+            return None
+        if np.max(np.abs(step) * h ** np.arange(deg + 1)) < 1e-11 * max(1, np.max(np.abs(a) * h ** np.arange(deg + 1))):
+            break
+    else:
+        return None
+    r = np.roots(a[::-1]) if deg == 2 else np.array([-a[0] / a[1]])
+    r = np.real(r[np.abs(np.imag(r)) < 1e-12 * h])
+    r = [v for v in r if a[1] + 2 * (a[2] if deg == 2 else 0) * v > 0]
+    if a[1] <= 0 or not r or abs(r[0]) > h:
+        return None
+    x0 = r[0]
+    slope = a[1] + 2 * (a[2] if deg == 2 else 0) * x0
+    e = x0 ** np.arange(deg + 1)
+    l = np.linalg.solve(F, e)
+    return x0, -n * (X @ l) / slope, e @ l / slope ** 2
+
+
 def lines(t, cov):
     """Both lines over the levels found: LSB, offset, INL, DNL and their u from the dense covariance."""
     K = len(t)
@@ -133,6 +203,38 @@ def case_stepped(c):
     out = levels_out(s * t, cov)
     if "fs" in c:
         out["errors"] = errors(s * t, cov, c["fs"], c["low"])
+    return out
+
+
+def sweep_levels(x, codes, m, tol, level, correlated, pick=None):
+    """Levels and covariance of the steps chosen by `pick` (all without one)."""
+    xs, n, p = shares(x, codes, m, tol)
+    if pick is not None:
+        xs, n, p = xs[pick], n[pick], p[pick]
+    if level == "half":
+        t, _, n, p, W, extra, var = half_levels(xs, n, p)
+        cov = cov_levels(n, p, W, 0 * extra, correlated)
+        np.fill_diagonal(cov, var + extra)  # the fit's own variance (from its curve, not the shares)
+        return t, cov
+    t, _, n, p, W, extra = mean_levels(xs, n, p)
+    return t, cov_levels(n, p, W, extra, correlated)
+
+
+def case_sweeps(c):
+    """BL403: sweeps up and down: the levels by either definition with their covariance, H = T_up − T_down."""
+    x, codes, m = np.array(c["x"]), np.array(c["codes"]), c["m"]
+    t, cov = sweep_levels(x, codes, m, None, c["level"], c["correlated"])
+    out = levels_out(t, cov)
+    xs, _, _ = shares(x, codes, m, None)
+    d = np.sign(np.diff(xs))
+    d = np.concatenate([[d[0]], d])
+    (a, ca), (b, cb) = (sweep_levels(x, codes, m, None, c["level"], True, d == s) for s in (1, -1))
+    h = a - b
+    f = np.flatnonzero(np.isfinite(h))
+    ch = (ca + cb)[np.ix_(f, f)]
+    out["h"] = nn(h)
+    out["hU"] = nn(np.where(np.isfinite(h), np.sqrt(np.diag(ca + cb)), np.nan))
+    out["mean"] = [float(h[f].mean()), float(np.sqrt(ch.sum()) / len(f))]
     return out
 
 
@@ -209,7 +311,7 @@ def case_sinefit(c):
     return {"amplitude": amp, "amplitudeU": float(np.sqrt(d @ cov @ d)), "offset": float(p[2] - (m - 1) / 2), "offsetU": float(np.sqrt(cov[2, 2])), "cycles": float(cyc), "residual": float(np.sqrt(np.mean(r * r))), "used": len(r)}
 
 
-KINDS = {"sinefit": case_sinefit, "known": case_known, "file": case_file, "stepped": case_stepped}
+KINDS = {"sweeps": case_sweeps, "sinefit": case_sinefit, "known": case_known, "file": case_file, "stepped": case_stepped}
 
 if __name__ == "__main__":
     data = json.load(open(sys.argv[1], encoding="utf-8"))

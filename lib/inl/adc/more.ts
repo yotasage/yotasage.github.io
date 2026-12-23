@@ -8,7 +8,7 @@
 import type { ColumnPair } from './columns';
 import type { AdcSettings } from './types';
 
-export interface AdcMore extends Partial<Pick<AdcSettings, 'bits' | 'codeMin' | 'groupTol' | 'fullScale' | 'rangeLow' | 'sine' | 'ramp' | 'sineFit'>> {
+export interface AdcMore extends Partial<Pick<AdcSettings, 'bits' | 'codeMin' | 'groupTol' | 'fullScale' | 'rangeLow' | 'sine' | 'ramp' | 'sineFit' | 'level' | 'correlated'>> {
   /** BL401: the input and code columns of the log's own file. */
   columns?: ColumnPair | null;
 }
@@ -29,16 +29,18 @@ const RULES: { [K in keyof Required<AdcMore>]: [(v: unknown) => boolean, string]
   sine: [(v) => isObj(v) && num(v.amplitude, 1e-12, 1e12) && orNull(v.centre, -1e12) && orNull(v.u, 0), 'an amplitude over 0, a centre and an uncertainty (numbers or null)'],
   ramp: [(v) => isObj(v) && num(v.from, -1e12, 1e12) && num(v.to, -1e12, 1e12) && v.to > v.from && orNull(v.u, 0), 'a range that goes up and an uncertainty (a number or null)'],
   sineFit: [(v) => typeof v === 'boolean', 'true or false'],
+  level: [(v) => v === 'half', 'mean or half'],
+  correlated: [(v) => typeof v === 'boolean', 'true or false'],
   columns: [(v) => isObj(v) && name(v.input) && name(v.codes), 'the names of two columns (input, codes)'],
 };
 const KEYS = Object.keys(RULES) as Array<keyof AdcMore>;
 
-/** The typed settings only (null, false, `auto` and absent ones left out); undefined when none is typed. */
+/** The typed settings only (null, false, `auto`, `mean` and absent ones left out); undefined when none is typed. */
 export function tidyAdcMore(m: AdcMore | null | undefined): AdcMore | undefined {
   const out: Record<string, unknown> = {};
   for (const k of KEYS) {
     const v = m?.[k];
-    if (v !== undefined && v !== null && v !== 'auto' && v !== false) out[k] = v;
+    if (v !== undefined && v !== null && v !== 'auto' && v !== false && v !== 'mean') out[k] = v;
   }
   return Object.keys(out).length ? (out as AdcMore) : undefined;
 }

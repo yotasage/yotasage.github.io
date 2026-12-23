@@ -44,9 +44,15 @@ export interface AdcSettings {
   ramp: { from: number; to: number; u: number | null } | null;
   /** K21 (BL402): a sine histogram's sine also fitted to its codes in time (the readings must be sampled evenly). */
   sineFit: boolean;
+  /** K21 (BL403): a stepped test's level: `mean`, the balance point of the shares (the ½ crossing for symmetric noise),
+   *  or `half`, the ½ crossing fitted locally (adc/crossing.ts; for skewed noise; needs about 6 steps in the noise). */
+  level: 'mean' | 'half';
+  /** K21 (BL403): a stepped test's neighbouring levels with the covariance of the readings they share (adc/levelCov.ts),
+   *  else taken as independent. Changes the uncertainties only. */
+  correlated: boolean;
 }
 
-export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null, sine: null, ramp: null, sineFit: false }) as AdcSettings;
+export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null, sine: null, ramp: null, sineFit: false, level: 'mean', correlated: false }) as AdcSettings;
 
 /** A largest |value| and where. */
 export interface AdcExtreme {
@@ -220,6 +226,27 @@ export interface AdcHistogram {
   fit: AdcSineFit | null;
 }
 
+/** K21 (BL403): the hysteresis of a stepped test, or why there is none: `hyst-one-way` (the input went one way only;
+ *  the steps each way) or `hyst-no-common` (no transition was found both ways). All in the input's unit. */
+export type AdcHysteresis =
+  | {
+    kind: 'hysteresis';
+    steps: { up: number; down: number };
+    /** The transition levels with the input going up and going down (NaN where not found), and H = up − down. */
+    up: { t: Float64Array; u: Float64Array };
+    down: { t: Float64Array; u: Float64Array };
+    h: Float64Array;
+    hU: Float64Array;
+    /** Transitions found both ways, the largest |H| and the mean H with their u. */
+    compared: number;
+    max: AdcExtreme;
+    mean: number;
+    meanU: number;
+    /** The terminal line's |LSB|, for H in LSB. */
+    lsb: number;
+  }
+  | { kind: 'none'; why: AdcReason<'hyst-one-way' | 'hyst-no-common'> };
+
 export interface AdcStepped {
   /** Input steps found, readings per step (median), the tolerance used, the input range covered. */
   steps: number;
@@ -232,6 +259,8 @@ export interface AdcStepped {
   unmatched: number;
   /** Transitions with fewer than three steps inside them (share strictly between 0 and 1): the step's dx²/12 is in their uncertainty. */
   unresolved: number;
+  /** K21 (BL403): up and down sweeps apart. */
+  hysteresis: AdcHysteresis;
 }
 
 /** Readings left out of the codes (not whole numbers, outside the code range). */
@@ -249,6 +278,7 @@ export interface AdcResult {
   dropped: AdcDropped;
   /** Notes for the page: `adc-not-clipped` (low/high, lowest/highest code seen), `adc-few-samples` (β99 over 0.5 LSB),
    *  `adc-missing`, `adc-dropped` (not whole, outside), and for a stepped test `adc-unmatched`, `adc-not-found`,
-   *  `adc-nonmonotonic`, `adc-unresolved` (counts). */
+   *  `adc-nonmonotonic`, `adc-unresolved` (counts), and with `correlated` `adc-corr-cut` (K21:
+   *  the noise spans so many codes that covariances of levels further apart than `band` codes are left out). */
   notes: AdcReason[];
 }
