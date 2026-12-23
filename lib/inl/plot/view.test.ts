@@ -7,13 +7,15 @@ import test from 'node:test';
 import { panDomainByPixels, zoomDomainAroundPx } from '../../../components/Plotter/canvasPointerHelpers';
 import type { AxisDomain } from '../../plotter/layout';
 import { DEFAULT_VIEW, linearPanel, panelXValue, panelYValue, type ChartPanel, type ChartView, type Domain } from './frame';
+import { resultsList } from '../chart/results';
 import { goldenCases } from './goldenCases';
 import { goldenCasesB } from './goldenCasesB';
 import { panelItems } from './legend';
 import {
-  backView, boxZoom, canBack, canForward, chartKey, fitAll, fitY, forwardView, HISTORY_MAX, itemsYExtent, MERGE_GAP_MS, ownerOf,
-  padExtent, panBy, panDomain, pushView, setDomain, shownViews, usable, viewOf, viewsFrom, zoomAt, zoomCentre, zoomDomain, type Views,
+  backView, boxZoom, canBack, canForward, chartKey, fitAll, forwardView, HISTORY_MAX, MERGE_GAP_MS, ownerOf,
+  panBy, panDomain, pushView, setDomain, shownViews, usable, viewOf, viewsFrom, zoomAt, zoomCentre, zoomDomain, type Views,
 } from './view';
+import { fitY, itemsYExtent, padExtent } from './fitView';
 import { fitPanel, kindOfKey, pointsYExtent } from './viewMore';
 
 /** mulberry32: the same random cases every run. */
@@ -192,6 +194,34 @@ test('Y fit over the X in view: from the data points, and from a chart\'s own it
   const pf = (last.panels as ChartPanel[]).find((q) => q.id === p0.id)!;
   const e = itemsYExtent(panelItems(last.list.items, pf), pf)!;
   assert.ok(e[0] >= pf.y0 - 1e-9 && e[1] <= pf.y1 + 1e-9 && e[1] - e[0] > 0.8 * (pf.y1 - pf.y0), `extent ${e} in ${pf.y0}…${pf.y1}`);
+});
+
+const chart = (c: ReturnType<typeof goldenCases>[number], more: object = {}) => {
+  const f = c.input!();
+  return resultsList({ ...f.input, pick: null, hover: null, ...more } as unknown as Parameters<typeof resultsList>[0]);
+};
+test('BL727: Y fits to the values, not to a picked or hovered code\'s line, on every chart with codes', () => {
+  let n = 0;
+  for (const c of goldenCases().filter((q) => q.input && ['inl', 'dnl', 'transfer'].includes(q.kind))) {
+    const first = chart(c);
+    const p0 = (first.panels as ChartPanel[])[0];
+    const zx = zoomAt(null, first.panels as ChartPanel[], p0.id, { x: 0.3 }, p0.x + p0.w * 0.6, p0.y);
+    const at = Math.round((p0.x0 + 0.6 * (p0.x1 - p0.x0)));
+    const y = (more: object) => {
+      const f = chart(c, { view: zx, ...more });
+      const p = (f.panels as ChartPanel[]).find((q) => q.id === p0.id)!;
+      return fitY(zx, f.panels as ChartPanel[], p.id, () => itemsYExtent(panelItems(f.list.items, p), p)).panels[p.id].y;
+    };
+    assert.deepEqual(y({ pick: at }), y({}), `${c.name}: picked`);
+    assert.deepEqual(y({ hover: at }), y({}), `${c.name}: hovered`);
+    n++;
+  }
+  assert.ok(n >= 3);
+  // Data that goes past both edges of the plot still counts.
+  const p = linearPanel('main', 0, 0, 100, 100, 0, 10, 0, 10);
+  const bar = { k: 'path', xy: Float64Array.of(50, -40, 50, 160), stroke: { color: '#000', width: 1 } } as const;
+  assert.deepEqual(itemsYExtent([bar as never], p), [-6, 14]);
+  assert.deepEqual(itemsYExtent([{ ...bar, xy: Float64Array.of(50, 0, 50, 100) } as never], p), null);
 });
 
 test('history: back and forward round trip, a new view after Back drops the forward ones, at most 50 per key', () => {

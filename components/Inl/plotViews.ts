@@ -9,8 +9,9 @@ import { useSyncExternalStore } from 'react';
 import { noteCapsOf } from './plotNotes';
 import type { DisplayItem } from '../../lib/plotter/scene/list';
 import { DEFAULT_VIEW, type ChartPanel, type ChartView } from '../../lib/inl/plot/frame';
+import type * as FitView from '../../lib/inl/plot/fitView';
 import { panelItems } from '../../lib/inl/plot/legend';
-import { backView, canBack, canForward, fitAll, fitY, forwardView, itemsYExtent, pushView, viewOf, zoomCentre, type Axis, type Views } from '../../lib/inl/plot/view';
+import { backView, canBack, canForward, fitAll, forwardView, pushView, viewOf, zoomCentre, type Axis, type Views } from '../../lib/inl/plot/view';
 
 export type PlotTool = 'select' | 'pan' | 'zoom' | 'text' | 'arrow' | 'marker';
 
@@ -149,8 +150,10 @@ export function fitYActive(): void {
   if (!a) return;
   const p = panelOf(a);
   if (!p) return;
+  // K29: its maths come on the first press (kept after); the chart as drawn when pressed.
   const { panels, items } = a.drawn();
-  changeView(a.key, fitY(viewOf(views, a.key), panels, p.id, () => itemsYExtent(panelItems(items, p), p)));
+  // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
+  void (import('../../lib/inl/plot/fitView') as Promise<typeof FitView>).then((m) => changeView(a.key, m.fitY(viewOf(views, a.key), panels, p.id, () => m.itemsYExtent(panelItems(items, p), p))));
 }
 
 /** `+` / `-`: zoom about the centre of the panel the pointer was last over. */

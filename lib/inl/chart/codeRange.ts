@@ -7,7 +7,8 @@ import type { DisplayItem } from '../../plotter/scene/list';
 import type { ChartPanel, ChartView } from '../plot/frame';
 import { viewDomain } from '../plot/frame';
 import { panelItems } from '../plot/legend';
-import { fitY, itemsYExtent, ownerOf } from '../plot/view';
+import { fitY, itemsYExtent } from '../plot/fitView';
+import { ownerOf } from '../plot/view';
 
 const CODES = new Set(['transfer', 'inl', 'dnl', 'runs', 'updown', 'logs', 'pair']);
 /** Whether chart `kind` is drawn against the code. */
@@ -36,17 +37,9 @@ export function codesInView(view: ChartView | null | undefined, all: readonly [n
 /** The x axis of codes a to b, with the room at the ends the charts give all their codes. */
 export const codesX = (a: number, b: number): ChartView => ({ panels: { main: { x: [a - 0.75, b + 0.75] } } });
 
-/** Whether an item goes from the top of the plot to its foot: a picked code's line, a carry's, a shaded code; no value. */
-function fullHeight(it: DisplayItem, p: ChartPanel): boolean {
-  if (it.k === 'rect' || it.k === 'rrect') return it.y <= p.y && it.y + it.h >= p.y + p.h;
-  if (it.k !== 'path' || it.xy.length !== 4) return false;
-  const [xa, ya, xb, yb] = it.xy;
-  return xa === xb && Math.min(ya, yb) <= p.y && Math.max(ya, yb) >= p.y + p.h;
-}
-
 /** `view` with the value axis of every plot that has the codes on its x axis fitted to what it draws there. */
 export function fitYs(view: ChartView, panels: readonly ChartPanel[], items: readonly DisplayItem[]): ChartView {
   let v = view;
-  for (const p of panels) if (ownerOf(panels, p.id, 'x') === 'main') v = fitY(v, panels, p.id, () => itemsYExtent(panelItems(items, p).filter((it) => !fullHeight(it, p)), p));
+  for (const p of panels) if (ownerOf(panels, p.id, 'x') === 'main') v = fitY(v, panels, p.id, () => itemsYExtent(panelItems(items, p), p));
   return v;
 }

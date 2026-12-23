@@ -8,8 +8,7 @@
  * page's chunk); view.test.ts compares the two over random linear and log domains. A panel that shares its x axis
  * (`xFrom`) has its x written to the panel it reads x from.
  */
-import type { DisplayItem } from '../../plotter/scene/list';
-import { DEFAULT_VIEW, panelYValue, type ChartPanel, type ChartView, type Domain, type PanelView } from './frame';
+import { DEFAULT_VIEW, type ChartPanel, type ChartView, type Domain, type PanelView } from './frame';
 
 export type Axis = 'x' | 'y';
 
@@ -21,8 +20,6 @@ export const MERGE_GAP_MS = 600;
 export const BOX_MIN_PX = 8;
 /** The span factor of one `+`/`-` press. */
 export const KEY_ZOOM = 1.25;
-/** The room left above and below the data when Y is fitted, as a share of the span. */
-export const FIT_PAD = 0.05;
 
 /** The chart key of a kind and a source (`inl:log:A`, `overview:pair`). */
 export const chartKey = (kind: string, source: string): string => `${kind}:${source}`;
@@ -68,7 +65,7 @@ export function panDomain(lo: number, hi: number, log: boolean, deltaPx: number,
 
 // ── Views over a chart's panels ─────────────────────────────────────────────────────────────────────────────────
 
-const findPanel = (panels: readonly ChartPanel[], id: string): ChartPanel | undefined => panels.find((p) => p.id === id);
+export const findPanel = (panels: readonly ChartPanel[], id: string): ChartPanel | undefined => panels.find((p) => p.id === id);
 
 /** The panel id a view's domain of `axis` is written to: x goes to the panel named by `xFrom` (a shared x axis). */
 export function ownerOf(panels: readonly ChartPanel[], id: string, axis: Axis): string {
@@ -171,8 +168,8 @@ function boxSide(a: AxisOf, p0: number, p1: number): [number, number] | null {
   return a.invert ? [1 - f1, 1 - f0] : [f0, f1];
 }
 
-const toAxis = (v: number, log: boolean) => (log ? Math.log10(v) : v);
-const fromAxis = (v: number, log: boolean) => (log ? Math.pow(10, v) : v);
+export const toAxis = (v: number, log: boolean) => (log ? Math.log10(v) : v);
+export const fromAxis = (v: number, log: boolean) => (log ? Math.pow(10, v) : v);
 
 /**
  * Box zoom: the box's data range becomes the domain (`out` false), or, an Alt-box, the domain shown now is squeezed
@@ -197,63 +194,6 @@ export function boxZoom(view: ChartView | null | undefined, panels: readonly Cha
 
 /** Fit everything: every panel back to its data. */
 export const fitAll = (): ChartView => DEFAULT_VIEW;
-
-/** A y extent padded by `FIT_PAD` (in log10 on a log axis; a single value gets room of its own); null when there is none. */
-export function padExtent(lo: number, hi: number, log: boolean, pad = FIT_PAD): Domain | null {
-  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo || (log && lo <= 0)) return null;
-  const a = toAxis(lo, log);
-  const b = toAxis(hi, log);
-  const span = b - a;
-  const room = span > 0 ? span * pad : log ? 0.5 : Math.max(Math.abs(a) * pad, 1e-12);
-  const d: Domain = [fromAxis(a - room, log), fromAxis(b + room, log)];
-  return usable(d, log) ? d : null;
-}
-
-/**
- * `Y`: fit `panel`'s y over the x in view. `extent(x0, x1)` gives the data's y extent between the x drawn (from the
- * chart's data, or `itemsYExtent` of the panel's items); null (no data there) fits y to all the data.
- */
-export function fitY(view: ChartView | null | undefined, panels: readonly ChartPanel[], panel: string, extent: (x0: number, x1: number) => readonly [number, number] | null): ChartView {
-  const p = findPanel(panels, panel);
-  const v = view ?? DEFAULT_VIEW;
-  if (!p || p.yFixed) return v;
-  const e = extent(p.x0, p.x1);
-  return setDomain(v, panels, panel, 'y', e ? padExtent(e[0], e[1], p.yLog) : null);
-}
-
-/**
- * The y extent (data units) of the points a panel's items draw inside its x range: path and marker points and rects
- * (bars) whose x is in the plot. Items are in px, so it reads them on the panel's drawn y axis; text and images are
- * left out. Pass the clip's items (`panelItems` of legend.ts), which hold only what the chart drew as data.
- */
-export function itemsYExtent(items: readonly DisplayItem[], p: ChartPanel): [number, number] | null {
-  let top = Infinity;
-  let bottom = -Infinity;
-  const xl = p.x - 1e-9;
-  const xr = p.x + p.w + 1e-9;
-  const take = (y: number) => {
-    if (Number.isFinite(y)) {
-      if (y < top) top = y;
-      if (y > bottom) bottom = y;
-    }
-  };
-  const walk = (list: readonly DisplayItem[]) => {
-    for (const it of list) {
-      if (it.k === 'path' || it.k === 'markers') {
-        const xy = it.xy;
-        for (let i = 0; i + 1 < xy.length; i += 2) if (xy[i] >= xl && xy[i] <= xr) take(xy[i + 1]);
-      } else if (it.k === 'rect' || it.k === 'rrect') {
-        if (it.x + it.w >= xl && it.x <= xr) {
-          take(it.y);
-          take(it.y + it.h);
-        }
-      } else if (it.k === 'clip') walk(it.items);
-    }
-  };
-  walk(items);
-  if (!(bottom >= top)) return null;
-  return [panelYValue(p, bottom), panelYValue(p, top)];
-}
 
 // ── History per chart key ──────────────────────────────────────────────────────────────────────────────────────
 
