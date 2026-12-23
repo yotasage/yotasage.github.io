@@ -42,7 +42,8 @@
   --bar-h: var(--ds-header-h, 60px);
   --page-w: 1560px;
   --gutter: 24px;
-  --side-w: clamp(350px, 29vw, 420px);
+  /* In rem, so the column grows with the text (350 to 420 px at the usual size; BL725). */
+  --side-w: clamp(21.875rem, 29vw, 26.25rem);
   --radius: var(--ds-radius-card, 16px);
   --quick: 130ms;
 
@@ -1070,22 +1071,21 @@
 
 .nodeName { font-size: 0.78125rem; color: var(--ink-2); }
 
+/* Two columns where both values fit beside each other at the text's own size, else one (BL725: a split by the
+   screen's width left the second value sticking out with larger text, and at 960 to 1300 px with the usual one). */
 .nodeVals {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5em), 1fr));
   gap: 1px 12px;
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   font-size: 0.78125rem;
 }
 
-.nodeVals > span { display: flex; gap: 6px; min-width: 0; white-space: nowrap; }
+/* A value wider than its column breaks at its spaces instead of sticking out. */
+.nodeVals > span { display: flex; gap: 6px; min-width: 0; white-space: normal; }
 .nodeVals i { font-style: normal; color: var(--ink-3); font-family: var(--font-ui); font-size: 0.75rem; }
 .nodeVals b { font-weight: 400; }
-
-@media (max-width: 400px) {
-  .nodeVals { grid-template-columns: minmax(0, 1fr); }
-}
 
 .goalText {
   margin: 10px 0 0;
@@ -1108,7 +1108,7 @@
 
 /* ---- undo and redo, the draw tool, keyboard handles (M3.3b) ---- */
 
-.history { display: inline-flex; gap: 6px; }
+.history { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 /* M8.3a: the toolbar's link to the Export section, drawn as its buttons. */
 .root .toolLink { display: inline-flex; align-items: center; text-decoration: none; }
 
