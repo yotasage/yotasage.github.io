@@ -11,6 +11,7 @@
 // the clock is fitted onto the log whose readings start first (pairClocks.ts, BL242), so a swap of P and N keeps each
 // log's correction; `PairResult.fit` is still N's clock onto P's. 
 // K27d (BL704): a pair whose clocks' rates differ too much for one offset gets both from a search (pairRate.ts).
+// K30 (BL714): a match is taken only when its edges say more than chance would let two unrelated logs' say (pairChance.ts).
 // Framework-free. The vote is 512 × edges comparisons
 // and the pairing linear in the readings (on the owner's A3/B3 1.2–2.5 s and 0.5–1.2 s), so `pairJob` and
 // `fitClockJob` are generators that yield their progress after a bounded amount of work (BL514, as the steps stage's L5
@@ -23,7 +24,8 @@ import type {
 } from './pairTypes';
 import { clockReference, flipClockSettings, flipFit, IDENTITY_CLOCK, invertClock } from './pairClocks';
 import { marksMatched, marksOf, nearHeader, wholeRuns } from './pairRepeat';
-import { rateSearchJob, type RateSearch } from './pairRate';
+import { likelier, matchEvidenceJob, type Evidence } from './pairChance';
+import { markOffsets, MAX_RATE, rateSearchJob, type RateSearch } from './pairRate';
 import { edgeList, KEY_WORK, refine, voteJob, voteRows, type EdgeList, type Matches, type VoteResult } from './pairVote';
 import { median, medianSigma } from './robust';
 import { maskBits } from './selection';
@@ -151,6 +153,17 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
   let best: { cand: ClockCandidate; mt: Matches } | null = null;
   const refined: Array<{ cand: ClockCandidate; mt: Matches }> = [];
   const score = (c: ClockCandidate) => c.matched + c.agree;
+  // K30 (BL714): what a match says against chance (pairChance.ts).
+  const spanOf = (v: LogView): [number, number] => [v.tMs[0], v.tMs[v.n - 1]];
+  const [sa, sb] = [spanOf(ref.view), spanOf(other.view)];
+  const dh = -cs.fallbackOffsetMs;
+  const judge = function* (mt: Matches, relation: 'same' | 'opposite', leans = 2 * cs.matchIntervals): Generator<PairProgress, Evidence, void> {
+    const job = matchEvidenceJob(a, sa, b, sb, mt, relation, iv, dh, leans);
+    let q = job.next();
+    for (; !q.done; q = job.next()) yield progress();
+    cost.work += 2 * (a.t.length + b.t.length);
+    return q.value as Evidence;
+  };
   for (const e of picked) {
     const r = refine(a, b, (e.bin + 0.5) * iv, e.merged, tol, iv);
     cost.work += refineWork;
@@ -168,34 +181,71 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     let q = job.next();
     for (; !q.done; q = job.next()) yield progress();
     const { found, unsureMs, note } = q.value as RateSearch;
+    // K30: every rate within 2 % was tried, one a reading over the log apart.
+    const e = found ? yield* judge(found.mt, found.rel, Math.max(2 * cs.matchIntervals, (2 * MAX_RATE * (sa[1] - sa[0])) / iv)) : null;
+    if (e && !e.pass) {
+      fit.notes.push(`${found!.good} edges match at a rate of ${((found!.rate - 1) * 1e6).toFixed(0)} ppm, too few to tell from chance`);
+      return null;
+    }
     if (found) {
       fit.notes = [];
       fromMatches(fit, a, b, found.mt, iv, other.view, cs, null);
+      fit.chance = e!;
       fit.candidates = [{ aheadMs: fit.diffMs.median, votes: 0, matched: found.good, agree: found.good, relation: found.rel, rmsReadings: found.rms }];
       fit.notes.push(`the rate found by a search: ${found.good} edges match with ${found.misfit} misfits`);
     }
     if (note) fit.notes.push(note);
     return found ? 'found' : unsureMs > tol ? 'unsure' : null;
   };
-  if (!best || best.cand.matched < cs.minMatchShare * minEdges) {
+  // 2a. The most edges within ±5 readings is not the likeliest match when the steps are short: another offset (of the
+  //     vote's, or one that lets marks meet) is taken when its edges say much more.
+  const ma = marksOf(a);
+  const mb = marksOf(b);
+  let said = best ? yield* judge(best.mt, best.cand.relation) : null;
+  if (best && (!said!.pass || said!.cls < 0 || said!.met < 0.9 * said!.of)) {
+    for (const p of markOffsets(a, ma, b, mb, dh, Math.min(tol, 1.5 * iv))) {
+      if (refined.some((r) => Math.abs(r.cand.aheadMs - p.d) < iv)) continue;
+      refined.push(refine(a, b, p.d, 0, tol, iv));
+      cost.work += refineWork;
+      yield progress();
+    }
+    let top = best;
+    let topSaid = said!;
+    for (const r of refined) {
+      if (r.cand.matched < cs.minMatchShare * minEdges) continue;
+      const e = yield* judge(r.mt, r.cand.relation);
+      if (e.pass && (e.ln > topSaid.ln || !topSaid.pass)) [top, topSaid] = [r, e];
+    }
+    if (top !== best && topSaid.pass && (!said!.pass || topSaid.ln > said!.ln + likelier(said!.met))) {
+      const c = top.cand;
+      fit.notes.push(`an offset ${((c.aheadMs - best.cand.aheadMs) / 1000).toFixed(1)} s from the one with the most edges within ${cs.matchIntervals} readings is used: its edges meet far closer (${topSaid.met} of ${topSaid.of} where both logs run)`);
+      fit.candidates = [c, ...fit.candidates.filter((x) => Math.abs(x.aheadMs - c.aheadMs) >= iv / 2)];
+      best = top;
+      said = topSaid;
+    }
+    yield progress();
+  }
+  if (!best || best.cand.matched < cs.minMatchShare * minEdges || !said!.pass) {
     if ((yield* rateSearch()) === 'found') return yield* finish();
-    return yield* header(`only ${best?.cand.matched ?? 0} of ${minEdges} edges match at the best offset`);
+    const few = !best || best.cand.matched < cs.minMatchShare * minEdges;
+    return yield* header(few ? `only ${best?.cand.matched ?? 0} of ${minEdges} edges match at the best offset`
+      : `${best!.cand.matched} of ${minEdges} edges match at the best offset, no better than two logs that share nothing would (${said!.met} of ${said!.of} meet closely, ln ${said!.ln.toFixed(1)} against ${said!.need.toFixed(1)}, classes ${said!.cls.toFixed(1)})`);
   }
 
   // 2b. A staircase that repeats: the pairing nearest the header clocks when it is as good (pairRepeat.ts).
-  const ma = marksOf(a);
-  const mb = marksOf(b);
   yield progress();
   const near = nearHeader(a, ma, b, mb, best, -cs.fallbackOffsetMs, tol, iv);
   cost.work += refineWork;
   yield progress();
-  if (near) {
+  const nearSaid = near ? yield* judge(near.mt, near.cand.relation) : null;
+  if (near && nearSaid!.pass) {
     const c = near.cand;
     c.votes = vote.votesAt(Math.floor(c.aheadMs / iv), c.relation === 'same' ? 0 : 1);
     fit.notes.push(`the staircase repeats: of the offsets whole runs apart that match alike, the one nearest the header clocks is used, ${((c.aheadMs - best.cand.aheadMs) / 1000).toFixed(1)} s from the one whose step sizes agree most (${c.matched} edges match against ${best.cand.matched})`);
     fit.candidates = [c, ...fit.candidates.filter((x) => Math.abs(x.aheadMs - c.aheadMs) >= iv / 2)];
     refined.push(near);
     best = near;
+    said = nearSaid;
   }
   // Another offset as good is ambiguous, unless it pairs the same codes whole runs away (the log meets itself there)
   // or meets fewer of the marks (a sawtooth one code off matches every ordinary step but no reset).
@@ -210,11 +260,12 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
 
   // 3. Offset (median) and rate (least squares of t_other − t_ref against t_ref, centred).
   fromMatches(fit, a, b, best.mt, iv, other.view, cs, null);
+  fit.chance = said!;
   // K27d: a fit that leaves doubt (another offset as good, edges or readings far apart, a rate beyond the tolerance) is
   // looked at again with a rate. When that shows a large rate but not which steps meet, one offset is a wrong lock.
   if (rival || fit.edges.share < SUGGEST_COINCIDE || fit.residual.rmsReadings > 1 || fit.relation === 'mixed' || (fit.rate.kept && fit.rate.shiftReadings > cs.matchIntervals)) {
     if ((yield* rateSearch()) === 'unsure') {
-      Object.assign(fit, { ...blank, notes: fit.notes, candidates: fit.candidates, vote: fit.vote });
+      Object.assign(fit, { ...blank, notes: fit.notes, candidates: fit.candidates, vote: fit.vote, chance: undefined });
       return yield* header('the clocks run at rates too different for one offset');
     }
   }

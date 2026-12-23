@@ -3,6 +3,7 @@
  * Framework-free.
  */
 import type { LevelsResult } from './levelTypes';
+import type { Evidence } from './pairChance';
 import type { LogClock, LogView, SampleMask, StepsResult } from './types';
 
 /** One log as the pair stage sees it: its view, steps and levels, and the selection the steps stage used. */
@@ -56,6 +57,8 @@ export interface ClockFit {
   /** Vote bin (the larger reading interval, ms), the best merged bin's votes and the best outside it. */
   vote: { binMs: number; peak: number; next: number };
   candidates: ClockCandidate[];
+  /** K30 (BL714): what the edges say for the match against two logs that share nothing (pairChance.ts; not for a known clock). */
+  chance?: Evidence;
   /** Step signs of the matched edges: the same (logs follow), opposite (mirrored) or mixed. */
   relation: 'same' | 'opposite' | 'mixed';
   /** The matched edges' time differences (ms): median, smallest and largest. */

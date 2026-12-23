@@ -64,7 +64,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'pairSweep.ts', 'overview.ts', 'overviewLane.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'limits.ts', 'limitPath.ts', 'units.ts', 'limitRows.ts', 'chart/results.ts', 'export/tables.ts', 'hints.ts', 'arch.ts', 'pairAllan.ts', 'updown.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts', 'adc/synthSweep.ts', 'adc/limits.ts', ...THEORY_FIG_FILES].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'k30PairFixture.ts', 'pairSweep.ts', 'overview.ts', 'overviewLane.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'limits.ts', 'limitPath.ts', 'units.ts', 'limitRows.ts', 'chart/results.ts', 'export/tables.ts', 'hints.ts', 'arch.ts', 'pairAllan.ts', 'updown.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts', 'adc/synthSweep.ts', 'adc/limits.ts', ...THEORY_FIG_FILES].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -282,6 +282,9 @@ await checkK27a({ build, ok });
 // K27d (BL704): the pair's clock at a large rate difference (ref_k27d.py).
 const { checkK27d } = await import('./check-k27d.mjs');
 await checkK27d({ build, ok });
+// K30: a pair's match against chance (BL714) (ref_k30.py).
+const { checkK30 } = await import('./check-k30.mjs');
+await checkK30({ build, ok });
 
 // ── 7d. ADC tests (L11a) ──────────────────────────────────────────────────────────────────────────────────────────
 const { checkAdc } = await import('./check-adc.mjs');

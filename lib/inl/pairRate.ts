@@ -172,7 +172,7 @@ function grow(a: EdgeList, ca: Int8Array, b: EdgeList, cb: Int8Array, lo: number
 /** Offsets (ms) that let a mark of `a` meet one of its class in `b`: per relation those with the most marks and those
  *  nearest the header clocks. The vote over all edges returns the neighbours of its best offset, a step apart, and can
  *  leave out the mirrored or the partly overlapping map that decides whether the best one can be trusted. */
-function markOffsets(a: EdgeList, ma: Marks, b: EdgeList, mb: Marks, dh: number, tol: number): Array<{ d: number; rel: number }> {
+export function markOffsets(a: EdgeList, ma: Marks, b: EdgeList, mb: Marks, dh: number, tol: number): Array<{ d: number; rel: number }> {
   const at = (m: Marks) => {
     const all: number[] = [];
     for (let i = 0; i < m.cls.length; i++) if (m.cls[i] !== 0) all.push(i);
