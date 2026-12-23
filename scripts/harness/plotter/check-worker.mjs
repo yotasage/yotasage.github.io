@@ -125,7 +125,8 @@ export async function runWorkerChecks() {
         h.core.handle({ v, type: 'cursors', seq: 8, a: zoom[0], b: zoom[1], aTraceId: null, bTraceId: null, snapMode: 'free', activeTraceId: 't0', rows: true });
         h.pump();
         const hv = h.of('hover').at(-1);
-        const want = Q.sampleAllVisibleAtX(h.core.traces(), hv.x).map((s) => s.y);
+        // BL234: with the pointer's height and the layout, which say which run of a family is read.
+        const want = Q.sampleAllVisibleAtX(h.core.traces(), hv.x, { py: 250, layout: lay }).map((s) => s.y);
         if (!same(hv.samples.map((s) => s.y), want)) problems.push('hover samples differ');
         const snap = Q.snapPointToTrace(400, 250, lay, 'closest', null);
         if (!same(hv.snap && [hv.snap.x, hv.snap.y], snap && [snap.x, snap.y])) problems.push('snap differs');
