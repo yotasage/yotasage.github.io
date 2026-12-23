@@ -171,7 +171,7 @@ async function placeEach(h, page, sel, label, markers) {
     await page.waitForTimeout(200);
     const none = ofKind((await notesOf(page, sel)).N, 'marker').length === 0;
     await page.keyboard.press('Escape');
-    ok(off && /INL, DNL/.test(title) && none && tool !== 'marker', `${label}: the Marker tool is off here (Notes ▾ says why) and M with a click pins nothing`, `${title} (tool ${tool})`);
+    ok(off && /not on the Sweep/.test(title) && none && tool !== 'marker', `${label}: the Marker tool is off here (Notes ▾ says why) and M with a click pins nothing`, `${title} (tool ${tool})`);
   }
 
   // Edit: a double-click on the text box opens the editor with its text.

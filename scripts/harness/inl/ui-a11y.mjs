@@ -125,6 +125,8 @@ export async function areaA11y(browser, base, flags, h) {
   const counts = {};
   let scans = 0;
   const scan = async (page, theme, state, include = null) => {
+    // A colour half way through its transition (0.14 s on the title bar's tabs) is not a colour of the page.
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.constructor.name === 'CSSTransition' && a.playState === 'running'), null, { timeout: 3000 }).catch(() => {});
     const v = await axeScan(page, AXE, include);
     scans++;
     const hard = v.filter((x) => x.impact === 'serious' || x.impact === 'critical');
