@@ -12,7 +12,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   that opens the Export dialog at Results CSV (export/exportRequest.ts `openExportAt`); the four results buttons, the
   settings link and the saved setups went (the Data group of export/ExportDialog.tsx; the Setup panel's head); DockTables
   into the dock while its Harmonics table or Spurs tab is shown. U1c-3b: a metric's "i" calls `onInfo(metricId, opener)` (the Theory at its part, U7: the
-  Theory tab; the metric info dialog went). `ResultsAndChecksProps` (`dock`, `onShowCoherence`, `onSnap`, `onInfo`; the saved setups' props, optional and unused since E1e until FftTool drops them, BL337), default `ResultsAndChecks`.
+  Theory tab; the metric info dialog went). `ResultsAndChecksProps` (`result`, `dock`, `onShowCoherence`, `onSnap`, `onInfo`; the saved setups' props went with BL337), default `ResultsAndChecks`.
 - [ResultsList.tsx](../../components/Fft/ResultsList.tsx) (4.2, U1c-2b, design.md §3): `fft-results-list`, one list of
   rows `fft-result-row` (U4b-1, D35, P1: one row per metric, `data-metric` the metric's id; `HEADLINE_METRICS`, SNR,
   SINAD, ENOB, SFDR, THD and f₀ (`M-FUND`), first with `data-headline="1"` under "Headline figures", the rest under

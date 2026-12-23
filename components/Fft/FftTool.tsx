@@ -330,11 +330,6 @@ export default function FftTool({ references }: FftToolProps) {
         right: result ? (
           <ResultsAndChecks
             result={result}
-            savedPresets={presets.savedPresets}
-            onCopySettingsLink={presets.onCopySettingsLink}
-            onSaveUserPreset={presets.onSaveUserPreset}
-            onLoadUserPreset={presets.onLoadUserPreset}
-            onDeleteUserPreset={presets.onDeleteUserPreset}
             dock={hosts.dock}
             onShowCoherence={() => showCoherence(hosts.showSetup)}
             onSnap={coh.onSnap}
