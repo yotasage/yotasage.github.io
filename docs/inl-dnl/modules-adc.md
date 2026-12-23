@@ -13,3 +13,18 @@ Part of [modules.md](modules.md): one line per file of `lib/inl/adc/` (step L11a
 - [gain.ts](../../lib/inl/adc/gain.ts) (H1b, D47, D48): `adcGain` (called by `transitionsResult` into `AdcTransitions.gain`) and `gainLine`: a stepped test's gain error on both lines, (M − 2)(|b| − Q)/Q LSB and 100 × that/M % FS against Q = FS/M, FS = M × the terminal LSB snapped to a common full scale within 0.5 % (fullscale.ts `snapFullScale`, as D25); u = (M − 2)·u(b)/Q from the slope's u (`AdcLine.lsbU`: the terminal's Var(T_b − T_a)/(b − a)², the best fit's slope variance, both from the levels' covariance). None, with a reason: `gain-hist` (a histogram's levels are scaled by its end transitions), `gain-ends` (T[1] or T[M − 1] not found), `gain-fs` (no common full scale within 0.5 %).
 - [synth.ts](../../lib/inl/adc/synth.ts): `adcLevels` (random widths, a bow, missing codes; T[1] = 0.5, T[M − 1] = M − 1.5), `adcTruth` (both lines from the definitions), `quantise`, `rampCodes`, `sineCodes` (random phases), `steppedAdc`, `adcFixtureParts` (`adc-sine`, `adc-in`, `adc-code`; `synth.ts`'s `plainPart` is exported for it). T1b: all but `adcFixtureParts` live in [synthCore.ts](../../lib/inl/adc/synthCore.ts) (on synthBase.ts), which this file re-exports.
 - Tests: `gain.test.ts` (H1b: a known gain of 0, +0.3 % and −0.2 % on 6- and 8-bit stepped tests recovered on both lines within 4.5 u over 36 runs with mean z² near 1; the slopes' u against the dense covariance on both shapes; the three reasons), `adc.test.ts` (codes and bits; ramp, sine and stepped truths within 4.5 u with mean z² near 1; amplitude and offset; missing codes by all three; the overdrive note; O(M) variances against the dense matrix; masks), `detect.test.ts` (modes and column kinds; the owner-like HMC pair is a DAC staircase; the core's `adc` request on the fixture, both checks and the key).
+## K21: the engine of the ADC items (2026-12-23, [notes-K21.md](notes-K21.md); its page is K22)
+
+- `columns.ts` (K21, BL401): `keepColumns`, `pickColumns`, `joinColumn`, `xIsValues`, `ColumnPair`, `KEPT_COLUMNS`: which columns of a file are kept and which pair is the input and the codes.
+- `more.ts` (K21): `AdcMore`, `tidyAdcMore`, `readAdcMore`: the typed settings beyond mode and input, for session, link and prefs.
+- `gain.ts`: also `adcOffset`, `offsetLine`, `AdcIdeal`, `NO_IDEAL` (K21, BL444).
+- `known.ts` (K21, BL445): `knownInput`: a histogram's levels in the input's unit, gain and offset from a typed sine or ramp.
+- `sineFit.ts` (K21, BL402): `fitCodeSine`: the sine of a histogram test fitted to the codes in time.
+- `stepLevels.ts` (K21, split from stepped.ts, which re-exports it): `stepGroups`, `shareAtLeast`, `steppedLevels`, `codesFall`.
+- `crossing.ts` (K21, BL403): `halfLevels`: the ½ crossing by a local logistic fit.
+- `levelCov.ts` (K21, BL403): `bandedCov`, `BAND_MAX`: the covariance of neighbouring levels, `LevelCov` kind `banded`.
+- `hysteresis.ts` (K21, BL403): `byDirection`, `hysteresisOf`, `sumVariance`.
+- `limits.ts` (K21, BL443): `checkAdcLimits`, `limitScale`.
+- `synthSweep.ts` (K21, tests and harness): `sweptAdc`, `skewed`: sweeps both ways, hysteresis, skewed noise.
+- Tests: `columns`, `more`, `offset`, `known`, `sineFit`, `steppedK21`, `limits` (`.test.ts`).
+- Harness (`modules-harness.md`): `check-adc-k21.mjs` and `ref_k21.py`, run by `check-adc.mjs`.

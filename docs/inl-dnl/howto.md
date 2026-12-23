@@ -22,7 +22,8 @@ stepped tests.
    page, or paste the text (Ctrl+V). Rohde & Schwarz HMC8012 logs are read as they are; files that continue one
    another are joined into one log.
 2. When two logs look like the P and N sides of one DAC, the tool suggests the pair. Accept it to see the differential
-   P − N; the meters' clocks are lined up for you. The Sweep tab then shows A − B reading by reading over the whole
+   P − N; the meters' clocks are lined up for you. That also works when they
+   run at rates up to 2 % apart; if the edges still do not match, INL and DNL say "edges do not match". The Sweep tab then shows A − B reading by reading over the whole
    time; click A, B or (A + B)/2 in its legend, or show them in the **Traces** tab, to see them too.
 3. Read the result in the **Results** rail on the right (largest |INL| and |DNL| with their codes and error bars,
    missing codes, monotonic or not, offset and gain error, LSB) and on the charts in the middle: the strip above them

@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a and K27b done (2026-12-22; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next K27c and K27d; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text; then K21–K24; BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a–K27d and K21 done (2026-12-23; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next K22 with K24a, then K23, K24b and K24c; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text;  BL408's owner parts open
 
 **Final verify after K25a and K25b** (2026-12-20, 85c593e0, no agent running, the owner's A0/B0 and A3/B3): `npm run typecheck`, `check:repo` (9 of 9) and `build:export` (71 routes) pass; the unit tests on Node 22 pass 2 360 of 2 370 with 3 skipped and 7 failing under the whole suite's load, each passing alone on Node 22: levels.test.ts' 16-bit timing (2.36 s against 2 s), the plotter's F52, exportRun (tikz slices) and sliced.test.ts (which also passes alone now), and lib/bench's webserial stamp, lib/serial's captures and colorRules; lib/plotter, lib/serial, lib/bench, lib/waveforms and lib/dsp are unchanged on this branch since main. `npm run check`: every golden, Python and TikZ figure check passes; the 10 known t-factor differences (3.0–3.9·10⁻⁹, scipy 1.11.3) and B-SETTING (186 ms, then 90, 135 and 127 ms in three runs of the core alone: the one-reading budget's spread, not a regression). `npm run a3` and `npm run bench` pass. `npm run ui`: 2 135 PASS, 2 FAIL, both checks that predate K13b and K15, fixed in the harness: area parts now waits for the slowed part `pick` (K13b's lazy chart-strip selects) before timing the More ▾ chart's wait, and ui-rows.mjs opens the limits' "Per code range, curve, check" and takes the limit's unit (named by its own aria-label beside the labelled number) as named; areas parts and studio then 114 PASS, 0 FAIL.
 
@@ -299,8 +299,8 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K27** (after K26a and K26b; the owner said to continue 2026-12-22) in three steps, K27a and K27b at the same time. BL588 and BL590 wait for the owner's choice.
   - **K27a Time and settling** (E, W, P; **done 2026-12-22**, [notes-K27a.md](notes-K27a.md)): BL581 (a typed time correction per log), BL591 (settling per step or band), BL463 (removed readings freed with joins in undo reach), BL700 (Up/down for a pair pooled separately), BL701 ("% FS of the measured span" in the Codes CSV/TSV and the Limits tile).
   - **K27b Export** (X; **done 2026-12-22**, [notes-K27b.md](notes-K27b.md)): BL599 (comparison figures with guides and limits), BL702 (the drift stack's legend off the data), BL703 (the palette's dashes, legend and notes on the theory's figures), BL593 (more composed figures, "Combine these figures"), BL594 (notes placed by touch).
-  - **K27c Markers and figures** (P, X): BL598 (markers by visit or time), BL591 (the Export tab's "Settling of"), BL705–BL709, howto.md brought up to date, ui.mjs split.
-  - **K27d Drift and clocks** (E, research first): BL587 (DNL bars under temperature drift), BL704 (the pair's clock fit at a large rate difference), a test for K27a's regrouping fix (75fd8867).
+  - **K27c Markers and figures** (P, X; **done 2026-12-23**, [notes-K27c.md](notes-K27c.md)): BL598 (markers by visit or time), BL591 (the Export tab's "Settling of"), BL705–BL709, howto.md brought up to date, ui.mjs split.
+  - **K27d Drift and clocks** (E, research first; **done 2026-12-23**, [notes-K27d.md](notes-K27d.md)): BL587 (DNL bars under temperature drift), BL704 (the pair's clock fit at a large rate difference), a test for K27a's regrouping fix (75fd8867).
 
 ### Theory
 
@@ -309,7 +309,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Large features (the owner said to go on, 2026-12-23)
 
-- **K21–K23 ADC**: K21 engine (BL401, BL402, BL403, BL443, BL444, BL445), K22 page (BL404, BL405, BL406, BL442,
+- **K21–K23 ADC**: K21 engine (**done 2026-12-23**, [notes-K21.md](notes-K21.md); BL401, BL402, BL403, BL443, BL444, BL445), K22 page (BL404, BL405, BL406, BL442,
   BL448, BL443–BL445 fields), K23 export (BL407). Bar: `check-adc.mjs` against numpy, `ui -- --area adc`.
 - **K24 Pairs, drift, linked logs**: K24a BL292 (drift bases), K24b BL293, BL295, BL296, BL297, K24c BL251, BL255,
   BL256 (engine then page). Bar: `check-drift.mjs`, `ui -- --area drift`, `compare`.
@@ -329,6 +329,7 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 6. **BL464, BL479, BL487, BL486**: shared kit, Export shell, poster presets: your word, then the coordinators.
 7. **BL461, BL465, BL498 (shared part), BL238, BL294**: for the plotter's coordinator.
 8. **K21–K24**: answered 2026-12-23: go on without asking.
+   From K21 and K27d: the correlated level uncertainties on by default? The ½ crossing in the Inspector (put under advanced)? BL587: the `shared` rule for DNL bars with few runs?
 9. **K6 (notes-K6a.md Q1):** with two runs the run model's honest 95 % interval at A0's code 32 is ±0.033 LSB
    instead of ±0.0068. Default recommended: the run model by default, with a note that one more run narrows the bars
    about 3×; or only from three runs. **Answered 2026-12-19: as recommended** (the run model by default, with that note).
