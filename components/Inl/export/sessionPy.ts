@@ -15,7 +15,7 @@ import { triggerDownload } from '../../../lib/plotter/exportBasics';
 import { logTables } from '../exportRun';
 import { reportInput } from '../reportInput';
 import type { SourceEntry } from './inputs/facts';
-import { takesCodes } from './pageCodes';
+import { takesCodes } from '../../../lib/inl/export/figCodes';
 import { archOptions } from './figureInput';
 import { pythonFile } from './files';
 import { filesCtx, fileFigure, type SaveEnv } from './saving';

@@ -168,6 +168,10 @@ export const en = {
   'inl.xt.f.codes.pageAt': 'Analyser: {a} to {b}',
   'inl.xt.f.codes.all': 'All codes',
   'inl.xt.f.codes.own': 'As typed under Axes',
+  'inl.xt.f.codes.each': 'As each chart had it',
+  'inl.xt.f.codes.pageEach': 'Analyser: {list}',
+  'inl.xt.f.codes.at': '{a} to {b}',
+  'inl.xt.f.codes.allOf': 'all',
   'inl.xt.undo.codes': 'Codes of {name}',
   // K19b (BL494): the figures in a link.
   'inl.xt.copyWhat.link': 'the link with the figures',

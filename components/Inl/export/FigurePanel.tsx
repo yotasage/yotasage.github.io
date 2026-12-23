@@ -27,7 +27,7 @@ import pl from '../../../styles/Plotter.module.css';
 import s from '../../../styles/InlSettings.module.css';
 import css from '../../../styles/InlExportTab.module.css';
 import { getViews } from '../plotViews';
-import { ownView, takesCodes } from './pageCodes';
+import { codesChoice, withoutCodes, type CodeRange } from '../../../lib/inl/export/figCodes';
 import { Buttons, CheckField, ChoiceField, fmt, NumField, TextField } from './fields';
 import { ARCH_OPTIONS, SWEEP_LANES, stackOn, sweepTraces } from './figureInput';
 import { isStackKind, stackSharesX } from '../../../lib/inl/export/stack';
@@ -124,14 +124,14 @@ export interface FigurePanelProps {
   onPlace?(kind: 'textbox' | 'arrow' | null): void;
   /** K27b (BL599): no INL limit is typed in the Analyser (the limit's check box says so). */
   noLimit?: boolean;
-  /** K23: the codes the page's chart of an ADC figure shows, null when all. */
-  pageRange?: readonly [number, number] | null;
+  /** K23: the codes the page's charts of an ADC figure show (null: all), by chart where a combined figure has two. */
+  pageRanges?: readonly { letter: string; range: CodeRange | null }[];
 }
 
 /** K19b (BL490): a note's place in data units for its fields (6 significant digits). */
 const placeNum = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? null : Number(v.toPrecision(6)));
 
-export default function FigurePanel({ x, fig, look, entries, built, label, autoName, edit, placing = null, onPlace, noLimit = false, pageRange = null }: FigurePanelProps) {
+export default function FigurePanel({ x, fig, look, entries, built, label, autoName, edit, placing = null, onPlace, noLimit = false, pageRanges = [] }: FigurePanelProps) {
   const { t, locale } = useI18n();
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
@@ -190,12 +190,20 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
     edit({ kind: 'view', id, view: { panels: all } });
   };
   // K23: which codes an ADC figure shows; a choice takes its own axes away, and Fit all shows all codes.
-  const codes = takesCodes(fig.kind) ? (ownView(fig) ? 'own' : fig.options.codes === 'all' ? 'all' : 'page') : null;
-  const setCodes = (v: string) =>
-    v !== 'own' && edit({ kind: 'replace', id, figure: { ...rest, kind: fig.kind, source: fig.source, options: { ...fig.options, codes: v }, view: FIT_VIEW } }, { label: t('inl.xt.undo.codes', { name: fig.name }) });
-  const follows = codes === 'page' && !!pageRange;
+  const codes = codesChoice(fig);
+  const setCodes = (v: string, view = withoutCodes(fig)) =>
+    (v === 'page' || v === 'all') && edit({ kind: 'replace', id, figure: { ...rest, kind: fig.kind, source: fig.source, options: { ...fig.options, codes: v }, view } }, { label: t('inl.xt.undo.codes', { name: fig.name }) });
+  const ranged = pageRanges.some((p) => p.range);
+  const follows = (codes === 'page' || codes === 'each') && ranged;
+  // K28: two charts that show different codes on the page are named by their letters.
+  const oneRange = pageRanges.every((p) => String(p.range) === String(pageRanges[0].range)) ? pageRanges[0]?.range : null;
+  const pageWords = oneRange
+    ? t('inl.xt.f.codes.pageAt', { a: oneRange[0], b: oneRange[1] })
+    : ranged
+      ? t('inl.xt.f.codes.pageEach', { list: pageRanges.map((p) => `(${p.letter}) ${p.range ? t('inl.xt.f.codes.at', { a: p.range[0], b: p.range[1] }) : t('inl.xt.f.codes.allOf')}`).join(', ') })
+      : t('inl.xt.f.codes.page');
   const fit = (p: ChartPanel | null) => {
-    if (!p && codes) return setCodes('all');
+    if (!p && codes) return setCodes('all', FIT_VIEW);
     if (!p) return edit({ kind: 'view', id, view: FIT_VIEW });
     const all = { ...fig.view.panels };
     delete all[p.id];
@@ -293,8 +301,8 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
           ))}
         {codes && (
           <ChoiceField label={t('inl.xt.f.codes')} value={codes}
-            options={[['page', pageRange ? t('inl.xt.f.codes.pageAt', { a: pageRange[0], b: pageRange[1] }) : t('inl.xt.f.codes.page')] as const, ['all', t('inl.xt.f.codes.all')] as const, ...(codes === 'own' ? [['own', t('inl.xt.f.codes.own')] as const] : [])]}
-            onChange={setCodes} testId="inl-xt-f-codes" />
+            options={[['page', pageWords] as const, ['all', t('inl.xt.f.codes.all')] as const, ...(codes === 'own' || codes === 'each' ? [[codes, t(`inl.xt.f.codes.${codes}`)] as const] : [])]}
+            onChange={(v) => setCodes(v)} testId="inl-xt-f-codes" />
         )}
         {isStackKind(fig.kind) && (
           <>
