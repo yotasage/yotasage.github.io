@@ -45,3 +45,4 @@ The checks in `scripts/harness/inl/` (`npm run check`, `npm run ui`), one line p
 - [check-k24a.mjs](../../scripts/harness/inl/check-k24a.mjs) (called by check-drift.mjs) with `ref_k24a.py`: the drift model with a change per run against numpy.
 - [check-driftbasis.mjs](../../scripts/harness/inl/check-driftbasis.mjs): the study of the drift models on synthetic logs (`--seeds`, `--layouts`, `--truths`, `--models`) and on the owner's (`--owner`); not part of `npm run check`.
 - K24b: check-k24b.mjs with ref_k24b.py (called by check-drift.mjs): fitted clocks, ratio units, code-log levels against numpy. ui-k24b.mjs and ui-k24b-links.mjs: area `drift`.
+- K24c: [ui-k24c.mjs](../../scripts/harness/inl/ui-k24c.mjs) (K24c): several pairs (areas compare, results, exports), own settings (settings, memory), own range (overview), or `k24c` for all three.

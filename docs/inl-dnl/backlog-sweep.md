@@ -14,7 +14,7 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a–K27d, K21, K22, K23, K24a and K24b done (2026-12-23; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next K24c, then the leftovers that need no owner decision; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text;  BL408's owner parts open
+## Status: K9, K17, K18, K18b, K18c, K13b, K13c, K15, K19a, K19b, K19c, K7p, K16, K20, K20b, K25a, K25b, K26a, K26b, K27a–K27d, K21, K22, K23, K24a, K24b, K24c and K28 done (2026-12-23; K25a and K25b stopped early by the owner with their items committed, their last checks run in the final verify); next the full verify, then the leftovers that need no owner decision; BL471 after the FFT coordinator's answer; BL491 after the plotter's caption seam and the owner's caption text;  BL408's owner parts open
 
 The verify runs and the early steps' record are in [backlog-sweep-log.md](backlog-sweep-log.md); the last full verify was after K27 and K21 (2026-12-23).
 
@@ -297,7 +297,8 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K21–K23 ADC**: K21 engine (**done 2026-12-23**, [notes-K21.md](notes-K21.md); BL401, BL402, BL403, BL443, BL444, BL445), K22 page (BL404, BL405, BL406, BL442,
   BL448, BL443–BL445 fields; **done 2026-12-23**, [notes-K22.md](notes-K22.md)), K23 export (BL407; **done 2026-12-23**, [notes-K23.md](notes-K23.md)). Bar: `check-adc.mjs` against numpy, `ui -- --area adc`.
 - **K24 Pairs, drift, linked logs**: K24a BL292 (drift bases; **engine done 2026-12-23**, [notes-K24a.md](notes-K24a.md), its page part in K24b), K24b BL293, BL295, BL296, BL297 (**done 2026-12-23**, [notes-K24b.md](notes-K24b.md)), K24c BL251, BL255,
-  BL256 (engine then page). Bar: `check-drift.mjs`, `ui -- --area drift`, `compare`.
+  BL256 (**done 2026-12-23**, [notes-K24c.md](notes-K24c.md)). Bar: `check-drift.mjs`, `ui -- --area drift`, `compare`.
+- **K28 Leftovers** (X; **done 2026-12-23**, [notes-K28.md](notes-K28.md)): BL710, BL711, BL715, BL719–BL722.
 
 ### Waiting (no step)
 
@@ -318,6 +319,7 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
    From K22 and K24a: a file with an input and a code column tested as ADC stepped by itself? A unit other than volts for a histogram's typed input? The drift model's change per run on by default (K24a suggests Automatic; it touches only the drift-corrected table)?
    From K23: an ADC figure in the Export tab follows the Analyser's codes (as now), or keeps the range it was added with? The report's charts follow that range too (all codes now)?
    From K24b: a file that fits as a code log linked by itself (offered with a button now)?
+   From K24c and K28: another colour for the third log or the first differential (BL726)? A report of a pair with an ADC test on two pages (as now), or squeezed to one?
 9. **K6 (notes-K6a.md Q1):** with two runs the run model's honest 95 % interval at A0's code 32 is ±0.033 LSB
    instead of ±0.0068. Default recommended: the run model by default, with a note that one more run narrows the bars
    about 3×; or only from three runs. **Answered 2026-12-19: as recommended** (the run model by default, with that note).

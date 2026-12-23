@@ -37,3 +37,4 @@ The page's part of the module map, split from [modules.md](modules.md) in step L
 - K27c: 20 words moved from inlPage.ts to inlLater3.ts (first load).
 - K22: the ADC page's files are in [modules-adc.md](modules-adc.md).
 - K24b: [InspectorLinks.tsx](../../components/Inl/InspectorLinks.tsx) (K24b): the Linked logs section, split out of InspectorDrift.tsx; links.ts holds `LinkClock`, `match`, `maxGapS`.
+- K28: `CodeRange.tsx` (the Codes ▾ menu), `AdcRange.tsx` and `DacRange.tsx` (test ids `inl-adc-range`, `inl-code-range`), `reportWords.ts`; `export/pageCodes.ts` is a thin wrapper of `figCodes.ts`. Several pairs, own settings and ranges (K24c): [modules-pairs.md](modules-pairs.md).

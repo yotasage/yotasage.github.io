@@ -18,4 +18,13 @@ modules.md's "Tests" line.
 - [linkClock.ts](../../lib/inl/linkClock.ts) (K24b, BL293): `fitClockJob`, the offset between two logs by PC clock, shared steps or shared movements, or the typed one with the reason (`LinkClockReport`); [linkWander.ts](../../lib/inl/linkWander.ts): the cross-correlation of the changes.
 - [codeKind.ts](../../lib/inl/codeKind.ts) (K24b, BL296): whether a log is whole numbers by clock time (`LogInfo.codes`).
 - [codelogLevels.ts](../../lib/inl/codelogLevels.ts) (K24b, BL295): `relabel`, the levels rebuilt from a code log's moves.
-- Worker: [linkTicks.ts](../../lib/inl/worker/linkTicks.ts) (K24b): the ticks of a link's fit, the reference stage and the levels with a code log; `linkFor` (defaults). core.ts is at 39.1 kB: split before it grows.
+- Worker: [linkTicks.ts](../../lib/inl/worker/linkTicks.ts) (K24b): the ticks of a link's fit, the reference stage and the levels with a code log; `linkFor` (defaults).
+## Several pairs, a log's own settings and range (K24c, 2026-12-23, [notes-K24c.md](notes-K24c.md))
+
+- [pairId.ts](../../lib/inl/pairId.ts) (K24c, BL251): the ids of accepted pairs and the changes of their list (`withPair`, `namedPairs`, `furtherPairId`, `MAX_PAIRS`). [pairLane.ts](../../lib/inl/pairLane.ts): `isPairId`, `pairTraceId`, `FIRST_PAIR`, small enough for the first load.
+- [k24cFixture.ts](../../lib/inl/k24cFixture.ts): four made logs of two DACs for the tests and the harness.
+- [corePlan.ts](../../lib/inl/worker/corePlan.ts) (K24c, out of core.ts): the settings of each log and pair over the defaults and every stage's cache key (`planOf`); [coreFiles.ts](../../lib/inl/worker/coreFiles.ts): the parts' sizes and SHA-256.
+- [sessionRead.ts](../../lib/inl/export/sessionRead.ts) (K24c, out of session.ts): the readers that check a session's and a link's values.
+- [ScopeField.tsx](../../components/Inl/ScopeField.tsx), [ownWords.ts](../../components/Inl/ownWords.ts) (K24c, BL256): whom Steps and Levels settings are for; `withOwn` in stageOps.ts, `OwnStages` in stageEdit.ts.
+- [rangeOps.ts](../../components/Inl/rangeOps.ts) (K24c, BL255): the shared range and a log's own, the left-out stretch, the pair's words (`pairRangeNote`); [LaneRange.tsx](../../components/Inl/LaneRange.tsx): a log's own range typed; [sweepMini.ts](../../components/Inl/sweepMini.ts): the Sweep's minimap, out of Overview.tsx.
+- [logLook.ts](../../components/Inl/logLook.ts) (K24c, BL251): `pairsOf`, `acceptedPairs`, `freeLogs`, `shownPair(x, id)`; resultSources.ts: `pnLogs`, `pairSource`; pairSwap.ts: `makePair`, `unpair`, `swapPair`.
