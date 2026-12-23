@@ -325,58 +325,9 @@ def fit_point(t, sides=4, alts=(), drop=False):
         t.set_bbox(dict(facecolor=t.axes.get_facecolor(), alpha=0.85, edgecolor="none", pad=1))
 
 
-def place_legend(ax, handles, labels, loc, ncols=1, frameon=True, keep=False):
-    """The legend at loc when the place was chosen (keep: moved only as far as it takes to be whole in the figure),
-    else at loc or the first corner of its panel where it covers no data and no text (E4d), else above the panels in
-    as many columns as fit the width."""
-    leg = ax.legend(handles, labels, loc=loc, ncols=ncols, frameon=frameon)
-    fig.canvas.draw()
-    if keep:
-        e, f = leg.get_window_extent(), fig.bbox
-        dx = min(0, f.x1 - 2 - e.x1) or max(0, f.x0 + 2 - e.x0)
-        dy = min(0, f.y1 - 2 - e.y1) or max(0, f.y0 + 2 - e.y0)
-        if dx or dy:
-            # Its lower left corner at the moved place, in figure fractions (the same at every dpi).
-            leg.set_bbox_to_anchor(((e.x0 + dx - f.x0) / f.width, (e.y0 + dy - f.y0) / f.height), transform=fig.transFigure)
-            leg._loc, leg.borderaxespad = 3, 0
-            fig.canvas.draw()
-        return leg
-    for alt in [loc, "upper right", "upper left", "lower left", "lower right"]:
-        if alt != loc:
-            leg.remove()
-            leg = ax.legend(handles, labels, loc=alt, ncols=ncols, frameon=frameon)
-            fig.canvas.draw()
-        if not covers(leg.get_window_extent(), texts=True):
-            return leg
-    leg.remove()
-    # E4d: under a figure title, over the top panel (the figure's outside legend would share the title's place).
-    top = max(PANELS, key=lambda a: a.get_position().y1)
-    titled = fig._suptitle is not None and fig._suptitle.get_text().strip() != ""
-    for cols in range(min(len(labels), 6), 0, -1):
-        try:
-            if titled:
-                raise ValueError
-            leg = fig.legend(handles, labels, loc="outside upper center", ncols=cols, frameon=frameon)
-        except ValueError:  # matplotlib before 3.7, or a title: over the top panel
-            leg = top.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=cols, frameon=frameon)
-        leg.outside = True
-        fig.canvas.draw()
-        if cols == 1 or leg.get_window_extent().width <= fig.bbox.width - 4:
-            return leg
-        leg.remove()
-`;
-
-/** K27b (BL593): a stack's legend: its places in order (the drawn figure's first), else above, as `place_legend` does. */
-export const STACK_LEGEND_HELPER = `
-def place_stack_legend(places, handles, labels, ncols=1, frameon=True):
-    """The legend of charts stacked in one figure at the first of places (panel, corner) where it covers no data and no
-    text, else above the panels in as many columns as fit the width."""
-    for a, loc in places:
-        leg = a.legend(handles, labels, loc=loc, ncols=ncols, frameon=frameon)
-        fig.canvas.draw()
-        if not covers(leg.get_window_extent(), texts=True):
-            return leg
-        leg.remove()
+def legend_above(handles, labels, frameon=True):
+    """The legend above the panels in as many columns as fit the width: outside them, or, under the figure's title
+    (whose place an outside legend would share), over the top panel and no wider than it."""
     top = max(PANELS, key=lambda a: a.get_position().y1)
     for cols in range(min(len(labels), 6), 0, -1):
         if fig._suptitle is not None and fig._suptitle.get_text().strip():
@@ -402,6 +353,54 @@ def place_stack_legend(places, handles, labels, ncols=1, frameon=True):
             fig.canvas.draw()
             return leg
         leg.remove()
+
+
+def clear(leg):
+    """Whether a legend inside a panel covers no data and no text and is no larger than its panel (the layout would make
+    the panel smaller for it)."""
+    e, b = leg.get_window_extent(), leg.axes.bbox
+    return e.width <= b.width + 1 and e.height <= b.height + 1 and not covers(e, texts=True)
+
+
+def place_legend(ax, handles, labels, loc, ncols=1, frameon=True, keep=False):
+    """The legend at loc when the place was chosen (keep: moved only as far as it takes to be whole in the figure),
+    else at loc or the first corner of its panel where it covers no data and no text (E4d), else above the panels in
+    as many columns as fit the width."""
+    leg = ax.legend(handles, labels, loc=loc, ncols=ncols, frameon=frameon)
+    fig.canvas.draw()
+    if keep:
+        e, f = leg.get_window_extent(), fig.bbox
+        dx = min(0, f.x1 - 2 - e.x1) or max(0, f.x0 + 2 - e.x0)
+        dy = min(0, f.y1 - 2 - e.y1) or max(0, f.y0 + 2 - e.y0)
+        if dx or dy:
+            # Its lower left corner at the moved place, in figure fractions (the same at every dpi).
+            leg.set_bbox_to_anchor(((e.x0 + dx - f.x0) / f.width, (e.y0 + dy - f.y0) / f.height), transform=fig.transFigure)
+            leg._loc, leg.borderaxespad = 3, 0
+            fig.canvas.draw()
+        return leg
+    for alt in [loc, "upper right", "upper left", "lower left", "lower right"]:
+        if alt != loc:
+            leg.remove()
+            leg = ax.legend(handles, labels, loc=alt, ncols=ncols, frameon=frameon)
+            fig.canvas.draw()
+        if clear(leg):
+            return leg
+    leg.remove()
+    return legend_above(handles, labels, frameon)
+`;
+
+/** K27b (BL593): a stack's legend: its places in order (the drawn figure's first), else above, as `place_legend` does. */
+export const STACK_LEGEND_HELPER = `
+def place_stack_legend(places, handles, labels, ncols=1, frameon=True):
+    """The legend of charts stacked in one figure at the first of places (panel, corner) where it covers no data and no
+    text, else above the panels in as many columns as fit the width."""
+    for a, loc in places:
+        leg = a.legend(handles, labels, loc=loc, ncols=ncols, frameon=frameon)
+        fig.canvas.draw()
+        if clear(leg):
+            return leg
+        leg.remove()
+    return legend_above(handles, labels, frameon)
 `;
 
 /** The check run's branch: one JSON line with the figure, its panels, every artist by gid, and the boxes. */

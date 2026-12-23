@@ -236,7 +236,7 @@ export const nb: Record<keyof typeof en, string> = {
   // inlView.ts
   'inl.keys.view-text': 'Tekstverktøy: klikk for å plassere et notat',
   'inl.keys.view-arrow': 'Pilverktøy: dra fra halen til spissen',
-  'inl.keys.view-marker': 'Markørverktøy: klikk for å feste en markør til en kode',
+  'inl.keys.view-marker': 'Markørverktøy: klikk for å feste en markør til et punkt',
   'inl.keys.view-tool-esc': 'Tilbake til velgeverktøyet',
   'inl.keys.view-note-edit': 'Rediger teksten i et notat',
   'inl.keys.view-note-delete': 'Slett det valgte notatet',

@@ -4,11 +4,12 @@
 //   and Noise (a code); the arrow keys step it, undo takes the step back; the chart button's figure has the same words
 //   in its SVG, Python and TikZ; the session file brings them back. Saves out/k27c-mark-<chart>.png (≤ 1 000 px wide).
 // - exporttab (`k27cSettling`, BL591): the settling figure of each band of the owner's A0 and of one step, next and undo, its
-//   files, and the step kept by its time under a typed offset; (`k27cPooled`, BL705): Runs, Up/down and the Runs CSV
-//   of the pair pooled separately.
+//   files, and the step kept by its time under a typed offset; (`k27cPooled`, BL705, BL708): Runs, Up/down and the Runs CSV
+//   of the pair pooled separately, the Runs map's names in the grey palette.
+// - results (`k27cTransfer`, BL707): the transfer chart with its line's name. Pictures: out/k27c-*.png.
 // Called from ui.mjs by `k27cAreas`; the area `k27c` runs them alone.
 import { writeFileSync } from 'node:fs';
-import { chartToTab, grab, grabData, saveSelected, text, toAnalyser, toExport } from './ui-exports.mjs';
+import { chartToTab, grab, grabData, grabFigure, saveSelected, text, toAnalyser, toExport } from './ui-exports.mjs';
 import { chartTab, untilOffered } from './ui-strip.mjs';
 import { choiceOptions, openSection, pickChoice } from './ui-insp.mjs';
 
@@ -285,10 +286,10 @@ export async function k27cSettling(browser, base, flags, h) {
   await o.context.close();
 }
 
-/** BL705: Runs, Up/down and the Runs CSV of a pair pooled separately. */
+/** BL705: Runs, Up/down and the Runs CSV of a pair pooled separately; BL708: the Runs map in a palette. */
 export async function k27cPooled(browser, base, flags, h) {
-  const { ok, openPage } = h;
-  console.log('\n=== K27c: the pair pooled separately in Add figure (BL705)');
+  const { ok, openPage, OUT, join } = h;
+  console.log('\n=== K27c: the pair pooled separately in Add figure (BL705), the Runs map in a palette (BL708)');
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 1000 } });
   const page = o.page;
   await example(h, page);
@@ -300,11 +301,43 @@ export async function k27cPooled(browser, base, flags, h) {
   ok(Object.values(got).every(Boolean), 'K27c (BL705): for the pair pooled separately Add figure ▾ offers and draws Runs, Up/down and Runs over Up/down', JSON.stringify(got));
   const csv = text(await grabData(page, 'runs-csv', { source: 'dac:pair', stay: true }).catch(() => ({ bytes: Buffer.from('') })));
   ok(csv.split(/\r?\n/).length > 3, 'K27c (BL705): and its Runs CSV is saved', csv.slice(0, 120).replace(/\r?\n/g, ' ⏎ '));
+  let sig = await addFigure(page, 'dac:pair', 'runs');
+  const colours = async () => {
+    const svg = text(await saveSelected(page, 'svg'));
+    // The map's row names: the texts that end at the axis; the colour is on the group.
+    return [...svg.matchAll(/<g [^>]*fill="(#[0-9a-fA-F]{6})"[^>]*>\s*<text[^>]*text-anchor="end"[^>]*>(Run \d[^<]*)</g)].map((m) => [m[2], m[1].toLowerCase()]);
+  };
+  const a = await colours();
+  await page.click('[data-testid=inl-xt-tab-look]');
+  await pickChoice(page, 'inl-xt-l-palette', 'grey');
+  sig = await redrawn(page, sig);
+  const b = await colours();
+  const grey = (c) => c.slice(1, 3) === c.slice(3, 5) && c.slice(3, 5) === c.slice(5, 7);
+  writeFileSync(join(OUT, 'k27c-runs-grey.png'), (await saveSelected(page, 'png')).bytes);
+  ok(a.length > 0 && b.length === a.length && a.some((q) => !grey(q[1])) && b.every((q) => grey(q[1])), 'K27c (BL708): under Grey the names of the Runs map change with the lines', JSON.stringify({ analyser: a.slice(0, 8), grey: b.slice(0, 8), greys: b.filter((q) => grey(q[1])).length }));
   ok(o.rec.errors.length === 0, 'K27c pooled: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+}
+
+/** BL707: the transfer chart's line name on the page. */
+export async function k27cTransfer(browser, base, flags, h) {
+  const { ok, openPage, OUT, join } = h;
+  const o = await openPage(browser, base, { viewport: { width: 1440, height: 1000 } });
+  await example(h, o.page);
+  await chartTab(o.page, 'transfer');
+  await o.page.waitForFunction(() => document.querySelector('[data-testid=inl-chart]')?.dataset.kind === 'transfer', null, { timeout: 15000 });
+  await o.page.waitForTimeout(400);
+  await shot(o.page, join(OUT, 'k27c-transfer.png'));
+  const svg = text(await grabFigure(o.page, 'inl-chart-export', 'svg'));
+  // The name ends at the plot's right edge (the legend's does not); the levels rise to the top there.
+  const words = [...svg.matchAll(/<text[^>]*? y="([\d.]+)"[^>]*text-anchor="end"[^>]*>[^<]*end-point line</g)].map((m) => +m[1]);
+  const H = +(/viewBox="[\d.]+ [\d.]+ [\d.]+ ([\d.]+)"/.exec(svg)?.[1] ?? 0);
+  ok(words.length === 1 && words[0] > H / 2, 'K27c (BL707): the transfer chart names its line under the rising levels, not on them', `y ${words.join()} of ${H}`);
+  ok(o.rec.errors.length === 0, 'K27c transfer: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }
 
 /** ui.mjs' one call: each check in the area it belongs to, all of them in `k27c`. */
 export async function k27cAreas(browser, base, flags, h, want, alone) {
-  for (const [a, f] of [['annotate', k27cMarks], ['exporttab', k27cSettling], ['exporttab', k27cPooled]]) if (alone || want(a)) await f(browser, base, flags, h);
+  for (const [a, f] of [['annotate', k27cMarks], ['exporttab', k27cSettling], ['exporttab', k27cPooled], ['results', k27cTransfer]]) if (alone || want(a)) await f(browser, base, flags, h);
 }

@@ -240,7 +240,7 @@ export const en = {
   // inlView.ts
   'inl.keys.view-text': 'Text tool: click to place a note',
   'inl.keys.view-arrow': 'Arrow tool: drag from the tail to the tip',
-  'inl.keys.view-marker': 'Marker tool: click to pin a marker to a code',
+  'inl.keys.view-marker': 'Marker tool: click to pin a marker to a point',
   'inl.keys.view-tool-esc': 'Back to the Select tool',
   'inl.keys.view-note-edit': 'Edit the text of a note',
   'inl.keys.view-note-delete': 'Delete the selected note',

@@ -234,8 +234,9 @@ export function driftModelSpec(input: DriftModelInput, extra: PyExtras = {}): Py
   };
   panel(po, 'o', d.o, d.oBar);
   panel(pg, 'g', d.g, d.gBar);
-  // K18c (BL496): t_ref's word goes to a side of its line, at the foot or the top, where it covers no data.
-  if (d.tRefH >= co.x0 && d.tRefH <= co.x1) sink.add<PyText>(po, 'tref', { colour: th.ink2 }, { kind: 'text', text: w.tRef, x: d.tRefH, y: 0, frame: 'xdata', dx: 4, dy: 4, ha: 'left', va: 'bottom', size: 10, around: 'sides' });
+  // K18c (BL496): t_ref's word goes to a side of its line, at the foot or the top, where it covers no data; K27c (BL709): with none free it is left to the
+  // legend, which names its line in the same word.
+  if (d.tRefH >= co.x0 && d.tRefH <= co.x1) sink.add<PyText>(po, 'tref', { colour: th.ink2 }, { kind: 'text', text: w.tRef, x: d.tRefH, y: 0, frame: 'xdata', dx: 4, dy: 4, ha: 'left', va: 'bottom', size: 10, around: 'sides', ...(extra.noLegend ? {} : { drop: true }) });
   return fig('drift-model', input.width, input.height, frameOf(th), [po, pg], extra, 'V');
 }
 

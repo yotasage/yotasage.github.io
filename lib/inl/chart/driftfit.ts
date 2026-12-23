@@ -148,6 +148,67 @@ function band(xs: Float64Array, v: Float64Array, bar: Float64Array, X: (v: numbe
   return { k: 'path', xy: Float64Array.from(poly), close: true, fill: colour, alpha: 0.2 };
 }
 
+interface DriftWords {
+  /** Each run's name: its top in px, null when it is left to the legend. */
+  names: Array<number | null>;
+  /** The reference time's word: its anchor, null when it is left to the legend. */
+  ref: { x: number; y: number; align: 'left' | 'right'; base: 'bottom' | 'top' } | null;
+}
+
+/**
+ * K27c (BL709): where the run names and the reference time's word go in the offset panel, clear of the curve: the names
+ * at the top, else all at the foot, else each where it is free; the word right or left of its line at the foot, then at the
+ * top. In a panel too low for one of them it is left out (the legend names the runs and the line).
+ */
+function driftWords(input: DriftModelInput, L: DriftModelLayout, curve: boolean): DriftWords {
+  const { data: d, words: w } = input;
+  const X = (v: number) => xOfValue(L, v);
+  const Y = (q: number) => L.oY + L.oH - ((q - L.o0) / (L.o1 - L.o0)) * L.oH;
+  // The curve's height over a stretch of x.
+  const over = (a: number, b: number): [number, number] => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    const put = (y: number) => ((lo = Math.min(lo, y)), (hi = Math.max(hi, y)));
+    for (let i = 0; curve && i < d.tH.length; i++) {
+      if (!finite(d.o[i])) continue;
+      const x = X(d.tH[i]);
+      if (x >= a && x <= b) put(Y(d.o[i]));
+      if (i + 1 >= d.tH.length || !finite(d.o[i + 1])) continue;
+      const z = X(d.tH[i + 1]);
+      for (const e of [a, b]) if (x < e && z > e) put(Y(d.o[i]) + ((Y(d.o[i + 1]) - Y(d.o[i])) * (e - x)) / (z - x));
+    }
+    return [lo, hi];
+  };
+  const boxes: Array<[number, number, number, number]> = [];
+  const free = (x0: number, y0: number, x1: number, y1: number): boolean => {
+    if (y0 < L.oY || y1 > L.oY + L.oH) return false;
+    const [lo, hi] = over(x0, x1);
+    return (lo > y1 + 1 || hi < y0 - 1) && boxes.every((b) => b[0] > x1 || b[2] < x0 || b[1] > y1 || b[3] < y0);
+  };
+  const NH = 11;
+  const rows = [L.oY + 3, L.oY + L.oH - 3 - NH];
+  const span = d.runs.map((r): [number, number] => {
+    const x = X(r.fromH) + 3;
+    return [x, x + Math.min(w.run(r.n).length * 9.5 * 0.55, Math.max(20, X(r.toH) - X(r.fromH) - 4))];
+  });
+  const at = (k: number, y: number) => free(span[k][0], y, span[k][1], y + NH);
+  const row = rows.find((y) => span.every((_, k) => at(k, y)));
+  const names = span.map((_, k) => row ?? rows.find((y) => at(k, y)) ?? null);
+  names.forEach((y, k) => y !== null && boxes.push([span[k][0], y, span[k][1], y + NH]));
+  const tx = X(d.tRefH);
+  const tw = Math.min(w.tRef.length * 10 * 0.55, L.plotW / 3);
+  let ref: DriftWords['ref'] = null;
+  for (const base of ['bottom', 'top'] as const) {
+    for (const align of ['left', 'right'] as const) {
+      const x = align === 'left' ? tx + 4 : tx - 4;
+      const y = base === 'bottom' ? L.oY + L.oH - 4 : L.oY + 3;
+      const [x0, x1] = align === 'left' ? [x, x + tw] : [x - tw, x];
+      if (!ref && x0 >= L.plotX && x1 <= L.plotX + L.plotW && (base === 'bottom' ? free(x0, y - 12, x1, y) : free(x0, y, x1, y + 12))) ref = { x, y, align, base };
+    }
+  }
+  return { names, ref };
+}
+
 export function driftModelList(input: DriftModelInput, L: DriftModelLayout = driftModelLayout(input.data, input.width, input.height, input.view)): DriftModelChart {
   const { data: d, theme: th, colour: c, words: w } = input;
   const T = new TraceSink(input.style, input.names);
@@ -162,6 +223,7 @@ export function driftModelList(input: DriftModelInput, L: DriftModelLayout = dri
   const X = (v: number) => xOfValue(L, v);
   let bands = 0;
   let points = 0;
+  const at = driftWords(input, L, !T.hidden('o'));
   const panel = (id: 'o' | 'g', top: number, h: number, y0: number, y1: number, v: Float64Array, bar: Float64Array, label: string, prefix: boolean, xLabel: string | null) => {
     axes(items, th, L, y0, y1, top, h, label, xLabel, prefix, false);
     const Y = (q: number) => top + h - ((q - y0) / (y1 - y0)) * h;
@@ -169,7 +231,8 @@ export function driftModelList(input: DriftModelInput, L: DriftModelLayout = dri
     // The runs as alternating shaded spans, numbered from 1 at the top of the offset panel.
     d.runs.forEach((r, j) => {
       T.put(inner, runId(r), { k: 'rect', x: X(r.fromH), y: top, w: Math.max(1, X(r.toH) - X(r.fromH)), h, fill: runColour(j), alpha: 0.07 });
-      if (top === L.oY) T.put(inner, runId(r), textItem(w.run(r.n), X(r.fromH) + 3, top + 3, font(th.sans, 9.5), th.ink2, 'left', 'top', { maxWidth: Math.max(20, X(r.toH) - X(r.fromH) - 4) }));
+      const y = at.names[j];
+      if (top === L.oY && y !== null) T.put(inner, runId(r), textItem(w.run(r.n), X(r.fromH) + 3, y, font(th.sans, 9.5), th.ink2, 'left', 'top', { maxWidth: Math.max(20, X(r.toH) - X(r.fromH) - 4) }));
     });
     const b = band(d.tH, v, bar, X, Y, c);
     if (b) {
@@ -189,7 +252,7 @@ export function driftModelList(input: DriftModelInput, L: DriftModelLayout = dri
   panel('g', L.gY, L.gH, L.g0, L.g1, d.g, d.gBar, w.g, false, w.time);
   // The word sits outside the clips: with a set x domain, left out when tRef is outside it.
   const tx = X(d.tRefH);
-  if (!viewDomain(input.view, 'o', 'x') || (tx >= L.plotX - 0.5 && tx <= L.plotX + L.plotW + 0.5)) T.put(items, 'tref', textItem(w.tRef, tx + 4, L.oY + L.oH - 4, font(th.sans, 10), th.ink2, 'left', 'bottom', { maxWidth: L.plotW / 3 }));
+  if (at.ref && (!viewDomain(input.view, 'o', 'x') || (tx >= L.plotX - 0.5 && tx <= L.plotX + L.plotW + 0.5))) T.put(items, 'tref', textItem(w.tRef, at.ref.x, at.ref.y, font(th.sans, 10), th.ink2, at.ref.align, at.ref.base, { maxWidth: L.plotW / 3 }));
   return { list: { width: input.width, height: input.height, items }, layout: L, points, bands, runs: d.runs.length, traces: T.done(), panels: driftModelPanels(L) };
 }
 

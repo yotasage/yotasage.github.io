@@ -54,6 +54,12 @@ function coloursOf(json: string): string[] {
   return out;
 }
 
+/** The name of a row of the Runs map. */
+const mapName = (name: string, item: string): boolean => {
+  const o = JSON.parse(item) as { k: string; align?: string; baseline?: string; text?: string };
+  return name.startsWith('compare-runs') && o.k === 'text' && o.align === 'right' && o.baseline === 'middle' && /^Run \d+$/.test(o.text ?? '');
+};
+
 test('golden: on every case a hidden trace removes exactly its items and a colour changes exactly those items', () => {
   let traces = 0;
   let drawn = 0;
@@ -70,7 +76,8 @@ test('golden: on every case a hidden trace removes exactly its items and a colou
       const col = flat(k.build({ style: { traces: { [id]: { colour: NEW } } } }).list);
       assert.equal(col.length, def.length, `${k.name} ${id}: a colour keeps every item`);
       const changed: number[] = [];
-      for (let i = 0; i < def.length; i++) if (col[i] !== def[i]) changed.push(i);
+      // K27c (BL708): the Runs map names its rows in the runs' colours; hiding a run's line keeps its row and its name.
+      for (let i = 0; i < def.length; i++) if (col[i] !== def[i] && !mapName(k.name, col[i])) changed.push(i);
       for (const i of changed) {
         const cs = coloursOf(col[i]);
         assert.ok(cs.length && cs.every((c) => c === NEW), `${k.name} ${id}: item ${i} in the new colour: ${col[i].slice(0, 160)}`);
