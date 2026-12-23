@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { check, closeExport, idle, openExport, shot, waitFor } from './ui-lib.mjs';
-import { readPdf } from './pdf-read.mjs';
+import { readPdf, smallTexts } from './pdf-read.mjs';
 
 const A = 'report';
 const REPORT = '[data-testid=fft-export-report]';
@@ -96,7 +96,7 @@ function pdfProps(pdf, paper) {
   const [w, h] = PAPER_PT[paper];
   if (pdf.pages !== 1) p.push(`${pdf.pages} pages`);
   if (Math.abs(pdf.w - w) > 0.01 || Math.abs(pdf.h - h) > 0.01) p.push(`page ${pdf.w} × ${pdf.h} pt, not ${paper}`);
-  const small = pdf.items.filter((it) => it.size < 7.995);
+  const small = smallTexts(pdf.items);
   if (small.length) p.push(`${small.length} texts under 8 pt`);
   const stix = pdf.fonts.filter((f) => /STIXTwo/.test(f.name));
   if (!stix.length || !stix.every((f) => f.embedded)) p.push('STIX Two not embedded');

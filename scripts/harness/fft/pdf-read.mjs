@@ -8,6 +8,26 @@
 // (`pageFonts`, `formFonts`), and the document's page count (`pages`).
 
 /**
+ * BL707: the texts under `floor` pt that are not sub- or superscripts. The PDF writer draws a Unicode sub- or
+ * superscript no font has (f₁, 10⁻⁴) as its plain character at 0.6 of the text's size (lib/plotter/scene/pdf.ts): such
+ * an item follows, in the same font or Symbol, an item of the text's own size (at the floor or over it) or another
+ * such piece, and is not text set too small.
+ * @param {Array<{ str: string, size: number, font: string }>} items `readPdf`'s items, in the page's order
+ */
+export function smallTexts(items, floor = 8) {
+  const out = [];
+  let base = 0; // the size of the text the last items belong to
+  for (const it of items) {
+    const script = base >= floor - 0.005 && Math.abs(it.size / base - 0.6) < 0.01 && /^[-0-9+−=()a-z]+$/.test(it.str.trim());
+    if (!script) {
+      base = it.size;
+      if (it.size < floor - 0.005) out.push(it);
+    }
+  }
+  return out;
+}
+
+/**
  * @param {Uint8Array} bytes the PDF
  * @returns {Promise<{ w: number, h: number, items: Array<{ str: string, size: number, hScale: number, font: string, x: number, y: number, width: number, dx: number, dy: number }>, text: string, fonts: Array<{ id: string, name: string, embedded: boolean }>, forms: Array<{ x0: number, y0: number, x1: number, y1: number }>, pageFonts: Set<string>, formFonts: Set<string>, pages: number }>}
  */

@@ -47,7 +47,7 @@ import * as importedExpEn from '../../../lib/ui/i18n/fftExport.ts';
 import { figCases, VIEW } from './check-fig.mjs';
 import { fixture } from './fixtures/families.mjs';
 import { analyse } from './check-tone.mjs';
-import { readPdf } from './pdf-read.mjs';
+import { readPdf, smallTexts } from './pdf-read.mjs';
 import { findPdflatex, findPython, pool, run } from './code-runners.mjs';
 import { HERE, ROOT, guard, row, unwrap } from './lib.mjs';
 
@@ -366,8 +366,8 @@ export async function runExpChecks() {
     await guard('EXP-PDF', name, async () => {
       const fig = figureOf(make, over, { setup: IEEE, caption: name === 'harm caption' });
       const pdf = await readPdf(await fileBytes(fig, 'pdf', IEEE));
-      const small = pdf.items.filter((it) => it.size < 8 - 0.01);
-      const min = Math.min(...pdf.items.map((it) => it.size));
+      const small = smallTexts(pdf.items);
+      const min = Math.min(...pdf.items.filter((it) => it.size >= 8 - 0.01 || small.includes(it)).map((it) => it.size));
       const sizeOk = Math.abs(pdf.w - 252) < 0.01 && Math.abs(pdf.h - 180) < 0.01 && small.length === 0;
       row({ budget: 'EXP-PDF', fixture: `${name}: 8 pt floor`, value: min, truth: 8, ok: sizeOk, detail: `pt, smallest of ${pdf.items.length} texts; page ${pdf.w.toFixed(1)} × ${pdf.h.toFixed(1)} pt${small.length ? `; under 8 pt: ${small.map((it) => `"${it.str}" ${it.size.toFixed(2)}`).join(', ')}` : ''}` });
       const plain = pdf.items.map((it) => it.str).join('');
