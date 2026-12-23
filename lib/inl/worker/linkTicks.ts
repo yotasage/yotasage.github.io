@@ -5,6 +5,8 @@
 import { applyCodeLog, type CodeLogSpec } from '../codelog';
 import { DEFAULT_LEVEL_SETTINGS, type LevelSettings, type LevelsResult } from '../levelTypes';
 import { linkClockJob, type LinkClockReport, type LinkKindOf } from '../linkClock';
+import { detectSteps } from '../steps';
+import { drain } from '../work';
 import { applyReference, ReferenceError, type ReferenceReport, type ReferenceSpec } from '../reference';
 import { DEFAULT_STEP_SETTINGS, type LogClock, type LogView, type SampleMask, type StepsResult } from '../types';
 import { levelTicks, once, stepTicks, ticksOf, type Tick } from './coreTicks';
@@ -18,6 +20,16 @@ export interface ClockWait { stage: StageName; log: string; of: number; unit: Pr
 /** The linked log's clock fitted (or the reason there is none), with the typed one as fallback. */
 export function clockTicks(side: AnalysedSide, link: LogView, kind: LinkKindOf, typed: LogClock | null, w: ClockWait): Generator<Tick, LinkClockReport, void> {
   return ticksOf(w.stage, w.log, w.of, w.unit, linkClockJob(side, link, kind, typed), w.from, w.to);
+}
+
+const NO_LEVELS: LevelsResult = { levels: [], visits: [] } as unknown as LevelsResult;
+
+/** K30 (BL724): a stepped ADC test's code log on the input log's clock. Only the steps both logs show are used: the input's
+ *  steps against the changes of code. What the codes say of the input's value is what the test is to find (its offset and
+ *  hysteresis would pass for a clock's). The input's steps are found with the default settings. */
+export function adcCodeClock(input: LogView, mask: SampleMask, codes: LogView, typed: LogClock | null): LinkClockReport {
+  const steps = detectSteps(input, mask);
+  return drain(linkClockJob({ view: input, steps, levels: NO_LEVELS }, codes, 'adcCodes', typed));
 }
 
 /** `defaults` give a linked log to every log but itself; a log's own link, or null, goes first. */

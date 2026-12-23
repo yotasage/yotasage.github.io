@@ -2,8 +2,11 @@
 // - drift (`drift`, BL716): a log of two runs one way under a drift that bends says in the Inspector's Drift model
 //   section that these runs cannot tell the drift from INL, with a size in volts, in both languages; the same drift with
 //   runs both ways, and two runs without a drift, say nothing of it. The page's words are read against the made drift.
+// - adc (`adcClock`, BL724): a stepped ADC test whose code log is five hours behind: on one clock the test finds no codes and
+//   says so; with the code log's clock fitted the Linked logs section gives the five hours with its uncertainty and the steps it
+//   was found by, and the test the levels of the ADC made here; undo takes the fit back.
 // Saves k30-*.png, at most 1 000 px wide.
-import { choose, idle, selectLog, textOf, until } from './ui-k24b.mjs';
+import { choose, idle, logId, selectLog, textOf, undo, until } from './ui-k24b.mjs';
 import { openSection } from './ui-insp.mjs';
 
 const T0 = Date.UTC(2026, 11, 1, 8);
@@ -66,7 +69,56 @@ async function drift(h, browser, base) {
   await o.context.close();
 }
 
-const PARTS = [[['drift'], drift]];
+/** A 4-bit ADC's input (10 mV a code, a code at a time for 20 to 59 s, up and down) and its codes, the code log's PC five
+ *  hours behind and its readings 0.3 s earlier. */
+function adcLogs() {
+  const g = noise(11);
+  const levels = Array.from({ length: 18 }, (_, i) => -0.95 + i);
+  const [x, c] = [['time,DCV (V)'], ['time,Code']];
+  let i = 0;
+  let s = 5;
+  for (const v of [...levels, ...[...levels].reverse()]) {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    for (let n = 20 + (s >> 8) % 40; n > 0; n--, i++) {
+      x.push(`${iso(T0 + 1000 * i)},${(0.01 * v + 5e-6 * g()).toFixed(7)}`);
+      c.push(`${iso(T0 + 1000 * i - 18_000_300)},${Math.max(0, Math.min(15, Math.floor(v + 0.5 + 0.02 * g())))}`);
+    }
+  }
+  return { x, c };
+}
+
+async function adcClock(h, browser, base) {
+  const { ok, openPage, dropFiles, OUT, join } = h;
+  const f = adcLogs();
+  const o = await openPage(browser, base, { viewport: { width: 1440, height: 1100 } });
+  const { page } = o;
+  await dropFiles(page, [asFile('Vin.csv', f.x), asFile('Codes.csv', f.c)]);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length === 2, null, { timeout: 60000 });
+  await idle(page);
+  await selectLog(page, 'Vin');
+  await openSection(page, 'links');
+  await choose(page, 'link-codeLog', await logId(page, 'Codes'));
+  await openSection(page, 'test');
+  await choose(page, 'adc-mode', 'adc-stepped');
+  const lsb = () => page.evaluate(() => Number(document.querySelector('[data-testid=inl-adc-rail][data-shown] [data-testid=inl-adc-tiles] [data-k=lsb]')?.dataset.value ?? NaN));
+  await page.waitForTimeout(500);
+  ok(!((await lsb()) > 0), 'BL724: on one clock the code log five hours behind gives the stepped test nothing', String(await lsb()));
+  await openSection(page, 'links');
+  await choose(page, 'link-codeLog-clock', 'fit');
+  const k = await until(page, () => textOf(page, 'inl-link-codeLog-clock-facts'), (v) => /s/.test(v), 40000);
+  const why = await page.evaluate(() => { const e = document.querySelector('[data-testid=inl-link-codeLog-clock-note]'); return e ? { t: e.textContent, m: e.dataset.method } : null; });
+  const at = Number(/([+−-]?\d+(?:\.\d+)?) s/.exec(k ?? '')?.[1].replace('−', '-') ?? NaN);
+  ok(Math.abs(at - 18000.3) < 1 && why?.m === 'steps', "BL724: the code log's clock is fitted from the steps both logs show, five hours, and the Linked logs section says so", `${k}; ${why?.t}`);
+  const v = await until(page, lsb, (q) => q > 0);
+  ok(Math.abs(v - 0.01) < 2e-4, 'BL724: the test on the fitted clock gives an LSB of 10 mV', String(v));
+  await page.locator('[data-testid=inl-insp-links]').screenshot({ path: join(OUT, 'k30-adc-clock.png') });
+  await undo(page);
+  ok(!!(await until(page, () => lsb().then((q) => ({ q })), (q) => !(q.q > 0))), 'BL724: undo takes the fit back');
+  ok(o.rec.errors.length === 0, 'K30 adcClock: no page error', o.rec.errors.join(' | '));
+  await o.context.close();
+}
+
+const PARTS = [[['drift'], drift], [['adc'], adcClock]];
 
 export async function k30Areas(browser, base, flags, h, want, alone) {
   for (const [areas, part] of PARTS) {

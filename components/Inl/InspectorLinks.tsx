@@ -225,7 +225,7 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
           </button>
         </Row>
       )}
-      {cur.codeLog && <ClockFields id="codeLog" clock={cur.codeClock ?? { offsetMs: 0 }} report={levels?.codeLog?.clock} onSet={setClock('codeClock')} />}
+      {cur.codeLog && <ClockFields id="codeLog" clock={cur.codeClock ?? { offsetMs: 0 }} report={levels?.codeLog?.clock ?? x.adc.logs[log.id]?.payload?.codeClock} onSet={setClock('codeClock')} />}
       {cur.codeLog && <Facts testid="inl-link-code-facts" rows={codeLogFacts(t, levels)} />}
       <ChoiceField id="link-auxiliary" label={t('inl.link.auxiliary')} hint={t('inl.link.auxiliaryHint')} value={cur.auxiliary ?? ''} def="" choices={choices(t('inl.link.none'))} onSet={(v) => setLink('auxiliary', v)} />
       {cur.auxiliary && <ClockFields id="auxiliary" clock={cur.auxClock ?? { offsetMs: 0 }} report={aux?.clock} onSet={setClock('auxClock')} />}

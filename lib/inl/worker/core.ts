@@ -45,7 +45,7 @@ import {
 } from './protocol';
 import { linearityTicks, once, pairLinearityTicks, pairTicks, stepTicks, ticksOf, type Tick } from './coreTicks';
 import { OverviewServer } from './coreOverview';
-import { clockTicks, codedLevelTicks, referenceTicks } from './linkTicks';
+import { adcCodeClock, clockTicks, codedLevelTicks, referenceTicks } from './linkTicks';
 import { HASH_MAX_BYTES, partId, partInfo, sha256Hex, sizeOf } from './coreFiles';
 import { InlCancelled, InlError, pairSlot, planOf, stageKey, type LogPlan, type PairPlan } from './corePlan';
 
@@ -283,6 +283,7 @@ export class InlCore {
       return { view: this.groupView(l), clock: clock ?? l.clock, name: part?.channel ?? l.name, unit: part?.unit ?? '' };
     };
     const input = col(log, null);
+    let fitted: LinkClockReport | null = null;
     try {
       // K21 (BL401): the input and the codes as two columns of the log's own files: typed, or found when no code log is linked.
       const pair = typed.mode === 'stepped' && (named || !codeLog) ? pickColumns(log.parts.map((id) => this.parts.get(id)!), named ?? null) : null;
@@ -292,11 +293,16 @@ export class InlCore {
         this.cache.set(`adc:${log.id}`, { key, value });
         return value;
       }
-      const value: AdcPayload = { log: log.id, key, ...analyseAdcLog(input, selectionMask(input.view, sel), codeLog ? col(codeLog, link!.clock) : null, typed) };
+      const mask = selectionMask(input.view, sel);
+      const codes = codeLog ? col(codeLog, link!.clock) : null;
+      // K30 (BL724): the code log's clock fitted, with the typed offset as fallback. Logs without clock times are paired in order.
+      fitted = codes && link!.fit && typed.mode === 'stepped' && input.view.timed && codes.view.timed ? adcCodeClock(input.view, mask, codes.view, link!.clock) : null;
+      if (fitted?.clock) codes!.clock = fitted.clock;
+      const value: AdcPayload = { log: log.id, key, ...(fitted ? { codeClock: fitted } : {}), ...analyseAdcLog(input, mask, codes, typed) };
       this.cache.set(`adc:${log.id}`, { key, value });
       return value;
     } catch (e) {
-      throw e instanceof AdcError ? new InlError('no-data', e.message) : e;
+      throw e instanceof AdcError ? new InlError('no-data', fitted?.method === 'typed' ? `${e.message} The code log's clock could not be fitted, so the typed offset was used.` : e.message) : e;
     }
   }
 

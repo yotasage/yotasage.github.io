@@ -17,7 +17,9 @@ import { DEFAULT_STEP_SETTINGS, type LogClock, type LogView, type StepsResult } 
 import { wanderClockJob, type Series, type WanderMiss } from './linkWander';
 import { part, type Work } from './work';
 
-export type LinkKindOf = 'reference' | 'auxiliary' | 'codeLog';
+/** `adcCodes` (K30, BL724): an ADC's codes against its input. Codes that stop at the ends of the ADC's range, its offset and
+ *  its hysteresis move the turns of the codes against the input's, so a turn does not tell two offsets apart there. */
+export type LinkKindOf = 'reference' | 'auxiliary' | 'codeLog' | 'adcCodes';
 
 export interface LinkClockReport {
   /** How the clock was had; `typed`: no fit, the typed offset (or one clock) is used and `why` says why. */
@@ -56,6 +58,21 @@ function codeSteps(view: LogView, intervalMs: number): { view: LogView; steps: S
 }
 
 const score = (c: ClockFit['candidates'][number]) => c.matched + c.agree;
+
+/** An ADC's codes: the offset taken only when no other matches as many steps, or the typed one is clearly nearest it. */
+function adcSteps(fit: ClockFit, typedMs: number, ivMs: number): LinkClockReport | null {
+  if (fit.method !== 'edges' || fit.edges.matched < MIN_STEPS || fit.edges.share < MIN_SHARE || fit.relation === 'mixed') return null;
+  const top = Math.max(...fit.candidates.map((c) => c.matched));
+  const alike = fit.candidates.filter((c) => c.matched >= RIVAL * top && c.relation === fit.relation).sort((x, y) => Math.abs(-x.aheadMs - typedMs) - Math.abs(-y.aheadMs - typedMs));
+  const share = (m: number) => m / Math.min(fit.edges.ref, fit.edges.other);
+  if (alike.length < 2) return { method: 'steps', clock: fit.clock, seMs: (fit.residual.rmsReadings * ivMs) / Math.sqrt(fit.edges.matched), matched: fit.edges.matched, share: fit.edges.share };
+  const c = alike[0];
+  const gap = Math.min(...alike.slice(1).map((q) => Math.abs(q.aheadMs - c.aheadMs)));
+  if (typedMs !== 0 && Math.abs(-c.aheadMs - typedMs) < gap / 4) {
+    return { method: 'steps', clock: { offsetMs: -c.aheadMs, ratePpm: 0, refMs: null, auto: true }, seMs: (c.rmsReadings * ivMs) / Math.sqrt(c.matched), matched: c.matched, share: share(c.matched) };
+  }
+  return { method: 'typed', clock: null, seMs: NaN, why: 'repeats', matched: c.matched, share: share(c.matched), rivals: alike.map((q) => -q.aheadMs) };
+}
 
 /** The step fit as a report when it is safe to use, `repeats` when another offset is as good, else null. */
 function fromSteps(fit: ClockFit, log: StepsResult, other: StepsResult, typedMs: number, ivMs: number): LinkClockReport | null {
@@ -128,7 +145,8 @@ export function* linkClockJob(log: { view: LogView; steps: StepsResult; levels: 
   if (known) return { method: 'pc-clock', clock: known, seMs: 0 };
   if (link.n < 2 || log.view.n < 2) return none('short');
   let other: { view: LogView; steps: StepsResult };
-  if (kind === 'codeLog') other = codeSteps(link, log.view.intervalMs);
+  const codes = kind === 'codeLog' || kind === 'adcCodes';
+  if (codes) other = codeSteps(link, log.view.intervalMs);
   else {
     const mask = selectionMask(link, defaultSelection());
     const job = stepsJob(link, mask, DEFAULT_STEP_SETTINGS);
@@ -143,11 +161,11 @@ export function* linkClockJob(log: { view: LogView; steps: StepsResult; levels: 
     const job = fitClockJob(log, other, { fallbackOffsetMs: typedMs });
     let r = job.next();
     for (; !r.done; r = job.next()) yield 0.3 + 0.2 * (r.value as { frac: number }).frac;
-    const f = fromSteps(r.value as ClockFit, log.steps, other.steps, typedMs, iv);
+    const f = kind === 'adcCodes' ? adcSteps(r.value as ClockFit, typedMs, iv) : fromSteps(r.value as ClockFit, log.steps, other.steps, typedMs, iv);
     if (f?.method === 'steps') return f;
     repeats = f;
   }
-  if (kind === 'codeLog') return repeats ? none('repeats', repeats) : none('nothing');
+  if (codes) return repeats ? none('repeats', repeats) : none('nothing');
   const w = yield* part(wanderClockJob(deviations(log.view, log.steps, log.levels), seriesOf(link), iv, kind === 'reference'), 0.5, 1);
   if (typeof w !== 'string') return { method: 'wander', clock: w.clock, seMs: w.seMs, peak: w.peak };
   return repeats ? none('repeats', repeats) : none(w === 'ambiguous' ? 'repeats' : w);

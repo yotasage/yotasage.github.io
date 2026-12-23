@@ -213,7 +213,7 @@ try {
   await k28Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k28'));
   // K29 (BL723, BL725, BL727–BL729): ui-k29.mjs in the areas it touches, or `k29` alone.
   await k29Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k29'));
-  // K30 (BL716): ui-k30.mjs in the areas it touches, or `k30` alone.
+  // K30 (BL716, BL724): ui-k30.mjs in the areas it touches, or `k30` alone.
   await k30Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k30'));
   // K27d (BL704): the pair's clock at a large rate difference: ui-k27d.mjs in compare, or `k27d` alone.
   if (want('compare') || areas?.has('k27d')) await k27dClock(browser, site.base, { ok, openPage, waitSummary, OUT, join });

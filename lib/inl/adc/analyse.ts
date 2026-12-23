@@ -6,6 +6,7 @@
  */
 
 import { alignedTimes } from '../logs';
+import type { LinkClockReport } from '../linkClock';
 import type { ColumnPair } from './columns';
 import type { LogClock, LogView, SampleMask, Selection } from '../types';
 import { detectMode, type Detected } from './detect';
@@ -17,7 +18,7 @@ import { DEFAULT_ADC_SETTINGS, type AdcResult, type AdcSettings } from './types'
 /** The `adc` request's settings: the test's own, the log's selection and the code log for a stepped test. */
 export interface AdcRequestSettings extends Partial<AdcSettings> {
   selection?: Partial<Selection>;
-  codes?: { log: string; clock: LogClock | null } | null;
+  codes?: { log: string; clock: LogClock | null; /** K30 (BL724): its clock fitted (linkClock.ts), `clock` the fallback. */ fit?: boolean } | null;
   /** K21 (BL401): the stepped test's input and code columns in the log's own file(s), by name; they go before `codes`.
    *  Absent or null with neither `codes`: the pair columns.ts finds, when `mode` is `stepped`. */
   columns?: ColumnPair | null;
@@ -30,6 +31,8 @@ export interface AdcPayload {
   detected: Detected;
   /** K21 (BL401): the columns of the log's own file(s) a stepped test took, with the input's unit; else absent. */
   columns?: ColumnPair & { inputUnit: string; typed: boolean };
+  /** K30 (BL724): the code log's clock when a fit was asked for: how it was found, or why the typed one was used. */
+  codeClock?: LinkClockReport;
   /** Null when the mode is a DAC staircase (detected, or nothing to test). */
   result: AdcResult | null;
 }

@@ -374,7 +374,6 @@ const levelCheck = obj({
   firstCode: code, codeStep: int(1, BIG), direction: lit('up', 'down'), codes: nullable(arr(code, PROTOCOL_LIMITS.list)), fillGaps: bool, expectedCodes: nullable(int(1, BIG)), useNoisy: bool, allClasses: bool,
 }, true);
 const visitEditCheck = obj({ kind: lit('exclude', 'split', 'merge'), atMs: finite });
-const linkedLog = nullable(obj({ log: str(), clock: nullable(logClock) }));
 // K24b (BL293): `fit` may be left out.
 const withFit = (fields: Record<string, Check>): Check => nullable(anyOf(obj(fields), obj({ ...fields, fit: bool })));
 const referenceCheck = withFit({ log: str(), mode: lit('ratio', 'difference'), match: lit('interpolate', 'nearest'), clock: nullable(logClock), maxGapS: anyOf(lit('auto'), num(0)) });
@@ -404,7 +403,7 @@ const inputU = nullable(num(0, 1e12));
 const rampRange: Check = (v, p) => obj({ from: wide, to: wide, u: inputU })(v, p) ?? (isObj(v) && (v.to as number) > (v.from as number) ? null : `${p}.to: more than from expected`);
 const adcSettingsCheck = obj({
   mode: lit('auto', 'histogram', 'stepped'), input: lit('auto', 'ramp', 'sine'), bits: nullable(int(2, 24)), codeMin: nullable(code), line: lit('terminal', 'best-fit'),
-  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog, columns: nullable(obj({ input: str(), codes: str() })), fullScale: nullable(num(1e-12, 1e12)), rangeLow: nullable(wide), sine: nullable(obj({ amplitude: num(1e-12, 1e12), centre: nullable(wide), u: inputU })), ramp: nullable(rampRange), sineFit: bool, level: lit('mean', 'half'), correlated: bool,
+  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: fittedLog, columns: nullable(obj({ input: str(), codes: str() })), fullScale: nullable(num(1e-12, 1e12)), rangeLow: nullable(wide), sine: nullable(obj({ amplitude: num(1e-12, 1e12), centre: nullable(wide), u: inputU })), ramp: nullable(rampRange), sineFit: bool, level: lit('mean', 'half'), correlated: bool,
 }, true);
 
 const settingsCheck = obj({
@@ -537,6 +536,7 @@ const settlingOk = (v: unknown): boolean => isObj(v) && Number.isInteger(v.J) &&
 const settlingPayload = obj({ log: str(), visit: int(0, 2 ** 31), profile: (v, p) => (v === null || settlingOk(v) ? null : `${p}: a settling profile expected`) });
 const adcPayload: Check = (v0, p0) => obj({
   ...(isObj(v0) && v0.columns !== undefined ? { columns: obj({ input: str(), codes: str(), inputUnit: str(), typed: bool }) } : {}),
+  ...(isObj(v0) && v0.codeClock !== undefined ? { codeClock: (v, p) => (isObj(v) && ['pc-clock', 'steps', 'wander', 'typed'].includes(v.method as string) && (v.clock === null || isObj(v.clock)) && typeof v.seMs === 'number' ? null : `${p}: a clock report expected`) } : {}),
   log: str(), key: str(64), result: (v, p) => (v === null || (isObj(v) && adcResultOk(v)) ? null : `${p}: an ADC result expected`),
   detected: (v, p) => (isObj(v) && ['dac-staircase', 'adc-histogram', 'adc-stepped'].includes(v.mode as string) && isObj(v.reason) && Array.isArray(v.columns) ? null : `${p}: a detected mode expected`),
 })(v0, p0);

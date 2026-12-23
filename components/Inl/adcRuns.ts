@@ -68,7 +68,9 @@ export function adcRequestOf(edit: InlEditState, log: string, part?: PartInfo): 
   const req: AdcRequestSettings = { mode: a.mode === 'adc-histogram' ? 'histogram' : a.mode === 'adc-stepped' ? 'stepped' : 'auto', input: a.input ?? 'auto', selection: selectionOf(edit, log), ...a.more };
   if (a.mode === 'adc-stepped') {
     if (!codeLog && !a.more?.columns && !part?.columns?.length) return null;
-    req.codes = codeLog ? { log: codeLog, clock: clockOf(edit.links?.[log]?.codeClock?.offsetMs ?? 0) } : null;
+    // K30 (BL724): fitted when asked for, as the DAC analysis' code log, with the typed offset as fallback.
+    const clock = edit.links?.[log]?.codeClock;
+    req.codes = codeLog ? { log: codeLog, clock: clockOf(clock?.offsetMs ?? 0), ...(clock?.fit ? { fit: true } : {}) } : null;
   } else req.codes = null;
   return req;
 }
