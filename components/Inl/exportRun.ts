@@ -25,7 +25,9 @@ import { scriptText } from '../../lib/inl/export/script';
 import { driftCsvText } from '../../lib/inl/export/driftCsv';
 import type { TFunc } from '../../lib/ui/i18n';
 import { tableAssumed } from './assumedWords';
-import { adcCodesText, adcHistText, adcRows, adcStepsText } from '../../lib/inl/export/adcTables';
+import { adcCodesText, adcExtraOf, adcHistText, adcResultsText, adcRows, adcStepsText } from '../../lib/inl/export/adcTables';
+import { adcResultRows } from './adcSetWords';
+import { inputUnitOf } from './adcTiles';
 import type { AdcShown } from './adcView';
 import { headOf } from './headState';
 import { sessionWorkspace } from './useTheoryTab';
@@ -80,12 +82,17 @@ export function saveCodes(x: InlSession, src: ResultSource, d: Delimiter): strin
 
 /** L11c: an ADC log's Codes (transition levels, DNL, INL, state; samples and ideal counts of a histogram test). */
 export function saveAdcCodes(a: AdcShown, d: Delimiter): string {
-  return save(adcCodesText(adcRows(a.result, a.k), a.unit, !!a.result?.histogram, a.k, d), `${a.name}_adc_codes`, d === ',' ? 'csv' : 'tsv');
+  return save(adcCodesText(adcRows(a.result, a.k), a.unit, !!a.result?.histogram, a.k, d, adcExtraOf(a.result, inputUnitOf(a))), `${a.name}_adc_codes`, d === ',' ? 'csv' : 'tsv');
 }
 
 /** L11c: an ADC histogram test's code histogram (samples and ideal count per code). */
 export function saveAdcHist(a: AdcShown, d: Delimiter): string {
   return save(adcHistText(adcRows(a.result, a.k), d), `${a.name}_code_histogram`, d === ',' ? 'csv' : 'tsv');
+}
+
+/** K23: an ADC test's results as the page shows them, its typed settings and its notes, with the numbers in full. */
+export function saveAdcResults(a: AdcShown, t: TFunc, d: Delimiter): string {
+  return save(adcResultsText(adcResultRows(t, a), d), `${a.name}_adc_results`, d === ',' ? 'csv' : 'tsv');
 }
 
 /** K23 (BL407): a stepped ADC test's readings per input step and code. */

@@ -100,6 +100,13 @@ export const en = {
   'inl.adc.rep.detected': 'detected',
   'inl.adc.rep.histOf': 'Code histogram of {name}',
   'inl.adc.rep.transOf': 'Transition levels of {name}',
+  // K23.
+  'inl.adc.rep.typedSet': 'ADC test of {name}, typed: {list}.',
+  'inl.adc.rep.set': 'typed setting',
+  'inl.adc.rep.note': 'Note',
+  'inl.adc.rep.why': '{what}: {why}',
+  'inl.adc.col.vTitle': 'The same level in the input’s unit, from the input as typed',
+  'inl.adc.col.h': 'Hysteresis ({unit})',
   // K22.
   'inl.adc.columnsHint': 'The file also holds {input} and {code}. If they are an ADC’s input and output, choose ADC stepped.',
   'inl.adc.tile.offsetErr': 'Offset error',

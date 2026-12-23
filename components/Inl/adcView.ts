@@ -7,7 +7,7 @@
  */
 import type { AdcResult } from '../../lib/inl/adc/types';
 import type { Limits } from '../../lib/inl/limits';
-import type { AdcLogState } from './adcRuns';
+import type { AdcEdit, AdcLogState } from './adcRuns';
 import { logColour, logName } from './logLook';
 import { limitsOf } from './stageEdit';
 import type { InlSession } from './useInlSession';
@@ -25,6 +25,8 @@ export interface AdcShown {
   k: number;
   /** K22 (BL443): the Inspector's INL and DNL limits, for the verdict. */
   limits?: Limits;
+  /** K23: what was typed for this log's test, for the report and the exports. */
+  edit?: AdcEdit;
 }
 
 export const adcLineOf = (x: InlSession): 'terminal' | 'best-fit' => (x.edit.stages.linearity.line === 'best' ? 'best-fit' : 'terminal');
@@ -44,7 +46,7 @@ export function adcShownAll(x: InlSession): AdcShown[] {
     const result = st.payload?.result ?? null;
     const part = x.logs?.parts.find((p) => p.id === log.parts[0]);
     const unit = result?.transitions.unit === 'input' ? (st.payload?.columns?.inputUnit ?? part?.unit) || '' : 'LSB';
-    out.push({ id, name: logName(x.edit, log), colour: logColour(x.edit, log, i), state: st, result, unit, line, k, limits });
+    out.push({ id, name: logName(x.edit, log), colour: logColour(x.edit, log, i), state: st, result, unit, line, k, limits, edit: x.edit.adc?.[id] });
   }
   return out;
 }

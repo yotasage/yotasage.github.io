@@ -22,6 +22,12 @@ export interface AdcRow {
   inlTBar: number;
   inlB: number;
   inlBBar: number;
+  /** K23: the level in the input's unit (a histogram whose input is typed) and the hysteresis there (a stepped test
+   *  with sweeps both ways), each with its standard uncertainty; NaN without one. */
+  v: number;
+  vU: number;
+  h: number;
+  hU: number;
   state: '' | 'missing' | 'nonmono' | 'notFound';
 }
 
@@ -33,12 +39,15 @@ export function adcRows(r: AdcResult | null, k: number): AdcRow[] {
   const miss = new Set(tr.missing);
   const mono = new Set(tr.nonMonotonic ?? []);
   const nf = new Set(tr.notFound);
+  const known = r.histogram?.known ?? null;
+  const hy = r.stepped?.hysteresis.kind === 'hysteresis' ? r.stepped.hysteresis : null;
   const rows: AdcRow[] = new Array(tr.m);
   for (let i = 0; i < tr.m; i++) {
     const code = tr.codeMin + i;
     rows[i] = {
       code, samples: r.histogram ? r.histogram.counts[i] : NaN, ideal: ideal ? ideal[i] : NaN, t: tr.t[i], tU: tr.tU[i],
       dnl: tr.terminal.dnl[i], dnlBar: tr.terminal.dnlU[i] * k, inlT: tr.terminal.inl[i], inlTBar: tr.terminal.inlU[i] * k, inlB: tr.bestFit.inl[i], inlBBar: tr.bestFit.inlU[i] * k,
+      v: known ? known.t[i] : NaN, vU: known ? known.tU[i] : NaN, h: hy ? hy.h[i] : NaN, hU: hy ? hy.hU[i] : NaN,
       state: miss.has(code) ? 'missing' : mono.has(code) ? 'nonmono' : nf.has(code) ? 'notFound' : '',
     };
   }
@@ -47,20 +56,42 @@ export function adcRows(r: AdcResult | null, k: number): AdcRow[] {
 
 export const STATE_TEXT = { '': '', missing: 'missing', nonmono: 'not monotonic', notFound: 'not reached' } as const;
 
+/** K23: the columns only some tests have: the level in the input's unit (`volts`: that unit) and the hysteresis. */
+export interface AdcExtra {
+  volts?: string;
+  hyst?: boolean;
+}
+
+export const adcExtraOf = (r: AdcResult | null, inputUnit: string): AdcExtra => ({ ...(r?.histogram?.known ? { volts: inputUnit } : {}), ...(r?.stepped?.hysteresis.kind === 'hysteresis' ? { hyst: true } : {}) });
+
 /** The Codes table: a header row with units, then one row per code (empty cells where a value is not known). */
-export function adcTable(rows: readonly AdcRow[], unit: string, hist: boolean, k: number): string[][] {
+export function adcTable(rows: readonly AdcRow[], unit: string, hist: boolean, k: number, x: AdcExtra = {}): string[][] {
   const bar = k === 1 ? 'u' : 'U95';
-  const head = ['Code', ...(hist ? ['Samples', 'Ideal samples'] : []), `Transition (${unit})`, `Transition u (${unit})`, 'DNL end-point (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', `INL end-point ${bar} (LSB)`, 'INL best fit (LSB)', `INL best fit ${bar} (LSB)`, 'State'];
+  const head = ['Code', ...(hist ? ['Samples', 'Ideal samples'] : []), `Transition (${unit})`, `Transition u (${unit})`, ...(x.volts ? [`Transition (${x.volts})`, `Transition u (${x.volts})`] : []), 'DNL end-point (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', `INL end-point ${bar} (LSB)`, 'INL best fit (LSB)', `INL best fit ${bar} (LSB)`, ...(x.hyst ? [`Hysteresis (${unit})`, `Hysteresis u (${unit})`] : []), 'State'];
   const out = [head];
-  for (const r of rows) out.push([String(r.code), ...(hist ? [numCell(r.samples), numCell(r.ideal)] : []), numCell(r.t), numCell(r.tU), numCell(r.dnl), numCell(r.dnlBar), numCell(r.inlT), numCell(r.inlTBar), numCell(r.inlB), numCell(r.inlBBar), STATE_TEXT[r.state]]);
+  for (const r of rows) out.push([String(r.code), ...(hist ? [numCell(r.samples), numCell(r.ideal)] : []), numCell(r.t), numCell(r.tU), ...(x.volts ? [numCell(r.v), numCell(r.vU)] : []), numCell(r.dnl), numCell(r.dnlBar), numCell(r.inlT), numCell(r.inlTBar), numCell(r.inlB), numCell(r.inlBBar), ...(x.hyst ? [numCell(r.h), numCell(r.hU)] : []), STATE_TEXT[r.state]]);
   return out;
 }
 
 /** The Codes table as the Codes tab's clipboard text (tabs, LF lines, no cell quoting: no cell holds a tab). */
-export const adcTsv = (rows: readonly AdcRow[], unit: string, hist: boolean, k: number): string => adcTable(rows, unit, hist, k).map((r) => r.join('\t')).join('\n');
+export const adcTsv = (rows: readonly AdcRow[], unit: string, hist: boolean, k: number, x?: AdcExtra): string => adcTable(rows, unit, hist, k, x).map((r) => r.join('\t')).join('\n');
 
 /** The Codes table as a CSV or TSV file (the other tables' cell rule, CRLF lines). */
-export const adcCodesText = (rows: readonly AdcRow[], unit: string, hist: boolean, k: number, d: Delimiter): string => joined(adcTable(rows, unit, hist, k), d);
+export const adcCodesText = (rows: readonly AdcRow[], unit: string, hist: boolean, k: number, d: Delimiter, x?: AdcExtra): string => joined(adcTable(rows, unit, hist, k, x), d);
+
+/** K23: a row of the results' table: the value in full with its standard uncertainty and unit, the text the page shows
+ *  and what it says below it (where, or why there is no value). The words are the page's (components/Inl/adcSetWords.ts). */
+export interface AdcResultRow {
+  item: string;
+  value: number;
+  u: number;
+  unit: string;
+  shown: string;
+  more: string;
+}
+
+export const adcResultsText = (rows: readonly AdcResultRow[], d: Delimiter): string =>
+  joined([['Item', 'Value', 'u', 'Unit', 'As shown', 'Remark'], ...rows.map((r) => [r.item, numCell(r.value), numCell(r.u), r.unit, r.shown, r.more])], d);
 
 /** K23 (BL407): a stepped test's readings: a row per input step and code read there, the steps in time order. */
 export function adcStepsText(r: AdcResult, unit: string, d: Delimiter): string {

@@ -140,6 +140,8 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   })),
   { kind: 'codes-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
   { kind: 'adc-codes-csv', group: 'data', sources: ADC, needs: ['adc'], formats: 'file', ext: 'csv' },
+  // K23: the test's results in the page's words, its typed settings and notes.
+  { kind: 'adc-results-csv', group: 'data', sources: ADC, needs: ['adc'], formats: 'file', ext: 'csv' },
   { kind: 'adc-hist-csv', group: 'data', sources: ADC, needs: ['adcHist'], formats: 'file', ext: 'csv' },
   // K23 (BL407): a stepped test's readings per input step and code, and the numpy script of either test.
   { kind: 'adc-steps-csv', group: 'data', sources: ADC, needs: ['adcSteps'], formats: 'file', ext: 'csv' },

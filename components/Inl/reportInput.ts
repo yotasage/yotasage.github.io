@@ -31,6 +31,7 @@ import { assumedNote } from './assumedWords';
 import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
 import { adcReportSources } from './adcReport';
+import { typedLine } from './adcSetWords';
 import { inputUnitOf } from './adcTiles';
 import { kindTraces, traceNames } from './plotLooks';
 import { reportLegend } from './plotLooksMore';
@@ -178,7 +179,10 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
     if (nTables) setup.push(t('inl.rep.clock', { log: nTables.name, clock: clockWords(nTables) }));
   } else if (logList.length > 1) setup.push(t('inl.rep.noPair'));
   const changed = changedSettings(x);
-  setup.push(changed.length ? t('inl.rep.changed', { list: changed.join('; ') }) : t('inl.rep.auto'));
+  // K23: an ADC test's typed settings in the page's words, a line per log.
+  const typed = adc.map((a) => typedLine(t, a)).filter((l): l is string => l !== null);
+  if (changed.length || !typed.length) setup.push(changed.length ? t('inl.rep.changed', { list: changed.join('; ') }) : t('inl.rep.auto'));
+  setup.push(...typed);
   // L13c (D25): an ideal line assumed from the data, with its reason, for each source that uses one.
   for (const src of sources) {
     const note = assumedNote(t, src.lin?.idealUsed ?? (src.id === 'pair' ? src.pairLin?.diffIdealUsed : null), src.id === 'pair' && !!src.pn);

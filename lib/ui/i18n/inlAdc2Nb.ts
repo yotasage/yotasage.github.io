@@ -99,6 +99,13 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.adc.rep.detected': 'funnet',
   'inl.adc.rep.histOf': 'Kodehistogram i {name}',
   'inl.adc.rep.transOf': 'Overgangsnivåer i {name}',
+  // K23.
+  'inl.adc.rep.typedSet': 'ADC-test av {name}, skrevet inn: {list}.',
+  'inl.adc.rep.set': 'skrevet innstilling',
+  'inl.adc.rep.note': 'Merknad',
+  'inl.adc.rep.why': '{what}: {why}',
+  'inl.adc.col.vTitle': 'Det samme nivået i inngangens enhet, fra inngangen slik den er skrevet inn',
+  'inl.adc.col.h': 'Hysterese ({unit})',
   // K22.
   'inl.adc.columnsHint': 'Filen inneholder også {input} og {code}. Hvis de er inngangen og utgangen til en ADC, velg ADC i trinn.',
   'inl.adc.tile.offsetErr': 'Forskyvningsfeil',

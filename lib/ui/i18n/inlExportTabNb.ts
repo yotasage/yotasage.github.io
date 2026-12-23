@@ -88,6 +88,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.kind.settling': 'Innsvingning',
   'inl.xt.kind.codes-csv': 'Kodetabell',
   'inl.xt.kind.adc-codes-csv': 'ADC-kodetabell',
+  'inl.xt.kind.adc-results-csv': 'Resultater fra ADC-testen',
   'inl.xt.kind.adc-hist-csv': 'Data for kodehistogrammet',
   'inl.xt.kind.adc-steps-csv': 'ADC-avlesninger per inngangstrinn',
   'inl.xt.kind.adc-script': 'Python-skript for ADC-testen',

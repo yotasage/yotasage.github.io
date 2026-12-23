@@ -50,6 +50,7 @@ import { areaDrift } from './ui-drift.mjs';
 import { areaCodesel } from './ui-codesel.mjs';
 import { areaAdc } from './ui-adc.mjs';
 import { areaAdcK22 } from './ui-k22.mjs';
+import { k23Areas } from './ui-k23.mjs';
 import { areaExports } from './ui-exports.mjs';
 import { areaReport } from './ui-report.mjs';
 import { areaMemory } from './ui-memory.mjs';
@@ -200,6 +201,8 @@ try {
   await k27bAreas(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join }, want, areas?.has('k27b'));
   // K27c (BL598, BL591, BL705–BL709): ui-k27c.mjs in the areas it touches, or `k27c` alone.
   await k27cAreas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, existsSync, readFileSync, OUT, join }, want, areas?.has('k27c'));
+  // K23 (BL407 and K22's leftovers): ui-k23.mjs in adc, exports, report, exporttab and theory, or `k23` alone.
+  await k23Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k23'));
   // K27d (BL704): the pair's clock at a large rate difference: ui-k27d.mjs in compare, or `k27d` alone.
   if (want('compare') || areas?.has('k27d')) await k27dClock(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.

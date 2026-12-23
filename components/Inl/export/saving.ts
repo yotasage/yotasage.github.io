@@ -293,6 +293,9 @@ export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv, 
     case 'adc-hist-csv':
       if (!a) throw new Error('no source');
       return run.saveAdcHist(a, ',');
+    case 'adc-results-csv':
+      if (!a?.result) throw new Error('no source');
+      return run.saveAdcResults(a, t, sep);
     case 'adc-steps-csv':
       if (!a?.result?.stepped) throw new Error('no source');
       return run.saveAdcSteps(a, sep);

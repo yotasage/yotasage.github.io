@@ -15,8 +15,9 @@ import { legendMeasure, legendMore } from './plotLooks';
 /** L11c: a chart of an ADC test as an export draws it (no pick, no hover), for the figure slot and the report. */
 export function adcFigureBuild(a: AdcShown, kind: AdcChartKind, words: AdcWords, view?: ChartView, look?: AdcLook): ((theme: ChartTheme, width: number, height: number) => DisplayList) | null {
   const input = adcInput(a, kind, words, view, look);
-  // V4b-2: with the looks and the legend (at its place on screen; the report's automatic).
-  return input && ((theme, width, height) => listWithLegend(adcList(input(theme, width, height)), theme, look?.style, look?.place, legendMeasure(theme), legendMore()));
+  // V4b-2: with the looks and the legend (at its place on screen; the report's automatic). K23: without the chart's own
+  // corner words, which the legend says again and covered.
+  return input && ((theme, width, height) => listWithLegend(adcList({ ...input(theme, width, height), ownLegend: false }), theme, look?.style, look?.place, legendMeasure(theme), legendMore()));
 }
 
 /** L11c: the file stem of an ADC chart: `<log>_code_histogram` or `<log>_transition_levels`. */

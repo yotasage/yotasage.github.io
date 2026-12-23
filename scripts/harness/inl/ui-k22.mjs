@@ -12,7 +12,7 @@ import { openSection, pickChoice, showLogs, showResults } from './ui-insp.mjs';
 import { ROOT } from './ui-site.mjs';
 
 let compiled = null;
-function engine() {
+export function engine() {
   if (compiled) return compiled;
   const build = join(ROOT, 'scripts', 'harness', 'inl', '.build-k22');
   rmSync(build, { recursive: true, force: true });
@@ -20,24 +20,24 @@ function engine() {
   const cfg = join(build, 'tsconfig.json');
   writeFileSync(cfg, JSON.stringify({
     compilerOptions: { lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true, resolveJsonModule: true, isolatedModules: true, jsx: 'react-jsx', skipLibCheck: true, strict: false, outDir: build, rootDir: ROOT, typeRoots: [join(ROOT, 'node_modules', '@types')], types: ['node'] },
-    files: ['worker/core.ts', 'adc/synth.ts', 'adc/limits.ts', 'adc/histogram.ts', 'adc/types.ts'].map((f) => join(ROOT, 'lib', 'inl', f)),
+    files: ['worker/core.ts', 'adc/synth.ts', 'adc/limits.ts', 'adc/histogram.ts', 'adc/types.ts', 'export/adcTables.ts'].map((f) => join(ROOT, 'lib', 'inl', f)),
   }));
   const c = spawnSync(join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc'), ['-p', cfg], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
   if (c.status !== 0) throw new Error('lib/inl did not compile');
   writeFileSync(join(build, 'package.json'), '{"type":"commonjs"}\n');
   const req = createRequire(import.meta.url);
   const at = (f) => req(join(build, 'lib', 'inl', f));
-  compiled = Object.assign({}, at('worker/core.js'), at('adc/synth.js'), at('adc/limits.js'), at('adc/histogram.js'), at('adc/types.js'));
+  compiled = Object.assign({}, at('worker/core.js'), at('adc/synth.js'), at('adc/limits.js'), at('adc/histogram.js'), at('adc/types.js'), at('export/adcTables.js'));
   return compiled;
 }
 /** The fixture's sine histogram as the core runs it, with typed settings. */
-function sineRun(more, input = 'auto') {
+export function sineRun(more, input = 'auto') {
   const e = engine();
   return e.analyseHistogram(e.adcFixtureParts()[0].values, null, { ...e.DEFAULT_ADC_SETTINGS, mode: 'histogram', input, ...more });
 }
 
 /** A 6-bit ADC swept up and then down in 0.5 mV steps (10 mV an LSB), its codes 0.4 LSB late on the way down. */
-function sweepCsv(perStep = 12) {
+export function sweepCsv(perStep = 12) {
   const { adcLevels, steppedAdc } = engine();
   const t = adcLevels({ bits: 6, seed: 21, dnlSigma: 0.1, missing: [20] });
   const o = { fromLsb: -1, toLsb: 64, stepLsb: 0.05, perStep, noiseLsb: 0.25, lsbV: 10, zeroV: 0 };
@@ -49,9 +49,9 @@ function sweepCsv(perStep = 12) {
   return lines.join('\n') + '\n';
 }
 
-const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
-const logId = (page, name) => page.evaluate((n) => document.querySelector(`[data-testid=inl-log][data-name="${n}"]`)?.dataset.logId ?? null, name);
-async function selectLog(page, name) {
+export const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+export const logId = (page, name) => page.evaluate((n) => document.querySelector(`[data-testid=inl-log][data-name="${n}"]`)?.dataset.logId ?? null, name);
+export async function selectLog(page, name) {
   await showLogs(page);
   await page.click(`[data-testid=inl-log][data-name="${name}"] [data-testid=inl-log-name]`);
 }
@@ -59,7 +59,7 @@ const tilesNow = () => {
   const rail = document.querySelector('[data-testid=inl-adc-rail][data-shown]');
   return rail ? Object.fromEntries([...rail.querySelectorAll('[data-testid=inl-adc-tiles] [data-k]')].map((r) => [r.dataset.k, { ...r.dataset, text: r.textContent }])) : null;
 };
-async function untilTiles(page, pred, ms = 30000) {
+export async function untilTiles(page, pred, ms = 30000) {
   const t0 = Date.now();
   let b = null;
   while (Date.now() - t0 < ms) {
@@ -70,7 +70,7 @@ async function untilTiles(page, pred, ms = 30000) {
   return { ok: false, ...(b ?? {}) };
 }
 /** Types a setting of the Test section (Enter); '' clears it. */
-async function type(page, id, value) {
+export async function type(page, id, value) {
   const f = page.locator(`[data-testid=inl-set-${id}]`);
   await f.fill(value);
   await f.press('Enter');
@@ -78,12 +78,12 @@ async function type(page, id, value) {
   await idle(page);
 }
 const fields = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-adc-test] [data-setting]')].filter((r) => r.checkVisibility()).map((r) => r.dataset.setting));
-const undo = async (page) => {
+export const undo = async (page) => {
   await page.click('[data-testid=inl-undo]');
   await page.waitForTimeout(150);
   await idle(page);
 };
-const near = (a, b, tol = 1e-9) => a !== undefined && a !== '' && Math.abs(Number(a) - b) <= tol * Math.max(1, Math.abs(b));
+export const near = (a, b, tol = 1e-9) => a !== undefined && a !== '' && Math.abs(Number(a) - b) <= tol * Math.max(1, Math.abs(b));
 
 /** Screenshots (≤ 1 000 px wide) in light and dark. */
 async function shots(page, flags, h, name, clip) {
@@ -98,7 +98,7 @@ async function shots(page, flags, h, name, clip) {
 const RIGHT = { x: 440, y: 0, width: 1000, height: 900 };
 const LEFT = { x: 0, y: 0, width: 1000, height: 900 };
 
-async function openFixture(h, browser, base, ctx = {}, extra = '') {
+export async function openFixture(h, browser, base, ctx = {}, extra = '') {
   const o = await h.openPage(browser, base, ctx, `?inlFixture=adc${extra}`);
   await o.page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 3, null, { timeout: 60000 }).catch(() => {});
   await idle(o.page, 90000);

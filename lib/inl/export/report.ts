@@ -244,7 +244,8 @@ export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): Di
   // Summary: a row per tile, a column per source (bands of three sources when there are more); L11c: the ADC tests in a
   // table of their own with their notes below.
   const LABEL_W = 190;
-  const summary = (list: readonly ReportSource[]) => {
+  // K23: an ADC test's cells run over as many lines as they need (`wrapped`); a DAC's are cut to one, as before.
+  const summary = (list: readonly ReportSource[], wrapped = false) => {
     for (let b = 0; b < list.length; b += 3) {
       const band = list.slice(b, b + 3);
       const colW = (CW - LABEL_W) / band.length;
@@ -257,10 +258,14 @@ export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): Di
       y += LINE + 3;
       for (const row of summaryRows(band)) {
         put(fit(row.label, LABEL_W - 8, css(10, '400', sans), measure), M, y, 10, { colour: th.ink2 });
+        let lines = 1;
         row.cells.forEach((c, i) => {
-          if (c) put(fit(tileText(c), colW - 8, css(10, '400', sans), measure), M + LABEL_W + (i + 1) * colW, y, 10, { align: 'right' });
+          if (!c) return;
+          const text = wrapped ? wrap(plainSpaces(tileText(c)), colW - 8, css(10, '400', sans), measure) : [tileText(c)];
+          text.forEach((l, j) => put(fit(l, colW - 8, css(10, '400', sans), measure), M + LABEL_W + (i + 1) * colW, y + j * LINE, 10, { align: 'right' }));
+          lines = Math.max(lines, text.length);
         });
-        y += LINE;
+        y += lines * LINE;
       }
       y += 6;
     }
@@ -271,7 +276,7 @@ export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): Di
   }
   if (r.adc?.length) {
     y = heading(r.words.adc ?? 'ADC', y);
-    summary(r.adc);
+    summary(r.adc, true);
     for (const s of r.adc) for (const n of s.notes ?? []) y = para(`${s.name}: ${n}`, y, 10, th.ink2);
   }
   y = para(r.interval, y, 10, th.ink2) + 6;

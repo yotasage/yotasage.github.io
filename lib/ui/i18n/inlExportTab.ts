@@ -89,6 +89,7 @@ export const en = {
   'inl.xt.kind.settling': 'Settling',
   'inl.xt.kind.codes-csv': 'Codes table',
   'inl.xt.kind.adc-codes-csv': 'ADC codes table',
+  'inl.xt.kind.adc-results-csv': 'ADC test results',
   'inl.xt.kind.adc-hist-csv': 'Code histogram data',
   'inl.xt.kind.adc-steps-csv': 'ADC readings per input step',
   'inl.xt.kind.adc-script': 'Python script for the ADC test',

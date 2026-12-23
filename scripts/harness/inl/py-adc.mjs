@@ -136,7 +136,7 @@ export async function adcScripts({ lib, python, outDir, workers }) {
     writeFileSync(join(dir, csv), `﻿${text(',')}`);
     // The Codes table serves a histogram's script as well, and a TSV any.
     const other = `case${i}-other.tsv`;
-    writeFileSync(join(dir, other), r.histogram ? T.adcCodesText(T.adcRows(r, c.k), 'LSB', true, c.k, '\t') : text('\t'));
+    writeFileSync(join(dir, other), r.histogram ? T.adcCodesText(T.adcRows(r, c.k), 'LSB', true, c.k, '\t', T.adcExtraOf(r, 'V')) : text('\t'));
     const py = join(dir, `case${i}.py`);
     writeFileSync(py, adcScriptText({ name: c.name, unit: c.unit, result: r, line: 'terminal', k: c.k, file: csv, written: '2026-12-23T00:00:00Z', commit: 'abc1234', url: 'http://localhost/inl-dnl/main' }));
     for (const [line, args] of [['terminal', []], ['best-fit', [other]]]) jobs.push({ c, line, out: `case${i}-${line}.csv`, run: () => runPy(python, py, dir, {}, undefined, [...args, '--line', line, '--json', '--out', `case${i}-${line}.csv`]) });

@@ -8,9 +8,10 @@
  */
 import '../../lib/ui/i18nRegister/inlAdc2';
 import { useMemo, useState } from 'react';
-import { adcRows, adcTsv, type AdcRow } from '../../lib/inl/export/adcTables';
+import { adcExtraOf, adcRows, adcTsv, type AdcExtra, type AdcRow } from '../../lib/inl/export/adcTables';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import InlTable, { type TableCol } from './InlTable';
+import { inputUnitOf } from './adcTiles';
 import { signed } from './format';
 import type { AdcShown } from './adcView';
 import type { ResultSource } from './resultSources';
@@ -21,8 +22,9 @@ import s from '../../styles/InlTables.module.css';
 const num = (v: number, d: number) => (Number.isFinite(v) ? signed(v, d) : '–');
 const levelCell = (v: number, unit: string) => (!Number.isFinite(v) ? '–' : unit === 'LSB' ? v.toFixed(4) : String(Number(v.toPrecision(7))));
 
-function columns(t: TFunc, a: AdcShown, hist: boolean): Array<TableCol<AdcRow>> {
+function columns(t: TFunc, a: AdcShown, hist: boolean, x: AdcExtra): Array<TableCol<AdcRow>> {
   const bar = a.k === 1 ? 'u' : 'U95';
+  const u3 = (v: number) => (Number.isFinite(v) ? Number(v.toPrecision(3)).toString() : '–');
   const c = (id: string, label: string, width: number, text: (r: AdcRow) => string, sort: (r: AdcRow) => number, title?: string): TableCol<AdcRow> => ({ id, label, width, num: true, text, sort, title });
   return [
     c('code', t('inl.vis.col.code'), 56, (r) => String(r.code), (r) => r.code),
@@ -31,13 +33,21 @@ function columns(t: TFunc, a: AdcShown, hist: boolean): Array<TableCol<AdcRow>> 
       c('ideal', t('inl.adc.col.ideal'), 80, (r) => (Number.isFinite(r.ideal) ? r.ideal.toFixed(1) : '–'), (r) => r.ideal),
     ] : []),
     c('t', t('inl.adc.col.t', { unit: a.unit }), 112, (r) => levelCell(r.t, a.unit), (r) => r.t, t('inl.adc.col.tTitle')),
-    c('tU', 'u', 72, (r) => (Number.isFinite(r.tU) ? Number(r.tU.toPrecision(3)).toString() : '–'), (r) => r.tU),
+    c('tU', 'u', 72, (r) => u3(r.tU), (r) => r.tU),
+    ...(x.volts ? [
+      c('v', t('inl.adc.col.t', { unit: x.volts }), 112, (r) => levelCell(r.v, x.volts!), (r) => r.v, t('inl.adc.col.vTitle')),
+      c('vU', 'u', 72, (r) => u3(r.vU), (r) => r.vU),
+    ] : []),
     c('dnl', t('inl.adc.col.dnl'), 96, (r) => num(r.dnl, 4), (r) => r.dnl),
     c('dnlBar', `± ${bar}`, 64, (r) => (Number.isFinite(r.dnlBar) ? r.dnlBar.toFixed(4) : '–'), (r) => r.dnlBar),
     c('inlT', t('inl.adc.col.inl'), 96, (r) => num(r.inlT, 4), (r) => r.inlT),
     c('inlTBar', `± ${bar}`, 64, (r) => (Number.isFinite(r.inlTBar) ? r.inlTBar.toFixed(4) : '–'), (r) => r.inlTBar),
     c('inlB', t('inl.adc.col.inlB'), 96, (r) => num(r.inlB, 4), (r) => r.inlB),
     c('inlBBar', `± ${bar}`, 64, (r) => (Number.isFinite(r.inlBBar) ? r.inlBBar.toFixed(4) : '–'), (r) => r.inlBBar),
+    ...(x.hyst ? [
+      c('h', t('inl.adc.col.h', { unit: a.unit }), 112, (r) => levelCell(r.h, a.unit), (r) => r.h, t('inl.adc.hyst.title')),
+      c('hU', 'u', 72, (r) => u3(r.hU), (r) => r.hU),
+    ] : []),
     { id: 'state', label: t('inl.adc.col.state'), width: 104, text: (r) => (r.state ? t(`inl.adc.state.${r.state}`) : ''), sort: (r) => ['missing', 'nonmono', 'notFound', ''].indexOf(r.state) },
   ];
 }
@@ -54,11 +64,12 @@ export default function AdcCodes({ shown, adcAll, sources, onSource, pick, onPic
   const [copied, setCopied] = useState<string | null>(null);
   const hist = !!shown.result?.histogram;
   const rows = useMemo(() => adcRows(shown.result, shown.k), [shown]);
-  const cols = useMemo(() => columns(t, shown, hist), [t, shown, hist]);
+  const extra = useMemo(() => adcExtraOf(shown.result, inputUnitOf(shown)), [shown]);
+  const cols = useMemo(() => columns(t, shown, hist, extra), [t, shown, hist, extra]);
   if (!shown.result) return <p className={s.info}>{shown.state.error === 'need-code' ? t('inl.adc.needCode') : t('inl.adc.working')}</p>;
   const sel = pick && pick.log === shown.id && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;
   const copy = async () => {
-    const text = adcTsv(rows, shown.unit, hist, shown.k);
+    const text = adcTsv(rows, shown.unit, hist, shown.k, extra);
     (window as unknown as { __inlTsv?: string }).__inlTsv = text;
     try {
       await navigator.clipboard.writeText(text);
