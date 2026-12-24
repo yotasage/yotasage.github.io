@@ -2,8 +2,9 @@
 // now follows the new ones, a choice that is named is kept either way, and the settings a browser keeps get the new ones.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EMPTY_EDIT } from '../../../components/Inl/useInlSession';
+import { EMPTY_EDIT, type InlEditState } from '../../../components/Inl/useInlSession';
 import { EMPTY_STAGES, type DriftEdit } from '../../../components/Inl/stageEdit';
+import type { AdcMore } from '../adc/more';
 import { linkHash, parseLinkHash, parseSession, parseStoredSettings, sessionText } from './session';
 
 const drift = (runChange?: DriftEdit['runChange']): DriftEdit => ({ use: true, offsetDegree: null, gainDegree: null, ...(runChange ? { runChange } : {}) });
@@ -49,6 +50,25 @@ test('K31: so does a settings link, and the settings kept in the browser follow 
   assert.equal(link(oldLink(hash(drift('bits')))).stages.drift?.runChange, 'bits');
   const kept = parseStoredSettings(JSON.stringify({ v: 1, stages: { ...EMPTY_STAGES, drift: drift() }, flagsIn: false }));
   assert.ok(kept?.ok && kept.value.stages.drift?.runChange === undefined);
+});
+
+test('K31: a stepped ADC test saved before keeps its levels independent, one saved now counts the shared readings', () => {
+  type Edits = NonNullable<InlEditState['adc']>;
+  const adc = (more?: AdcMore): Edits => ({ 'log:A': { mode: 'adc-stepped', input: null, ...(more ? { more } : {}) }, 'log:B': { mode: null, input: 'ramp' } });
+  const saved = (more?: AdcMore) => sessionText({ saved: '', files: [], logs: [], edit: { ...EMPTY_EDIT, adc: adc(more) }, view: { source: null, pick: null } });
+  const read = (s: string) => session(s).adc!;
+  assert.equal(read(saved())['log:A'].more?.correlated, undefined, 'today: counted');
+  assert.equal(read(saved({ correlated: false }))['log:A'].more?.correlated, false, 'turned off stays off');
+  assert.equal(read(old(saved()))['log:A'].more?.correlated, false);
+  assert.deepEqual(read(old(saved({ level: 'half', bits: 8 })))['log:A'].more, { level: 'half', bits: 8, correlated: false });
+  assert.deepEqual(read(old(saved()))['log:B'], { mode: null, input: 'ramp' }, 'a histogram as it was');
+  const on = JSON.parse(old(saved({ bits: 8 })));
+  on.edit.adc['log:A'].more.correlated = true;
+  assert.equal(read(JSON.stringify(on))['log:A'].more?.correlated, undefined, 'counted named before is the default now');
+  const hash = linkHash({ stages: EMPTY_STAGES, flagsIn: false, adc: adc() })!;
+  const first = (h: string) => Object.values(link(h).adc!).find((e) => e.mode === 'adc-stepped')!.more?.correlated;
+  assert.equal(first(hash), undefined);
+  assert.equal(first(oldLink(hash)), false);
 });
 
 test('K31: a broken file is refused as before', () => {

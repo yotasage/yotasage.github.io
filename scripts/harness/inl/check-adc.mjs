@@ -47,6 +47,7 @@ export async function checkAdc({ build, ok, ownerViews }) {
   const require = createRequire(import.meta.url);
   const M = (name) => require(join(build, 'lib', 'inl', 'adc', `${name}.js`));
   const [H, St, D, Y, T] = ['histogram', 'stepped', 'detect', 'synth', 'types'].map(M);
+  // The stepped cases with independent levels, as ref_adc.py takes them; the shared readings: check-adc-k21.mjs.
   const S = (o = {}) => ({ ...T.DEFAULT_ADC_SETTINGS, ...o });
   const python = findPython();
   mkdirSync(outDir, { recursive: true });
@@ -88,7 +89,7 @@ export async function checkAdc({ build, ok, ownerViews }) {
     const t = Y.adcLevels({ bits: 6, seed: 12, dnlSigma: 0.1, bowLsb: 0.3, missing: [33] });
     const st = Y.steppedAdc(t, { fromLsb: -1, toLsb: 64, stepLsb: 0.1, perStep: 50, noiseLsb: 0.3, seed: 13, lsbV: 0.01, zeroV: 0.1, meterNoiseV: 2e-5 });
     const t0 = performance.now();
-    const r = St.analyseStepped(st.input, (i) => st.codes[i], null, S({ mode: 'stepped' }));
+    const r = St.analyseStepped(st.input, (i) => st.codes[i], null, S({ mode: 'stepped', correlated: false }));
     const ms = performance.now() - t0;
     const truth = Y.adcTruth(st.tV);
     let zl = 0;
@@ -102,7 +103,7 @@ export async function checkAdc({ build, ok, ownerViews }) {
     const m = 2 ** bits;
     const t = Y.adcLevels({ bits, seed, dnlSigma: 0.08, bowLsb: 0.3 });
     const st = Y.steppedAdc(t, { fromLsb: -1, toLsb: m, stepLsb: 0.1, perStep: 30, noiseLsb: 0.3, seed: seed + 1, lsbV: (fs / m) * (1 + g), zeroV: 0.05 });
-    const r = St.analyseStepped(st.input, (i) => st.codes[i], null, S({ mode: 'stepped', bits }));
+    const r = St.analyseStepped(st.input, (i) => st.codes[i], null, S({ mode: 'stepped', bits, correlated: false }));
     const truth = Y.adcTruth(st.tV);
     const gain = r.transitions.gain;
     const name = `stepped ${bits} bits, gain ${g >= 0 ? '+' : '−'}${Math.abs(g * 100)} %`;

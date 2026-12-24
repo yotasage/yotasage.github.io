@@ -188,7 +188,7 @@ export const en = {
   'inl.adc.set.level.half': '½ crossing',
   'inl.adc.set.levelHint': 'Where the output is the higher code half the time. Both agree for symmetric noise; the fitted ½ crossing also holds for skewed noise, and needs about 6 input steps within the noise.',
   'inl.adc.set.correlated': 'Neighbouring levels share readings',
-  'inl.adc.set.correlatedHint': 'Counts the readings that two levels share where the noise spans several codes, which usually narrows the DNL’s bars. The values stay the same.',
+  'inl.adc.set.correlatedHint': 'Counts the readings that two levels share where the noise spans several codes, which usually narrows the DNL’s bars. Off takes the levels as independent. The values stay the same.',
   'inl.adc.set.on': 'on',
   'inl.adc.set.off': 'off',
 } as const;

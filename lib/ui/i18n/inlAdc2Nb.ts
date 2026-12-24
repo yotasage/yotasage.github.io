@@ -187,7 +187,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.adc.set.level.half': '½-kryssing',
   'inl.adc.set.levelHint': 'Der utgangen er den høyeste koden halve tiden. Begge er like for symmetrisk støy; den tilpassede ½-kryssingen holder også for skjev støy, og trenger omtrent 6 inngangstrinn innenfor støyen.',
   'inl.adc.set.correlated': 'Nabonivåer deler målinger',
-  'inl.adc.set.correlatedHint': 'Tar med målingene som to nivåer deler der støyen dekker flere koder, noe som oftest gjør DNL-usikkerheten mindre. Verdiene er de samme.',
+  'inl.adc.set.correlatedHint': 'Tar med målingene som to nivåer deler der støyen dekker flere koder, noe som oftest gjør DNL-usikkerheten mindre. Av regner nivåene som uavhengige. Verdiene er de samme.',
   'inl.adc.set.on': 'på',
   'inl.adc.set.off': 'av',
 };

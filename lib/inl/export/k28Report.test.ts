@@ -29,7 +29,7 @@ const ramp = () => analyseHistogram(Float64Array.from({ length: 20_000 }, (_, i)
 test('DAC only: the DAC\'s texts as they were; ADC only: nothing of visits, runs or bit weights', () => {
   assert.deepEqual(reportWords(tr(en), DAC, []), DAC);
   assert.deepEqual(reportWords(tr(en), DAC, [of(null)]), DAC);
-  for (const r of [caseAdc(), ramp(), stepped(), stepped({ level: 'half' }), stepped({ correlated: true })]) {
+  for (const r of [caseAdc(), ramp(), stepped(), stepped({ level: 'half' }), stepped({ correlated: false })]) {
     const w = reportWords(tr(en), null, [of(r)]);
     assert.ok(!/visit|run |runs|bit weight|DAC|inl\.rep2|\n/.test(w.interval + w.method), w.interval + w.method);
     assert.match(w.interval, /1\.96 u/);
@@ -42,8 +42,8 @@ test('each kind of test has its own uncertainty and level', () => {
   assert.match(w(caseAdc()).interval, /multinomial/);
   assert.ok(!/binomial\)|stepped/.test(w(caseAdc()).interval.replace('(multinomial', '')));
   assert.match(w(ramp()).method, /with a ramp/);
-  assert.match(w(stepped()).interval, /\(binomial\).*taken as independent/);
-  assert.match(w(stepped({ correlated: true })).interval, /share are counted/);
+  assert.match(w(stepped({ correlated: false })).interval, /\(binomial\).*taken as independent/);
+  assert.match(w(stepped()).interval, /\(binomial\).*share are counted/);
   assert.match(w(stepped()).method, /balance point/);
   assert.match(w(stepped({ level: 'half' })).method, /crosses ½/);
   assert.match(w(stepped(), 'best-fit').method, /inl\.line\.best/);

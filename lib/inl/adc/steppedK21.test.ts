@@ -70,7 +70,7 @@ test('correlated levels: the DNL and INL uncertainties match the scatter of 300 
     const dnl: Record<string, number[]> = { var: [], corr: [], ind: [] };
     const all: Array<ReturnType<typeof run>> = [];
     for (let seed = 1; seed <= 300; seed++) all.push(run(t, t, 4, { noise: (z) => 0.8 * z, perStep: 20, seed }, { level, correlated: true }));
-    const ind = run(t, t, 4, { noise: (z) => 0.8 * z, perStep: 20, seed: 1 }, { level }).transitions;
+    const ind = run(t, t, 4, { noise: (z) => 0.8 * z, perStep: 20, seed: 1 }, { level, correlated: false }).transitions;
     assert.deepEqual(Array.from(ind.t), Array.from(all[0].transitions.t), 'the levels are the same');
     assert.ok(Array.from(ind.tU).every((u, k) => k === 0 || Math.abs(u / all[0].transitions.tU[k] - 1) < 1e-12), 'and their own u');
     const spread = (f: (r: (typeof all)[0]) => number) => {

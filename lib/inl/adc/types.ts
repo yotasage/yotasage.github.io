@@ -47,12 +47,12 @@ export interface AdcSettings {
   /** K21 (BL403): a stepped test's level: `mean`, the balance point of the shares (the ½ crossing for symmetric noise),
    *  or `half`, the ½ crossing fitted locally (adc/crossing.ts; for skewed noise; needs about 6 steps in the noise). */
   level: 'mean' | 'half';
-  /** K21 (BL403): a stepped test's neighbouring levels with the covariance of the readings they share (adc/levelCov.ts),
-   *  else taken as independent. Changes the uncertainties only. */
+  /** K21 (BL403): a stepped test's neighbouring levels with the covariance of the readings they share (adc/levelCov.ts;
+   *  K31: the default), else taken as independent. Changes the uncertainties only. */
   correlated: boolean;
 }
 
-export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null, sine: null, ramp: null, sineFit: false, level: 'mean', correlated: false }) as AdcSettings;
+export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto', fullScale: null, rangeLow: null, sine: null, ramp: null, sineFit: false, level: 'mean', correlated: true }) as AdcSettings;
 
 /** A largest |value| and where. */
 export interface AdcExtreme {

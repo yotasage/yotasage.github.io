@@ -152,7 +152,7 @@ export default function InspectorAdcMore({ st, part, more, set, codeLinked, unit
   unit: string;
 }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(more.level === 'half' || !!more.correlated);
+  const [open, setOpen] = useState(more.level === 'half' || more.correlated === false);
   const r: AdcResult | null = st.payload?.result ?? null;
   const stepped = st.mode === 'adc-stepped';
   const input = r?.histogram?.input ?? null;
@@ -206,7 +206,7 @@ export default function InspectorAdcMore({ st, part, more, set, codeLinked, unit
           <div className={s.stack}>
             <ChoiceField<'mean' | 'half'> id="adc-level" label={t('inl.adc.set.level')} hint={t('inl.adc.set.levelHint')} value={more.level ?? 'mean'} def="mean"
               choices={(['mean', 'half'] as const).map((v) => ({ value: v, label: t(`inl.adc.set.level.${v}`) }))} onSet={(v) => set({ level: v }, t('inl.adc.set.level'), t(`inl.adc.set.level.${v}`))} />
-            <CheckField id="adc-correlated" label={t('inl.adc.set.correlated')} hint={t('inl.adc.set.correlatedHint')} checked={!!more.correlated} onSet={(v) => set({ correlated: v }, t('inl.adc.set.correlated'), t(v ? 'inl.adc.set.on' : 'inl.adc.set.off'))} />
+            <CheckField id="adc-correlated" label={t('inl.adc.set.correlated')} hint={t('inl.adc.set.correlatedHint')} checked={more.correlated ?? true} onSet={(v) => set({ correlated: v }, t('inl.adc.set.correlated'), t(v ? 'inl.adc.set.on' : 'inl.adc.set.off'))} />
           </div>
         </details>
       )}

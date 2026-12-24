@@ -205,7 +205,7 @@ def case_file(c):
     d = np.genfromtxt(c["path"], delimiter=",", names=True, deletechars="", encoding="utf-8")
     x, codes = d[c["input"]], d[c["codes"]]
     t, _, n, p, W, extra = mean_levels(*shares(x, codes, c["m"], None))
-    return levels_out(t, cov_levels(n, p, W, extra, False))
+    return levels_out(t, cov_levels(n, p, W, extra, True))
 
 
 def case_stepped(c):
@@ -213,7 +213,7 @@ def case_stepped(c):
     x, codes = np.array(c["x"]), np.array(c["codes"])
     s = -1.0 if np.cov(x, codes)[0, 1] < 0 else 1.0
     t, _, n, p, W, extra = mean_levels(*shares(s * x, codes, c["m"], None))
-    cov = cov_levels(n, p, W, extra, False)
+    cov = cov_levels(n, p, W, extra, True)
     out = levels_out(s * t, cov)
     if "fs" in c:
         out["errors"] = errors(s * t, cov, c["fs"], c["low"])

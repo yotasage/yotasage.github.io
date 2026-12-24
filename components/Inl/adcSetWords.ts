@@ -58,7 +58,7 @@ export function typedSettings(t: TFunc, a: AdcShown): TypedSetting[] {
   }
   if (h?.input === 'sine' && more.sineFit) word('sineFit', t('inl.adc.set.sineFit'), t('inl.adc.set.on'));
   if (!h && more.level === 'half') word('level', t('inl.adc.set.level'), t('inl.adc.set.level.half'));
-  if (!h && more.correlated) word('correlated', t('inl.adc.set.correlated'), t('inl.adc.set.on'));
+  if (!h && more.correlated === false) word('correlated', t('inl.adc.set.correlated'), t('inl.adc.set.off'));
   return out;
 }
 

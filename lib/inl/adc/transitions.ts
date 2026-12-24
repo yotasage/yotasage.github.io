@@ -80,8 +80,10 @@ function dnlOf(t: Float64Array, cov: LevelCov, lsb: number): { dnl: Float64Array
   for (let k = 1; k < m - 1; k++) {
     if (!(t[k] === t[k] && t[k + 1] === t[k + 1])) continue;
     dnl[k] = (t[k + 1] - t[k]) / lsb - 1;
-    const v = covEntry(cov, k + 1, k + 1) + covEntry(cov, k, k) - 2 * covEntry(cov, k, k + 1);
-    dnlU[k] = Math.sqrt(Math.max(0, v)) / Math.abs(lsb);
+    // A missing code's two levels are one and the same: what is left of their variances is rounding (K31), so 0.
+    const own = covEntry(cov, k + 1, k + 1) + covEntry(cov, k, k);
+    const v = own - 2 * covEntry(cov, k, k + 1);
+    dnlU[k] = v > 1e-12 * own ? Math.sqrt(v) / Math.abs(lsb) : 0;
   }
   return { dnl, dnlU };
 }

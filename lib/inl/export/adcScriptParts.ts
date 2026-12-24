@@ -368,7 +368,8 @@ def spread(c, T, var, steps, correlated):
             v = c[inner_codes(s)] * s["weights"]
             below = np.cumsum(v * (1 - s["shares"])) - v * (1 - s["shares"])
             total += 2 * np.sum(v * s["shares"] * below) / s["n"]
-    return math.sqrt(max(0.0, total))
+    # The two levels of a missing code are one and the same: what is left of their variances is rounding.
+    return math.sqrt(total) if total > 1e-12 * np.sum(c * c * var) else 0.0
 `,
   runHist: py`
 
