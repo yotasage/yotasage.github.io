@@ -44,3 +44,4 @@ ui-headline.mjs to ui-a11y-keys.mjs (between [part 1](modules-harness-ui.md) and
 - K28: `ui-k28.mjs`, parts words (adc, plotview), report (report), combine (exporttab), times (annotate, exports), codes (results, plotview), all by `--area k28`.
 - K29: ui-k29.mjs, parts fit (plotview), report (report), every (drift, settings; ui-k29-links.mjs), asks (memory, exports; ui-k29-session.mjs), all by `--area k29`.
 - K30: `check-k30.mjs` and `ref_k30.py` (in `npm run check`), `study-k30-pairs.mjs`, `study-k30-half.mjs`, `check-driftbasis.mjs` (`line`, `--sweep`), `ui-k30.mjs`: parts drift and reference (area drift), adcClock (area adc), all by `--area k30`.
+- K32: `ui-k32.mjs`, parts colours, own (`ui-k32-session.mjs`), offer and unit (`ui-k32-adc.mjs`), in results, memory, report, adc, settings and exports, all by `--area k32`.

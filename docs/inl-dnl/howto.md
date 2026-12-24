@@ -192,6 +192,7 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - **Session file** and **settings link** (File ▾): save everything to open later, or share the settings without the data.
   A session opened without some of its linked logs asks which open log takes each place, and links nothing you did not
   choose. When other files are missing it says which, and can also be used on the logs that are open.
+  The log you choose also takes over the missing log's own Steps and Levels settings; untick a line to leave that part out.
 - The settings are kept in this browser, and "Continue where you left off" opens the last files again.
 
 ## ADC tests
@@ -203,7 +204,10 @@ the Inspector's **Test** section: the input and the codes are two linked logs, o
   lowest code, the step size that starts a new step, the full scale and where the range starts, and for a histogram the
   sine's amplitude and centre or the ramp's ends, with their uncertainty. Each is empty or automatic until you type it.
 - **What you get for it**: the full scale and the range's start give the gain and offset errors; a histogram's typed input
-  gives its levels and LSB in volts. An input stepped up and down gives the hysteresis. A figure that cannot be had says why.
+  gives its levels and LSB in the unit you chose. An input stepped up and down gives the hysteresis. A figure that cannot be had says why.
+- **A file with an input and a code column**: press **Test as ADC stepped** in the Inspector's Test section.
+- **A histogram's typed input** can be in volts, amperes or a unit of your own: choose the unit first, then type the numbers.
+  A limit in volts is converted when the input is in mV or µV; for another quantity, type the limit in LSB or % FS.
 - **Fit the sine in time** also fits a sine to the readings in their order (they must be evenly spaced).
 - **Advanced** (stepped tests): the level as the fitted ½ crossing instead of the mean of the transition, for skewed noise,
   and uncertainties that count the readings neighbouring levels share. Both are off until you choose them.

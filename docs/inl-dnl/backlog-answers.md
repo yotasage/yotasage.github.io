@@ -28,6 +28,6 @@ and merging `main` into the branch. Until then these stay as they are.
   "Change per run" Automatic by default; BL587's `shared` rule (interval in `linearityTable.ts`, the numpy reference and the
   drift path); correlated ADC level uncertainties by default. Read notes-K24a.md, notes-K27d.md (section 3), notes-K21.md,
   notes-K30.md (section 2). Bar: `npm run check` with the owner's folder, both `a3` pairs, `ui -- --area drift`, `adc`, `results`.
-- **K32 Page answers** (P): BL726; the replaced log's Steps and Levels settings; the button for a file with an input and a
+- **K32 Page answers** (P; **done 2026-12-24**, [notes-K32.md](notes-K32.md)): BL726; the replaced log's Steps and Levels settings; the button for a file with an input and a
   code column; the unit of a histogram's typed input. Read notes-K22.md, notes-K24c.md, notes-K29.md. Bar: `ui -- --area adc`,
   `memory`, `settings`, `results`, `report`, `exports`, `a11y`, `bjs`.
