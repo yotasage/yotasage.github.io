@@ -13,9 +13,12 @@
   --rule: var(--ds-border);
   --rule-strong: var(--ds-border-strong);
   --accent: var(--ds-accent);
+  --accent-text: var(--ds-accent-text);
+  --accent-fill: var(--ds-accent-fill);
   --accent-ink: var(--ds-accent-ink);
   --accent-soft: var(--ds-accent-soft);
   --warn: var(--ds-warn);
+  --warn-text: var(--ds-warn-text);
   --band-edge: rgba(0, 0, 0, 0.22);
 
   --font-ui: var(--ds-font-ui);
@@ -206,7 +209,7 @@
   border-radius: var(--ds-radius-pill);
   background: var(--ds-accent-soft);
   border: var(--ds-border-w) solid var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -264,9 +267,9 @@
 }
 
 :global(html[data-ds-theme='hc']) .root .quickBtnPrimary {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
-  border-color: var(--ds-accent);
+  border-color: var(--ds-accent-fill);
   font-weight: 700;
 }
 
@@ -370,7 +373,7 @@
   border-radius: var(--ds-radius-sm);
   background: var(--ds-accent-soft);
   border: var(--ds-border-w) solid var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-family: var(--font-num);
   font-size: 0.82rem;
   font-weight: 650;
@@ -397,7 +400,7 @@
   margin-top: 4px;
   font-size: 0.83rem;
   font-weight: 600;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 /* Theory & Reference workspace */
@@ -624,7 +627,7 @@
   padding: 0 6px;
   border-radius: 4px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 18px;
@@ -642,7 +645,7 @@
 
 .message svg {
   margin-top: 2px;
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 /* ------------------------------------------------------------------------------------------------- value */
@@ -740,7 +743,7 @@
 }
 
 .okMark {
-  color: var(--accent);
+  color: var(--accent-text);
   display: inline-grid;
 }
 
@@ -761,7 +764,7 @@
 }
 
 .root .tol[aria-checked='true'] {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--accent-ink);
   font-weight: 600;
 }
@@ -790,11 +793,11 @@
 
 .root .copy[data-copied='true'] {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .root .copy[data-copied='true'] svg {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .root .valueButton {
@@ -806,11 +809,11 @@
 
 .root .valueButton:hover {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .root .valueButton:hover .unit {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* ----------------------------------------------------------------------------------------------- sections */
@@ -994,7 +997,7 @@
 
 .seriesTol[data-usual='true'] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -1015,7 +1018,7 @@
   font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .errorBar {
@@ -1695,7 +1698,7 @@
 .stage .cannot {
   margin-top: 10px;
   max-width: none;
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .fixes {
@@ -1708,12 +1711,12 @@
 .root .fixes .chip {
   font-family: var(--font-ui);
   font-size: 13px;
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 
 .root .inlineButton {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -1928,7 +1931,7 @@
 }
 
 .exportStatus[data-failed] {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 /* --------------------------------------------------------------------------------------------- reference */
@@ -2016,7 +2019,7 @@
 }
 
 .ref td[data-on] .refCell {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -2061,7 +2064,7 @@
 }
 
 .refRow[data-on] .refRowButton {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .notes {
@@ -2192,7 +2195,7 @@
 }
 
 .root .eiaCell[data-on] {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--accent-ink);
   font-weight: 600;
 }
@@ -2374,7 +2377,7 @@
 
 .tag[data-doubt] {
   background: var(--raise);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .readingDoubt {
@@ -2472,7 +2475,7 @@
 
 /* Citations ([3], components/Bibliography.tsx) and links inside notes, in the tool's colours. */
 .root a[href^='#ref-'] {
-  color: var(--accent);
+  color: var(--accent-text);
   font-family: var(--font-num);
   font-size: 0.86em;
   font-weight: 400;
@@ -2482,7 +2485,7 @@
 }
 
 .root .textLink {
-  color: var(--accent);
+  color: var(--accent-text);
   text-underline-offset: 2px;
 }
 

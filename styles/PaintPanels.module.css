@@ -585,7 +585,7 @@
 
 .layerActDanger:hover:not(:disabled) {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   border-color: var(--ds-bad);
 }
 

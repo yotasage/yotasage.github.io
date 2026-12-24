@@ -69,7 +69,7 @@
 .headerNetBtnDanger {
   border-color: var(--ds-bad);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .netDot {
@@ -171,7 +171,7 @@
 
 .statusNoteLead::before {
   content: '▸ ';
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 700;
 }
 
@@ -240,7 +240,7 @@
   padding: 7px 14px;
   border-radius: var(--ds-radius-sm);
   border: none;
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font: inherit;
   font-size: 13px;
@@ -276,7 +276,7 @@
   border-radius: var(--ds-radius-sm);
   border: 1px solid var(--ds-bad);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -319,7 +319,7 @@
   border-radius: var(--ds-radius-sm);
   border: 1px solid var(--ds-bad);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -331,7 +331,7 @@
   padding: 5px 11px;
   border-radius: var(--ds-radius-sm);
   border: none;
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font: inherit;
   font-size: 12px;
@@ -360,17 +360,17 @@
 
 .statusPillGood {
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .statusPillRunning {
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .statusPillBad {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .crashBar {
@@ -487,7 +487,7 @@
 
 .tracebackLabel {
   font-weight: 600;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .tracebackChip {
@@ -495,7 +495,7 @@
   border-radius: var(--ds-radius-sm);
   border: 1px solid var(--ds-bad);
   background: var(--ds-surface-solid);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-family: var(--ds-font-mono);
   font-size: 12px;
   cursor: pointer;
@@ -611,7 +611,7 @@
 .stdinLabel {
   font-size: 12px;
   font-weight: 700;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   white-space: nowrap;
 }
 
@@ -619,7 +619,7 @@
   font-family: var(--ds-font-mono);
   font-size: 13px;
   font-weight: 700;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .stdinInput {
@@ -638,7 +638,7 @@
   padding: 6px 12px;
   border-radius: var(--ds-radius-sm);
   border: none;
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font: inherit;
   font-size: 13px;
@@ -666,7 +666,7 @@
 }
 
 .paneError {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 /* Inside the desktop dock (components/Python/layout/) the groups set the sizes: no fixed minimums */

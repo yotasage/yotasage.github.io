@@ -58,7 +58,7 @@
 
 .quickBadge {
   font-weight: 700;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 0.82rem;
 }
 
@@ -169,15 +169,15 @@
 
 .primaryButton {
   composes: button;
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
 .primaryButton:hover:not(:disabled),
 .primaryButton:focus-visible {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   filter: brightness(1.08);
 }
@@ -199,7 +199,7 @@
 .copyBtnCopied {
   border-color: var(--ds-good);
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .segmented {
@@ -282,7 +282,7 @@
   font-size: 1.32rem;
   font-weight: 700;
   letter-spacing: 0.01em;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   user-select: all;
 }
 
@@ -309,7 +309,7 @@
 .livePaused {
   font-size: 0.78rem;
   font-weight: 650;
-  color: var(--ds-warn);
+  color: var(--ds-warn-text);
 }
 
 .liveActions {
@@ -383,7 +383,7 @@
   margin: 0;
   font-size: 0.82rem;
   font-weight: 550;
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .errorBanner {
@@ -392,7 +392,7 @@
   border-radius: var(--ds-radius-sm);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-bad) 45%, transparent);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 0.83rem;
   font-weight: 550;
   line-height: 1.45;
@@ -613,6 +613,11 @@
   color: var(--ds-ink-3);
 }
 
+/* The third ink is too quiet on the summary's tint (3.5:1 in the dark theme). */
+.diffSummaryHero .metaKey {
+  color: var(--ds-ink-2);
+}
+
 .metaVal {
   font-size: 0.88rem;
   font-weight: 650;
@@ -621,15 +626,15 @@
 }
 
 .metaGood {
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .metaWarn {
-  color: var(--ds-warn);
+  color: var(--ds-warn-text);
 }
 
 .metaBad {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 /* --------------------------------------------------------------------------
@@ -865,7 +870,7 @@
 }
 
 .errorCell {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 0.82rem;
   font-weight: 600;
 }

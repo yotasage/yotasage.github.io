@@ -196,7 +196,7 @@
 
 .errorText {
   font-size: 0.78rem;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-weight: 500;
 }
 
@@ -266,19 +266,19 @@
 .badgeGood {
   border: var(--ds-border-w) solid var(--ds-good);
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .badgeBad {
   border: var(--ds-border-w) solid var(--ds-bad);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .badgeAccent {
   border: var(--ds-border-w) solid var(--ds-accent-border);
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .buttonSmall {
@@ -333,7 +333,7 @@
 }
 
 .segBtnActive {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 

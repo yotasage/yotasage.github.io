@@ -129,8 +129,8 @@
 }
 
 .cmdBtnPrimary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-weight: 600;
 }
@@ -142,7 +142,7 @@
 .toggleBtnActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
 }
 
@@ -320,7 +320,7 @@
 
 .tabCloseBtn:hover {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .tabAddBtn {
@@ -401,7 +401,7 @@
 }
 
 .matchCountError {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .presetGroup {
@@ -428,12 +428,12 @@
 .presetBtn:hover {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .feedbackText {
   font-size: 0.75rem;
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -503,7 +503,7 @@
 .countFileNum {
   font-family: var(--ds-font-mono);
   font-weight: 600;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -543,12 +543,12 @@
 }
 
 .diffAdded {
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 600;
 }
 
 .diffRemoved {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-weight: 600;
 }
 
@@ -655,7 +655,7 @@
   margin-left: auto;
   font-size: 0.7rem;
   font-weight: 600;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .paneBody {
@@ -692,7 +692,7 @@
   justify-content: center;
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   pointer-events: none;
   z-index: 20;
 }
@@ -740,7 +740,7 @@
   font-family: var(--ds-font-mono);
   font-size: 0.73rem;
   font-weight: 600;
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   white-space: nowrap;
 }
 
@@ -761,7 +761,7 @@
 .statusActionBtn:hover {
   border-color: var(--ds-accent-border);
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .statusSelect {
@@ -777,7 +777,7 @@
 }
 
 .toastInline {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
 }
 
@@ -876,14 +876,14 @@
   margin: 0.25rem 0 0;
   font-size: 0.78rem;
   font-weight: 500;
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .syncFeedbackErr {
   margin: 0.25rem 0 0;
   font-size: 0.78rem;
   font-weight: 500;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .modalFooter {
@@ -953,7 +953,7 @@
   border-radius: 3px;
   background: color-mix(in srgb, var(--ds-bad) 20%, var(--ds-surface-solid));
   border: 1px solid color-mix(in srgb, var(--ds-bad) 55%, transparent);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 0.66em;
   font-weight: 600;
   line-height: 1.2;
@@ -963,7 +963,7 @@
 
 :global(.notepad-wrap-badge)::after {
   content: ' ↲';
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 700;
   font-size: 0.85em;
   pointer-events: none;
@@ -1032,7 +1032,7 @@
 
 .menuMonoHint {
   font-family: var(--ds-font-mono);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 0.72rem;
 }
 
@@ -1065,7 +1065,7 @@
 .menuItemHover,
 .menuItem:focus-visible {
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .menuCheck {
@@ -1073,7 +1073,7 @@
   flex-shrink: 0;
   text-align: center;
   font-weight: 700;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .langListScroll {
@@ -1136,13 +1136,13 @@
 .menuChipBtn:hover {
   border-color: var(--ds-accent-border);
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .menuChipActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
 }
 

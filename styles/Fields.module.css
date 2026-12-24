@@ -286,15 +286,15 @@
 
 .primaryButton {
   composes: button;
-  background: var(--ds-accent, #2563eb);
-  border-color: var(--ds-accent, #2563eb);
+  background: var(--ds-accent-fill, #2563eb);
+  border-color: var(--ds-accent-fill, #2563eb);
   color: var(--ds-accent-ink, #ffffff);
 }
 
 .primaryButton:hover:not(:disabled),
 .primaryButton:focus-visible {
-  background: var(--ds-accent, #2563eb);
-  border-color: var(--ds-accent, #2563eb);
+  background: var(--ds-accent-fill, #2563eb);
+  border-color: var(--ds-accent-fill, #2563eb);
   color: var(--ds-accent-ink, #ffffff);
   filter: brightness(1.06);
 }
@@ -355,7 +355,7 @@
   border: var(--ds-border-w, 1px) solid var(--ds-bad, #ff6b6b);
   border-radius: var(--ds-radius-sm, 8px);
   background: var(--ds-bad-soft, rgba(255, 107, 107, 0.12));
-  color: var(--ds-bad, #ffb3b3);
+  color: var(--ds-bad-text, #ffb3b3);
   font-size: 0.88rem;
   line-height: 1.45;
 }

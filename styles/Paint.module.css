@@ -121,11 +121,11 @@
 .cmdBtnActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .cmdBtnPrimary {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-weight: 600;
 }
@@ -257,7 +257,7 @@
 }
 
 .optSegBtnActive {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
@@ -307,7 +307,7 @@
 .toolBtnActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 /* Dock Rails */
@@ -448,7 +448,7 @@
   writing-mode: vertical-rl;
   font-size: 0.74rem;
   font-weight: 600;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .snapZoneLeft { left: 52px; }
@@ -675,8 +675,8 @@
 }
 
 .presetBtnActive {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
@@ -706,7 +706,7 @@
 .styleCardActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
 }
 
@@ -727,8 +727,8 @@
 }
 
 .anchorCellActive {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 

@@ -191,7 +191,7 @@
 }
 
 .err {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 0.8rem;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -245,7 +245,7 @@
   align-items: center;
   gap: 0.35rem;
   margin-left: auto;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
   flex: 0 1 auto;
 }
@@ -264,7 +264,7 @@
   padding: 0.2rem 0;
   border: none;
   background: none;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-family: var(--ds-font-ui);
   font-size: 0.8rem;
   font-weight: 600;

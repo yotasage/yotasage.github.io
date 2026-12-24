@@ -22,12 +22,12 @@
 //   norwegian  the header's language button: the heading and the controls' words change, no raw key shows, and the
 //              button brings English back.
 //   themes     the header's theme buttons: the page turns dark and light, and its text keeps a readable contrast
-//              against its background in both (measured, WCAG's formula): 3:1. PAGES_SMALL=4.5 in the environment
-//              asks WCAG AA's 4.5:1 of small text instead (large text, from 24 px or 18.66 px bold, stays at 3:1);
-//              27 pages do not meet it yet, by their accent colours in the light theme (docs/testing/notes-T6.md).
+//              against its background in both, as the page opens and with each of the header's workspaces open: WCAG AA's
+//              4.5:1 for small text, 3:1 for large text, from 24 px or 18.66 px bold (themes.mjs, BL736).
 //   names      every aria-controls, aria-labelledby, aria-describedby and for names an element of the page, as it
 //              opens and with each of the header's workspaces open (rows.mjs, BL733).
-//   fields     every number field shown keeps a number typed over it key by key, whatever its limits (fields.mjs, BL735).
+//   fields     every number field keeps a number typed over it key by key, whatever its limits: those shown as the page
+//              opens, and those of the dialogs, panels and tabs that openers.mjs lists (fields.mjs, BL735, BL745).
 //   tabs       at 390 and at 320 px: every tab is 44 px high or more and inside the screen, or inside a row of its
 //              own that scrolls sideways, and no box cuts it off (rows.mjs, BL724).
 //   phone      at 390 px with touch: the page is no wider than the screen (a phone shows a wider page zoomed out, so
@@ -46,10 +46,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, shownText, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
-import { controlWords, mainControl, measureContrast, sideways, unseenStops } from './pagechecks.mjs';
+import { controlWords, mainControl, sideways, unseenStops } from './pagechecks.mjs';
 import { FIELDS_LEFT, fieldsRow } from './fields.mjs';
 import { namesRow, tabsRow, tabToContent } from './rows.mjs';
 import { doTask, NO_TASK, TASKS } from './tasks.mjs';
+import { themesRow } from './themes.mjs';
 
 const KINDS = ['opens', 'keyboard', 'norwegian', 'themes', 'names', 'fields', 'tabs', 'phone', 'task'];
 const args = process.argv.slice(2);
@@ -342,42 +343,13 @@ async function norwegian(page, route, notes) {
   return bad;
 }
 
-// What a text needs against its background. WCAG AA asks 4.5:1 of small text and 3:1 of large text (from 24 px, or
-// from 18.66 px when bold). Small text is held to 3:1 here until the tools' accent colours meet 4.5:1 as small text
-// in the light theme (BL719 raised the third ink; the list of pages is in docs/testing/notes-T6.md).
-const READABLE = { small: Number(process.env.PAGES_SMALL ?? 3), large: 3 };
-if (!(READABLE.small >= 3)) throw new Error(`PAGES_SMALL is "${process.env.PAGES_SMALL}": give the contrast small text needs, 3 to 21`);
-async function themes(page, notes) {
-  // Colours are read as they come to rest. A page whose frames stall (four pages share one browser) keeps a colour
-  // at the start of its transition for longer than two looks are apart, and was then measured half changed (the
-  // dark theme's ink on the light theme's cards): transitions are switched off for this row.
-  const still = await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation-duration:0s!important}' });
-  try { return await themesStill(page, notes); } finally { await still.evaluate((e) => e.remove()).catch(() => {}); }
-}
-
-async function themesStill(page, notes) {
-  const bad = [];
-  const seen = {};
-  for (const theme of ['dark', 'light']) {
-    await click(page, `[role="group"][aria-label="${word('header.themeSelector')}"] button[aria-label="${word(`theme.${theme}`)}"]`);
-    await until(page, (t) => document.documentElement.dataset.dsTheme === t, theme, 5000, `the ${theme} theme`);
-    // Colours change with a short transition: measure once two looks in a row agree.
-    let last = null;
-    const m = await waitFor(`the ${theme} colours to come to rest`, async () => { const now = await page.evaluate(measureContrast, READABLE); const same = last && last.page === now.page && last.lowest === now.lowest; last = now; return same ? now : null; }, { timeout: 4000, every: 200 });
-    seen[theme] = m;
-    if (m.measured < 3) bad.push(`${theme}: only ${m.measured} texts could be measured`);
-    if (m.weak) bad.push(`${theme}: ${m.weak} of ${m.measured} texts are under what they need against their background (${READABLE.small}:1, large text ${READABLE.large}:1): ${m.weakest.slice(0, 3).map((w) => `"${w.text}" ${w.ratio}:1 (${w.fg} on ${w.bg}, ${w.size} px, ${w.el})`).join('; ')}`);
-  }
-  if (seen.dark && seen.light && !(seen.dark.page < 0.2 && seen.light.page > 0.4)) bad.push(`the page's background does not turn dark and light: luminance ${seen.dark.page} in dark, ${seen.light.page} in light`);
-  if (seen.dark && seen.light) notes.push(`lowest contrast ${seen.light.lowest}:1 light, ${seen.dark.lowest}:1 dark, ${seen.light.under45 + seen.dark.under45} under 4.5`);
-  return bad;
-}
-
-// Pages whose tabs on a phone (TABS_LEFT) or names of missing elements (NAMES_LEFT) are left to their own sessions:
+// Pages whose tabs on a phone (TABS_LEFT), names of missing elements (NAMES_LEFT) or pale texts (CONTRAST_LEFT) are left to their own sessions:
 // { route: { since, why } }. The row names the faults and passes; take the route out when its page is mended.
 const STUDIO = { since: '2026-12-23', need: 40, why: 'the studio tools ask 40 × 40 px of a control on a phone: docs/plotter/design.md' };
 const TABS_LEFT = { '/plotter/main': STUDIO, '/fft/main': STUDIO, '/serial-monitor/main': STUDIO, '/inl-dnl/main': { since: '2026-12-23', why: 'its title bar\'s tabs are 32 px high by its own styles/InlShell.module.css, another session\'s' } };
 const NAMES_LEFT = { '/instruments/main': { since: '2026-12-23', why: 'a button of its deck ("Zoom: Fit") names a menu that is made only while open: components/Bench, another session\'s' } };
+const CONTRAST_LEFT = { '/inl-dnl/main': { since: '2026-12-24', why: 'one text, "Files stay on this device", is #059669 on white, 3.77:1, by its own styles/InlPanels.module.css, another session\'s' } };
+const THEMES = { group: word('header.themeSelector'), buttons: { dark: word('theme.dark'), light: word('theme.light') } };
 const PHONE = 390; // px, the width of the kit's phone
 async function phoneRow(page, route, notes) {
   const bad = [];
@@ -435,7 +407,7 @@ async function checkRoute(route) {
         rows.unshift({ kind: 'opens', ...opens });
       }
       if (want('norwegian')) await row(rows, 'norwegian', watch, (notes) => norwegian(page, route, notes));
-      if (want('themes')) await row(rows, 'themes', watch, (notes) => themes(page, notes));
+      if (want('themes')) await row(rows, 'themes', watch, (notes) => themesRow(page, notes, { ...THEMES, left: CONTRAST_LEFT[route] }));
       if (want('names')) await row(rows, 'names', watch, (notes) => namesRow(page, notes, { left: NAMES_LEFT[route] }));
       if (want('fields')) await row(rows, 'fields', watch, (notes) => fieldsRow(page, notes, { left: FIELDS_LEFT[route] }));
       await lastLook(rows, watch);

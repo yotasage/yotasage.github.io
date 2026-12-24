@@ -47,7 +47,7 @@
 .markerF { font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); }
 
 .remove.remove.remove { padding: 0 8px; min-height: 26px; border: none; background: transparent; font-size: 1rem; line-height: 1; color: var(--ink-3); }
-.remove.remove.remove:hover { color: var(--warn); background: var(--raise); }
+.remove.remove.remove:hover { color: var(--warn-text); background: var(--raise); }
 
 @media (pointer: coarse) {
   .btn.btn.btn, .remove.remove.remove { min-height: 44px; min-width: 44px; }

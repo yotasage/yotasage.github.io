@@ -76,7 +76,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -539,7 +539,7 @@
 }
 
 .primaryBtn {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
@@ -567,7 +567,7 @@
 .smallDangerBtn {
   border-color: var(--ds-bad);
   background: transparent;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .smallBtn,

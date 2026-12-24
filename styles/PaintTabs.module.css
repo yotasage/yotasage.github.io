@@ -204,7 +204,7 @@
 .tabAddBtn:hover {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .tabBarControls {
@@ -241,7 +241,7 @@
 .tabControlBtnActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 /* File Browser Panel */
@@ -284,7 +284,7 @@
 .browserBtnActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .browserMetaRow {

@@ -58,7 +58,7 @@
 
 .quickBadge {
   font-weight: 700;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 0.82rem;
 }
 
@@ -163,15 +163,15 @@
 
 .primaryButton {
   composes: button;
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
 .primaryButton:hover:not(:disabled),
 .primaryButton:focus-visible {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   filter: brightness(1.06);
 }
@@ -186,7 +186,7 @@
 .buttonCopied {
   border-color: var(--ds-good);
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .segmented {
@@ -434,7 +434,6 @@
 .compareTag {
   font-size: 0.7rem;
   font-weight: 600;
-  opacity: 0.85;
 }
 
 .compareHex {
@@ -511,7 +510,7 @@
   margin: 0;
   font-size: 0.79rem;
   font-weight: 550;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .formatList {
@@ -722,7 +721,7 @@
 }
 
 .swatchChipBtn:hover {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .swatchTile {
@@ -750,7 +749,7 @@
 
 .swatchRemoveBtn:hover {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .emptyHint {
@@ -815,7 +814,6 @@
 .swatchCardLabel {
   font-size: 0.7rem;
   font-weight: 650;
-  opacity: 0.86;
 }
 
 .swatchCardHex {
@@ -1005,12 +1003,12 @@
 
 .statusPass {
   font-weight: 700;
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .statusFail {
   font-weight: 700;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .contrastPreview {
@@ -1329,7 +1327,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-size: 0.72rem;
   font-weight: 700;

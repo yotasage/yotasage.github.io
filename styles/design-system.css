@@ -110,14 +110,20 @@ html[data-ds-theme="light"] [data-ds="v2"],
 
   --ds-accent: var(--ds-accent-light, #2563eb);
   --ds-accent-ink: #ffffff;
+  --ds-accent-text: color-mix(in srgb, var(--ds-accent) 72%, var(--ds-ink)); /* the exact ones are below, "The accent as text" */
+  --ds-accent-fill: color-mix(in srgb, var(--ds-accent) 84%, var(--ds-ink));
   --ds-accent-soft: color-mix(in srgb, var(--ds-accent) 11%, transparent);
   --ds-accent-border: color-mix(in srgb, var(--ds-accent) 28%, transparent);
 
   --ds-good: #059669;
+  --ds-good-text: #026e4b; /* the state colours as text: see "The accent as text" */
+  --ds-good-fill: #03865d;
   --ds-good-soft: rgba(5, 150, 105, 0.11);
   --ds-warn: #d97706;
+  --ds-warn-text: #924e02;
   --ds-warn-soft: rgba(217, 119, 6, 0.11);
   --ds-bad: #dc2626;
+  --ds-bad-text: #bb1f1f;
   --ds-bad-soft: rgba(220, 38, 38, 0.11);
 
   --ds-shadow-card: 0 4px 20px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -132,6 +138,34 @@ html[data-ds-theme="light"] [data-ds="v2"],
 
   --ds-font-ui: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --ds-font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
+}
+
+/* --------------------------------------------------------------------------
+   The accent as text (BL736)
+
+   Each tool picks its accent for buttons, borders and drawings, and most accents are too light for small text in the
+   light theme (#059669 is 3.8:1 on white, #ea580c 3.6:1). So text, and a filled button under its white words, never
+   take --ds-accent itself:
+     --ds-accent-text   the accent wherever it colours words or figures: at least 4.5:1 on the page, a card, a well
+                        and the accent's own tint
+     --ds-accent-fill   the accent behind words set in --ds-accent-ink: at least 4.5:1 under them
+     --ds-good-text, --ds-warn-text, --ds-bad-text (and --ds-good-fill)   the same for the state colours
+   Icons, borders, charts, dots and bars keep --ds-accent. The colour is the accent with its light turned down to the
+   luminance that gives the contrast (0.117 as text, 0.18 as a fill; y of xyz-d65 is WCAG's luminance), hue and
+   saturation kept; an accent that is dark enough already is left exactly as it is. In the dark theme the ink is
+   light, so the few accents under 0.31 are turned up instead. lib/ui/designTokens.test.ts works out every accent of
+   the site on every surface. A browser without relative colours gets the plain mixes above.
+   -------------------------------------------------------------------------- */
+
+@supports (color: color(from red xyz-d65 calc(x * min(1, 0.117 / y)) min(y, 0.117) z)) {
+  html[data-ds-page="v2"],
+  [data-ds="v2"],
+  html[data-ds-theme="light"][data-ds-page="v2"],
+  html[data-ds-theme="light"] [data-ds="v2"],
+  [data-ds="v2"][data-ds-theme="light"] {
+    --ds-accent-text: color(from var(--ds-accent) xyz-d65 calc(x * min(1, 0.117 / y)) min(y, 0.117) calc(z * min(1, 0.117 / y)));
+    --ds-accent-fill: color(from var(--ds-accent) xyz-d65 calc(x * min(1, 0.18 / y)) min(y, 0.18) calc(z * min(1, 0.18 / y)));
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -160,14 +194,20 @@ html[data-ds-theme="light"] [data-ds="v2"],
 
     --ds-accent: var(--ds-accent-dark, #60a5fa);
     --ds-accent-ink: #081221;
+    --ds-accent-text: var(--ds-accent);
+    --ds-accent-fill: var(--ds-accent);
     --ds-accent-soft: color-mix(in srgb, var(--ds-accent) 16%, transparent);
     --ds-accent-border: color-mix(in srgb, var(--ds-accent) 34%, transparent);
 
     --ds-good: #34d399;
+    --ds-good-text: var(--ds-good);
+    --ds-good-fill: var(--ds-good);
     --ds-good-soft: rgba(52, 211, 153, 0.14);
     --ds-warn: #fbbf24;
+    --ds-warn-text: var(--ds-warn);
     --ds-warn-soft: rgba(251, 191, 36, 0.14);
     --ds-bad: #f87171;
+    --ds-bad-text: var(--ds-bad);
     --ds-bad-soft: rgba(248, 113, 113, 0.14);
 
     --ds-shadow-card: 0 8px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -205,20 +245,42 @@ html[data-ds-theme="dark"] [data-ds="v2"],
 
   --ds-accent: var(--ds-accent-dark, #60a5fa);
   --ds-accent-ink: #081221;
+  --ds-accent-text: var(--ds-accent);
+  --ds-accent-fill: var(--ds-accent);
   --ds-accent-soft: color-mix(in srgb, var(--ds-accent) 16%, transparent);
   --ds-accent-border: color-mix(in srgb, var(--ds-accent) 34%, transparent);
 
   --ds-good: #34d399;
+  --ds-good-text: var(--ds-good);
+  --ds-good-fill: var(--ds-good);
   --ds-good-soft: rgba(52, 211, 153, 0.14);
   --ds-warn: #fbbf24;
+  --ds-warn-text: var(--ds-warn);
   --ds-warn-soft: rgba(251, 191, 36, 0.14);
   --ds-bad: #f87171;
+  --ds-bad-text: var(--ds-bad);
   --ds-bad-soft: rgba(248, 113, 113, 0.14);
 
   --ds-shadow-card: 0 8px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --ds-shadow-elev: 0 16px 40px rgba(0, 0, 0, 0.56);
   --ds-header-bg: rgba(9, 9, 11, 0.74);
   --ds-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 38%, transparent);
+}
+
+/* An accent under a luminance of 0.31 is turned up to it as text ("The accent as text" above). */
+@supports (color: color(from red xyz-d65 calc(x * max(1, 0.31 / y)) max(y, 0.31) z)) {
+  html[data-ds-theme="dark"][data-ds-page="v2"],
+  html[data-ds-theme="dark"] [data-ds="v2"],
+  [data-ds="v2"][data-ds-theme="dark"] {
+    --ds-accent-text: color(from var(--ds-accent) xyz-d65 calc(x * max(1, 0.31 / y)) max(y, 0.31) calc(z * max(1, 0.31 / y)));
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not([data-ds-theme])[data-ds-page="v2"],
+    html:not([data-ds-theme]) [data-ds="v2"] {
+      --ds-accent-text: color(from var(--ds-accent) xyz-d65 calc(x * max(1, 0.31 / y)) max(y, 0.31) calc(z * max(1, 0.31 / y)));
+    }
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -247,14 +309,20 @@ html[data-ds-theme="hc"] [data-ds="v2"],
 
   --ds-accent: #ffe600;
   --ds-accent-ink: #000000;
+  --ds-accent-text: var(--ds-accent);
+  --ds-accent-fill: var(--ds-accent);
   --ds-accent-soft: #242000;
   --ds-accent-border: #ffe600;
 
   --ds-good: #4ade80;
+  --ds-good-text: var(--ds-good);
+  --ds-good-fill: var(--ds-good);
   --ds-good-soft: #062814;
   --ds-warn: #fde047;
+  --ds-warn-text: var(--ds-warn);
   --ds-warn-soft: #292000;
   --ds-bad: #ff6b6b;
+  --ds-bad-text: var(--ds-bad);
   --ds-bad-soft: #2c0808;
 
   --ds-shadow-card: none;

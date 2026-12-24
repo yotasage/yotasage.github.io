@@ -8,7 +8,7 @@
  * text, `large` for WCAG's large text: from 24 px, or from 18.66 px when bold). Left out: disabled controls,
  * hidden and off-screen text, text inside pictures (svg, canvas), and text over a picture background.
  */
-export function measureContrast({ limit = 700, small = 4.5, large = 3 } = {}) {
+export function measureContrast({ limit = 700, small = 4.5, large = 3, list = 4 } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -134,7 +134,7 @@ export function measureContrast({ limit = 700, small = 4.5, large = 3 } = {}) {
     unmeasured,
     lowest: rows[0]?.ratio ?? null,
     weak: weak.length,
-    weakest: weak.slice(0, 4),
+    weakest: weak.slice(0, list),
     under3: rows.filter((r) => r.ratio < 3).length,
     under45: rows.filter((r) => r.ratio < 4.5).length,
   };

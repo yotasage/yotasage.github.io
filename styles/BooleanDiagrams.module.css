@@ -164,7 +164,7 @@
 }
 
 .thInternal {
-  color: var(--ds-accent) !important;
+  color: var(--ds-accent-text) !important;
 }
 
 .thOutput {
@@ -505,13 +505,13 @@
 }
 
 .slackGood {
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 600;
   font-size: 0.82rem;
 }
 
 .slackBad {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-weight: 620;
   font-size: 0.82rem;
 }
@@ -782,7 +782,7 @@
   border-radius: 999px;
   background: var(--ds-accent-soft);
   border: var(--ds-border-w) solid var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-family: var(--ds-font-mono);
   font-size: 0.78rem;
   font-weight: 700;
@@ -826,7 +826,7 @@
 
 .kmapDiffEasy {
   background: color-mix(in srgb, var(--ds-good) 14%, transparent);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-good) 35%, transparent);
 }
 
@@ -838,7 +838,7 @@
 
 .kmapDiffDifficult {
   background: color-mix(in srgb, var(--ds-bad) 12%, transparent);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-bad) 32%, transparent);
 }
 
@@ -1014,7 +1014,7 @@
 .selBarCopied {
   background: color-mix(in srgb, var(--ds-good) 14%, var(--ds-surface-solid));
   border-color: color-mix(in srgb, var(--ds-good) 45%, transparent);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .selBarCompact {
@@ -1128,7 +1128,7 @@
   border-radius: 999px;
   background: var(--ds-accent-soft);
   border: var(--ds-border-w) solid var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-family: var(--ds-font-mono);
   font-size: 0.72rem;
   font-weight: 700;
@@ -1164,7 +1164,7 @@
 .ttGroupBtn:hover:not(:disabled) {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .ttGroupBtn:disabled {
@@ -1209,7 +1209,7 @@
 .ttNameInputInvalid {
   border-color: var(--ds-bad) !important;
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .ttColRemoveBtn {
@@ -1232,7 +1232,7 @@
 
 .ttColRemoveBtn:hover {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .ttEditorTable tbody tr {
@@ -1278,7 +1278,7 @@
   border-radius: var(--ds-radius-sm);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-bad) 40%, transparent);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 0.8rem;
   font-weight: 560;
 }

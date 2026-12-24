@@ -50,7 +50,7 @@
 }
 
 .hintActive {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .frame {

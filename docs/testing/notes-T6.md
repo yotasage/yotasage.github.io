@@ -23,7 +23,7 @@ anyone adding it to a list. Each route gets eight rows (six until the `names` an
 | `opens` | No page error, no console error, no failed request for a file of the site, **no request to another origin** (watched through all six rows). A title, one main heading, a description, the canonical address, no raw translation key, the status note where the page has one, and the footer's date, commit and hash as the export was built with; the full hash once the visitor points at it. On a few routes also Cite, the command palette, settings and share |
 | `keyboard` | Tab from the top of the page reaches the first control of the page's content within 60 presses. Every stop on the way is at least 4 × 4 px, on the screen, not covered, and looks different with the focus than without |
 | `norwegian` | The header's language button: the heading changes, at least half of the controls' and headings' words change, no raw key shows, the footer is Norwegian, and the button brings English back |
-| `themes` | The header's theme buttons: the page's background turns dark and light, and no text of the page is under 3:1 against what is painted behind it, in both (WCAG's formula; how many are under 4.5:1 is printed) |
+| `themes` | The header's theme buttons: the page's background turns dark and light, and no text is under 4.5:1 (large text 3:1) against what is painted behind it, in both, as the page opens and with each of the header's workspaces open (WCAG AA; 3:1 for all text until 2026-12-24, BL736 below) |
 | `names` | Every `aria-controls`, `aria-labelledby`, `aria-describedby` and `for` of an element a person or a screen reader meets names an element that is in the page, as the page opens and with each of the header's workspaces open in turn (BL733, below) |
 | `fields` | Every number field that is shown, as the page opens and with each of the header's workspaces open in turn, holds exactly the number typed over it key by key, whatever its limits; once left it shows a number again (BL735, below) |
 | `tabs` | At 390 and at 320 px: every tab (`role="tab"`) that is shown is 44 px high or more, and inside the screen or inside a row of its own that scrolls sideways; no box cuts it off (BL724, below) |
@@ -227,7 +227,7 @@ Each got a row, a task or a unit test that failed first, then its fix. What chan
 - **`phone` waits for the first control of the content** (up to 4 s) instead of looking once as the page comes up:
   Instrument control enables its buttons about 0.3 s later, and the row failed on it six times of six when the
   timing shifted (it had passed by finding another button in that first moment).
-- **Small text is still held to 3:1.** With the third ink raised (`--ds-ink-3`: dark `#71717a` → `#85858f`, light
+- **Small text was still held to 3:1** (4.5:1 since 2026-12-24, BL736 below). With the third ink raised (`--ds-ink-3`: dark `#71717a` → `#85858f`, light
   `#64748b` → `#5d6c82`; guarded by `lib/ui/designTokens.test.ts`), the pages with small text under 4.5:1 went from
   65 of 69 (61 in the dark theme) to 27 (2 in the dark theme). `PAGES_SMALL=4.5 npm run check:pages -- --kind themes`
   lists them: `/`, `/404`, `/references`, `/pdf/main` and the tools 3D viewer, base converter, Base64 image,
@@ -236,6 +236,35 @@ Each got a row, a task or a unit test that failed first, then its fix. What chan
   date and timestamp. What is left is each tool's accent colour as small text in the light theme (green `#059669`
   is 3.8:1 on white, white on the orange button 3.6:1), the colour picker's labels on its own swatches and one badge
   of the PDF hub in the dark theme (4.4:1). The row can go to 4.5:1 once those are mended.
+
+## Small text at 4.5:1 (BL736, 2026-12-24)
+
+Measured at 4.5:1 for small text and 3:1 for large, on 69 pages, with every workspace of the header open in turn
+(21 576 texts; before, only the page as it opens was looked at): 95 weak texts on 26 pages as they open (89 in the
+light theme) and 318 more behind the workspaces. After: one, the INL & DNL analyser's own "Files stay on this device"
+(`CONTRAST_LEFT` in `routes.mjs`, dated; another session's file).
+
+- **One rule instead of a colour per place** (`styles/design-system.css`, "The accent as text"): `--ds-accent-text` is
+  the tool's accent for words and `--ds-accent-fill` the accent behind white words. Both keep the accent's hue and
+  saturation and change its luminance only as far as needed: at most 0.117 as text and 0.18 behind white in the light
+  theme, at least 0.31 as text in the dark one. An accent that is already dark (or light) enough stays exactly as it is. The plain
+  `--ds-accent` still paints borders, icons, dots, bars, sliders and charts. `--ds-good-text`, `--ds-warn-text` and
+  `--ds-bad-text` are the same for the state colours, and `--ds-good-fill` for a green button.
+- A browser without relative colours (`color(from …)`) gets a mix of the accent with the ink.
+- Words on two tints of the accent, one over the other, need a little more: three places mix the text shade with 12 to 16 %
+  ink (the derivative's link to the integral, the regex tester's flavour filter, the Smith chart's "More").
+- Opacity on words is gone where it made them weak (the base converter's presets, the colour picker's labels, the
+  references' counts): the middle ink says the same.
+- The colour picker's words on a swatch are black where neither its dark ink nor white reaches 4.5:1.
+- The studio tools (plotter, FFT, INL & DNL) have tokens of their own and were left alone, and so was Instrument
+  control: every computed colour of the INL & DNL analyser's 976 texts and Instrument control's 97 is the same
+  before and after, in both themes.
+- `lib/ui/designTokens.test.ts` holds every accent of the site to 4.5:1 as text and behind white words, on every surface and tint.
+- Seen failing: the row on an export of the old colours, 27 pages of 69.
+- The Smith chart's `ui-a11y`: every text on the page passes. It now reads the text shades as text, waits out the
+  footer's fade before it reads the footer, and leaves out the dots and slashes between links (hidden from a screen
+  reader). What still fails there is not text on the page: the borders of form fields (1.4:1 light, 1.9:1 dark; 3:1 is
+  asked), three grid lines on the light chart, and two part colours on the raised surface (4.38:1 and 4.46:1).
 
 ## The tabs on a phone (BL724, 2026-12-23)
 

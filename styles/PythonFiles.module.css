@@ -200,7 +200,7 @@
   border-radius: 6px;
   border: 1px solid var(--ds-bad);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 12px;
   line-height: 1.4;
   display: flex;
@@ -245,7 +245,7 @@
   padding: 2px 4px;
   border: none;
   background: none;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -276,7 +276,7 @@
 
 .treeRowActive {
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
 }
 
@@ -318,7 +318,7 @@
   padding: 1px 5px;
   border-radius: var(--ds-radius-pill);
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -364,7 +364,7 @@
 
 .treeActBtnDanger:hover:not(:disabled) {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .treeActBtn:disabled {
@@ -581,7 +581,7 @@
 .iconActionBtnOn {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .treeRowSelected {
@@ -622,14 +622,14 @@
 
 .selectionCount {
   font-weight: 700;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   margin-right: auto;
   white-space: nowrap;
 }
 
 .selectionDangerBtn {
   border-color: var(--ds-bad);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .selectionNote {
@@ -649,7 +649,7 @@
 
 .selectionNoteBad {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .resetRow {
@@ -664,7 +664,7 @@
   border-radius: 6px;
   border: var(--ds-border-w) solid var(--ds-bad);
   background: transparent;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font: inherit;
   font-size: 11px;
   font-weight: 600;

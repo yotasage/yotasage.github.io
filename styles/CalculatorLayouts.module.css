@@ -112,6 +112,11 @@
   line-height: 1.4;
 }
 
+/* The third ink is too quiet on the chosen card's tint (4.0:1, dark 3.8:1). */
+.presetCardActive .presetDesc {
+  color: var(--ds-ink-2);
+}
+
 /* Active Solver Panel */
 .solverPanel {
   min-width: 0;
@@ -204,8 +209,8 @@
 }
 
 .varChoiceBtnActive {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
@@ -268,7 +273,7 @@
 .fieldInputTarget {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 650;
 }
 
@@ -355,13 +360,13 @@
 
 .validationOk {
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-good) 35%, transparent);
 }
 
 .validationErr {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-bad) 35%, transparent);
 }
 

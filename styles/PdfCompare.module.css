@@ -174,13 +174,13 @@
 .statPillChanged {
   border-color: var(--ds-bad);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .statPillSame {
   border-color: var(--ds-good);
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .swapActions {
@@ -242,13 +242,13 @@
 }
 
 .modeTabActive {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-weight: 650;
 }
 
 .modeTabActive:hover {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   opacity: 0.92;
 }
@@ -334,8 +334,8 @@
 }
 
 .pagePillActive {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-weight: 700;
 }
@@ -593,7 +593,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-weight: 800;
   font-size: 0.82rem;
@@ -692,7 +692,7 @@
 }
 
 .diffLineRemoved .diffGutter {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .diffLineAdded .diffGutter {

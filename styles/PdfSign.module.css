@@ -168,7 +168,7 @@
 .zoomReadout:hover,
 .zoomReadout:focus-visible {
   border-color: var(--ds-accent);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   outline: none;
 }
 
@@ -204,14 +204,14 @@
 }
 
 .toolBtnActive {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
+  border-color: var(--ds-accent-fill);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
 .toolBtnActive:hover:not(:disabled),
 .toolBtnActive:focus-visible:not(:disabled) {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   filter: brightness(1.06);
 }
@@ -270,7 +270,7 @@
   max-width: calc(100% - 20px);
   padding: 5px 12px;
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-size: 0.78rem;
   font-weight: 600;

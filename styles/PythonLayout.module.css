@@ -203,7 +203,7 @@
 .menuCheck {
   display: inline-block;
   width: 14px;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .menuSep {

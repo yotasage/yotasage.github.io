@@ -81,8 +81,8 @@
   gap: 0.35rem;
   font-size: 0.84rem;
   font-weight: 560;
-  /* The accent mixed towards the ink: the derivative solver's orange alone is 2.6:1 on its own tint in the light theme. */
-  color: color-mix(in srgb, var(--ds-accent) 75%, var(--ds-ink));
+  /* On two tints of the accent, one over the other: a little darker than the accent as text. */
+  color: color-mix(in srgb, var(--ds-accent-text) 84%, var(--ds-ink));
   text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
@@ -94,7 +94,7 @@
 }
 
 .companionLink:hover {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
@@ -172,8 +172,8 @@
 }
 
 .btnPrimary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
@@ -201,7 +201,7 @@
 .btnActiveSoft {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 /* Segmented controls */
@@ -311,8 +311,8 @@
 
 .solveBtnSuccessA,
 .solveBtnSuccessB {
-  background: var(--ds-good);
-  border-color: var(--ds-good);
+  background: var(--ds-good-fill);
+  border-color: var(--ds-good-fill);
   color: #ffffff;
 }
 
@@ -513,7 +513,7 @@
 
 .previewErr {
   font-size: 0.82rem;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .insertToolbar {
@@ -540,7 +540,7 @@
 .insertBtn:hover {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .examplesRow {
@@ -578,7 +578,7 @@
 
 .exampleBtn:hover {
   border-color: var(--ds-accent);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   background: var(--ds-accent-soft);
 }
 
@@ -669,7 +669,7 @@
   margin: 0;
   font-size: 0.82rem;
   font-weight: 650;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .resultEquation {
@@ -693,12 +693,12 @@
 }
 
 .verifyOk {
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 560;
 }
 
 .verifyWarn {
-  color: var(--ds-warn);
+  color: var(--ds-warn-text);
   font-weight: 560;
 }
 
@@ -706,7 +706,7 @@
   margin: 0;
   font-size: 0.92rem;
   font-weight: 580;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .errorHint {
@@ -862,7 +862,7 @@
 .workTag {
   font-size: 0.73rem;
   font-weight: 600;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .workMath {
@@ -895,7 +895,7 @@
   font-family: var(--ds-font-ui);
   font-size: 0.76rem;
   font-weight: 560;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -1027,7 +1027,7 @@
 
 .sameSideRuleName {
   font-weight: 620;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .sameSideTheoryLine {

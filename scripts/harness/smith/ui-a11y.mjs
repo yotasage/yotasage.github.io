@@ -84,13 +84,15 @@ const PARTS = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `part-${i}`);
 // by the theme on <html data-ds-theme> (light, dark, high contrast) or by the system's scheme: they are read from the
 // page itself, each resolved to the colour the browser uses (through a canvas, so every CSS colour form reads the
 // same), and the site footer's colours with them.
-const TOKENS = ['ink', 'ink-2', 'ink-3', 'accent', 'warn', ...PARTS, 'bg', 'field', 'raise', 'accent-soft', 'chart-bg', 'grid-label', 'grid-y-ink',
+const TOKENS = ['ink', 'ink-2', 'ink-3', 'accent', 'accent-text', 'warn', 'warn-text', ...PARTS, 'bg', 'field', 'raise', 'accent-soft', 'chart-bg', 'grid-label', 'grid-y-ink',
   'grid-scale-ink', 'grid-axis', 'grid-z-major', 'grid-y-major', 'grid-scale', 'edge'];
 async function tokensOf(scheme, theme) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
   const page = await ctx.newPage();
   await page.goto(`${base}/smith-chart/main`, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-chart]');
+  // The colours at rest: the footer's fade from one theme to the next, and read two frames after the change it was still the old one's.
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important}' });
   if (theme) await page.evaluate((t) => document.documentElement.setAttribute('data-ds-theme', t), theme);
   await frame(page);
   const t = await page.evaluate((names) => {
@@ -120,10 +122,11 @@ async function tokensOf(scheme, theme) {
 const LIGHT = await tokensOf('light', 'light'), DARK = await tokensOf('light', 'dark'), HC = await tokensOf('light', 'hc'), DARK_SYSTEM = await tokensOf('dark', null);
 for (const [name, t] of [['light', LIGHT], ['dark', DARK], ['high contrast', HC]]) ok(t.unset.length === 0 && t.footer !== null, () => `${name}: every token read from the page is set, and the page has its footer (unset: ${t.unset.join(', ')})`);
 ok(TOKENS.every((n) => JSON.stringify(DARK[n]) === JSON.stringify(DARK_SYSTEM[n])), () => `the dark theme by the system and by the switch have the same tokens (${TOKENS.filter((n) => JSON.stringify(DARK[n]) !== JSON.stringify(DARK_SYSTEM[n])).join(', ')}; the system's page has data-ds-theme="${DARK_SYSTEM.theme}")`);
-// [what, foregrounds, backgrounds, needed]. Text tokens sit on every surface; the chart's inks and lines on the chart.
+// [what, foregrounds, backgrounds, needed]. The accent and the warning colour have a shade of their own for text
+// (BL736); the plain ones paint lines, borders and marks. Text tokens sit on every surface; the chart's inks and lines on the chart.
 const PAIRS = [
-  ['text', ['ink', 'ink-2', 'ink-3', 'accent', 'warn', ...PARTS], ['bg', 'field', 'raise'], 4.5],
-  ['text on a pressed toggle or chip', ['ink', 'ink-2', 'accent'], ['accent-soft/field', 'accent-soft/bg', 'accent-soft/raise'], 4.5],
+  ['text', ['ink', 'ink-2', 'ink-3', 'accent-text', 'warn-text', ...PARTS], ['bg', 'field', 'raise'], 4.5],
+  ['text on a pressed toggle or chip', ['ink', 'ink-2', 'accent-text'], ['accent-soft/field', 'accent-soft/bg', 'accent-soft/raise'], 4.5],
   ['chart text', ['grid-label', 'grid-y-ink', 'grid-scale-ink', 'ink', 'ink-2'], ['chart-bg'], 4.5],
   ['chart lines and parts', ['grid-axis', 'grid-z-major', 'grid-y-major', 'grid-scale', ...PARTS], ['chart-bg'], 3],
   ['focus ring', ['accent'], ['bg', 'field', 'raise'], 3],
@@ -252,6 +255,8 @@ const scanContrast = (page) => page.evaluate(() => {
     if (!t.textContent.trim()) continue;
     const el = t.parentElement;
     if (!el || el.closest('.katex-mathml, script, style, noscript, [hidden]')) continue;
+    // The dots and slashes between the header's and the footer's links are decoration (WCAG 1.4.3 leaves it out).
+    if (el.closest('[aria-hidden="true"]') && /^[·|/\s]+$/.test(t.textContent)) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
     const cs = getComputedStyle(el);

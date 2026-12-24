@@ -158,7 +158,7 @@
   border-radius: var(--ds-radius-ctrl);
   border: var(--ds-border-w) solid var(--ds-bad);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font: inherit;
   font-size: 0.92rem;
   font-weight: 600;
