@@ -28,7 +28,7 @@ const click = (name) => (page) => press(page, page.getByRole('button', { name })
 const button = (page, name, exact = false) => page.getByRole('button', { name, exact }).first();
 
 /** Chooses files in the dialog that a click on `target` opens, as a visitor picks them. */
-async function choose(page, target, ...files) {
+export async function choose(page, target, ...files) {
   const dialog = page.waitForEvent('filechooser', { timeout: 10_000 });
   dialog.catch(() => {});
   await press(page, target);

@@ -5,18 +5,22 @@
 // page opens and with each of the header's workspaces open in turn: click it, select what it shows, type a number
 // with one digit more than it showed, key by key at a person's pace, and read the field: it must hold exactly what
 // was typed, whatever its limits (a number outside them is marked, and settles only when the field is left). Then
-// Tab leaves the field, which must then show a number again, and the value it had is typed back.
+// Tab leaves the field, which must then show a number again, and the value it had is typed back. A field that asks for
+// decimals (inputmode="decimal", or any step) gets 1.25 as well: one that keeps the number and not the text turns the
+// "1." on the way into a 1, and 1.25 into 125.
+// After that the openers of openers.mjs bring out the fields of the page's dialogs, panels and tabs (BL745).
 //
 // `fieldsMark` is handed to `page.evaluate`, so it runs in the browser and can use nothing but its own argument.
 
 import { click, key, type, waitFor } from '../kit/index.mjs';
+import { closeDialog } from './openers.mjs';
 
 /** The fields that count: number fields, and text fields that ask a phone for its number pad. */
 const FIELDS = 'input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]';
 /** A person's pace: with no pause between the keys a field that rewrites its text gets no turn to do it (BL706). */
 const PACE = 45;
 /** The most fields typed into on one page; the rest are counted in the row's note, never passed in silence. */
-const MOST = 80;
+const MOST = 120;
 /** The most faults a row names (PAGES_FIELDS_LIST=99 names them all, to find every field of a page). */
 const LIST = Number(process.env.PAGES_FIELDS_LIST) || 6;
 
@@ -30,7 +34,7 @@ export const FIELDS_LEFT = {
   '/instruments/main': { since: '2026-12-23', why: 'Instrument control is another session\'s: components/Bench' },
 };
 
-/** Marks the number fields that are shown and not yet marked with `data-field-row`, and says what each shows. */
+/** Marks the number fields that are shown (not in a closed <details> either) and not yet marked with `data-field-row`, and says what each shows. */
 export function fieldsMark({ selector, from }) {
   const out = [];
   let n = from;
@@ -38,14 +42,22 @@ export function fieldsMark({ selector, from }) {
     if (el.dataset.fieldRow !== undefined || el.disabled || el.readOnly) continue;
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
-    if (box.width < 4 || box.height < 4 || style.visibility === 'hidden' || style.display === 'none' || el.closest('[inert], [aria-hidden="true"]')) continue;
+    if (box.width < 4 || box.height < 4 || style.visibility === 'hidden' || style.display === 'none' || !el.checkVisibility() || el.closest('[inert], [aria-hidden="true"]')) continue;
     const label = el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.getAttribute('title') || el.getAttribute('placeholder')
       || el.closest('label, td, li, div')?.textContent || el.id || el.name || '';
     el.dataset.fieldRow = String(n);
-    out.push({ n, name: `${label.trim().replace(/\s+/g, ' ').slice(0, 40) || 'a field without a name'}${el.id ? ` #${el.id}` : ''}`, value: el.value, min: el.min, max: el.max });
+    out.push({ n, name: `${label.trim().replace(/\s+/g, ' ').slice(0, 40) || 'a field without a name'}${el.id ? ` #${el.id}` : ''}`, value: el.value, min: el.min, max: el.max, fraction: el.inputMode === 'decimal' || el.step === 'any' });
     n++;
   }
   return out;
+}
+
+/** How many number fields are shown that `fieldsMark` has not marked yet. */
+export function fieldsCount(selector) {
+  return [...document.querySelectorAll(selector)].filter((el) => {
+    const box = el.getBoundingClientRect();
+    return el.dataset.fieldRow === undefined && !el.disabled && !el.readOnly && box.width >= 4 && box.height >= 4 && getComputedStyle(el).visibility !== 'hidden' && el.checkVisibility() && !el.closest('[inert], [aria-hidden="true"]');
+  }).length;
 }
 
 /** What is typed over a field that shows `value`: one digit more than it showed (two to five), from a 1. */
@@ -54,8 +66,8 @@ export function fieldText(value) {
   return `1${digits}2345`.slice(0, Math.min(5, Math.max(2, digits.length + 1)));
 }
 
-/** The fields row of one page. `left`: the page's entry in FIELDS_LEFT, when it has one. */
-export async function fieldsRow(page, notes, { left } = {}) {
+/** The fields row of one page. `left`: the page's entry in FIELDS_LEFT, when it has one; `openers`: its list in openers.mjs. */
+export async function fieldsRow(page, notes, { left, openers = [] } = {}) {
   const bad = [];
   let tried = 0;
   let marked = 0;
@@ -73,13 +85,27 @@ export async function fieldsRow(page, notes, { left } = {}) {
       const name = `"${f.name}"${where ? ` (with ${where} open)` : ''}`;
       const text = fieldText(f.value);
       // A field another field's value took away, or one under something, is not typed in; the row says how many.
-      try { await type(page, loc, text, { delay: PACE, timeout: 2500 }); } catch { unreached++; continue; }
+      // It is clicked first and gets a moment, as a person's hand needs to go from the mouse to the keys: a field that
+      // selects its text just after the click would otherwise select the first key with it.
+      try {
+        await click(page, loc, { timeout: 2500 });
+        await frames();
+        await type(page, loc, text, { delay: PACE, timeout: 2500 });
+      } catch (e) { unreached++; if (process.env.PAGES_SAY === 'fields') notes.push(`${name} not reached: ${String(e?.message ?? e).split('\n')[0].slice(0, 160)}`); continue; }
       tried++;
       let got;
       try {
         await frames();
         got = await value(loc);
       } catch { bad.push(`${name} went away while ${text} was typed over ${f.value || 'nothing'}`); continue; }
+      if (f.fraction && got === text) {
+        try {
+          await type(page, loc, '1.25', { delay: PACE, timeout: 2500 });
+          await frames();
+          const part = await value(loc);
+          if (part !== '1.25') bad.push(`${name}: 1.25 typed over it key by key reads ${part === '' ? 'nothing' : part}`);
+        } catch { bad.push(`${name} went away while 1.25 was typed in it`); continue; }
+      }
       if (got !== text) bad.push(`${name} showed ${f.value || 'nothing'}; ${text} typed over it key by key reads ${got === '' ? 'nothing' : got}${f.min || f.max ? ` (its limits: ${f.min || 'none'} to ${f.max || 'none'})` : ''}`);
       await key(page, 'Tab');
       try {
@@ -106,6 +132,21 @@ export async function fieldsRow(page, notes, { left } = {}) {
     await view(`"${label}"`);
     opened++;
   }
+  const asOpened = tried;
+  const names = [];
+  for (const [name, open] of openers) {
+    const before = marked;
+    const typed = tried;
+    try {
+      await open(page);
+      await waitFor(`a number field once ${name} is open`, async () => (await page.evaluate(fieldsCount, FIELDS)) > 0, { timeout: 20_000, every: 100 });
+      await view(name);
+      if (tried === typed && tried < MOST) bad.push(`${name}: none of its ${marked - before} number fields could be typed in`);
+      await closeDialog(page);
+    } catch (e) { bad.push(`${name}: ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`); if (marked === before) continue; }
+    names.push(`${name} ${marked - before}`);
+  }
+  if (openers.length) notes.push(`${asOpened} as the page opens, ${tried - asOpened} behind ${names.length} of ${openers.length} openers: ${names.join(', ')}`);
   notes.push(`${tried} number field${tried === 1 ? '' : 's'} typed in${opened ? `, ${opened} workspaces opened` : ''}${unreached ? `, ${unreached} not reached` : ''}${over ? `, ${over} more not tried (the first ${MOST} are)` : ''}`);
   if (left) {
     notes.push(bad.length ? `LEFT since ${left.since} (${left.why}): ${bad.join(' | ').slice(0, 1200)}` : tried ? 'FIELDS_LEFT still names this page, whose fields are right now: take it out' : `left since ${left.since} (${left.why})`);

@@ -48,6 +48,7 @@ import { join, resolve } from 'node:path';
 import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, shownText, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
 import { controlWords, mainControl, sideways, unseenStops } from './pagechecks.mjs';
 import { FIELDS_LEFT, fieldsRow } from './fields.mjs';
+import { OPENERS } from './openers.mjs';
 import { namesRow, tabsRow, tabToContent } from './rows.mjs';
 import { doTask, NO_TASK, TASKS } from './tasks.mjs';
 import { themesRow } from './themes.mjs';
@@ -409,7 +410,7 @@ async function checkRoute(route) {
       if (want('norwegian')) await row(rows, 'norwegian', watch, (notes) => norwegian(page, route, notes));
       if (want('themes')) await row(rows, 'themes', watch, (notes) => themesRow(page, notes, { ...THEMES, left: CONTRAST_LEFT[route] }));
       if (want('names')) await row(rows, 'names', watch, (notes) => namesRow(page, notes, { left: NAMES_LEFT[route] }));
-      if (want('fields')) await row(rows, 'fields', watch, (notes) => fieldsRow(page, notes, { left: FIELDS_LEFT[route] }));
+      if (want('fields')) await row(rows, 'fields', watch, (notes) => fieldsRow(page, notes, { left: FIELDS_LEFT[route], openers: OPENERS[route] }));
       await lastLook(rows, watch);
     } catch (e) {
       // The page did not come up: every row asked for on it fails with the reason.
