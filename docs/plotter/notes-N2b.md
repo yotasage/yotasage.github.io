@@ -132,3 +132,24 @@ Read and found right: the envelope and the run table (per run), the hover (BL234
 `xcorr` and `tfmag` (they refuse an X that goes back). Not right, and not changed: cursors A and B, their linked rows and
 snapped tags (BL234), the Bode margins (the phase is looked up in the whole record), the delay and the measurements of
 the whole record, Send to FFT (one record of all runs), and `diff`, `integ`, filters and moving windows in a formula, which run on across a run's end.
+
+## BL753 (2026-12-24): runs on a log X axis
+
+A run longer than twice the lane's pixels is drawn as each column's lowest and highest value. On a log X axis the columns
+of a family were equal in X, so the first decades shared one column and nearly all their detail was gone (a run of 1 to
+10 000 lost its peaks at 3 and 10). The runs, the hover path and the envelope band now have columns equal in log10 X, as every
+plain trace has. The band's grid past the envelope's lookup budget is still even in X (sweepEnvelope), so there the left
+decades stay coarse.
+
+There is more to draw, since the left decades have points now: 200 runs of 10 000 samples go from 351 000 to 601 000
+points, 1000 runs of 5000 from 1.13 to 3.0 million. The columns' edges are worked out once per window and the axis's
+logarithms once per axis, so the time stayed near what it was. Medians in turn, old / new (the ranges are of the pairs):
+
+| family | display list, Node | whole frame, Edge | PC's load in Edge |
+| --- | --- | --- | --- |
+| 4 × 250 000 | 11–16 / 16–17 ms | 13.8–19 / 15.2–19.9 ms | 11–29 % |
+| 50 × 20 000 | not measured | 155–194 / 157–176 ms | 15–100 % |
+| 200 × 10 000 | 54–63 / 50–65 ms | 789–816 / 668–670 ms | about 100 % |
+| 1000 × 5000 | 192–207 / 223–254 ms | 5157 / 3210 ms (one pair) | 96–99 % |
+
+The two rows on a loaded PC say only that the new frames are not clearly slower. A linear axis runs the same code as before.

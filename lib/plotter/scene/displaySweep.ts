@@ -4,6 +4,7 @@
  * (lib/plotter/sweepView.ts), the envelope band under them once the data worker has made it (sweepCache.ts), and the
  * colour scale beside the legend naming the parameter and its values. docs/plotter/notes-N2b.md.
  */
+import { columnEdgeLog, usesLogColumns } from '../data/draw';
 import { type AxisDomain, mapValueToPx } from '../layout';
 import { envelopeOf } from '../sweepCache';
 import { colourScale, isFamily, runColours, shownRuns } from '../sweepView';
@@ -22,8 +23,15 @@ export const drawnAsRuns = (se: SceneSeries): boolean => se.kind === 'analog' &&
 
 function runPoints(xs: Float64Array, ys: Float64Array, xd: AxisDomain, yd: AxisDomain, s: SceneSubplot, step: boolean, out: PointList): void {
   let prevPy = 0;
+  let px = 0;
+  // `mapValueToPx` on a log axis with its ends' logarithms taken once, and a column's lowest and highest value share
+  // their X: a family has thousands of points in every frame.
+  const lo = xd.log ? Math.log10(Math.max(xd.min, 1e-18)) : 0;
+  const hi = xd.log ? Math.log10(Math.max(xd.max, xd.min * 1.01, 1e-17)) : 0;
   for (let i = 0; i < xs.length; i++) {
-    const px = mapValueToPx(xs[i], xd, s.x, s.width);
+    if (i === 0 || xs[i] !== xs[i - 1]) {
+      px = xd.log ? s.x + (hi > lo ? (Math.log10(Math.max(xs[i], 1e-18)) - lo) / (hi - lo) : 0.5) * s.width : mapValueToPx(xs[i], xd, s.x, s.width);
+    }
     const py = mapValueToPx(ys[i], yd, s.y, s.height, true);
     if (step && i > 0) out.push(px, prevPy);
     out.push(px, py);
@@ -66,6 +74,10 @@ export function bandParts(fig: SceneFigure, s: SceneSubplot, se: SceneSeries): B
     part = { x: [], lo: [], hi: [] };
   };
   const width = (xd.max - xd.min) / columns;
+  // On a log axis the columns are equal in log10 X, as the runs' own (BL753): the grid rises, so the edge moves with it.
+  const logX = usesLogColumns(xd.min, xd.max, xd.log);
+  let lc = -1;
+  let next = xd.min;
   let col = NaN;
   let cx = 0;
   let lo = Infinity;
@@ -88,13 +100,14 @@ export function bandParts(fig: SceneFigure, s: SceneSubplot, se: SceneSeries): B
       if (x > xd.max) break;
       continue;
     }
-    const c = Math.floor((x - xd.min) / width);
+    if (logX) while (lc < columns && x >= next) next = columnEdgeLog(xd.min, xd.max, columns, ++lc + 1);
+    const c = logX ? lc : Math.floor((x - xd.min) / width);
     if (c !== col) {
       emit();
       lo = Infinity;
       hi = -Infinity;
       col = c;
-      cx = c < 0 || c >= columns ? x : xd.min + (c + 0.5) * width;
+      cx = c < 0 || c >= columns ? x : logX ? columnEdgeLog(xd.min, xd.max, columns, c + 0.5) : xd.min + (c + 0.5) * width;
     }
     if (env.min[i] < lo) lo = env.min[i];
     if (env.max[i] > hi) hi = env.max[i];
@@ -144,7 +157,7 @@ export function sweepSeriesItems(fig: SceneFigure, s: SceneSubplot, se: SceneSer
   const scatter = mode === 'scatter';
   const step = mode === 'step';
   for (const { k, colour: color } of runsShown(fig, se)) {
-    const { xs, ys } = traceRunSeries(se.trace, k, xd.min, xd.max, columns, RUN_SLOT);
+    const { xs, ys } = traceRunSeries(se.trace, k, xd.min, xd.max, columns, RUN_SLOT, xd.log);
     if (xs.length === 0) continue;
     const pts = new PointList(xs.length * (step ? 2 : 1));
     runPoints(xs, ys, xd, yd, s, step && !scatter, pts);
@@ -169,7 +182,7 @@ export function sweepHoverPath(fig: SceneFigure, s: SceneSubplot, se: SceneSerie
   const pts = new PointList(1024);
   const starts: number[] = [];
   for (const k of shownRuns(sw, se.trace.config.sweepView)) {
-    const { xs, ys } = traceRunSeries(se.trace, k, xd.min, xd.max, s.width * fig.dpr, RUN_SLOT);
+    const { xs, ys } = traceRunSeries(se.trace, k, xd.min, xd.max, s.width * fig.dpr, RUN_SLOT, xd.log);
     if (xs.length < 2) continue;
     starts.push(pts.n);
     runPoints(xs, ys, xd, yd, s, fig.mode === 'step', pts);

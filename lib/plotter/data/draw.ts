@@ -190,6 +190,20 @@ export function columnEdgeLog(xMin: number, xMax: number, columns: number, c: nu
   return c <= 0 ? xMin : c >= columns ? xMax : xMin * Math.pow(xMax / xMin, c / columns);
 }
 
+const LOG_EDGES = { xMin: NaN, xMax: NaN, columns: 0, at: new Float64Array(0) };
+/** `columnEdgeLog` of every column, kept for the last window: a family draws each of its runs over the same one (BL753). */
+function logEdges(xMin: number, xMax: number, columns: number): Float64Array {
+  const e = LOG_EDGES;
+  if (e.xMin !== xMin || e.xMax !== xMax || e.columns !== columns) {
+    if (e.at.length < columns) e.at = new Float64Array(columns);
+    for (let c = 0; c < columns; c++) e.at[c] = columnEdgeLog(xMin, xMax, columns, c);
+    e.xMin = xMin;
+    e.xMax = xMax;
+    e.columns = columns;
+  }
+  return e.at;
+}
+
 /** Whether a window draws log columns: asked for, and a positive, finite, non-empty X range. */
 export function usesLogColumns(xMin: number, xMax: number, logX: boolean | undefined): boolean {
   return !!logX && xMin > 0 && xMax > xMin && xMax < Infinity;
@@ -212,8 +226,9 @@ export function columnStarts(
   const end = shiftedBound(axis, xMax, xOffset, true);
   starts[columns] = end;
   if (usesLogColumns(xMin, xMax, logX)) {
+    const edges = logEdges(xMin, xMax, columns);
     for (let c = 0; c < columns; c++) {
-      const s = shiftedBound(axis, columnEdgeLog(xMin, xMax, columns, c), xOffset, false);
+      const s = shiftedBound(axis, edges[c], xOffset, false);
       starts[c] = s < end ? s : end;
     }
     return;
