@@ -13,6 +13,8 @@ import { traceAxis, traceWindowY, traceYRange } from '../traceData';
 import { COPY_CHUNK, copiesOf, copiesToMake, samplesOf, timesOf } from './copies';
 import { axisTimingSl } from '../axisTiming';
 import { bodeMarginsSl } from '../bodeMargins';
+import { bodeRunsSl } from '../bodeRuns';
+import { isFamily } from '../sweepView';
 import { sendPlanOf } from './exportJobs';
 import type { CurveFitModel, ResolvedTrace } from '../types';
 import { findDirectionalExtremum, findNextThresholdCrossing } from '../extrema';
@@ -199,7 +201,12 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const pt = parts(cg + cp, 6);
       const g = yield* pt.copy(copiesOf(tr), cg);
       const p = yield* pt.copy(copiesOf(ref), cp);
-      return yield* pt.rest(counted(bodeMarginsSl(g.x, g.y, p.x, p.y, { gainDb: tr.config.unit === 'dB', phaseRad: ref.config.unit === 'rad' }), 0, 1, 2, Math.max(g.x.length, p.x.length)));
+      const units = { gainDb: tr.config.unit === 'dB', phaseRad: ref.config.unit === 'rad' };
+      // BL758: beside a family each shown run is measured on its own.
+      const sl = isFamily(tr.sweep) || isFamily(ref.sweep)
+        ? bodeRunsSl({ ...g, sweep: tr.sweep }, { ...p, sweep: ref.sweep }, key.params?.sweep?.runs ?? null, units)
+        : bodeMarginsSl(g.x, g.y, p.x, p.y, units);
+      return yield* pt.rest(counted(sl, 0, 1, 2, Math.max(g.x.length, p.x.length)));
     }
     case 'sendPlan':
       // O1b: what Send to FFT sends over the range (counts and ends only, two binary searches); O1d-2: reduced, or resampled at a rate.

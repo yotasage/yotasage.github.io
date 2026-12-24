@@ -34,6 +34,7 @@ The unit tests of `lib/plotter/` and `lib/waveforms/`, split from [modules.md](m
 - [fitY.test.ts](../../lib/plotter/fitY.test.ts) (O1a, 8 tests): Fit Y bounds equal a scan (view and whole X, transforms, NaN gaps, both axis kinds), log, margins, lanes and right axes, per-lane right limits in the layout, the rate and step.
 - [alignRuns.test.ts](../../lib/plotter/alignRuns.test.ts) (BL752, 10 tests): the CSV, TSV and script data file, formulas across files and `delay()` with families of runs, against values worked out by hand; the search on seeded random records.
 - [formulaRuns.test.ts](../../lib/plotter/formulaRuns.test.ts) (BL758, 2 tests): the formula functions that read more than one sample, on families of runs: by hand on short runs, and each run equal to itself opened alone, at 1e-15, 1 and 1e9.
+- [bodeRuns.test.ts](../../lib/plotter/bodeRuns.test.ts) (BL758, 2 tests): the Bode margins of families of runs through the core's job, by hand on straight lines over whole decades.
 
 Run by `npm test` (`scripts/run-unit-tests.mjs`).
 

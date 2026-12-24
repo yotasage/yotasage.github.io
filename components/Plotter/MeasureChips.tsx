@@ -84,7 +84,7 @@ export default function MeasureChips({ plotHost, traces, activeTrace, figure, cu
           <button key={k} type="button" className={studio.measChip} data-testid={`plotter-chip-${k}`} data-meas={k} title={tip} onClick={() => onOpen(k)}>
             <span className={studio.measChipDot} style={{ background: k === 'gm' ? bode.pair?.phase.config.color : bode.pair?.gain.config.color }} aria-hidden="true" />
             <span className={studio.measChipLabel}>{t(k === 'gm' ? 'plotter.bode.gm' : 'plotter.bode.pm')}</span>
-            <span className={studio.measChipValue}>{r === undefined ? '…' : r && r[k] ? marginLine(t, r[k], k, xUnit) : t('plotter.bode.noneShort')}</span>
+            <span className={studio.measChipValue}>{r === undefined ? '…' : r && r[k] ? marginLine(t, r[k], k, xUnit, bode.runOf(r[k])) : r?.why ? '–' : t('plotter.bode.noneShort')}</span>
           </button>
         ))}
       </div>

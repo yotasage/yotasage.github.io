@@ -22,6 +22,8 @@ export interface MarginCrossing {
   f: number;
   /** The margin there: dB for the gain margin, degrees for the phase margin. */
   margin: number;
+  /** BL758: the run of the family it was found in (absent without runs). */
+  run?: number;
 }
 
 export interface BodeMarginsResult {
@@ -36,6 +38,8 @@ export interface BodeMarginsResult {
   /** How many crossings of each kind were found in all. */
   gmCount: number;
   pmCount: number;
+  /** BL758: nothing was measured: the traces are families of different runs, or no run is shown. */
+  why?: 'apart' | 'hidden';
 }
 
 export interface BodeMarginsOptions {
@@ -51,6 +55,12 @@ export const MAX_OTHERS = 16;
 const MAX_FOUND = 4096;
 
 const RAD = 180 / Math.PI;
+
+/** The crossings a scan found, and how many there were in all. */
+export interface Scan {
+  at: At[];
+  count: number;
+}
 
 /** Where a crossing lies: between samples `i` and `i + 1`, at fraction `t`. */
 interface At {
@@ -105,7 +115,7 @@ function locate(fs: ArrayLike<number>, n: number, f: number): number {
 }
 
 /** Scan for 0 dB crossings of the gain, in steps. */
-function* gainCrossingsSl(g: ArrayLike<number>, n: number, db: boolean): Sl<{ at: At[]; count: number }> {
+export function* gainCrossingsSl(g: ArrayLike<number>, n: number, db: boolean): Sl<Scan> {
   const at: At[] = [];
   let count = 0;
   const step = sliceStep();
@@ -127,7 +137,7 @@ function* gainCrossingsSl(g: ArrayLike<number>, n: number, db: boolean): Sl<{ at
 }
 
 /** Scan for −180° + k·360° crossings of the phase (each neighbour pair unwrapped on its own), in steps. */
-function* phaseCrossingsSl(p: ArrayLike<number>, n: number, rad: boolean): Sl<{ at: At[]; count: number }> {
+export function* phaseCrossingsSl(p: ArrayLike<number>, n: number, rad: boolean): Sl<Scan> {
   const at: At[] = [];
   let count = 0;
   const step = sliceStep();
@@ -171,7 +181,7 @@ function phaseAt(p: ArrayLike<number>, j: number, t: number, rad: boolean): numb
 }
 
 /** The crossing with the smallest |margin| and the others by frequency (finite ones only). */
-function pick(list: MarginCrossing[]): { best: MarginCrossing | null; others: MarginCrossing[] } {
+export function pick(list: MarginCrossing[]): { best: MarginCrossing | null; others: MarginCrossing[] } {
   let best = -1;
   for (let k = 0; k < list.length; k++) {
     const m = list[k].margin;
@@ -199,7 +209,25 @@ export function* bodeMarginsSl(
   const same = fg === fp && ng === np;
   const gx = yield* gainCrossingsSl(g, ng, opts.gainDb);
   const px = yield* phaseCrossingsSl(p, np, opts.phaseRad);
+  const { gms, pms } = marginsAt(fg, g, fp, p, opts, gx, px, same);
+  const G = pick(gms);
+  const P = pick(pms);
+  return { gm: G.best, pm: P.best, gmOthers: G.others, pmOthers: P.others, gmCount: px.count, pmCount: gx.count };
+}
 
+/** Every margin of the crossings found: the phase at each gain crossover and the gain at each phase crossover (`same`: on one grid). */
+export function marginsAt(
+  fg: ArrayLike<number>,
+  g: ArrayLike<number>,
+  fp: ArrayLike<number>,
+  p: ArrayLike<number>,
+  opts: BodeMarginsOptions,
+  gx: Scan,
+  px: Scan,
+  same: boolean
+): { gms: MarginCrossing[]; pms: MarginCrossing[] } {
+  const ng = Math.min(fg.length, g.length);
+  const np = Math.min(fp.length, p.length);
   const pms: MarginCrossing[] = [];
   for (const { i, t } of gx.at) {
     const f = fAt(fg[i], fg[i + 1], t);
@@ -222,9 +250,7 @@ export function* bodeMarginsSl(
     }
     gms.push({ f, margin: -gain });
   }
-  const G = pick(gms);
-  const P = pick(pms);
-  return { gm: G.best, pm: P.best, gmOthers: G.others, pmOthers: P.others, gmCount: px.count, pmCount: gx.count };
+  return { gms, pms };
 }
 
 /** `bodeMarginsSl` in one go. */

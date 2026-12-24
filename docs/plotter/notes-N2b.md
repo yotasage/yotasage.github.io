@@ -189,3 +189,10 @@ alignRuns.ts; the test compares exactly that). What was found, function by funct
 | `xcorr`, `tfmag`, `tfphase`, `tfcoh` | refuse an X that goes back | the same |
 
 A sweep up and down in one record is no family: its functions run along the record as before.
+
+**Bode margins.** The step from one run's end to the next one's start counted as a crossing, and the phase (or gain) at a
+crossing was looked up by a binary search in the whole record, which lands in some other run: the test's family with
+margins of 15 dB and 20 dB said 0 dB. Now (bodeRuns.ts) each shown run is measured on its own, run k of the gain with run
+k of the phase, or with a plain trace. The smallest margin of the runs is the margin, as with several crossings before,
+and the tile, the chip and the other crossings name their run (`15.0 dB at 31.6 Hz (r=2k)`). Families of different runs
+have no margin, nor has a pair without a run shown on both, and the block says so in place of "no crossing".
