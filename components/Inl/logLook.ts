@@ -5,7 +5,7 @@
  * headline's unit tests build the rail's rows from ResultTiles and adcView in Node).
  */
 import type { LogInfo, PairAnalysis } from '../../lib/inl/worker/protocol';
-import { LOG_COLOURS } from './format';
+import { LOG_COLOURS, THIRD_LOG } from './format';
 import { linkedLogs } from './links';
 import { FIRST_PAIR } from '../../lib/inl/pairLane';
 import { pairKeyOf, SUGGESTED, type InlEditState, type InlSession, type PairRef } from './useInlSession';
@@ -16,7 +16,9 @@ export function logName(edit: InlEditState, log: LogInfo): string {
 
 export function logColour(edit: InlEditState, log: LogInfo, index: number): string {
   const c = edit.colours[log.id];
-  return typeof c === 'string' ? c : LOG_COLOURS[(c ?? index) % LOG_COLOURS.length];
+  if (typeof c === 'string') return c;
+  const k = (c ?? index) % LOG_COLOURS.length;
+  return c === undefined && k === 2 ? THIRD_LOG : LOG_COLOURS[k];
 }
 
 /** K24c (BL251): the logs in no accepted pair that could be in one (not another's reference, code or auxiliary log, nor an ADC's). */

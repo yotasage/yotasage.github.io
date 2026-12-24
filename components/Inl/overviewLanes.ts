@@ -52,8 +52,8 @@ export interface LaneMeta {
 /** V2b (D34): the traces of an accepted pair on the Sweep tab: A − B (the main lane), P, N and the common mode. */
 export type PairTrace = 'diff' | 'p' | 'n' | 'cm';
 export const PAIR_TRACES: readonly PairTrace[] = ['diff', 'p', 'n', 'cm'];
-const DIFF_COLOUR = (k: number) => (k ? PAIR_COLOURS[k % PAIR_COLOURS.length] : '#0b7285');
-const CM_COLOURS = ['#7048e8', '#ae3ec9', '#f76707', '#74b816', '#1098ad', '#d6336c', '#4263eb', '#a0785a'] as const;
+export const DIFF_COLOUR = (k: number) => (k ? PAIR_COLOURS[k % PAIR_COLOURS.length] : '#0b7285');
+export const CM_COLOURS = ['#7048e8', '#ae3ec9', '#f76707', '#74b816', '#1098ad', '#d6336c', '#4263eb', '#a0785a'] as const;
 const CM_COLOUR = (k: number) => CM_COLOURS[k % CM_COLOURS.length];
 
 /** The lanes in the Logs panel's order; N of each pair carries its clock onto P's (a suggested pair beside an accepted

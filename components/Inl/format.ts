@@ -92,8 +92,12 @@ export function timeText(c: { factor: number; offsetMs: number }): string {
   return [c.factor !== 1 ? `× ${c.factor}` : '', c.offsetMs ? `${c.offsetMs < 0 ? '−' : '+'} ${offsetFieldText(Math.abs(c.offsetMs))}` : ''].filter(Boolean).join(', ');
 }
 
-/** The Okabe–Ito palette in the plotter's order: data colours (drawn inline, not page styles). */
+/** The Okabe–Ito palette in the plotter's order: data colours (drawn inline, not page styles). A colour kept as a number
+ *  (older sessions) is its place here, so the list stays as it is. */
 export const LOG_COLOURS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#F0E442', '#7F7F7F'] as const;
+/** K32 (BL726): the third log's own colour, in place of the green the first differential has: at least 10 ΔE00 from every
+ *  other log, differential and common mode, also with the three colour blindnesses, and 3:1 on every canvas. */
+export const THIRD_LOG = '#8878F8';
 
 /** L6b: a time on the overview's axis: "HH:MM:SS" (with the date when `withDate`), or seconds for logs without times. */
 export function clockText(ms: number, timed: boolean, withDate: boolean): string {
