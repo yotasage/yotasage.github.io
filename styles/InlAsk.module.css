@@ -58,6 +58,15 @@
   overflow-wrap: anywhere;
 }
 
+/* K32: a missing log's own settings that go along. */
+.take {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pl-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .foot {
   display: flex;
   flex-wrap: wrap;

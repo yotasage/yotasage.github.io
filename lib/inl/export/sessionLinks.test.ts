@@ -6,7 +6,7 @@ import { EMPTY_EDIT, type InlEditState } from '../../../components/Inl/useInlSes
 import { en } from '../../ui/i18n/inlLater4';
 import { nb } from '../../ui/i18n/inlLater4Nb';
 import { missingFiles, type SessionV1 } from './session';
-import { hostNow, linkKey, linksChosen, sessionLinksLost } from './sessionLinks';
+import { hostNow, linkKey, linksChosen, ownChosen, sessionLinksLost, takeOvers } from './sessionLinks';
 
 const part = (n: string) => ({ id: `${n}.csv:9:0`, fileName: `${n}.csv`, bytes: 9 });
 const REF = { log: 'log:R', mode: 'difference' as const, offsetMs: 5000, fit: true, match: 'nearest' as const, maxGapS: 7 };
@@ -24,7 +24,7 @@ test('BL723: every file open: the session as it is, no question', () => {
   const s = session(['D', 'R', 'C', 'T'], { links: LINKS });
   const f = on(s, ['D', 'R', 'C', 'T']);
   assert.equal(f.session, s);
-  assert.deepEqual(f.ask, { hosts: [], links: [] });
+  assert.deepEqual(f.ask, { hosts: [], links: [], own: [] });
 });
 
 test('BL723: only linked logs missing: the rest opens, each lost link is asked and none is made', () => {
@@ -84,4 +84,33 @@ test('BL723: a linked log that is also in a pair, and a file of no log, are need
   const made = linksChosen(f.session.edit.links, f.ask, { hosts: {}, links: { [linkKey(f.ask.links[0])]: 'log:S' } }, new Set(['log:D', 'log:E', 'log:S']))!;
   assert.equal(made[EVERY].reference!.log, 'log:S');
   assert.deepEqual(Object.keys(en).filter((k) => k.startsWith('inl.ask.')), Object.keys(nb).filter((k) => k.startsWith('inl.ask.')));
+});
+
+test("K32: a log chosen in a missing log's place takes over its own Steps and Levels settings, not over its own", () => {
+  const own = { 'log:D': { steps: { k: 9 }, levels: { firstCode: 3 } }, 'log:T': { steps: { k: 5 } }, 'log:E': { steps: { k: 7 } } } as InlEditState['own'];
+  const f = on(session(['D', 'T', 'E'], { links: { 'log:D': { ...NO_LINKS, auxiliary: 'log:T' } }, own }), ['E', 'Q']);
+  assert.deepEqual(f.ask.own.map((o) => o.of.name), ['D', 'T']);
+  assert.deepEqual(f.session.edit.own, { 'log:E': own!['log:E'] }, 'nothing is taken over before it is chosen');
+  const open = new Set(['log:E', 'log:Q']);
+  const [t] = f.ask.links.map(linkKey);
+  const e = f.session.edit;
+  assert.equal(ownChosen(e, f.ask, { hosts: {}, links: { [t]: 'log:Q' } }, open), null, 'a link whose log has no place gives nothing');
+  const a = { hosts: { 'log:D': 'log:E' }, links: { [t]: 'log:Q' } };
+  assert.deepEqual(takeOvers(e.own, f.ask, a, open).map((q) => [q.from.name, q.to, q.stage, q.taken, q.on]), [
+    ['D', 'log:E', 'steps', true, false], ['D', 'log:E', 'levels', false, true], ['T', 'log:Q', 'steps', false, true],
+  ]);
+  assert.deepEqual(ownChosen(e, f.ask, a, open)!.own, { 'log:E': { steps: { k: 7 }, levels: { firstCode: 3 } }, 'log:Q': { steps: { k: 5 } } });
+  // Said otherwise by the visitor, each stage on its own.
+  const said = { ...a, own: { 'log:D|log:E|steps': true, 'log:D|log:E|levels': false, 'log:T|log:Q|steps': false } };
+  assert.deepEqual(ownChosen(e, f.ask, said, open)!.own, { 'log:E': { steps: { k: 9 } } });
+  // The same log in both places: the first one's settings stay.
+  const both = ownChosen(e, f.ask, { hosts: { 'log:D': 'log:Q' }, links: {} }, open)!;
+  assert.deepEqual(both.own!['log:Q'], own!['log:D']);
+});
+
+test('K32: a missing log with settings of its own and no link is asked for; one with neither is not', () => {
+  const own = { 'log:D': { levels: { firstCode: 3 } } } as InlEditState['own'];
+  const f = on(session(['D', 'F'], { own }), ['E', 'Q']);
+  assert.deepEqual(f.ask, { hosts: [{ id: 'log:D', name: 'D' }], links: [], own: [{ of: { id: 'log:D', name: 'D' }, stages: own!['log:D'] }] });
+  assert.deepEqual(ownChosen(f.session.edit, f.ask, { hosts: { 'log:D': 'log:D' }, links: {} }, new Set(['log:D']))!.own, own, 'opened later: its own settings again');
 });

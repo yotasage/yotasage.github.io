@@ -88,6 +88,7 @@ import { k27dClock } from './ui-k27d.mjs';
 import { k27cAreas } from './ui-k27c.mjs';
 import { k28Areas } from './ui-k28.mjs';
 import { k29Areas } from './ui-k29.mjs';
+import { k32Areas } from './ui-k32.mjs';
 import { k30Areas } from './ui-k30.mjs';
 import { k24cAreas } from './ui-k24c.mjs';
 import { k13bHeadline, k13bLooks, k13bOverview, k13bToolbar } from './ui-k13b.mjs';
@@ -215,6 +216,8 @@ try {
   await k29Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k29'));
   // K30 (BL716, BL724): ui-k30.mjs in the areas it touches, or `k30` alone.
   await k30Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k30'));
+  // K32 (BL726, the owner's answers of 2026-12-24): ui-k32.mjs in the areas it touches, or `k32` alone.
+  await k32Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k32'));
   // K27d (BL704): the pair's clock at a large rate difference: ui-k27d.mjs in compare, or `k27d` alone.
   if (want('compare') || areas?.has('k27d')) await k27dClock(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.

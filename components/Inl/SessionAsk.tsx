@@ -3,11 +3,14 @@
  * open log takes the place of each linked log (reference, code, auxiliary) that is not open, first of the analysed log
  * itself when that is not open either. Everything starts at "Leave out", but a log the session names that is open is
  * offered as it was; nothing is linked before the button is pressed, and that is one undo entry. With `ask.files` it says
- * instead what a waiting session needs, with a button to use it on the logs that are open.
+ * instead what a waiting session needs, with a button to use it on the logs that are open. K32: a log chosen in the
+ * place of one with Steps or Levels settings of its own takes them over, with a tick to leave them; where the chosen log
+ * has its own already the tick starts off.
  */
 import { useState } from 'react';
 import '../../lib/ui/i18nRegister/inlLater';
-import { hostNow, linkKey, linksChosen, type AskAnswer } from '../../lib/inl/export/sessionLinks';
+import { hostNow, linkKey, linksChosen, ownChosen, takeOvers, type AskAnswer } from '../../lib/inl/export/sessionLinks';
+import '../../lib/ui/i18nRegister/inlLater3';
 import { useI18n } from '../../lib/ui/i18n';
 import { IconX } from './InlIcons';
 import { EVERY } from './links';
@@ -21,7 +24,7 @@ import sh from '../../styles/InlShell.module.css';
 
 export default function SessionAsk({ x, ask: st, onClose }: { x: InlSession; ask: SessionAskState; onClose(): void }) {
   const { t } = useI18n();
-  const [typed, setTyped] = useState<{ hosts: Record<string, string>; links: Record<string, string> }>({ hosts: {}, links: {} });
+  const [typed, setTyped] = useState<{ hosts: Record<string, string>; links: Record<string, string>; own: Record<string, boolean> }>({ hosts: {}, links: {}, own: {} });
   const logs = x.logs?.logs ?? [];
   if (x.phase !== 'ready' || !logs.length) return null;
   const { ask } = st;
@@ -31,8 +34,13 @@ export default function SessionAsk({ x, ask: st, onClose }: { x: InlSession; ask
   const now: AskAnswer = {
     hosts: Object.fromEntries(ask.hosts.flatMap((h) => { const v = valid(typed.hosts[h.id], h.id); return v ? [[h.id, v]] : []; })),
     links: Object.fromEntries(ask.links.map((l) => [linkKey(l), valid(typed.links[linkKey(l)], l.was.id)])),
+    own: typed.own,
   };
-  const next = linksChosen(x.edit.links, ask, now, open);
+  const links = linksChosen(x.edit.links, ask, now, open);
+  const own = ownChosen(x.edit, ask, now, open);
+  const next = links || own ? { ...(own ?? x.edit), ...(links ? { links } : {}) } : null;
+  const shown = (id: string) => { const q = logs.find((z) => z.id === id); return q ? logName(x.edit, q) : id; };
+  const takes = takeOvers(x.edit.own, ask, now, open);
   const options = (not: string | null) => [['', t('inl.ask.out')] as [string, string], ...logs.filter((l) => l.id !== not).map((l): [string, string] => [l.id, logName(x.edit, l)])];
   const row = (id: string, label: string, value: string, not: string | null, onSet: (v: string) => void) => (
     <div key={id} className={a.row} data-testid="inl-ask-row" data-ask={id}>
@@ -65,6 +73,17 @@ export default function SessionAsk({ x, ask: st, onClose }: { x: InlSession; ask
           {ask.links.filter((l) => !ask.hosts.some((h) => h.id === l.of.id)).map(linkRow)}
         </div>
       )}
+      {!st.here && takes.length > 0 && (
+        <div className={a.rows}>
+          {takes.map((q, i) => (
+            <label key={q.key} className={a.take} data-testid="inl-ask-own" data-taken={q.taken ? '' : undefined}>
+              <input type="checkbox" className={s.box} checked={q.on} data-testid={`inl-ask-own-${i}`}
+                onChange={(e) => { const on = e.target.checked; setTyped((p) => ({ ...p, own: { ...p.own, [q.key]: on } })); }} />
+              {t(q.to === q.from.id ? 'inl.ask.ownBack' : q.taken ? 'inl.ask.ownTaken' : 'inl.ask.own', { to: shown(q.to), from: q.from.name, what: t(`inl.own.${q.stage}`) })}
+            </label>
+          ))}
+        </div>
+      )}
       <div className={a.foot}>
         {st.here ? (
           <button type="button" className={s.back} onClick={st.here} data-testid="inl-ask-here">{t('inl.ask.here')}</button>
@@ -73,7 +92,7 @@ export default function SessionAsk({ x, ask: st, onClose }: { x: InlSession; ask
             <button type="button" className={s.back} disabled={!next} data-testid="inl-ask-link"
               onClick={() => {
                 if (!next) return;
-                x.commit(t('inl.ask.undo', { name: st.name }), { ...x.edit, links: next });
+                x.commit(t('inl.ask.undo', { name: st.name }), next);
                 onClose();
               }}>
               {t('inl.ask.do')}

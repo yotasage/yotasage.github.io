@@ -3,7 +3,12 @@
  * open, whether only its linked logs (reference, code, auxiliary) are among them, the session without the logs that are
  * not there, and the question for the visitor: which open log takes the place of each. `linksChosen` puts the answer
  * into the links. Nothing is linked here that was not chosen (components/Inl/SessionAsk.tsx).
+ * K32: a missing log's own Steps and Levels settings are asked for too, and go to the log chosen in its place
+ * (`takeOvers`, `ownChosen`), except a stage that log already has settings of its own for, unless the visitor says so.
  */
+import type { OwnStages } from '../../../components/Inl/stageEdit';
+import { withOwn, type OwnKey } from '../../../components/Inl/stageOps';
+import type { InlEditState } from '../../../components/Inl/useInlSession';
 import { EVERY, ownLinks, type LinkKind, type LogLinks } from '../../../components/Inl/links';
 import { withoutRemoved } from '../removed';
 import type { GroupEdit } from '../worker/protocol';
@@ -25,10 +30,15 @@ export interface LostLink {
   from: LogLinks;
 }
 
+/** K32: a log that is not open and the stages it has settings of its own for. */
+export interface LostOwn { of: NamedLog; stages: OwnStages }
+
 export interface LinkAsk {
-  /** Logs with links of their own that are not open: a log is chosen in their place first. */
+  /** Logs with links (K32: or Steps and Levels settings) of their own that are not open: a log is chosen in their place first. */
   hosts: NamedLog[];
   links: LostLink[];
+  /** K32: the Steps and Levels settings the logs that are not open have of their own. */
+  own: LostOwn[];
 }
 
 export interface SessionFit {
@@ -47,7 +57,7 @@ const fileOf = (part: string) => /^(.*):\d+:\d*$/.exec(part)?.[1] ?? part;
 
 /** `missing`: `missingFiles` of the session; `s` already follows renamed files (`followRenamed`). */
 export function sessionLinksLost(s: SessionV1, missing: readonly string[], open: ReadonlyArray<NamedLog>, parts: readonly RenamedPart[]): SessionFit {
-  if (!missing.length) return { files: [], onlyLinks: false, session: s, ask: { hosts: [], links: [] } };
+  if (!missing.length) return { files: [], onlyLinks: false, session: s, ask: { hosts: [], links: [], own: [] } };
   const gone = new Set(missing);
   const have = new Set(parts.map((p) => p.id));
   const lostPart = (p: string) => !have.has(p) && gone.has(fileOf(p));
@@ -72,6 +82,9 @@ export function sessionLinksLost(s: SessionV1, missing: readonly string[], open:
       links.push({ of: host === EVERY ? { id: EVERY, name: '' } : nameOf(host), kind, was: nameOf(to), open: !lostIds.has(to), from: l });
     }
   }
+  // K32: a log with settings of its own that no link names is asked for as an analysed log is.
+  const own = lost.flatMap((l): LostOwn[] => (s.edit.own?.[l.id] ? [{ of: nameOf(l.id), stages: s.edit.own[l.id] }] : []));
+  for (const o of own) if (!targets.has(o.of.id)) hosts.set(o.of.id, o.of);
   const inPair = new Set(s.edit.pairs.flatMap((p) => [p.p, p.n]));
   const only = (l: SessionV1['logs'][number]) => targets.has(l.id) && !hosts.has(l.id) && !inPair.has(l.id) && l.parts.every(lostPart);
   const onlyLinks = missing.every((f) => {
@@ -92,7 +105,7 @@ export function sessionLinksLost(s: SessionV1, missing: readonly string[], open:
   return {
     files: [...missing], onlyLinks,
     session: { ...s, edit: { ...withoutRemoved(s.edit, lostIds), edits }, view: { ...s.view, ...source } },
-    ask: { hosts: [...hosts.values()], links },
+    ask: { hosts: [...hosts.values()], links, own },
   };
 }
 
@@ -100,6 +113,8 @@ export function sessionLinksLost(s: SessionV1, missing: readonly string[], open:
 export interface AskAnswer {
   hosts: Readonly<Record<string, string>>;
   links: Readonly<Record<string, string>>;
+  /** K32: whether a missing log's own settings of a stage go to the log in its place (`TakeOver.key`); absent: the default. */
+  own?: Readonly<Record<string, boolean>>;
 }
 
 export const linkKey = (l: LostLink): string => `${l.kind}|${l.of.id}`;
@@ -130,6 +145,58 @@ export function linksChosen(links: Record<string, LogLinks> | undefined, ask: Li
       const was = l.from[k];
       out[host] = { ...rest, [l.kind]: to, ...(was && (same || was.fit) ? { [k]: same ? was : { offsetMs: 0, fit: true } } : {}) };
     }
+  }
+  return out;
+}
+
+/** K32: one stage of a missing log's own settings, and the open log chosen in its place that may take them over. */
+export interface TakeOver {
+  key: string;
+  from: NamedLog;
+  to: string;
+  stage: OwnKey;
+  /** The chosen log already has settings of its own for the stage: kept, unless the visitor says otherwise. */
+  taken: boolean;
+  /** Whether it takes them over. */
+  on: boolean;
+}
+
+/**
+ * K32: what the logs chosen take over, in the order asked. Two missing logs may get the same log in their place: the first
+ * one's settings go to it, and for the second it has settings of its own.
+ */
+export function takeOvers(own: InlEditState['own'], ask: LinkAsk, a: AskAnswer, open: ReadonlySet<string>): TakeOver[] {
+  const out: TakeOver[] = [];
+  const has = new Set(Object.entries(own ?? {}).flatMap(([id, o]) => Object.keys(o).map((k) => `${id}|${k}`)));
+  for (const { of, stages } of ask.own) {
+    const places = new Set<string>();
+    if (a.hosts[of.id]) places.add(a.hosts[of.id]);
+    for (const l of ask.links) {
+      const host = hostNow(ask, l, a);
+      const to = a.links[linkKey(l)];
+      if (l.was.id === of.id && to && host && host !== to && (host === EVERY || open.has(host))) places.add(to);
+    }
+    for (const to of places) {
+      if (!open.has(to)) continue;
+      for (const stage of ['steps', 'levels'] as const) {
+        if (!stages[stage]) continue;
+        const key = `${of.id}|${to}|${stage}`;
+        const taken = has.has(`${to}|${stage}`);
+        const on = a.own?.[key] ?? !taken;
+        if (on) has.add(`${to}|${stage}`);
+        out.push({ key, from: of, to, stage, taken, on });
+      }
+    }
+  }
+  return out;
+}
+
+/** K32: `edit` with the settings of `takeOvers` that are on put in place; null: none is. */
+export function ownChosen(edit: InlEditState, ask: LinkAsk, a: AskAnswer, open: ReadonlySet<string>): InlEditState | null {
+  let out: InlEditState | null = null;
+  for (const q of takeOvers(edit.own, ask, a, open)) {
+    const v = ask.own.find((o) => o.of.id === q.from.id)?.stages[q.stage];
+    if (q.on && v) out = withOwn(out ?? edit, q.to, q.stage, v);
   }
   return out;
 }

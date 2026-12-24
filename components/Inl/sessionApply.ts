@@ -2,7 +2,7 @@
  * L9a, K29: what puts a session file or a settings link on the open logs, loaded with the first session or link
  * (useSessionFile.ts). A session whose files are all open is applied as one undo entry. K29 (BL723): when only logs it
  * links to are missing, it is applied without those links and the visitor is asked which open log takes each place
- * (SessionAsk.tsx); when more is missing it waits for the files, and the visitor may use it on the open logs instead.
+ * (SessionAsk.tsx; K32: with the missing log's own Steps and Levels settings); when more is missing it waits for the files, and the visitor may use it on the open logs instead.
  */
 import type { ComponentType } from 'react';
 import { followRenamed, missingFiles, remapEdit, adcFromLink, linkLooksOn, logsFromLink, ownFromLink, sessionHead, timesFromLink, withLinkLooks, withTimes, type LinkSettings, type SessionV1, type SessionView } from '../../lib/inl/export/session';
@@ -48,7 +48,7 @@ export function applyPending(p: PendingSession, cur: InlSession, t: TFunc, here:
   const base = { View: SessionAsk, key: ++asked, name: p.name };
   if (missing.length && !fit.onlyLinks && !here) {
     setMsg(t('inl.exp.sessionNeeds', { name: p.name, files: missing.join(', ') }));
-    setAsk(logs.length ? { ...base, ask: { hosts: [], links: [] }, files: missing, here: useHere } : null);
+    setAsk(logs.length ? { ...base, ask: { hosts: [], links: [], own: [] }, files: missing, here: useHere } : null);
     return false;
   }
   const s = fit.session;
@@ -67,7 +67,7 @@ export function applyPending(p: PendingSession, cur: InlSession, t: TFunc, here:
   const dropped = [...(p.dropped ?? []), ...(hl?.dropped ?? [])];
   const done = p.done ?? t('inl.exp.sessionApplied', { name: p.name });
   setMsg(dropped.length ? `${done} ${t('inl.head.droppedFile', { name: p.name, parts: dropped.join(', ') })}` : done);
-  setAsk(fit.ask.links.length ? { ...base, ask: fit.ask, files: [] } : null);
+  setAsk(fit.ask.links.length || fit.ask.hosts.length ? { ...base, ask: fit.ask, files: [] } : null);
   return true;
 }
 
