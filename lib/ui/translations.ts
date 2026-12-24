@@ -20,7 +20,8 @@ import { en as siteLicensesEn, nb as siteLicensesNb } from './i18n/siteLicenses'
 import { en as siteReferencesEn, nb as siteReferencesNb } from './i18n/siteReferences';
 import { en as bibliographyEn, nb as bibliographyNb } from './i18n/bibliography';
 import { en as crcEn, nb as crcNb } from './i18n/crc';
-import { en as eeEn, nb as eeNb } from './i18n/ee';
+import { en as emShellEn } from './i18n/emShell';
+import { nb as emShellNb } from './i18n/emShellNb';
 import { en as emCoreEn } from './i18n/emCore';
 import { nb as emCoreNb } from './i18n/emCoreNb';
 import { en as emExamplesEn, nb as emExamplesNb } from './i18n/emExamples';
@@ -268,6 +269,7 @@ import { en as resistorEn, nb as resistorNb } from './i18n/resistor';
 import { en as resistorCombosEn, nb as resistorCombosNb } from './i18n/resistorCombos';
 import { en as resistorDesignEn, nb as resistorDesignNb } from './i18n/resistorDesign';
 import { en as resistorRefEn, nb as resistorRefNb } from './i18n/resistorRef';
+import { en as resistorShellEn, nb as resistorShellNb } from './i18n/resistorShell';
 import { en as resistorTheoryEn, nb as resistorTheoryNb } from './i18n/resistorTheory';
 import { en as simsetupEn, nb as simsetupNb } from './i18n/simsetup';
 import { en as smithCoreEn } from './i18n/smithCore';
@@ -276,6 +278,8 @@ import { en as smithExamplesEn } from './i18n/smithExamples';
 import { nb as smithExamplesNb } from './i18n/smithExamplesNb';
 import { en as smithLearnEn } from './i18n/smithLearn';
 import { nb as smithLearnNb } from './i18n/smithLearnNb';
+import { en as smithShellEn } from './i18n/smithShell';
+import { nb as smithShellNb } from './i18n/smithShellNb';
 import { en as smithSolveEn } from './i18n/smithSolve';
 import { nb as smithSolveNb } from './i18n/smithSolveNb';
 import { en as smithSweepEn } from './i18n/smithSweep';
@@ -437,7 +441,9 @@ export const en = {
   ...smithTheory3En,
   ...smithTheory4En,
   ...smithWhysEn,
-  ...eeEn,
+  ...resistorShellEn,
+  ...smithShellEn,
+  ...emShellEn,
   ...emCoreEn,
   ...emExamplesEn,
   ...emExportEn,
@@ -647,7 +653,9 @@ export const nb: Record<TranslationKey, string> = {
   ...smithTheory3Nb,
   ...smithTheory4Nb,
   ...smithWhysNb,
-  ...eeNb,
+  ...resistorShellNb,
+  ...smithShellNb,
+  ...emShellNb,
   ...emCoreNb,
   ...emExamplesNb,
   ...emExportNb,

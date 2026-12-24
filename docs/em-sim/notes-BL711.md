@@ -351,20 +351,22 @@ come from the Via tab (they are drawn from what is shown there).
 | The Via, Waves and Export tabs' words and short lines with their parts | 237.4 kB | 39.9 kB |
 | `whys.ts` out of the page (`whyTopics.ts`) | 228.4 kB | 39.9 kB |
 | The Norwegian of the first load's words on demand (`*Nb.ts`) | 216.8 kB | 43.6 kB |
+| 2026-12-24: `ee.ts` split by tool, its Norwegian on demand (`emShellNb.ts`), and the design system's styles in global sheets (BL755) | 210.4 kB | 18.5 kB |
 | Budget | 200 kB | 30 kB |
 
-The CSS grew by itself in the last row, by a build with other tools' changes in it and none of this page's (see below).
+The CSS grew by itself in the row before the last, by a build with other tools' changes in it and none of this page's (see below).
 
 What is left, of 216.8 kB of script: React and Next.js 105 kB (React DOM 73.4, the router and runtime 31.9); the
 site's frame of every page 20 kB (footer, providers, the words of the header, settings and footer) and its manifests
 5 kB; the design system's header, tabs and callouts with the shell words of three tools 12.7 kB (`lib/ui/i18n/ee.ts`
 holds the resistor lookup's and the Smith chart's beside this page's); the page's code 53 kB (the Stackup and the
 Trace tab with their drawings 29.3, the setup, its link, presets, JLCPCB's list reader and units 24.1); the page's
-English words about 20 kB. (Shares measured on the 228.4 kB build; only the words changed since.) Still to do:
-`ee.ts` split by tool (about 3 kB). React, Next.js and the site's frame are 130 kB of it before the page's first
+English words about 20 kB. (Shares measured on the 228.4 kB build; only the words changed since, and
+`ee.ts` is now `emShell.ts`, `smithShell.ts` and `resistorShell.ts`, each with its own tool.) React, Next.js and the site's frame are 130 kB of it before the page's first
 line, so the budget of 200 leaves the page 70 kB, and its code, its English words and the header take about 86.
 
-The CSS is not the page's to shrink: measured on the 39.9 kB build, of 230.9 kB in the four stylesheets of the first load, 136.7 kB
+The CSS was not the page's to shrink (it was the site's, and BL755 did it:
+[hygiene/notes-first-load-css.md](../hygiene/notes-first-load-css.md)): measured on the 39.9 kB build, of 230.9 kB in the four stylesheets of the first load, 136.7 kB
 is other tools' (the PDF tools' 62 kB, seven of the Smith chart's 38 kB, the serial monitor's 13 kB, the Base64
 converter's 10 kB, Instrument control's 6 kB, the plotter's 4 kB), put into the chunks this page loads by the
 bundler, which groups the CSS modules of different pages; the page's own with the design system's and the footer's is
@@ -439,7 +441,7 @@ that the other had in Norwegian (193, 100 and 274 texts).
 
 ## Left
 
-1. BL732: 16.8 kB of script over the budget and the CSS, as above.
+1. BL732: 10.4 kB of script over the budget, as above. The CSS is within its budget since 2026-12-24 (BL755).
 2. The time rows on a quiet PC.
 3. `npm run recheck` (40 minutes) was not run.
 4. The 9 scripts that show "–" under Declared still declare no row count.
