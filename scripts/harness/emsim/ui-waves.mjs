@@ -19,6 +19,7 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
 import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -38,6 +39,7 @@ const URL0 = `${base}/em-sim/main`;
 
 let pass = 0;
 const fails = [];
+const ROWS = 38; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } else { fails.push(what); console.log(`FAIL ${what}`); } };
 const near = (a, b, tol) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
 const urlOf = (s, hash = '#waves') => `${URL0}?${LK.encodeLink(s)}${hash}`;
@@ -265,5 +267,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-waves: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-waves', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
 import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
 
 import * as importedPresets from '../../../lib/emsim/presets.ts';
 import * as importedStackup from '../../../lib/emsim/stackup.ts';
@@ -33,6 +34,8 @@ const MEZZ_PRO = `${PCB}/2026_ARTIFICER_TC1/2026_ARTIFICER_TC1.kicad_pro`;
 
 let pass = 0;
 const fails = [];
+const ROWS = 53; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
+let skipped = 0;
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
 const near = (a, b, tol = 1e-9) => Math.abs(Number(a) - b) <= tol;
 
@@ -173,8 +176,8 @@ try {
       check(near(await cls('Default', 'data-clearance'), 0.1), 'C43: Default clearance 0.1 (mezzanine)');
       await page.locator('[data-kicad-input]').setInputFiles([CARRIER[1]]);
       await page.waitForSelector('[data-class="50R_SE"]', { timeout: 30000 });
-    } else console.log(`NOTE ${MEZZ_PRO} not found: the LVDS_100R check is skipped`);
-  } else console.log('NOTE the carrier board files were not found: the KiCad checks are skipped');
+    } else { skipped += 2; console.log(`NOTE ${MEZZ_PRO} not found: its 2 rows are skipped`); }
+  } else { skipped += 8; console.log('NOTE the carrier board files were not found: the 8 KiCad rows are skipped'); }
 
   // ---- the theme switch (Design System v2) ----
   const themeState = () => page.evaluate(() => ({
@@ -241,5 +244,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-stackup: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-stackup', { pass, fails, skipped, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

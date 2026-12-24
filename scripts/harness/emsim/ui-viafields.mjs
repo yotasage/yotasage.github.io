@@ -15,6 +15,7 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
 import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -34,6 +35,7 @@ const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 let pass = 0;
 const fails = [];
+const ROWS = 42; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
 const single = SU.defaultSetup();
 const pairS = (() => { const s = SU.defaultSetup(); s.via = V.presetVia('pair', s.stackup); return s; })();
@@ -300,5 +302,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-viafields: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-if (fails.length) process.exitCode = 1;
+finish('ui-viafields', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

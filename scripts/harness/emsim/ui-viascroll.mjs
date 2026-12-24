@@ -9,6 +9,7 @@
 
 import { chromium } from 'playwright-core';
 import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 
@@ -20,6 +21,7 @@ const TOL = 3; // px: the handle's own steps (the drawing's px/mm and the value'
 
 let pass = 0;
 const fails = [];
+const ROWS = 19; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } else { fails.push(what); console.log(`FAIL ${what}`); } };
 const H = (key) => `[data-via-handle="${key}"]`;
 
@@ -91,5 +93,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(fails.length ? `\nFAILED ${fails.length} of ${pass + fails.length}:\n${fails.map((x) => `  ${x}`).join('\n')}` : `\nui-viascroll: all ${pass} checks passed`);
-process.exitCode = fails.length ? 1 : 0;
+finish('ui-viascroll', { pass, fails, declared: ROWS });

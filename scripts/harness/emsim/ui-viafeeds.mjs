@@ -13,6 +13,7 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
 import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedVia from '../../../lib/emsim/via.ts';
@@ -28,6 +29,7 @@ const URL0 = `${base}/em-sim/main`;
 
 let pass = 0;
 const fails = [];
+const ROWS = 18; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } else { fails.push(what); console.log(`FAIL ${what}`); } };
 const urlOf = (s, hash = '#via') => `${URL0}?${LK.encodeLink(s)}${hash}`;
 const widthOf = (s) => (s.trace.kind === 'general' ? s.trace.signals?.[0]?.w?.v ?? 0.15 : s.trace.w?.v ?? 0.15);
@@ -115,5 +117,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(fails.length ? `\nFAILED ${fails.length} of ${pass + fails.length}:\n${fails.map((x) => `  ${x}`).join('\n')}` : `\nui-viafeeds: all ${pass} checks passed`);
-process.exitCode = fails.length ? 1 : 0;
+finish('ui-viafeeds', { pass, fails, declared: ROWS });
