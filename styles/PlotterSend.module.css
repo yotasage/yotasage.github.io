@@ -1,5 +1,6 @@
 /* Advanced Send to FFT's dialog (O1d-2; replaced O1b's popover): the plotter's modal frame, a narrow body. */
-.dialog {
+/* The class twice, here and at .count: these win over Plotter.module.css's .modalDialog and .input whichever sheet loads last. */
+.dialog.dialog {
   width: min(440px, 100%);
 }
 
@@ -76,7 +77,7 @@
   min-width: 0;
 }
 
-.count {
+.count.count {
   width: 9rem;
 }
 
