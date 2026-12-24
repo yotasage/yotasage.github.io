@@ -36,7 +36,7 @@ every route of the export was visited. A tool (a route ending in `/main`) withou
 `NO_TASK` is a failed row, so a new tool cannot arrive without one.
 
 One row alone: `npm run check:pages -- /hash/main --kind task` (each failure prints its own command). `--dir` takes
-another copy of the export, `--jobs` the number of pages open at a time (4).
+another copy of the export, `--jobs` the number of pages open at a time (4, or 8 on a PC with 16 threads or more).
 
 ## The last run
 
@@ -356,6 +356,13 @@ pressed every button and tab of the pages with number fields in their source; a 
   the resistor lookup's Theory, which has no field of its own there, failed as it should and was taken out.
 - The whole run on a fresh export (71 pages, 69 visited): **590 passed, 0 failed, 5 skipped in 233 s**; the EM simulation has the most
   fields, 112 with its Via tab open. At most 120 are typed into on one page (MOST).
+- **Where the time goes** (BL764, 2026-12-24): the EM simulation's row took 84 s, of which the page worked about 7 and stood
+  still for 67, with no task over 50 ms. It is the check that is slow: 336 texts typed with 45 ms between the keys, which the row needs
+  (a field that rewrites its text a moment after a key is found only at a person's pace, BL706). So nothing is waited for less; more is
+  done at once. A page that opens with 20 number fields or more is opened twice, and its openers' fields are typed in on the
+  second page while the others are on the first; the page with the most fields goes first; and a PC with 16 threads has 8 pages open.
+  The same 590 rows on the same export and a quiet PC: 145 s before, 107 after; the EM simulation's fields 83 s before, 48 after. A
+  field of the Via tab that puts 10 in place of a single digit, made for the test, is named on the second page.
 
 Exceptions, named and dated in `FIELDS_LEFT` of `fields.mjs`: the INL & DNL analyser and Instrument control (other
 sessions'). Neither shows a number field as it opens; by reading, Instrument control's "entries" field of the debug

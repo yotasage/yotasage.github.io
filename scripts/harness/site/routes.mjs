@@ -4,7 +4,7 @@
 //   npm run check:pages -- /hash/main /pdf/merge     these routes only
 //   npm run check:pages -- --kind task,phone         these kinds of row only
 //   npm run check:pages -- --dir .local/pages/out    another copy of the export
-//   npm run check:pages -- --jobs 2                  pages open at a time (4 unless said)
+//   npm run check:pages -- --jobs 2                  pages open at a time (4 unless said, 8 on a PC with 16 threads or more)
 //
 // (In Git Bash a route on the command line needs MSYS_NO_PATHCONV=1 in front, or /hash/main becomes a path.)
 //
@@ -44,6 +44,7 @@
 // the export was not visited, or when fewer rows ran than planned.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import { click, desktop, harness, key, launch, OUT, phone, ROOT, serveStatic, settle, shownText, tap, waitFor, waitForText, watchPage } from '../kit/index.mjs';
 import { controlWords, mainControl, sideways, unseenStops } from './pagechecks.mjs';
@@ -59,7 +60,8 @@ const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const dir = resolve(ROOT, option('--dir') ?? OUT);
 const kinds = (option('--kind')?.split(',') ?? KINDS).filter((k) => KINDS.includes(k));
-const jobs = Math.max(1, Number(option('--jobs') ?? 4));
+const LONGEST = '/em-sim/main';
+const jobs = Math.max(1, Number(option('--jobs') ?? (availableParallelism() >= 16 ? 8 : 4)));
 const only = args.filter((a) => a.startsWith('/'));
 const stray = args.filter((a) => !a.startsWith('/'));
 if (stray.length || kinds.length === 0) {
@@ -367,6 +369,16 @@ async function phoneRow(page, route, notes) {
   return bad;
 }
 
+/** The same page once more, for a row that needs two (fields.mjs); `end` closes it and gives what went wrong on it. */
+async function another(route) {
+  const context = await desktop(browser, { locale: 'en-GB' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  const watch = watching(page), end = async () => { try { const last = [{ bad: watch.take() }]; await lastLook(last, watch); return last[0].bad; } finally { await context.close(); } };
+  try { await page.goto(base + route, { waitUntil: 'load', timeout: 45_000 }); await hydrated(page); } catch (e) { await end(); throw e; }
+  return { page, end };
+}
+
 async function checkRoute(route) {
   const rows = [];
   let up = false; // the page came up (hydrated, with its footer) at least once
@@ -396,7 +408,7 @@ async function checkRoute(route) {
       if (want('norwegian')) await row(rows, 'norwegian', watch, (notes) => norwegian(page, route, notes));
       if (want('themes')) await row(rows, 'themes', watch, (notes) => themesRow(page, notes, { ...THEMES, left: CONTRAST_LEFT[route] }));
       if (want('names')) await row(rows, 'names', watch, (notes) => namesRow(page, notes, { left: NAMES_LEFT[route] }));
-      if (want('fields')) await row(rows, 'fields', watch, (notes) => fieldsRow(page, notes, { left: FIELDS_LEFT[route], openers: OPENERS[route] }));
+      if (want('fields')) await row(rows, 'fields', watch, (notes) => fieldsRow(page, notes, { left: FIELDS_LEFT[route], openers: OPENERS[route], another: () => another(route) }));
       await lastLook(rows, watch);
     } catch (e) {
       // The page did not come up: every row asked for on it fails with the reason.
@@ -486,7 +498,8 @@ function print() {
 }
 
 try {
-  const queue = [...todo];
+  // The page with the most number fields goes first: at the end of the queue it would run on alone (BL764).
+  const queue = [...todo].sort((a, b) => (b === LONGEST) - (a === LONGEST));
   await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => {
     for (let route = queue.shift(); route !== undefined; route = queue.shift()) {
       try { const result = await checkRoute(route); results.set(route, result); if (result.up) visited.add(route); } catch (e) { results.set(route, { rows: [{ kind: kinds[0], bad: [first(e)], notes: [] }], seconds: 0 }); }
