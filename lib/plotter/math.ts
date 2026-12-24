@@ -17,6 +17,7 @@
  *     averaging against frequency: magnitude in dB, phase in degrees, coherence (transfer.ts)
  */
 
+import { alignInto } from './alignRuns';
 import { commonGridSl, xcorrTraceSl, type OwnAxis } from './xcorr';
 import { transferSl } from './transfer';
 import { drain } from './worker/sliced';
@@ -439,7 +440,16 @@ function computeDelay(x: Float64Array, y: Float64Array, dt: number): Float64Arra
   if (n === 0) return out;
   const shiftedX = new Float64Array(n);
   for (let i = 0; i < n; i++) shiftedX[i] = x[i] - dt;
-  return alignChannelToX(x, y, shiftedX);
+  // An X that goes back (a family of runs): each rising stretch is delayed on its own (BL752).
+  let s = 0;
+  for (let i = 1; i < n; i++) {
+    if (!(x[i] < x[i - 1])) continue;
+    alignInto(x.subarray(s, i), y.subarray(s, i), shiftedX.subarray(s, i), out.subarray(s, i));
+    s = i;
+  }
+  if (s === 0) return alignChannelToX(x, y, shiftedX);
+  alignInto(x.subarray(s, n), y.subarray(s, n), shiftedX.subarray(s), out.subarray(s));
+  return out;
 }
 
 function computeRollingRms(y: Float64Array, windowSize: number): Float64Array {
@@ -772,7 +782,10 @@ export function formulaNames(expression: string): string[] {
   return [...out];
 }
 
-/** Resample a channel onto targetX using linear interpolation so cross-run math works cleanly. */
+/**
+ * Resample a channel onto targetX using linear interpolation so cross-run math works cleanly. Neither is a family of
+ * runs here, though targetX may go back (alignRuns.ts `alignSignal` reads families).
+ */
 export function alignChannelToX(
   srcX: Float64Array,
   srcY: Float64Array,
@@ -786,30 +799,7 @@ export function alignChannelToX(
   ) {
     return srcY;
   }
-  const n = targetX.length;
-  const m = srcX.length;
-  const out = new Float64Array(n);
-  if (m === 0) return out;
-  if (m === 1) {
-    out.fill(srcY[0]);
-    return out;
-  }
-  let j = 0;
-  for (let i = 0; i < n; i++) {
-    const tx = targetX[i];
-    if (tx <= srcX[0]) {
-      out[i] = srcY[0];
-      continue;
-    }
-    if (tx >= srcX[m - 1]) {
-      out[i] = srcY[m - 1];
-      continue;
-    }
-    while (j + 1 < m - 1 && srcX[j + 1] < tx) j++;
-    const x0 = srcX[j];
-    const x1 = srcX[j + 1];
-    const alpha = x1 > x0 ? (tx - x0) / (x1 - x0) : 0;
-    out[i] = srcY[j] + (srcY[j + 1] - srcY[j]) * alpha;
-  }
+  const out = new Float64Array(targetX.length);
+  alignInto(srcX, srcY, targetX, out);
   return out;
 }

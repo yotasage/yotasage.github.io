@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { makeWaveformId } from '../../lib/waveforms/types';
 import { ownAxisFirstName, ownAxisKind, ownAxisUnit, type OwnAxisKind } from '../../lib/plotter/ownAxis';
+import { isFamily } from '../../lib/plotter/sweepView';
 import type { FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -78,7 +79,9 @@ export function useFormulaTraces(deps: { plotHost: PlotHostLink; sess: Session; 
       if (!ds[0]) throw new Error(t('plotter.align.noData'));
       const kind = ownAxisKind(f.expression);
       const at = targetOf(f.expression, f.base ? { datasetId: f.base.id, xOffset: f.patch?.xOffset } : null);
-      const base = f.base ?? at.base;
+      // BL752: a formula that reads a family of runs is evaluated on the family's X (the formula reader is loaded only then).
+      const runs = !kind && ds.length > 1 && ds.some((d) => isFamily(d.sweep)) ? (await loadAlignPage()).familyBase(f.expression, ds, trs) : undefined;
+      const base = (f.base && isFamily(f.base.sweep) ? f.base : runs) ?? f.base ?? at.base;
       const unit = f.unit || (kind ? ownAxisUnit(f.expression) : '');
       const { channelId, trace } = buildDerivedTrace({ baseDs: base, expression: f.expression, label: f.label, unit, traces: trs, color: nextColor(trs.length) });
       const store = { channelId, name: f.label, unit, ...(kind ? { axisDatasetId: at.axisDatasetId } : {}) };

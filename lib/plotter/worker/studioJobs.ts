@@ -5,18 +5,16 @@
  */
 
 import { fromWaveformDataset, toWaveformDataset, type PlotDataset } from '../data/dataset';
-import { joinRuns } from '../../waveforms/spiceSweep';
+import { type SweepInfo, joinRuns } from '../../waveforms/spiceSweep';
 import { isStrictlyAscending } from '../data/timeAxis';
 import { sliceAnalogToDigital } from '../decoders';
 import { type ExtremumDirection, type ExtremumKind, findDirectionalExtremum } from '../extrema';
-import { alignChannelToX, evaluateFormula } from '../math';
+import { type AlignSignal, alignSignal } from '../alignRuns';
+import { evaluateFormula } from '../math';
 import { materialX, materialY } from '../traceData';
 import type { PlotMarker, ResolvedTrace } from '../types';
 
-export interface Signal {
-  readonly x: Float64Array;
-  readonly y: Float64Array;
-}
+export type Signal = AlignSignal;
 
 export { signalNames } from '../signalNames';
 
@@ -29,7 +27,7 @@ export function buildSignalCatalog(datasets: PlotDataset[], traces: ResolvedTrac
   let colIdx = 1;
   for (const ds of datasets) {
     for (const ch of ds.channels) {
-      const sig = { get x() { return materialX(ds.time, 0); }, get y() { return materialY(ch.values, 1, 0); } };
+      const sig = { get x() { return materialX(ds.time, 0); }, get y() { return materialY(ch.values, 1, 0); }, sweep: ds.sweep };
       map.set(`c${colIdx++}`, sig);
       const uniqueKey = datasets.length > 1 ? `${ch.name}_${ds.runLabel.replace(/[^a-zA-Z0-9]/g, '')}` : ch.name;
       const key = map.has(ch.name) ? uniqueKey : ch.name;
@@ -38,16 +36,16 @@ export function buildSignalCatalog(datasets: PlotDataset[], traces: ResolvedTrac
     }
   }
   for (const tr of traces) {
-    const sig = { get x() { return tr.x; }, get y() { return tr.y; } };
+    const sig = { get x() { return tr.x; }, get y() { return tr.y; }, sweep: tr.sweep };
     map.set(tr.config.label, sig);
     map.set(tr.config.label.toLowerCase(), sig);
   }
   return map;
 }
 
-/** The catalog resampled onto `targetX` (`alignChannelToX`), each name only when the expression reads it. */
+/** The catalog resampled onto `targetX`, whose runs are `target` (`alignSignal`), each name only when the expression reads it. */
 class AlignedCatalog extends Map<string, Float64Array> {
-  constructor(private readonly catalog: Map<string, Signal>, private readonly targetX: Float64Array) {
+  constructor(private readonly catalog: Map<string, Signal>, private readonly targetX: Float64Array, private readonly target?: SweepInfo) {
     super();
   }
 
@@ -56,7 +54,7 @@ class AlignedCatalog extends Map<string, Float64Array> {
     if (hit) return hit;
     const sig = this.catalog.get(name);
     if (!sig) return undefined;
-    const v = alignChannelToX(sig.x, sig.y, this.targetX);
+    const v = alignSignal(name, sig, this.targetX, this.target);
     super.set(name, v);
     return v;
   }
@@ -78,7 +76,7 @@ export function evaluateCatalogFormulaXY(
   gridOffset = 0
 ): { x: Float64Array | null; y: Float64Array } {
   const x = materialX(target.time, gridOffset);
-  return evaluateFormula(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x), onProgress });
+  return evaluateFormula(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x, target.sweep), onProgress });
 }
 
 /** `evaluateCatalogFormulaXY` for a formula on the target's times (one with its own X is refused). */

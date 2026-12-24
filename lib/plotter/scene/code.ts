@@ -5,6 +5,7 @@
  * the canvas reduces them; the matplotlib script reads the full samples from the data file).
  */
 import { formatDigitalValue } from '../../waveforms/vcd';
+import { type XOf, sameRows } from '../alignRuns';
 import { visibleTransitions } from '../data/digital';
 import { axisLength, timeAt } from '../data/timeAxis';
 import { buildEyePaletteLut } from '../eyePersistence';
@@ -40,6 +41,12 @@ export function dataColumns(traces: ResolvedTrace[]): Map<string, string> {
   return out;
 }
 
+const timesOf = (tr: ResolvedTrace): XOf => {
+  const axis = traceAxis(tr);
+  const off = traceXf(tr).xOffset;
+  return { n: axisLength(axis), at: (i) => timeAt(axis, i) + off };
+};
+
 /**
  * True when the data file's rows are the trace's own samples: X is the first visible trace's, and a trace whose X has not
  * its length and ends is interpolated onto it (exportSteps.ts `alignedColumn`).
@@ -47,12 +54,7 @@ export function dataColumns(traces: ResolvedTrace[]): Map<string, string> {
 export function ownRows(traces: ResolvedTrace[], tr: ResolvedTrace): boolean {
   const ref = traces.find((t) => t.config.visible);
   if (!ref || ref === tr) return !!ref;
-  const a = traceAxis(ref);
-  const b = traceAxis(tr);
-  const n = axisLength(a);
-  const da = traceXf(ref).xOffset;
-  const db = traceXf(tr).xOffset;
-  return n > 0 && axisLength(b) === n && timeAt(a, 0) + da === timeAt(b, 0) + db && timeAt(a, n - 1) + da === timeAt(b, n - 1) + db;
+  return sameRows(timesOf(ref), timesOf(tr), ref.sweep, tr.sweep);
 }
 
 /** Seven significant digits (a figure's numbers do not need more); non-finite values pass as they are. */

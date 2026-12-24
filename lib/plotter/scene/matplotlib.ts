@@ -10,6 +10,7 @@
  * text boxes and arrows in matplotlibCallouts.ts (BL715).
  */
 import { pyColour, pyStr } from '../escape';
+import type { HistogramData } from '../stats';
 import { isFamily } from '../sweepView';
 import {
   CODE_CAPS,
@@ -239,6 +240,12 @@ function fitLines(S: Script, s: SceneSubplot): void {
   }
 }
 
+/** BL752: the plot's own counts, for a trace whose column in the data file is not its own samples but values on the X of runs. */
+function countsPy(S: Script, tr: ResolvedTrace, d: HistogramData): string[] | null {
+  if (!besideRuns(S, tr)) return null;
+  return ['# this trace is not on the data file\'s X: the plot\'s own counts, bin by bin', `vals, counts = ${arr(d.centers)}, ${arr(d.heights)}`];
+}
+
 function histogram(S: Script, s: SceneSubplot): void {
   const h = s.histogram;
   if (!h) return;
@@ -247,9 +254,10 @@ function histogram(S: Script, s: SceneSubplot): void {
   const ax = S.axOf(s);
   const st = h.series.style;
   if (y) {
+    const own = countsPy(S, h.series.trace, h.data);
     S.push(
-      `vals = ${y}[np.isfinite(${y})]`,
-      `${ax}.hist(vals, bins=${arr(h.data.edges)}, density=${h.density ? 'True' : 'False'}, color=${pyColour(st.color, '#2563eb')}, alpha=${num(0.78 * st.opacity)}, edgecolor=${pyColour(S.fig.theme.axesBg, '#ffffff')}, lw=${pt(0.8)}, label=${str(h.series.label)})`
+      ...(own ?? [`vals = ${y}[np.isfinite(${y})]`]),
+      `${ax}.hist(vals, bins=${arr(h.data.edges)}${own ? ', weights=counts' : ''}, density=${h.density ? 'True' : 'False'}, color=${pyColour(st.color, '#2563eb')}, alpha=${num(0.78 * st.opacity)}, edgecolor=${pyColour(S.fig.theme.axesBg, '#ffffff')}, lw=${pt(0.8)}, label=${str(h.series.label)})`
     );
   }
   if (h.gaussian && h.data.std > 1e-12) {
@@ -273,11 +281,13 @@ function histogramMulti(S: Script, s: SceneSubplot, h: NonNullable<SceneSubplot[
     const y = S.col(m.series);
     const col = pyColour(m.series.style.color, '#2563eb');
     if (y) {
+      const own = countsPy(S, m.series.trace, m.data);
+      const by = own ? ', weights=counts' : '';
       S.push(
-        `vals = ${y}[np.isfinite(x) & np.isfinite(${y})]`,
-        `${ax}.hist(vals, bins=edges, density=${h.density ? 'True' : 'False'}, color=${col}, alpha=${num(0.36 * m.series.style.opacity)}, label=${str(m.series.label)})`,
-        `${ax}.hist(vals, bins=edges, density=${h.density ? 'True' : 'False'}, histtype="step", color=${col}, lw=${pt(1.4)})`,
-        `mu, sigma = vals.mean(), vals.std(ddof=1)`,
+        ...(own ?? [`vals = ${y}[np.isfinite(x) & np.isfinite(${y})]`]),
+        `${ax}.hist(vals, bins=edges${by}, density=${h.density ? 'True' : 'False'}, color=${col}, alpha=${num(0.36 * m.series.style.opacity)}, label=${str(m.series.label)})`,
+        `${ax}.hist(vals, bins=edges${by}, density=${h.density ? 'True' : 'False'}, histtype="step", color=${col}, lw=${pt(1.4)})`,
+        own ? `mu, sigma = ${num(m.data.mean)}, ${num(m.data.std)}` : `mu, sigma = vals.mean(), vals.std(ddof=1)`,
         `${ax}.axvline(mu, color=${col}, lw=${pt(1.8)})`,
         `${ax}.axvline(mu - sigma, color=${col}, lw=${pt(1.2)}, ls=(0, (5, 4)))`,
         `${ax}.axvline(mu + sigma, color=${col}, lw=${pt(1.2)}, ls=(0, (5, 4)))`

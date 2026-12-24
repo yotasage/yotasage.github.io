@@ -6,6 +6,9 @@
  */
 
 import { Zip, ZipDeflate, strToU8 } from 'fflate';
+import type { SweepInfo } from '../waveforms/spiceSweep';
+import { runsMatch, sameRows, seekFrom } from './alignRuns';
+import { axisSorted } from './data/timeAxis';
 import { csvCell } from './escape';
 import { generateMatplotlibCode } from './exportCode';
 import { exportDisplayListSteps } from './scene/export';
@@ -13,6 +16,8 @@ import { type Steps, runSteps } from './scene/steps';
 import { countItems, itemsCounted } from './scene/stepsProgress';
 import { reportProgress, scaledProgress } from './worker/sliced';
 import { displayListSvgSteps } from './scene/svg';
+import { isFamily, shownRuns } from './sweepView';
+import { makeTrace, traceAxis, traceLength, traceRunView, traceXf } from './traceData';
 import type { CursorState, FigureConfig, ResolvedTrace } from './types';
 
 /** Rows per step (5 numbers per row on 4 traces: about 1–2 ms in Node). */
@@ -54,15 +59,13 @@ function yColumn(tr: ResolvedTrace): Column {
 }
 
 /**
- * A trace's Y on the reference X, as `alignChannelToX` makes it: its own samples when its X has the reference's
- * length and ends, else linear interpolation with a cursor kept across chunks (`fill` must be called in order).
+ * A record's Y on the reference X, as `alignChannelToX` makes it: linear interpolation with a cursor kept across chunks
+ * (`fill` must be called in order), searched again where the reference goes back (a family of runs, BL752) when the
+ * record's own X rises (`rises`, asked only then).
  */
-function alignedColumn(tr: ResolvedTrace, ref: Column): Column {
-  const sx = xColumn(tr);
-  const sy = yColumn(tr);
+function alignedColumn(sx: Column, sy: Column, ref: Column, rises: () => boolean): Column {
   const m = sx.n;
   const n = ref.n;
-  if (m === n && m > 0 && sx.at(0) === ref.at(0) && sx.at(m - 1) === ref.at(n - 1)) return sy;
   if (m === 0) return { n, at: () => 0, fill: (out, s, e) => out.fill(0, 0, e - s) };
   const y0 = sy.at(0);
   if (m === 1) return { n, at: () => y0, fill: (out, s, e) => out.fill(y0, 0, e - s) };
@@ -70,6 +73,7 @@ function alignedColumn(tr: ResolvedTrace, ref: Column): Column {
   const xLast = sx.at(m - 1);
   const yLast = sy.at(m - 1);
   let j = 0;
+  let back: boolean | null = null;
   return {
     n,
     at: () => NaN, // not used: rows read the aligned columns through `fill`
@@ -84,8 +88,13 @@ function alignedColumn(tr: ResolvedTrace, ref: Column): Column {
           out[i - s] = yLast;
           continue;
         }
-        while (j + 1 < m - 1 && sx.at(j + 1) < tx) j++;
-        const x0 = sx.at(j);
+        if (back) j = seekFrom(sx.at, j, m - 2, tx);
+        else while (j + 1 < m - 1 && sx.at(j + 1) < tx) j++;
+        let x0 = sx.at(j);
+        if (tx < x0 && (back ??= rises())) {
+          j = seekFrom(sx.at, 0, m - 2, tx);
+          x0 = sx.at(j);
+        }
         const x1 = sx.at(j + 1);
         const alpha = x1 > x0 ? (tx - x0) / (x1 - x0) : 0;
         const ya = sy.at(j);
@@ -95,28 +104,101 @@ function alignedColumn(tr: ResolvedTrace, ref: Column): Column {
   };
 }
 
+/** Most columns a family is given beside another X, and most cells of them (fewer runs on a very long X, at least 4). */
+const RUN_COLUMNS = 200;
+const RUN_CELLS = 20_000_000;
+
+/** A family on a reference with the same runs, `rows`: its run `k` alone is read on the rows of the reference's run `k`. */
+function pairedColumn(tr: ResolvedTrace, ref: Column, rows: SweepInfo): Column {
+  let k = 0;
+  let col: Column | null = null;
+  const sub = (start: number, n: number): Column => ({ n, at: (i) => ref.at(start + i), fill: () => undefined });
+  return {
+    n: ref.n,
+    at: () => NaN,
+    fill(out, s, e) {
+      out.fill(NaN, 0, e - s);
+      for (let i = s; i < e && k < rows.runs.length; ) {
+        const r = rows.runs[k];
+        const end = Math.min(e, r.start + r.count);
+        const from = Math.max(i, r.start);
+        if (from < end) {
+          if (!col) {
+            const run = runTrace(tr, k);
+            col = traceLength(run) > 0 ? alignedColumn(xColumn(run), yColumn(run), sub(r.start, r.count), () => true) : null;
+          }
+          col?.fill(out.subarray(from - s), from - r.start, end - r.start);
+        }
+        if (r.start + r.count > e) return;
+        i = Math.max(i, r.start + r.count);
+        k++;
+        col = null;
+      }
+    },
+  };
+}
+
+/** Run `k` of a family as a trace of its own. */
+function runTrace(tr: ResolvedTrace, k: number): ResolvedTrace {
+  const v = traceRunView(tr, k)!;
+  return makeTrace(tr.config, v.axis, v.values, traceXf(tr), tr.kind, undefined, tr.runLabel);
+}
+
+/**
+ * A visible trace's columns beside the reference: its own samples where the rows are its own, its values on the
+ * reference's X (a plain trace has one at every row, also of a family), run by run for a family with the reference's
+ * runs. Any other family has no single value at a row: it gets a column per shown run, named by the run, or in the
+ * script's data file, whose columns are counted, one empty column (the script brings the family's own points).
+ */
+function columnsOf(tr: ResolvedTrace, name: string, first: ResolvedTrace, ref: Column, script: boolean): { name: string; col: Column }[] {
+  const sx = xColumn(tr);
+  const sy = yColumn(tr);
+  if (tr === first || sameRows(ref, sx, first.sweep, tr.sweep)) return [{ name, col: sy }];
+  const sw = tr.sweep;
+  if (!isFamily(sw)) return [{ name, col: alignedColumn(sx, sy, ref, () => axisSorted(traceAxis(tr))) }];
+  if (runsMatch(first.sweep, sw)) return [{ name, col: pairedColumn(tr, ref, first.sweep!) }];
+  if (script) return [{ name, col: { n: 0, at: () => NaN, fill: () => undefined } }];
+  const shown = shownRuns(sw, tr.config.sweepView);
+  const most = Math.min(RUN_COLUMNS, Math.max(4, Math.floor(RUN_CELLS / Math.max(1, ref.n))));
+  // Past the cap, runs evenly spaced from the first to the last; the first column's name says so.
+  const runs = shown.length > most ? Array.from({ length: most }, (_, i) => shown[Math.round((i * (shown.length - 1)) / (most - 1))]) : shown;
+  return runs.map((k, i) => {
+    const run = runTrace(tr, k);
+    const rx = xColumn(run);
+    const ry = yColumn(run);
+    const note = i === 0 && runs.length < shown.length ? ` (${runs.length} of ${shown.length} runs)` : '';
+    return {
+      name: `${name} ${sw.runs[k].label}${note}`,
+      col: rx.n === 0 ? { n: 0, at: () => NaN, fill: () => undefined } : !isFamily(first.sweep) && sameRows(ref, rx) ? ry : alignedColumn(rx, ry, ref, () => true),
+    };
+  });
+}
+
 /**
  * The visible traces as delimited text, handed to `sink` in pieces whose concatenation is the file: the header,
- * then each chunk of rows with its leading newline. X is the first visible trace's; the others are aligned to it
+ * then each chunk of rows with its leading newline. X is the first visible trace's; the others are read on it (`columnsOf`)
  * (`exportTracesDelimited`).
  */
 export function* delimitedSteps(traces: ResolvedTrace[], delimiter: ',' | '\t', useScriptHeaders: boolean, sink: (piece: string) => Steps<void>): Steps<void> {
   const visible = traces.filter((t) => t.config.visible);
   if (visible.length === 0) return;
   const ref = xColumn(visible[0]);
-  const cols = visible.map((tr) => alignedColumn(tr, ref));
+  const named = visible.flatMap((tr, i) => columnsOf(tr, useScriptHeaders ? `y_${i + 1}` : String(tr.config.label ?? ''), visible[0], ref, useScriptHeaders));
+  const cols = named.map((c) => c.col);
   yield* sink(
     [
       useScriptHeaders ? 'x' : 'X',
-      ...visible.map((t, i) => (useScriptHeaders ? `y_${i + 1}` : csvCell(String(t.config.label ?? '').replace(/[\r\n]+/g, ' '), delimiter))),
+      ...named.map((c) => (useScriptHeaders ? c.name : csvCell(c.name.replace(/[\r\n]+/g, ' '), delimiter))),
     ].join(delimiter)
   );
   const n = ref.n;
+  // Fewer rows per step beside the many columns of a family's runs.
+  const chunk = cols.length > visible.length ? Math.max(32, Math.min(ROWS, Math.floor((8 * ROWS) / cols.length))) : ROWS;
   const xs = new Float64Array(ROWS);
   const ys = cols.map(() => new Float64Array(ROWS));
   const rows: string[] = [];
-  for (let s = 0; s < n; s += ROWS) {
-    const e = Math.min(n, s + ROWS);
+  for (let s = 0; s < n; s += chunk) {
+    const e = Math.min(n, s + chunk);
     ref.fill(xs, s, e);
     for (let j = 0; j < cols.length; j++) {
       const c = cols[j];

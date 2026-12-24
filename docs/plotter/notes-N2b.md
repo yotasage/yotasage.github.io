@@ -100,9 +100,35 @@ the envelope band under them (`bandParts`, the drawn band in data units) and the
 matplotlib script slices the runs out of the data file's column. The file's X is the first visible trace's, and a trace
 on another X is interpolated onto it, which cannot work on an X that goes back at every run: beside a family such a trace
 (and a family beside a trace that comes first) brings its own reduced points in the script (code.ts `ownRows`). The data
-file itself still has the interpolated column.
+file's own column is BL752's, below.
 
 The TikZ has each run reduced to the lane's columns as every series is. pdflatex runs out of memory at about 40 000
 points, so a figure's families share 120 runs and 20 000 points: past them runs evenly spaced from the first to the last,
 and lines without the points that lie on them. Four families of 200 runs then take half of TeX's memory. Bar and Stem take the record as before (as the drawn figure does), and so do X-Y, the histogram and the fill
 between two traces.
+
+## BL752 (2026-12-24): values read at a family's X
+
+The interpolation of the CSV, the TSV, the script's data file and formulas across files (`alignChannelToX`) had one
+cursor that only moved forward. At the second run's start it stood at the end of the other record, and went on along
+that record's last piece: 25 where the record has 5, in every run but the first. Now (alignRuns.ts):
+
+- **A plain trace on a family's X** has its value at every row, in every run. The same for a record whose X goes back
+  without being a family (a sweep up and down). A record as long as the family with the same ends no longer counts as
+  having its rows.
+- **A family on a family with the same runs** (labels and parameter values, in order) is read run k on run k.
+- **Any other family has several values at one X.** The CSV and TSV give it a column per shown run, named by the run
+  (`V(out) r=1k`): X stays the first visible trace's, as before, and nothing is lost. At most 200 runs (fewer on an X
+  of more than 100 000 samples, at least 4), evenly spaced, and the first column's name says `(200 of 501 runs)`. In the
+  script's data file, whose columns the script counts, its column is empty: the script brings the runs' own points.
+- **Formulas:** a new formula that reads a family is evaluated on the family's X, whichever file is first
+  (`familyBase`); where a family has no single value the formula says so instead of giving numbers. `delay()` moves each
+  run on its own.
+- **The script's histogram** of a trace that is not on the file's X draws the plot's own counts.
+
+Beyond its ends a record still holds its end values, for runs as for every trace.
+
+Read and found right: the envelope and the run table (per run), the hover (BL234), and the alignment by correlation,
+`xcorr` and `tfmag` (they refuse an X that goes back). Not right, and not changed: cursors A and B, their linked rows and
+snapped tags (BL234), the Bode margins (the phase is looked up in the whole record), the delay and the measurements of
+the whole record, Send to FFT (one record of all runs), and `diff`, `integ`, filters and moving windows in a formula, which run on across a run's end.
