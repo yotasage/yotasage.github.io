@@ -201,9 +201,9 @@ export async function areaParts(browser, base, flags, h) {
     await page.locator('[data-testid=inl-shell]').waitFor({ timeout: 20000 });
     await page.click('[data-testid=inl-start-example]');
     await waitSummary(page, { logs: 2, chip: false });
-    await chartTab(page, 'dnl');
-    const ink = () =>
-      page.evaluate((hex) => {
+    const ink = () => page.evaluate((hex) => window.__ink(hex), MAGENTA);
+    await page.evaluate(() => {
+      window.__ink = (hex) => {
         const box = document.querySelector('[data-testid=inl-chart]');
         const c = box?.querySelector('canvas');
         if (!c || !c.width) return -1;
@@ -219,15 +219,28 @@ export async function areaParts(browser, base, flags, h) {
           if (!(L && px >= L.x - 1 && px <= L.x + L.w + 1 && py >= L.y - 1 && py <= L.y + L.h + 1)) n++;
         }
         return n;
-      }, MAGENTA);
-    const seen = [];
+      };
+    });
+    // The page notes every frame itself: the status line can say it for a few frames only, when other parts' waits come first.
+    await page.evaluate((hex) => {
+      const t0 = performance.now();
+      window.__seen = [];
+      const frame = () => {
+        const w = document.querySelector('[data-testid=inl-wait]');
+        const status = w && w.dataset.kind === 'part' && w.dataset.shown === 'true' ? w.textContent ?? '' : '';
+        if (/Loading the trace looks…/.test(status) && window.__seen.length < 40) window.__seen.push({ at: performance.now() - t0, status, ink: window.__ink(hex) });
+        if (performance.now() - t0 < 20000) requestAnimationFrame(frame);
+      };
+      frame();
+    }, MAGENTA);
+    await chartTab(page, 'dnl');
     const t0 = Date.now();
     while (Date.now() - t0 < 8000) {
       const l = await loading(page, 'lookDraw');
-      seen.push({ at: Date.now() - t0, status: l.status, ink: await ink() });
-      if (seen.some((s) => /Loading the trace looks…/.test(s.status)) && l.status === '') break;
+      if ((await page.evaluate(() => window.__seen.length)) > 0 && l.status === '') break;
       await page.waitForTimeout(60);
     }
+    const seen = await page.evaluate(() => window.__seen);
     const during = seen.filter((s) => /Loading the trace looks…/.test(s.status));
     ok(during.length > 0 && during.every((s) => s.ink > 50), 'parts: while the looks\' drawing loads, "Loading the trace looks…" on the status line and DNL\'s bars in their kept colour', JSON.stringify(during.slice(-1)));
     let after = -1;

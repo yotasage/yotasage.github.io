@@ -48,7 +48,14 @@ async function fit(h, browser, base) {
     await page.fill('[data-testid=inl-code-range-from]', '10');
     await page.fill('[data-testid=inl-code-range-to]', '20');
     await page.press('[data-testid=inl-code-range-to]', 'Enter');
-    const near = await poll(page, st, (q) => q.x0 > 9 && q.x1 < 21 && (q.y0 !== full.y0 || q.y1 !== full.y1));
+    // Settled: the same view twice in a row (the zoom to the codes moves for some frames).
+    let last = '';
+    const near = await poll(page, st, (q) => {
+      const now = JSON.stringify(q);
+      const still = now === last;
+      last = now;
+      return still && q.x0 > 9 && q.x1 < 21 && (q.y0 !== full.y0 || q.y1 !== full.y1);
+    });
     const b = await page.locator(CHART).boundingBox();
     await page.locator(CHART).focus();
     await page.keyboard.press('-');
