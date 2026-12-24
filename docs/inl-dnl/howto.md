@@ -142,6 +142,8 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
   marked in the lists.
   With three logs or more, **Reference for every log** gives one reference to all of them; a log can still take another
   one or none under its own Reference log, and *Default* there puts it back with the others.
+  A log that its reference does not cover in time is left without results, alone; the Results tab names the stretch and
+  what to do about it.
 - **Units**: the choice above the chart shows INL, DNL and their tables in LSB, volts or % of full scale.
 - **Dock** (bottom): the tables of visits, runs and codes, where you can leave out, split or merge a visit and choose
   the runs that count, and the Notes tab with the warnings; "What stands out" in plain sentences is in the rail.
@@ -157,6 +159,8 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
   the Inspector, and look at the bit weights' change between runs. When the levels jump from run to run rather than
   drift, set the drift model's **Change per run** to *Automatic*: it also fits how much the offset and each bit moved in
   each run, if that explains the visits better, and the Drift model chart shows it.
+  With only two runs, both the same way through the codes, a drift that bends can look like INL; a note then says how
+  much of the INL could be drift. More runs, or runs the other way, tell them apart.
 - **One code at a time.** Drift, Averaging and Auxiliary show one code; the line above the chart says which and why
   (picked, the largest run-to-run spread, mid-scale). Change it there with ◀ ▶, by typing a code, or with Page Up and
   Page Down on the chart; the button beside it goes back to the suggested code, and INL and DNL pick the same code.

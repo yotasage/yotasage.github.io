@@ -42,3 +42,5 @@ ui-headline.mjs to ui-a11y-keys.mjs (between [part 1](modules-harness-ui.md) and
 - K27d: check-k27d.mjs and ref_k27d.py (`npm run check`); ui-k27d.mjs `k27dClock` (compare, or `--area k27d`); dnl-bars.mjs (BL587, run by hand); check-coverage.mjs `first` (`--cov-first N`). Unit tests k27dRegroup, k27dRate.
 - K22: `ui-k22.mjs` (area `adc`, or `k22` alone); `k22.test.ts`.
 - K28: `ui-k28.mjs`, parts words (adc, plotview), report (report), combine (exporttab), times (annotate, exports), codes (results, plotview), all by `--area k28`.
+- K29: ui-k29.mjs, parts fit (plotview), report (report), every (drift, settings; ui-k29-links.mjs), asks (memory, exports; ui-k29-session.mjs), all by `--area k29`.
+- K30: `check-k30.mjs` and `ref_k30.py` (in `npm run check`), `study-k30-pairs.mjs`, `study-k30-half.mjs`, `check-driftbasis.mjs` (`line`, `--sweep`), `ui-k30.mjs`: parts drift and reference (area drift), adcClock (area adc), all by `--area k30`.
