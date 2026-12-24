@@ -219,6 +219,40 @@ Several families with the same runs send the same run of each; families of diffe
 dialog says so. Chosen over a run "under the selection", which the plotter does not have, and over a question at every
 Quick send.
 
-**Seen on the way, not changed:** the harmonic table (harmonics.ts) reads a family as one record and takes its rate from
-the samples' ends (read in the code, not run); the spectrogram refuses an X that goes back. The delay, the statistics and the measurements of the whole
-record still take a family as one (the run table has each run's).
+## BL765 (2026-12-24): every measurement reads one run
+
+Reproduced first, with records whose answers can be worked out by hand (measuredRun.test.ts: three runs of 1000 samples at
+1 kS/s, square and sine waves of 10, 20 and 40 Hz): the measurements said 40 Hz and 98 % duty (10 Hz and 50 % in run 1),
+the statistics an integral of 3.495 V·s for 1.498, a fit through `y = x + 1` said `y = 2x + 2` with R² 0.18, the
+harmonic table took 43 553 S/s and a fundamental of 864 Hz for 1000 S/s and 10 Hz, and cursor B read 5.25 V for 1.75.
+
+**The run measured** (measuredRun.ts, `sweepView.run`): the first run shown, until another is chosen in "Run measured" at
+the top of the dock's Measurements and Statistics, or with the palette's command. If the chosen run is hidden, the first
+one shown is measured until it is shown again. The choice is stored with the trace, one undo step. Every result names its
+run, so what the tool chose is seen; Send to FFT starts from the same run. A delay or an alignment between two traces of
+the same runs takes the same run of both.
+
+| what | on a family before | now |
+| --- | --- | --- |
+| levels, rise, fall, period, frequency, duty, slew, overshoot, settling, delay | edges of all runs in one row | the run measured |
+| mean, RMS, deviation, integral, power, crest factor | integrated through the jumps back in X | the run measured |
+| minimum, maximum, count | of all runs | the run's, with those of the shown runs beside them |
+| curve fit: panel, curve, script | one curve through all runs | the run measured |
+| rate, the table of all traces, edge counter and its estimates | whole record | the run measured |
+| jump to an edge or a peak | landed in any run | the marker's own run (the nearest line to it) |
+| cursors A and B, the linked rows, their dots in canvas and exports | a binary search in all runs | the run measured |
+| harmonics, the FFT inset | N times the sample rate | the run measured |
+| eye | all runs folded with one unit interval | the run measured |
+| decoders, the digital copy | an X that goes back | the run measured |
+| spectrogram, alignment by correlation | refused the record | the run measured |
+| Pin peaks | hidden runs too | the shown runs |
+| Y ranges and Fit Y, histogram, envelope, run table, Bode margins | over all runs, or run by run | unchanged: right as they were |
+
+A trace without runs is handed on as it is (`measuredTrace` returns the same object), so its numbers are the same.
+
+**Not changed:** the histogram and Fit Y count hidden runs too; the eye is measured again only when Measure is pressed.
+
+## BL766 (2026-12-24): why a send failed, in the page's language
+
+`handoffWhy.ts` gives each of the 13 reasons a code and its values beside the English sentence (`FftHandoffResult.why`).
+The plotter words them from `plotter.send.why.<code>`; the FFT tool and every other caller get the same `error` as before.

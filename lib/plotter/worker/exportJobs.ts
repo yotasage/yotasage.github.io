@@ -10,6 +10,7 @@ import { axisLength, axisSorted, timeAt } from '../data/timeAxis';
 import { makeTrace, traceAxis, traceRunView, traceSeries, traceValues, traceXf } from '../traceData';
 import type { ResolvedTrace } from '../types';
 import { fftHandoffSteps, handoffLayout, type HandoffSource } from '../../waveforms/handoff';
+import { handoffFailed, handoffFault } from '../../waveforms/handoffWhy';
 import type { JobGen } from './jobs';
 import { reportProgress } from './sliced';
 import type { SeriesPart } from './protocol';
@@ -184,7 +185,7 @@ const gainOffset = (tr: ResolvedTrace) => {
  */
 export function* fftHandoffJob(trace: ResolvedTrace, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, further: readonly ResolvedTrace[] = [], pair = false, run?: number): JobGen {
   const cut = sentTraces([trace, ...further], run);
-  if (!cut) return { ok: false, count: 0, sampleRateHz: 1, error: 'The traces are families of different runs.' };
+  if (!cut) return handoffFailed(handoffFault('families'));
   const [tr, ...others] = cut;
   // O3c: the share done for the page's wait "Preparing C3 for the FFT tool" (copies, grid, decimation).
   return yield* fftHandoffSteps(handoffSource(tr, range, xUnit, reduceTo, resampleRate, others, pair), (f) => reportProgress(f));

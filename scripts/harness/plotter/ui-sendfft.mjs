@@ -19,7 +19,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, expect, note, section, skip } from './lib.mjs';
 import { pairFlow } from './ui-sendfft-pair.mjs';
-import { runsFlow } from './ui-sendfft-runs.mjs';
+import { runsFlow, whyFlow } from './ui-sendfft-runs.mjs';
 import { canvasBox, choose, closeArea, openArea, openFiles, readState, session, waitFor, whenIdle } from './ui-lib.mjs';
 
 const N = 20_000;
@@ -361,6 +361,7 @@ export async function runSendfft(browser, base) {
   await flow(browser, base, 'en');
   await pairFlow(browser, base, 'en');
   await runsFlow(browser, base, 'en');
+  await whyFlow(browser, base, 'en');
   await bigFlow(browser, base);
 }
 
@@ -369,4 +370,5 @@ export async function runSendfftNb(browser, base) {
   await flow(browser, base, 'nb');
   await pairFlow(browser, base, 'nb');
   await runsFlow(browser, base, 'nb');
+  await whyFlow(browser, base, 'nb');
 }

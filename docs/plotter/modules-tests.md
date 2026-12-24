@@ -34,6 +34,8 @@ The unit tests of `lib/plotter/` and `lib/waveforms/`, split from [modules.md](m
 - [fitY.test.ts](../../lib/plotter/fitY.test.ts) (O1a, 8 tests): Fit Y bounds equal a scan (view and whole X, transforms, NaN gaps, both axis kinds), log, margins, lanes and right axes, per-lane right limits in the layout, the rate and step.
 - [alignRuns.test.ts](../../lib/plotter/alignRuns.test.ts) (BL752, 10 tests): the CSV, TSV and script data file, formulas across files and `delay()` with families of runs, against values worked out by hand; the search on seeded random records.
 - [formulaRuns.test.ts](../../lib/plotter/formulaRuns.test.ts) (BL758, 2 tests): the formula functions that read more than one sample, on families of runs: by hand on short runs, and each run equal to itself opened alone, at 1e-15, 1 and 1e9.
+- [measuredRun.test.ts](../../lib/plotter/measuredRun.test.ts) (BL765, 7 tests): every measurement of a family against the run opened alone and against answers by hand.
+- [sendWhy.test.ts](../../lib/plotter/sendWhy.test.ts) (BL766): each reason a send fails: its code, the unchanged English sentence, the words in both languages.
 - [bodeRuns.test.ts](../../lib/plotter/bodeRuns.test.ts) (BL758, 2 tests): the Bode margins of families of runs through the core's job, by hand on straight lines over whole decades.
 - [sendRuns.test.ts](../../lib/plotter/sendRuns.test.ts) (BL758, 3 tests): Send to FFT of a family: the run sent, its rate, range and name, several traces, the plan against the payload, the requests' checks.
 - [formulaError.test.ts](../../lib/plotter/formulaError.test.ts) (BL760, 2 tests): every way a formula fails: its code, the English sentence word for word, the Norwegian one with the same values.

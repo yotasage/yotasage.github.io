@@ -25,7 +25,8 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
   `kaiserLowpass` (windowed sinc, Kaiser, 66 dB, odd length, taps sum to 1), `stageFilter` (passband 0.8 × the new
   Nyquist; an earlier stage stops from its output rate − the new Nyquist, the last from the new Nyquist),
   `decimateSteps` (folded symmetric FIR, ends held, ≤ 1.5 M multiply-adds per slice), `decimate`, `chainResponseDb`.
-- [lib/plotter/sendRuns.ts](../../lib/plotter/sendRuns.ts) (BL758): of a family one run is sent: `sendRunOf` (chosen, else the first shown), `sendName` ("V(out) (r=1k)"), `sendRunsAgree`; the core cuts it in exportJobs.ts `sentTraces`.
+- [lib/waveforms/handoffWhy.ts](../../lib/waveforms/handoffWhy.ts) (BL766): the 13 reasons a send can fail (`HANDOFF_WHY`), each a code with its values beside the English sentence; fftSender.ts words them from `plotter.send.why.<code>` (plotterSend.ts).
+- [lib/plotter/sendRuns.ts](../../lib/plotter/sendRuns.ts) (BL758): of a family one run is sent: `sendRunOf` (chosen, else the run measured), `sendName` ("V(out) (r=1k)"), `sendRunsAgree`; the core cuts it in exportJobs.ts `sentTraces`.
 - [lib/plotter/sendFft.ts](../../lib/plotter/sendFft.ts): `SendRange` (`view` | `all` | `ab` | `typed`, fftChannel's
   `HandoffRange`), `SendPlan` (`inRange`, `sent`, `rate` per X unit, `avgRate`, `from`, `to`, `resampled`,
   `reduction`, `bytes`), `planFromSpan(count, x0, x1, uniform, reduceTo, resampleRate, f32)` (what `fftHandoffSteps`

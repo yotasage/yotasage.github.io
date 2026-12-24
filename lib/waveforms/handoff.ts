@@ -11,6 +11,7 @@
 
 import { decimateSteps, decimationPlan, decimationWork, kaiserLowpass, MACS_PER_SLICE, PASS } from './decimate';
 import { HANDOFF_VERSION, MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES, MIN_HANDOFF_SAMPLES, secondsPerXUnit, type FftHandoffBuild, type FftHandoffPayload, type HandoffReduction, type HandoffSamples } from './handoffBase';
+import { handoffFailed, handoffFault, handoffFaultText, type HandoffFault, type HandoffWhy } from './handoffWhy';
 
 export { HANDOFF_VERSION, MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES, MIN_HANDOFF_SAMPLES, secondsPerXUnit } from './handoffBase';
 export type { FftHandoffBuild, FftHandoffPayload, FftHandoffResult, HandoffReduction, HandoffSamples } from './handoffBase';
@@ -121,28 +122,33 @@ function ends(c: HandoffColumn): { i0: number; i1: number; a: number; b: number 
  * Kaiser low-pass at 0.8 × the grid's Nyquist frequency (stop at it, as decimate.ts) when its rate is higher.
  */
 export function handoffLayout(src: HandoffSource): HandoffLayout | string {
+  const L = layoutOf(src);
+  return 'code' in L ? handoffFaultText(L) : L;
+}
+
+function layoutOf(src: HandoffSource): HandoffLayout | HandoffFault {
   const others = src.others ?? [];
-  if (others.length + 1 > MAX_HANDOFF_COLUMNS) return `A send takes at most ${MAX_HANDOFF_COLUMNS} traces.`;
+  if (others.length + 1 > MAX_HANDOFF_COLUMNS) return handoffFault('tooManyTraces', { max: MAX_HANDOFF_COLUMNS });
   const e = ends(src);
   let { i0, i1, a, b } = e;
   let n = i1 - i0;
-  if (n < MIN_HANDOFF_SAMPLES) return n <= 0 ? 'The range holds no samples.' : `The range holds ${n} samples; the FFT needs at least ${MIN_HANDOFF_SAMPLES}.`;
+  if (n < MIN_HANDOFF_SAMPLES) return n <= 0 ? handoffFault('noSamples') : handoffFault('fewSamples', { n, min: MIN_HANDOFF_SAMPLES });
   if (others.length > 0) {
     let lo = src.xAt(a);
     let hi = src.xAt(b);
     const oe = others.map(ends);
     for (let k = 0; k < others.length; k++) {
       const o = oe[k];
-      if (o.i1 - o.i0 < 2) return `${others[k].label ?? 'A trace'} has fewer than 2 samples in the range.`;
+      if (o.i1 - o.i0 < 2) return handoffFault('fewIn', { trace: others[k].label ?? 'A trace' });
       lo = Math.max(lo, others[k].xAt(o.a));
       hi = Math.min(hi, others[k].xAt(o.b));
     }
-    if (!(hi > lo)) return 'The traces do not overlap in X.';
+    if (!(hi > lo)) return handoffFault('noOverlap');
     const tol = (hi - lo) * 1e-12;
     i0 = bound(src, i0, i1, lo - tol, false);
     i1 = bound(src, i0, i1, hi + tol, true);
     n = i1 - i0;
-    if (n < MIN_HANDOFF_SAMPLES) return `The traces share ${Math.max(0, n)} samples of X; the FFT needs at least ${MIN_HANDOFF_SAMPLES}.`;
+    if (n < MIN_HANDOFF_SAMPLES) return handoffFault('fewShared', { n: Math.max(0, n), min: MIN_HANDOFF_SAMPLES });
     a = i0;
     b = i1 - 1;
     while (a < b && !Number.isFinite(src.xAt(a))) a++;
@@ -150,7 +156,7 @@ export function handoffLayout(src: HandoffSource): HandoffLayout | string {
   }
   const x0 = src.xAt(a);
   const span = src.xAt(b) - x0;
-  if (!(span > 0)) return 'The range has no extent in X.';
+  if (!(span > 0)) return handoffFault('noExtent');
   const m = src.uniform ? n : resampledCount(n, span, src.resampleRate);
   const step = src.uniform && src.step && src.step > 0 ? src.step : span / (m - 1);
   const g0 = src.uniform ? src.xAt(i0) : x0;
@@ -188,7 +194,7 @@ export function handoffLayout(src: HandoffSource): HandoffLayout | string {
 /** Samples copied (and checked finite) per slice (≈ 1–3 ms). */
 const COPY = 1 << 18;
 
-const fail = (error: string): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error });
+const fail = (code: HandoffWhy, params?: Record<string, string | number>): FftHandoffBuild => handoffFailed(handoffFault(code, params));
 
 /**
  * O3c: the work of a send in one unit, so its share rises with the time it takes (measured in Node on 10 M samples,
@@ -303,14 +309,14 @@ function* mapColumn(c: HandoffColumn, l: ColumnLayout, gridAt: (k: number) => nu
  * finite value (counted in `filled`). Further traces (O1e) become further columns, as `handoffLayout` says.
  */
 export function* fftHandoffSteps(src: HandoffSource, report?: (done: number) => void): Generator<void, FftHandoffBuild> {
-  const L = handoffLayout(src);
-  if (typeof L === 'string') return fail(L);
+  const L = layoutOf(src);
+  if ('code' in L) return handoffFailed(L);
   const { values, xAt, uniform, gain, offset } = src;
   const others = src.others ?? [];
   const { i0, i1, x0, span, m } = L;
   const plan = decimationPlan(m, src.reduceTo);
   const ncol = 1 + others.length;
-  if (plan.out * ncol > MAX_HANDOFF_SAMPLES) return fail(`The range holds ${m} samples${ncol > 1 ? ` in each of ${ncol} traces` : ''}, more than the FFT Analyzer takes (${MAX_HANDOFF_SAMPLES}); reduce them first.`);
+  if (plan.out * ncol > MAX_HANDOFF_SAMPLES) return ncol > 1 ? fail('tooLongEach', { n: m, traces: ncol, max: MAX_HANDOFF_SAMPLES }) : fail('tooLong', { n: m, max: MAX_HANDOFF_SAMPLES });
   const Out = values instanceof Float32Array ? Float32Array : Float64Array;
   // O3c: the share done for the wait "Preparing C3 for the FFT tool": copies, the grid's interpolation, the decimation.
   let total = m * (uniform ? W_COPY : W_INTERP) + ncol * decimationWork(m, plan);
@@ -324,7 +330,7 @@ export function* fftHandoffSteps(src: HandoffSource, report?: (done: number) => 
   let filled = 0;
   if (uniform) {
     const r = yield* copyHeld(values, i0, out, gain, offset, tally);
-    if (r.first < 0) return fail('The range holds no finite samples.');
+    if (r.first < 0) return fail('noFinite');
     filled = r.filled;
   } else {
     // Linear interpolation onto m evenly spaced points over the same span (the axis is sorted; an unsorted one is
@@ -356,7 +362,7 @@ export function* fftHandoffSteps(src: HandoffSource, report?: (done: number) => 
       tally?.add((e - s) * W_INTERP);
       yield;
     }
-    if (first < 0) return fail('The range holds no finite samples.');
+    if (first < 0) return fail('noFinite');
     if (first > 0) out.fill(out[first], 0, first);
   }
   // The further columns (O1e) on the first trace's grid.
@@ -370,12 +376,12 @@ export function* fftHandoffSteps(src: HandoffSource, report?: (done: number) => 
     if (l.exact) {
       const o: HandoffSamples = new (c.values instanceof Float32Array ? Float32Array : Float64Array)(m);
       const r = yield* copyHeld(c.values, l.q, o, c.gain, c.offset, tally);
-      if (r.first < 0) return fail(`${c.label ?? 'A trace'} holds no finite samples in the range.`);
+      if (r.first < 0) return fail('noFiniteIn', { trace: c.label ?? 'A trace' });
       filled += r.filled;
       more.push(o);
     } else {
       const r = yield* mapColumn(c, l, gridAt, m, tally);
-      if (!r) return fail(`${c.label ?? 'A trace'} holds no finite samples in the range.`);
+      if (!r) return fail('noFiniteIn', { trace: c.label ?? 'A trace' });
       filled += r.filled;
       mapped++;
       if (l.taps) filtered = true;
@@ -390,7 +396,7 @@ export function* fftHandoffSteps(src: HandoffSource, report?: (done: number) => 
   }
   const sec = secondsPerXUnit(src.xUnit) ?? 1;
   const rate = ((m - 1) / span / plan.factor) / sec;
-  if (!Number.isFinite(rate) || rate <= 0) return fail('The range gives no finite sample rate.');
+  if (!Number.isFinite(rate) || rate <= 0) return fail('noRate');
   const reduction: HandoffReduction = !uniform ? { kind: 'resampled', factor: plan.factor } : plan.factor > 1 ? { kind: 'decimated', factor: plan.factor } : { kind: 'none' };
   const names = [src.sourceLabel, ...others.map((c, k) => c.label ?? `Trace ${k + 2}`)];
   const pair = !!src.pair && others.length >= 1;

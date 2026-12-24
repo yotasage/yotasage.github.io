@@ -77,3 +77,27 @@ export async function runsFlow(browser, base, lang) {
     await closeArea(`${area}-runs`, context, page);
   }
 }
+
+/** BL766: a trace of five samples is too short for the FFT: the page says so in its own language (it was English on both). */
+export async function whyFlow(browser, base, lang) {
+  const nb = lang === 'nb';
+  const area = nb ? 'sendfftnb' : 'sendfft';
+  const want = nb ? 'Området har 5 punkter; FFT-en trenger minst 8.' : 'The range holds 5 samples; the FFT needs at least 8.';
+  const { context, page } = await openArea(browser, base, `${area}-why`, {
+    start: 'keep',
+    prepare: nb ? async (p) => p.evaluate(() => localStorage.setItem('site.lang', 'nb')) : null,
+  });
+  try {
+    const r = await openFiles(page, [{ name: 'five.csv', mimeType: 'text/csv', buffer: Buffer.from('time (s),V(a) (V)\n0,1\n1,2\n2,4\n3,3\n4,1\n') }], 30000);
+    if (!r.done?.ok) throw new Error(`the file did not open: ${JSON.stringify(r.done)}`);
+    await whenIdle(page);
+    await page.locator('[data-testid=plotter-tb-send-quick]').click({ timeout: 8000 });
+    const said = await waitFor(page, async () => {
+      const t = (await page.locator('[class*=errorBanner]').allInnerTexts()).map(plain).join(' | ');
+      return t.includes(want) ? t : null;
+    }, 8000, 100);
+    expect(`${area}: why a trace cannot be sent to the FFT tool is said in the page's language (BL766)`, [said ? '' : `the page says "${(await page.locator('[class*=errorBanner]').allInnerTexts()).join(' | ')}"`], said || '');
+  } finally {
+    await closeArea(`${area}-why`, context, page);
+  }
+}
