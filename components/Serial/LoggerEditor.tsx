@@ -16,6 +16,7 @@ import { defaultChoice, portChoices } from '../../lib/serial/page/portChoices';
 import PortSelect from './PortSelect';
 import type { TFunc } from '../../lib/ui/i18n';
 import { simPortName } from '../../lib/serial/simPorts';
+import { NumberInput } from '../UI/Fields';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import '../../lib/ui/i18nRegister/serialLoggerEd';
 import ins from '../../styles/PlotterInspector.module.css';
@@ -46,11 +47,6 @@ function rowOf(e: LoggerEntry, list: readonly ListCapture[]): { names: string[];
   const c = checkLoggerValues({ ...e, spec: { ...e.spec, template: tpl } }, { ...e.spec, template: tpl }, new Set(valuesOf(list).map((v) => v.name)));
   return { names, problem: c.problem ? c.problem.detail : null };
 }
-
-const num = (v: string): number | undefined => {
-  const n = Number(v.replace(',', '.'));
-  return v.trim() !== '' && Number.isFinite(n) && n > 0 ? n : undefined;
-};
 
 function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: LoggerSpec; colour: string }) {
   const format = spec.format;
@@ -300,12 +296,12 @@ export default function LoggerEditor({ t, lo, open, pin, pinned, captures, openC
           </Field>
           {rotKind === 'size' && (
             <Field label={t('serialLoggers.ed.sizeMb')}>
-              <input type="text" inputMode="decimal" value={rot.size ? String(Math.round((rot.size / 1_048_576) * 100) / 100) : ''} onChange={(ev) => set((x) => ({ ...x, rotate: { size: Math.max(1024, Math.round((num(ev.target.value) ?? 1) * 1_048_576)) } }))} data-testid="serial-le-size" />
+              <NumberInput step="any" min={0.001} value={shown((rot.size ?? 0) / 1_048_576)} onChange={(v) => set((x) => ({ ...x, rotate: { size: Math.max(1024, Math.round(v * 1_048_576)) } }))} testId="serial-le-size" className="" />
             </Field>
           )}
           {rotKind === 'every' && (
             <Field label={t('serialLoggers.ed.everyMin')}>
-              <input type="text" inputMode="decimal" value={rot.every ? String(rot.every / 60) : ''} onChange={(ev) => set((x) => ({ ...x, rotate: { every: Math.max(1, (num(ev.target.value) ?? 60) * 60) } }))} data-testid="serial-le-rotate-every" />
+              <NumberInput step="any" min={0.02} value={shown((rot.every ?? 0) / 60)} onChange={(v) => set((x) => ({ ...x, rotate: { every: Math.max(1, v * 60) } }))} testId="serial-le-rotate-every" className="" />
             </Field>
           )}
         </Section>
@@ -321,6 +317,9 @@ export default function LoggerEditor({ t, lo, open, pin, pinned, captures, openC
     </aside>
   );
 }
+
+/** A size in MB or a time in minutes as its field shows it: to 5 digits after the point, so that what was typed comes back from whole bytes as it was. */
+const shown = (v: number): number => Math.round(v * 1e5) / 1e5;
 
 function gateOf(kind: string, isStart: boolean, prev: StartSpec | StopSpec | undefined): StartSpec | StopSpec | undefined {
   if (kind === 'now') return undefined;
@@ -350,14 +349,14 @@ function GateValue({ t, g, onChange }: { t: TFunc; g: StartSpec | StopSpec; onCh
   if (g.kind === 'lines') {
     return (
       <Field label={t('serialLoggers.ed.lines')}>
-        <input type="text" inputMode="numeric" value={g.count} onChange={(ev) => onChange({ ...g, count: Math.max(0, Math.floor(num(ev.target.value) ?? 0)) })} data-testid="serial-le-gate-lines" />
+        <NumberInput integer min={0} value={g.count} onChange={(count) => onChange({ ...g, count })} testId="serial-le-gate-lines" className="" />
       </Field>
     );
   }
   if (g.kind === 'after') {
     return (
       <Field label={t('serialLoggers.ed.seconds')}>
-        <input type="text" inputMode="decimal" value={g.seconds} onChange={(ev) => onChange({ ...g, seconds: num(ev.target.value) ?? 0 })} data-testid="serial-le-gate-seconds" />
+        <NumberInput step="any" min={0} value={g.seconds} onChange={(seconds) => onChange({ ...g, seconds })} testId="serial-le-gate-seconds" className="" />
       </Field>
     );
   }
