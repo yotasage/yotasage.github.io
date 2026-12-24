@@ -92,6 +92,11 @@ check('canonical and Open Graph URLs are on the playground\'s origin', () => {
   return bad.length === 0 || bad.join(', ');
 });
 
+check('/python/main is the playground itself, in the HTML already, and not the page at the old address', () => {
+  if (main.includes('data-testid="python-moved"')) return 'it is the page that says the playground has moved';
+  return main.includes('data-testid="python-dock"') || 'the workbench is not in the HTML';
+});
+
 check('the playground links home and to References on the main site, to /licenses here', () => {
   const want = [`href="${MAIN}/"`, `href="${MAIN}/references"`, 'href="/licenses"'];
   const missing = want.filter((w) => !main.includes(w));

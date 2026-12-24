@@ -1,11 +1,8 @@
 export const en = {
-  // Page metadata & Home card
+  // Page metadata & Home card ('python.title' and 'python.ogAlt' are in python-move.ts, for the page at the old address)
   'python.pageTitle': 'Python Playground · yotasage',
   'python.metaDescription':
     'Run Python 3.14 locally in your browser with Pyodide (NumPy, SciPy, pandas, SymPy, matplotlib, Pillow), Monaco Editor, interactive Console & REPL, and network access off by default.',
-  'python.ogAlt':
-    'Python Playground running CPython 3.14 locally in the browser with Monaco Editor, xterm.js console and REPL, and network access off by default',
-  'python.title': 'Python Playground',
 
 
   // Toolbar & actions
@@ -271,9 +268,6 @@ export const nb: Record<keyof typeof en, string> = {
   'python.pageTitle': 'Python-lekeplass · yotasage',
   'python.metaDescription':
     'Kjør Python 3.14 lokalt i nettleseren med Pyodide (NumPy, SciPy, pandas, SymPy, matplotlib, Pillow), Monaco Editor, interaktiv konsoll og REPL, og nettverkstilgang avslått som standard.',
-  'python.ogAlt':
-    'Python-lekeplass som kjører CPython 3.14 lokalt i nettleseren med Monaco Editor, xterm.js-konsoll og REPL, og nettverkstilgang avslått som standard',
-  'python.title': 'Python-lekeplass',
 
 
   // Toolbar & actions

@@ -43,7 +43,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 ## Build and deploy
 
 - There is **no `next.config` in the repo**. In CI, `actions/configure-pages` (`static_site_generator: next`) creates
-  one with `output: 'export'` and `images.unoptimized`, then `next build` writes `out/`. So a local `npm run build`
+  one with `output: 'export'` and `images.unoptimized`, then `next build` writes `out/` and `scripts/prune-main-export.mjs` takes the Python playground's files out of it. So a local `npm run build`
   is *not* a static export: something that breaks the export (see constraints above) passes locally and fails only
   in CI. Check new code against the constraints by reading it, not just by building.
 - The Pages source (Settings → Pages → Build and deployment) must be **GitHub Actions**. With "Deploy from a branch",
@@ -264,11 +264,14 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   The third feedback (W1–W7, [feedback-3.md](docs/serial-monitor/feedback-3.md)) was built on 2026-12-11.
 - Python playground: lives at **https://python.yotasage.com/python/main** (since 2026-12-14, [docs/python/move.md](docs/python/move.md)),
   built by the repository `yotasage/python-playground` from this one (its workflow's source copy is in
-  `docs/python/python-playground-repo/`): `NEXT_PUBLIC_PYTHON_STANDALONE=1` (read only in `lib/ui/standalone.ts`;
+  `docs/python/python-playground-repo/`): `NEXT_PUBLIC_PYTHON_STANDALONE=1` (read in `lib/ui/standalone.ts` and by the pages `pages/python/*` and `/licenses`;
   links to other pages become `https://yotasage.github.io` links), then `scripts/python-standalone.mjs out out-python`.
   On this site `/python/main` is a hand-over page that unregisters the old service worker and forwards there; the home
   card links there. Plan, module map and checks in `docs/python/` (`npm run ui`: the standalone site; `npm run handover`:
-  the old address; `npm run standalone`: the pruned files). Heavy files still shipped by the main site: BL507.
+  the old address; `npm run standalone`: the pruned files). The main site ships none of the playground's files (BL507): `scripts/build-export.mjs` and
+  `nextjs.yml` build with the variable at `0`, which keeps its code out of the pages, and run
+  `scripts/prune-main-export.mjs` (an explicit list of paths; `public/` keeps everything for `npm run dev` and the
+  playground's own build). A new file in `public/python/` goes on that list.
 - Log hub (`/log-hub/main`, planned; no site code yet): [docs/log-hub/plan.md](docs/log-hub/plan.md) (decisions D1–D86;
   D87–D91 in `decisions-2.md`: O11 answered 2026-12-18, WebSocket only with POST reserved; steps 0–6), `protocol.md`
   (the link protocol, version 1, with `protocol-ws.md` and `protocol-post.md`, checked in four review rounds by two other LLMs; frozen only after the link

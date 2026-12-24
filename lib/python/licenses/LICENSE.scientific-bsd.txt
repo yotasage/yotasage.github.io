@@ -1,6 +1,6 @@
-Curated Scientific & Support Python Packages (Self-Hosted Wheels in /pyodide/)
+Curated Scientific & Support Python Packages (Self-Hosted Wheels in python.yotasage.com/pyodide/)
 
-All wheels listed below are served unmodified from /pyodide/ and verified
+All wheels listed below are served unmodified from https://python.yotasage.com/pyodide/ and verified
 against their SHA-256 digests in pyodide-lock.json.
 
 ===========================================================================

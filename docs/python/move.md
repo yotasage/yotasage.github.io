@@ -35,6 +35,7 @@ Branch `python-move`, worktree `E:\repos\yotasage-python-move`.
 | PM3 | The owner uses the new address. | The owner says so. **Done 2026-12-14:** the owner tested the playground at python.yotasage.com; everything works. |
 | PM4 | M5: the stub, the home card, `CLAUDE.md`, `docs/python/` and the Log hub plan's D52 marked done. | `npm run verify` passes; the old address leads to the new one (no export: owner, 2026-12-14). **Done 2026-12-14 on `python-move-2`** (the Log hub plan's D52 is left to that session): see "PM4: the old address" below. |
 | PM5 | `/python/harness` off this site's origin: the engine harness only in the standalone build, its checks moved there (owner's OK, 2026-12-14). | `npm run verify` passes; `npm run check` passes against the standalone build; `npm run handover` proves this site's `/python/harness` loads no Python and registers no service worker; `ui.mjs` passes in Edge. **Done 2026-12-14 on `python-move-3`:** see "PM5: the engine harness" below. |
+| PM6 | The playground's files and code off the main site (BL507). | The main export has none of them and nothing asks for them; the standalone site is as before. **Done 2026-12-24:** see "PM6" below. |
 
 ## PM2: the workflow (prepared 2026-12-14, not pushed)
 
@@ -104,7 +105,7 @@ The files for `yotasage/python-playground` are kept here, in [python-playground-
     `/python/harness`.
   - The heavy files (`public/pyodide/` 48 MB, `public/python/`) and the playground's page chunk are still in the main
     export. Removing them is not a one-line change (the site's workflow runs `next build` itself, and the engine
-    checks must move first), so it is BL507.
+    checks must move first), so it is BL507 (done: PM6).
   - W1's warning still names Scratchpad, which the new origin does not have: BL508.
 - **Checks.**
   - `npm run handover` (new): 15 of 15 in Edge, Firefox and WebKit, 5 checks each. It checks the home card's link, the
@@ -140,8 +141,37 @@ The files for `yotasage/python-playground` are kept here, in [python-playground-
     worker left): 18 of 18 in Edge, Firefox and WebKit.
   - `ui.mjs`: 107 of 107 in Edge.
   - `standalone-check`: 10 of 10; the deployed site has 1,148 files, without the harness page.
-- **Left.** The heavy files (BL507). `/python/coi-sw.js` is still served here, but nothing on this site registers it
-  any more.
+- **Left.** The heavy files (BL507, done in PM6 below). `/python/coi-sw.js` is still served here, but nothing on this
+  site registers it any more.
+
+## PM6: the playground's files off the main site (BL507, 2026-12-24)
+
+- **Result.** The main export went from 1,310 files and 177.3 MB to 1,266 files and 129.0 MB. The script of the page
+  `/python/main` here has no playground code any more.
+- **The files.** [scripts/prune-main-export.mjs](../../scripts/prune-main-export.mjs) removes a list of named paths from
+  `out/` after the build: `pyodide/`, `python/rt/`, the six worker and helper scripts and `python/xterm.css`. Both
+  `scripts/build-export.mjs` and one step of `.github/workflows/nextjs.yml` run it.
+  - It does nothing when `NEXT_PUBLIC_PYTHON_STANDALONE` is 1.
+  - It removes nothing and exits 1 when the folder is not an export of the main site (home page, `/python/main` and
+    `/python/harness` are looked at), when a page or script that stays asks for a listed file, or when a path leads out
+    of the folder through a link. In the deploy that step has `continue-on-error`, so the site then goes out whole.
+  - `npm run check:live` asks the live site for the files (404) and for the old service worker (200).
+- **Why not the copy scripts.** The playground's workflow runs `npm ci` without the variable and sets it only for
+  `build-export.mjs`, so `public/` must always be complete. `npm run dev` needs that too.
+- **The code.** `pages/python/main.tsx` and `harness.tsx` load the playground (`components/Python/PlaygroundPage.tsx`)
+  and the engine harness (`EngineHarness.tsx`) with `next/dynamic` behind
+  `process.env.NEXT_PUBLIC_PYTHON_STANDALONE === '1'`, read in the page itself.
+  - Next.js folds that to a constant, and leaves the import out, only when the variable has a value.
+    `build-export.mjs` therefore gives `next build` a `0` when nobody set it, and `nextjs.yml` has the same line.
+  - Where nobody sets it (`npm run build`, `npm run dev`) the page is the same and the playground's chunks are only
+    built, never loaded.
+  - `require()` does not work there: the server gets a promise from it, and the standalone site was built with this
+    page instead of the playground, a page that forwards to itself. `python-standalone.mjs` now refuses such a site,
+    and `npm run standalone` checks that the workbench is in the HTML.
+- **What stays here.** The two hand-over pages, `og/python.png`, `/monaco/` (Scratchpad) and `/python/coi-sw.js`: a
+  returning visitor's browser asks for its old service worker once more before the page unregisters it.
+- **`/licenses`** keeps Pyodide's notices and names `python.yotasage.com/pyodide/` as the place it is served from.
+- **To undo it:** take the step "Leave out the Python playground's files" out of `nextjs.yml`, or revert the commit.
 
 ## Open
 

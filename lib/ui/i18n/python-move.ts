@@ -1,7 +1,11 @@
 // EN/NB strings of the page at the old address /python/main on yotasage.github.io, which says that the Python
 // Playground has moved to python.yotasage.com and takes the visitor there (components/Python/PythonMoved.tsx,
 // docs/python/move.md M5 and M6).
+// 'python.title' and 'python.ogAlt' are the playground's too: they are here so the old address loads this table alone.
 export const en = {
+  'python.ogAlt':
+    'Python Playground running CPython 3.14 locally in the browser with Monaco Editor, xterm.js console and REPL, and network access off by default',
+  'python.title': 'Python Playground',
   'python.moved.pageTitle': 'The Python Playground has moved',
   'python.moved.metaDescription': 'The Python Playground now lives at python.yotasage.com.',
   'python.moved.eyebrow': 'New address',
@@ -16,6 +20,9 @@ export const en = {
 };
 
 export const nb: Record<keyof typeof en, string> = {
+  'python.ogAlt':
+    'Python-lekeplass som kjører CPython 3.14 lokalt i nettleseren med Monaco Editor, xterm.js-konsoll og REPL, og nettverkstilgang avslått som standard',
+  'python.title': 'Python-lekeplass',
   'python.moved.pageTitle': 'Python-lekeplassen har flyttet',
   'python.moved.metaDescription': 'Python-lekeplassen ligger nå på python.yotasage.com.',
   'python.moved.eyebrow': 'Ny adresse',

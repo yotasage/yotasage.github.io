@@ -9,6 +9,8 @@
 //    first lines that failed. The engine checks' run (checks.yml) is waited for too; its failure counts here.
 // 2. Every route of page-meta.json is fetched past the cache and its footer must have the commit and the content hash
 //    this checkout gives, so the checkout must be at the pushed commit with no other changes to the site's files.
+//    The Python playground's own files must be gone (scripts/prune-main-export.mjs; that step of the deploy may fail
+//    without stopping it) and its old service worker still there for returning visitors.
 // 3. In a browser each tool opens without errors or requests elsewhere, and those of tasks.mjs do one task (the same
 //    tasks as `npm run check:pages` does on the local export; one marked `notLive` waits until it is published).
 //
@@ -19,6 +21,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { desktop, harness, launch, ROOT, settle, waitFor, watchPage } from '../kit/index.mjs';
+import { REMOVED } from '../../prune-main-export.mjs';
 import { doTask, TASKS } from './tasks.mjs';
 
 const args = process.argv.slice(2);
@@ -96,6 +99,15 @@ if (isLive) {
       }));
     }
     h.check(PAGES, old.length === 0, old.length ? `${old.length} are not: ${old.slice(0, 8).join('; ')}${old.length > 8 ? '; …' : ''}` : '');
+  }
+  if (!only) {
+    const status = (path) => fetch(`${base}/${path}?check=${sha.slice(0, 8)}-${Date.now()}`, { method: 'HEAD', signal: AbortSignal.timeout(30_000) }).then((r) => r.status, (e) => e.message);
+    const gone = ['pyodide/pyodide.asm.wasm', 'python/rt/runner.py', ...REMOVED.filter((p) => !p.endsWith('/'))];
+    const wrong = [];
+    for (const path of gone) { const s = await status(path); if (s !== 404) wrong.push(`/${path} answers ${s}, not 404`); }
+    const sw = await status('python/coi-sw.js');
+    if (sw !== 200) wrong.push(`/python/coi-sw.js answers ${sw}, not 200`);
+    h.check('the Python playground\'s files are left out, its old service worker is there', wrong.length === 0, wrong.length ? [...wrong.slice(0, 4), 'see the step "Leave out the Python playground\'s files" of the deploy run'] : '');
   }
 }
 

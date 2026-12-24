@@ -4,7 +4,8 @@
 // and share URLs name the playground's own origin. Without the switch every value here is the site's own and every
 // href is returned as it was given, so the export is built exactly as before.
 
-/** True only in the playground's standalone build. Next inlines the variable at build time. */
+/** True only in the playground's standalone build. The pages under pages/python/ read the variable themselves: only there
+ *  does the build see a constant and leave the playground out of the main site (docs/python/move.md PM6). */
 export const PYTHON_STANDALONE = process.env.NEXT_PUBLIC_PYTHON_STANDALONE === '1';
 
 /** The main site, which keeps every tool but the playground. */

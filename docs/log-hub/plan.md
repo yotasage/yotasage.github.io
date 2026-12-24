@@ -206,8 +206,8 @@ it built from to `built-from.txt`; no token for it is stored here. **The playgro
 the `/python/` service worker and forwards to the new address, where files and settings start empty; the home card,
 the command palette and the 404 suggestions link there. Since step PM5 (`366f7107`, the same day) `/python/harness` here is the same hand-over page,
 so no page on this site starts Python or registers its service worker; the engine checks run on the standalone
-build, and `python.yotasage.com` does not serve that test page. Still served from this site until BL507, only
-for size: the playground's files, which nothing here loads. DNSSEC waits for its DS record at `.com`. The steps:
+build, and `python.yotasage.com` does not serve that test page. The playground's files
+are off this site since BL507 (2026-12-24). DNSSEC waits for its DS record at `.com`. The steps:
 
 1. Verify `yotasage.com` for the GitHub account (account settings, Pages, "Add a domain": a TXT record), so nobody
    else can claim a subdomain of it on GitHub Pages. No wildcard record (`*.yotasage.com`) pointing at GitHub.
