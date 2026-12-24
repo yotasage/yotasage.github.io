@@ -156,8 +156,15 @@ async function flow(browser, base, nb) {
     // Phone width: the tags stay inside the plot and apart in each lane at each cursor.
     await page.setViewportSize({ width: 390, height: 844 });
     await whenIdle(page);
-    const phone = await waitFor(page, async () => { const t = await laneTags(page); return t.length > 0 ? t : null; }, 8000, 100);
-    const cw = await page.locator(CANVAS).evaluate((c) => c.getBoundingClientRect().width).catch(() => 0);
+    // The tags drawn for the wide window are still named until the plot is drawn at the new width, so wait for tags that
+    // fit it; tags that never do are kept and fail the row below.
+    let phone = null, cw = 0;
+    await waitFor(page, async () => {
+      const t = await laneTags(page);
+      cw = await page.locator(CANVAS).evaluate((c) => c.getBoundingClientRect().width).catch(() => 0);
+      phone = t.length > 0 ? t : null;
+      return phone && t.every((g) => g.x >= -1 && g.x + g.w <= cw + 1);
+    }, 8000, 100);
     const z = [];
     for (const t of phone || []) if (t.x < -1 || t.x + t.w > cw + 1) z.push(`${labelOf[t.traceId]}@${t.cursor} at ${t.x}+${t.w} of ${cw}`);
     const groups = new Map();
