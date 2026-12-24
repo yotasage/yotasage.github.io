@@ -94,7 +94,7 @@ test('a limit in volts is converted to the input\'s unit, and undecided on anoth
     assert.equal(adcLimitLines(m, 'terminal', L(0.02), unit), null);
     const tile = adcTiles(T, shown(m, { unit }, L(0.02))).find((q) => q.k === 'limits')!;
     assert.deepEqual([tile.value, tile.data!.state, tile.data!.why], ['–', 'open', 'limit-unit']);
-    assert.ok(tile.sub!.includes(`in ${unit};`), tile.sub);
+    assert.ok(tile.sub!.includes(`in ${unit};`), String(tile.sub));
     // LSB and % FS need no unit.
     for (const lim of [{ inl: 1, dnl: 1 }, { inl: 1, dnl: 1, inlForm: { unit: 'pctfs' }, dnlForm: { unit: 'pctfs' } }] as Limits[]) assert.deepEqual(checkAdcLimits(m, 'terminal', lim, unit), checkAdcLimits(m, 'terminal', lim));
   }
