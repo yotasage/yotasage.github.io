@@ -4,8 +4,9 @@
 // INL and of the DNL against the DAC's own levels (LSB), the coverage of the 95 % bars (INL terminal and best fit, DNL,
 // and the INL at the codes where the moved bit switches on), the median half-width of the INL bar, and which models the
 // cross-validation picked. The time bases that were left out (piecewise linear, splines) are in commit 644d7b7f.
+// --no-bends: the engine as before K31, without its test against a drift that bends at the runs' starts (BL734).
 //   node check-driftbasis.mjs [--seeds 200] [--first 9000] [--layouts two,partial] [--truths none,bit]
-//                             [--models poly,auto] [--sweep] [--owner --dir … --a … --b …]
+//                             [--models poly,auto] [--sweep] [--no-bends] [--owner --dir … --a … --b …]
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,11 +34,16 @@ const LAYOUTS = {
   two: [run(-1), run(-1)],
   partial: [run(-1), run(-1), run(-1, { stopAfter: Math.round(64 * 0.63) * DWELL })],
   // Each run starts one code from where the one before it ended, so no visit belongs to two runs.
+  // K31: a run up and one back.
+  back: [run(1), run(-1, { from: 62, to: 0 })],
   updown: [run(1), run(-1, { from: 62, to: 0 }), run(1, { from: 1, to: 63 }), run(-1, { from: 62, to: 0 })],
   six: Array.from({ length: 6 }, () => run(-1)),
 };
 // `line` (K30): o and g straight lines in time.
-const TRUTHS = ['none', 'line', 'smooth', 'kink', 'top', 'bit', 'both'];
+// K31 (BL734): `offset` and `gain`: only the offset, or offset and gain, change per run; `weak`: the top bit by 60 µV
+// (a sixteenth of the owner's); `kinkbit`: new slopes at every run's start and the bits of `bit`; `wave`: a temperature's sine
+// of the other truths' size, `ripple` a tenth of it.
+const TRUTHS = ['none', 'line', 'smooth', 'kink', 'wave', 'ripple', 'offset', 'gain', 'weak', 'top', 'bit', 'both', 'kinkbit'];
 
 /** Compiles the engine files the study needs, with the repo's TypeScript, into its own folder. */
 function compile() {
@@ -57,6 +63,13 @@ function compile() {
   }));
   const tsc = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
   if (spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' }).status !== 0) process.exit(1);
+  if (process.argv.includes('--no-bends')) {
+    const js = join(build, 'lib', 'inl', 'drift.js');
+    const was = readFileSync(js, 'utf8');
+    const now = was.replace('bends < best.press', 'false');
+    if (now === was) throw new Error('--no-bends: the test was not found in drift.js');
+    writeFileSync(js, now);
+  }
   writeFileSync(join(build, 'package.json'), '{"type":"commonjs"}\n');
   return build;
 }
@@ -82,13 +95,14 @@ async function studyDriftBasis({ build, args, owner }) {
     const g = S.normal(S.rng(seed ^ 0x5bd1e995));
     const steps = LAYOUTS[layout];
     // `top`: a run's change is its offset and its top bit's weight alone; `bit`, `both`: the other bits change a little too.
-    const moves = truth === 'top' || truth === 'bit' || truth === 'both';
-    const small = truth === 'top' ? 0 : 0.05e-3;
+    const moves = ['top', 'bit', 'both', 'offset', 'gain', 'weak', 'kinkbit'].includes(truth);
+    const small = truth === 'bit' || truth === 'both' || truth === 'kinkbit' ? 0.05e-3 : 0;
+    const top = truth === 'offset' || truth === 'gain' ? 0 : truth === 'weak' ? 0.06e-3 : 0.6e-3;
     const log = S.synthLog({
       name: 'S', seed, startMs: Date.UTC(2026, 11, 1, 8), intervalMs: 10_000, steps, noText: true,
       dac: { codes: 64, zeroV: -6.0592, lsbV: 0.0957, bitErrorsV: [0, 0, 0, 0, -0.0069, -0.0198], randomLsb: 0.002, seed: seed + 1 },
       noise: { whiteV: 1e-6, ppm: 80, flickerV: 2e-6 }, settleTauS: 0.1,
-      runShifts: moves ? steps.filter((x) => x.kind === 'run').map(() => ({ offsetV: 0.5e-3 * g(), bitsV: [0, 1, 2, 3, 4, 5].map((b) => (b === 5 ? 0.6e-3 : small) * g()) })) : undefined,
+      runShifts: moves ? steps.filter((x) => x.kind === 'run').map(() => ({ offsetV: 0.5e-3 * g(), bitsV: [0, 1, 2, 3, 4, 5].map((b) => (b === 5 ? top : small) * g()), ...(truth === 'gain' ? { gainPpm: 50 * g() } : {}) })) : undefined,
     });
     const t = log.truth;
     const span = t.tTrueMs[t.n - 1] - t.startMs;
@@ -99,7 +113,7 @@ async function studyDriftBasis({ build, args, owner }) {
       const [a, b, c, d] = [g(), bend * g(), g(), bend * g()];
       o = (x) => 0.8e-3 * (a * x + b * x * x);
       gain = (x) => 15e-6 * (c * x + d * x * x);
-    } else if (truth === 'kink') {
+    } else if (truth === 'kink' || truth === 'kinkbit') {
       // A new slope of o and g from every run's start.
       const at = t.runs.map((r) => (t.tTrueMs[t.visits[r.visits[0]].start] - t.startMs) / span);
       const so = at.map(() => 0.8e-3 * at.length * 0.7 * g());
@@ -107,6 +121,13 @@ async function studyDriftBasis({ build, args, owner }) {
       const along = (sl) => (x) => at.reduce((v, from, r) => v + sl[r] * Math.max(0, Math.min(x, at[r + 1] ?? 1) - from), 0);
       o = along(so);
       gain = along(sg);
+    }
+    if (truth === 'wave' || truth === 'ripple') {
+      const size = truth === 'wave' ? 1 : 0.1;
+      // Three periods in the log, whatever its runs, with a phase of its own.
+      const [a, c, f] = [size * g(), size * g(), 2 * Math.PI * g()];
+      o = (x) => 0.8e-3 * a * Math.sin(6 * Math.PI * x + f);
+      gain = (x) => 15e-6 * c * Math.sin(6 * Math.PI * x + f);
     }
     let code = 32;
     for (let i = 0; i < t.n; i++) {
@@ -188,6 +209,7 @@ async function studyDriftBasis({ build, args, owner }) {
             q.d[1]++;
             hit(q.cD, e, T.dnlU[i], T.dnlK[i]);
           });
+          if (d?.runLeft?.why === 'bends') q.left = (q.left ?? 0) + 1;
           if (d) q.picks.set(nameOf(d), (q.picks.get(nameOf(d)) ?? 0) + 1);
         }
       }
@@ -196,7 +218,7 @@ async function studyDriftBasis({ build, args, owner }) {
         const rms = (x) => (1e3 * Math.sqrt(x[0] / x[1])).toFixed(3);
         q.hw.sort((x, y) => x - y);
         const picks = [...q.picks].sort((x, y) => y[1] - x[1]);
-        console.log(`  ${m.padEnd(12)} INL ${rms(q.e).padStart(7)} DNL ${rms(q.d).padStart(7)} | ${[q.cT, q.cB, q.cD, q.cF].map(pc).join(' / ')} | ±${(1e3 * q.hw[q.hw.length >> 1]).toFixed(3)} | ${picks.slice(0, 6).map(([k, v]) => `${k} ×${v}`).join(', ')}${picks.length > 6 ? ` … (${picks.length} kinds)` : ''}${m === 'auto' ? `; with the changes ${picks.reduce((v, [k, c]) => v + (k.endsWith('+bits') ? c : 0), 0)}` : ''} | ${(q.ms / seeds).toFixed(0)} ms`);
+        console.log(`  ${m.padEnd(12)} INL ${rms(q.e).padStart(7)} DNL ${rms(q.d).padStart(7)} | ${[q.cT, q.cB, q.cD, q.cF].map(pc).join(' / ')} | ±${(1e3 * q.hw[q.hw.length >> 1]).toFixed(3)} | ${picks.slice(0, 6).map(([k, v]) => `${k} ×${v}`).join(', ')}${picks.length > 6 ? ` … (${picks.length} kinds)` : ''}${m === 'auto' ? `; with the changes ${picks.reduce((v, [k, c]) => v + (k.endsWith('+bits') ? c : 0), 0)}` : ''} | ${(q.ms / seeds).toFixed(0)} ms${q.left ? `; ${q.left} changes left out for bends` : ''}`);
         if (!q.alias.length) continue;
         // A log is bad when the bars miss more than a quarter of its codes.
         const of = (f) => q.alias.filter(f).length;

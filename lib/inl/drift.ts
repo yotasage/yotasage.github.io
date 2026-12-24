@@ -25,6 +25,9 @@
  * run: powers of time that follow from the changes are then left out of o and g (`independent`) and the rest of the
  * model is kept. Without `runChange` nothing here differs from L12a and K6b.
  *
+ * K31 (BL734): with `auto` a change per run is kept, from three runs on, only when it also predicts the visits better
+ * than a drift that bends at the runs' starts and middles (`bendsPress`); else the best model without it is taken.
+ *
  * K4 (BL248): `analyseDriftJob` is the same computation sliced (work.ts), a yield after every `CHUNK` records of each
  * pass; `analyseDrift` runs it in one call.
  */
@@ -122,8 +125,10 @@ export interface DriftResult {
   runTerm?: RunTermResult;
   /** K30 (BL716): what a bend of the drift could hide in the INL (driftAlias.ts); `note`, the words' key, when that is worth a warning. */
   alias?: DriftAlias & { note?: 'inl.drift.alias' };
-  /** K24b: asked for and not possible for this log. */
+  /** K24b: asked for and not possible for this log, or (K31) picked and then left out for a drift that bends. */
   runLeft?: RunChangeLeft;
+  /** K31 (BL734): with `auto`, the PRESS (V²) of a drift that bends at the runs' starts and middles, when a change per run was picked. */
+  bendsPress?: number;
 }
 
 /** The inputs of the fit after the unique-visit and run filter, for the numpy check (`ref.py drift`). */
@@ -212,9 +217,11 @@ interface Candidate {
   dG: number;
   term: RunTerm | null;
   p: number;
+  /** K31 (BL734): in place of the degrees, straight lines in time that bend at these times (s), for `bendsPress`. */
+  bends?: number[];
 }
 
-function* design(t: DriftTable, c0: number, tRef: number, half: number, { dO, dG, term, p }: Candidate): Work<Design> {
+function* design(t: DriftTable, c0: number, tRef: number, half: number, { dO, dG, term, p, bends }: Candidate): Work<Design> {
   const n = t.code.length;
   const x = new Float64Array(n * p);
   const idx = new Map<number, number>();
@@ -222,6 +229,13 @@ function* design(t: DriftTable, c0: number, tRef: number, half: number, { dO, dG
   for (let i = 0; i < n; i++) {
     if ((i & (CHUNK - 1)) === CHUNK - 1) yield i / n;
     const s = (t.tMs[i] - tRef) / half;
+    if (bends) {
+      for (let j = 0; j <= bends.length; j++) {
+        const v = j ? Math.max(0, s - bends[j - 1]) : s;
+        x[i * p + 2 * j] = v;
+        x[i * p + 2 * j + 1] = v * (t.code[i] - c0);
+      }
+    }
     let sj = 1;
     for (let j = 0; j < Math.max(dO, dG); j++) {
       sj *= s;
@@ -375,7 +389,7 @@ function columnsOf(d: Design, kept: number[]): Design {
 function* fitModel(t: DriftTable, c0: number, tRef: number, half: number, c: Candidate): Work<ModelFit> {
   let d = yield* part(design(t, c0, tRef, half, c), 0, c.term ? 0.05 : 0.1);
   let kept = Array.from({ length: c.p }, (_, j) => j);
-  if (c.term) {
+  if (c.term || c.bends) {
     kept = yield* part(independent(d, c.dO + c.dG), 0.05, 0.1);
     if (kept.length < c.p) d = columnsOf(d, kept);
   }
@@ -406,6 +420,31 @@ function spreadOf(res: LinearityResult): SpreadSummary {
     n++;
   }
   return { maxV: n ? mx : NaN, rmsV: n ? Math.sqrt(s2 / n) : NaN, codes: n };
+}
+
+/**
+ * K31 (BL734): a drift that takes a new slope with each run leaves every run an offset and a gain of its own, which
+ * a change per run follows better than the polynomials do, and then the changes and the narrow bars that come with them
+ * are wrong. So a change per run that the cross-validation picks must also predict the visits better than o(t) and g(t)
+ * of straight lines that bend at the runs' starts, alone or also halfway to the next start (for drifts that curve), the
+ * better of the two. That model is a witness only: it is never the result (as a drift model it bends the INL where a bit
+ * weight moved, notes-K24a.md). null: no such model to compare with. With two runs a bend at the second one's start is an
+ * offset and a gain change of that run, so there is nothing to tell apart: from three runs on.
+ */
+function* bendsPress(t: DriftTable, c0: number, tRef: number, half: number, runs: number[]): Work<number | null> {
+  const from = new Map<number, number>();
+  for (let i = 0; i < t.code.length; i++) if (t.run[i] >= 0) from.set(t.run[i], Math.min(from.get(t.run[i]) ?? Infinity, (t.tMs[i] - tRef) / half));
+  const starts = runs.map((r) => from.get(r)!).sort((a, b) => a - b);
+  const free = t.code.length - new Set(t.code).size;
+  let press: number | null = null;
+  if (runs.length < 3) return null;
+  for (const bends of [starts.slice(1), starts.flatMap((v, i) => [v, (v + (starts[i + 1] ?? 1)) / 2]).slice(1)]) {
+    const p = 2 * (bends.length + 1);
+    if (free - p < 2) break;
+    const m = yield* fitModel(t, c0, tRef, half, { dO: 0, dG: 0, term: null, p, bends });
+    if (m.f.ok && Number.isFinite(m.press) && (press === null || m.press < press)) press = m.press;
+  }
+  return press;
 }
 
 /** The candidate models, fewest terms first: every pair of degrees with every change per run. */
@@ -454,8 +493,11 @@ export function* analyseDriftJob(
   const groups = new Set(t.code).size;
 
   const models: DriftModel[] = [];
-  let best: { c: Candidate; press: number; fit: ModelFit | null } | null = null;
+  type Picked = { c: Candidate; press: number; fit: ModelFit | null };
+  let best: Picked | null = null;
   let none: ModelFit | null = null;
+  let bestPlain: Picked | null = null;
+  let bends: number | null = null;
   const plain: Candidate = { dO: 0, dG: 0, term: null, p: 0 };
   let runLeft: RunChangeLeft | undefined;
   const cands = candidates(set, runTerms(set.runChange ?? 'none', t, lin.bitModel ?? pooled.settings.bitModel ?? {}, notes, (why) => (runLeft = why)));
@@ -478,8 +520,17 @@ export function* analyseDriftJob(
     models.push({ ...about, params: m.d.p, press: m.press, singular });
     if (singular || !Number.isFinite(m.press)) continue;
     if (!best || m.press < best.press * (1 - PRESS_SLACK)) best = { c, press: m.press, fit: m };
+    if (!c.term && (!bestPlain || m.press < bestPlain.press * (1 - PRESS_SLACK))) bestPlain = { c, press: m.press, fit: m };
   }
   if (!best) best = { c: plain, press: NaN, fit: null };
+  if (best.c.term && set.runChange === 'auto') {
+    bends = yield* bendsPress(t, c0, tRef, half, best.c.term.runs);
+    if (bends !== null && bends < best.press && bestPlain) {
+      runLeft = { why: 'bends', runs: best.c.term.runs.length, visits: n };
+      notes.push("The change per run is left out of the drift model: a drift that bends with the runs predicts the visits better.");
+      best = bestPlain;
+    }
+  }
   const skipped = models.filter((m) => m.singular && m.params > 0).length;
   if (skipped) notes.push(`${skipped} model(s) left out: their drift cannot be told apart from the INL with these visits (or too few repeated visits).`);
   const { dO, dG, term, p } = best.c;
@@ -648,7 +699,7 @@ export function* analyseDriftJob(
     settings: set, offsetDegree: dO, gainDegree: dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(theta), cov: Array.from(cov),
     tauV: Math.sqrt(tau2), tauNoneV: Math.sqrt(none.f.ok ? tauSq(none.f, t, none.d) : NaN), residualRmsV: n ? Math.sqrt(rr / n) : NaN, records: n,
     levels, curve, oRangeV: oR, gRangeV: gR, linearity, before: spreadOf(pooled), after: spreadOf(linearity), notes, ms: performance.now() - t0,
-    ...(runTerm ? { runTerm } : {}), ...(alias ? { alias } : {}), ...(runLeft ? { runLeft } : {}),
+    ...(runTerm ? { runTerm } : {}), ...(alias ? { alias } : {}), ...(runLeft ? { runLeft } : {}), ...(bends !== null ? { bendsPress: bends } : {}),
   };
 }
 

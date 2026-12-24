@@ -27,7 +27,7 @@ def design_bits(code, binary, seg):
     return np.column_stack(cols)
 
 
-def fit(c, d_o, d_g, changes):
+def fit(c, d_o, d_g, changes, bends=0):
     code = np.asarray(c["code"])
     y, se = np.asarray(c["mean"]), np.asarray(c["se"])
     s = (np.asarray(c["tMs"]) - c["tRef"]) / c["half"]
@@ -35,12 +35,20 @@ def fit(c, d_o, d_g, changes):
     codes = np.unique(code)
     D = (code[:, None] == codes[None, :]).astype(float)
     powers = [s ** (j + 1) for j in range(d_o)] + [s ** (j + 1) * (code - c["c0"]) for j in range(d_g)]
+    if bends:
+        # K31 (BL734): o and g as straight lines in time that bend at every later run's start (1), and halfway to the next (2).
+        starts = sorted(s[run == r].min() for r in set(run.tolist()) if r >= 0)
+        knots = starts[1:] if bends == 1 else starts[1:] + [(a + b) / 2 for a, b in zip(starts, starts[1:] + [1.0])]
+        ramps = [s] + [np.maximum(0, s - k) for k in knots]
+        powers = [v for r in ramps for v in (r, r * (code - c["c0"]))]
     T = np.column_stack(powers) if powers else np.zeros((len(y), 0))
     q = 0
     B = np.zeros((len(y), 0))
     keep = list(range(T.shape[1]))
-    if changes:
+    if changes or bends:
         X = design_bits(code, c["binary"], c["thermometerMsbs"])
+        if bends:
+            X = X[:, :0]
         q = X.shape[1]
         runs = sorted(r for r in set(run.tolist()) if r >= 0)
         B = np.column_stack([X * ((run == r).astype(float) - (run == runs[-1]).astype(float))[:, None] for r in runs[:-1]])
@@ -93,6 +101,15 @@ def case(c):
     for x in pairs:
         if x[4]["press"] is not None and (best is None or x[4]["press"] < best[4]["press"] * (1 - SLACK)):
             best = x
+    witness = None
+    if best[2] and len(set(r for r in c["run"] if r >= 0)) >= 3:
+        # From three runs on, a change per run stands only when it predicts the visits better than a drift that bends with the runs.
+        witness = min((w for w in (fit(c, 0, 0, False, b)["press"] for b in (1, 2)) if w is not None), default=None)
+        if witness is not None and witness < best[4]["press"]:
+            best = None
+            for x in pairs:
+                if not x[2] and x[4]["press"] is not None and (best is None or x[4]["press"] < best[4]["press"] * (1 - SLACK)):
+                    best = x
     _, d_g, ch, d_o, f = best
     g, b, cov, codes, n = f["g"], f["b"], f["cov"], f["codes"], np.asarray(c["n"], dtype=float)
     full = [*f["keep"], *range(f["nt"], f["nt"] + f["p"] - len(f["keep"]))]
@@ -102,7 +119,7 @@ def case(c):
     big = np.zeros((p, p))
     big[np.ix_(full, full)] = cov
     out = {
-        "models": [{"dO": x[3], "dG": x[1], "changes": x[2], "press": x[4]["press"], "cond": x[4].get("cond"), "free": x[4].get("free")} for x in pairs], "dO": d_o, "dG": d_g, "changes": ch,
+        "models": [{"dO": x[3], "dG": x[1], "changes": x[2], "press": x[4]["press"], "cond": x[4].get("cond"), "free": x[4].get("free")} for x in pairs], "dO": d_o, "dG": d_g, "changes": ch, "witness": witness,
         "coef": coef.tolist(), "cov": big.ravel().tolist(), "levels": b[:g].tolist(), "tau": f["tau"],
     }
     # Each corrected level's mean model row, weighted by the readings, and the runs' mean change on its bits.

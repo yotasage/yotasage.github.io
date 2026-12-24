@@ -39,9 +39,20 @@ export function checkK24a({ build, ok, python, cases: owner }) {
       name: 'S', seed: more.seed ?? 5, startMs: Date.UTC(2026, 11, 1, 8), intervalMs: 1000, noText: true,
       dac: { codes: 32, zeroV: 0.1, lsbV: 0.02, bitErrorsV: [0.0004, -0.0003, 0.0006, -0.0005, 0.0012] },
       steps: steps.map((s) => ({ kind: 'run', dwell: 40, ...s })), noise: { whiteV: 3e-6, ppm: 0, flickerV: 1e-6 }, settleTauS: 0.05,
-      runShifts: steps.map(() => ({ offsetV: 80e-6 * g(), bitsV: [0, 1, 2, 3, 4].map((b) => (b === 4 ? 90e-6 : 8e-6) * g()) })),
+      runShifts: more.bend ? undefined : steps.map(() => ({ offsetV: 80e-6 * g(), bitsV: [0, 1, 2, 3, 4].map((b) => (b === 4 ? 90e-6 : 8e-6) * g()) })),
       drift: { codePoly: { offsetV: [2e-4, -1e-4], gainV: [6e-6, -3e-6], c0: 15.5 } },
     });
+    if (more.bend) {
+      // K31 (BL734): a new slope of o and g from every run's start, and no change per run.
+      const { truth } = log;
+      const slopes = truth.runs.map(() => [1.5e-3 * g(), 4e-5 * g()]);
+      const from = truth.runs.map((r) => truth.visits[r.visits[0]].start / truth.n);
+      let code = 16;
+      for (let i = 0; i < truth.n; i++) {
+        if (truth.code[i] >= 0) code = truth.code[i];
+        from.forEach((f, r) => (truth.values[i] += Math.max(0, Math.min(i / truth.n, from[r + 1] ?? 1) - f) * (slopes[r][0] + slopes[r][1] * (code - 15.5))));
+      }
+    }
     const view = S.synthView(log.truth);
     const steps2 = St.detectSteps(view, Sel.selectionMask(view, Sel.defaultSelection()));
     const levels = Lv.findLevels(steps2);
@@ -53,6 +64,7 @@ export function checkK24a({ build, ok, python, cases: owner }) {
     synth('synth, 3 runs up, the last partial', [{ dir: 1 }, { dir: 1 }, { dir: 1, stopAfter: 21 * 40 }]),
     synth('synth, up and down', [{ dir: 1 }, { dir: -1, from: 30, to: 0 }, { dir: 1, from: 1, to: 31 }, { dir: -1, from: 30, to: 0 }], { seed: 6 }),
     synth('synth, 2 thermometer MSBs', [{ dir: 1 }, { dir: 1 }, { dir: 1 }], { seed: 7, bitModel: { bits: 5, thermometerMsbs: 2 } }),
+    synth('synth, 4 runs up, a drift that bends at their starts', [{ dir: 1 }, { dir: 1 }, { dir: 1 }, { dir: 1 }], { seed: 8, bend: true }),
     ...owner.filter((c) => !c.name.startsWith('synth')),
   ];
   const inputs = [];
@@ -82,8 +94,13 @@ export function checkK24a({ build, ok, python, cases: owner }) {
     const { d } = c;
     const g = ref[i];
     const t = d.runTerm;
+    // K31 (BL734): the drift that bends at the runs' starts, the witness against a change per run.
+    const wit = d.bendsPress === undefined && g.witness === null ? 0 : Math.abs(d.bendsPress / g.witness - 1);
+    ok(wit <= 1e-8, `${c.name}: PRESS of a drift that bends ${d.bendsPress}, numpy ${g.witness}`);
     const same = d.offsetDegree === g.dO && d.gainDegree === g.dG && !!t === g.changes;
-    ok(same && !!t, `${c.name}: o ${d.offsetDegree}, g ${d.gainDegree}${t ? ' with' : ' without'} the changes; numpy o ${g.dO}, g ${g.dG}${g.changes ? ' with' : ' without'}`);
+    const bent = c.name.includes('bends');
+    ok(same && !!t !== bent && (d.runLeft?.why === 'bends') === bent, `${c.name}: o ${d.offsetDegree}, g ${d.gainDegree}${t ? ' with' : ' without'} the changes; numpy o ${g.dO}, g ${g.dG}${g.changes ? ' with' : ' without'}`);
+    if (bent) console.log(`  ${c.name}: a change per run left out, PRESS ${Math.min(...d.models.filter((m) => m.runChange && Number.isFinite(m.press)).map((m) => m.press)).toExponential(3)} against ${d.bendsPress.toExponential(3)} for the drift that bends; the witness within ${wit.toExponential(2)} of numpy`);
     if (!same || !t) return;
     // PRESS of every model both could fit.
     let press = 0;

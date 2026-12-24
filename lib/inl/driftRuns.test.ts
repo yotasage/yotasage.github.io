@@ -28,7 +28,7 @@ function analyse(steps: SynthStep[], runShifts?: LevelShift[], runChange?: RunCh
   const pooled = analyseLinearity(st, levels, lin);
   const recs: DriftRecord[] = withTimes(levelRecords(st, levels), (v) => (st.visits[v].startMs + st.visits[v].endMs) / 2);
   const fit = (change?: RunChange): DriftResult => analyseDrift(recs, runMeta(levels), lin, pooled, change ? { runChange: change } : {}, 1);
-  return { log, pooled, recs, fit, d: fit(runChange) };
+  return { log, pooled, recs, runs: runMeta(levels), fit, d: fit(runChange) };
 }
 
 /** Largest error of the terminal INL against the DAC's own levels, LSB. */
@@ -113,4 +113,29 @@ test('K24a: what cannot be fitted is left out with a note, and the default model
   assert.equal(runTerms('auto', { code: [0, 1, 0, 1], run: [0, 0, 1, 1] }, {}, notes).length, 2);
   const one = analyse([up], undefined, 'auto').d;
   assert.ok(!one.runTerm && one.notes.some((n) => /two runs or more/.test(n)));
+});
+
+test('K31 (BL734): a drift that bends at the runs’ starts is not taken for a change per run; a bit weight that moves still is', () => {
+  // A new slope of the offset and of the gain from each run's start (V and V per code over the whole log).
+  const slopes = [[2e-3, 5e-5], [-1.5e-3, -6e-5], [1e-3, 7e-5], [-2.5e-3, -3e-5]];
+  const { recs, runs, fit, pooled } = analyse([up, up, up, up]);
+  const from = [0, 1, 2, 3].map((r) => Math.min(...recs.filter((x) => x.run === r).map((x) => x.tMs)));
+  const span = Math.max(...recs.map((x) => x.tMs)) - from[0];
+  const bent = recs.map((x) => ({
+    ...x, mean: x.mean + slopes.reduce((v, [o, g], r) => v + (Math.max(0, Math.min(x.tMs, from[r + 1] ?? Infinity) - from[r]) / span) * (o + g * (x.code - 15.5)), 0),
+  }));
+  const of = (runChange: RunChange) => analyseDrift(bent, runs, { runs: 'all' }, pooled, { runChange }, 1);
+  const auto = of('auto');
+  assert.equal(auto.runTerm, undefined);
+  assert.equal(auto.runLeft?.why, 'bends');
+  assert.ok(auto.models.some((m) => m.runChange && m.press > auto.bendsPress!), 'the changes were tried and predict worse');
+  const none = of('none');
+  assert.deepEqual([auto.offsetDegree, auto.gainDegree, auto.coef], [none.offsetDegree, none.gainDegree, none.coef], 'the model without the changes, to the last bit');
+  assert.ok(of('bits').runTerm, 'asked for, they are fitted');
+  assert.equal(fit('auto').bendsPress, undefined, 'nothing picked, nothing to compare');
+  const moved = analyse([up, up, up, up], [top(0, 90e-6), top(0, -60e-6), top(0, 20e-6), top(0, -50e-6)], 'auto').d;
+  assert.ok(moved.runTerm && !moved.runLeft && moved.bendsPress! > Math.min(...moved.models.filter((m) => m.runChange).map((m) => m.press)));
+  // Two runs: a bend at the second one's start is an offset and a gain change of it, so there is nothing to compare with.
+  const two = analyse([up, { kind: 'run', dir: -1, from: 30, to: 0, dwell: 30 }], [top(0, 90e-6), top(300e-6, -60e-6)], 'auto').d;
+  assert.ok(two.runTerm && !two.runLeft && two.bendsPress === undefined);
 });

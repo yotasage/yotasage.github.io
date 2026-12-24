@@ -166,6 +166,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.drift.change.left.runs': 'Endringen per kjøring er utelatt: den trenger to kjøringer eller flere.',
   'inl.drift.change.left.codes': 'Endringen per kjøring er utelatt: den trenger hele koder fra 0 innenfor bitmodellen.',
   'inl.drift.change.left.size': 'Endringen per kjøring er utelatt: {runs} kjøringer med {visits} besøk er en for stor tilpasning.',
+  'inl.drift.change.left.bends': 'Endringen per kjøring er utelatt: en drift som bøyer seg ved starten eller midt i kjøringene, forutsier besøkene bedre.',
   'inl.drift.change.held': 'En jevn drift ser her lik ut som en endring per kjøring, så den regnes med i endringene.',
   'inl.drift.change.try': 'Prøv Endring per kjøring over.',
   'inl.drift.change.per': 'per kjøring',

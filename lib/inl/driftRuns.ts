@@ -43,9 +43,10 @@ export interface RunTermResult {
   heldGain: number[];
 }
 
-/** K24b: why the change per run was not fitted, for the page's words (the note says it in English). */
+/** K24b: why the change per run is not in the model, for the page's words (the note says it in English); `bends` (K31): a
+ *  drift that bends at the runs' starts predicts the visits better. */
 export interface RunChangeLeft {
-  why: 'runs' | 'codes' | 'size';
+  why: 'runs' | 'codes' | 'size' | 'bends';
   runs: number;
   visits: number;
 }

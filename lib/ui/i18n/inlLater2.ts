@@ -170,6 +170,7 @@ export const en = {
   'inl.drift.change.left.runs': 'The change per run is left out: it needs two runs or more.',
   'inl.drift.change.left.codes': 'The change per run is left out: it needs whole codes from 0 within the bit model.',
   'inl.drift.change.left.size': 'The change per run is left out: {runs} runs of {visits} visits are too large a fit.',
+  'inl.drift.change.left.bends': 'The change per run is left out: a drift that bends at the start or in the middle of the runs predicts the visits better.',
   'inl.drift.change.held': 'A steady drift looks the same as a change per run here, so it is counted in the changes.',
   'inl.drift.change.try': 'Try Change per run above.',
   'inl.drift.change.per': 'per run',
