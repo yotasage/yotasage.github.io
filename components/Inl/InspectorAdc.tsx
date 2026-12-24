@@ -2,7 +2,8 @@
  * L11b: the Inspector's Test section for the selected log: what the log holds (DAC staircase, ADC histogram or ADC
  * stepped), automatic from lib/inl/adc/detect.ts with its reason, a typed mode with "Default" back and undo (no forced
  * modes); for a histogram the input signal (ramp or sine), assumed with its reason unless typed. Each change is one
- * undo entry in `InlEditState.adc`. K22: the test's other fields are InspectorAdcMore.tsx's.
+ * undo entry in `InlEditState.adc`. K22: the test's other fields are InspectorAdcMore.tsx's. K32: a file with an input and
+ * a code column is offered the stepped test with a button; it never starts by itself (the owner, 2026-12-24).
  */
 import type { AdcInput, InlMode } from '../../lib/inl/adc/types';
 import type { LogInfo } from '../../lib/inl/worker/protocol';
@@ -13,6 +14,7 @@ import InspectorAdcMore, { columnsOf } from './InspectorAdcMore';
 import { adcWords, modeShort } from './adcTiles';
 import { logName } from './LogsPanel';
 import { ChoiceField } from './SettingFields';
+import { Row } from '../Plotter/inspector/Field';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 
@@ -58,7 +60,16 @@ export default function TestSection({ x, log }: { x: InlSession; log: LogInfo | 
         </p>
       )}
       {cur.mode !== null && <p className={s.note}>{t('inl.adc.typedNote', { mode: modeShort(t, autoMode) })}</p>}
-      {!codeLinked && cols.all.length > 1 && st.mode !== 'adc-stepped' && <p className={s.note} data-testid="inl-adc-columnshint">{t('inl.adc.columnsHint', { input: cols.input[0], code: cols.codes[0] })}</p>}
+      {!codeLinked && cols.all.length > 1 && st.mode !== 'adc-stepped' && (
+        <div>
+          <p className={s.note} data-testid="inl-adc-columnshint">{t('inl.adc.columnsHint', { input: cols.input[0], code: cols.codes[0] })}</p>
+          <Row>
+            <button type="button" className={s.back} data-testid="inl-adc-use-columns" onClick={() => set({ ...cur, mode: 'adc-stepped', input: null }, t('inl.adc.mode'), modeLabel('adc-stepped'))}>
+              {t('inl.adc.useColumns')}
+            </button>
+          </Row>
+        </div>
+      )}
       {codeLinked && st.mode === 'dac-staircase' && <p className={s.note} data-testid="inl-adc-codehint">{t('inl.adc.codeLogHint')}</p>}
       {st.error === 'need-code' && <p className={s.warn} data-testid="inl-adc-needcode">{t('inl.adc.needCode')}</p>}
       {st.mode === 'adc-histogram' && (

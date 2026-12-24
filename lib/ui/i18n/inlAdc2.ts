@@ -108,7 +108,8 @@ export const en = {
   'inl.adc.col.vTitle': 'The same level in the input’s unit, from the input as typed',
   'inl.adc.col.h': 'Hysteresis ({unit})',
   // K22.
-  'inl.adc.columnsHint': 'The file also holds {input} and {code}. If they are an ADC’s input and output, choose ADC stepped.',
+  'inl.adc.columnsHint': 'The file also holds {input} and {code}. If they are an ADC’s input and output, you can test the ADC with them.',
+  'inl.adc.useColumns': 'Test as ADC stepped',
   'inl.adc.tile.offsetErr': 'Offset error',
   'inl.adc.tile.lsbKnown': '± {u} · from the input as typed',
   'inl.adc.tile.hyst': 'Hysteresis',

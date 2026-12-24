@@ -107,7 +107,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.adc.col.vTitle': 'Det samme nivået i inngangens enhet, fra inngangen slik den er skrevet inn',
   'inl.adc.col.h': 'Hysterese ({unit})',
   // K22.
-  'inl.adc.columnsHint': 'Filen inneholder også {input} og {code}. Hvis de er inngangen og utgangen til en ADC, velg ADC i trinn.',
+  'inl.adc.columnsHint': 'Filen inneholder også {input} og {code}. Hvis de er inngangen og utgangen til en ADC, kan du teste ADC-en med dem.',
+  'inl.adc.useColumns': 'Test som ADC i trinn',
   'inl.adc.tile.offsetErr': 'Forskyvningsfeil',
   'inl.adc.tile.lsbKnown': '± {u} · fra inngangen som skrevet inn',
   'inl.adc.tile.hyst': 'Hysterese',
