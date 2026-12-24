@@ -16,18 +16,7 @@ One line per file of `scripts/harness/plotter/` (its own `package.json`: `playwr
 
 ## Files
 
-The browser checks (`ui.mjs` and every `ui-*.mjs` area), `perf.mjs`, and `shots.mjs` are in [modules-harness-ui.md](modules-harness-ui.md), the benchmark (`bench*`) in [modules-harness-bench.md](modules-harness-bench.md).
-
-Browser areas added since modules-harness-ui.md filled up (40 kB; listed here until it is split):
-
-- `ui-clock.mjs` (O4a, notes-O4.md): areas `clock` and `clocknb`, on two HMC8012 logs from `fixtures/hmclog.mjs` at A0's and B0's start times (12 h and 8 h, 2 s a row, flags, so the digital layout): an RTB CSV then both logs (axis stays in seconds, the note, Show clock time, undo); the logs alone (dated ticks, B0's offset, a sample at 00:00:00.997 at the same X, the chip's alignment off and undo, A/B and hover badges, Inspector and X axis menu switch with the view kept, undo, reload, SVG tick text); the owner's A0.CSV and B0.CSV by exact path (SKIP when missing); Norwegian chip, menu and palette.
-- `ui-daymarks.mjs` (O4b, notes-O4.md): areas `daymarks` and `daymarksnb`, on HMC8012 logs over two midnights (10 s a row): the day marks (`data-daymarks` of the overlay canvas, the SVG export), Day marks off and undo, none with Seconds, the X min field in clock time with its message, the layout chip (One plot, undo, the flag channels hidden, no switch back when a log is added), the palette's Layout and log X; the owner's A0/B0 (SKIP when missing).
-- `ui-bode.mjs` `family` (BL758, area `bode`): the loop and the same with three times the gain in one file: the smaller margins with their run, the other run's as other crossings, and that run hidden.
-- `ui-sendfft-runs.mjs` (BL758, areas `sendfft`, `sendfftnb`): a family of a 500 Hz and a 1 200 Hz run: Quick sends the first, Advanced the one chosen, each named, at its own rate, with its tone found by the FFT page. `whyFlow` (BL766): five samples are too few, said in the page's language.
-- `ui-sweep-run.mjs` (BL765, areas `sweep`, `sweepnb`): a family's measurements, statistics, harmonics and cursors are of the run named in the dock, follow the run chosen there, and are undone with it.
-- `ui-formula-errors.mjs` (BL760, areas `sweep`, `sweepnb`): four of the Calculator's errors in the page's language.
-- `perf-runs.mjs` (BL759): the rows B-PAN-FILL (20) and (200) of `perf.mjs`: makes `gen-runs-<n>x10k.raw` once, pans without and with the fill in turns.
-- `ui-sweep-areas.mjs` (BL754, BL759, area `sweep`): two runs at levels that leave the middle of the plot empty: the fill is a band per run and the X-Y view a curve per run, nothing between them; a fill to a family of other runs changes no pixel and the Inspector says why.
+The browser checks (`ui.mjs` and every `ui-*.mjs` area), `perf.mjs`, and `shots.mjs` are in [modules-harness-ui.md](modules-harness-ui.md) and its second part [modules-harness-ui-2.md](modules-harness-ui-2.md) (the areas from the studio shell on), the benchmark (`bench*`) in [modules-harness-bench.md](modules-harness-bench.md).
 
 - `package.json`, `package-lock.json`, `.gitignore`: the harness package (S1a).
 - `ui-fftcoherent.mjs`: moved to the FFT harness in FFT step S1b, as `scripts/harness/fft/ui-coherent.mjs` (area `coherent` of its `npm run ui`; [docs/fft/modules-harness.md](../fft/modules-harness.md)).

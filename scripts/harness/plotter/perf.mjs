@@ -12,7 +12,7 @@ import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { devices } from 'playwright-core';
 import { OUT } from './lib.mjs';
-import { CANVAS, ROUTE, START, choose, launchBrowser, openFiles, showFigure, startExample, startSite } from './ui-lib.mjs';
+import { CANVAS, ROUTE, START, choose, launchBrowser, openFiles, pageShown, showFigure, startExample, startSite } from './ui-lib.mjs';
 import { PERF_INIT, driveFrames, firstLoadJs, frameStats, longTasks, median, memoryNow, ms, now, startIsolatedProxy, waitSave, withLimit } from './perf-lib.mjs';
 import { fillFrames } from './perf-runs.mjs';
 
@@ -45,7 +45,7 @@ async function newPage(b = base, { viewport = VIEW, device = null, watchDraw = f
 async function closePage(p) { if (!p) return; open.delete(p.context); await p.context.close().catch(() => {}); }
 async function gotoPlotter(p, b = base) {
   await p.page.goto(b + ROUTE, { waitUntil: 'load', timeout: 30000 });
-  await p.page.waitForSelector(CANVAS, { timeout: 20000 });
+  await pageShown(p.page);
   await waitSave(p.page, 0, 10000); // the page's first autosave, 800 ms after it mounts
   // X1: the page opens on the start screen; the rows start from the first example, as the page did on load before.
   await startExample(p.page);

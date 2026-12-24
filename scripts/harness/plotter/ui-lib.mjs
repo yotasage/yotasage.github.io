@@ -99,7 +99,7 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
     await prepare(page);
   }
   await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 30000 });
-  await page.waitForSelector(CANVAS, { timeout: 20000 });
+  await pageShown(page);
   if (!(await waitFor(page, async () => (await readState(page)) !== null, 6000))) throw new Error('the page wrote no autosave within 6 s');
   const kind = await waitFor(page, () => page.evaluate(() => window.__plotter?.kind ?? null), 12000);
   if (kind !== HOST) throw new Error(`the page runs its data core on ${kind || 'no host'}, not ${HOST}`);
@@ -111,6 +111,13 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
 }
 
 export const START = '[data-testid=plotter-start]';
+
+/**
+ * Waits until the page shows its plot or, without data, its start screen. The start screen comes 200 ms after the page on
+ * a first visit and hides the plot, so a wait for the plot alone saw it only when the check looked in between: on a busy PC
+ * it often waited its 20 s beside a page that was ready (BL768).
+ */
+export const pageShown = (page, timeout = 20000) => page.waitForSelector(`${START}:visible, ${CANVAS}:visible`, { timeout });
 
 /** Clicks the start screen's first example card when the start screen shows, and waits until it is drawn. */
 export async function startExample(page, index = 0) {
