@@ -61,7 +61,8 @@ cost about 45% less, before counting savings from fewer checks.
 - **Rules for parallel agents in one worktree** (learnt in the serial monitor's S4a, S4b and S2b, 2026-12-09):
   - one shared lock folder (`.local/harness.lock`, taken with `mkdir` in a loop with a time limit) around every
     `npm test`, `npm run verify`, build and harness browser run, each wrapped in `timeout` and released whatever the
-    exit code; never held while editing;
+    exit code; never held while editing. Release it by its absolute path: an exit trap with a relative `rmdir` after a
+    `cd` left the lock behind and held two agents up for about 25 minutes (2026-12-24);
   - a new test file is run on its own until it passes, and every timer it starts is cleared or `unref`'d: `npm test`
     runs every agent's tests, and a half-written test that hung held the lock for half an hour, twice;
   - each agent gets its own decision numbers and harness port; one agent owns the shared docs and commits itself, the
