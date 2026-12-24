@@ -496,7 +496,7 @@ export class DataCore {
     this.jobs.start(
       m.job,
       null,
-      fftHandoffJob(tr, m.range, m.xUnit, m.reduceTo, m.resampleRate, others, !!m.pair),
+      fftHandoffJob(tr, m.range, m.xUnit, m.reduceTo, m.resampleRate, others, !!m.pair, m.run),
       (value) => {
         // The samples move to the page (no copy of 10 M samples), every column's buffer.
         const b = value as FftHandoffBuild;

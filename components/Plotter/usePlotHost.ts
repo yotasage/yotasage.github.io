@@ -473,10 +473,10 @@ export class PlotHostLink {
     return withWait(() => this.host, { kind: format === 'preview' ? 'preview' : 'export', format }, (on) => this.job(msg, 'exported', on), format === 'preview' ? undefined : (j) => this.cancelJob(j));
   }
 
-  /** The FFT tool's payload (`fftHandoff`; O1e: `others`, `pair`); O3c: a cancellable wait naming the plan's `samples`. */
-  async fftHandoff(traceId: string, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, others: string[] = [], pair = false, samples?: number): Promise<FftHandoffBuild> {
+  /** The FFT tool's payload (`fftHandoff`; O1e: `others`, `pair`; BL758: a family's `run`); O3c: a cancellable wait naming the plan's `samples`. */
+  async fftHandoff(traceId: string, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, others: string[] = [], pair = false, samples?: number, run?: number): Promise<FftHandoffBuild> {
     const what: WaitWhat = { ...analysisWhat(this.doc?.traces, { kind: 'sendFft', traceId }), samples };
-    return (await withWait(() => this.host, what, (on) => this.job({ type: 'fftHandoff', traceId, range, xUnit, reduceTo, resampleRate, others, pair }, 'fftHandoff', on), (j) => this.cancelJob(j))).value;
+    return (await withWait(() => this.host, what, (on) => this.job({ type: 'fftHandoff', traceId, range, xUnit, reduceTo, resampleRate, others, pair, ...(run === undefined ? {} : { run }) }, 'fftHandoff', on), (j) => this.cancelJob(j))).value;
   }
 
   /** Reads a file or pasted text in the core (`load`); throws the reader's error (a limit as `WaveformLimitError`). */

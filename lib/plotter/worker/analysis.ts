@@ -210,7 +210,7 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
     }
     case 'sendPlan':
       // O1b: what Send to FFT sends over the range (counts and ends only, two binary searches); O1d-2: reduced, or resampled at a rate.
-      return tr.kind === 'analog' ? sendPlanOf(tr, key.range, key.params?.send?.reduceTo ?? null, key.params?.send?.rate ?? null, others ?? []) : null;
+      return tr.kind === 'analog' ? sendPlanOf(tr, key.range, key.params?.send?.reduceTo ?? null, key.params?.send?.rate ?? null, others ?? [], key.params?.send?.run) : null;
     case 'eye': {
       const eye = key.params?.eye;
       if (!eye) throw new Error('eye needs params.eye');

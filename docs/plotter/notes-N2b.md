@@ -196,3 +196,16 @@ margins of 15 dB and 20 dB said 0 dB. Now (bodeRuns.ts) each shown run is measur
 k of the phase, or with a plain trace. The smallest margin of the runs is the margin, as with several crossings before,
 and the tile, the chip and the other crossings name their run (`15.0 dB at 31.6 Hz (r=2k)`). Families of different runs
 have no margin, nor has a pair without a run shown on both, and the block says so in place of "no crossing".
+
+**Send to FFT.** All runs went as one signal over one run's time: with N runs, N times the real sample rate, so every
+frequency N times too high, and a jump back in time between the runs; the X range was not used either. A send now takes
+**one run** (sendRuns.ts): the first one shown, or the one chosen in the Advanced dialog's new Run list, which is there
+for a family only; the choice is kept for that file while the page is open, and Quick uses it. The run stands in Quick's
+button, tooltip and menu item before the send, and in the toast and the FFT tool's note after it (`V(out) (r=1k)`).
+Several families with the same runs send the same run of each; families of different runs are not sent together, and the
+dialog says so. Chosen over a run "under the selection", which the plotter does not have, and over a question at every
+Quick send.
+
+**Seen on the way, not changed:** the harmonic table (harmonics.ts) reads a family as one record and takes its rate from
+the samples' ends (read in the code, not run); the spectrogram refuses an X that goes back. The delay, the statistics and the measurements of the whole
+record still take a family as one (the run table has each run's).

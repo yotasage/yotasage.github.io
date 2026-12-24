@@ -14,6 +14,8 @@ import {
   type SendRange,
 } from '../../lib/plotter/sendFft';
 import { formatEng, type CursorState, type FigureConfig } from '../../lib/plotter/types';
+import { sendName, sendRunOf, sendRunsAgree } from '../../lib/plotter/sendRuns';
+import { isFamily } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { PlotHostLink } from './usePlotHost';
 import type * as FftSenderModule from './fftSender';
@@ -60,23 +62,29 @@ const TIP: Record<SendRange, 'plotter.send.tipView' | 'plotter.send.tipAll' | 'p
   typed: 'plotter.send.tipTyped',
 };
 
+/** The plan's options in the job's key (nothing to say: none). */
+function sendOptions(reduceTo: number | null, rate: number | null, others: readonly string[], run?: number) {
+  if (!others.length && reduceTo === null && rate === null && run === undefined) return undefined;
+  return { reduceTo, rate, ...(others.length ? { others: others.slice() } : {}), ...(run === undefined ? {} : { run }) };
+}
+
 /**
  * The core's plan of a send (`sendPlan`: samples, rate, ends, bytes), asked once the inputs have rested 120 ms (two
  * binary searches in the core, cached by the key); `ready` once the plan of the current inputs is in.
  */
-function useSendPlan(plotHost: PlotHostLink, trace: PageTrace | null, span: Span, reduceTo: number | null, rate: number | null, on: boolean, others: readonly string[] = NONE) {
+function useSendPlan(plotHost: PlotHostLink, trace: PageTrace | null, span: Span, reduceTo: number | null, rate: number | null, on: boolean, others: readonly string[] = NONE, run?: number) {
   const [plan, setPlan] = useState<{ key: string; v: SendPlan | null } | null>(null);
   const traceId = on ? trace?.config.id ?? null : null;
   const datasetId = trace?.config.datasetId ?? '';
   const [lo, hi] = span;
   const ot = others.join('');
-  const key = traceId ? `${traceId}|${lo}|${hi}|${reduceTo}|${rate}|${trace?.length ?? 0}|${ot}` : '';
+  const key = traceId ? `${traceId}|${lo}|${hi}|${reduceTo}|${rate}|${trace?.length ?? 0}|${ot}|${run ?? ''}` : '';
   useEffect(() => {
     if (!traceId) return;
     let job: { cancel: () => void } | null = null;
     let live = true;
     const timer = window.setTimeout(() => {
-      const send = ot ? { reduceTo, rate, others: ot.split('') } : reduceTo !== null || rate !== null ? { reduceTo, rate } : undefined;
+      const send = sendOptions(reduceTo, rate, ot ? ot.split('') : NONE, run);
       const j = plotHost.analyse({ kind: 'sendPlan', traceId, range: lo === null && hi === null ? null : [lo, hi], params: send ? { send } : undefined }, datasetId);
       job = j;
       j.result.then((v) => live && setPlan({ key, v: v as SendPlan | null }), () => live && setPlan({ key, v: null }));
@@ -86,7 +94,7 @@ function useSendPlan(plotHost: PlotHostLink, trace: PageTrace | null, span: Span
       window.clearTimeout(timer);
       job?.cancel();
     };
-  }, [plotHost, traceId, datasetId, lo, hi, reduceTo, rate, ot, key]);
+  }, [plotHost, traceId, datasetId, lo, hi, reduceTo, rate, ot, run, key]);
   return { plan: plan?.key === key ? plan.v : null, ready: plan?.key === key };
 }
 
@@ -121,7 +129,14 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
   const [choice, setChoice] = useState<SendChoice>(DEFAULT_SEND_CHOICE);
   useEffect(() => setChoice(loadSendChoice(session())), []);
   const quickSend = useMemo(() => checkSendChoice(choice, ctx, true), [choice, ctx]);
-  const quickPlan = useSendPlan(plotHost, defaultTrace, quickSend.span, null, null, true);
+  // BL758: of a family one run is sent: the one chosen in the dialog for its file, else the first shown.
+  const [runPicks, setRunPicks] = useState<Readonly<Record<string, number>>>({});
+  const runOf = useCallback((...trs: readonly (PageTrace | null | undefined)[]): number | undefined => {
+    const f = trs.find((tr) => tr && isFamily(tr.sweep));
+    return f?.sweep ? sendRunOf(f.sweep, f.config.sweepView, runPicks[f.config.datasetId]) : undefined;
+  }, [runPicks]);
+  const nameOf = useCallback((tr: PageTrace) => sendName(tr.config.label, tr.sweep, runOf(tr) ?? 0), [runOf]);
+  const quickPlan = useSendPlan(plotHost, defaultTrace, quickSend.span, null, null, true, NONE, runOf(defaultTrace));
 
   // The Advanced dialog's draft while it is open.
   const [open, setOpen] = useState(false);
@@ -135,12 +150,16 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
   const multiIds = useMemo(() => (multi.mode === 'one' ? NONE : multi.ids.filter((id) => candidates.some((tr) => tr.config.id === id))), [multi, candidates]);
   const draftTrace = candidates.find((tr) => tr.config.id === (multiIds[0] ?? draftTraceId)) ?? defaultTrace;
   const others = multiIds.length > 1 ? multiIds.slice(1) : NONE;
+  const sentTraces = [draftTrace, ...others.map((id) => candidates.find((tr) => tr.config.id === id))];
+  const family = sentTraces.find((tr) => tr && isFamily(tr.sweep)) ?? null;
+  const draftRun = runOf(family);
+  const runsAgree = sendRunsAgree(sentTraces.map((tr) => tr?.sweep));
   const checked = useMemo(() => checkSendChoice(draft, ctx), [draft, ctx]);
-  const draftPlan = useSendPlan(plotHost, draftTrace, checked.span, checked.reduceTo, checked.resampleRate, open, others);
+  const draftPlan = useSendPlan(plotHost, draftTrace, checked.span, checked.reduceTo, checked.resampleRate, open, others, draftRun);
   // The draft's every-sample plan: the average rate the rate field offers and the count a reduction starts from.
-  const basePlan = useSendPlan(plotHost, draftTrace, checked.span, null, null, open, others);
+  const basePlan = useSendPlan(plotHost, draftTrace, checked.span, null, null, open, others, draftRun);
 
-  const name = defaultTrace?.config.label ?? '';
+  const name = defaultTrace ? nameOf(defaultTrace) : '';
   const quickParams = sendSummaryParams(name, quickPlan.plan, xUnit, fmt);
   const quickLabel = defaultTrace ? t('plotter.send.quick', { trace: name }) : t('plotter.send.quickNone');
   const quickTitle = defaultTrace ? t(TIP[quickSend.range], quickParams) : t('plotter.send.noTrace');
@@ -157,7 +176,7 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
 
   /** O3c: how a send ended: sent (or a failure said in the error line), or cancelled by the visitor while it was prepared. */
   const send = useCallback(
-    async (tr: PageTrace, c: CheckedSend, more: readonly string[] = NONE, pair = false, replace = false, samples?: number): Promise<'done' | 'cancelled'> => {
+    async (tr: PageTrace, c: CheckedSend, more: readonly string[] = NONE, pair = false, replace = false, samples?: number, run?: number): Promise<'done' | 'cancelled'> => {
       // The relay worker clones the samples for the channel and IndexedDB, off this page's main thread (O1d-1).
       // Its code arrives on the first send (P5c), beside the core's copy; a failed load is asked for again next time.
       const linkP = (senderRef.current ??= loadSender().then((m) => m.makeSender()));
@@ -167,12 +186,13 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
       probe.catch(() => undefined);
       const id = tr.config.id;
       const rg = c.span;
-      const opts = more.length ? { send: { reduceTo: c.reduceTo, rate: c.resampleRate, others: more.slice() } } : c.reduceTo !== null || c.resampleRate !== null ? { send: { reduceTo: c.reduceTo, rate: c.resampleRate } } : undefined;
+      const o = sendOptions(c.reduceTo, c.resampleRate, more, run);
+      const opts = o ? { send: o } : undefined;
       // O3c: the core's copy is the wait "Preparing C3 for the FFT tool (N samples)" (cancellable from the status line
       // and the Advanced dialog); a cancelled send stops there and says so.
       let cancelled = false;
       const [build, pl] = await Promise.all([
-        plotHost.fftHandoff(id, rg, xUnit, c.reduceTo, c.resampleRate, more.slice(), pair, samples).catch((err: unknown): FftHandoffBuild => {
+        plotHost.fftHandoff(id, rg, xUnit, c.reduceTo, c.resampleRate, more.slice(), pair, samples, run).catch((err: unknown): FftHandoffBuild => {
           if ((err as { code?: string }).code === 'cancelled') cancelled = true;
           return { ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) };
         }),
@@ -190,7 +210,7 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
         return 'done';
       }
       // The rest (the payload's info, the send, the toast) is in fftSender.ts, loaded with the sender (P5c).
-      await (await loadSender()).deliver(link, { build, plan: pl, probe, trace: tr.config.label, range: c.range, span: rg, xUnit, t, fmt, pushToast, setParseError, replace });
+      await (await loadSender()).deliver(link, { build, plan: pl, probe, trace: sendName(tr.config.label, tr.sweep, run ?? 0), range: c.range, span: rg, xUnit, t, fmt, pushToast, setParseError, replace });
       return 'done';
     },
     [plotHost, xUnit, setParseError, pushToast, t, fmt]
@@ -204,10 +224,10 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
       const tr = pick(traceId);
       if (!tr) return false;
       // The plan's count names the wait when it is the trace's own (the Quick item's plan).
-      void send(tr, quickSend, NONE, false, false, tr === defaultTrace ? quickPlan.plan?.sent : undefined);
+      void send(tr, quickSend, NONE, false, false, tr === defaultTrace ? quickPlan.plan?.sent : undefined, runOf(tr));
       return true;
     },
-    [pick, send, quickSend, defaultTrace, quickPlan.plan]
+    [pick, send, quickSend, defaultTrace, quickPlan.plan, runOf]
   );
 
   /** Opens the Advanced dialog on the session's choices and the given (else the active) trace. */
@@ -230,12 +250,12 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
    * stays open and says so.
    */
   const confirm = useCallback(() => {
-    if (!draftTrace || !checked.ok || sending) return;
+    if (!draftTrace || !checked.ok || !runsAgree || sending) return;
     setChoice(draft);
     saveSendChoice(session(), draft);
     setSending(true);
     setSendCancelled(false);
-    void send(draftTrace, checked, others, multi.mode === 'pair', multi.replace, draftPlan.plan?.sent).then(
+    void send(draftTrace, checked, others, multi.mode === 'pair', multi.replace, draftPlan.plan?.sent, draftRun).then(
       (r) => {
         setSending(false);
         if (r === 'cancelled') setSendCancelled(true);
@@ -246,15 +266,15 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
         setOpen(false);
       }
     );
-  }, [draftTrace, checked, draft, send, others, multi, sending, draftPlan.plan]);
+  }, [draftTrace, checked, draft, send, others, multi, sending, draftPlan.plan, draftRun, runsAgree]);
 
   /** The Quick item's words for a trace (the context menu's trace under the pointer), else for the active one. */
   const quickLabelFor = useCallback(
     (traceId?: string | null) => {
       const tr = pick(traceId);
-      return tr ? t('plotter.send.quick', { trace: tr.config.label }) : t('plotter.send.quickNone');
+      return tr ? t('plotter.send.quick', { trace: nameOf(tr) }) : t('plotter.send.quickNone');
     },
-    [pick, t]
+    [pick, t, nameOf]
   );
 
   return {
@@ -275,6 +295,12 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
     candidates,
     trace: draftTrace,
     setTraceId: setDraftTraceId,
+    /** BL758: the family among the traces sent (its runs are offered), the run sent, and whether every family has those runs. */
+    family,
+    run: draftRun,
+    setRun: useCallback((datasetId: string, k: number) => setRunPicks((p) => ({ ...p, [datasetId]: k })), []),
+    runsAgree,
+    nameOf,
     multi,
     setMulti,
     multiOk: multi.mode === 'one' || (multiIds.length >= 2 && (multi.mode !== 'pair' || multiIds[0] !== multiIds[1])),
