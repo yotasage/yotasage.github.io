@@ -5,14 +5,11 @@
  * stands in the menu item, the tooltip, the dialog, the toast and the FFT tool's own note ("V(out) (r=1k)").
  */
 import type { SweepInfo } from '../waveforms/spiceSweep';
-import { isFamily, runName, runsMatch, type SweepView } from './sweepView';
+import { isFamily, measuredRun, runName, runsMatch, type SweepView } from './sweepView';
 
-/** The run a send takes: `pick` when it is shown, else the first shown one (the first of all when every run is hidden). */
+/** The run a send takes: `pick` when it is shown, else the one the readings take (`measuredRun`: chosen in the dock, or the first shown). */
 export function sendRunOf(sw: SweepInfo, view: SweepView | undefined, pick?: number | null): number {
-  const hidden = new Set(view?.hidden ?? []);
-  if (typeof pick === 'number' && sw.runs[pick] && !hidden.has(pick)) return pick;
-  const first = sw.runs.findIndex((_, k) => !hidden.has(k));
-  return first < 0 ? 0 : first;
+  return measuredRun(sw, typeof pick === 'number' && sw.runs[pick] && !view?.hidden?.includes(pick) ? { ...view, run: pick } : view);
 }
 
 /** What a trace is called in a send: a family's with the run. */

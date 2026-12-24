@@ -6,6 +6,7 @@
  */
 
 import { MiniFftResult, computeMiniFft } from './miniFft';
+import { measuredTrace } from './measuredRun';
 import { arraySeries, traceAxis, traceWindowY, traceXRange, traceYRange } from './traceData';
 import { AUTO_Y_PAD } from './fitY';
 import { HistogramData, computeHistogram } from './stats';
@@ -372,6 +373,8 @@ export function computePlotLayout(
   if (isHistogram || isEye || isSpec) {
     const pick = pickModeTrace(visible, figure);
     if (pick && pick !== visible[0]) visible = [pick, ...visible.filter((t) => t !== pick)];
+    // BL765: the eye and the spectrogram are one run's (named in its label); the histogram counts every run.
+    if (!isHistogram) visible = visible.map((t) => measuredTrace(t, true));
   }
 
   // Determine subplot groupings
@@ -559,7 +562,7 @@ export function computePlotLayout(
     const useCursors = figure.miniFft.window === 'cursors' && cursors?.enabled;
     const fMin = useCursors ? Math.min(cursors.a, cursors.b) : undefined;
     const fMax = useCursors ? Math.max(cursors.a, cursors.b) : undefined;
-    const { x: fx, y: fy } = fftTargetTrace;
+    const { x: fx, y: fy } = measuredTrace(fftTargetTrace);
     cachedMiniFft = memoOnData(fx, fy, `fft|${fMin}|${fMax}`, () => computeMiniFft(fx, fy, { xMin: fMin, xMax: fMax }));
   }
   const hasMiniFft = Boolean(cachedMiniFft && fftTargetTrace);

@@ -194,19 +194,22 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
         const edge = a ? own(a, 'edge') : undefined;
         const dir = a ? own(a, 'dir') : undefined;
         const ext = a ? own(a, 'extremum') : undefined;
+        const y = a ? own(a, 'y') : undefined;
         const ok =
           !!a &&
           typeof x === 'number' &&
           Number.isFinite(x) &&
           (edge === undefined || edge === 'rising' || edge === 'falling') &&
           (dir === undefined || dir === 'left' || dir === 'right') &&
-          (ext === undefined || ext === 'peak' || ext === 'pit');
-        if (!ok) o.c.fix('params', 'at: not { x, edge?, dir?, extremum? }');
+          (ext === undefined || ext === 'peak' || ext === 'pit') &&
+          (y === undefined || (typeof y === 'number' && Number.isFinite(y)));
+        if (!ok) o.c.fix('params', 'at: not { x, edge?, dir?, extremum?, y? }');
         else {
           key.params.at = { x: x as number };
           if (edge !== undefined) key.params.at.edge = edge as 'rising' | 'falling';
           if (dir !== undefined) key.params.at.dir = dir as 'left' | 'right';
           if (ext !== undefined) key.params.at.extremum = ext as 'peak' | 'pit';
+          if (y !== undefined) key.params.at.y = y as number;
         }
       }
     }

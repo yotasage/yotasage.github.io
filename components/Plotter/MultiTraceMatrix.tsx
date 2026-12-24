@@ -8,6 +8,7 @@ import studio from '../../styles/PlotterStudio.module.css';
 import type { PlotHostLink } from './usePlotHost';
 import { jobSpec, keyRange, placeJob, useHostJobsProgress } from './useHostJob';
 import { JobStatus } from './JobBusy';
+import { measuredLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface MultiTraceMatrixProps {
@@ -89,7 +90,7 @@ export default function MultiTraceMatrix({
                     className={studio.matrixTraceSwatch}
                     style={{ backgroundColor: trace.config.color }}
                   />
-                  {trace.config.label}
+                  {measuredLabel(trace)}
                 </td>
                 <td>{stats ? formatEng(stats.min, u) : sDash}</td>
                 <td>{stats ? formatEng(stats.max, u) : sDash}</td>

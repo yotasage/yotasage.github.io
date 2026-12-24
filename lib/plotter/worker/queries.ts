@@ -14,6 +14,7 @@
 import { formatDigitalValue } from '../../waveforms/vcd';
 import type { PlotLayout, SubplotRect } from '../layout';
 import { mapPxToValue, mapValueToPx, pxToFigureX, figureXToPx } from '../layoutMap';
+import { measuredTrace } from '../measuredRun';
 import { isFamily, shownRuns } from '../sweepView';
 import { makeTrace, traceLength, traceNearestIndex, traceRunView, traceSampleAt, traceTimeAt, traceValueAt, traceXf } from '../traceData';
 import type { CursorSnapMode, ResolvedTrace, TraceInfo } from '../types';
@@ -311,7 +312,8 @@ export function resolveCursorSample(
     tr = traces.find((t) => t.config.id === cursorTraceId && t.config.visible) ?? activeTrace;
   }
   if (!tr) return { trace: null, y: Number.NaN };
-  return { trace: tr, y: traceSampleAt(tr, xVal) };
+  // BL765: of a family, the measured run's value (its name stands beside the cursors in the dock).
+  return { trace: tr, y: traceSampleAt(measuredTrace(tr), xVal) };
 }
 
 /** Shortest distance from point (px, py) to line segment (x0, y0)-(x1, y1). */

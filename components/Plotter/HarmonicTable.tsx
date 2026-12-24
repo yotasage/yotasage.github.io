@@ -8,6 +8,7 @@
  */
 import { useState } from 'react';
 import type { HarmonicTable as Table } from '../../lib/plotter/harmonics';
+import { measuredLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { formatEng, type CursorState, type FigureConfig } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
@@ -75,7 +76,7 @@ export default function HarmonicTable({ plotHost, traces, figure, cursors }: Har
           </button>
         )}
       </div>
-      {trace ? <div className={css.sub}>{t('plotter.harm.of', { trace: trace.config.label, range: where })}</div> : <p className={css.note}>{t('plotter.harm.none')}</p>}
+      {trace ? <div className={css.sub}>{t('plotter.harm.of', { trace: measuredLabel(trace), range: where })}</div> : <p className={css.note}>{t('plotter.harm.none')}</p>}
       <div className={css.fields}>
         <Field label={t('plotter.harm.count')}>
           <SiNumberInput value={ch.harmonics} min={2} max={50} step={1} testId="plotter-harm-count" onCommit={(v) => v !== null && setHarmonicChoice({ harmonics: Math.max(2, Math.min(50, Math.round(v))) })} />

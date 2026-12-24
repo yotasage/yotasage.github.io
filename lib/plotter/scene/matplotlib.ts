@@ -35,7 +35,7 @@ import { SPEC_BAR_GAP, SPEC_BAR_W } from './displaySpec';
 import { captionPy } from './caption';
 import { refLabelPlaces } from './displayPlot';
 import { drawnAsRuns, xyRuns } from './displaySweep';
-import { familyPy, scalesPy } from './sweepCode';
+import { familyPy, measuredRowsPy, scalesPy } from './sweepCode';
 import { spectrogramPy } from './specCode';
 import type { ExportFigure } from './export';
 import type { SceneAxis, SceneSubplot } from './figure';
@@ -213,17 +213,19 @@ function fitLines(S: Script, s: SceneSubplot): void {
     S.push(`xf = ${arr(xs)}`, `yf = ${arr(ys)}`);
   }
   S.push(`${A}.plot(xf, yf, color=${pyColour(fit.color, '#e11d48')}, lw=${pt(2)}, ls=(0, (6, 4)))`);
-  const y = S.col(fit.series);
+  const col = S.col(fit.series);
   if (fit.showResiduals && r.residualsX.length > 0) {
     const lo = r.residualsX[0];
     const hi = r.residualsX[r.residualsX.length - 1];
-    if (form && y && !besideRuns(S, fit.series.trace)) {
+    if (form && col && !besideRuns(S, fit.series.trace)) {
+      const { y, end } = measuredRowsPy(S, fit.series.id, col);
       S.push(
         `m = (x >= ${num(lo)}) & (x <= ${num(hi)}) & np.isfinite(${y})`,
         `rx, ry = x[m], ${y}[m]`,
         `k = max(1, len(rx) // 90)`,
         `${A}.vlines(rx[::k], fit_model(rx[::k]), ry[::k], color=${pyColour(fit.residualColor, '#7c3aed')}, lw=${pt(1)}, alpha=0.5)`
       );
+      end();
     } else {
       const k = Math.max(1, Math.floor(r.residualsX.length / 90));
       const rx: number[] = [];
@@ -307,11 +309,12 @@ function eye(S: Script, s: SceneSubplot): void {
   if (!e) return;
   const f = S.fig;
   const ax = S.axOf(s);
-  const y = S.col(e.series);
+  const col = S.col(e.series);
   // N5: an eye lane has its own UI, offset, span and X range.
   const cfg = e.config;
   const st = e.series.style;
   if (s.xOwn) S.push(`X0, X1 = ${num(s.xOwn.domain.min)}, ${num(s.xOwn.domain.max, 1)}  # this lane's own X range`);
+  const { y, end } = col ? measuredRowsPy(S, e.series.id, col) : { y: null, end: () => undefined };
   if (y) {
     S.push(
       `# Eye: the samples folded every ${num(Math.max(1, cfg.uiSpan))} UI of ${num(cfg.uiPeriod)}, from the first sample plus the trigger offset`,
@@ -347,6 +350,7 @@ function eye(S: Script, s: SceneSubplot): void {
       );
     }
   }
+  end();
   const mask = e.mask;
   if (mask && mask.polygon.length >= 3) {
     const pass = mask.passed;
@@ -364,9 +368,12 @@ function eye(S: Script, s: SceneSubplot): void {
 /** N7a: the spectrogram from the samples (specCode.ts). */
 function spectrogram(S: Script, s: SceneSubplot): void {
   const sg = s.spectrogram;
-  const y = sg ? S.col(sg.series) : null;
-  if (!sg?.made || !y) return;
+  const col = sg ? S.col(sg.series) : null;
+  if (!sg?.made || !col) return;
+  const { y, end } = measuredRowsPy(S, sg.series.id, col);
+  if (!y) return;
   S.push(...spectrogramPy(S.axOf(s), y, sg.made, sg.unitLabel, { x: s.x + s.width + SPEC_BAR_GAP, y: s.y, w: SPEC_BAR_W, h: s.height }));
+  end();
 }
 
 function xy(S: Script, s: SceneSubplot): void {

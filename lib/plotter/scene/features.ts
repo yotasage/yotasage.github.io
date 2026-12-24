@@ -5,6 +5,7 @@
  */
 import { ScientificFitResult, computeScientificFit } from '../curveFit';
 import { DecodedFrame, decodeCan, decodeI2c, decodeSpi, decodeUart, sliceAnalogToDigital } from '../decoders';
+import { measuredTrace } from '../measuredRun';
 import type { FigureConfig, ProtocolDecoderConfig, ResolvedTrace } from '../types';
 
 const FIT_CACHE = new WeakMap<Float64Array, Map<string, ScientificFitResult | null>>();
@@ -57,8 +58,9 @@ function resolveDigitalSource(
   threshold?: number
 ): DigitalSource | null {
   if (!traceId) return null;
-  const tr = traces.find((t) => t.config.id === traceId);
-  if (!tr) return null;
+  const found = traces.find((t) => t.config.id === traceId);
+  if (!found) return null;
+  const tr = measuredTrace(found);
   if (tr.digital && tr.digital.times.length > 0) {
     return { times: tr.digital.times, values: tr.digital.values };
   }

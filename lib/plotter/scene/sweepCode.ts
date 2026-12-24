@@ -7,7 +7,7 @@
  */
 import { pyColour, texText } from '../escape';
 import { type AxisDomain, mapValueToPx } from '../layout';
-import { evenly } from '../sweepView';
+import { evenly, isFamily, measuredRun, runName } from '../sweepView';
 import { traceRunSeries } from '../traceData';
 import { CODE_CAPS, familyCount, ownRows } from './code';
 import { BAND_ALPHA, bandParts, runsShown, scaleBoxes } from './displaySweep';
@@ -23,6 +23,25 @@ const MARKED = 250;
 const PY_STRETCH = 1.12;
 
 const runSeries = (se: SceneSeries, k: number, xd: AxisDomain, columns: number) => traceRunSeries(se.trace, k, xd.min, xd.max, columns, SLOT, xd.log);
+
+/**
+ * BL765: before a content the script computes from the samples of one run (the eye, the spectrogram, a fit's residuals):
+ * `x` and the column cut to the measured run of trace `id`. `y` is the variable to read (as given without a family, null
+ * when the data file does not hold the run's own samples) and `end` puts `x` back.
+ */
+export function measuredRowsPy(S: Script, id: string, y: string): { y: string | null; end: () => void } {
+  const tr = S.ef.traces.find((t) => t.config.id === id);
+  if (!tr || !isFamily(tr.sweep)) return { y, end: () => undefined };
+  const k = measuredRun(tr.sweep, tr.config.sweepView);
+  const name = runName(tr.sweep, k).replace(/[^\x20-\x7e]+/g, '?');
+  if (!ownRows(S.ef.traces, tr)) {
+    S.push(`# Run ${name} of the family is not in the data file, which has another X.`);
+    return { y: null, end: () => undefined };
+  }
+  const { start, count } = tr.sweep.runs[k];
+  S.push(`# One run of the family is read here: ${name}`, `x_all, x, y_run = x, x[${start}:${start + count}], ${y}[${start}:${start + count}]`);
+  return { y: 'y_run', end: () => S.push('x = x_all') };
+}
 
 /** Family `se` in the matplotlib script; `y` is its column's variable. */
 export function familyPy(S: Script, s: SceneSubplot, se: SceneSeries, y: string): void {

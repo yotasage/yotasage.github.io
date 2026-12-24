@@ -66,6 +66,8 @@ export interface SearchAt {
   edge?: 'rising' | 'falling';
   dir?: 'left' | 'right';
   extremum?: 'peak' | 'pit';
+  /** BL765: the marker's Y, which says which run of a family it stands on. */
+  y?: number;
 }
 
 /**

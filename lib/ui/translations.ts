@@ -228,6 +228,7 @@ import { en as plotterFormatsEn, nb as plotterFormatsNb } from './i18n/plotterFo
 import { en as plotterFormulaEn, nb as plotterFormulaNb } from './i18n/plotterFormula';
 import { en as plotterRtbEn, nb as plotterRtbNb } from './i18n/plotterRtb';
 import { en as plotterFitEn, nb as plotterFitNb } from './i18n/plotterFit';
+import { en as plotterRunEn, nb as plotterRunNb } from './i18n/plotterRun';
 import { en as plotterSendEn, nb as plotterSendNb } from './i18n/plotterSend';
 import { en as plotterExportEn, nb as plotterExportNb } from './i18n/plotterExport';
 import { en as plotterBodeEn, nb as plotterBodeNb } from './i18n/plotterBode';
@@ -404,6 +405,7 @@ export const en = {
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
+  ...plotterRunEn,
   ...plotterSendEn,
   ...plotterExportEn,
   ...plotterBodeEn,
@@ -613,6 +615,7 @@ export const nb: Record<TranslationKey, string> = {
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,
+  ...plotterRunNb,
   ...plotterSendNb,
   ...plotterExportNb,
   ...plotterBodeNb,

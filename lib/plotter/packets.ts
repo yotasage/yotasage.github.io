@@ -6,6 +6,7 @@
  * `PacketTable`; the page imports only packetView.ts, so the decoders stay out of its first load.
  */
 
+import { measuredTrace } from './measuredRun';
 import { decodeCan, decodeI2c, decodeSpi, decodeUart, sliceAnalogToDigital, type DecodedFrame } from './decoders';
 import { PACKET_LIMITS, PACKET_PROTOCOLS, type PacketPage, type PacketQuery, type PacketRow } from './packetView';
 import type { ProtocolDecoderConfig, ProtocolKind, ResolvedTrace } from './types';
@@ -75,8 +76,9 @@ export class PacketTable {
 
   private source(traces: ResolvedTrace[], id: string | undefined, threshold: number | undefined): Source | null {
     if (!id) return null;
-    const tr = traces.find((t) => t.config.id === id);
-    if (!tr) return null;
+    const found = traces.find((t) => t.config.id === id);
+    if (!found) return null;
+    const tr = measuredTrace(found);
     if (tr.digital && tr.digital.times.length > 0) return { times: tr.digital.times, values: tr.digital.values };
     if (!(tr.x.length > 1 && tr.y.length > 1)) return null;
     const x = tr.x as Float64Array;

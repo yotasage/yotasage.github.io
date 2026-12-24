@@ -153,7 +153,7 @@ export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces
       const marker = figure.markers.find((m) => m.id === markerId);
       if (!marker) return;
       const trace = (marker.traceId ? resolvedTraces.find((tr) => tr.config.id === marker.traceId) : null) ?? activeTrace ?? undefined;
-      const hit = trace ? await askTrace<{ x: number; y: number }>(trace, 'extremum', null, { x: marker.x, dir: direction, extremum: kind }) : null;
+      const hit = trace ? await askTrace<{ x: number; y: number }>(trace, 'extremum', null, { x: marker.x, y: marker.y, dir: direction, extremum: kind }) : null;
       if (!hit) { pushToast(t('plotter.studio.noExtremumFound'), true); return; }
       const jumped = { ...marker, x: hit.x, y: hit.y };
       handleUpdateFigure({ markers: figure.markers.map((m) => (m.id === markerId ? jumped : m)) });

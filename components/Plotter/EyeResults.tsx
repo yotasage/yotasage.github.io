@@ -7,6 +7,7 @@
 import type { EyeMaskResult } from '../../lib/plotter/eyePersistence';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import type { FigureConfig } from '../../lib/plotter/types';
+import { measuredLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n } from '../../lib/ui/i18n';
 import css from '../../styles/PlotterEye.module.css';
@@ -41,7 +42,7 @@ export default function EyeResults({ plotHost, traces, figure, xUnit, mask, onUp
   return (
     <div className={css.results} data-testid="plotter-eye-results">
       <div className={css.uiBox} data-meas="eyeUi" data-testid="plotter-eye-dock">
-        <div className={css.uiTitle}>{shown.length > 1 ? t('plotter.multi.laneTitle', { trace: shown[0].config.label }) : t('plotter.eye.uiTitle')}</div>
+        <div className={css.uiTitle}>{shown.length > 1 ? t('plotter.multi.laneTitle', { trace: measuredLabel(shown[0]) }) : t('plotter.eye.uiTitle')}</div>
         <EyeUiControls plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} onUpdateFigure={onUpdateFigure} idPrefix="plotter-eye-dock" />
       </div>
       {reason && (

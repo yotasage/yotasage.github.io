@@ -447,6 +447,8 @@ export interface CursorState {
 }
 
 export interface StatsResult {
+  /** BL765: of a family of runs, whose other numbers are one run's: the shown runs, their samples in the range and extremes. */
+  family?: { runs: number; count: number; min: number; max: number };
   count: number;
   min: number;
   minX: number;

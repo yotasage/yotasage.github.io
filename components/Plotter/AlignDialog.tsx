@@ -8,6 +8,7 @@
  * result (low ρ, the peak at the lag limit) says why and asks "Apply anyway"; a failed one (no edge, too short) says
  * why and cannot be applied. After Apply: "Add difference" and "Reset alignment".
  */
+import { besideLabel, measuredLabel } from '../../lib/plotter/sweepView';
 import { useRef, useState } from 'react';
 import type { AlignEdgeParams, AlignEdgeResult, AlignPairing } from '../../lib/plotter/alignEdge';
 import type { EdgeThreshold } from '../../lib/plotter/edges';
@@ -94,8 +95,8 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
   const r = job.values[0];
   const state = job.states[0];
   const fmtX = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : formatEng(v, xUnit, 5));
-  const name = trace?.config.label ?? '';
-  const refName = refTrace?.config.label ?? '';
+  const name = trace ? measuredLabel(trace) : '';
+  const refName = refTrace ? besideLabel(trace, refTrace) : '';
   const xc = r && 'coefficient' in r ? r : null;
   const ed = r && 'refTime' in r ? r : null;
   const shift = r?.shift ?? null;
@@ -121,7 +122,7 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
       {hint && <span className={s.note}> ({hint})</span>}
     </label>
   );
-  const traceOptions = (list: typeof others) => list.map((x) => [x.config.id, x.config.label] as const);
+  const traceOptions = (list: typeof others) => list.map((x) => [x.config.id, measuredLabel(x)] as const);
   const busyWhat = spec ? waitWhatText(t, spec.what) : '';
 
   return (
@@ -209,7 +210,7 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
                 </fieldset>
                 {done ? (
                   <div className={s.summary} data-testid="plotter-align-applied" data-shift={done.shift} aria-live="polite">
-                    <div>{t('plotter.align.moved', { trace: name, shift: fmtX(done.shift) })}</div>
+                    <div>{t('plotter.align.moved', { trace: trace?.config.label ?? '', shift: fmtX(done.shift) })}</div>
                     <div className={s.note}>{t('plotter.align.offsetNow', { offset: fmtX(done.xOffset) })}</div>
                   </div>
                 ) : (
@@ -272,7 +273,7 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
             {done && refTrace && trace ? (
               <>
                 <button type="button" className={styles.toolBtn} onClick={() => al.addDifference(done.refId, done.traceId)} data-testid="plotter-align-diff">
-                  {t('plotter.align.addDiff', { a: al.candidates.find((x) => x.config.id === done.refId)?.config.label ?? refName, b: name })}
+                  {t('plotter.align.addDiff', { a: al.candidates.find((x) => x.config.id === done.refId)?.config.label ?? refName, b: trace?.config.label ?? '' })}
                 </button>
                 <button type="button" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} onClick={al.close} data-autofocus data-testid="plotter-align-close">{t('plotter.align.close')}</button>
               </>

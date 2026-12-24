@@ -12,6 +12,7 @@ import { type ExtremumDirection, type ExtremumKind, findDirectionalExtremum } fr
 import { type AlignSignal, alignSignal } from '../alignRuns';
 import { FormulaError } from '../formulaError';
 import { evaluateFormula } from '../math';
+import { measuredTrace } from '../measuredRun';
 import { materialX, materialY } from '../traceData';
 import type { PlotMarker, ResolvedTrace } from '../types';
 
@@ -145,7 +146,9 @@ export function formulaOutcome(
 }
 
 /** The 1-bit digital dataset sliced from an analog trace (the page chooses the ids). */
-export function slicedDigitalDataset(source: ResolvedTrace, ids: { datasetId: string; channelId: string }): PlotDataset {
+export function slicedDigitalDataset(from: ResolvedTrace, ids: { datasetId: string; channelId: string }): PlotDataset {
+  // BL765: of a family, the measured run (named in the label).
+  const source = measuredTrace(from, true);
   const x = source.x;
   const digital = sliceAnalogToDigital(x, source.y);
   return {

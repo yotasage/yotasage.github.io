@@ -42,6 +42,7 @@ import { shellOf } from '../data/shell';
 import { formulaErrorParams } from '../formulaError';
 import { formulaOutcome, joinedDataset, slicedDigitalDataset, type FormulaOutcome } from './studioJobs';
 import { checkRequest } from './checkRequest';
+import { isFamily, measuredRun } from '../sweepView';
 import { runRecent, type RecentCore } from './recentJobs';
 import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
 import type { FftHandoffBuild } from '../../waveforms/handoff';
@@ -793,7 +794,7 @@ export class DataCore {
 
 const traceKey = (tr: ResolvedTrace): string => {
   const t = tr.transform;
-  return `${tr.config.datasetId}/${tr.config.channelId}/${t ? `${t.xOffset},${t.gain},${t.offset}` : ''}`;
+  return `${tr.config.datasetId}/${tr.config.channelId}/${t ? `${t.xOffset},${t.gain},${t.offset}` : ''}${isFamily(tr.sweep) ? `/${JSON.stringify([measuredRun(tr.sweep, tr.config.sweepView), tr.config.sweepView?.hidden])}` : ''}`;
 };
 
 /** The cache key of an analysis: its JSON with the members in a fixed order (N2b: and the runs chosen). */

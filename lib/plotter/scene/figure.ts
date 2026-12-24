@@ -17,6 +17,8 @@ import { type Box, eyeBadgeText, placeEyeBadge } from './eyeBadge';
 import { type DayMark, dayMarks } from '../dayMarks';
 import type { MiniFftResult } from '../miniFft';
 import { computeHistogram, type HistogramData } from '../stats';
+import { measuredTrace } from '../measuredRun';
+import { isFamily, measuredRun, runName } from '../sweepView';
 import { traceLength, traceSampleAt, traceXf } from '../traceData';
 import type { HistStats } from '../histMulti';
 import type {
@@ -367,7 +369,7 @@ function cursorsOf(c: CursorState | undefined, theme: PlotThemeTokens, layout: P
     const sampleOf = (x: number, traceId: string | null | undefined, color: string): SceneCursor['sample'] => {
       if (!active) return undefined;
       const tr = snap === 'closest' && traceId ? (data.find((t) => t.config.id === traceId && t.config.visible) ?? active) : active;
-      const y = traceSampleAt(tr, x);
+      const y = traceSampleAt(measuredTrace(tr), x);
       return Number.isFinite(y) ? { traceId: tr.config.id, y, axis: tr.config.yAxis === 'right' ? 'right' : 'left', color } : undefined;
     };
     const aColor = c.aColor || theme.cursorA;
@@ -479,13 +481,14 @@ export function buildFigure(
     };
     if (sub.kind === 'fft') {
       const fft = layout.cachedMiniFft;
+      const of = sub.traces[0];
       if (fft && sub.fftXDomain) {
         s.inset = {
           kind: 'mini-fft',
           fft,
           xDomain: sub.fftXDomain,
           color: sub.traces[0]?.config.color ?? '#0284c7',
-          badge: `FFT Peak: ${formatEng(fft.peakFreqHz, 'Hz')} (${fft.peakMagDb.toFixed(1)} dB) · N=${fft.nFft}`,
+          badge: `FFT Peak: ${formatEng(fft.peakFreqHz, 'Hz')} (${fft.peakMagDb.toFixed(1)} dB) · N=${fft.nFft}${isFamily(of?.sweep) ? ` · ${runName(of.sweep, measuredRun(of.sweep, of.config.sweepView))}` : ''}`,
           yLabel: 'FFT [dB]',
         };
       }
@@ -587,7 +590,8 @@ export function buildFigure(
           series.find((t) => t.kind === 'analog');
         if (se) {
           const model = figure.regression.model ?? 'poly';
-          const fit = cachedScientificFit(se.trace.x, se.trace.y, model, figure.regression.degree, layout.xDomain.min, layout.xDomain.max);
+          const one = measuredTrace(se.trace);
+          const fit = cachedScientificFit(one.x, one.y, model, figure.regression.degree, layout.xDomain.min, layout.xDomain.max);
           if (fit) {
             s.fit = {
               series: se,

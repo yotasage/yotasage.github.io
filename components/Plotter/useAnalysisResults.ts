@@ -15,6 +15,7 @@ import type { CursorRow } from '../../lib/plotter/worker/protocol';
 import { CursorSnapMode, CursorState, FigureConfig } from '../../lib/plotter/types';
 import type { PlotHostLink } from './usePlotHost';
 import { jobSpec, keyRange, placeJob, useHostJobsProgress } from './useHostJob';
+import { measuredLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 type Measurements = ReturnType<typeof computeWaveformMeasurements>;
@@ -109,7 +110,7 @@ export function useAnalysisResults(opts: {
     const dy = yb - ya;
     const freq = Math.abs(dx) > 1e-18 ? 1 / Math.abs(dx) : Number.NaN;
     const slope = Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
-    const label = (id: string | null) => traces.find((t) => t.config.id === id)?.config.label ?? analogActive.config.label;
+    const label = (id: string | null) => measuredLabel(traces.find((t) => t.config.id === id) ?? analogActive);
     return { ya, yb, dx, dy, freq, slope, labelA: label(cursorReply.a.traceId), labelB: label(cursorReply.b.traceId) };
   }, [onMeasure, analogActive, cursors, cursorReply, traces]);
 
