@@ -77,6 +77,47 @@ export interface StepGroup {
   weight: Float64Array;
 }
 
+/** The grid's step in ln(variance), and its nodes: down to e^−55 of the largest variance, below which it is none. */
+const GRID = 0.125;
+const NODES = 440;
+
+/** The same distribution on few nodes: the thousands of (X, Y) pairs of a group are shared by all of its steps, and what
+ *  a step asks of them is a smooth function of ln(variance). Each weight goes to the four nearest nodes of an even grid
+ *  in it (cubic Lagrange weights), which moves a half-width by under 1e-5 of itself; no variance stays a node of its own. */
+function onGrid(at: Float64Array, weight: Float64Array): { at: Float64Array; weight: Float64Array } {
+  let top = 0;
+  for (let i = 0; i < at.length; i++) if (at[i] > top) top = at[i];
+  if (!(top > 0) || at.length < 200) return { at, weight };
+  // Node k holds the variance top·e^((k − NODES + 3)·GRID).
+  const sum = new Float64Array(NODES + 1);
+  let none = 0;
+  for (let i = 0; i < at.length; i++) {
+    const x = at[i] > 0 ? Math.log(at[i] / top) / GRID + NODES - 3 : 0;
+    if (!(x >= 1)) {
+      none += weight[i];
+      continue;
+    }
+    const k = Math.floor(x);
+    const t = x - k;
+    const w = weight[i];
+    const p = t + 1;
+    const q = t - 1;
+    const r = t - 2;
+    sum[k - 1] -= (w * t * q * r) / 6;
+    sum[k] += (w * p * q * r) / 2;
+    sum[k + 1] -= (w * p * t * r) / 2;
+    sum[k + 2] += (w * p * t * q) / 6;
+  }
+  const a: number[] = [0];
+  const b: number[] = [none];
+  for (let k = 0; k <= NODES; k++) {
+    if (sum[k] === 0) continue;
+    a.push(top * Math.exp((k - NODES + 3) * GRID));
+    b.push(sum[k]);
+  }
+  return { at: Float64Array.from(a), weight: Float64Array.from(b) };
+}
+
 /** The groups' analyses, by key; none for a group without a step held by two runs. */
 export function stepGroups(steps: ReadonlyArray<StepChanges & { key: string }>): Map<string, StepGroup> {
   const by = new Map<string, Map<number, StepChanges[]>>();
@@ -137,7 +178,7 @@ export function stepGroups(steps: ReadonlyArray<StepChanges & { key: string }>):
         weight[i] = X.w[a] * Y.w[b];
       }
     }
-    out.set(key, { tau2: Math.max(0, c.D2 - c.S2 / c.n) + Math.max(0, c.S2 - c.m), df: c.R - 1, at, weight });
+    out.set(key, { tau2: Math.max(0, c.D2 - c.S2 / c.n) + Math.max(0, c.S2 - c.m), df: c.R - 1, ...onGrid(at, weight) });
   }
   return out;
 }
@@ -172,7 +213,7 @@ export function stepHalfWidth(g: StepGroup, w: number, share: number, from = 0):
     else hi = h;
     let next = P > 0 && dP > 0 ? h * Math.exp((Math.log(P / 0.05) * P) / dP) : NaN;
     if (!(next > lo && next < hi)) next = (lo + hi) / 2;
-    if (Math.abs(next - h) <= 1e-9 * h) return next;
+    if (Math.abs(next - h) <= 1e-6 * h) return next; // Newton squares the error, so the next one is far smaller
     h = next;
   }
   return h;

@@ -27,6 +27,22 @@ def chi2_nodes(df):
     return np.exp(u), p / p.sum()
 
 
+def on_grid(at, weight):
+    """The same weights on few values of the variance, evenly spaced in its logarithm (cubic, to four values each): a
+    half-width moves by under 1e-5 of itself, and the analyser does the same."""
+    top = float(at.max())
+    if not top > 0 or at.size < 200:
+        return at, weight
+    grid, nodes = 0.125, 440
+    x = np.log(np.maximum(at, 1e-300) / top) / grid + nodes - 3
+    on = (at > 0) & (x >= 1)
+    k = np.floor(x[on]).astype(int)
+    t, w = x[on] - k, weight[on]
+    parts = [-t * (t - 1) * (t - 2) / 6, (t + 1) * (t - 1) * (t - 2) / 2, -(t + 1) * t * (t - 2) / 2, (t + 1) * t * (t - 1) / 6]
+    total = sum(np.bincount(k - 1 + j, w * q, nodes + 1) for j, q in enumerate(parts))
+    return np.append(0.0, top * np.exp((np.arange(nodes + 1) - nodes + 3) * grid)), np.append(weight[~on].sum(), total)
+
+
 def two_tails(z):
     """2 (1 - Phi(z)) for z >= 0 (Abramowitz and Stegun 7.1.26, within 1.5e-7)."""
     x = z * math.sqrt(0.5)
@@ -100,7 +116,7 @@ def step_terms(codes, run_levels, lv_by_code, code_step, bit_model=None):
         Y, py = chi2_nodes(dfs)
         S = (S2 / Y)[:, None]
         shared = np.maximum(0.0, D2 - S / n) / X if df else np.maximum(0.0, D2 / X - S)
-        ready[key] = (max(0.0, D2 - S2 / n) + max(0.0, S2 - m), R - 1, (shared + np.maximum(0.0, S - m)).ravel(), np.outer(py, px).ravel())
+        ready[key] = (max(0.0, D2 - S2 / n) + max(0.0, S2 - m), R - 1, *on_grid((shared + np.maximum(0.0, S - m)).ravel(), np.outer(py, px).ravel()))
     # A step whose group no two runs hold takes its carry order's estimate, at least the second smallest of the orders'.
     est = {o: (pooled(q)[0], max(s["v"] for s in q) - 1) for o, q in orders.items()}
     floor = (sorted(e[0] for e in est.values())[min(1, len(est) - 1)], max(e[1] for e in est.values()))
