@@ -76,18 +76,23 @@ export function shownRuns(sw: SweepInfo, view: SweepView | undefined): number[] 
 
 /** BL765: the run that is read where a trace is read as one record: `sweepView.run` when shown, else the first shown one (the first of all when every run is hidden). */
 export function measuredRun(sw: SweepInfo, view: SweepView | undefined): number {
+  return readRun(sw, view, view?.run);
+}
+
+/** BL769: run `pick` when it is there and shown, else the measured run: what a cursor that snapped to run `pick` reads. */
+export function readRun(sw: SweepInfo, view: SweepView | undefined, pick: number | undefined): number {
   const hidden = view?.hidden;
-  const pick = view?.run;
   if (pick !== undefined && sw.runs[pick] && !hidden?.includes(pick)) return pick;
+  if (pick !== view?.run) return measuredRun(sw, view);
   if (!hidden?.length) return 0;
   const off = new Set(hidden);
   for (let k = 0; k < sw.runs.length; k++) if (!off.has(k)) return k;
   return 0;
 }
 
-/** BL765: a trace's label where one run of it is read: a family's with the run's name, "V(out) (r=1k)". */
-export const measuredLabel = (tr: { config: { label: string; sweepView?: SweepView }; sweep?: SweepInfo }): string =>
-  isFamily(tr.sweep) ? `${tr.config.label} (${runName(tr.sweep, measuredRun(tr.sweep, tr.config.sweepView))})` : tr.config.label;
+/** BL765: a trace's label where one run of it is read (the measured one, or `run`): a family's with the run's name, "V(out) (r=1k)". */
+export const measuredLabel = (tr: { config: { label: string; sweepView?: SweepView }; sweep?: SweepInfo }, run?: number): string =>
+  isFamily(tr.sweep) ? `${tr.config.label} (${runName(tr.sweep, run ?? measuredRun(tr.sweep, tr.config.sweepView))})` : tr.config.label;
 
 /** BL765: the label of a pair's other trace (a delay's or an alignment's reference): with the same runs it is read in `tr`'s run (measuredRun.ts `measuredBeside`). */
 export const besideLabel = (tr: Parameters<typeof measuredLabel>[0] | null, ref: Parameters<typeof measuredLabel>[0]): string =>

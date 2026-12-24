@@ -9,6 +9,7 @@ import { MiniFftResult, computeMiniFft } from './miniFft';
 import { measuredTrace } from './measuredRun';
 import { arraySeries, traceAxis, traceWindowY, traceXRange, traceYRange } from './traceData';
 import { AUTO_Y_PAD } from './fitY';
+import { shownRecord } from './shownRecord';
 import { HistogramData, computeHistogram } from './stats';
 import { clockOrigin, hasClock } from './clock';
 import { canCarryPrefix, formatTickValue, linearTicks, logTicks, prefixedAxisLabel, tickFontPx, toSuperscript, type TickMark, type TickOptions } from './ticks';
@@ -143,7 +144,8 @@ function sampleRateOf(tr: ResolvedTrace): number {
 /** N5: the last shared histogram (by the traces' arrays and the settings). */
 let histMemo: { ys: Float64Array[]; key: string; value: HistTrace[] | null } | null = null;
 
-function sharedHistMemo(traces: ResolvedTrace[], bins: number, density: boolean): HistTrace[] | null {
+function sharedHistMemo(all: ResolvedTrace[], bins: number, density: boolean): HistTrace[] | null {
+  const traces = all.map(shownRecord);
   const ys = traces.map((t) => t.y);
   const key = `${traces.map((t) => t.config.id).join('|')}|${bins}|${density}`;
   if (histMemo && histMemo.key === key && histMemo.ys.length === ys.length && histMemo.ys.every((y, i) => y === ys[i])) return histMemo.value;
@@ -373,7 +375,7 @@ export function computePlotLayout(
   if (isHistogram || isEye || isSpec) {
     const pick = pickModeTrace(visible, figure);
     if (pick && pick !== visible[0]) visible = [pick, ...visible.filter((t) => t !== pick)];
-    // BL765: the eye and the spectrogram are one run's (named in its label); the histogram counts every run.
+    // BL765: the eye and the spectrogram are one run's (named in its label); the histogram counts every shown one (shownRecord.ts).
     if (!isHistogram) visible = visible.map((t) => measuredTrace(t, true));
   }
 
@@ -470,7 +472,7 @@ export function computePlotLayout(
     const unit = units.size === 1 ? [...units][0] : '';
     xLabel = unit ? `${names} [${unit}]` : names;
   } else if (isHistogram && visible.length > 0) {
-    const hy = visible[0].y;
+    const hy = shownRecord(visible[0]).y;
     cachedHistogram = memoOnData(hy, hy, `hist|${figure.histogram.bins}|${figure.histogram.density}`, () =>
       computeHistogram(hy, figure.histogram.bins, figure.histogram.density)
     );
@@ -601,7 +603,7 @@ export function computePlotLayout(
     let hasRight = false;
 
     if (isHistogram && subTraces.length > 0) {
-      const hist = cachedHistogram ?? computeHistogram(subTraces[0].y, figure.histogram.bins, figure.histogram.density);
+      const hist = cachedHistogram ?? computeHistogram(shownRecord(subTraces[0]).y, figure.histogram.bins, figure.histogram.density);
       yLMin = 0;
       let top = hist ? Math.max(...hist.heights, 1e-6) : 1e-6;
       for (const h of cachedHistograms ?? []) top = Math.max(top, ...h.data.heights);

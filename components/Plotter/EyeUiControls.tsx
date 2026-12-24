@@ -8,6 +8,7 @@
  * O2d: for data the measured UI is the bit time ("Use measured bit time", "Measured: the bit time of …"), and a
  * signal whose edges fit neither a clock nor one bit time says so (its UI is the period).
  */
+import { eyeRunOf } from '../../lib/plotter/eyeHold';
 import { eyeAlignOffset, eyeWithMeasured } from '../../lib/plotter/eyeUi';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import { editLabel } from '../../lib/plotter/session';
@@ -52,7 +53,7 @@ export default function EyeUiControls({ plotHost, traces, figure, xUnit, onUpdat
         : t('plotter.eye.fromNone');
   const useMeasured = (h: boolean) => {
     if (!trace) return;
-    const next = eyeWithMeasured(eye, st, h, trace.config.id);
+    const next = eyeWithMeasured(eye, st, h, trace.config.id, eyeRunOf(trace));
     if (next) up({ eye: next }, editLabel(data ? 'plotter.eye.edit.bit' : h ? 'plotter.eye.edit.half' : h === half ? 'plotter.eye.edit.measured' : 'plotter.eye.edit.period'));
   };
   const align = () => {

@@ -1,6 +1,6 @@
 /**
  * O2c: the plot in Eye mode (mounted by the stage only then; loaded on first use, lazy.tsx). It sets the eye's unit
- * interval from the trace's measured period when the eye opens or its trace changes and the visitor has not set one
+ * interval from the trace's measured period when the eye opens, its trace changes or another run of a family is measured (BL769) and the visitor has not set one
  * (`eyeAutoUi`, lib/plotter/eyeUi.ts), as part of the edit that opened the eye (no undo entry of its own: `amend`);
  * while the UI is measured, a busy note at the top of the plot says so ("Measuring the unit interval of C3…", O2e;
  * its share done and the time left). Along the bottom of the plot, where the measurement chips are in the time modes: the UI
@@ -13,7 +13,7 @@
  * (`plotHost.eyePrep`, hostEyePrep.ts) and stays until a frame with the whole eye is shown (`eyeShownComplete`).
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { eyeFoldHeld } from '../../lib/plotter/eyeHold';
+import { eyeFoldHeld, eyeRunOf } from '../../lib/plotter/eyeHold';
 import { eyeAutoUi, eyeWithMeasured } from '../../lib/plotter/eyeUi';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import { editLabel } from '../../lib/plotter/session';
@@ -49,16 +49,17 @@ export default function EyeUiStage({ plotHost, traces, figure, xUnit, box, onAme
   const { trace, edges, progress, busy, st } = useEyeUi(plotHost, traces, figure);
   const eye = figure.eye;
   const traceId = trace?.config.id ?? null;
+  const run = eyeRunOf(trace);
 
   useEffect(() => {
-    const next = eyeAutoUi(eye, edges, traceId);
+    const next = eyeAutoUi(eye, edges, traceId, run);
     if (next) onAmendFigure({ eye: next });
-  }, [eye, edges, traceId, onAmendFigure]);
+  }, [eye, edges, traceId, run, onAmendFigure]);
 
   // O2d: the fold changed (trace, UI, offset, span): note the document revision that carries it (posted in a
   // microtask after the render, so read in one queued after it) and say "Folding…" until a frame of it is shown.
-  const held = eyeFoldHeld(figure, traceId);
-  const foldKey = traceId && !held ? `${traceId}|${eye.uiPeriod}|${eye.triggerOffset}|${eye.uiSpan}|${eye.threshold}` : '';
+  const held = eyeFoldHeld(figure, traceId, run);
+  const foldKey = traceId && !held ? `${traceId}|${run ?? ''}|${eye.uiPeriod}|${eye.triggerOffset}|${eye.uiSpan}|${eye.threshold}` : '';
   const [foldAfter, setFoldAfter] = useState(0);
   useEffect(() => {
     if (!foldKey) return;
@@ -131,7 +132,7 @@ export default function EyeUiStage({ plotHost, traces, figure, xUnit, box, onAme
                 data-testid="plotter-eye-stage-fix"
                 disabled={!st.full}
                 onClick={() => {
-                  const next = eyeWithMeasured(eye, st, half && st.halfFits, trace.config.id);
+                  const next = eyeWithMeasured(eye, st, half && st.halfFits, trace.config.id, run);
                   if (next) onUpdateFigure({ eye: next }, editLabel(data ? 'plotter.eye.edit.bit' : 'plotter.eye.edit.measured'));
                 }}
               >

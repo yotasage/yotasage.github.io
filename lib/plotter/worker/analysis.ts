@@ -9,7 +9,7 @@
  */
 
 import type { ScientificFitResult } from '../curveFit';
-import { traceAxis, traceWindowY, traceYRange } from '../traceData';
+import { traceAxis } from '../traceData';
 import { COPY_CHUNK, copiesOf, copiesToMake, samplesOf, timesOf } from './copies';
 import { axisTimingSl } from '../axisTiming';
 import { bodeMarginsSl } from '../bodeMargins';
@@ -31,7 +31,8 @@ import { alignXcorrSl } from '../xcorr';
 import { spectrogramSl } from '../spectrogram';
 import { harmonicsSl } from '../harmonics';
 import { envelopeSl, sweepTableSl } from '../sweep';
-import { familyExtremes, measuredBeside, runAtPoint } from './measuredRuns';
+import { shownRecord } from '../shownRecord';
+import { familyExtremes, measuredBeside, runAtPoint, shownY } from './measuredRuns';
 import { rememberEnvelope } from '../sweepCache';
 import { scientificFitSl, statsSl } from './slicedStats';
 
@@ -188,10 +189,9 @@ export function* analysisJob({ key, trace: whole, ref: wholeRef, others }: Analy
     }
     case 'yFit':
     case 'yFitLog': {
-      // O1a Fit Y: the pyramid's exact bounds with the transforms (one step), as the automatic Y reads them.
+      // O1a Fit Y: the pyramid's exact bounds with the transforms (one step), of a family's shown runs (BL769).
       if (tr.kind !== 'analog') return null;
-      const pos = key.kind === 'yFitLog';
-      const b = lo === undefined && hi === undefined ? traceYRange(tr, pos) : traceWindowY(tr, lo ?? -Infinity, hi ?? Infinity, pos);
+      const b = shownY(tr, lo, hi, key.kind === 'yFitLog');
       return Number.isFinite(b.min) && Number.isFinite(b.max) ? { min: b.min, max: b.max } : null;
     }
     case 'timing': {
@@ -229,10 +229,12 @@ export function* analysisJob({ key, trace: whole, ref: wholeRef, others }: Analy
       return { metrics: fold.metrics, mask: yield* scaledProgress(eyeMaskFor(fold, eye), 0.92, 1), opening };
     }
     case 'stats': {
-      const c = copiesToMake(tr, 'both');
+      // BL769: `params.sweep` asks for the statistics of every shown run together, the samples the histogram counts.
+      const over = key.params?.sweep ? shownRecord(whole) : tr;
+      const c = copiesToMake(over, 'both');
       const p = parts(c, STATS_ALL);
-      const { x, y } = yield* p.copy(copiesOf(tr), c);
-      if (!isFamily(whole.sweep)) return yield* p.rest(statsSl(x, y, lo, hi));
+      const { x, y } = yield* p.copy(copiesOf(over), c);
+      if (!isFamily(whole.sweep) || key.params?.sweep) return yield* p.rest(statsSl(x, y, lo, hi));
       // BL765: the run's statistics, and beside them the lowest, highest and count of every shown run.
       const st = yield* p.rest(statsSl(x, y, lo, hi), 0, 0.7);
       const family = yield* p.rest(familyExtremes(whole, lo, hi), 0.7, 1);

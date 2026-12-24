@@ -98,23 +98,29 @@ export function eyeUiState(edges: EdgeResult | null | undefined, eye: EyeConfig)
   return { period, kind, timing, measured: period, full, half, halfFits, fit, fitUi, halfLike, alignPhase: halfLike || eye.uiFrom === 'half' ? 0 : 0.5 };
 }
 
-/** The eye config with a measured UI (`half`: a clock's half period, when there is one) for `traceId`, or `null` without one. */
-export function eyeWithMeasured(eye: EyeConfig, st: EyeUiState, half: boolean, traceId: string): EyeConfig | null {
+/** `eye` measured on `traceId` and, of a family, on its run `run` (BL769). */
+function measuredOn(eye: EyeConfig, traceId: string, run: number | undefined): EyeConfig {
+  const { uiRun: _, ...rest } = eye;
+  return { ...rest, uiTraceId: traceId, ...(run === undefined ? {} : { uiRun: run }) };
+}
+
+/** The eye config with a measured UI (`half`: a clock's half period, when there is one) for `traceId` (and its run), or `null` without one. */
+export function eyeWithMeasured(eye: EyeConfig, st: EyeUiState, half: boolean, traceId: string, run?: number): EyeConfig | null {
   const h = half && st.half !== null && st.kind !== 'data';
   const u = h ? st.half : st.full;
   if (!u) return null;
-  return { ...eye, uiPeriod: u.uiPeriod, triggerOffset: u.triggerOffset, uiSpan: u.uiSpan, uiFrom: h ? 'half' : st.kind === 'data' ? 'bit' : 'period', uiTraceId: traceId };
+  return measuredOn({ ...eye, uiPeriod: u.uiPeriod, triggerOffset: u.triggerOffset, uiSpan: u.uiSpan, uiFrom: h ? 'half' : st.kind === 'data' ? 'bit' : 'period' }, traceId, run);
 }
 
 /**
- * The automatic patch when the eye opens or its trace changes: the measured UI, or (O2d) with no UI found the trace
+ * The automatic patch when the eye opens or its trace (or the measured run of a family) changes: the measured UI, or (O2d) with no UI found the trace
  * marked as measured (`uiTraceId`, no `uiFrom`), which ends the fold's hold (eyeHold.ts); `null` when nothing is to be
  * measured or the edges are not in yet.
  */
-export function eyeAutoUi(eye: EyeConfig, edges: EdgeResult | null | undefined, traceId: string | null): EyeConfig | null {
-  if (!traceId || edges === undefined || !eyeUiNeedsMeasure(eye, traceId)) return null;
-  const measured = edges ? eyeWithMeasured(eye, eyeUiState(edges, eye), eye.uiFrom === 'half', traceId) : null;
+export function eyeAutoUi(eye: EyeConfig, edges: EdgeResult | null | undefined, traceId: string | null, run?: number): EyeConfig | null {
+  if (!traceId || edges === undefined || !eyeUiNeedsMeasure(eye, traceId, run)) return null;
+  const measured = edges ? eyeWithMeasured(eye, eyeUiState(edges, eye), eye.uiFrom === 'half', traceId, run) : null;
   if (measured) return measured;
   const { uiFrom: _, ...rest } = eye;
-  return { ...rest, uiTraceId: traceId };
+  return measuredOn(rest, traceId, run);
 }

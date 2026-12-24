@@ -394,8 +394,8 @@ export default function AnalysisPanel({
           <div className={styles.metricsGrid}>
             {cursors.enabled && cursorReadout && (
               <>
-                {renderTile(`${t('plotter.scope.cursorA')} (${cursorReadout.labelA})`, formatEng(cursorReadout.ya, yUnit))}
-                {renderTile(`${t('plotter.scope.cursorB')} (${cursorReadout.labelB})`, formatEng(cursorReadout.yb, yUnit))}
+                {renderTile(`${t('plotter.scope.cursorA')} (${cursorReadout.labelA})`, formatEng(cursorReadout.ya, yUnit), undefined, 'plotter-cursor-a-value')}
+                {renderTile(`${t('plotter.scope.cursorB')} (${cursorReadout.labelB})`, formatEng(cursorReadout.yb, yUnit), undefined, 'plotter-cursor-b-value')}
                 {xClock !== null && renderTile(t('plotter.clock.at', { name: t('plotter.scope.cursorA') }), formatClockTime(cursors.a, xClock), undefined, 'plotter-cursor-a-time')}
                 {xClock !== null && renderTile(t('plotter.clock.at', { name: t('plotter.scope.cursorB') }), formatClockTime(cursors.b, xClock), undefined, 'plotter-cursor-b-time')}
                 {renderTile(t('plotter.scope.deltaX'), formatEng(cursorReadout.dx, xUnit))}

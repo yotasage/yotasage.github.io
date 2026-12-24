@@ -616,6 +616,10 @@ test('O2b: the core caches an edges job by its threshold (keyString holds params
   const k = (threshold: NonNullable<NonNullable<AnalysisKey['params']>['edges']>['threshold']): AnalysisKey => ({ kind: 'edges', traceId: 't', dataRev: 1, range: null, params: { edges: { threshold } } });
   const keys = [k({ kind: 'auto' }), k({ kind: 'single', level: 0.5, margin: 0 }), k({ kind: 'single', level: 0.5, margin: 0.1 }), k({ kind: 'schmitt', high: 0.6, low: 0.4 }), k({ kind: 'schmitt', high: 0.55, low: 0.4 })].map(keyString);
   assert.equal(new Set(keys).size, keys.length);
+  // Every other setting too: with one left out, a changed setting got the answer of the last one.
+  const p = (params: AnalysisKey['params']) => keyString({ kind: 'harmonics', traceId: 't', dataRev: 1, range: null, params });
+  assert.notEqual(p({ harmonics: { harmonics: 10 } }), p({ harmonics: { harmonics: 5 } }));
+  assert.notEqual(p({ spectrogram: { segment: 128 } }), p({ spectrogram: { segment: 256 } }));
   assert.ok(checkReply({ v, type: 'jobProgress', job: 3, done: 0.42 }).ok);
   assert.ok(!checkReply({ v, type: 'jobProgress', job: 3, done: 1.5 }).ok);
   assert.ok(!checkReply({ v, type: 'jobProgress', job: -1, done: 0.5 }).ok);

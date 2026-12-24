@@ -35,7 +35,7 @@ import { SPEC_BAR_GAP, SPEC_BAR_W } from './displaySpec';
 import { captionPy } from './caption';
 import { refLabelPlaces } from './displayPlot';
 import { drawnAsRuns, xyRuns } from './displaySweep';
-import { familyPy, measuredRowsPy, scalesPy } from './sweepCode';
+import { familyPy, measuredRowsPy, scalesPy, shownRowsPy } from './sweepCode';
 import { spectrogramPy } from './specCode';
 import type { ExportFigure } from './export';
 import type { SceneAxis, SceneSubplot } from './figure';
@@ -241,10 +241,11 @@ function fitLines(S: Script, s: SceneSubplot): void {
   }
 }
 
-/** BL752: the plot's own counts, for a trace whose column in the data file is not its own samples but values on the X of runs. */
-function countsPy(S: Script, tr: ResolvedTrace, d: HistogramData): string[] | null {
-  if (!besideRuns(S, tr)) return null;
-  return ['# this trace is not on the data file\'s X: the plot\'s own counts, bin by bin', `vals, counts = ${arr(d.centers)}, ${arr(d.heights)}`];
+/** The lines that make a histogram's `vals` of column `y`; `own`: they are the plot's counts, for a trace whose column is not its own samples but values on the X of runs (BL752). */
+function valsPy(S: Script, tr: ResolvedTrace, d: HistogramData, y: string, withX: boolean): { lines: string[]; own: boolean } {
+  const at = besideRuns(S, tr) ? null : shownRowsPy(S, tr);
+  if (!at) return { lines: ['# not every sample of the data file\'s column is counted: the plot\'s own counts, bin by bin', `vals, counts = ${arr(d.centers)}, ${arr(d.heights)}`], own: true };
+  return { lines: [`vals = ${at(y)}[${withX ? `np.isfinite(${at('x')}) & ` : ''}np.isfinite(${at(y)})]`], own: false };
 }
 
 function histogram(S: Script, s: SceneSubplot): void {
@@ -255,9 +256,9 @@ function histogram(S: Script, s: SceneSubplot): void {
   const ax = S.axOf(s);
   const st = h.series.style;
   if (y) {
-    const own = countsPy(S, h.series.trace, h.data);
+    const { lines, own } = valsPy(S, h.series.trace, h.data, y, false);
     S.push(
-      ...(own ?? [`vals = ${y}[np.isfinite(${y})]`]),
+      ...lines,
       `${ax}.hist(vals, bins=${arr(h.data.edges)}${own ? ', weights=counts' : ''}, density=${h.density ? 'True' : 'False'}, color=${pyColour(st.color, '#2563eb')}, alpha=${num(0.78 * st.opacity)}, edgecolor=${pyColour(S.fig.theme.axesBg, '#ffffff')}, lw=${pt(0.8)}, label=${str(h.series.label)})`
     );
   }
@@ -282,10 +283,10 @@ function histogramMulti(S: Script, s: SceneSubplot, h: NonNullable<SceneSubplot[
     const y = S.col(m.series);
     const col = pyColour(m.series.style.color, '#2563eb');
     if (y) {
-      const own = countsPy(S, m.series.trace, m.data);
+      const { lines, own } = valsPy(S, m.series.trace, m.data, y, true);
       const by = own ? ', weights=counts' : '';
       S.push(
-        ...(own ?? [`vals = ${y}[np.isfinite(x) & np.isfinite(${y})]`]),
+        ...lines,
         `${ax}.hist(vals, bins=edges${by}, density=${h.density ? 'True' : 'False'}, color=${col}, alpha=${num(0.36 * m.series.style.opacity)}, label=${str(m.series.label)})`,
         `${ax}.hist(vals, bins=edges${by}, density=${h.density ? 'True' : 'False'}, histtype="step", color=${col}, lw=${pt(1.4)})`,
         own ? `mu, sigma = ${num(m.data.mean)}, ${num(m.data.std)}` : `mu, sigma = vals.mean(), vals.std(ddof=1)`,

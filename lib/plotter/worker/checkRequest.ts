@@ -361,6 +361,8 @@ export function checkRequest(raw: unknown): Checked<Request> {
         b: s.num('b', -Number.MAX_VALUE, Number.MAX_VALUE),
         aTraceId: s.id('aTraceId', true),
         bTraceId: s.id('bTraceId', true),
+        ...(own(o, 'aRun') === undefined ? {} : { aRun: s.count('aRun') }),
+        ...(own(o, 'bRun') === undefined ? {} : { bRun: s.count('bRun') }),
         snapMode: s.pick('snapMode', SNAP_MODES),
         activeTraceId: s.id('activeTraceId', true),
         rows: own(o, 'rows') === true,

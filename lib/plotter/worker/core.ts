@@ -715,7 +715,7 @@ export class DataCore {
       }
       if (q.want.snap) {
         const p = snapPointToTrace(q.px, q.py, layout, q.snapMode, q.selectedTraceId);
-        if (p) reply.snap = { x: p.x, y: p.y, px: p.px, py: p.py, traceId: p.traceId, subplot: p.subplot, yAxis: p.yAxis };
+        if (p) reply.snap = { x: p.x, y: p.y, px: p.px, py: p.py, traceId: p.traceId, subplot: p.subplot, yAxis: p.yAxis, ...(p.run === undefined ? {} : { run: p.run }) };
       }
       if (q.want.hit && !layout.isSpectrogram) {
         const hit = hitTestTrace(q.px, q.py, layout);
@@ -729,8 +729,8 @@ export class DataCore {
     this.counts.cursors++;
     const traces = this.traces();
     const active = traces.find((t) => t.config.id === q.activeTraceId && t.kind === 'analog') ?? null;
-    const sA = resolveCursorSample(q.a, q.aTraceId, q.snapMode, active, traces);
-    const sB = resolveCursorSample(q.b, q.bTraceId, q.snapMode, active, traces);
+    const sA = resolveCursorSample(q.a, q.aTraceId, q.snapMode, active, traces, q.aRun);
+    const sB = resolveCursorSample(q.b, q.bTraceId, q.snapMode, active, traces, q.bRun);
     const rows = q.rows ? cursorRowsOf(traces, q.a, q.b) : [];
     this.post({
       v: PROTOCOL_VERSION,
@@ -799,5 +799,5 @@ const traceKey = (tr: ResolvedTrace): string => {
 
 /** The cache key of an analysis: its JSON with the members in a fixed order (N2b: and the runs chosen). */
 export function keyString(k: AnalysisKey): string {
-  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, ...(['eye', 'regression', 'at', 'send', 'edges', 'align', 'xcorr', 'sweep'] as const).map((p) => k.params?.[p] ?? null)]);
+  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, ...(['eye', 'regression', 'at', 'send', 'edges', 'align', 'xcorr', 'spectrogram', 'harmonics', 'sweep'] as const).map((p) => k.params?.[p] ?? null)]);
 }

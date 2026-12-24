@@ -21,7 +21,7 @@ import * as importedAxis from '../../../lib/plotter/data/timeAxis.ts';
 import { separateRaws } from './fixtures/sweeps.mjs';
 import { formulaErrors } from './ui-formula-errors.mjs';
 import { sweepAreas } from './ui-sweep-areas.mjs';
-import { measuredRun } from './ui-sweep-run.mjs';
+import { measuredRun, shownRuns } from './ui-sweep-run.mjs';
 import { REAL, expect, section, skip } from './lib.mjs';
 import { closeArea, diffBox, openArea, openFiles, readState, settle, snap, waitFor, whenIdle } from './ui-lib.mjs';
 
@@ -382,6 +382,7 @@ export async function runSweep(browser, base) {
   await formulaErrors(browser, base, 'en');
   await sweepAreas(browser, base);
   await measuredRun(browser, base, 'en');
+  await shownRuns(browser, base);
 }
 export async function runSweepNb(browser, base) {
   await flow(browser, base, 'nb');

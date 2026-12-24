@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { EdgeResult } from '../../lib/plotter/edges';
+import { eyeRunOf } from '../../lib/plotter/eyeHold';
 import { eyeAutoUi } from '../../lib/plotter/eyeUi';
 import { laneEye, laneFigure, pickModeTraces, withLaneEye } from '../../lib/plotter/modeTraces';
 import { formatEng, type FigureConfig } from '../../lib/plotter/types';
@@ -41,6 +42,9 @@ export interface EyeLanesStageProps {
   onOpen: (meas: string) => void;
 }
 
+/** BL769: the edges are kept per trace and, of a family, per run: those of the run measured before are not the new one's. */
+const laneKey = (tr: PageTrace): string => `${tr.config.id}|${eyeRunOf(tr) ?? ''}`;
+
 function Lane({ plotHost, traces, figure, xUnit, box, trace, onEdges, onOpen }: {
   plotHost: PlotHostLink;
   traces: PageTrace[];
@@ -48,14 +52,15 @@ function Lane({ plotHost, traces, figure, xUnit, box, trace, onEdges, onOpen }: 
   xUnit: string;
   box: LaneBox | null;
   trace: PageTrace;
-  onEdges: (id: string, edges: EdgeResult | null | undefined) => void;
+  onEdges: (key: string, edges: EdgeResult | null | undefined) => void;
   onOpen: (meas: string) => void;
 }) {
   const { t } = useI18n();
   const id = trace.config.id;
   const lf = laneFigure(figure, id);
   const { edges, progress, busy } = useEyeUi(plotHost, traces, lf);
-  useEffect(() => onEdges(id, edges), [id, edges, onEdges]);
+  const key = laneKey(trace);
+  useEffect(() => onEdges(key, edges), [key, edges, onEdges]);
   if (!box) return null;
   const eye = lf.eye;
   const name = trace.config.label;
@@ -89,7 +94,7 @@ export default function EyeLanesStage({ plotHost, traces, figure, xUnit, boxes, 
     for (const tr of lanes) {
       const id = tr.config.id;
       if (tr.kind !== 'analog') continue;
-      const next = eyeAutoUi(laneEye(eye, id), edges.get(id), id);
+      const next = eyeAutoUi(laneEye(eye, id), edges.get(laneKey(tr)), id, eyeRunOf(tr));
       if (next) eye = withLaneEye(eye, id, next);
     }
     if (eye !== figure.eye) onAmendFigure({ eye });

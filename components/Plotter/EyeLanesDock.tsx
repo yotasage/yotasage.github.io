@@ -6,7 +6,7 @@
  * not asked while the lane's UI is measured (its fold is held, eyeHold.ts). Loaded with the dock's eye only (lazy.tsx).
  */
 import type { EyeMaskResult } from '../../lib/plotter/eyePersistence';
-import { eyeUiNeedsMeasure } from '../../lib/plotter/eyeHold';
+import { eyeRunOf, eyeUiNeedsMeasure } from '../../lib/plotter/eyeHold';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import { laneFigure, pickModeTraces, withLaneEye } from '../../lib/plotter/modeTraces';
 import { formatEng, type EyeMetrics, type FigureConfig } from '../../lib/plotter/types';
@@ -36,7 +36,7 @@ function LaneBox({ plotHost, traces, figure, xUnit, onUpdateFigure, trace }: Eye
   const { t } = useI18n();
   const id = trace.config.id;
   const lf = laneFigure(figure, id);
-  const held = trace.kind !== 'analog' || eyeUiNeedsMeasure(lf.eye, id);
+  const held = trace.kind !== 'analog' || eyeUiNeedsMeasure(lf.eye, id, eyeRunOf(trace));
   const jr = useHostJobsProgress<EyeJob>(plotHost, [held ? null : jobSpec(plotHost, 'eye', trace, null, { params: { eye: lf.eye } })]);
   const res = jr.values[0];
   const m = res?.metrics ?? null;

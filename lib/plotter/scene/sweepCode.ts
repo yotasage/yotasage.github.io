@@ -9,6 +9,8 @@ import { pyColour, texText } from '../escape';
 import { type AxisDomain, mapValueToPx } from '../layout';
 import { evenly, isFamily, measuredRun, runName } from '../sweepView';
 import { traceRunSeries } from '../traceData';
+import { shownSpans } from '../shownRecord';
+import type { ResolvedTrace } from '../types';
 import { CODE_CAPS, familyCount, ownRows } from './code';
 import { BAND_ALPHA, bandParts, runsShown, scaleBoxes } from './displaySweep';
 import type { SceneSeries, SceneSubplot } from './figure';
@@ -41,6 +43,18 @@ export function measuredRowsPy(S: Script, id: string, y: string): { y: string | 
   const { start, count } = tr.sweep.runs[k];
   S.push(`# One run of the family is read here: ${name}`, `x_all, x, y_run = x, x[${start}:${start + count}], ${y}[${start}:${start + count}]`);
   return { y: 'y_run', end: () => S.push('x = x_all') };
+}
+
+/**
+ * BL769: before a histogram of a family with hidden runs: the rows of its shown runs in the data file as `rows`, and the
+ * expression of `v` at them; `v` itself when every run is shown. Null past 200 stretches of runs (the script then holds the counts).
+ */
+export function shownRowsPy(S: Script, tr: ResolvedTrace): ((v: string) => string) | null {
+  const spans = shownSpans(tr);
+  if (!spans) return (v) => v;
+  if (spans.length > 200) return null;
+  S.push('# the runs shown', `rows = np.r_[${spans.map(([a, b]) => `${a}:${b}`).join(', ')}]`);
+  return (v) => `${v}[rows]`;
 }
 
 /** Family `se` in the matplotlib script; `y` is its column's variable. */

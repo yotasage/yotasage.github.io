@@ -250,9 +250,29 @@ the same runs takes the same run of both.
 
 A trace without runs is handed on as it is (`measuredTrace` returns the same object), so its numbers are the same.
 
-**Not changed:** the histogram and Fit Y count hidden runs too; the eye is measured again only when Measure is pressed.
+**Not changed:** the histogram and Fit Y count hidden runs too; the eye is measured again only when Measure is pressed
+(all three changed by BL769, below).
 
 ## BL766 (2026-12-24): why a send failed, in the page's language
 
 `handoffWhy.ts` gives each of the 13 reasons a code and its values beside the English sentence (`FftHandoffResult.why`).
 The plotter words them from `plotter.send.why.<code>`; the FFT tool and every other caller get the same `error` as before.
+
+## BL769 (2026-12-24): what reads the shown runs, and a cursor on another run
+
+Reproduced with records of known answers (shownRuns.test.ts; on the page `ui-sweep-run.mjs` `shownRuns`: runs of 1, 2
+and 3 V).
+
+- **Histogram and its table**: count the shown runs (`shownRecord`). The table's mean, deviation and extremes are those of
+  the same samples; it had shown the measured run's under a histogram of all. The matplotlib script counts the same rows.
+- **Fit Y** takes the shown runs. The automatic Y range is still over every run on purpose: hiding a run does not make
+  the plot jump, and showing it again never puts it outside.
+- **A cursor that snaps to a run** (snap "closest") reads that run and its readout names it ("(run 3)"); the run is kept
+  with the cursor (`cursors.aRun`, `bRun`). Placed without a snap, or with the run hidden, it reads the measured run. The
+  cursor table's rows and the lane tags are of the measured run, which they name.
+- **Eye**: the unit interval remembers its run (`eye.uiRun`, per lane too) and is measured again when another run is
+  measured, in the same undo step. One the visitor typed is never replaced. An eye of a family saved before this is
+  measured once more when it opens.
+- Found on the way: the histogram's table was missing until a trace was chosen in the Inspector (a new figure names none,
+  and `pickModeTrace` took that for "no such mode"), for every record, not only families. And another number of harmonics gave the table of the number before, because the core's cache key left
+  it out; so did the spectrogram's settings of an analysis (`keyString` in core.ts).

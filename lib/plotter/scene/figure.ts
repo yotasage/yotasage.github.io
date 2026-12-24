@@ -17,7 +17,8 @@ import { type Box, eyeBadgeText, placeEyeBadge } from './eyeBadge';
 import { type DayMark, dayMarks } from '../dayMarks';
 import type { MiniFftResult } from '../miniFft';
 import { computeHistogram, type HistogramData } from '../stats';
-import { measuredTrace } from '../measuredRun';
+import { cursorTrace, measuredTrace } from '../measuredRun';
+import { shownRecord } from '../shownRecord';
 import { isFamily, measuredRun, runName } from '../sweepView';
 import { traceLength, traceSampleAt, traceXf } from '../traceData';
 import type { HistStats } from '../histMulti';
@@ -366,16 +367,17 @@ function cursorsOf(c: CursorState | undefined, theme: PlotThemeTokens, layout: P
   if (c.enabled) {
     const snap = c.snapMode ?? 'free';
     const active = snap === 'free' || layout.isHistogram || layout.isXY ? null : (data.find((t) => t.config.visible) ?? null);
-    const sampleOf = (x: number, traceId: string | null | undefined, color: string): SceneCursor['sample'] => {
+    const sampleOf = (x: number, traceId: string | null | undefined, run: number | undefined, color: string): SceneCursor['sample'] => {
       if (!active) return undefined;
-      const tr = snap === 'closest' && traceId ? (data.find((t) => t.config.id === traceId && t.config.visible) ?? active) : active;
-      const y = traceSampleAt(measuredTrace(tr), x);
+      const own = snap === 'closest' && traceId ? data.find((t) => t.config.id === traceId && t.config.visible) : undefined;
+      const tr = own ?? active;
+      const y = traceSampleAt(cursorTrace(tr, own && run), x);
       return Number.isFinite(y) ? { traceId: tr.config.id, y, axis: tr.config.yAxis === 'right' ? 'right' : 'left', color } : undefined;
     };
     const aColor = c.aColor || theme.cursorA;
     const bColor = c.bColor || theme.cursorB;
-    out.push({ id: 'A', orientation: 'v', value: c.a, label: c.aLabel ?? 'A', color: aColor, subplot: null, axis: 'left', sample: sampleOf(c.a, c.aTraceId, aColor) });
-    out.push({ id: 'B', orientation: 'v', value: c.b, label: c.bLabel ?? 'B', color: bColor, subplot: null, axis: 'left', sample: sampleOf(c.b, c.bTraceId, bColor) });
+    out.push({ id: 'A', orientation: 'v', value: c.a, label: c.aLabel ?? 'A', color: aColor, subplot: null, axis: 'left', sample: sampleOf(c.a, c.aTraceId, c.aRun, aColor) });
+    out.push({ id: 'B', orientation: 'v', value: c.b, label: c.bLabel ?? 'B', color: bColor, subplot: null, axis: 'left', sample: sampleOf(c.b, c.bTraceId, c.bRun, bColor) });
   }
   if (c.yEnabled) {
     // As the overlay draws them: a lane that is no analog lane falls back to the first analog lane, and a cursor
@@ -499,7 +501,7 @@ export function buildFigure(
     if (layout.isHistogram && series.length > 0) {
       s.content = 'histogram';
       const tr = series[0];
-      const hist = layout.cachedHistogram ?? computeHistogram(tr.trace.y, figure.histogram.bins, figure.histogram.density);
+      const hist = layout.cachedHistogram ?? computeHistogram(shownRecord(tr.trace).y, figure.histogram.bins, figure.histogram.density);
       if (hist) {
         s.histogram = { series: tr, data: hist, density: figure.histogram.density, gaussian: Boolean(figure.histogram.showGaussianFit), gaussianColor: theme.cursorA };
         const multi = layout.cachedHistograms;

@@ -5,6 +5,7 @@ import shell from '../../styles/PlotterShell.module.css';
 import { DOCK_TABS } from './dockTabs';
 import { IconDockUp } from './PlotterIcons';
 import StatusWait from './StatusWait';
+import { cursorAsk } from './hostQuery';
 import { traceCount, useHostMetas } from './useHostMetas';
 import type { AnalysisTab } from './useAnalysisResults';
 import type { PlotterController } from './usePlotterController';
@@ -39,14 +40,13 @@ export default function PlotterStatusLine({ c, dockOpen, onOpenDock, phone = fal
   useEffect(() => {
     if (!cursors.enabled) return undefined;
     let live = true;
-    const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode, activeTraceId: activeId, rows: false };
-    void plotHost.cursorQuery.ask('status', msg).then((r) => {
+    void plotHost.cursorQuery.ask('status', cursorAsk(cursors, activeId, false)).then((r) => {
       if (live && r) setAns({ a: r.a, b: r.b });
     });
     return () => {
       live = false;
     };
-  }, [plotHost, cursors.enabled, cursors.a, cursors.b, cursors.aTraceId, cursors.bTraceId, snapMode, activeId, traces, metas]);
+  }, [plotHost, cursors.enabled, cursors.a, cursors.b, cursors.aTraceId, cursors.bTraceId, cursors.aRun, cursors.bRun, snapMode, activeId, traces, metas]);
 
   const traceOf = (id: string | null | undefined) => (id ? (traces.find((tr) => tr.config.id === id) ?? null) : null);
   const trA = traceOf(ans?.a.traceId);

@@ -1,10 +1,10 @@
 /**
  * BL765, the worker's part of measuredRun.ts: the run a pair's reference is read in, the run a marker stands on, and the
- * lowest, highest and number of samples over the shown runs of a family.
+ * lowest, highest and number of samples over the shown runs of a family; Fit Y's bounds over them (BL769).
  */
 import { measuredTrace, runTrace } from '../measuredRun';
 import { isFamily, measuredRun, runsMatch, shownRuns } from '../sweepView';
-import { traceLength, traceSampleAt, traceTimeAt } from '../traceData';
+import { traceLength, traceSampleAt, traceTimeAt, traceWindowY, traceYRange } from '../traceData';
 import type { ResolvedTrace } from '../types';
 import { COPY_CHUNK, copiesOf } from './copies';
 import { reportProgress, type Sl } from './sliced';
@@ -12,6 +12,19 @@ import { reportProgress, type Sl } from './sliced';
 /** The other trace of a pair (a delay's or an alignment's reference): the same run when both have the same runs, else its own measured one. */
 export const measuredBeside = (tr: ResolvedTrace, ref: ResolvedTrace): ResolvedTrace =>
   isFamily(tr.sweep) && runsMatch(tr.sweep, ref.sweep) ? runTrace(ref, measuredRun(tr.sweep, tr.config.sweepView)) : measuredTrace(ref);
+
+/** BL769: Fit Y's bounds over the shown runs, in [lo, hi] when given (the pyramids the runs are drawn with, no pass over the samples). */
+export function shownY(tr: ResolvedTrace, lo: number | undefined, hi: number | undefined, positiveOnly: boolean): { min: number; max: number } {
+  const one = (t: ResolvedTrace) => (lo === undefined && hi === undefined ? traceYRange(t, positiveOnly) : traceWindowY(t, lo ?? -Infinity, hi ?? Infinity, positiveOnly));
+  if (!isFamily(tr.sweep) || !tr.config.sweepView?.hidden?.length) return one(tr);
+  const out = { min: Infinity, max: -Infinity };
+  for (const k of shownRuns(tr.sweep, tr.config.sweepView)) {
+    const b = one(runTrace(tr, k));
+    if (b.min < out.min) out.min = b.min;
+    if (b.max > out.max) out.max = b.max;
+  }
+  return out;
+}
 
 /** The shown run whose line passes nearest (x, y): the run a marker stands on. The measured one when none reaches x. */
 export function runAtPoint(tr: ResolvedTrace, x: number, y: number): ResolvedTrace {

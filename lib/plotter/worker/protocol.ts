@@ -52,7 +52,7 @@ export const PROTOCOL_LIMITS = Object.freeze({
  * N7a: `spectrogram` the STFT raster of the range (spectrogram.ts, `params.spectrogram`), `harmonics` the harmonic and peak
  * table of the range's spectrum (harmonics.ts, `params.harmonics`).
  * N2a: `sweepEnvelope` the min and max across the runs of a stepped trace (sweep.ts `Envelope`), `sweepTable` each run's
- * measurements against its parameter values (`SweepRow[]`); `params.sweep.runs` the runs chosen (absent: every run).
+ * measurements against its parameter values (`SweepRow[]`); `params.sweep.runs` the runs chosen (absent: every run). BL769: `stats` with `params.sweep` is over the shown runs.
  */
 export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges' | 'alignEdge' | 'alignXcorr' | 'spectrogram' | 'harmonics' | 'sweepEnvelope' | 'sweepTable';
 export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges', 'alignEdge', 'alignXcorr', 'spectrogram', 'harmonics', 'sweepEnvelope', 'sweepTable'];
@@ -139,6 +139,9 @@ export type Request =
       b: number;
       aTraceId: string | null;
       bTraceId: string | null;
+      /** BL769: the runs the cursors snapped to (`CursorState.aRun`). */
+      aRun?: number;
+      bRun?: number;
       snapMode: CursorSnapMode;
       activeTraceId: string | null;
       /** Rows of the cursor table (every visible analog trace), as the Measurements tab shows them. */
@@ -300,6 +303,8 @@ export interface SnapAnswer {
   traceId: string | null;
   subplot: number;
   yAxis: 'left' | 'right';
+  /** BL769: of a family, the run it is on. */
+  run?: number;
 }
 
 export interface CursorRow {
