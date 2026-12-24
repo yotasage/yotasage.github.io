@@ -26,10 +26,10 @@ export function spreadWords(t: TFunc, d: DriftResult): { text: string; remains: 
 /** K24b (BL292): "bit 5", "segment 2" or "offset" of the change per run. */
 export const changeName = (t: TFunc, c: ChangeCat): string => (c.kind === 'offset' ? t('inl.drift.change.offset') : weightName(t, c.kind, c.index));
 
-/** What the change per run is, in one line: the largest moves, none needed, or why it is not in the model (null: not asked for). */
+/** What the change per run is, in one line: the largest moves, none needed, or why it is not in the model (null: not tried, as when it is off or with a single run). */
 export function changeWords(t: TFunc, d: DriftResult): string | null {
   if (d.runLeft) return t(`inl.drift.change.left.${d.runLeft.why}`, { runs: d.runLeft.runs, visits: d.runLeft.visits });
-  if (!d.runTerm) return d.settings.runChange && d.settings.runChange !== 'none' ? t('inl.drift.change.notNeeded') : null;
+  if (!d.runTerm) return d.models.some((m) => m.runChange) ? t('inl.drift.change.notNeeded') : null;
   const big = largestChanges(d);
   return big.length ? big.map((q) => t('inl.drift.change.by', { what: changeName(t, q.cat), v: voltText(q.spanV, 3) })).join(', ') : t('inl.drift.change.small');
 }

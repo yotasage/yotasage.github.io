@@ -28,7 +28,7 @@ function analyse(steps: SynthStep[], offsetV: number[], seed = 4): DriftResult {
   const levels = findLevels(st);
   const lin = { runs: 'all' as const };
   const recs = withTimes(levelRecords(st, levels), (v) => (st.visits[v].startMs + st.visits[v].endMs) / 2);
-  return analyseDrift(recs, runMeta(levels), lin, analyseLinearity(st, levels, lin), {}, 1);
+  return analyseDrift(recs, runMeta(levels), lin, analyseLinearity(st, levels, lin), { runChange: 'none' }, 1);
 }
 
 test('K30: two runs one way under a drift that bends say that drift and INL cannot be told apart', () => {

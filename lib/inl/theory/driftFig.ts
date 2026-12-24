@@ -79,7 +79,7 @@ export function driftResult(): DriftResult {
   const inp = driftInput();
   const lin = { runs: 'all' as const };
   const pooled = linearityOfRecords(inp.records, inp.runs, lin);
-  resultMemo = analyseDrift(inp.records, inp.runs, lin, pooled);
+  resultMemo = analyseDrift(inp.records, inp.runs, lin, pooled, { runChange: 'none' });
   return resultMemo;
 }
 

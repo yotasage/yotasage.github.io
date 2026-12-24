@@ -40,6 +40,7 @@ import { timeOk, typedTimes, type TimeCorrection } from '../timeCorrection';
 export { withTimes } from '../timeCorrection'; // For useSessionFile.ts, which loads this file only when it is needed.
 import { readPlotNote } from '../plot/annotateForm';
 import type { KindLook, PlotsState } from '../plot/plotState';
+import { DEFAULTS, namedDefaults } from './oldDefaults';
 import { renamedFiles } from './sessionRename';
 export { followRenamed } from './sessionRename';
 import { linkPlots, logKey, plotsJson, readLinkPlots, readPlots } from '../plot/plotForms';
@@ -85,6 +86,8 @@ export interface SessionView {
 export interface SessionV1 {
   kind: typeof SESSION_KIND;
   v: 1;
+  /** K31: made with today's defaults (oldDefaults.ts); absent in older files. */
+  defaults?: number;
   saved: string;
   files: SessionFile[];
   logs: SessionLog[];
@@ -190,8 +193,9 @@ export function readStages(v: unknown, p: string): StageEdit {
     const d = obj(o.drift, `${p}.drift`);
     const deg = (v: unknown, q: string): number | null => nul(v, (x) => int(x, q, 0, 6));
     out.drift = { use: d.use === undefined ? false : bool(d.use, `${p}.drift.use`), offsetDegree: deg(d.offsetDegree, `${p}.drift.offsetDegree`), gainDegree: deg(d.gainDegree, `${p}.drift.gainDegree`) };
-    // K24b (BL292): the change per run, only when it is on.
-    if (d.runChange !== undefined) out.drift.runChange = d.runChange === 'auto' || d.runChange === 'bits' ? d.runChange : bad(`${p}.drift.runChange: auto or bits expected`);
+    // K24b (BL292): the change per run; K31: only when it is not the default, `auto`.
+    if (d.runChange === 'none' || d.runChange === 'bits') out.drift.runChange = d.runChange;
+    else if (d.runChange !== undefined && d.runChange !== 'auto') bad(`${p}.drift.runChange: none, auto or bits expected`);
   }
   // K7p: the Averaging, polynomial, up/down and Noise choices, each only when present.
   if (o.arch !== undefined) {
@@ -399,7 +403,7 @@ export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
   const { adc, plots: _inEdit, head: _head, ...edit } = s.edit;
   const plots = plotsJson(s.plots, readPlotNote);
   const headline = headlineJson(s.headline);
-  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: { source: s.view.source, pick: s.view.pick, ...viewMore(s.view) }, ...(plots ? { plots } : {}), ...(headline ? { headline } : {}), ...workspaceJson(s), ...exportOf(s.export) };
+  const out: SessionV1 = { kind: SESSION_KIND, v: 1, defaults: DEFAULTS, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: { source: s.view.source, pick: s.view.pick, ...viewMore(s.view) }, ...(plots ? { plots } : {}), ...(headline ? { headline } : {}), ...workspaceJson(s), ...exportOf(s.export) };
   return JSON.stringify(out, null, 1) + '\n';
 }
 
@@ -459,7 +463,7 @@ export function parseSession(text: string): Parsed<SessionV1> & { dropped?: stri
         const l = obj(x, q);
         return { id: str(l.id, `${q}.id`, PROTOCOL_LIMITS.name), name: str(l.name, `${q}.name`, PROTOCOL_LIMITS.name), parts: list(l.parts ?? [], `${q}.parts`, MAX_FILES, (y, r) => str(y, r, PROTOCOL_LIMITS.name + 40)) };
       }),
-      edit: readEdit(o.edit ?? {}, 'session.edit'),
+      edit: readEdit(namedDefaults(obj(o.edit ?? {}, 'session.edit'), o.defaults), 'session.edit'),
       view: { source: nul(view.source, (x) => str(x, 'session.view.source', PROTOCOL_LIMITS.name)), pick: nul(view.pick, (x) => int(x, 'session.view.pick', -(2 ** 31), 2 ** 31)), ...viewMore(view) },
       ...(plots ? { plots } : {}),
       ...(head.doc ? { headline: head.doc } : {}),
@@ -507,7 +511,7 @@ export function linkHash(s: LinkSettings): string | null {
   const own = s.own && Object.keys(s.own).length ? Object.fromEntries(Object.entries(s.own).map(([id, o]) => [logKey(id), o])) : undefined;
   const g = linkLogs(s.logs);
   const w = s.view?.filter((f) => (VIEW_FLAGS as readonly string[]).includes(f));
-  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(byKey ? { times: byKey } : {}), ...(own ? { own } : {}), ...(g ? { g } : {}), ...(w?.length ? { w } : {}) };
+  const base = { v: 1, d: DEFAULTS, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc), ...(byKey ? { times: byKey } : {}), ...(own ? { own } : {}), ...(g ? { g } : {}), ...(w?.length ? { w } : {}) };
   const p = linkPlots(s.looks);
   const hash = `#${LINK_KEY}=${b64url(JSON.stringify(base))}`;
   if (p) {
@@ -548,8 +552,9 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
       if (e instanceof Bad) throw e;
       bad('the link does not hold settings');
     }
-    const o = obj(raw, 'link');
-    if (o.v !== 1) bad('link.v: version 1 expected');
+    const o0 = obj(raw, 'link');
+    if (o0.v !== 1) bad('link.v: version 1 expected');
+    const o = namedDefaults(o0, o0.d);
     const looks = readLinkPlots(o.p);
     const logs = o.g === undefined ? undefined : rec(o.g, 'link.g', (x, q): LogChoice => {
       const c = obj(x, q);

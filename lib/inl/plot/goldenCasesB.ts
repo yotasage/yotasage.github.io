@@ -49,7 +49,7 @@ function driftFixture() {
   };
   const { steps, levels, res } = analyse(synthLog(spec));
   const recs = withTimes(levelRecords(steps, levels), (v) => (steps.visits[v].startMs + steps.visits[v].endMs) / 2);
-  const drift = analyseDrift(recs, runMeta(levels), {}, res, {}, levels.settings.codeStep);
+  const drift = analyseDrift(recs, runMeta(levels), {}, res, { runChange: 'none' }, levels.settings.codeStep);
   const seen = new Set<string>();
   const visits = [];
   for (const r of recs) {

@@ -153,7 +153,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.drift.read': '{t} · o {o} ± {ob} · g {g} ± {gb} µV per kode',
   'inl.drift.change.head': 'Endring per kjøring',
   'inl.drift.change.fact': 'Største endringer per kjøring',
-  'inl.drift.change.hint': 'Lar offset og hver bitvekt være forskjellig fra kjøring til kjøring. Bruk den når vekten til en bit har flyttet seg mellom kjøringer; drift over tid kan ikke følge det.',
+  'inl.drift.change.hint': 'Lar offset og hver bitvekt være forskjellig fra kjøring til kjøring, noe en drift over tid ikke kan følge. Automatisk gjør det bare når det forutsier besøkene bedre.',
   'inl.drift.change.none': 'Ingen',
   'inl.drift.change.auto': 'Automatisk',
   'inl.drift.change.bits': 'Alltid',

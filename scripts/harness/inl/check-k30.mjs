@@ -84,7 +84,7 @@ function driftLogs(M, take) {
       const st = St.detectSteps(view, Sel.selectionMask(view, Sel.defaultSelection()));
       const levels = Lv.findLevels(st);
       const recs = D.withTimes(Li.levelRecords(st, levels), (v) => (st.visits[v].startMs + st.visits[v].endMs) / 2);
-      D.analyseDrift(recs, Li.runMeta(levels), { runs: 'all' }, Li.analyseLinearity(st, levels, { runs: 'all' }), {}, 1);
+      D.analyseDrift(recs, Li.runMeta(levels), { runs: 'all' }, Li.analyseLinearity(st, levels, { runs: 'all' }), { runChange: 'none' }, 1);
     }
   } finally {
     A.driftAliasJob = own;

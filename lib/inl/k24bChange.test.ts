@@ -55,7 +55,7 @@ test('BL292: the chart draws every run\'s change of the offset and every bit, wi
 });
 
 test('BL292: without a change per run the chart is the one it was, two panels in the same places', () => {
-  const l = changeLog(undefined, undefined, 0, { codePoly: { offsetV: [2e-3, -6e-4], gainV: [8e-6], c0: 15.5 } });
+  const l = changeLog(undefined, 'none', 0, { codePoly: { offsetV: [2e-3, -6e-4], gainV: [8e-6], c0: 15.5 } });
   const input = changeInput(l);
   assert.ok(!('change' in input.data));
   const L = driftModelLayout(input.data, 760, 440);
@@ -75,18 +75,19 @@ test('BL292: the words: the largest moves, none needed, and why it is left out',
   assert.match(changeWords(t, { ...smooth.d, runLeft })!, /40 runs of 163840 visits are too large a fit/);
 });
 
-test('BL292: the setting: off by default, one field, read back from a session, refused when it is something else', () => {
+test('BL292, K31: the setting: automatic by default, one field, read back from a session, refused when it is something else', () => {
   const settle = (st: StageEdit) => {
     const s: InlSettingsV1 = { v: 1 };
     applyStages(s, st);
     return s;
   };
   assert.equal(settle(EMPTY_STAGES).drift, undefined, 'the default asks the engine for nothing new');
-  const on: StageEdit = { ...EMPTY_STAGES, drift: { ...driftOf(EMPTY_STAGES), runChange: 'auto' } };
-  assert.deepEqual(settle(on).drift, { runChange: 'auto' });
+  const on: StageEdit = { ...EMPTY_STAGES, drift: { ...driftOf(EMPTY_STAGES), runChange: 'none' } };
+  assert.deepEqual(settle(on).drift, { runChange: 'none' });
   assert.equal(checkSettings(settle(on)), null);
   const back = readStages(JSON.parse(JSON.stringify(on)), 's');
-  assert.equal(back.drift!.runChange, 'auto');
+  assert.equal(back.drift!.runChange, 'none');
+  assert.ok(!('runChange' in readStages({ ...on, drift: { ...on.drift, runChange: 'auto' } }, 's').drift!), 'the default named is the default');
   const old = readStages(JSON.parse(JSON.stringify({ ...EMPTY_STAGES, drift: { use: true, offsetDegree: 2, gainDegree: null } })), 's');
   assert.deepEqual(old.drift, { use: true, offsetDegree: 2, gainDegree: null }, 'an older session reads as before');
   assert.throws(() => readStages({ ...on, drift: { ...on.drift, runChange: 'offset' } }, 's'), /runChange/);

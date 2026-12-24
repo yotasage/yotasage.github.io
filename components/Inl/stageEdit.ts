@@ -71,8 +71,8 @@ export interface DriftEdit {
   use: boolean;
   offsetDegree: number | null;
   gainDegree: number | null;
-  /** K24b (BL292): fit a change of the offset and every bit weight per run with the drift; absent: none. */
-  runChange?: 'auto' | 'bits';
+  /** K24b (BL292): fit a change of the offset and every bit weight per run with the drift; absent: automatic (K31). */
+  runChange?: 'none' | 'bits';
 }
 
 export const EMPTY_DRIFT: DriftEdit = { use: false, offsetDegree: null, gainDegree: null };

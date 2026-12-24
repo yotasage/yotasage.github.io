@@ -33,7 +33,7 @@ function analysed() {
   const levels = findLevels(steps);
   const pooled = analyseLinearity(steps, levels, {});
   const recs = withTimes(levelRecords(steps, levels), (v) => (steps.visits[v].startMs + steps.visits[v].endMs) / 2);
-  const drift = analyseDrift(recs, runMeta(levels), {}, pooled, {}, levels.settings.codeStep);
+  const drift = analyseDrift(recs, runMeta(levels), {}, pooled, { runChange: 'none' }, levels.settings.codeStep);
   return { view, steps, levels, pooled, drift, recs };
 }
 

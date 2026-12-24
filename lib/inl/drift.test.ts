@@ -26,7 +26,7 @@ function analyse(s: SynthLogSpec) {
   const lin = { runs: 'all' as const };
   const pooled = analyseLinearity(steps, levels, lin);
   const recs = withTimes(levelRecords(steps, levels), (v) => (steps.visits[v].startMs + steps.visits[v].endMs) / 2);
-  const drift = analyseDrift(recs, runMeta(levels), lin, pooled, {}, levels.settings.codeStep);
+  const drift = analyseDrift(recs, runMeta(levels), lin, pooled, { runChange: 'none' }, levels.settings.codeStep);
   return { log, pooled, drift };
 }
 

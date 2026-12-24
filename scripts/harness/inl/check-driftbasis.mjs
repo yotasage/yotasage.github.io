@@ -21,7 +21,7 @@ const pc = (a) => (a[1] ? (100 * a[0]) / a[1] : NaN).toFixed(1);
 /** The models under study: settings of `analyseDrift` (null: the pooled path). */
 const MODELS = {
   pooled: null,
-  poly: {},
+  poly: { runChange: 'none' },
   // Every bit's change per run: always, or when the cross-validation takes it.
   bits: { runChange: 'bits' },
   auto: { runChange: 'auto' },

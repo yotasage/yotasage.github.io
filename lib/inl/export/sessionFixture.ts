@@ -60,7 +60,7 @@ async function build(o: FixtureOptions): Promise<SessionFixture> {
   const sine = id('adc-sine');
   const input = id('adc-in');
   const code = id('adc-code');
-  const stages: StageEdit = { ...EMPTY_STAGES, ...o.stages, ...(o.drift ? { drift: { use: true, offsetDegree: null, gainDegree: null } } : {}) };
+  const stages: StageEdit = { ...EMPTY_STAGES, drift: { use: !!o.drift, offsetDegree: null, gainDegree: null, runChange: 'none' }, ...o.stages };
   const edit: InlEditState = {
     ...EMPTY_EDIT,
     pairs: [{ p: la.id, n: lb.id }],

@@ -43,19 +43,21 @@ test('K24a: a bit weight that moves between runs, the last run partial, is found
   assert.deepEqual([t.binary, t.thermometerMsbs, t.runs], [5, 0, [0, 1, 2]]);
   shifts.forEach((s, r) => [s.offsetV!, ...s.bitsV!].forEach((want, c) => assert.ok(Math.abs(t.beta[r][c] - want) < 5 * t.u[r][c], `run ${r}, column ${c}: ${t.beta[r][c]} ± ${t.u[r][c]}, want ${want}`)));
   for (let c = 0; c < 6; c++) assert.ok(Math.abs(t.beta[0][c] + t.beta[1][c] + t.beta[2][c]) < 1e-18, 'they sum to 0');
-  const before = fit();
+  const before = fit('none');
   assert.equal(before.runTerm, undefined);
   assert.ok(inlError(d, log.truth.linearity.inl) < inlError(before, log.truth.linearity.inl) / 5, `INL error ${inlError(before, log.truth.linearity.inl)} → ${inlError(d, log.truth.linearity.inl)}`);
   assert.ok(d.after.rmsV < before.after.rmsV / 5, 'what is left between the runs');
 });
 
-test('K24a: the default has no change per run, and auto without one gives the default to the last bit', () => {
+test('K24a, K31: the default is auto, and auto without a change gives the model without one to the last bit', () => {
   const { fit } = analyse([up, { kind: 'run', dir: -1, dwell: 40, from: 30, to: 0 }, { kind: 'run', dir: 1, dwell: 40, from: 1, to: 31 }], undefined, undefined, { codePoly: { offsetV: [2e-3, -6e-4], gainV: [8e-6], c0: 15.5 } });
-  const a = fit();
+  const a = fit('none');
   const b = fit('auto');
+  assert.equal(fit().settings.runChange, 'auto', 'the default');
+  assert.deepEqual(fit().models, b.models);
   assert.equal(b.runTerm, undefined, 'smooth drift alone needs none');
   assert.ok(b.models.length === 2 * a.models.length && b.models.some((m) => m.runChange), 'the models with changes were tried');
-  assert.ok(!('runChange' in a.settings) && a.models.every((m) => !('runChange' in m)));
+  assert.ok(a.models.every((m) => !('runChange' in m)));
   const strip = ({ settings, models, ms, notes, linearity: { ms: _, ...linearity }, ...rest }: DriftResult) => ({ ...rest, linearity });
   assert.deepEqual(strip(b), strip(a));
 });
@@ -102,6 +104,8 @@ test('K24a: powers of time that the changes hold are left out, the rest of the m
 test('K24a: what cannot be fitted is left out with a note, and the default model stands', () => {
   const notes: string[] = [];
   assert.deepEqual(runTerms('auto', { code: [0, 1, 2], run: [0, 0, 0] }, {}, notes), [null]);
+  assert.equal(notes.length, 0, 'the default says nothing about a single run');
+  assert.deepEqual(runTerms('bits', { code: [0, 1, 2], run: [0, 0, 0] }, {}, notes), [null]);
   assert.deepEqual(runTerms('bits', { code: [-1, 1, -1, 1], run: [0, 0, 1, 1] }, {}, notes), [null]);
   assert.deepEqual(runTerms('bits', { code: [0, 9, 0, 9], run: [0, 0, 1, 1] }, { bits: 3 }, notes), [null]);
   const many = Array.from({ length: 400 }, (_, i) => i);
@@ -111,7 +115,7 @@ test('K24a: what cannot be fitted is left out with a note, and the default model
   assert.match(notes[2], /within the bit model/);
   assert.match(notes[3], /so many runs average/);
   assert.equal(runTerms('auto', { code: [0, 1, 0, 1], run: [0, 0, 1, 1] }, {}, notes).length, 2);
-  const one = analyse([up], undefined, 'auto').d;
+  const one = analyse([up], undefined, 'bits').d;
   assert.ok(!one.runTerm && one.notes.some((n) => /two runs or more/.test(n)));
 });
 

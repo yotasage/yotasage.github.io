@@ -64,14 +64,15 @@ export const k24bChange = guarded('Change per run', async (browser, base, flags,
   await openSection(page, 'drift');
   const u0 = await undoTitle(page);
   const label = await textOf(page, 'inl-set-drift-runChange');
-  ok(c0?.changes === '0' && /None/.test(label) && !(await textOf(page, 'inl-drift-facts')).includes('per run'), 'BL292: off by default: two panels and no fact about it', `${label}; changes ${c0?.changes}`);
+  // K31: automatic by default, and none needed here.
+  ok(c0?.changes === '0' && /Automatic/.test(label) && /none needed/.test(await textOf(page, 'inl-drift-facts')), 'BL292, K31: automatic by default: none needed, two panels', `${label}; changes ${c0?.changes}`);
   const models = await textOf(page, 'inl-drift-models');
   ok(/o 2, g 1: [\d.]+ (µV|mV)( |\.|$)/.test(models) && !/V²/.test(models), 'the best models are listed by the size of their leave-one-out error in volts', models);
 
-  await choose(page, 'drift-runChange', 'auto');
-  const f1 = await until(page, () => textOf(page, 'inl-drift-facts'), (v) => /none needed/.test(v));
+  await choose(page, 'drift-runChange', 'none');
+  const f1 = await until(page, () => textOf(page, 'inl-drift-facts'), (v) => v && !/none needed/.test(v));
   const c1 = await chart(page);
-  ok(!!f1 && c1.changes === '0' && c1.od === '2' && c1.gd === '1' && /Change per run/.test(await undoTitle(page)), 'BL292: Automatic on a log with smooth drift: none needed, the same model, one undo entry', `${await undoTitle(page)}; o ${c1.od}, g ${c1.gd}`);
+  ok(!!f1 && c1.changes === '0' && c1.od === '2' && c1.gd === '1' && /Change per run/.test(await undoTitle(page)), 'BL292, K31: None: no fact about it, the same model, one undo entry', `${await undoTitle(page)}; o ${c1.od}, g ${c1.gd}`);
 
   await choose(page, 'drift-runChange', 'bits');
   const c2 = await until(page, () => chart(page), (c) => +c.changes > 0);
@@ -128,7 +129,9 @@ export const k24bChange = guarded('Change per run', async (browser, base, flags,
   await choose(w0.page, 'combine', 'drift');
   await chartTab(w0.page, 'model');
   await openSection(w0.page, 'drift');
-  ok(/Try Change per run/.test(await textOf(w0.page, 'inl-drift-remains')), 'BL292 owner A: with the setting off, the honest line points to it');
+  await choose(w0.page, 'drift-runChange', 'none');
+  const try0 = await until(w0.page, () => textOf(w0.page, 'inl-drift-remains'), (v) => /Try Change per run/.test(v));
+  ok(!!try0, 'BL292 owner A: with the setting off, the honest line points to it');
   await choose(w0.page, 'drift-runChange', 'auto');
   const fa = await until(w0.page, () => textOf(w0.page, 'inl-drift-facts'), (v) => /bit 5/.test(v));
   const ca = await until(w0.page, () => chart(w0.page), (c) => +c.changes > 0);

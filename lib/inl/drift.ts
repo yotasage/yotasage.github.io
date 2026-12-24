@@ -23,7 +23,7 @@
  * K24a (BL292): with `runChange` a change of the offset and of every bit weight per run is fitted too (driftRuns.ts), as
  * further columns of the same design. Runs all in one direction at one pace make a line in time an offset and a gain per
  * run: powers of time that follow from the changes are then left out of o and g (`independent`) and the rest of the
- * model is kept. Without `runChange` nothing here differs from L12a and K6b.
+ * model is kept. With `runChange: 'none'` nothing here differs from L12a and K6b. K31: `auto` is the default.
  *
  * K31 (BL734): with `auto` a change per run is kept, from three runs on, only when it also predicts the visits better
  * than a drift that bends at the runs' starts and middles (`bendsPress`); else the best model without it is taken.
@@ -33,6 +33,7 @@
  */
 
 import { ALIAS_WARN, driftAliasJob, type DriftAlias } from './driftAlias';
+import { ALIAS, runPress, sliceOf } from './driftPress';
 import { runTermModel, runTermResult, runTerms, termRow, termSize, type RunChange, type RunTerm, type RunChangeLeft, type RunTermResult } from './driftRuns';
 import { includeFn, linearityOfRecordsJob, type RunMeta } from './linearity';
 import type { ModelTerm } from './linearityModel';
@@ -45,11 +46,11 @@ export interface DriftSettings {
   gainDegree: 'auto' | number;
   maxOffsetDegree: number;
   maxGainDegree: number;
-  /** K24a (BL292): fit a change of the levels per run with o(t) and g(t); absent is `none`. */
+  /** K24a (BL292): fit a change of the levels per run with o(t) and g(t); K31: `auto` when absent. */
   runChange?: RunChange;
 }
 
-export const DEFAULT_DRIFT_SETTINGS: Readonly<DriftSettings> = Object.freeze({ offsetDegree: 'auto', gainDegree: 'auto', maxOffsetDegree: 4, maxGainDegree: 2 });
+export const DEFAULT_DRIFT_SETTINGS: Readonly<DriftSettings> = Object.freeze({ offsetDegree: 'auto', gainDegree: 'auto', maxOffsetDegree: 4, maxGainDegree: 2, runChange: 'auto' });
 
 /** A linearity record with its visit's middle time (ms, on the log's own clock). */
 export interface DriftRecord extends LinearityRecord {
@@ -250,9 +251,6 @@ function* design(t: DriftTable, c0: number, tRef: number, half: number, { dO, dG
   return { n, p, x, grp, groups: idx.size };
 }
 
-/** Records between two yields: fewer for the wide models of a change per run (a power of two). */
-const sliceOf = (p: number): number => (p <= 8 ? CHUNK : Math.max(32, 2 ** Math.floor(Math.log2((CHUNK * 64) / (p * p)))));
-
 interface Fit {
   ok: boolean;
   theta: Float64Array;
@@ -376,9 +374,6 @@ function* independent(d: Design, time: number): Work<number[]> {
   return kept.sort((j, k) => j - k);
 }
 
-/** Runs of the same pace start a reading or so apart, so a held power of time has about 1e-8 of its square left. */
-const ALIAS = 1e-6;
-
 function columnsOf(d: Design, kept: number[]): Design {
   const q = kept.length;
   const x = new Float64Array(d.n * q);
@@ -386,7 +381,8 @@ function columnsOf(d: Design, kept: number[]): Design {
   return { ...d, p: q, x };
 }
 
-function* fitModel(t: DriftTable, c0: number, tRef: number, half: number, c: Candidate): Work<ModelFit> {
+/** `known`: the PRESS when it is known already (driftPress.ts), so that the leverages are not computed again. */
+function* fitModel(t: DriftTable, c0: number, tRef: number, half: number, c: Candidate, known?: number): Work<ModelFit> {
   let d = yield* part(design(t, c0, tRef, half, c), 0, c.term ? 0.05 : 0.1);
   let kept = Array.from({ length: c.p }, (_, j) => j);
   if (c.term || c.bends) {
@@ -397,8 +393,8 @@ function* fitModel(t: DriftTable, c0: number, tRef: number, half: number, c: Can
   const ones = new Float64Array(d.n).fill(1);
   const f1 = yield* part(solve(d, t.mean, ones), 0.1, 0.35);
   if (!f1.ok) return { d, f: f1, press: NaN, tau2: NaN, w: ones, kept };
-  let press = 0;
-  for (let i = 0; i < d.n; i++) {
+  let press = known ?? 0;
+  for (let i = 0; known === undefined && i < d.n; i++) {
     if ((i & (every - 1)) === every - 1) yield 0.35 + (0.4 * i) / d.n;
     const h = leverage(f1, d, i, 1);
     if (h < 1 - 1e-9) press += (f1.resid[i] / (1 - h)) ** 2;
@@ -492,39 +488,58 @@ export function* analyseDriftJob(
   const half = n && tMax > tMin ? (tMax - tMin) / 2 : 1;
   const groups = new Set(t.code).size;
 
-  const models: DriftModel[] = [];
   type Picked = { c: Candidate; press: number; fit: ModelFit | null };
+  let models: DriftModel[] = [];
   let best: Picked | null = null;
   let none: ModelFit | null = null;
   let bestPlain: Picked | null = null;
   let bends: number | null = null;
   const plain: Candidate = { dO: 0, dG: 0, term: null, p: 0 };
   let runLeft: RunChangeLeft | undefined;
-  const cands = candidates(set, runTerms(set.runChange ?? 'none', t, lin.bitModel ?? pooled.settings.bitModel ?? {}, notes, (why) => (runLeft = why)));
-  // Progress by the work: a model's passes cost its columns squared.
-  const cost = cands.map((c) => 1 + c.p + c.p * c.p * 0.25);
-  const total = cost.reduce((a, b) => a + b, 0);
-  let done = 0;
-  for (let k = 0; k < cands.length; k++) {
-    const c = cands[k];
-    const about = { offsetDegree: c.dO, gainDegree: c.dG, ...(c.term ? { runChange: true as const } : {}) };
-    const from = 0.03 + (0.72 * done) / total;
-    done += cost[k];
-    if (n - groups - c.p < 2 && c.p > 0) {
-      models.push({ ...about, params: c.p, press: NaN, singular: true });
-      continue;
+  const cands = candidates(set, runTerms(set.runChange ?? 'auto', t, lin.bitModel ?? pooled.settings.bitModel ?? {}, notes, (why) => (runLeft = why)));
+  const fits = (c: Candidate): boolean => c.p === 0 || n - groups - c.p >= 2;
+  // K31: the models with a change per run are compared at once (driftPress.ts) and only the best one is fitted; each is
+  // fitted on its own when that one turns out singular, which is rare.
+  const wide = cands.filter((c) => c.term && fits(c));
+  let at = 0.03;
+  for (let quick = wide.length > 0; ; quick = false) {
+    models = [];
+    best = none = bestPlain = null;
+    const press = new Map<Candidate, { params: number; press: number }>();
+    if (quick) (yield* part(runPress(t, c0, tRef, half, wide[0].term!, wide), at, at + 0.3)).forEach((v, i) => press.set(wide[i], v));
+    if (quick) at += 0.3;
+    // Progress by the work: a model's passes cost its columns squared.
+    const cost = cands.map((c) => (press.has(c) ? 0 : 1 + c.p + c.p * c.p * 0.25));
+    const total = cost.reduce((a, b) => a + b, 0) || 1;
+    const to = quick ? 0.55 : 0.75;
+    let done = 0;
+    for (let k = 0; k < cands.length; k++) {
+      const c = cands[k];
+      const about = { offsetDegree: c.dO, gainDegree: c.dG, ...(c.term ? { runChange: true as const } : {}) };
+      const from = at + ((to - at) * done) / total;
+      done += cost[k];
+      if (!fits(c)) {
+        models.push({ ...about, params: c.p, press: NaN, singular: true });
+        continue;
+      }
+      const v = press.get(c);
+      const m: ModelFit | null = v ? null : yield* part(fitModel(t, c0, tRef, half, c), from, at + ((to - at) * done) / total);
+      if (!c.p) none = m;
+      const singular = m ? !m.f.ok : false;
+      const q = m ? m.press : v!.press;
+      models.push({ ...about, params: m ? m.d.p : v!.params, press: q, singular });
+      if (singular || !Number.isFinite(q)) continue;
+      if (!best || q < best.press * (1 - PRESS_SLACK)) best = { c, press: q, fit: m };
+      if (!c.term && (!bestPlain || q < bestPlain.press * (1 - PRESS_SLACK))) bestPlain = { c, press: q, fit: m };
     }
-    const m = yield* part(fitModel(t, c0, tRef, half, c), from, 0.03 + (0.72 * done) / total);
-    if (!c.p) none = m;
-    const singular = !m.f.ok;
-    models.push({ ...about, params: m.d.p, press: m.press, singular });
-    if (singular || !Number.isFinite(m.press)) continue;
-    if (!best || m.press < best.press * (1 - PRESS_SLACK)) best = { c, press: m.press, fit: m };
-    if (!c.term && (!bestPlain || m.press < bestPlain.press * (1 - PRESS_SLACK))) bestPlain = { c, press: m.press, fit: m };
+    if (!best?.c.term || best.fit) break;
+    at = to;
+    best.fit = yield* part(fitModel(t, c0, tRef, half, best.c, best.press), at, 0.75);
+    if (best.fit.f.ok) break;
   }
   if (!best) best = { c: plain, press: NaN, fit: null };
   if (best.c.term && set.runChange === 'auto') {
-    bends = yield* bendsPress(t, c0, tRef, half, best.c.term.runs);
+    bends = yield* part(bendsPress(t, c0, tRef, half, best.c.term.runs), 0.75, 0.75);
     if (bends !== null && bends < best.press && bestPlain) {
       runLeft = { why: 'bends', runs: best.c.term.runs.length, visits: n };
       notes.push("The change per run is left out of the drift model: a drift that bends with the runs predicts the visits better.");
@@ -675,16 +690,19 @@ export function* analyseDriftJob(
   let alias: DriftResult['alias'];
   const T = linearity.table.terminal;
   if (T && q && n - groups - q > 0) {
-    // What the model takes off each visit about its code's mean level, with the uncertainty of the coefficients.
+    // What the model takes off each visit about its code's mean level, with the uncertainty of the coefficients. K31: the
+    // drift alone where the changes per run were found to predict the visits better than a drift that bends.
+    const seen = kept.map((j) => bends === null || j < dO + dG);
     const correction = new Float64Array(n);
     const correctionU = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       if ((i & (CHUNK - 1)) === CHUNK - 1) yield 0.97;
       let v = 0;
       for (let j = 0; j < q; j++) {
+        if (!seen[j]) continue;
         const xj = d.x[i * q + j];
         correction[i] += xj * f.theta[j];
-        for (let k = 0; k < q; k++) v += xj * cov[kept[j] * p + kept[k]] * d.x[i * q + k];
+        for (let k = 0; k < q; k++) if (seen[k]) v += xj * cov[kept[j] * p + kept[k]] * d.x[i * q + k];
       }
       correctionU[i] = Math.sqrt(Math.max(0, v));
     }

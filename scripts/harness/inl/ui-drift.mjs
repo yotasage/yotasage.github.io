@@ -172,12 +172,16 @@ async function owner(h, browser, base, flags) {
   await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
   await tab(page, 'model', 'A');
   const idA = await sourceId(page, 'A');
-  const r = await waitBox(page, (c) => c.kind === 'model' && c.source === idA && +c.marks > 0);
+  // K31: with the default, Automatic, the change per run takes up what a drift cannot; None is the model of drift alone.
+  const q = await waitBox(page, (c) => c.kind === 'model' && c.source === idA && +c.marks > 0);
+  ok(q.ok && Math.abs(+q.c.spreadBefore * 1e6 - 267) < 1.5 && Math.abs(+q.c.spreadAfter * 1e6 - 16.8) < 0.5 && /bit 5 by 861 µV/.test(q.c.note), 'K31 owner A: by default the change per run is found (bit 5), and the run-to-run spread goes from 267 to 17 µV RMS', q.c?.note);
+  await openSection(page, 'drift');
+  await choose(page, 'drift-runChange', 'none');
+  const r = await waitBox(page, (c) => c.kind === 'model' && c.source === idA && c.od === '4' && /not a smooth/.test(c.note));
   const sb = +r.c?.spreadBefore * 1e6;
   const sa = +r.c?.spreadAfter * 1e6;
   ok(r.ok && Math.abs(sb - 267) < 1.5 && Math.abs(sa - 113) < 1.5 && /267 µV → 113 µV RMS/.test(r.c.note), 'owner A: the drift model\'s caption gives the run-to-run spread 267 → 113 µV RMS as the core computes it', r.c && `${sb.toFixed(1)} → ${sa.toFixed(1)} µV; ${r.c.note}`);
   ok(r.ok && /not a smooth drift/.test(r.c.note) && r.c.od === '4' && r.c.gd === '0' && r.c.bands === '2', 'owner A: degrees 4 and 0 with bands, and the honest line that most of the largest spread remains', r.c && `o ${r.c.od}, g ${r.c.gd}, bands ${r.c.bands}`);
-  await openSection(page, 'drift');
   ok(await untilSel(page, '[data-testid=inl-drift-remains]', true), 'owner A: the Drift model section says the spread mostly remains');
   const d = await grabFigure(page, 'inl-chart-export', 'svg');
   const fo = await figureOk(page, 'svg', d);

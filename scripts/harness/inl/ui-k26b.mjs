@@ -3,7 +3,7 @@
 //   the Export tab by its chart button as one figure "Drift model with P and N" (kind model-pn): the preview on a page
 //   taller than a chart, the Figure tab with letters and no shared axis; its SVG has the three parts named after the
 //   pair, P and N as the Analyser names them, each in its source's colour (the Analyser's swatches); its Python file
-//   six panels with the titles (a) …, (b) …, (c) …; the saved script runs (six axes, each part on its own clock), its
+//   nine panels (o, g and, K31, the change per run) with the titles (a) …, (b) …, (c) …; the saved script runs (nine axes, each part on its own clock), its
 //   TikZ the three titles; Add figure ▾ offers it for the pair only. Saves out/k26b-drift-pn.png (the preview).
 // - theoryfig (`k26bTheory`, BL596): with no log open, the Export tab offers the theory's figures (Add figure ▾ says
 //   the charts need logs, the group Theory is there); Figure 11 added and drawn; the Look's palette Okabe–Ito, grid
@@ -128,17 +128,17 @@ export async function k26bDrift(browser, base, flags, h) {
   ok(!!svg && hasTitles && hasColours && names.length === 3, 'K26b (BL597): the saved SVG has the three parts named as the Analyser names them, each drawn in its source\'s colour', `${svg?.name}: ${titles.join(' | ')} ${hasTitles}; ${colours.join(', ')} ${hasColours}`);
   const py = await saveAs(page, 'python');
   const pt = py ? text(py.bytes) : '';
-  ok(!!py && /plt\.subplots\(6, 1, sharex=False/.test(pt) && titles.every((t) => pt.includes(t.replace('−', '\u2212'))), 'K26b (BL597): its Python file draws six panels (o and g of each), titled (a), (b), (c) with the names', `${py?.name}: ${pt.length} characters`);
+  ok(!!py && /plt\.subplots\(9, 1, sharex=False/.test(pt) && titles.every((t) => pt.includes(t.replace('−', '\u2212'))), 'K26b (BL597): its Python file draws nine panels (o, g and the change per run of each), titled (a), (b), (c) with the names', `${py?.name}: ${pt.length} characters`);
   const run = py ? await runSaved(join(OUT, 'k26b-pn'), py.name, py.bytes) : { code: -1 };
   if (!run.skipped) {
     const ax = run.J?.axes ?? [];
     // Each part's g shares its o's clock (the parts' own clocks may span the same hours, as on the example).
-    const own = ax.length === 6 && [0, 2, 4].every((i) => JSON.stringify(ax[i + 1].xlim) === JSON.stringify(ax[i].xlim));
-    ok(run.code === 0 && ax.length === 6 && [0, 2, 4].every((i, k) => ax[i].title === titles[k]) && own, 'K26b (BL597): the saved script runs: six axes, the three titles, each part on its own clock and its g sharing its o\'s', run.code === 0 ? ax.map((a) => `${a.title || '-'} ${a.xlim?.map((v) => (+v).toFixed(2)).join('…')}`).join(' | ') : run.err?.split('\n').slice(-3).join(' | '));
+    const own = ax.length === 9 && [0, 3, 6].every((i) => JSON.stringify(ax[i + 1].xlim) === JSON.stringify(ax[i].xlim));
+    ok(run.code === 0 && ax.length === 9 && [0, 3, 6].every((i, k) => ax[i].title === titles[k]) && own, 'K26b (BL597): the saved script runs: nine axes, the three titles, each part on its own clock and its g sharing its o\'s', run.code === 0 ? ax.map((a) => `${a.title || '-'} ${a.xlim?.map((v) => (+v).toFixed(2)).join('…')}`).join(' | ') : run.err?.split('\n').slice(-3).join(' | '));
   }
   const tz = await saveAs(page, 'tikz');
   const tt = tz ? text(tz.bytes) : '';
-  ok(!!tz && (tt.match(/\\begin\{axis\}/g) ?? []).length === 6 && (tt.match(/title=\{\(/g) ?? []).length === 3, 'K26b (BL597): its TikZ file has six axes and the three titles', `${tz?.name}: ${(tt.match(/\\begin\{axis\}/g) ?? []).length} axes`);
+  ok(!!tz && (tt.match(/\\begin\{axis\}/g) ?? []).length === 9 && (tt.match(/title=\{\(/g) ?? []).length === 3, 'K26b (BL597): its TikZ file has nine axes and the three titles', `${tz?.name}: ${(tt.match(/\\begin\{axis\}/g) ?? []).length} axes`);
   const pdf = await saveAs(page, 'pdf');
   const mb = pdf ? mediaBox(pdf.bytes) : null;
   ok(!!mb && Math.abs(mb.w - pv.w) < 1 && Math.abs(mb.h - pv.h) < 1, 'K26b (BL597): the saved PDF is the preview\'s page', `${JSON.stringify(mb)} against ${pv.w} × ${pv.h}`);

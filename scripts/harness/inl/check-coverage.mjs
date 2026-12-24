@@ -169,10 +169,10 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
     if (cs.kind === 'pathOwner') {
       const pooled = Li.analyseLinearity(sp.steps, sp.levels, set);
       const recs = D.withTimes(Li.levelRecords(sp.steps, sp.levels), (v) => (sp.steps.visits[v].startMs + sp.steps.visits[v].endMs) / 2);
-      const P = D.analyseDrift(recs, Li.runMeta(sp.levels), {}, pooled, {}, sp.levels.settings.codeStep).linearity.table;
+      const P = D.analyseDrift(recs, Li.runMeta(sp.levels), {}, pooled, { runChange: 'none' }, sp.levels.settings.codeStep).linearity.table;
       const pl = Li.analysePairLinearity(sp, sn, pair, set);
       const drec = D.withTimes(Li.pairRecords(pair, sp.levels, 'diff'), (i) => (pair.pairs[i].startMs + pair.pairs[i].endMs) / 2);
-      const Dt = D.analyseDrift(drec, Li.runMeta(sp.levels), {}, pl.matched, {}, sp.levels.settings.codeStep).linearity.table;
+      const Dt = D.analyseDrift(drec, Li.runMeta(sp.levels), {}, pl.matched, { runChange: 'none' }, sp.levels.settings.codeStep).linearity.table;
       return [[P, p.truth.levels], [Dt, diff]];
     }
     const P = Li.analyseLinearity(sp.steps, sp.levels, set).table;
@@ -197,7 +197,7 @@ export async function checkCoverage({ build, seeds = 40, quiet = false, only = n
     const lin = { runs: 'all' };
     const pooled = Li.analyseLinearity(s.steps, s.levels, lin);
     const recs = D.withTimes(Li.levelRecords(s.steps, s.levels), (v) => (s.steps.visits[v].startMs + s.steps.visits[v].endMs) / 2);
-    const d = D.analyseDrift(recs, Li.runMeta(s.levels), lin, pooled, {}, s.levels.settings.codeStep);
+    const d = D.analyseDrift(recs, Li.runMeta(s.levels), lin, pooled, { runChange: 'none' }, s.levels.settings.codeStep);
     return [[d.linearity.table, log.truth.levels]];
   };
 

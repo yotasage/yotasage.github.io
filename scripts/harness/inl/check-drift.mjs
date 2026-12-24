@@ -88,7 +88,7 @@ export async function checkDrift({ build, ok, ownerViews }) {
     const pooled = Li.analyseLinearity(s.steps, s.levels, lin);
     const recs = D.withTimes(Li.levelRecords(s.steps, s.levels), (v) => (s.steps.visits[v].startMs + s.steps.visits[v].endMs) / 2);
     const runs = Li.runMeta(s.levels);
-    return { pooled, recs, runs, drift: D.analyseDrift(recs, runs, lin, pooled, {}, s.levels.settings.codeStep), lin };
+    return { pooled, recs, runs, drift: D.analyseDrift(recs, runs, lin, pooled, { runChange: 'none' }, s.levels.settings.codeStep), lin };
   };
   const cases = [];
 
@@ -145,7 +145,7 @@ export async function checkDrift({ build, ok, ownerViews }) {
     const ol = Li.analysePairLinearity(sa, sb, po);
     const recs = D.withTimes(Li.pairRecords(po, sa.levels, 'diff'), (i) => (po.pairs[i].startMs + po.pairs[i].endMs) / 2);
     const runs = Li.runMeta(sa.levels);
-    cases.push({ name: 'A − B', pooled: ol.matched, recs, runs, lin: {}, drift: D.analyseDrift(recs, runs, {}, ol.matched, {}, sa.levels.settings.codeStep) });
+    cases.push({ name: 'A − B', pooled: ol.matched, recs, runs, lin: {}, drift: D.analyseDrift(recs, runs, {}, ol.matched, { runChange: 'none' }, sa.levels.settings.codeStep) });
     for (const c of cases.slice(1)) {
       const d = c.drift;
       const T0 = c.pooled.table.terminal;

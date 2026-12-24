@@ -157,7 +157,7 @@ export const en = {
   'inl.drift.read': '{t} · o {o} ± {ob} · g {g} ± {gb} µV per code',
   'inl.drift.change.head': 'Change per run',
   'inl.drift.change.fact': 'Largest changes per run',
-  'inl.drift.change.hint': 'Lets the offset and every bit weight differ from run to run. Use it when a bit\'s weight has moved between runs; drift over time cannot follow that.',
+  'inl.drift.change.hint': 'Lets the offset and every bit weight differ from run to run, which a drift over time cannot follow. Automatic does so only when it predicts the visits better.',
   'inl.drift.change.none': 'None',
   'inl.drift.change.auto': 'Automatic',
   'inl.drift.change.bits': 'Always',

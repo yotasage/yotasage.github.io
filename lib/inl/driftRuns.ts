@@ -44,7 +44,7 @@ export interface RunTermResult {
 }
 
 /** K24b: why the change per run is not in the model, for the page's words (the note says it in English); `bends` (K31): a
- *  drift that bends at the runs' starts predicts the visits better. */
+ *  drift that bends with the runs predicts the visits better. */
 export interface RunChangeLeft {
   why: 'runs' | 'codes' | 'size' | 'bends';
   runs: number;
@@ -73,6 +73,8 @@ export function runTerms(change: RunChange, t: { code: number[]; run: number[] }
   const term: RunTerm = { runs, binary, thermometerMsbs, q: binary + 2 ** thermometerMsbs };
   const p = termSize(term);
   const cause: RunChangeLeft['why'] | null = runs.length < 2 ? 'runs' : !whole || max >= 2 ** n ? 'codes' : p > MAX_COLUMNS || t.code.length * p * p > MAX_RUN_WORK ? 'size' : null;
+  // K31: `auto` is the default, and a log of one run has nothing to say about it.
+  if (cause === 'runs' && change === 'auto') return [null];
   if (cause) left?.({ why: cause, runs: runs.length, visits: t.code.length });
   const why = cause === 'runs' ? 'it needs two runs or more'
     : cause === 'codes' ? 'it needs codes that are whole numbers from 0 within the bit model'

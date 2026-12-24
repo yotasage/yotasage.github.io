@@ -82,7 +82,7 @@ test('K6b: the drift-corrected INL, DNL and level bars carry gᵀ·Cov·g of the
   const pooled = analyseLinearity(steps, levels, lin);
   const recs: DriftRecord[] = withTimes(levelRecords(steps, levels), (v) => (steps.visits[v].startMs + steps.visits[v].endMs) / 2);
   const runs = runMeta(levels);
-  const d = analyseDrift(recs, runs, lin, pooled, {}, levels.settings.codeStep);
+  const d = analyseDrift(recs, runs, lin, pooled, { runChange: 'none' }, levels.settings.codeStep);
   const p = d.offsetDegree + d.gainDegree;
   assert.ok(p >= 2, `degrees ${d.offsetDegree}, ${d.gainDegree}`);
   assert.equal(d.linearity.table.runToRun.modelTerm, true);
