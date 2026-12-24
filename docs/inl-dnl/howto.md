@@ -156,9 +156,9 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - **Error bars.** Each code's level pools every visit. The bars carry both the noise within a visit and how much the
   levels moved between runs, which is usually the larger part. Another run makes them narrower.
 - **Drift.** Results are shown per run as well. If the runs disagree, try "normalised per run" or the drift model in
-  the Inspector, and look at the bit weights' change between runs. When the levels jump from run to run rather than
-  drift, set the drift model's **Change per run** to *Automatic*: it also fits how much the offset and each bit moved in
-  each run, if that explains the visits better, and the Drift model chart shows it.
+  the Inspector, and look at the bit weights' change between runs. For levels that jump from run to run rather than
+  drift, the drift model's **Change per run** is *Automatic* by default: it also fits how much the offset and each bit
+  moved in each run, if that explains the visits better, and the Drift model chart shows it. *None* leaves it out.
   With only two runs, both the same way through the codes, a drift that bends can look like INL; a note then says how
   much of the INL could be drift. More runs, or runs the other way, tell them apart.
 - **One code at a time.** Drift, Averaging and Auxiliary show one code; the line above the chart says which and why
@@ -210,9 +210,10 @@ the Inspector's **Test** section: the input and the codes are two linked logs, o
   A limit in volts is converted when the input is in mV or µV; for another quantity, type the limit in LSB or % FS.
 - **Fit the sine in time** also fits a sine to the readings in their order (they must be evenly spaced).
 - **Advanced** (stepped tests): the level as the fitted ½ crossing instead of the mean of the transition, for skewed noise,
-  and uncertainties that count the readings neighbouring levels share. Both are off until you choose them.
-- **Limits** on INL and DNL give an ADC log a verdict in the Results, on the tiles and in the Production headline. A limit
-  in the input's unit follows the input column's unit, as a headline limit on the LSB does (mV, mA).
+  and uncertainties that count the readings neighbouring levels share. The ½ crossing is off until you
+  choose it; the shared readings are counted unless you turn them off.
+- **Limits** on INL and DNL give an ADC log a verdict in the Results, on the tiles and in the Production headline. A
+  headline limit on the LSB follows the input's unit (mV, mA).
   The DNL and INL charts draw them as red dash-dot lines, and the Codes tab and its CSV say for each code whether it passed.
 - **Codes** above the chart shows only the codes you type; dragging on the chart does the same, and Fit shows them all.
 - **In the Export tab**, a figure of the code histogram or the transition levels shows the codes the Analyser shows, and

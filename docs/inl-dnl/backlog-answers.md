@@ -24,7 +24,7 @@ and merging `main` into the branch. Until then these stay as they are.
 
 ## Steps
 
-- **K31 Defaults and bars** (E): BL734 first (a drift that bends at the runs' starts taken for changes per run), then
+- **K31 Defaults and bars** (E; **done 2026-12-24**, [notes-K31.md](notes-K31.md)): BL734 first (a drift that bends at the runs' starts taken for changes per run), then
   "Change per run" Automatic by default; BL587's `shared` rule (interval in `linearityTable.ts`, the numpy reference and the
   drift path); correlated ADC level uncertainties by default. Read notes-K24a.md, notes-K27d.md (section 3), notes-K21.md,
   notes-K30.md (section 2). Bar: `npm run check` with the owner's folder, both `a3` pairs, `ui -- --area drift`, `adc`, `results`.
