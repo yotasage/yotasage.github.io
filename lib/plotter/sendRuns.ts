@@ -5,8 +5,7 @@
  * stands in the menu item, the tooltip, the dialog, the toast and the FFT tool's own note ("V(out) (r=1k)").
  */
 import type { SweepInfo } from '../waveforms/spiceSweep';
-import { runsMatch } from './alignRuns';
-import { isFamily, runName, type SweepView } from './sweepView';
+import { isFamily, runName, runsMatch, type SweepView } from './sweepView';
 
 /** The run a send takes: `pick` when it is shown, else the first shown one (the first of all when every run is hidden). */
 export function sendRunOf(sw: SweepInfo, view: SweepView | undefined, pick?: number | null): number {

@@ -52,6 +52,7 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.inspector.gain': 'Y-forsterkning',
   'plotter.inspector.offset': 'Y-forskyvning',
   'plotter.inspector.fillTo': 'Fyll mot',
+  'plotter.inspector.fillApart': 'Ingenting er fylt: de to kurvene er familier med ulike kjøringer, så kjøringene kan ikke pares. Fyll mot en familie med de samme kjøringene, eller mot en kurve uten kjøringer.',
   'plotter.inspector.none': 'Ingen',
   'plotter.inspector.slice': 'Del opp til digital',
   'plotter.inspector.removeTrace': 'Fjern kurven',

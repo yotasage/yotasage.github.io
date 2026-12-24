@@ -7,8 +7,7 @@
 import { columnEdgeLog, usesLogColumns } from '../data/draw';
 import { type AxisDomain, mapValueToPx } from '../layout';
 import { envelopeOf } from '../sweepCache';
-import { runsMatch } from '../alignRuns';
-import { colourScale, isFamily, runColours, shownRuns } from '../sweepView';
+import { colourScale, isFamily, runColours, runsMatch, shownRuns } from '../sweepView';
 import { traceRunSeries } from '../traceData';
 import type { MarkerShape, ResolvedTrace } from '../types';
 import type { XYRun } from '../data/xy';

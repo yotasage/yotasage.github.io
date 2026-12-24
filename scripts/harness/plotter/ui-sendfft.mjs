@@ -10,7 +10,7 @@
 //    delivers that count and the FFT note says decimated from the A–B count. The choices are in sessionStorage.
 // 4. Quick afterwards (the key Q) sends the same A–B range, every sample; Shift+Q opens the dialog and Esc closes it;
 //    the site palette (Ctrl+K) lists both with their keys. With the FFT page closed, a send opens a new one.
-// O1e (item 9): differential pairs, several traces and adding sends: ui-sendfft-pair.mjs (both areas).
+// O1e (item 9): differential pairs, several traces and adding sends: ui-sendfft-pair.mjs (both areas); families of runs (BL758): ui-sendfft-runs.mjs (both areas).
 // O1d-1 (item 7, area "sendfft" only): gen-10M-4ch (10 M samples a channel) is sent whole to a new FFT page and then
 // to the one already open; each says "all 10 000 000 samples", its main peak (frequency and level) equals that of the
 // same WAV opened in the FFT tool (within one bin and 0.1 dB), and no task on either page during the send is longer
@@ -19,6 +19,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, expect, note, section, skip } from './lib.mjs';
 import { pairFlow } from './ui-sendfft-pair.mjs';
+import { runsFlow } from './ui-sendfft-runs.mjs';
 import { canvasBox, choose, closeArea, openArea, openFiles, readState, session, waitFor, whenIdle } from './ui-lib.mjs';
 
 const N = 20_000;
@@ -178,7 +179,9 @@ async function flow(browser, base, lang) {
     await blur(page);
     await page.keyboard.press('r');
     await whenIdle(page);
-    let st = await readState(page);
+    // The state is read from the autosave, which comes a while after the load (later on a busy PC): the WAV's trace first.
+    let st = await waitFor(page, async () => { const x = await readState(page); return x?.traces?.at(-1)?.label === 'Audio' ? x : null; }, 15000, 200);
+    if (!st) throw new Error('the WAV is not in the autosave after 15 s');
     if (!st?.cursors?.enabled) {
       await page.keyboard.press('c');
       await waitFor(page, async () => (await readState(page))?.cursors?.enabled, 3000, 100);
@@ -357,6 +360,7 @@ export async function runSendfft(browser, base) {
   section('sendfft');
   await flow(browser, base, 'en');
   await pairFlow(browser, base, 'en');
+  await runsFlow(browser, base, 'en');
   await bigFlow(browser, base);
 }
 
@@ -364,4 +368,5 @@ export async function runSendfftNb(browser, base) {
   section('sendfft nb');
   await flow(browser, base, 'nb');
   await pairFlow(browser, base, 'nb');
+  await runsFlow(browser, base, 'nb');
 }

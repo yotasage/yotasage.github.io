@@ -40,6 +40,17 @@ const MAX_HIDDEN = 100_000;
 /** A family worth showing as one: two runs or more. */
 export const isFamily = (sw: SweepInfo | undefined): sw is SweepInfo => !!sw && sw.runs.length > 1;
 
+/** True when two families have the same runs in the same order (labels and parameter values), so run k reads run k. */
+export function runsMatch(a: SweepInfo | undefined, b: SweepInfo | undefined): boolean {
+  if (!isFamily(a) || !isFamily(b)) return false;
+  if (a === b) return true;
+  if (a.runs.length !== b.runs.length || a.params.length !== b.params.length || a.params.some((p, i) => p !== b.params[i])) return false;
+  return a.runs.every((r, k) => {
+    const q = b.runs[k];
+    return r.label === q.label && r.values.length === q.values.length && r.values.every((v, i) => Object.is(v, q.values[i]));
+  });
+}
+
 /** The default colouring: the first parameter, else the run number. */
 export function defaultColorBy(sw: SweepInfo): string {
   return sw.params.length > 0 ? sw.params[0] : RUN_KEY;

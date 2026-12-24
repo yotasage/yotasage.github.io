@@ -19,6 +19,8 @@ import * as importedMeas from '../../../lib/plotter/measurements.ts';
 import * as importedSweep from '../../../lib/waveforms/spiceSweep.ts';
 import * as importedAxis from '../../../lib/plotter/data/timeAxis.ts';
 import { separateRaws } from './fixtures/sweeps.mjs';
+import { formulaErrors } from './ui-formula-errors.mjs';
+import { sweepAreas } from './ui-sweep-areas.mjs';
 import { REAL, expect, section, skip } from './lib.mjs';
 import { closeArea, diffBox, openArea, openFiles, readState, settle, snap, waitFor, whenIdle } from './ui-lib.mjs';
 
@@ -374,5 +376,12 @@ async function besidePlain(browser, base, ref, labels, familyFirst) {
   }
 }
 
-export const runSweep = (browser, base) => flow(browser, base, 'en');
-export const runSweepNb = (browser, base) => flow(browser, base, 'nb');
+export async function runSweep(browser, base) {
+  await flow(browser, base, 'en');
+  await formulaErrors(browser, base, 'en');
+  await sweepAreas(browser, base);
+}
+export async function runSweepNb(browser, base) {
+  await flow(browser, base, 'nb');
+  await formulaErrors(browser, base, 'nb');
+}

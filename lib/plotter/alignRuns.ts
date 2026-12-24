@@ -9,7 +9,9 @@
 import type { SweepInfo } from '../waveforms/spiceSweep';
 import { isNonDecreasing } from './data/timeAxis';
 import { FormulaError } from './formulaError';
-import { isFamily } from './sweepView';
+import { isFamily, runsMatch } from './sweepView';
+
+export { runsMatch };
 
 /**
  * The smallest index i in [from, last] with `at(i + 1) >= x`, else `last`, on ascending times: near `from` it costs a few
@@ -64,17 +66,6 @@ export function alignInto(srcX: Float64Array, srcY: Float64Array, targetX: Float
     const alpha = x1 > x0 ? (tx - x0) / (x1 - x0) : 0;
     out[i] = srcY[j] + (srcY[j + 1] - srcY[j]) * alpha;
   }
-}
-
-/** True when two families have the same runs in the same order (labels and parameter values), so run k reads run k. */
-export function runsMatch(a: SweepInfo | undefined, b: SweepInfo | undefined): boolean {
-  if (!isFamily(a) || !isFamily(b)) return false;
-  if (a === b) return true;
-  if (a.runs.length !== b.runs.length || a.params.length !== b.params.length || a.params.some((p, i) => p !== b.params[i])) return false;
-  return a.runs.every((r, k) => {
-    const q = b.runs[k];
-    return r.label === q.label && r.values.length === q.values.length && r.values.every((v, i) => Object.is(v, q.values[i]));
-  });
 }
 
 /** One record's times: how many, and each by index. */

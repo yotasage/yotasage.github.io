@@ -55,8 +55,7 @@ export function bodeFreqs(perDecade = 50, d0 = 0, d1 = 6) {
 }
 
 /** The ngspice ASCII `.raw` of loop `name` (one complex variable v(out) beside the frequency). */
-export function bodeRawText(name, perDecade = 50) {
-  const L = BODE_LOOPS[name];
+export function bodeRawText(name, perDecade = 50, L = BODE_LOOPS[name]) {
   const f = bodeFreqs(perDecade);
   const out = [
     `Title: * ${name} (plotter harness, N6): ${L.w2 === Infinity ? 'L(s) = K/(s(s/w1+1))' : 'L(s) = K/(s(s/w1+1)(s/w2+1))'}, ${L.text}`,

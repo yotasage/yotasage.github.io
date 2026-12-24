@@ -162,7 +162,8 @@ end to the next one's start. In the picture, the SVG, the PDF, the TikZ and the 
 
 - **Fill:** an area per shown run. With a family on one side it is between each run and the other trace; with two families of the same
   runs between run k and run k, where both are shown. In the run's own colour, or the trace's when the family is the
-  other side. Two families of different runs have no pairs, so nothing is filled.
+  other side. Two families of different runs have no pairs, so nothing is filled. The Inspector says so under
+  "Fill to" (BL759).
 - **X-Y:** each shown run a curve of its own, in the trace's colour as before (no ramp and no colour scale). A run hidden
   on either trace is left out. The TikZ thins the curves to the X-Y cap; each keeps its first and last sample.
 - The code exports draw at most 120 areas or curves, evenly spaced; the TikZ holds 10 000 points per fill.
