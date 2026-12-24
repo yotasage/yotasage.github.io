@@ -13,12 +13,13 @@ import {
   CODE_CAPS,
   digitalRuns,
   eyeStops,
-  fillPolygon,
+  fillPolygons,
   fitFormula,
   frameColour,
   seriesColumns,
   strideFor,
   valueAt,
+  xyRunPoints,
 } from './code';
 import { captionTikz } from './caption';
 import { refLabelPlaces } from './displayPlot';
@@ -41,8 +42,7 @@ function seriesPlots(D: Doc, s: SceneSubplot, right: boolean): void {
   const columns = Math.max(1, Math.round(s.width));
   for (const fl of s.fills) {
     if ((fl.series.axis === 'right') !== right) continue;
-    const poly = fillPolygon(fl.series, fl.peer, xd, s.width);
-    if (poly) D.push(plot([`fill=${D.c(fl.color, '#2563eb')}`, `fill opacity=${tn(fl.opacity * D.alpha(fl.color))}`, 'draw=none'], coords(poly.xs, poly.ys, xd, yDom(s, right)), ' --cycle'));
+    for (const poly of fillPolygons(f, s, fl, CODE_CAPS.fillPoints)) D.push(plot([`fill=${D.c(poly.colour, '#2563eb')}`, `fill opacity=${tn(fl.opacity * D.alpha(poly.colour))}`, 'draw=none'], coords(poly.xs, poly.ys, xd, yDom(s, right)), ' --cycle'));
   }
   analog.forEach((se) => {
     const idx = s.series.filter((t) => t.kind === 'analog').indexOf(se);
@@ -239,6 +239,14 @@ function xyPlots(D: Doc, s: SceneSubplot, right: boolean): void {
   const f = D.fig;
   for (const se of s.series) {
     if (se.id === xs.id || se.kind !== 'analog' || (se.axis === 'right') !== right) continue;
+    const st = se.style;
+    const line = [`draw=${D.c(st.color, '#2563eb')}`, `line width=${L(st.lineWidth)}`, DASH[st.lineStyle] ?? '', `draw opacity=${tn(st.opacity)}`, 'mark=none'];
+    // BL754: each run of a family a curve of its own.
+    const runs = xyRunPoints(xs.trace, se.trace, CODE_CAPS.xyPoints);
+    if (runs) {
+      for (const r of runs) D.push(plot(line, coords(r.xs, r.ys, f.x.domain, yDom(s, right))));
+      continue;
+    }
     const a = xs.trace.y;
     const b = se.trace.y;
     const n = Math.min(a.length, b.length);
@@ -249,8 +257,7 @@ function xyPlots(D: Doc, s: SceneSubplot, right: boolean): void {
       px.push(a[i]);
       py.push(b[i]);
     }
-    const st = se.style;
-    D.push(plot([`draw=${D.c(st.color, '#2563eb')}`, `line width=${L(st.lineWidth)}`, DASH[st.lineStyle] ?? '', `draw opacity=${tn(st.opacity)}`, 'mark=none'], coords(px, py, f.x.domain, yDom(s, right))));
+    D.push(plot(line, coords(px, py, f.x.domain, yDom(s, right))));
   }
 }
 

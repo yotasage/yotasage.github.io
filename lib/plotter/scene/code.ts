@@ -10,8 +10,10 @@ import { visibleTransitions } from '../data/digital';
 import { axisLength, timeAt } from '../data/timeAxis';
 import { buildEyePaletteLut } from '../eyePersistence';
 import type { AxisDomain } from '../layout';
-import { axisSeries } from './displayPlot';
-import { traceAxis, traceXf } from '../traceData';
+import { axisSeries, runOrWhole } from './displayPlot';
+import { drawnAsRuns, fillPairs, xyRuns } from './displaySweep';
+import { evenly } from '../sweepView';
+import { traceAxis, traceLength, traceValueAt, traceXf } from '../traceData';
 import { formatEng, type ResolvedTrace } from '../types';
 import type { ExportFigure } from './export';
 import type { SceneCursor, SceneFigure, SceneSeries, SceneSubplot } from './figure';
@@ -31,6 +33,9 @@ export const CODE_CAPS = {
   /** Runs drawn in the TikZ and the points of all of them together, shared by the figure's families (40 000 points are too many for pdflatex). */
   runs: 120,
   runPoints: 20_000,
+  /** Points of the areas between runs, per fill, in the TikZ and in the script. */
+  fillPoints: 10_000,
+  fillPointsPy: 100_000,
 };
 
 /** The data file's column (`y_1`, `y_2`, … for the visible traces in order, as `exportTracesDelimited` writes it). */
@@ -173,19 +178,62 @@ export function seriesColumns(tr: ResolvedTrace, d: AxisDomain, columns: number)
   return { xs: r.xs.slice(), ys: r.ys.slice(), raw: r.mode === 'raw' };
 }
 
-/** A fill between two traces as one polygon (the series forward, the peer back), reduced as the canvas reduces it. */
-export function fillPolygon(se: SceneSeries, peer: ResolvedTrace, d: AxisDomain, width: number): { xs: number[]; ys: number[] } | null {
-  const buckets = Math.max(180, Math.round(width * 0.7));
-  const a = seriesColumns(se.trace, d, buckets);
-  const b = seriesColumns(peer, d, buckets);
-  if (a.xs.length < 2 || b.xs.length < 2) return null;
-  const xs = Array.from(a.xs);
-  const ys = Array.from(a.ys);
-  for (let i = b.xs.length - 1; i >= 0; i--) {
-    xs.push(b.xs[i]);
-    ys.push(b.ys[i]);
+/** The families of runs a figure's lanes draw (they share the caps). */
+export const familyCount = (fig: SceneFigure): number => fig.subplots.reduce((n, l) => n + l.series.filter(drawnAsRuns).length, 0);
+
+/**
+ * A fill between two traces as polygons (the series forward, the peer back), reduced as the canvas reduces it: one, or
+ * one per run of a family (BL754, displaySweep.ts `fillPairs`): of at most the runs the TikZ draws, coarser when they
+ * would hold more than `points` points in all.
+ */
+export function fillPolygons(fig: SceneFigure, s: SceneSubplot, fl: SceneSubplot['fills'][number], points: number): { xs: number[]; ys: number[]; colour: string }[] {
+  const d = fig.x.domain;
+  let pairs = fillPairs(fig, fl.series, fl.peer, fl.color);
+  let buckets = Math.max(180, Math.round(s.width * 0.7));
+  if (pairs.length > 1) {
+    pairs = evenly(pairs, Math.max(4, Math.floor(CODE_CAPS.runs / Math.max(1, familyCount(fig)))));
+    buckets = Math.max(8, Math.min(buckets, Math.floor(points / (4 * pairs.length))));
   }
-  return { xs, ys };
+  const out: { xs: number[]; ys: number[]; colour: string }[] = [];
+  for (const p of pairs) {
+    const r = runOrWhole(fl.series.trace, p.a, d, buckets, 7);
+    if (r.xs.length < 2) continue;
+    const xs = Array.from(r.xs);
+    const ys = Array.from(r.ys);
+    const b = runOrWhole(fl.peer, p.b, d, buckets, 7);
+    if (b.xs.length < 2) continue;
+    for (let i = b.xs.length - 1; i >= 0; i--) {
+      xs.push(b.xs[i]);
+      ys.push(b.ys[i]);
+    }
+    out.push({ xs, ys, colour: p.colour });
+  }
+  return out;
+}
+
+/**
+ * BL754: an X-Y curve of a family as each shown run's points, at most about `most` in all, evenly spaced runs past
+ * `CODE_CAPS.runs`; null for traces without runs.
+ */
+export function xyRunPoints(x: ResolvedTrace, y: ResolvedTrace, most: number): { xs: number[]; ys: number[] }[] | null {
+  const all = xyRuns(x, y);
+  if (!all) return null;
+  const runs = evenly(all, CODE_CAPS.runs);
+  const n = Math.min(traceLength(x), traceLength(y));
+  const k = strideFor(runs.reduce((sum, r) => sum + r.count, 0), most);
+  return runs.map((r) => {
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const end = Math.min(n, r.start + r.count);
+    const put = (i: number) => {
+      xs.push(traceValueAt(x, i));
+      ys.push(traceValueAt(y, i));
+    };
+    for (let i = r.start; i < end; i += k) put(i);
+    // The run's last sample, where the stride stepped over it.
+    if (end > r.start && (end - 1 - r.start) % k !== 0) put(end - 1);
+    return { xs, ys };
+  });
 }
 
 /** Every `step`-th index so at most `max` remain. */

@@ -96,7 +96,8 @@ function edgeCallouts(c) {
 /**
  * BL235: families of runs (RC charging, one run per resistor), each run drawn on its own: four runs with the envelope
  * band on, 200 runs of 1500 samples with a ripple (the TikZ's caps against pdflatex's memory, a ramp as colour scale) and a
- * family beside a trace on another X that comes first in the data file.
+ * family beside a trace on another X that comes first in the data file. BL752, BL754: that trace after the family, its
+ * histogram, the areas between runs and a trace, and the X-Y view.
  */
 function families(base) {
   const family = (rs, per, ripple = 0) => {
@@ -121,8 +122,16 @@ function families(base) {
   const other = traceData.makeTrace({ ...base.traces[0].config, id: 'other', label: 'Measured', color: '#0072b2', visible: true, yAxis: 'left', subplot: 0 }, timeAxis.detectTimeAxis(x), x.map((t) => 0.5 + 0.4 * Math.sin(3e3 * t)), { xOffset: 0, gain: 1, offset: 0 }, 'analog', undefined, 'other');
   const four = family([1000, 2000, 4700, 10000], 300);
   const figure = { ...base.figure, mode: 'line', subplotMode: 'single', subplotConfigs: {}, title: 'Family of runs', xLim: null, yLeftLim: null, yRightLim: null, spans: [], refLines: [], markers: [], annotations: [] };
-  const c = (name, traces) => ({ name, traces, figure, cursors: base.cursors });
-  return [c('family-envelope', [four]), c('family-200-runs', [family(Array.from({ length: 200 }, (_, k) => 1000 + 50 * k), 1500, 0.1)]), c('family-beside-trace', [other, four])];
+  const c = (name, traces, over = {}) => ({ name, traces, figure: { ...figure, ...over }, cursors: base.cursors });
+  const many = family(Array.from({ length: 200 }, (_, k) => 1000 + 50 * k), 1500, 0.1);
+  const again = (tr, over, y = tr.values) => traceData.makeTrace({ ...tr.config, ...over }, tr.axis, y, tr.transform, 'analog', undefined, 'fam', tr.sweep);
+  const filled = (tr) => again(tr, { fillBetweenTraceId: 'other' });
+  const twin = again(four, { id: 'twin', label: 'V(out) squared', color: '#0072b2' }, Float64Array.from(four.values, (v) => v * v));
+  return [c('family-envelope', [four]), c('family-200-runs', [many]), c('family-beside-trace', [other, four]),
+    // BL752: the other trace on the family's X (its column, and its histogram from the plot's own counts).
+    c('family-first', [four, other]), c('family-first-histogram', [four, other], { mode: 'histogram', histogram: { ...base.figure.histogram, traceId: 'other', moreTraceIds: ['fam'] } }),
+    // BL754: the areas between each run and the other trace, and a curve per run in the X-Y view (200 runs too).
+    c('family-fill', [filled(four), other]), c('family-fill-200-runs', [filled(many), other]), c('family-xy', [four, twin], { mode: 'xy', xyXTraceId: 'fam' }), c('family-xy-beside', [other, four, twin], { mode: 'xy', xyXTraceId: 'fam' })];
 }
 
 /** The Python that runs figure.py and prints each callout's box, its pin and its axes, in figure units (y down). */

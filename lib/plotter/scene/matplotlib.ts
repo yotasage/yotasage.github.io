@@ -20,7 +20,7 @@ import {
   deltaYReadout,
   digitalRuns,
   eyeStops,
-  fillPolygon,
+  fillPolygons,
   fitFormula,
   frameColour,
   hCursors,
@@ -29,11 +29,12 @@ import {
   shownVCursors,
   strideFor,
   timeLanes,
+  xyRunPoints,
 } from './code';
 import { SPEC_BAR_GAP, SPEC_BAR_W } from './displaySpec';
 import { captionPy } from './caption';
 import { refLabelPlaces } from './displayPlot';
-import { drawnAsRuns } from './displaySweep';
+import { drawnAsRuns, xyRuns } from './displaySweep';
 import { familyPy, scalesPy } from './sweepCode';
 import { spectrogramPy } from './specCode';
 import type { ExportFigure } from './export';
@@ -168,9 +169,7 @@ function seriesLines(S: Script, s: SceneSubplot): void {
 
 function fills(S: Script, s: SceneSubplot): void {
   for (const fl of s.fills) {
-    const poly = fillPolygon(fl.series, fl.peer, S.fig.x.domain, s.width);
-    if (!poly) continue;
-    S.push(`${S.axOf(s, fl.series.axis === 'right')}.fill(${arr(poly.xs)}, ${arr(poly.ys)}, color=${pyColour(fl.color, '#2563eb')}, alpha=${num(fl.opacity)}, lw=0)`);
+    for (const poly of fillPolygons(S.fig, s, fl, CODE_CAPS.fillPointsPy)) S.push(`${S.axOf(s, fl.series.axis === 'right')}.fill(${arr(poly.xs)}, ${arr(poly.ys)}, color=${pyColour(poly.colour, '#2563eb')}, alpha=${num(fl.opacity)}, lw=0)`);
   }
 }
 
@@ -380,7 +379,15 @@ function xy(S: Script, s: SceneSubplot): void {
     const y = S.col(se);
     if (!y) continue;
     const st = se.style;
-    S.push(`${S.axOf(s, se.axis === 'right')}.plot(${xc}, ${y}, color=${pyColour(st.color, '#2563eb')}, lw=${pt(st.lineWidth)}, ls=${ls(st.lineStyle)}, alpha=${num(st.opacity, 1)}, label=${str(se.label)})`);
+    const A = S.axOf(s, se.axis === 'right');
+    const look = `color=${pyColour(st.color, '#2563eb')}, lw=${pt(st.lineWidth)}, ls=${ls(st.lineStyle)}, alpha=${num(st.opacity, 1)}, label=${str(se.label)}`;
+    const runs = xyRuns(xs.trace, se.trace);
+    if (!runs) S.push(`${A}.plot(${xc}, ${y}, ${look})`);
+    else if (ownRows(S.ef.traces, xs.trace) && ownRows(S.ef.traces, se.trace)) {
+      S.push(`# each run on its own: first sample, samples`, `for i, n in [${runs.map((r) => `(${r.start}, ${r.count})`).join(', ')}]:`, `    ${A}.plot(${xc}[i:i + n], ${y}[i:i + n], ${look})`);
+    } else {
+      S.push(`for xs, ys in [  # the data file has another X: each run's points, thinned`, ...xyRunPoints(xs.trace, se.trace, CODE_CAPS.fillPointsPy)!.map((r) => `    (${arr(r.xs)}, ${arr(r.ys)}),`), ']:', `    ${A}.plot(xs, ys, ${look})`);
+    }
   }
 }
 

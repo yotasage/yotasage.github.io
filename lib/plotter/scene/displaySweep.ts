@@ -7,9 +7,11 @@
 import { columnEdgeLog, usesLogColumns } from '../data/draw';
 import { type AxisDomain, mapValueToPx } from '../layout';
 import { envelopeOf } from '../sweepCache';
+import { runsMatch } from '../alignRuns';
 import { colourScale, isFamily, runColours, shownRuns } from '../sweepView';
 import { traceRunSeries } from '../traceData';
-import type { MarkerShape } from '../types';
+import type { MarkerShape, ResolvedTrace } from '../types';
+import type { XYRun } from '../data/xy';
 import { type DisplayItem, PointList, dashOf } from './list';
 import { type SceneFigure, type SceneFont, type SceneSeries, type SceneSubplot, fontCss } from './figure';
 
@@ -173,6 +175,42 @@ export function sweepSeriesItems(fig: SceneFigure, s: SceneSubplot, se: SceneSer
       out.push({ k: 'markers', shape: st.marker, xy: m.array(), size: st.markerSize, color, alpha });
     }
   }
+}
+
+/** One area between two traces: the run of each (-1: a trace without runs, whole) and its colour. */
+export interface FillPair {
+  a: number;
+  b: number;
+  colour: string;
+}
+
+/**
+ * BL754: the areas of the fill between series `se` and `peer`. Without runs, one. With a family on one side, one per shown
+ * run, between that run and the other trace; with families of the same runs on both, between run k and run k where both
+ * are shown. Two families of other runs have no pairs, so nothing is filled. In a run's own colour when `se` is a family.
+ */
+export function fillPairs(fig: SceneFigure, se: SceneSeries, peer: ResolvedTrace, colour: string): FillPair[] {
+  const sb = peer.kind === 'analog' && isFamily(peer.sweep) ? peer.sweep : null;
+  if (!drawnAsRuns(se)) return sb ? shownRuns(sb, peer.config.sweepView).map((b) => ({ a: -1, b, colour })) : [{ a: -1, b: -1, colour }];
+  const own = runsShown(fig, se);
+  if (!sb) return own.map((r) => ({ a: r.k, b: -1, colour: r.colour }));
+  if (!runsMatch(se.trace.sweep, sb)) return [];
+  const shown = new Set(shownRuns(sb, peer.config.sweepView));
+  return own.filter((r) => shown.has(r.k)).map((r) => ({ a: r.k, b: r.k, colour: r.colour }));
+}
+
+/**
+ * BL754: the stretches of points an X-Y curve is drawn in, `y` against `x` sample by sample: each run of the family on
+ * its own (hidden ones left out), or null for two traces without runs.
+ */
+export function xyRuns(x: ResolvedTrace, y: ResolvedTrace): XYRun[] | null {
+  const of = (t: ResolvedTrace) => (t.kind === 'analog' && isFamily(t.sweep) ? t.sweep : null);
+  const sx = of(x);
+  const sy = of(y);
+  const sw = sy ?? sx;
+  if (!sw) return null;
+  const hidden = new Set([...(sy ? (y.config.sweepView?.hidden ?? []) : []), ...(sx && (!sy || runsMatch(sx, sy)) ? (x.config.sweepView?.hidden ?? []) : [])]);
+  return sw.runs.filter((r, k) => r.count > 0 && !hidden.has(k));
 }
 
 /** The hovered family's soft emphasis: every shown run, one path of separate parts. */

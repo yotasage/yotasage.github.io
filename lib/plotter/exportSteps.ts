@@ -16,7 +16,7 @@ import { type Steps, runSteps } from './scene/steps';
 import { countItems, itemsCounted } from './scene/stepsProgress';
 import { reportProgress, scaledProgress } from './worker/sliced';
 import { displayListSvgSteps } from './scene/svg';
-import { isFamily, shownRuns } from './sweepView';
+import { evenly, isFamily, shownRuns } from './sweepView';
 import { makeTrace, traceAxis, traceLength, traceRunView, traceXf } from './traceData';
 import type { CursorState, FigureConfig, ResolvedTrace } from './types';
 
@@ -161,7 +161,7 @@ function columnsOf(tr: ResolvedTrace, name: string, first: ResolvedTrace, ref: C
   const shown = shownRuns(sw, tr.config.sweepView);
   const most = Math.min(RUN_COLUMNS, Math.max(4, Math.floor(RUN_CELLS / Math.max(1, ref.n))));
   // Past the cap, runs evenly spaced from the first to the last; the first column's name says so.
-  const runs = shown.length > most ? Array.from({ length: most }, (_, i) => shown[Math.round((i * (shown.length - 1)) / (most - 1))]) : shown;
+  const runs = evenly(shown, most);
   return runs.map((k, i) => {
     const run = runTrace(tr, k);
     const rx = xColumn(run);

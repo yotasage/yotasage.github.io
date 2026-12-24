@@ -7,9 +7,10 @@
  */
 import { pyColour, texText } from '../escape';
 import { type AxisDomain, mapValueToPx } from '../layout';
+import { evenly } from '../sweepView';
 import { traceRunSeries } from '../traceData';
-import { CODE_CAPS, ownRows } from './code';
-import { BAND_ALPHA, bandParts, drawnAsRuns, runsShown, scaleBoxes } from './displaySweep';
+import { CODE_CAPS, familyCount, ownRows } from './code';
+import { BAND_ALPHA, bandParts, runsShown, scaleBoxes } from './displaySweep';
 import type { SceneSeries, SceneSubplot } from './figure';
 import { type Script, PT, arr, ls, mk, num, pt, str } from './matplotlibBase';
 import { DASH, type Doc, L, MARK, coords, font, plot, tn } from './tikzBase';
@@ -177,10 +178,10 @@ export function familyTikz(D: Doc, s: SceneSubplot, se: SceneSeries, yd: AxisDom
     }
   }
   const shown = runsShown(f, se);
-  const families = f.subplots.reduce((n, l) => n + l.series.filter(drawnAsRuns).length, 0);
+  const families = familyCount(f);
   const most = Math.max(4, Math.floor(CODE_CAPS.runs / families));
   // Past the cap, runs evenly spaced from the first to the last.
-  const runs = shown.length > most ? Array.from({ length: most }, (_, i) => shown[Math.round((i * (shown.length - 1)) / (most - 1))]) : shown;
+  const runs = evenly(shown, most);
   if (runs.length < shown.length) D.push(`% ${runs.length} of the ${shown.length} runs shown are drawn, evenly spaced from the first to the last`);
   const points = runPoints(se, runs, s, xd, yd, f.mode !== 'scatter' && f.mode !== 'step', CODE_CAPS.runPoints / families);
   runs.forEach(({ k, colour }, i) => {

@@ -153,3 +153,17 @@ logarithms once per axis, so the time stayed near what it was. Medians in turn, 
 | 1000 × 5000 | 192–207 / 223–254 ms | 5157 / 3210 ms (one pair) | 96–99 % |
 
 The two rows on a loaded PC say only that the new frames are not clearly slower. A linear axis runs the same code as before.
+
+## BL754 (2026-12-24): fills and the X-Y view, run by run
+
+The fill between two traces and the X-Y view took a family as one record: a straight edge or line went from each run's
+end to the next one's start. In the picture, the SVG, the PDF, the TikZ and the script now:
+
+- **Fill:** an area per shown run. With a family on one side it is between each run and the other trace; with two families of the same
+  runs between run k and run k, where both are shown. In the run's own colour, or the trace's when the family is the
+  other side. Two families of different runs have no pairs, so nothing is filled.
+- **X-Y:** each shown run a curve of its own, in the trace's colour as before (no ramp and no colour scale). A run hidden
+  on either trace is left out. The TikZ thins the curves to the X-Y cap; each keeps its first and last sample.
+- The code exports draw at most 120 areas or curves, evenly spaced; the TikZ holds 10 000 points per fill.
+
+Bar and Stem still draw the record as one; a fill between their traces is per run too.

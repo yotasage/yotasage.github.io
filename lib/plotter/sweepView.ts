@@ -61,6 +61,11 @@ export function shownRuns(sw: SweepInfo, view: SweepView | undefined): number[] 
   return out;
 }
 
+/** At most `most` of `list`, evenly spaced from the first to the last. */
+export function evenly<T>(list: T[], most: number): T[] {
+  return list.length > most ? Array.from({ length: most }, (_, i) => list[Math.round((i * (list.length - 1)) / Math.max(1, most - 1))]) : list;
+}
+
 /** The jobs' `params.sweep`: the shown runs, or nothing when every run is shown (the jobs then take every run). */
 export function sweepJobParams(sw: SweepInfo, view: SweepView | undefined): { sweep?: { runs: number[] } } {
   if (!view?.hidden?.length) return {};
