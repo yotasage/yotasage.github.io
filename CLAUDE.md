@@ -192,7 +192,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `Status.tsx`), styles in `styles/QrRead.module.css`, checks in `scripts/harness/qr-reader/` (`npm run check`:
   round trips of the generator's own symbols, every generator content type and the standards' test vectors;
   `npm run ui [base URL]`: the page in Edge with a fake camera that plays a generated video). The generator's QR
-  Model 1 symbols from version 7 up are not read by ZXing-C++ (BL61). Real eSIM codes to test with are in
+  Model 1 symbols are right (`lib/qr/model1.test.ts`); ZXing-C++ finds versions 7 to 12 only in a clean picture of just the code, 13 and 14 not (BL61). Real eSIM codes to test with are in
   `C:UsersJonatDownloadseSIM` (`check.mjs` reads them where they are and never prints their content): the
   owner's own, never to be copied into the repo or uploaded anywhere.
 - Smith chart (plan finished with M9.4): [docs/smith-chart/plan.md](docs/smith-chart/plan.md) (decisions, status,

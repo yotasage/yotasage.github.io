@@ -91,6 +91,10 @@ const RETRIES: ReaderOptions[] = [
   { binarizer: 'FixedThreshold' },
 ];
 
+// BL61: the picture taken as one clean, straight code. QR Code Model 1 from version 7 up is read only so, as the search for
+// codes in a picture wants the version field of Model 2 in every code of 45 modules or more, which Model 1 does not have.
+const AS_ONE_CODE: ReaderOptions = { formats: ['QRCode'], isPure: true, returnErrors: false };
+
 function parseExtra(extra: string): Record<string, unknown> {
   try {
     return extra ? JSON.parse(extra) : {};
@@ -170,6 +174,7 @@ export async function scanImageData(image: ImageData, options: ScanOptions): Pro
       if (out.some((d) => d.valid)) break;
       merge(out, (await readBarcodes(image, { ...base, ...retry })).map(toDetection));
     }
+    if (!out.some((d) => d.valid)) merge(out, (await readBarcodes(image, { ...base, ...AS_ONE_CODE })).filter((r) => r.isValid).map(toDetection));
   }
   // Codes whose heights overlap are in one row, read left to right; rows top to bottom.
   const span = (d: Detection) => [Math.min(...d.corners.map((c) => c[1])), Math.max(...d.corners.map((c) => c[1]))];
