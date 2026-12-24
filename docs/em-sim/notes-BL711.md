@@ -209,3 +209,238 @@ the stale checks above.
   three workspace tabs have no ids and their panels no names; after an example's link the focus is on a hidden link.
 - EM simulation: Export could solve the via by itself (load the Via tab's chunk when Export opens) instead of
   asking the visitor to open the Via tab first.
+---
+
+# Second step, 2026-12-23 evening: the six scripts left, BL734 and BL732
+
+The six scripts of "Left" above run to their end and declare their rows. Two of them (`ui-access`, `ui-browsers`)
+showed faults of the page, fixed or reported below. The Export tab solves the via itself (BL734). The first load is
+smaller but still over its budget (BL732).
+
+## What was changed in the harness
+
+- The six scripts open a part through `tabs.mjs` and end with `finish()` of `rows.mjs`. `ui-why`, `ui-release`,
+  `ui-access` and `ui-browsers` ask the kit's `screenFit` where they asked `scrollWidth`.
+- `ui-access.mjs`: `eachPart` runs an audit on every part in turn (each opened by its tab) and names the part with
+  what it finds; `keyOpen` opens a tab by keys alone (Tab to the tab list, then the arrow keys), `tapOpen` by taps;
+  `tokensOf` reads the colour tokens from the page in each theme. `ROWS` is 228 in Edge, Firefox and WebKit.
+- `ui-browsers.mjs`: a browser that is not installed in the harness's playwright-core is "skipped: not installed", its
+  rows counted as skipped (`finish()` and `ui.mjs` show them), never passed. Firefox 1572 and WebKit 2388 are
+  installed here; nothing was installed.
+- `ui-perf.mjs`: `EMSIM_NEXT` names the `.next` folder the server serves when it is not the repo's own.
+- How the runs were made beside two other agents: one `next build` under the lock, then the build copied to
+  `.local/emsim-serve/.next` (without `cache`, `dev` and the traces; `public` linked) and served from there with
+  `next start .local/emsim-serve -p 3022`, so another agent's build could not change what the scripts saw; the scripts
+  through `node ui.mjs - --base http://localhost:3022 --only …`, the lock held for each run and given back between.
+
+## Rows, script by script
+
+| Script | Before | Now | Why it stopped |
+| --- | ---: | ---: | --- |
+| `ui-session` | 11 | 11 | waited for `#via[data-loaded="true"]` to be visible, with the Stackup tab open |
+| `ui-why` | 142 | 145 | clicked `[data-jlc-open]` from another tab; the page's own switch for the lines is gone |
+| `ui-release` | 35 | 39 | six rows on the home page's card failed, then the status note's `p` was not there |
+| `ui-access` | 218 | 228 | found no colour token of a surface in `styles/EmSim.module.css` and stopped before any page |
+| `ui-browsers` | – | 62 | waited for the Trace results to be visible, in each browser |
+| `ui-perf` | – | 17 | waited for the Trace results to be visible |
+
+### Stale checks (the page is right, the check was behind)
+
+- `ui-session`: no row asked anything else; every action opens the tab its controls are on.
+- `ui-why`, "the lines are shown by default", "the switch hides every line", "hidden lines stay hidden after a
+  reload", "the switch shows them again", "shown again after a reload (nothing stored)": the page's own switch
+  (`data-whys-toggle`, `emsim.whys`) is gone; the lines follow the header's Teaching mode and are off in Standard, the
+  default. Now: Standard shows none, Teaching shows them, Teaching is remembered over a reload, Quick hides them,
+  Standard again after a reload shows none; at 390 px the header has no mode buttons and the mode is chosen in
+  Settings by touch (two rows).
+- `ui-why`, every state's "N expected lines there": a line was looked for anywhere in the page; under a hidden tab or
+  a closed tool it is not on the page for a visitor. Now each state opens its tabs (and the Trace tab's four tools one
+  at a time) and a line counts where it is not under `hidden`.
+- `ui-why`, the links: followed from the tab the line is on; "no horizontal scroll" (6 rows) is the Stackup and the
+  Trace tab inside the screen by `screenFit` (12 rows).
+- `ui-release`, the card: the title is in an `h3`, the group is "Electronics & RF" with the badge "RF & Signal
+  Integrity" (it was the category "Electronics"), the description names vias where it named "fields drawn" (a tag says
+  "Field plots"), the icon is 28 px in a 46 px chip (the row asked 30 px), and the icon's colour is the card's accent of
+  each theme (`#0d9488` light, `#2fb3a0` dark: two rows; the row knew only the old dark page's).
+- `ui-release`, the status note: one line with a Details button where it was two paragraphs and "More". Now: closed
+  (its lead, the button names no box), opened (the texts of `statusText.ts`, the button names the box that holds
+  them), "Assumptions & limitations" closed then open; the label is "Status and release notes for this tool".
+- `ui-access`, the token table: the colours are the design system's, resolved by the browser; read from the page in
+  each theme. "The dark tokens are the same by the system and by the switch" presses the header's Dark button.
+- `ui-access`, "every section loaded" / "everything open": each part in turn; a finding names its part.
+- `ui-access`, landmarks "navigation ≥ 1": the page's navigation is its tabs; now every tab list shown is named with
+  one tab chosen and every panel shown has a name. "aria-controls without aria-expanded" does not apply to a tab
+  (it says `aria-selected`).
+- `ui-access`, "the first Tab stop is the home link": the header's "Skip to content" link comes first, then the home
+  link. Its slide-in (140 ms) was measured half way: a focused element is looked at once its own transition is over.
+- `ui-access`, page contrast: the header's "/" and the footer's "·" and "|" (2.2:1) are separators, not text.
+- `ui-access`, "reduced motion: no animation runs": the design system stops motion by making it 0.01 ms long, where
+  the page had `transition: none`; an animation or transition of 1 ms or less counts as none.
+- `ui-access`, the tasks: the theme by the header's Dark and Light buttons and the short lines by Teaching (both in
+  Settings at 390 px), the status note by Details and then "Assumptions & limitations", "jump to a section from the
+  bar" by the header's and the Workbench's tabs; every task opens its tab first, by keys or by taps.
+- `ui-browsers`: every feature opens its tab; "taps: a section link in the bar" is "taps: the header's and the
+  Workbench's tabs"; "no sideways scroll (390)" is every part by `screenFit`. "Via handle by mouse and by keys"
+  focused the handle by script after a mouse drag, which is not a keyboard focus in Firefox (no ring, rightly): the
+  handle is reached by Tab now.
+- `ui-access`, "the via's 6 layer labels inside the drawing" at 320 px, in Firefox only: the lowest label's box reached
+  0.6 px past the drawing. Firefox's client box also holds the label's outline in the background's colour and about 1 px
+  more; the text's own box (`getBBox`) ends at 118.0 of 120 px in Firefox and in Edge. The row measures that box now.
+- `ui-perf`: a chunk's trigger is its tab opened; "first result shown" is "first result ready" (the Stackup tab is
+  the one shown); a trace width for the via's model is typed on the Trace tab.
+
+### Faults of the page
+
+1. **Text and marks too pale in the light theme** (fixed, `b716f881`). `ui-access`: nine token rows (the accent
+   3.3 to 3.7:1 on the three surfaces, on its tint 3.1:1, white on it 3.7:1; the warning colour 2.8 to 3.2:1; the
+   error colour 4.3:1 on a raised surface), the page's contrast rows (links, the status note's badge and Details, a
+   pressed unit or digits button) and the marks rows (a handle 2.2 to 2.8:1; in the dark theme 2.7:1 on the via's
+   drill). A visitor saw pale teal links and pressed buttons. The light theme keeps the page's own darker teal,
+   amber, red and handle colour of before the redesign (`styles/EmSim.module.css`), the dark theme a lighter handle.
+   The header's own accent is the design system's (BL736 is the site-wide row).
+2. **Back did not return from a followed link** (fixed, `2c0891ef`). `ui-access`, "follow a short line's link and
+   come back", by keys and by touch: a line's link on the Via tab opens its topic in the Theory; Back then changed
+   the address only and the Theory stayed. The page remembers the tab and the scroll of each followed link.
+3. **The Examples workspace's panel had no name**, the other two were named only by a panel inside (fixed,
+   `2c0891ef`): the three workspace panels are named by the header's tabs (`emsim-ws-tab-…`).
+4. **A control that Tab reached above the window was put under the sticky header** (fixed, `ba8c3565`; engines that do not scroll a focused control themselves, here Playwright's WebKit: `ui-access` in
+   WebKit, "every Tab stop is scrolled into view", the Via tab's selects and the units at 390 px). The redesign
+   dropped the page's `scroll-padding-top`; the page's own scroll of a focused control now goes to the middle of the
+   window, as Edge's does.
+5. **Reported, not fixed: WebKit logs "ResizeObserver loop completed with undelivered notifications"** while the
+   checks open every part; nothing fails for a visitor. Both scripts list it as KNOWN instead of a page error. Which
+   observer it is was not found (it did not come with the page merely opened, nor on `/resistor/main` or
+   `/smith-chart/main`).
+
+BL733 (a tab naming a panel that is not there) was fixed in the shared tabs before this step (`f0d0f96c`); the
+row of `ui-access` for it passes.
+
+### Seen failing on purpose
+
+The served copy of the build was broken in five places (the built files edited, then put back): the light accent pale
+again, the Examples panel named by a tab that does not exist, the short lines shown in every mode, the status note's
+lead changed, the Export tab's own via solve given a job the worker refuses.
+
+- `ui-access` (audit part): "contrast light: --accent on --bg 3.49:1" and four more token rows, "every panel shown
+  has a name: unnamed panel emsim-ws-panel-examples", "every aria-controls, aria-labelledby … names an element:
+  aria-labelledby="emsim-ws-tab-exampleX"", and the page's contrast rows failed.
+- `ui-why`: "in Standard mode, the default, no line is shown (29 shown)", "Quick mode hides every line" and "back in
+  Standard no line is shown" failed.
+- `ui-release`: "closed at first, the note shows its lead" failed.
+- `ui-data`: "with Export opened first the via's data is in the list by the Export tab's own solve (trace)" failed.
+- The changed lead also gave React's error 418 (the page as built and as drawn differ), which failed every "no page
+  errors" row: those rows work too.
+- Before their fixes the rows of faults 1 to 3 failed in the first full run of `ui-access` (198 passed, 27 failed).
+
+## BL734: the Export tab solves the via itself
+
+Done (`2c0891ef`). `components/EmSim/exportVia.ts` (in the Export chunk) runs the via's job on the Trace section's
+worker client, on a channel of its own, while the Export tab is shown and the Via tab's part is not in the page, and
+feeds `viaRun`; the Data list, the Touchstone file and the report have the via. Nothing of the Via tab's part is loaded
+(`ui-data`: `#via` stays `data-loaded="false"`), so the first load did not grow. A wait over 150 ms shows "Solving the
+via for its results, its TDR and its S-parameters…", a via that cannot be solved says why. The plots' figures still
+come from the Via tab (they are drawn from what is shown there).
+
+## BL732: the first load
+
+| | JS gzip | CSS gzip |
+| --- | ---: | ---: |
+| Before the redesign | 187.6 kB | under 30 kB |
+| Start of the first step | 383.9 kB | 39.7 kB |
+| End of the first step | 264.9 kB | 39.7 kB |
+| The Via, Waves and Export tabs' words and short lines with their parts | 237.4 kB | 39.9 kB |
+| `whys.ts` out of the page (`whyTopics.ts`) | 228.4 kB | 39.9 kB |
+| The Norwegian of the first load's words on demand (`*Nb.ts`) | 216.8 kB | 43.6 kB |
+| Budget | 200 kB | 30 kB |
+
+The CSS grew by itself in the last row, by a build with other tools' changes in it and none of this page's (see below).
+
+What is left, of 216.8 kB of script: React and Next.js 105 kB (React DOM 73.4, the router and runtime 31.9); the
+site's frame of every page 20 kB (footer, providers, the words of the header, settings and footer) and its manifests
+5 kB; the design system's header, tabs and callouts with the shell words of three tools 12.7 kB (`lib/ui/i18n/ee.ts`
+holds the resistor lookup's and the Smith chart's beside this page's); the page's code 53 kB (the Stackup and the
+Trace tab with their drawings 29.3, the setup, its link, presets, JLCPCB's list reader and units 24.1); the page's
+English words about 20 kB. (Shares measured on the 228.4 kB build; only the words changed since.) Still to do:
+`ee.ts` split by tool (about 3 kB). React, Next.js and the site's frame are 130 kB of it before the page's first
+line, so the budget of 200 leaves the page 70 kB, and its code, its English words and the header take about 86.
+
+The CSS is not the page's to shrink: measured on the 39.9 kB build, of 230.9 kB in the four stylesheets of the first load, 136.7 kB
+is other tools' (the PDF tools' 62 kB, seven of the Smith chart's 38 kB, the serial monitor's 13 kB, the Base64
+converter's 10 kB, Instrument control's 6 kB, the plotter's 4 kB), put into the chunks this page loads by the
+bundler, which groups the CSS modules of different pages; the page's own with the design system's and the footer's is
+36.8 kB, global rules 57.4 kB. Every page of the site is likely to carry others' styles the same way.
+
+## The whole `npm run ui`, 2026-12-23 22:56 to 2026-12-24 00:41
+
+All thirty scripts against one build (`Fsqw0ou6MSLKY8NMl7BRs`: the page as committed in `40c0ec2c`, apart from the via
+labels' lower limit, 2 px different and since taken back), in four parts with the lock given back between, while
+other agents worked on the same PC.
+
+| Script | Passed | Failed | Skipped | Declared | Time | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `ui-stackup` | 53 | 0 | 0 | – | 10 s | passed |
+| `ui-trace` | 65 | 0 | 0 | 65 | 11 s | passed |
+| `ui-jlcpcb` | 36 | 0 | 0 | – | 12 s | passed |
+| `ui-drag` | 76 | 0 | 0 | 76 | 52 s | passed |
+| `ui-general` | 65 | 0 | 0 | 65 | 17 s | passed |
+| `ui-fields` | 104 | 1 | 0 | 105 | 52 s | time row |
+| `ui-tools` | 55 | 0 | 0 | 55 | 22 s | passed |
+| `ui-calc` | 43 | 0 | 0 | 43 | 10 s | passed |
+| `ui-theory` | 185 | 0 | 0 | 185 | 26 s | passed |
+| `ui-via` | 107 | 1 | 0 | 108 | 18 s | time row |
+| `ui-viadrag` | 107 | 3 | 0 | – | 71 s | time rows |
+| `ui-viascroll` | 19 | 0 | 0 | – | 9 s | passed |
+| `ui-viaplots` | 65 | 0 | 0 | – | 27 s | passed |
+| `ui-viafields` | 41 | 1 | 0 | – | 28 s | time row |
+| `ui-viafeeds` | 18 | 0 | 0 | – | 5 s | passed |
+| `ui-export` | 56 | 0 | 0 | 56 | 17 s | passed |
+| `ui-data` | 44 | 0 | 0 | 44 | 19 s | passed |
+| `ui-report` | 36 | 0 | 0 | 36 | 13 s | passed |
+| `ui-equations` | 342 | 0 | 0 | 342 | 44 s | passed |
+| `ui-examples` | 121 | 0 | 0 | 121 | 14 s | passed |
+| `ui-via3d` | 42 | 0 | 0 | – | 52 s | passed |
+| `ui-why` | 145 | 0 | 0 | 145 | 56 s | passed |
+| `ui-release` | 39 | 0 | 0 | 39 | 9 s | passed |
+| `ui-waves` | 38 | 0 | 0 | – | 249 s | passed |
+| `ui-player` | 60 | 0 | 0 | 60 | 92 s | passed |
+| `ui-waves3d` | 50 | 0 | 0 | 50 | 99 s | passed |
+| `ui-access` | 228 | 0 | 0 | 228 | 218 s | passed |
+| `ui-browsers` | 61 | 1 | 0 | 62 | 874 s | the label row in Firefox, see below |
+| `ui-perf` | 17 | 0 | 0 | 17 | 212 s | passed |
+| `ui-session` | 11 | 0 | 0 | 11 | 130 s | passed |
+
+`size.mjs` fails: 216.8 kB of script against 200, 43.6 kB of CSS against 30 (BL732).
+
+The one row of `ui-browsers` that failed is its run of `ui-access` in Firefox (226 of 228: the via's lowest label at
+320 px, light and dark). The row's measurement was at fault (see the stale checks); corrected after this run, `ui-access`
+in Firefox gives 228 of 228, and its layout part passes in Edge and WebKit (120 of 120 each) and fails with the labels
+taken 3 px lower. `ui-browsers` as a whole was not run again after that.
+
+### Time rows, failing on a loaded PC (not judged, not loosened)
+
+The four scripts were run a second time at 01:05, with other agents' runs beside them (the processor stood at 100 %
+when looked at a few minutes later).
+
+- `ui-fields`: "microstrip E at 1×" (task 9.0 ms per frame, budget 8); the second time "pair-microstrip lines at 1×"
+  (10.3 ms) instead.
+- `ui-via`: "one via solve within 30 ms after the first"; the second time 31.8, 35.1 and 19.4 ms.
+- `ui-viadrag`: the three drags at 4× (work p95 23 to 29 ms, budget 12; the second time 29 to 62 ms).
+- `ui-viafields`: "top: first picture within 50 ms" (59 ms once of five); passed the second time (42 of 42).
+
+All four passed at 20:55 to 21:02 on the build before the Norwegian words were split off. That the split is not the
+cause: `ui-perf`, on the same build as the table, met every budget it checks (the via's solve p95 29.0 and 11.2 ms of
+30, the antipad drag at 4× work p95 6.7 ms, 6.0 on the build before). They want one run on a quiet PC.
+
+### Switching to Norwegian
+
+Looked at once by a script that was not kept: the page opened in English, switched to Norwegian, and every text, label
+and title of the Stackup, Trace and Via tabs compared with the same page opened in Norwegian: nothing left in English
+that the other had in Norwegian (193, 100 and 274 texts).
+
+## Left
+
+1. BL732: 16.8 kB of script over the budget and the CSS, as above.
+2. The time rows on a quiet PC.
+3. `npm run recheck` (40 minutes) was not run.
+4. The 9 scripts that show "–" under Declared still declare no row count.
+5. Which observer makes WebKit log its resize message was not found.
