@@ -83,7 +83,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   shows checks that changed between runs); an old harness moves onto it when next changed.
 - `npm run check:engines` (about 10 s): the calculator's, resistor lookup's and QR code reader's engine checks; `-- smith` for others by
   name. `.github/workflows/checks.yml` runs them on each push to `main`, with the Smith chart once a night, beside the deploy and never stopping it.
-- `npm run check:pages` (about 1½ minutes, after `npm run build:export`): every page of the export in Edge, six rows each: opens (no error, no missing
+- `npm run check:pages` (about 4 minutes, after `npm run build:export`): every page of the export in Edge, six rows each: opens (no error, no missing
   file, **no request to another origin**, title, heading, status note, footer), Tab to the first control, Norwegian and back, dark and light with
   measured contrast, 390 px with touch, and one small task with a known answer per tool. A new tool gets a task in `scripts/harness/site/tasks.mjs`
   or a reason in its `NO_TASK`, or the run fails. Run it before a merge that touches shared parts or several pages; not in CI. [docs/testing/notes-T6.md](docs/testing/notes-T6.md).
