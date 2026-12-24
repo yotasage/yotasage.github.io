@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { uncommittedTables, unusedKeyProblems } from './check-i18n-unused.mjs';
 import { launchProblems } from './check-launches.mjs';
 import { placeholderProblems } from './check-placeholders.mjs';
+import { sharedCssProblems } from './check-shared-css.mjs';
 import { plotterCssTokenProblems } from './harness/plotter/check-tokens.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1090,6 +1091,7 @@ const checks = [
   ['Browsers started through the harness kit only (Edge signed out, BL506)', () => launchProblems(root)],
   ['Placeholders of translated sentences (same in EN and NB, filled where used, BL729)', checkPlaceholders],
   ['Translation keys that nothing uses (BL731)', checkUnusedKeys],
+  ['CSS modules shared by two tools (they put one\'s styles into the other\'s first load, BL755)', () => sharedCssProblems(root)],
   ['Studio CSS tokens (Plotter*, Inl*, Fft*: no raw colours or --ds-* outside StudioTokens)', plotterCssTokenProblems],
 ];
 

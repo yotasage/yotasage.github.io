@@ -25,7 +25,6 @@ import type { SweepSetting } from '../../lib/smith/state';
 import type { ValueChoice } from '../../lib/smith/values';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
-import bibCss from '../../styles/Bibliography.module.css';
 import css from '../../styles/SmithTheory.module.css';
 import Bibliography from '../Bibliography';
 import KatexSpan from '../KatexSpan';
@@ -232,7 +231,7 @@ function Theory({ bib, circuit: c, outcome, lists, sweep, layer }: Props) {
     <span className={css.cites}>
       {'\u00A0'}
       {refs.map(([key, at], i) => (
-        <React.Fragment key={i}>{i > 0 && ', '}<a className={bibCss.cite} href={`#ref-${key}`} data-cite={key}>[{bib.number(key)}{at ? <>,{'\u00A0'}{at}</> : null}]</a></React.Fragment>
+        <React.Fragment key={i}>{i > 0 && ', '}<a className="ds-bib-cite" href={`#ref-${key}`} data-cite={key}>[{bib.number(key)}{at ? <>,{'\u00A0'}{at}</> : null}]</a></React.Fragment>
       ))}
     </span>
   );

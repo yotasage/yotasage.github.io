@@ -2,7 +2,7 @@ import React from 'react';
 
 import type { PcbStats } from '../../lib/pcb/stats';
 import { useI18n } from '../../lib/ui/i18n';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import styles from '../../styles/PcbViewer.module.css';
 import { formatLength, Units } from './Workspace';
 

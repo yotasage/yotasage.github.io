@@ -87,6 +87,9 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   file, **no request to another origin**, title, heading, status note, footer), Tab to the first control, Norwegian and back, dark and light with
   measured contrast, 390 px with touch, and one small task with a known answer per tool. A new tool gets a task in `scripts/harness/site/tasks.mjs`
   or a reason in its `NO_TASK`, or the run fails. Run it before a merge that touches shared parts or several pages; not in CI. [docs/testing/notes-T6.md](docs/testing/notes-T6.md).
+- After a change to stylesheets that should not be seen, to shared UI parts or to the version of Next.js: `node scripts/harness/site/cssorder.mjs --before <copy of the old out/>`
+  (seconds; names rules that win only by load order and have a new winner), then `stylediff.mjs` beside it. `firstcss.mjs` has each page's first load. Styles that tools
+  share go in the global `styles/ui-kit.css` or `ui-fields.css`, never in a CSS module (`check:repo`): [docs/hygiene/notes-first-load-css.md](docs/hygiene/notes-first-load-css.md).
 - **After every push to `main`: `npm run check:live`** (commit first; it runs until GitHub is done, about 5 minutes). It waits for GitHub's runs and shows
   what failed, checks that every page on the live site has the pushed commit and content hash, opens each tool in Edge and does the same small tasks
   there (`scripts/harness/site/tasks.mjs`; one marked `notLive` waits until its fix is published). A push is done when this passes.

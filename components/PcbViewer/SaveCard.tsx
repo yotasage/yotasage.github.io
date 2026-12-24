@@ -15,7 +15,7 @@ import { RealisticColors } from '../../lib/pcb/render/paint';
 import { BACKGROUND, BoardView, LayerStyle, ViewMode } from '../../lib/pcb/render/view';
 import { TranslationKey, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PcbViewer.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import { Checkbox, Field, Select } from '../UI/Fields';
 
 type Format = 'png' | 'svg' | 'pdf' | 'dxf' | 'kicad';

@@ -2,7 +2,7 @@ import React from 'react';
 
 import { ContentType, FieldDef, Values } from '../../lib/qr/payloads';
 import { useI18n } from '../../lib/ui/i18n';
-import styles from '../../styles/Fields.module.css';
+import styles from '../UI/fieldClasses';
 import { Checkbox, Field, Select } from '../UI/Fields';
 
 function Control({

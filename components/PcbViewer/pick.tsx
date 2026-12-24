@@ -1,7 +1,6 @@
 import React from 'react';
 
 import type { PickedFile } from '../../lib/pcb/load';
-import pdfStyles from '../../styles/PdfTools.module.css';
 
 // Files dropped from the desktop, with the files inside dropped folders. Entries must be taken during the drop event;
 // the folders are read afterwards.
@@ -89,7 +88,7 @@ export function PickButton({ folder, onFiles, className, children }: {
         ref={input}
         type="file"
         multiple
-        className={pdfStyles.visuallyHidden}
+        className="ds-visually-hidden"
         tabIndex={-1}
         aria-hidden
         {...folderProps}

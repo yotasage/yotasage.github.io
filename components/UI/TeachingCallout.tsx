@@ -2,7 +2,6 @@ import React from 'react';
 
 import { useI18n } from '../../lib/ui/i18n';
 import { useExperienceMode } from '../../lib/ui/mode';
-import styles from '../../styles/DesignSystem.module.css';
 
 export interface TeachingCalloutProps {
   title: string;
@@ -52,29 +51,29 @@ export default function TeachingCallout({
   const actionText = theoryLabel ?? t('teaching.readTheory');
 
   return (
-    <aside className={[styles.callout, className ?? ''].filter(Boolean).join(' ')} aria-label={title}>
-      <div className={styles.calloutHeader}>
-        <span className={styles.calloutIcon}>
+    <aside className={['ds-ui-callout', className ?? ''].filter(Boolean).join(' ')} aria-label={title}>
+      <div className="ds-ui-calloutHeader">
+        <span className="ds-ui-calloutIcon">
           <BookIcon />
         </span>
-        <div className={styles.calloutTitleWrap}>
-          <span className={styles.calloutBadge}>{t('teaching.badge')}</span>
-          <h3 className={styles.calloutTitle}>{title}</h3>
+        <div className="ds-ui-calloutTitleWrap">
+          <span className="ds-ui-calloutBadge">{t('teaching.badge')}</span>
+          <h3 className="ds-ui-calloutTitle">{title}</h3>
         </div>
       </div>
 
-      <div className={styles.calloutBody}>{children}</div>
+      <div className="ds-ui-calloutBody">{children}</div>
 
-      {formula && <div className={styles.calloutFormula}>{formula}</div>}
+      {formula && <div className="ds-ui-calloutFormula">{formula}</div>}
 
       {(onTheoryClick || theoryHref) && (
-        <div className={styles.calloutFooter}>
+        <div className="ds-ui-calloutFooter">
           {onTheoryClick ? (
-            <button type="button" className={styles.calloutAction} onClick={onTheoryClick}>
+            <button type="button" className="ds-ui-calloutAction" onClick={onTheoryClick}>
               {actionText}
             </button>
           ) : (
-            <a href={theoryHref} className={styles.calloutAction}>
+            <a href={theoryHref} className="ds-ui-calloutAction">
               {actionText}
             </a>
           )}

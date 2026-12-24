@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { numberSettled, numberTyped } from '../../lib/ui/numberField';
-import styles from '../../styles/Fields.module.css';
+import styles from './fieldClasses';
 
 export function Field({ label, help, wide, children }: { label: string; help?: string; wide?: boolean; children: React.ReactNode }) {
   return (

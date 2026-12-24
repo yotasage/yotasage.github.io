@@ -267,7 +267,8 @@
   background: var(--pl-well-hover);
 }
 
-.checks {
+/* Twice, to win over the Inspector's .ctrl in any order the sheets load (BL755). */
+.checks.checks {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;

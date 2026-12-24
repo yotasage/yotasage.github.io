@@ -11,6 +11,7 @@ import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useStat
 
 import DerivationDialog, { reasonHtml, sidesHtml } from '../Equations/DerivationDialog';
 import type { DerivationView } from '../Equations/DerivationDialog';
+import { css as eqCss, EquationStyles } from '../Equations/dialogStyles';
 import { mathHtml } from '../Equations/math';
 import { markWide, watchWide } from '../Equations/wide';
 import { latexToText } from '../../lib/bibtex';
@@ -28,7 +29,6 @@ import type { Value } from '../../lib/equations/compile';
 import { valueTex } from '../../lib/equations/tex';
 import type { TexPiece } from '../../lib/equations/tex';
 import { useI18n } from '../../lib/ui/i18n';
-import eqCss from '../../styles/Equations.module.css';
 import css from '../../styles/EmSimEq.module.css';
 import { emT, topicTitle } from './emText';
 import { EqEnv, closeEq, coreIndex, traceEq, viaEq } from './eqLinks';
@@ -201,6 +201,7 @@ export default function EqPanel({ req, trace = null, via = null, stale, digits }
     <aside ref={box} className={css.panel} tabIndex={-1} aria-labelledby="em-eq-title" data-eq-panel={eq?.id ?? ''} data-eq-name={req.name}
       data-eq-stale={stale} data-eq-live={bound ? 'true' : 'false'} data-eq-bind={bound ? JSON.stringify(bound) : ''}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeEq(); } }}>
+      <EquationStyles />
       <div className={css.head}>
         <h4 id="em-eq-title" className={css.title}>{req.label}{eq ? <>: {eq.title}</> : null}</h4>
         <button type="button" className={css.button} data-eq-close onClick={closeEq} aria-label={t('em.eq.closeAria')}>{t('em.eq.close')}</button>

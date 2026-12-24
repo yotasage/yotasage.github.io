@@ -50,6 +50,7 @@ import { controlWords, mainControl, sideways, unseenStops } from './pagechecks.m
 import { FIELDS_LEFT, fieldsRow } from './fields.mjs';
 import { OPENERS } from './openers.mjs';
 import { namesRow, tabsRow, tabToContent } from './rows.mjs';
+import { exportedRoutes } from './serve.mjs';
 import { doTask, NO_TASK, TASKS } from './tasks.mjs';
 import { themesRow } from './themes.mjs';
 
@@ -88,21 +89,6 @@ if (!existsSync(join(dir, 'index.html'))) {
   process.exit(1);
 }
 
-/** Every page of the export: the HTML files Next.js wrote, as routes. Other HTML (a site verification file) is not a page. */
-function exportedRoutes() {
-  const found = [];
-  const walk = (folder, at) => {
-    for (const e of readdirSync(folder, { withFileTypes: true })) {
-      if (e.isDirectory()) { if (at !== '' || e.name !== '_next') walk(join(folder, e.name), `${at}/${e.name}`); continue; }
-      if (!e.name.endsWith('.html') || !readFileSync(join(folder, e.name), 'utf8').includes('__NEXT_DATA__')) continue;
-      const route = `${at}/${e.name.slice(0, -5)}`;
-      found.push(route === '/index' ? '/' : route.replace(/\/index$/, ''));
-    }
-  };
-  walk(dir, '');
-  return found.sort();
-}
-
 /**
  * The page metadata the export was built with (route → [title, kind, date, commit, hash8]): the rows of
  * lib/generated/page-head.json as they stand in the export's own script, so a footer is compared with what its
@@ -127,7 +113,7 @@ function builtWith() {
   return best;
 }
 
-const exported = exportedRoutes();
+const exported = exportedRoutes(dir);
 const built = builtWith();
 const routes = only.length ? only : exported;
 const unknown = only.filter((r) => !exported.includes(r));

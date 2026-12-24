@@ -32,7 +32,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
 import styles from '../../styles/PdfCompare.module.css';
 import shared from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import { ContinueWith } from './ContinueWith';
 import { PasswordPrompt } from './PasswordPrompt';
 import { DropTarget, FilePickerButton, Progress } from './ToolPage';

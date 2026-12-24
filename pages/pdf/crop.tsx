@@ -24,7 +24,7 @@ import { CROP } from '../../lib/pdf/tools';
 import { runCropPdf, runGetPageBoxes } from '../../lib/pdf/workerClient';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../../components/UI/fieldClasses';
 
 type CropScope = 'all' | 'current' | 'odd' | 'even' | 'range';
 

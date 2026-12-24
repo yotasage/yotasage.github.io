@@ -14,7 +14,6 @@ import type { LengthUnit } from '../../lib/emsim/units';
 import type { LineResults } from '../../lib/emsim/lines';
 import type { CornersResult, McResult } from '../../lib/emsim/vary';
 import { useI18n } from '../../lib/ui/i18n';
-import bibCss from '../../styles/Bibliography.module.css';
 import css from '../../styles/EmSimTheory.module.css';
 import type { FedCalc } from './theoryFeed';
 
@@ -40,7 +39,7 @@ export function citeWith(bib: Bibliography): Cite {
   return (key, at) => (
     <>
       {' '}
-      <a className={bibCss.cite} href={`#ref-${key}`} data-cite={key}>[{bib.number(key)}{at ? <>,{' '}{at}</> : null}]</a>
+      <a className="ds-bib-cite" href={`#ref-${key}`} data-cite={key}>[{bib.number(key)}{at ? <>,{' '}{at}</> : null}]</a>
     </>
   );
 }

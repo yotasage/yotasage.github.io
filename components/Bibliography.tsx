@@ -18,7 +18,6 @@ import React from 'react';
 
 import { BibEntry, formatNames, latexToText } from '../lib/bibtex';
 import { useI18n } from '../lib/ui/i18n';
-import styles from '../styles/Bibliography.module.css';
 
 export default class Bibliography {
   private readonly entries: Map<string, BibEntry>;
@@ -59,16 +58,16 @@ function anchor(key: string) {
 }
 
 function Citation({ bibliography, citeKey }: { bibliography: Bibliography; citeKey: string }) {
-  return <a className={styles.cite} href={`#${anchor(citeKey)}`}>[{bibliography.number(citeKey)}]</a>;
+  return <a className="ds-bib-cite" href={`#${anchor(citeKey)}`}>[{bibliography.number(citeKey)}]</a>;
 }
 
 function ReferenceList({ bibliography }: { bibliography: Bibliography }) {
   return (
-    <ol className={styles.list}>
+    <ol className="ds-bib-list">
       {bibliography.citedEntries().map((entry, i) => (
-        <li key={entry.key} id={anchor(entry.key)} className={styles.item}>
-          <span className={styles.number}>[{i + 1}]</span>
-          <span className={styles.text}><Reference entry={entry} /></span>
+        <li key={entry.key} id={anchor(entry.key)} className="ds-bib-item">
+          <span className="ds-bib-number">[{i + 1}]</span>
+          <span className="ds-bib-text"><Reference entry={entry} /></span>
         </li>
       ))}
     </ol>
@@ -97,7 +96,7 @@ export function Reference({ entry }: { entry: BibEntry }) {
   const monthNum = f.month && /^\d+$/.test(f.month.trim()) ? Number(f.month) : 0;
   const month = monthNum >= 1 && monthNum <= 12 ? t(`bib.month.${monthNum}`) : text('month');
   // Kept on one line, so 2026-10-29 does not break at a hyphen.
-  const nowrap = (value: React.ReactNode) => value && <span className={styles.nowrap}>{value}</span>;
+  const nowrap = (value: React.ReactNode) => value && <span className="ds-bib-nowrap">{value}</span>;
   const date = nowrap(text('date') ?? join([month, text('year')], ' '));
   const pages = f.pages && `${/^\s*\d+\s*$/.test(f.pages) ? t('bib.pageAbbr') : t('bib.pagesAbbr')} ${text('pages')}`;
   const online = f.doi

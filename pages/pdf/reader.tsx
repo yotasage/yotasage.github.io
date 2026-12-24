@@ -181,7 +181,7 @@ export default function PdfReaderPage() {
           onOpenFiles={loadFiles}
         />
       ) : (
-        <DropTarget onFiles={loadFiles} className={styles.hero}>
+        <DropTarget onFiles={loadFiles} className={styles.hero} overClassName={styles.dropOver}>
           <ToolIcon name={READER.icon} color={READER.color} size={72} />
           <h2>{t('pdf.tool.reader.title')}</h2>
           <p>{t('pdf.tool.reader.desc')}</p>

@@ -16,6 +16,7 @@ when it would fail if the tool were wrong.
 | **Engine** | Are the numbers and files right, against something we did not write? | `scripts/harness/<tool>/`, `npm run check` | Every step that touches the engine |
 | **Page** | Can a person do the task, by mouse, keyboard and at phone width? | `npm run ui` | Every step that touches the page |
 | **Every page** | Does each page open clean, ask no other site, work by keyboard, in Norwegian, dark, light and at phone width, and do one small task? | `npm run check:pages` | Before a merge that touches shared parts or several pages |
+| **Stylesheets** | Does a change that should not be seen really not show, on any page? | `cssorder.mjs` (seconds) and `stylediff.mjs` (10 minutes) in `scripts/harness/site/`, against a copy of the export from before | After moving or renaming stylesheets, changing shared parts or upgrading Next.js: [why](../hygiene/notes-first-load-css.md) |
 | **Budget** | Is it fast and small enough? | `npm run perf` or `bench` | On a quiet PC, before a merge |
 | **Field** | Does it hold for hours, with real devices, networks and faults? | [long-runs.md](long-runs.md) | Before a tool that logs, connects or controls something is relied on |
 

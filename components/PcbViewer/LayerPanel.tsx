@@ -7,7 +7,7 @@ import { Layer, LayerKind, Side } from '../../lib/pcb/model';
 import type { LayerStyle } from '../../lib/pcb/render/view';
 import { TranslationKey, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PcbViewer.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import { Field, Select } from '../UI/Fields';
 
 const IDENTIFIED_KEYS: Record<string, TranslationKey> = {

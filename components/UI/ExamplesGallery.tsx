@@ -1,5 +1,4 @@
 import '../../lib/ui/i18nRegister/examples';
-import styles from '../../styles/DesignSystem.module.css';
 
 export interface ExampleCardItem<Id extends string = string> {
   id: Id;
@@ -37,39 +36,39 @@ export default function ExamplesGallery<Id extends string = string>({
 
   return (
     <div
-      className={[styles.examplesContainer, padded ? styles.examplesPadded : '']
+      className={['ds-ui-examplesContainer', padded ? 'ds-ui-examplesPadded' : '']
         .filter(Boolean)
         .join(' ')}
     >
-      <div className={styles.examplesHeader}>
-        <h2 className={styles.examplesTitle}>{title}</h2>
-        <p className={styles.examplesLead}>{subtitle}</p>
+      <div className="ds-ui-examplesHeader">
+        <h2 className="ds-ui-examplesTitle">{title}</h2>
+        <p className="ds-ui-examplesLead">{subtitle}</p>
         {error && (
-          <p className={styles.examplesError} role="alert">
+          <p className="ds-ui-examplesError" role="alert">
             {error}
           </p>
         )}
       </div>
 
-      <div className={styles.examplesGrid}>
+      <div className="ds-ui-examplesGrid">
         {items.map((item) => {
           const isLoading = loadingId === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              className={styles.exampleCard}
+              className="ds-ui-exampleCard"
               disabled={isAnyLoading}
               aria-busy={isLoading || undefined}
               onClick={() => onSelect(item.id)}
             >
-              <div className={styles.exampleCardTop}>
-                <span className={styles.exampleTag}>{item.tag}</span>
-                <span className={styles.exampleCode}>{item.code}</span>
+              <div className="ds-ui-exampleCardTop">
+                <span className="ds-ui-exampleTag">{item.tag}</span>
+                <span className="ds-ui-exampleCode">{item.code}</span>
               </div>
-              <h3 className={styles.exampleTitle}>{item.title}</h3>
-              <p className={styles.exampleDesc}>{item.description}</p>
-              <span className={styles.exampleAction}>
+              <h3 className="ds-ui-exampleTitle">{item.title}</h3>
+              <p className="ds-ui-exampleDesc">{item.description}</p>
+              <span className="ds-ui-exampleAction">
                 {isLoading && loadingLabel ? loadingLabel : (item.actionLabel ?? defaultActionLabel)}
               </span>
             </button>

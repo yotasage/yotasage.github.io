@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import styles from '../../styles/DesignSystem.module.css';
-
 export interface PillTabItem<T extends string = string> {
   id: T;
   label: string;
@@ -126,8 +124,8 @@ export default function PillTabs<T extends string = string>({
   );
 
   const listClass = [
-    styles.pillTabs,
-    variant === 'subtle' ? styles.pillTabsSubtle : '',
+    'ds-ui-pillTabs',
+    variant === 'subtle' ? 'ds-ui-pillTabsSubtle' : '',
     className ?? '',
   ]
     .filter(Boolean)
@@ -135,7 +133,7 @@ export default function PillTabs<T extends string = string>({
 
   return (
     <div
-      className={styles.pillTabsWrap}
+      className="ds-ui-pillTabsWrap"
       data-overflow-left={overflowLeft ? 'true' : undefined}
       data-overflow-right={overflowRight ? 'true' : undefined}
     >
@@ -143,10 +141,10 @@ export default function PillTabs<T extends string = string>({
         {items.map((item, index) => {
           const active = item.id === value;
           const tabClass = [
-            styles.pillTab,
-            size === 'sm' ? styles.pillTabSm : '',
-            active ? styles.pillTabActive : '',
-            active && variant === 'subtle' ? styles.pillTabSubtleActive : '',
+            'ds-ui-pillTab',
+            size === 'sm' ? 'ds-ui-pillTabSm' : '',
+            active ? 'ds-ui-pillTabActive' : '',
+            active && variant === 'subtle' ? 'ds-ui-pillTabSubtleActive' : '',
           ]
             .filter(Boolean)
             .join(' ');
@@ -175,10 +173,10 @@ export default function PillTabs<T extends string = string>({
                 if (!e.defaultPrevented) handleKeyDown(e, index);
               }}
             >
-              {item.icon && <span className={styles.pillTabIcon} aria-hidden="true">{item.icon}</span>}
+              {item.icon && <span className="ds-ui-pillTabIcon" aria-hidden="true">{item.icon}</span>}
               <span>{item.label}</span>
               {item.badge !== undefined && item.badge !== '' && (
-                <span className={styles.pillTabBadge}>{item.badge}</span>
+                <span className="ds-ui-pillTabBadge">{item.badge}</span>
               )}
             </button>
           );

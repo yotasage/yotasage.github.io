@@ -9,7 +9,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useI18n } from '../../lib/ui/i18n';
-import css from '../../styles/Equations.module.css';
+import { css, EquationStyles } from './dialogStyles';
 import { mathHtml } from './math';
 import { markWide, watchWide } from './wide';
 
@@ -136,6 +136,7 @@ function DerivationDialog({ view, opening, from, onClosed, titleId, link }: Prop
         e.stopPropagation();
         if (e.key === 'Escape' && link?.escape?.()) e.preventDefault();
       }}>
+      <EquationStyles />
       {view && (
         <>
           <div className={css.head}>

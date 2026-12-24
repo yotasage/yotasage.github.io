@@ -10,7 +10,6 @@ import { useSettingsModal } from '../../lib/ui/settingsModal';
 import { useShareModal } from '../../lib/ui/shareModal';
 import { mainSiteHref } from '../../lib/ui/standalone';
 import { ResolvedTheme, useTheme } from '../../lib/ui/theme';
-import styles from '../../styles/DesignSystem.module.css';
 import HomeIcon from '../icons/home';
 import PillTabs, { PillTabItem } from './PillTabs';
 
@@ -184,7 +183,7 @@ export function ThemeSwitch() {
   const activeTheme: ResolvedTheme = themeMounted ? theme : 'light';
   return (
     <div
-      className={[styles.segmented, styles.hideOnMobile].join(' ')}
+      className={['ds-ui-segmented', 'ds-ui-hideOnMobile'].join(' ')}
       role="group"
       aria-label={t('header.themeSelector')}
     >
@@ -194,9 +193,9 @@ export function ThemeSwitch() {
         aria-pressed={themeMounted && activeTheme === 'light'}
         title={t('theme.light')}
         className={[
-          styles.segBtn,
-          styles.segBtnIcon,
-          themeMounted && activeTheme === 'light' ? styles.segBtnActive : '',
+          'ds-ui-segBtn',
+          'ds-ui-segBtnIcon',
+          themeMounted && activeTheme === 'light' ? 'ds-ui-segBtnActive' : '',
         ]
           .filter(Boolean)
           .join(' ')}
@@ -210,9 +209,9 @@ export function ThemeSwitch() {
         aria-pressed={themeMounted && activeTheme === 'dark'}
         title={t('theme.dark')}
         className={[
-          styles.segBtn,
-          styles.segBtnIcon,
-          themeMounted && activeTheme === 'dark' ? styles.segBtnActive : '',
+          'ds-ui-segBtn',
+          'ds-ui-segBtnIcon',
+          themeMounted && activeTheme === 'dark' ? 'ds-ui-segBtnActive' : '',
         ]
           .filter(Boolean)
           .join(' ')}
@@ -226,15 +225,15 @@ export function ThemeSwitch() {
         aria-pressed={themeMounted && activeTheme === 'hc'}
         title={t('theme.hc')}
         className={[
-          styles.segBtn,
-          styles.segBtnIcon,
-          themeMounted && activeTheme === 'hc' ? styles.segBtnActive : '',
+          'ds-ui-segBtn',
+          'ds-ui-segBtnIcon',
+          themeMounted && activeTheme === 'hc' ? 'ds-ui-segBtnActive' : '',
         ]
           .filter(Boolean)
           .join(' ')}
         onClick={() => setTheme('hc')}
       >
-        <span className={styles.hcLabel}>HC</span>
+        <span className="ds-ui-hcLabel">HC</span>
       </button>
     </div>
   );
@@ -246,18 +245,18 @@ export function LanguageButton() {
   return (
     <button
       type="button"
-      className={[styles.langBtn, styles.hideOnMobile].join(' ')}
+      className={['ds-ui-langBtn', 'ds-ui-hideOnMobile'].join(' ')}
       onClick={toggleLocale}
       aria-label={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}
       title={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}
     >
-      <span className={[styles.langItem, locale === 'en' ? styles.langActive : ''].filter(Boolean).join(' ')}>
-        <img src="/flags/gb.svg" alt="" width={16} height={12} className={styles.langFlag} aria-hidden="true" />
+      <span className={['ds-ui-langItem', locale === 'en' ? 'ds-ui-langActive' : ''].filter(Boolean).join(' ')}>
+        <img src="/flags/gb.svg" alt="" width={16} height={12} className="ds-ui-langFlag" aria-hidden="true" />
         <span>EN</span>
       </span>
-      <span className={styles.langSep} aria-hidden="true">/</span>
-      <span className={[styles.langItem, locale === 'nb' ? styles.langActive : ''].filter(Boolean).join(' ')}>
-        <img src="/flags/no.svg" alt="" width={16} height={12} className={styles.langFlag} aria-hidden="true" />
+      <span className="ds-ui-langSep" aria-hidden="true">/</span>
+      <span className={['ds-ui-langItem', locale === 'nb' ? 'ds-ui-langActive' : ''].filter(Boolean).join(' ')}>
+        <img src="/flags/no.svg" alt="" width={16} height={12} className="ds-ui-langFlag" aria-hidden="true" />
         <span>NB</span>
       </span>
     </button>
@@ -323,50 +322,50 @@ export default function ToolHeader<T extends string = string>({
   };
 
   return (
-    <header className={[styles.header, 'ds-no-print', className ?? ''].filter(Boolean).join(' ')}>
-      <a href="#main-content" className={styles.skipLink} onClick={handleSkipToContent}>
+    <header className={['ds-ui-header', 'ds-no-print', className ?? ''].filter(Boolean).join(' ')}>
+      <a href="#main-content" className="ds-ui-skipLink" onClick={handleSkipToContent}>
         {t('common.skipToContent')}
       </a>
 
-      <div className={styles.headerInner}>
-        <div className={styles.headerLeft}>
+      <div className="ds-ui-headerInner">
+        <div className="ds-ui-headerLeft">
           {isHome ? (
             brandIcon ? (
-              <span className={styles.brandMark} aria-hidden="true">
+              <span className="ds-ui-brandMark" aria-hidden="true">
                 {brandIcon}
               </span>
             ) : (
-              <span className={styles.accentDot} aria-hidden="true" />
+              <span className="ds-ui-accentDot" aria-hidden="true" />
             )
           ) : (
             <>
               {hardHomeLink ? (
-                <a href={mainSiteHref('/')} className={styles.homePill} aria-label={t('header.homeAria')}>
+                <a href={mainSiteHref('/')} className="ds-ui-homePill" aria-label={t('header.homeAria')}>
                   <HomeIcon width={14} height={15} color="currentColor" />
-                  <span className={styles.homeLabel}>{t('common.tools')}</span>
+                  <span className="ds-ui-homeLabel">{t('common.tools')}</span>
                 </a>
               ) : (
-                <Link href={mainSiteHref('/')} className={styles.homePill} aria-label={t('header.homeAria')}>
+                <Link href={mainSiteHref('/')} className="ds-ui-homePill" aria-label={t('header.homeAria')}>
                   <HomeIcon width={14} height={15} color="currentColor" />
-                  <span className={styles.homeLabel}>{t('common.tools')}</span>
+                  <span className="ds-ui-homeLabel">{t('common.tools')}</span>
                 </Link>
               )}
-              <span className={styles.separator} aria-hidden="true">/</span>
+              <span className="ds-ui-separator" aria-hidden="true">/</span>
             </>
           )}
 
-          <div className={styles.titleGroup}>
-            {!isHome && <span className={styles.accentDot} aria-hidden="true" />}
+          <div className="ds-ui-titleGroup">
+            {!isHome && <span className="ds-ui-accentDot" aria-hidden="true" />}
             {isHome || titleAsSpan ? (
-              <span className={styles.title}>{title}</span>
+              <span className="ds-ui-title">{title}</span>
             ) : (
-              <h1 className={styles.title}>{title}</h1>
+              <h1 className="ds-ui-title">{title}</h1>
             )}
           </div>
         </div>
 
         {workspaceItems && workspaceItems.length > 0 && activeWorkspace !== undefined && onWorkspaceChange && (
-          <div className={styles.headerCenter}>
+          <div className="ds-ui-headerCenter">
             <PillTabs
               items={workspaceItems}
               value={activeWorkspace}
@@ -377,12 +376,12 @@ export default function ToolHeader<T extends string = string>({
           </div>
         )}
 
-        <div className={styles.headerRight}>
-          {actions && <div className={styles.actionsSlot}>{actions}</div>}
+        <div className="ds-ui-headerRight">
+          {actions && <div className="ds-ui-actionsSlot">{actions}</div>}
 
           {showExperienceMode && (
             <div
-              className={[styles.segmented, styles.modeSegmented].join(' ')}
+              className={['ds-ui-segmented', 'ds-ui-modeSegmented'].join(' ')}
               role="group"
               aria-label={t('header.experienceMode')}
             >
@@ -394,7 +393,7 @@ export default function ToolHeader<T extends string = string>({
                     type="button"
                     aria-pressed={active}
                     title={t(`mode.${m}Desc`)}
-                    className={[styles.segBtn, active ? styles.segBtnActive : ''].filter(Boolean).join(' ')}
+                    className={['ds-ui-segBtn', active ? 'ds-ui-segBtnActive' : ''].filter(Boolean).join(' ')}
                     onClick={() => setMode(m)}
                   >
                     {t(`mode.${m}`)}
@@ -407,7 +406,7 @@ export default function ToolHeader<T extends string = string>({
           {allowWideView && (
             <button
               type="button"
-              className={[styles.wideBtn, wideActive ? styles.wideBtnActive : ''].filter(Boolean).join(' ')}
+              className={['ds-ui-wideBtn', wideActive ? 'ds-ui-wideBtnActive' : ''].filter(Boolean).join(' ')}
               aria-pressed={wideActive}
               aria-label={wideActive ? t('header.wideViewDisable') : t('header.wideViewEnable')}
               title={wideActive ? t('header.wideViewDisable') : t('header.wideViewEnable')}
@@ -415,7 +414,7 @@ export default function ToolHeader<T extends string = string>({
               data-wide-toggle=""
             >
               <WideViewIcon active={wideActive} />
-              <span className={styles.wideLabel}>{t('header.wideView')}</span>
+              <span className="ds-ui-wideLabel">{t('header.wideView')}</span>
             </button>
           )}
 
@@ -425,7 +424,7 @@ export default function ToolHeader<T extends string = string>({
           <button
             ref={cmdkBtnRef}
             type="button"
-            className={styles.cmdkBtn}
+            className="ds-ui-cmdkBtn"
             onClick={() => openPalette(cmdkBtnRef.current)}
             aria-label={t('header.commandPaletteAria')}
             title={`${t('header.commandPalette')} (Ctrl+K)`}
@@ -434,7 +433,7 @@ export default function ToolHeader<T extends string = string>({
             data-cmdk-trigger=""
           >
             <SearchJumpIcon />
-            <kbd className={styles.cmdkKbd} aria-hidden="true">
+            <kbd className="ds-ui-cmdkKbd" aria-hidden="true">
               Ctrl K
             </kbd>
           </button>
@@ -442,7 +441,7 @@ export default function ToolHeader<T extends string = string>({
           <button
             ref={shareBtnRef}
             type="button"
-            className={styles.settingsBtn}
+            className="ds-ui-settingsBtn"
             onClick={() => openShareModal(shareBtnRef.current)}
             aria-label={t('header.shareAria')}
             title={t('header.share')}
@@ -456,7 +455,7 @@ export default function ToolHeader<T extends string = string>({
           <button
             ref={settingsBtnRef}
             type="button"
-            className={[styles.settingsBtn, hasCustomSettings ? styles.settingsBtnCustomized : '']
+            className={['ds-ui-settingsBtn', hasCustomSettings ? 'ds-ui-settingsBtnCustomized' : '']
               .filter(Boolean)
               .join(' ')}
             onClick={() => openSettingsModal(settingsBtnRef.current, 'general')}
@@ -467,7 +466,7 @@ export default function ToolHeader<T extends string = string>({
             data-settings-trigger=""
           >
             <GearIcon />
-            {hasCustomSettings && <span className={styles.settingsDot} aria-hidden="true" />}
+            {hasCustomSettings && <span className="ds-ui-settingsDot" aria-hidden="true" />}
           </button>
         </div>
       </div>
