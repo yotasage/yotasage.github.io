@@ -6,7 +6,7 @@ import { deviceShort, simPortName } from '../../lib/serial/simPorts';
 
 const GROUPS: readonly PortGroup[] = ['other', 'open', 'kept', 'example'];
 
-export default function PortSelect({ t, choices, value, onChange, autoFocus, testId, otherLabel }: {
+export default function PortSelect({ t, choices, value, onChange, autoFocus, testId, otherLabel, className }: {
   t: TFunc;
   /** The group of the subject's own port when it is none of the others (default: the logger's words). */
   otherLabel?: string;
@@ -15,9 +15,11 @@ export default function PortSelect({ t, choices, value, onChange, autoFocus, tes
   onChange: (c: PortChoice) => void;
   autoFocus?: boolean;
   testId: string;
+  /** For a place whose sheet does not style its lists itself (Inspector › Tile). */
+  className?: string;
 }) {
   return (
-    <select value={value} autoFocus={autoFocus} onChange={(ev) => {
+    <select className={className} value={value} autoFocus={autoFocus} onChange={(ev) => {
       const c = choices.find((x) => x.key === ev.target.value);
       if (c) onChange(c);
     }} data-testid={testId}>
