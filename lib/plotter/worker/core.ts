@@ -39,6 +39,7 @@ import { waveformLimits, withWaveformLimits } from '../../waveforms/limits';
 import { LoadCancelledError } from '../../waveforms/stream';
 import { exportJob, type ExportOut } from './exportRun';
 import { shellOf } from '../data/shell';
+import { formulaErrorParams } from '../formulaError';
 import { formulaOutcome, joinedDataset, slicedDigitalDataset, type FormulaOutcome } from './studioJobs';
 import { checkRequest } from './checkRequest';
 import { runRecent, type RecentCore } from './recentJobs';
@@ -405,7 +406,7 @@ export class DataCore {
         }
       });
     } catch (err) {
-      return this.error(m.job, 'formula', err instanceof Error ? err.message : 'The formula failed.');
+      return this.error(m.job, 'formula', err instanceof Error ? err.message : 'The formula failed.', formulaErrorParams(err));
     }
     if (out.dataset) this.addDataset(out.dataset, m.job);
     this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: out.value }, out.transfer);

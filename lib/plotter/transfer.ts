@@ -13,6 +13,7 @@
 
 import { fftInPlace, fftPlan } from '../dsp/fft';
 import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../dsp/windows';
+import { FormulaError } from './formulaError';
 import { sliceStep, type Sl } from './worker/sliced';
 
 export const TF_MIN_SEGMENT = 16;
@@ -38,10 +39,10 @@ export function welchSegment(n: number): number {
 export function* transferSl(x: Float64Array, y: Float64Array, dt: number, nseg?: number | null, tick?: () => void): Sl<TransferResult> {
   const n = Math.min(x.length, y.length);
   let seg = nseg ?? welchSegment(n);
-  if (!Number.isFinite(seg) || seg < TF_MIN_SEGMENT || seg > TF_MAX_SEGMENT || (seg & (seg - 1)) !== 0) throw new Error(`The segment length must be a power of two from ${TF_MIN_SEGMENT} to ${TF_MAX_SEGMENT}.`);
+  if (!Number.isFinite(seg) || seg < TF_MIN_SEGMENT || seg > TF_MAX_SEGMENT || (seg & (seg - 1)) !== 0) throw new FormulaError('segment', { lo: TF_MIN_SEGMENT, hi: TF_MAX_SEGMENT });
   if (seg > n) seg = TF_MIN_SEGMENT;
-  if (n < 2 * TF_MIN_SEGMENT) throw new Error(`The transfer function needs at least ${2 * TF_MIN_SEGMENT} samples.`);
-  if (!(dt > 0)) throw new Error('The X values must rise for the transfer function.');
+  if (n < 2 * TF_MIN_SEGMENT) throw new FormulaError('fewForTransfer', { n: 2 * TF_MIN_SEGMENT });
+  if (!(dt > 0)) throw new FormulaError('risingForTransfer');
   const half = seg >>> 1;
   const win = generateWindow('hann', seg, DEFAULT_WINDOW_PARAMS);
   const plan = fftPlan(seg);

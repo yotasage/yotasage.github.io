@@ -14,6 +14,7 @@ import type { FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
 import type { TFunc } from '../../lib/ui/i18n';
 import type * as AlignPage from '../../lib/plotter/alignPage';
+import { formulaErrorText } from './formulaErrors';
 import type { PlotHostLink } from './usePlotHost';
 import type { PlotterUi } from './usePlotterUi';
 import type { usePlotterSession } from './usePlotterSession';
@@ -134,12 +135,12 @@ export function useFormulaTraces(deps: { plotHost: PlotHostLink; sess: Session; 
       try {
         await addFormulaTrace({ expression, label, unit });
       } catch (err) {
-        setCalcError(err instanceof Error ? err.message : 'Expression evaluation failed.');
+        setCalcError(await formulaErrorText(err, t, 'Expression evaluation failed.'));
       } finally {
         setIsBusy(false);
       }
     },
-    [addFormulaTrace, setCalcError, setIsBusy]
+    [addFormulaTrace, setCalcError, setIsBusy, t]
   );
 
   /** Evaluates formula trace `tr` again with `expression` (its own or a new one) and keeps the values. */
@@ -166,7 +167,7 @@ export function useFormulaTraces(deps: { plotHost: PlotHostLink; sess: Session; 
         await evaluate(target, newExpr);
         editDoc('plotter.edit.editTrace', { name: target.label }, (prev) => ({ ...prev, traces: prev.traces.map((tr) => (tr.id === traceId ? { ...tr, expression: newExpr } : tr)) }));
       } catch (err) {
-        setCalcError(err instanceof Error ? err.message : 'Expression update failed.');
+        setCalcError(await formulaErrorText(err, t, 'Expression update failed.'));
       } finally {
         setIsBusy(false);
       }
@@ -194,11 +195,11 @@ export function useFormulaTraces(deps: { plotHost: PlotHostLink; sess: Session; 
         try {
           await evaluate(tr, tr.expression);
         } catch (err) {
-          setCalcError(err instanceof Error ? err.message : 'Expression update failed.');
+          setCalcError(await formulaErrorText(err, t, 'Expression update failed.'));
         }
       }
     });
-  }, [traces, evaluate, setCalcError]);
+  }, [traces, evaluate, setCalcError, t]);
 
   const ownShown = ownView !== null && traces.some((x) => x.visible && isOwn(x));
   return { addFormulaTrace, handleAddDerivedTrace, handleReevaluateDerivedTrace, ownView: ownShown ? ownView : null, showTimeTraces };

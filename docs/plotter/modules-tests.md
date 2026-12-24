@@ -36,6 +36,7 @@ The unit tests of `lib/plotter/` and `lib/waveforms/`, split from [modules.md](m
 - [formulaRuns.test.ts](../../lib/plotter/formulaRuns.test.ts) (BL758, 2 tests): the formula functions that read more than one sample, on families of runs: by hand on short runs, and each run equal to itself opened alone, at 1e-15, 1 and 1e9.
 - [bodeRuns.test.ts](../../lib/plotter/bodeRuns.test.ts) (BL758, 2 tests): the Bode margins of families of runs through the core's job, by hand on straight lines over whole decades.
 - [sendRuns.test.ts](../../lib/plotter/sendRuns.test.ts) (BL758, 3 tests): Send to FFT of a family: the run sent, its rate, range and name, several traces, the plan against the payload, the requests' checks.
+- [formulaError.test.ts](../../lib/plotter/formulaError.test.ts) (BL760, 2 tests): every way a formula fails: its code, the English sentence word for word, the Norwegian one with the same values.
 
 Run by `npm test` (`scripts/run-unit-tests.mjs`).
 

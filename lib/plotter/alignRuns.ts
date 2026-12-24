@@ -8,6 +8,7 @@
  */
 import type { SweepInfo } from '../waveforms/spiceSweep';
 import { isNonDecreasing } from './data/timeAxis';
+import { FormulaError } from './formulaError';
 import { isFamily } from './sweepView';
 
 /**
@@ -133,7 +134,7 @@ export function alignSignal(name: string, sig: AlignSignal, targetX: Float64Arra
     return out;
   }
   if (!isFamily(target) || !runsMatch(target, sweep)) {
-    throw new Error(`"${name}" is a family of ${sweep.runs.length} runs, so it has no single value at each X of this formula's record. Combine it with traces of its own file, or with a family of the same runs.`);
+    throw new FormulaError('family', { name, n: sweep.runs.length });
   }
   out.fill(NaN);
   target.runs.forEach((r, k) => {

@@ -10,6 +10,7 @@ import { isStrictlyAscending } from '../data/timeAxis';
 import { sliceAnalogToDigital } from '../decoders';
 import { type ExtremumDirection, type ExtremumKind, findDirectionalExtremum } from '../extrema';
 import { type AlignSignal, alignSignal } from '../alignRuns';
+import { FormulaError } from '../formulaError';
 import { evaluateFormula } from '../math';
 import { materialX, materialY } from '../traceData';
 import type { PlotMarker, ResolvedTrace } from '../types';
@@ -82,7 +83,7 @@ export function evaluateCatalogFormulaXY(
 /** `evaluateCatalogFormulaXY` for a formula on the target's times (one with its own X is refused). */
 export function evaluateCatalogFormula(expression: string, datasets: PlotDataset[], traces: ResolvedTrace[], target: PlotDataset, onProgress?: (done: number) => void): Float64Array {
   const r = evaluateCatalogFormulaXY(expression, datasets, traces, target, onProgress);
-  if (r.x) throw new Error('This formula gives values over its own X (lag or frequency); it is kept as a dataset of its own.');
+  if (r.x) throw new FormulaError('ownAxisKept');
   return r.y;
 }
 
@@ -131,7 +132,7 @@ export function formulaOutcome(
   if (r.x) {
     if (!st) return { dataset: null, value: { x: r.x, y: r.y }, transfer: [r.x.buffer as ArrayBuffer, r.y.buffer as ArrayBuffer] };
     const axisDatasetId = st.axisDatasetId;
-    if (!axisDatasetId) throw new Error('This formula gives values over its own X (lag or frequency); it needs a dataset of its own.');
+    if (!axisDatasetId) throw new FormulaError('ownAxisDataset');
     return { dataset: ownAxisDataset(target, { x: r.x, y: r.y }, m.expression, { ...st, axisDatasetId }), value: { datasetId: axisDatasetId }, transfer: [] };
   }
   if (!st) return { dataset: null, value: r.y, transfer: [r.y.buffer as ArrayBuffer] };

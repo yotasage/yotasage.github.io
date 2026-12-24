@@ -688,7 +688,7 @@ export default function AnalysisPanel({
           </div>
 
           <WaitBusy kind="formula" testId="plotter-calc-busy" />
-          {calcError && <div className={styles.errorBanner}>{calcError}</div>}
+          {calcError && <div className={styles.errorBanner} role="alert" data-testid="plotter-calc-error">{calcError}</div>}
 
           {derivedTraces.length > 0 && (
             <div style={{ marginTop: '0.55rem' }}>
