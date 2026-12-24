@@ -9,6 +9,7 @@
 import '../../lib/ui/i18nRegister/inlAdc2';
 import type { AdcReason, AdcResult, InlMode } from '../../lib/inl/adc/types';
 import { checkAdcLimits } from '../../lib/inl/adc/limits';
+import type { AdcMore } from '../../lib/inl/adc/more';
 import { formOf, limitSet } from '../../lib/inl/limits';
 import type { TFunc } from '../../lib/ui/i18n';
 import { countText, signed, voltText } from './format';
@@ -16,10 +17,11 @@ import { limitsText } from './limitWords';
 import type { AdcShown } from './adcView';
 import type { InlWarning } from './warnings';
 
-/** The unit of a histogram's typed amplitude, range and full scale (its codes have none of their own). */
-export const HIST_UNIT = 'V';
+/** The unit of a histogram's typed amplitude, range and full scale (its codes have none of their own): K32: the one typed
+ *  in the Inspector, else V. */
+export const histUnit = (more: AdcMore | null | undefined): string => more?.unit ?? 'V';
 /** The unit of the levels in the input's own unit: the column's, or a histogram's typed input's. */
-export const inputUnitOf = (a: AdcShown): string => (a.result?.histogram ? HIST_UNIT : a.unit);
+export const inputUnitOf = (a: AdcShown): string => (a.result?.histogram ? histUnit(a.edit?.more) : a.unit);
 
 export const modeShort = (t: TFunc, m: InlMode | null | undefined): string => (m ? t(`inl.adc.modeShort.${m}`) : '–');
 
@@ -67,7 +69,7 @@ const whyTile = (k: string, label: string, sub: string, key: string): AdcTile =>
 export function limitsTile(t: TFunc, a: AdcShown): AdcTile | null {
   const r = a.result;
   const l = a.limits;
-  const chk = r && l ? checkAdcLimits(r, a.line === 'best-fit' ? 'bestFit' : 'terminal', l) : null;
+  const chk = r && l ? checkAdcLimits(r, a.line === 'best-fit' ? 'bestFit' : 'terminal', l, inputUnitOf(a)) : null;
   if (!r || !l || !chk) return null;
   const what = limitsText(t, l);
   const label = t('inl.lim.tile2', { what });
@@ -77,14 +79,14 @@ export function limitsTile(t: TFunc, a: AdcShown): AdcTile | null {
   const title = [
     t(l.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title'),
     what.includes('%') && g.kind === 'none' && !(r.settings.fullScale !== null && r.transitions.unit === 'input') ? t('inl.unit.pctSpan') : '',
-    inV.length && !chk.why && unit !== 'V' ? t('inl.adc.lim.unit', { unit: unit || t('inl.adc.lim.noUnit') }) : '',
+    inV.length && !chk.why && unit !== 'V' ? t(unit ? 'inl.adc.lim.unit' : 'inl.adc.lim.noUnit', { unit }) : '',
   ].filter(Boolean).join('. ');
   const decided = (k: 'inl' | 'dnl') => {
     const n = k === 'inl' ? chk.inlFails : chk.dnlFails;
     return n > 0 || (!chk.noValue[k] && chk[k].some((q) => q !== null)) ? String(n) : '';
   };
   const lost = chk.noValue.inl + chk.noValue.dnl;
-  const why = chk.why ? t('inl.adc.lim.limit-volts') : lost ? t('inl.adc.lim.noValue', { n: lost }) : t('inl.adc.lim.noCode');
+  const why = chk.why ? t(`inl.adc.lim.${chk.why.key}`, chk.why.params) : lost ? t('inl.adc.lim.noValue', { n: lost }) : t('inl.adc.lim.noCode');
   const data = {
     fails: chk.failCodes.join(','), 'inl-fails': decided('inl'), 'dnl-fails': decided('dnl'), checked: String(chk.checked),
     chart: chk.failCodes.length && chk.inl[chk.failCodes[0] - r.transitions.codeMin] === 'fail' ? 'inl' : 'dnl',
@@ -180,7 +182,8 @@ export function adcPickTile(t: TFunc, a: AdcShown, code: number): AdcTile | null
   // BL445: a histogram's level also in the input's unit when the input is typed.
   const kn = a.result?.histogram?.known;
   const kT = kn && fin(kn.t[k]) ? { v: kn.t[k], u: kn.tU[k] } : null;
-  const inVolts = kT ? ` · T ${levelText(kT.v, HIST_UNIT)} ± ${levelText(kT.u * a.k, HIST_UNIT)}${kn!.positioned ? '' : ` ${t('inl.adc.fromCentre')}`}` : '';
+  const iu = inputUnitOf(a);
+  const inVolts = kT ? ` · T ${levelText(kT.v, iu)} ± ${levelText(kT.u * a.k, iu)}${kn!.positioned ? '' : ` ${t('inl.adc.fromCentre')}`}` : '';
   const value = !fin(T) ? '–' : a.unit === 'LSB' ? `${T.toFixed(3)} ± ${fin(tu) ? tu.toFixed(3) : '–'} LSB` : `${levelText(T, a.unit)} ± ${fin(tu) ? levelText(tu, a.unit) : '–'}`;
   return {
     k: 'pick', label: t('inl.sum.pick', { c: code }), value, sub: `DNL ${lsb(line.dnl[k], line.dnlU[k])} · INL ${lsb(line.inl[k], line.inlU[k])} LSB${inVolts}`,
@@ -225,7 +228,8 @@ export function adcTiles(t: TFunc, a: AdcShown, pick: number | null = null): Adc
   }
   if (h?.known) {
     const q = a.line === 'best-fit' ? h.known.bestFit : h.known.terminal;
-    tiles.push({ k: 'lsb', label: t('inl.adc.tile.lsb'), value: levelText(q.lsb, HIST_UNIT), sub: t('inl.adc.tile.lsbKnown', { u: levelText(q.lsbU * a.k, HIST_UNIT) }), data: { value: String(q.lsb), u: String(q.lsbU), unit: HIST_UNIT } });
+    const u = inputUnitOf(a);
+    tiles.push({ k: 'lsb', label: t('inl.adc.tile.lsb'), value: levelText(q.lsb, u), sub: t('inl.adc.tile.lsbKnown', { u: levelText(q.lsbU * a.k, u) }), data: { value: String(q.lsb), u: String(q.lsbU), unit: u } });
   }
   if (off) tiles.push(off);
   const over = overText(t, r);

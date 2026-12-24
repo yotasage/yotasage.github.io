@@ -12,6 +12,7 @@ import type { LegendPlace } from '../../../../lib/inl/plot/legend';
 import type { TFunc } from '../../../../lib/ui/i18n';
 import { limitHasRows } from '../../../../lib/inl/limits';
 import { limitText } from '../../limitWords';
+import { inputUnitOf } from '../../adcTiles';
 import type { AdcShown } from '../../adcView';
 
 /** The chart's words (axis names, the ideal density's and missing codes' labels, the line). */
@@ -44,6 +45,6 @@ export type AdcBuild = (theme: ChartTheme, width: number, height: number) => Adc
 export function adcInput(a: AdcShown, kind: AdcChartKind, words: AdcWords, view?: ChartView | null, look?: AdcLook, data?: AdcChartData | null): AdcBuild | null {
   const r = a.result;
   if (!r || (kind === 'hist' && !r.histogram)) return null;
-  const d = data ?? adcChartData(r, a.line, a.k, a.limits);
+  const d = data ?? adcChartData(r, a.line, a.k, a.limits, inputUnitOf(a));
   return (theme, width, height) => ({ width, height, kind, data: d, theme, colour: a.colour, words, pick: null, hover: null, view, style: look?.style, names: look?.names });
 }

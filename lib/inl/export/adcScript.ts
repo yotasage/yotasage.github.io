@@ -14,7 +14,7 @@ import type { AdcResult } from '../adc/types';
 import { P } from './adcScriptParts';
 
 export interface AdcScriptInput {
-  /** The log's shown name, and the levels' unit (the input column's; volts for a histogram's typed input). */
+  /** The log's shown name, and the levels' unit (the input column's; the one a histogram's input is typed in). */
   name: string;
   unit: string;
   result: AdcResult;

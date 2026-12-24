@@ -65,7 +65,7 @@ export default function AdcCodes({ shown, adcAll, sources, onSource, pick, onPic
   const { t } = useI18n();
   const [copied, setCopied] = useState<string | null>(null);
   const hist = !!shown.result?.histogram;
-  const rows = useMemo(() => adcRows(shown.result, shown.k, shown.limits, shown.line), [shown]);
+  const rows = useMemo(() => adcRows(shown.result, shown.k, shown.limits, shown.line, inputUnitOf(shown)), [shown]);
   const extra = useMemo(() => adcExtraOf(shown.result, inputUnitOf(shown), shown.limits), [shown]);
   const cols = useMemo(() => columns(t, shown, hist, extra), [t, shown, hist, extra]);
   if (!shown.result) return <p className={s.info}>{shown.state.error === 'need-code' ? t('inl.adc.needCode') : t('inl.adc.working')}</p>;

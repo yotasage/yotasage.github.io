@@ -35,10 +35,11 @@ export interface AdcRow {
   limit: '' | 'pass' | 'inl' | 'dnl' | 'both';
 }
 
-/** The rows of an ADC result, bars `k`·u (k 1.96 for the 95 % interval, 1 for u); the limits checked on `line`. */
-export function adcRows(r: AdcResult | null, k: number, limits?: Limits, line: 'terminal' | 'best-fit' = 'terminal'): AdcRow[] {
+/** The rows of an ADC result, bars `k`·u (k 1.96 for the 95 % interval, 1 for u); the limits checked on `line`, those in volts
+ *  against the input's unit (`inputUnit`, K32). */
+export function adcRows(r: AdcResult | null, k: number, limits?: Limits, line: 'terminal' | 'best-fit' = 'terminal', inputUnit = 'V'): AdcRow[] {
   if (!r) return [];
-  const chk = limits ? checkAdcLimits(r, line === 'best-fit' ? 'bestFit' : 'terminal', limits) : null;
+  const chk = limits ? checkAdcLimits(r, line === 'best-fit' ? 'bestFit' : 'terminal', limits, inputUnit) : null;
   const verdict = (i: number): AdcRow['limit'] => {
     const a = chk?.inl[i] ?? null;
     const b = chk?.dnl[i] ?? null;

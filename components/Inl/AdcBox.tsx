@@ -21,7 +21,7 @@ import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '
 import { textsClearOf } from '../../lib/inl/chart/adcWords';
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
-import { HIST_UNIT, levelText } from './adcTiles';
+import { inputUnitOf, levelText } from './adcTiles';
 import type { AdcShown } from './adcView';
 import { adcFigureName } from './adcFigure';
 import { adcChartWords, adcInput } from './export/inputs/adc';
@@ -65,7 +65,8 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const data = useMemo(() => (r ? adcChartData(r, shown.line, shown.k, shown.limits) : null), [r, shown.line, shown.k, shown.limits]);
+  const inUnit = inputUnitOf(shown);
+  const data = useMemo(() => (r ? adcChartData(r, shown.line, shown.k, shown.limits, inUnit) : null), [r, shown.line, shown.k, shown.limits, inUnit]);
   const pickCode = pick && pick.log === shown.id ? pick.code : null;
   // V4b-1: the view of the ADC chart shown (code histogram or transition levels of this log).
   const lg = useChartLegend({ key: chartKey(`adc-${kind}`, shown.id), kind: `adc-${kind}`, wrap });
@@ -163,7 +164,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
       const tr = r.transitions;
       // K22 (BL445): a histogram's level in the input's unit too, once its input is typed.
       const kn = r.histogram?.known;
-      readout = t('inl.adc.read.trans', { c: hover.code, dnl: signed(data.dnl[i], 3), db: Number.isFinite(data.dnlBar[i]) ? data.dnlBar[i].toFixed(3) : '–', inl: signed(data.inl[i], 3), ib: Number.isFinite(data.inlBar[i]) ? data.inlBar[i].toFixed(3) : '–', t: levelText(tr.t[i], shown.unit) + (kn && Number.isFinite(kn.t[i]) ? ` = ${levelText(kn.t[i], HIST_UNIT)}${kn.positioned ? '' : ` ${t('inl.adc.fromCentre')}`}` : '') }) + miss;
+      readout = t('inl.adc.read.trans', { c: hover.code, dnl: signed(data.dnl[i], 3), db: Number.isFinite(data.dnlBar[i]) ? data.dnlBar[i].toFixed(3) : '–', inl: signed(data.inl[i], 3), ib: Number.isFinite(data.inlBar[i]) ? data.inlBar[i].toFixed(3) : '–', t: levelText(tr.t[i], shown.unit) + (kn && Number.isFinite(kn.t[i]) ? ` = ${levelText(kn.t[i], inputUnitOf(shown))}${kn.positioned ? '' : ` ${t('inl.adc.fromCentre')}`}` : '') }) + miss;
     }
   }
 

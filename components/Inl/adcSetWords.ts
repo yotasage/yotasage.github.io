@@ -7,7 +7,7 @@
 import '../../lib/ui/i18nRegister/inlAdc2';
 import type { AdcResultRow } from '../../lib/inl/export/adcTables';
 import type { TFunc } from '../../lib/ui/i18n';
-import { adcTiles, adcNotes, HIST_UNIT, modeShort } from './adcTiles';
+import { adcTiles, adcNotes, histUnit, inputUnitOf, modeShort } from './adcTiles';
 import type { AdcShown } from './adcView';
 
 export interface TypedSetting {
@@ -28,6 +28,7 @@ export function typedSettings(t: TFunc, a: AdcShown): TypedSetting[] {
   if (!r) return out;
   const h = r.histogram;
   const more = a.edit?.more ?? {};
+  const hu = histUnit(more);
   const word = (k: string, label: string, text: string) => out.push({ k, label, text, value: null, u: null, unit: '' });
   const num = (k: string, label: string, v: number, unit: string, u: number | null = null) =>
     out.push({ k, label, text: `${plain(v)}${unit ? ` ${unit}` : ''}${u === null ? '' : `, u ${plain(u)}${unit ? ` ${unit}` : ''}`}`, value: v, u, unit });
@@ -43,15 +44,15 @@ export function typedSettings(t: TFunc, a: AdcShown): TypedSetting[] {
   const sine = h?.input === 'sine' ? (more.sine ?? null) : null;
   const ramp = h?.input === 'ramp' ? (more.ramp ?? null) : null;
   if (sine) {
-    num('amplitude', t('inl.adc.set.amplitude'), sine.amplitude, HIST_UNIT, sine.u);
-    if (has(sine.centre)) num('centre', t('inl.adc.set.centre'), sine.centre, HIST_UNIT);
+    num('amplitude', t('inl.adc.set.amplitude'), sine.amplitude, hu, sine.u);
+    if (has(sine.centre)) num('centre', t('inl.adc.set.centre'), sine.centre, hu);
   }
   if (ramp) {
-    num('from', t('inl.adc.set.from'), ramp.from, HIST_UNIT, ramp.u);
-    num('to', t('inl.adc.set.to'), ramp.to, HIST_UNIT, ramp.u);
+    num('from', t('inl.adc.set.from'), ramp.from, hu, ramp.u);
+    num('to', t('inl.adc.set.to'), ramp.to, hu, ramp.u);
   }
   if (!h || sine || ramp) {
-    const unit = h ? HIST_UNIT : a.unit;
+    const unit = inputUnitOf(a);
     if (has(more.fullScale)) num('fullScale', t('inl.adc.set.fullScale'), more.fullScale, unit);
     if (has(more.rangeLow)) num('rangeLow', t('inl.adc.set.rangeLow'), more.rangeLow, unit);
   }
@@ -75,7 +76,7 @@ const LSB_TILES = new Set(['max-dnl', 'max-inl', 'amplitude', 'offset', 'sine-of
 export function adcResultRows(t: TFunc, a: AdcShown): AdcResultRow[] {
   const r = a.result;
   if (!r) return [];
-  const unit = r.histogram ? HIST_UNIT : a.unit;
+  const unit = inputUnitOf(a);
   const n = (s: string | undefined): number => (s === undefined || s === '' ? NaN : Number(s));
   const out: AdcResultRow[] = [{ item: t('inl.adc.rep.test'), value: NaN, u: NaN, unit: '', shown: modeShort(t, a.state.mode), more: t(a.state.typed ? 'inl.adc.rep.typed' : 'inl.adc.rep.detected') }];
   for (const q of adcTiles(t, a)) {

@@ -65,7 +65,9 @@ export function selectionOf(edit: InlEditState, log: string): Partial<Selection>
 export function adcRequestOf(edit: InlEditState, log: string, part?: PartInfo): AdcRequestSettings | null {
   const a = adcEditOf(edit, log);
   const codeLog = edit.links?.[log]?.codeLog ?? null;
-  const req: AdcRequestSettings = { mode: a.mode === 'adc-histogram' ? 'histogram' : a.mode === 'adc-stepped' ? 'stepped' : 'auto', input: a.input ?? 'auto', selection: selectionOf(edit, log), ...a.more };
+  // K32: the unit of a typed input is a label of the page's; the core has no field for it.
+  const { unit: _unit, ...more } = a.more ?? {};
+  const req: AdcRequestSettings = { mode: a.mode === 'adc-histogram' ? 'histogram' : a.mode === 'adc-stepped' ? 'stepped' : 'auto', input: a.input ?? 'auto', selection: selectionOf(edit, log), ...more };
   if (a.mode === 'adc-stepped') {
     if (!codeLog && !a.more?.columns && !part?.columns?.length) return null;
     // K30 (BL724): fitted when asked for, as the DAC analysis' code log, with the typed offset as fallback.

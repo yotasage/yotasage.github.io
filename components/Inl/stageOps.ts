@@ -2,6 +2,7 @@
  * K13a: what the Inspector, the dock and the headline's editor use to change the stage settings (stageEdit.ts), out
  * of stageEdit.ts so the page's first load does not carry them: those parts load on first use.
  */
+import { inUnit } from '../../lib/inl/headline/ownUnit';
 import type { IdealSpec } from '../../lib/inl/linearityTypes';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { InlEditState, InlSession } from './useInlSession';
@@ -28,10 +29,17 @@ export function parseNumber(text: string): number | null {
   return Number.isFinite(v) && s !== undefined ? v * s : null;
 }
 
-/** K22: `parseNumber` of a text that may end in the field's own unit ("640 mV" in mV: 640; "12 mA" in A: 0.012). */
+/** K22: `parseNumber` of a text that may end in the field's own unit ("640 mV" in mV: 640; "12 mA" in A: 0.012). K32: or
+ *  in another unit of the same quantity ("0.64 V" in mV: 640); one of another quantity ("3 V" in A) is not read. */
 export function parseIn(text: string, unit: string): number | null {
   const s = text.trim();
-  return parseNumber(unit && unit !== 'V' && s.endsWith(unit) ? s.slice(0, -unit.length) : s);
+  if (!unit || unit === 'V') return parseNumber(s);
+  if (s.endsWith(unit)) return parseNumber(s.slice(0, -unit.length));
+  const plain = /v$/i.test(s) ? null : parseNumber(s);
+  if (plain !== null) return plain;
+  const m = /^([+−-]?[\d.,]+(?:e[+−-]?\d+)?)\s*(\D.*)$/i.exec(s);
+  const v = m && parseNumber(m[1]);
+  return m && v !== null ? inUnit(v, m[2], unit) : null;
 }
 
 /** One undo entry for a change of the stage settings. */

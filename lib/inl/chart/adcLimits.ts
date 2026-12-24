@@ -2,7 +2,8 @@
  * K23: the typed INL and DNL limits as an ADC chart draws them (adc.ts): ± lines in LSB of the line shown, one number or
  * a path per code range or curve (limitPath.ts, as a DAC's charts have them). The INL's stands at the transitions
  * (code − ½), over the codes that have one, the DNL's at the codes between the end codes. A limit in volts on a histogram
- * whose input is not typed cannot be drawn (null), as it cannot be checked (lib/inl/adc/limits.ts).
+ * whose input is not typed, or on an input in another quantity than volts (K32: `inputUnit`), cannot be drawn (null), as
+ * it cannot be checked (lib/inl/adc/limits.ts).
  */
 import { limitScale } from '../adc/limits';
 import type { AdcResult } from '../adc/types';
@@ -21,12 +22,13 @@ export interface AdcLimitLines {
   inl: AdcLimitLine | null;
 }
 
-export function adcLimitLines(r: AdcResult, line: 'terminal' | 'best-fit', limits: Limits | undefined): AdcLimitLines | null {
+export function adcLimitLines(r: AdcResult, line: 'terminal' | 'best-fit', limits: Limits | undefined, inputUnit = 'V'): AdcLimitLines | null {
   if (!limits) return null;
-  const { q, fs, volts } = limitScale(r, line === 'best-fit' ? 'bestFit' : 'terminal');
+  const { q: lsb, qV, fs } = limitScale(r, line === 'best-fit' ? 'bestFit' : 'terminal', inputUnit);
   const { m, codeMin } = r.transitions;
   const one = (k: LimitKind): AdcLimitLine | null => {
-    if (!limitSet(limits, k) || (formOf(limits, k).unit === 'v' && !volts)) return null;
+    const q = formOf(limits, k).unit === 'v' ? qV : lsb;
+    if (!limitSet(limits, k) || q === null) return null;
     if (!limitHasRows(limits, k)) {
       const v = limitLsbAt(limits, k, codeMin, q, fs);
       return v === null ? null : { value: v, path: null, max: v };

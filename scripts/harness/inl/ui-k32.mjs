@@ -1,7 +1,7 @@
 // K32 of the backlog sweep (docs/inl-dnl/notes-K32.md) on the real page, run by the areas it touches (`--area k32`: all):
 // - results, memory, report (`colours`, BL726): the third log's colour is not the first differential's, on the card, the
 //   rail, the Logs chart and in the report; a colour chosen or held by a session stays, also one kept as a number.
-// - memory (`own`): ui-k32-session.mjs. adc, settings (`offer`): ui-k32-adc.mjs.
+// - memory (`own`): ui-k32-session.mjs. adc, settings, exports, report (`offer`, `unit`): ui-k32-adc.mjs.
 // Saves k32-*.png, at most 1 000 px wide.
 import { grab, grabData, SESSION, text } from './ui-exports.mjs';
 import { showLogs, showResults } from './ui-insp.mjs';
@@ -9,7 +9,7 @@ import { chartTab } from './ui-strip.mjs';
 import { idle, logId, undo } from './ui-k24b.mjs';
 import { asFile, drop, logFiles } from './ui-k29-links.mjs';
 import { own } from './ui-k32-session.mjs';
-import { offer } from './ui-k32-adc.mjs';
+import { offer, unit } from './ui-k32-adc.mjs';
 
 const hex = (rgb) => '#' + (rgb.match(/\d+/g) ?? []).slice(0, 3).map((v) => (+v).toString(16).padStart(2, '0')).join('');
 /** The logs' colours on their cards and the sources' in the rail, by name. */
@@ -88,6 +88,7 @@ const PARTS = [
   [['results', 'memory', 'report'], coloursPart],
   [['memory'], own],
   [['adc', 'settings'], offer],
+  [['adc', 'exports', 'report', 'memory'], unit],
 ];
 
 export async function k32Areas(browser, base, flags, h, want, alone) {

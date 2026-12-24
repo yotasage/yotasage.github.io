@@ -119,7 +119,7 @@ async function histogram(h, browser, base, flags) {
   await selectLog(page, 'adc-sine');
   await openSection(page, 'test');
   const f0 = await fields(page);
-  ok(f0.join() === 'adc-mode,adc-input,adc-bits,adc-codeMin,adc-amplitude,adc-sineFit', 'BL404: a sine histogram offers bits, lowest code, amplitude and the fit in time, nothing of another test', f0.join(' '));
+  ok(f0.join() === 'adc-mode,adc-input,adc-bits,adc-codeMin,adc-unit,adc-amplitude,adc-sineFit', 'BL404, K32: a sine histogram offers bits, lowest code, the unit, amplitude and the fit in time, nothing of another test', f0.join(' '));
   const auto = await page.evaluate(() => ['bits', 'codeMin'].map((k) => document.querySelector(`[data-setting=adc-${k}]`)?.dataset.auto));
   ok(auto.join() === '8,0', 'BL404: the bits and the lowest code show what was found (8 bits, 0)', auto.join());
 

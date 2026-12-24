@@ -7,6 +7,7 @@
  */
 
 import { anyLimit, formOf, limitAt, limitLsbAt, limitSet, type LimitCheck, type LimitKind, type Limits, type LimitState } from '../limits';
+import { inUnit } from '../headline/ownUnit';
 import type { AdcReason, AdcResult } from './types';
 
 /** The normal 95 % factor: an ADC's uncertainties come from counts, without a t-factor (docs/inl-dnl/ux.md's bars). */
@@ -18,36 +19,40 @@ export interface AdcLimitCheck extends LimitCheck {
   noValue: { inl: number; dnl: number };
   /** Whether everything a limit applies to was checked and passed; null when nothing could be. */
   pass: boolean | null;
-  /** A limit that cannot be checked: `limit-volts` (in the input's unit, on a histogram whose input is not typed). */
-  why: AdcReason<'limit-volts'> | null;
+  /** A limit in volts that cannot be checked: `limit-volts` (a histogram whose input is not typed) or `limit-unit` (K32:
+   *  the input is in another quantity, so volts say nothing about it). */
+  why: AdcReason<'limit-volts' | 'limit-unit'> | null;
 }
 
 /** One LSB of the result's line and the full scale, in the input's unit; both in LSB (`volts` false) for a histogram
- *  without a typed input, where % FS still holds (of M code widths) and a limit in volts does not. */
-export function limitScale(r: AdcResult, line: 'terminal' | 'bestFit'): { q: number; fs: number; volts: boolean } {
+ *  without a typed input, where % FS still holds (of M code widths) and a limit in volts does not. `qV` is the LSB in
+ *  volts, for a limit typed in V: null without a typed input or when the input's `unit` is not volts of some size; the
+ *  number as it stands for a column without a unit, whose quantity nobody knows. */
+export function limitScale(r: AdcResult, line: 'terminal' | 'bestFit', unit = 'V'): { q: number; fs: number; volts: boolean; qV: number | null } {
   const tr = r.transitions;
   const known = r.histogram?.known ?? null;
   const q = Math.abs((known ?? tr)[line].lsb);
   const volts = tr.unit === 'input' || known !== null;
   const typed = volts ? r.settings.fullScale : null;
-  return { q, fs: tr.gain.kind === 'gain' ? tr.gain.fullScale : (typed ?? tr.m * q), volts };
+  return { q, fs: tr.gain.kind === 'gain' ? tr.gain.fullScale : (typed ?? tr.m * q), volts, qV: volts ? inUnit(q, unit, 'V') : null };
 }
 
-/** The verdict per code, or null without a limit. */
-export function checkAdcLimits(r: AdcResult, line: 'terminal' | 'bestFit', limits: Limits): AdcLimitCheck | null {
+/** The verdict per code, or null without a limit; `unit` is the input's. */
+export function checkAdcLimits(r: AdcResult, line: 'terminal' | 'bestFit', limits: Limits, unit = 'V'): AdcLimitCheck | null {
   if (!anyLimit(limits)) return null;
   const tr = r.transitions;
   const { m, codeMin } = tr;
   const l = tr[line];
-  const { q, fs, volts } = limitScale(r, line);
+  const { q: lsb, qV, fs, volts } = limitScale(r, line, unit);
   const alone = limits.check === 'value';
   let why: AdcLimitCheck['why'] = null;
   const noValue = { inl: 0, dnl: 0 };
   const one = (kind: LimitKind, v: Float64Array, u: Float64Array, from: number, to: number): LimitState[] => {
     const out = new Array<LimitState>(m).fill(null);
     if (!limitSet(limits, kind)) return out;
-    if (formOf(limits, kind).unit === 'v' && !volts) {
-      why = { key: 'limit-volts', params: {} };
+    const q = formOf(limits, kind).unit === 'v' ? qV : lsb;
+    if (q === null) {
+      why = volts ? { key: 'limit-unit', params: { unit } } : { key: 'limit-volts', params: {} };
       return out;
     }
     for (let k = from; k <= to; k++) {

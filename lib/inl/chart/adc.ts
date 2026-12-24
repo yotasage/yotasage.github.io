@@ -39,8 +39,8 @@ export interface AdcChartData {
 }
 
 /** The chart data of a result on `line` with bars `k`·u (k = 1 for u). */
-export function adcChartData(r: AdcResult, line: 'terminal' | 'best-fit', k: number, limits?: Limits): AdcChartData {
-  const lim = adcLimitLines(r, line, limits);
+export function adcChartData(r: AdcResult, line: 'terminal' | 'best-fit', k: number, limits?: Limits, inputUnit = 'V'): AdcChartData {
+  const lim = adcLimitLines(r, line, limits, inputUnit);
   const tr = r.transitions;
   const l = line === 'best-fit' ? tr.bestFit : tr.terminal;
   const scale = (u: Float64Array) => Float64Array.from(u, (v) => v * k);

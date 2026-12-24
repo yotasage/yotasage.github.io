@@ -83,7 +83,7 @@ export function saveCodes(x: InlSession, src: ResultSource, d: Delimiter): strin
 
 /** L11c: an ADC log's Codes (transition levels, DNL, INL, state; samples and ideal counts of a histogram test). */
 export function saveAdcCodes(a: AdcShown, d: Delimiter): string {
-  return save(adcCodesText(adcRows(a.result, a.k, a.limits, a.line), a.unit, !!a.result?.histogram, a.k, d, adcExtraOf(a.result, inputUnitOf(a), a.limits)), `${a.name}_adc_codes`, d === ',' ? 'csv' : 'tsv');
+  return save(adcCodesText(adcRows(a.result, a.k, a.limits, a.line, inputUnitOf(a)), a.unit, !!a.result?.histogram, a.k, d, adcExtraOf(a.result, inputUnitOf(a), a.limits)), `${a.name}_adc_codes`, d === ',' ? 'csv' : 'tsv');
 }
 
 /** L11c: an ADC histogram test's code histogram (samples and ideal count per code). */

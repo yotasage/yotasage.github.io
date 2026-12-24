@@ -7,14 +7,14 @@
  * entry in `AdcEdit.more` (lib/inl/adc/more.ts). The full scale and the range's start of a histogram are shown once its
  * input is typed: without it the levels are on the code scale and the two say nothing.
  */
-import { useState } from 'react';
-import type { AdcMore } from '../../lib/inl/adc/more';
+import { useEffect, useState } from 'react';
+import { goodUnit, UNIT_MAX, type AdcMore } from '../../lib/inl/adc/more';
 import type { AdcResult } from '../../lib/inl/adc/types';
 import type { PartInfo } from '../../lib/inl/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AdcLogState } from './adcRuns';
-import { HIST_UNIT } from './adcTiles';
-import { CheckField, ChoiceField, NumField } from './SettingFields';
+import { histUnit } from './adcTiles';
+import { CheckField, ChoiceField, Line, NumField } from './SettingFields';
 import { parseIn } from './stageOps';
 import s from '../../styles/InlSettings.module.css';
 
@@ -63,21 +63,72 @@ function Columns({ st, part, more, set, codeLinked }: { st: AdcLogState; part: P
   return <>{one('input')}{one('codes')}</>;
 }
 
+/** K32: the units offered for a histogram's typed input; any other is typed. */
+const UNITS = ['V', 'mV', 'µV', 'A', 'mA', 'µA'];
+/** Starts with a space, which no unit does (`goodUnit`). */
+const OTHER = ' other';
+
+/** K32: the unit of a histogram's typed input: V, another common one or the visitor's own. The numbers stay as typed. */
+function UnitField({ more, set }: { more: AdcMore; set: SetMore }) {
+  const { t } = useI18n();
+  const u = histUnit(more);
+  const [asked, setAsked] = useState(false);
+  const own = !UNITS.includes(u);
+  const [draft, setDraft] = useState(own ? u : '');
+  const [bad, setBad] = useState(false);
+  const label = t('inl.adc.set.unit');
+  // An undo or another log's unit: the field follows it.
+  useEffect(() => {
+    setDraft(UNITS.includes(u) ? '' : u);
+    setAsked(false);
+    setBad(false);
+  }, [u]);
+  const commit = () => {
+    const v = draft.trim();
+    if (v === (own ? u : '')) return setBad(false);
+    if (!goodUnit(v)) return setBad(true);
+    setBad(false);
+    if (v === u) setAsked(false);
+    else set({ unit: v }, label, v);
+  };
+  return (
+    <>
+      <ChoiceField<string> id="adc-unit" label={label} hint={t('inl.adc.set.unitHint')} value={own || asked ? OTHER : u} def="V"
+        choices={[...UNITS, OTHER].map((v) => ({ value: v, label: v === OTHER ? t('inl.adc.set.unitOther') : v }))}
+        onSet={(v) => {
+          if (v === OTHER) return setAsked(true);
+          setAsked(false);
+          if (v !== u) set({ unit: v }, label, v);
+        }} />
+      {(own || asked) && (
+        <Line label={t('inl.adc.set.unitOwn')} htmlFor="inl-set-adc-unit-own" title={t('inl.adc.set.unitHint')} data={{ 'data-setting': 'adc-unit-own' }} below={bad && <p className={s.bad}>{t('inl.adc.set.unitBad', { n: UNIT_MAX })}</p>}>
+          <input id="inl-set-adc-unit-own" className={s.input} data-testid="inl-set-adc-unit-own" value={draft} maxLength={UNIT_MAX} autoFocus={asked} autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={bad || undefined}
+            onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => {
+              if (e.key === 'Enter') commit();
+              if (e.key === 'Escape') setDraft(own ? u : '');
+            }} />
+        </Line>
+      )}
+    </>
+  );
+}
+
 /** BL445: a ramp's ends, kept here until both are typed. */
 function Ramp({ more, set }: { more: AdcMore; set: SetMore }) {
   const { t } = useI18n();
+  const u = histUnit(more);
   const [draft, setDraft] = useState<{ from?: number; to?: number }>({});
   const r = more.ramp ?? null;
   const cur = { from: r?.from ?? draft.from, to: r?.to ?? draft.to };
   const end = (k: 'from' | 'to') => {
     const label = t(`inl.adc.set.${k}`);
     return (
-      <NumField key={k} id={`adc-ramp-${k}`} label={label} hint={t('inl.adc.set.rangeHint')} value={cur[k]} auto="" noAuto show={(v) => `${text(v)} ${HIST_UNIT}`} parse={(q) => parseIn(q, HIST_UNIT)}
+      <NumField key={`${k} ${u}`} id={`adc-ramp-${k}`} label={label} hint={t('inl.adc.set.rangeHint')} value={cur[k]} auto="" noAuto show={(v) => `${text(v)} ${u}`} parse={(q) => parseIn(q, u)}
         onSet={(v) => {
           const next = { ...cur, [k]: v };
           const whole = next.from !== undefined && next.to !== undefined && next.to > next.from;
           setDraft(next);
-          if (whole) set({ ramp: { from: next.from!, to: next.to!, u: r?.u ?? null } }, label, v === undefined ? '–' : `${text(v)} ${HIST_UNIT}`);
+          if (whole) set({ ramp: { from: next.from!, to: next.to!, u: r?.u ?? null } }, label, v === undefined ? '–' : `${text(v)} ${u}`);
           else if (r) set({ ramp: null }, label, '–');
         }} />
     );
@@ -97,7 +148,7 @@ export default function InspectorAdcMore({ st, part, more, set, codeLinked, unit
   more: AdcMore;
   set: SetMore;
   codeLinked: boolean;
-  /** The unit of the levels (a stepped test's input; a histogram's typed input is in volts). */
+  /** The unit of the levels (a stepped test's input; a histogram's typed input has its own, `more.unit`). */
   unit: string;
 }) {
   const { t } = useI18n();
@@ -107,11 +158,11 @@ export default function InspectorAdcMore({ st, part, more, set, codeLinked, unit
   const input = r?.histogram?.input ?? null;
   const sine = more.sine ?? null;
   const ramp = more.ramp ?? null;
-  const u = stepped ? unit : HIST_UNIT;
+  const u = stepped ? unit : histUnit(more);
   const withU = (v: number) => (u ? `${text(v)} ${u}` : text(v));
   const typedInput = stepped || (input === 'sine' ? !!sine : input === 'ramp' ? !!ramp : false);
   const num = (id: string, label: string, hint: string, value: number | null | undefined, onSet: (v: number | null) => void, o: { auto?: string; autoText?: string; unitless?: boolean; valid?: (v: number) => boolean } = {}) => (
-    <NumField id={`adc-${id}`} label={label} hint={hint} value={value ?? undefined} auto={o.auto ?? ''} autoText={o.autoText} noAuto={!o.auto} show={o.unitless ? text : withU}
+    <NumField key={o.unitless ? id : `${id} ${u}`} id={`adc-${id}`} label={label} hint={hint} value={value ?? undefined} auto={o.auto ?? ''} autoText={o.autoText} noAuto={!o.auto} show={o.unitless ? text : withU}
       parse={(q) => parseIn(q, o.unitless ? '' : u)} valid={o.valid} onSet={(v) => onSet(v ?? null)} />
   );
   const own = (k: 'bits' | 'codeMin' | 'groupTol' | 'fullScale' | 'rangeLow', o: Parameters<typeof num>[5] = {}) => {
@@ -132,6 +183,7 @@ export default function InspectorAdcMore({ st, part, more, set, codeLinked, unit
       {own('codeMin', { auto: more.codeMin == null && tr ? String(tr.codeMin) : t('inl.set.auto'), unitless: true, valid: whole(-(2 ** 31), 2 ** 31) })}
       {stepped && own('groupTol', { auto: typeof more.groupTol !== 'number' && r?.stepped ? withU(Number(r.stepped.groupTol.toPrecision(3))) : t('inl.set.auto'), valid: (v) => v >= 0 })}
       {!stepped && input && <p className={s.sub}>{t('inl.adc.set.known')}</p>}
+      {!stepped && input && <UnitField more={more} set={set} />}
       {!stepped && input === 'sine' && (
         <>
           {num('amplitude', t('inl.adc.set.amplitude'), t('inl.adc.set.amplitudeHint'), sine?.amplitude, (v) => set({ sine: v === null ? null : { centre: null, u: null, ...sine, amplitude: v } }, t('inl.adc.set.amplitude'), v === null ? '–' : withU(v)), { valid: (v) => v >= 1e-12 })}
