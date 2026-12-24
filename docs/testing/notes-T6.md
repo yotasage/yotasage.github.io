@@ -25,7 +25,7 @@ anyone adding it to a list. Each route gets eight rows (six until the `names` an
 | `norwegian` | The header's language button: the heading changes, at least half of the controls' and headings' words change, no raw key shows, the footer is Norwegian, and the button brings English back |
 | `themes` | The header's theme buttons: the page's background turns dark and light, and no text is under 4.5:1 (large text 3:1) against what is painted behind it, in both, as the page opens and with each of the header's workspaces open (WCAG AA; 3:1 for all text until 2026-12-24, BL736 below) |
 | `names` | Every `aria-controls`, `aria-labelledby`, `aria-describedby` and `for` of an element a person or a screen reader meets names an element that is in the page, as the page opens and with each of the header's workspaces open in turn (BL733, below) |
-| `fields` | Every number field that is shown, as the page opens and with each of the header's workspaces open in turn, holds exactly the number typed over it key by key, whatever its limits; once left it shows a number again (BL735, below) |
+| `fields` | Every number field that is shown, as the page opens, with each of the header's workspaces open in turn, and behind the dialogs, panels and tabs that `openers.mjs` lists, holds exactly the number typed over it key by key, whatever its limits; once left it shows a number again (BL735, below) |
 | `tabs` | At 390 and at 320 px: every tab (`role="tab"`) that is shown is 44 px high or more, and inside the screen or inside a row of its own that scrolls sideways; no box cuts it off (BL724, below) |
 | `phone` | At 390 px with touch: the page is no wider than the screen, no control or text is cut off at the right edge with no way to reach the rest, the home link and the first control are inside the screen and on top, and a tap on the home link leads home |
 | `task` | One small task with an answer known beforehand, and the result still there after a switch to Norwegian and back |
@@ -328,9 +328,34 @@ converter (8), the Boolean tool's delays (6), the colour picker (5), the serial 
 repeat (5), the number formats (2), the Scratchpad's grid size (2) and the CRC width (1). **The row sees a page as it
 opens and each workspace's first view:** the fields of dialogs (the image editor's 16), of the Boolean tool's timing
 panel and of the serial monitor's capture builder and macro editor were found and moved by reading, and no check
-types into them yet. Looked at and left, since they keep a text of their own while typed in: Lorem ipsum, the
+typed into them until 2026-12-24 (below). Looked at and left, since they keep a text of their own while typed in: Lorem ipsum, the
 simulation setup's digits, the PDF tools' page jumps, the settings' math size, Time & date's year, the base
 converter's radix, the resistor drawing's width, the serial monitor's stale time and capture test value.
+
+### Fields behind a dialog, a panel or a tab (BL745, 2026-12-24)
+
+`scripts/harness/site/openers.mjs` has a short list of openers per page: a name and the presses a visitor makes. After
+the workspaces the row runs them one after the other, types into the fields each brings out, and closes the dialog with
+Escape. An opener that brings out no new number field fails, so does one none of whose fields can be typed in, and so
+does a dialog that Escape does not close. A field that asks for decimals also gets 1.25. The openers were found by a crawler that
+pressed every button and tab of the pages with number fields in their source; a new dialog with a number field gets a line.
+
+- **Reached now** (323 fields typed in on 69 pages, from 132): the image editor's New, Resize, Scale Down, Canvas Size,
+  Rotate / Flip, Color Styles, Adjustments, Export and the tools' own fields; the Boolean tool's timing panel; the colour
+  wheel and OKLCH; Lorem ipsum's other four ways; the Scratchpad's grid; the resistor lookup's three other tabs; the Smith
+  chart's exercise answer; the stimulus generator's PRBS, Ramp, levels, noise, jitter, clipping, CSV and WAV; the QR
+  generator's style; the 3D viewer's positions; the PCB viewer's placement; the plotter's Inspector, cursors, export setup and FFT
+  dialog; the FFT tool's trace settings, a tile's limit and the coherent setup; the EM simulation's Trace and Via; the
+  serial monitor's macro repeat, capture step and four logger fields; the settings' math size; and 15 PDF tools with a file open.
+- **Found by it:** four fields of the serial monitor's logger editor wrote their number back after every key (1.25 MB became
+  125); on `NumberInput` since.
+- **Not reached:** the serial monitor's port settings (they need a port) and its other capture steps, the image editor's Line (the size
+  field of the brush), the plotter's align dialog and its fields of single chart kinds, the EM simulation's Trace tools and the Smith chart's
+  target cards, the PDF form filler, and the choices that swap one field for another of the same kind.
+- On the export of the old code the row fails on the serial monitor ("1.25 typed over it key by key reads 125"); an opener for
+  the resistor lookup's Theory, which has no field of its own there, failed as it should and was taken out.
+- The whole run on a fresh export (71 pages, 69 visited): **590 passed, 0 failed, 5 skipped in 233 s**; the EM simulation has the most
+  fields, 112 with its Via tab open. At most 120 are typed into on one page (MOST).
 
 Exceptions, named and dated in `FIELDS_LEFT` of `fields.mjs`: the INL & DNL analyser and Instrument control (other
 sessions'). Neither shows a number field as it opens; by reading, Instrument control's "entries" field of the debug
