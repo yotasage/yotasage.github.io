@@ -1559,6 +1559,8 @@ if (part('layout')) {
     return { cut: [...new Set(cut)], out: [...new Set(out)] };
   });
   // The via's side drawing: every layer label's text box inside the SVG's box (M9.1b; it was cut at the right edge).
+  // The box is the text's own (getBBox, on the screen by getScreenCTM): Firefox's getBoundingClientRect also counts the
+  // label's outline in the background's colour, 2.5 px that nobody sees (BL711).
   const labelsFit = (page) => page.evaluate(() => {
     const bad = [];
     let n = 0;
@@ -1566,7 +1568,9 @@ if (part('layout')) {
       const b = svg.getBoundingClientRect();
       for (const t of svg.querySelectorAll('[data-via-label]')) {
         n++;
-        const r = t.getBoundingClientRect(), txt = [...t.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('');
+        const g = t.getBBox(), m = t.getScreenCTM();
+        const r = { left: m.a * g.x + m.e, right: m.a * (g.x + g.width) + m.e, top: m.d * g.y + m.f, bottom: m.d * (g.y + g.height) + m.f, width: m.a * g.width };
+        const txt = [...t.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('');
         if (r.width < 1 || r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) bad.push(`"${txt}" ${r.left.toFixed(1)}–${r.right.toFixed(1)} of ${b.left.toFixed(1)}–${b.right.toFixed(1)} across, ${r.top.toFixed(1)}–${r.bottom.toFixed(1)} of ${b.top.toFixed(1)}–${b.bottom.toFixed(1)} down`);
       }
     }
