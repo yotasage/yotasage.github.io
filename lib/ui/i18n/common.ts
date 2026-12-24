@@ -46,7 +46,6 @@ export const en = {
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'theme.hc': 'High contrast',
-  'theme.hcShort': 'HC',
   'theme.system': 'System',
 
   // Experience mode labels
@@ -134,7 +133,6 @@ export const nb: Record<keyof typeof en, string> = {
   'theme.light': 'Lys',
   'theme.dark': 'Mørk',
   'theme.hc': 'Høy kontrast',
-  'theme.hcShort': 'HK',
   'theme.system': 'System',
 
   // Experience mode labels
