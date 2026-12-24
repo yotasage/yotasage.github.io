@@ -28,6 +28,8 @@ interface LineVar {
   inlDen: Float64Array;
   dnl: Float64Array;
   dnlDen: Float64Array;
+  /** K31 (BL587): per step its 95 % half-width (V) where the runs give one (stepBars.ts), else NaN: Welch–Satterthwaite. */
+  dnlHalf?: Float64Array;
 }
 
 /** K6c: the coverage factor when the pooled-minus-normalised difference `d` (the offset and gain of runs holding
@@ -72,7 +74,9 @@ function lineResult(kind: LineResult['kind'], lv: PooledLevel[], steps: StepInfo
     const a = v.dnl[i] / (sq * sq);
     const d = dnlDrift ? dnlDrift[i] : 0;
     dnlU[i] = Math.sqrt(Math.max(0, a + d * d));
-    dnlK[i] = linear ? kJoin(a, d, v.dnlDen[i] / (sq * sq * sq * sq)) : studentT975(wsDf(a + d * d, v.dnlDen[i] / (sq * sq * sq * sq)));
+    // K31: the interval of the runs' own analysis, the drift term d in quadrature as kJoin does it.
+    const h = (v.dnlHalf?.[i] ?? NaN) / sq;
+    dnlK[i] = h > 0 && dnlU[i] > 0 ? Math.sqrt(h * h + K_INF * K_INF * d * d) / dnlU[i] : linear ? kJoin(a, d, v.dnlDen[i] / (sq * sq * sq * sq)) : studentT975(wsDf(a + d * d, v.dnlDen[i] / (sq * sq * sq * sq)));
   }
   const inlU = new Float64Array(lv.length);
   const inlK = new Float64Array(lv.length);
@@ -175,11 +179,13 @@ export function* linearityTableJob(levelsIn: ReadonlyArray<PooledLevel>, setting
   // DNL: both levels' within parts and the step's own run-to-run term, or both levels' terms.
   const dnlVar = new Float64Array(L - 1);
   const dnlDen = new Float64Array(L - 1);
+  const dnlHalf = new Float64Array(L - 1).fill(NaN);
   for (let i = 1; i < L; i++) {
     const r = extra.stepRun?.(lv[i - 1].code, lv[i].code) ?? null;
     const pa = extra.parts?.get(lv[i].code);
     const pb = extra.parts?.get(lv[i - 1].code);
     if (r && pa && pb) {
+      dnlHalf[i - 1] = r.half ?? NaN;
       dnlVar[i - 1] = pa.w + pb.w + r.variance;
       dnlDen[i - 1] = over(pa.w, pa.wDf) + over(pb.w, pb.wDf) + over(r.variance, r.df);
     } else {
@@ -197,6 +203,8 @@ export function* linearityTableJob(levelsIn: ReadonlyArray<PooledLevel>, setting
     for (let i = 0; i < L - 1; i++) {
       dnlDen[i] = denWith(dnlVar[i], dnlDen[i], mvar.dnl[i], mvar.dnlDf[i], byRuns);
       dnlVar[i] += mvar.dnl[i];
+      // K31: an independent error of its own, so its 95 % half-width joins the step's in quadrature.
+      dnlHalf[i] = Math.sqrt(dnlHalf[i] ** 2 + studentT975(mvar.dnlDf[i]) ** 2 * mvar.dnl[i]);
     }
     for (let i = 0; i < L; i++) {
       const u2 = ub[i] ** 2 + mvar.level[i];
@@ -216,7 +224,7 @@ export function* linearityTableJob(levelsIn: ReadonlyArray<PooledLevel>, setting
   // The run model works after each run's own line; the offset and gain of runs that hold different codes reach the
   // pool as the pooled-minus-normalised difference, joined to the INL and DNL intervals by kJoin.
   const byRunModel = (d23: LineResult, inl: { v: Float64Array; den: Float64Array }, m: Float64Array | null, mdf: Float64Array | null, make: (v: LineVar, linear: boolean) => LineResult): LineResult => {
-    const v: LineVar = { inl: Float64Array.from(inl.v), inlDen: Float64Array.from(inl.den), dnl: dnlVar, dnlDen };
+    const v: LineVar = { inl: Float64Array.from(inl.v), inlDen: Float64Array.from(inl.den), dnl: dnlVar, dnlDen, dnlHalf };
     if (m && mdf) addModel(v, m, mdf);
     const r = make(v, true);
     return { ...r, inlUD23: d23.inlU, inlKD23: d23.inlK, dnlKD23: d23.dnlK };
@@ -225,7 +233,7 @@ export function* linearityTableJob(levelsIn: ReadonlyArray<PooledLevel>, setting
   // Terminal based (end-point): through the end codes exactly.
   const cSpan = last.code - first.code;
   const qT = (last.value - first.value) / cSpan;
-  const vT: LineVar = { inl: new Float64Array(L), inlDen: new Float64Array(L), dnl: dnlVar, dnlDen };
+  const vT: LineVar = { inl: new Float64Array(L), inlDen: new Float64Array(L), dnl: dnlVar, dnlDen, dnlHalf };
   for (let i = 1; i < L - 1; i++) {
     const f = (lv[i].code - first.code) / cSpan;
     const c0 = (1 - f) ** 2;
@@ -270,7 +278,7 @@ export function* linearityTableJob(levelsIn: ReadonlyArray<PooledLevel>, setting
     }
   }
   const qI = sxy / sxx;
-  const vB: LineVar = { inl: new Float64Array(L), inlDen: new Float64Array(L), dnl: dnlVar, dnlDen };
+  const vB: LineVar = { inl: new Float64Array(L), inlDen: new Float64Array(L), dnl: dnlVar, dnlDen, dnlHalf };
   for (let i = 0; i < L; i++) {
     const d = lv[i].code - mc;
     const al = 1 / L;

@@ -230,7 +230,7 @@ export function* linearityOfRecordsJob(
       yield 0.72;
     }
   }
-  const steps = yield* part(stepTermsJob(built.levels.map((l) => l.code), runLevels, built.parts, codeStep), 0.72, 0.8);
+  const steps = yield* part(stepTermsJob(built.levels.map((l) => l.code), runLevels, built.parts, codeStep, set.bitModel ?? {}), 0.72, 0.8);
   // Pooling runs that hold different codes: offset and gain drift between runs moves some codes and not others.
   const codeSets = inRuns.map((r) => r.table.levels.map((l) => l.code).join(','));
   const drift = set.combine === 'pooled' && inRuns.length >= 2 && inRuns.some((r) => r.fit.fitted) && new Set(codeSets).size > 1;

@@ -5,6 +5,8 @@
 import type { PooledLevel, RunToRunFrom } from './linearityTypes';
 import { CHUNK, drain, type Work } from './work';
 import { maxOf, studentT975 } from './robust';
+import type { RunModelBits } from './runModel';
+import { stepGroups, stepHalfWidth, type StepChanges } from './stepBars';
 
 /** Degrees of freedom of a visit's SE as the steps stage takes it: m − 1 for m = ⌊n/⌈√n⌉⌋ batches from four batches
  *  up (batch means), else n − 1 (σ/√n); at least 1. */
@@ -99,6 +101,8 @@ export function runTerm(v: number, own: number, pool: Component): RunTerm {
 
 /** Welch–Satterthwaite degrees of freedom of a variance from Σ var²/df of its terms. */
 export const wsDf = (variance: number, den: number): number => (den > 0 ? (variance * variance) / den : Infinity);
+/** t's 97.5 % point without a limit on its degrees of freedom. */
+const K_INF = studentT975(Infinity);
 export const over = (x: number, df: number): number => (x > 0 && df < Infinity ? (x * x) / df : 0);
 
 /** A level's variance parts for INL and DNL (V²): within, a run-to-run term from its own visits, one from the pooled
@@ -183,8 +187,9 @@ export function poolLevel(code: number, obs: Obs[], weights: 'readings' | 'visit
 }
 
 
-/** A step's run-to-run term (V², already scaled to the pooled means) and its degrees of freedom. */
-export interface StepRunTerm { variance: number; df: number; from: RunToRunFrom }
+/** A step's run-to-run term (V², already scaled to the pooled means) and its degrees of freedom; `half` (K31, V): the
+ *  95 % half-width of the whole step, both levels' within-visit parts in it (stepBars.ts), where the runs give one. */
+export interface StepRunTerm { variance: number; df: number; from: RunToRunFrom; half?: number }
 
 /** Carry order of the step up to `code`: the trailing zero bits of code/codeStep (the bits that flip there, research-
  *  methods.md §6), so steps that switch the same bits share a pooled run-to-run variance; −1 for codes that are not
@@ -201,19 +206,25 @@ function carryOrder(code: number, codeStep: number): number {
   return j;
 }
 
-/** D23: the run-to-run term of each step between neighbouring codes from the included runs' own levels after their
- *  fits (the step d_r = z_r(k) − z_r(k′) of every run holding both codes): the largest of its own estimate, the one
- *  pooled over the steps of its carry order, and a floor, the second smallest of the orders' estimates; a step that no
- *  run holds whole takes the levels' terms. */
-export function stepTerms(codes: number[], runLevels: ReadonlyArray<Map<number, { z: number; s2: number }>>, parts: Map<number, LevelParts>, codeStep: number): StepTerms {
-  return drain(stepTermsJob(codes, runLevels, parts, codeStep));
+/** D23, K31 (BL587): the run-to-run term of each step between neighbouring codes from the included runs' own levels after
+ *  their fits (the step d_r = z_r(k) − z_r(k′) of every run holding both codes), by the group of steps that switch the
+ *  same bits: the steps of its carry order, or with thermometer MSBs (`bits`) those onto its segment (stepBars.ts). A
+ *  step whose group no two runs hold takes the other orders' second smallest estimate, a step that no run holds whole
+ *  the levels' terms. */
+export function stepTerms(codes: number[], runLevels: ReadonlyArray<Map<number, { z: number; s2: number }>>, parts: Map<number, LevelParts>, codeStep: number, bits: Partial<RunModelBits> = {}): StepTerms {
+  return drain(stepTermsJob(codes, runLevels, parts, codeStep, bits));
 }
 
 export interface StepTerms { term: (a: number, b: number) => StepRunTerm | null; pool: Component }
 
 /** `stepTerms` sliced (K4): a yield after every `CHUNK` run lookups. */
-export function* stepTermsJob(codes: number[], runLevels: ReadonlyArray<Map<number, { z: number; s2: number }>>, parts: Map<number, LevelParts>, codeStep: number): Work<StepTerms> {
-  const stats = new Map<string, { v: number; own: number; order: number }>();
+export function* stepTermsJob(codes: number[], runLevels: ReadonlyArray<Map<number, { z: number; s2: number }>>, parts: Map<number, LevelParts>, codeStep: number, bits: Partial<RunModelBits> = {}): Work<StepTerms> {
+  const stats = new Map<string, StepChanges & { v: number; own: number; order: number; key: string }>();
+  // The segments' unit in codes: 2^(binary bits); 0 without thermometer MSBs.
+  const top = maxOf(codes);
+  const nBits = bits.bits ?? Math.max(1, Math.ceil(Math.log2(top + 1)));
+  const msbs = Math.max(0, Math.min(Math.floor(bits.thermometerMsbs ?? 0), 8, nBits));
+  const unit = msbs && top > 0 ? 2 ** (nBits - msbs) : 0;
   let work = 0;
   for (let i = 1; i < codes.length; i++) {
     work += runLevels.length;
@@ -223,12 +234,15 @@ export function* stepTermsJob(codes: number[], runLevels: ReadonlyArray<Map<numb
     }
     const ds: number[] = [];
     let m = 0;
-    for (const rl of runLevels) {
+    let set = 0;
+    for (let r = 0; r < runLevels.length; r++) {
+      const rl = runLevels[r];
       const a = rl.get(codes[i - 1]);
       const b = rl.get(codes[i]);
       if (!a || !b) continue;
       ds.push(b.z - a.z);
       m += a.s2 + b.s2;
+      set = (set * 1000003 + r + 1) % 2147483647;
     }
     const v = ds.length;
     let own = NaN;
@@ -236,7 +250,9 @@ export function* stepTermsJob(codes: number[], runLevels: ReadonlyArray<Map<numb
       const md = ds.reduce((x, y) => x + y, 0) / v;
       own = ds.reduce((x, y) => x + (y - md) ** 2, 0) / (v - 1) - m / v;
     }
-    stats.set(`${codes[i - 1]}:${codes[i]}`, { v, own, order: carryOrder(Math.max(Math.abs(codes[i]), Math.abs(codes[i - 1])), Math.max(1, Math.abs(codeStep))) });
+    const at = Math.max(Math.abs(codes[i]), Math.abs(codes[i - 1]));
+    const order = carryOrder(at, Math.max(1, Math.abs(codeStep)));
+    stats.set(`${codes[i - 1]}:${codes[i]}`, { v, own, order, key: unit && at % unit === 0 ? `s${at / unit}` : `${order}`, d: ds, runs: set, m: v ? m / v : 0 });
   }
   // The steps of one carry order switch the same bits, so their run-to-run changes are one quantity seen several times:
   // the order's estimate has the degrees of freedom of its runs (the most runs holding one of its steps, less one), not
@@ -252,18 +268,38 @@ export function* stepTermsJob(codes: number[], runLevels: ReadonlyArray<Map<numb
     groupDf += df;
   }
   const pool = { tau2: pooledComponent(all).tau2, df: groupDf };
-  // An order's estimate rests on its runs alone and can come out near zero by chance, which Welch–Satterthwaite would
-  // turn into a small coverage factor: every order's estimate is at least the second smallest of them (one unlucky order
-  // cannot pull it down; the orders that switch many bits do not widen those that switch few).
+  // For a step whose own group no two runs hold: the second smallest of the orders' estimates (one unlucky order cannot
+  // pull it down), with the degrees of freedom of the runs it rests on.
   const ests = [...byOrder.values()].filter((c) => c.df > 0).map((c) => c.tau2).sort((x, y) => x - y);
-  const floor: Component = ests.length ? { tau2: ests[Math.min(1, ests.length - 1)], df: groupDf } : pool;
-  const term = (a: number, b: number): StepRunTerm | null => {
-    const st = stats.get(`${a}:${b}`);
-    if (!st || st.v < 1 || pool.df === 0) return null;
-    const group = byOrder.get(st.order);
-    const t = runTerm(st.v, st.own, group && group.df > 0 && group.tau2 >= floor.tau2 ? group : floor);
-    const g = ((parts.get(a)?.g ?? 1) + (parts.get(b)?.g ?? 1)) / 2;
-    return { variance: t.tau2 * g, df: t.df, from: t.from };
-  };
-  return { term, pool };
+  const floor: Component = ests.length ? { tau2: ests[Math.min(1, ests.length - 1)], df: maxOf([...byOrder.values()].map((c) => c.df)) } : pool;
+  const groups = pool.df > 0 ? stepGroups(all) : new Map();
+  const terms = new Map<string, StepRunTerm>();
+  const last = new Map<string, number>();
+  work = 0;
+  for (let i = 1; i < codes.length; i++) {
+    const [a, b] = [codes[i - 1], codes[i]];
+    const st = stats.get(`${a}:${b}`)!;
+    if (st.v < 1 || pool.df === 0) continue;
+    const pa = parts.get(a);
+    const pb = parts.get(b);
+    const g = ((pa?.g ?? 1) + (pb?.g ?? 1)) / 2;
+    const c = groups.get(st.key);
+    if (!c) {
+      const group = byOrder.get(st.order);
+      const t = runTerm(st.v, st.own, group && group.df > 0 && group.tau2 >= floor.tau2 ? group : floor);
+      terms.set(`${a}:${b}`, { variance: t.tau2 * g, df: t.df, from: t.from });
+      continue;
+    }
+    const w = (pa?.w ?? 0) + (pb?.w ?? 0);
+    const k = pa && pb ? studentT975(wsDf(w, over(pa.w, pa.wDf) + over(pb.w, pb.wDf))) / K_INF : 1;
+    const half = stepHalfWidth(c, w * k * k, g, last.get(st.key));
+    last.set(st.key, half);
+    terms.set(`${a}:${b}`, { variance: c.tau2 * g, df: c.df, from: 'pooled', half });
+    work += c.at.length * 4;
+    if (work >= CHUNK * 8) {
+      work = 0;
+      yield 1;
+    }
+  }
+  return { term: (a, b) => terms.get(`${a}:${b}`) ?? null, pool };
 }

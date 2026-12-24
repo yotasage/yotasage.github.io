@@ -219,7 +219,7 @@ export async function areaReport(browser, base, flags, h) {
   writeFileSync(vPath, visits.bytes);
   writeFileSync(sPath, script.bytes);
   ok(script.name === 'A_B_inl_from_visits.py' && /^#!\/usr\/bin\/env python3/.test(text(script)) && /COUNTED_RUNS = \{\n {4}"A": \[2, 3\],\n {4}"B": \[2, 3\],/.test(text(script)), 'owner: the script is offered with the counted runs written in (A and B: runs 2 and 3, as the tiles\' runs used)', script.name);
-  ok(/ANALYSER_LINKS = \{\n {4}"A": \{"drift": \{"offset_degree": \d, "gain_degree": \d, "shown": False\}, "reference": None, "auxiliary": None\},/.test(text(script)),
+  ok(/ANALYSER_LINKS = \{\n {4}"A": \{"drift": \{"offset_degree": \d, "gain_degree": \d, "run_change": True, "shown": False\}, "reference": None, "auxiliary": None\},/.test(text(script)),
     'K17 owner: the script names the drift model the analyser fitted on A and that its pooled table was the one shown (BL298)', (/ANALYSER_LINKS = \{\n.*/.exec(text(script)) ?? ['none'])[0]);
   if (!PYTHON) console.log('NOTE no Python with numpy (INL_PYTHON, C:/Python314, PATH): the script was not run');
   else {

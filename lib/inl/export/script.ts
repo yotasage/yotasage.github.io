@@ -7,7 +7,7 @@
  * the line, the runs that count per log) are written into the script as its defaults. Written from the definitions of
  * research-methods.md §2 as scripts/harness/inl/ref.py is, not from lib/inl/linearity.ts.
  * K18 (BL280): the script also gives the 95 % bars as the analyser does: D23's (the run-to-run terms by the method of
- * moments, the steps' by carry order), the run model's INL bars (K6c) with two or more runs, D9's normalised combining
+ * moments, the steps' over those that switch the same bits, K31), the run model's INL bars (K6c) with two or more runs, D9's normalised combining
  * and the pooled − normalised term; Student t without scipy (the incomplete beta function, Hill's expansion from 1e5
  * degrees of freedom); and the shown pair's matched differential from its paired visits (Role "matched" in the CSV).
  * A port of ref.py's `levels`, `step_terms`, `normalise`, `run_model`, `rm_var` and `lines` without the ideal line and
@@ -17,6 +17,7 @@
  * text, a date and the page's commit only.
  */
 import { pyStr } from '../../plotter/escape';
+import { STEP_TERMS } from './scriptSteps';
 
 export interface ScriptLog {
   name: string;
@@ -128,10 +129,11 @@ What it does, per log (research-methods.md section 2 and decisions D8, D9, D23 o
   exactly 0 at the end-point line's two end codes; RMS DNL = sqrt(sum(span * DNL^2) / sum(span)).
 
 The 95 % bars (U95 = k u): each visit's own standard error, the run-to-run variation by the method of moments on the
-codes two or more visits hold (the steps' pooled by carry order for DNL), and, with two or more runs, the run model
-for INL: each run's levels after its own line, fitted on the bit design (the code's binary bits), their spread over
-the runs and the residual; k is Student's t on Welch-Satterthwaite degrees of freedom (t(R - 1) when the runs' term is
-the larger). When the runs hold different codes the pooled - normalised difference joins at 1.96.
+codes two or more visits hold (for DNL the runs' changes of the steps that switch the same bits, and a half-width that
+counts what so few runs leave open: step_terms), and, with two or more runs, the run model for INL: each run's
+levels after its own line, fitted on the bit design (the code's binary bits), their spread over the runs and the
+residual; k is Student's t on Welch-Satterthwaite degrees of freedom (t(R - 1) when the runs' term is the larger).
+When the runs hold different codes the pooled - normalised difference joins at 1.96.
 
 A pair (ANALYSIS "pair"): its rows are the paired visits, P - N over the readings paired in time on P's codes and
 runs, pooled as a log's (the analyser's matched differential).
@@ -340,49 +342,7 @@ def levels(by_x, by_z, weights):
     return out, pz[1]
 
 
-def carry_order(code, step):
-    k = code / step
-    if k != int(k) or k <= 0:
-        return -1
-    k, j = int(k), 0
-    while k % 2 == 0 and j < 52:
-        k //= 2
-        j += 1
-    return j
-
-
-def step_terms(codes, run_levels, lv_by_code, code_step):
-    """Per step: the runs' own steps after their fits; the largest of its own estimate, its carry order's pooled one and
-    the second smallest of the orders' estimates (the DNL bars' run-to-run term, D23)."""
-    items = {}
-    for a, b in zip(codes[:-1], codes[1:]):
-        d, m = [], 0.0
-        for rl in run_levels:
-            if a in rl and b in rl:
-                d.append(rl[b][0] - rl[a][0])
-                m += rl[a][1] + rl[b][1]
-        v = len(d)
-        own = np.var(d, ddof=1) - m / v if v >= 2 else math.nan
-        items[(a, b)] = {"v": v, "own": own, "order": carry_order(max(abs(a), abs(b)), max(1, abs(code_step)))}
-    groups, gdf = {}, 0
-    for o in set(s["order"] for s in items.values()):
-        mine = [s for s in items.values() if s["order"] == o]
-        t2, df = pooled(mine)
-        df = max(s["v"] - 1 for s in mine) if df > 0 else 0
-        groups[o] = (t2, df)
-        gdf += df
-    overall = (pooled(list(items.values()))[0], gdf)
-    est = sorted(g[0] for g in groups.values() if g[1] > 0)
-    floor = (est[min(1, len(est) - 1)], gdf) if est else overall
-    out = {}
-    for (a, b), s in items.items():
-        if s["v"] < 1 or overall[1] == 0:
-            continue
-        grp = groups[s["order"]]
-        t2, df, _ = run_term(s["v"], s["own"], grp if grp[1] > 0 and grp[0] >= floor[0] else floor)
-        out[(a, b)] = (t2 * (lv_by_code[a]["g"] + lv_by_code[b]["g"]) / 2, df)
-    return out
-
+${STEP_TERMS}
 
 def line_fit(x, y):
     if len(x) < 3:
@@ -548,9 +508,10 @@ def rm_var(rm, C):
 
 # ── Lines, DNL, INL and their 95 % bars ──────────────────────────────────────────────────────────────────────────
 
-def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, drift=None, rm=None):
+def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, drift=None, rm=None, dnl_half=None):
     """DNL per step and INL per code against the line (q, a); INL = rows . V / q. Bars: k u with u from the levels'
-    terms (D23) or the run model's ("rm"), and with "drift" the pooled - normalised difference joined at 1.96."""
+    terms (D23) or the run model's ("rm"), and with "drift" the pooled - normalised difference joined at 1.96;
+    dnl_half: the steps' 95 % half-widths in V (nan: none)."""
     span = np.diff(c)
     dnl = np.diff(V) / (span * q) - 1
     inl = (V - (a + c * q)) / q
@@ -573,8 +534,11 @@ def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, drift=Non
             return math.sqrt(t * t * a_ + NORMAL_975 ** 2 * d_ ** 2) / math.sqrt(a_ + d_ ** 2) if d_ and a_ + d_ ** 2 > 0 else t
         inl_k = [join(inl_a[i], di[i], den[i] / q ** 4) for i in range(len(c))]
         dnl_k = [join(dnl_a[i], dd[i], dnl_den[i] / (span[i] * q) ** 4) for i in range(len(span))]
+    u95 = np.sqrt(dnl_a + dd ** 2) * np.array(dnl_k)
+    if dnl_half is not None:
+        u95 = np.where(dnl_half > 0, np.hypot(dnl_half / np.abs(span * q), NORMAL_975 * dd), u95)
     rms = math.sqrt((span * dnl ** 2).sum() / span.sum())
-    return {"lsb": q, "zero": a, "dnl": dnl, "dnlU95": np.sqrt(dnl_a + dd ** 2) * np.array(dnl_k), "inl": inl,
+    return {"lsb": q, "zero": a, "dnl": dnl, "dnlU95": u95, "inl": inl,
             "inlU95": np.sqrt(inl_a + di ** 2) * np.array(inl_k), "rms": rms}
 
 
@@ -587,12 +551,13 @@ def lines(lv, pool_df, steps, against=None, rm=None):
     T = np.array([l["w"] + l["o"] + l["p"] for l in lv])
     A = np.array([l["w"] ** 2 / l["wDf"] + (l["o"] ** 2 / l["oDf"] if l["o"] > 0 else 0) for l in lv])
     P = np.array([l["p"] for l in lv])
-    dv, dd = np.zeros(L - 1), np.zeros(L - 1)
+    dv, dd, dh = np.zeros(L - 1), np.zeros(L - 1), np.full(L - 1, math.nan)
     for i in range(1, L):
         a, b = lv[i - 1], lv[i]
         st = steps.get((a["code"], b["code"])) if steps is not None else None
         if st is not None:
             dv[i - 1] = a["w"] + b["w"] + st[0]
+            dh[i - 1] = st[2]
             dd[i - 1] = a["w"] ** 2 / a["wDf"] + b["w"] ** 2 / b["wDf"] + (st[0] ** 2 / st[1] if st[0] > 0 else 0)
         else:
             dv[i - 1] = T[i] + T[i - 1]
@@ -618,7 +583,7 @@ def lines(lv, pool_df, steps, against=None, rm=None):
             ad = dict(zip(zip(against["codes"][:-1], against["codes"][1:]), against[kind]["dnl"]))
             d = (np.array([base["inl"][i] - ai.get(c[i], base["inl"][i]) for i in range(L)]),
                  np.array([base["dnl"][i] - ad.get((c[i], c[i + 1]), base["dnl"][i]) for i in range(L - 1)]))
-        r = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, d, rm_var(rm, rows) if rm is not None else None)
+        r = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, d, rm_var(rm, rows) if rm is not None else None, dh)
         if kind == "terminal":
             r["inl"][0] = r["inl"][-1] = 0.0
         out[kind] = r
@@ -648,7 +613,7 @@ def analyse(recs, counted, weights, combine, code_step, bit_model):
         a, b = fits.get(r, (0.0, 1.0))
         run_levels.append({l["code"]: ((l["value"] - a) / b, (l["seW"] / b) ** 2) for l in own_runs[r][0]})
     codes = [l["code"] for l in lv]
-    steps = step_terms(codes, run_levels, {l["code"]: l for l in lv}, code_step)
+    steps = step_terms(codes, run_levels, {l["code"]: l for l in lv}, code_step, bit_model)
     sets = set(tuple(l["code"] for l in own_runs[r][0]) for r in in_runs)
     against = None
     if combine == "pooled" and len(in_runs) >= 2 and any(r in fits for r in in_runs) and len(sets) > 1:

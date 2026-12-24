@@ -157,7 +157,8 @@ export interface LineResult {
   inl: Float64Array;
   inlU: Float64Array;
   inlPctFs: Float64Array;
-  /** 95 % coverage factors of `dnlU` and `inlU` (Student t, Welch–Satterthwaite degrees of freedom; D23). */
+  /** 95 % coverage factors of `dnlU` and `inlU` (Student t, Welch–Satterthwaite degrees of freedom; D23);
+   *  a step's from the runs' analysis of variance where they give one (K31, stepBars.ts). */
   dnlK: Float64Array;
   inlK: Float64Array;
   /** Pooled combination of runs holding different codes: DNL and INL minus those of the normalised combination, in

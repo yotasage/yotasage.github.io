@@ -60,6 +60,8 @@ import sys
 import numpy as np
 from scipy.stats import t as student_t
 
+from ref_steps import step_terms
+
 
 def visit_df(n):
     b = math.ceil(math.sqrt(n))
@@ -147,51 +149,6 @@ def levels(by_x, by_z, weights):
             "w": z["seW"] ** 2, "wDf": z["dfW"], "o": rz if fz == "between" else 0.0, "oDf": dfz, "p": rz if fz == "pooled" else 0.0, "g": z["g"],
         })
     return out, pz[1]
-
-
-def carry_order(code, step):
-    k = code / step
-    if k != int(k) or k <= 0:
-        return -1
-    k, j = int(k), 0
-    while k % 2 == 0 and j < 52:
-        k //= 2
-        j += 1
-    return j
-
-
-def step_terms(codes, run_levels, lv_by_code, code_step):
-    """Per step between neighbouring codes: the runs' own steps after their fits; the largest of its own estimate, the
-    carry order's pooled one (df: the most runs holding one of its steps, less one) and the second smallest of the
-    orders' estimates (df: Σ of the orders')."""
-    items = {}
-    for a, b in zip(codes[:-1], codes[1:]):
-        d, m = [], 0.0
-        for rl in run_levels:
-            if a in rl and b in rl:
-                d.append(rl[b][0] - rl[a][0])
-                m += rl[a][1] + rl[b][1]
-        v = len(d)
-        own = np.var(d, ddof=1) - m / v if v >= 2 else math.nan
-        items[(a, b)] = {"v": v, "own": own, "order": carry_order(max(abs(a), abs(b)), max(1, abs(code_step)))}
-    groups, gdf = {}, 0
-    for o in set(s["order"] for s in items.values()):
-        mine = [s for s in items.values() if s["order"] == o]
-        t2, df = pooled(mine)
-        df = max(s["v"] - 1 for s in mine) if df > 0 else 0
-        groups[o] = (t2, df)
-        gdf += df
-    overall = (pooled(list(items.values()))[0], gdf)
-    est = sorted(g[0] for g in groups.values() if g[1] > 0)
-    floor = (est[min(1, len(est) - 1)], gdf) if est else overall
-    out = {}
-    for (a, b), s in items.items():
-        if s["v"] < 1 or overall[1] == 0:
-            continue
-        grp = groups[s["order"]]
-        t2, df, _ = run_term(s["v"], s["own"], grp if grp[1] > 0 and grp[0] >= floor[0] else floor)
-        out[(a, b)] = (t2 * (lv_by_code[a]["g"] + lv_by_code[b]["g"]) / 2, df)
-    return out
 
 
 def den_with(v, den, m, df):
@@ -317,10 +274,10 @@ def rm_var(rm, C):
     return v, den
 
 
-def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, fs, drift=None, model=None, rm=None):
+def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, fs, drift=None, model=None, rm=None, dnl_half=None):
     """DNL per step (spread over the codes a step spans), INL with INL[k] = (row_k · V)/Q, variance Σ row² · var and the
     Welch–Satterthwaite df from Σ row⁴ · a and (Σ row² · p)² / df_pool, RMS DNL weighted per code; `model` (M, df):
-    the drift model's diag(rows·M·rowsᵀ) added (BL291)."""
+    the drift model's diag(rows·M·rowsᵀ) added (BL291); `dnl_half`: the steps' 95 % half-widths in V (K31, NaN: none)."""
     span = np.diff(c)
     dnl = np.diff(V) / (span * q) - 1
     inl = (V - (a + c * q)) / q
@@ -348,6 +305,10 @@ def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, fs, drift
         lin = lambda a_, d_, den_: math.sqrt(k95(ws(a_, den_)) ** 2 * a_ + k95(math.inf) ** 2 * d_ ** 2) / math.sqrt(a_ + d_ ** 2) if d_ and a_ + d_ ** 2 > 0 else k95(ws(a_, den_))
         inl_k = [lin(inl_a[i], di[i], den[i] / q ** 4) for i in range(len(c))]
         dnl_k = [lin(dnl_a[i], dd[i], dnl_den[i] / (span[i] * q) ** 4) for i in range(len(span))]
+    if dnl_half is not None:
+        # K31: a step's own half-width, the pooled − normalised difference in quadrature.
+        h = np.hypot(dnl_half / np.abs(span * q), k95(math.inf) * dd)
+        dnl_k = [float(h[i] / dnl_u[i]) if h[i] > 0 and dnl_u[i] > 0 else dnl_k[i] for i in range(len(span))]
     rms = math.sqrt((span * dnl ** 2).sum() / span.sum())
     return {"lsb": q, "offsetV": a, "dnl": dnl.tolist(), "dnlU": dnl_u.tolist(), "dnlK": dnl_k, "inl": inl.tolist(), "inlU": inl_u.tolist(),
             "inlK": inl_k, "inlPctFs": (100 * inl * abs(q) / fs).tolist(), "rmsDnl": rms}
@@ -362,12 +323,13 @@ def lines(lv, pool_df, steps, ideal, against=None, model=None, rm=None):
     T = np.array([l["w"] + l["o"] + l["p"] for l in lv])
     A = np.array([l["w"] ** 2 / l["wDf"] + (l["o"] ** 2 / l["oDf"] if l["o"] > 0 else 0) for l in lv])
     P = np.array([l["p"] for l in lv])
-    dv, dd = np.zeros(L - 1), np.zeros(L - 1)
+    dv, dd, dh = np.zeros(L - 1), np.zeros(L - 1), np.full(L - 1, math.nan)
     for i in range(1, L):
         a, b = lv[i - 1], lv[i]
         st = steps.get((a["code"], b["code"])) if steps is not None else None
         if st is not None:
             dv[i - 1] = a["w"] + b["w"] + st[0]
+            dh[i - 1] = math.nan if st[2] is None else st[2]
             dd[i - 1] = a["w"] ** 2 / a["wDf"] + b["w"] ** 2 / b["wDf"] + (st[0] ** 2 / st[1] if st[0] > 0 else 0)
         else:
             dv[i - 1] = T[i] + T[i - 1]
@@ -383,6 +345,7 @@ def lines(lv, pool_df, steps, ideal, against=None, model=None, rm=None):
         mdnl = np.maximum(0.0, np.diag(Dm @ M @ Dm.T))
         dd = den_with(dv, dd, mdnl, model["df"])
         dv = dv + mdnl
+        dh = np.sqrt(dh ** 2 + k95(model["df"]) ** 2 * mdnl)
         ml = np.maximum(0.0, np.diag(M))
         u2l = u_lv ** 2 + ml
         base_den = np.array([u_lv[i] ** 4 / df_lv[i] if math.isfinite(df_lv[i]) else 0.0 for i in range(L)])
@@ -417,16 +380,16 @@ def lines(lv, pool_df, steps, ideal, against=None, model=None, rm=None):
             rows = rows.copy()
             rows[0, :] = 0.0
             rows[-1, :] = 0.0
-        base = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, model=mod)
+        base = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, model=mod, dnl_half=dh)
         if kind == "terminal":
             base["inl"][0] = base["inl"][-1] = 0.0
         d = dr(kind, base["inl"], base["dnl"])
-        out[kind] = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, d, mod) if d else base
+        out[kind] = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, d, mod, dnl_half=dh) if d else base
         if kind == "terminal":
             out[kind]["inl"][0] = out[kind]["inl"][-1] = 0.0
         if rm is not None:
             out[kind + "D23"] = out[kind]
-            r = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, d, mod, rm_var(rm, rows))
+            r = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, d, mod, rm_var(rm, rows), dh)
             if kind == "terminal":
                 r["inl"][0] = r["inl"][-1] = 0.0
             # DNL keeps D23's variance (dv, dd); its factor joins the drift term as the INL's.
@@ -565,7 +528,7 @@ def main():
         a, b = fits.get(r, (0.0, 1.0))
         run_levels.append({l["code"]: ((l["value"] - a) / b, (l["seW"] / b) ** 2) for l in own_runs[r][0]})
     codes = [l["code"] for l in lv]
-    steps = step_terms(codes, run_levels, {l["code"]: l for l in lv}, data["codeStep"])
+    steps = step_terms(codes, run_levels, {l["code"]: l for l in lv}, data["codeStep"], data.get("bitModel"))
     sets = set(tuple(l["code"] for l in own_runs[r][0]) for r in in_runs)
     against = None
     if data["combine"] == "pooled" and len(in_runs) >= 2 and any(r in fits for r in in_runs) and len(sets) > 1:

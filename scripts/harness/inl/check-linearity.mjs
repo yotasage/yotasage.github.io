@@ -35,6 +35,10 @@ function relDiff(a, b) {
 /** Every number ref.py computes, compared with the TS table (also check-drift.mjs's corrected tables, K6b). */
 export function compareTable(t, ref, bw) {
   const parts = [];
+  // K31 (BL587): a step's coverage factor comes from an integral that the page sums on a coarse grid (within about 1 %)
+  // and ref_steps.py on a fine one.
+  let bars = 0;
+  const factor = (got, want) => (bars = Math.max(bars, got ? relDiff(got, want) : Infinity));
   parts.push(['codes', relDiff(t.levels.map((l) => l.code), ref.codes)]);
   parts.push(['levels', relDiff(t.levels.map((l) => l.value), ref.value)]);
   parts.push(['level u', relDiff(t.levels.map((l) => l.u), ref.u)]);
@@ -46,11 +50,13 @@ export function compareTable(t, ref, bw) {
       parts.push([`${k} missing`, Infinity]);
       continue;
     }
-    for (const f of ['dnl', 'dnlU', 'dnlK', 'inl', 'inlU', 'inlK', 'inlPctFs']) parts.push([`${k} ${f}`, relDiff(L[f], ref[k][f])]);
+    for (const f of ['dnl', 'dnlU', 'inl', 'inlU', 'inlK', 'inlPctFs']) parts.push([`${k} ${f}`, relDiff(L[f], ref[k][f])]);
+    factor(L.dnlK, ref[k].dnlK);
     for (const f of ['lsb', 'offsetV', 'rmsDnl']) parts.push([`${k} ${f}`, relDiff([L[f]], [ref[k][f]])]);
     // K6c: with the run model, D23's bars kept beside its own.
     const d = ref[`${k}D23`];
-    if (d) for (const [f, g] of [['inlUD23', 'inlU'], ['inlKD23', 'inlK'], ['dnlKD23', 'dnlK']]) parts.push([`${k} ${f}`, L[f] ? relDiff(L[f], d[g]) : Infinity]);
+    if (d) factor(L.dnlKD23, d.dnlK);
+    if (d) for (const [f, g] of [['inlUD23', 'inlU'], ['inlKD23', 'inlK']]) parts.push([`${k} ${f}`, L[f] ? relDiff(L[f], d[g]) : Infinity]);
     else if (L.inlUD23) parts.push([`${k}: a run model numpy does not fit`, Infinity]);
   }
   if (ref.runModel) {
@@ -75,7 +81,7 @@ export function compareTable(t, ref, bw) {
   // K5: the worst apart from the Student t factors, which differ by 3–4e-9 between scipy versions (1.11 against 1.17).
   let rest = ['', 0];
   for (const p of parts) if (!/k95|dnlK|inlK/.test(p[0]) && !(p[1] <= rest[1])) rest = p;
-  return [...worst, rest];
+  return [...worst, rest, bars];
 }
 
 function summary(name, t, res) {
@@ -146,8 +152,9 @@ export async function checkLinearity({ build, ok, ownerViews }) {
     writeFileSync(inPath, JSON.stringify({ records, runs, combine: set.combine ?? 'pooled', weights: set.weights ?? 'readings', codeStep, ideal: set.ideal ?? null, bitweights: bw ? bw.settings : null, bitModel: set.bitModel ?? null }));
     const r = spawnSync(python.py, [join(here, 'ref.py'), inPath, outPath], { encoding: 'utf8' });
     if (!ok(r.status === 0 && existsSync(outPath), `ref.py failed on ${name}: ${r.stderr}`)) return;
-    const [what, worst, rest] = compareTable(table, JSON.parse(readFileSync(outPath, 'utf8')), bw);
-    console.log(`    numpy (ref.py) on ${name}: worst relative difference ${worst.toExponential(2)}${what ? ` (${what})` : ''}; without the t factors ${rest[1].toExponential(2)}${rest[0] ? ` (${rest[0]})` : ''}`);
+    const [what, worst, rest, bars] = compareTable(table, JSON.parse(readFileSync(outPath, 'utf8')), bw);
+    console.log(`    numpy (ref.py) on ${name}: worst relative difference ${worst.toExponential(2)}${what ? ` (${what})` : ''}; without the t factors ${rest[1].toExponential(2)}${rest[0] ? ` (${rest[0]})` : ''}; the DNL's factors ${bars.toExponential(2)}`);
+    ok(bars <= 2e-2, `${name}: the DNL's coverage factors differ by ${bars.toExponential(2)}`);
     ok(worst <= 1e-9, `${name}: TS and numpy differ by ${worst.toExponential(2)} in ${what}`);
   };
   const logCase = (name, s, set = {}) => {

@@ -215,10 +215,11 @@ export async function checkDrift({ build, ok, ownerViews }) {
     }));
     const r = spawnSync(python, [join(here, 'ref.py'), inPath, outPath], { encoding: 'utf8' });
     if (!ok(r.status === 0 && existsSync(outPath), `ref.py (model) failed on ${c.name}: ${r.stderr}`)) continue;
-    const [what, worst, rest] = compareTable(t1, JSON.parse(readFileSync(outPath, 'utf8')), null);
-    console.log(`      numpy (ref.py with the model) on ${c.name}: worst relative difference ${worst.toExponential(2)}${what ? ` (${what})` : ''}; without the t factors ${rest[1].toExponential(2)}${rest[0] ? ` (${rest[0]})` : ''}`);
+    const [what, worst, rest, bars] = compareTable(t1, JSON.parse(readFileSync(outPath, 'utf8')), null);
+    console.log(`      numpy (ref.py with the model) on ${c.name}: worst relative difference ${worst.toExponential(2)}${what ? ` (${what})` : ''}; without the t factors ${rest[1].toExponential(2)}${rest[0] ? ` (${rest[0]})` : ''}; the DNL's factors ${bars.toExponential(2)}`);
     // The Student t factors differ by up to 4e-9 between scipy versions (notes-K5.md): 1e-9 for the rest, 1e-8 for them.
     ok(rest[1] <= 1e-9 && worst <= 1e-8, `${c.name}: corrected bars with the model, TS and numpy differ by ${rest[1].toExponential(2)} in ${rest[0]} (${worst.toExponential(2)} in ${what})`);
+    ok(bars <= 2e-2, `${c.name}: the DNL's coverage factors with the model differ by ${bars.toExponential(2)}`);
   }
 
   checkK24a({ build, ok, python, cases });
