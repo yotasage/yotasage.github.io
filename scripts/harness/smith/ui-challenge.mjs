@@ -68,22 +68,37 @@ const failures = [];
 const ok = (condition, what) => { if (condition) passed++; else { if (failed < 60) failures.push(typeof what === 'function' ? what() : what); failed++; } };
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// SMITH_SLOW_LINK=<ms>: the page writes its link that many ms late. SMITH_SLOW_CPU=<n>: its processor is n times slower.
+const SLOW_LINK = Number(process.env.SMITH_SLOW_LINK ?? 0), SLOW_CPU = Number(process.env.SMITH_SLOW_CPU ?? 1);
 const counts = { kinds: 0, hints: 0, links: 0, roundTrips: 0, refused: 0 };
 
 async function open(context, search = '') {
   const page = followTabs(await context.newPage());
+  if (SLOW_LINK) await page.addInitScript((ms) => { const write = window.history.replaceState.bind(window.history); window.history.replaceState = (...a) => { setTimeout(() => write(...a), ms); }; }, SLOW_LINK);
+  if (SLOW_CPU > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: SLOW_CPU });
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
   // 'load', not 'networkidle' (M9.3): on a production build the suggestion worker's script request of a challenge
-  // link never reports as finished to Playwright, so the network never idles; the link's v=1 below waits for hydration.
+  // link never reports as finished to Playwright, so the network never idles; linkWritten waits for hydration.
   await page.goto(`${base}/smith-chart/main${search ? `?${search}` : ''}`, { waitUntil: 'load' });
   await page.waitForSelector('[data-chart]');
-  await page.waitForFunction(() => window.location.search.includes('v=1'));
+  await linkWritten(page);
   await frame(page);
   return page;
 }
-const search = (page) => page.evaluate(() => window.location.search);
+/**
+ * Waits until the page runs and its link is in the address bar: the chart has its layer, and the address holds the link
+ * that the report prints (a "read" challenge has no report: its own name then). The page shows a circuit first and
+ * writes its link after that, and a link it opened with says v=1 before any script has run (BL748).
+ */
+const linkWritten = (page) => page.waitForFunction(() => {
+  if (!document.querySelector('[data-chart]')?.smithSolveLayer) return false;
+  const printed = document.querySelector('[data-r="link"]')?.textContent, at = window.location.search;
+  const id = document.querySelector('[data-challenge]')?.getAttribute('data-challenge');
+  return printed ? printed.slice(printed.indexOf('?')) === at : !!id && at.includes(`ch=${id}`);
+}, null, { timeout: 15000 });
+const search = async (page) => { await linkWritten(page); return page.evaluate(() => window.location.search); };
 const linked = async (page) => S.decodeCircuit(await search(page));
 const noScroll = (page) => screenFit(page).then((f) => f.fits);
 const has = async (page, sel) => (await page.$(sel)) !== null;
@@ -301,7 +316,7 @@ try {
   // Copy link (the clipboard may be refused here; the status says so either way).
   await desk.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   await key(pm, '[data-lesson-copy]');
-  await sleep(100);
+  await pm.waitForFunction(() => document.querySelector('[data-lesson-copied]')?.textContent, null, { timeout: 5000 }).catch(() => undefined);
   ok((await text(pm, '[data-lesson-copied]')).length > 0, 'Copy link says what it did');
   ok(await noScroll(pm), '1440 px: no sideways scroll with the maker open');
   const allLink = await pm.inputValue('[data-lesson-link]');
