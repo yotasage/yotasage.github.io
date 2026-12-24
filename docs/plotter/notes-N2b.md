@@ -170,6 +170,18 @@ end to the next one's start. In the picture, the SVG, the PDF, the TikZ and the 
 
 Bar and Stem still draw the record as one; a fill between their traces is per run too.
 
+**Frame time with many filled runs** (BL759; `npm run perf -- --only B-PAN-FILL`: two families, 10 000 samples a run,
+panned 116 frames without and with the fill in turns; Ryzen 9 7950X with other work running, two rounds):
+
+| runs | worker's frame, no fill, p50 / p95 | filled, p50 / p95 | main thread p95, no fill | filled |
+| --- | --- | --- | --- | --- |
+| 2 × 20 | 6.3–7.0 / 9.2–9.5 ms | 6.7–7.3 / 12.1–12.8 ms | 6.6–8.4 ms | 5.2–5.9 ms |
+| 2 × 200 | 52–71 / 84–94 ms | 81–124 / 120–282 ms | 11.9–16.0 ms | 12.7–18.5 ms |
+
+With 20 runs the fill costs about 5 % of the middle frame and a third of the slow ones; with 200, 56–76 % of the middle
+frame. Against B-PAN's 8 ms (p95) every row is over, the unfilled ones too: 40 lines by a little, 400 lines by ten times.
+The page itself keeps answering 60 times a second (rAF p95 17–18.5 ms); at 200 runs a new frame comes 6 to 17 times a second.
+
 ## BL758 (2026-12-24): calculations stay in their run
 
 **Formulas.** On a family's X a formula's function now gives each run what it gives that run opened alone (`perRun` in

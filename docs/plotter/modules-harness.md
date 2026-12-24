@@ -25,6 +25,7 @@ Browser areas added since modules-harness-ui.md filled up (40 kB; listed here un
 - `ui-bode.mjs` `family` (BL758, area `bode`): the loop and the same with three times the gain in one file: the smaller margins with their run, the other run's as other crossings, and that run hidden.
 - `ui-sendfft-runs.mjs` (BL758, areas `sendfft`, `sendfftnb`): a family of a 500 Hz and a 1 200 Hz run: Quick sends the first, Advanced the one chosen, each named, at its own rate, with its tone found by the FFT page.
 - `ui-formula-errors.mjs` (BL760, areas `sweep`, `sweepnb`): four of the Calculator's errors in the page's language.
+- `perf-runs.mjs` (BL759): the rows B-PAN-FILL (20) and (200) of `perf.mjs`: makes `gen-runs-<n>x10k.raw` once, pans without and with the fill in turns.
 - `ui-sweep-areas.mjs` (BL754, BL759, area `sweep`): two runs at levels that leave the middle of the plot empty: the fill is a band per run and the X-Y view a curve per run, nothing between them; a fill to a family of other runs changes no pixel and the Inspector says why.
 
 - `package.json`, `package-lock.json`, `.gitignore`: the harness package (S1a).
