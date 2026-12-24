@@ -131,7 +131,8 @@ Beyond its ends a record still holds its end values, for runs as for every trace
 Read and found right: the envelope and the run table (per run), the hover (BL234), and the alignment by correlation,
 `xcorr` and `tfmag` (they refuse an X that goes back). Not right, and not changed: cursors A and B, their linked rows and
 snapped tags (BL234), the Bode margins (the phase is looked up in the whole record), the delay and the measurements of
-the whole record, Send to FFT (one record of all runs), and `diff`, `integ`, filters and moving windows in a formula, which run on across a run's end.
+the whole record, Send to FFT (one record of all runs).
+(BL758, below, put right the formulas' functions, the Bode margins and Send to FFT.)
 
 ## BL753 (2026-12-24): runs on a log X axis
 
@@ -167,3 +168,24 @@ end to the next one's start. In the picture, the SVG, the PDF, the TikZ and the 
 - The code exports draw at most 120 areas or curves, evenly spaced; the TikZ holds 10 000 points per fill.
 
 Bar and Stem still draw the record as one; a fill between their traces is per run too.
+
+## BL758 (2026-12-24): calculations stay in their run
+
+**Formulas.** On a family's X a formula's function now gives each run what it gives that run opened alone (`perRun` in
+alignRuns.ts; the test compares exactly that). What was found, function by function:
+
+| function | on a family before | now |
+| --- | --- | --- |
+| `diff` | the samples at a run's end took the next run's first: a slope of the jump back | per run |
+| `integ` | the sum went on through the jump and into the next run | starts at 0 in each run |
+| `movavg`, `smooth`, `rms`, `savgol` | windows at a run's end reached into the next run | per run, shorter windows (savgol: mirrored) at its ends |
+| `envelope` | as `movavg`, and its window was a 40th of the whole record | a 40th of the run |
+| `lowpass`, `highpass`, `bandpass` | the filter's memory went on, and **the sample rate was the whole record's**: with N runs the cutoff was N times off, in every run | per run, each run's own rate |
+| `detrend` | one straight line through all runs together | each run's own line |
+| `unwrap` | a turn counted in one run was added to all after it | per run |
+| `delay` | per rising stretch (BL752); runs that follow each other in X were one stretch | per run |
+| `norm` | the largest value of the family is 1 | the same: one scale keeps the runs' sizes beside each other |
+| the rest | sample by sample | the same |
+| `xcorr`, `tfmag`, `tfphase`, `tfcoh` | refuse an X that goes back | the same |
+
+A sweep up and down in one record is no family: its functions run along the record as before.

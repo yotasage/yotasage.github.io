@@ -17,7 +17,8 @@
  *     averaging against frequency: magnitude in dB, phase in degrees, coherence (transfer.ts)
  */
 
-import { alignInto } from './alignRuns';
+import type { SweepInfo } from '../waveforms/spiceSweep';
+import { alignInto, perRun } from './alignRuns';
 import { commonGridSl, xcorrTraceSl, type OwnAxis } from './xcorr';
 import { transferSl } from './transfer';
 import { drain } from './worker/sliced';
@@ -26,6 +27,8 @@ export interface EvalContext {
   x: Float64Array;
   /** Map of canonical/case-insensitive channel lookup names -> Float64Array (aligned to x). */
   channels: Map<string, Float64Array>;
+  /** BL758: the runs of `x` when it is a family's: the functions that read more than one sample work run by run. */
+  runs?: SweepInfo['runs'];
   /**
    * O3: hears the share of the expression read so far (tokens consumed / tokens, then 1): each signal is read, aligned
    * and combined as its tokens are consumed, so the share follows the work by the expression's parts.
@@ -440,7 +443,7 @@ function computeDelay(x: Float64Array, y: Float64Array, dt: number): Float64Arra
   if (n === 0) return out;
   const shiftedX = new Float64Array(n);
   for (let i = 0; i < n; i++) shiftedX[i] = x[i] - dt;
-  // An X that goes back (a family of runs): each rising stretch is delayed on its own (BL752).
+  // An X that goes back (a sweep up and down): each rising stretch is delayed on its own (BL752).
   let s = 0;
   for (let i = 1; i < n; i++) {
     if (!(x[i] < x[i - 1])) continue;
@@ -652,6 +655,9 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
     return { x: t.f, y: name === 'tfmag' ? t.magDb : name === 'tfphase' ? t.phaseDeg : t.coherence };
   }
 
+  /** `fn` over the record, or over each run of a family. */
+  const along = (val: EvalVal, fn: (x: Float64Array, y: Float64Array) => Float64Array) => perRun(ctx.x, toArray(val, len), ctx.runs, fn);
+
   function evalFunction(name: string, args: EvalVal[]): EvalVal {
     if (args.length === 0) throw new Error(`${name}() requires at least one argument.`);
     const a0 = args[0];
@@ -703,45 +709,45 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
         for (let i = 0; i < len; i++) out[i] = cArr[i] !== 0 ? tArr[i] : fArr[i];
         return out;
       }
-      case 'diff': return computeDiff(ctx.x, toArray(a0, len));
-      case 'integ': return computeInteg(ctx.x, toArray(a0, len));
+      case 'diff': return along(a0, computeDiff);
+      case 'integ': return along(a0, computeInteg);
       case 'movavg':
       case 'smooth': {
         const k = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 9;
-        return computeMovAvg(toArray(a0, len), k);
+        return along(a0, (_x, y) => computeMovAvg(y, k));
       }
       case 'rms': {
         const k = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 31;
-        return computeRollingRms(toArray(a0, len), k);
+        return along(a0, (_x, y) => computeRollingRms(y, k));
       }
-      case 'envelope': return computeEnvelope(ctx.x, toArray(a0, len));
-      case 'detrend': return computeDetrend(ctx.x, toArray(a0, len));
+      case 'envelope': return along(a0, computeEnvelope);
+      case 'detrend': return along(a0, computeDetrend);
       case 'norm': return computeNorm(toArray(a0, len));
-      case 'unwrap': return computeUnwrap(toArray(a0, len));
+      case 'unwrap': return along(a0, (_x, y) => computeUnwrap(y));
       case 'savgol': {
         const w = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 11;
-        return computeSavgol(toArray(a0, len), w);
+        return along(a0, (_x, y) => computeSavgol(y, w));
       }
       case 'lowpass': {
         if (args.length < 2) throw new Error('lowpass(sig, fc) requires cutoff frequency fc.');
         const fc = typeof args[1] === 'number' ? args[1] : args[1][0];
-        return computeLowpass(ctx.x, toArray(a0, len), fc);
+        return along(a0, (x, y) => computeLowpass(x, y, fc));
       }
       case 'highpass': {
         if (args.length < 2) throw new Error('highpass(sig, fc) requires cutoff frequency fc.');
         const fc = typeof args[1] === 'number' ? args[1] : args[1][0];
-        return computeHighpass(ctx.x, toArray(a0, len), fc);
+        return along(a0, (x, y) => computeHighpass(x, y, fc));
       }
       case 'bandpass': {
         if (args.length < 3) throw new Error('bandpass(sig, fLow, fHigh) requires 3 arguments.');
         const f1 = typeof args[1] === 'number' ? args[1] : args[1][0];
         const f2 = typeof args[2] === 'number' ? args[2] : args[2][0];
-        return computeBandpass(ctx.x, toArray(a0, len), f1, f2);
+        return along(a0, (x, y) => computeBandpass(x, y, f1, f2));
       }
       case 'delay': {
         if (args.length < 2) throw new Error('delay(sig, dt) requires shift amount dt.');
         const dt = typeof args[1] === 'number' ? args[1] : args[1][0];
-        return computeDelay(ctx.x, toArray(a0, len), dt);
+        return along(a0, (x, y) => computeDelay(x, y, dt));
       }
       default:
         throw new Error(`Unsupported function "${name}()"`);

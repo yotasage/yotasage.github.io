@@ -102,6 +102,18 @@ export function sameRows(a: XOf, b: XOf, sa?: SweepInfo, sb?: SweepInfo): boolea
   return true;
 }
 
+/**
+ * BL758: `fn` over a formula's record of `runs`, each run on its own, as if its file were the only one open: what a
+ * function carries along the record (a slope's neighbours, a sum, a window, a filter's memory, a sample rate) starts anew
+ * at each run. Without runs it is `fn(x, y)` itself.
+ */
+export function perRun(x: Float64Array, y: Float64Array, runs: SweepInfo['runs'] | undefined, fn: (x: Float64Array, y: Float64Array) => Float64Array): Float64Array {
+  if (!runs || runs.length < 2) return fn(x, y);
+  const out = new Float64Array(y.length).fill(NaN);
+  for (const { start, count } of runs) if (count > 0) out.set(fn(x.subarray(start, start + count), y.subarray(start, start + count)), start);
+  return out;
+}
+
 /** A signal of a formula: its samples and, for a family, its runs. */
 export interface AlignSignal {
   readonly x: Float64Array;

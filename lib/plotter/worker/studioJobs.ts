@@ -76,7 +76,7 @@ export function evaluateCatalogFormulaXY(
   gridOffset = 0
 ): { x: Float64Array | null; y: Float64Array } {
   const x = materialX(target.time, gridOffset);
-  return evaluateFormula(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x, target.sweep), onProgress });
+  return evaluateFormula(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x, target.sweep), runs: target.sweep?.runs, onProgress });
 }
 
 /** `evaluateCatalogFormulaXY` for a formula on the target's times (one with its own X is refused). */
