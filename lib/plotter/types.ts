@@ -233,6 +233,8 @@ export interface EyeConfig {
    * (so it is not measured again and the fold is not held, eyeHold.ts).
    */
   uiTraceId?: string | null;
+  /** BL769: the run it was measured on, of a family of runs; the UI is measured again when another run is measured. */
+  uiRun?: number;
   /**
    * O2d: transient, only in the document the page hands the data core (never saved; `checkFigure` keeps it only for
    * the core's document): the UI is being measured, so the eye is drawn without folding the trace (eyeHold.ts).
@@ -254,6 +256,7 @@ export interface EyeLaneConfig {
   uiSpan: number;
   uiFrom?: EyeUiFrom;
   uiTraceId?: string | null;
+  uiRun?: number;
   /** Transient, the core's document only (as `EyeConfig.hold`): this lane's UI is being measured. */
   hold?: boolean;
 }
@@ -423,6 +426,9 @@ export interface CursorState {
   snapMode?: CursorSnapMode;
   aTraceId?: string | null;
   bTraceId?: string | null;
+  /** BL769: the run of `aTraceId` / `bTraceId`, a family, the cursor snapped to (snap mode `closest`); absent or hidden: the measured run. */
+  aRun?: number;
+  bRun?: number;
   /** Lock ΔX spacing so dragging A or B moves both cursors together. */
   lockDeltaX?: boolean;
   /** Optional horizontal Y1/Y2 amplitude cursors. */
@@ -447,6 +453,8 @@ export interface CursorState {
 }
 
 export interface StatsResult {
+  /** BL765: of a family of runs, whose other numbers are one run's: the shown runs, their samples in the range and extremes. */
+  family?: { runs: number; count: number; min: number; max: number };
   count: number;
   min: number;
   minX: number;

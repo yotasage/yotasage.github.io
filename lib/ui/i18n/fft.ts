@@ -37,5 +37,4 @@ export const en = {
 
   'fft.kpi.coherent': 'Coherent',
   'fft.kpi.nonCoherent': 'Non-coherent',
-  'fft.kpi.windowUsed': 'Window',
 } as const;

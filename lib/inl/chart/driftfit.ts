@@ -175,7 +175,7 @@ interface DriftWords {
 }
 
 /**
- * K27c (BL709): where the run names and the reference time's word go in the offset panel, clear of the curve: the names
+ * K27c (BL809): where the run names and the reference time's word go in the offset panel, clear of the curve: the names
  * at the top, else all at the foot, else each where it is free; the word right or left of its line at the foot, then at the
  * top. In a panel too low for one of them it is left out (the legend names the runs and the line).
  */

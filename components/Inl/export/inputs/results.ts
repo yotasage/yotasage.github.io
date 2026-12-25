@@ -54,7 +54,7 @@ export interface ResultsParts {
 /** The series and the extras of `src` with `o`, or null when its table has no codes to draw. */
 export function resultsParts(src: ResultSource, o: ResultsPartsOptions, t: TFunc): ResultsParts | null {
   const series = resultsSeries(src.table, o.interval, o.unit);
-  // K26b (BL592): the plain chart (the report's) keeps K7p's weighted polynomial when asked.
+  // K26b (BL892): the plain chart (the report's) keeps K7p's weighted polynomial when asked.
   if (!series || o.plain) return series && { series, compare: null, poly: o.wpoly ? wpolyOverlay(src, t) : [] };
   const other = src.other && (src.driftShown || o.beforeAfter) ? resultsSeries(src.other, o.interval, o.unit) : null;
   return {

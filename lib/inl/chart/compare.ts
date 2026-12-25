@@ -60,7 +60,7 @@ function drawLines(input: CompareInput, T: TraceSink, items: DisplayItem[], P: C
   const inner: DisplayItem[] = [];
   const X = (v: number) => xOfValue(P, v);
   const Y = (v: number) => P.plotY + P.plotH - ((v - P.y0) / (P.y1 - P.y0)) * P.plotH;
-  // K26a (BL595): in the chart's unit: the guides at this panel's line's LSB, the limits at the source's.
+  // K26a (BL895): in the chart's unit: the guides at this panel's line's LSB, the limits at the source's.
   const kp = panelK(input, at);
   const kl = limitK(input);
   if (input.guides.half) for (const g of [0.5 * kp, -0.5 * kp]) if (g > P.y0 && g < P.y1) T.put(inner, 'half', hlineItem(P, Y(g), th.ink2, 1, [4, 3]));
@@ -176,7 +176,7 @@ export function compareList(input: CompareInput, L: CompareLayout = compareLayou
     const lim = input.kind === 'runs' && input.diffView ? NaN : limitOf(input.guides, input.kind);
     if (input.guides.half) T.add('half', '±0.5 LSB', 'guide', th.ink2, 'main');
     if (input.guides.one) T.add('one', '±1 LSB', 'guide', th.ink, 'main');
-    // K26a (BL595): the limit named in the chart's unit; a limit per code range or curve by its path's name.
+    // K26a (BL895): the limit named in the chart's unit; a limit per code range or curve by its path's name.
     const path = finite(lim) ? null : comparePath(input);
     if (finite(lim)) T.add('limit', `±${+(lim * limitK(input)).toPrecision(4)} ${unitWord(input)}`, 'guide', th.excluded, 'main');
     else if (path) T.add('limit', path.name ?? 'limit', 'guide', th.excluded, 'main');

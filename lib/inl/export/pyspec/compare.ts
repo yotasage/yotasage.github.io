@@ -64,7 +64,7 @@ export function compareField(input: CompareInput, name: string): ArrayLike<numbe
 function guides(sink: SeriesSink, p: PyPanel, input: CompareInput, at: number): void {
   const th = input.theme;
   const lim = input.kind === 'runs' && input.diffView ? NaN : limitOf(input.guides, input.kind);
-  // K26a (BL595): in the chart's unit (the guides at the panel's line's LSB, the limits at the source's); a limit per
+  // K26a (BL895): in the chart's unit (the guides at the panel's line's LSB, the limits at the source's); a limit per
   // code range or curve as a ± broken line, as on the results charts.
   const kp = panelK(input, at);
   const kl = limitK(input);
@@ -174,7 +174,7 @@ function driftPanel(sink: SeriesSink, p: PyPanel, input: CompareInput): void {
   for (const [t, idx] of byTrace) {
     const colour = t === 'outside' ? th.outside : runColour(Number(t.slice(4)));
     const dots = sink.add<PyPoints>(p, t, { colour, marker: 'circle', markerSize: 4 }, { kind: 'points', x: pick(A.ms, idx), y: pick(A.mean, idx), src: { fields: { x: 'drift.ms', y: 'drift.mean' }, idx } });
-    // K27c (BL598): a marker keeps its visit by its middle on the log's own clock.
+    // K27c (BL898): a marker keeps its visit by its middle on the log's own clock.
     const at = idx.map((i) => d.points[i]);
     addMarks(p, dots, { of: 'visit', key: at.map((q) => Math.round(q.keyMs ?? q.ms)), half: at.map((q) => ((q.ownToMs ?? q.endMs) - (q.ownFromMs ?? q.startMs)) / 2), x: pick(A.ms, idx), y: pick(A.mean, idx), unit: 'V', digits: 7, timed: d.timed });
   }

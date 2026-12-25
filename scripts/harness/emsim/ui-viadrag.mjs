@@ -13,6 +13,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedVia from '../../../lib/emsim/via.ts';
@@ -29,12 +31,13 @@ const URL0 = `${base}/em-sim/main`;
 
 let pass = 0;
 const fails = [];
+const ROWS = 110; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
 const same = (a, b, rel = 1e-9) => Number.isFinite(Number(a)) && Math.abs(Number(a) - b) <= rel * Math.max(1e-30, Math.abs(b));
 const core = (r) => r.pieces.filter((p) => p.part === 'through').sort((a, b) => b.zTop - b.zBot - (a.zTop - a.zBot))[0];
 const H = (key) => `[data-via-handle="${key}"]`;
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await launchEdge(chromium);
 const errors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
@@ -382,5 +385,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-viadrag: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-viadrag', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

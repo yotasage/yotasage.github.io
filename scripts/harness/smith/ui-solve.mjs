@@ -16,6 +16,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+import { followTabs, openTab, openTabByKeys } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
@@ -23,6 +27,7 @@ import * as importedSolve from '../../../lib/smith/solve.ts';
 import * as importedGoal from '../../../lib/smith/goal.ts';
 import { runChartChecks, chartCounts } from './ui-solve-chart.mjs';
 import { runSuggestChecks, suggestCounts, SUGGEST } from './ui-solve-suggest.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -53,9 +58,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -126,12 +129,13 @@ const HEAD = {
 
 async function load(page, q) {
   await page.goto(`${base}/smith-chart/main?${q}`, { waitUntil: 'networkidle' });
+  await openTab(page, 'solver');
   await page.waitForSelector('[data-solve]');
   await page.waitForFunction(() => window.location.search.includes('v=1'));
   await settle(page);
 }
 async function open(context, q) {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
@@ -163,7 +167,7 @@ const panel = (page) => page.evaluate(() => {
   };
 });
 const readRaw = (t) => (t === 'inf' ? Infinity : t === '-inf' ? -Infinity : Number(t));
-const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noScroll = (page) => screenFit(page).then((f) => f.fits);
 
 const seen = new Set();
 const counts = { solutions: 0, values: 0, applied: 0 };
@@ -203,7 +207,7 @@ try {
       ok(got.ranges.length === r.ranges.length && r.ranges.every((g, k) => rel(readRaw(got.ranges[k][0]), g.min) <= 1e-12 && rel(readRaw(got.ranges[k][1]), g.max) <= 1e-12 && /^any /.test(got.ranges[k][2].trim())),
         () => `${name}: ranges ${JSON.stringify(got.ranges)} vs ${JSON.stringify(r.ranges.map((g) => [g.min, g.max]))}`);
     }
-    if (r.status === 'best') ok(/Free a second value .*part 1’s C/.test(got.suggest), () => `${name}: suggests a second value (${got.suggest})`);
+    if (r.status === 'best') ok(/Free a second value .*part 1 \(Series C\)/.test(got.suggest), () => `${name}: suggests a second value (${got.suggest})`);
   }
   for (const s of MUST) ok(seen.has(s), `the message "${s}" was reached`);
 
@@ -289,7 +293,7 @@ try {
   ok((await query(p)).includes('u=1,2') && (await panel(p)).status === 'solved', async () => `mouse: two marked, two solutions (${await query(p)})`);
   await p.click('[data-solve-mark="f0"]');
   await settle(p);
-  ok((await query(p)).includes('u=2,f0') && /part 1’s C is no longer solved for/.test(await p.textContent('[data-mark-note]') ?? ''), async () => `a third mark replaces the oldest and says so (${await query(p)})`);
+  ok((await query(p)).includes('u=2,f0') && /part 1 \(Series C\) is no longer solved for/.test(await p.textContent('[data-mark-note]') ?? ''), async () => `a third mark replaces the oldest and says so (${await query(p)})`);
   await p.click('[data-undo]');
   await settle(p);
   ok((await query(p)).includes('u=1,2') && await p.$('[data-mark-note]') === null, async () => `Undo takes a mark back; the note goes (${await query(p)})`);
@@ -361,6 +365,8 @@ try {
   await p.keyboard.press('Space');
   await settle(p);
   ok((await query(p)).includes('u=1'), async () => `Space marks (${await query(p)})`);
+  // The Solve panel is in the Solver tab: reached by the keys too (back to the tab list, the arrow keys, Tab into the panel).
+  await openTabByKeys(p, 'solver');
   tabs = 0;
   while (tabs++ < 40 && !(await p.evaluate(() => document.activeElement?.getAttribute('data-solve-mark') === 'f0'))) await p.keyboard.press('Tab');
   await p.keyboard.press('Enter');
@@ -391,14 +397,14 @@ try {
   for (const width of [390, 320]) {
     const phone = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' });
     const t = await open(phone, CASES.nothing);
-    await t.locator('[data-tile="1"]').tap();
-    await t.locator('[data-card] [data-solve-mark="value"]').tap();
-    await t.locator('[data-tile="0"]').tap();
-    await t.locator('[data-card] [data-solve-mark="value"]').tap();
+    await t.tap('[data-tile="1"]');
+    await t.tap('[data-card] [data-solve-mark="value"]');
+    await t.tap('[data-tile="0"]');
+    await t.tap('[data-card] [data-solve-mark="value"]');
     await settle(t);
     ok((await query(t)).includes('u=2,1') && (await panel(t)).status === 'solved', async () => `${width} px: a tap marks (${await query(t)})`);
     ok(await noScroll(t), `${width} px: no horizontal scroll with solutions`);
-    await t.locator('[data-solve-mark="f0"]').tap();
+    await t.tap('[data-solve-mark="f0"]');
     await t.locator('[data-apply="0"]').scrollIntoViewIfNeeded().catch(() => {});
     ok(await noScroll(t), `${width} px: no horizontal scroll with the mark note`);
     for (const name of ['family', 'range', 'best', 'samejob', 'lines']) {
@@ -409,7 +415,7 @@ try {
     await settle(t);
     ok(await noScroll(t), `${width} px: no horizontal scroll with the point's fields`);
     await load(t, CASES.solved);
-    await t.locator('[data-apply="0"]').tap();
+    await t.tap('[data-apply="0"]');
     await settle(t);
     ok(offGoal(await linked(t)) < 1e-9, `${width} px: Apply by tap`);
     if (shots && width === 390) {

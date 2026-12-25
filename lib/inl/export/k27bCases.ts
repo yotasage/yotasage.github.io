@@ -1,5 +1,5 @@
 /**
- * K27b's figures as look cases (lookCases.ts' `LookCase`), for check-py.mjs, check-tex.mjs and the unit tests: BL599,
+ * K27b's figures as look cases (lookCases.ts' `LookCase`), for check-py.mjs, check-tex.mjs and the unit tests: BL899,
  * the comparison charts with the ±0.5 and ±1 LSB guides and the typed limit (one number, per code range, a curve) as
  * the Export tab makes them (inputs/guides.ts).
  * Test support only: never imported by the page.
@@ -60,7 +60,7 @@ const WORDS: Record<string, string> = { 'inl.lim.legend': 'Limit {what}', 'inl.l
 export const caseWords = (k: string, v?: Record<string, unknown>): string => (WORDS[k] ?? k).replace(/\{(\w+)\}/g, (m, n: string) => (v && n in v ? String(v[n]) : m));
 
 let guide: LookCase[] | null = null;
-/** BL599: the guides on Runs, Up/down, Logs and the pair overlaid and side by side. */
+/** BL899: the guides on Runs, Up/down, Logs and the pair overlaid and side by side. */
 export function guideCases(): LookCase[] {
   if (guide) return guide;
   const table = goldenFixturesB().O.p.res.table;
@@ -105,7 +105,7 @@ export function stackOf(kind: string, parts: StackPart[], shareX = true, own = f
 }
 const INL_BARE = { guides: { half: false, one: false }, poly: undefined, compare: undefined, carries: undefined };
 
-/** The composed figures of BL593 by name (`own`: combined from the list). */
+/** The composed figures of BL893 by name (`own`: combined from the list). */
 export function composedInputs(): Record<string, FigureInput> {
   const table = goldenFixturesB().O.p.res.table;
   const range = figureGuides({ limit: 'on' }, CASE_LIMITS.range, table, caseWords as never);
@@ -126,7 +126,7 @@ const ADC_TRANS = goldenCases().find((g) => g.kind === 'adc-trans')!.name;
 const placed = (place: LegendLook['place']): LookVariant => ({ ...PLAIN, look: { ...PLAIN.look, legend: { place, columns: 1, frame: true } } });
 
 let stacks: LookCase[] | null = null;
-/** BL593: the composed and combined figures, and a stack's legend in a place the visitor chose. */
+/** BL893: the composed and combined figures, and a stack's legend in a place the visitor chose. */
 export function composedCases(): LookCase[] {
   if (stacks) return stacks;
   const all = composedInputs();

@@ -333,7 +333,7 @@ test('BL514: the clock fit and the pairing run in slices with progress, and give
   assert.deepStrictEqual(strip(one).fit, { ...once, ms: 0 });
 });
 
-test('K3, BL577: two logs stamped by the PC clock are paired at it with no vote, the UTC offsets apart; the fit is still reported', () => {
+test('K3, BL877: two logs stamped by the PC clock are paired at it with no vote, the UTC offsets apart; the fit is still reported', () => {
   const { p, n } = synthPair(ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 }));
   // Instrument control's files: N's stamps are the PC clock as P's (its meter clock corrected), N's header at UTC+02:00.
   const pv = synthView(p.truth);

@@ -19,7 +19,9 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `serial.layout`, splitters.
 - [SerialTitleBar.tsx](../../components/Serial/SerialTitleBar.tsx) (5 kB), [SerialToolbar.tsx](../../components/Serial/SerialToolbar.tsx)
   (7 kB: Ports panel, Port ▾, Time ▾, View ▾, Freeze, Copy, Clear; `DEVICE_IDS`, `viewLabel`, `setView`),
-  [StartScreen.tsx](../../components/Serial/StartScreen.tsx) (3 kB), [PortsPanel.tsx](../../components/Serial/PortsPanel.tsx)
+  [StartScreen.tsx](../../components/Serial/StartScreen.tsx) (3 kB; while it shows, `SerialTool.tsx` makes what lies
+  under it inert in the box `serial-under-start`: tiles, find and filter bars, terminal, send bar, macro row; BL721),
+  [PortsPanel.tsx](../../components/Serial/PortsPanel.tsx)
   (2.5 kB, S5a1's short Ports list and the rail), [SerialStatusLine.tsx](../../components/Serial/SerialStatusLine.tsx)
   (4.5 kB, read twice a second), [SerialWait.tsx](../../components/Serial/SerialWait.tsx) (2.5 kB),
   [icons.tsx](../../components/Serial/icons.tsx) (2.4 kB), [types.ts](../../components/Serial/types.ts) (`SourceEntry`).
@@ -38,10 +40,10 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   [Serial.module.css](../../styles/Serial.module.css) (start screen, Ports, status items),
   [SerialTerminal.module.css](../../styles/SerialTerminal.module.css) (the view, row and style tokens, highlights),
   [SerialTokens.module.css](../../styles/SerialTokens.module.css) (`--se-*`, the ANSI palettes; the only raw colours).
-- Harness: [ui.mjs](../../scripts/harness/serial/ui.mjs) (`npm run ui [base URL]`, `UI_ONLY=start,terminal`),
+- Harness: [ui.mjs](../../scripts/harness/serial/ui.mjs) (`npm run ui [base URL]`, `UI_ONLY=start,terminal`; `UI_LOCALE=nb-NO`: the browser's language, D725; `UI_FOLDER=standin`: area folder without the native dialog, D724),
   [ui-lib.mjs](../../scripts/harness/serial/ui-lib.mjs) (site, areas, frames, shots),
   [ui-start.mjs](../../scripts/harness/serial/ui-start.mjs), [ui-terminal.mjs](../../scripts/harness/serial/ui-terminal.mjs).
-- S5a2, the Ports panel: `usePorts.ts`, `PortsPanel.tsx` (rewritten), `PortInspector.tsx` (with the 1200-baud dialog), `styles/SerialPorts.module.css`, `lib/ui/i18n/serialPorts.ts` + `serialPortsNb.ts`; harness `ui-connect.mjs` (area `connect`).
+- S5a2, the Ports panel: `usePorts.ts`, `PortsPanel.tsx` (rewritten), `PortInspector.tsx` (with the 1200-baud dialog), `styles/SerialPorts.module.css`, `lib/ui/i18n/serialPorts.ts` + `serialPortsNb.ts`; harness `ui-connect.mjs` (area `connect`). `usePorts.reopen` always closes first (D723, BL615: the mirror hears of an open later than the open's answer); the row that holds the worker's batches back checks it. `usePorts.retune` (D726, BL669): a profile changed while the port waits for its device goes to the worker's link (`SerialClient.retune`), so it opens with it; area connect's row counts the opens by baud rate (fakeSerial.js `opened`).
 - S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, repeat; the editor is Inspector › Macro since S6d2,, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group: find, filter, Colours, Marks ▾, undo); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts` + `serialSendNb.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
 - S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
 - S5c1, the selection: `copySelection.ts` (Ctrl+C and the menu's copies, the copy wait, `window.__serialCopy`), `TermMenu.tsx` (the terminal's menu), `pickButton.ts` ("Log this value" button); `terminalView.ts` gains `copySpec`, `valuePick`, `logged`, `picks`, `onContext`, `timesShown`, the bars' buttons; `Terminal.tsx` `onLogValue`; `SerialClient.rowsFor`; `styles/SerialSelect.module.css`; `lib/ui/i18n/serialSelect.ts` + `serialSelectNb.ts`. Harness: `ui-select.mjs` (area select).
@@ -151,7 +153,7 @@ Key map and the Inspector’s reading sections (S6d2):
   KeyMap.tsx (the part); `keyMapKey.ts` holds
   `opensKeyMap` apart from the table, for the first load.
 - `InspectorFrame.tsx` (head, ×, rail, Escape, focus in and back; D323), `RulesInspector.tsx` (Inspector › Colour
-  rules, lazy part `RulesInspector`, `serial-rules`), `MacroEditor.tsx` (Inspector › Macro, lazy part `MacroEditor`,
+  rules, lazy part `RulesInspector`, `serial-rules`; D727: a rule turned off as too slow says so there, `serial-rule-slow`, with Turn on again, `serial-rule-resume`; useReading.ts holds the one `ruleSet` of both terminals, `slowRules` and `resumeRule`), `MacroEditor.tsx` (Inspector › Macro, lazy part `MacroEditor`,
   `serial-macro-editor`); `styles/SerialInspect.module.css`. `useReading.ts` returns `rulesOpen`, `setRulesOpen`,
   `inspectTick`; `ReadingTools.tsx` takes `rulesShown`; SerialTool.tsx's Inspector tabs since U1b: Port, Logger, Tile, Colours, Macro (D380).
 - `SerialStatusLine.tsx` takes `state` (D324).
@@ -238,7 +240,7 @@ Key map and the Inspector’s reading sections (S6d2):
   and the logger's port, `take` (the offer: `offerParts`, D569), `captures` on the API. `tileBoard.ts` keeps a tile's
   statistics while its port and value stay; `noteOf` replaces `hasLogger`.
 - `ValuesStrip.tsx`: "+ Tile" (`serial-values-tile`, D565), the title names value and port, colour from a logger of the
-  port picking the value. `TileInspector.tsx`: `TileFrom` (Comes from `serial-ti-from[data-port][data-value][data-capture]`,
+  port picking the value. `TileInspector.tsx`: `TileFrom` (Comes from `serial-ti-from[data-port][data-value][data-capture]`, D730's note `serial-ti-every` when a logger of the port with steps picks the value, and `serial-le-pin-every` in LoggerEditor.tsx at the pin,
   `serial-ti-waits`, Port `serial-ti-port`, Value `serial-ti-pick`, "Edit the capture" `serial-ti-logger`).
   `PortSelect.tsx` (the Port field's grouped list, shared with LoggerEditor's PortField). `captureText.ts` (a capture in a
   few words; registers serialCapture's words). `LoggerCaptures.tsx`: `ValuesSection` (`serial-le-values`,

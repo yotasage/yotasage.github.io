@@ -1,6 +1,7 @@
 import React from 'react';
 
-import styles from '../../styles/Fields.module.css';
+import { numberSettled, numberTyped } from '../../lib/ui/numberField';
+import styles from './fieldClasses';
 
 export function Field({ label, help, wide, children }: { label: string; help?: string; wide?: boolean; children: React.ReactNode }) {
   return (
@@ -41,34 +42,67 @@ export function Checkbox({ label, checked, onChange, disabled, wide }: {
   );
 }
 
-// Number input that keeps whatever the user is typing, and reports clamped numbers upwards.
-export function NumberInput({ value, onChange, min, max, step }: {
+// A number field that keeps the visitor's own text while it is typed in (lib/ui/numberField.ts). A number inside the
+// limits is reported upwards at once; anything else is marked as not taken (`aria-invalid`, the red border) and the
+// value in use stays. When the field is left or Enter is pressed it settles: a number outside the limits goes to the
+// nearest one, and a text that is no number gives way to the value in use.
+export function NumberInput({ value, onChange, min = -Infinity, max = Infinity, step, integer = false, id, ariaLabel, className, format, testId, title, disabled }: {
   value: number;
   onChange: (v: number) => void;
-  min: number;
-  max: number;
+  min?: number;
+  max?: number;
   // 'any' accepts decimals of any length without the browser marking them as invalid.
   step?: number | 'any';
+  // Whole numbers only: a fraction is not taken while typed and rounded when the field settles.
+  integer?: boolean;
+  id?: string;
+  ariaLabel?: string;
+  // Replaces the shared look (a page with its own field style); the red mark of a text that is not taken is added.
+  className?: string;
+  // How the value in use is written while the field is not typed in (a clock's "07"); String(value) without it.
+  format?: (v: number) => string;
+  testId?: string;
+  title?: string;
+  disabled?: boolean;
 }) {
-  const [text, setText] = React.useState(String(value));
-  React.useEffect(() => {
-    if (Number(text) !== value) setText(String(value));
-  }, [value]);
+  // null while the field is not being typed in: it then shows the value in use.
+  const [text, setText] = React.useState<string | null>(null);
+  const [seen, setSeen] = React.useState(value);
+  if (!Object.is(seen, value)) {
+    setSeen(value);
+    // A value that came from elsewhere (a preset, undo) replaces what was being typed.
+    if (text !== null && numberTyped(text, min, max, integer) !== value) setText(null);
+  }
+  const settle = () => {
+    if (text === null) return;
+    const n = numberSettled(text, value, min, max, integer);
+    setText(null);
+    if (n !== value) onChange(n);
+  };
+
+  const notTaken = text !== null && numberTyped(text, min, max, integer) === null;
 
   return (
     <input
-      className={styles.input}
+      id={id}
+      aria-label={ariaLabel}
+      className={className === undefined ? styles.input : notTaken ? `${className} ${styles.notTaken}` : className}
+      data-testid={testId}
+      title={title}
+      disabled={disabled}
       type="number"
-      min={min}
-      max={max}
+      min={Number.isFinite(min) ? min : undefined}
+      max={Number.isFinite(max) ? max : undefined}
       step={step ?? 1}
-      value={text}
+      value={text ?? (format ? format(value) : String(value))}
+      aria-invalid={notTaken ? true : undefined}
       onChange={(e) => {
         setText(e.target.value);
-        const n = Number(e.target.value);
-        if (e.target.value !== '' && Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
+        const n = numberTyped(e.target.value, min, max, integer);
+        if (n !== null && n !== value) onChange(n);
       }}
-      onBlur={() => setText(String(value))}
+      onBlur={settle}
+      onKeyDown={(e) => { if (e.key === 'Enter') settle(); }}
     />
   );
 }

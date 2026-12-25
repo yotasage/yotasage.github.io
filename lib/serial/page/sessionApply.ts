@@ -78,6 +78,8 @@ export function sessionPatterns(s: Session): SessionPattern[] {
   // V2a: the list's regex captures (steps compile to regexes that cannot run away, D524)
   s.captures.forEach((c, i) => {
     if (c.kind === 'regex') out.push({ part: 'captures', index: i, name: c.id, where: 'pattern', pattern: c.pattern, flags: c.caseSensitive === false ? 'i' : '' });
+    // BL666: the regexes of the lines it reads
+    if (c.kind !== 'steps') for (const l of c.lines ?? []) if (l.regex) out.push({ part: 'captures', index: i, name: c.id, where: 'pattern', pattern: l.text, flags: l.caseSensitive === false ? 'i' : '' });
   });
   s.colours.forEach((r, i) => {
     if (r.regex && r.text) out.push({ part: 'colours', index: i, name: r.text, where: 'text', pattern: r.text, flags: r.caseSensitive ? '' : 'i' });

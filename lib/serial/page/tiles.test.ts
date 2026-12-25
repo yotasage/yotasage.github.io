@@ -5,6 +5,7 @@ import { DEVICES } from '../devices';
 import { capturesOf } from '../logger/capture';
 import { fromPreset } from '../logger/logger';
 import { ValueTrack } from '../mirror';
+import { newerText } from './newerText';
 import {
   ageParts, checkTiles, formatValue, parseDecimal, RateMeter, siDefault, sparkPath, textPlaces, tileFromPreset, tilesForCapture, TileStats,
   tileView, windowStats, type TileSpec, type ValueTileSpec,
@@ -212,4 +213,38 @@ test('tiles: a chosen window and the statistics left out (S5c3, D168)', () => {
   assert.deepEqual(kept[0], { ...spec, windowMs: 10_000, hide: ['mean', 'spark'] });
   assert.deepEqual(kept[1], { ...spec, id: 't2' });
   assert.deepEqual(kept[2], { ...spec, id: 't3' });
+});
+
+test('values (BL624): a reading is the value\'s own newest text, not the newest record\'s', () => {
+  const read = (looks: [ValueTrack | undefined, string][]): string | null => {
+    const best = { time: -Infinity, text: '' };
+    for (const [tr, column] of looks) newerText(best, tr, column);
+    return best.text !== '' ? best.text : null;
+  };
+  // the worker's batch: only its newest record, with each column's own newest text and time beside it
+  const a = new ValueTrack();
+  a.push(1020, ['temp', 'hum'], ['', '40'], [NaN, 40], ['21.5', '40'], [1010, 1020]);
+  assert.equal(read([[a, 'temp']]), '21.5', 'the newest record gave no temperature');
+  assert.equal(read([[a, 'hum']]), '40');
+  assert.equal(read([[a, 'other']]), null);
+  assert.equal(read([[undefined, 'temp']]), null);
+  // a value that has not come at all
+  const none = new ValueTrack();
+  none.push(1000, ['temp', 'hum'], ['', '1'], [NaN, 1], ['', '1'], [NaN, 1000]);
+  assert.equal(read([[none, 'temp']]), null);
+  // several tracks feed one value: the newest that gave it, whichever has the newest record
+  const b = new ValueTrack();
+  b.push(1030, ['x', 'temp'], ['9', ''], [9, NaN], ['9', '20.0'], [1030, 1005]);
+  assert.equal(read([[a, 'temp'], [b, 'temp']]), '21.5');
+  assert.equal(read([[b, 'temp'], [a, 'temp']]), '21.5');
+  const c = new ValueTrack();
+  c.push(1040, ['temp'], ['22'], [22], ['22'], [1040]);
+  assert.equal(read([[a, 'temp'], [c, 'temp'], [b, 'temp']]), '22');
+  // records pushed without the worker's lists (a caller from before) are kept here; new columns start empty
+  const d = new ValueTrack();
+  d.push(1, ['temp', 'hum'], ['5', ''], [5, NaN]);
+  d.push(2, ['temp', 'hum'], ['', '60'], [NaN, 60]);
+  assert.deepEqual([d.last, d.lastTimes], [['5', '60'], [1, 2]]);
+  d.push(3, ['hum'], [''], [NaN]);
+  assert.equal(read([[d, 'hum']]), null);
 });

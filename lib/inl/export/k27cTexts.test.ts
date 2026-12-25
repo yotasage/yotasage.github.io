@@ -1,6 +1,6 @@
 /**
- * K27c: the texts of the figures: BL706 (a legend above a titled chart no wider than its panel, in the Python script), BL707
- * (the line's name off the levels), BL708 (the Runs map's row names in the look's palette), BL709 (the drift model's words
+ * K27c: the texts of the figures: BL806 (a legend above a titled chart no wider than its panel, in the Python script), BL807
+ * (the line's name off the levels), BL808 (the Runs map's row names in the look's palette), BL809 (the drift model's words
  * off a flat curve).
  */
 import assert from 'node:assert/strict';
@@ -39,7 +39,7 @@ const through = (b: [number, number, number, number], xy: ArrayLike<number>): bo
   return false;
 };
 
-test("BL707: the transfer chart's line name is off the levels, rising or falling, wide or narrow", () => {
+test("BL807: the transfer chart's line name is off the levels, rising or falling, wide or narrow", () => {
   const rising = goldenCases().find((g) => g.name === 'transfer-owner')!.input!();
   for (const [name, fi, base] of [['rising', rising, 'bottom'], ['falling', fallingTransfer(), 'top']] as const) {
     for (const [width, height] of [[760, 440], [315, 440], [340, 220]]) {
@@ -54,7 +54,7 @@ test("BL707: the transfer chart's line name is off the levels, rising or falling
   }
 });
 
-test("BL708: the Runs map names its rows in its runs' line colours: the palette's, or the chart's own", () => {
+test("BL808: the Runs map names its rows in its runs' line colours: the palette's, or the chart's own", () => {
   const names = (input: CompareInput) => flat(compareList(input).list.items).filter((i) => i.k === 'text' && i.align === 'right' && i.baseline === 'middle' && input.runs!.runs.some((r) => r.name === i.text));
   const own = goldenCases().find((g) => g.name === 'compare-runs-diff')!.input!().input as CompareInput;
   assert.deepEqual(names(own).map((n) => n.color), own.runs!.runs.map((r) => r.colour));
@@ -71,7 +71,7 @@ test("BL708: the Runs map names its rows in its runs' line colours: the palette'
   assert.deepEqual(off.map((n) => n.color), own.runs!.runs.map((r, i) => (i === 0 ? own.theme.ink2 : r.colour)));
 });
 
-test('BL709: on the drift model the run names and the reference time are off the curve, or left to the legend', () => {
+test('BL809: on the drift model the run names and the reference time are off the curve, or left to the legend', () => {
   let left = 0;
   let kept = 0;
   const check = (input: DriftModelInput, name: string) => {
@@ -103,7 +103,7 @@ test('BL709: on the drift model the run names and the reference time are off the
   assert.equal(items.find((i) => i.text === g.words.tRef)!.y, L.oY + L.oH - 4);
 });
 
-test("BL706: under a figure's title the Python script measures the legend outside the layout, against its panel", () => {
+test("BL806: under a figure's title the Python script measures the legend outside the layout, against its panel", () => {
   const c = textCases().find((q) => q.name === 'k27c-title-model@ieee-single')!;
   const py = pythonScript(figureSpec(c.fi, c.extra ?? {}), presetSetup('ieee-single')).script;
   const above = /def legend_above[\s\S]*?(?=\n\n\ndef )/.exec(py)![0];

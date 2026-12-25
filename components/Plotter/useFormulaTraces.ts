@@ -9,10 +9,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { makeWaveformId } from '../../lib/waveforms/types';
 import { ownAxisFirstName, ownAxisKind, ownAxisUnit, type OwnAxisKind } from '../../lib/plotter/ownAxis';
+import { isFamily } from '../../lib/plotter/sweepView';
 import type { FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
 import type { TFunc } from '../../lib/ui/i18n';
 import type * as AlignPage from '../../lib/plotter/alignPage';
+import { formulaErrorText } from './formulaErrors';
 import type { PlotHostLink } from './usePlotHost';
 import type { PlotterUi } from './usePlotterUi';
 import type { usePlotterSession } from './usePlotterSession';
@@ -78,7 +80,9 @@ export function useFormulaTraces(deps: { plotHost: PlotHostLink; sess: Session; 
       if (!ds[0]) throw new Error(t('plotter.align.noData'));
       const kind = ownAxisKind(f.expression);
       const at = targetOf(f.expression, f.base ? { datasetId: f.base.id, xOffset: f.patch?.xOffset } : null);
-      const base = f.base ?? at.base;
+      // BL752: a formula that reads a family of runs is evaluated on the family's X (the formula reader is loaded only then).
+      const runs = !kind && ds.length > 1 && ds.some((d) => isFamily(d.sweep)) ? (await loadAlignPage()).familyBase(f.expression, ds, trs) : undefined;
+      const base = (f.base && isFamily(f.base.sweep) ? f.base : runs) ?? f.base ?? at.base;
       const unit = f.unit || (kind ? ownAxisUnit(f.expression) : '');
       const { channelId, trace } = buildDerivedTrace({ baseDs: base, expression: f.expression, label: f.label, unit, traces: trs, color: nextColor(trs.length) });
       const store = { channelId, name: f.label, unit, ...(kind ? { axisDatasetId: at.axisDatasetId } : {}) };
@@ -131,12 +135,12 @@ export function useFormulaTraces(deps: { plotHost: PlotHostLink; sess: Session; 
       try {
         await addFormulaTrace({ expression, label, unit });
       } catch (err) {
-        setCalcError(err instanceof Error ? err.message : 'Expression evaluation failed.');
+        setCalcError(await formulaErrorText(err, t, 'Expression evaluation failed.'));
       } finally {
         setIsBusy(false);
       }
     },
-    [addFormulaTrace, setCalcError, setIsBusy]
+    [addFormulaTrace, setCalcError, setIsBusy, t]
   );
 
   /** Evaluates formula trace `tr` again with `expression` (its own or a new one) and keeps the values. */
@@ -163,7 +167,7 @@ export function useFormulaTraces(deps: { plotHost: PlotHostLink; sess: Session; 
         await evaluate(target, newExpr);
         editDoc('plotter.edit.editTrace', { name: target.label }, (prev) => ({ ...prev, traces: prev.traces.map((tr) => (tr.id === traceId ? { ...tr, expression: newExpr } : tr)) }));
       } catch (err) {
-        setCalcError(err instanceof Error ? err.message : 'Expression update failed.');
+        setCalcError(await formulaErrorText(err, t, 'Expression update failed.'));
       } finally {
         setIsBusy(false);
       }
@@ -191,11 +195,11 @@ export function useFormulaTraces(deps: { plotHost: PlotHostLink; sess: Session; 
         try {
           await evaluate(tr, tr.expression);
         } catch (err) {
-          setCalcError(err instanceof Error ? err.message : 'Expression update failed.');
+          setCalcError(await formulaErrorText(err, t, 'Expression update failed.'));
         }
       }
     });
-  }, [traces, evaluate, setCalcError]);
+  }, [traces, evaluate, setCalcError, t]);
 
   const ownShown = ownView !== null && traces.some((x) => x.visible && isOwn(x));
   return { addFormulaTrace, handleAddDerivedTrace, handleReevaluateDerivedTrace, ownView: ownShown ? ownView : null, showTimeTraces };

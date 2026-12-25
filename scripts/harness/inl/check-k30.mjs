@@ -1,5 +1,5 @@
-// Step K30's engine checks against numpy (ref_k30.py): BL714, what a pair's edges say against chance (pairChance.ts);
-// BL716, what a bend of the drift could hide in the INL (driftAlias.ts).
+// Step K30's engine checks against numpy (ref_k30.py): BL814, what a pair's edges say against chance (pairChance.ts);
+// BL816, what a bend of the drift could hide in the INL (driftAlias.ts).
 // Called by check.mjs, or alone with `node check-k30.mjs` after a build (`.build`).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

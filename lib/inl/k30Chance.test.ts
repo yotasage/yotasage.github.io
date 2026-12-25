@@ -1,4 +1,4 @@
-// K30, BL714: the pair's clock fit judges a match against chance (pairChance.ts): logs that share nothing are not
+// K30, BL814: the pair's clock fit judges a match against chance (pairChance.ts): logs that share nothing are not
 // matched, logs of one staircase still are. scripts/harness/inl/study-k30-pairs.mjs has the same over more pairs.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -21,14 +21,14 @@ const matched = (family: Family, n: number) => {
   return { any, placed };
 };
 
-test('BL714: logs that share nothing are not matched, at 5 to 20 readings a code (before: 47 to 100 %)', () => {
+test('BL814: logs that share nothing are not matched, at 5 to 20 readings a code (before: 47 to 100 %)', () => {
   for (const family of UNRELATED) {
     const { any } = matched(family, 60);
     assert.ok(any <= 3, `${family}: ${any} of 60 matched`);
   }
 });
 
-test('BL714: two logs of one staircase are matched and placed as before', () => {
+test('BL814: two logs of one staircase are matched and placed as before', () => {
   for (const [family, least] of [['whole', 59], ['few-edges', 59], ['long-dwell', 57], ['uneven', 54], ['range', 58], ['setup', 48]] as const) {
     assert.ok(RELATED.includes(family));
     const { placed } = matched(family, 60);
@@ -51,7 +51,7 @@ const say = (p: ReturnType<typeof both>, aheadMs: number) => {
   return r.value;
 };
 
-test('BL714: the evidence grows with the dwell, and falls when resets meet ordinary steps', () => {
+test('BL814: the evidence grows with the dwell, and falls when resets meet ordinary steps', () => {
   const [short, long] = [say(both(0.3, 8), 7000), say(both(0.3, 60), 7000)];
   assert.ok(short.pass && long.pass);
   // The same 94 edges say ln(60/8) more each at 60 readings a code.

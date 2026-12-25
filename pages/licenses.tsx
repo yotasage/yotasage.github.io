@@ -164,7 +164,7 @@ export default function Licenses() {
               <h2>{t('licenses.section.python')}</h2>
               <p className={styles.lead}>
                 {t('licenses.section.pythonLeadPre')}
-                <code>/pyodide/</code>
+                <code>{process.env.NEXT_PUBLIC_PYTHON_STANDALONE === '1' ? '/pyodide/' : 'python.yotasage.com/pyodide/'}</code>
                 {t('licenses.section.pythonLeadPost')}
               </p>
               <Entries entries={python} noText={noText} />

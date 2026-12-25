@@ -4,7 +4,7 @@
 // INL and of the DNL against the DAC's own levels (LSB), the coverage of the 95 % bars (INL terminal and best fit, DNL,
 // and the INL at the codes where the moved bit switches on), the median half-width of the INL bar, and which models the
 // cross-validation picked. The time bases that were left out (piecewise linear, splines) are in commit 644d7b7f.
-// --no-bends: the engine as before K31, without its test against a drift that bends at the runs' starts (BL734).
+// --no-bends: the engine as before K31, without its test against a drift that bends at the runs' starts (BL834).
 //   node check-driftbasis.mjs [--seeds 200] [--first 9000] [--layouts two,partial] [--truths none,bit]
 //                             [--models poly,auto] [--sweep] [--no-bends] [--owner --dir … --a … --b …]
 import { createRequire } from 'node:module';
@@ -40,7 +40,7 @@ const LAYOUTS = {
   six: Array.from({ length: 6 }, () => run(-1)),
 };
 // `line` (K30): o and g straight lines in time.
-// K31 (BL734): `offset` and `gain`: only the offset, or offset and gain, change per run; `weak`: the top bit by 60 µV
+// K31 (BL834): `offset` and `gain`: only the offset, or offset and gain, change per run; `weak`: the top bit by 60 µV
 // (a sixteenth of the owner's); `kinkbit`: new slopes at every run's start and the bits of `bit`; `wave`: a temperature's sine
 // of the other truths' size, `ripple` a tenth of it.
 const TRUTHS = ['none', 'line', 'smooth', 'kink', 'wave', 'ripple', 'offset', 'gain', 'weak', 'top', 'bit', 'both', 'kinkbit'];
@@ -201,7 +201,7 @@ async function studyDriftBasis({ build, args, owner }) {
             hit(q.cB, B.inl[i] - tr.inlBest.get(l.code), B.inlU[i], B.inlK[i]);
             if (T.inlU[i] > 0) q.hw.push(T.inlK[i] * T.inlU[i]);
           });
-          // K30 (BL716): per log the figure of driftAlias.ts and the share of codes whose bar misses the truth.
+          // K30 (BL816): per log the figure of driftAlias.ts and the share of codes whose bar misses the truth.
           if (d) q.alias.push([d.alias?.ratio ?? 0, 1 - (q.cT[0] - before[0]) / (q.cT[1] - before[1]), !!d.alias?.note]);
           steps.forEach((x, i) => {
             const e = T.dnl[i] - tr.dnl.get(x.code);

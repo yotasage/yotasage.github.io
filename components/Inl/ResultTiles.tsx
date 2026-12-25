@@ -47,7 +47,7 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
 function voltTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: number | null, limits: Limits): Tile[] {
   const table: LinearityTable = src.table;
   const line = table.chosen;
-  // K26a (BL586): `fs` says where the full scale comes from ("measured": % FS is of the measured span; no ideal line).
+  // K26a (BL886): `fs` says where the full scale comes from ("measured": % FS is of the measured span; no ideal line).
   const out: Tile[] = [{ k: 'lsb', label: t('inl.sum.lsb', { line: line ? t(`inl.line.${line.kind}`) : '' }), value: line ? voltText(line.lsb) : '–', data: line ? { value: String(line.lsb), fs: table.fullScaleFrom } : undefined }];
   if (line) out.push({ k: 'zero', label: t('inl.res.zero'), value: voltText(line.offsetV), data: { value: String(line.offsetV) } });
   const ie = table.idealErrors;
@@ -64,7 +64,7 @@ function voltTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: numb
     out.push({ k: 'offset', label: `${t('inl.sum.offset', { c: ie.atCode })}${tag}`, value: `${signed(ie.offsetLsb, 3)} LSB`, sub: withVolt(`${signed(ie.offsetPctFs, 3)} % FS`, ov), title, data: withV({ ...data, value: String(ie.offsetLsb), pct: String(ie.offsetPctFs), code: String(ie.atCode) }, ov) });
     out.push({ k: 'gain', label: `${t('inl.sum.gain')}${tag}`, value: `${signed(ie.gainLsb, 3)} LSB`, sub: `${signed(ie.gainPctFs, 3)} % FS`, title, data: { ...data, value: String(ie.gainLsb), pct: String(ie.gainPctFs) } });
   }
-  // K27d (BL704): said in the figure's own sub-line, so the rail, the headline and the report all say it.
+  // K27d (BL804): said in the figure's own sub-line, so the rail, the headline and the report all say it.
   const unmet = src.unmet ? `${t('inl.sum.unmet')} · ` : '';
   for (const [k, e, dnl] of [['dnl', line?.maxDnl ?? null, true], ['inl', line?.maxInl ?? null, false]] as const) {
     out.push(e
@@ -89,7 +89,7 @@ function voltTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: numb
     out.push({
       k: 'limits', label: t('inl.lim.tile2', { what }), value: chk.failCodes.length ? t('inl.lim.fail', { n: chk.failCodes.length }) : t('inl.lim.pass'),
       sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }),
-      // K27a (BL701): a limit in % FS with no ideal line is of the measured span.
+      // K27a (BL801): a limit in % FS with no ideal line is of the measured span.
       title: t(limits.check === 'value' ? 'inl.lim.titleValue' : 'inl.lim.title') + (what.includes('%') && table.fullScaleFrom === 'measured' ? `. ${t('inl.unit.pctSpan')}` : ''),
       // V1c: the chart of the first failing code (INL when its INL fails, else the DNL of the step into it).
       data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails), checked: String(chk.checked), chart: chk.inl.find((q, i) => q === 'fail' || chk.dnl[i] === 'fail') === 'fail' ? 'inl' : 'dnl' },

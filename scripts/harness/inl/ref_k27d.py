@@ -1,4 +1,4 @@
-"""K27d (BL704): the clock of one log against another when their rates differ, worked out by numpy alone.
+"""K27d (BL804): the clock of one log against another when their rates differ, worked out by numpy alone.
 
     python ref_k27d.py <in.json> <out.json>
 

@@ -1,4 +1,4 @@
-// K10 (docs/inl-dnl/backlog-sweep.md; BL582, BL257 + BL240, BL241, BL299, BL400, BL258, BL463), run by area `settings`
+// K10 (docs/inl-dnl/backlog-sweep.md; BL882, BL257 + BL240, BL241, BL299, BL400, BL258, BL463), run by area `settings`
 // after L7a's checks (ui-settings.mjs) and, for the kept settings, by area `memory` (ui-memory.mjs). The Inspector's
 // fields for engine steps K2–K5: the trims per band of visit lengths (on the owner's A0/B0, whose fast and slow runs
 // make two bands), the typed code count with its words, the noisy-visits toggle, no ideal line, N's own ideal values,
@@ -137,7 +137,7 @@ export async function areaSettingsK10(browser, base, flags, h) {
   ok(o.rec.errors.length === 0 && o.rec.outside.length === 0, 'K10: no page error, no outside request', [...o.rec.errors, ...o.rec.outside].slice(0, 3).join(' | '));
   await o.context.close();
 
-  // BL582: the owner's A0/B0 have two bands of visit lengths (fast and slow runs), each with its trims.
+  // BL882: the owner's A0/B0 have two bands of visit lengths (fast and slow runs), each with its trims.
   const a0p = join(ownerDir, 'A0.CSV');
   const b0p = join(ownerDir, 'B0.CSV');
   if (!existsSync(a0p) || !existsSync(b0p)) console.log(`NOTE the owner's A0.CSV and B0.CSV are not in ${ownerDir}: the K10 bands check is skipped`);
@@ -150,10 +150,10 @@ export async function areaSettingsK10(browser, base, flags, h) {
       const rows = [...document.querySelectorAll('[data-testid=inl-steps-bands] [data-from]')];
       return rows.length ? rows.map((e) => ({ from: +e.dataset.from, lead: +e.dataset.lead, trail: +e.dataset.trail, label: e.closest('[data-k]')?.querySelector('dt')?.textContent })) : null;
     }, null, { timeout: 20000 }).then((x) => x.jsonValue(), () => null);
-    ok(bands?.length === 2 && bands.every((b) => b.lead === 1 && b.trail === 0), "K10 BL582: the Steps section shows each band's trims (A0: visits of about 10 and 1350 readings, 1 / 0 each)", JSON.stringify(bands));
+    ok(bands?.length === 2 && bands.every((b) => b.lead === 1 && b.trail === 0), "K10 BL882: the Steps section shows each band's trims (A0: visits of about 10 and 1350 readings, 1 / 0 each)", JSON.stringify(bands));
     await pickChoice(w.page, 'inl-set-settling', 'fixed');
     const fixed = await w.page.waitForSelector('[data-testid=inl-steps-fixed-all]', { timeout: 10000 }).then(() => true, () => false);
-    ok(fixed, 'K10 BL582: fixed trims say they apply to visits of every length');
+    ok(fixed, 'K10 BL882: fixed trims say they apply to visits of every length');
     await w.context.close();
   }
 

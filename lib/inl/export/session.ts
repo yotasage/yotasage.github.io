@@ -47,7 +47,7 @@ import { linkPlots, logKey, plotsJson, readLinkPlots, readPlots } from '../plot/
 import type { HeadDoc } from '../headline/config';
 import { headlineJson, readHeadline, withSources } from '../headline/headSession';
 
-// K12 (BL583): the page applies a link's looks through the session module, so plotForms.ts stays off the first load.
+// K12 (BL883): the page applies a link's looks through the session module, so plotForms.ts stays off the first load.
 export { linkLooksOn, logKey, withLinkLooks } from '../plot/plotForms';
 
 export const SESSION_KIND = 'inl-dnl-session';
@@ -77,7 +77,7 @@ export interface SessionView {
   one?: boolean;
   diff?: boolean;
   side?: boolean;
-  /** K26a (BL589): K9's Runs map on ±0.01 LSB and the pair's P and N (Bits side by side, the Drift model beside), when on. */
+  /** K26a (BL889): K9's Runs map on ±0.01 LSB and the pair's P and N (Bits side by side, the Drift model beside), when on. */
   map?: boolean;
   pn?: boolean;
   /** K12: the dock's tab while the dock shows (the page checks it is one, and shows the dock at it). */
@@ -109,7 +109,7 @@ export interface LinkSettings {
   flagsIn: boolean;
   /** L11c: the typed ADC tests, by log id (kept settings) or by `logKey` (link); typed values only. */
   adc?: Record<string, AdcEdit>;
-  /** K27a (BL581): the typed time corrections, by log id or (link) by `logKey`; absent when none and in older ones. */
+  /** K27a (BL881): the typed time corrections, by log id or (link) by `logKey`; absent when none and in older ones. */
   times?: Record<string, TimeCorrection>;
   /** K24c (BL256): each log's own Steps and Levels settings, by log id or (link) by `logKey`; absent when none has any. */
   own?: Record<string, OwnStages>;
@@ -118,7 +118,7 @@ export interface LinkSettings {
   /** K12 (BL277): each log's range, left-out stretches and visit edits, by log id (written) or by `logKey` (read from
    *  the link's `g`); only in a link asked for with them. */
   logs?: Record<string, LogChoice>;
-  /** K26a (BL589): the chart's switches that are on (`VIEW_FLAGS`; the link's `w`), absent when none is on or in older
+  /** K26a (BL889): the chart's switches that are on (`VIEW_FLAGS`; the link's `w`), absent when none is on or in older
    *  links (the receiver's switches then stay as they are). */
   view?: ViewFlag[];
 }
@@ -241,7 +241,7 @@ export function adcFromLink(adc: Readonly<Record<string, AdcEdit>> | undefined, 
   return Object.keys(out).length ? out : undefined;
 }
 
-/** K27a (BL581): the time corrections, checked; undefined when none changes a time. */
+/** K27a (BL881): the time corrections, checked; undefined when none changes a time. */
 function readTimes(v: unknown, p: string): { times?: Record<string, TimeCorrection> } {
   if (v === undefined) return {};
   const times = typedTimes(rec(v, p, (x, q) => {
@@ -408,7 +408,7 @@ export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
 }
 
 const WORD = /^[a-z][a-z0-9-]{0,23}$/;
-/** K12 (BL276) and K26a (BL589): the chart's switches the session file and the settings link keep when on. */
+/** K12 (BL276) and K26a (BL889): the chart's switches the session file and the settings link keep when on. */
 export const VIEW_FLAGS = ['half', 'one', 'diff', 'side', 'map', 'pn'] as const;
 export type ViewFlag = (typeof VIEW_FLAGS)[number];
 /** K12 (BL276): the view's chart tab, switches and dock tab, written and read leniently: a short word or a switch that
@@ -560,7 +560,7 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
       const c = obj(x, q);
       return { ...(c.s === undefined ? {} : { selection: selection(c.s, `${q}.s`) }), ...(c.e === undefined ? {} : { visits: visitEdits(c.e, `${q}.e`) }) };
     });
-    // K26a (BL589): the switches on, short words; a word this page does not know is left out (a newer page's).
+    // K26a (BL889): the switches on, short words; a word this page does not know is left out (a newer page's).
     const w = o.w === undefined ? [] : list(o.w, 'link.w', 16, (x, q) => str(x, q, 24)).filter((f): f is ViewFlag => (VIEW_FLAGS as readonly string[]).includes(f));
     return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...readTimes(o.times, 'link.times'), ...readOwn(o.own, 'link.own'), ...(looks ? { looks } : {}), ...(logs && Object.keys(logs).length ? { logs } : {}), ...(w.length ? { view: [...new Set(w)] } : {}) };
   });

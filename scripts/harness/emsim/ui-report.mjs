@@ -12,6 +12,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 import * as importedSetup from '../../../lib/emsim/setup.ts';
 
@@ -21,6 +24,7 @@ const SU = d(importedSetup);
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
+const ROWS = 36; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -36,24 +40,24 @@ function pdfPages(buf) {
   return { boxes, pages };
 }
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await launchEdge(chromium);
 try {
   const open = async (ctx, url) => {
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(String(e)));
     await p.goto(url);
     await p.waitForSelector('[data-ready="true"]', { timeout: 30000 });
-    await p.locator('#export').scrollIntoViewIfNeeded();
+    await openTab(p, 'export');
     await p.waitForSelector('[data-report-ready]', { timeout: 30000 });
     await p.evaluate(() => { window.__prints = 0; window.print = () => { window.__prints++; }; });
     return p;
   };
   const prints = (p) => p.evaluate(() => window.__prints);
   const solveAll = async (p) => {
-    await p.waitForSelector('[data-results][data-state="done"][data-stale="false"]', { timeout: 60000 });
-    await p.locator('#via').scrollIntoViewIfNeeded();
+    await p.waitForSelector('[data-results][data-state="done"][data-stale="false"]', { state: 'attached', timeout: 60000 }); // the Trace tab's, solved while hidden
+    await openTab(p, 'via');
     await p.waitForSelector('[data-via-plots][data-stale="false"]', { timeout: 60000 });
-    await p.locator('#export').scrollIntoViewIfNeeded();
+    await openTab(p, 'export');
     await p.waitForFunction(() => /plots/.test(document.querySelector('[data-report-ready]').dataset.parts), null, { timeout: 30000 });
   };
   const printWith = async (p, paper) => {
@@ -84,10 +88,10 @@ try {
   check(await p.locator('[data-report]').count() === 0, 'the report is not built before Print (nothing costs while dragging)');
   await solveAll(p);
   // The calculators: run them, and the report offers them.
-  await p.locator('[data-tool-tab="calc"]').scrollIntoViewIfNeeded();
+  await openTab(p, 'trace');
   await p.click('[data-tool-tab="calc"]');
   await p.waitForSelector('[data-tool="calc"][data-state="done"]', { timeout: 60000 });
-  await p.locator('#export').scrollIntoViewIfNeeded();
+  await openTab(p, 'export');
   await p.waitForFunction(() => /calc/.test(document.querySelector('[data-report-ready]').dataset.parts), null, { timeout: 30000 });
   check(!(await p.locator('[data-report-part="calc"]').isDisabled()), 'Calculators can be included once they have run');
 
@@ -193,5 +197,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-report: ${pass} passed, ${fails.length} failed${shots ? `; PDFs and the first page in ${shots}` : ''}`);
-if (fails.length) process.exit(1);
+finish('ui-report', { pass, fails, declared: ROWS, note: shots ? `; PDFs and the first page in ${shots}` : '' });

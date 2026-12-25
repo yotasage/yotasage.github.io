@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { EvalResult } from '../../lib/calc/eval';
+import { type EvalResult, filterApplicableConversions } from '../../lib/calc/eval';
 import type { UnitSpec } from '../../lib/calc/units';
-import { formatValueLatex, formatValueText, vConvert } from '../../lib/calc/value';
-import { useI18n } from '../../lib/ui/i18n';
+import { type CalcValue, formatValueCopyText, formatValueLatex, formatValueText, vConvert } from '../../lib/calc/value';
+import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
 import SafeKatex from './SafeKatex';
 
@@ -67,6 +67,11 @@ export default function ResultDisplay({
     return () => window.clearTimeout(timer);
   }, [copiedKind]);
 
+  const conversions = useMemo<UnitSpec[]>(() => {
+    if (!result || result.kind !== 'value') return [];
+    return filterApplicableConversions(result.value, result.conversions);
+  }, [result]);
+
   const displayed = useMemo(() => {
     if (!result) return null;
     if (result.kind === 'symbolic') {
@@ -74,6 +79,8 @@ export default function ResultDisplay({
         text: result.text,
         latex: result.latex,
         baseSI: '',
+        activeUnit: null as UnitSpec | null,
+        value: null as CalcValue | null,
       };
     }
     if (!selectedUnit) {
@@ -81,20 +88,29 @@ export default function ResultDisplay({
         text: result.text,
         latex: result.latex,
         baseSI: result.baseSI,
+        activeUnit: null as UnitSpec | null,
+        value: result.value as CalcValue | null,
       };
     }
     try {
       const converted = vConvert(result.value, selectedUnit);
+      if (!Number.isFinite(converted.re) || !Number.isFinite(converted.im)) {
+        throw new Error('Non-finite conversion');
+      }
       return {
         text: formatValueText(converted),
         latex: formatValueLatex(converted),
         baseSI: result.baseSI,
+        activeUnit: selectedUnit,
+        value: converted as CalcValue | null,
       };
     } catch {
       return {
         text: result.text,
         latex: result.latex,
         baseSI: result.baseSI,
+        activeUnit: null as UnitSpec | null,
+        value: result.value as CalcValue | null,
       };
     }
   }, [result, selectedUnit]);
@@ -116,7 +132,8 @@ export default function ResultDisplay({
   }
 
   const handleCopy = async (kind: 'text' | 'latex') => {
-    const payload = kind === 'latex' ? displayed.latex : displayed.text;
+    // LaTeX is for a document and copies what is shown; the text copies every digit (`formatValueCopyText`).
+    const payload = kind === 'latex' ? displayed.latex : displayed.value ? formatValueCopyText(displayed.value) : displayed.text;
     const ok = await copyText(payload);
     if (ok) setCopiedKind(kind);
   };
@@ -126,8 +143,8 @@ export default function ResultDisplay({
     Boolean(displayed.baseSI) &&
     displayed.baseSI !== displayed.text;
 
-  const conversions = result.kind === 'value' ? result.conversions : [];
   const hints = result.kind === 'value' ? result.hints : [];
+  const activeUnit = displayed.activeUnit;
 
   return (
     <div className={styles.resultCard} aria-live="polite">
@@ -194,14 +211,14 @@ export default function ResultDisplay({
           <span className={styles.chipsLabel}>{t('calc.result.convertTo')}</span>
           <button
             type="button"
-            className={`${styles.unitChip} ${selectedUnit === null ? styles.unitChipActive : ''}`}
-            aria-pressed={selectedUnit === null}
+            className={`${styles.unitChip} ${activeUnit === null ? styles.unitChipActive : ''}`}
+            aria-pressed={activeUnit === null}
             onClick={() => setSelectedUnit(null)}
           >
             {t('calc.result.auto')}
           </button>
           {conversions.map((unit) => {
-            const active = selectedUnit?.symbol === unit.symbol;
+            const active = activeUnit?.symbol === unit.symbol;
             return (
               <button
                 key={unit.symbol}
@@ -220,8 +237,8 @@ export default function ResultDisplay({
       {hints.length > 0 && (
         <div className={styles.hintsRow}>
           {hints.map((hint) => (
-            <div key={hint.label} className={styles.hintItem}>
-              <span className={styles.hintLabel}>{hint.label}</span>
+            <div key={hint.key} className={styles.hintItem}>
+              <span className={styles.hintLabel}>{t(`calc.hint.${hint.key}` as TranslationKey)}</span>
               <span className={styles.hintVal}>{hint.text}</span>
             </div>
           ))}

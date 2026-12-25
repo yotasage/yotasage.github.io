@@ -72,8 +72,15 @@ export class Page {
     return r.result.value;
   }
 
-  /** A real click (with user activation) in the middle of the element `expression` evaluates to. */
+  /** A real click (with user activation) in the middle of the element `expression` evaluates to. What stands in a
+   * view or a small panel that is not shown now (the redesigned page: a tab's view, a chip's panel, each `hidden`
+   * and named by its button's `aria-controls`) is first brought in sight by that button, as a visitor would. */
   async click(expression) {
+    const opened = await this.eval(`(() => { const e = ${expression}; if (!e) return 0; let n = 0; const chain = [];
+      for (let p = e.parentElement; p; p = p.parentElement) if (p.hidden && p.id) chain.unshift(p);
+      for (const p of chain) { const b = document.querySelector('[aria-controls="' + CSS.escape(p.id) + '"]'); if (b && p.hidden) { b.click(); n++; } }
+      return n; })()`);
+    if (opened > 0) await sleep(250);
     const box = await this.eval(`(() => { const e = ${expression}; if (!e) return null; e.scrollIntoView({ block: 'center', inline: 'center' });
       const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, off: e.disabled === true }; })()`);
     if (box === null) throw new Error(`nothing to click: ${expression}`);
@@ -205,6 +212,8 @@ export async function launch(workDir) {
       const worker = new Page(conn, m.params.targetInfo.targetId, m.params.sessionId, owner.errors);
       worker.dialogs = [];
       pages.set(m.params.sessionId, worker);
+      // Step K4: a check may evaluate in the page's workers (newest last).
+      (owner.workers ??= []).push(worker);
       void worker.send('Runtime.enable').catch(() => {});
     });
     const closePage = async (page) => {

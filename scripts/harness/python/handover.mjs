@@ -17,7 +17,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
 import { startHarnessServers } from './servers.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../..');
@@ -46,7 +49,7 @@ async function check(browserName, name, fn) {
 }
 
 function launch(name) {
-  if (name === 'edge') return chromium.launch({ channel: 'msedge', args: ['--disable-sync', '--disable-features=msImplicitSignin'] });
+  if (name === 'edge') return launchEdge(chromium);
   if (name === 'firefox') return firefox.launch();
   if (name === 'webkit') return webkit.launch();
   throw new Error(`Unknown browser: ${name}`);
@@ -183,7 +186,7 @@ async function runBrowser(browserName, browser, baseUrl) {
     const page = await context.newPage();
     await check(browserName, 'phone width (375 px): no horizontal overflow', async () => {
       await page.goto(`${baseUrl}/python/main`, { waitUntil: 'domcontentloaded' });
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const over = await screenFit(page).then((f) => f.over);
       return over <= 0 || `overflows by ${over} px`;
     });
     await context.close();

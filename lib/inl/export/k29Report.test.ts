@@ -1,4 +1,4 @@
-// K29 (BL728, BL729): the report's DAC charts keep their legend off the data and every word of the chart at the sizes
+// K29 (BL828, BL829): the report's DAC charts keep their legend off the data and every word of the chart at the sizes
 // the report draws them; an ADC test's input log is not in the summary, and the setup
 // says why.
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ function overData(before: readonly DisplayItem[], box: Box): boolean {
   return false;
 }
 
-test('BL728: at every size of the report the legend covers no data and no word, "major carry" among them', async () => {
+test('BL828: at every size of the report the legend covers no data and no word, "major carry" among them', async () => {
   const { sources } = await sessionFixture();
   let words = 0;
   const base: ResultsOptions = { interval: '95', guides: { half: false, one: false, inlLimit: 0.5, dnlLimit: 0.5 }, poly: false, beforeAfter: false, plain: true, unit: 'lsb' } as never;
@@ -66,7 +66,7 @@ test('BL728: at every size of the report the legend covers no data and no word, 
   assert.ok(words > 0 && onTitle > 0, `a chart with the words (${words}), one with its legend on the title's line (${onTitle})`);
 });
 
-test('BL729: beside an ADC test a log with no line is left out of the summary (the setup names it); without one it stays', async () => {
+test('BL829: beside an ADC test a log with no line is left out of the summary (the setup names it); without one it stays', async () => {
   const { sources, adc } = await sessionFixture();
   const bare = { ...sources[sources.length - 1], id: 'log:in', name: 'adc-in', table: { ...sources[0].table, chosen: null } } as ResultSource;
   const all = [...sources, bare];

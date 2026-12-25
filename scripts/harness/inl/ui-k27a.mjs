@@ -1,10 +1,10 @@
-// K27a (docs/inl-dnl/backlog-sweep.md; BL701, BL700, BL581, BL591, BL463), on the page:
-// - tables (`k27aTables`, BL701): the Codes TSV's INL and DNL heads and the Limits row name "% FS of the measured span".
-// - compare (`k27aCompare`, BL700): Up/down of the pair pooled separately.
-// - settings, memory (`k27aTime`, BL581): a typed time factor and offset: the log's card, Visits, Runs and status line
+// K27a (docs/inl-dnl/backlog-sweep.md; BL801, BL800, BL881, BL891, BL463), on the page:
+// - tables (`k27aTables`, BL801): the Codes TSV's INL and DNL heads and the Limits row name "% FS of the measured span".
+// - compare (`k27aCompare`, BL800): Up/down of the pair pooled separately.
+// - settings, memory (`k27aTime`, BL881): a typed time factor and offset: the log's card, Visits, Runs and status line
 //   say so, the Visits and Runs CSV's times scale by the factor, INL stays, bad values are refused, one undo entry per
 //   change, the session file and the link bring it to a fresh browser.
-// - settings (`k27aSettling`, BL591): the settling chart of one visit (typed, next, before) and, on the owner's A0/B0,
+// - settings (`k27aSettling`, BL891): the settling chart of one visit (typed, next, before) and, on the owner's A0/B0,
 //   of each band of visit lengths.
 // - settings (`k27aFree`, BL463): a removed log's readings freed with a split still within undo reach, undo working on.
 // Saves k27a-*.png (light and dark, ≤ 1 000 px wide).
@@ -62,10 +62,10 @@ function csv(d) {
 }
 const at = (v) => (Number.isFinite(+v) ? +v * 1000 : Date.parse(v));
 
-/** BL701. */
+/** BL801. */
 export const k27aTables = guarded('Tables', async (browser, base, flags, h) => {
   const { ok, openPage } = h;
-  console.log('\n=== K27a: % FS of the measured span in the Codes TSV and the Limits row (BL701)');
+  console.log('\n=== K27a: % FS of the measured span in the Codes TSV and the Limits row (BL801)');
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 1000 } });
   const page = o.page;
   await example(h, page);
@@ -90,16 +90,16 @@ export const k27aTables = guarded('Tables', async (browser, base, flags, h) => {
   const l1 = await until(page, limits, (v) => /measured span/.test(v));
   const h1 = await head();
   const span = (H) => H.filter((c) => /^(INL|DNL)\b.*% FS of the measured span/.test(c));
-  ok(span(h0).length === 0 && !/measured span/.test(l0), 'K27a (BL701): with an ideal line neither says "measured span"', h0.slice(0, 8).join(' | '));
-  ok(span(h1).length >= 2 && !!l1, 'K27a (BL701): with no ideal line the Codes TSV\'s INL and DNL heads and the Limits row\'s tooltip say % FS of the measured span', `${span(h1).join(' | ')}; ${l1}`);
+  ok(span(h0).length === 0 && !/measured span/.test(l0), 'K27a (BL801): with an ideal line neither says "measured span"', h0.slice(0, 8).join(' | '));
+  ok(span(h1).length >= 2 && !!l1, 'K27a (BL801): with no ideal line the Codes TSV\'s INL and DNL heads and the Limits row\'s tooltip say % FS of the measured span', `${span(h1).join(' | ')}; ${l1}`);
   ok(o.rec.errors.length === 0, 'K27a tables: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 });
 
-/** BL700. */
+/** BL800. */
 export const k27aCompare = guarded('Compare', async (browser, base, flags, h) => {
   const { ok, openPage, OUT, join } = h;
-  console.log('\n=== K27a: Up/down of the pair pooled separately (BL700)');
+  console.log('\n=== K27a: Up/down of the pair pooled separately (BL800)');
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 1000 } });
   const page = o.page;
   await example(h, page);
@@ -111,7 +111,7 @@ export const k27aCompare = guarded('Compare', async (browser, base, flags, h) =>
     const e = document.querySelector('[data-testid=inl-chart]');
     return e?.dataset.kind === 'updown' ? { ...e.dataset } : null;
   })) : null;
-  ok(!!c && c.source === 'pair', 'K27a (BL700): the pair pooled separately offers Up/down and draws it', c ? JSON.stringify(c).slice(0, 260) : `offered ${offered}`);
+  ok(!!c && c.source === 'pair', 'K27a (BL800): the pair pooled separately offers Up/down and draws it', c ? JSON.stringify(c).slice(0, 260) : `offered ${offered}`);
   if (c) await page.locator('[data-testid=inl-chart]').screenshot({ path: join(OUT, 'k27a-updown-light.png') });
   ok(o.rec.errors.length === 0, 'K27a compare: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
@@ -131,10 +131,10 @@ const timeState = (page) => page.evaluate(() => ({
 }));
 const sides = (s) => JSON.stringify(s?.inl.slice(1));
 
-/** BL581. */
+/** BL881. */
 export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
   const { ok, openPage, OUT, join } = h;
-  console.log('\n=== K27a: a typed time correction (BL581)');
+  console.log('\n=== K27a: a typed time correction (BL881)');
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 1200 } });
   const page = o.page;
   await example(h, page);
@@ -143,22 +143,22 @@ export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
   await showLogs(page);
   await openSection(page, 'data');
   const s0 = await until(page, () => timeState(page), (s) => !s.busy && s.factor !== null);
-  ok(!!s0 && !s0.on && s0.factor === '' && s0.offset === '' && s0.cards.every((c) => !c), 'K27a (BL581): off until typed: both fields empty, no note on any card', JSON.stringify(s0));
+  ok(!!s0 && !s0.on && s0.factor === '' && s0.offset === '' && s0.cards.every((c) => !c), 'K27a (BL881): off until typed: both fields empty, no note on any card', JSON.stringify(s0));
 
   await type(page, 'timeFactor', '0');
   await page.waitForTimeout(300);
   const bad = await timeState(page);
-  ok(!bad.on && bad.undo === s0.undo, 'K27a (BL581): a factor of 0 is refused, nothing changes', JSON.stringify({ factor: bad.factor, undo: bad.undo }));
+  ok(!bad.on && bad.undo === s0.undo, 'K27a (BL881): a factor of 0 is refused, nothing changes', JSON.stringify({ factor: bad.factor, undo: bad.undo }));
 
   await type(page, 'timeFactor', String(FACTOR));
   const s1 = await until(page, () => timeState(page), (s) => !s.busy && s.on && s.cards.filter(Boolean).length === 1);
-  ok(!!s1 && !!s1.note && /1\.002342/.test(s1.undo) && s1.inl.length === 3 && sides(s1) === sides(s0), 'K27a (BL581): the factor is on: the note, the card\'s words and one undo entry; A\'s and B\'s own INL as before', JSON.stringify(s1));
+  ok(!!s1 && !!s1.note && /1\.002342/.test(s1.undo) && s1.inl.length === 3 && sides(s1) === sides(s0), 'K27a (BL881): the factor is on: the note, the card\'s words and one undo entry; A\'s and B\'s own INL as before', JSON.stringify(s1));
   await page.locator('[data-testid=inl-inspector-section-data]').screenshot({ path: join(OUT, 'k27a-time-light.png') }).catch(() => {});
   await dockTab(page, 'visits');
   const vInfo = await until(page, () => page.evaluate(() => document.querySelector('[data-testid=inl-visits-info]')?.textContent), (v) => /1\.002342/.test(v));
   await dockTab(page, 'runs');
   const rInfo = await until(page, () => page.evaluate(() => document.querySelector('[data-testid=inl-runs-info]')?.textContent), (v) => /1\.002342/.test(v));
-  ok(!!vInfo && !!rInfo, 'K27a (BL581): the Visits and Runs tables say the times are corrected', `${vInfo} / ${rInfo}`);
+  ok(!!vInfo && !!rInfo, 'K27a (BL881): the Visits and Runs tables say the times are corrected', `${vInfo} / ${rInfo}`);
 
   const vis1 = csv(await grabData(page, 'visits-csv'));
   const runs1 = csv(await grabData(page, 'runs-csv'));
@@ -173,11 +173,11 @@ export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
   const other = vis0.rows.find((r) => r.Log !== corrected)?.Log;
   const [a, b, c, d] = corrected ? [span(vis0, corrected), span(vis1, corrected), span(vis0, other), span(vis1, other)] : [];
   const ratio = a ? b.ms / a.ms : NaN;
-  ok(!!corrected && a.n === b.n && Math.abs(ratio - FACTOR) < 2 / a.ms + 1e-9 && c.ms === d.ms && c.from === d.from, 'K27a (BL581): the Visits CSV\'s own-clock span is the factor times the stamped one, the other log\'s is unchanged, the Clock column names it', `${corrected}: ${a?.ms} → ${b?.ms} ms (× ${ratio.toFixed(9)}); first log ${log}`);
+  ok(!!corrected && a.n === b.n && Math.abs(ratio - FACTOR) < 2 / a.ms + 1e-9 && c.ms === d.ms && c.from === d.from, 'K27a (BL881): the Visits CSV\'s own-clock span is the factor times the stamped one, the other log\'s is unchanged, the Clock column names it', `${corrected}: ${a?.ms} → ${b?.ms} ms (× ${ratio.toFixed(9)}); first log ${log}`);
   const dw = (v) => v.rows.filter((q) => q.Log === corrected).map((q) => +q['Dwell (s)']).filter((x) => x > 0);
   const d0 = dw(runs0);
   const d1 = dw(runs1);
-  ok(d0.length > 0 && d0.length === d1.length && d0.every((x, i) => Math.abs(d1[i] / x - FACTOR) < 1e-6), 'K27a (BL581): the Runs CSV\'s dwell in seconds is the factor times the stamped one', `${d0[0]} → ${d1[0]} s`);
+  ok(d0.length > 0 && d0.length === d1.length && d0.every((x, i) => Math.abs(d1[i] / x - FACTOR) < 1e-6), 'K27a (BL881): the Runs CSV\'s dwell in seconds is the factor times the stamped one', `${d0[0]} → ${d1[0]} s`);
 
   // The offset, then one Undo each.
   await openSection(page, 'data');
@@ -187,16 +187,16 @@ export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
   await page.click('[data-testid=inl-file-menu]');
   await page.click('[data-testid=inl-menu-link]');
   const link = await until(page, () => page.evaluate(() => document.querySelector('[data-testid=inl-export-msg]')?.dataset.link ?? null));
-  ok(!!s2 && s2.on && s2.factor === String(FACTOR), 'K27a (BL581): the offset is a second entry, the factor stays', JSON.stringify(s2));
+  ok(!!s2 && s2.on && s2.factor === String(FACTOR), 'K27a (BL881): the offset is a second entry, the factor stays', JSON.stringify(s2));
   await page.click('[data-testid=inl-undo]');
   const s3 = await until(page, () => timeState(page), (s) => !s.busy && s.offset === '' && s.factor === String(FACTOR) && s.cards.every((q) => !q.includes('1:00:00')));
   await page.click('[data-testid=inl-undo]');
   const s4 = await until(page, () => timeState(page), (s) => !s.busy && !s.on && s.factor === '' && JSON.stringify(s.inl) === JSON.stringify(s0.inl));
   await idle(page);
-  ok(!!s3 && !!s4 && s4.cards.every((q) => !q) && JSON.stringify(s4.inl) === JSON.stringify(s0.inl), 'K27a (BL581): one Undo takes the offset back, one more the factor', JSON.stringify(s4));
+  ok(!!s3 && !!s4 && s4.cards.every((q) => !q) && JSON.stringify(s4.inl) === JSON.stringify(s0.inl), 'K27a (BL881): one Undo takes the offset back, one more the factor', JSON.stringify(s4));
   const vis2 = csv(await grabData(page, 'visits-csv'));
-  ok(JSON.stringify(vis2.rows) === JSON.stringify(vis0.rows), 'K27a (BL581): undone, the Visits CSV is the first one to the digit');
-  // The example's two clocks agree; A alone corrected still matches B, at the rate the clock fit finds (K27d, BL704). Both
+  ok(JSON.stringify(vis2.rows) === JSON.stringify(vis0.rows), 'K27a (BL881): undone, the Visits CSV is the first one to the digit');
+  // The example's two clocks agree; A alone corrected still matches B, at the rate the clock fit finds (K27d, BL804). Both
   // corrected: as before.
   await showLogs(page);
   await openSection(page, 'data');
@@ -208,8 +208,8 @@ export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
   await until(page, () => timeState(page), (s) => !s.on);
   await type(page, 'timeFactor', String(FACTOR));
   const p2 = await until(page, () => timeState(page), (s) => !s.busy && s.cards.filter(Boolean).length === 2 && pct(s) === pct(s0));
-  ok(Math.abs(pct(p1) - pct(s0)) <= 3 && Math.abs(p1.inl[0] - s0.inl[0]) < 1e-3 && pct(p2) === pct(s0) && !/ppm/.test(p2.pair), 'K27a (BL581): with only one of two agreeing clocks corrected, the pair\'s clock is fitted with the rate (K27d, BL704) and its INL stays; with both, as before', JSON.stringify({ before: s0?.pair, one: p1?.pair }));
-  ok(!!p2 && Math.abs(p2.inl[0] / s0.inl[0] - 1) < 1e-3 && sides(p2) === sides(s0), 'K27a (BL581): both logs corrected by the same factor: the pair\'s INL is the uncorrected one', `${p2?.inl[0]} against ${s0?.inl[0]} LSB`);
+  ok(Math.abs(pct(p1) - pct(s0)) <= 3 && Math.abs(p1.inl[0] - s0.inl[0]) < 1e-3 && pct(p2) === pct(s0) && !/ppm/.test(p2.pair), 'K27a (BL881): with only one of two agreeing clocks corrected, the pair\'s clock is fitted with the rate (K27d, BL804) and its INL stays; with both, as before', JSON.stringify({ before: s0?.pair, one: p1?.pair }));
+  ok(!!p2 && Math.abs(p2.inl[0] / s0.inl[0] - 1) < 1e-3 && sides(p2) === sides(s0), 'K27a (BL881): both logs corrected by the same factor: the pair\'s INL is the uncorrected one', `${p2?.inl[0]} against ${s0?.inl[0]} LSB`);
   ok(o.rec.errors.length === 0 && o.rec.outside.length === 0, 'K27a time: no page error', [...o.rec.errors, ...o.rec.outside].slice(0, 3).join(' '));
   await o.context.close();
 
@@ -217,7 +217,7 @@ export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
   const back = async (label, p) => {
     await openSection(p.page, 'data');
     const s = await until(p.page, () => timeState(p.page), (q) => !q.busy && q.on && q.factor === String(FACTOR) && q.offset !== '');
-    ok(!!s && s.offset === s2?.offset && s.cards.filter(Boolean).length === 1, `K27a (BL581): ${label} brings the factor and the offset back`, JSON.stringify(s ?? (await timeState(p.page))));
+    ok(!!s && s.offset === s2?.offset && s.cards.filter(Boolean).length === 1, `K27a (BL881): ${label} brings the factor and the offset back`, JSON.stringify(s ?? (await timeState(p.page))));
     ok(p.rec.errors.length === 0, `K27a time, ${label}: no page error`, p.rec.errors.slice(0, 3).join(' '));
     await p.context.close();
   };
@@ -230,7 +230,7 @@ export const k27aTime = guarded('Time', async (browser, base, flags, h) => {
     const b2 = await openPage(browser, base, { viewport: { width: 1440, height: 1200 } }, '#' + link.split('#')[1]);
     await example(h, b2.page);
     await back('the link', b2);
-  } else ok(false, 'K27a (BL581): the settings link was copied');
+  } else ok(false, 'K27a (BL881): the settings link was copied');
 });
 
 const settling = (page) => page.evaluate(() => {
@@ -239,10 +239,10 @@ const settling = (page) => page.evaluate(() => {
   return { shown: e?.dataset.shown ?? null, visits: e?.dataset.visits ?? '', first: e?.dataset.first ?? '', drawn: +(e?.dataset.drawn ?? 0), visit: v ? +v.dataset.visit : null, none: document.querySelector('[data-testid=inl-settling-none]')?.textContent ?? '', undo: document.querySelector('[data-testid=inl-undo]')?.getAttribute('title') ?? '' };
 });
 
-/** BL591. */
+/** BL891. */
 export const k27aSettling = guarded('Settling', async (browser, base, flags, h) => {
   const { ok, openPage, dropFiles, waitSummary, ownerDir, OUT, join, existsSync, readFileSync } = h;
-  console.log('\n=== K27a: the settling chart of one step or one band (BL591)');
+  console.log('\n=== K27a: the settling chart of one step or one band (BL891)');
   for (const theme of ['light', 'dark']) {
     const o = await openPage(browser, base, { viewport: { width: 1440, height: 1400 } });
     const page = o.page;
@@ -255,15 +255,15 @@ export const k27aSettling = guarded('Settling', async (browser, base, flags, h) 
     await pickChoice(page, 'inl-settling-of', 'step');
     const s1 = await until(page, () => settling(page), (s) => /^step /.test(s.shown ?? '') && s.drawn > 0);
     if (theme === 'light') {
-      ok(!!s0 && !!s1 && s1.visits === '1,1' && s1.first !== s0.first && s1.undo === s0.undo, 'K27a (BL591): One step draws one visit\'s own edges, no undo entry (it changes only this chart)', JSON.stringify({ all: s0, one: s1 }));
+      ok(!!s0 && !!s1 && s1.visits === '1,1' && s1.first !== s0.first && s1.undo === s0.undo, 'K27a (BL891): One step draws one visit\'s own edges, no undo entry (it changes only this chart)', JSON.stringify({ all: s0, one: s1 }));
       await page.click('[data-testid=inl-settling-next]');
       const s2 = await until(page, () => settling(page), (s) => s.shown === `step ${s1.visit + 1}` && s.drawn > 0);
       await page.click('[data-testid=inl-settling-prev]');
       const s3 = await until(page, () => settling(page), (s) => s.shown === `step ${s1.visit}` && s.drawn > 0);
-      ok(!!s2 && s2.first !== s1.first && !!s3 && s3.first === s1.first, 'K27a (BL591): › shows the next visit, ‹ the first one again', JSON.stringify({ next: s2, back: s3 }));
+      ok(!!s2 && s2.first !== s1.first && !!s3 && s3.first === s1.first, 'K27a (BL891): › shows the next visit, ‹ the first one again', JSON.stringify({ next: s2, back: s3 }));
       await type(page, 'settleVisit', '1');
       const s4 = await until(page, () => settling(page), (s) => s.visit === 0 && (s.shown === 'step 0' || !!s.none));
-      ok(!!s4 && !RAW.test(s4.none), 'K27a (BL591): visit 1 typed: its edges, or why there are none', JSON.stringify(s4));
+      ok(!!s4 && !RAW.test(s4.none), 'K27a (BL891): visit 1 typed: its edges, or why there are none', JSON.stringify(s4));
       await type(page, 'settleVisit', String(s1.visit + 1));
       await until(page, () => settling(page), (s) => s.shown === `step ${s1.visit}`);
     }
@@ -271,7 +271,7 @@ export const k27aSettling = guarded('Settling', async (browser, base, flags, h) 
     if (theme === 'light') {
       await pickChoice(page, 'inl-settling-of', s0.shown.replace('band ', ''));
       const s5 = await until(page, () => settling(page), (s) => s.shown === s0.shown);
-      ok(!!s5 && s5.first === s0.first, 'K27a (BL591): the band chosen again brings the same chart back');
+      ok(!!s5 && s5.first === s0.first, 'K27a (BL891): the band chosen again brings the same chart back');
     }
     ok(o.rec.errors.length === 0, `K27a settling (${theme}): no page error`, o.rec.errors.slice(0, 3).join(' '));
     await o.context.close();
@@ -289,7 +289,7 @@ export const k27aSettling = guarded('Settling', async (browser, base, flags, h) 
     await pickChoice(w.page, 'inl-settling-of', k);
     got.push(await until(w.page, () => settling(w.page), (s) => s.shown === `band ${k}` && s.drawn > 0));
   }
-  ok(opts.join() === '0,1,step' && got.every(Boolean) && got[0].first !== got[1].first, 'K27a (BL591): the owner\'s A0 has two bands of visit lengths, each with its own chart', JSON.stringify({ opts, got }));
+  ok(opts.join() === '0,1,step' && got.every(Boolean) && got[0].first !== got[1].first, 'K27a (BL891): the owner\'s A0 has two bands of visit lengths, each with its own chart', JSON.stringify({ opts, got }));
   ok(w.rec.errors.length === 0, 'K27a settling (owner): no page error', w.rec.errors.slice(0, 3).join(' '));
   await w.context.close();
 });

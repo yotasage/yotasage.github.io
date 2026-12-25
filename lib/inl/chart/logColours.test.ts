@@ -1,4 +1,4 @@
-/** K32 (BL726): the logs' colours by their place, apart from the differentials' and common modes', also colour-blind. */
+/** K32 (BL826): the logs' colours by their place, apart from the differentials' and common modes', also colour-blind. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LOG_COLOURS, THIRD_LOG } from '../../../components/Inl/format';

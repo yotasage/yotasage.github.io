@@ -234,7 +234,7 @@ export interface TexPlan {
   edge: number;
   /** The colour bar's width and its gap from the panel. */
   bar: { w: number; gap: number };
-  /** K28 (BL720): the corner texts (`PyText.over`) with no free corner, by id: written over their panel. */
+  /** K28 (BL820): the corner texts (`PyText.over`) with no free corner, by id: written over their panel. */
   over: ReadonlySet<string>;
 }
 
@@ -295,7 +295,7 @@ export function textSize(s: PyText, t: string, box: { w: number; h: number }, S:
   return [(1.15 * Math.max(...ls.map((l) => textWidth(l, s.size * S.k))) * (s.bold ? 1.08 : 1)) / box.w, (1.4 * ls.length * s.size * S.k) / box.h];
 }
 
-/** K28 (BL720): whether a corner text is free at `r`: of the data and, with `over`, of the guide lines and the legend. */
+/** K28 (BL820): whether a corner text is free at `r`: of the data and, with `over`, of the guide lines and the legend. */
 export function cornerFree(s: PyText, p: PyPanel, r: Frac, legend: Frac | null): boolean {
   if (covered(p, r)) return false;
   if (!s.over) return true;
@@ -396,7 +396,7 @@ function textFracs(q: PanelPlan, S: TexScale, notes: readonly PyNote[], over: Re
   return out;
 }
 
-/** The figure's plan: every panel's rectangle and ticks, and the legend's place. K28 (BL720): planned again with room over
+/** The figure's plan: every panel's rectangle and ticks, and the legend's place. K28 (BL820): planned again with room over
  *  the panel of a corner text that finds no free corner (`PyText.over`). */
 export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
   const plan = planOver(fig, lay, new Set());
@@ -535,7 +535,7 @@ function planOver(fig: PyFigure, lay: SetupLayout, over: ReadonlySet<string>): T
   };
   const panels = twice(0, { right: 0, below: 0 });
   if (lg.keep || lg.loc !== 'best') return { S, W, H, over, panels, edge, bar, legend: inside(panels, lg.loc) };
-  // K27b (BL593): a stack's places in order (the drawn figure's first), else the corners of the legend's panel.
+  // K27b (BL893): a stack's places in order (the drawn figure's first), else the corners of the legend's panel.
   const tries = lg.places ? lg.places.map((p) => ({ at: panels.findIndex((q) => q.p.id === p.panel), loc: p.loc as string })).filter((p) => p.at >= 0) : CORNERS.map((loc) => ({ at: li(panels), loc }));
   const wordsOf = new Map<number, ReturnType<typeof textFracs>>();
   for (const { at, loc } of tries) {

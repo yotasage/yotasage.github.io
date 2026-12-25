@@ -1,7 +1,7 @@
 // Instrument control, the page in a browser: the checks of step U3 (l1-l8), the card looks Standard and Screen
 // (the third look, Front panel, was taken out in step U5: l6 checks that it is gone and that settings that still
 // say it show the Screen look). Called by check.mjs last, on a page with four connected instruments in English and
-// the light theme; leaves the page so (Standard, nothing logging). What they check is in README.md.
+// the light theme; leaves the page so (the default look, Screen since the redesign; nothing logging). What they check is in README.md.
 
 import { sleep, until } from './cdp.mjs';
 import { choose, closeSettings, openSettings } from './check-view.mjs';
@@ -48,12 +48,14 @@ const CONTRAST = `(() => {
 })()`;
 
 /** What is left of the Front panel look on the page (nothing may be): a drawn front, a card that says the look,
- * an option or a button that offers it, its name in any text, and anything to focus or press inside a screen. */
+ * an option or a button that offers it, its name in any text, and anything to focus or press inside a screen.
+ * The look's spoken line was a `data-said=""` (empty) in its bezel; every other `data-said` on the page names what a
+ * note says (the log plan's "mode" and "changes" since step L2, a refusal, "made"…), so only the empty one counts. */
 const GONE = `(() => {
   const focusable = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable], [role="button"]';
   const options = [...document.querySelectorAll('option')].filter((o) => o.value === 'panel' || /front ?panel/i.test(o.textContent)).length;
   const buttons = [...document.querySelectorAll('[data-look="panel"]')].length;
-  return { drawn: document.querySelectorAll('[data-testid="bench-bezel"], [data-drawing], [data-said]').length, options, buttons,
+  return { drawn: document.querySelectorAll('[data-testid="bench-bezel"], [data-drawing], [data-said=""]').length, options, buttons,
     named: /front panel look|frontpanel/i.test(document.querySelector('main, body').innerText) ? 1 : 0,
     inScreens: [...document.querySelectorAll('[data-testid="bench-screen"]')].reduce((a, e) => a + e.querySelectorAll(focusable).length, 0),
     offered: [...document.querySelectorAll('[data-act="look-tool"] button')].map((b) => b.textContent.trim()).join('/'),
@@ -129,6 +131,7 @@ export async function lookChecks(page, { check, boot }) {
   await choose(page, `${SETTINGS}.querySelector('[data-set="units-tool"] select')`, 'base');
   const base = {};
   for (const look of LOOKS) { await setLook(page, look); await sleep(1300); base[look] = await read(); }
+  await openSettings(page); // the look's switch is in the Instruments view, which the presses above went to
   await choose(page, `${SETTINGS}.querySelector('[data-set="units-tool"] select')`, 'si');
   await closeSettings(page);
   const baseOk = LOOKS.every((l) => base[l].every((p, i) => same(p, base.standard[i]))) && /^0\.0\d{3} A$/.test(base.standard[2].i1) && base.screen[2].i1 === base.standard[2].i1 && /^0\.0\d{3} W$/.test(base.screen[2].w1);
@@ -241,8 +244,8 @@ export async function lookChecks(page, { check, boot }) {
   const back = await looks();
   const left = gone.reduce((a, g) => a + g.drawn + g.options + g.buttons + g.named + g.inScreens, 0);
   check('l6 no Front panel look anywhere, and a stored one shows the Screen look',
-    left === 0 && gone.every((g) => g.offered === 'Standard/Screen') && gone[0].selects.length === 7 && gone[0].selects.every((x, i) => x === (i === 0 ? 'standard/screen' : '/standard/screen'))
-      && shown.tool === 'screen+,screen+,screen+,screen+' && shown.model === 'screen+,screen+,standard-,standard-' && shown.instrument === 'standard-,screen+,standard-,standard-'
-      && !/panel/.test(rewritten) && /"i:[^"]+":\{"look":"screen"\}/.test(rewritten) && back === 'standard,standard,standard,standard',
-    `the switch offers ${gone[0].offered}; the look selects of the settings panel and of the four cards' backs offer "${gone[0].selects[0]}" for the tool and "${gone[0].selects[1]}" under it; drawn fronts, lights, Front panel options, buttons or mentions on the page, and things to focus in a screen, over four states: ${left}; settings stored with "look":"panel" at the tool: ${shown.tool}; at HMC8012: ${shown.model}; at ${meter2}: ${shown.instrument} (+ a screen on the card, - none; a4 has any error); after the next change the stored text says ${/panel/.test(rewritten) ? 'panel still' : 'screen there'}; the key removed: ${back}`);
+    left === 0 && gone.every((g) => g.offered === 'Standard/Screen') && gone[0].selects.length === 7 && gone[0].selects.filter((x) => x === 'standard/screen').length === 1 && gone[0].selects.filter((x) => x === '/standard/screen').length === 6
+      && shown.tool === 'screen+,screen+,screen+,screen+' && shown.model === 'screen+,screen+,screen+,screen+' && shown.instrument === 'screen+,screen+,screen+,screen+'
+      && !/panel/.test(rewritten) && /"i:[^"]+":\{"look":"screen"\}/.test(rewritten) && back === 'screen,screen,screen,screen',
+    `the switch offers ${gone[0].offered}; the look selects of the settings panel and of the four cards' backs offer "standard/screen" for the tool (${gone[0].selects.filter((x) => x === 'standard/screen').length}) and "/standard/screen" under it (${gone[0].selects.filter((x) => x === '/standard/screen').length}); drawn fronts, lights, Front panel options, buttons or mentions on the page, and things to focus in a screen, over four states: ${left} (${['drawn', 'options', 'buttons', 'named', 'inScreens'].map((k) => k + ' ' + gone.map((g) => g[k]).join('/')).join(', ')}); settings stored with "look":"panel" at the tool: ${shown.tool}; at HMC8012: ${shown.model}; at ${meter2}: ${shown.instrument} (+ a screen on the card, - none; a4 has any error); after the next change the stored text says ${/panel/.test(rewritten) ? 'panel still' : 'screen there'}; the key removed: ${back}`);
 }

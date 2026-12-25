@@ -1,5 +1,5 @@
 /**
- * K30 (BL714): made pairs of logs for the study of the clock fit's chance matches (scripts/harness/inl/study-k30-pairs.mjs)
+ * K30 (BL814): made pairs of logs for the study of the clock fit's chance matches (scripts/harness/inl/study-k30-pairs.mjs)
  * and its unit test: a schedule of edges as two meters see it, or two schedules that have nothing to do with each other.
  * Only what the fit reads is made: the edges in time, their signed steps, and the reading interval. Framework-free.
  */

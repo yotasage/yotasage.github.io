@@ -36,7 +36,7 @@ const parse = (s: string): Row => {
   return Array.isArray(v) ? { k: 'cliprect' } : (v as Row);
 };
 /** An item of the trace coloured NEW. */
-/** K27c (BL708): the Runs map's row names take their run's colour and nothing else of its look. */
+/** K27c (BL808): the Runs map's row names take their run's colour and nothing else of its look. */
 const mapName = (o: Row): boolean => o.k === 'text' && o.align === 'right' && o.baseline === 'middle' && /^Run \d+$/.test(String(o.text));
 const mine = (o: Row): boolean => !mapName(o) && (o.fill === NEW || o.color === NEW || (o.stroke as { color?: string } | undefined)?.color === NEW);
 const points = (o: Row): number => {

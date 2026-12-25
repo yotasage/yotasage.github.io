@@ -13,6 +13,7 @@ import type {
 } from '../../lib/boolean/types';
 import { useI18n } from '../../lib/ui/i18n';
 import { useExperienceMode } from '../../lib/ui/mode';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/Boolean.module.css';
 import dStyles from '../../styles/BooleanDiagrams.module.css';
 
@@ -619,19 +620,7 @@ export default function TimingPanel({
                 {GATE_TYPES.map((gt) => (
                   <label key={gt} className={dStyles.delayField}>
                     <span>{gt}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={500}
-                      step={1}
-                      aria-label={t('boolean.timing.gateDelayAria', { gate: gt })}
-                      className={dStyles.delayNumInput}
-                      value={typeDelays[gt]}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        if (Number.isFinite(v) && v >= 0) onChangeTypeDelay(gt, v);
-                      }}
-                    />
+                    <NumberInput min={0} max={500} step={1} ariaLabel={t('boolean.timing.gateDelayAria', { gate: gt })} className={dStyles.delayNumInput} value={typeDelays[gt]} onChange={(v) => onChangeTypeDelay(gt, v)} />
                   </label>
                 ))}
               </div>
@@ -656,21 +645,7 @@ export default function TimingPanel({
                           <span>
                             {gate.id} ({gt}){isOverridden ? '*' : ''}
                           </span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={500}
-                            step={1}
-                            aria-label={t('boolean.timing.instanceDelayAria', { id: gate.id })}
-                            className={dStyles.delayNumInput}
-                            value={val}
-                            onChange={(e) => {
-                              const v = Number(e.target.value);
-                              if (Number.isFinite(v) && v >= 0) {
-                                onChangeInstanceDelay(activeWhich, gate.id, v);
-                              }
-                            }}
-                          />
+                          <NumberInput min={0} max={500} step={1} ariaLabel={t('boolean.timing.instanceDelayAria', { id: gate.id })} className={dStyles.delayNumInput} value={val} onChange={(v) => onChangeInstanceDelay(activeWhich, gate.id, v)} />
                         </label>
                       );
                     })}
@@ -695,48 +670,15 @@ export default function TimingPanel({
               <div className={dStyles.delayInputsRow}>
                 <label className={dStyles.delayField}>
                   <span>{t('boolean.timing.clkPeriod')}</span>
-                  <input
-                    type="number"
-                    min={10}
-                    max={500}
-                    step={5}
-                    className={dStyles.delayNumInput}
-                    value={dff.clockPeriodNs}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v >= 10) setDff((p) => ({ ...p, clockPeriodNs: v }));
-                    }}
-                  />
+                  <NumberInput min={10} max={500} step={5} className={dStyles.delayNumInput} value={dff.clockPeriodNs} onChange={(v) => setDff((p) => ({ ...p, clockPeriodNs: v }))} />
                 </label>
                 <label className={dStyles.delayField}>
                   <span>{t('boolean.timing.tcq')}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={1}
-                    className={dStyles.delayNumInput}
-                    value={dff.tClkToQNs}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v >= 0) setDff((p) => ({ ...p, tClkToQNs: v }));
-                    }}
-                  />
+                  <NumberInput min={0} max={100} step={1} className={dStyles.delayNumInput} value={dff.tClkToQNs} onChange={(v) => setDff((p) => ({ ...p, tClkToQNs: v }))} />
                 </label>
                 <label className={dStyles.delayField}>
                   <span>{t('boolean.timing.tsu')}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={1}
-                    className={dStyles.delayNumInput}
-                    value={dff.tSetupNs}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v >= 0) setDff((p) => ({ ...p, tSetupNs: v }));
-                    }}
-                  />
+                  <NumberInput min={0} max={100} step={1} className={dStyles.delayNumInput} value={dff.tSetupNs} onChange={(v) => setDff((p) => ({ ...p, tSetupNs: v }))} />
                 </label>
               </div>
             )}

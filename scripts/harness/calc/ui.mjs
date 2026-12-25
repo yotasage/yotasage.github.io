@@ -64,12 +64,20 @@ const exportCandidates = [
   join(root, 'out', 'calculator', 'main', 'index.html'),
 ];
 const exportFile = exportCandidates.find((p) => existsSync(p));
+let skipped = 0;
 if (exportFile) {
   const exported = readFileSync(exportFile, 'utf8');
   check('Static export contains /calculator/main HTML with SSR readout', () => {
     assert.match(exported, /Smart Calculator/);
     assert.match(exported, /159\.155 kHz/);
   });
+} else {
+  skipped = 1;
+  console.log('  - skipped: Static export contains /calculator/main HTML with SSR readout (no out/ folder: run `npm run build:export` first)');
 }
 
-console.log(`\nPASS: ${checks} Smart Calculator UI checks passed.`);
+// The checks this script declares: a failed one throws and ends it with exit code 1; fewer than declared means a
+// part was left out. Checks added: raise the number.
+const DECLARED = 7;
+assert.equal(checks + skipped, DECLARED, `${checks} checks ran and ${skipped} were skipped, but this script declares ${DECLARED}`);
+console.log(`\nPASS: ${checks} Smart Calculator UI checks passed${skipped ? `, ${skipped} skipped` : ''}.`);

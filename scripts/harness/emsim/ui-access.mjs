@@ -30,12 +30,24 @@
 // and its focus checked the same way, and the Tab cycle starts at the first control instead of the home link. In
 // Firefox Tab after the last stop leaves the page (to the browser's own controls, none in a headless window, so the
 // focus falls to the page's body); the cycle then goes on from the top as it would after the browser's controls.
+// Since the page's tabs (BL711): only the open part of the page is shown (Stackup, Trace, Via, Waves, Export, the
+// Examples, Theory, References; tabs.mjs), so every audit that looked at "the whole page" (contrast, marks, names,
+// headings, the Tab cycle, touch targets, reflow) looks at each part in turn, opened by its tab, and names the part
+// with what it finds; a task by keys opens its tab by keys (Tab to the tab list, the arrow keys: the choice follows
+// the focus) and a task by touch by a tap. The colour tokens are the design system's now: they are read from the
+// page itself in each theme (the values the browser resolved), not from the stylesheet's source. The short lines are
+// shown by the header's Teaching mode (in Settings on a phone), the theme by the header's Light and Dark buttons (in
+// Settings on a phone), and the status note opens by its Details button. The rows declared: ROWS below.
 
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
+import { screenFit } from '../kit/index.mjs';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { isOpen, openTab, PART_NAMES, partTab, waitOpen, workspaceTab } from './tabs.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -54,6 +66,8 @@ const part = (name) => !ONLY || ONLY.has(name);
 const BROWSER = process.env.EMSIM_BROWSER || 'chromium';
 const CR = BROWSER === 'chromium';
 const TAG = CR ? '' : `-${BROWSER}`;
+// Rows a whole run must reach in each browser (rows.mjs); a run of parts (EMSIM_ACCESS_ONLY) declares none.
+const ROWS = { chromium: 228, firefox: 228, webkit: 228 };
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -63,6 +77,7 @@ const ok = (condition, what) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+const KNOWN = []; // engine behaviours that differ and are not the page's (printed at the end)
 const counts = { pairs: 0, texts: 0, fields: 0, marks: 0, axNodes: 0, axStates: 0, tabStops: 0, targets: 0, layouts: 0 };
 
 // The setups: the default (microstrip, C44 via), the pair (C45 with the fixture's feeds, as ui-player).
@@ -78,23 +93,6 @@ const PAIR = `${URL0}?${LK.encodeLink(pairS)}`;
 const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 const over = (t, u) => [0, 1, 2].map((i) => t[i] * t[3] + u[i] * (1 - t[3])).concat(1);
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-const colour = (s) => {
-  s = s.trim();
-  let m = s.match(/^#([0-9a-f]{6})$/i);
-  if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).concat(1);
-  m = s.match(/^rgba?\(([^)]+)\)$/);
-  if (m) { const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
-  return null;
-};
-const css = readFileSync(join(repo, 'styles/EmSim.module.css'), 'utf8');
-const block = (start) => {
-  const i = css.indexOf(start), j = css.indexOf('}', i);
-  return Object.fromEntries([...css.slice(i, j).matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
-};
-const LIGHT = block('.root {');
-const DARK = { ...LIGHT, ...block(".root[data-theme='dark'] {") };
-const DARK_SYSTEM = { ...LIGHT, ...block(".root:not([data-theme='light']) {") };
-ok(JSON.stringify(DARK) === JSON.stringify(DARK_SYSTEM), 'the dark tokens are the same by the system and by the switch');
 const SURFACES = ['bg', 'field', 'raise'];
 // [what, foregrounds, backgrounds, needed]
 const PAIRS = [
@@ -107,30 +105,9 @@ const PAIRS = [
   ['form-field edge', ['edge'], SURFACES, 3],
   ['copper on laminate', ['copper-edge'], ['core', 'prepreg'], 3],
 ];
-const surface = (t, name) => {
-  const c = colour(t[name]);
-  return c[3] < 1 ? over(c, colour(t.bg)) : c;
-};
-const table = [];
-for (const [what, fgs, bgs, need] of PAIRS) {
-  for (const [theme, t] of [['light', LIGHT], ['dark', DARK]]) {
-    let low = null;
-    for (const f of fgs) for (const b of bgs) {
-      const bg = surface(t, b), fg = over(colour(t[f]), bg), q = ratio(fg, bg);
-      counts.pairs++;
-      if (!low || q < low.q) low = { f, b, q };
-      ok(q >= need, `contrast ${theme}: --${f} on --${b} ${q.toFixed(2)}:1 (needs ${need})`);
-    }
-    table.push({ what, need, theme, low: `--${low.f} on --${low.b} ${low.q.toFixed(2)}` });
-  }
-}
-console.log('\nToken contrast (lowest pair of each kind):');
-console.log('| Kind (need) | Light | Dark |\n| --- | --- | --- |');
-for (const [what, , , need] of PAIRS) console.log(`| ${what} (${need}) | ${table.find((r) => r.what === what && r.theme === 'light').low} | ${table.find((r) => r.what === what && r.theme === 'dark').low} |`);
-
 // ---------- the page ----------
 
-const browser = CR ? await chromium.launch({ channel: 'msedge', args: ARGS }) : await (BROWSER === 'firefox' ? firefox : webkit).launch();
+const browser = CR ? await launchEdge(chromium, { args: ARGS }) : await (BROWSER === 'firefox' ? firefox : webkit).launch();
 // Whether a full-wave run can be on the GPU here; without, every run is the CPU's quickest case (cpuSmall).
 const GPU = await (async () => {
   const c = await browser.newContext(); const p = await c.newPage();
@@ -144,21 +121,98 @@ console.log(`Browser: ${BROWSER} (${browser.version()}), WebGPU adapter: ${GPU ?
 async function open(ctx, url = URL0) {
   const page = await ctx.newPage();
   page.errors = [];
-  page.on('pageerror', (e) => page.errors.push(String(e)));
+  // WebKit reports "ResizeObserver loop completed with undelivered notifications" as an error of the page: it is the
+  // engine saying that a size it reported changed the layout again in the same frame, which is then delivered a frame
+  // later; nothing fails. Listed as KNOWN, not counted with the page's errors.
+  page.on('pageerror', (e) => { if (/ResizeObserver loop/.test(String(e))) KNOWN.push(`${BROWSER}: the engine reports "ResizeObserver loop completed with undelivered notifications" (a resize delivered a frame later; no error of the page)`); else page.errors.push(String(e)); });
   await page.goto(url);
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
   await page.bringToFront();
   return page;
 }
 
-/** Loads every lazy section (each scrolled near), then back to the top. */
-async function loadAll(page) {
-  for (const id of ['via', 'waves', 'export', 'examples', 'theory']) {
-    await page.evaluate((i) => document.getElementById(i)?.scrollIntoView(), id);
-    await page.waitForSelector(`#${id}[data-loaded="true"]`, { timeout: 30000 }).catch(() => ok(false, `the ${id} section loads`));
+// ---------- contrast: the tokens, as the browser resolved them in each theme ----------
+
+const TOKENS = [...new Set(PAIRS.flatMap(([, f, b]) => [...f, ...b]).concat('bg'))];
+/** Every token's colour on the page's root, [r, g, b, a], or null for one that is not defined (or not a colour). */
+const tokensOf = (page) => page.evaluate((names) => {
+  const root = document.querySelector('[data-ready]');
+  const probe = document.createElement('span');
+  root.append(probe);
+  const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const parse = (c) => {
+    let m = c.match(/^rgba?\(([^)]+)\)$/);
+    if (m) { const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+    m = c.match(/^color\(srgb ([^)]+)\)$/);
+    if (m) { const p = m[1].split(/[ /]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; }
+    cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1);
+    const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255];
+  };
+  const out = {};
+  for (const n of names) {
+    const raw = getComputedStyle(root).getPropertyValue(`--${n}`).trim();
+    probe.style.color = `var(--${n})`;
+    out[n] = raw && CSS.supports('color', raw.startsWith('var(') ? '#000' : raw) ? parse(getComputedStyle(probe).color) : null;
   }
-  await page.waitForSelector('[data-via-results][data-state="done"]', { timeout: 30000 }).catch(() => {});
-  await page.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 }).catch(() => {});
+  probe.remove();
+  return out;
+}, TOKENS);
+/** The tokens of a theme: by the system's colour scheme, or with the header's theme button pressed. */
+async function themeTokens(colorScheme, press = null) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme });
+  const page = await open(ctx);
+  if (press) {
+    await page.locator(`header button[aria-label="${press}"]`).click();
+    await page.waitForSelector(`html[data-ds-theme="${press.toLowerCase()}"]`, { state: 'attached', timeout: 5000 });
+  }
+  const t = await tokensOf(page);
+  await ctx.close();
+  return t;
+}
+{
+  const LIGHT = await themeTokens('light'), DARK = await themeTokens('dark'), DARK_SWITCH = await themeTokens('light', 'Dark');
+  const missing = TOKENS.filter((n) => !LIGHT[n] || !DARK[n]);
+  ok(missing.length === 0, `every colour token the page uses is defined in both themes (missing ${missing.map((n) => `--${n}`).join(', ')})`);
+  const round = (t) => JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v && v.map((x) => Math.round(x * 100) / 100)])));
+  ok(round(DARK) === round(DARK_SWITCH), 'the dark tokens are the same by the system and by the header\'s Dark button');
+  const surface = (t, name) => (t[name][3] < 1 ? over(t[name], t.bg) : t[name]);
+  const table = [];
+  for (const [what, fgs, bgs, need] of PAIRS) {
+    for (const [theme, t] of [['light', LIGHT], ['dark', DARK]]) {
+      let low = null;
+      for (const f of fgs) for (const b of bgs) {
+        counts.pairs++;
+        if (!t[f] || !t[b] || !t.bg) { ok(false, `contrast ${theme}: --${f} on --${b} (a token is not defined)`); continue; }
+        const bg = surface(t, b), fg = over(t[f], bg), q = ratio(fg, bg);
+        if (!low || q < low.q) low = { f, b, q };
+        ok(q >= need, `contrast ${theme}: --${f} on --${b} ${q.toFixed(2)}:1 (needs ${need})`);
+      }
+      table.push({ what, need, theme, low: low ? `--${low.f} on --${low.b} ${low.q.toFixed(2)}` : '–' });
+    }
+  }
+  console.log('\nToken contrast (lowest pair of each kind):');
+  console.log('| Kind (need) | Light | Dark |\n| --- | --- | --- |');
+  for (const [what, , , need] of PAIRS) console.log(`| ${what} (${need}) | ${table.find((r) => r.what === what && r.theme === 'light').low} | ${table.find((r) => r.what === what && r.theme === 'dark').low} |`);
+}
+
+/** The page's parts, each shown by its tab (tabs.mjs): what "the whole page" is since the tabs. */
+const ALL = PART_NAMES;
+/** Runs `fn(name)` on each part in turn, opened by its tab. */
+async function eachPart(page, fn, names = ALL) {
+  for (const name of names) {
+    await openTab(page, name);
+    await frame(page);
+    await fn(name);
+  }
+}
+/** Loads every lazy part (each opened by its tab once), then back to the first tab and the top. */
+async function loadAll(page) {
+  for (const name of ['via', 'waves', 'export', 'examples', 'theory']) {
+    await openTab(page, name).catch(() => ok(false, `the ${name} part loads`));
+    if (name === 'via') await page.waitForSelector('[data-via-results][data-state="done"]', { timeout: 30000 }).catch(() => {});
+    if (name === 'waves') await page.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 }).catch(() => {});
+  }
+  await openTab(page, 'stackup');
   await page.evaluate(() => window.scrollTo(0, 0));
   await frame(page);
 }
@@ -176,7 +230,8 @@ async function openAll(page) {
 
 const NAMED = new Set(['button', 'link', 'textbox', 'spinbutton', 'slider', 'checkbox', 'combobox', 'radio', 'searchbox', 'switch', 'listbox', 'menuitem', 'tab', 'region', 'img', 'dialog', 'option', 'radiogroup', 'group', 'progressbar', 'figure', 'table']);
 const OPTIONAL = new Set(['group', 'figure', 'table']);
-async function axAudit(page, label) {
+/** The names and states of what is shown now (one part of the page): { bad: Map, states: [] }. */
+async function axOne(page) {
   const bad = new Map();
   if (!CR) await ariaAudit(page, bad);
   const cdp = CR ? await page.context().newCDPSession(page) : null;
@@ -209,7 +264,9 @@ async function axAudit(page, label) {
       // A button that looks like a toggle (inside a segmented group) must say whether it is pressed.
       const seg = b.parentElement?.getAttribute('role') === 'group' && b.parentElement.querySelectorAll(':scope > button').length > 1;
       if (seg && !b.hasAttribute('aria-pressed') && !b.hasAttribute('aria-checked')) out.push(`toggle without aria-pressed: ${b.outerHTML.replace(/class="[^"]*"/g, '').slice(0, 100)}`);
-      if (b.hasAttribute('aria-controls') && !b.hasAttribute('aria-expanded')) out.push(`aria-controls without aria-expanded: ${t.slice(0, 30)}`);
+      // A tab says which is chosen (aria-selected); any other button that names a box says whether it is open.
+      if (b.getAttribute('role') === 'tab') { if (!b.hasAttribute('aria-selected')) out.push(`tab without aria-selected: ${t.slice(0, 30)}`); }
+      else if (b.hasAttribute('aria-controls') && !b.hasAttribute('aria-expanded')) out.push(`aria-controls without aria-expanded: ${t.slice(0, 30)}`);
     }
     for (const s of document.querySelectorAll('[role="slider"]')) {
       if (!s.getClientRects().length) continue;
@@ -218,9 +275,21 @@ async function axAudit(page, label) {
     return out;
   });
   await cdp?.detach();
-  counts.axStates++;
-  ok(bad.size === 0, () => `names (${label}): ${[...bad].slice(0, 6).map(([k, v]) => `${v}× ${k}`).join(' | ')}`);
-  ok(states.length === 0, () => `states (${label}): ${states.slice(0, 6).join(' | ')}`);
+  return { bad, states };
+}
+/** Names and states: of what is shown (`parts` null: the page as it is), or of every part in turn, a finding with its parts. */
+async function axAudit(page, label, parts = null) {
+  const bad = new Map(), states = new Map();
+  const take = (r, name) => {
+    for (const [k, v] of r.bad) { const e = bad.get(k) ?? { n: 0, at: [] }; e.n = Math.max(e.n, v); e.at.push(name); bad.set(k, e); }
+    for (const st of r.states) { const e = states.get(st) ?? []; e.push(name); states.set(st, e); }
+  };
+  if (parts) await eachPart(page, async (name) => take(await axOne(page), name), parts);
+  else take(await axOne(page), 'as shown');
+  counts.axStates += parts ? parts.length : 1;
+  const at = (a) => (a.length >= ALL.length ? 'every part' : a.join(', '));
+  ok(bad.size === 0, () => `names (${label}): ${[...bad].slice(0, 6).map(([k, v]) => `${v.n}× ${k} [${at(v.at)}]`).join(' | ')}`);
+  ok(states.size === 0, () => `states (${label}): ${[...states].slice(0, 6).map(([k, v]) => `${k} [${at(v)}]`).join(' | ')}`);
 }
 
 /** Outside Chromium: Playwright's aria snapshot (its own role and name computation in the page, the same in every
@@ -243,10 +312,13 @@ async function ariaAudit(page, bad) {
   await walk(Array.isArray(tree) ? tree : [tree]);
 }
 
-/** Headings in order and the landmarks. */
-async function structure(page, label) {
-  const r = await page.evaluate(() => {
-    const hs = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((h) => !h.closest('[hidden], [aria-hidden="true"]') && h.getClientRects().length);
+/** Headings in order, the landmarks and the tabs, of what is shown (`parts` null) or of every part in turn. The page's
+ * navigation is its tabs since the redesign (the header's workspaces and each workspace's own row), so where a
+ * `nav` landmark was asked for, every tab list shown must have a name, one tab chosen, and a named panel shown. */
+async function structure(page, label, parts = null) {
+  const one = () => page.evaluate(() => {
+    const shown = (e) => !e.closest('[hidden], [aria-hidden="true"]') && e.getClientRects().length > 0;
+    const hs = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(shown);
     const skips = [];
     let last = 0;
     for (const h of hs) {
@@ -254,17 +326,42 @@ async function structure(page, label) {
       if (last && l > last + 1) skips.push(`h${last} → h${l} "${h.textContent.trim().slice(0, 40)}"`);
       last = l;
     }
+    const lists = [...document.querySelectorAll('[role="tablist"]')].filter(shown);
+    const tabs = [];
+    for (const l of lists) {
+      const name = l.getAttribute('aria-label') ?? '';
+      const chosen = [...l.querySelectorAll('[role="tab"]')].filter((t) => t.getAttribute('aria-selected') === 'true');
+      if (!name) tabs.push('a tab list without a name');
+      if (chosen.length !== 1) tabs.push(`${chosen.length} tabs chosen in "${name}"`);
+    }
+    // Every reference by id names an element that is in the page (BL733: tabs named panels that did not exist).
+    const dangling = [];
+    for (const a of ['aria-controls', 'aria-labelledby', 'aria-describedby', 'for']) {
+      for (const e of document.querySelectorAll(`[${a}]`)) {
+        if (!shown(e)) continue;
+        for (const id of e.getAttribute(a).split(/\s+/).filter(Boolean)) if (!document.getElementById(id)) dangling.push(`${a}="${id}" on ${e.tagName.toLowerCase()} "${(e.textContent ?? '').trim().slice(0, 20)}"`);
+      }
+    }
+    // Every panel shown has a name (its heading or its tab): the workspace's and, inside it, the tab's.
+    const inner = [...document.querySelectorAll('[role="tabpanel"]')].filter(shown);
+    const unnamed = inner.filter((p) => !(p.getAttribute('aria-label') || (p.getAttribute('aria-labelledby') ?? '').split(/\s+/).some((id) => document.getElementById(id)?.textContent.trim()))).map((p) => p.id || 'a panel without an id');
     return {
-      h1: hs.filter((h) => h.tagName === 'H1').length, skips,
+      h1: hs.filter((h) => h.tagName === 'H1').length, skips, lists: lists.length, tabs, dangling, unnamed, inner: inner.length,
       banner: document.querySelectorAll('header:not(main header):not(section header):not(article header)').length,
-      nav: document.querySelectorAll('nav').length,
       main: document.querySelectorAll('main').length,
       footer: document.querySelectorAll('footer:not(main footer)').length,
     };
   });
-  ok(r.h1 === 1, `${label}: one h1 (${r.h1})`);
-  ok(r.skips.length === 0, () => `${label}: no heading level skipped: ${r.skips.slice(0, 5).join(' | ')}`);
-  ok(r.banner >= 1 && r.nav >= 1 && r.main === 1 && r.footer >= 1, `${label}: landmarks banner ${r.banner}, navigation ${r.nav}, main ${r.main}, contentinfo ${r.footer}`);
+  const rs = [];
+  if (parts) await eachPart(page, async (name) => rs.push([name, await one()]), parts);
+  else rs.push(['as shown', await one()]);
+  const where = (f) => rs.filter(([, r]) => f(r)).map(([n]) => n).join(', ');
+  const list = (key) => rs.flatMap(([n, r]) => r[key].map((x) => `${x} [${n}]`));
+  ok(rs.every(([, r]) => r.h1 === 1), `${label}: one h1 (not on: ${where((r) => r.h1 !== 1)})`);
+  ok(list('skips').length === 0, () => `${label}: no heading level skipped: ${list('skips').slice(0, 5).join(' | ')}`);
+  ok(rs.every(([, r]) => r.banner >= 1 && r.main === 1 && r.footer >= 1), `${label}: landmarks banner, main, contentinfo (not on: ${where((r) => !(r.banner >= 1 && r.main === 1 && r.footer >= 1))})`);
+  ok(rs.every(([, r]) => r.lists >= 1 && r.inner >= 1) && list('tabs').length === 0 && list('unnamed').length === 0, () => `${label}: the tab lists are named with one tab chosen, and every panel shown has a name: ${[...list('tabs'), ...list('unnamed').map((x) => `unnamed panel ${x}`)].slice(0, 5).join(' | ')}`);
+  ok(list('dangling').length === 0, () => `${label}: every aria-controls, aria-labelledby, aria-describedby and for names an element in the page: ${[...new Set(list('dangling'))].slice(0, 5).join(' | ')}`);
 }
 
 /** Colour helpers in the page (window.__ax): parsing, compositing, WCAG ratios, the background behind an element
@@ -332,6 +429,10 @@ const scanContrast = async (page) => {
       if (!t.textContent.trim()) continue;
       const el = t.parentElement;
       if (!el || el.closest('.katex-mathml, script, style, noscript, [hidden], title, desc')) continue;
+      // A separator between items (the header's "/", the footer's "·" and "|": an element that holds nothing but
+      // separating marks) is decoration, not text to read (WCAG 1.4.3 exempts pure decoration). A sign that says
+      // something (×, →, ±) is not among them.
+      if (/^[\s/·|•–—]+$/.test(el.textContent)) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue;
       const cs = getComputedStyle(el);
@@ -403,6 +504,45 @@ const scanMarks = async (page) => {
   });
 };
 
+/** Texts, labels and titles that are a key of the word lists instead of words: a word that was not there when it was
+ * shown (BL732: the later tabs' words come with their parts, not with the page). */
+const scanKeys = (page) => page.evaluate(() => {
+  const re = /\b(?:em|emsim)\.[a-z0-9-]+\.[A-Za-z0-9_.-]+/;
+  const bad = new Set();
+  let n = 0;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    const el = t.parentElement;
+    if (!el || !t.textContent.trim() || el.closest('script, style, noscript, [hidden]')) continue;
+    n++;
+    const m = re.exec(t.textContent);
+    if (m) bad.add(m[0]);
+  }
+  for (const e of document.querySelectorAll('[aria-label], [title], [placeholder], [alt]')) {
+    if (e.closest('[hidden]')) continue;
+    for (const a of ['aria-label', 'title', 'placeholder', 'alt']) {
+      const v = e.getAttribute(a);
+      if (v === null) continue;
+      n++;
+      const m = re.exec(v);
+      if (m) bad.add(`${a} ${m[0]}`);
+    }
+  }
+  return { n, bad: [...bad] };
+});
+
+/** A scan (scanContrast, scanMarks) of every part in turn: the counts summed, a finding with its part. */
+async function scanParts(page, scan, parts = ALL) {
+  const sum = {};
+  const bad = [];
+  await eachPart(page, async (name) => {
+    const r = await scan(page);
+    for (const [k, v] of Object.entries(r)) if (typeof v === 'number') sum[k] = (sum[k] ?? 0) + v;
+    for (const b of r.bad) bad.push(Array.isArray(b) ? [`${b[0]} [${name}]`, b[1]] : `${b} [${name}]`);
+  }, parts);
+  return { ...sum, bad };
+}
+
 // ---------- keyboard helpers ----------
 
 const linkOf = (page) => page.evaluate(() => window.location.search);
@@ -413,7 +553,13 @@ const settled = async (page) => { await page.waitForTimeout(120); await page.wai
 // A frame first: the page scrolls a Tab stop into view a frame later where the engine left it off screen (EmSimTool's
 // focus guard: WebKit does not scroll at all; Edge and Firefox now and then leave a theory citation under the bar as
 // the theory is laid out when the focus enters it), as a visitor sees it.
-const focusState = async (page) => { await frame(page); return focusNow(page); };
+// And once the focused element's own transitions are over (the header's "Skip to content" slides in over 140 ms when
+// it takes the focus), half a second at most.
+const focusState = async (page) => {
+  await frame(page);
+  await page.evaluate(() => { const a = document.activeElement; const run = a?.getAnimations?.().filter((x) => x.playState === 'running') ?? []; return run.length ? Promise.race([Promise.allSettled(run.map((x) => x.finished)), new Promise((r) => setTimeout(r, 500))]) : null; });
+  return focusNow(page);
+};
 const focusNow = (page) => page.evaluate(() => {
   const a = document.activeElement;
   if (!a || a === document.body || a === document.documentElement) return { none: true };
@@ -423,9 +569,9 @@ const focusNow = (page) => page.evaluate(() => {
   if (!shown && a instanceof SVGElement) for (const d of a.querySelectorAll('[class*="Ring"], [class*="ring"]')) { const cs = getComputedStyle(d); if (visible(cs.stroke) && parseFloat(cs.strokeWidth) > 0) { shown = true; break; } }
   if (!shown) for (const d of a.querySelectorAll('*')) if (shows(d)) { shown = true; break; }
   for (let e = a.parentElement, i = 0; !shown && e && i < 2; e = e.parentElement, i++) shown = shows(e) && e.contains(a);
-  const attrs = [...a.attributes].filter((x) => x.name.startsWith('data-') || x.name === 'href' || x.name === 'id' || x.name === 'aria-label').map((x) => `${x.name}=${x.value.slice(0, 24)}`).join(' ');
+  const attrs = [...a.attributes].filter((x) => x.name.startsWith('data-') || x.name === 'href' || x.name === 'id' || x.name === 'aria-label' || x.name === 'role').map((x) => `${x.name}=${x.value.slice(0, 24)}`).join(' ');
   const r = a.getBoundingClientRect();
-  return { key: `${a.tagName.toLowerCase()} ${attrs}`.trim(), shown, inView: r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && (!!a.closest('header') || r.bottom > (document.querySelector('header')?.getBoundingClientRect().bottom ?? 0) + 1) };
+  return { key: `${a.tagName.toLowerCase()} ${attrs}`.trim(), first: a === window.__first, shown, inView: r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && (!!a.closest('header') || r.bottom > (document.querySelector('header')?.getBoundingClientRect().bottom ?? 0) + 1) };
 });
 /** Firefox: Tab out of the page goes to the browser's own controls (none in a headless window) and leaves the focus on
  * the body; a real window gives it back at the page's start (or end, with Shift+Tab). A focusable span there takes the
@@ -453,7 +599,6 @@ const focused = (page, sel) => page.evaluate((s) => !!document.activeElement?.ma
 
 // The table: task → { keys, touch } ('ok', 'FAIL …', or the script that covers it).
 const TASKS = new Map();
-const KNOWN = []; // engine behaviours that differ and are not the page's (printed at the end)
 const mark = (task, how, result) => { const r = TASKS.get(task) ?? {}; r[how] = result; TASKS.set(task, r); };
 async function task(page, name, how, fn) {
   let res;
@@ -474,6 +619,31 @@ async function reach(page, sel, back = false) {
   if (!f.inView) return `${sel} has the focus out of view`;
   return true;
 }
+/** Opens a part of the page by keys alone: Tab to the tab list's chosen tab (the only one Tab stops at), then the
+ * arrow keys, the choice following the focus; the header's workspaces first when another is open. True, or the reason. */
+async function keyOpen(page, name) {
+  if (await isOpen(page, name)) return true;
+  const hop = async (chosen, target, what) => {
+    const r = await reach(page, chosen, true); if (r !== true) return r;
+    for (let i = 0; i < 6 && (await target.getAttribute('aria-selected')) !== 'true'; i++) await page.keyboard.press('ArrowRight');
+    if ((await target.getAttribute('aria-selected')) !== 'true') return `the arrow keys do not reach ${what}`;
+    if (!(await target.evaluate((e) => e === document.activeElement))) return `the focus does not follow the arrow keys to ${what}`;
+    const f = await focusState(page);
+    return f.shown || `${what} does not show its focus`;
+  };
+  const ws = workspaceTab(page, name);
+  if ((await ws.getAttribute('aria-selected')) !== 'true') { const r = await hop('header [role="tab"][aria-selected="true"]', ws, `the header's tab for ${name}`); if (r !== true) return r; }
+  const tab = partTab(page, name);
+  if (tab && (await tab.getAttribute('aria-selected')) !== 'true') {
+    const id = await tab.getAttribute('id');
+    const r = await hop(`[id^="${id.slice(0, id.lastIndexOf('-') + 1)}"][aria-selected="true"]`, tab, `the ${name} tab`); if (r !== true) return r;
+  }
+  await waitOpen(page, name, 30000);
+  return true;
+}
+const openPartsNow = (page) => page.evaluate((names) => names.filter((n) => { const e = document.querySelector(n); return !!e && !e.closest('[hidden]'); }), ['#emsim-wb-panel-stackup', '#emsim-wb-panel-trace', '#via', '#waves', '#export', '#examples', '#theory', '#references']);
+const themeOf = (page) => page.evaluate(() => document.documentElement.getAttribute('data-ds-theme'));
+const whysOf = (page) => page.getAttribute('[data-whys]', 'data-whys');
 const camera = (page, sel, prop) => page.$eval(sel, (el, p) => { const v = el[p]; const c = (v?.view ?? v)?.camera; return c ? c.position.toArray().map((x) => x.toFixed(4)).join(',') : ''; }, prop);
 
 // ---------- touch helpers ----------
@@ -566,17 +736,32 @@ if (part('audit')) {
     for (const [what, url] of [['default', URL0], ['pair', PAIR]]) {
       const page = await open(ctx, url);
       if (theme === 'light' && what === 'default') { await axAudit(page, `${what}, as loaded`); await structure(page, 'as loaded'); }
-      if (theme === 'light') { await loadAll(page); await axAudit(page, `${what}, every section loaded, at the top`); }
+      if (theme === 'light') { await loadAll(page); await axAudit(page, `${what}, every part loaded, each in turn`, ALL); }
       await openAll(page);
-      if (theme === 'light') { await axAudit(page, `${what}, everything open`); await structure(page, `${what}, everything open`); }
-      const r = await scanContrast(page);
+      if (theme === 'light') { await axAudit(page, `${what}, everything open, each part in turn`, ALL); await structure(page, `${what}, everything open`, ALL); }
+      const r = await scanParts(page, scanContrast);
       counts.texts += r.texts; counts.fields += r.fields;
-      ok(r.bad.length === 0, () => `contrast on the page (${theme}, ${what}; ${r.texts} texts): ${r.bad.slice(0, 10).map(([k, v]) => `${v}× ${k}`).join(' | ')}`);
-      const m = await scanMarks(page);
+      ok(r.texts > 500 && r.bad.length === 0, () => `contrast on the page, part by part (${theme}, ${what}; ${r.texts} texts): ${r.bad.slice(0, 10).map(([k, v]) => `${v}× ${k}`).join(' | ')}`);
+      if (theme === 'light') {
+        const k = await scanParts(page, scanKeys);
+        ok(k.n > 2000 && k.bad.length === 0, () => `every text, label and title is words, not a key of the word lists (${what}; ${k.n} looked at): ${k.bad.slice(0, 8).join(' | ')}`);
+        if (what === 'default') {
+          // And in Norwegian (the header's language button): the same, every part with its words loaded.
+          await page.locator('header button[aria-label^="Bytt til norsk"]').click();
+          await page.waitForFunction(() => document.documentElement.lang === 'nb', null, { timeout: 5000 }).catch(() => {});
+          const nb = await scanParts(page, scanKeys);
+          const lang = await page.evaluate(() => document.documentElement.lang);
+          ok(lang === 'nb' && nb.n > 2000 && nb.bad.length === 0, () => `in Norwegian too every text, label and title is words (lang ${lang}; ${nb.n} looked at): ${nb.bad.slice(0, 8).join(' | ')}`);
+          await page.locator('header button[aria-label^="Switch to English"]').click();
+          await page.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 5000 }).catch(() => {});
+        }
+      }
+      const m = await scanParts(page, scanMarks, ['trace', 'via']);
       counts.marks += m.n;
-      ok(m.bad.length === 0, () => `marks (${theme}, ${what}; ${m.n}): ${[...new Set(m.bad)].slice(0, 8).join(' | ')}`);
+      ok(m.n > 5 && m.bad.length === 0, () => `marks (${theme}, ${what}; ${m.n}): ${[...new Set(m.bad)].slice(0, 8).join(' | ')}`);
       // The fields on: the maps' labels and the probe.
       if (what === 'default') {
+        await openTab(page, 'trace');
         await page.click('[data-field-on]');
         await page.waitForSelector('[data-field-overlay]', { state: 'attached', timeout: 20000 }).catch(() => {});
         await sleep(800);
@@ -591,45 +776,59 @@ if (part('audit')) {
   }
 }
 
-// One Tab cycle through the whole page (every section loaded): every stop shows its focus, no trap.
+// A Tab cycle through every part of the page in turn (the open part and what is always there: the header, the status
+// note, the units, the tabs, the footer): every stop shows its focus, no trap. The first part, as the page loads, is
+// cycled before anything was pressed, so its first stop is the page's first; a later part's cycle starts after the tab
+// that opened it and comes round to where it started.
 if (part('tab')) for (const [w, theme] of [[1440, 'light'], [390, 'dark']]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 900 }, colorScheme: theme });
   const page = await open(ctx, URL0);
-  await loadAll(page);
-  await page.evaluate(() => document.activeElement?.blur());
-  const seen = new Map(), hidden = new Map(), out = new Map(), jumps = [];
-  await page.keyboard.press('Tab');
-  const first = (await focusState(page)).key;
-  let back = false, i = 0;
-  for (; i < 6000; i++) {
-    const f = await focusState(page);
-    if (f.none && i > 0 && BROWSER === 'firefox') {
-      // Out of the page: back in at its start, as after the browser's own controls (a focus at the body's start).
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await reenter(page, false);
-      await page.keyboard.press('Tab');
-      await page.evaluate(() => document.getElementById('__reentry')?.remove());
-      continue;
-    }
-    if (!f.none) {
-      if (i > 0 && f.key === first) { back = true; break; }
-      seen.set(f.key, (seen.get(f.key) ?? 0) + 1);
-      if (!f.shown) hidden.set(f.key, (hidden.get(f.key) ?? 0) + 1);
-      // Firefox now and then scrolls the page by several hundred px just after it brought the focused control into
-      // view (a different stop each run, not by a script's focus; BL194): up to 3 such stops a cycle are listed.
-      if (!f.inView && BROWSER === 'firefox' && jumps.length < 3) jumps.push(f.key);
-      else if (!f.inView) out.set(f.key, (out.get(f.key) ?? 0) + 1);
-    }
+  const seen = new Map(), hidden = new Map(), out = new Map(), jumps = [], stuck = [], perPart = [];
+  let stops = 0, pageFirst = '', pageSecond = '';
+  for (const name of ALL) {
+    if (name !== ALL[0]) { await openTab(page, name); await page.evaluate(() => window.scrollTo(0, 0)); }
+    else await page.evaluate(() => document.activeElement?.blur());
     await page.keyboard.press('Tab');
+    const first = (await focusState(page)).key;
+    await page.evaluate(() => { window.__first = document.activeElement; }); // the cycle is back when the focus is on this very element
+    if (name === ALL[0]) { pageFirst = first; }
+    let back = false, i = 0;
+    for (; i < 6000; i++) {
+      const f = await focusState(page);
+      if (f.none && i > 0 && BROWSER === 'firefox') {
+        // Out of the page: back in at its start, as after the browser's own controls (a focus at the body's start).
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await reenter(page, false);
+        await page.keyboard.press('Tab');
+        await page.evaluate(() => document.getElementById('__reentry')?.remove());
+        continue;
+      }
+      if (!f.none) {
+        if (i > 0 && f.first) { back = true; break; }
+        if (name === ALL[0] && i > 0 && !pageSecond) pageSecond = f.key;
+        const key = `${f.key} [${name}]`;
+        seen.set(f.key, (seen.get(f.key) ?? 0) + 1);
+        if (!f.shown) hidden.set(key, (hidden.get(key) ?? 0) + 1);
+        // Firefox now and then scrolls the page by several hundred px just after it brought the focused control into
+        // view (a different stop each run, not by a script's focus; BL194): up to 3 such stops a cycle are listed.
+        if (!f.inView && BROWSER === 'firefox' && jumps.length < 3) jumps.push(key);
+        else if (!f.inView) out.set(key, (out.get(key) ?? 0) + 1);
+      }
+      await page.keyboard.press('Tab');
+    }
+    if (!back) stuck.push(`${name} (from ${first})`);
+    stops += i;
+    perPart.push(`${name} ${i}`);
+    if (name === ALL[0]) await loadAll(page); // the lazy parts, for the cycles that follow
   }
-  counts.tabStops += i;
-  ok(back, `${w} px: Tab comes back to the first stop (${first}) after the whole page: no trap (${i} presses)`);
-  if (BROWSER === 'webkit') ok(first.includes('data-whys-toggle'), `${w} px: the first Tab stop is the first control, the short lines' switch (WebKit's Tab skips links; ${first})`);
-  else ok(first.includes('href=/') && first.includes('aria-label=Home'), `${w} px: the first Tab stop is the home link (${first})`);
+  counts.tabStops += stops;
+  ok(stuck.length === 0 && perPart.length === ALL.length, `${w} px: on every part Tab comes back to its first stop: no trap (${stops} presses; not on ${stuck.join(', ')})`);
+  if (BROWSER === 'webkit') ok(pageFirst.startsWith('button') && pageFirst.includes('role=tab'), `${w} px: the first Tab stop is the first control, the header's open workspace tab (WebKit's Tab skips links; ${pageFirst})`);
+  else ok(pageFirst.includes('href=#main-content') && pageSecond.includes('href=/') && pageSecond.includes('aria-label=Back to all tools'), `${w} px: the first Tab stop is the header's Skip to content link and the next the home link (${pageFirst}; ${pageSecond})`);
   ok(hidden.size === 0, () => `${w} px: every Tab stop shows its focus: ${[...hidden].slice(0, 8).map(([k, v]) => `${v}× ${k}`).join(' | ')}`);
   ok(out.size === 0, () => `${w} px: every Tab stop is scrolled into view (not under the sticky bar or off screen): ${[...out].slice(0, 8).map(([k, v]) => `${v}× ${k}`).join(' | ')}`);
   if (jumps.length) KNOWN.push(`Firefox at ${w} px: ${jumps.length} Tab stop(s) scrolled off by the browser after the focus (BL194): ${jumps.join(' | ')}`);
-  console.log(`Tab cycle at ${w} px: ${i} stops, ${seen.size} different`);
+  console.log(`Tab cycles at ${w} px: ${stops} stops (${perPart.join(', ')}), ${seen.size} different`);
   await ctx.close();
 }
 
@@ -644,24 +843,28 @@ if (part('keys')) {
   const K = 'keys';
   const undoByKeys = async () => { const q = await linkOf(page); await page.keyboard.press('Control+z'); await changed(page, q); await settled(page); };
 
+  // The header's Dark and Light buttons, then the mode: Teaching shows the short lines and stays on for the tasks
+  // below (one of them follows a line's link).
   await task(page, 'theme and short lines switches', K, async () => {
-    let r = await reach(page, '[data-theme-toggle]'); if (r !== true) return r;
-    const t0 = await page.$eval('[data-ready]', (e) => e.getAttribute('data-theme'));
+    let r = await reach(page, 'header button[aria-label="Dark"]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
-    const t1 = await page.$eval('[data-ready]', (e) => e.getAttribute('data-theme'));
-    if (t1 === t0) return 'Enter does not switch the theme';
+    if ((await themeOf(page)) !== 'dark') return 'Enter on Dark does not switch the theme';
+    r = await reach(page, 'header button[aria-label="Light"]', true); if (r !== true) return r;
     await page.keyboard.press('Enter');
-    r = await reach(page, '[aria-label^="Short lines"]', true); if (r !== true) return r;
-    const p0 = await page.$eval('[aria-label^="Short lines"]', (e) => e.getAttribute('aria-pressed'));
+    if ((await themeOf(page)) !== 'light') return 'Enter on Light does not switch the theme back';
+    const teaching = 'header [aria-label="Experience mode"] button:nth-of-type(3)';
+    if ((await whysOf(page)) !== 'off') return 'the short lines are shown before Teaching is chosen';
+    r = await reach(page, teaching); if (r !== true) return r;
     await page.keyboard.press('Space');
-    const p1 = await page.$eval('[aria-label^="Short lines"]', (e) => e.getAttribute('aria-pressed'));
-    await page.keyboard.press('Space');
-    return p0 !== p1 || 'Space does not switch the short lines';
+    return ((await whysOf(page)) === 'on' && (await page.getAttribute(teaching, 'aria-pressed')) === 'true') || 'Space on Teaching does not show the short lines';
   });
   await task(page, 'the status note\'s More', K, async () => {
-    const r = await reach(page, '[data-status] summary'); if (r !== true) return r;
+    let r = await reach(page, '[data-status] button[aria-expanded]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
-    return (await page.$eval('[data-status] details', (d) => d.open)) || 'Enter does not open More';
+    if ((await page.getAttribute('[data-status] button[aria-expanded]', 'aria-expanded')) !== 'true') return 'Enter does not open the note';
+    r = await reach(page, '[data-status] summary'); if (r !== true) return r;
+    await page.keyboard.press('Enter');
+    return (await page.$eval('[data-status] details', (d) => d.open)) || 'Enter does not open Assumptions & limitations';
   });
   await task(page, 'units and digits', K, async () => {
     const r = await reach(page, '[data-unit="mil"]'); if (r !== true) return r;
@@ -671,6 +874,7 @@ if (part('keys')) {
     return on === 'true' || 'Enter does not choose mil';
   });
   await task(page, 'edit a stackup layer, undo and redo', K, async () => {
+    { const o = await keyOpen(page, 'stackup'); if (o !== true) return o; }
     const sel = '[data-layer-kind="dielectric"] [data-field$=".t"] input';
     let r = await reach(page, sel); if (r !== true) return r;
     const q = await linkOf(page);
@@ -688,6 +892,7 @@ if (part('keys')) {
     return (await page.waitForFunction((b) => window.location.search === b, q, { timeout: 5000 }).then(() => true).catch(() => false)) || 'Ctrl+Z does not undo';
   });
   await task(page, 'pick a JLCPCB stackup', K, async () => {
+    { const o = await keyOpen(page, 'stackup'); if (o !== true) return o; }
     let r = await reach(page, '[data-jlc-open]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-jlc-key]', { timeout: 15000 });
@@ -701,6 +906,7 @@ if (part('keys')) {
     return (await linkOf(page)) === q || 'undo does not restore the stackup';
   });
   await task(page, 'set the trace (kind, width) and read the results', K, async () => {
+    { const o = await keyOpen(page, 'trace'); if (o !== true) return o; }
     let r = await reach(page, '[data-trace-kind]'); if (r !== true) return r;
     const q = await linkOf(page);
     await page.keyboard.press('ArrowDown');
@@ -715,6 +921,7 @@ if (part('keys')) {
     return z1 !== z0 || 'the typed width does not change Z0';
   });
   await task(page, 'drag a trace handle', K, async () => {
+    { const o = await keyOpen(page, 'trace'); if (o !== true) return o; }
     const r = await reach(page, '[data-handle="w"]'); if (r !== true) return r;
     const q = await linkOf(page);
     await page.keyboard.press('ArrowRight');
@@ -723,6 +930,7 @@ if (part('keys')) {
     return true;
   });
   await task(page, 'show the fields and move the probe', K, async () => {
+    { const o = await keyOpen(page, 'trace'); if (o !== true) return o; }
     let r = await reach(page, '[data-field-on]'); if (r !== true) return r;
     await page.keyboard.press('Space');
     await page.waitForSelector('[data-field-overlay]', { state: 'attached', timeout: 20000 });
@@ -735,6 +943,7 @@ if (part('keys')) {
     return p === 'value' || p === 'none' || `the probe does not move by keys (${p})`;
   });
   await task(page, 'open an equation and its derivation and close them', K, async () => {
+    { const o = await keyOpen(page, 'trace'); if (o !== true) return o; }
     let r = await reach(page, '[data-results] [data-eq-open="z0"]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-eq-panel]', { timeout: 15000 });
@@ -753,6 +962,7 @@ if (part('keys')) {
     return (await focused(page, '[data-eq-open="z0"]')) || 'Escape does not close the panel back to the number';
   });
   await task(page, 'run a sweep from the tools', K, async () => {
+    { const o = await keyOpen(page, 'trace'); if (o !== true) return o; }
     let r = await reach(page, '[data-tool-tab="sweep"]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
     r = await reach(page, '[data-sweep-run]'); if (r !== true) return r;
@@ -765,27 +975,27 @@ if (part('keys')) {
     return c1 !== c0 || 'the plot\'s cursor does not move by keys';
   });
   await task(page, 'follow a short line\'s link and come back', K, async () => {
+    { const o = await keyOpen(page, 'via'); if (o !== true) return o; }
     const r = await reach(page, '#via [data-why-link]'); if (r !== true) return r;
     const href = await page.evaluate(() => document.activeElement.getAttribute('href'));
     await page.keyboard.press('Enter');
     await page.waitForFunction((h) => window.location.hash === h, href, { timeout: 5000 });
-    await sleep(300);
-    const target = await page.evaluate((h) => { const e = document.getElementById(h.slice(1)); const b = e?.getBoundingClientRect(); return !!b && b.top < innerHeight && b.bottom > 0; }, href);
+    // The link opens the Theory workspace at its topic.
+    const target = await page.waitForFunction((h) => { const e = document.getElementById(h.slice(1)); const b = e?.getBoundingClientRect(); return !!e && e.checkVisibility() && b.top < innerHeight && b.bottom > 0; }, href, { timeout: 5000 }).then(() => true).catch(() => false);
     if (!target) return `${href} is not in view after Enter`;
     await page.keyboard.press('Tab');
     const inTarget = await page.evaluate((h) => !!document.activeElement?.closest(`[id="${h.slice(1)}"]`) || !!document.getElementById(h.slice(1))?.compareDocumentPosition(document.activeElement) & Node.DOCUMENT_POSITION_FOLLOWING, href);
-    if (!inTarget && BROWSER === 'webkit') { KNOWN.push('WebKit: Tab after a link to a topic goes on from the link, not from the topic (fragment navigation does not move the focus starting point; BL193)'); return true; }
-    if (!inTarget) return 'Tab after the link does not go on from the topic';
+    if (!inTarget && BROWSER === 'webkit') KNOWN.push('WebKit: Tab after a link to a topic goes on from the link, not from the topic (fragment navigation does not move the focus starting point; BL193)');
+    else if (!inTarget) return 'Tab after the link does not go on from the topic';
     await page.goBack(); // the browser's Back (Alt+←)
-    // The browser restores the scroll once the parts above are laid out again: up to 3 s (a fixed 400 ms was missed by
-    // Firefox and once by Edge in M9.1b).
-    const backInView = await page.waitForFunction((h) => { const e = document.querySelector(`#via [data-why-link][href="${h}"]`); const b = e?.getBoundingClientRect(); return !!b && b.top < innerHeight && b.bottom > 0; }, href, { timeout: 3000 }).then(() => true).catch(() => false);
-    if (!backInView) return `Back does not return to the short line (${await page.evaluate(() => `hash "${location.hash}", scrollY ${Math.round(scrollY)}, history ${history.length}`)})`;
+    // Back is the Via tab again with the line where it was (the browser restores the scroll once the part is laid
+    // out again: up to 3 s; a fixed 400 ms was missed by Firefox and once by Edge in M9.1b).
+    const backInView = await page.waitForFunction((h) => { const e = document.querySelector(`#via [data-why-link][href="${h}"]`); const b = e?.getBoundingClientRect(); return !!e && e.checkVisibility() && b.top < innerHeight && b.bottom > 0; }, href, { timeout: 3000 }).then(() => true).catch(() => false);
+    if (!backInView) return `Back does not return to the short line on the Via tab (${await page.evaluate(() => `hash "${location.hash}", scrollY ${Math.round(scrollY)}, history ${history.length}`)}; shown: ${(await openPartsNow(page)).join(', ')})`;
     return true;
   });
   await task(page, 'drag a via handle', K, async () => {
-    await page.evaluate(() => document.querySelector('#via')?.scrollIntoView());
-    await page.focus('#via-h').catch(() => {});
+    { const o = await keyOpen(page, 'via'); if (o !== true) return o; }
     const r = await reach(page, '[data-via-handle="drill"]'); if (r !== true) return r;
     const q = await linkOf(page);
     await page.keyboard.press('ArrowRight');
@@ -794,6 +1004,7 @@ if (part('keys')) {
     return true;
   });
   await task(page, 'add and remove a return via', K, async () => {
+    { const o = await keyOpen(page, 'via'); if (o !== true) return o; }
     let r = await reach(page, '[data-via-add-mode]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
     r = await reach(page, '[data-via-view="top"]'); if (r !== true) return r;
@@ -816,6 +1027,7 @@ if (part('keys')) {
     return true;
   });
   await task(page, 'open the via\'s 3D view and turn it', K, async () => {
+    { const o = await keyOpen(page, 'via'); if (o !== true) return o; }
     let r = await reach(page, '[data-via3d-open]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
     // The view draws only while it is on the screen: Tab to it first (where the engine leaves it below the screen, as
@@ -833,6 +1045,7 @@ if (part('keys')) {
     return true;
   });
   await task(page, 'run, cancel and run a full-wave run', K, async () => {
+    { const o = await keyOpen(page, 'waves'); if (o !== true) return o; }
     let r = await reach(page, '[data-waves-kind-set="trace"]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 });
@@ -858,6 +1071,7 @@ if (part('keys')) {
   });
   await task(page, 'play, pause and scrub the player', K, async () => {
     if (!ranWaves) return 'no run';
+    { const o = await keyOpen(page, 'waves'); if (o !== true) return o; }
     let r = await reach(page, '[data-player-play]'); if (r !== true) return r;
     const p0 = await page.$eval('[data-waves-player]', (e) => e.getAttribute('data-player-playing'));
     await page.keyboard.press('Enter');
@@ -874,6 +1088,7 @@ if (part('keys')) {
   });
   await task(page, 'open the waves\' 3D view and turn it', K, async () => {
     if (!ranWaves) return 'no run';
+    { const o = await keyOpen(page, 'waves'); if (o !== true) return o; }
     let r = await reach(page, '[data-waves3d-open]'); if (r !== true) return r;
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-waves3d-ready="true"]', { timeout: CR ? 20000 : 60000 });
@@ -886,6 +1101,7 @@ if (part('keys')) {
     return c1 !== c0 || 'the arrow keys do not turn the waves\' 3D view';
   });
   await task(page, 'save a figure, a data file and print the report', K, async () => {
+    { const o = await keyOpen(page, 'export'); if (o !== true) return o; }
     let r = await reach(page, '[data-export-save]'); if (r !== true) return r;
     let [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.keyboard.press('Enter')]);
     if (!dl.suggestedFilename()) return 'no figure file';
@@ -898,30 +1114,32 @@ if (part('keys')) {
     return true;
   });
   await task(page, 'open an example and undo it', K, async () => {
+    { const o = await keyOpen(page, 'examples'); if (o !== true) return o; }
     const r = await reach(page, '[data-example-link="ex-lvds-pair/w100"]'); if (r !== true) return r;
     const q = await linkOf(page);
     await page.keyboard.press('Enter');
     if (!(await changed(page, q))) return 'Enter on an example does not open it';
     await settled(page);
+    if (!(await isOpen(page, 'trace')) && !(await isOpen(page, 'via'))) return `an example's link does not take the page to the Trace or the Via tab (${(await openPartsNow(page)).join(', ')})`;
     await page.keyboard.press('Control+z');
     return (await page.waitForFunction((b) => window.location.search === b, q, { timeout: 5000 }).then(() => true).catch(() => false)) || 'Ctrl+Z does not undo the example';
   });
   await task(page, 'follow a citation in the theory', K, async () => {
-    await page.evaluate(() => document.getElementById('theory')?.scrollIntoView());
-    await page.focus('#theory-h').catch(() => {});
+    { const o = await keyOpen(page, 'theory'); if (o !== true) return o; }
     const r = await reach(page, '#theory a[href^="#ref-"]'); if (r !== true) return r;
     const href = await page.evaluate(() => document.activeElement.getAttribute('href'));
     await page.keyboard.press('Enter');
-    return (await page.waitForFunction((h) => window.location.hash === h, href, { timeout: 5000 }).then(() => true).catch(() => false)) || 'Enter does not follow the citation';
+    if (!(await page.waitForFunction((h) => window.location.hash === h, href, { timeout: 5000 }).then(() => true).catch(() => false))) return 'Enter does not follow the citation';
+    // The entry is on the References tab, which the link opens.
+    return (await page.waitForFunction((h) => { const e = document.getElementById(h.slice(1)); const b = e?.getBoundingClientRect(); return !!e && e.checkVisibility() && b.top < innerHeight && b.bottom > 0; }, href, { timeout: 5000 }).then(() => true).catch(() => false)) || `the entry ${href} is not shown after Enter`;
   });
+  // The page's navigation is its tabs: from another workspace to the Waves tab by keys, and Tab goes on into it.
   await task(page, 'jump to a section from the bar', K, async () => {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.focus('[data-theme-toggle]');
-    const r = await reach(page, 'nav a[href="#waves"]', true); if (r !== true) return r;
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.location.hash === '#waves', null, { timeout: 5000 });
+    let r = await keyOpen(page, 'examples'); if (r !== true) return r;
+    r = await keyOpen(page, 'waves'); if (r !== true) return r;
+    if (!(await focused(page, '#emsim-wb-tab-waves'))) return `after the arrow keys the focus is not on the Waves tab (${(await focusState(page)).key})`;
     await page.keyboard.press('Tab');
-    return (await focusIn(page, '#waves')) || `Tab after the bar's link is not in the section (${(await focusState(page)).key})`;
+    return (await focusIn(page, '#waves')) || `Tab after the Waves tab is not in its panel (${(await focusState(page)).key})`;
   });
   ok(page.errors.length === 0, () => `no errors (keys): ${page.errors.slice(0, 3).join(' | ')}`);
   await ctx.close();
@@ -950,6 +1168,7 @@ if (part('live')) {
     for (let i = 1; i <= n; i++) { await page.mouse.move(x + (dx * i) / n, y + (dy * i) / n); await page.waitForTimeout(25); }
     await page.mouse.up();
   };
+  await openTab(page, 'trace');
   await page.locator('[data-handle="w"]').scrollIntoViewIfNeeded();
   await said('a width dragged for a second', () => mouseDrag('[data-handle="w"]', 30, 0), 1, 1);
   await said('a key step on the width', async () => { await page.focus('[data-handle="w"]'); await page.keyboard.press('ArrowLeft'); }, 1, 1);
@@ -960,12 +1179,14 @@ if (part('live')) {
     for (let i = 0; i < 30; i++) { await page.mouse.move(b.x + b.width * (0.2 + (0.6 * i) / 30), b.y + b.height * 0.5); await page.waitForTimeout(25); }
   }, 1, 1);
   await page.click('[data-field-on]');
+  await openTab(page, 'via');
   await page.locator('[data-via-handle="pad:L1"]').scrollIntoViewIfNeeded();
   await said('a via pad dragged for a second', () => mouseDrag('[data-via-handle="pad:L1"]', 20, 0), 1, 2);
   await said('a plot\'s cursor swept', async () => {
     await page.locator('[data-via-plots] [data-plot-box]').first().evaluate((e) => e.scrollIntoView({ block: 'center' })); const b = await page.locator('[data-via-plots] [data-plot-box]').first().boundingBox();
     for (let i = 0; i < 30; i++) { await page.mouse.move(b.x + b.width * (0.1 + (0.8 * i) / 30), b.y + b.height * 0.5); await page.waitForTimeout(25); }
   }, 1, 2); // the TDR and TDT share the cursor: each readout once
+  await openTab(page, 'waves');
   await page.click('[data-waves-kind-set="trace"]');
   await page.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 });
   await cpuSmall(page, 'mouse');
@@ -1017,26 +1238,55 @@ if (part('touch')) {
   await loadAll(page);
   const T = 'touch';
   const tap = (sel) => page.locator(sel).first().tap();
+  /** Opens a part by taps on its tabs (the header's workspace first when another is open). */
+  const tapOpen = async (name) => {
+    const ws = workspaceTab(page, name);
+    if ((await ws.getAttribute('aria-selected')) !== 'true') await ws.tap();
+    const t = partTab(page, name);
+    if (t && (await t.getAttribute('aria-selected')) !== 'true') await t.tap();
+    await waitOpen(page, name, 30000);
+  };
   const undoByTap = async () => { const q = await linkOf(page); await tap('[data-undo]'); await changed(page, q); await settled(page); };
-  const targets = async (label) => {
-    const t = await scanTargets(page);
+  /** The targets of the parts named, each opened in turn (all of them: the whole page). */
+  const targets = async (label, parts = ALL) => {
+    const t = { n: 0, small: 0, smallList: [], bad: [] };
+    await eachPart(page, async (name) => {
+      const r = await scanTargets(page);
+      t.n += r.n; t.small += r.small; t.smallList.push(...r.smallList); t.bad.push(...r.bad.map((b) => `${b} [${name}]`));
+    }, parts);
     counts.targets += t.n;
-    ok(t.bad.length === 0, () => `targets (${label}): ${t.bad.length} of ${t.n} under 24 px and crowded: ${t.bad.slice(0, 8).join(' | ')}`);
+    ok(t.n > 10 * parts.length && t.bad.length === 0, () => `targets (${label}): ${t.bad.length} of ${t.n} under 24 px and crowded: ${t.bad.slice(0, 8).join(' | ')}`);
     return t;
   };
-  const t0 = await targets('390 px, every section');
+  const t0 = await targets('390 px, every part in turn');
+  await openTab(page, 'stackup');
   console.log(`Targets under 24 px but spaced (390 px): ${t0.small} of ${t0.n}: ${[...new Set(t0.smallList)].slice(0, 30).join('; ')}`);
 
+  // On a phone the header has no room for the theme and the mode: both are in Settings, a tap away.
   await task(page, 'theme and short lines switches', T, async () => {
-    const t1 = await page.$eval('[data-ready]', (e) => e.getAttribute('data-theme'));
-    await tap('[data-theme-toggle]');
-    const t2 = await page.$eval('[data-ready]', (e) => e.getAttribute('data-theme'));
-    await tap('[data-theme-toggle]');
-    return t1 !== t2 || 'a tap does not switch the theme';
+    const t1 = await themeOf(page);
+    await tap('[data-settings-trigger]');
+    const dlg = page.locator('dialog[open]');
+    const choose = async (group, name) => { const b = dlg.getByRole('group', { name: group }).getByRole('button', { name }); await b.scrollIntoViewIfNeeded(); await b.tap(); };
+    await choose('Color theme', t1 === 'dark' ? /^Light/ : /^Dark/);
+    const t2 = await themeOf(page);
+    await choose('Color theme', t1 === 'dark' ? /^Dark/ : /^Light/);
+    const t3 = await themeOf(page);
+    await choose('Experience mode', /^Teaching/);
+    const on = await whysOf(page);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 5000 });
+    if (t1 === t2 || t3 !== t1) return `a tap in Settings does not switch the theme and back (${t1} → ${t2} → ${t3})`;
+    return on === 'on' || 'a tap on Teaching in Settings does not show the short lines';
   });
-  await task(page, 'the status note\'s More', T, async () => { await tap('[data-status] summary'); return (await page.$eval('[data-status] details', (d) => d.open)) || 'a tap does not open More'; });
+  await task(page, 'the status note\'s More', T, async () => {
+    await tap('[data-status] button[aria-expanded]');
+    await tap('[data-status] summary');
+    return (await page.$eval('[data-status] details', (d) => d.open)) || 'taps do not open the note and its Assumptions & limitations';
+  });
   await task(page, 'units and digits', T, async () => { await tap('[data-unit="mil"]'); const on = await page.$eval('[data-unit="mil"]', (e) => e.getAttribute('aria-pressed')); await tap('[data-unit="mm"]'); return on === 'true' || 'a tap does not choose mil'; });
   await task(page, 'edit a stackup layer, undo and redo', T, async () => {
+    await tapOpen('stackup');
     const q = await linkOf(page);
     await tap('[data-layer-kind="dielectric"] [data-field$=".t"] input');
     await page.keyboard.press('Control+a'); await page.keyboard.type('0.3'); await page.keyboard.press('Enter');
@@ -1045,6 +1295,7 @@ if (part('touch')) {
     return (await linkOf(page)) === q || 'a tap on Undo does not go back';
   });
   await task(page, 'pick a JLCPCB stackup', T, async () => {
+    await tapOpen('stackup');
     await tap('[data-jlc-open]');
     await page.waitForSelector('[data-jlc-key]', { timeout: 15000 });
     const q = await linkOf(page);
@@ -1056,6 +1307,7 @@ if (part('touch')) {
     return (await linkOf(page)) === q || 'undo does not restore the stackup';
   });
   await task(page, 'set the trace (kind, width) and read the results', T, async () => {
+    await tapOpen('trace');
     const q = await linkOf(page);
     await tap('[data-trace-kind]');
     const opts = await page.$$eval('[data-trace-kind] option:not([disabled])', (os) => os.map((o) => o.value));
@@ -1072,6 +1324,7 @@ if (part('touch')) {
     return z1 !== z0 || 'the typed width does not change Z0';
   });
   await task(page, 'drag a trace handle', T, async () => {
+    await tapOpen('trace');
     const q = await linkOf(page);
     const [x, y] = await centre(page, '[data-handle="w"]');
     await touchDrag(page, x, y, 16, 0);
@@ -1080,6 +1333,7 @@ if (part('touch')) {
     return true;
   });
   await task(page, 'show the fields and move the probe', T, async () => {
+    await tapOpen('trace');
     await tap('[data-field-on]');
     await page.waitForSelector('[data-field-overlay]', { state: 'attached', timeout: 20000 });
     await page.locator('[data-trace-view]').evaluate((e) => e.scrollIntoView({ block: 'center' })); const b = await page.locator('[data-trace-view]').boundingBox();
@@ -1090,6 +1344,7 @@ if (part('touch')) {
     return p === 'value' || p === 'none' || `a tap does not place the probe (${p})`;
   });
   await task(page, 'open an equation and its derivation and close them', T, async () => {
+    await tapOpen('trace');
     await tap('[data-results] [data-eq-open="z0"]');
     await page.waitForSelector('[data-eq-panel]', { timeout: 15000 });
     await tap('[data-eq-derive]');
@@ -1101,6 +1356,7 @@ if (part('touch')) {
     return (await page.waitForFunction(() => !document.querySelector('[data-eq-panel]'), null, { timeout: 5000 }).then(() => true).catch(() => false)) || 'a tap on Close does not close the panel';
   });
   await task(page, 'run a sweep from the tools', T, async () => {
+    await tapOpen('trace');
     await tap('[data-tool-tab="sweep"]');
     await tap('[data-sweep-run]');
     await page.waitForSelector('[data-sweep-result][data-state="done"]', { timeout: 30000 });
@@ -1112,14 +1368,18 @@ if (part('touch')) {
     return c1 !== c0 || 'a tap on the plot does not move its cursor';
   });
   await task(page, 'follow a short line\'s link and come back', T, async () => {
+    await tapOpen('via');
     const link = page.locator('#via [data-why-link]').first();
     const href = await link.getAttribute('href');
     await link.tap();
     if (!(await page.waitForFunction((h) => window.location.hash === h, href, { timeout: 5000 }).then(() => true).catch(() => false))) return 'a tap does not follow the link';
-    await page.goBack(); await sleep(400);
-    return (await link.evaluate((e) => { const b = e.getBoundingClientRect(); return b.top < innerHeight && b.bottom > 0; })) || 'Back does not return to the short line';
+    if (!(await page.waitForFunction((h) => document.getElementById(h.slice(1))?.checkVisibility(), href, { timeout: 5000 }).then(() => true).catch(() => false))) return `the topic ${href} is not shown after the tap`;
+    await page.goBack();
+    return (await page.waitForFunction((h) => { const e = document.querySelector(`#via [data-why-link][href="${h}"]`); const b = e?.getBoundingClientRect(); return !!e && e.checkVisibility() && b.top < innerHeight && b.bottom > 0; }, href, { timeout: 3000 }).then(() => true).catch(() => false))
+      || `Back does not return to the short line on the Via tab (shown: ${(await openPartsNow(page)).join(', ')})`;
   });
   await task(page, 'drag a via handle', T, async () => {
+    await tapOpen('via');
     const q = await linkOf(page);
     const [x, y] = await centre(page, '[data-via-handle="pad:L1"]');
     await touchDrag(page, x, y, 12, 0);
@@ -1128,6 +1388,7 @@ if (part('touch')) {
     return true;
   });
   await task(page, 'add and remove a return via', T, async () => {
+    await tapOpen('via');
     await tap('[data-via-add-mode]');
     await page.locator('[data-via-view="top"]').evaluate((e) => e.scrollIntoView({ block: 'center' }));
     const b = await page.locator('[data-via-view="top"]').boundingBox();
@@ -1145,6 +1406,7 @@ if (part('touch')) {
     return true;
   });
   await task(page, 'open the via\'s 3D view and turn it', T, async () => {
+    await tapOpen('via');
     await tap('[data-via3d-open]');
     await page.waitForSelector('[data-via3d-ready="true"]', { timeout: CR ? 20000 : 60000 });
     const c0 = await camera(page, '[data-via3d-host]', 'emsimVia3d');
@@ -1155,6 +1417,7 @@ if (part('touch')) {
     return c1 !== c0 || 'a touch drag does not turn the view';
   });
   await task(page, 'run, cancel and run a full-wave run', T, async () => {
+    await tapOpen('waves');
     await tap('[data-waves-kind-set="trace"]');
     await page.waitForSelector('[data-waves-estimate="ready"]', { timeout: 60000 });
     const c = await cpuSmall(page, 'touch'); if (c !== true) return c;
@@ -1167,6 +1430,7 @@ if (part('touch')) {
     return true;
   });
   await task(page, 'play, pause and scrub the player', T, async () => {
+    await tapOpen('waves');
     await page.locator('[data-waves-player]').scrollIntoViewIfNeeded();
     const p0 = await page.$eval('[data-waves-player]', (e) => e.getAttribute('data-player-playing'));
     await tap('[data-player-play]');
@@ -1179,17 +1443,19 @@ if (part('touch')) {
     return (p0 !== p1 && Math.abs(f / (n - 1) - 0.75) < 0.1) || `play ${p0} → ${p1}, a tap at ¾ of the slider gives frame ${f} of ${n}`;
   });
   await task(page, 'open the waves\' 3D view and turn it', T, async () => {
+    await tapOpen('waves');
     await tap('[data-waves3d-open]');
     await page.waitForSelector('[data-waves3d-ready="true"]', { timeout: CR ? 20000 : 60000 });
     const c0 = await camera(page, '[data-waves3d-host]', 'emsimWaves3d');
     const [x, y] = await centre(page, '[data-waves3d-host]');
     await touchDrag(page, x, y, 60, 10); await sleep(300);
     const c1 = await camera(page, '[data-waves3d-host]', 'emsimWaves3d');
-    await targets('390 px, after a run with the player and the 3D view');
+    await targets('390 px, the Waves tab after a run with the player and the 3D view', ['waves']);
     await tap('[data-waves3d-open]');
     return c1 !== c0 || 'a touch drag does not turn the view';
   });
   await task(page, 'save a figure, a data file and print the report', T, async () => {
+    await tapOpen('export');
     let [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), tap('[data-export-save]')]);
     if (!dl.suggestedFilename()) return 'no figure file';
     [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), tap('[data-data-save]')]);
@@ -1198,6 +1464,7 @@ if (part('touch')) {
     return (await page.waitForFunction(() => window.__prints > 0, null, { timeout: 15000 }).then(() => true).catch(() => false)) || 'a tap on Print report does not print';
   });
   await task(page, 'open an example and undo it', T, async () => {
+    await tapOpen('examples');
     const q = await linkOf(page);
     await tap('[data-example-link="ex-lvds-pair/w100"]');
     if (!(await changed(page, q))) return 'a tap on an example does not open it';
@@ -1205,14 +1472,17 @@ if (part('touch')) {
     return (await linkOf(page)) === q || 'undo does not go back';
   });
   await task(page, 'follow a citation in the theory', T, async () => {
+    await tapOpen('theory');
     const a = page.locator('#theory a[href^="#ref-"]').first();
     const href = await a.getAttribute('href');
     await a.tap();
-    return (await page.waitForFunction((h) => window.location.hash === h, href, { timeout: 5000 }).then(() => true).catch(() => false)) || 'a tap does not follow the citation';
+    if (!(await page.waitForFunction((h) => window.location.hash === h, href, { timeout: 5000 }).then(() => true).catch(() => false))) return 'a tap does not follow the citation';
+    return (await page.waitForFunction((h) => document.getElementById(h.slice(1))?.checkVisibility(), href, { timeout: 5000 }).then(() => true).catch(() => false)) || `the entry ${href} is not shown after the tap`;
   });
   await task(page, 'jump to a section from the bar', T, async () => {
-    await tap('nav a[href="#waves"]');
-    return (await page.waitForFunction(() => window.location.hash === '#waves', null, { timeout: 5000 }).then(() => true).catch(() => false)) || 'a tap does not jump';
+    await tapOpen('examples');
+    await tapOpen('waves');
+    return (await isOpen(page, 'waves')) && !(await isOpen(page, 'examples')) || 'taps on the header\'s Workbench and on the Waves tab do not show the Waves part';
   });
   ok(page.errors.length === 0, () => `no errors (touch): ${page.errors.slice(0, 3).join(' | ')}`);
   await ctx.close();
@@ -1226,8 +1496,9 @@ if (part('motion')) {
     await loadAll(page);
     const seen = await page.evaluate(async () => {
       const wait = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      // Running for longer than a millisecond: the design system stops motion by making it 0.01 ms long.
       let n = 0;
-      const count = () => { n = Math.max(n, document.getAnimations().length); };
+      const count = () => { n = Math.max(n, document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 1).length); };
       const topic = document.querySelector('#theory [id]:not([id="theory-h"])');
       if (topic) { window.location.hash = topic.id; await wait(); count(); }
       const ex = document.querySelector('[data-example]');
@@ -1239,12 +1510,14 @@ if (part('motion')) {
       let k = 0;
       for (const e of document.querySelectorAll('[data-ready] *')) {
         const cs = getComputedStyle(e);
-        if (cs.transitionDuration.split(',').some((d) => parseFloat(d) > 0) || (cs.animationName !== 'none' && cs.animationName !== '')) k++;
+        const secs = (v) => v.split(',').map((d) => parseFloat(d) * (/ms\s*$/.test(d) ? 0.001 : 1));
+        if (secs(cs.transitionDuration).some((d) => d > 0.001) || (cs.animationName !== 'none' && cs.animationName !== '' && secs(cs.animationDuration).some((d) => d > 0.001))) k++;
       }
       return k;
     });
     // The via's 3D view: after a turn by keys it stands still at once (no damping's glide) with reduced motion.
-    await page.evaluate(() => { window.location.hash = ''; document.getElementById('via')?.scrollIntoView(); });
+    await page.evaluate(() => { window.location.hash = ''; });
+    await openTab(page, 'via');
     await page.click('[data-via3d-open]');
     await page.waitForSelector('[data-via3d-ready="true"]', { timeout: CR ? 20000 : 60000 });
     const [x, y] = await centre(page, '[data-via3d-host]');
@@ -1269,7 +1542,6 @@ if (part('motion')) {
 if (part('layout')) {
   const layout = (page) => page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
-    const scroll = document.documentElement.scrollWidth > vw + 1;
     const scrolls = (e) => { for (let x = e.parentElement; x; x = x.parentElement) { const o = getComputedStyle(x).overflowX; if ((o === 'auto' || o === 'scroll') && x.scrollWidth > x.clientWidth) return true; } return false; };
     const cut = [], out = [];
     const tag = (e) => `${e.tagName.toLowerCase()}${[...e.classList].map((c) => `.${c.replace(/^\w+-module__\w+__/, '')}`).join('')}[${(e.textContent ?? '').trim().slice(0, 20)}]`;
@@ -1284,9 +1556,11 @@ if (part('layout')) {
       if (own && (cs.overflowY === 'hidden' || cs.overflowY === 'clip') && e.scrollHeight > e.clientHeight + 2 && cs.webkitLineClamp === 'none') cut.push(`${tag(e)} (height)`);
       if (e.matches('button, a[href], input:not([type=file]), select, textarea, summary, [tabindex="0"]') && (r.right > vw + 1 || r.left < -1) && !scrolls(e)) out.push(tag(e));
     }
-    return { scroll, sw: document.documentElement.scrollWidth, vw, cut: [...new Set(cut)], out: [...new Set(out)] };
+    return { cut: [...new Set(cut)], out: [...new Set(out)] };
   });
   // The via's side drawing: every layer label's text box inside the SVG's box (M9.1b; it was cut at the right edge).
+  // The box is the text's own (getBBox, on the screen by getScreenCTM): Firefox's getBoundingClientRect also counts the
+  // label's outline in the background's colour, 2.5 px that nobody sees (BL711).
   const labelsFit = (page) => page.evaluate(() => {
     const bad = [];
     let n = 0;
@@ -1294,8 +1568,10 @@ if (part('layout')) {
       const b = svg.getBoundingClientRect();
       for (const t of svg.querySelectorAll('[data-via-label]')) {
         n++;
-        const r = t.getBoundingClientRect(), txt = [...t.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('');
-        if (r.width < 1 || r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) bad.push(`"${txt}" ${r.left.toFixed(1)}–${r.right.toFixed(1)} of ${b.left.toFixed(1)}–${b.right.toFixed(1)}`);
+        const g = t.getBBox(), m = t.getScreenCTM();
+        const r = { left: m.a * g.x + m.e, right: m.a * (g.x + g.width) + m.e, top: m.d * g.y + m.f, bottom: m.d * (g.y + g.height) + m.f, width: m.a * g.width };
+        const txt = [...t.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('');
+        if (r.width < 1 || r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) bad.push(`"${txt}" ${r.left.toFixed(1)}–${r.right.toFixed(1)} of ${b.left.toFixed(1)}–${b.right.toFixed(1)} across, ${r.top.toFixed(1)}–${r.bottom.toFixed(1)} of ${b.top.toFixed(1)}–${b.bottom.toFixed(1)} down`);
       }
     }
     return { n, bad };
@@ -1304,9 +1580,9 @@ if (part('layout')) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor, hasTouch: vp.width < 500 });
     for (const [setup, url] of [['default', URL0], ['pair', PAIR]]) {
       const page = await open(ctx, url);
-      await loadAll(page);
-      await page.evaluate(() => document.getElementById('via')?.scrollIntoView());
-      await sleep(300);
+      await openTab(page, 'via');
+      await page.waitForSelector('[data-via-results][data-state="done"]', { timeout: 30000 }).catch(() => {});
+      await frame(page);
       const l = await labelsFit(page);
       ok(l.n >= 2 && l.bad.length === 0, () => `${what} (${setup}): the via's ${l.n} layer labels inside the drawing: ${l.bad.slice(0, 4).join(' | ')}`);
       await page.close();
@@ -1323,15 +1599,24 @@ if (part('layout')) {
       for (const [setup, url] of [['default', URL0], ['pair', PAIR]]) {
         const page = await open(ctx, url);
         await openAll(page);
-        const r = await layout(page);
-        counts.layouts++;
-        ok(!r.scroll, `${what} (${theme}, ${setup}): no horizontal scroll (${r.sw} of ${r.vw})`);
+        // Every part in turn: the page does not reach past its screen (the kit's measure), no text cut, every control on it.
+        const r = { wide: [], cut: [], out: [] };
+        await eachPart(page, async (name) => {
+          const fit = await screenFit(page, { screen: vp.width });
+          if (!fit.fits) r.wide.push(`${name}: ${fit.problems ?? `${fit.over} px over`}`);
+          const one = await layout(page);
+          r.cut.push(...one.cut.map((x) => `${x} [${name}]`)); r.out.push(...one.out.map((x) => `${x} [${name}]`));
+          counts.layouts++;
+        });
+        ok(r.wide.length === 0, () => `${what} (${theme}, ${setup}): no part reaches past the screen: ${r.wide.slice(0, 4).join(' | ')}`);
         ok(r.cut.length === 0, () => `${what} (${theme}, ${setup}): no text cut: ${r.cut.slice(0, 6).join(' | ')}`);
         ok(r.out.length === 0, () => `${what} (${theme}, ${setup}): every control on the screen: ${r.out.slice(0, 6).join(' | ')}`);
+        await openTab(page, 'via');
         const l = await labelsFit(page);
         ok(l.n >= 2 && l.bad.length === 0, () => `${what} (${theme}, ${setup}): the via's ${l.n} layer labels inside the drawing: ${l.bad.slice(0, 4).join(' | ')}`);
         if (shots && theme === 'light' && setup === 'default') {
           for (const id of ['stackup', 'via']) {
+            await openTab(page, id);
             await page.evaluate((i) => document.getElementById(i)?.scrollIntoView(), id);
             await sleep(200);
             await page.screenshot({ path: join(shots, `emsim-access${TAG}-${what.replace(/[^a-z0-9]+/gi, '-')}-${id}.png`) });
@@ -1353,7 +1638,8 @@ if (part('shots') && shots) {
     const page = await open(ctx, URL0);
     await loadAll(page);
     await page.evaluate(() => document.activeElement?.blur());
-    for (const [name, sel] of [['nav', 'nav a[href="#via"]'], ['seg', '[data-unit="mil"]'], ['input', '[data-field="trace.w"] input'], ['handle', '[data-handle="w"]'], ['eqnum', '[data-results] [data-eq-open="z0"]'], ['via-handle', '[data-via-handle="pad:L1"]'], ['via-view', '[data-via-view="top"]'], ['run', '[data-waves-run]']]) {
+    for (const [name, at, sel] of [['tab', 'stackup', '#emsim-wb-tab-stackup'], ['seg', 'stackup', '[data-unit="mil"]'], ['input', 'trace', '[data-field="trace.w"] input'], ['handle', 'trace', '[data-handle="w"]'], ['eqnum', 'trace', '[data-results] [data-eq-open="z0"]'], ['via-handle', 'via', '[data-via-handle="pad:L1"]'], ['via-view', 'via', '[data-via-view="top"]'], ['run', 'waves', '[data-waves-run]']]) {
+      await openTab(page, at);
       const n = await tabTo(page, sel, 4000);
       if (n < 0) { ok(false, `shots: Tab reaches ${sel}`); continue; }
       await sleep(150);
@@ -1371,8 +1657,6 @@ if (TASKS.size) {
   for (const [t, r] of TASKS) console.log(`| ${t} | ${r.keys ?? '–'} | ${r.touch ?? '–'} |`);
 }
 console.log(`\nChecked ${counts.pairs} token pairs, ${counts.texts} texts, ${counts.fields} fields and ${counts.marks} marks on the page, ${counts.axNodes} accessibility nodes in ${counts.axStates} states, ${counts.tabStops} Tab stops, ${counts.targets} touch targets, ${counts.layouts} layouts.`);
-console.log(`${passed} passed, ${failed} failed.`);
-for (const f of failures) console.log(`FAILED ${f}`);
 for (const k of new Set(KNOWN)) console.log(`KNOWN ${k}`);
 console.log(`RESULT ${BROWSER} ${passed} ${failed}`);
-process.exit(failed ? 1 : 0);
+finish(`ui-access${TAG}`, { pass: passed, fails: failures, declared: ONLY ? 0 : ROWS[BROWSER] ?? 0 });

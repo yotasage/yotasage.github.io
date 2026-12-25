@@ -15,7 +15,7 @@
  * K19b (BL490): the figure's notes are dragged on the preview (annotate.ts' `noteHit` and `dragNote` on the panels as
  * drawn with the look, in the figure's units; drawn live, one undo entry when let go), and a text note or an arrow is
  * placed where the preview is clicked while `placing` is armed (the Notes section's buttons; Escape cancels). The
- * Notes section's fields stay the keyboard's way (they follow each drag). K27b (BL594): by touch a note is dragged or
+ * Notes section's fields stay the keyboard's way (they follow each drag). K27b (BL894): by touch a note is dragged or
  * placed after a press held `HOLD_MS` without moving, and only then is the page's scrolling held back (a non-passive
  * `touchmove`); an ordinary swipe scrolls, with a note under it or while placing too, and a tap places as a click does.
  */
@@ -116,7 +116,7 @@ interface Press {
   moved: boolean;
 }
 
-/** K27b (BL594): a touch that may become a drag or a placing: held still for `HOLD_MS` it does. */
+/** K27b (BL894): a touch that may become a drag or a placing: held still for `HOLD_MS` it does. */
 interface Touch {
   id: number;
   x: number;
@@ -149,7 +149,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
   const press = useRef<Press | null>(null);
   const placed = useRef<Placed | null>(null);
   const [over, setOver] = useState<NoteHandle | null>(null);
-  // K27b (BL594): the touch waiting to be a hold, and whether one is held (the page does not scroll then).
+  // K27b (BL894): the touch waiting to be a hold, and whether one is held (the page does not scroll then).
   const touch = useRef<Touch | null>(null);
   const holding = useRef(false);
   const [held, setHeld] = useState<'drag' | 'place' | null>(null);
@@ -244,7 +244,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
             await theoryLoad([figure.kind]);
             if (!live()) return;
           }
-          // K27c (BL591): one step's settling from the core.
+          // K27c (BL891): one step's settling from the core.
           await settlingLoad(env.x, figure);
           if (!live()) return;
           const made = figureMake(figure, env, lanes, look);
@@ -268,7 +268,7 @@ export default function Preview({ figure: given, look, env, zoom, others, onSour
               },
             });
           } else {
-            // K27b (BL703): a theory figure's panels, for its notes (its build draws them); no traces to look at.
+            // K27b (BL803): a theory figure's panels, for its notes (its build draws them); no traces to look at.
             const panels = made.panels?.(lay.widthU, lay.heightU);
             const notes = figure.notes as readonly InlNote[];
             placed.current = panels ? { panels, notes: notes.length ? noteLayout(notes, panels, theme) : null, opts: undefined, widthU: lay.widthU, heightU: lay.heightU } : null;

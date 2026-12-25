@@ -1,5 +1,5 @@
 /**
- * K22 (BL406), K28 (BL715): the codes a chart shows, typed: a menu in the chart's strip whose button names the codes in
+ * K22 (BL406), K28 (BL815): the codes a chart shows, typed: a menu in the chart's strip whose button names the codes in
  * view ("Codes 60–90" while zoomed), with the first and last code, Show and All codes. Setting it is one step of the
  * chart's zoom (Back, Forward, Fit, the session), as dragging on the chart is. The ADC charts' is AdcRange.tsx, the DAC
  * charts' DacRange.tsx; they know the codes and make the view.

@@ -13,12 +13,15 @@
   --rule: var(--ds-border);
   --rule-strong: var(--ds-border-strong);
   --edge: #64748b;
-  --accent: var(--ds-accent);
+  /* On the light surfaces the design system's accent, amber and red are too pale for text (3.5:1, 3:1 and 4.3:1) and
+     for a handle on copper: the light theme keeps this page's own darker ones, 4.5:1 and more on every surface and
+     under white (ui-access.mjs reads them from the page). The dark and high contrast blocks take the system's back. */
+  --accent: #0b6a5f;
   --accent-ink: var(--ds-accent-ink);
   --accent-soft: var(--ds-accent-soft);
-  --handle: var(--ds-accent);
-  --warn: var(--ds-warn);
-  --error: var(--ds-bad);
+  --handle: #08574e;
+  --warn: #8a4b08;
+  --error: #b3261e;
 
   /* PCB drawing materials: tuned for Light mode by default. */
   --copper: #c8773a;
@@ -68,6 +71,10 @@
 /* OS Dark fallback when no explicit theme attribute is set */
 @media (prefers-color-scheme: dark) {
   :global(html:not([data-ds-theme])) .root {
+    --accent: var(--ds-accent);
+    --handle: #72d1c0;
+    --warn: var(--ds-warn);
+    --error: var(--ds-bad);
     --edge: #7c8594;
     --copper: #d98f4e;
     --copper-edge: #f2b57c;
@@ -83,6 +90,10 @@
 
 /* Explicit Dark theme material tokens */
 :global(html[data-ds-theme='dark']) .root {
+  --accent: var(--ds-accent);
+  --handle: #72d1c0;
+  --warn: var(--ds-warn);
+  --error: var(--ds-bad);
   --edge: #7c8594;
   --copper: #d98f4e;
   --copper-edge: #f2b57c;
@@ -97,6 +108,10 @@
 
 /* High Contrast AAA theme material tokens */
 :global(html[data-ds-theme='hc']) .root {
+  --accent: var(--ds-accent);
+  --handle: var(--ds-accent);
+  --warn: var(--ds-warn);
+  --error: var(--ds-bad);
   --edge: #ffffff;
   --copper: #ff9f43;
   --copper-edge: #ffffff;
@@ -515,7 +530,7 @@
   border-radius: var(--ds-radius-pill);
   background: var(--ds-accent-soft);
   border: var(--ds-border-w) solid var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--accent);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;

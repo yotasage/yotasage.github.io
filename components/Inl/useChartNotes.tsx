@@ -38,7 +38,7 @@ export interface NoteDraw {
   traces?: readonly ChartTrace[];
   style?: ChartStyle;
   unit?: string;
-  /** K27c (BL598): the marker's words where its key is not a code (noteSpec.ts `markLabel`). */
+  /** K27c (BL898): the marker's words where its key is not a code (noteSpec.ts `markLabel`). */
   label?: NoteOptions['label'];
 }
 

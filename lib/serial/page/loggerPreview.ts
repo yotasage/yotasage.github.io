@@ -86,7 +86,9 @@ export function specPatterns(spec: LoggerSpec): { pattern: string; flags: string
   };
   spec.rule?.steps?.forEach((s, i) => add(s, `rule.${i}`));
   capturesOf(spec).forEach((c, i) => {
-    if (c.kind === 'regex' && c.pattern) out.push({ pattern: c.pattern, flags: c.caseSensitive === false ? 'i' : '', where: i === 0 ? 'capture' : `capture.${i}` });
+    const where = i === 0 ? 'capture' : `capture.${i}`;
+    if (c.kind === 'regex' && c.pattern) out.push({ pattern: c.pattern, flags: c.caseSensitive === false ? 'i' : '', where });
+    c.lines?.forEach((l) => add(l, where));
   });
   if (spec.start?.kind === 'pattern') add(spec.start.pattern, 'start');
   if (spec.stop?.kind === 'pattern') add(spec.stop.pattern, 'stop');
@@ -226,14 +228,14 @@ export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = M
   } catch {
     return pick.map((text) => ({ text, taken: false, groups: [] }));
   }
-  const caps: { re: RegExp; names: string[] }[] = [];
+  const caps: { re: RegExp; names: string[]; lines: Rule | null }[] = [];
   capturesOf(spec).forEach((cap, k) => {
     if (cap.kind !== 'regex' || !cap.pattern || (only !== undefined && only !== k)) return;
     try {
       const re = new RegExp(cap.pattern, cap.caseSensitive === false ? 'di' : 'd');
       const g = regexGroups(cap.pattern);
       const named = g.some((x, i) => i > 0 && x !== null);
-      caps.push({ re, names: g.map((x, i) => (i === 0 ? '' : named ? x ?? '' : `g${i}`)) });
+      caps.push({ re, names: g.map((x, i) => (i === 0 ? '' : named ? x ?? '' : `g${i}`)), lines: cap.lines ? new Rule({ steps: cap.lines }) : null });
     } catch {
       // left unmarked
     }
@@ -242,7 +244,8 @@ export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = M
     const taken = rule.test(text);
     const m: MarkedLine = { text, taken, groups: [] };
     if (!taken) return m;
-    for (const { re, names } of caps) {
+    for (const { re, names, lines: own } of caps) {
+      if (own && !own.test(text)) continue;
       const r = re.exec(text) as (RegExpExecArray & { indices?: ([number, number] | undefined)[] }) | null;
       if (!r?.indices?.[0]) continue;
       if (!m.match) m.match = r.indices[0];

@@ -22,7 +22,7 @@ import { formatAmount, formatResidual } from '../../lib/quantity';
 import { useI18n } from '../../lib/ui/i18n';
 import css from '../../styles/SmithExplain.module.css';
 import mcss from '../../styles/SmithMath.module.css';
-import { openDerivation } from './Derivation';
+import { openDerivation } from './DerivationHost';
 import { mathHtml } from './MathPanel';
 import { mathLink } from './mathLink';
 import { markWide, watchWide } from '../Equations/wide';

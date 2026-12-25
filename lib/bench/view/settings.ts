@@ -1,6 +1,7 @@
 // Instrument control: the page's view settings (step U2). Framework-free. One versioned `localStorage` key holds
-// everything the visitor chose about how the page looks: nothing here reaches the worker, the instruments or the
-// log files.
+// everything the visitor chose about how the page looks and, since step M2, how each instrument logs (`plan`: rate
+// and format, D70, D71), which the page sends with each Start; nothing else here reaches the worker, the
+// instruments or the log files.
 //
 // A *view setting* goes through levels: the tool's default, a default per instrument model, and one instrument's
 // own. A level that says nothing about a setting takes the level above's. The levels under the tool's are kept by
@@ -11,7 +12,14 @@
 // and its reader in `READ`. `resolve`, `inherited`, `setView`, the storage and the page's level pickers take it
 // from there.
 
+import { type DebugSettings, debugSettings, readDebugSettings, writeDebugSettings } from '../../debuglog/settings';
+import { type CompressPolicy, DEFAULT_POLICY, policyFromOld, readPolicy, samePolicy } from '../log/compressPolicy';
+import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
+import type { PlanLevels } from '../worker/protocol';
+import { DEFAULT_FILE_SORT, type FileSort, readFileSort } from './fileFilter';
+import { readZoom } from './fit';
 import type { Units } from './format';
+import { dropKey, readOrder } from './order';
 
 export const SETTINGS_KEY = 'bench.settings';
 export const SETTINGS_VERSION = 1;
@@ -31,6 +39,14 @@ export interface ViewSettings {
   /** Ids of the items of a card's back that are shown on its front too, in the order they were pinned. */
   pins: readonly string[];
   look: Look;
+  /** M2 (D70, D71): the rate and format a log of it is started with; every reading in the HMC format by default. */
+  plan: LogPlan;
+  /** C7c: how much a card's trend shows, in minutes (1 to 1 440: a minute to a day). BL567: the trend under the
+   * display (Standard's strip, Detailed's panel and its figures, Compact's small line); settings saved before BL567
+   * had this one length for both, and it stays the length under the display. */
+  trend: number;
+  /** BL567: how much the trend on the card's turned side shows, in minutes (the same bounds); 15 by default. */
+  trendBack: number;
 }
 
 /** How the instruments are laid out on the page (step U4): the grid of cards, or the bench of whole front
@@ -43,7 +59,30 @@ export const DENSITIES: readonly Density[] = ['two', 'one', 'single'];
 export type ViewName = keyof ViewSettings;
 export type ViewLevel = { readonly [K in ViewName]?: ViewSettings[K] };
 
-export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'standard' };
+/** Screen is the look a card has until the visitor chooses (the owner's choice with the redesign; it was Standard). */
+export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'screen', plan: DEFAULT_PLAN, trend: 1, trendBack: 15 };
+
+/** C7c: a trend's length, the choices offered and the bounds of a length of one's own (whole minutes). */
+export const TREND_CHOICES: readonly number[] = [1, 5, 15, 30, 60];
+export const TREND_MINUTES_MAX = 1440;
+export function trendMinutesOf(v: unknown): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  const m = Math.round(v);
+  return m >= 1 && m <= TREND_MINUTES_MAX ? m : undefined;
+}
+
+/** The minutes one instrument's trend under the display (`trend`) or on its turned side (`trendBack`) shows, from
+ * its key alone (`<model>:<serial>`). */
+export function trendMinutes(s: BenchSettings, key: string, name: 'trend' | 'trendBack' = 'trend'): number {
+  const cut = key.indexOf(':');
+  return resolve(s, name, chainOf(cut < 0 ? key : key.slice(0, cut), key)).value;
+}
+
+/** BL567: the minutes the trend core keeps of one instrument: the longer of its two trends, each view drawing its
+ * own window from the same readings. */
+export function trendKeepMinutes(s: BenchSettings, key: string): number {
+  return Math.max(trendMinutes(s, key, 'trend'), trendMinutes(s, key, 'trendBack'));
+}
 
 const MAX_PINS = 40;
 
@@ -57,6 +96,9 @@ const READ: { readonly [K in ViewName]: (v: unknown) => ViewSettings[K] | undefi
     return out;
   },
   look: (v) => (v === 'standard' || v === 'screen' ? v : v === 'panel' ? 'screen' : undefined),
+  plan: (v) => (planRefusal(v) === '' ? planOf(v as LogPlan) : undefined),
+  trend: trendMinutesOf,
+  trendBack: trendMinutesOf,
 };
 
 const VIEW_NAMES = Object.keys(VIEW_DEFAULTS) as ViewName[];
@@ -79,6 +121,46 @@ export interface BenchSettings {
   shown: string;
   /** Single mode's details: open or closed by the visitor; null takes the window's width (`detailsFor`). */
   details: boolean | null;
+  /** K3 (D66): connect every instrument the browser may reach once the worker has started, as "Connect all" does.
+   * Off by default; tool level only. Connecting stays read-only. */
+  connectOnLoad: boolean;
+  /** G3 (owner, 2026-12-16): after a reload of the tab, connect again the instruments that were connected in it just
+   * before (kept in `sessionStorage`, lib/bench/view/session.ts), and only those. On by default; tool level only.
+   * With Connect on load on as well, Connect on load's "Connect all" covers it (no second connect). */
+  reconnect: boolean;
+  /** C7e: the visitor's order of the cards (the rail's roster follows it) and of the bench view's fronts, by
+   * instrument key (lib/bench/view/order.ts); empty: the page's own order. Settings stored before C7e have none. */
+  cardOrder: readonly string[];
+  frontOrder: readonly string[];
+  /** C9 (BL548): the Files view's sort (lib/bench/view/fileFilter.ts); settings stored before C9: the newest first.
+   * Its filters and search are kept for the visit only. */
+  filesSort: FileSort;
+  /** BL558: how each type of file is compressed, in the browser and in the folder (lib/bench/log/compressPolicy.ts;
+   * the worker's `compress { policy }`). Settings stored before it had BL552's `compressFinished` (on by default) and
+   * L3's `compressLive` (off by default), which `parseSettings` maps into it (`policyFromOld`). */
+  compression: CompressPolicy;
+  /** G9b: the debug log's settings (lib/debuglog/settings.ts: the SCPI trace's mode, the three caps, the triggers,
+   * the capture windows and the episodes), sent with each `debugStart` and while it is on. Settings stored before G9
+   * have none: the defaults. */
+  debug: DebugSettings;
+  /** BL568 (owner, 2026-12-18): the cards' and the bench view's fronts' zoom, a percentage of the width at which the
+   * first row fits the stage's height (lib/bench/view/fit.ts); null is Fit, the default and what settings stored
+   * before it get. Tool level only. */
+  zoom: number | null;
+}
+
+/** C7e: which of the two orders. */
+export type OrderName = 'cardOrder' | 'frontOrder';
+
+export function setOrder(s: BenchSettings, name: OrderName, order: readonly string[]): BenchSettings {
+  return s[name] === order ? s : { ...s, [name]: order };
+}
+
+/** C7e: an instrument forgotten completely leaves both orders. */
+export function dropFromOrders(s: BenchSettings, key: string): BenchSettings {
+  const cards = dropKey(s.cardOrder, key);
+  const fronts = dropKey(s.frontOrder, key);
+  return cards === s.cardOrder && fronts === s.frontOrder ? s : { ...s, cardOrder: cards, frontOrder: fronts };
 }
 
 /** The density a window of this width gets until the visitor chooses one: one instrument at a time on a phone,
@@ -121,6 +203,12 @@ export function setDensity(s: BenchSettings, density: Density | null): BenchSett
   return s.density === density ? s : { ...s, density };
 }
 
+/** BL568: a zoom in percent, or null for Fit (Auto). */
+export function setZoom(s: BenchSettings, zoom: number | null): BenchSettings {
+  const z = zoom === null ? null : readZoom(zoom);
+  return s.zoom === z ? s : { ...s, zoom: z };
+}
+
 export function setShown(s: BenchSettings, key: string): BenchSettings {
   return s.shown === key ? s : { ...s, shown: key };
 }
@@ -140,6 +228,14 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   density: null,
   shown: '',
   details: null,
+  connectOnLoad: false,
+  reconnect: true,
+  cardOrder: [],
+  frontOrder: [],
+  filesSort: DEFAULT_FILE_SORT,
+  compression: DEFAULT_POLICY,
+  debug: debugSettings(),
+  zoom: null,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -177,6 +273,20 @@ export function inherited<K extends ViewName>(s: BenchSettings, name: K, chain: 
 export function isSet(s: BenchSettings, name: ViewName, scope: string): boolean {
   const level = s.levels[scope];
   return level !== undefined && level[name] !== undefined;
+}
+
+/** BL530: the log plans as levels for the worker's `plans` (the tool's, each model's and each instrument's that
+ * says one), so an instrument it has not seen yet takes the visitor's plan when it connects. */
+export function planLevels(s: BenchSettings): PlanLevels {
+  const models: Record<string, LogPlan> = {};
+  const keys: Record<string, LogPlan> = {};
+  for (const [scope, level] of Object.entries(s.levels)) {
+    const p = level.plan;
+    if (p === undefined) continue;
+    if (scope.startsWith('m:')) models[scope.slice(2)] = p;
+    else if (scope.startsWith(INSTRUMENT)) keys[scope.slice(INSTRUMENT.length)] = p;
+  }
+  return { tool: s.tool.plan, models, keys };
 }
 
 /** A setting at one level; `undefined` makes that level take the one above's again (the tool's goes to its default). */
@@ -280,6 +390,32 @@ export function setStop(s: BenchSettings, ask: boolean, minutes: number): BenchS
   return { ...s, stopAsk: ask, stopMinutes: readMinutes(minutes) ?? s.stopMinutes };
 }
 
+/** K3 (D66): "Connect all" when the page loads, on or off. */
+export function setConnectOnLoad(s: BenchSettings, on: boolean): BenchSettings {
+  return s.connectOnLoad === on ? s : { ...s, connectOnLoad: on };
+}
+
+/** G3: "Reconnect after a reload", on or off. */
+export function setReconnect(s: BenchSettings, on: boolean): BenchSettings {
+  return s.reconnect === on ? s : { ...s, reconnect: on };
+}
+
+/** BL558: the compression table (a cell changed through compressPolicy.ts `setMode`, or Reset to defaults). */
+export function setCompression(s: BenchSettings, p: CompressPolicy): BenchSettings {
+  return samePolicy(s.compression, p) ? s : { ...s, compression: p };
+}
+
+/** G9b: the debug log's settings (read back through readDebugSettings, so an odd value never reaches the worker). */
+export function setDebug(s: BenchSettings, d: DebugSettings): BenchSettings {
+  const next = readDebugSettings(writeDebugSettings(d));
+  return JSON.stringify(next) === JSON.stringify(s.debug) ? s : { ...s, debug: next };
+}
+
+/** C9: the Files view's sort. */
+export function setFilesSort(s: BenchSettings, sort: FileSort): BenchSettings {
+  return s.filesSort.by === sort.by && s.filesSort.desc === sort.desc ? s : { ...s, filesSort: { by: sort.by, desc: sort.desc } };
+}
+
 function readMinutes(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= STOP_MINUTES_MAX ? v : undefined;
 }
@@ -339,6 +475,21 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     density: o.density === 'two' || o.density === 'one' || o.density === 'single' ? o.density : null,
     shown: typeof o.shown === 'string' && o.shown.length < 120 ? o.shown : '',
     details: typeof o.details === 'boolean' ? o.details : null,
+    connectOnLoad: o.connectOnLoad === true,
+    // Settings stored before G3 have no such field: on, the default.
+    reconnect: o.reconnect !== false,
+    // C7e: none before it (the page's own order).
+    cardOrder: readOrder(o.cardOrder),
+    frontOrder: readOrder(o.frontOrder),
+    // C9: none before it (the newest first).
+    filesSort: readFileSort(o.filesSort),
+    // BL558: before it, BL552's "Compress finished files" (none before BL552: on) and L3's "Compress while logging"
+    // (none before L3: off); a stored table rules, its missing cells from those.
+    compression: readPolicy(o.compression, policyFromOld(o.compressFinished !== false, o.compressLive === true)),
+    // G9b: none before it (the defaults); each odd value back to its default on its own.
+    debug: readDebugSettings(o.debug),
+    // BL568: none before it (Fit).
+    zoom: readZoom(o.zoom),
   };
 }
 

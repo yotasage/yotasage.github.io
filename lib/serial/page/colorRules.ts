@@ -17,8 +17,14 @@ export const MAX_RULES = 64;
 export const MAX_RULE_TEXT = 1024;
 /** Most coloured matches per rule on one line. */
 export const MAX_RULE_MATCHES = 256;
-/** One rule's exec on one line taking longer than this turns it off for the session (`paused`), as D45 does for loggers. */
+/**
+ * One rule's search of one line taking longer than this is slow. The clock is wall time, so one slow search may be the
+ * computer's doing (BL703, D721): the rule is turned off for the session (`paused`), as D45 does for loggers, when it
+ * is slow RULE_STALL_ROW times in a row, slow again on the line it was last slow on, or once over RULE_RUNAWAY_MS.
+ */
 export const RULE_STALL_MS = 20;
+export const RULE_STALL_ROW = 3;
+export const RULE_RUNAWAY_MS = 250;
 
 export type { ColorRule } from './ruleTypes';
 
@@ -160,12 +166,17 @@ function grow(o: RuleSpans, n: number): void {
 }
 
 interface Compiled {
+  /** The rule's regex, or NEVER while it is turned off as too slow (`own` keeps it for `resume`). */
   re: RegExp;
+  own: RegExp;
   line: boolean;
   bg: boolean;
   /** 1 + index in `colours`. */
   colour: number;
   id: string;
+  /** Slow searches in a row, and the line the last of them was on (null: none since a quick search of it). */
+  slow: number;
+  slowText: string | null;
 }
 
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -179,8 +190,10 @@ export class ColorRuleSet {
   readonly colours: string[] = [];
   /** Rules whose regex does not compile: id → message. */
   readonly errors = new Map<string, string>();
-  /** Rules turned off after one exec passed RULE_STALL_MS (id → ms). */
+  /** Rules turned off as too slow (id → ms of the search that did it). */
   readonly paused = new Map<string, number>();
+  /** BL668 (D727): told when a rule is turned off as too slow (its id, the ms of the search that did it). */
+  onPause: ((id: string, ms: number) => void) | null = null;
   private rules: Compiled[] = [];
   private fgOwn = new Uint8Array(256);
   private bgOwn = new Uint8Array(256);
@@ -200,13 +213,28 @@ export class ColorRuleSet {
       const c = themeColour(r.colour, theme);
       let k = this.colours.indexOf(c);
       if (k < 0) k = this.colours.push(c) - 1;
-      this.rules.push({ re, line: r.scope === 'line', bg: r.target === 'bg', colour: k + 1, id: r.id });
+      this.rules.push({ re, own: re, line: r.scope === 'line', bg: r.target === 'bg', colour: k + 1, id: r.id, slow: 0, slowText: null });
       if (this.rules.length >= 255) break;
     }
   }
 
   get size(): number {
     return this.rules.length;
+  }
+
+  /**
+   * BL668 (D727): a rule turned off as too slow searches again (the visitor's "Turn on again"), judged anew by the
+   * same check. False when it was not off.
+   */
+  resume(id: string): boolean {
+    if (!this.paused.delete(id)) return false;
+    for (const c of this.rules) {
+      if (c.id !== id) continue;
+      c.re = c.own;
+      c.slow = 0;
+      c.slowText = null;
+    }
+    return true;
   }
 
   private pushHit(n: number, rule: number, s: number, e: number): number {
@@ -248,8 +276,15 @@ export class ColorRuleSet {
       }
       const ms = this.clock() - t0;
       if (ms > RULE_STALL_MS) {
-        this.paused.set(c.id, ms);
-        c.re = NEVER;
+        if (++c.slow >= RULE_STALL_ROW || c.slowText === text || ms > RULE_RUNAWAY_MS) {
+          this.paused.set(c.id, ms);
+          c.re = NEVER;
+          c.slowText = null;
+          this.onPause?.(c.id, ms);
+        } else c.slowText = text;
+      } else if (c.slow !== 0 || c.slowText !== null) {
+        c.slow = 0;
+        if (c.slowText === text) c.slowText = null;
       }
     }
     return nh === 0 ? copySpans(text, input, out) : this.paint(text, input, out, nh);

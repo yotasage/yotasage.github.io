@@ -39,7 +39,7 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
   const mapFixed = !!dopt.mapFixed;
   // K7p (BL271, BL272).
   const { udBars, keepOffset, pairNoise, ratio } = dopt;
-  // K26a (BL595): Runs, Up/down, Logs and Pair follow the Units select (the stage settings' unit).
+  // K26a (BL895): Runs, Up/down, Logs and Pair follow the Units select (the stage settings' unit).
   const unit = x.edit.stages.unit;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => compareData(kind, sources, source, x, metas, interval, pick, t, { codes: codesKey ? codesKey.split(',').map(Number) : [], diff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio }), [kind, sources, source, x.result, metas, interval, pick, t, codesKey, diff, runsFit, mapFixed, udBars, keepOffset, pairNoise, ratio, unit]);
@@ -105,12 +105,12 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   // V4b-1: the view of this comparison chart (per kind and source).
   const lg = useChartLegend({ key: chartKey(kind, source.id), kind, wrap });
   // K14 (BL433): text boxes and arrows on this chart too; K25a (BL433): code markers on Runs, Up/down, Logs and Pair;
-  // K27c (BL598): a code's on Noise, a visit's on Drift.
+  // K27c (BL898): a code's on Noise, a visit's on Drift.
   const markers = compareMarkers(kind);
   const nt = useChartNotes({ key: chartKey(kind, source.id), wrap, markers, legendSkip: lg.skip });
   const pv = usePlotView({ key: chartKey(kind, source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const view = pv.view;
-  // K26a (BL595): a limit per code range or curve named by its form in the legend (the page's "Limit" otherwise).
+  // K26a (BL895): a limit per code range or curve named by its form in the legend (the page's "Limit" otherwise).
   const pathName = comparePath({ kind, diffView, guides })?.name;
   const names = useMemo(() => (pathName ? { ...lg.names, limit: pathName } : lg.names), [pathName, lg.names]);
   const build = useMemo(() => compareInput(kind, data, source, { guides, diffView, side, view, style: lg.style, names }, t), [kind, data, source, guides, diffView, side, view, lg.style, names, t]);
@@ -202,7 +202,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.diffBars = udDiff?.bars ? String(Array.from(udDiff.bars).filter((v) => v > 0).length) : '';
     d.noiseIds = data.noise ? data.noise.series.map((q) => q.id ?? '').join('|') : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
-    // K26a (BL595): the unit, the source's factor and each line's (Logs, Pair, Up/down), the limit's legend name.
+    // K26a (BL895): the unit, the source's factor and each line's (Logs, Pair, Up/down), the limit's legend name.
     d.unit = data.unit?.label ?? 'LSB';
     d.unitK = data.unit ? String(data.unit.k) : '1';
     d.lineK = data.unit ? data.unit.lineK.join('|') : '';
@@ -278,7 +278,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     } else {
       const code = hover.v;
       const parts = [t('inl.pick.code', { c: code })];
-      // K26a (BL595): 0.0001 LSB of resolution in the unit.
+      // K26a (BL895): 0.0001 LSB of resolution in the unit.
       const dec = data.unit ? unitDecimals(data.unit.k) : 4;
       const lines: CodeLine[] = kind === 'runs' && data.runs
         ? diffView

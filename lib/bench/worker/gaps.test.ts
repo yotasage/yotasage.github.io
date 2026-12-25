@@ -91,6 +91,50 @@ test('G1.1 no event is lost between two runs, and every events file starts with 
   await again.end();
 });
 
+test('G1.1 as the browser harness\'s n1-n5: the file opened by Connect all, a supply paused between runs, compressed files; the second run\'s file has the kept lines and the head', async () => {
+  // n5 failed once (2026-12-17) after BL524 and BL552; the worker was right and the harness read the wrong file (the
+  // Files view lists the newest first since BL548). This pins the worker's side of that sequence.
+  const r = await connected();
+  await r.run(r.client.compress(true));
+  assert.deepEqual(eventFiles(r).map((f) => f.state), ['writing'], 'Connect all opened the events file, its head empty');
+  await r.run(r.client.disconnect(M2));
+  await r.run(r.client.startLog());
+  await r.clock.advance(1200);
+  await r.run(r.client.connect(M2));
+  await r.clock.advance(3000);
+  await r.run(r.client.stopLog());
+  await r.clock.advance(1500);
+  const first = eventFiles(r);
+  assert.deepEqual(first.map((f) => f.state), ['ready']);
+  await r.run(r.client.panel(S1, true));
+  await r.clock.advance(1200);
+  await r.run(r.client.panel(S1, false));
+  await r.clock.advance(1000);
+  assert.equal(eventFiles(r).length, 1, 'no events file is opened by a pause between runs');
+  await r.run(r.client.startLog());
+  await r.clock.advance(1500);
+  await r.run(r.client.stopLog());
+  // Long enough for the compressor's snapshots to pack both closed events files.
+  await r.clock.advance(70_000);
+  const both = eventFiles(r);
+  assert.deepEqual(both.map((f) => `${f.state} ${f.gz}`), ['ready true', 'ready true']);
+  assert.notEqual(both[0].name, both[1].name);
+  const text = await (await r.run(r.client.download(both[1].session, both[1].id))).blob.text();
+  const lines = text.split('\n');
+  assert.match(lines[2], /^# clock pair: /);
+  assert.match(lines[3], /^# \d+ events? from before this file was opened/);
+  const rows = eventLines(text);
+  const at = rows.findIndex((f) => f[2] === 'start');
+  const kept = rows.slice(0, at);
+  assert.ok(kept.some((f) => f[1] === S1 && f[2] === 'panel-pause') && kept.some((f) => f[1] === S1 && f[2] === 'panel-resume'), kept.map((f) => f[2]).join(' '));
+  assert.deepEqual(rows.slice(at + 1, at + 9).map((f) => `${f[1]} ${f[2]}`), [M1, M2, S1, S2].flatMap((k) => [`${k} present`, `${k} state`]));
+  // The first file, opened by Connect all before anything answered, has no kept lines and no head (as n5 read it).
+  const one = eventLines(await (await r.run(r.client.download(both[0].session, both[0].id))).blob.text());
+  const k1 = one.findIndex((f) => f[2] === 'start');
+  assert.deepEqual([k1, one.filter((f) => f[2] === 'present').length], [0, 0]);
+  await r.end();
+});
+
 test('G1.1 events files started in the same second have different names; kept events are bounded and the loss is said', async () => {
   const b = await bench('2026-12-15T09:30:00.000+01:00');
   const ev = b.events;

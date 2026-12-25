@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { EvalNumericResult } from '../../lib/calc/eval';
+import type { CalcValue } from '../../lib/calc/value';
 import {
   BUILTIN_LAYOUTS,
   getLayoutEquationLatex,
@@ -21,6 +22,8 @@ import ResultDisplay from './ResultDisplay';
 import SafeKatex from './SafeKatex';
 
 export interface LayoutsViewProps {
+  /** The calculator's stored variables, which the value fields may use. */
+  storedVars: Readonly<Record<string, CalcValue>>;
   customLayouts: readonly SmartCalcLayoutV1[];
   onSaveCustomLayout: (layout: SmartCalcLayoutV1) => void;
   onImportCustomLayouts: (layouts: readonly SmartCalcLayoutV1[]) => void;
@@ -52,6 +55,7 @@ function downloadJsonFile(filename: string, content: string): void {
 }
 
 export default function LayoutsView({
+  storedVars,
   customLayouts,
   onSaveCustomLayout,
   onImportCustomLayouts,
@@ -91,6 +95,10 @@ export default function LayoutsView({
 
   const localizeVarLabel = (layout: SmartCalcLayoutV1, symbol: string, fallback: string): string => {
     if (!layout.builtIn) return fallback;
+    // A label of this layout's own (`calc.varLabel.torque.tau`) wins over the shared one of the symbol.
+    const ownKey = `calc.varLabel.${layout.id}.${symbol}`;
+    const own = t(ownKey);
+    if (own !== ownKey) return own;
     let varKey = `calc.varLabel.${symbol}`;
     if (layout.id === 'box-volume' && symbol === 'V') varKey = 'calc.varLabel.V_vol';
     else if (layout.id === 'voltage-divider' && symbol === 'R_1') varKey = 'calc.varLabel.R_1_top';
@@ -152,7 +160,7 @@ export default function LayoutsView({
   const solveState = useMemo<{ solved: LayoutSolveResult | null; error: string | null }>(() => {
     if (!activeLayout || !solveFor) return { solved: null, error: null };
     try {
-      const solved = solveLayout(activeLayout, solveFor, currentInputs);
+      const solved = solveLayout(activeLayout, solveFor, currentInputs, storedVars);
       return { solved, error: null };
     } catch (err) {
       return {
@@ -160,7 +168,7 @@ export default function LayoutsView({
         error: err instanceof Error ? err.message : String(err),
       };
     }
-  }, [activeLayout, solveFor, currentInputs]);
+  }, [activeLayout, solveFor, currentInputs, storedVars]);
 
   const displayEvalResult = useMemo<EvalNumericResult | null>(() => {
     if (!solveState.solved) return null;
@@ -430,6 +438,7 @@ export default function LayoutsView({
               );
             })}
           </div>
+          <p className={styles.inputsNote}>{t('calc.layouts.inputsNote')}</p>
 
           <ResultDisplay
             result={displayEvalResult}

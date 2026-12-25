@@ -1,4 +1,4 @@
-// K26b (BL592): K7p's results in the Python/TikZ spec: the weighted polynomial on the INL (its own trace `wpoly`,
+// K26b (BL892): K7p's results in the Python/TikZ spec: the weighted polynomial on the INL (its own trace `wpoly`,
 // dash-dot, as chart/results.ts draws it) and the Averaging chart's 95 % bounds (trace `ci`, a fill between the bounds,
 // its arrays read back through `allanField`). check-py.mjs runs them in matplotlib.
 import assert from 'node:assert/strict';

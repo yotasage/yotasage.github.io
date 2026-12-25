@@ -1,4 +1,4 @@
-// K27b (BL702, BL593): a stack's legend covers no curve in the drawn figure at any page, and its Python and TikZ have
+// K27b (BL802, BL893): a stack's legend covers no curve in the drawn figure at any page, and its Python and TikZ have
 // it where the drawn figure has; the composed and the combined figures: one x axis, ids, names in the legend once,
 // what each figure keeps when two are combined, and turning them round.
 import assert from 'node:assert/strict';
@@ -51,7 +51,7 @@ function under(fig: LookFigure): number {
 
 const PAGES: readonly ExportPresetId[] = ['screen', 'ieee-single', 'ieee-double', 'thesis-a4'];
 
-test('BL702: an automatic stack legend covers no curve, at every page', () => {
+test('BL802: an automatic stack legend covers no curve, at every page', () => {
   let drawn = 0;
   for (const c of [...stackCases(), ...composedCases()]) {
     const inp = c.fi.input as { parts: readonly { share: number }[]; legend?: { place: unknown }; width: number; height: number };
@@ -72,7 +72,7 @@ test('BL702: an automatic stack legend covers no curve, at every page', () => {
   assert.ok(drawn >= 100, `${drawn} figures`);
 });
 
-test('BL593: the TikZ and Python specs try the drawn legend\'s place first', () => {
+test('BL893: the TikZ and Python specs try the drawn legend\'s place first', () => {
   let same = 0;
   let all = 0;
   for (const c of [...stackCases(), ...composedCases()]) {
@@ -102,7 +102,7 @@ test('BL593: the TikZ and Python specs try the drawn legend\'s place first', () 
   assert.ok(all >= 12 && same >= all - 2, `${same} of ${all} where the drawn figure has it`);
 });
 
-test('BL593: a corner the visitor chose is the whole figure\'s: bottom left in the lowest chart', () => {
+test('BL893: a corner the visitor chose is the whole figure\'s: bottom left in the lowest chart', () => {
   const c = composedCases().find((q) => q.name.startsWith('k27b-transferinl-bl'))!;
   assert.deepEqual(c.extra!.spot, { panel: 'inl', loc: 'lower left' });
   const free = composedCases().find((q) => q.name.startsWith('k27b-transferinl-free'))!;
@@ -110,7 +110,7 @@ test('BL593: a corner the visitor chose is the whole figure\'s: bottom left in t
   assert.equal(spotOf({ family: 'results', input: (c.fi.input as never) }), null);
 });
 
-test('BL593: the composed figures share one code axis', () => {
+test('BL893: the composed figures share one code axis', () => {
   const all = composedInputs();
   for (const k of ['transferinl', 'runsupdown', 'adchisttrans', 'inlinl']) {
     const spec = figureSpec(all[k]);
@@ -130,7 +130,7 @@ test('BL593: the composed figures share one code axis', () => {
   assert.ok(lookChart(v, 760, 640).panels.every((p) => p.x0 === 20 && p.x1 === 60));
 });
 
-test('BL593: combined figures: every trace its part\'s own, a name once in the legend, with the letter when it differs', () => {
+test('BL893: combined figures: every trace its part\'s own, a name once in the legend, with the letter when it differs', () => {
   const all = composedInputs();
   const spec = figureSpec(all.inlinl);
   const labels = spec.panels.flatMap((p) => p.series.map((s) => s.label)).filter((l): l is string => l !== null);
@@ -148,7 +148,7 @@ test('BL593: combined figures: every trace its part\'s own, a name once in the l
 
 const fig = (id: string, kind: string, log: string, init: Partial<ExportFigure> = {}): ExportFigure => newFigure(id, kind, { kind: 'dac', id: log, name: log, sha256: null }, `${log} · ${kind}`, init);
 
-test('BL593: combining keeps what each figure has, on its own chart; swapping turns it round', () => {
+test('BL893: combining keeps what each figure has, on its own chart; swapping turns it round', () => {
   const a = fig('f1', 'inl', 'A', { view: { panels: { main: { y: [-1, 1] } } }, looks: { inl: { colour: '#111111' } }, notes: [{ id: 'n1', kind: 'marker', subplot: 'main', trace: 'inl', code: 3 }], labels: { 'main.y': 'INL / LSB' } });
   const b = fig('f2', 'dnl', 'B', { looks: { dnl: { width: 2 }, 'log:B': { width: 1 } }, title: 'B', notes: [{ id: 'n1', kind: 'textbox', subplot: 'main', x: 1, y: 1, text: 'x' }] });
   const c = newFigure('f3', 'combined', a.source, 'x', combineFigures(a, b, 'x', true));
@@ -185,7 +185,7 @@ test('BL593: combining keeps what each figure has, on its own chart; swapping tu
   assert.deepEqual(matchFigures([doc.figures[2]], [a.source]).unmatched, [doc.figures[2].id]);
 });
 
-test('BL593: what cannot be combined says why', () => {
+test('BL893: what cannot be combined says why', () => {
   assert.equal(combineNo(fig('f1', 'inl', 'A')), null);
   assert.equal(combineNo(fig('f1', 'inl-dnl', 'A')), 'composed');
   assert.equal(combineNo(fig('f1', 'combined', 'A')), 'composed');

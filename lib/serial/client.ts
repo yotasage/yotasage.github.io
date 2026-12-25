@@ -94,7 +94,7 @@ const remoteError = (name: string, message: string): Error => {
   return K ? new K(message) : Object.assign(new Error(message), { name });
 };
 const now = (): number => performance.now();
-const hasRegex = (s: LoggerSpec): boolean => capturesOf(s).some((c) => c.kind === 'regex') || !!s.rule?.steps?.some((x) => x.regex);
+const hasRegex = (s: LoggerSpec): boolean => capturesOf(s).some((c) => c.kind === 'regex' || c.lines?.some((x) => x.regex)) || !!s.rule?.steps?.some((x) => x.regex);
 
 export class SerialClient {
   kind: 'worker' | 'local' = 'worker';
@@ -301,7 +301,7 @@ export class SerialClient {
       for (const v of b.values) {
         let t = this.values.get(v.key);
         if (!t) this.values.set(v.key, (t = new ValueTrack()));
-        t.push(v.time, v.columns, v.texts, v.nums);
+        t.push(v.time, v.columns, v.texts, v.nums, v.last, v.lastTimes);
         this.emit('values', v.key, t);
       }
     }
@@ -480,6 +480,17 @@ export class SerialClient {
   /** D16: after the page's Reconnect (`requestPort` with S4a's `requestFilter`), the worker looks again. */
   rescan(id: string): Promise<void> {
     return this.call({ type: 'rescan', req: ++this.req, id });
+  }
+
+  /**
+   * BL669 (D726): the spec a port that waits for its device (`waiting`, `ask`) opens with when it comes back. Resolves
+   * false when the worker's port does not wait (it came back, or was closed, before this was heard).
+   */
+  async retune(id: string, spec: Extract<SourceSpec, { kind: 'port' }>): Promise<boolean> {
+    const ok = await this.call<boolean>({ type: 'retune', req: ++this.req, id, spec });
+    const s = this.specs.get(id);
+    if (ok && s) s.spec = spec;
+    return ok;
   }
 
   sendBreak(id: string, ms = 250): Promise<void> {

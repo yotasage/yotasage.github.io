@@ -1,4 +1,4 @@
-// K26b (BL596): the theory's figures with the Export tab's look (theoryDraw.ts `TheoryLook`: palette, grid, frame,
+// K26b (BL896): the theory's figures with the Export tab's look (theoryDraw.ts `TheoryLook`: palette, grid, frame,
 // ticks) and as Python and TikZ of their drawn shapes (theoryCode.ts), and the files' jobs for them (files.ts: Python
 // and TikZ, no CSV). check-py.mjs runs the scripts and check-tex.mjs compiles the TikZ. INL_THEORY_CODE_OUT=<folder>
 // writes each case's script and TikZ there (to look at).
@@ -73,7 +73,7 @@ test('the look on a theory figure: grid none, major or both; frame box, axes or 
 
 test('theory figures as Python and TikZ: every shape and word of the drawn list, only characters the writers read', () => {
   const cs = theoryCases();
-  // K26b's 25, then K27b's (BL703): every figure with a legend in Black and seven more.
+  // K26b's 25, then K27b's (BL803): every figure with a legend in Black and seven more.
   assert.equal(cs.length, 25 + THEORY_FIGS.filter((f) => theoryEntries(f.id).length).length + 7);
   const out = process.env.INL_THEORY_CODE_OUT;
   if (out) {

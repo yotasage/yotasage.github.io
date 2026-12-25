@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -27,6 +29,7 @@ const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 let pass = 0;
 const fails = [];
+const ROWS = 42; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
 const single = SU.defaultSetup();
 const pairS = (() => { const s = SU.defaultSetup(); s.via = V.presetVia('pair', s.stackup); return s; })();
@@ -49,7 +52,7 @@ const trackGl = () => {
   };
 };
 
-const browser = await chromium.launch({ channel: 'msedge', args: ARGS });
+const browser = await launchEdge(chromium, { args: ARGS });
 const errors = [];
 const report = [];
 try {
@@ -257,5 +260,4 @@ try {
 }
 check(errors.length === 0, `no page errors (${errors.slice(0, 3).join(' | ')})`);
 for (const r of report) console.log(`  ${r}`);
-console.log(`ui-via3d: ${pass} passed, ${fails.length} failed`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-via3d', { pass, fails, declared: ROWS });

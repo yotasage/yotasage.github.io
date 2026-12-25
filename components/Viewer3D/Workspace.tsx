@@ -13,7 +13,7 @@ import { isHelper, modelBox, ModelStats, modelStats } from '../../lib/viewer3d/s
 import { MAX_TRIANGLES } from '../../lib/viewer3d/topology';
 import { Axis, createViewer, Display, disposeObject, Offset, Projection, Section, Shading, THEMES, Theme, Tool, Viewer, ViewName } from '../../lib/viewer3d/viewer';
 import styles from '../../styles/Viewer3D.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import { DropTarget, FilePickerButton } from '../PdfTools/FileInputs';
 import { Checkbox, Field, NumberInput, Select } from '../UI/Fields';
 import { AxisGizmo, MeasureLabel } from './Overlays';

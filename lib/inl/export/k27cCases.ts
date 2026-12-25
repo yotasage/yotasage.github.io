@@ -1,8 +1,8 @@
 /**
- * K27c's figures as look cases (lookCases.ts' `LookCase`), for check-py.mjs, check-tex.mjs and the unit tests: BL598, a
+ * K27c's figures as look cases (lookCases.ts' `LookCase`), for check-py.mjs, check-tex.mjs and the unit tests: BL898, a
  * marker with the page's words on every trace that takes one on the charts without a code axis, and on such a chart
- * inside a combined figure; BL706, a wide legend above a titled chart; BL707, a transfer that falls; BL708, the Runs map in a
- * palette; BL709, a flat drift model, alone and low in a combined figure.
+ * inside a combined figure; BL806, a wide legend above a titled chart; BL807, a transfer that falls; BL808, the Runs map in a
+ * palette; BL809, a flat drift model, alone and low in a combined figure.
  * Test support only: never imported by the page.
  */
 import { markLabel } from '../../../components/Inl/noteSpec';
@@ -65,7 +65,7 @@ export function markerCases(): LookCase[] {
   return (marks = out);
 }
 
-/** BL709: the golden drift model with an offset flat at `at` (a share of the panel's height, 1 the top). */
+/** BL809: the golden drift model with an offset flat at `at` (a share of the panel's height, 1 the top). */
 export function flatModel(at: number, height?: number): DriftModelInput {
   const fi = golden(MODEL);
   const g = fi.input as DriftModelInput;
@@ -75,7 +75,7 @@ export function flatModel(at: number, height?: number): DriftModelInput {
   return { ...g, ...(height ? { height } : {}), data: { ...g.data, o, oBar: o.map(() => 2e-6) }, view: { panels: { o: { y: [lo, lo + 2e-3] } } } };
 }
 const MODEL = goldenCases().find((q) => q.kind === 'drift-model')!.name;
-/** BL707: the golden transfer turned over (a DAC whose output falls with the code). */
+/** BL807: the golden transfer turned over (a DAC whose output falls with the code). */
 export function fallingTransfer(): FigureInput {
   const fi = golden('transfer-owner') as Extract<FigureInput, { family: 'results' }>;
   const s = fi.input.series;
@@ -83,7 +83,7 @@ export function fallingTransfer(): FigureInput {
 }
 
 let texts: LookCase[] | null = null;
-/** BL706–BL709. */
+/** BL806–BL809. */
 export function textCases(): LookCase[] {
   if (texts) return texts;
   const look = (palette: PaletteId): LookVariant => ({ ...PLAIN, look: { ...PLAIN.look, palette } });

@@ -1,8 +1,7 @@
 // The file picker button and drop area of the PDF tools, also used by pages outside them (text case, Base64 image,
-// 3D viewer). Kept apart from ToolPage.tsx so those pages do not load the PDF tools' words and tool list (P5b).
+// 3D viewer). Kept apart from ToolPage.tsx so those pages do not load the PDF tools' words and tool list (P5b), and
+// without a stylesheet of its own so they do not load the PDF tools' styles either (BL755): each page gives the looks.
 import React from 'react';
-
-import styles from '../../styles/PdfTools.module.css';
 
 export function FilePickerButton({
   accept,
@@ -14,13 +13,13 @@ export function FilePickerButton({
   accept: string;
   multiple?: boolean;
   onFiles: (files: File[]) => void;
-  className?: string;
+  className: string;
   children: React.ReactNode;
 }) {
   const input = React.useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className={className ?? styles.button} onClick={() => input.current?.click()}>
+      <button type="button" className={className} onClick={() => input.current?.click()}>
         {children}
       </button>
       <input
@@ -28,7 +27,7 @@ export function FilePickerButton({
         type="file"
         accept={accept}
         multiple={multiple}
-        className={styles.visuallyHidden}
+        className="ds-visually-hidden"
         tabIndex={-1}
         onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
@@ -41,16 +40,16 @@ export function FilePickerButton({
 }
 
 // Accepts files dragged in from the desktop. Reordering cards inside the page does not carry files and is ignored.
-// Pages outside the PDF tools pass their own overClassName for the highlight while files are dragged over.
+// overClassName is the highlight while files are dragged over.
 export function DropTarget({
   onFiles,
   className,
-  overClassName = styles.dropOver,
+  overClassName,
   children,
 }: {
   onFiles: (files: File[]) => void;
   className: string;
-  overClassName?: string;
+  overClassName: string;
   children: React.ReactNode;
 }) {
   const [over, setOver] = React.useState(false);

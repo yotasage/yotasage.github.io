@@ -18,6 +18,25 @@ export interface PortHandle {
   readonly left?: boolean;
   /** Opens the port for a new life. Rejects when it cannot be opened (in use, gone, frozen). */
   open(): Promise<Transport>;
+  /** C6: the key (`<model>:<serial>`) of the instrument on it when it is known without asking (a simulated port):
+   * a hidden one is never opened. Undefined for a real port, which is known only by its `*IDN?`. */
+  readonly known?: string;
+  /** C6: gives up the browser's permission for the port (Web Serial `SerialPort.forget()`), called only while it is
+   * not open. Resolves false when the browser has no such call (the permission stays). */
+  forget?(): Promise<boolean>;
+  /** BL556: told of each receive error of the port (a Web Serial port's Break, Framing, Parity, Buffer overrun);
+   * set by the scan when it first lists the port. A simulated port has none. */
+  rxErrors?: ((e: RxError) => void) | null;
+}
+
+/** BL556: a receive error the link went on after (`SerialLink`'s `error` event). */
+export interface RxError {
+  /** `BreakError`, `FramingError`, `ParityError`, `BufferOverrunError` or `UnknownError`. */
+  name: string;
+  /** On the bench's clock. */
+  t: number;
+  /** The browser's text. */
+  message: string;
 }
 
 export interface PortSource {

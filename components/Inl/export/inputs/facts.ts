@@ -29,7 +29,7 @@ const FIGURE_LANES = Object.freeze({ diff: true, p: false, n: false, cm: false }
 /** K19c (BL478): the theory's figures, one source always there, last (Add figure ▾ lists its group under every source). */
 export const THEORY_ENTRY: SourceEntry = Object.freeze({ ref: Object.freeze({ kind: 'theory', id: THEORY_ID, name: 'Theory', sha256: null }), facts: Object.freeze({ ...NO_FACTS, kind: 'theory' }) }) as SourceEntry;
 
-/** K27c (BL705): the runs with results of their own; a pair pooled separately has each P run less its paired N run, as the page's Runs
+/** K27c (BL805): the runs with results of their own; a pair pooled separately has each P run less its paired N run, as the page's Runs
  *  and Up/down draw it. */
 const runsOf = (s: ResultSource): number => (s.lin ?? (s.pairLin ? pooledRunsSource(s.pairLin) : null))?.runs.length ?? 0;
 

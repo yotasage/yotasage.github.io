@@ -12,11 +12,11 @@ import SiNumberInput from '../SiNumberInput';
 import type { LineStyle, MarkerShape } from '../../../lib/plotter/types';
 import type { PageTrace } from '../../../lib/plotter/traceResolve';
 import styles from '../../../styles/Plotter.module.css';
-import { Field, Row } from './Field';
+import { Field, Hint, Row } from './Field';
 import type { InspectorProps } from './types';
 import type { Parts } from './InspectorBody';
 import '../../../lib/ui/i18nRegister/plotterAlign';
-import { isFamily } from '../../../lib/plotter/sweepView';
+import { isFamily, runsMatch } from '../../../lib/plotter/sweepView';
 import { SweepRuns } from './SweepParts';
 
 type T = (key: string) => string;
@@ -51,6 +51,14 @@ function FormulaField({ trace, onApply, t }: { trace: PageTrace; onApply: (expr:
       </button>
     </Field>
   );
+}
+
+/** BL759: the fill is left out: both traces are families, of different runs (scene/displaySweep.ts `fillPairs`). */
+function fillLeftOut(p: InspectorProps, tr: PageTrace): boolean {
+  const target = tr.config.fillBetweenTraceId;
+  if (!target || !isFamily(tr.sweep)) return false;
+  const peer = p.traces.find((o) => o.config.id === target && o.kind === 'analog');
+  return !!peer && isFamily(peer.sweep) && !runsMatch(tr.sweep, peer.sweep);
 }
 
 export function traceParts(p: InspectorProps, tr: PageTrace, t: T): Parts {
@@ -124,6 +132,11 @@ export function traceParts(p: InspectorProps, tr: PageTrace, t: T): Parts {
               options={[['', t('plotter.inspector.none')] as const, ...p.traces.filter((o) => o.config.id !== id && o.kind === 'analog').map((o) => [o.config.id, o.config.label] as const)]}
             />
           </Field>
+          {fillLeftOut(p, tr) && (
+            <div role="status" data-testid="plotter-inspector-fill-apart">
+              <Hint>{t('plotter.inspector.fillApart')}</Hint>
+            </div>
+          )}
           <Row>
             <button type="button" className={styles.toolBtn} data-testid="plotter-inspector-slice" onClick={() => p.onSliceAnalogToDigital(id)}>
               <Binary size={13} /> {t('plotter.inspector.slice')}

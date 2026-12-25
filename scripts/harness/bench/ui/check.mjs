@@ -1,5 +1,6 @@
 // Instrument control: the page on the simulated bench, in the installed Edge over the DevTools protocol.
-//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump]
+//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--c7e] [--c7f] [--c9] [--g3] [--g9] [--looks] [--sensor] [--fit]
+//     [--serial [--minutes <n>]] [--og]
 // The site must already be served (default http://127.0.0.1:3061). See README.md for what each check asserts.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -9,6 +10,21 @@ import { launch, sleep, until } from './cdp.mjs';
 import { checkMeterFile, checkSupplyFile, largestGap } from './files.mjs';
 import { againChecks, themeAndWords } from './check-late.mjs';
 import { deckChecks } from './check-deck.mjs';
+import { k3Checks } from './check-k3.mjs';
+import { k4Checks } from './check-k4.mjs';
+import { m2Checks } from './check-m2.mjs';
+import { m6aChecks } from './check-m6a.mjs';
+import { m6bChecks } from './check-m6b.mjs';
+import { c6Checks } from './check-c6.mjs';
+import { c7Checks, c7Cost } from './check-c7.mjs';
+import { c7eChecks } from './check-c7e.mjs';
+import { c7fChecks } from './check-c7f.mjs';
+import { fitChecks } from './check-fit.mjs';
+import { c9Checks } from './check-c9.mjs';
+import { g3Checks } from './check-g3.mjs';
+import { g9Checks } from './check-g9.mjs';
+import { serialChecks } from './check-serial.mjs';
+import { sensorChecks } from './check-sensor.mjs';
 import { lookChecks } from './check-looks.mjs';
 import { stopSettingChecks, viewChecks } from './check-view.mjs';
 import { button, count, fileRow, numberOf, OPFS, OVERFLOW, PANELS, READ_FILES, READ_PANELS, rowsOf, SESSION } from './dom.mjs';
@@ -24,6 +40,43 @@ const flag = (name) => {
 const shots = flag('--shots');
 const deckOnly = args.includes('--deck');
 if (deckOnly) args.splice(args.indexOf('--deck'), 1);
+const k3Only = args.includes('--k3');
+if (k3Only) args.splice(args.indexOf('--k3'), 1);
+const k4Only = args.includes('--k4');
+if (k4Only) args.splice(args.indexOf('--k4'), 1);
+const m2Only = args.includes('--m2');
+if (m2Only) args.splice(args.indexOf('--m2'), 1);
+const m6aOnly = args.includes('--m6a');
+if (m6aOnly) args.splice(args.indexOf('--m6a'), 1);
+const m6bOnly = args.includes('--m6b');
+if (m6bOnly) args.splice(args.indexOf('--m6b'), 1);
+const c6Only = args.includes('--c6');
+if (c6Only) args.splice(args.indexOf('--c6'), 1);
+const c7Only = args.includes('--c7');
+if (c7Only) args.splice(args.indexOf('--c7'), 1);
+const c7eOnly = args.includes('--c7e');
+if (c7eOnly) args.splice(args.indexOf('--c7e'), 1);
+const c7fOnly = args.includes('--c7f');
+if (c7fOnly) args.splice(args.indexOf('--c7f'), 1);
+const c9Only = args.includes('--c9');
+if (c9Only) args.splice(args.indexOf('--c9'), 1);
+const looksOnly = args.includes('--looks');
+if (looksOnly) args.splice(args.indexOf('--looks'), 1);
+const fitOnly = args.includes('--fit');
+if (fitOnly) args.splice(args.indexOf('--fit'), 1);
+const g3Only = args.includes('--g3');
+if (g3Only) args.splice(args.indexOf('--g3'), 1);
+const g9Only = args.includes('--g9');
+if (g9Only) args.splice(args.indexOf('--g9'), 1);
+const c7CostOnly = args.includes('--cost');
+if (c7CostOnly) args.splice(args.indexOf('--cost'), 1);
+const minutes = Number(flag('--minutes') ?? '0.5');
+const sensorOnly = args.includes('--sensor');
+if (sensorOnly) args.splice(args.indexOf('--sensor'), 1);
+const serialOnly = args.includes('--serial');
+if (serialOnly) args.splice(args.indexOf('--serial'), 1);
+const ogOnly = args.includes('--og');
+if (ogOnly) args.splice(args.indexOf('--og'), 1);
 const dump = args.includes('--dump');
 if (dump) args.splice(args.indexOf('--dump'), 1);
 const base = (args[0] ?? 'http://127.0.0.1:3061').replace(/\/$/, '');
@@ -78,6 +131,22 @@ async function main() {
   }
   if (shots !== null) mkdirSync(shots, { recursive: true });
   browser = await launch(workDir);
+  if (serialOnly) {
+    // Step K5: the page over the fake Web Serial (check-serial.mjs), w1–w12, then no errors.
+    await serialChecks(browser, base, { check, minutes, errors });
+    check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
+    return;
+  }
+  if (sensorOnly) {
+    // BL566b: both meters on SENSOR (`#sim-sensor`, check-sensor.mjs), sn1–sn11, then no errors.
+    await sensorChecks(browser, base, { check, shots, errors, download });
+    check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
+    return;
+  }
+  if (ogOnly) {
+    await writeOg();
+    return;
+  }
   const page = await browser.newPage(URL_SIM, errors);
   await page.size(1280, 900);
 
@@ -89,8 +158,30 @@ async function main() {
   const sorted = [...order].sort();
   check('a2 identity and order', panels.every((p) => /^HMC80(12|42)$/.test(p.model) && p.serial !== '') && order.join() === sorted.join() && panels[0].model === 'HMC8012' && panels[3].model === 'HMC8042',
     `panels: ${order.join(', ')} (meters first, each kind by serial)`);
-  if (deckOnly) {
-    await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
+  if (c7CostOnly) {
+    // Step C7b: what each card option costs, four instruments logging (no checks; the table in notes-C7b.md).
+    const cost = await c7Cost(page, { boot, log: (s) => console.log(s) });
+    for (const [name, r] of Object.entries(cost)) console.log(`${name}: task ${r.map((x) => x.task.toFixed(1)).join(' and ')} %, script ${r.map((x) => x.script.toFixed(1)).join(' and ')} %, layouts/s ${r.map((x) => x.layouts.toFixed(1)).join(' and ')}`);
+    return;
+  }
+  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only || c7Only || c7eOnly || c7fOnly || c9Only || looksOnly || g3Only || g9Only || fitOnly) {
+    if (deckOnly) await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
+    if (k3Only) await k3Checks(page, { check, boot, shots });
+    if (k4Only) await k4Checks(page, { check, boot, shots, download });
+    if (m2Only) await m2Checks(page, { check, boot, shots, download });
+    if (m6aOnly) await m6aChecks(page, { check, boot, shots, download, downloads: browser.downloads });
+    if (m6bOnly) await m6bChecks(page, { check, boot, shots, downloads: browser.downloads });
+    if (c6Only) await c6Checks(page, { check, boot, shots });
+    if (c7Only) await c7Checks(page, { check, boot, shots });
+    if (c7eOnly) await c7eChecks(page, { check, boot, shots });
+    if (c7fOnly) await c7fChecks(page, { check, boot, shots });
+    if (c9Only) await c9Checks(page, { check, shots, download, downloads: browser.downloads });
+    if (looksOnly) await lookChecks(page, { check, boot });
+    if (fitOnly) await fitChecks(page, { check, shots });
+    // G9b: the debug log's settings, chip, Files rows, download and folder copy (before G3's, which closes the tab).
+    if (g9Only) await g9Checks(page, { check, boot, shots, browser });
+    // Last: it closes the tab it is given and ends on one of its own.
+    if (g3Only) await g3Checks(page, { check, boot, shots, browser, errors, base, download });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
     return;
   }
@@ -116,8 +207,8 @@ async function main() {
   check('b1 meter rate', rate[0] >= 4 && rate[0] <= 6 && rate[1] >= 4 && rate[1] <= 6,
     `meters ${rate[0].toFixed(2)} and ${rate[1].toFixed(2)} rows/s over ${secs.toFixed(1)} s (panels say ${panels[0].live.rate} and ${panels[1].live.rate}); expected 4 to 6`);
   check('b2 supply rate', rate[2] >= 0.9 && rate[2] <= 2, `supply 1 ${rate[2].toFixed(2)} rows/s (panel says ${panels[2].live.rate}); expected 0.9 to 2`);
-  check('b3 supply with master off', count(panels[3].live.rows) === 0 && /No live output yet/.test(panels[3].text) && panels[3].live.u1 === 'off',
-    `supply 2: ${panels[3].live.rows} rows, "No live output yet" ${/No live output yet/.test(panels[3].text) ? 'shown' : 'missing'}, channel 1 shows "${panels[3].live.u1}"`);
+  check('b3 supply with master off', count(panels[3].live.rows) === 0 && /No output on: nothing to write/.test(panels[3].text) && panels[3].live.u1 === 'off',
+    `supply 2: ${panels[3].live.rows} rows, "No output on: nothing to write" ${/No output on: nothing to write/.test(panels[3].text) ? 'shown' : 'missing'}, channel 1 shows "${panels[3].live.u1}"`);
   const plain = /^-?\d+(\.\d{1,4})? m?[VA]$/;
   const sv = [panels[2].live.u1, panels[2].live.i1, panels[2].live.u2, panels[2].live.i2].filter((x) => x !== '' && x !== 'off');
   const sets = await page.eval(`[1, 2].map((n) => ${PANELS}[2].querySelector('[data-item="set' + n + '"] dd').textContent)`);
@@ -127,7 +218,7 @@ async function main() {
     `${files.length} files (three with data and the events file; the supply without a live output has none), states ${[...new Set(files.map((f) => f.state))].join('/')}, Download and Delete off while written`);
 
   // ---- d. a note ------------------------------------------------------------------------------------------------
-  await page.click(`${SESSION}.querySelector('input[type="text"]')`);
+  await page.click(`${SESSION}.querySelector('input[maxlength="500"]')`);
   await page.type(NOTE);
   await page.click(button(SESSION, 'Add note'));
   await until('"Note written."', 3000, () => page.eval(`${SESSION}.innerText.includes('Note written.')`));
@@ -174,20 +265,25 @@ async function main() {
     `while logging every panel says "${panels[0].rateLabel}": ${panels.map((p) => p.live.rate).join(', ')} (the supply with its master off writes none and shows 0.0)`);
   const ranS = (Date.now() - tStart) / 1000;
   check('m3 the run\'s time', Math.abs(elapsedS - ranS) <= 2.5 && (await page.eval(`document.querySelector('[data-testid="bench-joins"]') !== null`)),
-    `"Logging for ${elapsed}" ${ranS.toFixed(1)} s after Start all (from the worker's start time of the run), and the line that says instruments which connect now join it`);
+    `"Logging ${elapsed}" ${ranS.toFixed(1)} s after Start all (from the worker's start time of the run), and the line that says instruments which connect now join it`);
   await sleep(300);
 
   // ---- u. step U1: the reading stands still; a long run asks before it is stopped ------------------------------------
+  // C5: at 1366 × 768, where the rail is folded and four cards stand in a row (the owner's answer 2: 42 px digits).
+  await page.size(1366, 768);
+  await sleep(500);
+  const rowTops = await page.eval(`[...document.querySelectorAll('[data-testid="bench-panel"]')].map((p) => Math.round(p.getBoundingClientRect().top))`);
   const steadyValues = await page.eval(`new Promise((res) => { const els = [...document.querySelectorAll('[data-testid="bench-panel"] [data-live="value"]')]; const mm = els.map(() => [1e9, 0, new Set()]); let n = 0; const id = setInterval(() => { els.forEach((e, i) => { const r = e.getBoundingClientRect(); mm[i][0] = Math.min(mm[i][0], r.width); mm[i][1] = Math.max(mm[i][1], r.width); mm[i][2].add(e.textContent); }); if (++n === 30) { clearInterval(id); res(els.map((e, i) => ({ min: mm[i][0], max: mm[i][1], texts: mm[i][2].size, px: parseFloat(getComputedStyle(e).fontSize) }))); } }, 100); })`);
-  check('u1 the reading is large and does not move', steadyValues.length === 2 && steadyValues.every((v) => v.max - v.min < 0.5 && v.texts >= 3 && v.px >= 44),
-    `two meter readings over 3 s at 1280 px: ${steadyValues.map((v) => `${v.texts} different values, width ${v.min.toFixed(1)} to ${v.max.toFixed(1)} px, ${v.px.toFixed(0)} px digits`).join('; ')} (44 px wanted)`);
+  await page.size(1280, 900);
+  check('u1 the reading is large and does not move', rowTops.length === 4 && rowTops.every((y) => y === rowTops[0]) && steadyValues.length === 2 && steadyValues.every((v) => v.max - v.min < 0.5 && v.texts >= 3 && v.px >= 42),
+    `four cards in a row at 1366 × 768 (tops ${rowTops.join(', ')}); two meter readings over 3 s: ${steadyValues.map((v) => `${v.texts} different values, width ${v.min.toFixed(1)} to ${v.max.toFixed(1)} px, ${v.px.toFixed(1)} px digits`).join('; ')} (42 px wanted)`);
   await page.eval(`window.__now = Date.now; Date.now = () => window.__now() + 11 * 60000; 1`);
   await page.click(`${SESSION}.querySelector('[data-act="stop-all"]')`);
   await sleep(300);
-  const guardAsk = await page.eval(`({ q: (${SESSION}.querySelector('[role="group"]') || { innerText: '' }).innerText.replace(/\\n/g, ' / '), focus: document.activeElement.textContent })`);
+  const guardAsk = await page.eval(`({ q: (${SESSION}.querySelector('[role="group"][aria-labelledby]') || { innerText: '' }).innerText.replace(/\\n/g, ' / '), focus: document.activeElement.textContent })`);
   await page.key('Escape', 'Escape', 27);
   await sleep(300);
-  const guardKept = await page.eval(`({ q: ${SESSION}.querySelector('[role="group"]') !== null, focus: document.activeElement.textContent, logging: ${PANELS}.filter((p) => p.dataset.logging !== undefined).length })`);
+  const guardKept = await page.eval(`({ q: ${SESSION}.querySelector('[role="group"][aria-labelledby]') !== null, focus: document.activeElement.textContent, logging: ${PANELS}.filter((p) => p.dataset.logging !== undefined).length })`);
   await stopSettingChecks(page, check);
   check('u3 a long run asks before Stop all', /^Logging has run for 0:1\d:\d\d\. Stop logging on every instrument\? The files so far are kept\. \/ Stop logging \/ Keep logging$/.test(guardAsk.q) && guardAsk.focus === 'Keep logging' && !guardKept.q && guardKept.focus === 'Stop all' && guardKept.logging === 4,
     `with the page's clock 11 minutes on, Stop all asks "${guardAsk.q}" with "${guardAsk.focus}" focused; after Escape ${guardKept.logging} instruments still log and the focus is on "${guardKept.focus}" (the setting's 10 minutes; u4 and u5 change it)`);
@@ -196,7 +292,7 @@ async function main() {
   await page.click(button(SESSION, 'Stop all'));
   const tStop = Date.now();
   await sleep(50);
-  const noAsk = await page.eval(`${SESSION}.querySelector('[role="group"]') === null`);
+  const noAsk = await page.eval(`${SESSION}.querySelector('[role="group"][aria-labelledby]') === null`);
   await page.eval(`Date.now = window.__now; 1`);
   check('u5 under the setting\'s minutes Stop all stops at once', noAsk, `with the setting at 30 minutes and the page's clock 11 minutes on, Stop all ${noAsk ? 'asks nothing' : 'asks'} (c1 sees the files finished)`);
   await until('every file finished', 3000, async () => (await page.eval(READ_FILES)).every((f) => f.state === 'ready'), 50).catch(() => {});
@@ -414,14 +510,76 @@ async function main() {
   // ---- d. step U4: the bench view (the whole front panels) ------------------------------------------------------------
   await deckChecks(page2, { check, boot, shots, downloads: browser.downloads });
 
+  // ---- q. step K3: the console, nicknames, Stop the stream, Connect on load -------------------------------------------
+  await k3Checks(page2, { check, boot, shots });
+
+  // ---- p. step K4: the live copy to a folder ----------------------------------------------------------------------------
+  await k4Checks(page2, { check, boot, shots, download });
+
+  // ---- t. step M2: rate and format, the size an hour, Stop after -------------------------------------------------------
+  await m2Checks(page2, { check, boot, shots, download });
+
+  // ---- z. step M6a: the clocks, measured and set, and the combined file ------------------------------------------------
+  await m6aChecks(page2, { check, boot, shots, download, downloads: browser.downloads });
+
+  // ---- mf. step M6b: the files on a meter, and what waits for a read -----------------------------------------------
+  await m6bChecks(page2, { check, boot, shots, downloads: browser.downloads });
+
+  // ---- rm. step C6b: Remove an instrument, the hidden instruments in Settings ----------------------------------------------
+  await c6Checks(page2, { check, boot, shots });
+
+  // ---- cx. step C7b: the card experiments (Trends, Sizes, the switcher; no React commit per reading) ------------------------
+  await c7Checks(page2, { check, boot, shots });
+
+  // ---- dr. step C7e: the cards and the fronts moved (drag, touch, keys, menus), two orders; BL550's buttons in place -----
+  await c7eChecks(page2, { check, boot, shots });
+
+  // ---- rc. step C7f: Connect on a lost or not-answering card and front, the next try counted down (BL547) ----------
+  await c7fChecks(page2, { check, boot, shots });
+
+  // ---- fl. step C9: the Files view's search, sort and filters (BL548) ----
+  await c9Checks(page2, { check, shots, download, downloads: browser.downloads });
+
+  // ---- g9. step G9b: the debug log's settings, chip, Files rows, download and folder copy --------------------------------
+  await g9Checks(page2, { check, boot, shots, browser });
+
+  // ---- g. step G3: the opt-in debug log's page, and Reconnect after a reload (closes page2, ends on a tab of its own) ------
+  await g3Checks(page2, { check, boot, shots, browser, errors, base, download });
+
   // ---- a. nothing was logged as an error ---------------------------------------------------------------------------
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
 }
 
+/** D54: public/og/instruments.png (1200 × 630): the simulated bench as the page shows it: the rail, the run bar while
+ * the four instruments log, the cards in the Screen look and (C8, the owner's wish: four cards in a row left the lower
+ * third of the picture empty) meter 1's inspector open at the right, the cards two and two beside it. */
+async function writeOg() {
+  const page = await browser.newPage(URL_SIM, errors);
+  // Drawn at 1600 × 840 and taken at three quarters: 1200 × 630 pixels, the words still legible in a preview (at
+  // 2400 × 1260 and half scale they were 7 px high and the cards filled less than half the picture).
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 840, deviceScaleFactor: 0.75, mobile: false });
+  await boot(page);
+  await until('four cards in a row', 5000, () => page.eval(`(() => { const t = [...document.querySelectorAll('[data-testid="bench-panel"]')].map((p) => Math.round(p.getBoundingClientRect().top)); return t.length === 4 && t.every((y) => y === t[0]); })()`));
+  await page.click(button(SESSION, 'Start all'));
+  await until('four instruments logging', 10000, () => page.eval(`document.querySelectorAll('[data-testid="bench-panel"] [data-live="frows"]').length >= 3 && [...document.querySelectorAll('[data-testid="bench-panel"] [data-live="frows"]')].slice(0, 3).every((e) => /[1-9]/.test(e.textContent ?? ''))`));
+  // Meter 1's Details: its inspector at the stage's right, the four cards two and two beside it.
+  await page.click(`${PANELS}[0].querySelector('[data-act="flip"]')`);
+  await until('meter 1\'s inspector open, the cards two and two', 5000, () => page.eval(`(() => { const p = ${PANELS}; const a = p[0] && p[0].querySelector('aside[data-face="back"]'); const t = p.map((x) => Math.round(x.getBoundingClientRect().top)); return p.length === 4 && p[0].dataset.face === 'back' && a !== null && a.getBoundingClientRect().width > 0 && t[0] === t[1] && t[2] === t[3] && t[2] > t[0]; })()`));
+  // No scroll bar, nothing focused, and not the dev server's own badge.
+  await page.send('Emulation.setScrollbarsHidden', { hidden: true });
+  await page.eval(`(() => { document.activeElement && document.activeElement.blur(); const s = document.createElement('style'); s.textContent = 'nextjs-portal { display: none !important; }'; document.head.append(s); return 1; })()`);
+  await sleep(6000);
+  const file = path.join(root, 'public', 'og', 'instruments.png');
+  await page.screenshot(file);
+  const png = readFileSync(file);
+  const size = { w: png.readUInt32BE(16), h: png.readUInt32BE(20) };
+  check('og the Open Graph image', size.w === 1200 && size.h === 630, `wrote public/og/instruments.png, ${size.w} × ${size.h}, ${png.length} bytes`);
+}
+
 const limit = setTimeout(() => {
-  console.log('FAIL  the whole run took more than 13 minutes');
+  console.log('FAIL  the whole run took more than 25 minutes');
   void finish(1);
-}, 780000);
+}, 1500000);
 
 async function finish(code) {
   clearTimeout(limit);

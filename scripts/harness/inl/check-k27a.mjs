@@ -1,4 +1,4 @@
-// Step K27a, BL581: a typed time correction. A log whose stamps are wrong by a known factor and offset (whole ms, as a
+// Step K27a, BL881: a typed time correction. A log whose stamps are wrong by a known factor and offset (whole ms, as a
 // meter writes them) is corrected in the core; ref_k27a.py corrects the raw stamps on its own and works out the visits'
 // times and drift rates and the drift model from them; both are held to the log's true drift. Called by check.mjs, or
 // alone with `node check-k27a.mjs` after a build (`.build`).

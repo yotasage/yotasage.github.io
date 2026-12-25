@@ -53,6 +53,8 @@ function ok(condition, what) {
 const eq = (actual, expected, what) => ok(actual === expected, `${what}: got ${JSON.stringify(actual)}, wanted ${JSON.stringify(expected)}`);
 const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const te = new TextEncoder();
+// The times are printed but not judged on GitHub's shared computers (scripts/engine-checks.mjs --no-timing).
+const judged = !process.env.CHECKS_NO_TIMING;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Drawing symbols into RGBA pixels.
@@ -145,15 +147,22 @@ for (const [v, n] of [[1, 10], [5, 80], [10, 200], [20, 600], [27, 1000], [40, 2
   await roundTrip(text, { version: v, ecLevel: 'L' }, `version ${v}`);
 }
 section('round trip: Model 1');
-// Known limit: ZXing-C++ reads the site's Model 1 symbols of versions 1 to 4 (as format QRCode) but not 7 and up.
-// Model 1 is obsolete and its 1990s specification is not at hand, so it is not known whether the reader or the
-// encoder is off (docs/BACKLOG.md). Reported, not counted.
+// BL61: the symbols are right (lib/qr/model1.test.ts compares them with published diagrams); the reader has two limits.
+// Its search for codes wants Model 2's version field in every code of 45 modules or more, so versions 7 and up are read only
+// as one clean, straight picture (the last pass of scanImageData). And the ZXing-C++ of this zxing-wasm counts too few
+// codewords in versions 13 and 14 (two and four or more are left over there), so it gives those up; ZXing-C++'s newer source
+// counts them. When this check says 13 or 14 is read, count them and update the texts (qrread.status.limits, qrgen.warn.qr1).
 const model1 = [];
-for (const v of [1, 2, 3, 4, 5, 6, 7, 10, 14]) {
-  const want = `MODEL 1 V${v}`;
-  const sym = encode(want, opts({ symbology: 'qr1', version: v }));
-  const d = (await read(draw(sym))).find((x) => x.valid);
-  model1.push(`${v}:${d && d.text === want ? 'read' : 'not read'}`);
+for (let v = 1; v <= 14; v++) {
+  const got = [];
+  for (const ecLevel of ['L', 'M', 'Q', 'H']) {
+    const want = `MODEL 1 V${v}`;
+    const sym = encode(want, opts({ symbology: 'qr1', version: v, ecLevel }));
+    const d = (await read(draw(sym))).find((x) => x.valid);
+    got.push(!!d && d.text === want && d.symbologyId === ']Q0' && d.ecLevel === ecLevel);
+    if (v <= 12) ok(got.at(-1), `version ${v} ${ecLevel}: ${d ? `${d.symbologyId} ${d.ecLevel} ${d.text}` : 'not read'}`);
+  }
+  model1.push(`${v}:${got.every(Boolean) ? 'read' : got.some(Boolean) ? 'partly' : 'not read'}`);
 }
 section('round trip: Micro QR');
 await roundTrip('12345', { symbology: 'micro', version: 1, ecLevel: 'L' }, 'M1 numeric');
@@ -230,12 +239,12 @@ const big = draw(encode('x'.repeat(1500), opts({ ecLevel: 'L' })), { scale: 6 })
 const t0 = performance.now();
 await scanImageData({ ...big, data: new Uint8ClampedArray(big.data) }, { formats: 'qr', thorough: false });
 const bigMs = performance.now() - t0;
-ok(bigMs < 1500, `a ${big.width}×${big.height} image is read in under 1.5 s: ${bigMs.toFixed(0)} ms`);
+ok(!judged || bigMs < 1500, `a ${big.width}×${big.height} image is read in under 1.5 s: ${bigMs.toFixed(0)} ms`);
 const frame = compose([draw(encode('camera frame', opts({})), { scale: 6 })], 200);
 const t1 = performance.now();
 for (let i = 0; i < 5; i++) await scanImageData({ ...frame, data: new Uint8ClampedArray(frame.data) }, { formats: 'qr', thorough: false });
 const frameMs = (performance.now() - t1) / 5;
-ok(frameMs < 150, `a ${frame.width}×${frame.height} camera-sized frame is read in under 150 ms: ${frameMs.toFixed(0)} ms`);
+ok(!judged || frameMs < 150, `a ${frame.width}×${frame.height} camera-sized frame is read in under 150 ms: ${frameMs.toFixed(0)} ms`);
 
 // ---------------------------------------------------------------------------------------------------------------
 section('content: every generator content type');

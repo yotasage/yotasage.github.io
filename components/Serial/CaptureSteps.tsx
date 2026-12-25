@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { addable, kindsAt, moveStep, newStep, phaseOf, type StepRun } from '../../lib/serial/page/captureBuild';
 import { MAX_COUNT, MAX_DIGITS, MAX_STEP_TEXT, READS, SEPARATORS, type ReadAs, type Separator, type Step, type StepKind } from '../../lib/serial/logger/steps';
 import type { TFunc } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import c from '../../styles/SerialCapture.module.css';
 
 const SEP_WORD: Record<Separator, string> = { ',': 'comma', ';': 'semicolon', '\t': 'tab', ' ': 'space', '|': 'bar' };
@@ -27,7 +28,6 @@ export function Marked({ text, start, end, cls, cut = true }: { text: string; st
   );
 }
 
-const num = (v: string, max: number): number => Math.max(1, Math.min(max, Math.round(Number(v) || 1)));
 
 function KindMenu({ t, kinds, value, onChange, label, testId }: { t: TFunc; kinds: readonly StepKind[]; value: StepKind | ''; onChange: (k: StepKind) => void; label: string; testId: string }) {
   return (
@@ -59,7 +59,7 @@ function StepFields({ t, s, set, i }: { t: TFunc; s: Step; set: (s: Step) => voi
       out.push(text(s.until, t('serialCapture.b.untilText'), 'until', 'serial-cb-until'));
       break;
     case 'field':
-      out.push(<input key="n" type="number" min={1} max={MAX_COUNT} value={s.n} aria-label={t('serialCapture.b.field')} onChange={(e) => set({ ...s, n: num(e.target.value, MAX_COUNT) })} data-testid="serial-cb-n" />);
+      out.push(<NumberInput key="n" integer min={1} max={MAX_COUNT} value={s.n} ariaLabel={t('serialCapture.b.field')} onChange={(n) => set({ ...s, n })} testId="serial-cb-n" className="" />);
       out.push(<span key="b" className={c.small}>{t('serialCapture.b.sep')}</span>);
       out.push(
         <select key="s" value={s.sep} aria-label={t('serialCapture.b.sep')} onChange={(e) => set({ ...s, sep: e.target.value as Separator })} data-testid="serial-cb-sep">
@@ -69,7 +69,7 @@ function StepFields({ t, s, set, i }: { t: TFunc; s: Step; set: (s: Step) => voi
       break;
     case 'word':
     case 'number':
-      out.push(<input key="n" type="number" min={1} max={MAX_COUNT} value={s.n} aria-label={t(`serialCapture.b.${s.kind}N`)} onChange={(e) => set({ ...s, n: num(e.target.value, MAX_COUNT) })} data-testid="serial-cb-n" />);
+      out.push(<NumberInput key="n" integer min={1} max={MAX_COUNT} value={s.n} ariaLabel={t(`serialCapture.b.${s.kind}N`)} onChange={(n) => set({ ...s, n })} testId="serial-cb-n" className="" />);
       break;
     case 'read':
       out.push(
@@ -77,7 +77,7 @@ function StepFields({ t, s, set, i }: { t: TFunc; s: Step; set: (s: Step) => voi
           {READS.map((r) => <option key={r} value={r}>{t(`serialCapture.b.as.${r}`)}</option>)}
         </select>,
       );
-      if (s.as === 'digits') out.push(<input key="d" type="number" min={1} max={MAX_DIGITS} value={s.digits ?? 1} aria-label={t('serialCapture.b.digits')} onChange={(e) => set({ ...s, digits: num(e.target.value, MAX_DIGITS) })} data-testid="serial-cb-digits" />);
+      if (s.as === 'digits') out.push(<NumberInput key="d" integer min={1} max={MAX_DIGITS} value={s.digits ?? 1} ariaLabel={t('serialCapture.b.digits')} onChange={(digits) => set({ ...s, digits })} testId="serial-cb-digits" className="" />);
       if (s.as === 'number') {
         out.push(
           <label key="e" className={c.check}>

@@ -1,5 +1,5 @@
 /**
- * K27b (BL703): the legend of a theory figure in the Export tab. `ENTRIES` says what each figure's colours are (its own
+ * K27b (BL803): the legend of a theory figure in the Export tab. `ENTRIES` says what each figure's colours are (its own
  * words where it has them, else the shared `inl.th.fig.lg.*`); the swatch draws what the figure draws in that colour.
  * A legend is shown when the look or the figure places one, or in Greyscale and Black for a figure that does not name
  * its curves itself (`legendSpec`, `namesOwn`). It never covers a mark by itself: automatic and

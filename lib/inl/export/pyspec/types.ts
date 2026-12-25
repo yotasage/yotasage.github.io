@@ -145,7 +145,7 @@ export interface PyText extends SeriesBase {
   /** K18c (BL496): where no place is free the text is left out rather than backed: the legend names its point in the
    *  same words (the Allan chart's minimum). */
   drop?: boolean;
-  /** K28 (BL720): a corner text also kept clear of the guide lines and the legend, and with no free corner written over
+  /** K28 (BL820): a corner text also kept clear of the guide lines and the legend, and with no free corner written over
    *  the panel's top edge at its right rather than backed (the ADC's "end-point line"; chart/adcWords.ts). */
   over?: boolean;
 }
@@ -182,7 +182,7 @@ export interface PyMesh extends SeriesBase {
 export type PySeries = PyLine | PyStep | PyBars | PyErrorbar | PyBand | PyHline | PyVline | PyVspan | PyHspan | PyFill | PyMesh | PyPoints | PyText;
 export type PySeriesKind = PySeries['kind'];
 
-/** K27c (BL598): what a marker's key is on a trace of a chart without a code axis (marks.ts), and where each key is. */
+/** K27c (BL898): what a marker's key is on a trace of a chart without a code axis (marks.ts), and where each key is. */
 export interface PyMarks {
   of: 'code' | 'visit' | 'time' | 'bit' | 'tau';
   key: readonly number[];
@@ -232,7 +232,7 @@ export interface PyPanel {
   /** P6b-1: a title over the panel, at its left (the Drift chart's code, the Averaging chart's). */
   title?: string;
   series: PySeries[];
-  /** K27c (BL598): by trace, what its markers are pinned to when that is not a code on the x axis (marks.ts). */
+  /** K27c (BL898): by trace, what its markers are pinned to when that is not a code on the x axis (marks.ts). */
   marks?: Readonly<Record<string, PyMarks>>;
 }
 
@@ -271,7 +271,7 @@ export interface PyLegend {
   frameon?: boolean;
   /** E3: a place the visitor chose (a corner, a dragged place): kept even where it covers data. */
   keep?: boolean;
-  /** K27b (BL593): a stack's automatic legend: the places tried in order (the drawn figure's first), then above the
+  /** K27b (BL893): a stack's automatic legend: the places tried in order (the drawn figure's first), then above the
    *  panels; none: straight above, where the drawn figure has it. */
   places?: readonly { panel: string; loc: LegendLoc }[];
 }

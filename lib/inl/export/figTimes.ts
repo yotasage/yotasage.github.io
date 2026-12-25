@@ -1,5 +1,5 @@
 /**
- * K28 (BL711): markers kept by a time (the Drift, Drift model and Auxiliary charts, pyspec/marks.ts) in the Export tab's
+ * K28 (BL811): markers kept by a time (the Drift, Drift model and Auxiliary charts, pyspec/marks.ts) in the Export tab's
  * figures follow a time correction typed after they were made, as the chart's own do (timeCorrection.ts `withTimes`).
  * Each such marker holds the correction its time is on (`MarkerNote.on`), so it moves by the difference whenever the
  * two are not the same: a correction typed, changed, undone or taken away while the tab was closed, a figure brought

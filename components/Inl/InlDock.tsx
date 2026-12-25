@@ -36,7 +36,7 @@ export function dockNotes(x: InlSession, t: ReturnType<typeof useI18n>['t']): st
   };
   for (const la of x.result?.logs ?? []) {
     const lv = la.levels.value;
-    // BL575/BL576: what the code axis rests on, in the page's words.
+    // BL875/BL876: what the code axis rests on, in the page's words.
     const ax = lv?.axis;
     if (ax && ax.clusters > 0 && ax.clusters !== ax.positions) out.push(`${name(la.log)}: ${t('inl.dock.axisClusters', { clusters: ax.clusters, codes: ax.positions })}`);
     if (ax?.few) out.push(`${name(la.log)}: ${t('inl.dock.axisFew', { full: ax.full, runs: ax.runs, codes: ax.positions })}`);

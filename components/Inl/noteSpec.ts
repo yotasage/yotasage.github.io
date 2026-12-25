@@ -43,7 +43,7 @@ export function adcMarkersOf(build: Build<AdcChartInput>, th: ChartTheme): SpecM
   return specMarkers(adcSpec(build(th, 640, 400)), plain(th));
 }
 
-/** K27c (BL598): the markers of Bits, Averaging, Drift model and the Auxiliary chart, from their input builder. */
+/** K27c (BL898): the markers of Bits, Averaging, Drift model and the Auxiliary chart, from their input builder. */
 export type MoreBuild = { bits: Build<BitsInput> } | { allan: Build<AllanInput> } | { model: Build<DriftModelInput> } | { aux: Build<AuxInput> };
 export function moreMarkersOf(b: MoreBuild, th: ChartTheme): SpecMarkers {
   const spec = 'bits' in b ? specOf(b.bits(th, 640, 400), bitsSpec) : 'allan' in b ? specOf(b.allan(th, 640, 400), allanSpec) : 'model' in b ? specOf(b.model(th, 640, 400), driftModelSpec) : specOf(b.aux(th, 640, 400), auxSpec);
@@ -51,7 +51,7 @@ export function moreMarkersOf(b: MoreBuild, th: ChartTheme): SpecMarkers {
 }
 
 /**
- * K27c (BL598): a marker's label on a chart whose keys are not codes (marks.ts), in the page's words: "visit at
+ * K27c (BL898): a marker's label on a chart whose keys are not codes (marks.ts), in the page's words: "visit at
  * 14:03:05: 2.697512 V", "2.34 h: −12.31 µV", "bit 5: 0.0123 LSB", "12.8 s: 3.21 µV", a code as on the other charts.
  */
 export function markLabel(m: SpecMarkers | null, t: TFunc): NoteOptions['label'] | undefined {
@@ -93,7 +93,7 @@ export function specNoteOptions(made: () => SpecMarkers | null, t: TFunc): NoteO
     source: {
       at: (trace, code, p) => get()?.source.at(trace, code, p) ?? null,
       nearest: (trace, x) => get()?.source.nearest(trace, x) ?? null,
-      // K27c (BL598): a drag on the preview, for keys that are not codes.
+      // K27c (BL898): a drag on the preview, for keys that are not codes.
       get closest() {
         return get()?.source.closest;
       },

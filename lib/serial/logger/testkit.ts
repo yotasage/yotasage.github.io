@@ -34,9 +34,15 @@ export class Rig {
   readonly sp: LineSplitter;
   readonly set: LoggerSet;
 
+  /**
+   * The CPU-time clock of the loggers' time checks (D45) stands still unless a test gives one (T2, docs/testing/guide.md):
+   * on the real clock a batch that took over 50 ms on a busy machine paused a logger, and a test that counts records
+   * then failed now and then (BL544, BL545; over thirty rigs fed lines that way). A test of the checks themselves
+   * passes a scripted clock (slow.test.ts) or, for real work, the real one (logger.timing.test.ts).
+   */
   constructor(options: Partial<LoggerSetOptions> & { line?: Partial<LineOptions> } = {}) {
     this.sp = new LineSplitter(this.store, options.line ?? {});
-    this.set = new LoggerSet({ zone: euZone(), clock: () => ({ stamp: this.now, wall: this.now }), ...options, sink: this.sink });
+    this.set = new LoggerSet({ zone: euZone(), clock: () => ({ stamp: this.now, wall: this.now }), cpu: () => 0, ...options, sink: this.sink });
   }
 
   /** One line (sent, a note…) at time t, handed to the loggers at once. */

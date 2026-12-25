@@ -170,6 +170,31 @@ sockets open for 3.4 to 3.9 hours. Four single losses since 16:02 (Edge 16:10 an
   a 404 without the sender’s address; the Log hub’s receiver should log it, and should serve nothing but its own
   fixed paths, as the kit does.
 
+## Second day, reading at 00:11 (2026-12-16, local time)
+
+28 h 25 min into the run: Edge 1,692 POSTs, Firefox 1,705, Chrome 1,692, none failed and no gap over 90 s. The quietest
+four hours yet: one lost socket (Chrome at 00:03, after 7 h 19 min open, no close frame, replaced at once); Edge’s
+and Firefox’s page sockets have been open for 7.7 and 8.0 hours. No unknown visitors.
+
+## Third day, reading at 01:29 (2026-12-17, local time)
+
+53 h 43 min into the run: Edge 3,197 POSTs, Firefox 3,222, Chrome 3,196, none failed and not one gap over 90 s since
+the start. Every tab’s automatic send arrives every 30 minutes (50 each in the last 25 hours).
+
+- **Lost WebSockets in the 25 hours since 00:38 on 2026-12-16**: Chrome 12, Edge 9, Firefox 9. Most closed with no
+  close frame; four were Cloudflare’s own "proxy restarting" (Firefox 15:08, Edge 18:03, Edge 01:10, Chrome 01:18).
+  Sockets lived from 3 minutes to 9 h 6 min, typically two to four hours. Every one was replaced within seconds.
+- **00:44 to 00:46 on 2026-12-16 all three tabs lost theirs twice within two minutes**, the receiver noticing each
+  after 60 s of no Pong; the cause is on the path, not found.
+- **Unknown visitors to the Funnel address, about ten a day**: page loads by "InternetMeasurement" and "CMS-Checker"
+  bots and plain browsers, and from 10:08 to 14:55 on 2026-12-16 316 requests for WordPress paths
+  (`xmlrpc.php`, `wp-includes/wlwmanifest.xml` under many folders), all answered 404. The Cloudflare name, never
+  linked anywhere, got one bot from the United States a day.
+
+## The end of the run (2026-12-18 00:05, local time)
+
+Stopped after 76 hours (D88): Edge 4,514 POSTs, Firefox 4,568, Chrome 4,531, none failed and no gap over 90 s in the whole run; 27 to 34 replacement page sockets per tab. In the last 22 hours six more unknown visitors and 179 refused requests on the Funnel address. Funnel was switched off at the stop.
+
 ## Not tested
 
 - Safari and an iPhone (planned for late December 2026).

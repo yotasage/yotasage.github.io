@@ -163,8 +163,8 @@ test('N4c: an inverted copy with a skew pairs with the opposite slope (auto); th
   assert.equal(plain.pairing, 'same');
 });
 
-function trace(id: string, values: Float32Array, dt: number, t0 = 0): ResolvedTrace {
-  const cfg = { id, datasetId: id, channelId: id, label: id, visible: true, yAxis: 'left', subplot: 0, unit: 'V', xOffset: 0 } as unknown as TraceConfig;
+function trace(id: string, values: Float32Array, dt: number, t0 = 0, datasetId = id): ResolvedTrace {
+  const cfg = { id, datasetId, channelId: id, label: id, visible: true, yAxis: 'left', subplot: 0, unit: 'V', xOffset: 0 } as unknown as TraceConfig;
   return makeTrace(cfg, uniformAxis(t0, dt, values.length), values, { xOffset: 0, gain: 1, offset: 0 }, 'analog', undefined, '');
 }
 
@@ -187,6 +187,12 @@ test('N4c: one capture (the same time axis) is told apart; the job answers the p
   const key = { kind: 'alignEdge' as const, traceId: 'b', refTraceId: 'a', range: null, params: { align: ALL } };
   const one = runJob(key, trace('b', yb, 1), trace('a', ya, 1));
   assert.equal(one.sameAxis, true);
+  // BL237: the same stored time axis in two datasets (two files) is not called one capture; two channels of one
+  // dataset are. Another axis is neither.
+  assert.equal(one.oneCapture, false);
+  const channels = runJob(key, trace('b', yb, 1, 0, 'scope'), trace('a', ya, 1, 0, 'scope'));
+  assert.deepEqual([channels.sameAxis, channels.oneCapture, channels.shift], [true, true, one.shift]);
+  assert.equal(runJob(key, trace('b', yb, 1, 0.5, 'scope'), trace('a', ya, 1, 0, 'scope')).oneCapture, false);
   assert.equal(one.pairing, 'opposite');
   assert.equal(one.pairs, 100);
   assert.ok(Math.abs((one.shift as number) + 2.5) < 0.3, `shift ${one.shift}`);

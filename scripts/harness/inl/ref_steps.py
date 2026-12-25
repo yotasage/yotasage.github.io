@@ -1,4 +1,4 @@
-"""K31 (BL587): the run-to-run term of a step between neighbouring codes and the 95 % half-width of the step, for ref.py;
+"""K31 (BL887): the run-to-run term of a step between neighbouring codes and the 95 % half-width of the step, for ref.py;
 written from docs/inl-dnl/notes-K31.md, not from lib/inl/stepBars.ts. The steps that switch the same bits share one change
 per run and have a residual each; the half-width is the h that a normal error of the variance
 w + g·(max(0, D² − (S²/Y)/n)/X + max(0, S²/Y − m)) passes in 5 %, over X ~ χ²(R − 1)/(R − 1) and Y ~ χ²(ν)/ν, here

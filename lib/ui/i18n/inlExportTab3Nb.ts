@@ -106,7 +106,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.f.offsets': 'Avlesninger vist',
   'inl.xt.f.letters': 'Panelbokstaver (a), (b)',
   'inl.xt.f.sharex': 'Én kodeakse for begge',
-  // K27b (BL593): flere sammensatte figurer, og to fra listen satt sammen.
+  // K27b (BL893): flere sammensatte figurer, og to fra listen satt sammen.
   'inl.xt.kind.transfer-inl': 'Overføring over INL',
   'inl.xt.kind.runs-updown': 'Kjøringer over Opp/ned',
   'inl.xt.kind.adc-hist-trans': 'Histogram over overganger',

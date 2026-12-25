@@ -13,7 +13,7 @@
 // it moves) without an L × L matrix: `linearVariance` for any c, the O(entries · p) forms of the terminal and
 // best-fit INL for the table (`runModelLines`) and the bit weights' (`bitWeightVariances`). Visits outside every run are
 // a pseudo-run each. On the drift-corrected path, smooth columns (Legendre polynomials in the code) join the design:
-// within a run the code follows time, so the drift model's o(t) and g(t) leave each run a smooth pattern (BL584).
+// within a run the code follows time, so the drift model's o(t) and g(t) leave each run a smooth pattern (BL884).
 // Framework-free; the fit is sliced (work.ts).
 import { activeColumns, cholesky, inverse } from './bitweights';
 import type { Obs } from './linearityPool';
@@ -42,7 +42,7 @@ export interface RunModel {
   xStart: Int32Array;
   /** Highest degree of the smooth columns (Legendre polynomials of degree 2 … `smooth` in the code scaled to −1 … 1
    *  over the codes two or more runs hold, held at ±1 beyond them; 0 for none): the drift-corrected path's per-run
-   *  patterns (K6c, BL584). */
+   *  patterns (K6c, BL884). */
   smooth: number;
   /** Σβ, p × p row-major (V²). */
   sigma: Float64Array;

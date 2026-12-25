@@ -83,7 +83,7 @@ export const en = {
   'inl.line.ideal': 'ideal line',
   'inl.insp.title': 'Inspector',
   'inl.dock.title': 'Tables',
-  // BL575/BL576: the levels stage's code axis (components/Inl/InlDock.tsx dockNotes).
+  // BL875/BL876: the levels stage's code axis (components/Inl/InlDock.tsx dockNotes).
   'inl.chip.levels': '{n} levels',
   'inl.chip.pair': 'pair {p} − {n}',
   'inl.ov.title': 'Overview',

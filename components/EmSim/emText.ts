@@ -7,7 +7,6 @@ import type { JlcPart } from '../../lib/emsim/jlcCalc';
 import type { TraceKind } from '../../lib/emsim/structure';
 import { KIND_INFO } from '../../lib/emsim/structure';
 import type { FieldDrive, FieldQty } from './fieldTypes';
-import { TOPIC_TITLE, WHYS } from './whys';
 
 let currentLocale: Locale = 'en';
 
@@ -29,17 +28,17 @@ export function emHasKey(key: string): key is TranslationKey {
 
 export function topicTitle(id: string, locale: Locale = currentLocale): string {
   const k = `em.topic.${id}`;
-  return emHasKey(k) ? translate(locale, k) : TOPIC_TITLE[id] ?? id;
+  return emHasKey(k) ? translate(locale, k) : id;
 }
 
 export function whyLabel(k: string, locale: Locale = currentLocale): string {
   const tk = `em.why.${k}.l`;
-  return emHasKey(tk) ? translate(locale, tk) : WHYS[k]?.label ?? k;
+  return emHasKey(tk) ? translate(locale, tk) : k;
 }
 
 export function whyText(k: string, locale: Locale = currentLocale): string {
   const tk = `em.why.${k}.t`;
-  return emHasKey(tk) ? translate(locale, tk) : WHYS[k]?.text ?? '';
+  return emHasKey(tk) ? translate(locale, tk) : '';
 }
 
 export function kindName(kind: TraceKind, locale: Locale = currentLocale): string {

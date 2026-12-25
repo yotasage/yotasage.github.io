@@ -14,7 +14,7 @@ import { ORGANIZE } from '../../lib/pdf/tools';
 import { runBuildPdfFromPages } from '../../lib/pdf/workerClient';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../../components/UI/fieldClasses';
 
 const SOURCE_COLORS = ['#4da3ff', '#6fdc9c', '#f0a83a', '#d87bf0', '#ff7a9e', '#34d3c5'];
 

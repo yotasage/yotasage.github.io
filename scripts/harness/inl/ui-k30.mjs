@@ -1,8 +1,8 @@
 // K30 of the backlog sweep (docs/inl-dnl/notes-K30.md), on the page:
-// - drift (`drift`, BL716): a log of two runs one way under a drift that bends says in the Inspector's Drift model
+// - drift (`drift`, BL816): a log of two runs one way under a drift that bends says in the Inspector's Drift model
 //   section that these runs cannot tell the drift from INL, with a size in volts, in both languages; the same drift with
 //   runs both ways, and two runs without a drift, say nothing of it. The page's words are read against the made drift.
-// - adc (`adcClock`, BL724): a stepped ADC test whose code log is five hours behind: on one clock the test finds no codes and
+// - adc (`adcClock`, BL824): a stepped ADC test whose code log is five hours behind: on one clock the test finds no codes and
 //   says so; with the code log's clock fitted the Linked logs section gives the five hours with its uncertainty and the steps it
 //   was found by, and the test the levels of the ADC made here; undo takes the fit back.
 // - reference (`reference`, in the area `drift`): three logs on one reference, one of them measured a day later: it alone goes
@@ -54,11 +54,11 @@ async function drift(h, browser, base) {
   const note = await until(page, () => textOf(page, 'inl-drift-alias'), (v) => v.length > 0);
   const size = /about ([\d.]+) (µV|mV)/.exec(note ?? '');
   const volts = size ? size[1] * (size[2] === 'mV' ? 1e-3 : 1e-6) : NaN;
-  ok(/cannot tell a drift that bends from INL/.test(note ?? '') && volts > 5e-6 && volts < 1e-3, 'BL716: two runs one way under a drift that bends: the Drift model section says the runs cannot tell it from INL, with a size', note);
+  ok(/cannot tell a drift that bends from INL/.test(note ?? '') && volts > 5e-6 && volts < 1e-3, 'BL816: two runs one way under a drift that bends: the Drift model section says the runs cannot tell it from INL, with a size', note);
   await page.locator('[data-testid=inl-insp-drift]').screenshot({ path: join(OUT, 'k30-drift-note.png') });
   await page.click('[data-testid=inl-lang]');
   const nb = await until(page, () => textOf(page, 'inl-drift-alias'), (v) => /drift som bøyer seg/.test(v));
-  ok(!!nb && !/\binl\.[a-z]+\./.test(nb), 'BL716: the same in Norwegian', nb);
+  ok(!!nb && !/\binl\.[a-z]+\./.test(nb), 'BL816: the same in Norwegian', nb);
   await page.click('[data-testid=inl-lang]');
   for (const [name, what] of [['Bothways', 'the same drift with runs both ways'], ['Still', 'two runs one way without a drift']]) {
     await selectLog(page, name);
@@ -66,7 +66,7 @@ async function drift(h, browser, base) {
     await openSection(page, 'drift');
     const f = await facts();
     await page.waitForTimeout(300);
-    ok(!!f && (await page.locator('[data-testid=inl-drift-alias]').count()) === 0, `BL716: ${what} says nothing of it`, f?.slice(0, 200));
+    ok(!!f && (await page.locator('[data-testid=inl-drift-alias]').count()) === 0, `BL816: ${what} says nothing of it`, f?.slice(0, 200));
   }
   ok(o.rec.errors.length === 0, 'K30 drift: no page error', o.rec.errors.join(' | '));
   await o.context.close();
@@ -105,18 +105,18 @@ async function adcClock(h, browser, base) {
   await choose(page, 'adc-mode', 'adc-stepped');
   const lsb = () => page.evaluate(() => Number(document.querySelector('[data-testid=inl-adc-rail][data-shown] [data-testid=inl-adc-tiles] [data-k=lsb]')?.dataset.value ?? NaN));
   await page.waitForTimeout(500);
-  ok(!((await lsb()) > 0), 'BL724: on one clock the code log five hours behind gives the stepped test nothing', String(await lsb()));
+  ok(!((await lsb()) > 0), 'BL824: on one clock the code log five hours behind gives the stepped test nothing', String(await lsb()));
   await openSection(page, 'links');
   await choose(page, 'link-codeLog-clock', 'fit');
   const k = await until(page, () => textOf(page, 'inl-link-codeLog-clock-facts'), (v) => /s/.test(v), 40000);
   const why = await page.evaluate(() => { const e = document.querySelector('[data-testid=inl-link-codeLog-clock-note]'); return e ? { t: e.textContent, m: e.dataset.method } : null; });
   const at = Number(/([+−-]?\d+(?:\.\d+)?) s/.exec(k ?? '')?.[1].replace('−', '-') ?? NaN);
-  ok(Math.abs(at - 18000.3) < 1 && why?.m === 'steps', "BL724: the code log's clock is fitted from the steps both logs show, five hours, and the Linked logs section says so", `${k}; ${why?.t}`);
+  ok(Math.abs(at - 18000.3) < 1 && why?.m === 'steps', "BL824: the code log's clock is fitted from the steps both logs show, five hours, and the Linked logs section says so", `${k}; ${why?.t}`);
   const v = await until(page, lsb, (q) => q > 0);
-  ok(Math.abs(v - 0.01) < 2e-4, 'BL724: the test on the fitted clock gives an LSB of 10 mV', String(v));
+  ok(Math.abs(v - 0.01) < 2e-4, 'BL824: the test on the fitted clock gives an LSB of 10 mV', String(v));
   await page.locator('[data-testid=inl-insp-links]').screenshot({ path: join(OUT, 'k30-adc-clock.png') });
   await undo(page);
-  ok(!!(await until(page, () => lsb().then((q) => ({ q })), (q) => !(q.q > 0))), 'BL724: undo takes the fit back');
+  ok(!!(await until(page, () => lsb().then((q) => ({ q })), (q) => !(q.q > 0))), 'BL824: undo takes the fit back');
   ok(o.rec.errors.length === 0, 'K30 adcClock: no page error', o.rec.errors.join(' | '));
   await o.context.close();
 }

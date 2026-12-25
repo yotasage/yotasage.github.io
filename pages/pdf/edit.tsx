@@ -30,7 +30,7 @@ import { runApplyEdits } from '../../lib/pdf/workerClient';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
 import styles from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../../components/UI/fieldClasses';
 
 interface LoadedDoc {
   name: string;

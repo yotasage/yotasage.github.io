@@ -1,7 +1,7 @@
 // Instrument control, the real-run comparison (D56's bar in bar.mjs; the rows paired one by one here, D42 for two
 // meters). Dependency-free; Node 22 or newer.
 //
-//   node compare.mjs <bench file> <meter's own log file> [options]
+//   node compare.mjs <bench file> <meter's own log file> [options]   (a staircase, or a few long levels: levels.mjs)
 //   node compare.mjs --pair <bench file of meter A> <bench file of meter B> [options]
 //
 // Both files are read where they are, by exact path. Nothing of the site is imported: the parser below is this
@@ -9,7 +9,8 @@
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { BAR, barText, checkBar, checkSum, parseEvents, sumText } from './bar.mjs';
+import { BAR, parseEvents } from './bar.mjs';
+import { checkPair, checkRun, pairText as sumPairText, runText } from './levels.mjs';
 
 const DAY = 86_400_000;
 
@@ -449,10 +450,13 @@ const read = (file) => parseLog(readFileSync(file, 'utf8'), file);
 const USAGE = `usage: node compare.mjs <bench file> <meter's own log file> --events <the run's events file> [--key <model:serial>] [options]
        node compare.mjs --pair <bench file of meter A> <bench file of meter B> [options]
 options (defaults in brackets): --min-minutes [10] --level-mv [0.1] --equal-pp [1.5] --gap <s> [1] --step-mv [auto]
-  --window <s> [30] --max-ppm [10000] --pair-mv [2] --repeat-mv [1] --drift-mv [0.3] --list [20]`;
+  --window <s> [30] --max-ppm [10000] --pair-mv [2] --repeat-mv [1] --drift-mv [0.3] --list [20]
+  --trim-ms [500] --min-rows [5] (a step's flat part: left out after and before its edges, rows it needs; R3's 1 s steps: 250 and 2)
+  --levels (judge as a few long levels; by default when fewer than 10 steps are shared)
+  --ppm <meter log's clock rate against the PC> [fitted from 2 live edges up, else 2360]`;
 
 /** Each option: its name on the command line, the bar's key, and the factor from the command line's unit. */
-const OPTIONS = { 'min-minutes': ['minMinutes', 1], 'level-mv': ['levelV', 1e-3], 'equal-pp': ['equalPp', 1], gap: ['gapMs', 1000], 'step-mv': ['stepV', 1e-3], window: ['windowMs', 1000], 'max-ppm': ['maxPpm', 1], 'pair-mv': ['pairV', 1e-3], 'repeat-mv': ['repeatV', 1e-3], 'drift-mv': ['driftV', 1e-3], list: ['list', 1] };
+const OPTIONS = { 'min-minutes': ['minMinutes', 1], 'level-mv': ['levelV', 1e-3], 'equal-pp': ['equalPp', 1], gap: ['gapMs', 1000], 'step-mv': ['stepV', 1e-3], window: ['windowMs', 1000], 'max-ppm': ['maxPpm', 1], 'pair-mv': ['pairV', 1e-3], 'repeat-mv': ['repeatV', 1e-3], 'drift-mv': ['driftV', 1e-3], list: ['list', 1], 'trim-ms': ['trimMs', 1], 'min-rows': ['minRows', 1] };
 
 /** Exit codes: 0 PASS or PASS-OFFSET, 1 FAIL, 2 a wrong call or a file that is no HMC8012 log, 3 NO-STEPS. */
 export const exitCode = (verdict) => (verdict === 'PASS' || verdict === 'PASS-OFFSET' ? 0 : verdict === 'NO-STEPS' ? 3 : 1);
@@ -465,6 +469,11 @@ export function main(argv) {
   for (let n = 0; n < argv.length; n++) {
     const x = argv[n];
     if (x === '--pair') pair = true;
+    else if (x === '--levels') o.levels = true;
+    else if (x === '--ppm' && n + 1 < argv.length) {
+      o.ppm = Number(argv[++n]);
+      if (!Number.isFinite(o.ppm)) bad = true;
+    }
     else if (x === '--events' && n + 1 < argv.length) o.events = parseEvents(readFileSync(argv[++n], 'utf8'));
     else if (x === '--key' && n + 1 < argv.length) o.key = argv[++n];
     else if (x.startsWith('--') && x.slice(2) in OPTIONS) {
@@ -479,12 +488,12 @@ export function main(argv) {
   const one = read(args[0]);
   const two = read(args[1]);
   if (pair) {
-    const r = checkSum(one, two, o);
-    return { code: exitCode(r.verdict), text: `${sumText(r, o.list)}\n\n${pairText(pairTimes(one, two))}` };
+    const r = checkPair(one, two, o);
+    return { code: exitCode(r.verdict), text: `${sumPairText(r, o.list)}\n\n${pairText(pairTimes(one, two))}` };
   }
-  const r = checkBar(one, two, o);
+  const r = checkRun(one, two, o);
   const rows = compare(one, two, { line: r.line, valueOffsetV: r.levels?.offset, windowMs: o.windowMs ?? BAR.windowMs, minMinutes: o.minMinutes ?? BAR.minMinutes });
-  return { code: exitCode(r.verdict), text: `${barText(r, o.list)}\n\n${reportText(rows, o.list)}` };
+  return { code: exitCode(r.verdict), text: `${runText(r, o.list)}\n\n${reportText(rows, o.list)}` };
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

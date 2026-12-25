@@ -54,7 +54,7 @@ export function noiseSpec(input: CompareInput, extra: PyExtras = {}): PyFigure {
     if (vis.length) sink.add<PyPoints>(p, id, { colour: s.colour, marker: 'circle', markerSize: 1.75, alpha: 0.35 }, { kind: 'points', x: pick(s.pts.x, vis), y: pick(s.pts.sigma, vis), src: { fields: { x: f('x'), y: f('sigma') }, idx: vis } });
     if (above.length) sink.add<PyPoints>(p, id, { colour: s.colour, marker: 'triangle', markerSize: 3, alpha: 0.6 }, { kind: 'points', x: pick(s.pts.x, above), y: above.map(() => 1 - 5 / c.h), yAxes: true, src: { fields: { x: f('x') }, idx: above } });
     const dots = s.pts.codes.length ? sink.add<PyPoints>(p, id, { colour: s.colour, marker: 'circle', markerSize: 3 }, { kind: 'points', x: pick(s.pts.codeX), y: pick(s.pts.codeSigma), src: { fields: { x: f('codeX'), y: f('codeSigma') } } }) : null;
-    // K27c (BL598): a marker sits on a code's σ, at the code's level.
+    // K27c (BL898): a marker sits on a code's σ, at the code's level.
     if (dots) addMarks(p, dots, { of: 'code', key: pick(s.pts.codes), x: dots.x, y: dots.y, unit: 'V', digits: 4 });
     if (s.fit) {
       const xs = [c.x0, ...(c.x0 < 0 && c.x1 > 0 ? [0] : []), c.x1];
@@ -112,7 +112,7 @@ export function bitsSpec(input: BitsInput, extra: PyExtras = {}): PyFigure {
     const err = where(s.values.length, (i) => finite(s.values[i]) && finite(s.bars[i]) && s.bars[i] > 0);
     if (err.length) sink.add<PyErrorbar>(main, 'bars', { colour: th.ink, width: 1 }, { kind: 'errorbar', x: err.map((i) => left(i) + (barW / 2) * u), y: pick(s.values, err), err: pick(s.bars, err), cap: Math.min(barW / 3, 5), src: { fields: { y: `series:${s.id}.values`, err: `series:${s.id}.bars` }, idx: err } });
   });
-  // K27c (BL598): a marker on a bit's bar or run dot, at the px beside its category the chart draws it.
+  // K27c (BL898): a marker on a bit's bar or run dot, at the px beside its category the chart draws it.
   const cats = d.cats.map((_, i) => i);
   const mark = (s: (typeof d.series)[number], colour: string, by: (slotPx: number) => number) => {
     if (sink.hidden(s.id)) return;
@@ -148,7 +148,7 @@ export function bitsSpec(input: BitsInput, extra: PyExtras = {}): PyFigure {
 
 // ---- Averaging ----
 
-/** An array of the Averaging chart's input: `curve:<j>.tauS|m|adev|bmSe` (the code's j-th curve); K26b (BL592):
+/** An array of the Averaging chart's input: `curve:<j>.tauS|m|adev|bmSe` (the code's j-th curve); K26b (BL892):
  *  `ciLo`, `ciHi` its 95 % bounds. */
 export function allanField(input: AllanInput, name: string): ArrayLike<number> {
   const m = /^curve:(\d+)\.(\w+)$/.exec(name);
@@ -176,7 +176,7 @@ export function allanSpec(input: AllanInput, extra: PyExtras = {}): PyFigure {
   const c0 = d.curves[0];
   if (c0) {
     const xs = d.timed ? c0.tauS : c0.m;
-    // K26b (BL592): K7p's 95 % bounds (BL286) as the faint band under the curve, trace `ci` (chart/allanMore.ts).
+    // K26b (BL892): K7p's 95 % bounds (BL286) as the faint band under the curve, trace `ci` (chart/allanMore.ts).
     const ci = d.bounds ? c0.ci : undefined;
     if (ci) {
       const ii = where(xs.length, (i) => xs[i] > 0 && ci.lo[i] > 0 && finite(ci.hi[i]));
@@ -230,13 +230,13 @@ export function driftModelSpec(input: DriftModelInput, extra: PyExtras = {}): Py
     sink.add<PyHline>(p, null, { colour: th.axis, width: 1.5 }, { kind: 'hline', y: [0] });
     const li = where(v.length, (i) => finite(v[i]));
     const line = li.length >= 2 ? sink.add<PyLine>(p, id, { colour: c, width: 1.75 }, { kind: 'line', x: pick(d.tH, li), y: pick(v, li), src: { fields: { x: 'tH', y: id }, idx: li } }) : null;
-    // K27c (BL598): a marker keeps its time on the log's own clock, so it stays there when the curve is made again.
+    // K27c (BL898): a marker keeps its time on the log's own clock, so it stays there when the curve is made again.
     if (line) addMarks(p, line, { of: 'time', key: line.x.map((h) => Math.round(d.t0Ms + h * 3_600_000)), x: line.x, y: line.y, unit: id === 'o' ? 'V' : labelUnit(w.g), digits: 4 });
     sink.add<PyVline>(p, 'tref', { colour: th.ink2, width: 1, dash: [6, 3] }, { kind: 'vline', x: [d.tRefH] });
   };
   panel(po, 'o', d.o, d.oBar);
   panel(pg, 'g', d.g, d.gBar);
-  // K18c (BL496): t_ref's word goes to a side of its line, at the foot or the top, where it covers no data; K27c (BL709): with none free it is left to the
+  // K18c (BL496): t_ref's word goes to a side of its line, at the foot or the top, where it covers no data; K27c (BL809): with none free it is left to the
   // legend, which names its line in the same word.
   if (d.tRefH >= co.x0 && d.tRefH <= co.x1) sink.add<PyText>(po, 'tref', { colour: th.ink2 }, { kind: 'text', text: w.tRef, x: d.tRefH, y: 0, frame: 'xdata', dx: 4, dy: 4, ha: 'left', va: 'bottom', size: 10, around: 'sides', ...(extra.noLegend ? {} : { drop: true }) });
   const panels = [po, pg];

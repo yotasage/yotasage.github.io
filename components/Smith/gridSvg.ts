@@ -26,14 +26,47 @@ const kindOf = (kind: number): string => (kind === LBL_R || kind === LBL_X ? 'z'
  * centre of an `A` command in single precision, which puts the arcs of very large circles off their ends. */
 const FLAT_PX = 0.02;
 
-/** Room the chart needs outside the unit circle for the perimeter scales, in px. */
-export const SCALE_ROOM_PX = scaleLayout(GRID_DEFAULTS.fontPx).outer;
+/** Room the chart needs outside the unit circle for the perimeter scales, in px, with label rows `linePx` deep. */
+export const scaleRoom = (linePx: number): number => scaleLayout(GRID_DEFAULTS.fontPx, linePx).outer;
 
-/** k (px per unit Γ) at which the whole chart, its scales and a small margin fit a box of w × h px. */
 /** From this zoom (k over fitK) lines are also labelled inside the field (grid.ts's inner labels, BL48). */
 export const INNER_ZOOM = 1.5;
 
-export const fitK = (w: number, h: number, marginPx = 6): number => Math.max(24, Math.min(w, h) / 2 - SCALE_ROOM_PX - marginPx);
+/** k (px per unit Γ) at which the whole chart, its scales (`roomPx`) and a small margin fit a box of w × h px. */
+export const fitK = (w: number, h: number, roomPx: number, marginPx = 6): number => Math.max(24, Math.min(w, h) / 2 - roomPx - marginPx);
+
+// The rows of labels outside the rim are spaced by the line box of the font they are drawn in (BL726): a label's box
+// (getBBox) is the font's ascent and descent together, 14 px for JetBrains Mono at 11 px where the rings were laid
+// out for 13 (Consolas), so the two rows of wavelengths lay 1 px into each other. The box is measured on a canvas,
+// which gives the same two numbers as the SVG text without any layout: once per font (the CSS font of a label, read
+// once per layer) and kept. While one of its web fonts is still on its way the number is the fallback font's and is
+// not kept: ChartView asks again when the browser says fonts have come. Never in a frame or a rebuild.
+const lines = new Map<string, number>();
+let ruler: CanvasRenderingContext2D | null | undefined;
+
+/** The CSS font of the grid's labels: of a <text> in `svg`, by the styles' rule for them. One style read. */
+function labelFont(svg: SVGSVGElement): string {
+  const probe = document.createElementNS(SVG_NS, 'text');
+  svg.appendChild(probe);
+  const cs = getComputedStyle(probe), font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  probe.remove();
+  return font;
+}
+
+/** The line box of `font` in px (0 where the browser cannot say), kept once every font it needs has come. */
+function measureLine(font: string): number {
+  const kept = lines.get(font);
+  if (kept !== undefined) return kept;
+  if (ruler === undefined) ruler = document.createElement('canvas').getContext('2d');
+  if (!ruler) return 0;
+  ruler.font = font;
+  const m = ruler.measureText('0'), line = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+  let own = true;
+  try { own = document.fonts.check(font); } catch { /* A font string the set does not take: nothing to wait for. */ }
+  if (!(line > 0)) return 0;
+  if (own) lines.set(font, line);
+  return line;
+}
 
 export class GridLayer {
   readonly svg: SVGSVGElement;
@@ -45,6 +78,9 @@ export class GridLayer {
   ox = 0; oy = 0; kq = 1;
   /** Time of the last rebuild: the grid's data and the DOM writes, in ms; number of rebuilds. */
   buildMs = 0; domMs = 0; builds = 0;
+  /** The label font's line box, and the room the scales take outside the rim with it (px at the grid's k). */
+  linePx = 0; roomPx = scaleRoom(0);
+  private font = '';
   private options: GridOptions = { mode: MODE_Z };
   private view: GridWindow = { x0: 0, y0: 0, x1: 0, y1: 0 };
 
@@ -63,6 +99,19 @@ export class GridLayer {
   }
 
   /**
+   * Measures the label font (see measureLine: a map lookup once the font is known). True when the scales' room
+   * changed: the next update then builds the grid again, and who fits the chart to its box has to fit it again.
+   */
+  measure(): boolean {
+    if (!this.font) this.font = labelFont(this.svg);
+    const line = measureLine(this.font);
+    if (line === this.linePx) return false;
+    this.linePx = line;
+    this.roomPx = scaleRoom(line);
+    return true;
+  }
+
+  /**
    * Shows the chart centred on Γ = (cx, cy) at k px per unit Γ in a box of w × h px. Returns whether the grid was
    * rebuilt. Cheap when the density level and the covered window stay: one setAttribute.
    */
@@ -70,8 +119,8 @@ export class GridLayer {
     if (!(w > 0 && h > 0 && k > 0)) return false;
     const hw = w / (2 * k), hh = h / (2 * k), v = this.view;
     v.x0 = cx - hw; v.x1 = cx + hw; v.y0 = cy - hh; v.y1 = cy + hh;
-    const inner = k >= INNER_ZOOM * fitK(w, h);
-    if (this.options.mode !== mode || this.options.inner !== inner) this.options = { mode, inner };
+    const inner = k >= INNER_ZOOM * fitK(w, h, this.roomPx), o = this.options;
+    if (o.mode !== mode || o.inner !== inner || o.linePx !== this.linePx) this.options = { mode, inner, linePx: this.linePx };
     const g = gridFor(v, k, this.grid, this.options);
     const rebuilt = g !== this.grid;
     if (rebuilt) this.draw(g);
@@ -91,7 +140,7 @@ export class GridLayer {
     const s = k / this.kq;
     if (s < 0.5 || s > 2) return false;
     // Only the chart and its scale ring need to be held: the view clipped to their square.
-    const R = 1 + (SCALE_ROOM_PX + 2) / this.kq, hw = w / (2 * k), hh = h / (2 * k), c = g.covers;
+    const R = 1 + (this.roomPx + 2) / this.kq, hw = w / (2 * k), hh = h / (2 * k), c = g.covers;
     const x0 = Math.max(cx - hw, -R), x1 = Math.min(cx + hw, R), y0 = Math.max(cy - hh, -R), y1 = Math.min(cy + hh, R);
     return !(x0 < x1 && y0 < y1 && (x0 < c.x0 || x1 > c.x1 || y0 < c.y0 || y1 > c.y1));
   }

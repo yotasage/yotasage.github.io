@@ -123,7 +123,7 @@ export interface FigurePanelProps {
   /** K19b (BL490): the note waiting to be placed by a click on the preview, and the switch of it. */
   placing?: 'textbox' | 'arrow' | null;
   onPlace?(kind: 'textbox' | 'arrow' | null): void;
-  /** K27b (BL599): no INL limit is typed in the Analyser (the limit's check box says so). */
+  /** K27b (BL899): no INL limit is typed in the Analyser (the limit's check box says so). */
   noLimit?: boolean;
   /** K23: the codes the page's charts of an ADC figure show (null: all), by chart where a combined figure has two. */
   pageRanges?: readonly { letter: string; range: CodeRange | null }[];
@@ -138,7 +138,7 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
   const [open, setOpen] = useState<string | null>(null);
   const sec = (id: string) => ({ id, open: !shut.has(id), testId: 'inl-xt', title: t(`inl.xt.sec.${id}`), onToggle: () => setShut((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; }) });
   const id = fig.id;
-  // K19c (BL478): a theory figure has its chart, title and size; no axes or traces of its own; K27b (BL703):
+  // K19c (BL478): a theory figure has its chart, title and size; no axes or traces of its own; K27b (BL803):
   // a legend, when it has curves to name, and notes on its panels.
   const theory = fig.source.kind === 'theory';
   const noLegend = theory && !theoryEntries(theoryIdOf(fig.kind) ?? '').length;
@@ -235,7 +235,7 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
   return (
     <div className={css.panelBody} data-testid="inl-xt-figure-panel" data-id={id}>
       <Section {...sec('chart')}>
-        {/* K27b (BL593): a combined figure's two charts, top to bottom, and their order turned round. */}
+        {/* K27b (BL893): a combined figure's two charts, top to bottom, and their order turned round. */}
         {fig.parts && (
           <Field label={t('inl.xt.cb.parts')} group>
             <span className={css.lanes} data-testid="inl-xt-f-parts">
@@ -291,11 +291,11 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
             <NumField label={t('inl.xt.f.sweepTo')} unit="s" value={optNum('to')} placeholder={t('inl.xt.f.sweepEnd')} nullable min={0} onCommit={(v) => numOption('to', v)} testId="inl-xt-f-sweep-to" />
           </>
         )}
-        {/* K26b (BL592): K7p's choices (the weighted polynomial, the bounds, Up/down's bars and offset, the pair's noise). */}
+        {/* K26b (BL892): K7p's choices (the weighted polynomial, the bounds, Up/down's bars and offset, the pair's noise). */}
         {(spec?.options ?? []).filter((q) => q.key in ARCH_OPTIONS && (q.key !== 'pairNoise' || isPairId(fig.source.id))).map((q) => (
           <CheckField key={q.key} label={t(`inl.xt.f.opt.${q.key}`)} checked={fig.options[q.key] === 'on'} onChange={(on) => option(q.key, on ? 'on' : 'off')} testId={`inl-xt-f-opt-${q.key}`} />
         ))}
-        {/* K27b (BL599): a comparison chart's guides and the typed limit. */}
+        {/* K27b (BL899): a comparison chart's guides and the typed limit. */}
         {takesGuides(fig.kind) &&
           GUIDE_OPTIONS.map((k) => (
             <CheckField key={k} label={t(`inl.xt.f.opt.${k}`)} hint={k === 'limit' && noLimit ? t('inl.xt.f.opt.noLimit') : undefined} checked={fig.options[k] === 'on'} onChange={(on) => option(k, on ? 'on' : 'off')} testId={`inl-xt-f-opt-${k}`} />
@@ -318,7 +318,7 @@ export default function FigurePanel({ x, fig, look, entries, built, label, autoN
           <ChoiceField label={t('inl.xt.th.samples')} value={String(typeof fig.options.pos === 'number' ? fig.options.pos : 2)} options={RAMP_COUNTS.map((n, i) => [String(i), fmtNum(n, 0, locale === 'nb' ? 'nb' : 'en')] as const)} onChange={(v) => edit({ kind: 'options', id, options: { ...fig.options, pos: Number(v) } })} testId="inl-xt-th-samples" />
         )}
         {theory && <p className={s.note} data-testid="inl-xt-th-note">{t('inl.xt.th.note')}</p>}
-        {/* K27c (BL591): every visit, a band of visit lengths or one step. */}
+        {/* K27c (BL891): every visit, a band of visit lengths or one step. */}
         {fig.kind === 'settling' && <SettlingFields x={x} fig={fig} onOptions={(options) => edit({ kind: 'options', id, options })} />}
         {fig.kind === 'settling' && (
           <NumField label={t('inl.xt.f.offsets')} value={optNum('offsets')} placeholder={t('inl.xt.f.offsetsAuto')} nullable min={1} max={100000} step={1} onCommit={(v) => numOption('offsets', v === null ? null : Math.round(v))} testId="inl-xt-f-offsets" />

@@ -37,13 +37,15 @@ HOLD on both meters at each level, the tool against the display (the tool's last
 - A's one `FETC?` timeout came as its own logging started; the events file has it as a missed answer with
   `note=came as the meter's own logging started` (D61 b). The tool saw both meters' own logging start
   (`settings changed=logging`, X1's re-read).
-- `compare.mjs` answers `NO-STEPS` on five levels (it needs a staircase of ten steps or more); the levels were
-  compared by hand. Its use on a few long levels is for later.
+- `compare.mjs` answered `NO-STEPS` on five levels (it needed a staircase of ten steps or more); the levels were
+  compared by hand. Since X8 it judges a few long levels ([notes-X8.md](notes-X8.md)): rows FAIL (a run of 7 min 47 s,
+  and HOLD's frozen rows in the equal share), levels PASS-OFFSET on both meters, `--pair` PASS.
 
 ## The meters' own logs and the null (settles R1's 39 mV)
 
-Per level, the meter's own log minus the tool: **A −39.03 to −39.65 mV, B −5 291.8 to −5 292.2 mV** (B's log reads
-−0.7729 V where display and tool read −6.0650 V). The cause, from strong evidence:
+Per level, the meter's own log minus the tool: **A +39.03 to +39.66 mV, B +5 291.8 to +5 292.2 mV** (B's log reads
+−0.7729 V where display and tool read −6.0650 V; the sign corrected in X8, the meters' own logs read above the tool;
+compare.mjs reports bench − meter, −39.177 and −5 291.789 mV). The cause, from strong evidence:
 
 - **The meter's own log subtracts the null taken when null was switched on** (the reading at `VOLT:DC:NULL ON`, or at
   the NULL key), **not the value `VOLT:DC:NULL:VAL` sets**, which the display and `FETC?` use.
@@ -51,14 +53,18 @@ Per level, the meter's own log minus the tool: **A −39.03 to −39.65 mV, B �
   −5.29 V, then `VOLT:DC:NULL:VAL 4.410E-04`; display and `FETC?` were right, the stick log 5.29 V off.
 - A's 39 mV: `probe/owner-settings.ps1` (December) sets null the same way (ON, then VAL), at a moment A read about
   −39 mV.
-- A smaller level dependence remains (0.4 mV on B, 0.6 mV on A over 6 V, about 70–100 ppm): not explained yet.
+- ~~A smaller level dependence remains (0.4 mV on B, 0.6 mV on A over 6 V, about 70–100 ppm): not explained yet.~~
+  X8: it came from the hand comparison, the tool's one frozen reading at each level against the meter log's whole
+  level. Compared at the same moments the difference is the same at every level within 0.053 mV (notes-X8.md); BL522
+  closed.
 - **What to do:** null a meter at its panel with the input shorted at the measuring end (the owner did both after R2),
   never with `ON` then `VAL` remotely. owner-settings.ps1 must change (BL item for tomorrow): it may restore the value
   only together with a warning that the stick log keeps the null taken at ON.
 
 ## Left for tomorrow
 
-- The full browser check (y10, the debug CSV, failed once in X6), Node 22 on the final code, `npm run verify`.
+- ~~The full browser check (y10, the debug CSV, failed once in X6), Node 22 on the final code, `npm run verify`.~~
+  Done 2026-12-16, all pass (notes-X6.md, "The full checks on the final code").
 - Review 3's findings 5, 9, 10 (notes-X6.md); the held-value rule (#2 of the owner's list of guesses, D61) to
-  reconsider; compare.mjs on a few long levels; owner-settings.ps1's null.
+  reconsider; ~~compare.mjs on a few long levels~~ (done in X8, notes-X8.md); ~~owner-settings.ps1's null~~ (2026-12-16: it never sets the null now, only reports it; finding 5 is BL521, the level dependence BL522, closed by X8).
 - The owner's overnight run from the lab PC with the live tool (2026-12-15 to 16).

@@ -119,7 +119,7 @@ test('K24a: what cannot be fitted is left out with a note, and the default model
   assert.ok(!one.runTerm && one.notes.some((n) => /two runs or more/.test(n)));
 });
 
-test('K31 (BL734): a drift that bends at the runs’ starts is not taken for a change per run; a bit weight that moves still is', () => {
+test('K31 (BL834): a drift that bends at the runs’ starts is not taken for a change per run; a bit weight that moves still is', () => {
   // A new slope of the offset and of the gain from each run's start (V and V per code over the whole log).
   const slopes = [[2e-3, 5e-5], [-1.5e-3, -6e-5], [1e-3, 7e-5], [-2.5e-3, -3e-5]];
   const { recs, runs, fit, pooled } = analyse([up, up, up, up]);

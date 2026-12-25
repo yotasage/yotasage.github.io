@@ -1,30 +1,30 @@
-# Notes K26a: the page's items found during the sweep (BL585, BL586, BL589, BL595), 2026-12-21
+# Notes K26a: the page's items found during the sweep (BL885, BL886, BL889, BL895), 2026-12-21
 
 Step K26a of [backlog-sweep.md](backlog-sweep.md), beside K26b (exports) in the same checkout. All four items are
-done, one commit each: 3c9ce8ae (BL589), 2f33bc58 (BL585), ef3af01e (BL586), fb9dc4f5 (BL595), then the harness
+done, one commit each: 3c9ce8ae (BL889), 2f33bc58 (BL885), ef3af01e (BL886), fb9dc4f5 (BL895), then the harness
 with a first-load trim (f70a5a2e) and these notes. No plotter, FFT or studio file changed. Two files K26b owns took small hunks of this step:
-`components/Inl/export/inputs/compare.ts` (the Runs source of BL585 and the unit of BL595 in `compareData` and
+`components/Inl/export/inputs/compare.ts` (the Runs source of BL885 and the unit of BL895 in `compareData` and
 `compareInput`, about 20 lines) and `components/Inl/exportRun.ts` (`settingsLink` writes the switches, 4 lines).
 
 ## What the visitor gets
 
-- **BL589, the chart switches kept.** Runs' Show ▾ "Map on ±0.01 LSB" and the pair's "P and N" (Bits' "P and N side
+- **BL889, the chart switches kept.** Runs' Show ▾ "Map on ±0.01 LSB" and the pair's "P and N" (Bits' "P and N side
   by side" and the Drift model's "P and N beside", one choice) go into the session file and the recent logs' saved
   session with K12's switches (the guides, Runs' difference view, Pair side by side) and come back when it is opened.
   The settings link (File ▾ › Copy settings link) now carries every chart switch that is on, K12's too, and a browser
   opening it puts them on the charts (the tab stays the receiver's). A file or link from before has none and leaves
   the receiver's switches as they are; a switch word a later page adds is skipped, not refused.
-- **BL585, the pooled-separately differential per run.** With Pair › Differential: pooled separately, More ▾ offers
+- **BL885, the pooled-separately differential per run.** With Pair › Differential: pooled separately, More ▾ offers
   Runs for the pair: each P run less the N run paired with it in time (K5's `pooledRuns`), named "Run 3 · N run 3",
   overlaid on the pooled-separately differential, with the map, the difference view and the note "Pooled separately:
   each run of A less the run of B paired with it in time · …". The Codes table's source choice has "B on A's codes"
   under the pair: N's levels on P's codes with the INL against N's own ideal line carried over (K5), end-point and
   best fit too, in the chosen unit; the charts keep the pair.
-- **BL586, % FS of the measured span.** With no ideal line (Linearity › Ideal line: None, or none to be had) the
+- **BL886, % FS of the measured span.** With no ideal line (Linearity › Ideal line: None, or none to be had) the
   chart strip's Units select, the Codes table's INL and DNL heads when in % FS, and the headline's INL and DNL tiles
   for a limit typed in % FS say in their tooltip "% FS here is of the measured span: no ideal line is used" (Norwegian
   "% FS er her av det målte spennet: ingen ideell linje brukes"). The unit itself still reads "% FS".
-- **BL595, the comparison charts in V or % FS.** The Units select shows on Runs, Up/down, Logs and Pair too. Each line
+- **BL895, the comparison charts in V or % FS.** The Units select shows on Runs, Up/down, Logs and Pair too. Each line
   is put in the unit by its own LSB (and full scale for % FS), with one SI prefix, the source's (mV for the owner's
   logs): Logs compares every log in volts, Pair side by side has P, N on P's codes and the differential each on its
   own LSB; the ±0.5 and ±1 LSB guides are drawn where 0.5 and 1 LSB of each panel's line fall (the source's line on a
@@ -38,24 +38,24 @@ with a first-load trim (f70a5a2e) and these notes. No plotter, FFT or studio fil
 
 ## How it is built
 
-- **BL589** follows K12's pattern: `components/Inl/chartView.ts` `ChartsView` gains `map` and `pn`, `CHART_SWITCHES`
+- **BL889** follows K12's pattern: `components/Inl/chartView.ts` `ChartsView` gains `map` and `pn`, `CHART_SWITCHES`
   (`half`, `one`, `diff`, `side`, `map`, `pn`), `chartsNow()`, and `ChartsAsk.link` (a link's switches without a tab);
   ResultCharts publishes `mapFixed` and `allanMore.pn` and puts them back. `lib/inl/export/session.ts`: `VIEW_FLAGS`
   (exported, with `ViewFlag`) has `map` and `pn` (written only when on, read leniently); `LinkSettings.view` is the
   link's `w`, a list of switch words (at most 16 of ≤ 24 characters, refused with its path when not a list of words;
   unknown words dropped). `exportRun.ts settingsLink` writes the switches on (`chartsNow`); `useSessionFile.ts
   applyLink` calls `applyCharts({ link: true, … })` when the link has `w`.
-- **BL585**: `lib/inl/chart/compareData.ts` `RunsSource` (`runsData` takes `Pick<LinearityResult, 'table' | 'runs'>`)
+- **BL885**: `lib/inl/chart/compareData.ts` `RunsSource` (`runsData` takes `Pick<LinearityResult, 'table' | 'runs'>`)
   and `pooledRunsSource(pl)` (the `pooledRuns` as unfitted `RunLinearity` rows against `pl.pooled`, with `nRun` per P
   run); `export/inputs/compare.ts` uses it for Runs when the source has no `lin` but a `pairLin` (names `inl.cmp.pooledRun`,
   note `inl.cmp.pooledRuns`); ResultCharts offers Runs then. `DockCodes.tsx`: its own choice `pair:nOnP` (`N_ON_P`)
   after the pair, a `ResultSource` of the pair with `table: pairLin.nOnP`, empty spread and no aux; choosing it sets the
   charts' source to the pair.
-- **BL586**: the rail's LSB row carries `data-fs` (the table's `fullScaleFrom`); `lib/inl/headline/view.ts` appends
+- **BL886**: the rail's LSB row carries `data-fs` (the table's `fullScaleFrom`); `lib/inl/headline/view.ts` appends
   `inl.unit.pctSpan` to the INL/DNL tile's whole limit words when the limit's unit is % FS and that row says
   `measured`; ResultCharts titles `inl-chart-unit-wrap`, DockCodes the INL and DNL heads (`spanOf`). Word in
   `inlUnits.ts` (first load). The Results rail's Limits tile was left without it (B-JS).
-- **BL595**: `compareData.ts` `CompareUnit` (`label`, `k` the source's factor, `panelK`), `compareUnitOf(unit, src,
+- **BL895**: `compareData.ts` `CompareUnit` (`label`, `k` the source's factor, `panelK`), `compareUnitOf(unit, src,
   tables)` (V: each line's |LSB| times the source's prefix; % FS: each line's own; null in LSB or when a line lacks the
   number), `scaledLine`, `scaledRuns`, `compareInUnit(data, unit, src, tables, runsTable)` (new arrays; `spreadV`,
   `stepV` stay volts). `export/inputs/compare.ts` gathers each line's table (Logs: the source's; Pair: `p.table`,
@@ -83,10 +83,10 @@ with a first-load trim (f70a5a2e) and these notes. No plotter, FFT or studio fil
 | check-py | all pass (181 scripts) |
 | check-tex | 163 documents (39 chart kinds), all pass |
 
-K26a's own UI checks (ui-k26a.mjs) on the example: BL589 the session view `{"chart":"bits","map":true,"pn":true}`, the
-link's `w` `["map","pn"]`, both back in a fresh browser from the file and from the link; BL585 "B on A's codes" with
+K26a's own UI checks (ui-k26a.mjs) on the example: BL889 the session view `{"chart":"bits","map":true,"pn":true}`, the
+link's `w` `["map","pn"]`, both back in a fresh browser from the file and from the link; BL885 "B on A's codes" with
 its ideal column over 64 codes (max |INL| 0.2842 LSB), Runs of the pooled-separately pair "Run 2 · N run 2 | Run 3 ·
-N run 3 | Run 4 · N run 4"; BL586 the three tooltips; BL595 Runs' largest |run − pooled| 0.00322 LSB → 0.61306 mV
+N run 3 | Run 4 · N run 4"; BL886 the three tooltips; BL895 Runs' largest |run − pooled| 0.00322 LSB → 0.61306 mV
 (× 190.6786 mV, the pooled line's |LSB|), Pair side by side × 95.3356, 95.3430, 190.6786 mV per panel, each equal to
 P's, N on P's codes' and the differential's own |LSB| from the Codes table in LSB and V (to 1e-6), the per-range limit
 named "Limit per code range (LSB)" on Logs and INL, the Export tab's SVG of Logs saying "INL (mV)".
@@ -115,35 +115,35 @@ in V below), `k26a-logs-limit-light.png` (Logs in mV with the per-range limit at
 
 **Module-map lines**
 
-- modules-page-results.md: chartView.ts (K26a, BL589): `ChartsView.map`, `.pn`, `CHART_SWITCHES`, `chartsNow`,
+- modules-page-results.md: chartView.ts (K26a, BL889): `ChartsView.map`, `.pn`, `CHART_SWITCHES`, `chartsNow`,
   `ChartsAsk.link`; ResultCharts publishes and puts back `mapFixed` and `allanMore.pn`, offers Runs for a pair with
-  `pairLin.pooledRuns` (BL585), the Units select on Runs, Up/down, Logs and Pair (`unitKinds`, BL595) with the
-  measured-span tooltip (`spanFs`, BL586), `chartLimits(…, t)` and the path's name over the page's `limit` name.
-  CompareBox.tsx (K26a, BL595): `useCompare` on the unit, `names` with the path's name (`comparePath`), dataset
+  `pairLin.pooledRuns` (BL885), the Units select on Runs, Up/down, Logs and Pair (`unitKinds`, BL895) with the
+  measured-span tooltip (`spanFs`, BL886), `chartLimits(…, t)` and the path's name over the page's `limit` name.
+  CompareBox.tsx (K26a, BL895): `useCompare` on the unit, `names` with the path's name (`comparePath`), dataset
   `unit`, `unitK`, `lineK`, `lineMax`, `limitName`, the readout in the unit. limitWords.ts `chartLimits(l, table,
-  paths, t)` (`inl.lim.legend`). useSessionFile.ts `applyLink` → `applyCharts({ link: true, … })` (BL589).
-  exportRun.ts `settingsLink` writes `view` (BL589).
-- modules-page-dock.md: DockCodes.tsx (K26a, BL585): `N_ON_P` (`pair:nOnP`), the choice "N on P's codes" after the
-  pair (a `ResultSource` of `pairLin.nOnP`); BL586 `spanOf` on the INL and DNL heads.
-- modules-charts.md: compareData.ts (K26a): `RunsSource`, `pooledRunsSource` (BL585); `CompareUnit`, `compareUnitOf`,
-  `scaledLine`, `scaledRuns`, `compareInUnit` (BL595). compareLayout.ts: `CompareInput.unit`, `unitWord`, `limitK`,
+  paths, t)` (`inl.lim.legend`). useSessionFile.ts `applyLink` → `applyCharts({ link: true, … })` (BL889).
+  exportRun.ts `settingsLink` writes `view` (BL889).
+- modules-page-dock.md: DockCodes.tsx (K26a, BL885): `N_ON_P` (`pair:nOnP`), the choice "N on P's codes" after the
+  pair (a `ResultSource` of `pairLin.nOnP`); BL886 `spanOf` on the INL and DNL heads.
+- modules-charts.md: compareData.ts (K26a): `RunsSource`, `pooledRunsSource` (BL885); `CompareUnit`, `compareUnitOf`,
+  `scaledLine`, `scaledRuns`, `compareInUnit` (BL895). compareLayout.ts: `CompareInput.unit`, `unitWord`, `limitK`,
   `panelK`, `comparePath`, the guides' room in the unit. compare.ts: `drawLines(…, at)` guides at `panelK`, limit at
   `limitK`, the path; the limit's trace name in the unit or the path's.
-- modules-export.md: pyspec/compare.ts (K26a, BL595): `guides(…, at)` in the unit, the path as a ± broken line, the y
-  word's unit. session.ts (K26a, BL589): `VIEW_FLAGS` exported (+ `map`, `pn`), `ViewFlag`, `SessionView.map`/`pn`,
+- modules-export.md: pyspec/compare.ts (K26a, BL895): `guides(…, at)` in the unit, the path as a ± broken line, the y
+  word's unit. session.ts (K26a, BL889): `VIEW_FLAGS` exported (+ `map`, `pn`), `ViewFlag`, `SessionView.map`/`pn`,
   `LinkSettings.view` (the link's `w`).
-- modules-export-tab*.md: export/inputs/compare.ts (K26a): Runs from `pooledRunsSource` (BL585); `CompareData.unit`,
-  each line's table, `compareInUnit` for Runs, Up/down, Logs, Pair; `compareInput` → `CompareInput.unit` (BL595).
-- modules-units.md: K26a (BL586): `inl.unit.pctSpan`; lib/inl/headline/view.ts adds it to the INL/DNL limit words for a
-  % FS limit when the rail's LSB row has `data-fs="measured"` (ResultTiles.tsx). BL595: the comparison charts in the
+- modules-export-tab*.md: export/inputs/compare.ts (K26a): Runs from `pooledRunsSource` (BL885); `CompareData.unit`,
+  each line's table, `compareInUnit` for Runs, Up/down, Logs, Pair; `compareInput` → `CompareInput.unit` (BL895).
+- modules-units.md: K26a (BL886): `inl.unit.pctSpan`; lib/inl/headline/view.ts adds it to the INL/DNL limit words for a
+  % FS limit when the rail's LSB row has `data-fs="measured"` (ResultTiles.tsx). BL895: the comparison charts in the
   unit (compareData.ts `compareUnitOf`).
-- modules-harness-ui*.md: `ui-k26a.mjs` (K26a): `k26aMemory` (area memory, BL589), `k26aTables` (tables, BL585),
-  `k26aResults` (results, BL585, BL586), `k26aCompare` (compare, BL595); `--area k26a` alone; screenshots `k26a-*.png`.
+- modules-harness-ui*.md: `ui-k26a.mjs` (K26a): `k26aMemory` (area memory, BL889), `k26aTables` (tables, BL885),
+  `k26aResults` (results, BL885, BL886), `k26aCompare` (compare, BL895); `--area k26a` alone; screenshots `k26a-*.png`.
   Unit tests `lib/inl/k26a.test.ts`.
 
 **Words** (English and Norwegian): `inl.unit.pctSpan` (inlUnits.ts, first load); `inl.cmp.pooledRun`,
 `inl.cmp.pooledRuns`, `inl.lim.legend` (inlLater2.ts). The status note's "not done" line had nothing of these items.
 
-**Backlog**: BL585, BL586, BL589 and BL595 to done (K26a, notes-K26a.md). Possible new items: the Export tab's
+**Backlog**: BL885, BL886, BL889 and BL895 to done (K26a, notes-K26a.md). Possible new items: the Export tab's
 comparison figures with guides and limits (and the per-range limit's name there); Up/down for a pair pooled
 separately; the Codes CSV head saying "% FS of the measured span".

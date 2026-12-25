@@ -42,17 +42,30 @@ const labelOf = (s: FftState) => selectUndoLabel(s);
 const notesOf = (s: FftState) => s.history.present.notes;
 
 describe('sanitizeNotes (U8d-1)', () => {
+  // The loop is short in entries read, counted here; its time is in notes.timing.test.ts (`npm run test:timing`; T2).
   it('100 000 notes: the first NOTES_MAX kept, the rest named once, in a short loop', () => {
-    const raw = Array.from({ length: 100_000 }, (_, i) => good(i + 1));
+    /** `list` as an array that counts the entries read from it. */
+    const counting = (list: unknown[]): { raw: unknown[]; read: () => number } => {
+      let n = 0;
+      const raw = new Proxy(list, {
+        get: (t, key, r) => {
+          if (typeof key === 'string' && key !== 'length') n++;
+          return Reflect.get(t, key, r);
+        },
+      });
+      return { raw, read: () => n };
+    };
+    const all = counting(Array.from({ length: 100_000 }, (_, i) => good(i + 1)));
     const problems: string[] = [];
-    const t0 = performance.now();
-    const out = sanitizeNotes(raw, problems)!;
-    assert.ok(performance.now() - t0 < 50, 'a short loop');
+    const out = sanitizeNotes(all.raw, problems)!;
+    assert.equal(all.read(), NOTES_MAX, 'the entries read: no more than are kept');
     assert.equal(out.length, NOTES_MAX);
     assert.deepEqual(problems, ['notes.…']);
     // 100 000 bad ones: 4 × NOTES_MAX read, 16 named, then one "notes.…".
     const p2: string[] = [];
-    assert.equal(sanitizeNotes(Array.from({ length: 100_000 }, () => ({ id: 'x' })), p2), undefined);
+    const bad = counting(Array.from({ length: 100_000 }, () => ({ id: 'x' })));
+    assert.equal(sanitizeNotes(bad.raw, p2), undefined);
+    assert.equal(bad.read(), 4 * NOTES_MAX, 'the entries read of 100 000 bad ones');
     assert.equal(p2.length, 17);
     assert.equal(p2[16], 'notes.…');
   });

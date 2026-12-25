@@ -172,7 +172,7 @@ export function OutTools({ out, doc, fig }: { out: Outputs; doc: ExportDoc; fig:
   const { t } = useI18n();
   const n = batchOf(doc).length;
   const formats = formatList(doc.files.formats);
-  // K19c (BL478): a figure drawn only has no Python, TikZ or data to copy; K26b (BL596): the theory's figures have their
+  // K19c (BL478): a figure drawn only has no Python, TikZ or data to copy; K26b (BL896): the theory's figures have their
   // Python and TikZ (the drawn shapes) but no data.
   const family = fig ? catalogKind(fig.kind)?.formats : undefined;
   const drawnOnly = family === 'drawn';

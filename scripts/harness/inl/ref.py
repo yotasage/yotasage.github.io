@@ -162,7 +162,7 @@ def den_with(v, den, m, df):
 
 def run_model(by_z, weights, bit_model, smooth=0):
     """K6c: the run model of the shape observations (see the module's text), or None below two fitted runs; `smooth`
-    adds Legendre columns of degree 2 … smooth in the code scaled to −1 … 1 (the drift-corrected path, BL584)."""
+    adds Legendre columns of degree 2 … smooth in the code scaled to −1 … 1 (the drift-corrected path, BL884)."""
     codes = sorted(by_z)
     L = len(codes)
     if L < 2 or any(c < 0 or c != int(c) for c in codes):

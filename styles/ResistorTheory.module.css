@@ -57,7 +57,7 @@
 
 .theory .contents a:hover,
 .theory .contents a:focus-visible {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
@@ -71,7 +71,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -131,7 +131,7 @@
 }
 
 .theory .topic > summary:hover h3 {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .theory .topic > summary:focus-visible {
@@ -163,7 +163,7 @@
 }
 
 .theory .body a {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .theory .jump {
@@ -246,7 +246,7 @@
 }
 
 .theory .warn {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .theory .entry {
@@ -517,7 +517,7 @@
 }
 
 .refs a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration-color: var(--rule-strong);
   text-underline-offset: 2px;
 }

@@ -76,7 +76,7 @@ test('golden: on every case a hidden trace removes exactly its items and a colou
       const col = flat(k.build({ style: { traces: { [id]: { colour: NEW } } } }).list);
       assert.equal(col.length, def.length, `${k.name} ${id}: a colour keeps every item`);
       const changed: number[] = [];
-      // K27c (BL708): the Runs map names its rows in the runs' colours; hiding a run's line keeps its row, its name muted.
+      // K27c (BL808): the Runs map names its rows in the runs' colours; hiding a run's line keeps its row, its name muted.
       for (let i = 0; i < def.length; i++) if (col[i] !== def[i] && !mapName(k.name, col[i])) changed.push(i);
       for (const i of changed) {
         const cs = coloursOf(col[i]);

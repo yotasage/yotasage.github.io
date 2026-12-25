@@ -24,6 +24,7 @@ import {
 } from '../../lib/hash/crc';
 import type { CrcExamplePreset } from '../../lib/hash/crcExamples';
 import { useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/CrcCalculator.module.css';
 
 interface CrcCalculatorProps {
@@ -367,21 +368,7 @@ export default function CrcCalculator({
               <span>{t('crc.params.width')}</span>
               <span>1–64</span>
             </label>
-            <input
-              id="crc-width"
-              type="number"
-              min={1}
-              max={64}
-              className={styles.monoInput}
-              value={params.width}
-              onChange={(e) => {
-                const w = Number.parseInt(e.target.value, 10);
-                if (Number.isFinite(w) && w >= 1 && w <= 64) {
-                  applyParams({ ...params, width: w });
-                }
-              }}
-              data-testid="crc-width-input"
-            />
+            <NumberInput integer id="crc-width" min={1} max={64} className={styles.monoInput} value={params.width} onChange={(w) => applyParams({ ...params, width: w })} testId="crc-width-input" />
           </div>
 
           <div className={`${styles.field} ${styles.polyFieldSpan}`}>

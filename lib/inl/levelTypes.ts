@@ -177,12 +177,12 @@ export interface LevelsResult {
   notes: string[];
   /** BL240, BL257: the typed code count against the code axis (null when none is typed). */
   expected?: ExpectedCodes | null;
-  /** BL576: what the code axis rests on, for the page's notes in its own words (null without an aligned run). */
+  /** BL876: what the code axis rests on, for the page's notes in its own words (null without an aligned run). */
   axis?: AxisSupport | null;
   ms: number;
 }
 
-/** BL575/BL576: the code axis against the value clustering and the runs that reach every code. */
+/** BL875/BL876: the code axis against the value clustering and the runs that reach every code. */
 export interface AxisSupport {
   /** Positions of the code axis the runs span (before filled gaps). */
   positions: number;
@@ -193,7 +193,7 @@ export interface AxisSupport {
   full: number;
   /** Under a quarter of at least 4 runs are full: the axis's ends rest on very few runs. */
   few: boolean;
-  /** Visits that last several dwells at a level where most runs' visits last one, held to one code (BL575). */
+  /** Visits that last several dwells at a level where most runs' visits last one, held to one code (BL875). */
   held: number;
 }
 

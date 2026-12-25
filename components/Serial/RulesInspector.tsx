@@ -28,6 +28,7 @@ export default function RulesInspector({ rd, open }: { rd: Reading; open: boolea
         <ol className={css.ruleList}>
           {list.map((r, i) => {
             const err = r.text ? ruleError(r) : null;
+            const slow = r.on ? rd.slowRules.get(r.id) : undefined;
             return (
               <li key={r.id} className={`${css.rule} ${ic.rule} ${r.on ? '' : css.off}`} data-testid="serial-rule">
                 <div className={ic.ruleTop}>
@@ -57,6 +58,13 @@ export default function RulesInspector({ rd, open }: { rd: Reading; open: boolea
                   <button type="button" className={css.x} title={t('serialSend.rules.remove')} aria-label={t('serialSend.rules.remove')} onClick={() => set(list.filter((x) => x.id !== r.id), t('serialSend.undo.ruleRemove', { what: what(r) }))} data-testid="serial-rule-remove">×</button>
                 </div>
                 {err && <span className={css.err}>{err}</span>}
+                {/* BL668 (D727): a rule the terminal turned off as too slow (D721) says so, with its way back */}
+                {slow !== undefined && (
+                  <span className={css.err} role="status" data-testid="serial-rule-slow">
+                    {t('serialSend.rules.slow', { ms: Math.round(slow) })}{' '}
+                    <button type="button" className={css.link} onClick={() => rd.resumeRule(r.id)} data-testid="serial-rule-resume">{t('serialSend.rules.resume')}</button>
+                  </span>
+                )}
               </li>
             );
           })}

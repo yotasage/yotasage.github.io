@@ -1,0 +1,55 @@
+// The Norwegian words of emShell.ts (loaded only when Norwegian is chosen, BL732).
+import type { en } from './emShell';
+
+export const nb: Record<keyof typeof en, string> = {
+  'emsim.pageTitle': 'EM-simulering · yotasage',
+  'emsim.title': 'EM-simulering',
+  'emsim.workbench': 'Arbeidsbenk',
+  'emsim.examples': 'Eksempler',
+  'emsim.theory': 'Teori og referanser',
+  'emsim.tabsAria': 'Verktøy i arbeidsbenken',
+  'emsim.tab.stackup': 'Lagoppbygging',
+  'emsim.tab.trace': 'Bane',
+  'emsim.tab.via': 'Via',
+  'emsim.tab.waves': 'Bølger',
+  'emsim.tab.export': 'Eksport',
+  'emsim.theoryTabsAria': 'Teori- og referanseseksjoner',
+  'emsim.theoryTab.theory': 'Teori',
+  'emsim.theoryTab.references': 'Referanser',
+  'emsim.prefs.units': 'Enheter',
+  'emsim.prefs.unitsAria': 'Lengdeenheter',
+  'emsim.prefs.digits': 'Siffer',
+  'emsim.prefs.digitsAria': 'Gjeldende siffer',
+  'emsim.prefs.copyLink': 'Kopier lenke',
+  'emsim.prefs.linkCopied': 'Lenke kopiert',
+  'emsim.undoTitle': 'Angre (Ctrl+Z)',
+  'emsim.redoTitle': 'Gjør om (Ctrl+Shift+Z)',
+  'emsim.loading.via': 'Laster 3D via-editor og beregningsmotor…',
+  'emsim.loading.waves': 'Laster fullbølge FDTD-løser (WebGPU / CPU)…',
+  'emsim.loading.export': 'Laster figur-, data- og rapporteksport…',
+  'emsim.loading.examples': 'Laster gjennomgåtte eksempler…',
+  'emsim.loading.theory': 'Laster teori, ligninger og referanser…',
+  'emsim.loading.references': 'Kildene teorien siterer vises så snart teorien er lastet.',
+  'emsim.quick.badge': 'Rask modus',
+  'emsim.quick.bannerText':
+    'Viser Lagoppbygging og Bane. Bytt til Standard for 3D-viaer, fullbølge-FDTD og eksport til TikZ / Touchstone.',
+  'emsim.quick.switchStandard': 'Bytt til Standard',
+  'emsim.quick.switchTeaching': 'Prøv Læringsmodus',
+  'emsim.teaching.stackupTitle': 'Hvorfor lagoppbyggingen styrer impedansen',
+  'emsim.teaching.stackupBody':
+    'Karakteristisk impedans bestemmes hovedsakelig av dielektrisk høyde (h), relativ permittivitet (εr) og kobbertykkelse. Start med en JLCPCB-mal eller slipp en KiCad .kicad_pcb + .kicad_pro for å hente reelle toleranser og nettklasser.',
+  'emsim.teaching.traceTitle': '2D kvasi-TEM feltløser og håndtak',
+  'emsim.teaching.traceBody':
+    'Dra i håndtakene på tverrsnittet for å justere bredde, avstand eller høyde direkte. 2D-feltløseren beregner L- og C-matriser per lengdeenhet inkludert loddemaske og trapesetsing — klikk på et understreket resultat for å se ligningen.',
+  'emsim.teaching.viaTitle': 'Via-kapasitans, induktans og stub-resonans',
+  'emsim.teaching.viaBody':
+    'En via-overgang oppfører seg som en kort seksjon med impedans √(L/C): pader og trange antipader øker kapasitansen, mens sylinder og fjerne returviaer øker induktansen. En ubrukt stub etter utgangslaget gir kvartbølge-resonans.',
+  'emsim.teaching.wavesTitle': 'Når bør du kjøre 3D fullbølge-FDTD',
+  'emsim.teaching.wavesBody':
+    'Kvasi-statiske modeller er nøyaktige langt under λ/8. Kjør 3D FDTD-løseren (WebGPU / CPU) i nettleseren når stigetidene er svært korte, en stub resonerer nær signalbåndet, eller returviaene ligger langt fra signalviaen.',
+  'emsim.status.aria': 'Status og nytt i dette verktøyet',
+  'emsim.status.badge': 'Nytt',
+  'emsim.status.show': 'Detaljer',
+  'emsim.status.hide': 'Skjul',
+  'emsim.status.more': 'Forutsetninger og begrensninger',
+};

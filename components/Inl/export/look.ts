@@ -104,11 +104,11 @@ export function lookInput(fi: FigureInput, figure: ExportFigure, look: LookField
   return withFrame(fi, lookFields(figure, look, tr));
 }
 
-/** Whether the legend is kept strictly off the data: a stack's (BL702) and a comparison's with a limit per code range or
- *  a curve (BL599), which the page draws with no legend over it to match. */
+/** Whether the legend is kept strictly off the data: a stack's (BL802) and a comparison's with a limit per code range or
+ *  a curve (BL899), which the page draws with no legend over it to match. */
 const strictLegend = (fi: FigureInput): boolean => fi.family === 'stack' || (fi.family === 'compare' && !!fi.input.guides.inlPath);
 
-/** The figure of a looked input (`lookInput`) at `width` × `height` units, drawn by frameLook.ts (BL702: a stack's legend
+/** The figure of a looked input (`lookInput`) at `width` × `height` units, drawn by frameLook.ts (BL802: a stack's legend
  *  is strictly off the data). */
 export function lookChart(fi: FigureInput, width: number, height: number, measure?: Measure, more?: MoreLabel): LookFigure {
   const th = (fi.input as { theme: ChartTheme }).theme;
@@ -117,7 +117,7 @@ export function lookChart(fi: FigureInput, width: number, height: number, measur
 
 const PLACES = [['upper left', 'upper center', 'upper right'], ['center left', 'center', 'center right'], ['lower left', 'lower center', 'lower right']] as const;
 
-/** K27b (BL593): where a drawn stack has its legend, for its Python and TikZ (common.ts `withSpot`): the panel it lies
+/** K27b (BL893): where a drawn stack has its legend, for its Python and TikZ (common.ts `withSpot`): the panel it lies
  *  in and the nearest of the nine places there, or above; null for one chart (its scripts place their own) or no legend. */
 export function legendSpot(fi: FigureInput, fig: LookFigure): LegendSpotAt | null {
   const L = fig.legend;

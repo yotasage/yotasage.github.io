@@ -4,13 +4,13 @@ Backlog sweep, branch `inl-dnl-3`, 2026-12-23 and 24. K29 worked in the same tre
 
 | item | commit | state |
 |---|---|---|
-| BL714 a match judged against chance | 351ae6b0, corrected in 6927f90b | done |
-| BL716 drift that the runs cannot tell from INL | 0f9102e0 | done |
-| BL724 an ADC test's code log on its fitted clock | 71229617 | done |
-| BL713 the ½ crossing's uncertainty | 9e1f04dd | study only: no correction holds, engine unchanged |
+| BL814 a match judged against chance | 351ae6b0, corrected in 6927f90b | done |
+| BL816 drift that the runs cannot tell from INL | 0f9102e0 | done |
+| BL824 an ADC test's code log on its fitted clock | 71229617 | done |
+| BL813 the ½ crossing's uncertainty | 9e1f04dd | study only: no correction holds, engine unchanged |
 | a log its reference does not cover (the coordinator's, from K29's "Left") | 9072343f | done |
 
-## 1. A pair's match against chance (BL714)
+## 1. A pair's match against chance (BL814)
 
 `pairs.ts` took half of the steps within ±5 readings as a match. At 5 to 20 readings a code any log gives that. The new
 `pairChance.ts` asks how much likelier the edges are for two meters on one staircase than for logs that share nothing:
@@ -64,7 +64,7 @@ triangle's mirror image. Nearly all wrong ones are even stairs a step off, which
 - Limits: a pair that overlaps by under half of the edges still falls back (the older 50 % rule is kept), and very noisy
   logs under 10 readings a code are now more often left unmatched, with the reason.
 
-## 2. When the runs cannot tell a drift from INL (BL716)
+## 2. When the runs cannot tell a drift from INL (BL816)
 
 The drift model sees a drift only by the same code at different times. With two runs one way, what a bending drift does
 within a run falls on the same codes in both, so it reads as INL and the bars do not know it.
@@ -108,7 +108,7 @@ six-run logs whose bit weight moves, where the bars hold.
   in 186 of 200 (up, down) and 200 of 200 (six runs), 109 and 51 of them bad.
 - `ref_k30.py` works the figure out from whole n × n covariances: 5 logs, within 1.7e-8.
 
-## 3. The code log's clock in a stepped ADC test (BL724)
+## 3. The code log's clock in a stepped ADC test (BL824)
 
 The test used the typed offset whatever "Clock" said. `worker/linkTicks.ts` `adcCodeClock` now fits it, by the steps of the
 input against the changes of code (`linkClock.ts`, kind `adcCodes`), and `core.ts` `adc()` pairs with it. The report is in
@@ -121,7 +121,7 @@ input against the changes of code (`linkClock.ts`, kind `adcCodes`), and `core.t
 - Limit: with steps of half an LSB or less and noise, the codes change 258 times for 68 input steps and no fit is made (reason
   `nothing`, typed offset used).
 
-## 4. The ½ crossing's uncertainty (BL713): no correction made
+## 4. The ½ crossing's uncertainty (BL813): no correction made
 
 `node study-k30-half.mjs --seeds 200` (2 minutes; `--per 10,20,40,200`, `--cases`, `--boot N`). A 5-bit ADC at 0.1 LSB steps, 31
 levels, 200 seeds, noise with median 0 (n: normal σ in LSB; s: skewed). Mean z² and the share within 1.96 u; right is 1 and 95 %.
@@ -212,7 +212,7 @@ Pictures looked at: the drift note, the ADC clock's section, a log left out on a
 **Files changed in K29's former area**: `InspectorDrift.tsx`, `InspectorLinks.tsx`, `InspectorParts.ts`, `InspectorStages.tsx`, `LogCards.tsx`,
 `ResultsRail.tsx`, `adcRuns.ts`, `LeftOut.tsx` (new), and the words `inl.drift.alias` (inlLater2) and `inl.out.*` (inlLater3), in both languages.
 
-**Backlog**: BL714, BL716 and BL724 to done, and K29's item on a reference that does not cover a log. BL713 narrows to: "The ½
+**Backlog**: BL814, BL816 and BL824 to done, and K29's item on a reference that does not cover a log. BL813 narrows to: "The ½
 crossing's 95 % interval holds the level in 89 to 94 %, as its window is placed by the same readings; a window chosen apart from them
 would change the levels (notes-K30.md, section 4)". New items, without ids: the first four of "Left".
 
@@ -220,6 +220,6 @@ would change the levels (notes-K30.md, section 4)". New items, without ids: the 
 
 ## For the owner
 
-- BL713: may the levels of a stepped ADC test move a little (well within their bars) for bars that hold? Kept as they are now.
+- BL813: may the levels of a stepped ADC test move a little (well within their bars) for bars that hold? Kept as they are now.
 - A log that its reference does not cover shows no results until another choice is made for it. Showing it in volts, marked as without its
   reference, is the other way. Kept without results, so that V and V/V never stand side by side by accident.

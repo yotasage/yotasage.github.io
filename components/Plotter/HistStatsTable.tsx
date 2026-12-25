@@ -1,12 +1,13 @@
 /**
  * N5: the dock's table of the histogram's traces (Measurements tab, Histogram mode): mean, σ (n − 1), min, max and count
- * of each whole trace, from the data core's `stats` job (computeStats over the record, the numbers the plot's mean and
+ * of each whole trace (of a family of runs: over the shown runs, as the histogram counts, BL769), from the data core's `stats` job (computeStats over the record, the numbers the plot's mean and
  * ±σ markers are drawn at: histMulti.ts `histStats` computes them the same way). Each row shows its job running
  * (JobBusy, O3) in place of its numbers. Loaded with the dock's histogram only (lazy.tsx).
  */
 import { formatEng, type FigureConfig } from '../../lib/plotter/types';
 import { histBinCount } from '../../lib/plotter/histMulti';
 import { pickModeTraces } from '../../lib/plotter/modeTraces';
+import { isFamily } from '../../lib/plotter/sweepView';
 import type { StatsResult } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n } from '../../lib/ui/i18n';
@@ -25,7 +26,7 @@ export interface HistStatsTableProps {
 export default function HistStatsTable({ plotHost, traces, figure }: HistStatsTableProps) {
   const { t } = useI18n();
   const shown = pickModeTraces(traces, figure).filter((tr) => tr.kind === 'analog');
-  const specs = shown.map((tr) => jobSpec(plotHost, 'stats', tr, null));
+  const specs = shown.map((tr) => jobSpec(plotHost, 'stats', tr, null, isFamily(tr.sweep) ? { params: { sweep: {} } } : {}));
   const jr = useHostJobsProgress<StatsResult>(plotHost, specs);
   if (shown.length === 0) return null;
   return (

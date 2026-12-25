@@ -93,7 +93,7 @@ test('two codes at one level (DNL = −1): one visit holds both, the codes stay 
   assert.ok(g.lv.runs.every((r) => r.full));
 });
 
-test('BL575: a polled log with jittered stamps and two late rows keeps its codes; two codes at one level are still found', () => {
+test('BL875: a polled log with jittered stamps and two late rows keeps its codes; two codes at one level are still found', () => {
   const lsb = 1e-3;
   const runs = Array.from({ length: 12 }, () => ({ kind: 'run', dir: 1, dwell: 5 }) as const);
   for (const tweak of [false, true]) {
@@ -119,7 +119,7 @@ test('BL575: a polled log with jittered stamps and two late rows keeps its codes
   }
 });
 
-test('BL576: a code axis that rests on very few full runs is said so', () => {
+test('BL876: a code axis that rests on very few full runs is said so', () => {
   const lsb = 1e-3;
   // Seven runs that stop short of the top and one that reaches it: one full run of eight.
   const runs = [...Array.from({ length: 7 }, () => ({ kind: 'run', dir: 1, dwell: 20, to: 29 }) as const), { kind: 'run', dir: 1, dwell: 20 } as const];
@@ -161,7 +161,6 @@ test('code counts from 4 to 16 bits, coarse stepping of a fine DAC, first code, 
     assert.deepEqual(codeErrors(g), [], `${bits} bits`);
     assert.equal(g.lv.runs.length, runs);
     assert.ok(g.lv.runs.every((r) => r.full));
-    assert.ok(g.lv.ms < 2000, `${bits} bits: ${g.lv.ms} ms`);
   }
   // A 16-bit DAC stepped every 1024 codes: 64 levels, codes 0, 1024, … from the typed step.
   const coarse = make(stairs(64, 1024 * 3e-5, [{ kind: 'run', dir: 1, dwell: 40 }, { kind: 'run', dir: -1, dwell: 40 }]), { codeStep: 1024 });

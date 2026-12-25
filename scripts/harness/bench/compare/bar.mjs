@@ -12,16 +12,16 @@
 // a fault's `gap`/`resume`) or a stop (`gap`/`resume reason=stop`, the session's `start`/`stop`). Any other gap, and
 // every gap when no events file is given, counts: its rows are missing rows, and the rows FAIL.
 
-const sortedOf = (list) => Float64Array.from(list).sort();
-const quantile = (s, q) => (s.length === 0 ? Number.NaN : s[Math.min(s.length - 1, Math.max(0, Math.ceil(q * s.length) - 1))]);
-const medianOf = (list) => quantile(sortedOf(list), 0.5);
-const mv = (v) => (v * 1000).toFixed(3);
+export const sortedOf = (list) => Float64Array.from(list).sort();
+export const quantile = (s, q) => (s.length === 0 ? Number.NaN : s[Math.min(s.length - 1, Math.max(0, Math.ceil(q * s.length) - 1))]);
+export const medianOf = (list) => quantile(sortedOf(list), 0.5);
+export const mv = (v) => (v * 1000).toFixed(3);
 const p2 = (n) => String(n).padStart(2, '0');
-const clock = (t) => {
+export const clock = (t) => {
   const d = new Date(Math.round(t));
   return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}.${String(d.getUTCMilliseconds()).padStart(3, '0')}`;
 };
-const span = (ms) => `${Math.floor(ms / 60000)} min ${((ms % 60000) / 1000).toFixed(1)} s`;
+export const span = (ms) => `${Math.floor(ms / 60000)} min ${((ms % 60000) / 1000).toFixed(1)} s`;
 
 /** Defaults of the bar (D56) and of finding the steps; every one can be given as an option. */
 export const BAR = {
@@ -172,7 +172,7 @@ function flatOf(f, edges, q, gapRows, o) {
 /** The standard error of the difference (or sum) of two steps' medians, from their noise. */
 const seOf = (x, y) => 1.2533 * Math.sqrt((x.sigma * x.sigma) / x.n + (y.sigma * y.sigma) / y.n);
 
-function prepare(log, o) {
+export function prepare(log, o) {
   const f = series(log);
   const gaps = gapsOf(f, o.gapMs);
   const found = findEdges(f, gaps, o.stepV);
@@ -182,7 +182,7 @@ function prepare(log, o) {
 // ---- aligning the clocks by the edges -------------------------------------------------------------------------------
 
 /** Least squares `y = a + b·x`. */
-function fit(x, y) {
+export function fit(x, y) {
   const n = x.length;
   let mx = 0;
   let my = 0;
@@ -218,12 +218,66 @@ function matchEdges(eb, em, line, tolMs, T, same = true) {
   return pairs;
 }
 
-/** Steps bounded by two matched edges on each side: their levels in both files. */
-function matchSteps(B, M, pairs, o) {
+/** A median and the noise round it, of a step's values. */
+function levelOf(xs, from, to) {
+  const s = sortedOf(xs);
+  const h = s.length >> 1;
+  const level = s.length % 2 === 1 ? s[h] : (s[h - 1] + s[h]) / 2;
+  return { level, sigma: 1.4826 * medianOf(xs.map((x) => Math.abs(x - level))), n: xs.length, from, to };
+}
+
+/**
+ * The step between the meter's edges `j` and `j + 1` from the same conversions in both files (R3): each of the meter
+ * log's rows in its flat part with the bench row nearest its time under the clock line, within half a row period
+ * (the line, fitted on the edges, maps a meter row to the bench's stamp of the same conversion: R3 p95 56 ms).
+ * Each file's own flat part would take other rows at a step's ends, which on 1 s steps of 2 or 3 rows moves a median
+ * by more than the bar. None across a gap of either file; null below `minRows` pairs.
+ */
+function pairedFlat(B, M, j, line, o) {
+  const f = M.f;
+  const g = B.f;
+  const a = M.edges[j];
+  const b = M.edges[j + 1];
+  for (const i of M.gapRows) if (i >= a.i1 && i < b.i0) return null;
+  const half = 0.5 * f.periodMs;
+  const xs = [];
+  const ys = [];
+  let k = 0;
+  let hi = g.t.length;
+  const first = f.t[a.i1] + line.a + line.b * (f.t[a.i1] - line.x0) - half;
+  while (k < hi) {
+    const mid = (k + hi) >> 1;
+    if (g.t[mid] < first) k = mid + 1;
+    else hi = mid;
+  }
+  for (let i = a.i1; i <= b.i0; i++) {
+    if (!(f.t[i] >= a.t + o.trimMs && f.t[i] <= b.t - o.trimMs && Number.isFinite(f.v[i]))) continue;
+    const at = f.t[i] + line.a + line.b * (f.t[i] - line.x0);
+    while (k < g.t.length && g.t[k] < at - half) k++;
+    let best = -1;
+    for (let q = k; q < g.t.length && g.t[q] <= at + half; q++) if (best < 0 || Math.abs(g.t[q] - at) < Math.abs(g.t[best] - at)) best = q;
+    if (best < 0 || !Number.isFinite(g.v[best])) continue;
+    xs.push(f.v[i]);
+    ys.push(g.v[best]);
+  }
+  if (xs.length < o.minRows) return null;
+  const to = (t) => t + line.a + line.b * (t - line.x0);
+  return { b: levelOf(ys, to(a.t), to(b.t)), m: levelOf(xs, a.t, b.t) };
+}
+
+/** Steps bounded by two matched edges on each side: their levels in both files. With the clock `line` (one meter's
+ * bench file against its own log), from the same conversions in both (`pairedFlat`); without (two bench files, A + B),
+ * each file's own flat part. */
+function matchSteps(B, M, pairs, o, line) {
   const steps = [];
   for (let k = 0; k + 1 < pairs.length; k++) {
     const [i, j] = pairs[k];
     if (pairs[k + 1][0] !== i + 1 || pairs[k + 1][1] !== j + 1) continue;
+    if (line !== undefined) {
+      const s = pairedFlat(B, M, j, line, o);
+      if (s !== null) steps.push(s);
+      continue;
+    }
     const b = flatOf(B.f, B.edges, i, B.gapRows, o);
     const m = flatOf(M.f, M.edges, j, M.gapRows, o);
     if (b !== null && m !== null) steps.push({ b, m });
@@ -248,10 +302,14 @@ export function alignClocks(B, M, o) {
   const BIN = 200;
   const votes = new Map();
   const reach = o.windowMs + o.maxPpm * 1e-6 * (em[em.length - 1].t - em[0].t);
+  // The votes are for the offset at the meter log's start, where the window holds (R3: over 21.7 h the meter's
+  // 2 340 ppm slow stamps had moved 91 s by the log's middle, out of a window taken there, and a staircase pass of
+  // 64 s away won); the lines below are on `x0`.
+  const t0 = em[0].t;
   let lo = 0;
   for (let j = 0; j < em.length; j++) {
     while (lo < eb.length && eb[lo].t < em[j].t - reach) lo++;
-    const u = em[j].t - x0;
+    const u = em[j].t - t0;
     for (let i = lo; i < eb.length && eb[i].t <= em[j].t + reach; i++) {
       if (!fits(eb, em, i, j, T)) continue;
       const d = eb[i].t - em[j].t;
@@ -278,7 +336,7 @@ export function alignClocks(B, M, o) {
   let best = null;
   const tried = [];
   for (const c of chosen) {
-    let line = { a: c.bin * BIN, b: rates[c.r], x0 };
+    let line = { a: c.bin * BIN + rates[c.r] * (x0 - t0), b: rates[c.r], x0 };
     let pairs = [];
     for (let pass = 0; pass < 3; pass++) {
       pairs = matchEdges(eb, em, line, o.tolMs, T);
@@ -286,7 +344,7 @@ export function alignClocks(B, M, o) {
       const l = fit(pairs.map(([, j]) => em[j].t - x0), pairs.map(([i, j]) => eb[i].t - em[j].t));
       line = { a: l.a, b: l.b, x0 };
     }
-    const steps = matchSteps(B, M, pairs, o);
+    const steps = matchSteps(B, M, pairs, o, line);
     const d = steps.map((s) => s.b.level - s.m.level);
     const mid = medianOf(d);
     const agree = d.filter((x) => Math.abs(x - mid) <= o.agreeV).length;
@@ -300,35 +358,13 @@ export function alignClocks(B, M, o) {
   return best;
 }
 
-// ---- bench against the meter's own log ------------------------------------------------------------------------------
-
 /**
- * D56's bar for one meter: `bench` and `meter` as `parseLog` gives them. Returns the report as data (`barText` prints
- * it): `verdict` PASS, PASS-OFFSET (the meter's own log is offset from the bench's by more than the level tolerance,
- * every step alike), FAIL, or NO-STEPS (no staircase both files share: nothing to align or to judge levels by).
+ * D56 (1), the rows: over the span both files cover on the clock line `line` (bench − meter = a + b·(t − x0)), outside
+ * the bench file's gaps that the events file gives a reason for. `B`, `M` as `prepare` gives them, `meter` the meter's
+ * log as `parseLog` gives it. Returns the counts, rates and equal shares with `verdict` and `why`.
  */
-export function checkBar(bench, meter, options = {}) {
-  const o = { ...BAR, ...options };
-  const B = prepare(bench, o);
-  const M = prepare(meter, o);
-  const out = { bench: bench.name, meter: meter.name, o, benchRows: B.f.t.length, meterRows: M.f.t.length, edges: [B.edges.length, M.edges.length], noise: [B.sigma, M.sigma], why: [], verdict: 'NO-STEPS' };
-  const al = alignClocks(B, M, o);
-  if (al === null || al.pairs.length < 3) {
-    out.why.push(`no staircase found in both files (edges: bench ${B.edges.length}, meter ${M.edges.length}), or none within ${o.windowMs / 1000} s of the same clock time (try --window)`);
-    return out;
-  }
-  const { line } = al;
-  out.line = line;
-  out.matchedEdges = al.pairs.length;
-  out.others = al.others;
-  const toBench = (tm) => tm + line.a + line.b * (tm - line.x0);
+export function rowsPart(B, M, meter, line, o) {
   const toMeter = (tb) => (tb - line.a + line.b * line.x0) / (1 + line.b);
-  // The clock: bench (PC) − meter at the ends, its drift, and each edge's time against the line.
-  const res = al.pairs.map(([i, j]) => B.edges[i].t - toBench(M.edges[j].t));
-  const abs = sortedOf(res.map(Math.abs));
-  out.clock = { start: toBench(M.f.t[0]) - M.f.t[0], end: toBench(M.f.t[M.f.t.length - 1]) - M.f.t[M.f.t.length - 1], ppm: line.b * 1e6, median: quantile(abs, 0.5), p95: quantile(abs, 0.95), max: abs[abs.length - 1] };
-
-  // (1) Rows over the span both cover, outside the bench file's gaps (on the meter's clock).
   const from = Math.max(M.f.t[0], toMeter(B.f.t[0]));
   const to = Math.min(M.f.t[M.f.t.length - 1], toMeter(B.f.t[B.f.t.length - 1]));
   const P = M.f.periodMs;
@@ -372,14 +408,47 @@ export function checkBar(bench, meter, options = {}) {
   const holeMs = holes.reduce((s, g) => s + g.ms, 0);
   const coveredS = (to - from) * (1 + line.b) / 1000 - holeMs / 1000; // on the bench's (PC) clock
   const allowed = 2 + 2 * holes.length;
-  out.rows = { from, to, spanMs: to - from, holes, unexplained, events: o.events !== undefined, leftOutShare: holeMs / ((to - from) * (1 + line.b)), coveredS, bench: rb.n, meter: rm.n, allowed, rateB: rb.n / coveredS, rateM: rm.n / coveredS, equalB: rb.equalShare, equalM: rm.equalShare, decimals };
+  const rows = { from, to, spanMs: to - from, holes, unexplained, events: o.events !== undefined, leftOutShare: holeMs / ((to - from) * (1 + line.b)), coveredS, bench: rb.n, meter: rm.n, allowed, rateB: rb.n / coveredS, rateM: rm.n / coveredS, equalB: rb.equalShare, equalM: rm.equalShare, decimals };
   const rowsWhy = [];
   if (coveredS < o.minMinutes * 60) rowsWhy.push(`the files overlap for ${span(coveredS * 1000)} outside the gaps: D56 asks for at least ${o.minMinutes} minutes`);
   for (const g of unexplained) rowsWhy.push(`a gap of ${(g.ms / 1000).toFixed(1)} s at ${clock(g.at)} (bench clock) with no pause, lost link or stop in ${o.events === undefined ? 'an events file (none given: --events)' : 'the events file'}`);
   if (Math.abs(rb.n - rm.n) > allowed) rowsWhy.push(`${rb.n} rows against the meter's ${rm.n} over the same span (${rb.n > rm.n ? '+' : ''}${rb.n - rm.n}, ${(((rb.n - rm.n) / rm.n) * 100).toFixed(2)} %; at most ±${allowed} allowed)`);
   if (rb.equalShare - rm.equalShare > o.equalPp) rowsWhy.push(`${rb.equalShare.toFixed(1)} % of the bench's rows equal the one before against the meter's ${rm.equalShare.toFixed(1)} % (doubled rows)`);
-  out.rows.verdict = rowsWhy.length === 0 ? 'PASS' : 'FAIL';
-  out.rows.why = rowsWhy;
+  rows.verdict = rowsWhy.length === 0 ? 'PASS' : 'FAIL';
+  rows.why = rowsWhy;
+  return rows;
+}
+
+// ---- bench against the meter's own log ------------------------------------------------------------------------------
+
+/**
+ * D56's bar for one meter: `bench` and `meter` as `parseLog` gives them. Returns the report as data (`barText` prints
+ * it): `verdict` PASS, PASS-OFFSET (the meter's own log is offset from the bench's by more than the level tolerance,
+ * every step alike), FAIL, or NO-STEPS (no staircase both files share: nothing to align or to judge levels by).
+ */
+export function checkBar(bench, meter, options = {}) {
+  const o = { ...BAR, ...options };
+  const B = prepare(bench, o);
+  const M = prepare(meter, o);
+  const out = { bench: bench.name, meter: meter.name, o, benchRows: B.f.t.length, meterRows: M.f.t.length, edges: [B.edges.length, M.edges.length], noise: [B.sigma, M.sigma], why: [], verdict: 'NO-STEPS' };
+  const al = alignClocks(B, M, o);
+  if (al === null || al.pairs.length < 3) {
+    out.why.push(`no staircase found in both files (edges: bench ${B.edges.length}, meter ${M.edges.length}), or none within ${o.windowMs / 1000} s of the same clock time (try --window)`);
+    return out;
+  }
+  const { line } = al;
+  out.line = line;
+  out.matchedEdges = al.pairs.length;
+  out.others = al.others;
+  const toBench = (tm) => tm + line.a + line.b * (tm - line.x0);
+  // The clock: bench (PC) − meter at the ends, its drift, and each edge's time against the line.
+  const res = al.pairs.map(([i, j]) => B.edges[i].t - toBench(M.edges[j].t));
+  const abs = sortedOf(res.map(Math.abs));
+  out.clock = { start: toBench(M.f.t[0]) - M.f.t[0], end: toBench(M.f.t[M.f.t.length - 1]) - M.f.t[M.f.t.length - 1], ppm: line.b * 1e6, median: quantile(abs, 0.5), p95: quantile(abs, 0.95), max: abs[abs.length - 1] };
+
+  // (1) Rows over the span both cover, outside the bench file's gaps.
+  out.rows = rowsPart(B, M, meter, line, o);
+  const { from, to, why: rowsWhy } = out.rows;
 
   // (2) The levels of the steps both files hold.
   const st = al.steps.filter((s) => s.b.from >= toBench(from) - 1 && s.b.to <= toBench(to) + 1);
@@ -407,6 +476,19 @@ export function checkBar(bench, meter, options = {}) {
   return out;
 }
 
+/** The rows' part of a report as lines (D56 (1)). */
+export function rowsLines(r, list = 10) {
+  const L = [];
+  const w = r.rows;
+  L.push(`overlap ${clock(w.from)} to ${clock(w.to)} on the meter's clock (${span(w.spanMs)}), ${w.holes.length} gap(s) in the bench file left out (${(w.holes.reduce((s, g) => s + g.ms, 0) / 1000).toFixed(1)} s, ${(100 * w.leftOutShare).toFixed(2)} % of the run), ${span(w.coveredS * 1000)} of the PC's clock compared`);
+  if (!w.events) L.push('NO EVENTS FILE GIVEN (--events): no gap can be left out, each counts as missing rows');
+  for (const g of w.holes.slice(0, list)) L.push(`  gap at ${clock(g.at)} (bench clock), ${(g.ms / 1000).toFixed(1)} s: ${g.reason}`);
+  for (const g of w.unexplained.slice(0, list)) L.push(`  GAP WITH NO REASON at ${clock(g.at)} (bench clock), ${(g.ms / 1000).toFixed(1)} s: its rows count as missing`);
+  L.push(`rows: bench ${w.bench}, meter ${w.meter} (${w.bench - w.meter >= 0 ? '+' : ''}${w.bench - w.meter}; ±${w.allowed} allowed); ${w.rateB.toFixed(3)} against ${w.rateM.toFixed(3)} rows a second; equal to the row before (to ${w.decimals} decimals) ${w.equalB.toFixed(1)} % against ${w.equalM.toFixed(1)} %`);
+  L.push(`rows ${w.verdict}${w.why.length > 0 ? `: ${w.why.join('; ')}` : ''}`);
+  return L;
+}
+
 export function barText(r, list = 10) {
   const L = [`D56's bar (rows and levels): bench ${r.bench} ${r.benchRows} rows, meter's log ${r.meter} ${r.meterRows} rows`];
   L.push(`staircase: edges bench ${r.edges[0]}, meter ${r.edges[1]}; reading noise ${mv(r.noise[0])} and ${mv(r.noise[1])} mV`);
@@ -417,12 +499,7 @@ export function barText(r, list = 10) {
   const c = r.clock;
   L.push(`clocks aligned by ${r.matchedEdges} edges and ${r.steps} steps${r.others.length > 0 ? ` (next best alignment ${r.others[0]} agreeing steps)` : ''}: bench (PC) − meter ${(c.start / 1000).toFixed(3)} s at the meter log's start, ${(c.end / 1000).toFixed(3)} s at its end, ${c.ppm.toFixed(0)} ppm; edge times against the line median ${c.median.toFixed(0)} ms, p95 ${c.p95.toFixed(0)}, max ${c.max.toFixed(0)}`);
   const w = r.rows;
-  L.push(`overlap ${clock(w.from)} to ${clock(w.to)} on the meter's clock (${span(w.spanMs)}), ${w.holes.length} gap(s) in the bench file left out (${(w.holes.reduce((s, g) => s + g.ms, 0) / 1000).toFixed(1)} s, ${(100 * w.leftOutShare).toFixed(2)} % of the run), ${span(w.coveredS * 1000)} of the PC's clock compared`);
-  if (!w.events) L.push('NO EVENTS FILE GIVEN (--events): no gap can be left out, each counts as missing rows');
-  for (const g of w.holes.slice(0, list)) L.push(`  gap at ${clock(g.at)} (bench clock), ${(g.ms / 1000).toFixed(1)} s: ${g.reason}`);
-  for (const g of w.unexplained.slice(0, list)) L.push(`  GAP WITH NO REASON at ${clock(g.at)} (bench clock), ${(g.ms / 1000).toFixed(1)} s: its rows count as missing`);
-  L.push(`rows: bench ${w.bench}, meter ${w.meter} (${w.bench - w.meter >= 0 ? '+' : ''}${w.bench - w.meter}; ±${w.allowed} allowed); ${w.rateB.toFixed(3)} against ${w.rateM.toFixed(3)} rows a second; equal to the row before (to ${w.decimals} decimals) ${w.equalB.toFixed(1)} % against ${w.equalM.toFixed(1)} %`);
-  L.push(`rows ${w.verdict}${w.why.length > 0 ? `: ${w.why.join('; ')}` : ''}`);
+  L.push(...rowsLines(r, list));
   const v = r.levels;
   if (v.verdict === 'NO-STEPS') L.push(`levels NO-STEPS: ${v.why.join('; ')}`);
   else {

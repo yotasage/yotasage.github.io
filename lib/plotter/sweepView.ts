@@ -30,6 +30,8 @@ export interface SweepView {
   colorBy?: string;
   /** The envelope band (min and max across the shown runs) is drawn. */
   envelope?: boolean;
+  /** BL765: the run the measurements, cursors, spectra and eye read; absent (or hidden): the first shown (`measuredRun`). */
+  run?: number;
 }
 
 export const RUN_KEY = '#run';
@@ -39,6 +41,17 @@ const MAX_HIDDEN = 100_000;
 
 /** A family worth showing as one: two runs or more. */
 export const isFamily = (sw: SweepInfo | undefined): sw is SweepInfo => !!sw && sw.runs.length > 1;
+
+/** True when two families have the same runs in the same order (labels and parameter values), so run k reads run k. */
+export function runsMatch(a: SweepInfo | undefined, b: SweepInfo | undefined): boolean {
+  if (!isFamily(a) || !isFamily(b)) return false;
+  if (a === b) return true;
+  if (a.runs.length !== b.runs.length || a.params.length !== b.params.length || a.params.some((p, i) => p !== b.params[i])) return false;
+  return a.runs.every((r, k) => {
+    const q = b.runs[k];
+    return r.label === q.label && r.values.length === q.values.length && r.values.every((v, i) => Object.is(v, q.values[i]));
+  });
+}
 
 /** The default colouring: the first parameter, else the run number. */
 export function defaultColorBy(sw: SweepInfo): string {
@@ -59,6 +72,35 @@ export function shownRuns(sw: SweepInfo, view: SweepView | undefined): number[] 
   const out: number[] = [];
   for (let k = 0; k < sw.runs.length; k++) if (!hidden.has(k)) out.push(k);
   return out;
+}
+
+/** BL765: the run that is read where a trace is read as one record: `sweepView.run` when shown, else the first shown one (the first of all when every run is hidden). */
+export function measuredRun(sw: SweepInfo, view: SweepView | undefined): number {
+  return readRun(sw, view, view?.run);
+}
+
+/** BL769: run `pick` when it is there and shown, else the measured run: what a cursor that snapped to run `pick` reads. */
+export function readRun(sw: SweepInfo, view: SweepView | undefined, pick: number | undefined): number {
+  const hidden = view?.hidden;
+  if (pick !== undefined && sw.runs[pick] && !hidden?.includes(pick)) return pick;
+  if (pick !== view?.run) return measuredRun(sw, view);
+  if (!hidden?.length) return 0;
+  const off = new Set(hidden);
+  for (let k = 0; k < sw.runs.length; k++) if (!off.has(k)) return k;
+  return 0;
+}
+
+/** BL765: a trace's label where one run of it is read (the measured one, or `run`): a family's with the run's name, "V(out) (r=1k)". */
+export const measuredLabel = (tr: { config: { label: string; sweepView?: SweepView }; sweep?: SweepInfo }, run?: number): string =>
+  isFamily(tr.sweep) ? `${tr.config.label} (${runName(tr.sweep, run ?? measuredRun(tr.sweep, tr.config.sweepView))})` : tr.config.label;
+
+/** BL765: the label of a pair's other trace (a delay's or an alignment's reference): with the same runs it is read in `tr`'s run (measuredRun.ts `measuredBeside`). */
+export const besideLabel = (tr: Parameters<typeof measuredLabel>[0] | null, ref: Parameters<typeof measuredLabel>[0]): string =>
+  tr && runsMatch(tr.sweep, ref.sweep) ? `${ref.config.label} (${runName(ref.sweep!, measuredRun(tr.sweep!, tr.config.sweepView))})` : measuredLabel(ref);
+
+/** At most `most` of `list`, evenly spaced from the first to the last. */
+export function evenly<T>(list: T[], most: number): T[] {
+  return list.length > most ? Array.from({ length: most }, (_, i) => list[Math.round((i * (list.length - 1)) / Math.max(1, most - 1))]) : list;
 }
 
 /** The jobs' `params.sweep`: the shown runs, or nothing when every run is shown (the jobs then take every run). */
@@ -144,6 +186,7 @@ export function sweepViewOf(v: unknown): SweepView | undefined {
   }
   if (typeof o.colorBy === 'string') out.colorBy = o.colorBy.slice(0, 64);
   if (o.envelope === true) out.envelope = true;
+  if (Number.isInteger(o.run) && (o.run as number) >= 0 && (o.run as number) < MAX_HIDDEN) out.run = o.run as number;
   return out;
 }
 

@@ -25,7 +25,7 @@
  * run: powers of time that follow from the changes are then left out of o and g (`independent`) and the rest of the
  * model is kept. With `runChange: 'none'` nothing here differs from L12a and K6b. K31: `auto` is the default.
  *
- * K31 (BL734): with `auto` a change per run is kept, from three runs on, only when it also predicts the visits better
+ * K31 (BL834): with `auto` a change per run is kept, from three runs on, only when it also predicts the visits better
  * than a drift that bends at the runs' starts and middles (`bendsPress`); else the best model without it is taken.
  *
  * K4 (BL248): `analyseDriftJob` is the same computation sliced (work.ts), a yield after every `CHUNK` records of each
@@ -124,11 +124,11 @@ export interface DriftResult {
   ms: number;
   /** K24a (BL292): the changes per run, when the chosen model holds them. */
   runTerm?: RunTermResult;
-  /** K30 (BL716): what a bend of the drift could hide in the INL (driftAlias.ts); `note`, the words' key, when that is worth a warning. */
+  /** K30 (BL816): what a bend of the drift could hide in the INL (driftAlias.ts); `note`, the words' key, when that is worth a warning. */
   alias?: DriftAlias & { note?: 'inl.drift.alias' };
   /** K24b: asked for and not possible for this log, or (K31) picked and then left out for a drift that bends. */
   runLeft?: RunChangeLeft;
-  /** K31 (BL734): with `auto`, the PRESS (V²) of a drift that bends at the runs' starts and middles, when a change per run was picked. */
+  /** K31 (BL834): with `auto`, the PRESS (V²) of a drift that bends at the runs' starts and middles, when a change per run was picked. */
   bendsPress?: number;
 }
 
@@ -218,7 +218,7 @@ interface Candidate {
   dG: number;
   term: RunTerm | null;
   p: number;
-  /** K31 (BL734): in place of the degrees, straight lines in time that bend at these times (s), for `bendsPress`. */
+  /** K31 (BL834): in place of the degrees, straight lines in time that bend at these times (s), for `bendsPress`. */
   bends?: number[];
 }
 
@@ -419,7 +419,7 @@ function spreadOf(res: LinearityResult): SpreadSummary {
 }
 
 /**
- * K31 (BL734): a drift that takes a new slope with each run leaves every run an offset and a gain of its own, which
+ * K31 (BL834): a drift that takes a new slope with each run leaves every run an offset and a gain of its own, which
  * a change per run follows better than the polynomials do, and then the changes and the narrow bars that come with them
  * are wrong. So a change per run that the cross-validation picks must also predict the visits better than o(t) and g(t)
  * of straight lines that bend at the runs' starts, alone or also halfway to the next start (for drifts that curve), the

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import '../logger/mods';
 import { DEVICES, deviceById, type DeviceId } from '../devices/index';
 import { simulate } from '../devices/simulate';
-import type { CaptureSpec } from '../logger/capture';
+import { capturesOf, type CaptureSpec } from '../logger/capture';
 import type { LoggerSpec } from '../logger/logger';
 import { compilePattern, compileSteps } from '../logger/stepsCompile';
 import { DEFAULT_SETTINGS } from '../settings';
@@ -247,4 +247,161 @@ test('migrate keeps a list it is given, and the list’s limits: a logger that d
   assert.equal(f.captures.length, 64);
   assert.equal(f.loggers[0].values, undefined);
   assert.deepEqual(f.notes.map((n) => n.kind), ['limit', 'inline']);
+});
+
+// --- BL620 (D722): an old watch's include and exclude steps --------------------------------------------------------
+
+const RULE_LINES = [
+  'clock locked T1 21.5 C', 'T1 22 C', 'T1 23 C clock locked not ready', 'CLOCK LOCKED T1 24 C', 'clock locked t1 25 c', 'hum=40 clock locked',
+  'hum=41', 'not ready hum=42', 'clock locked hum=43 T1 26 C', 'x', '', 'T1 27 C clock locked', 'ready T1 28 C', 'Not Ready T1 29 C clock locked',
+  '5 µs clock locked T1 30 C', '5 μs T1 31 C', '5 ΜS T1 32 C', '7 ms T1 33 C', 'clock locked T1 34 C [a.b]', 'T1 35 C [aXb] clock locked', 'abc 12 abc 13',
+  '12 clock locked 99', 'temp=5 hum=6 clock locked', 'temp=7 hum=8', 'T1 36 C (clock locked)', 'clock  locked T1 37 C', 'T1 38 C T1 39 C clock locked',
+];
+
+/** What a watch shows of `column` after each line: its records so far and the column's last text. */
+function track(spec: LoggerSpec, column: string): string[] {
+  const rig = new Rig({ cpu: () => 0 });
+  rig.now = BASE;
+  const lg = rig.set.add({ ...spec, save: false });
+  return RULE_LINES.map((text, k) => {
+    rig.line(text, BASE + k);
+    const i = lg.capture ? lg.capture.columns.findIndex((c) => c.name === column) : -1;
+    return `${lg.records}|${i < 0 ? '?' : lg.valueTexts[i] ?? ''}`;
+  });
+}
+
+/** The old watches as tiles see them after the migration: each tile's track from its planned watch, and the old one's. */
+function watchTracks(parts: OldParts): { m: ReturnType<typeof migrate>; now: Record<string, string[]>; old: Record<string, string[]> } {
+  const m = migrate(parts);
+  const plan = planCaptures(m.captures, m.loggers, m.tiles, compileSteps);
+  assert.deepEqual(plan.unfed, []);
+  assert.deepEqual(checkCaptureList(m.captures, compilePattern).problems, [], 'the list passes its own check');
+  const again = migrate(m);
+  assert.deepEqual({ captures: again.captures, loggers: again.loggers, tiles: again.tiles }, { captures: m.captures, loggers: m.loggers, tiles: m.tiles }, 'idempotent');
+  const now: Record<string, string[]> = {};
+  const old: Record<string, string[]> = {};
+  for (const t of parts.tiles) {
+    if (t.kind !== 'value' || !('logger' in t)) continue;
+    const feed = plan.feeds[t.id];
+    if (!feed) continue;
+    const watch = plan.entries.find((e) => e.id === feed.id)!;
+    now[t.id] = track(watch.spec, feed.column);
+    // the old watch with the one capture that has the column (a watch is one capture's since D561)
+    const spec = parts.loggers.find((e) => e.spec.name === t.logger)!.spec;
+    const own = capturesOf(spec).find((c) => new Rig().set.add({ name: 'x', format: 'csv', save: false, captures: [c] }).capture!.columns.some((col) => col.name === t.column))!;
+    old[t.id] = track({ ...spec, captures: [own] }, t.column);
+  }
+  return { m, now, old };
+}
+
+const TEMP_RE = String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C`;
+const watchOf = (id: string, name: string, steps: NonNullable<LoggerSpec['rule']>['steps'], captures: CaptureSpec[]): LoggerEntry =>
+  entry(id, 'usb:2e8a-0009', { name, format: 'csv', save: false, rule: { steps }, captures });
+
+test('BL620: an old watch’s include and exclude steps go with its regex captures: its tiles see the lines they saw', () => {
+  const loggers: LoggerEntry[] = [
+    watchOf('l1', 'locked', [{ kind: 'include', text: 'clock locked' }, { kind: 'exclude', text: 'not ready' }], [{ kind: 'regex', pattern: TEMP_RE }]),
+    // a step that ignores case over a capture that does not, with letters that have more than two forms (µ, μ, Μ)
+    watchOf('l2', 'loose', [{ kind: 'include', text: 'µS', caseSensitive: false }, { kind: 'exclude', text: 'NOT ready', caseSensitive: false }], [{ kind: 'regex', pattern: TEMP_RE }]),
+    // regex steps, and plain text that a regex would read otherwise ([a.b])
+    watchOf('l3', 'regexes', [{ kind: 'include', text: String.raw`^(?:clock|\d)`, regex: true }, { kind: 'exclude', text: '[a.b]' }, { kind: 'exclude', text: String.raw`\(.*\)$`, regex: true }], [{ kind: 'regex', pattern: TEMP_RE }]),
+    // both ignoring case
+    watchOf('l4', 'nocase', [{ kind: 'include', text: 'CLOCK locked', caseSensitive: false }, { kind: 'exclude', text: 'ready$', regex: true, caseSensitive: false }], [{ kind: 'regex', pattern: 't1 (?<t>\\d+) c', caseSensitive: false }]),
+    // a regex without groups (its column is the whole match), columns by number with a device time, two captures
+    watchOf('l5', 'whole', [{ kind: 'include', text: 'clock locked' }], [{ kind: 'regex', pattern: String.raw`\d+ C` }]),
+    watchOf('l6', 'numbered', [{ kind: 'exclude', text: 'clock locked' }], [{ kind: 'regex', pattern: String.raw`(\d+) (?<devtime>\d+)|T1 (\d+)`, columns: [{ name: 'first', group: 1 }, { name: 'third', group: 3, unit: 'C' }] }]),
+    watchOf('l7', 'two', [{ kind: 'include', text: 'clock locked' }], [{ kind: 'regex', pattern: TEMP_RE }, { kind: 'regex', pattern: String.raw`hum=(?<hum>\d+)` }]),
+    // the same capture in a logger that saves and takes every line stays its own
+    entry('l8', 'usb:2e8a-0009', { name: 'saved', format: 'csv', captures: [{ kind: 'regex', pattern: TEMP_RE }] }),
+  ];
+  const tiles: TileSpec[] = [
+    oldTile('t1', 'locked', 'temp'), oldTile('t2', 'loose', 'temp'), oldTile('t3', 'regexes', 'temp'), oldTile('t4', 'nocase', 't'), oldTile('t5', 'whole', 'match'),
+    oldTile('t6', 'numbered', 'first'), oldTile('t7', 'numbered', 'third'), oldTile('t8', 'two', 'temp'), oldTile('t9', 'two', 'hum'), oldTile('t10', 'saved', 'temp'),
+  ];
+  const { m, now, old } = watchTracks({ loggers, tiles });
+  assert.deepEqual(Object.keys(now), tiles.map((t) => t.id));
+  for (const t of tiles) assert.deepEqual(now[t.id], old[t.id], `${t.id}: the tile’s values line by line`);
+  // the rules did something on these lines (else the check above says nothing), and each watch differs from the others
+  assert.notDeepEqual(old.t1, old.t10);
+  assert.equal(new Set(tiles.map((t) => old[t.id].join())).size, tiles.length);
+  assert.deepEqual(m.notes.map((n) => `${n.kind}:${n.logger}`), ['watch:locked', 'watch:loose', 'watch:regexes', 'watch:nocase', 'watch:whole', 'watch:numbered', 'watch:two']);
+  assert.deepEqual(m.loggers.map((e) => e.spec.name), ['saved']);
+  // the saved logger's capture is as it was; the watch's own holds the steps
+  assert.ok(m.captures.some((c) => c.kind === 'regex' && c.pattern === TEMP_RE));
+  assert.equal(m.captures.filter((c) => c.kind === 'regex' && c.pattern.endsWith(`(?:${TEMP_RE})`) && c.pattern.includes('clock locked')).length, 2);
+});
+
+test('BL666: steps that cannot be part of a capture’s regex go beside it, and the tile sees the lines it saw', () => {
+  const loggers: LoggerEntry[] = [
+    // label=value pairs have no regex to carry the steps
+    watchOf('l1', 'pairs', [{ kind: 'include', text: 'clock locked' }], [{ kind: 'values', names: ['temp', 'hum'] }]),
+    // a step with a group of its own, a step that minds case over a capture that does not, a regex step that ignores case over one that minds it
+    watchOf('l2', 'grouped', [{ kind: 'include', text: '(clock) locked', regex: true }], [{ kind: 'regex', pattern: TEMP_RE }]),
+    watchOf('l3', 'minds', [{ kind: 'include', text: 'clock locked' }], [{ kind: 'regex', pattern: 't1 (?<t>\\d+) c', caseSensitive: false }]),
+    watchOf('l4', 'ignores', [{ kind: 'include', text: 'clock\\s+locked', regex: true, caseSensitive: false }], [{ kind: 'regex', pattern: String.raw`T1 (?<t2>\d+) C` }]),
+    // a column that is the whole match beside groups
+    watchOf('l5', 'zero', [{ kind: 'include', text: 'clock locked' }], [{ kind: 'regex', pattern: String.raw`T1 (\d+) C`, columns: [{ name: 'all', group: 0 }, { name: 'n', group: 1 }] }]),
+    // a watch without steps says nothing
+    entry('l6', 'usb:2e8a-0009', { name: 'plain', format: 'csv', save: false, captures: [{ kind: 'regex', pattern: String.raw`hum=(?<hum>\d+)` }] }),
+  ];
+  const tiles: TileSpec[] = [oldTile('t1', 'pairs', 'hum'), oldTile('t2', 'grouped', 'temp'), oldTile('t3', 'minds', 't'), oldTile('t4', 'ignores', 't2'), oldTile('t5', 'zero', 'all'), oldTile('t6', 'plain', 'hum')];
+  const { m, now, old } = watchTracks({ loggers, tiles });
+  assert.deepEqual(Object.keys(now), tiles.map((t) => t.id), 'every tile is fed');
+  for (const t of tiles) assert.deepEqual(now[t.id], old[t.id], `${t.id}: the tile’s values line by line`);
+  assert.deepEqual(m.captures.map((c) => (c.kind === 'steps' ? null : c.lines ?? null)), [...loggers.slice(0, 5).map((e) => e.spec.rule?.steps), null]);
+  assert.deepEqual([...new Set(m.notes.map((n) => n.kind))], ['watch'], 'nothing left to tell but that the watches became captures');
+});
+
+test('BL666: the same capture with other lines, or none, is another capture; a values capture without names carries its lines too', () => {
+  const pairs: CaptureSpec = { kind: 'values', names: ['temp', 'hum'] };
+  const locked = [{ kind: 'include' as const, text: 'clock locked' }];
+  const m = migrate({
+    loggers: [
+      watchOf('l1', 'a', locked, [pairs]), watchOf('l2', 'b', [{ kind: 'exclude', text: 'clock locked' }], [pairs]), watchOf('l3', 'c', locked, [pairs]),
+      entry('l4', 'usb:2e8a-0009', { name: 'saved', format: 'csv', captures: [pairs] }),
+      watchOf('l5', 'd', locked, [{ kind: 'values' }]),
+    ],
+    tiles: [oldTile('t1', 'a', 'hum'), oldTile('t2', 'b', 'hum'), oldTile('t3', 'c', 'hum'), oldTile('t4', 'd', 'v1')],
+  });
+  assert.deepEqual(m.captures.map((c) => (c.kind === 'pairs' ? [c.values.map((v) => v.label ?? v.name).join(), c.lines?.[0].kind ?? null] : null)), [['temp,hum', 'include'], ['temp,hum', 'exclude'], ['temp,hum', null], ['v1', 'include']]);
+  const [t1, , t3] = m.tiles;
+  assert.ok(t1.kind === 'value' && t3.kind === 'value' && t1.value === t3.value, 'the same capture and lines are one');
+});
+
+test('BL620: random steps over random captures against the watch as it was', () => {
+  const r = (() => {
+    let a = 20;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  })();
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
+  const texts = ['clock locked', 'not ready', 'T1', 'hum', 'C', ' ', '[a.b]', 'µs', '(', '3', 'Clock', 'READY'];
+  const regexes = [String.raw`^\d`, 'locked$', String.raw`\bT1\b`, 'hum=4[0-2]', String.raw`(?<!not )ready`, String.raw`\d{2}\.\d`, '[A-Z]{3}', String.raw`(?:C|c) `, String.raw`(T1|hum)`];
+  const captures: CaptureSpec[] = [
+    { kind: 'regex', pattern: TEMP_RE }, { kind: 'regex', pattern: String.raw`hum=(?<hum>\d+)` }, { kind: 'regex', pattern: String.raw`\d+` },
+    { kind: 'regex', pattern: 't1 (?<t>\\d+) c', caseSensitive: false }, { kind: 'regex', pattern: String.raw`(\d+) (C|c)` }, { kind: 'regex', pattern: String.raw`^(?<head>\S+) ` },
+    { kind: 'regex', pattern: String.raw`(?<a>abc) (?<n>\d+) \k<a>` },
+    { kind: 'values', names: ['hum'] }, { kind: 'values', names: ['temp', 'hum'] }, { kind: 'values', names: ['v1'] },
+  ];
+  let beside = 0;
+  for (let k = 0; k < 300; k++) {
+    const cap = pick(captures);
+    const steps = Array.from({ length: 1 + Math.floor(r() * 3) }, () => {
+      const regex = r() < 0.4;
+      const s: { kind: 'include' | 'exclude'; text: string; regex?: boolean; caseSensitive?: boolean } = { kind: r() < 0.5 ? 'include' : 'exclude', text: regex ? pick(regexes) : pick(texts) };
+      if (regex) s.regex = true;
+      if (r() < 0.4) s.caseSensitive = false;
+      return s;
+    });
+    const col = new Rig().set.add({ name: 'x', format: 'csv', save: false, captures: [cap] }).capture!.columns[0].name;
+    const { m, now, old } = watchTracks({ loggers: [watchOf('l1', 'w', steps, [cap])], tiles: [oldTile('t1', 'w', col)] });
+    if (m.captures.some((c) => c.kind !== 'steps' && c.lines)) beside++;
+    assert.deepEqual(now.t1, old.t1, `${JSON.stringify(steps)} over ${JSON.stringify(cap)}`);
+  }
+  assert.ok(beside > 60 && beside < 240, `${beside} of 300 carried beside the regex, the rest in it`);
 });

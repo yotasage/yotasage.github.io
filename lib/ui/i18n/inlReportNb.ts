@@ -37,9 +37,9 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.rep2.visits': 'Besøk',
   'inl.rep2.codesCut': 'De første {n} av {all} kodene; alle kodene står i kode-CSV-en.',
   'inl.rep2.noCharts': 'Ingen andre diagrammer har data for denne kilden.',
-  // BL729 (components/Inl/reportInput.ts).
+  // BL829 (components/Inl/reportInput.ts).
   'inl.rep2.notDac': '{name}: et signal uten en trapp av DAC-nivåer, som inngangen til en ADC-test, så den har ingen INL eller DNL og er ikke med i sammendraget.',
-  // K28 (BL722): stolpene og metoden til ADC-testene.
+  // K28 (BL822): stolpene og metoden til ADC-testene.
   'inl.rep2.dacTests': 'DAC: {text}',
   'inl.rep2.adcTests': 'ADC-tester: {text}',
   'inl.rep2.adc.bar95': 'Feilstolpene (±) er 1,96 u, et 95 %-intervall for normalfordelte feil.',

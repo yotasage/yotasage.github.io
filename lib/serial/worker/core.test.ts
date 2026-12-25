@@ -123,12 +123,11 @@ test('core: DTR, RTS and a break on a silent source each reach the page in a bat
   assert.equal(lab().at(-1)!.counters.dtr, true);
 
   // DTR off: the lab board writes nothing more, yet the page hears DTR off at once
+  // (T2: how soon, in ms, is in core.timing.test.ts. Here each wait is for the batch itself, and its limit only ends
+  // the test when none comes: on a silent source a change that waited for the next data would never arrive.)
   let n = lab().length;
-  const t0 = Date.now();
   core.handle({ type: 'signals', req: 2, id: 'lab', dtr: false });
-  await until('DTR off in a batch', () => lab().slice(n).some((b) => b.counters.dtr === false), 500);
-  const dtrMs = Date.now() - t0;
-  assert.ok(dtrMs < 500, `${dtrMs} ms`);
+  await until('DTR off in a batch', () => lab().slice(n).some((b) => b.counters.dtr === false));
   await until('reply', () => replied(2));
   await sleep(1300);
   const end = lab().at(-1)!.end;
@@ -139,22 +138,22 @@ test('core: DTR, RTS and a break on a silent source each reach the page in a bat
 
   // RTS off on the silent source
   core.handle({ type: 'signals', req: 3, id: 'lab', rts: false });
-  await until('RTS off in a batch', () => lab().slice(n).some((b) => b.counters.rts === false && b.counters.dtr === false), 500);
+  await until('RTS off in a batch', () => lab().slice(n).some((b) => b.counters.rts === false && b.counters.dtr === false));
   await until('reply', () => replied(3));
 
   // a break of 200 ms: on, then off, each in a batch, with no new data
   n = lab().length;
   core.handle({ type: 'break', req: 4, id: 'lab', ms: 200 });
-  await until('break on in a batch', () => lab().slice(n).some((b) => b.counters.brk === true), 150);
-  await until('break done', () => replied(4), 1000);
-  await until('break off in a batch', () => lab().at(-1)!.counters.brk === false, 200);
+  await until('break on in a batch', () => lab().slice(n).some((b) => b.counters.brk === true));
+  await until('break done', () => replied(4));
+  await until('break off in a batch', () => lab().at(-1)!.counters.brk === false);
   assert.equal(lab().at(-1)!.end, end, 'no new line');
 
   core.handle({ type: 'dispose', req: 5 });
   await until('disposed', () => replied(5));
 });
 
-test('client: the fire hose for 1.2 s arrives whole, find and values follow it', { timeout: 30_000 }, async () => {
+test('client: the first 12 000 lines of the fire hose arrive whole, find and values follow it', { timeout: 30_000 }, async () => {
   const made = { n: 0 };
   const c = await opened(SerialClient.open({ spawn: () => fakeWorker(made), loadCore: noCore, journal: false }));
   assert.equal(c.kind, 'worker');
@@ -162,7 +161,9 @@ test('client: the fire hose for 1.2 s arrives whole, find and values follow it',
   const key = await c.addLogger({ name: 'seq', format: 'csv', captures: [{ kind: 'regex', pattern: String.raw`^(?<seq>\d+) ` }], columns: ['seq'] });
   const m = await c.openSource('h', { kind: 'device', device: 'fire-hose' });
   const q = c.find('h', { text: String.raw`^\d{9}[05] `, regex: true });
-  await sleep(1200);
+  // Waits for the lines and the batches themselves, not for 1.2 s (T2: what the hose gives in 1.2 s, and how long
+  // the page takes over a batch, are in core.timing.test.ts).
+  await until('over 12 000 lines in over 20 batches', () => m.size > 12_000 && c.recv.batches > 20, 20_000);
   await c.closeSource('h');
   await until('closed', () => m.state.kind === 'closed');
   const texts = await allRows(m);
@@ -177,9 +178,11 @@ test('client: the fire hose for 1.2 s arrives whole, find and values follow it',
   const v = c.values.get(key)!;
   assert.ok(v && v.count > 10, 'a value per batch');
   assert.equal(v.nums[0], texts.length - 1, 'the latest value is the last line');
+  // BL624: each column's own newest text and its time come with the batch
+  assert.deepEqual([v.last, v.lastTimes], [[v.texts[0]], [v.time]]);
   const info = c.loggers.find((l) => l.key === key)!;
   assert.equal(info.records, texts.length);
-  assert.ok(c.recv.batches > 20 && c.recv.max < 50, `${c.recv.batches} batches, longest apply ${c.recv.max.toFixed(2)} ms`);
+  assert.ok(c.recv.batches > 20, `${c.recv.batches} batches`);
   await c.dispose();
 });
 
@@ -204,7 +207,7 @@ test('client: send with echo, notes, bookmarks and a filter on the command conso
   await c.dispose();
 });
 
-test('watchdog: a silent worker is stalled within 2 s; restart brings sources, loggers and a gap line back', { timeout: 30_000 }, async () => {
+test('watchdog: a silent worker is called stalled; restart brings sources, loggers and a gap line back', { timeout: 30_000 }, async () => {
   const made = { n: 0 };
   let current: (WorkerLike & { frozen: boolean }) | null = null;
   const c = await opened(SerialClient.open({
@@ -212,14 +215,17 @@ test('watchdog: a silent worker is stalled within 2 s; restart brings sources, l
   }));
   const raw = await c.addLogger({ name: 'raw', format: 'raw' });
   const rx = await c.addLogger({ name: 'temp', format: 'csv', captures: [{ kind: 'regex', pattern: String.raw`T1 (?<t>[\d.]+) C` }] });
+  // BL666: label=value pairs that read only the lines a regex takes; and plain pairs
+  const lines = await c.addLogger({ name: 'lines', format: 'csv', captures: [{ kind: 'values', names: ['a'], lines: [{ kind: 'include', text: 'a=\\d', regex: true }] }] });
+  const pairs = await c.addLogger({ name: 'pairs', format: 'csv', captures: [{ kind: 'values', names: ['a'] }] });
   const m = await c.openSource('lab', { kind: 'device', device: 'lab-board' });
   await until('help text', () => m.size > 5);
   let stalledAfter = -1;
   c.on('stall', () => (stalledAfter = Date.now() - t0));
   const t0 = Date.now();
   current!.frozen = true;
-  await until('stall', () => stalledAfter >= 0, 3000);
-  assert.ok(stalledAfter < 2000, `stalled after ${stalledAfter} ms`);
+  // How soon (within 2 s) is in core.timing.test.ts (T2); here the wait is for the stall itself.
+  await until('stall', () => stalledAfter >= 0, 20_000);
   let restarted = -1;
   c.on('restart', (ms) => (restarted = ms));
   await c.restart();
@@ -233,6 +239,7 @@ test('watchdog: a silent worker is stalled within 2 s; restart brings sources, l
   assert.equal(byKey.get(raw)!.state, 'running');
   assert.equal(byKey.get(rx)!.state, 'paused');
   assert.equal(byKey.get(rx)!.pause!.kind, 'restart');
+  assert.deepEqual([byKey.get(lines)!.state, byKey.get(pairs)!.state], ['paused', 'running'], 'held when a regex of its own may have stopped the worker');
   await c.dispose();
 });
 
@@ -246,12 +253,11 @@ test('page core: without a worker the same core runs on the page', { timeout: 30
 });
 
 test('core: a slow journal write does not pause a logger (D45 times the rule, not the sink)', { timeout: 30_000 }, () => {
-  const spin = (ms: number) => {
-    const t = performance.now() + ms;
-    while (performance.now() < t);
-  };
-  const sink = { open() {}, write() { spin(60); }, close() {} };
-  const set = new LoggerSet({ sink });
+  // T2: the time checks read a clock that only the sink moves (60 ms a write), so nothing here depends on how long
+  // real work takes: were the sink's time counted as the rule's, the logger would be paused (the limit is 50 ms).
+  let c = 0;
+  const sink = { open() {}, write() { c += 60; }, close() {} };
+  const set = new LoggerSet({ sink, cpu: () => c });
   const lg = set.add({ name: 'slow', format: 'text' });
   const store = new LineStore();
   const sp = new LineSplitter(store, { lineEnd: 'lf' });
@@ -263,4 +269,5 @@ test('core: a slow journal write does not pause a logger (D45 times the rule, no
   }
   assert.equal(lg.state, 'running', JSON.stringify(lg.pause));
   assert.equal(lg.lines, 12);
+  assert.ok(c >= 12 * 60, `the sink was written ${c / 60} times`);
 });

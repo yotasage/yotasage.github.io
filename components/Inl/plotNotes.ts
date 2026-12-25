@@ -145,7 +145,7 @@ export function useOrphans(key: string): readonly string[] {
   return useSyncExternalStore(subscribeNotes, () => orphans.get(key) ?? NONE_IDS, () => NONE_IDS);
 }
 
-// ── The keys (K12, BL583: the measure moved to noteMeasure.ts, which only later parts use) ──
+// ── The keys (K12, BL883: the measure moved to noteMeasure.ts, which only later parts use) ──
 
 const inField = (el: EventTarget | null): boolean =>
   el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || !!el.closest('[role=dialog],[role=menu]'));

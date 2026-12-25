@@ -121,17 +121,17 @@
 .toolBtnActive {
   border-color: var(--ds-accent);
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .toolBtnDanger {
   border-color: var(--ds-bad);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .toolBtnDanger:hover:not(:disabled) {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .zoomReadout {
@@ -172,7 +172,7 @@
   padding: 1px 6px;
   border-radius: var(--ds-radius-pill);
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .plotSourceBadge {
@@ -215,7 +215,7 @@
   border-radius: var(--ds-radius-sm);
   border: 1px solid var(--ds-bad);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 12.5px;
   line-height: 1.45;
   flex-shrink: 0;
@@ -393,7 +393,7 @@
 .thumbDeleteBtn:hover {
   background: var(--ds-bad-soft);
   border-color: var(--ds-bad);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .emptyState {
@@ -557,7 +557,7 @@
 }
 
 .modeToggleBtnActive {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 

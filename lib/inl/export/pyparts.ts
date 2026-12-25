@@ -397,7 +397,7 @@ def place_legend(ax, handles, labels, loc, ncols=1, frameon=True, keep=False):
     return legend_above(handles, labels, frameon)
 `;
 
-/** K27b (BL593): a stack's legend: its places in order (the drawn figure's first), else above, as `place_legend` does. */
+/** K27b (BL893): a stack's legend: its places in order (the drawn figure's first), else above, as `place_legend` does. */
 export const STACK_LEGEND_HELPER = `
 def place_stack_legend(places, handles, labels, ncols=1, frameon=True):
     """The legend of charts stacked in one figure at the first of places (panel, corner) where it covers no data and no

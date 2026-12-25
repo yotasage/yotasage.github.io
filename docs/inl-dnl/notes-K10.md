@@ -1,10 +1,10 @@
-# Step K10: Inspector fields for K2–K5 (BL582, BL257 + BL240, BL241, BL299, BL400, BL258, BL463)
+# Step K10: Inspector fields for K2–K5 (BL882, BL257 + BL240, BL241, BL299, BL400, BL258, BL463)
 
 Done 2026-12-19 on `inl-dnl-3`, beside K6b (engine). Page halves of what notes-K2.md to notes-K5.md left.
 
 ## What the visitor gets
 
-- **Steps (BL582).** With visits of two lengths or more (the owner's A0/B0: fast and slow runs) a list "Trims by visit
+- **Steps (BL882).** With visits of two lengths or more (the owner's A0/B0: fast and slow runs) a list "Trims by visit
   length": each band's typical length, its number of visits and its trims (`inl-steps-bands`), with a note that Used is
   the band with the most readings. Fixed trims say they apply to visits of every length.
 - **Levels and codes (BL257 + BL240).** "Codes the source has" (`inl-set-expectedCodes`; automatic: the levels found,
@@ -64,7 +64,7 @@ link with the other stage settings (they are part of `stages`, already read by K
 - modules-page.md, InspectorStages.tsx: "K10: `CodesSection` the code count (`inl-set-expectedCodes`, `expectedText`
   of `LevelsResult.expected`, `inl-codes-expected`) and the noisy toggle (`inl-set-useNoisy`); `LinearitySection` the
   ideal line None (`inl-set-idealUse`, `inl-ideal-none`), "Use the sides' line" (`inl-ideal-use-sides`) and `NFields`
-  (`inl-set-nOwn`, `nBits`, `nFullScale`, `nZero`, `nDivisor`)". InspectorSteps.tsx: "K10 (BL582): the bands' trims
+  (`inl-set-nOwn`, `nBits`, `nFullScale`, `nZero`, `nDivisor`)". InspectorSteps.tsx: "K10 (BL882): the bands' trims
   (`inl-steps-bands`, `data-from/lead/trail`) and the fixed-trims note `inl-steps-fixed-all`". stageEdit.ts: "K10:
   `IdealDraft` extends `IdealDraftMore`; `nTypedOf`; `applyStages` sends `assume: false` for `none` and N's own values
   as `logs[N].typed`". assumedWords.ts: "K10: `divisorFrom: 'span'` and `anchor: 'mid'` in words". LogCards.tsx:
@@ -74,7 +74,7 @@ link with the other stage settings (they are part of `stages`, already read by K
   k10-codes-/k10-linearity-<light|dark>.png".
 - Words: inlLater3.ts / inlLater3Nb.ts (K10 block), inlSettings.ts / Nb (`inl.fs.anchor.mid`, `inl.fs.div.span`);
   `inl.codes.expected` removed from inlLater.ts / Nb.
-- Backlog: BL582, BL257, BL240 and BL241 to done (K10). BL299 and BL258 done (engine K5, page K10). BL400 done but for
+- Backlog: BL882, BL257, BL240 and BL241 to done (K10). BL299 and BL258 done (engine K5, page K10). BL400 done but for
   the headline's `% FS` unit, which still says "% FS" without naming the measured span (a new row, or BL400 narrowed).
   BL463 done but narrowed: "removed parts stay held while a join, split or move is within undo reach (notes-K10.md)".
   BL245's page part (the Runs overlay of `pooledRuns`, N on P's codes' ideal columns) was not in K10's scope: still open.

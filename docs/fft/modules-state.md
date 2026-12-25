@@ -281,4 +281,6 @@ the part you need here rather than the code.
 - [data/fingerprint.ts](../../lib/fft/data/fingerprint.ts) (worker only): `FP_SAMPLES` (1 024), `FP_COLUMNS` (16),
   `fingerprint(columns, rows)` (two FNV-1a 32 lanes over rows, column count and evenly spaced samples, base36, ≤ 14
   characters). Set with `bytes` on the read result by worker/dspWorker.ts (`ParsedDataset.bytes?`/`fp?`). Tests in
-  fingerprint.test.ts (stable, a changed sample, 10 M samples ≤ 5 ms).
+  fingerprint.test.ts (stable, a changed sample, a fixed count of samples read whatever the rows; 10 M samples ≤ 5 ms
+  in fingerprint.timing.test.ts, run by `npm run test:timing` only, T2: docs/testing/notes-T2.md; so too
+  notes.timing.test.ts, dsp/coherent.timing.test.ts and worker/core.timing.test.ts).

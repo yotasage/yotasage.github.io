@@ -6,6 +6,7 @@ import { floorDivBigInt, NS_PER_SEC, parseTimestampInput } from '../../lib/times
 import { getParseErrorCode } from '../../lib/timestamp/types';
 import type { OffsetSpec } from '../../lib/timestamp/types';
 import { TranslationKey, useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/Timestamp.module.css';
 
 interface DifferencePanelProps {
@@ -71,11 +72,6 @@ export default function DifferencePanel({
   const handleSwap = () => {
     setStartRaw(endRaw);
     setEndRaw(startRaw);
-  };
-
-  const handleOffsetField = (field: keyof Omit<OffsetSpec, 'sign'>, raw: string) => {
-    const parsed = Math.max(0, Math.min(100_000, Math.trunc(Number(raw) || 0)));
-    setOffset((prev) => ({ ...prev, [field]: parsed }));
   };
 
   const handleCopy = async (id: string, value: string) => {
@@ -346,15 +342,7 @@ export default function DifferencePanel({
                 <label htmlFor={`ts-delta-${unit}`} className={styles.fieldLabel}>
                   {t(`ts.math.${unit}` as TranslationKey)}
                 </label>
-                <input
-                  id={`ts-delta-${unit}`}
-                  type="number"
-                  min={0}
-                  max={100000}
-                  className={styles.numInput}
-                  value={offset[unit]}
-                  onChange={(e) => handleOffsetField(unit, e.target.value)}
-                />
+                <NumberInput integer id={`ts-delta-${unit}`} min={0} max={100000} className={styles.numInput} value={offset[unit]} onChange={(n) => setOffset((prev) => ({ ...prev, [unit]: n }))} />
               </div>
             ),
           )}

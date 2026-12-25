@@ -108,7 +108,7 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
     sink.add<PyLine>(p, 'inl', { colour: c, width: 1.5, marker: 'circle', markerSize: s.codes.length > 300 ? 1.5 : 2.5 }, { kind: 'line', x: pick(s.codes), y: pick(s.inl), breaks: brk, src: { fields: { x: 'codes', y: 'inl' } } });
     (input.poly ?? []).forEach((q, j) => {
       const curve = polyCurve(s, main.x0, main.x1, q);
-      // K26b (BL592): K7p's weighted polynomial (BL287) under its own trace id, dash-dot as the chart draws it.
+      // K26b (BL892): K7p's weighted polynomial (BL287) under its own trace id, dash-dot as the chart draws it.
       if (curve) sink.add<PyLine>(p, q.id ?? `poly:${q.degree}`, { colour: j ? th.ink : th.ink2, width: 1.5, dash: q.id ? [9, 3, 2, 3] : q.degree === 2 ? [7, 3] : [2, 2] }, { kind: 'line', ...curve });
     });
     pickLine(sink, p, input);

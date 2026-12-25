@@ -1,13 +1,13 @@
-// K27b (docs/inl-dnl/backlog-sweep.md; BL599, BL702, BL703, BL593, BL594), the Export tab's items on the real page:
-// - compare (`k27bCompare`, BL599): with a limit per code range typed, Logs' figure offers ±0.5 and ±1 LSB and the
+// K27b (docs/inl-dnl/backlog-sweep.md; BL899, BL802, BL803, BL893, BL894), the Export tab's items on the real page:
+// - compare (`k27bCompare`, BL899): with a limit per code range typed, Logs' figure offers ±0.5 and ±1 LSB and the
 //   limit; each is in the saved SVG, the limit named as the Analyser names it; Python has it too; Undo takes it off.
-// - drift (`k27bDrift`, BL702): the legend of "Drift model with P and N" covers no curve in the saved SVG, at the
+// - drift (`k27bDrift`, BL802): the legend of "Drift model with P and N" covers no curve in the saved SVG, at the
 //   Default page and at IEEE one column.
-// - theoryfig (`k27bTheory`, BL703): Figure 11 in Black has dashes and a legend under it on a page that grew; a legend
+// - theoryfig (`k27bTheory`, BL803): Figure 11 in Black has dashes and a legend under it on a page that grew; a legend
 //   placed below in the analyser's colours; none; a note typed onto it; Python runs.
-// - exporttab (`k27bCombine`, BL593): the composed kinds added; two figures of the list combined, swapped, undone; the
+// - exporttab (`k27bCombine`, BL893): the composed kinds added; two figures of the list combined, swapped, undone; the
 //   saved Python runs and its TikZ has both parts.
-// - exporttab (`k27bTouch`, BL594): on a phone, with real touch input (CDP): a swipe over the preview scrolls the page
+// - exporttab (`k27bTouch`, BL894): on a phone, with real touch input (CDP): a swipe over the preview scrolls the page
 //   with a note under the finger and while placing, a hold places a note, a hold and a move drags it without scrolling.
 // Called from ui.mjs by `k27bAreas`; the area `k27b` runs them alone. Saves out/k27b-*.png (≤ 1 000 px wide).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -76,10 +76,10 @@ async function runSaved(dir, f) {
   return { code: r.code, err: r.err, J: line ? JSON.parse(line.slice('INL_PY_CHECK '.length)) : null };
 }
 
-/** BL599: the comparison figures' guides and limit. */
+/** BL899: the comparison figures' guides and limit. */
 export async function k27bCompare(browser, base, flags, h) {
   const { ok, OUT } = h;
-  console.log('\n=== K27b: the comparison figures\' guides and limits (BL599)');
+  console.log('\n=== K27b: the comparison figures\' guides and limits (BL899)');
   const o = await h.openPage(browser, base, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
   const page = o.page;
   await example(h, page);
@@ -87,7 +87,7 @@ export async function k27bCompare(browser, base, flags, h) {
   await add(page, 'dac:pair', 'logs').then((r) => r || add(page, null, 'logs'));
   await page.click('[data-testid=inl-xt-tab-figure]');
   const hint = await page.evaluate(() => document.querySelector('[data-testid=inl-xt-f-opt-limit]')?.closest('div')?.textContent ?? '');
-  ok(/limit/i.test(hint) && (await page.locator('[data-testid=inl-xt-f-opt-half]').count()) === 1, 'K27b (BL599): Logs offers ±0.5 LSB, ±1 LSB and the limit, and says when no limit is typed', hint.slice(0, 160));
+  ok(/limit/i.test(hint) && (await page.locator('[data-testid=inl-xt-f-opt-half]').count()) === 1, 'K27b (BL899): Logs offers ±0.5 LSB, ±1 LSB and the limit, and says when no limit is typed', hint.slice(0, 160));
   await page.click('[data-testid=inl-ws-analyser]');
   await openSection(page, 'linearity');
   const more = page.locator('[data-testid=inl-limits-more]');
@@ -100,7 +100,7 @@ export async function k27bCompare(browser, base, flags, h) {
   for (const [chart, name] of [['logs', 'Logs'], ['runs', 'Runs'], ['pair', 'Pair']]) {
     await page.evaluate(() => document.querySelector('[data-testid=inl-ws-analyser]')?.click());
     if (!(await chartTab(page, chart).catch(() => false))) {
-      ok(false, `K27b (BL599): the example has the ${name} chart`);
+      ok(false, `K27b (BL899): the example has the ${name} chart`);
       continue;
     }
     await page.waitForTimeout(400);
@@ -120,15 +120,15 @@ export async function k27bCompare(browser, base, flags, h) {
       await change(page, () => page.click('[data-testid=inl-xt-undo]'));
       const gone = !(await page.locator('[data-testid=inl-xt-f-opt-limit]').isChecked());
       await change(page, () => page.click('[data-testid=inl-xt-redo]'));
-      ok(gone && (await page.locator('[data-testid=inl-xt-f-opt-limit]').isChecked()), 'K27b (BL599): Undo takes the limit off again, Redo puts it back');
+      ok(gone && (await page.locator('[data-testid=inl-xt-f-opt-limit]').isChecked()), 'K27b (BL899): Undo takes the limit off again, Redo puts it back');
     }
     const on = text((await saveAs(page, 'svg'))?.bytes ?? '');
     const has = (s) => /±1 LSB/.test(s) && /±0\.5 LSB/.test(s) && /[Ll]imit per code range/.test(s);
-    ok(st.kind.length > 0 && !/±1 LSB/.test(off) && !/per code range/.test(off) && has(on), `K27b (BL599): ${name}: the guides and the limit per code range are drawn when ticked, named as on screen`, `${st.kind}: off ${off.length}, on ${on.length} bytes`);
+    ok(st.kind.length > 0 && !/±1 LSB/.test(off) && !/per code range/.test(off) && has(on), `K27b (BL899): ${name}: the guides and the limit per code range are drawn when ticked, named as on screen`, `${st.kind}: off ${off.length}, on ${on.length} bytes`);
     if (chart === 'logs') {
       const py = await saveAs(page, 'python');
       const run = await runSaved(join(OUT, 'k27b-logs'), py);
-      ok(!!py && /per code range/.test(text(py.bytes)) && run.code === 0, 'K27b (BL599): the saved Python has the limit and runs', run.err?.split('\n').slice(-3).join(' | ') ?? '');
+      ok(!!py && /per code range/.test(text(py.bytes)) && run.code === 0, 'K27b (BL899): the saved Python has the limit and runs', run.err?.split('\n').slice(-3).join(' | ') ?? '');
     }
   }
   ok(o.rec.errors.length === 0, 'K27b compare: no page error', o.rec.errors.slice(0, 3).join(' '));
@@ -162,15 +162,15 @@ const underLegend = (page, svg, names) =>
     return { labels: labels.length, points, under };
   }, [svg, names]);
 
-/** BL702: the legend of the pair's Drift model with P and N. */
+/** BL802: the legend of the pair's Drift model with P and N. */
 export async function k27bDrift(browser, base, flags, h) {
   const { ok, OUT } = h;
-  console.log('\n=== K27b: the legend of Drift model with P and N (BL702)');
+  console.log('\n=== K27b: the legend of Drift model with P and N (BL802)');
   const o = await h.openPage(browser, base, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
   const page = o.page;
   await example(h, page);
   await openExport(page);
-  ok(await add(page, 'dac:pair', 'model-pn'), 'K27b (BL702): Drift model with P and N added for the pair');
+  ok(await add(page, 'dac:pair', 'model-pn'), 'K27b (BL802): Drift model with P and N added for the pair');
   for (const preset of ['default', 'publication']) {
     await page.click('[data-testid=inl-xt-tab-look]');
     if (preset !== 'default') await change(page, () => pickChoice(page, 'inl-xt-l-preset', preset));
@@ -179,16 +179,16 @@ export async function k27bDrift(browser, base, flags, h) {
     await shot(page, OUT, `k27b-drift-pn-${preset}.png`);
     const svg = text((await saveAs(page, 'svg'))?.bytes ?? '');
     const u = await underLegend(page, svg, ['±']);
-    ok(u.labels > 0 && u.points > 1000 && u.under === 0, `K27b (BL702): at ${preset} no point of a curve lies under the legend's names`, JSON.stringify(u));
+    ok(u.labels > 0 && u.points > 1000 && u.under === 0, `K27b (BL802): at ${preset} no point of a curve lies under the legend's names`, JSON.stringify(u));
   }
   ok(o.rec.errors.length === 0, 'K27b drift: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }
 
-/** BL703: a theory figure in Black, its legend, its notes. */
+/** BL803: a theory figure in Black, its legend, its notes. */
 export async function k27bTheory(browser, base, flags, h) {
   const { ok, OUT } = h;
-  console.log('\n=== K27b: the theory\'s figures in Black, with a legend and notes (BL703)');
+  console.log('\n=== K27b: the theory\'s figures in Black, with a legend and notes (BL803)');
   const o = await h.openPage(browser, base, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
   const page = o.page;
   await openExport(page);
@@ -197,10 +197,10 @@ export async function k27bTheory(browser, base, flags, h) {
   await page.click('[data-testid=inl-xt-tab-look]');
   const redrawn = await change(page, () => pickChoice(page, 'inl-xt-l-palette', 'black'));
   const black = await seen(page);
-  ok(redrawn && black.h / black.w > own.h / own.w * 1.02, 'K27b (BL703): Black gives Figure 11 a legend in room of its own under it (the page grows)', `${own.w} × ${own.h} → ${black.w} × ${black.h} pt`);
+  ok(redrawn && black.h / black.w > own.h / own.w * 1.02, 'K27b (BL803): Black gives Figure 11 a legend in room of its own under it (the page grows)', `${own.w} × ${own.h} → ${black.w} × ${black.h} pt`);
   await shot(page, OUT, 'k27b-theory-drift-black.png');
   const svg = text((await saveAs(page, 'svg'))?.bytes ?? '');
-  ok(/Run 4/.test(svg) && /Drift model/.test(svg) && !/#(?:1f77b4|d55e00|0072b2|e69f00)/i.test(svg), 'K27b (BL703): its SVG names the runs and the model, with no colour left', `${svg.length} bytes`);
+  ok(/Run 4/.test(svg) && /Drift model/.test(svg) && !/#(?:1f77b4|d55e00|0072b2|e69f00)/i.test(svg), 'K27b (BL803): its SVG names the runs and the model, with no colour left', `${svg.length} bytes`);
   // The figure's own legend: none takes it away, below brings it back in the analyser's colours too.
   await page.click('[data-testid=inl-xt-tab-figure]');
   await page.click('[data-testid=inl-xt-f-legend-own]');
@@ -212,7 +212,7 @@ export async function k27bTheory(browser, base, flags, h) {
   await pickChoice(page, 'inl-xt-f-legend-place', 'below');
   await tall(true);
   const below = await seen(page);
-  ok(Math.abs(none.h / none.w - own.h / own.w) < 0.01 && below.h / below.w > none.h / none.w, 'K27b (BL703): the figure\'s own legend: None takes it and its room away, Below gives them back', `${none.h}, ${below.h} pt`);
+  ok(Math.abs(none.h / none.w - own.h / own.w) < 0.01 && below.h / below.w > none.h / none.w, 'K27b (BL803): the figure\'s own legend: None takes it and its room away, Below gives them back', `${none.h}, ${below.h} pt`);
   // A note: added by its button, moved by its field, dragged with the mouse.
   await change(page, () => page.click('[data-testid=inl-xt-note-add]'));
   const n1 = await seen(page);
@@ -220,18 +220,18 @@ export async function k27bTheory(browser, base, flags, h) {
   await x.fill('120');
   await change(page, () => x.press('Tab'));
   const n2 = await seen(page);
-  ok(n1.notes === 1 && n2.x[0] === 120 && n2.sig !== n1.sig, 'K27b (BL703): a note is added to a theory figure and moved by its field', JSON.stringify({ x: n2.x, y: n2.y }));
+  ok(n1.notes === 1 && n2.x[0] === 120 && n2.sig !== n1.sig, 'K27b (BL803): a note is added to a theory figure and moved by its field', JSON.stringify({ x: n2.x, y: n2.y }));
   await change(page, () => pickNote(page, 0.3, 0.45));
   const n3 = await seen(page);
-  ok(n3.notes === 2, 'K27b (BL703): and one is placed by a click on the drawing', JSON.stringify({ x: n3.x, y: n3.y }));
+  ok(n3.notes === 2, 'K27b (BL803): and one is placed by a click on the drawing', JSON.stringify({ x: n3.x, y: n3.y }));
   await shot(page, OUT, 'k27b-theory-notes.png');
   const py = await saveAs(page, 'python');
   const run = await runSaved(join(OUT, 'k27b-theory'), py);
-  ok(!!py && run.code === 0 && (run.skipped || run.J.texts.some((s) => /Run 4/.test(s))), 'K27b (BL703): its Python runs, with the legend\'s names', run.err?.split('\n').slice(-3).join(' | ') ?? '');
+  ok(!!py && run.code === 0 && (run.skipped || run.J.texts.some((s) => /Run 4/.test(s))), 'K27b (BL803): its Python runs, with the legend\'s names', run.err?.split('\n').slice(-3).join(' | ') ?? '');
   // A figure whose marks are named beside them says it has no legend.
   await add(page, null, 'theory-carry');
   await page.click('[data-testid=inl-xt-tab-figure]');
-  ok((await page.locator('[data-testid=inl-xt-th-nolegend]').count()) === 1, 'K27b (BL703): a figure with nothing to name says so in place of the legend\'s fields');
+  ok((await page.locator('[data-testid=inl-xt-th-nolegend]').count()) === 1, 'K27b (BL803): a figure with nothing to name says so in place of the legend\'s fields');
   ok(o.rec.errors.length === 0, 'K27b theory: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }
@@ -242,10 +242,10 @@ async function pickNote(page, fx, fy) {
   await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
 }
 
-/** BL593: the composed kinds and Combine these figures. */
+/** BL893: the composed kinds and Combine these figures. */
 export async function k27bCombine(browser, base, flags, h) {
   const { ok, OUT } = h;
-  console.log('\n=== K27b: composed figures and "Combine these figures" (BL593)');
+  console.log('\n=== K27b: composed figures and "Combine these figures" (BL893)');
   const o = await h.openPage(browser, base, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
   const page = o.page;
   await example(h, page);
@@ -253,7 +253,7 @@ export async function k27bCombine(browser, base, flags, h) {
   for (const kind of ['transfer-inl', 'runs-updown']) {
     const r = await add(page, 'dac:pair', kind);
     const s = await seen(page);
-    ok(r && s.kind === kind && s.h > 0.9 * s.w * 0.8, `K27b (BL593): Add figure ▾ has ${kind} for the pair, drawn as two charts over each other`, `${s.w} × ${s.h} pt`);
+    ok(r && s.kind === kind && s.h > 0.9 * s.w * 0.8, `K27b (BL893): Add figure ▾ has ${kind} for the pair, drawn as two charts over each other`, `${s.w} × ${s.h} pt`);
     await shot(page, OUT, `k27b-${kind}.png`);
   }
   // Two more figures of the list, combined.
@@ -262,12 +262,12 @@ export async function k27bCombine(browser, base, flags, h) {
   const list = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-xt-row]')].map((r) => ({ kind: r.dataset.kind, name: r.querySelector('[data-testid=inl-xt-name]')?.textContent?.trim() ?? '' })));
   await page.click('[data-testid=inl-xt-combine]');
   const form = await page.evaluate(() => ({ no: [...document.querySelectorAll('[data-testid=inl-xt-combine-no]')].map((e) => e.textContent), a: document.querySelector('[data-testid=inl-xt-combine-a]')?.dataset.value, b: document.querySelector('[data-testid=inl-xt-combine-b]')?.dataset.value }));
-  ok(form.no.length >= 2 && !!form.a && !!form.b && form.a !== form.b, 'K27b (BL593): Combine these figures offers two of the list, and says why a composed one cannot be a part', JSON.stringify(form));
+  ok(form.no.length >= 2 && !!form.a && !!form.b && form.a !== form.b, 'K27b (BL893): Combine these figures offers two of the list, and says why a composed one cannot be a part', JSON.stringify(form));
   const before = await seen(page);
   await page.click('[data-testid=inl-xt-combine-go]');
   await settle(page, before.sig);
   const c = await seen(page);
-  ok(c.kind === 'combined' && c.rows === list.length + 1 && c.h > before.h, 'K27b (BL593): the two are one new figure, the parts still in the list', JSON.stringify(c));
+  ok(c.kind === 'combined' && c.rows === list.length + 1 && c.h > before.h, 'K27b (BL893): the two are one new figure, the parts still in the list', JSON.stringify(c));
   await shot(page, OUT, 'k27b-combined.png');
   await page.click('[data-testid=inl-xt-tab-figure]');
   const parts = () => page.evaluate(() => document.querySelector('[data-testid=inl-xt-f-parts]')?.textContent ?? '');
@@ -276,12 +276,12 @@ export async function k27bCombine(browser, base, flags, h) {
   const p2 = await parts();
   await change(page, () => page.click('[data-testid=inl-xt-undo]'));
   const p3 = await parts();
-  ok(p1 && p1 !== p2 && p3 === p1, 'K27b (BL593): Swap puts the lower on top, and Undo puts it back', `${p1} | ${p2}`);
+  ok(p1 && p1 !== p2 && p3 === p1, 'K27b (BL893): Swap puts the lower on top, and Undo puts it back', `${p1} | ${p2}`);
   const py = await saveAs(page, 'python');
   const run = await runSaved(join(OUT, 'k27b-combined'), py);
-  ok(!!py && run.code === 0 && (run.skipped || run.J.axes.length >= 2), 'K27b (BL593): the combined figure\'s Python runs, with the axes of both', run.err?.split('\n').slice(-3).join(' | ') ?? '');
+  ok(!!py && run.code === 0 && (run.skipped || run.J.axes.length >= 2), 'K27b (BL893): the combined figure\'s Python runs, with the axes of both', run.err?.split('\n').slice(-3).join(' | ') ?? '');
   const tz = text((await saveAs(page, 'tikz'))?.bytes ?? '');
-  ok((tz.match(/\\begin\{axis\}/g) ?? []).length >= 2, 'K27b (BL593): and its TikZ', `${(tz.match(/\\begin\{axis\}/g) ?? []).length} axes`);
+  ok((tz.match(/\\begin\{axis\}/g) ?? []).length >= 2, 'K27b (BL893): and its TikZ', `${(tz.match(/\\begin\{axis\}/g) ?? []).length} axes`);
   for (let i = 0; i < 1; i++) await page.click('[data-testid=inl-xt-undo]');
   ok(o.rec.errors.length === 0, 'K27b combine: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
@@ -297,16 +297,16 @@ export async function k27bCombine(browser, base, flags, h) {
   await closeAdd(a.page);
   const got = !!key && (await add(a.page, key, 'adc-hist-trans').catch(() => false));
   const s = await seen(a.page);
-  ok(got && s.kind === 'adc-hist-trans', 'K27b (BL593): an ADC record offers Histogram over transitions, drawn', JSON.stringify(s));
+  ok(got && s.kind === 'adc-hist-trans', 'K27b (BL893): an ADC record offers Histogram over transitions, drawn', JSON.stringify(s));
   await shot(a.page, OUT, 'k27b-adc-hist-trans.png');
   ok(a.rec.errors.length === 0, 'K27b combine (ADC): no page error', a.rec.errors.slice(0, 3).join(' '));
   await a.context.close();
 }
 
-/** BL594: a phone, real touch input. */
+/** BL894: a phone, real touch input. */
 export async function k27bTouch(browser, base, flags, h) {
   const { ok, OUT } = h;
-  console.log('\n=== K27b: notes by touch, with a hold (BL594)');
+  console.log('\n=== K27b: notes by touch, with a hold (BL894)');
   const o = await h.openPage(browser, base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'light' });
   const page = o.page;
   await page.evaluate(() => document.querySelector('[data-testid=inl-start-example]')?.click());
@@ -354,12 +354,12 @@ export async function k27bTouch(browser, base, flags, h) {
   await swipe(p, -150);
   let s = await seen(page);
   const y1 = await scrolled();
-  ok(Math.abs(y1 - y0) > 60 && s.notes === 0 && s.placing === 'textbox', 'K27b (BL594): while placing, a swipe over the preview scrolls the page and places nothing', `scrolled ${(y1 - y0).toFixed(0)} px, ${s.notes} notes, placing "${s.placing}"`);
+  ok(Math.abs(y1 - y0) > 60 && s.notes === 0 && s.placing === 'textbox', 'K27b (BL894): while placing, a swipe over the preview scrolls the page and places nothing', `scrolled ${(y1 - y0).toFixed(0)} px, ${s.notes} notes, placing "${s.placing}"`);
   // A hold places it.
   p = await mid(0.45, 0.5);
   const h1 = await hold(p);
   s = await seen(page);
-  ok(s.notes === 1 && s.placing === '' && h1.held === 'place', 'K27b (BL594): a hold places the note under the finger', JSON.stringify({ notes: s.notes, held: h1.held, x: s.x, y: s.y }));
+  ok(s.notes === 1 && s.placing === '' && h1.held === 'place', 'K27b (BL894): a hold places the note under the finger', JSON.stringify({ notes: s.notes, held: h1.held, x: s.x, y: s.y }));
   const at = { x: s.x[0], y: s.y[0] };
   // A swipe that starts on the note scrolls, and the note stays.
   p = await mid(0.45, 0.5);
@@ -367,17 +367,17 @@ export async function k27bTouch(browser, base, flags, h) {
   await swipe(p, -150);
   const y3 = await scrolled();
   s = await seen(page);
-  ok(Math.abs(y3 - y2) > 60 && s.x[0] === at.x && s.y[0] === at.y, 'K27b (BL594): a swipe that starts on the note scrolls the page and leaves the note', `scrolled ${(y3 - y2).toFixed(0)} px`);
+  ok(Math.abs(y3 - y2) > 60 && s.x[0] === at.x && s.y[0] === at.y, 'K27b (BL894): a swipe that starts on the note scrolls the page and leaves the note', `scrolled ${(y3 - y2).toFixed(0)} px`);
   // A hold and a move drags it, and the page stays.
   p = await mid(0.45, 0.5);
   const h2 = await hold(p, { x: 50, y: 40 });
   s = await seen(page);
-  ok(h2.held === 'drag' && Math.abs(h2.scroll) < 1 && s.x[0] > at.x && s.y[0] < at.y && /move/i.test(s.undo), 'K27b (BL594): a hold and a move drags the note, its fields follow, the page does not scroll', JSON.stringify({ held: h2.held, scroll: h2.scroll, from: at, to: { x: s.x[0], y: s.y[0] }, undo: s.undo }));
+  ok(h2.held === 'drag' && Math.abs(h2.scroll) < 1 && s.x[0] > at.x && s.y[0] < at.y && /move/i.test(s.undo), 'K27b (BL894): a hold and a move drags the note, its fields follow, the page does not scroll', JSON.stringify({ held: h2.held, scroll: h2.scroll, from: at, to: { x: s.x[0], y: s.y[0] }, undo: s.undo }));
   await page.screenshot({ path: join(OUT, 'k27b-touch-390.png') });
   await click('inl-xt-undo');
   await page.waitForTimeout(500);
   s = await seen(page);
-  ok(s.x[0] === at.x && s.y[0] === at.y, 'K27b (BL594): one Undo puts it back');
+  ok(s.x[0] === at.x && s.y[0] === at.y, 'K27b (BL894): one Undo puts it back');
   // The fields still work, and a tap places an arrow.
   const x = page.locator('[data-testid=inl-xt-note-x]').first();
   await x.fill('10');
@@ -388,7 +388,7 @@ export async function k27bTouch(browser, base, flags, h) {
   await page.touchscreen.tap(p.x, p.y);
   await page.waitForTimeout(600);
   s = await seen(page);
-  ok(s.x[0] === 10 && s.notes === 2, 'K27b (BL594): the field still moves the note, and a tap still places one', JSON.stringify({ x: s.x, notes: s.notes }));
+  ok(s.x[0] === 10 && s.notes === 2, 'K27b (BL894): the field still moves the note, and a tap still places one', JSON.stringify({ x: s.x, notes: s.notes }));
   ok(o.rec.errors.length === 0, 'K27b touch: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }

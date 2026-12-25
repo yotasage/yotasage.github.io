@@ -47,6 +47,10 @@ test('a fresh file: no choice names the first visible trace, and the mode defaul
   assert.equal(currentTrace(traces, undefined)?.config.id, 'a');
   const hist = { mode: 'histogram' as const, histogram: { traceId: null }, eye: { traceId: null } } as unknown as Parameters<typeof pickModeTrace>[1];
   assert.equal(pickModeTrace(traces, hist), currentTrace(traces, null));
+  // A new figure has no `traceId` at all: the same trace, so the dock's histogram table has its row (BL769).
+  const fresh = { mode: 'histogram' as const, histogram: {}, eye: {} } as unknown as Parameters<typeof pickModeTrace>[1];
+  assert.equal(pickModeTrace(traces, fresh), currentTrace(traces, null));
+  assert.equal(pickModeTrace(traces, { ...fresh, mode: 'eye' }), currentTrace(traces, null));
   assert.equal(firstVisibleTrace(traces)?.config.id, 'a');
 });
 

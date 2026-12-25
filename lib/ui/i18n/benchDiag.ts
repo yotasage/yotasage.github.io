@@ -70,6 +70,7 @@ export const en = {
   'bench.diag.k.lost': 'Link lost',
   'bench.diag.k.notAnswering': 'Stopped answering',
   'bench.diag.k.frozen': 'USB stuck',
+  'bench.diag.k.rxError': 'Receive error',
   'bench.diag.k.portGone': 'Port gone',
   'bench.diag.k.disconnect': 'Disconnected',
   'bench.diag.warning': 'Warning',
@@ -96,6 +97,9 @@ export const en = {
   'bench.debug.refused': 'The browser did not allow the clipboard. Select the text below and copy it.',
   'bench.debug.text': 'The report as text',
   'bench.debug.failed': 'The report could not be made: {why}',
+  // BL566b: the engine's SENSOR? notes (worker/diagnostics.ts, in English) in the page's language.
+  'bench.diag.m.sensor': 'SENSOR? on the meter: no valid reading (check the sensor and its PT type and 2W/4W settings). FETC? answers 0 °C and the statistics count stopped; the readings are written as Invalid until it ends.',
+  'bench.diag.m.sensorEnd': 'SENSOR? ended: the meter gives valid readings again.',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -165,6 +169,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.diag.k.lost': 'Forbindelse mistet',
   'bench.diag.k.notAnswering': 'Sluttet å svare',
   'bench.diag.k.frozen': 'USB henger',
+  'bench.diag.k.rxError': 'Mottaksfeil',
   'bench.diag.k.portGone': 'Port borte',
   'bench.diag.k.disconnect': 'Frakoblet',
   'bench.diag.warning': 'Advarsel',
@@ -191,4 +196,6 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.debug.refused': 'Nettleseren tillot ikke utklippstavlen. Merk teksten under og kopier den.',
   'bench.debug.text': 'Rapporten som tekst',
   'bench.debug.failed': 'Rapporten kunne ikke lages: {why}',
+  'bench.diag.m.sensor': 'SENSOR? på multimeteret: ingen gyldig måling (sjekk sensoren og innstillingene for PT-type og 2W/4W). FETC? svarer 0 °C og statistikkens telling har stoppet; målingene skrives som Invalid til det er over.',
+  'bench.diag.m.sensorEnd': 'SENSOR? er over: multimeteret gir gyldige målinger igjen.',
 };

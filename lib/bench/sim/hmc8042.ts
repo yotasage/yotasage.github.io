@@ -6,6 +6,7 @@
 import type { Clock } from '../clock';
 import type { SimDevice } from '../transport/sim';
 import { sci } from './hmc8012';
+import { SimRtc, type SimRtcOptions } from './rtc';
 
 export interface SimSupplyChannel {
   setV: number;
@@ -22,6 +23,8 @@ export interface SimSupplyOptions {
   serial?: string;
   /** The readback keeps its old value this long after the master goes on (0.3 to 0.65 s measured). Default 500. */
   staleMs?: number;
+  /** M4: its real-time clock. Default: the PC's time. */
+  rtc?: SimRtcOptions;
 }
 
 const volts = (v: number): string => {
@@ -47,6 +50,11 @@ export class SimHmc8042 implements SimDevice {
   ];
   /** Answers `MEAS:VOLT? OUT1` and the like (no real supply is known to): for the driver's probe. */
   channelReads = false;
+  /** M4: its own log to a stick runs (set by a test; the tool never reads it, D36) and its clock is then not set
+   * (`-221`; not measured on the real supply). */
+  logging = false;
+  /** M4: its clock. */
+  readonly rtc: SimRtc;
 
   private readonly staleMs: number;
   private masterOnAt = -Infinity;
@@ -58,6 +66,7 @@ export class SimHmc8042 implements SimDevice {
   ) {
     this.serial = options.serial ?? '029979958';
     this.staleMs = options.staleMs ?? 500;
+    this.rtc = new SimRtc(clock, options.rtc);
   }
 
   /** The master key on the front panel. */
@@ -125,9 +134,8 @@ export class SimHmc8042 implements SimDevice {
       case 'SYST:VERS?':
         return '01.303-02.420-03.720';
       case 'SYST:DATE?':
-        return '2026,12,14';
       case 'SYST:TIME?':
-        return '19,48,28';
+        return this.rtc.query(p, t);
       case 'SYST:ERR?':
         return this.errors.length > 0 ? this.errors.shift()! : '0,"No error"';
       case '*OPC?':
@@ -198,6 +206,10 @@ export class SimHmc8042 implements SimDevice {
         this.setMaster(true);
         return null;
       default:
+        if (p.startsWith('SYST:DATE ') || p.startsWith('SYST:TIME ')) {
+          const e = this.rtc.set(p, t, this.logging);
+          return e === null ? null : this.fail(e, false);
+        }
         return this.fail(p.includes(' ') ? '-224,"Illegal parameter value"' : '-113,"Undefined header"', p.includes('?'));
     }
   }

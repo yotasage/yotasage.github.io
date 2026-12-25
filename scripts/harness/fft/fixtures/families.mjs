@@ -227,6 +227,61 @@ const toneHarm = {
   },
 };
 
+// D48 (BL330): one tone with harmonics of known power in white noise of known power, where a noise fill of the
+// harmonics' bins on top of their own power would show. A tone at `cycles` of n samples (coherent when whole), H2 … H10
+// each at hDbc, Gaussian noise for snrDb. The truth is the record as made: SINAD from the mean square of everything
+// added to the tone (harmonics, noise and their cross term, the mean taken out), which is IEEE 1241's noise and
+// distortion in the time domain; `sinadNominalDb` is the closed form −10·log10(10^(−snr/10) + 9·10^(hDbc/10)).
+export const HARM_NOISE = { n: 4096, cycles: 401, dbfs: -1, hDbc: -50, snrDb: 30, half: 8, many: { n: 1024, cycles: 101.37, hDbc: -60, snrDb: 40, records: 256 } };
+export function toneHarmNoise(name, { n = HARM_NOISE.n, cycles = HARM_NOISE.cycles, hDbc = HARM_NOISE.hDbc, snrDb = HARM_NOISE.snrDb, seedName = name, ref = null } = {}) {
+  return {
+    name, family: 'tone-harm-noise', tier: 'fast',
+    make() {
+      const seed = seedOf(seedName);
+      const amp = dbfsAmp(HARM_NOISE.dbfs);
+      const sine = (f, a, ph, out) => (Number.isInteger(f) ? coherentSine(n, f % n, a, ph, out) : sineAt(n, Math.floor(f), f - Math.floor(f), a, ph, out));
+      const tone = sine(cycles, amp, TWO_PI * u01(0, seed));
+      const rest = new Float64Array(n);
+      const ah = amp * 10 ** (hDbc / 20);
+      const harmonics = [];
+      for (let k = 2; k <= 10; k++) {
+        sine(k * cycles, ah, TWO_PI * u01(k, seed), rest);
+        harmonics.push({ order: k, dbc: hDbc, bins: fold(k * cycles, n) });
+      }
+      const sigma = amp / Math.SQRT2 / 10 ** (snrDb / 20);
+      const noise = new Float64Array(n);
+      for (let i = 0; i < n; i++) noise[i] = sigma * gauss(i, seed + 1);
+      const x = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        rest[i] += noise[i];
+        x[i] = tone[i] + rest[i];
+      }
+      const ps = (amp * amp) / 2;
+      const ph = (9 * ah * ah) / 2;
+      const v = meanVar(noise).v;
+      const nad = meanVar(rest).v;
+      const sinad = 10 * Math.log10(ps / nad);
+      return {
+        samples: x,
+        setup: { fs: FS_HZ, n, fullScale: FS_PP, bits: null },
+        truth: {
+          ampPk: amp, signalPower: ps, noisePower: v, harmonicPower: ph, nadPower: nad, harmonics,
+          snrDb: 10 * Math.log10(ps / v), sinadDb: sinad, thdnDb: -sinad, sinadNominalDb: -10 * Math.log10(10 ** (-snrDb / 10) + 9 * 10 ** (hDbc / 10)),
+          enob: enobOf(sinad, amp, FS_PP), f0Bins: cycles, f0Hz: (cycles * FS_HZ) / n,
+        },
+        ref,
+      };
+    },
+  };
+}
+/** A tone-harm-noise record by its options, made now (not cached): the records of A-NAD's mean. */
+export function makeToneHarmNoise(name, opts) {
+  const def = toneHarmNoise(name, opts);
+  const f = { name, family: def.family, tier: def.tier, unit: 'V', ...def.make() };
+  f.n = f.samples.length;
+  return f;
+}
+
 const toneOverlap = {
   // 6·m = n: the 5th harmonic folds onto the fundamental (and H3 to Nyquist, H4 onto H2, H6 to DC): only H2 and H5 made.
   name: 'tone-overlap', family: 'tone-overlap', tier: 'fast',
@@ -500,6 +555,7 @@ export const FIXTURES = [
   ...[1e-5, 1e-4, 5e-4, 9e-4, 1e-2, 0.25, 0.5].map((d) => toneNc(d, 96)),
   ...[1e-5, 1e-4, 0.25, 0.5].flatMap((d) => [toneNc(d, 60), toneNc(d, 130)]),
   toneHarm,
+  toneHarmNoise('tone-harm-noise', { ref: { window: 'boxcar', coherent: true, R: HARM_NOISE.half } }),
   toneOverlap,
   twoTone,
   twoToneNoise('two-tone-noise', { ref: { window: 'boxcar', coherent: true, twoTone: true, H: 5 } }),

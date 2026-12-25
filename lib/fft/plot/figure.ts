@@ -163,9 +163,9 @@ function spectrumPart(result: AnalysisResult, view: FftView, words: FigureWords)
     // U7d: a two-tone record's tones are f1 (lower) and f2 (upper), with the IMD products marked, not harmonics of one tone.
     const pair = tonePair(result);
     if (pair) {
-      markers.push(pin('f1', pair.f1.freqHz, levelAt(pair.f1.bin), 'f1', ROLE.fundamental, 'circle', 'primary'));
-      markers.push(pin('f2', pair.f2.freqHz, levelAt(pair.f2.bin), 'f2', ROLE.fundamental, 'circle', 'primary'));
-    } else markers.push(pin('f0', result.tone.freqHz, levelAt(result.tone.bin), 'f0', ROLE.fundamental, 'circle', 'primary'));
+      markers.push(pin('f1', pair.f1.freqHz, levelAt(pair.f1.bin), 'f₁', ROLE.fundamental, 'circle', 'primary'));
+      markers.push(pin('f2', pair.f2.freqHz, levelAt(pair.f2.bin), 'f₂', ROLE.fundamental, 'circle', 'primary'));
+    } else markers.push(pin('f0', result.tone.freqHz, levelAt(result.tone.bin), 'f₀', ROLE.fundamental, 'circle', 'primary'));
     const firstHarmonic = markers.length;
     if (pair) result.imTones.forEach((im, i) => markers.push(pin(`IM${i}`, im.freqHz, levelAt(im.bin), im.label, ROLE.harmonic, 'triangle', 'primary')));
     else for (const h of result.harmonics.slice(0, 7)) markers.push(pin(`H${h.order}`, h.foldedFreqHz, levelAt(h.bin), `H${h.order}`, ROLE.harmonic, 'triangle', 'primary'));

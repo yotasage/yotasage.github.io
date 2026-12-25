@@ -9,7 +9,7 @@ import type { CursorState, FigureConfig } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
-import { marginText, useBodeMargins } from './useBodeMargins';
+import { marginText, useBodeMargins, type BodeMarginsState } from './useBodeMargins';
 import { JobStatus } from './JobBusy';
 import type { PlotHostLink } from './usePlotHost';
 import '../../lib/ui/i18nRegister/plotterBode';
@@ -26,16 +26,17 @@ interface BodeMarginsBlockProps {
 
 type T = TFunc;
 
-/** "Gain margin" tile text: "12.3 dB at 1.25 kHz", or "no crossing (infinite)". */
-export function marginLine(t: T, c: MarginCrossing | null, kind: 'gm' | 'pm', xUnit: string): string {
+/** "Gain margin" tile text: "12.3 dB at 1.25 kHz", with a run of a family "… (r=1k)", or "no crossing (infinite)". */
+export function marginLine(t: T, c: MarginCrossing | null, kind: 'gm' | 'pm', xUnit: string, run: string | null = null): string {
   if (!c) return t('plotter.bode.none');
   const m = marginText(c, kind, xUnit);
+  if (run !== null) return t('plotter.bode.atRun', { value: m.value, f: m.f, run });
   return t('plotter.bode.at', { value: m.value, f: m.f });
 }
 
-function othersLine(t: T, list: MarginCrossing[], count: number, kind: 'gm' | 'pm', xUnit: string): string | null {
+function othersLine(t: T, list: MarginCrossing[], count: number, kind: 'gm' | 'pm', xUnit: string, runOf: BodeMarginsState['runOf']): string | null {
   if (list.length === 0) return null;
-  const parts = list.map((c) => marginLine(t, c, kind, xUnit));
+  const parts = list.map((c) => marginLine(t, c, kind, xUnit, runOf(c)));
   const more = count - 1 - list.length;
   if (more > 0) parts.push(t('plotter.bode.more', { n: more }));
   return t('plotter.bode.others', { list: parts.join(' · ') });
@@ -43,7 +44,7 @@ function othersLine(t: T, list: MarginCrossing[], count: number, kind: 'gm' | 'p
 
 export default function BodeMarginsBlock({ plotHost, traces, activeTrace, figure, cursors, xUnit, onUpdateCursors }: BodeMarginsBlockProps) {
   const { t } = useI18n();
-  const { pair, result, job } = useBodeMargins(plotHost, traces, activeTrace?.config.id ?? null, figure, cursors);
+  const { pair, result, runOf, job } = useBodeMargins(plotHost, traces, activeTrace?.config.id ?? null, figure, cursors);
   if (!pair) return null;
   const on = cursors.bodeMargins === true;
   const names = { gain: pair.gain.config.label, phase: pair.phase.config.label };
@@ -52,8 +53,8 @@ export default function BodeMarginsBlock({ plotHost, traces, activeTrace, figure
     else onUpdateCursors({ bodeMargins: true });
   };
   const r: BodeMarginsResult | null | undefined = result;
-  const gmOthers = r ? othersLine(t, r.gmOthers, r.gmCount, 'gm', xUnit) : null;
-  const pmOthers = r ? othersLine(t, r.pmOthers, r.pmCount, 'pm', xUnit) : null;
+  const gmOthers = r ? othersLine(t, r.gmOthers, r.gmCount, 'gm', xUnit, runOf) : null;
+  const pmOthers = r ? othersLine(t, r.pmOthers, r.pmCount, 'pm', xUnit, runOf) : null;
   return (
     <div data-testid="plotter-bode-margins" data-on={on ? 'true' : 'false'} aria-busy={job.state === 'busy'} style={{ marginBottom: '0.75rem' }}>
       <JobStatus job={job} testId="plotter-bode-busy" />
@@ -75,12 +76,17 @@ export default function BodeMarginsBlock({ plotHost, traces, activeTrace, figure
           </div>
         </div>
       </div>
-      {on && (
+      {on && r?.why && (
+        <div className={styles.fieldLabel} role="status" data-testid="plotter-bode-why">
+          {t(r.why === 'apart' ? 'plotter.bode.apart' : 'plotter.bode.hidden')}
+        </div>
+      )}
+      {on && !r?.why && (
         <div className={styles.metricsGrid}>
           {(['gm', 'pm'] as const).map((k) => (
-            <div className={styles.metricTile} key={k} data-meas={k} data-testid={`plotter-bode-${k}`} data-f={r?.[k]?.f ?? ''} data-margin={r?.[k]?.margin ?? ''}>
+            <div className={styles.metricTile} key={k} data-meas={k} data-testid={`plotter-bode-${k}`} data-f={r?.[k]?.f ?? ''} data-margin={r?.[k]?.margin ?? ''} data-run={r?.[k]?.run ?? ''}>
               <div className={styles.metricLabel}>{t(k === 'gm' ? 'plotter.bode.gm' : 'plotter.bode.pm')}</div>
-              <div className={styles.metricValue}>{r === undefined ? t('plotter.bode.busy') : marginLine(t, r?.[k] ?? null, k, xUnit)}</div>
+              <div className={styles.metricValue}>{r === undefined ? t('plotter.bode.busy') : marginLine(t, r?.[k] ?? null, k, xUnit, r?.[k] ? runOf(r[k]) : null)}</div>
             </div>
           ))}
         </div>

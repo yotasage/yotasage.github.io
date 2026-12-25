@@ -7,9 +7,9 @@
  * contact sheet take it unchanged. Its panels side by side or over each other (`theoryArrange`, whichever draws them
  * larger), each in a clip of its view box (so figures.ts' line width of a preset finds the data lines' width), with the
  * panel titles above and the figure's own title, when it has one, on top. The page a preset gives is kept as wide and
- * made as high as the figure needs at that width (`theoryPage`). K26b (BL596): the Export tab's look puts its palette on
+ * made as high as the figure needs at that width (`theoryPage`). K26b (BL896): the Export tab's look puts its palette on
  * the data colours (Greyscale and Black also on the accent and the faults), its grid, frame and ticks on every plot
- * (`TheoryLook`; `auto` is the Theory tab's own), and theoryCode.ts writes the list as Python and TikZ. K27b (BL703):
+ * (`TheoryLook`; `auto` is the Theory tab's own), and theoryCode.ts writes the list as Python and TikZ. K27b (BL803):
  * the marks' paints are in theoryLook.ts, the legend in theoryLegend.ts, the panels the notes go on in `theoryPanels`. Framework-free;
  * the part `exportTab` and the unit tests.
  */
@@ -46,7 +46,7 @@ export const THEORY_MARGIN = 4;
 export interface TheoryShape {
   panels: number;
   titles: boolean;
-  /** K27b (BL703): the legend, whose room under or beside the panels the box grows by. */
+  /** K27b (BL803): the legend, whose room under or beside the panels the box grows by. */
   legend?: LegendSpec | null;
 }
 
@@ -252,7 +252,7 @@ export interface TheoryListOptions {
   /** The figure's own title, drawn on top when not empty. */
   title?: string;
   xGrid?: boolean;
-  /** K26b (BL596): the Export tab's look. */
+  /** K26b (BL896): the Export tab's look. */
   look?: TheoryLook;
 }
 
@@ -332,7 +332,7 @@ export function theoryList(fig: FigData, words: TheoryWords, th: ChartTheme, wid
     items.push({ k: 'clip', x: at.x, y: at.y, w: VIEW_W * a.s, h: VIEW_H * a.s, items: inner });
   });
   if (sh.legend && fig.panels.length) {
-    // K27b (BL703): the legend over the panels' box (in view-box units from its corner).
+    // K27b (BL803): the legend over the panels' box (in view-box units from its corner).
     const n = fig.panels.length;
     const box = { x: 0, y: 0, w: a.dir === 'row' ? n * VIEW_W + (n - 1) * THEORY_GAP : VIEW_W, h: a.dir === 'row' ? ph : n * ph + (n - 1) * THEORY_GAP };
     const first = fig.panels[0].plots[0]?.rect ?? { x: 0, y: 0, w: VIEW_W, h: VIEW_H };
@@ -342,7 +342,7 @@ export function theoryList(fig: FigData, words: TheoryWords, th: ChartTheme, wid
   return { width, height, items };
 }
 
-/** K27b (BL703): the panels of a theory figure drawn at `width` × `height`, for its notes: each its view box, X from 0 to
+/** K27b (BL803): the panels of a theory figure drawn at `width` × `height`, for its notes: each its view box, X from 0 to
  *  340 to the right and Y from 0 to 220 up (a theory panel is a drawing, with no one scale of its own). */
 export function theoryPanels(id: string, width: number, height: number, title = false, look?: TheoryLook): ChartPanel[] {
   const sh = theoryShape(id, look);

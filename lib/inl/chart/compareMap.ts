@@ -57,7 +57,7 @@ export function drawMap(input: CompareInput, items: DisplayItem[], S: ComparePan
   const X = (v: number) => xOfValue(S, v);
   let cells = 0;
   const tf = font(input.theme.sans, 10);
-  // K27c (BL708): a row's name in the colour its run's line is drawn in (the look's palette, a colour chosen for it),
+  // K27c (BL808): a row's name in the colour its run's line is drawn in (the look's palette, a colour chosen for it),
   // muted while that line is hidden: the row stays.
   d.runs.forEach((r, k) => {
     const y = S.plotY + k * rowH;

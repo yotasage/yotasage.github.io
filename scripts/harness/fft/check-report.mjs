@@ -36,7 +36,7 @@ import * as importedFigExport from '../../../lib/fft/plot/figureExport.ts';
 import * as importedPresets from '../../../lib/plotter/exportPresets.ts';
 import * as importedFontLoad from '../../../lib/plotter/fonts/load.ts';
 import { VIEW as FIG_VIEW } from './check-fig.mjs';
-import { readPdf } from './pdf-read.mjs';
+import { readPdf, smallTexts } from './pdf-read.mjs';
 import { FIXTURES, fixture, forget } from './fixtures/families.mjs';
 import { analyse } from './check-tone.mjs';
 import { pdfPlain, reportPageItems, readCompareCsv, readCompareLatex, readReportHtml, readReportPdf, readResultsCsv, readResultsJson, readResultsLatex, readResultsMarkdown } from './read-exports.mjs';
@@ -281,7 +281,7 @@ function pdfProps(pdf, paper) {
   const [w, h] = PAPER_PT[paper];
   if (pdf.pages !== 1) p.push(`${pdf.pages} pages`);
   if (Math.abs(pdf.w - w) > 0.01 || Math.abs(pdf.h - h) > 0.01) p.push(`page ${pdf.w} × ${pdf.h} pt`);
-  const small = pdf.items.filter((it) => it.size < 7.995);
+  const small = smallTexts(pdf.items);
   if (small.length) p.push(`${small.length} texts under 8 pt (${JSON.stringify(small[0].str)} ${small[0].size.toFixed(2)})`);
   // The page's own text on the page (the figure clips its own to its rectangle).
   const off = reportPageItems(pdf).filter((it) => it.x < -0.5 || it.x + it.width > w + 0.5 || it.y < 0 || it.y > h);

@@ -1,4 +1,4 @@
-/** K27c (BL591): what a settling figure of the Export tab is of (settlingOf.ts), and its input from the session. */
+/** K27c (BL891): what a settling figure of the Export tab is of (settlingOf.ts), and its input from the session. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { settlingInput, settlingLoad, stepProfile } from '../../../components/Inl/export/inputs/settling';
@@ -27,7 +27,7 @@ function result(shift = 0, factor = 1, split = false): StepsResult {
   } as unknown as StepsResult;
 }
 
-test('BL591: every visit by default; a band is kept by a length, so it is found again when the bands move', () => {
+test('BL891: every visit by default; a band is kept by a length, so it is found again when the bands move', () => {
   const sr = result();
   assert.deepEqual(settlingOf(sr, {}), { k: 'all' });
   assert.deepEqual(settlingOf(sr, { of: '' }), { k: 'all' });
@@ -40,7 +40,7 @@ test('BL591: every visit by default; a band is kept by a length, so it is found 
   assert.deepEqual(allOptions(o), { offsets: 12 });
 });
 
-test('BL591: one step is kept by its time: the same visit after another split and under a typed time correction', () => {
+test('BL891: one step is kept by its time: the same visit after another split and under a typed time correction', () => {
   const sr = result();
   const o = stepOptions(sr, {}, 4);
   assert.deepEqual(settlingOf(sr, o), { k: 'step', visit: 4 });
@@ -56,7 +56,7 @@ test('BL591: one step is kept by its time: the same visit after another split an
   assert.equal(firstStep(sr), 3, 'starts at the first visit of the usual length with an edge at both ends');
 });
 
-test('BL591: the figure is drawn from its band, or from the step the core gives, with the trims a visit of that length takes', async () => {
+test('BL891: the figure is drawn from its band, or from the step the core gives, with the trims a visit of that length takes', async () => {
   const sr = result();
   const t = ((k: string) => k) as TFunc;
   const draw = (o: Record<string, string | number>) => settlingInput(sr, t, o)?.(LIGHT_THEME, 560, 220) ?? null;

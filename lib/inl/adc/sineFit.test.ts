@@ -1,6 +1,7 @@
 // Step K21 (BL402): the sine fitted to the codes in time: amplitude and offset of an overdriven sine within their
 // uncertainty, the end codes left out exactly (the fit's normal equations hold on the other readings), readings that
-// are not a sine in time refused, off unless asked for, and the time a long record takes.
+// are not a sine in time refused, off unless asked for, and a long record fitted at its start only
+// (its time limit is in sineFit.timing.test.ts).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analyseHistogram } from './histogram';
@@ -91,10 +92,6 @@ test('refused: random phases, noise, too few readings; a run with a gap uses its
 test('a long record is fitted at its start only', () => {
   const t = adcLevels({ bits: 10, seed: 3, dnlSigma: 0.05 });
   const x = timed(t, { n: FIT_MAX + 50_000, a: 516, c: 511.5, f: 0.01234567, phase: 0, noise: 0.3, seed: 5 });
-  const t0 = performance.now();
   const g = fitted(fitCodeSine(x, null, 0, 1024));
-  const ms = performance.now() - t0;
   assert.equal(g.samples, FIT_MAX);
-  assert.ok(ms < 5000, `${ms} ms`);
-  console.log(`# sine fit of ${FIT_MAX} readings: ${ms.toFixed(0)} ms`);
 });

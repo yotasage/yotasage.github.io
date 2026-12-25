@@ -80,6 +80,9 @@ export class PanZoom {
   private start: View = this.view;
   private startFit = true;
   private off: Array<() => void> = [];
+  /** The page scrolled or was resized inside a drag: the box's place on screen is read again at the next input. */
+  private stale = false;
+  private watching = false;
 
   constructor(box: HTMLElement, opt: PanZoomOptions) {
     this.box = box;
@@ -100,6 +103,7 @@ export class PanZoom {
   destroy(): void {
     for (const f of this.off) f();
     this.off = [];
+    this.watch(false);
     if (this.raf) cancelAnimationFrame(this.raf);
     clearTimeout(this.settleTimer);
   }
@@ -191,6 +195,25 @@ export class PanZoom {
     const b = this.box.getBoundingClientRect();
     this.left = b.left;
     this.topPx = b.top;
+    this.stale = false;
+  }
+
+  // BL175: the box's place is read at the press, not at every move (a layout read per pointer move costs a drag's
+  // frame). A scroll of the page or of anything around the box (keys, the browser's own, a script) or a resize while a
+  // pointer is down moves the box under the pointer, so both are listened for during a drag only, and the next move
+  // or the release reads the place again: one read per scroll, none otherwise.
+  private readonly moved = (): void => { this.stale = true; };
+
+  private watch(on: boolean): void {
+    if (on === this.watching || typeof window === 'undefined') return;
+    this.watching = on;
+    if (on) {
+      window.addEventListener('scroll', this.moved, { capture: true, passive: true });
+      window.addEventListener('resize', this.moved, { passive: true });
+    } else {
+      window.removeEventListener('scroll', this.moved, { capture: true });
+      window.removeEventListener('resize', this.moved);
+    }
   }
 
   private slot(id: number): number { return this.ids[0] === id ? 0 : this.ids[1] === id ? 1 : -1; }
@@ -203,6 +226,7 @@ export class PanZoom {
     const x = e.clientX - this.left, y = e.clientY - this.topPx;
     if (this.count === 0 && this.handleId < 0 && this.handles?.hit(x, y, e.target)) {
       this.handleId = e.pointerId;
+      this.watch(true);
       try { this.box.setPointerCapture(e.pointerId); } catch { /* gone or synthetic */ }
       this.handles.down(e.pointerId, x, y, e.pointerType === 'touch', e.timeStamp);
       e.preventDefault();
@@ -215,6 +239,7 @@ export class PanZoom {
     this.px[i] = x;
     this.py[i] = y;
     this.count++;
+    this.watch(true);
     try { this.box.setPointerCapture(e.pointerId); } catch { /* gone */ }
     if (this.count === 1) {
       this.tap = true;
@@ -227,6 +252,7 @@ export class PanZoom {
 
   private readonly pointerMove = (e: PointerEvent): void => {
     if (this.handleId < 0 && this.count === 0) return;
+    if (this.stale) this.rect();
     const x = e.clientX - this.left, y = e.clientY - this.topPx;
     if (e.pointerId === this.handleId) { this.handles?.move(e.pointerId, x, y); return; }
     const i = this.slot(e.pointerId);
@@ -252,11 +278,14 @@ export class PanZoom {
   private release(e: PointerEvent, cancelled: boolean): void {
     if (e.pointerId === this.handleId) {
       this.handleId = -1;
+      if (this.stale) this.rect();
+      this.watch(false);
       this.handles?.up(e.pointerId, e.clientX - this.left, e.clientY - this.topPx, cancelled, e.timeStamp);
       return;
     }
     const i = this.slot(e.pointerId);
     if (i < 0) return;
+    if (this.count === 1) this.watch(false);
     if (this.count === 1) {
       if (cancelled) {
         // The browser took the touch for a page scroll (pan-y): undo what the finger moved before that.

@@ -1,7 +1,7 @@
 // check-py.mjs' checks of the stacked figures' scripts (moved here in K27b): the charts as (a) over (b): with one x
 // axis every panel at one range and only the bottom one with x tick labels and a label, each letter (and name) at its
-// axes' left above it, the axes apart and in order (K19a, BL488). K26b (BL597): the drift-model stacks' six axes (three
-// parts of o over g) in order, each part's title "(a) A − B" over its first, each part on its own clock. K27b (BL593):
+// axes' left above it, the axes apart and in order (K19a, BL488). K26b (BL897): the drift-model stacks' six axes (three
+// parts of o over g) in order, each part's title "(a) A − B" over its first, each part on its own clock. K27b (BL893):
 // the legend in the panel and at the place the drawn figure has it, or above the panels where that has it (`moved`
 // counts the scripts whose own layout covers something there and that took the next free place).
 
@@ -46,5 +46,5 @@ export function checkStack(k, J, cmu, ok, tally) {
 
 export function reportStack(tally) {
   console.log(`  K19a: ${tally.stacks ?? 0} stacked figures checked: axes in order, letters, the shared x axis; K26b: ${tally.pnStacks ?? 0} of them the pair's drift model with P and N (six axes, named parts, own clocks)`);
-  console.log(`  K27b (BL593): ${tally.spots ?? 0} automatic stack legends, ${(tally.spots ?? 0) - (tally.spotMoved ?? []).length} where the drawn figure has them${tally.spotMoved ? `; the next free place in ${tally.spotMoved.join(', ')}` : ''}`);
+  console.log(`  K27b (BL893): ${tally.spots ?? 0} automatic stack legends, ${(tally.spots ?? 0) - (tally.spotMoved ?? []).length} where the drawn figure has them${tally.spotMoved ? `; the next free place in ${tally.spotMoved.join(', ')}` : ''}`);
 }

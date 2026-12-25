@@ -1,5 +1,5 @@
 /**
- * K27c (BL591): the settling figure's "Settling of" in its settings, as the Analyser's Steps section has it
+ * K27c (BL891): the settling figure's "Settling of" in its settings, as the Analyser's Steps section has it
  * (InspectorSettling.tsx): every visit (or each band of visit lengths) or one step, whose visit is typed by its number
  * in the Visits table or stepped with ‹ ›. The figure keeps the visit's time (lib/inl/export/settlingOf.ts). Every
  * change is one edit of the figure, so undo takes it back.

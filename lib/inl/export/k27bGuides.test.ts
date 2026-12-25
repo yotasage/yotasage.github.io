@@ -1,4 +1,4 @@
-// K27b (BL599): the Export tab's comparison figures with the ±0.5 and ±1 LSB guides and the typed limit: off by default,
+// K27b (BL899): the Export tab's comparison figures with the ±0.5 and ±1 LSB guides and the typed limit: off by default,
 // the Analyser's copied by Add the chart shown, drawn and written with a per-range limit named by its form.
 import assert from 'node:assert/strict';
 import test from 'node:test';

@@ -7,7 +7,6 @@ export const en = {
   'serialCaps.openTitle': 'Edit the capture {name}',
   'serialCaps.values': 'Values of {name}',
   'serialCaps.readingTitle': 'The latest reading on {port}',
-  'serialCaps.noReadingTitle': 'No reading: no tile or logger on {port} uses {name}',
   'serialCaps.noPort': 'No port shown',
   'serialCaps.usedBy': 'Used by:',
   'serialCaps.unused': 'Not used yet',

@@ -3,23 +3,23 @@
 // Framework-free; zero external dependencies; no node:* imports.
 
 import { exprToLatex, exprToText } from './ast';
-import { evalAstNumeric, evaluateInput } from './eval';
+import { evalAstNumeric, suggestValueConversions } from './eval';
 import { parseEquation, solveEquationNumeric, solveEquationSymbolic } from './invert';
 import { parseExpression } from './parse';
-import { dimIsZero, parseUnitExpr, suggestConversions, type UnitSpec } from './units';
+import { evaluateVariableSet } from './scope';
+import { type CompanionHint, getCompanionHints } from './hints';
+import { dimIsZero, parseUnitExpr, type UnitSpec } from './units';
 import {
+  applyUnit,
   CalcError,
   type CalcValue,
-  type CompanionHint,
   formatBaseSI,
   formatValueLatex,
   formatValueText,
-  fromNumberAndUnit,
-  getCompanionHints,
   vConvert,
 } from './value';
 
-export type LayoutCategory = 'rc-rlc' | 'rf-waves' | 'power-dc' | 'decibels' | 'geometry' | 'custom';
+export type LayoutCategory = 'rc-rlc' | 'rf-waves' | 'power-dc' | 'decibels' | 'mechanics' | 'geometry' | 'custom';
 
 export interface LayoutVariable {
   symbol: string;
@@ -70,365 +70,15 @@ export const LAYOUT_CATEGORIES: readonly LayoutCategory[] = [
   'rf-waves',
   'power-dc',
   'decibels',
+  'mechanics',
   'geometry',
   'custom',
 ];
 
 const VALID_CATEGORY_SET = new Set<string>(LAYOUT_CATEGORIES);
 
-const preset = (l: Omit<SmartCalcLayoutV1, 'schemaVersion' | 'builtIn'>): SmartCalcLayoutV1 => ({
-  schemaVersion: 1,
-  builtIn: true,
-  ...l,
-});
-
-export const BUILTIN_LAYOUTS: readonly SmartCalcLayoutV1[] = [
-  // RC & RLC
-  preset({
-    id: 'rc-time-constant',
-    name: 'RC Time Constant',
-    category: 'rc-rlc',
-    description: 'Time constant of a first-order RC circuit.',
-    equation: 'tau = R * C',
-    latex: '\\tau = R \\cdot C',
-    variables: [
-      { symbol: 'tau', label: 'Time constant (τ)', defaultUnit: 's', example: '1 us' },
-      { symbol: 'R', label: 'Resistance (R)', defaultUnit: 'ohm', example: '10 kOhm' },
-      { symbol: 'C', label: 'Capacitance (C)', defaultUnit: 'F', example: '100 pF' },
-    ],
-    solvers: {
-      tau: { expr: 'R * C', latex: '\\tau = R \\cdot C' },
-      R: { expr: 'tau / C', latex: 'R = \\frac{\\tau}{C}' },
-      C: { expr: 'tau / R', latex: 'C = \\frac{\\tau}{R}' },
-    },
-  }),
-  preset({
-    id: 'rc-cutoff',
-    name: 'RC Cutoff Frequency',
-    category: 'rc-rlc',
-    description: '−3 dB corner frequency of a first-order RC filter.',
-    equation: 'f_c = 1 / (2 * pi * R * C)',
-    latex: 'f_c = \\frac{1}{2\\pi R C}',
-    variables: [
-      { symbol: 'f_c', label: 'Cutoff frequency (f_c)', defaultUnit: 'Hz', example: '159.15 kHz' },
-      { symbol: 'R', label: 'Resistance (R)', defaultUnit: 'ohm', example: '10 kOhm' },
-      { symbol: 'C', label: 'Capacitance (C)', defaultUnit: 'F', example: '100 pF' },
-    ],
-    solvers: {
-      f_c: { expr: '1 / (2 * pi * R * C)', latex: 'f_c = \\frac{1}{2\\pi R C}' },
-      R: { expr: '1 / (2 * pi * f_c * C)', latex: 'R = \\frac{1}{2\\pi f_c C}' },
-      C: { expr: '1 / (2 * pi * f_c * R)', latex: 'C = \\frac{1}{2\\pi f_c R}' },
-    },
-  }),
-  preset({
-    id: 'rl-time-constant',
-    name: 'RL Time Constant',
-    category: 'rc-rlc',
-    description: 'Time constant of a first-order RL circuit.',
-    equation: 'tau = L / R',
-    latex: '\\tau = \\frac{L}{R}',
-    variables: [
-      { symbol: 'tau', label: 'Time constant (τ)', defaultUnit: 's', example: '200 ns' },
-      { symbol: 'L', label: 'Inductance (L)', defaultUnit: 'H', example: '10 uH' },
-      { symbol: 'R', label: 'Resistance (R)', defaultUnit: 'ohm', example: '50 ohm' },
-    ],
-    solvers: {
-      tau: { expr: 'L / R', latex: '\\tau = \\frac{L}{R}' },
-      L: { expr: 'tau * R', latex: 'L = \\tau \\cdot R' },
-      R: { expr: 'L / tau', latex: 'R = \\frac{L}{\\tau}' },
-    },
-  }),
-  preset({
-    id: 'lc-resonance',
-    name: 'LC Resonant Frequency',
-    category: 'rc-rlc',
-    description: 'Resonant frequency of an ideal series or parallel LC tank.',
-    equation: 'f_0 = 1 / (2 * pi * sqrt(L * C))',
-    latex: 'f_0 = \\frac{1}{2\\pi\\sqrt{LC}}',
-    variables: [
-      { symbol: 'f_0', label: 'Resonant frequency (f₀)', defaultUnit: 'Hz', example: '15.915 MHz' },
-      { symbol: 'L', label: 'Inductance (L)', defaultUnit: 'H', example: '1 uH' },
-      { symbol: 'C', label: 'Capacitance (C)', defaultUnit: 'F', example: '100 pF' },
-    ],
-    solvers: {
-      f_0: { expr: '1 / (2 * pi * sqrt(L * C))', latex: 'f_0 = \\frac{1}{2\\pi\\sqrt{LC}}' },
-      L: { expr: '1 / ((2 * pi * f_0)^2 * C)', latex: 'L = \\frac{1}{(2\\pi f_0)^2 C}' },
-      C: { expr: '1 / ((2 * pi * f_0)^2 * L)', latex: 'C = \\frac{1}{(2\\pi f_0)^2 L}' },
-    },
-  }),
-  preset({
-    id: 'capacitive-reactance',
-    name: 'Capacitive Reactance',
-    category: 'rc-rlc',
-    description: 'Magnitude of capacitive reactance X_C at frequency f.',
-    equation: 'X_C = 1 / (2 * pi * f * C)',
-    latex: 'X_C = \\frac{1}{2\\pi f C}',
-    variables: [
-      { symbol: 'X_C', label: 'Reactance (X_C)', defaultUnit: 'ohm', example: '1.592 kOhm' },
-      { symbol: 'f', label: 'Frequency (f)', defaultUnit: 'Hz', example: '1 MHz' },
-      { symbol: 'C', label: 'Capacitance (C)', defaultUnit: 'F', example: '100 pF' },
-    ],
-    solvers: {
-      X_C: { expr: '1 / (2 * pi * f * C)', latex: 'X_C = \\frac{1}{2\\pi f C}' },
-      f: { expr: '1 / (2 * pi * X_C * C)', latex: 'f = \\frac{1}{2\\pi X_C C}' },
-      C: { expr: '1 / (2 * pi * f * X_C)', latex: 'C = \\frac{1}{2\\pi f X_C}' },
-    },
-  }),
-  preset({
-    id: 'inductive-reactance',
-    name: 'Inductive Reactance',
-    category: 'rc-rlc',
-    description: 'Magnitude of inductive reactance X_L at frequency f.',
-    equation: 'X_L = 2 * pi * f * L',
-    latex: 'X_L = 2\\pi f L',
-    variables: [
-      { symbol: 'X_L', label: 'Reactance (X_L)', defaultUnit: 'ohm', example: '62.83 ohm' },
-      { symbol: 'f', label: 'Frequency (f)', defaultUnit: 'Hz', example: '10 MHz' },
-      { symbol: 'L', label: 'Inductance (L)', defaultUnit: 'H', example: '1 uH' },
-    ],
-    solvers: {
-      X_L: { expr: '2 * pi * f * L', latex: 'X_L = 2\\pi f L' },
-      f: { expr: 'X_L / (2 * pi * L)', latex: 'f = \\frac{X_L}{2\\pi L}' },
-      L: { expr: 'X_L / (2 * pi * f)', latex: 'L = \\frac{X_L}{2\\pi f}' },
-    },
-  }),
-
-  // RF & Waves
-  preset({
-    id: 'period-frequency',
-    name: 'Period & Frequency',
-    category: 'rf-waves',
-    description: 'Reciprocal relationship between period T and frequency f.',
-    equation: 'T = 1 / f',
-    latex: 'T = \\frac{1}{f}',
-    variables: [
-      { symbol: 'T', label: 'Period (T)', defaultUnit: 's', example: '10 ns' },
-      { symbol: 'f', label: 'Frequency (f)', defaultUnit: 'Hz', example: '100 MHz' },
-    ],
-    solvers: {
-      T: { expr: '1 / f', latex: 'T = \\frac{1}{f}' },
-      f: { expr: '1 / T', latex: 'f = \\frac{1}{T}' },
-    },
-  }),
-  preset({
-    id: 'angular-frequency',
-    name: 'Angular Frequency',
-    category: 'rf-waves',
-    description: 'Convert between linear frequency f and angular frequency ω.',
-    equation: 'omega = 2 * pi * f',
-    latex: '\\omega = 2\\pi f',
-    variables: [
-      { symbol: 'omega', label: 'Angular frequency (ω)', defaultUnit: 'rad/s', example: '6.283e6 rad/s' },
-      { symbol: 'f', label: 'Frequency (f)', defaultUnit: 'Hz', example: '1 MHz' },
-    ],
-    solvers: {
-      omega: { expr: '(2 * pi * f) to rad/s', latex: '\\omega = 2\\pi f' },
-      f: { expr: 'omega / (2 * pi)', latex: 'f = \\frac{\\omega}{2\\pi}' },
-    },
-  }),
-  preset({
-    id: 'wavelength-freespace',
-    name: 'Wavelength (Free Space)',
-    category: 'rf-waves',
-    description: 'Electromagnetic wavelength in vacuum λ = c / f.',
-    equation: 'lambda = c / f',
-    latex: '\\lambda = \\frac{c}{f}',
-    variables: [
-      { symbol: 'lambda', label: 'Wavelength (λ)', defaultUnit: 'm', example: '124.9 mm' },
-      { symbol: 'f', label: 'Frequency (f)', defaultUnit: 'Hz', example: '2.4 GHz' },
-    ],
-    solvers: {
-      lambda: { expr: 'c / f', latex: '\\lambda = \\frac{c}{f}' },
-      f: { expr: 'c / lambda', latex: 'f = \\frac{c}{\\lambda}' },
-    },
-  }),
-
-  // Power & DC
-  preset({
-    id: 'ohms-law',
-    name: "Ohm's Law",
-    category: 'power-dc',
-    description: 'Voltage, current, and resistance relationship.',
-    equation: 'V = I * R',
-    latex: 'V = I \\cdot R',
-    variables: [
-      { symbol: 'V', label: 'Voltage (V)', defaultUnit: 'V', example: '3.3 V' },
-      { symbol: 'I', label: 'Current (I)', defaultUnit: 'A', example: '10 mA' },
-      { symbol: 'R', label: 'Resistance (R)', defaultUnit: 'ohm', example: '330 ohm' },
-    ],
-    solvers: {
-      V: { expr: 'I * R', latex: 'V = I \\cdot R' },
-      I: { expr: 'V / R', latex: 'I = \\frac{V}{R}' },
-      R: { expr: 'V / I', latex: 'R = \\frac{V}{I}' },
-    },
-  }),
-  preset({
-    id: 'dc-power-vi',
-    name: 'Electrical Power (V · I)',
-    category: 'power-dc',
-    description: 'Power dissipated from voltage and current.',
-    equation: 'P = V * I',
-    latex: 'P = V \\cdot I',
-    variables: [
-      { symbol: 'P', label: 'Power (P)', defaultUnit: 'W', example: '1.25 W' },
-      { symbol: 'V', label: 'Voltage (V)', defaultUnit: 'V', example: '5 V' },
-      { symbol: 'I', label: 'Current (I)', defaultUnit: 'A', example: '250 mA' },
-    ],
-    solvers: {
-      P: { expr: 'V * I', latex: 'P = V \\cdot I' },
-      V: { expr: 'P / I', latex: 'V = \\frac{P}{I}' },
-      I: { expr: 'P / V', latex: 'I = \\frac{P}{V}' },
-    },
-  }),
-  preset({
-    id: 'power-v2-r',
-    name: 'Power from Voltage & Resistance',
-    category: 'power-dc',
-    description: 'Resistor power dissipation P = V² / R.',
-    equation: 'P = V^2 / R',
-    latex: 'P = \\frac{V^2}{R}',
-    variables: [
-      { symbol: 'P', label: 'Power (P)', defaultUnit: 'W', example: '20 mW' },
-      { symbol: 'V', label: 'Voltage (V)', defaultUnit: 'V', example: '1 V' },
-      { symbol: 'R', label: 'Resistance (R)', defaultUnit: 'ohm', example: '50 ohm' },
-    ],
-    solvers: {
-      P: { expr: 'V^2 / R', latex: 'P = \\frac{V^2}{R}' },
-      V: { expr: 'sqrt(P * R)', latex: 'V = \\sqrt{P \\cdot R}' },
-      R: { expr: 'V^2 / P', latex: 'R = \\frac{V^2}{P}' },
-    },
-  }),
-  preset({
-    id: 'voltage-divider',
-    name: 'Voltage Divider',
-    category: 'power-dc',
-    description: 'Unloaded resistive voltage divider V_out = V_in · R₂ / (R₁ + R₂).',
-    equation: 'V_out = V_in * R_2 / (R_1 + R_2)',
-    latex: 'V_{\\text{out}} = V_{\\text{in}} \\cdot \\frac{R_2}{R_1 + R_2}',
-    variables: [
-      { symbol: 'V_out', label: 'Output voltage (V_out)', defaultUnit: 'V', example: '3.3 V' },
-      { symbol: 'V_in', label: 'Input voltage (V_in)', defaultUnit: 'V', example: '5 V' },
-      { symbol: 'R_1', label: 'Top resistor (R₁)', defaultUnit: 'ohm', example: '5.1 kOhm' },
-      { symbol: 'R_2', label: 'Bottom resistor (R₂)', defaultUnit: 'ohm', example: '10 kOhm' },
-    ],
-    solvers: {
-      V_out: { expr: 'V_in * R_2 / (R_1 + R_2)', latex: 'V_{\\text{out}} = V_{\\text{in}} \\cdot \\frac{R_2}{R_1 + R_2}' },
-      V_in: { expr: 'V_out * (R_1 + R_2) / R_2', latex: 'V_{\\text{in}} = V_{\\text{out}} \\cdot \\frac{R_1 + R_2}{R_2}' },
-      R_1: { expr: 'R_2 * (V_in - V_out) / V_out', latex: 'R_1 = R_2 \\cdot \\frac{V_{\\text{in}} - V_{\\text{out}}}{V_{\\text{out}}}' },
-      R_2: { expr: 'R_1 * V_out / (V_in - V_out)', latex: 'R_2 = R_1 \\cdot \\frac{V_{\\text{out}}}{V_{\\text{in}} - V_{\\text{out}}}' },
-    },
-  }),
-  preset({
-    id: 'parallel-resistors',
-    name: 'Parallel Resistors',
-    category: 'power-dc',
-    description: 'Equivalent resistance of two resistors in parallel.',
-    equation: 'R_eq = (R_1 * R_2) / (R_1 + R_2)',
-    latex: 'R_{\\text{eq}} = \\frac{R_1 R_2}{R_1 + R_2}',
-    variables: [
-      { symbol: 'R_eq', label: 'Equivalent (R_eq)', defaultUnit: 'ohm', example: '3.333 kOhm' },
-      { symbol: 'R_1', label: 'Resistor 1 (R₁)', defaultUnit: 'ohm', example: '10 kOhm' },
-      { symbol: 'R_2', label: 'Resistor 2 (R₂)', defaultUnit: 'ohm', example: '5 kOhm' },
-    ],
-    solvers: {
-      R_eq: { expr: '(R_1 * R_2) / (R_1 + R_2)', latex: 'R_{\\text{eq}} = \\frac{R_1 R_2}{R_1 + R_2}' },
-      R_1: { expr: '(R_eq * R_2) / (R_2 - R_eq)', latex: 'R_1 = \\frac{R_{\\text{eq}} R_2}{R_2 - R_{\\text{eq}}}' },
-      R_2: { expr: '(R_eq * R_1) / (R_1 - R_eq)', latex: 'R_2 = \\frac{R_{\\text{eq}} R_1}{R_1 - R_{\\text{eq}}}' },
-    },
-  }),
-
-  // Decibels
-  preset({
-    id: 'dbm-watts',
-    name: 'dBm ↔ Power (W)',
-    category: 'decibels',
-    description: 'Convert between RF power level in dBm and linear power in Watts.',
-    equation: 'P_dBm = dbm(P_W)',
-    latex: 'P_{\\text{dBm}} = 10\\log_{10}\\!\\left(\\frac{P_W}{1\\,\\text{mW}}\\right)',
-    variables: [
-      { symbol: 'P_dBm', label: 'Power level (dBm)', defaultUnit: 'dBm', example: '20 dBm' },
-      { symbol: 'P_W', label: 'Linear power (W)', defaultUnit: 'W', example: '100 mW' },
-    ],
-    solvers: {
-      P_dBm: { expr: 'P_W to dBm', latex: 'P_{\\text{dBm}} = 10\\log_{10}\\!\\left(\\frac{P_W}{1\\,\\text{mW}}\\right)' },
-      P_W: { expr: 'fromDbm(P_dBm)', latex: 'P_W = 10^{(P_{\\text{dBm}} - 30)/10}\\,\\text{W}' },
-    },
-  }),
-  preset({
-    id: 'db-voltage-ratio',
-    name: 'dB ↔ Voltage Ratio',
-    category: 'decibels',
-    description: 'Voltage gain or attenuation in dB (20·log₁₀(V_out / V_in)).',
-    equation: 'G_dB = db(V_out / V_in)',
-    latex: 'G_{\\text{dB}} = 20\\log_{10}\\!\\left(\\frac{V_{\\text{out}}}{V_{\\text{in}}}\\right)',
-    variables: [
-      { symbol: 'G_dB', label: 'Gain (dB)', defaultUnit: 'dB', example: '6.02 dB' },
-      { symbol: 'V_out', label: 'Output voltage (V_out)', defaultUnit: 'V', example: '2 V' },
-      { symbol: 'V_in', label: 'Input voltage (V_in)', defaultUnit: 'V', example: '1 V' },
-    ],
-    solvers: {
-      G_dB: { expr: 'db(V_out / V_in)', latex: 'G_{\\text{dB}} = 20\\log_{10}\\!\\left(\\frac{V_{\\text{out}}}{V_{\\text{in}}}\\right)' },
-      V_out: { expr: 'V_in * fromDb(G_dB)', latex: 'V_{\\text{out}} = V_{\\text{in}} \\cdot 10^{G_{\\text{dB}}/20}' },
-      V_in: { expr: 'V_out / fromDb(G_dB)', latex: 'V_{\\text{in}} = \\frac{V_{\\text{out}}}{10^{G_{\\text{dB}}/20}}' },
-    },
-  }),
-
-  // Geometry
-  preset({
-    id: 'rect-area',
-    name: 'Rectangle Area',
-    category: 'geometry',
-    description: 'Area of a rectangle (e.g. IC die, PCB pad, trace cross-section).',
-    equation: 'A = w * h',
-    latex: 'A = w \\cdot h',
-    variables: [
-      { symbol: 'A', label: 'Area (A)', defaultUnit: 'mm^2', example: '1000 um^2' },
-      { symbol: 'w', label: 'Width (w)', defaultUnit: 'mm', example: '25 um' },
-      { symbol: 'h', label: 'Height (h)', defaultUnit: 'mm', example: '40 um' },
-    ],
-    solvers: {
-      A: { expr: 'w * h', latex: 'A = w \\cdot h' },
-      w: { expr: 'A / h', latex: 'w = \\frac{A}{h}' },
-      h: { expr: 'A / w', latex: 'h = \\frac{A}{w}' },
-    },
-  }),
-  preset({
-    id: 'circle-area',
-    name: 'Circle Area',
-    category: 'geometry',
-    description: 'Area of a circle from radius r (e.g. via pad or wire cross-section).',
-    equation: 'A = pi * r^2',
-    latex: 'A = \\pi r^2',
-    variables: [
-      { symbol: 'A', label: 'Area (A)', defaultUnit: 'mm^2', example: '0.7854 mm^2' },
-      { symbol: 'r', label: 'Radius (r)', defaultUnit: 'mm', example: '0.5 mm' },
-    ],
-    solvers: {
-      A: { expr: 'pi * r^2', latex: 'A = \\pi r^2' },
-      r: { expr: 'sqrt(A / pi)', latex: 'r = \\sqrt{\\frac{A}{\\pi}}' },
-    },
-  }),
-  preset({
-    id: 'box-volume',
-    name: 'Box Volume',
-    category: 'geometry',
-    description: 'Volume of a rectangular prism V = w · h · d.',
-    equation: 'V = w * h * d',
-    latex: 'V = w \\cdot h \\cdot d',
-    variables: [
-      { symbol: 'V', label: 'Volume (V)', defaultUnit: 'cm^3', example: '24 cm^3' },
-      { symbol: 'w', label: 'Width (w)', defaultUnit: 'cm', example: '4 cm' },
-      { symbol: 'h', label: 'Height (h)', defaultUnit: 'cm', example: '3 cm' },
-      { symbol: 'd', label: 'Depth (d)', defaultUnit: 'cm', example: '2 cm' },
-    ],
-    solvers: {
-      V: { expr: 'w * h * d', latex: 'V = w \\cdot h \\cdot d' },
-      w: { expr: 'V / (h * d)', latex: 'w = \\frac{V}{h \\cdot d}' },
-      h: { expr: 'V / (w * d)', latex: 'h = \\frac{V}{w \\cdot d}' },
-      d: { expr: 'V / (w * h)', latex: 'd = \\frac{V}{w \\cdot h}' },
-    },
-  }),
-];
+/** The built-in presets live in `./layoutPresets` (kept out of this file for the 40 kB budget). */
+export { BUILTIN_LAYOUTS } from './layoutPresets';
 
 // ---------------------------------------------------------------------------
 // JSON Serialization & Strict Validation
@@ -623,55 +273,94 @@ export function validateLayoutJson(rawText: string): ValidationResult {
 // Bidirectional Layout Solver
 // ---------------------------------------------------------------------------
 
-/** Parse a single variable input string, applying `defaultUnit` if the user gave a bare dimensionless number. */
-function parseVariableInput(raw: string, variable: LayoutVariable): CalcValue {
-  const trimmed = raw.trim();
-  if (!trimmed) throw new CalcError(`Enter a value for ${variable.label}`);
-  const evaluated = evaluateInput(trimmed);
-  if (evaluated.kind !== 'value') {
-    throw new CalcError(`${variable.label} must evaluate to a numeric value`);
-  }
-  const val = evaluated.value;
+/** Give a bare dimensionless number (real or complex) the variable's `defaultUnit`. */
+function withDefaultUnit(val: CalcValue, variable: LayoutVariable): { value: CalcValue; applied: boolean } {
   if (variable.defaultUnit && dimIsZero(val.dim) && !val.logKind && !val.tempKind && !val.dataKind && !val.angleKind) {
     const defUnit = parseUnitExpr(variable.defaultUnit);
-    if (defUnit) {
-      return fromNumberAndUnit(val.re, defUnit);
+    if (defUnit) return { value: applyUnit(val, defUnit), applied: true };
+  }
+  return { value: val, applied: false };
+}
+
+/**
+ * Evaluate the value fields of every variable but `solveFor`. A field may use the other fields (`2*R_1`) and the
+ * stored variables in `storedVars`, in any order; a field of the same name as a stored variable wins.
+ */
+function evaluateLayoutInputs(
+  layout: SmartCalcLayoutV1,
+  solveFor: string,
+  inputs: Readonly<Record<string, string>>,
+  storedVars: Readonly<Record<string, CalcValue>>,
+): { values: Record<string, CalcValue>; order: string[]; defaultApplied: Set<string> } {
+  const known = layout.variables.filter((v) => v.symbol !== solveFor);
+  for (const v of known) {
+    if (!(inputs[v.symbol] ?? '').trim()) throw new CalcError(`Enter a value for ${v.label}`);
+  }
+  const bySymbol = new Map(known.map((v) => [v.symbol, v]));
+  const defaultApplied = new Set<string>();
+  const scope = evaluateVariableSet(
+    known.map((v) => ({ name: v.symbol, expr: inputs[v.symbol].trim() })),
+    {
+      base: storedVars,
+      finish: (name, value) => {
+        const res = withDefaultUnit(value, bySymbol.get(name)!);
+        if (res.applied) defaultApplied.add(name);
+        return res.value;
+      },
+      blocked: new Map([[solveFor, `Uses ${solveFor}, which is being solved for`]]),
+    },
+  );
+  for (const v of known) {
+    const entry = scope.entries[v.symbol];
+    if (entry?.error) throw new CalcError(`${v.label}: ${entry.error}`);
+    if (!Object.prototype.hasOwnProperty.call(scope.values, v.symbol)) {
+      throw new CalcError(`${v.label} must evaluate to a numeric value`);
     }
   }
-  return val;
+  return { values: scope.values, order: scope.order, defaultApplied };
 }
+
+const PLAIN_NUMBER_RE = /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 
 /** Build a human-friendly calculator expression with substituted input values for "Send to Calculator". */
 function buildCalculatorExpr(
-  exprStr: string,
+  targetRhs: string,
   inputs: Readonly<Record<string, string>>,
   variables: readonly LayoutVariable[],
   solveFor: string,
+  order: readonly string[],
+  defaultApplied: ReadonlySet<string>,
 ): string {
+  // Each assignment after the fields it uses, so the lines evaluate top to bottom.
+  const rank = new Map(order.map((name, i) => [name, i]));
   const assignments = variables
     .filter((v) => v.symbol !== solveFor && (inputs[v.symbol] ?? '').trim())
+    .sort((a, b) => (rank.get(a.symbol) ?? 0) - (rank.get(b.symbol) ?? 0))
     .map((v) => {
       const raw = inputs[v.symbol].trim();
-      const needsUnit = v.defaultUnit && /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(raw);
-      return `${v.symbol} = ${needsUnit ? `${raw} ${v.defaultUnit}` : raw}`;
+      if (defaultApplied.has(v.symbol) && v.defaultUnit) {
+        const rhs = PLAIN_NUMBER_RE.test(raw) ? `${raw} ${v.defaultUnit}` : `(${raw}) ${v.defaultUnit}`;
+        return `${v.symbol} = ${rhs}`;
+      }
+      return `${v.symbol} = ${raw}`;
     });
-  return assignments.length > 0 ? `${assignments.join('\n')}\n${solveFor} = ${exprStr}` : `${solveFor} = ${exprStr}`;
+  return assignments.length > 0 ? `${assignments.join('\n')}\n${solveFor} = ${targetRhs}` : `${solveFor} = ${targetRhs}`;
 }
 
-/** Solve any variable `solveFor` in `layout` given string values for the remaining variables. */
+/**
+ * Solve any variable `solveFor` in `layout` given string values for the remaining variables. A value may be an
+ * expression of the other fields and of `storedVars` (the calculator's Variables table).
+ */
 export function solveLayout(
   layout: SmartCalcLayoutV1,
   solveFor: string,
   inputs: Readonly<Record<string, string>>,
+  storedVars: Readonly<Record<string, CalcValue>> = {},
 ): LayoutSolveResult {
   const targetVar = layout.variables.find((v) => v.symbol === solveFor);
   if (!targetVar) throw new CalcError(`Variable "${solveFor}" is not part of layout "${layout.name}"`);
 
-  const knownVars: Record<string, CalcValue> = {};
-  for (const v of layout.variables) {
-    if (v.symbol === solveFor) continue;
-    knownVars[v.symbol] = parseVariableInput(inputs[v.symbol] ?? '', v);
-  }
+  const { values: knownVars, order, defaultApplied } = evaluateLayoutInputs(layout, solveFor, inputs, storedVars);
 
   let value: CalcValue;
   let formulaLatex: string;
@@ -702,17 +391,24 @@ export function solveLayout(
     }
   }
 
-  // If target variable's default unit is a log unit (e.g. dBm) or explicit non-SI unit like rad/s, honor it nicely
+  // If target variable's default unit is a log unit (e.g. dBm) or affine temperature, honor it nicely.
   if (targetVar.defaultUnit && !value.unitForced) {
     const defUnit = parseUnitExpr(targetVar.defaultUnit);
-    if (defUnit && (defUnit.logKind || defUnit.tempKind || defUnit.symbol === 'rad/s')) {
+    if (defUnit && (defUnit.logKind || defUnit.tempKind)) {
       try {
         value = vConvert(value, defUnit);
       } catch {
         // Keep smart auto-prefixed unit
       }
     }
+  } else if (value.unitForced && value.unitHint?.symbol === 'Hz' && targetVar.defaultUnit === 'Hz') {
+    value = { ...value, unitForced: false };
   }
+
+  const targetRhs =
+    method === 'numeric'
+      ? `${formatValueText(value, { digits: 10 })}  # solved numerically from ${layout.equation}`
+      : expressionText;
 
   return {
     solveFor,
@@ -722,17 +418,45 @@ export function solveLayout(
     baseSI: formatBaseSI(value),
     formulaLatex,
     expressionText,
-    calculatorExpr: buildCalculatorExpr(expressionText, inputs, layout.variables, solveFor),
+    calculatorExpr: buildCalculatorExpr(targetRhs, inputs, layout.variables, solveFor, order, defaultApplied),
     hints: getCompanionHints(value),
-    conversions: suggestConversions({
-      dim: value.dim,
-      angleKind: value.angleKind,
-      logKind: value.logKind,
-      tempKind: value.tempKind,
-      dataKind: value.dataKind,
-    }),
+    conversions: suggestValueConversions(value),
     method,
   };
+}
+
+export interface LayoutDraftFields {
+  name: string;
+  category: LayoutCategory;
+  description: string;
+  equation: string;
+  variables: LayoutVariable[];
+}
+
+/**
+ * Build a `SmartCalcLayoutV1` candidate from editor fields.
+ * When editing an existing layout whose `equation` is unchanged, preserve its custom `latex` and `solvers`;
+ * when the equation changes, drop them so the solver rearranges the new equation automatically.
+ */
+export function mergeEditedLayout(
+  existing: SmartCalcLayoutV1 | null,
+  draft: LayoutDraftFields,
+  fallbackId: string,
+): SmartCalcLayoutV1 {
+  const nextEq = draft.equation.trim();
+  const equationUnchanged = Boolean(existing && nextEq === existing.equation.trim());
+  const out: SmartCalcLayoutV1 = {
+    schemaVersion: 1,
+    id: existing?.id ?? fallbackId,
+    name: draft.name.trim(),
+    category: draft.category,
+    description: draft.description.trim(),
+    equation: nextEq,
+    variables: draft.variables,
+  };
+  if (equationUnchanged && existing?.latex) out.latex = existing.latex;
+  if (equationUnchanged && existing?.solvers) out.solvers = existing.solvers;
+  return out;
 }
 
 /** Get the display LaTeX for a layout's equation (falling back to AST-generated LaTeX). */

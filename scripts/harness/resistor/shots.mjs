@@ -8,6 +8,9 @@ import { join, resolve } from 'node:path';
 
 import { chromium } from 'playwright-core';
 
+import { screenFit } from '../kit/index.mjs';
+import { launchEdge } from './edge.mjs';
+
 const folder = process.argv[2];
 const base = process.argv[3] ?? 'http://localhost:3020';
 if (!folder) {
@@ -25,9 +28,7 @@ for (const extra of process.argv.slice(4)) {
 const widths = [[390, 844, 2], [1440, 900, 1000 / 1440]];
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) {
   console.error('Neither Edge nor Chrome could be started.');
   process.exit(1);
@@ -44,8 +45,8 @@ for (const [width, height, deviceScaleFactor] of widths) {
     for (const [name, query] of cases) {
       await page.goto(`${base}/resistor/main${query}`, { waitUntil: 'networkidle' });
       await page.waitForTimeout(250);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      if (overflow > 0) problems.push(`${width} ${colorScheme} ${name}: the page is ${overflow} px wider than the window`);
+      const fit = await screenFit(page);
+      if (!fit.fits) problems.push(`${width} ${colorScheme} ${name}: the page is ${fit.over} px wider than the window: ${fit.problems.join('; ')}`);
       await page.screenshot({ path: join(folder, `${name}-${width}-${colorScheme}.png`), fullPage: true });
       count++;
     }

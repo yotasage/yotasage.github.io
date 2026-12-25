@@ -110,12 +110,12 @@ export class InlCore {
   private failed: Array<{ name: string; message: string }> = [];
   private edits: GroupEdit[] = [];
   private removed: string[] = [];
-  /** K27a (BL581): the typed time corrections by log id. */
+  /** K27a (BL881): the typed time corrections by log id. */
   private times: TimeCorrections = {};
   private logs: Log[] = [];
   /** `stage:slot` → the last result and its key. */
   private readonly cache = new Map<string, { key: string; value: unknown }>();
-  /** K27a (BL591): per log, the steps result of the last analysis with the readings it was made from. */
+  /** K27a (BL891): per log, the steps result of the last analysis with the readings it was made from. */
   private readonly stepped = new Map<string, { key: string; view: LogView; steps: StepsResult; tolLsb: number }>();
   private readonly now: () => number;
   private readonly pause: () => Promise<void>;
@@ -248,7 +248,7 @@ export class InlCore {
     return stageKey('group', log.parts, this.times[log.id] ?? null);
   }
 
-  /** K27a (BL581): the one place a log's times are corrected; every stage reads the view made here. */
+  /** K27a (BL881): the one place a log's times are corrected; every stage reads the view made here. */
   private joined(log: Log): LogView {
     return correctedView(joinLog(log, this.parts), this.times[log.id]);
   }
@@ -295,7 +295,7 @@ export class InlCore {
       }
       const mask = selectionMask(input.view, sel);
       const codes = codeLog ? col(codeLog, link!.clock) : null;
-      // K30 (BL724): the code log's clock fitted, with the typed offset as fallback. Logs without clock times are paired in order.
+      // K30 (BL824): the code log's clock fitted, with the typed offset as fallback. Logs without clock times are paired in order.
       fitted = codes && link!.fit && typed.mode === 'stepped' && input.view.timed && codes.view.timed ? adcCodeClock(input.view, mask, codes.view, link!.clock) : null;
       if (fitted?.clock) codes!.clock = fitted.clock;
       const value: AdcPayload = { log: log.id, key, ...(fitted ? { codeClock: fitted } : {}), ...analyseAdcLog(input, mask, codes, typed) };
@@ -306,7 +306,7 @@ export class InlCore {
     }
   }
 
-  /** K27a (BL591): one visit's own settling, on the readings its steps result was made from. */
+  /** K27a (BL891): one visit's own settling, on the readings its steps result was made from. */
   settling(req: { log: string; key: string; visit: number }): SettlingPayload {
     const s = this.stepped.get(req.log);
     if (!s || s.key !== req.key) throw new InlError('no-data', 'The log has been analysed again since.');

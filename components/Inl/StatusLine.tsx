@@ -55,7 +55,7 @@ export function statusChips(x: InlSession, t: TFunc): string[] {
     out.push(aheadWords(t, logName(x.edit, sp.p), logName(x.edit, sp.n), -pr.clock.offsetMs));
     if (!q.candidate) out.push(t('inl.chip.pair', { p: logName(x.edit, sp.p), n: logName(x.edit, sp.n) }));
   }
-  // K27a (BL581): a typed time correction, wherever times are shown.
+  // K27a (BL881): a typed time correction, wherever times are shown.
   for (const l of x.logs?.logs ?? []) if (l.time) out.push(t('inl.time.chip', { log: logName(x.edit, l), c: timeText(l.time) }));
   const line = r.logs[0]?.linearity.value?.linearity.table.chosen?.kind;
   if (line) out.push(t(`inl.line.${line}`));

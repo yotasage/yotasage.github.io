@@ -62,7 +62,6 @@ export const en = {
   'qrread.results.emptyTitle': 'No codes decoded yet',
   'qrread.results.emptyDesc':
     'Drop an image or PDF, paste a screenshot with Ctrl+V, start your camera, or try a built-in example with three QR codes.',
-  'qrread.results.tryExample': 'Try an example',
 
   'qrread.teaching.wasmTitle': 'Local decoding with ZXing-C++ WebAssembly',
   'qrread.teaching.wasmBody':
@@ -308,7 +307,6 @@ export const nb: Record<keyof typeof en, string> = {
   'qrread.results.emptyTitle': 'Ingen koder dekodet ennå',
   'qrread.results.emptyDesc':
     'Slipp et bilde eller en PDF, lim inn et skjermbilde med Ctrl+V, start kameraet, eller prøv et innebygd eksempel med tre QR-koder.',
-  'qrread.results.tryExample': 'Prøv et eksempel',
 
   'qrread.teaching.wasmTitle': 'Lokal dekoding med ZXing-C++ WebAssembly',
   'qrread.teaching.wasmBody':

@@ -4,6 +4,7 @@
 export const en = {
   'plotter.edit.sweepRuns': 'Show runs of {name}',
   'plotter.edit.sweepColour': 'Colour runs of {name}',
+  'plotter.edit.sweepRun': 'Run measured of {name}',
   'plotter.edit.sweepEnvelope': 'Envelope of {name}',
   'plotter.edit.joinFamily': 'Join as family {name}',
   'plotter.sweep.title': 'Runs',
@@ -41,12 +42,14 @@ export const en = {
   'plotter.sweep.cmdEnvOn': 'Show the envelope band of {name}',
   'plotter.sweep.cmdEnvOff': 'Hide the envelope band of {name}',
   'plotter.sweep.cmdColour': 'Colour the runs of {name} by {by}',
+  'plotter.sweep.cmdRun': 'Measure run {run} of {name}',
   'plotter.sweep.cmdJoin': 'Join {n} open files as one family',
 };
 
 export const nb: Record<keyof typeof en, string> = {
   'plotter.edit.sweepRuns': 'Vis kjøringer av {name}',
   'plotter.edit.sweepColour': 'Farg kjøringene av {name}',
+  'plotter.edit.sweepRun': 'Målt kjøring av {name}',
   'plotter.edit.sweepEnvelope': 'Omhylling av {name}',
   'plotter.edit.joinFamily': 'Slå sammen som familien {name}',
   'plotter.sweep.title': 'Kjøringer',
@@ -84,5 +87,6 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.sweep.cmdEnvOn': 'Vis omhyllingsbåndet til {name}',
   'plotter.sweep.cmdEnvOff': 'Skjul omhyllingsbåndet til {name}',
   'plotter.sweep.cmdColour': 'Farg kjøringene av {name} etter {by}',
+  'plotter.sweep.cmdRun': 'Mål kjøring {run} av {name}',
   'plotter.sweep.cmdJoin': 'Slå sammen {n} åpne filer som én familie',
 };

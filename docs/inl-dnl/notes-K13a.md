@@ -76,7 +76,7 @@ shared worktree); the browser areas ran in the shared worktree, so with K5's eng
 
 ## For the coordinator to merge
 
-- BL499 (`docs/backlog/inl-dnl-2.md`): done in K13a → done-2.md: "plotState.ts `setNotes`/`legendOf` (with
+- BL499 (`docs/backlog/inl-dnl-2.md`): done in K13a → done-inl.md: "plotState.ts `setNotes`/`legendOf` (with
   `setPlotView`) → plot/plotEdit.ts, headline/config.ts `figOf`/`headUndoLabel` (with `editHead`, `shownTiles`) →
   headline/edit.ts, view.ts `pointsYExtent` (with `fitPanel`, `kindOfKey`) → plot/viewMore.ts; B-JS 119.9 → 115.7 kB
   (notes-K13a.md)".

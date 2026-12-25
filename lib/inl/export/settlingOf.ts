@@ -1,5 +1,5 @@
 /**
- * K27c (BL591): what a settling figure of the Export tab is of, kept in its options: `of` '' (every visit; with several
+ * K27c (BL891): what a settling figure of the Export tab is of, kept in its options: `of` '' (every visit; with several
  * bands of visit lengths the one with the most readings, as the Analyser's chart starts), 'band' with `bandLen` (a
  * visit length: the band that holds it, so the figure finds its band again when the bands move) or 'step' with `atMs`,
  * the middle of the visit as stamped in the file. A time and not a number, so the figure stays on its visit when the

@@ -2,7 +2,7 @@
 
 Done 2026-12-19 on `inl-dnl-3` (d934cbdf). Module lines: [modules.md](modules.md) (arch.ts, noise.ts),
 [modules-pairs.md](modules-pairs.md) (pairAllan.ts), [modules-harness.md](modules-harness.md) (check-k7.mjs). The rows
-are narrowed to their page parts (backlog/inl-dnl.md, done-2.md).
+are narrowed to their page parts (backlog/inl-dnl.md, done-inl.md).
 
 ## What the engine computes now
 

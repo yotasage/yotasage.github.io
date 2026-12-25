@@ -1,12 +1,12 @@
-// K27c (docs/inl-dnl/backlog-sweep.md; BL598, BL591, BL705–BL709) on the page:
-// - annotate (`k27cMarks`, BL598): on the linked-logs fixture's log D and the owner's A0/B0 (Noise), M and a click pin a
+// K27c (docs/inl-dnl/backlog-sweep.md; BL898, BL891, BL805–BL809) on the page:
+// - annotate (`k27cMarks`, BL898): on the linked-logs fixture's log D and the owner's A0/B0 (Noise), M and a click pin a
 //   marker on Drift and the Auxiliary chart (a visit), Drift model (a time), Bits (a bit), Averaging (an averaging time)
 //   and Noise (a code); the arrow keys step it, undo takes the step back; the chart button's figure has the same words
 //   in its SVG, Python and TikZ; the session file brings them back. Saves out/k27c-mark-<chart>.png (≤ 1 000 px wide).
-// - exporttab (`k27cSettling`, BL591): the settling figure of each band of the owner's A0 and of one step, next and undo, its
-//   files, and the step kept by its time under a typed offset; (`k27cPooled`, BL705, BL708): Runs, Up/down and the Runs CSV
+// - exporttab (`k27cSettling`, BL891): the settling figure of each band of the owner's A0 and of one step, next and undo, its
+//   files, and the step kept by its time under a typed offset; (`k27cPooled`, BL805, BL808): Runs, Up/down and the Runs CSV
 //   of the pair pooled separately, the Runs map's names in the grey palette.
-// - results (`k27cTransfer`, BL707): the transfer chart with its line's name. Pictures: out/k27c-*.png.
+// - results (`k27cTransfer`, BL807): the transfer chart with its line's name. Pictures: out/k27c-*.png.
 // Called from ui.mjs by `k27cAreas`; the area `k27c` runs them alone.
 import { writeFileSync } from 'node:fs';
 import { chartToTab, grab, grabData, grabFigure, saveSelected, text, toAnalyser, toExport } from './ui-exports.mjs';
@@ -50,19 +50,19 @@ async function shot(page, file) {
 /** One chart: a marker by M and a click, a step by the arrow keys, its undo, and its words in the three files. */
 async function onChart(h, page, kind, re, { fx = 0.45, fy = 0.5, files = true } = {}) {
   const { ok, OUT, join } = h;
-  if (!(await untilOffered(page, kind, true))) return ok(false, `K27c (BL598): ${kind} is offered`);
+  if (!(await untilOffered(page, kind, true))) return ok(false, `K27c (BL898): ${kind} is offered`);
   await chartTab(page, kind);
   await page.waitForFunction((k) => document.querySelector('[data-testid=inl-chart]')?.dataset.kind === k, kind, { timeout: 15000 }).catch(() => {});
   await page.locator(CHART).scrollIntoViewIfNeeded();
   await page.keyboard.press('m');
   const g = await until(page, (q) => q.kind === kind && q.panels.length > 0 && q.traces !== '', 15000);
-  if (!g) return ok(false, `K27c (BL598): ${kind} has traces to pin a marker to`);
+  if (!g) return ok(false, `K27c (BL898): ${kind} has traces to pin a marker to`);
   const p = g.panels[0];
   await page.mouse.click(g.rect.x + p.x + p.w * fx, g.rect.y + p.y + p.h * fy);
   const g1 = await until(page, (q) => marks(q).length === 1);
   const m = marks(g1)[0];
   const box = g1?.N.boxes.find((b) => b.id === m?.id);
-  ok(!!m && Number.isSafeInteger(m.code) && box?.rect?.w > 20, `K27c (BL598): ${kind}: M and a click pin a marker with its label`, m ? `${m.trace} key ${m.code}, label ${box?.rect?.w?.toFixed(0)} px` : JSON.stringify(g1?.N ?? null));
+  ok(!!m && Number.isSafeInteger(m.code) && box?.rect?.w > 20, `K27c (BL898): ${kind}: M and a click pin a marker with its label`, m ? `${m.trace} key ${m.code}, label ${box?.rect?.w?.toFixed(0)} px` : JSON.stringify(g1?.N ?? null));
   if (!m) return null;
   await page.keyboard.press('v');
   // Right (or, at the end, Left) steps it along the trace; one undo entry.
@@ -77,7 +77,7 @@ async function onChart(h, page, kind, re, { fx = 0.45, fy = 0.5, files = true } 
   await page.waitForTimeout(150);
   await page.click('[data-testid=inl-undo]');
   const back = await until(page, (q) => marks(q).some((n) => n.id === m.id && n.code === m.code), 4000);
-  ok(!!stepped && !!back, `K27c (BL598): ${kind}: an arrow key steps the marker to the next point and undo takes it back`, `${m.code} → ${marks(stepped)[0]?.code} → ${marks(back)[0]?.code}`);
+  ok(!!stepped && !!back, `K27c (BL898): ${kind}: an arrow key steps the marker to the next point and undo takes it back`, `${m.code} → ${marks(stepped)[0]?.code} → ${marks(back)[0]?.code}`);
   await page.keyboard.press('Escape');
   await page.mouse.move(5, 5);
   await page.waitForTimeout(200);
@@ -91,14 +91,14 @@ async function onChart(h, page, kind, re, { fx = 0.45, fy = 0.5, files = true } 
     await toAnalyser(page);
     const words = re.exec(svg)?.[0] ?? null;
     const head = words?.split(': ')[0] ?? '@@';
-    ok(fig.notes >= 1 && !!words && py.includes(head) && tex.replace(/[{}\\$]/g, '').includes(head.replace(/[{}\\$]/g, '')), `K27c (BL598): ${kind}: the chart button's figure carries the marker; SVG, Python and TikZ word it alike`, `"${words}", py ${py.includes(head)}, tikz ${tex.includes(head)}`);
+    ok(fig.notes >= 1 && !!words && py.includes(head) && tex.replace(/[{}\\$]/g, '').includes(head.replace(/[{}\\$]/g, '')), `K27c (BL898): ${kind}: the chart button's figure carries the marker; SVG, Python and TikZ word it alike`, `"${words}", py ${py.includes(head)}, tikz ${tex.includes(head)}`);
   }
   return m;
 }
 
 export async function k27cMarks(browser, base, flags, h) {
   const { ok, openPage, dropFiles, ownerDir, existsSync, readFileSync, join } = h;
-  console.log('\n=== K27c: markers by visit, time, bit and averaging time (BL598)');
+  console.log('\n=== K27c: markers by visit, time, bit and averaging time (BL898)');
   const o = await openPage(browser, base, {}, '?inlFixture=drift');
   const page = o.page;
   await page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 5, null, { timeout: 30000 });
@@ -131,12 +131,12 @@ export async function k27cMarks(browser, base, flags, h) {
     const line = await page.locator('[data-testid=inl-ann-orphans]').textContent({ timeout: 3000 }).catch(() => '');
     await page.locator('[data-testid=inl-code-prev]').click({ timeout: 5000 }).catch(() => {});
     const here = await until(page, (q) => q.N.orphans.length === 0 && q.N.boxes.length === 1);
-    ok(!!gone && /visit/.test(line) && !!here, 'K27c (BL598): Drift: at another code the marker is not drawn and named, at its own it stands again', `code ${code0}, "${line}"`);
+    ok(!!gone && /visit/.test(line) && !!here, 'K27c (BL898): Drift: at another code the marker is not drawn and named, at its own it stands again', `code ${code0}, "${line}"`);
   }
   // The session file.
   const ses = await grab(page, '[data-testid=inl-menu-session-save]');
   const had = Object.entries(JSON.parse(text(ses)).plots?.notes ?? {}).filter(([, l]) => l.some((n) => n.kind === 'marker')).map(([k]) => k.split(':')[0]).sort().join(' ');
-  ok(had === 'allan aux bits drift model', 'K27c (BL598): the session file holds the five markers', had);
+  ok(had === 'allan aux bits drift model', 'K27c (BL898): the session file holds the five markers', had);
   const b = await openPage(browser, base, {}, '?inlFixture=drift');
   await b.page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 5, null, { timeout: 30000 });
   await idle(b.page);
@@ -148,7 +148,7 @@ export async function k27cMarks(browser, base, flags, h) {
   await untilOffered(b.page, 'drift', true);
   await chartTab(b.page, 'drift');
   const again = await until(b.page, (q) => q.kind === 'drift' && marks(q).length === 1, 15000);
-  ok(!!drift && marks(again)[0]?.code === drift.code, 'K27c (BL598): the session file opened again has the Drift marker on its visit', `${marks(again)[0]?.code} of ${drift?.code}`);
+  ok(!!drift && marks(again)[0]?.code === drift.code, 'K27c (BL898): the session file opened again has the Drift marker on its visit', `${marks(again)[0]?.code} of ${drift?.code}`);
   ok(o.rec.errors.length + b.rec.errors.length === 0, 'K27c marks: no page error', [...o.rec.errors, ...b.rec.errors].slice(0, 3).join(' '));
   await b.context.close();
   await o.context.close();
@@ -205,10 +205,10 @@ async function addFigure(page, key, kind) {
 }
 const numbers = (csv) => csv.split(/\r?\n/).slice(1, 60).join('|');
 
-/** BL591: the settling figure of every visit, a band of visit lengths and one step. */
+/** BL891: the settling figure of every visit, a band of visit lengths and one step. */
 export async function k27cSettling(browser, base, flags, h) {
   const { ok, openPage, dropFiles, waitSummary, ownerDir, existsSync, readFileSync, OUT, join } = h;
-  console.log('\n=== K27c: the settling figure of a band or one step (BL591)');
+  console.log('\n=== K27c: the settling figure of a band or one step (BL891)');
   const files = ['A0.CSV', 'B0.CSV'].map((n) => [n, join(ownerDir ?? '', n)]);
   const owner = !!ownerDir && files.every(([, p]) => existsSync(p));
   // A save goes through the Files tab; back to the figure's settings.
@@ -226,7 +226,7 @@ export async function k27cSettling(browser, base, flags, h) {
   let sig = await addFigure(page, 'settling:', 'settling');
   await page.click('[data-testid=inl-xt-tab-figure]');
   const opts = (await choiceOptions(page, 'inl-xt-f-settling-of')).map((q) => q.value);
-  ok(!!sig && opts.at(-1) === 'step' && opts.length === (owner ? 3 : opts.length), 'K27c (BL591): the settling figure has Settling of: every visit or each band, and one step', opts.join());
+  ok(!!sig && opts.at(-1) === 'step' && opts.length === (owner ? 3 : opts.length), 'K27c (BL891): the settling figure has Settling of: every visit or each band, and one step', opts.join());
   const png = async (n) => writeFileSync(join(OUT, `k27c-settling-${n}.png`), (await save(page, 'png')).bytes);
   const all = numbers(text(await save(page, 'csv')));
   const start = await page.getAttribute('[data-testid=inl-xt-f-settling-of]', 'data-value');
@@ -236,7 +236,7 @@ export async function k27cSettling(browser, base, flags, h) {
     await pickChoice(page, 'inl-xt-f-settling-of', other);
     sig = await redrawn(page, sig);
     const band = numbers(text(await save(page, 'csv')));
-    ok(!!sig && band !== all, 'K27c (BL591): the other band of visit lengths draws its own settling, in the preview and the CSV');
+    ok(!!sig && band !== all, 'K27c (BL891): the other band of visit lengths draws its own settling, in the preview and the CSV');
     await png('band');
   }
   await pickChoice(page, 'inl-xt-f-settling-of', 'step');
@@ -245,7 +245,7 @@ export async function k27cSettling(browser, base, flags, h) {
   const v0 = await visit();
   const one = numbers(text(await save(page, 'csv')));
   const is = await page.textContent('[data-testid=inl-xt-f-visit-is]');
-  ok(!!sig && v0 >= 0 && one !== all, 'K27c (BL591): One step draws that visit alone and says which it is', `visit ${v0 + 1}: ${is}`);
+  ok(!!sig && v0 >= 0 && one !== all, 'K27c (BL891): One step draws that visit alone and says which it is', `visit ${v0 + 1}: ${is}`);
   await page.click('[data-testid=inl-xt-f-visit-next]');
   const s1 = await redrawn(page, sig);
   const v1 = await visit();
@@ -255,16 +255,16 @@ export async function k27cSettling(browser, base, flags, h) {
   const back = await visit();
   await page.click('[data-testid=inl-xt-redo]');
   await redrawn(page, s2);
-  ok(back === v0 && (await visit()) === v1, 'K27c (BL591): undo takes the step back, redo brings it again', `${v1} → ${back} → ${await visit()}`);
+  ok(back === v0 && (await visit()) === v1, 'K27c (BL891): undo takes the step back, redo brings it again', `${v1} → ${back} → ${await visit()}`);
   const svg = text(await save(page, 'svg'));
   const py = text(await save(page, 'python'));
   const tex = text(await save(page, 'tikz'));
   const next = numbers(text(await save(page, 'csv')));
-  ok(!!s1 && v1 === v0 + 1 && next !== one && svg.includes('<svg') && /matplotlib/.test(py) && /tikzpicture/.test(tex), 'K27c (BL591): › shows the next visit; SVG, Python, TikZ and CSV are written of it', `${v0} → ${v1}`);
+  ok(!!s1 && v1 === v0 + 1 && next !== one && svg.includes('<svg') && /matplotlib/.test(py) && /tikzpicture/.test(tex), 'K27c (BL891): › shows the next visit; SVG, Python, TikZ and CSV are written of it', `${v0} → ${v1}`);
   await png('step');
   await page.click('[data-testid=inl-xt-f-visit-prev]');
   await redrawn(page, s1);
-  ok((await visit()) === v0, 'K27c (BL591): ‹ goes back to the visit before');
+  ok((await visit()) === v0, 'K27c (BL891): ‹ goes back to the visit before');
   // The step is kept by its time: the session file names it, and a typed offset of an hour keeps the figure on it.
   await toAnalyser(page);
   const ses = JSON.parse(text(await grab(page, '[data-testid=inl-menu-session-save]')));
@@ -281,15 +281,15 @@ export async function k27cSettling(browser, base, flags, h) {
   await page.waitForTimeout(500);
   const v2 = await visit();
   const moved = numbers(text(await save(page, 'csv')));
-  ok(!!at && v2 === v0 && moved === one, 'K27c (BL591): the session file keeps the step by its time; with the times shifted by an hour the figure stays on it', `at ${at?.[1]}, visit ${v2}, same numbers ${moved === one}`);
+  ok(!!at && v2 === v0 && moved === one, 'K27c (BL891): the session file keeps the step by its time; with the times shifted by an hour the figure stays on it', `at ${at?.[1]}, visit ${v2}, same numbers ${moved === one}`);
   ok(o.rec.errors.length === 0, 'K27c settling: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }
 
-/** BL705: Runs, Up/down and the Runs CSV of a pair pooled separately; BL708: the Runs map in a palette. */
+/** BL805: Runs, Up/down and the Runs CSV of a pair pooled separately; BL808: the Runs map in a palette. */
 export async function k27cPooled(browser, base, flags, h) {
   const { ok, openPage, OUT, join } = h;
-  console.log('\n=== K27c: the pair pooled separately in Add figure (BL705), the Runs map in a palette (BL708)');
+  console.log('\n=== K27c: the pair pooled separately in Add figure (BL805), the Runs map in a palette (BL808)');
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 1000 } });
   const page = o.page;
   await example(h, page);
@@ -298,9 +298,9 @@ export async function k27cPooled(browser, base, flags, h) {
   await idle(page);
   const got = {};
   for (const kind of ['runs', 'updown', 'runs-updown']) got[kind] = !!(await addFigure(page, 'dac:pair', kind));
-  ok(Object.values(got).every(Boolean), 'K27c (BL705): for the pair pooled separately Add figure ▾ offers and draws Runs, Up/down and Runs over Up/down', JSON.stringify(got));
+  ok(Object.values(got).every(Boolean), 'K27c (BL805): for the pair pooled separately Add figure ▾ offers and draws Runs, Up/down and Runs over Up/down', JSON.stringify(got));
   const csv = text(await grabData(page, 'runs-csv', { source: 'dac:pair', stay: true }).catch(() => ({ bytes: Buffer.from('') })));
-  ok(csv.split(/\r?\n/).length > 3, 'K27c (BL705): and its Runs CSV is saved', csv.slice(0, 120).replace(/\r?\n/g, ' ⏎ '));
+  ok(csv.split(/\r?\n/).length > 3, 'K27c (BL805): and its Runs CSV is saved', csv.slice(0, 120).replace(/\r?\n/g, ' ⏎ '));
   let sig = await addFigure(page, 'dac:pair', 'runs');
   const colours = async () => {
     const svg = text(await saveSelected(page, 'svg'));
@@ -314,12 +314,12 @@ export async function k27cPooled(browser, base, flags, h) {
   const b = await colours();
   const grey = (c) => c.slice(1, 3) === c.slice(3, 5) && c.slice(3, 5) === c.slice(5, 7);
   writeFileSync(join(OUT, 'k27c-runs-grey.png'), (await saveSelected(page, 'png')).bytes);
-  ok(a.length > 0 && b.length === a.length && a.some((q) => !grey(q[1])) && b.every((q) => grey(q[1])), 'K27c (BL708): under Grey the names of the Runs map change with the lines', JSON.stringify({ analyser: a.slice(0, 8), grey: b.slice(0, 8), greys: b.filter((q) => grey(q[1])).length }));
+  ok(a.length > 0 && b.length === a.length && a.some((q) => !grey(q[1])) && b.every((q) => grey(q[1])), 'K27c (BL808): under Grey the names of the Runs map change with the lines', JSON.stringify({ analyser: a.slice(0, 8), grey: b.slice(0, 8), greys: b.filter((q) => grey(q[1])).length }));
   ok(o.rec.errors.length === 0, 'K27c pooled: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }
 
-/** BL707: the transfer chart's line name on the page. */
+/** BL807: the transfer chart's line name on the page. */
 export async function k27cTransfer(browser, base, flags, h) {
   const { ok, openPage, OUT, join } = h;
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 1000 } });
@@ -332,7 +332,7 @@ export async function k27cTransfer(browser, base, flags, h) {
   // The name ends at the plot's right edge (the legend's does not); the levels rise to the top there.
   const words = [...svg.matchAll(/<text[^>]*? y="([\d.]+)"[^>]*text-anchor="end"[^>]*>[^<]*end-point line</g)].map((m) => +m[1]);
   const H = +(/viewBox="[\d.]+ [\d.]+ [\d.]+ ([\d.]+)"/.exec(svg)?.[1] ?? 0);
-  ok(words.length === 1 && words[0] > H / 2, 'K27c (BL707): the transfer chart names its line under the rising levels, not on them', `y ${words.join()} of ${H}`);
+  ok(words.length === 1 && words[0] > H / 2, 'K27c (BL807): the transfer chart names its line under the rising levels, not on them', `y ${words.join()} of ${H}`);
   ok(o.rec.errors.length === 0, 'K27c transfer: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }

@@ -1,5 +1,5 @@
 /**
- * K26b (BL596): a theory figure's Python (matplotlib) and TikZ files, written from the display list the Export tab draws
+ * K26b (BL896): a theory figure's Python (matplotlib) and TikZ files, written from the display list the Export tab draws
  * it as (theoryDraw.ts `theoryList` at the page's size, its lines scaled as figures.ts' `figureList` scales them): every
  * path, circle and text as a shape in figure units, the page's x to the right and y down, at the layout's points per
  * unit, each panel's items clipped to its view box. So the files are the figure as drawn, in the look's palette, grid,

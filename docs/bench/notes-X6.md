@@ -17,11 +17,11 @@ coordinator's first D60 (keep the frozen-reading detector, only mark a suspected
 | 6 | **Fixed by D60:** no row is held back, so a Stop or a Start mid-run finds its rows on the right side, and the live view's last reading time moves with every row. | The HOLD test: 2.5 s after the press the rows of those 2.5 s are already written (12 ± 2). |
 | 7 | **Fixed:** `bar.mjs` leaves a gap out only when the events file (`--events`, new; `--key HMC8012:<serial>` picks the meter's lines, the session's always count) has, within 2 s of it, a pause at the panel (`panel-pause`/`panel-resume`), a lost link (`disconnect`, `connect`, `gap`/`resume reason=fault`) or a stop (`reason=stop`, the session's `start`/`stop`). Any other gap, and every gap when `--events` is not given, counts its rows as missing, fails the rows with "a gap of … s at … with no pause, lost link or stop", and is listed as "GAP WITH NO REASON". The share of the run left out is printed. A suspected HOLD no longer exists, so no gap has that reason. README and real-run.md give the new call. | `selftest.mjs`: the 4 min gap passes for a pause, a lost link (disconnect, fault gap) and a stop; fails for a `hold` gap, a missed answer with busy, another meter's pause, a note, no events file and a 1.6 s hole; the command line with and without `--events`. |
 | 8 | **Fixed:** `bench.note.real` (EN and NB) says run 1 wrote about 10 % too many rows at SLOW, that the fix is checked on simulated meters and on that run's timing, and that the next run on the instruments is the real check. | `check:repo` (EN/NB parity). |
-| 9 | Left for later: `core.ts` is at 40 037 bytes of the 40 960 budget, and the scan's frozen-to-lost change needs a move out of it first. | – |
-| 10 | Left for later, for the same reason (`settle` in `core.ts`). | – |
+| 9 | Left for later: `core.ts` is at 40 037 bytes of the 40 960 budget, and the scan's frozen-to-lost change needs a move out of it first. Fixed in X7 (notes-X7.md). | – |
+| 10 | Left for later, for the same reason (`settle` in `core.ts`). Fixed in X7 (notes-X7.md). | – |
 | 11 | (a) **Fixed:** a trip that clears is a `settings` entry, not a new `trip` warning (`diagnostics.ts`). (b) **Fixed by D61** (no mode is inferred any more; an interim margin fix was dropped with it). (c) Left as it is (the review calls it fine). | `gaps.test.ts`: OVP cleared gives `settings`. `hmc8042.test.ts`: the D61 tests below. |
 
-Backlog for later (not given ids here; the coordinator files them): finding 5 (skip re-centring until the first
+Backlog for later (filed 2026-12-16: finding 5 is BL521 in docs/backlog/bench.md): finding 5 (skip re-centring until the first
 change narrows the bounds), findings 9 and 10 (after a move out of `core.ts`).
 
 ## D61 in the code
@@ -60,3 +60,16 @@ change narrows the bounds), findings 9 and 10 (after a move out of `core.ts`).
   fixes: **55 of 55**. x1, x2, x4, x5, x9 (check-x4.mjs), d5 (check-deck.mjs), l3 (check-looks.mjs), r6 and
   r12 (check-u5.mjs) and check-x5's made-up kinds follow D61's words and signs.
 - For tomorrow: the full browser check (y10 first), Node 22 on the final code, findings 5, 9 and 10.
+
+## The full checks on the final code (2026-12-16, 243e9200, the code live on the site)
+
+- Bench unit tests on Node 22.24.0: **141 of 141**.
+- `npm run verify` on Node 26.8.1: typecheck passes; `npm test` 2 187 of 2 191 (3 skipped), the one failure the
+  plotter's 10M-sample slicing budget (`lib/plotter/worker/sliced.test.ts`: slice 17.6 ms against 10 ms, while the Node
+  22 tests ran at the same time), which passes when run alone; `check:repo` 9 of 9 and the static export (71 routes)
+  pass when run after it.
+- Browser check on that export on 3061 (a plain static server), headless Edge: the full check **122 of 122**, then
+  `--deck` three times, **55 of 55** each. **y10 passed all four times** (JSON and CSV of the same report time, 927
+  key,value rows and 18 entries of 8 fields, as many as the JSON). The code gives both files from the one report taken
+  when the dialog opens, so their names and entries cannot differ; X6's one failure was not reproduced and its cause
+  is not known (that run's output was not kept). If it comes back, keep the run's output.

@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 
 import { type EvalEnv, type EvalResult, evaluateInput } from '../../lib/calc/eval';
 import type { StoredHistoryItem } from '../../lib/calc/storage';
+import { formatValueText } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
 import ResultDisplay from './ResultDisplay';
@@ -14,17 +15,6 @@ export interface QuickBarViewProps {
   onCommit: (expr: string, result: EvalResult) => void;
   onClearMemory: () => void;
 }
-
-const QUICK_EXAMPLES: readonly string[] = [
-  '10 kOhm * 100 pF',
-  '1 / (2 * pi * 10 kOhm * 100 pF)',
-  'c / 2.4 GHz in mm',
-  '50 + j*30 Ohm',
-  '30 dBm in W',
-  'diff(x^3 + sin(2*x), x)',
-  'int(sin(x), x, 0, pi)',
-  '100 km/h in m/s',
-];
 
 export default function QuickBarView({
   expr,
@@ -74,6 +64,9 @@ export default function QuickBarView({
         setHistoryCursor(next);
         onExprChange(history[next].expr);
       }
+    } else if (e.key === 'Escape') {
+      setHistoryCursor(-1);
+      onExprChange('');
     }
   };
 
@@ -107,22 +100,6 @@ export default function QuickBarView({
               {t('calc.evaluate')}
             </button>
           </div>
-
-          <div className={styles.quickExamples}>
-            {QUICK_EXAMPLES.map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                className={styles.insertChip}
-                onClick={() => {
-                  onExprChange(sample);
-                  inputRef.current?.focus();
-                }}
-              >
-                {sample}
-              </button>
-            ))}
-          </div>
         </form>
 
         <div className={styles.resultWrap}>
@@ -139,7 +116,7 @@ export default function QuickBarView({
               className={`${styles.btnDanger} ${styles.btnSmall}`}
               onClick={onClearMemory}
             >
-              {t('calc.history.clear')}
+              {t('calc.history.clearHistory')}
             </button>
           </div>
           <ul className={styles.tapeList}>
@@ -156,7 +133,7 @@ export default function QuickBarView({
                   >
                     {item.expr}
                   </button>
-                  <div className={styles.tapeRes}>= {item.resultText}</div>
+                  <div className={styles.tapeRes}>= {item.value ? formatValueText(item.value) : item.resultText}</div>
                 </div>
               </li>
             ))}

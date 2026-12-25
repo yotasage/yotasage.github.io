@@ -22,7 +22,6 @@ import {
 import { documentFigure, emptyView, splitFigurePatch, viewOfFigure, withView } from './figureView';
 import { createBaseFigure, PLOTTER_PRESETS } from './presets';
 import {
-  FigureState,
   PlotDocument,
   PlotterSession,
   SessionAction,
@@ -35,23 +34,10 @@ import {
   figureForRender,
   reduceSession,
 } from './session';
-import type { FigureConfig, PlotMarker } from './types';
+import type { FigureConfig } from './types';
 import { LEGACY_FIGURE_ID, deserializeSession, deserializeWorkspace, serializeSession, serializeWorkspace } from './workspace';
 import { en as shellEn } from '../ui/i18n/plotterShell';
-import { timedMessage, timedRetry } from './worker/timingTest';
-
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const L = (key: string, n?: number): HistoryLabel => (n === undefined ? { key } : { key, params: { n } });
+import { L, randomSteps, rng, startFigure } from './historyTestKit';
 
 test('undo stack: gestures, edits, labels and the limit', () => {
   let s = createUndoStack(0, 3);
@@ -105,88 +91,6 @@ test('sameData: structure, undefined keys, typed arrays by identity', () => {
 // Session property tests.
 // ---------------------------------------------------------------------------------------------------------------
 
-function marker(id: string, x: number): PlotMarker {
-  return { id, x, y: 0, traceId: null, label: id, color: '#000', subplot: 0, yAxis: 'left' };
-}
-
-function startFigure(): FigureState {
-  const figure = createBaseFigure({
-    title: 'T',
-    markers: [marker('M1', 1), marker('M2', 2)],
-    legendOffset: { x: 0, y: 0 },
-    subplotMode: 'stacked',
-    subplotConfigs: { 0: { heightWeight: 1, yLeftLabel: 'a' }, 1: { heightWeight: 1 } },
-    xLim: [0, 10],
-  });
-  return createFigureState({ traces: [], figure, cursors: { enabled: true, a: 1, b: 2 } }, 'f1');
-}
-
-/** A random action: a doc gesture (begin, moves, commit or cancel), a plain edit, a view action or a cursor move. */
-function randomSteps(r: () => number, n: number): { actions: SessionAction[]; labels: HistoryLabel[] } {
-  const actions: SessionAction[] = [];
-  const labels: HistoryLabel[] = [];
-  const pick = <T>(xs: T[]): T => xs[Math.floor(r() * xs.length)];
-  for (let i = 0; i < n; i++) {
-    const op = r();
-    if (op < 0.35) {
-      const kind = pick(['markerPin', 'legend', 'divider'] as const);
-      const label = dragLabel(kind, { name: `M${i}` })!;
-      actions.push({ type: 'gestureBegin', label });
-      const moves = Math.floor(r() * 4); // 0 moves: a click
-      const back = r() < 0.15; // the drag ends where it started
-      for (let k = 1; k <= moves; k++) {
-        const d = back && k === moves ? 0 : Math.round(r() * 20) - 10 || 1;
-        if (kind === 'legend') actions.push({ type: 'gestureUpdate', change: { legendOffset: { x: d, y: -d } } });
-        else if (kind === 'divider')
-          actions.push({
-            type: 'gestureUpdate',
-            change: (doc: PlotDocument) => ({
-              ...doc,
-              figure: {
-                ...doc.figure,
-                subplotConfigs: { ...doc.figure.subplotConfigs, 0: { ...doc.figure.subplotConfigs?.[0], heightWeight: 1 + d / 100 } },
-              },
-            }),
-          });
-        else
-          actions.push({
-            type: 'gestureUpdate',
-            change: (doc: PlotDocument) => ({
-              ...doc,
-              figure: { ...doc.figure, markers: doc.figure.markers.map((m) => (m.id === 'M1' ? { ...m, x: 1 + d } : m)) },
-            }),
-          });
-      }
-      if (r() < 0.2) actions.push({ type: 'gestureCancel' });
-      else {
-        actions.push({ type: 'gestureCommit' });
-        labels.push(label);
-      }
-    } else if (op < 0.55) {
-      const label = editLabel('plotter.edit.figure', { n: i });
-      const which = r();
-      // Typed limits are a document edit (and a view change); a title edit is a document edit.
-      const change: Partial<FigureConfig> =
-        which < 0.4 ? { title: `T${i}` } : which < 0.7 ? { homeXLim: [i, i + 5], xLim: null } : { showGrid: r() < 0.5 };
-      actions.push({ type: 'edit', label, change });
-      labels.push(label);
-    } else if (op < 0.85) {
-      const v = r();
-      if (v < 0.3) actions.push({ type: 'setView', view: { xLim: [i, i + 1 + r()] } });
-      else if (v < 0.5) {
-        actions.push({ type: 'viewUpdate', view: { xLim: [i, i + 2] } });
-        actions.push({ type: r() < 0.7 ? 'viewCommit' : 'viewCancel' });
-      } else if (v < 0.65) actions.push({ type: 'zoomBack' });
-      else if (v < 0.75) actions.push({ type: 'zoomForward' });
-      else if (v < 0.9) actions.push({ type: 'edit', label: L('view-only'), change: { xLim: [i, i + 3], yLeftLim: [0, i + 1] } });
-      else actions.push({ type: 'setView', view: emptyView() });
-    } else {
-      actions.push({ type: 'cursors', patch: { a: r() } });
-    }
-  }
-  return { actions, labels };
-}
-
 /** Replays actions and returns the session and the documents after each committed entry (deduplicated by model). */
 function replay(session: PlotterSession, actions: SessionAction[]): { session: PlotterSession; violations: string[] } {
   const violations: string[] = [];
@@ -207,57 +111,49 @@ function replay(session: PlotterSession, actions: SessionAction[]): { session: P
   return { session, violations };
 }
 
-test('session property: N entries then N Undos return the first document; Redo returns the last; labels in order', async () => {
-  // The time limit is judged on up to three runs (F55, worker/timingTest.ts); the property fails at once.
-  const res = await timedRetry(
-    () => {
-      const t0 = Date.now();
-      const r = rng(20261204);
-      let runs = 0;
-      let entries = 0;
-      for (let run = 0; run < 3000; run++) {
-        const start = createSession(startFigure());
-        const n = 1 + Math.floor(r() * 30);
-        const { actions } = randomSteps(r, n);
-        const { session: end, violations } = replay(start, actions);
-        assert.deepEqual(violations, [], `run ${run}`);
-        const fig = activeFigure(end);
-        // The model: every recorded label is one entry, except edits and gestures that changed nothing, which the stack
-        // must drop. Read the entries the stack holds and check each one changed the document.
-        const count = fig.history.past.length;
-        entries += count;
-        const docs: PlotDocument[] = [];
-        let s = end;
-        const undone: HistoryLabel[] = [];
-        for (let k = 0; k < count; k++) {
-          docs.push(activeFigure(s).history.present);
-          const viewBefore = activeFigure(s).view;
-          s = reduceSession(s, { type: 'undo' });
-          assert.ok(s.feedback && s.feedback.kind === 'undo', 'undo feedback');
-          undone.push(s.feedback!.label);
-          assert.equal(activeFigure(s).view, viewBefore, 'undo leaves the view alone');
-          assert.ok(!sameData(docs[docs.length - 1], activeFigure(s).history.present), `run ${run}: an entry that changed nothing`);
-        }
-        assert.ok(sameData(activeFigure(s).history.present, activeFigure(start).history.present), `run ${run}: N Undos did not return the first document`);
-        const seq = s.feedback?.seq ?? 0;
-        const again = reduceSession(s, { type: 'undo' });
-        assert.equal(again.feedback?.seq ?? 0, seq, 'nothing left to undo gives no feedback');
-        // Redo all: back to the last document, labels in the order of the edits.
-        const redone: HistoryLabel[] = [];
-        for (let k = 0; k < count; k++) {
-          s = reduceSession(s, { type: 'redo' });
-          redone.push(s.feedback!.label);
-        }
-        assert.ok(sameData(activeFigure(s).history.present, fig.history.present), `run ${run}: Redo did not return the last document`);
-        assert.deepEqual(redone, [...undone].reverse());
-        runs++;
-      }
-      return { ms: Date.now() - t0, runs, entries };
-    },
-    ({ ms }) => [ms >= 10000 && `property test took ${ms} ms`]
-  );
-  assert.deepEqual(res.problems, [], timedMessage('session property', res));
-  assert.ok(res.value.runs === 3000 && res.value.entries > 3000, `entries ${res.value.entries}`);
+// The time 3000 such runs may take is in history.timing.test.ts (`npm run test:timing`; T2).
+test('session property: N entries then N Undos return the first document; Redo returns the last; labels in order', () => {
+  const r = rng(20261204);
+  let runs = 0;
+  let entries = 0;
+  for (let run = 0; run < 3000; run++) {
+    const start = createSession(startFigure());
+    const n = 1 + Math.floor(r() * 30);
+    const { actions } = randomSteps(r, n);
+    const { session: end, violations } = replay(start, actions);
+    assert.deepEqual(violations, [], `run ${run}`);
+    const fig = activeFigure(end);
+    // The model: every recorded label is one entry, except edits and gestures that changed nothing, which the stack
+    // must drop. Read the entries the stack holds and check each one changed the document.
+    const count = fig.history.past.length;
+    entries += count;
+    const docs: PlotDocument[] = [];
+    let s = end;
+    const undone: HistoryLabel[] = [];
+    for (let k = 0; k < count; k++) {
+      docs.push(activeFigure(s).history.present);
+      const viewBefore = activeFigure(s).view;
+      s = reduceSession(s, { type: 'undo' });
+      assert.ok(s.feedback && s.feedback.kind === 'undo', 'undo feedback');
+      undone.push(s.feedback!.label);
+      assert.equal(activeFigure(s).view, viewBefore, 'undo leaves the view alone');
+      assert.ok(!sameData(docs[docs.length - 1], activeFigure(s).history.present), `run ${run}: an entry that changed nothing`);
+    }
+    assert.ok(sameData(activeFigure(s).history.present, activeFigure(start).history.present), `run ${run}: N Undos did not return the first document`);
+    const seq = s.feedback?.seq ?? 0;
+    const again = reduceSession(s, { type: 'undo' });
+    assert.equal(again.feedback?.seq ?? 0, seq, 'nothing left to undo gives no feedback');
+    // Redo all: back to the last document, labels in the order of the edits.
+    const redone: HistoryLabel[] = [];
+    for (let k = 0; k < count; k++) {
+      s = reduceSession(s, { type: 'redo' });
+      redone.push(s.feedback!.label);
+    }
+    assert.ok(sameData(activeFigure(s).history.present, fig.history.present), `run ${run}: Redo did not return the last document`);
+    assert.deepEqual(redone, [...undone].reverse());
+    runs++;
+  }
+  assert.ok(runs === 3000 && entries > 3000, `entries ${entries}`);
 });
 
 test('session property: committed labels come back in reverse order; clicks, cancels and no-op edits add nothing', () => {

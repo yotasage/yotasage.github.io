@@ -50,7 +50,7 @@ export interface InlEditState {
   links?: Record<string, LogLinks>;
   /** L11b: the typed test of each log (mode, histogram input) by its id; automatic where left out. */
   adc?: Record<string, AdcEdit>;
-  /** K27a (BL581): the typed time correction of each log by its id (lib/inl/timeCorrection.ts); none where left out. The
+  /** K27a (BL881): the typed time correction of each log by its id (lib/inl/timeCorrection.ts); none where left out. The
    *  selections, visit edits and typed clocks above are on the corrected clock. */
   times?: Record<string, TimeCorrection>;
   /** K24c (BL256): the Steps and Levels settings a log has of its own, by its id (stageEdit.ts); none where left out. */

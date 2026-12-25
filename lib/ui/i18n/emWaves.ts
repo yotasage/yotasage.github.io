@@ -126,10 +126,11 @@ export const en = {
   'em.wav.mode.single': 'Entry A',
   'em.wav.mode.diff': 'Differential',
   'em.wav.mode.cm': 'Common',
-  'em.wav.drive.diff': 'the differential drive (entry A − entry B)',
-  'em.wav.drive.cm': 'the common drive (entry A + entry B)',
-  'em.wav.drive.pairSingle': 'entry A driven alone',
-  'em.wav.drive.single': 'the entry drive',
+  // The scale is in V/m: each line names the volts that give it (BL711; the translation pass had dropped them).
+  'em.wav.drive.diff': 'the differential drive: A + 1 V, B − 1 V',
+  'em.wav.drive.cm': 'the common drive: A + 1 V, B + 1 V',
+  'em.wav.drive.pairSingle': 'entry A driven alone: A + 1 V, B at rest behind its resistor',
+  'em.wav.drive.single': 'a 1 V pulse at the port',
 
   // WavesView3D
   'em.wav.webglErr': 'The 3D view needs WebGL, which this browser did not give ({msg}).',
@@ -274,10 +275,10 @@ export const nb: Record<keyof typeof en, string> = {
   'em.wav.mode.single': 'Inngang A',
   'em.wav.mode.diff': 'Differensiell',
   'em.wav.mode.cm': 'Fellesmode',
-  'em.wav.drive.diff': 'differensiell driving (inngang A − inngang B)',
-  'em.wav.drive.cm': 'fellesmode-driving (inngang A + inngang B)',
-  'em.wav.drive.pairSingle': 'inngang A drevet alene',
-  'em.wav.drive.single': 'inngangsdrivingen',
+  'em.wav.drive.diff': 'differensiell driving: A + 1 V, B − 1 V',
+  'em.wav.drive.cm': 'fellesmode-driving: A + 1 V, B + 1 V',
+  'em.wav.drive.pairSingle': 'inngang A drevet alene: A + 1 V, B i ro bak motstanden sin',
+  'em.wav.drive.single': 'en puls på 1 V ved porten',
 
   // WavesView3D
   'em.wav.webglErr': '3D-visningen krever WebGL, som denne nettleseren ikke ga ({msg}).',

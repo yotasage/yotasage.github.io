@@ -1,4 +1,4 @@
-# Step K12: state, link, memory (BL583, BL276, BL277, BL427, BL435, BL284, BL283, BL281)
+# Step K12: state, link, memory (BL883, BL276, BL277, BL427, BL435, BL284, BL283, BL281)
 
 Done 2026-12-19 on `inl-dnl-3` by one agent beside K6c. Every item of the step is built. No plotter or studio file
 changed; `lib/waveforms/` is unchanged (the streamed hash wraps the reader's byte source in `lib/inl/logs.ts`).
@@ -27,7 +27,7 @@ changed; `lib/waveforms/` is unchanged (the streamed hash wraps the reader's byt
   Crypto, and the status note no longer says big files get no hash.
 - **BL284**: `npm run ui -- --area memory` now checks that the chart tab, the guide, the dock tab and an open
   Inspector section come back after a reload. The page still has no units choice to keep (left in the row).
-- **BL583**: session.ts's helpers moved off the first load: `lib/inl/plot/plotForms.ts` (the session's `plots` and the
+- **BL883**: session.ts's helpers moved off the first load: `lib/inl/plot/plotForms.ts` (the session's `plots` and the
   link's short form, with `logKey`), `lib/inl/headline/headSession.ts` (the session's `headline`); the lazy-only trace
   ops `soloTrace`, `resetKind`, `reportLegend` to `components/Inl/plotLooksMore.ts`, `noteMeasure` to
   `components/Inl/noteMeasure.ts`; `ownColour` (used nowhere) removed. The new storage words are in the lazy
@@ -64,7 +64,7 @@ Module maps:
   lenient); `LinkSettings.logs` (`LogChoice`: `selection`, `visits`), the link's `g` by `logKey` (`linkLogs`), read
   with the session's `selection`/`visitEdits` checks; `logsFromLink(logs, ids, edit)` → `{ selections, visitEdits,
   missed }`; re-exports `linkLooksOn`, `logKey`, `withLinkLooks` from plotForms.ts.
-- `modules-charts.md` (plot/): new [plotForms.ts](../../lib/inl/plot/plotForms.ts) (K12, BL583): `plainNote`,
+- `modules-charts.md` (plot/): new [plotForms.ts](../../lib/inl/plot/plotForms.ts) (K12, BL883): `plainNote`,
   `readPlots`, `emptyPlots`, `plotsJson`, `LinkPlots` (`h`, `c`, BL435 `s`), `linkPlots`, `readLinkPlots`,
   `linkLooksOn` (BL427), `withLinkLooks`, `logKey` (moved from session.ts); plotState.ts keeps the state, the kept
   looks and exports `isObj`, `entries`, `HEX`, `goodTrace` for it. New
@@ -90,5 +90,5 @@ Module maps:
   BL276, BL283), `areaSettingsK12` (area settings: BL435, BL427, BL277, link sizes); ui-inventory lists the new ids.
   [check-sha.mjs](../../scripts/harness/inl/check-sha.mjs) (`npm run sha`, BL281; compiles into `out/.build-sha`).
 
-Backlog: BL583, BL276, BL277, BL427, BL435, BL283, BL281 done (done-2.md); BL284 done but "keep a units choice once
+Backlog: BL883, BL276, BL277, BL427, BL435, BL283, BL281 done (done-inl.md); BL284 done but "keep a units choice once
 the page has one" (no units choice yet: a row of its own if wanted). backlog-sweep.md: K12 done.

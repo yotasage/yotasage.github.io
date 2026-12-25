@@ -1,5 +1,5 @@
 /**
- * K30 (BL716): whether the runs can tell drift from INL. The drift model knows drift only by the codes' visits at
+ * K30 (BL816): whether the runs can tell drift from INL. The drift model knows drift only by the codes' visits at
  * different times. With two runs one way, what a drift that bends does within a run falls on the same codes in both, so
  * it reads as INL: the fit cannot see it and its bars do not know (docs/inl-dnl/notes-K24a.md: they hold 53 to 67 % of
  * the codes). This asks, from the visits' codes, times and runs and the drift found: if the drift also bent, by as much

@@ -37,7 +37,7 @@
 
 .follow button + button { border-left: 1px solid var(--rule-strong); }
 .follow button:hover { color: var(--ink); }
-.follow button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.follow button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); font-weight: 650; }
 .follow button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .empty { display: none; margin: 10px 0 0; font-size: 0.8125rem; color: var(--ink-3); }
@@ -101,7 +101,7 @@
 .p6 { color: var(--part-6); }
 .p7 { color: var(--part-7); }
 .p8 { color: var(--part-8); }
-.pt { color: var(--accent); }
+.pt { color: var(--accent-text); }
 
 /* M5.2: the variables point at what they stand for (mathLink.ts): lit by hover, tap or the arrow keys, and by the page's
    pointing at a part or a node. Attribute toggles only. */
@@ -124,7 +124,7 @@
   border: 1px solid var(--rule-strong);
   border-radius: 7px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-size: 0.78125rem;
   font-weight: 650;
@@ -141,7 +141,7 @@
   border: 1px solid var(--rule-strong);
   border-radius: 6px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-size: 0.75rem;
   font-weight: 650;

@@ -7,7 +7,7 @@
 // K1: the A8 case (--a A8.CSV --b B8.CSV, notes-A8.md: 513 k readings each, the same sawtooth on −6.07 … 0 V, 28.5 h)
 // with its own values, and the clock to the millisecond against the truth from Instrument control's PC-clock files.
 // K3: the bench case (--a HMC8012_029970603_5.CSV --b HMC8012_029645241_5.CSV, Instrument control's PC-clock files of
-// the same meters): paired at the PC clock with no vote (BL577), A8/B8's results.
+// the same meters): paired at the PC clock with no vote (BL877), A8/B8's results.
 // Every case: no "ambiguous" note for an offset whole runs away (BL517).
 // K6b (BL291): the drift-corrected bars of A, B and A − B without → with the drift model's coefficient uncertainty,
 // printed (check-drift.mjs's modelBars).
@@ -35,7 +35,7 @@ const CASES = {
     // The truth from the bench's PC-clock files (notes-A8.md step 3): B 19.039 s ahead at the centre, −1.660 ppm.
     clock: { aheadMs: 19038.6, tolMs: 1, ppm: -1.663, tolPpm: 0.01 },
   },
-  // K3, BL577: Instrument control's own files of the same two meters (notes-A8.md, notes-K0.md), stamped by the PC
+  // K3, BL877: Instrument control's own files of the same two meters (notes-A8.md, notes-K0.md), stamped by the PC
   // clock: paired at that clock with no vote; the results are A8/B8's.
   bench: {
     seconds: 90, runs: 1608, full: 1580,
@@ -108,7 +108,7 @@ export async function checkA3({ build, ok, owner: ownerSet }) {
   console.log(`  clock: ${f.method}, edges ${f.relation}, reference ${pr.clocks?.ref}, B ${f.aheadMs.toFixed(1)} ms ahead at the centre, rate ${f.rate.ppm.toFixed(3)} ppm, ${f.edges.matched} of ${f.edges.other} edges matched; the fit's work took ${f.ms.toFixed(0)} ms, the pairs stage ${(st.pairs.ms / 1000).toFixed(2)} s with its longest step ${st.pairs.longestStepMs.toFixed(0)} ms`);
   ok(f.method === 'edges' && f.relation === 'opposite', `${tag}: clock by ${f.method}, edges ${f.relation}, expected edges and opposite`);
   if (k.known) {
-    // BL577: the PC clock is kept (no vote); the edges' own offset is reported beside it.
+    // BL877: the PC clock is kept (no vote); the edges' own offset is reported beside it.
     console.log(`  PC clocks: ${f.known ?? 'not recognised'}, vote peak ${f.vote.peak}; the matched edges put B ${f.diffMs.median.toFixed(1)} ms ahead (median; ${f.diffMs.min.toFixed(0)} … ${f.diffMs.max.toFixed(0)} ms), residual ${f.residual.rmsReadings.toFixed(3)} readings rms`);
     ok(f.known === 'pc-clock' && f.vote.peak === 0 && f.clock.offsetMs === 0 && f.clock.ratePpm === 0, `${tag}: the PC clocks are not kept with no vote (${f.known}, vote ${f.vote.peak}, clock ${JSON.stringify(f.clock)})`);
     ok(Math.abs(f.diffMs.median) <= k.measuredTolMs, `${tag}: the matched edges put B ${f.diffMs.median} ms ahead, expected within ${k.measuredTolMs} ms of the PC clocks`);

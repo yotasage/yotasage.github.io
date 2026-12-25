@@ -11,7 +11,7 @@ import { PdfThumbPool } from '../../lib/pdf/thumbs';
 import { PDF_TO_IMAGES } from '../../lib/pdf/tools';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../../components/UI/fieldClasses';
 
 interface LoadedDoc {
   name: string;

@@ -8,9 +8,10 @@ import { HMC8012_POLICY } from '../drivers/hmc8012';
 import { HMC8042_POLICY } from '../drivers/hmc8042';
 import { dataRows, DEC, eventLines, ZONE } from '../log/testrig';
 import { parts, refusal } from '../scpi/policy';
-import { SimBench } from '../sim/bench';
+import { SimBench, SimPort } from '../sim/bench';
 import { BenchClient, benchSupport, type WorkerLike } from './client';
 import { BenchCore, meterPowerCycled } from './core';
+import type { PortHandle } from './ports';
 import { PROTOCOL, type FileView, type Snapshot, type WorkerMessage } from './protocol';
 
 // Every test drives the core as the page does: commands through the client, the state from its messages. The
@@ -439,6 +440,86 @@ test('the client: protocol version, a storage that cannot be opened, an error no
   assert.match(benchSupport({ Worker: function () {}, navigator: {} }).message ?? '', /private file storage/);
   assert.deepEqual(benchSupport({ Worker: function () {}, navigator: { storage: { getDirectory: () => {} } } }), { worker: true, storage: true, serial: false, message: null });
   assert.equal(benchSupport({ Worker: function () {}, navigator: { serial: {}, storage: { getDirectory: () => {} } } }).serial, true);
+});
+
+// Step X7, review 3 finding 9: a meter whose port leaves while the browser has not yet said so (`left` false) and
+// the port list hangs, or fails, once when its link ends is taken for frozen ("switch it off and on, then reload");
+// the next look finds its port gone and makes it unplugged, so it comes back on the port object it gets when
+// plugged in again. The stuck port object itself is never opened again (D48).
+for (const mode of ['hang', 'reject'] as const) {
+  test(`X7 finding 9: a frozen meter whose port has left the list (the list ${mode === 'hang' ? 'hung' : 'failed'} once) is unplugged and comes back on a new port`, async () => {
+    const r = await connected();
+    const old = r.sim.ports[0];
+    Object.defineProperty(old, 'left', { get: () => false, configurable: true }); // the browser has not said so yet
+    const list = r.sim.list.bind(r.sim);
+    let once = true;
+    r.sim.list = (): Promise<PortHandle[]> => {
+      if (!once) return list();
+      once = false;
+      return mode === 'hang' ? new Promise<PortHandle[]>(() => {}) : Promise.reject(new Error('getPorts failed'));
+    };
+    old.transport!.hang();
+    old.present = false;
+    const t0 = r.clock.now();
+    while (r.inst(M1).status !== 'lost' && r.clock.now() - t0 < 15_000) await r.clock.advance(100);
+    assert.equal(once, false, 'the list was asked when the link ended');
+    assert.deepEqual([r.inst(M1).status, r.inst(M1).reason], ['lost', 'unplugged'], 'unplugged, not frozen');
+    assert.ok(!r.state().ports.some((p) => p.label === old.label), 'its port record is gone with the port');
+    const d = (await r.run(r.client.diagnostics({ key: M1 }))).instruments[0];
+    assert.deepEqual([d.counts.frozen, d.counts.portGone], [1, 1], 'taken for frozen first, then found gone');
+    // Plugged in again: the browser gives a new port object. The instrument's own Connect takes it.
+    const fresh = new SimPort(r.clock, 'sim1-again', 'test HMC8012 (1) again', r.sim.meters[0], false, 71);
+    r.sim.ports[0] = fresh;
+    await r.run(r.client.connect(M1));
+    await r.clock.advance(1500);
+    assert.deepEqual([r.inst(M1).status, r.inst(M1).reason, r.inst(M1).raw, r.inst(M1).port], ['connected', null, '', fresh.label]);
+    assert.equal(r.inst(M1).losses, 1);
+    // The stuck port object listed again is marked frozen and never opened (D48).
+    old.present = true;
+    r.sim.ports.push(old);
+    r.sim.changed();
+    await r.clock.advance(3000);
+    assert.equal(old.opens, 1, 'the stuck port object is never opened again');
+    assert.equal(r.state().ports.find((p) => p.label === old.label)?.status, 'frozen');
+    assert.equal(r.inst(M1).status, 'connected');
+    await r.end();
+  });
+}
+
+// Step X7, review 3 finding 10: a meter stops answering, its link is closed, and while the port list is asked
+// whether its port is still there (a list that hangs: 1 s), the meter is bound again on a new port object. The new
+// life keeps its own status, reason and raw text, and the old end is judged by the old life's flags (it stopped
+// answering), not by the new life's.
+test('X7 finding 10: bound again on a new port within the second its old end is settled: no stale reason or text, the end judged by its own life', async () => {
+  const r = await connected();
+  const old = r.sim.ports[0];
+  const fresh = new SimPort(r.clock, 'sim1-again', 'test HMC8012 (1) again', r.sim.meters[0], false, 73);
+  const list = r.sim.list.bind(r.sim);
+  let asked = 0;
+  r.sim.list = (): Promise<PortHandle[]> => {
+    if (asked++ > 0) return list();
+    // Asked when the old link ended: the meter appears on a new port object at once, and this list hangs.
+    old.present = false;
+    r.sim.ports[0] = fresh;
+    r.clock.timer(0, () => r.sim.changed());
+    return new Promise<PortHandle[]>(() => {});
+  };
+  old.transport!.mute();
+  const t0 = r.clock.now();
+  while (asked === 0 && r.clock.now() - t0 < 10_000) await r.clock.advance(50);
+  assert.ok(asked > 0, 'the list was asked when the link ended');
+  await r.clock.advance(500);
+  assert.equal(r.inst(M1).port, fresh.label, 'bound again before the old end is settled');
+  await r.clock.advance(2500);
+  const v = r.inst(M1);
+  assert.deepEqual([v.status, v.reason, v.raw, v.message], ['connected', null, '', ''], 'the new life shows nothing of the old end');
+  assert.equal(v.losses, 1, 'the old link was lost and found again: it counts once');
+  const d = (await r.run(r.client.diagnostics({ key: M1 }))).instruments[0];
+  assert.deepEqual([d.counts.notAnswering, d.counts.lost, d.counts.back], [1, 0, 1], 'the old end is "stopped answering", by its own flags');
+  const end = d.entries.find((e) => e.kind === 'notAnswering')!;
+  assert.ok(end.raw !== '' && end.raw !== 'The instrument stopped answering.', `the driver's own text: ${end.raw}`);
+  assert.ok(r.events().some((f) => f[1] === M1 && f[2] === 'disconnect'));
+  await r.end();
 });
 
 test('nothing outside the allow-lists reached any simulated instrument in this file', () => {

@@ -58,7 +58,7 @@ export const OWN_SIZE: Readonly<Record<string, FigureSize>> = Object.freeze({
   stack: { width: 760, height: 640 },
 });
 
-/** K26b (BL597): a stack of `n` charts at its own size. */
+/** K26b (BL897): a stack of `n` charts at its own size. */
 export const stackSize = (n: number): FigureSize => ({ width: OWN_SIZE.stack.width, height: OWN_SIZE.stack.height + 200 * Math.max(0, n - 2) });
 
 /** K19a (BL488): a stack's options: the letters (a), (b) and one shared code axis, both on unless set `off`. */
@@ -71,20 +71,20 @@ export type FigureMake =
       size: FigureSize;
       build(theme: ChartTheme, width: number, height: number): DisplayList;
       code?(theme: ChartTheme, width: number, height: number): FigureInput;
-      /** K26b (BL596): the Python and TikZ written from the drawn list's shapes (the theory's figures; no CSV). */
+      /** K26b (BL896): the Python and TikZ written from the drawn list's shapes (the theory's figures; no CSV). */
       shapes?: boolean;
-      /** K27b (BL703): the panels its notes go on at a size (the theory's figures). */
+      /** K27b (BL803): the panels its notes go on at a size (the theory's figures). */
       panels?(width: number, height: number): ChartPanel[];
     };
 
 export type FigureMiss = 'gone' | 'empty';
 
-/** K26b (BL592): K7p's chart choices as figure options (`on`/`off`), each the Analyser's Show ▾ flag of `ArchEdit`:
+/** K26b (BL892): K7p's chart choices as figure options (`on`/`off`), each the Analyser's Show ▾ flag of `ArchEdit`:
  *  the weighted polynomial on INL, the 95 % bounds on Averaging, Up/down's bars and offset, the pair's Noise as its
  *  differential and common mode and the batch-means ratio. */
 export const ARCH_OPTIONS: Readonly<Record<string, keyof ArchEdit>> = Object.freeze({ wpoly: 'wpoly', ci: 'allanCi', udBars: 'udBars', keepOffset: 'keepOffset', pairNoise: 'pairNoise', ratio: 'ratio' });
 
-/** K26b (BL592): the options of `kind` the Analyser's Show ▾ has on (`StageEdit.arch`), for Add the chart shown, the
+/** K26b (BL892): the options of `kind` the Analyser's Show ▾ has on (`StageEdit.arch`), for Add the chart shown, the
  *  session script and the longer report. */
 export function archOptions(kind: string, arch: ArchEdit | undefined): Record<string, 'on'> {
   const out: Record<string, 'on'> = {};
@@ -165,11 +165,11 @@ function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null,
 }
 
 /** How to draw `fig` now, or why it cannot be drawn. A Sweep figure needs its `lanes` (null: not asked yet → `empty`);
- *  a settling figure of one step its profile (inputs/settling.ts `settlingLoad`), a theory figure its data loaded first (theory.ts `theoryLoad`) and, K26b (BL596), the look it is drawn in. */
+ *  a settling figure of one step its profile (inputs/settling.ts `settlingLoad`), a theory figure its data loaded first (theory.ts `theoryLoad`) and, K26b (BL896), the look it is drawn in. */
 export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes | null, lookFields?: LookFields): FigureMake | FigureMiss {
   const { x, sources, adc, t } = env;
   if (fig.source.kind === 'theory') return theoryMake(fig, t, lookFields);
-  // K27b (BL593): two figures of the list as one, and the composed charts of more than one family.
+  // K27b (BL893): two figures of the list as one, and the composed charts of more than one family.
   if (fig.parts) return composed(fig, fig.parts, env, true);
   if (fig.kind === 'runs-updown' || fig.kind === 'adc-hist-trans') return composed(fig, STACKS[fig.kind].map((kind) => ({ kind, source: fig.source, options: fig.options, code: null })), env, false);
   const size = ownSize(fig);
@@ -235,10 +235,10 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     const dopt = { udBars: optOn(fig, 'udBars'), keepOffset: optOn(fig, 'keepOffset'), pairNoise: optOn(fig, 'pairNoise') && !!src.pnLogs, ratio: optOn(fig, 'ratio') };
     const data = compareData(kind, sources, src, x, laneMetas(x), interval, pick, t, dopt);
     if (!data) return 'empty';
-    // K27b (BL599): the guides and the typed limit when the figure asks for them, a limit per code range named so.
+    // K27b (BL899): the guides and the typed limit when the figure asks for them, a limit per code range named so.
     const g = figureGuides(fig.options, limitsOf(x.edit.stages), src.table, t);
     const b = compareInput(kind, data, src, { guides: g.guides, diffView: false, side: fig.options.layout === 'side' || fig.options.layout === 'stacked', names: { ...names, ...g.names } }, t);
-    // K25a (BL433), K27c (BL598): their markers (Drift's on a visit).
+    // K25a (BL433), K27c (BL898): their markers (Drift's on a visit).
     return look((th, w, h) => ({ family: 'compare', input: b(th, w, h) }), specNoteOptions(() => compareMarkersOf(kind, b, LIGHT_THEME), t));
   }
   if (fig.kind === 'bits' || fig.kind === 'allan') {
@@ -261,7 +261,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
 }
 
 /**
- * K26b (BL597): the pair's Drift model with P's and N's beside it (the Analyser's Show ▾ "P and N beside", DriftBox.tsx)
+ * K26b (BL897): the pair's Drift model with P's and N's beside it (the Analyser's Show ▾ "P and N beside", DriftBox.tsx)
  * as one figure: three drift-model charts over each other as (a), (b), (c), each named after its source and on its own
  * log's clock (stack.ts, no shared x), each in its source's colour. `empty` without the three models.
  */
@@ -292,7 +292,7 @@ function driftPn(fig: ExportFigure, env: FigureEnv, src: ResultSource, size: Fig
 }
 
 /**
- * K27b (BL593): `parts` over each other as (a), (b): each chart made as its own figure would be (overlaid: a pair side
+ * K27b (BL893): `parts` over each other as (a), (b): each chart made as its own figure would be (overlaid: a pair side
  * by side is three plots of its own), on one x axis where both are drawn against the code. `own`: combined from the
  * list, every trace and panel by its part's id (`a`, `b`), the parts of two sources named after them. A marker finds
  * its code on its own part's chart. A part that cannot be drawn makes the whole say why.
@@ -344,7 +344,7 @@ function composed(fig: ExportFigure, parts: readonly FigurePart[], env: FigureEn
     },
     unit,
     placeholder: base?.placeholder ?? env.t('inl.ann.placeholder'),
-    // K27c (BL598): a part whose keys are not codes words its markers itself.
+    // K27c (BL898): a part whose keys are not codes words its markers itself.
     label: (code, v, trace, x) => find(trace, (_s, id, o) => (o.keyed ? o.label?.(code, v, id, x) ?? null : null)) ?? env.t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }),
   };
   return { look: true, size: ownSize(fig), make, notes };

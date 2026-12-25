@@ -151,7 +151,7 @@ export class InlClient {
     return this.request<AdcPayload>({ v: 1, id: 0, type: 'adc', log, settings }, {});
   }
 
-  /** K27a (BL591): one visit's own settling, of the steps result under `key` (refused when the core has analysed since). */
+  /** K27a (BL891): one visit's own settling, of the steps result under `key` (refused when the core has analysed since). */
   settling(log: string, key: string, visit: number): InlJob<SettlingPayload> {
     return this.request<SettlingPayload>({ v: 1, id: 0, type: 'settling', log, key, visit }, {});
   }

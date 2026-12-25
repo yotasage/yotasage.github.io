@@ -96,13 +96,16 @@ test('history (D265): a slice ends early, without a pause, after half of the bat
   assert.deepEqual(body(rig.sink.text(rig.sink.of('all')[0])), want);
 });
 
-test('history (D265): a line that alone takes longer than the batch limit still pauses the logger (D45)', () => {
+test('history (D265): lines that alone take longer than the batch limit still pause the logger, at the second slice in a row (D45, D720)', () => {
   let c = 0;
   const rig = new Rig({ cpu: () => (c += 60) });
   for (let i = 0; i < 100; i++) rig.store.appendText(`old ${i}`, BASE + i);
   rig.now = BASE + 100;
   const lg = rig.set.add({ name: 'all', format: 'text', history: true });
   rig.line('new 0', BASE + 100);
+  assert.equal(lg.state, 'running');
+  assert.equal(lg.backlog, 1, 'the slice ended after its one slow line');
+  rig.line('new 1', BASE + 101);
   assert.equal(lg.state, 'paused');
   assert.equal(lg.pause?.kind, 'batch');
 });

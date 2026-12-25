@@ -46,6 +46,9 @@ const REQUEST_TYPES: readonly RequestType[] = [
 ];
 const L = PROTOCOL_LIMITS;
 
+/** A run index of a family (BL758). */
+const isRun = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) < SWEEP_LIMITS.maxRuns;
+
 /** An edge counter's threshold mode ({ kind: 'auto' | 'single' | 'schmitt', levels }), or null when it is not one. */
 function thresholdOf(th: unknown): EdgeThreshold | null {
   const tv = isPlainObject(th) ? (th as Obj) : null;
@@ -129,13 +132,16 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
         // O1e: further traces sent as columns (ids).
         const others = sv ? own(sv, 'others') : undefined;
         const othersOk = others === undefined || (Array.isArray(others) && others.length < MAX_HANDOFF_COLUMNS && others.every((x) => typeof x === 'string' && x.length > 0 && x.length <= L.maxId));
+        // BL758: the run of a family.
+        const run = sv ? own(sv, 'run') : undefined;
         const ok =
           !!sv &&
           othersOk &&
+          (run === undefined || isRun(run)) &&
           (rt === null || (typeof rt === 'number' && rt >= MIN_REDUCE_TO && rt <= MAX_HANDOFF_SAMPLES)) &&
           (rate === null || (typeof rate === 'number' && rate > 0 && Number.isFinite(rate)));
-        if (!ok) o.c.fix('params', 'send: not { reduceTo, rate, others }');
-        else key.params.send = others === undefined ? { reduceTo: rt as number | null, rate: rate as number | null } : { reduceTo: rt as number | null, rate: rate as number | null, others: (others as string[]).slice() };
+        if (!ok) o.c.fix('params', 'send: not { reduceTo, rate, others, run }');
+        else key.params.send = { reduceTo: rt as number | null, rate: rate as number | null, ...(others === undefined ? {} : { others: (others as string[]).slice() }), ...(run === undefined ? {} : { run: run as number }) };
       }
       const edges = own(params, 'edges');
       if (edges !== undefined) {
@@ -188,19 +194,22 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
         const edge = a ? own(a, 'edge') : undefined;
         const dir = a ? own(a, 'dir') : undefined;
         const ext = a ? own(a, 'extremum') : undefined;
+        const y = a ? own(a, 'y') : undefined;
         const ok =
           !!a &&
           typeof x === 'number' &&
           Number.isFinite(x) &&
           (edge === undefined || edge === 'rising' || edge === 'falling') &&
           (dir === undefined || dir === 'left' || dir === 'right') &&
-          (ext === undefined || ext === 'peak' || ext === 'pit');
-        if (!ok) o.c.fix('params', 'at: not { x, edge?, dir?, extremum? }');
+          (ext === undefined || ext === 'peak' || ext === 'pit') &&
+          (y === undefined || (typeof y === 'number' && Number.isFinite(y)));
+        if (!ok) o.c.fix('params', 'at: not { x, edge?, dir?, extremum?, y? }');
         else {
           key.params.at = { x: x as number };
           if (edge !== undefined) key.params.at.edge = edge as 'rising' | 'falling';
           if (dir !== undefined) key.params.at.dir = dir as 'left' | 'right';
           if (ext !== undefined) key.params.at.extremum = ext as 'peak' | 'pit';
+          if (y !== undefined) key.params.at.y = y as number;
         }
       }
     }
@@ -352,6 +361,8 @@ export function checkRequest(raw: unknown): Checked<Request> {
         b: s.num('b', -Number.MAX_VALUE, Number.MAX_VALUE),
         aTraceId: s.id('aTraceId', true),
         bTraceId: s.id('bTraceId', true),
+        ...(own(o, 'aRun') === undefined ? {} : { aRun: s.count('aRun') }),
+        ...(own(o, 'bRun') === undefined ? {} : { bRun: s.count('bRun') }),
         snapMode: s.pick('snapMode', SNAP_MODES),
         activeTraceId: s.id('activeTraceId', true),
         rows: own(o, 'rows') === true,
@@ -514,7 +525,7 @@ export function checkRequest(raw: unknown): Checked<Request> {
       const range = own(o, 'range');
       const ok = Array.isArray(range) && range.length === 2 && range.every((x) => x === null || (typeof x === 'number' && Number.isFinite(x)));
       if (!ok) s.c.fix('range', 'not [number | null, number | null]');
-      const msg: Request = {
+      const msg: Request & { type: 'fftHandoff' } = {
         v,
         type,
         job: s.count('job'),
@@ -527,6 +538,11 @@ export function checkRequest(raw: unknown): Checked<Request> {
         others: own(o, 'others') === undefined ? [] : s.ids('others', MAX_HANDOFF_COLUMNS - 1),
         pair: own(o, 'pair') === true,
       };
+      const run = own(o, 'run');
+      if (run !== undefined) {
+        if (isRun(run)) msg.run = run as number;
+        else s.c.fix('run', 'not a run index');
+      }
       return done(s, msg);
     }
     case 'store.save':

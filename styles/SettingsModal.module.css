@@ -172,14 +172,14 @@ dialog.dialog::backdrop {
 }
 
 .choiceBtnActive {
-  background: var(--ds-accent, #2563eb);
-  border-color: var(--ds-accent, #2563eb);
+  background: var(--ds-accent-fill, #2563eb);
+  border-color: var(--ds-accent-fill, #2563eb);
   color: var(--ds-accent-ink, #ffffff);
   font-weight: 630;
 }
 
 .choiceBtnActive:hover {
-  background: var(--ds-accent, #2563eb);
+  background: var(--ds-accent-fill, #2563eb);
   color: var(--ds-accent-ink, #ffffff);
   filter: brightness(1.05);
 }
@@ -232,7 +232,7 @@ dialog.dialog::backdrop {
 }
 
 .modeCardActive .modeCardTitle {
-  color: var(--ds-accent, #2563eb);
+  color: var(--ds-accent-text, #2563eb);
 }
 
 .modeCardDesc {
@@ -467,7 +467,7 @@ dialog.dialog::backdrop {
   font-size: 0.82rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  color: var(--ds-accent, #2563eb);
+  color: var(--ds-accent-text, #2563eb);
 }
 
 .sectionDesc {
@@ -509,14 +509,14 @@ dialog.dialog::backdrop {
 }
 
 .presetBtnActive {
-  background: var(--ds-accent, #2563eb);
-  border-color: var(--ds-accent, #2563eb);
+  background: var(--ds-accent-fill, #2563eb);
+  border-color: var(--ds-accent-fill, #2563eb);
   color: var(--ds-accent-ink, #ffffff);
   font-weight: 650;
 }
 
 .presetBtnActive:hover {
-  background: var(--ds-accent, #2563eb);
+  background: var(--ds-accent-fill, #2563eb);
   color: var(--ds-accent-ink, #ffffff);
   filter: brightness(1.05);
 }
@@ -729,8 +729,8 @@ dialog.dialog::backdrop {
   min-height: 34px;
   padding: 0.32rem 1rem;
   border-radius: var(--ds-radius-sm, 8px);
-  border: var(--ds-border-w, 1px) solid var(--ds-accent, #2563eb);
-  background: var(--ds-accent, #2563eb);
+  border: var(--ds-border-w, 1px) solid var(--ds-accent-fill, #2563eb);
+  background: var(--ds-accent-fill, #2563eb);
   color: var(--ds-accent-ink, #ffffff);
   font-family: var(--ds-font-ui, sans-serif);
   font-size: 0.84rem;

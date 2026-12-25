@@ -1,4 +1,4 @@
-// K28 (BL711): markers by time in the Export tab's figures follow a time correction typed later, through undo, a session
+// K28 (BL811): markers by time in the Export tab's figures follow a time correction typed later, through undo, a session
 // and a combined figure; the others stay.
 import assert from 'node:assert/strict';
 import test from 'node:test';

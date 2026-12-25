@@ -10,6 +10,7 @@
 
 import { expect, note, section } from './lib.mjs';
 import { BROWSER, CANVAS, closeArea, frames, openArea, waitFor } from './ui-lib.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const SHELL = '[data-testid=plotter-shell]';
 const NAV = { left: 'plotter-toggle-left-drawer', right: 'plotter-toggle-right-drawer', dock: 'plotter-dock-toggle' };
@@ -107,13 +108,60 @@ async function layout(page, L, size) {
       rows: [...document.querySelectorAll('[data-testid=plotter-title-bar], [data-testid=plotter-toolbar-row], [data-testid=plotter-status-line], [data-testid=plotter-phone-nav]')].map((e) => Math.round(e.getBoundingClientRect().height)),
     };
   }, [CANVAS]);
+  // The kit's measure (BL723): the screen's width against what is on the page; the shell hides its overflow, so the
+  // document's scrollWidth never grew.
+  const screen = await screenFit(page);
   expect(`${L.tag}${size.width}×${size.height}: the plot first, at least 60 % of the height, no sideways scroll`, [
     m.mode === 'phone' ? '' : `mode ${m.mode}`,
     m.top >= 0 && m.bottom <= m.innerH + 0.5 ? '' : `canvas ${Math.round(m.top)}–${Math.round(m.bottom)} outside the first screen`,
     m.share >= 0.6 ? '' : `canvas ${Math.round(m.h)} px = ${(m.share * 100).toFixed(1)} %`,
-    m.scrollW <= m.innerW + 1 ? '' : `page ${m.scrollW} px wide`,
+    m.scrollW <= m.innerW + 1 && screen.fits ? '' : `page ${Math.max(m.scrollW, screen.pageWidth)} px wide${screen.fits ? '' : `: ${screen.problems.join('; ')}`}`,
   ], `canvas ${Math.round(m.w)}×${Math.round(m.h)} = ${(m.share * 100).toFixed(1)} % of the height; title bar, top bar, status line, bottom bar ${m.rows.join(', ')} px`);
   return m;
+}
+
+/**
+ * BL739: every measurement chip is shown whole at 390, 360 and 320 px: inside its row, inside the plot and inside the
+ * screen (the row cut the chip "Rise (10–90%)" off at the plot's edge; now the chips that do not fit go onto a row above).
+ */
+async function chipsShown(page, L) {
+  const out = [];
+  const seen = [];
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    await frames(page);
+    const read = () => page.evaluate(([CANVAS]) => {
+      const row = document.querySelector('[data-testid=plotter-meas-chips]');
+      if (!row) return null;
+      const box = row.getBoundingClientRect();
+      const plot = document.querySelector(CANVAS).getBoundingClientRect();
+      const chips = [...row.querySelectorAll('[data-testid^=plotter-chip-]')].map((c) => {
+        const r = c.getBoundingClientRect();
+        return { id: c.dataset.meas ?? c.dataset.testid, text: (c.textContent || '').trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      });
+      return { box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom }, plot: { left: plot.left, right: plot.right, top: plot.top, bottom: plot.bottom }, chips, innerW: innerWidth };
+    }, [CANVAS]);
+    // The chips follow the view 120 ms after it rests: wait until they are the measurements and stand still.
+    let last = '';
+    const m = await waitFor(page, async () => {
+      const now = await read();
+      if (!now || now.chips.length === 0 || now.chips.some((c) => c.id === 'plotter-chip-busy')) return null;
+      const key = JSON.stringify(now);
+      const still = key === last;
+      last = key;
+      return still ? now : null;
+    }, 8000);
+    if (!m) { out.push(`${width} px: no measurement chips`); continue; }
+    seen.push(`${width} px: ${m.chips.length} chips in ${new Set(m.chips.map((c) => Math.round(c.top))).size} row(s)`);
+    if (m.chips.length < 2) out.push(`${width} px: ${m.chips.length} chips (${m.chips.map((c) => c.id).join(', ')}), the demo's trace has 2 (amplitude and rise time)`);
+    for (const c of m.chips) {
+      const where = `${width} px: ${c.id} "${c.text}" ${Math.round(c.left)}–${Math.round(c.right)} px`;
+      if (c.left < m.box.left - 0.5 || c.right > m.box.right + 0.5 || c.top < m.box.top - 0.5 || c.bottom > m.box.bottom + 0.5) out.push(`${where} reaches out of its row (${Math.round(m.box.left)}–${Math.round(m.box.right)} px), which cuts it off`);
+      else if (c.right > m.innerW + 0.5 || c.left < -0.5) out.push(`${where} is off the ${m.innerW} px screen`);
+      else if (c.right > m.plot.right + 0.5 || c.left < m.plot.left - 0.5 || c.top < m.plot.top - 0.5 || c.bottom > m.plot.bottom + 0.5) out.push(`${where} is outside the plot`);
+    }
+  }
+  expect(`${L.tag}every measurement chip is shown whole at 390, 360 and 320 px (BL739)`, out, seen.join('; '));
 }
 
 async function targetsAndReach(page, L, size) {
@@ -283,6 +331,7 @@ async function run(browser, base, area, L, full) {
     await layout(page, L, small);
     if (full) await targetsAndReach(page, L, small);
     else expect(`${L.tag}360 px: the bars' controls are at least 40×40 px`, await smallTargets(page));
+    await chipsShown(page, L);
     // 768 px and up keeps the overlays of U1b (ui-shell checks them): the bottom bar and the sheets' heads go.
     await page.setViewportSize({ width: 900, height: 800 });
     await frames(page);

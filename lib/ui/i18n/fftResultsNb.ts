@@ -22,7 +22,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.cond.enobFs': 'ENOB referert til fullskala',
   'fft.cond.enobNoFs': 'ENOB fra SINAD, ikke referert til fullskala',
   'fft.cond.enobNoScale': 'ENOB fra SINAD (ingen fullskala satt)',
-  'fft.cond.fill': 'Støy under DC, tonen og de harmoniske fylt inn fra resten',
+  'fft.cond.fill': 'Støy under DC, tonen og de harmoniske fylt inn fra resten; SINAD og THD+N tar de harmoniskes bøtter slik de er målt',
   'fft.cond.noFill': 'Støy under DC, tonen og de harmoniske utelatt, ikke fylt inn',
   'fft.cond.zref': 'Effekt inn i {r}',
   'fft.conv.bins': 'Tonens effekt summert over bøtte {a} til {b}',
@@ -67,8 +67,6 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.results.harmonicsTitle': 'Harmoniske (H2–Hn, foldet)',
   'fft.results.productsTitle': 'Forvrengningsprodukter (orden 2–{n}, foldet)',
   'fft.results.spursTitle': 'Største spurer (uten DC)',
-  'fft.results.infoClose': 'Lukk',
-  'fft.results.formula': 'Formel',
   'fft.results.reference': 'Referanse',
   // U6a-1 (P19, P41): the Harmonics and Spurs tables' headers (also the phone's stacked rows), a harmonic's overlap, the saved setups and the metrics' words (`fft.m.*`, MetricValue.words).
   'fft.table.order': 'Orden',

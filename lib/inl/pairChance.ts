@@ -1,5 +1,5 @@
 /**
- * K30 (BL714): whether two logs' edges meet better than chance would let them. The vote's best offset always matches
+ * K30 (BL814): whether two logs' edges meet better than chance would let them. The vote's best offset always matches
  * something: with ±5 readings allowed and 10 readings a code every edge has a neighbour. So a match is judged by what it
  * says for "the two saw the same steps" against "they share nothing", as a log likelihood ratio over the time both logs
  * cover (`evidence`):

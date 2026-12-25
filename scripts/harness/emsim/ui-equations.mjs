@@ -1,5 +1,7 @@
 // The EM simulation page's equation panel in the installed Edge (step M4.3a; components/EmSim/eqLinks.tsx, EqPanel.tsx,
-// components/Equations/DerivationDialog.tsx). The first load holds neither KaTeX nor the registry nor the panel. For the
+// components/Equations/DerivationDialog.tsx). The first load holds neither KaTeX nor the registry nor the panel's code
+// (in Teaching mode a tab's callout shows its formula as maths: KaTeX loads for it then). The numbers are on the Trace
+// and the Via tab, which each page here opens first (tabs.mjs). For the
 // default microstrip, the default pair and the default via (C44) every result number with an equation is a button that
 // opens its panel: the entry's relation for that number is evaluated here in Node by the shared engine on the binding
 // the panel shows (data-eq-bind) and equals the engine's number in the results within 1e-9, as does the page's own
@@ -15,6 +17,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab, waitOpen } from './tabs.mjs';
 
 import * as importedEq from '../../../lib/emsim/equations.ts';
 import * as importedCompile from '../../../lib/equations/compile.ts';
@@ -29,6 +34,7 @@ const EQ = d(importedEq), CO = d(importedCompile), LK = d(importedLink), SU = d(
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
+const ROWS = 342; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -43,7 +49,7 @@ const asShown = (x, text) => {
   return (Math.round(x * 10 ** dec) / 10 ** dec).toFixed(dec).replace('-', '−');
 };
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
@@ -52,13 +58,16 @@ try {
     p.on('pageerror', (e) => errors.push(String(e)));
     await p.goto(url);
     await p.waitForSelector('[data-ready="true"]', { timeout: 30000 });
-    await p.waitForTimeout(30);
-    await p.waitForSelector('[data-results][data-state="done"]:not([data-stale="true"])', { timeout: 60000 });
+    // The numbers are the Trace tab's (the page opens on Stackup), or the Via tab's for a link that ends in #via.
+    if (url.endsWith('#via')) await waitOpen(p, 'via');
+    else { await openTab(p, 'trace'); await p.waitForSelector('[data-results][data-state="done"]:not([data-stale="true"])', { timeout: 60000 }); }
     return p;
   };
   const scripts = (p) => p.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'script' || e.name.endsWith('.js')).map((e) => e.name));
   const textOf = (p, u) => p.evaluate(async (x) => (await fetch(x)).text(), u);
-  const PANEL_TEXT = /KaTeX parse error|Effective permittivity of a mode|This number is not in the results now/;
+  // KaTeX by its error text, the registry by an entry's title, the panel by an attribute only its own code writes (its
+  // sentences are among the page's words since the translation, so a sentence no longer tells where its code is).
+  const PANEL_TEXT = /KaTeX parse error|Effective permittivity of a mode|data-eq-bind/;
 
   // ---- the first load ----
   const page = await open(URL0);
@@ -67,6 +76,19 @@ try {
   for (const u of first) if (PANEL_TEXT.test(await textOf(page, u))) inFirst.push(u);
   check(inFirst.length === 0, `no first-load script holds KaTeX, the registry or the panel (${inFirst.join(', ')})`);
   check(await page.locator('[data-eq-panel]').count() === 0, 'no panel before a number is opened');
+
+  // BL711: the Teaching mode's callouts are the page's only maths outside the lazy parts; KaTeX comes when one is shown.
+  {
+    const tctx0 = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
+    await tctx0.addInitScript(() => { try { window.localStorage.setItem('site.mode', 'teaching'); } catch { /* no storage */ } });
+    const tpage = await tctx0.newPage();
+    tpage.on('pageerror', (e) => errors.push(String(e)));
+    await tpage.goto(URL0);
+    await tpage.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+    const shownMath = await tpage.waitForSelector('#emsim-wb-panel-stackup aside math', { timeout: 30000 }).then(() => true, () => false);
+    check(shownMath && await tpage.locator('[data-whys="on"]').count() === 1, 'in Teaching mode the Stackup tab\'s callout shows its formula as maths (KaTeX loaded for it)');
+    await tctx0.close();
+  }
 
   // ---- every number of a state against Node ----
   const numbers = async (p, scope, want) => {
@@ -178,6 +200,8 @@ try {
 
   // keyboard: Tab to a number, Enter, Escape
   await page.goto(URL0);
+  await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await openTab(page, 'trace');
   await page.waitForSelector('[data-results][data-state="done"]:not([data-stale="true"])', { timeout: 60000 });
   await page.locator('[data-results] h3').first().evaluate((e) => { e.tabIndex = -1; e.focus(); });
   let reached = false;
@@ -284,5 +308,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-equations: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-if (fails.length) process.exit(1);
+finish('ui-equations', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

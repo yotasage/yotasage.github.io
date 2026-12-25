@@ -59,7 +59,6 @@ export const en = {
   'hash.compare.grouped': '{count} active fields across {groups} distinct hash groups',
   'hash.compare.groupLabel': 'Group {n}',
   'hash.compare.needTwo': 'Enter text or drop files in at least two fields to compare outputs against each other.',
-  'hash.compare.pairTitle': 'Pairwise diff',
   'hash.compare.fieldA': 'Field A',
   'hash.compare.fieldB': 'Field B',
   'hash.compare.algorithm': 'Algorithm',
@@ -71,7 +70,6 @@ export const en = {
   'hash.fields.count': '{count} fields',
   'hash.fields.addField': 'Add input field',
   'hash.fields.addFiles': 'Add file(s)',
-  'hash.fields.loadExample': 'Load example',
   'hash.fields.copyManifest': 'Copy checksums',
   'hash.fields.copiedManifest': 'Checksums copied',
   'hash.fields.clearAll': 'Clear all',
@@ -107,7 +105,6 @@ export const en = {
   'hash.field.bytes': '{size}',
   'hash.field.badgeVerifierMatch': 'Matches verifier',
   'hash.field.badgePeerMatch': 'Same as {peers}',
-  'hash.field.badgeUnique': 'Unique',
   'hash.field.hmacTag': 'HMAC',
 
   // Teaching callouts
@@ -213,7 +210,6 @@ export const nb: Record<keyof typeof en, string> = {
   'hash.compare.grouped': '{count} aktive felt fordelt på {groups} ulike hash-grupper',
   'hash.compare.groupLabel': 'Gruppe {n}',
   'hash.compare.needTwo': 'Fyll ut tekst eller slipp filer i minst to felt for å sammenligne utdataene.',
-  'hash.compare.pairTitle': 'Parvis sammenligning',
   'hash.compare.fieldA': 'Felt A',
   'hash.compare.fieldB': 'Felt B',
   'hash.compare.algorithm': 'Algoritme',
@@ -225,7 +221,6 @@ export const nb: Record<keyof typeof en, string> = {
   'hash.fields.count': '{count} felt',
   'hash.fields.addField': 'Legg til inndatafelt',
   'hash.fields.addFiles': 'Legg til fil(er)',
-  'hash.fields.loadExample': 'Last inn eksempel',
   'hash.fields.copyManifest': 'Kopier kontrollsummer',
   'hash.fields.copiedManifest': 'Kontrollsummer kopiert',
   'hash.fields.clearAll': 'Tøm alle',
@@ -261,7 +256,6 @@ export const nb: Record<keyof typeof en, string> = {
   'hash.field.bytes': '{size}',
   'hash.field.badgeVerifierMatch': 'Samsvarer med verifiserer',
   'hash.field.badgePeerMatch': 'Lik {peers}',
-  'hash.field.badgeUnique': 'Unik',
   'hash.field.hmacTag': 'HMAC',
 
   // Teaching callouts

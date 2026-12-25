@@ -108,5 +108,5 @@ Module maps:
 - `modules-harness*.md`: ui-k9.mjs (called by ui-results.mjs and, imported when run, ui-compare.mjs); ui-sweep.mjs's
   BL424 check; ui-plotview.mjs exports `wheelAt`; `lib/inl/k9.test.ts`.
 
-Backlog: BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426 and BL436 done → done-2.md. New: whether the P and N Bits and the fixed map scale should be kept in the session (K12's
+Backlog: BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426 and BL436 done → done-inl.md. New: whether the P and N Bits and the fixed map scale should be kept in the session (K12's
 switches) — not done here.

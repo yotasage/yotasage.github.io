@@ -19,12 +19,15 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedGeometry from '../../../lib/smith/geometry.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedSeries from '../../../lib/resistor/eseries.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -57,9 +60,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -494,7 +495,7 @@ try {
         () => `${width} px: one finger draws a ${s.name}: ${got[1]?.value} vs ${exp.value} (${exp.moves} moves)`);
     }
     await arm(p, P.LINE);
-    const sw = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+    const sw = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
     ok(sw.s <= sw.c, `${width} px, draw tool armed: no horizontal scroll (${sw.s} > ${sw.c})`);
     ok(p.errors.length === 0, `${width} px: no errors: ${p.errors.join(' | ')}`);
     await ctx.close();
@@ -540,14 +541,17 @@ try {
 
     const home = await desk.newPage();
     await home.goto(`${base}/`, { waitUntil: 'networkidle' });
-    const card = await home.$('li:has(a[href="/smith-chart/main"])');
-    ok(card !== null && /Smith chart/.test(await card.textContent()) && /Electronics/.test(await card.textContent()), 'the main page has the Smith chart card');
-    // M8.3b: the card lists the exports that work.
-    ok(card !== null && /TikZ, SVG or PNG/.test(await card.textContent()) && /CSV or Touchstone/.test(await card.textContent()) && /project as a file/.test(await card.textContent()),
-      'the card lists the exports (TikZ, SVG, PNG, CSV, Touchstone, project file)');
+    // The tool's card among the cards (the page also lists the tools opened lately, as links without a description).
+    const card = await home.$('li[class*="_card"]:has(a[href="/smith-chart/main"])');
+    ok(card !== null && /Smith chart/.test(await card.textContent()) && /RF & Microwave/.test(await card.textContent()), 'the main page has the Smith chart card');
+    // M8.3b: the card lists the exports that work. The main page's cards were rewritten with its redesign (37199996): the
+    // category is "RF & Microwave", the text names SVG, TikZ, CSV and Touchstone (PNG and the project file no longer),
+    // and the icons are 15 px (24 px before).
+    ok(card !== null && /SVG, TikZ, CSV, or Touchstone export/.test(await card.textContent()),
+      'the card lists the exports (SVG, TikZ, CSV, Touchstone)');
     const icon = card && await card.$('svg');
     const box = icon && await icon.boundingBox();
-    ok(box && box.width >= 24 && box.height >= 24 && (await icon.$$('circle')).length === 3 && (await icon.$$('path')).length === 2,
+    ok(box && box.width >= 14 && box.height >= 14 && (await icon.$$('circle')).length === 3 && (await icon.$$('path')).length === 2,
       () => `the card's icon renders: ${JSON.stringify(box)}`);
     await home.close();
     for (const width of [390, 320]) {
@@ -556,7 +560,7 @@ try {
         const q = await ctx.newPage();
         await q.goto(`${base}${path}`, { waitUntil: 'networkidle' });
         await frame(q);
-        const sw = await q.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+        const sw = await screenFit(q).then((f) => ({ s: f.pageWidth, c: f.width }));
         ok(sw.s <= sw.c, `${width} px, ${path}: no horizontal scroll (${sw.s} > ${sw.c})`);
         if (path !== '/') {
           // The status note (components/Smith/Status.tsx): present, under the bar and above the tool, inside the
@@ -578,6 +582,7 @@ try {
           await frame(q);
           const more = await q.evaluate(() => ({ open: document.querySelector('#status details').open, text: document.getElementById('status').innerText,
             s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+          more.s = more.c + (await screenFit(q)).over; // The kit's measure (BL723): what reaches past the screen, also where a box hides its overflow.
           ok(more.open && /ideal parts, lossless lines and a real Z0/.test(more.text) && /real Z0/.test(more.text) && /Every planned feature is in/.test(more.text),
             () => `${width} px, ${path}: More shows the assumptions and what is coming: ${more.text}`);
           ok(more.s <= more.c, `${width} px, ${path}: no horizontal scroll with More open (${more.s} > ${more.c})`);

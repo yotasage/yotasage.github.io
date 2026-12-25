@@ -44,7 +44,17 @@ export interface JournalEntry {
   ended: number;
   /** Why writing stopped (a full disk), or null. */
   error: string | null;
+  /** The bench's "Compress while logging" (L3; never set by the serial monitor): the first `packed` bytes of the file
+   * are kept as `members` gzip files beside it (`<id>.<k>.gz`, k from 1, written and checked by the bench before
+   * `cut`), the rest in the plain file `plain` (`<id>.p<k>` after a cut; absent: `id`; '' once the whole file is in
+   * members). Absent in every manifest written before. */
+  packed?: number;
+  members?: number;
+  plain?: string;
 }
+
+/** The plain journal file of an entry (L3: the rest after its members; '' when none is left). */
+export const plainName = (e: JournalEntry): string => e.plain ?? e.id;
 
 export interface Manifest {
   v: 1;
@@ -89,6 +99,13 @@ export interface JournalOptions {
   lock?: boolean;
 }
 
+/** What a timing hook is told: a file write, a file flush, a manifest write, a manifest slot's flush. */
+export type JournalOp = 'write' | 'flush' | 'manifest' | 'manifest-flush';
+/** An optional observer of every write and flush (Instrument control's debug log, docs/debug-log/plan.md): `name` the
+ * file's D10 name or the manifest slot, `bytes` the write's size (a flush: the file's size), `ms` how long it took
+ * from monotonic `t0`. Set only while someone listens; null (the default, and the serial monitor's) costs one check. */
+export type JournalTiming = (op: JournalOp, name: string, bytes: number, ms: number, t0: number) => void;
+
 /** Durations in ms of the last 8192 writes and flushes. */
 export class Timings {
   readonly ms = new Float32Array(8192);
@@ -120,6 +137,8 @@ interface Open {
   /** Writes made before the handle was ready (copies). */
   pend: Uint8Array[] | null;
   size: number;
+  /** L3: bytes before the plain file's first byte (kept in members), so a write goes at `size - base`. */
+  base: number;
   dirty: boolean;
   closing: boolean;
   release: () => void;
@@ -144,6 +163,8 @@ export class Journal implements LogSink {
   readonly flushes = new Timings();
   /** Manifest writes, and bytes dropped after a write error. */
   manifests = 0;
+  /** Optional timing hook (`JournalTiming`); null: nothing is told and nothing more is timed. */
+  timing: JournalTiming | null = null;
   lost = 0;
   dest: Dest;
   /** A new file's destination by its logger (the page's per-logger "Saves to", S5e1); `dest` when it gives none. */
@@ -235,7 +256,7 @@ export class Journal implements LogSink {
     };
     let release!: () => void;
     const released = new Promise<void>((r) => (release = r));
-    const o: Open = { file, entry, h: null, pend: null, size: 0, dirty: false, closing: false, release, released };
+    const o: Open = { file, entry, h: null, pend: null, size: 0, base: 0, dirty: false, closing: false, release, released };
     if (this.spare) {
       entry.id = this.spare.id;
       o.h = this.spare.h;
@@ -267,13 +288,15 @@ export class Journal implements LogSink {
     if (o.h) {
       const t0 = this.mono();
       try {
-        const n = o.h.write(data, { at: o.size });
+        const n = o.h.write(data, { at: o.size - o.base });
         if (n !== data.length) throw new Error(`wrote ${n} of ${data.length} bytes`);
       } catch (e) {
         this.fail(o, e, data.length);
         return;
       }
-      this.writes.add(this.mono() - t0);
+      const ms = this.mono() - t0;
+      this.writes.add(ms);
+      if (this.timing !== null) this.timing('write', o.entry.name, data.length, ms, t0);
     } else if (o.pend) {
       o.pend.push(data.slice());
     }
@@ -325,7 +348,9 @@ export class Journal implements LogSink {
         } catch (e) {
           this.emit({ type: 'error', entry: o.entry, error: message(e) });
         }
-        this.flushes.add(this.mono() - t0);
+        const ms = this.mono() - t0;
+        this.flushes.add(ms);
+        if (this.timing !== null) this.timing('flush', o.entry.name, o.size, ms, t0);
         o.dirty = false;
       }
       if (o.closing) this.releaseHandle(o);
@@ -343,11 +368,14 @@ export class Journal implements LogSink {
     }
     for (let i = 0; i < 2; i++) {
       if (!this.slotDirty[i]) continue;
+      const timing = this.timing;
+      const t0 = timing !== null ? this.mono() : 0;
       try {
         this.slots[i].flush();
       } catch (e) {
         this.emit({ type: 'error', entry: null, error: message(e) });
       }
+      if (timing !== null) timing('manifest-flush', MANIFEST_SLOTS[i], 0, this.mono() - t0, t0);
       this.slotDirty[i] = false;
     }
     this.lastFlush = this.mono();
@@ -377,12 +405,15 @@ export class Journal implements LogSink {
     const m: Manifest = { v: 1, session: this.session, seq: ++this.seq, started: this.started, written: now, entries: this.entries };
     const bytes = ENC.encode(JSON.stringify(m));
     const i = this.seq & 1;
+    const timing = this.timing;
+    const t0 = timing !== null ? this.mono() : 0;
     try {
       this.slots[i].write(bytes, { at: 0 });
       this.slots[i].truncate(bytes.length);
     } catch (e) {
       this.emit({ type: 'error', entry: null, error: `manifest: ${message(e)}` });
     }
+    if (timing !== null) timing('manifest', MANIFEST_SLOTS[i], bytes.length, this.mono() - t0, t0);
     this.slotDirty[i] = true;
     this.lastManifest = now;
     this.bytesChanged = false;
@@ -449,9 +480,10 @@ export class Journal implements LogSink {
   read(entry: JournalEntry, at: number, buf: Uint8Array): void {
     const o = this.byId.get(entry.id);
     if (!o?.h) throw new Error(`${entry.name} is not open in the journal`);
+    if (at < o.base) throw new Error(`${entry.name}: the bytes before ${o.base} are compressed`);
     let n = 0;
     while (n < buf.length) {
-      const k = o.h.read(buf.subarray(n), { at: at + n });
+      const k = o.h.read(buf.subarray(n), { at: at - o.base + n });
       if (k <= 0) throw new Error(`${entry.name}: read ${n} of ${buf.length} bytes at ${at}`);
       n += k;
     }
@@ -464,7 +496,79 @@ export class Journal implements LogSink {
 
   /** The entry's journal file (after released()). */
   async file(entry: JournalEntry): Promise<Blob> {
-    return (await this.dir.getFileHandle(entry.id)).getFile();
+    return (await this.dir.getFileHandle(plainName(entry))).getFile();
+  }
+
+  /**
+   * L3 ("Compress while logging", the bench): the entry's bytes up to `upto` are now kept in its member `<id>.<k>.gz`
+   * (k = `members + 1`, already written and checked by the caller), so its plain file starts there. A new plain file
+   * `<id>.p<k>` is opened; then, in one synchronous run (no write can come between), the bytes written since `upto`
+   * are copied into it and flushed, writes go there, and the manifest naming it, `packed` and `members` is written
+   * and flushed: that is the commit. Only then is the old plain file closed and deleted. A crash before the commit
+   * leaves the old plain file whole and member k unnamed (recovery deletes it); after it, the old plain file unnamed.
+   * False (nothing changed) when the entry is not open with its handle, or `upto` is not after its last cut or past
+   * its bytes. `stage` lets a test stop there as a crash would (a throw leaves the files as they are).
+   */
+  async cut(entry: JournalEntry, upto: number, stage?: (at: 'opened' | 'committed') => void): Promise<boolean> {
+    const ok = (o: Open | undefined): o is Open => !!o?.h && !o.pend && !o.closing && !entry.error && !this.disposed && upto > o.base && upto <= o.size;
+    const o = this.byId.get(entry.id);
+    if (!ok(o)) return false;
+    const k = (entry.members ?? 0) + 1;
+    const name = `${entry.id}.p${k}`;
+    const h = await syncHandle(this.dir, name);
+    const old = o.h as SyncHandle;
+    const oldName = plainName(entry);
+    if (this.byId.get(entry.id) !== o || o.h !== old || !ok(o)) {
+      h.close();
+      await removeIfThere(this.dir, name);
+      return false;
+    }
+    stage?.('opened');
+    try {
+      const tail = new Uint8Array(o.size - upto);
+      let n = 0;
+      while (n < tail.length) {
+        const r = old.read(tail.subarray(n), { at: upto - o.base + n });
+        if (r <= 0) throw new Error(`${entry.name}: read ${n} of ${tail.length} bytes at ${upto}`);
+        n += r;
+      }
+      h.truncate(0);
+      if (tail.length > 0 && h.write(tail, { at: 0 }) !== tail.length) throw new Error(`${entry.name}: the plain rest was not written whole`);
+      h.flush();
+    } catch (e) {
+      h.close();
+      await removeIfThere(this.dir, name);
+      throw e;
+    }
+    o.h = h;
+    o.base = upto;
+    o.dirty = false;
+    entry.plain = name;
+    entry.packed = upto;
+    entry.members = k;
+    this.commitManifest();
+    stage?.('committed');
+    try {
+      old.close();
+    } catch {
+      // already closed
+    }
+    await removeIfThere(this.dir, oldName);
+    return true;
+  }
+
+  /** L3: writes the manifest and flushes it now (a change of members that must be on the disk before a file goes). */
+  commitManifest(): void {
+    this.writeManifest();
+    for (let i = 0; i < 2; i++) {
+      if (!this.slotDirty[i]) continue;
+      try {
+        this.slots[i].flush();
+      } catch (e) {
+        this.emit({ type: 'error', entry: null, error: `manifest: ${message(e)}` });
+      }
+      this.slotDirty[i] = false;
+    }
   }
 
   /** The copy moved on: bytes in parts, parts written, the name taken in the folder. */
@@ -504,6 +608,7 @@ export class Journal implements LogSink {
     this.entries.splice(i, 1);
     this.writeManifest();
     await removeIfThere(this.dir, entry.id);
+    if (entry.plain) await removeIfThere(this.dir, entry.plain);
     return true;
   }
 

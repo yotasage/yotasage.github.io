@@ -144,7 +144,7 @@ harness part; this file is the other.
   `inl.xt.th.delta`, `inl.xt.th.samples`, `inl.xt.w.theory`, and `inl.xt.kind.theory-<id>` for the 21 (lower-case ids:
   dacadc, anatomy, lines, sum, offsetgain, nonmono, visits, blocks, runterm, normalise, drift, topbit, weights, carry,
   allan, resolution, ramp, sine, stepped, bit0, lsbdef).
-- **Backlog**: BL478 done (done-2.md). New items if wanted (see Left): Python/TikZ of the theory's figures; the look's
+- **Backlog**: BL478 done (done-inl.md). New items if wanted (see Left): Python/TikZ of the theory's figures; the look's
   palette, grid and frame on them; the theory's figures with no logs open. The figureInput.ts fold-in is a small
   follow-up for whoever next edits that file.
 - **howto.md** (a line for visitors, if wanted): the Export tab's Add figure ▾ has the Theory tab's 21 figures, for

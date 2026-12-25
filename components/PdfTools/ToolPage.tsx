@@ -161,7 +161,7 @@ export function ToolWorkspace({
 
   if (!hasFiles) {
     return (
-      <DropTarget onFiles={onFiles} className={styles.hero}>
+      <DropTarget onFiles={onFiles} className={styles.hero} overClassName={styles.dropOver}>
         <span
           className={styles.heroIconBadge}
           style={{ '--tool-accent': tool.color } as React.CSSProperties}
@@ -185,7 +185,7 @@ export function ToolWorkspace({
   }
   return (
     <div className={styles.workspace}>
-      <DropTarget onFiles={onFiles} className={styles.filesPanel}>
+      <DropTarget onFiles={onFiles} className={styles.filesPanel} overClassName={styles.dropOver}>
         <div className={styles.toolbar}>
           <FilePickerButton accept={accept} multiple={multiple} onFiles={onFiles} className={styles.buttonSmall}>
             {resolvedAddLabel}

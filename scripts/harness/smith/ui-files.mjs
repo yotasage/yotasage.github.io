@@ -21,6 +21,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+import { openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedValues from '../../../lib/smith/values.ts';
@@ -28,6 +32,7 @@ import * as importedCsv from '../../../lib/smith/export/csv.ts';
 import * as importedTs from '../../../lib/smith/export/touchstone.ts';
 import * as importedProject from '../../../lib/smith/export/project.ts';
 import { readTouchstone } from './check-export.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const SW = importedSweep.default ?? importedSweep;
@@ -60,9 +65,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -98,6 +101,7 @@ async function open(context, search = '') {
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
   await page.goto(`${base}/smith-chart/main${search ? `?${search}` : ''}`, { waitUntil: 'networkidle' });
+  await openTab(page, 'export');
   await page.waitForSelector('[data-export]');
   await page.waitForFunction(() => window.location.search.includes('v=1'));
   await frame(page);
@@ -162,6 +166,7 @@ try {
   const pa = await open(desk, STATE);
   await pa.evaluate((p) => window.localStorage.setItem('smith.export', JSON.stringify(p)), PREFS);
   await pa.reload({ waitUntil: 'networkidle' });
+  await openTab(pa, 'export');
   await pa.waitForSelector('[data-export]');
   await pa.waitForFunction(() => window.location.search.includes('v=1'));
   await toExport(pa);
@@ -369,6 +374,7 @@ try {
       const n = document.querySelector('[data-file-note]').getBoundingClientRect();
       return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, left: n.left, right: n.right };
     });
+    st.sw = st.cw + (await screenFit(page)).over; // The kit's measure (BL723): what reaches past the screen, also where a box hides its overflow.
     ok(st.sw <= st.cw, `${width} px: no horizontal scroll (${st.sw} > ${st.cw})`);
     ok(st.left >= 0 && st.right <= st.cw, () => `${width} px: the message fits the screen (${JSON.stringify(st)})`);
     if (shots) await page.screenshot({ path: join(shots, `files-${width}-${theme}.png`) }).catch(() => {});

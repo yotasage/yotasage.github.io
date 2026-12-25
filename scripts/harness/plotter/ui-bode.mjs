@@ -4,6 +4,8 @@
 // and 0.5° of the analytic margins, the chips on the plot say the same, two vertical cursors GM and PM sit at the
 // phase and gain crossovers (in the saved state, at the tiles' frequencies, within 0.5 % of the analytic ones, inside
 // the X range in view), and turned off the chips and both cursors go.
+// BL758 (English only): the same loop at two gains as a family of two runs: each run's margins against its analytic
+// ones, the tile naming the run; with that run hidden, the other run's.
 import { BODE_LOOPS, bodeAnalytic, bodeRawText } from './fixtures/bode.mjs';
 import { expect, section } from './lib.mjs';
 import { closeArea, openArea, openFiles, readState, waitFor, whenIdle } from './ui-lib.mjs';
@@ -98,9 +100,50 @@ async function flow(browser, base, lang) {
   }
 }
 
+/** BL758: the loop and the same with three times the gain, appended to one file: a family of two runs. */
+async function family(browser, base) {
+  const L = BODE_LOOPS[NAME];
+  const loops = [L, { ...L, K: 3 * L.K, text: 'K = 2pi*3k' }];
+  const want = loops.map(bodeAnalytic);
+  const { context, page } = await openArea(browser, base, 'boderuns', { start: 'keep' });
+  try {
+    const r = await openFiles(page, [{ name: 'loop-runs.raw', mimeType: 'application/octet-stream', buffer: Buffer.from(loops.map((l) => bodeRawText(NAME, 50, l)).join('')) }], 30000);
+    if (!r.done?.ok) throw new Error(`the family did not open: ${JSON.stringify(r.done)}`);
+    const st = await waitFor(page, async () => { const x = await readState(page); return x?.traces?.some((t) => t.unit === 'deg') ? x : null; }, 8000, 200);
+    await openMeasurements(page);
+    await page.click('[data-testid=plotter-bode-toggle]');
+    const tiles = (run) => waitFor(page, async () => {
+      await whenIdle(page);
+      const g = await tileOf(page, 'gm');
+      const p = await tileOf(page, 'pm');
+      return g?.f > 0 && p?.f > 0 && g.text.includes(`(run ${run + 1})`) ? { g, p, others: await page.locator('[data-testid=plotter-bode-others]').innerText().catch(() => '') } : null;
+    }, 10000, 100);
+    const check = (name, t, k) => expect(name, [
+      t ? '' : `no tile names run ${k + 1}`,
+      t && Math.abs(t.g.margin - want[k].gm) <= 0.1 ? '' : `GM ${t?.g.text} vs ${want[k].gm.toFixed(2)} dB`,
+      t && Math.abs(t.p.margin - want[k].pm) <= 0.5 && t.p.text.includes(`(run ${k + 1})`) ? '' : `PM ${t?.p.text} vs ${want[k].pm.toFixed(2)}°`,
+      t && Math.abs(t.g.f / want[k].f180 - 1) <= 0.005 && Math.abs(t.p.f / want[k].fc - 1) <= 0.005 ? '' : `at ${t?.g.f} and ${t?.p.f} Hz`,
+    ], `${t?.g.text} | ${t?.p.text} (analytic ${want[k].gm.toFixed(2)} dB, ${want[k].pm.toFixed(2)}°)`);
+    const both = await tiles(1);
+    check('bode: a family of two loops gives the smaller margins and names their run (BL758)', both, 1);
+    const others = both?.others ?? '';
+    expect('bode: the other run\'s margins are the other crossings (BL758)', [others.includes(`${want[0].gm.toFixed(1)} dB`) && others.includes(`${want[0].pm.toFixed(1)}°`) && (others.match(/\(run 1\)/g) ?? []).length === 2 && !others.includes('(run 2)') ? '' : `"${others}", run 1 has ${want[0].gm.toFixed(1)} dB and ${want[0].pm.toFixed(1)}°`], others);
+    // Run 2 hidden on the gain trace: run 1 is what is left.
+    const gain = st.traces.find((t) => t.unit === 'dB');
+    await page.evaluate(() => document.querySelector('[data-testid=sidebar-tab-traces]')?.click());
+    await page.locator(`[data-trace-id="${gain.id}"] [data-testid=plotter-trace-inspect]`).first().click();
+    await page.waitForSelector('[data-testid=plotter-sweep-runs]', { timeout: 8000 });
+    await page.locator('[data-testid=plotter-sweep-runs] input[type=checkbox][aria-label*="run 2"]').first().click();
+    check('bode: with that run hidden, the margins are the other run\'s (BL758)', await tiles(0), 0);
+  } finally {
+    await closeArea('boderuns', context, page);
+  }
+}
+
 export async function runBode(browser, base) {
   section('bode');
   await flow(browser, base, 'en');
+  await family(browser, base);
 }
 
 export async function runBodeNb(browser, base) {

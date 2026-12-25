@@ -8,7 +8,9 @@
 // M8.2a: the raw results behind them, for the Data group's CSV and Touchstone (types only here):
 //   trace     the Trace section's line results of the shown setup (not while stale, quick or dragging)
 //   sweepRun  the Sweep tool's finished run for the shown setup
-//   viaRun    the Via section's full via model result while not stale
+//   viaRun    the Via section's full via model result while not stale; before the Via tab's part is in the page, the
+//             Export tab's own solve of the same job (exportVia.ts, BL734)
+//   viaTab    the Via tab's part is in the page (it solves the via and feeds viaRun from then on)
 // M8.2b: what the report adds:
 //   calc      the Calculators tool's finished comparison, for the setup it was run on
 
@@ -47,10 +49,11 @@ export interface ExportFeed {
   trace: SolveResult | null;
   sweepRun: SweepRun | null;
   viaRun: ViaModelResult | null;
+  viaTab: boolean;
   calc: FedCalc | null;
 }
 
-let feed: ExportFeed = { traceMap: null, viaSide: null, viaTop: null, sweep: [], via: [], trace: null, sweepRun: null, viaRun: null, calc: null };
+let feed: ExportFeed = { traceMap: null, viaSide: null, viaTop: null, sweep: [], via: [], trace: null, sweepRun: null, viaRun: null, viaTab: false, calc: null };
 const subs = new Set<() => void>();
 
 export function feedExport(part: Partial<ExportFeed>): void {
@@ -63,7 +66,7 @@ export function feedExport(part: Partial<ExportFeed>): void {
 
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const snap = () => feed;
-const EMPTY: ExportFeed = { traceMap: null, viaSide: null, viaTop: null, sweep: [], via: [], trace: null, sweepRun: null, viaRun: null, calc: null };
+const EMPTY: ExportFeed = { traceMap: null, viaSide: null, viaTop: null, sweep: [], via: [], trace: null, sweepRun: null, viaRun: null, viaTab: false, calc: null };
 
 export function useExportFeed(): ExportFeed {
   return useSyncExternalStore(sub, snap, () => EMPTY);

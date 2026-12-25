@@ -1,0 +1,316 @@
+/* Instrument control, step C6b: Remove (the card's menu, the roster's menu, Remove's dialog) and the Settings view's
+   "Hidden instruments" card, on the page's tokens (BenchFrame.module.css: light, dark, high contrast). */
+
+.btnWrap {
+  display: contents;
+}
+
+/* ---- the card's "more" button and its menu, the roster's menu ---------------------------------------------------- */
+.more {
+  padding: 0 6px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+button.menuItem {
+  justify-content: flex-start;
+  width: 100%;
+  border-color: transparent;
+  background: none;
+  font-weight: 550;
+}
+
+button.menuItem:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--bn-well-2);
+}
+
+/* C7e: Move earlier and Move later, a pair at the menu's head, the keys at their right. */
+.menuMove {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+}
+
+.menuArrow {
+  display: inline-flex;
+}
+
+.menuArrow[data-dir='earlier'] {
+  transform: rotate(90deg);
+}
+
+.menuArrow[data-dir='later'] {
+  transform: rotate(-90deg);
+}
+
+.menuKeys {
+  margin-left: auto;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.menuNote {
+  margin: 0;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+/* The roster's menu: fixed beside the rail (also the 60 px folded one), never under the window's edge. */
+.rosterMenu {
+  position: fixed;
+  z-index: 60;
+  width: 248px;
+  max-width: calc(100vw - 16px);
+}
+
+/* The roster's ⋯: shown on hover and focus while the rail is open; folded, the context menu (right-click,
+   Shift+F10, the menu key) is the way in. */
+.rosterRow {
+  position: relative;
+}
+
+.rosterMore {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-well-2);
+  color: var(--bn-ink-2);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 120ms var(--bn-ease);
+}
+
+.rosterRow:hover .rosterMore,
+.rosterMore:focus-visible,
+.rosterMore[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.rosterMore:hover {
+  color: var(--bn-ink);
+}
+
+@media (hover: none) {
+  .rosterMore {
+    opacity: 1;
+  }
+}
+
+@container rail (max-width: 100px) {
+  .rosterMore {
+    display: none;
+  }
+}
+
+/* ---- Remove's dialog (element and class: over BenchDiag's .dialog and .small, whatever their order) --------------------- */
+dialog.dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.headMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border: var(--bn-bw) solid var(--bn-bad-line);
+  border-radius: 50%;
+  background: var(--bn-bad-soft);
+  color: var(--bn-bad);
+}
+
+.option {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px 10px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-well);
+}
+
+.option > p {
+  padding-left: 26px;
+}
+
+div.buttons {
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* A wait shows from 150 ms on (shorter ones show nothing). */
+.wait {
+  animation: rmAfter 1ms linear 150ms both;
+}
+
+@keyframes rmAfter {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
+}
+
+/* ---- Settings: Hidden instruments ---------------------------------------------------------------------------------- */
+.hiddenList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hiddenList > li {
+  display: grid;
+  grid-template-columns: minmax(10em, 1.2fr) minmax(0, 1.5fr) auto;
+  grid-template-areas: 'who facts acts' 'who pending acts' 'failed failed failed';
+  align-items: center;
+  gap: 2px 14px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.hiddenWho {
+  grid-area: who;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hiddenWho b {
+  font-weight: 650;
+}
+
+.hiddenWho > [data-sim] {
+  align-self: center;
+}
+
+.hiddenSub {
+  color: var(--bn-ink-2);
+  font-family: var(--bn-mono);
+  font-size: 0.75rem;
+}
+
+.hiddenFacts {
+  grid-area: facts;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-width: 0;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+}
+
+.here {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bn-ink);
+  font-weight: 550;
+}
+
+.here::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--bn-ink-3);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.here[data-here='yes']::before {
+  border-color: var(--bn-go);
+  background: var(--bn-go);
+}
+
+.here[data-here='no'] {
+  color: var(--bn-ink-2);
+  font-weight: 400;
+}
+
+.pending {
+  grid-area: pending;
+  color: var(--bn-warn);
+  font-size: 0.75rem;
+}
+
+.hiddenActs {
+  grid-area: acts;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.failed {
+  grid-area: failed;
+  color: var(--bn-bad);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 759px) {
+  dialog.dialog {
+    top: auto;
+    bottom: 0;
+    width: 100vw;
+    height: auto;
+    max-height: 90dvh;
+    border-top: var(--bn-bw) solid var(--bn-line);
+    border-radius: var(--bn-r-dialog) var(--bn-r-dialog) 0 0;
+  }
+
+  .buttons > button {
+    flex: 1 1 0;
+    min-height: 42px;
+  }
+
+  .hiddenList > li {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'who' 'facts' 'pending' 'acts' 'failed';
+    gap: 4px;
+    padding: 10px 0;
+  }
+
+  .hiddenActs {
+    justify-content: flex-start;
+  }
+
+  .hiddenActs button {
+    min-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rosterMore {
+    transition: none;
+  }
+}

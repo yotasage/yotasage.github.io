@@ -1,8 +1,8 @@
 // K29 of the backlog sweep (docs/inl-dnl/notes-K29.md) on the real page, run by the areas it touches (`--area k29`: all):
-// - plotview (`fit`, BL727): `Y` with a code picked fits the values as it does with none, and Back takes it back;
-// - report (`report`, BL728, BL729): the legend of the report's DAC charts covers no data and no word; an ADC test's input
+// - plotview (`fit`, BL827): `Y` with a code picked fits the values as it does with none, and Back takes it back;
+// - report (`report`, BL828, BL829): the legend of the report's DAC charts covers no data and no word; an ADC test's input
 //   log is named in the setup, not in the summary, in the one page and the longer report, English and Norwegian.
-// - drift, settings (`every`, BL725): ui-k29-links.mjs; memory, exports (`asks`, BL723): ui-k29-session.mjs.
+// - drift, settings (`every`, BL825): ui-k29-links.mjs; memory, exports (`asks`, BL823): ui-k29-session.mjs.
 // Saves the reports in out/k29/ and out/k29-*.png, at most 1 000 px wide.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { grabData, text } from './ui-exports.mjs';
@@ -72,7 +72,7 @@ async function fit(h, browser, base) {
     if (!picked) seen[kind] = y;
     const u = seen[kind];
     const same = Math.abs(y.y0 - u.y0) + Math.abs(y.y1 - u.y1) < 1e-9;
-    ok(near.ok && wide.ok && (before.pick !== '') === picked && y.ok && same && back.ok, `BL727: ${kind}: Y fits the values to the codes in view ${picked ? `with code ${before.pick} picked and the pointer in the plot as without` : 'with no code picked'}; B takes it back`, JSON.stringify({ near, wide, y, back: back.ok }));
+    ok(near.ok && wide.ok && (before.pick !== '') === picked && y.ok && same && back.ok, `BL827: ${kind}: Y fits the values to the codes in view ${picked ? `with code ${before.pick} picked and the pointer in the plot as without` : 'with no code picked'}; B takes it back`, JSON.stringify({ near, wide, y, back: back.ok }));
     await page.keyboard.press('r');
   }
   ok(rec.errors.length === 0, 'K29 fit: no page error', rec.errors.join(' | '));
@@ -140,18 +140,18 @@ async function report(h, browser, base) {
   };
   const o = await example(h, browser, base);
   const dac = await o.page.evaluate(legendsIn, await get(o.page, 'dac'));
-  ok(dac.length === 6 && dac.every((c) => !c.covered.length) && dac.some((c) => c.major), 'BL728: no legend of the report\'s INL and DNL charts covers data or a word, "major carry" among them', JSON.stringify(dac));
+  ok(dac.length === 6 && dac.every((c) => !c.covered.length) && dac.some((c) => c.major), 'BL828: no legend of the report\'s INL and DNL charts covers data or a word, "major carry" among them', JSON.stringify(dac));
   ok(o.rec.errors.length === 0, 'K29 report (DAC): no page error', o.rec.errors.join(' | '));
   await o.context.close();
 
   const a = await openFixture(h, browser, base);
   const en = await body(a.page, await get(a.page, 'adc'));
   const said = en.text.match(/adc-in: a signal with no staircase[^.]*\./)?.[0];
-  ok(!!said && !en.heads.includes('adc-in') && en.adc.length > 0 && !/LSB \(\)/.test(en.text), 'BL729: the report of ADC tests names their input log in the setup, and the summary has no column of dashes for it', JSON.stringify({ said, heads: en.heads, adc: en.adc }));
+  ok(!!said && !en.heads.includes('adc-in') && en.adc.length > 0 && !/LSB \(\)/.test(en.text), 'BL829: the report of ADC tests names their input log in the setup, and the summary has no column of dashes for it', JSON.stringify({ said, heads: en.heads, adc: en.adc }));
   await a.page.click('[data-testid=inl-lang]');
   await a.page.waitForTimeout(600);
   const nb = await body(a.page, text(await grabData(a.page, 'report-html', { ms: 120000 })));
-  ok(/adc-in: et signal uten en trapp/.test(nb.text) && !/inl\.rep2/.test(nb.text), 'BL729: in Norwegian too');
+  ok(/adc-in: et signal uten en trapp/.test(nb.text) && !/inl\.rep2/.test(nb.text), 'BL829: in Norwegian too');
   ok(a.rec.errors.length === 0, 'K29 report (ADC): no page error', a.rec.errors.join(' | '));
   await a.context.close();
 }

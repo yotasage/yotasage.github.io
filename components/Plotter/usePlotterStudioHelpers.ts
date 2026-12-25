@@ -16,6 +16,7 @@ import {
   TraceConfig,
 } from '../../lib/plotter/types';
 import { makeWaveformId } from '../../lib/waveforms/types';
+import { measuredLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
 
@@ -166,7 +167,7 @@ export function buildRiseTimeNote(
   const [l0, l1] = studioRange(figure);
   const xMin = l0 ?? undefined;
   const xMax = l1 ?? undefined;
-  const lines: string[] = [activeTrace.config.label];
+  const lines: string[] = [measuredLabel(activeTrace)];
   if (m.riseTime1090 !== null) lines.push(`t_r (10–90%): ${formatEngFn(m.riseTime1090, primaryXUnit)}`);
   if (m.overshootPct !== null) lines.push(`Overshoot: ${m.overshootPct.toFixed(1)}%`);
   if (m.settlingTime !== null) lines.push(`Settling (2%): ${formatEngFn(m.settlingTime, primaryXUnit)}`);

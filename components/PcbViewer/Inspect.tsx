@@ -3,7 +3,7 @@ import React from 'react';
 import { Catalog, Description, HighlightTarget, NetEntry, PartEntry, sameTarget } from '../../lib/pcb/inspect';
 import { Locale, translate, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PcbViewer.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 
 // What a click or tap is on, over the board: the description, stepping through what lies there, and highlighting its
 // net or component.

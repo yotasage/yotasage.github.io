@@ -42,7 +42,7 @@ export function pickModeTrace<T extends { config: { id: string; visible: boolean
   figure: Pick<FigureConfig, 'mode' | 'histogram' | 'eye'> & Partial<Pick<FigureConfig, 'spectrogram'>>
 ): T | null {
   const chosen =
-    figure.mode === 'histogram' ? figure.histogram.traceId : figure.mode === 'eye' ? figure.eye.traceId : figure.mode === 'spectrogram' ? (figure.spectrogram?.traceId ?? null) : undefined;
+    figure.mode === 'histogram' ? (figure.histogram.traceId ?? null) : figure.mode === 'eye' ? (figure.eye.traceId ?? null) : figure.mode === 'spectrogram' ? (figure.spectrogram?.traceId ?? null) : undefined;
   if (chosen === undefined) return null;
   return (chosen ? traces.find((t) => t.config.id === chosen && t.config.visible) : undefined) ?? firstVisibleTrace(traces);
 }

@@ -1,5 +1,5 @@
 /**
- * K28 (BL715): the codes a DAC chart shows, typed (components/Inl/DacRange.tsx), on the charts drawn against the code:
+ * K28 (BL815): the codes a DAC chart shows, typed (components/Inl/DacRange.tsx), on the charts drawn against the code:
  * Transfer, INL, DNL and the comparisons of INL lines. The view is an ordinary one of the chart, as adcRange.ts makes the
  * ADC charts': `codesX` is its x axis, then `fitYs` fits every plot's value axis to what is drawn at those codes.
  */

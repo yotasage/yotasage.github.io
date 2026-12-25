@@ -5,18 +5,18 @@
  */
 
 import { fromWaveformDataset, toWaveformDataset, type PlotDataset } from '../data/dataset';
-import { joinRuns } from '../../waveforms/spiceSweep';
+import { type SweepInfo, joinRuns } from '../../waveforms/spiceSweep';
 import { isStrictlyAscending } from '../data/timeAxis';
 import { sliceAnalogToDigital } from '../decoders';
 import { type ExtremumDirection, type ExtremumKind, findDirectionalExtremum } from '../extrema';
-import { alignChannelToX, evaluateFormula } from '../math';
+import { type AlignSignal, alignSignal } from '../alignRuns';
+import { FormulaError } from '../formulaError';
+import { evaluateFormula } from '../math';
+import { measuredTrace } from '../measuredRun';
 import { materialX, materialY } from '../traceData';
 import type { PlotMarker, ResolvedTrace } from '../types';
 
-export interface Signal {
-  readonly x: Float64Array;
-  readonly y: Float64Array;
-}
+export type Signal = AlignSignal;
 
 export { signalNames } from '../signalNames';
 
@@ -29,7 +29,7 @@ export function buildSignalCatalog(datasets: PlotDataset[], traces: ResolvedTrac
   let colIdx = 1;
   for (const ds of datasets) {
     for (const ch of ds.channels) {
-      const sig = { get x() { return materialX(ds.time, 0); }, get y() { return materialY(ch.values, 1, 0); } };
+      const sig = { get x() { return materialX(ds.time, 0); }, get y() { return materialY(ch.values, 1, 0); }, sweep: ds.sweep };
       map.set(`c${colIdx++}`, sig);
       const uniqueKey = datasets.length > 1 ? `${ch.name}_${ds.runLabel.replace(/[^a-zA-Z0-9]/g, '')}` : ch.name;
       const key = map.has(ch.name) ? uniqueKey : ch.name;
@@ -38,16 +38,16 @@ export function buildSignalCatalog(datasets: PlotDataset[], traces: ResolvedTrac
     }
   }
   for (const tr of traces) {
-    const sig = { get x() { return tr.x; }, get y() { return tr.y; } };
+    const sig = { get x() { return tr.x; }, get y() { return tr.y; }, sweep: tr.sweep };
     map.set(tr.config.label, sig);
     map.set(tr.config.label.toLowerCase(), sig);
   }
   return map;
 }
 
-/** The catalog resampled onto `targetX` (`alignChannelToX`), each name only when the expression reads it. */
+/** The catalog resampled onto `targetX`, whose runs are `target` (`alignSignal`), each name only when the expression reads it. */
 class AlignedCatalog extends Map<string, Float64Array> {
-  constructor(private readonly catalog: Map<string, Signal>, private readonly targetX: Float64Array) {
+  constructor(private readonly catalog: Map<string, Signal>, private readonly targetX: Float64Array, private readonly target?: SweepInfo) {
     super();
   }
 
@@ -56,7 +56,7 @@ class AlignedCatalog extends Map<string, Float64Array> {
     if (hit) return hit;
     const sig = this.catalog.get(name);
     if (!sig) return undefined;
-    const v = alignChannelToX(sig.x, sig.y, this.targetX);
+    const v = alignSignal(name, sig, this.targetX, this.target);
     super.set(name, v);
     return v;
   }
@@ -78,13 +78,13 @@ export function evaluateCatalogFormulaXY(
   gridOffset = 0
 ): { x: Float64Array | null; y: Float64Array } {
   const x = materialX(target.time, gridOffset);
-  return evaluateFormula(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x), onProgress });
+  return evaluateFormula(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x, target.sweep), runs: target.sweep?.runs, onProgress });
 }
 
 /** `evaluateCatalogFormulaXY` for a formula on the target's times (one with its own X is refused). */
 export function evaluateCatalogFormula(expression: string, datasets: PlotDataset[], traces: ResolvedTrace[], target: PlotDataset, onProgress?: (done: number) => void): Float64Array {
   const r = evaluateCatalogFormulaXY(expression, datasets, traces, target, onProgress);
-  if (r.x) throw new Error('This formula gives values over its own X (lag or frequency); it is kept as a dataset of its own.');
+  if (r.x) throw new FormulaError('ownAxisKept');
   return r.y;
 }
 
@@ -133,7 +133,7 @@ export function formulaOutcome(
   if (r.x) {
     if (!st) return { dataset: null, value: { x: r.x, y: r.y }, transfer: [r.x.buffer as ArrayBuffer, r.y.buffer as ArrayBuffer] };
     const axisDatasetId = st.axisDatasetId;
-    if (!axisDatasetId) throw new Error('This formula gives values over its own X (lag or frequency); it needs a dataset of its own.');
+    if (!axisDatasetId) throw new FormulaError('ownAxisDataset');
     return { dataset: ownAxisDataset(target, { x: r.x, y: r.y }, m.expression, { ...st, axisDatasetId }), value: { datasetId: axisDatasetId }, transfer: [] };
   }
   if (!st) return { dataset: null, value: r.y, transfer: [r.y.buffer as ArrayBuffer] };
@@ -146,7 +146,9 @@ export function formulaOutcome(
 }
 
 /** The 1-bit digital dataset sliced from an analog trace (the page chooses the ids). */
-export function slicedDigitalDataset(source: ResolvedTrace, ids: { datasetId: string; channelId: string }): PlotDataset {
+export function slicedDigitalDataset(from: ResolvedTrace, ids: { datasetId: string; channelId: string }): PlotDataset {
+  // BL765: of a family, the measured run (named in the label).
+  const source = measuredTrace(from, true);
   const x = source.x;
   const digital = sliceAnalogToDigital(x, source.y);
   return {

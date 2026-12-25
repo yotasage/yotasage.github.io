@@ -3,11 +3,13 @@
 // (one TextDecoder call per store block), then each logger runs its own loop: due times (start, stop, rotation),
 // start and stop patterns, the rule, captures, throttling, and the record in its format, collected as one string
 // per batch and encoded once into a shared buffer for the sink. A logger whose work takes too long is paused with a
-// reason (D45: over `batchLimit` ms in one batch, or over `shareLimit` of the line clock's time over a second or more)
+// reason (D45, D720: over `batchLimit` ms in a batch twice in a row, or over `shareLimit` of the line clock's time over
+// a second or more)
 // and the stream and the other loggers go on.
 
 import { CLEAR, NOTE, SENT, type LineStore } from '../store';
-import { capturesOf, createCaptures, DeviceTimeRule, type Capture, type CaptureSpec } from './capture';
+import { capturesOf, createCaptures, type Capture, type CaptureSpec } from './capture';
+import type { DeviceTimeRule } from './deviceTime';
 import {
   clockLine, CsvWriter, EOL, jsonValue, LOCAL_ZONE, TimeWriter, type ClockPair, type LogFormat, type TimeKind, type TimeZone,
 } from './format';
@@ -81,6 +83,9 @@ export type LegacyLoggerSpec = LoggerSpec & { capture?: CaptureSpec };
  */
 export const HISTORY_SLICE = 8192;
 export const HISTORY_SHARE = 0.5;
+
+/** The shortest stretch of the line clock the share check judges (ms). */
+export const SHARE_WINDOW = 1000;
 
 export type LoggerState = 'stopped' | 'armed' | 'running' | 'paused';
 
@@ -156,6 +161,10 @@ export class Logger {
   valueTime = NaN;
   valueTexts: string[] = [];
   valueNums: number[] = [];
+  /** BL624 (D728): each column's newest text that was not empty, and its time (NaN: none yet): the reading of a
+   * value the newest record did not give (another capture's line came after it). */
+  lastTexts: string[] = [];
+  lastTimes: number[] = [];
   file: LogFile | null = null;
   pause: PauseReason | null = null;
   // counters
@@ -170,6 +179,11 @@ export class Logger {
   /** Internal: the line-clock window of the share check. */
   windowStart = NaN;
   windowCpu = 0;
+  /**
+   * Internal (D720): the batch before this one passed the batch limit once. The clock is wall time, so one batch over
+   * the limit may be the computer's doing; the second in a row is the rule's.
+   */
+  strike = false;
 
   private st = STOPPED;
   private due = Infinity;
@@ -312,6 +326,7 @@ export class Logger {
     this.pause = null;
     this.windowStart = NaN;
     this.windowCpu = 0;
+    this.strike = false;
   }
 
   /** Pause with a reason (the set's time checks). */
@@ -404,14 +419,19 @@ export class Logger {
   }
 
   /**
-   * A batch of lines; stops early (paused) when the CPU clock passes `deadline`, or (not paused) after a line that
-   * ends past `yieldAt` (D265, the history's slices). Returns the lines it went through.
+   * A batch of lines; stops early (not paused) after a line that ends past `yieldAt` (D265, the history's slices), or
+   * paused by D45's batch check as D720 has it: the CPU clock passing `deadline` is a strike, after which the batch
+   * gets the batch limit once more, and the logger is held when the clock passes the limit again (in this batch, or
+   * in the next when the strike is this batch's last word), or at once when it is past `hard`, where the share check
+   * agrees. Returns the lines it went through.
    */
-  process(b: LineBatch, deadline: number, yieldAt = Infinity): number {
+  process(b: LineBatch, deadline: number, yieldAt = Infinity, hard = Infinity): number {
     const { texts, times, flags } = b;
     const raw = this.format === 'raw';
     const gate = this.gate;
     const cpu = this.env.cpu;
+    let struck = this.strike;
+    this.strike = false;
     for (let i = 0; i < b.count; i++) {
       const t = times[i];
       if (t >= this.due) this.advance(t);
@@ -451,8 +471,12 @@ export class Logger {
       if (last) this.end();
       const c = cpu();
       if (c > deadline) {
-        this.hold({ kind: 'batch', ms: 0, lines: i + 1, limit: this.env.batchLimit });
-        return b.count;
+        if (struck || c > hard) {
+          this.hold({ kind: 'batch', ms: 0, lines: i + 1, limit: this.env.batchLimit });
+          return b.count;
+        }
+        struck = this.strike = true;
+        deadline = c + this.env.batchLimit;
       }
       if (c > yieldAt) return i + 1;
     }
@@ -478,10 +502,17 @@ export class Logger {
       if (this.valueTexts.length !== n) {
         this.valueTexts = new Array<string>(n);
         this.valueNums = new Array<number>(n);
+        this.lastTexts = new Array<string>(n).fill('');
+        this.lastTimes = new Array<number>(n).fill(NaN);
       }
       for (let k = 0; k < n; k++) {
-        this.valueTexts[k] = cap.texts[k];
+        const tx = cap.texts[k];
+        this.valueTexts[k] = tx;
         this.valueNums[k] = cap.nums[k];
+        if (tx !== '') {
+          this.lastTexts[k] = tx;
+          this.lastTimes[k] = t;
+        }
       }
       this.valueTime = t;
       if (this.all) {
@@ -602,7 +633,7 @@ export interface LoggerSetOptions {
   clock?: () => ClockPair;
   /** The CPU-time clock of the time checks (ms); default `performance.now`. */
   cpu?: () => number;
-  /** D45: ms one logger may spend on one batch; default 50. */
+  /** D45: ms one logger may spend on one batch; default 50. Passing it twice in a row holds the logger (D720). */
   batchLimit?: number;
   /** D45: share of the line clock's time one logger may use, over a second or more; default 0.25. */
   shareLimit?: number;
@@ -707,7 +738,8 @@ export class LoggerSet {
     const cpu = this.env.cpu;
     const before = lg.pause;
     const t0 = cpu();
-    const n = lg.process(batch, t0 + this.env.batchLimit, t0 + yieldAt);
+    // `hard`: the CPU time at which this logger has used its share of the shortest window the share check judges.
+    const n = lg.process(batch, t0 + this.env.batchLimit, t0 + yieldAt, t0 + this.shareLimit * SHARE_WINDOW - lg.windowCpu);
     // D45 times the rule, not the sink: one slow storage write (S4b measured single OPFS writes of 100–220 ms)
     // must not pause a logger whose rule is cheap.
     const spent = cpu() - t0;
@@ -744,7 +776,7 @@ export class LoggerSet {
     if (!(lg.windowStart === lg.windowStart)) lg.windowStart = first;
     lg.windowCpu += spent;
     const span = last - lg.windowStart;
-    if (span < 1000) return;
+    if (span < SHARE_WINDOW) return;
     if (lg.windowCpu > this.shareLimit * span) lg.hold({ kind: 'share', ms: lg.windowCpu, span, limit: this.shareLimit });
     lg.windowStart = last;
     lg.windowCpu = 0;

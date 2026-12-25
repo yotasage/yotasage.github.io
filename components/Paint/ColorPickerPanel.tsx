@@ -14,6 +14,7 @@ import {
 } from '../../lib/paint/color';
 import type { RGBA } from '../../lib/paint/types';
 import { useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/PaintPanels.module.css';
 
 export interface ColorPickerPanelProps {
@@ -207,18 +208,7 @@ export default function ColorPickerPanel({
           className={styles.hueRange}
           aria-label={t('paint.color.hueSliderAria')}
         />
-        <input
-          type="number"
-          min={0}
-          max={359}
-          value={effectiveHue}
-          onChange={(e) => {
-            const v = Math.max(0, Math.min(359, Math.round(Number(e.target.value) || 0)));
-            handleHueChange(v);
-          }}
-          className={styles.sliderNumInput}
-          aria-label={t('paint.color.hueAria')}
-        />
+        <NumberInput integer min={0} max={359} value={effectiveHue} onChange={handleHueChange} className={styles.sliderNumInput} ariaLabel={t('paint.color.hueAria')} />
         <span className={styles.sliderUnit}>°</span>
       </div>
 
@@ -234,15 +224,7 @@ export default function ColorPickerPanel({
           className={styles.alphaRange}
           aria-label={`${t('paint.color.alpha')} slider`}
         />
-        <input
-          type="number"
-          min={0}
-          max={255}
-          value={activeColor.a}
-          onChange={(e) => setActiveColor({ ...activeColor, a: clampByte(Number(e.target.value)) })}
-          className={styles.sliderNumInput}
-          aria-label={t('paint.color.alpha')}
-        />
+        <NumberInput integer min={0} max={255} value={activeColor.a} onChange={(a) => setActiveColor({ ...activeColor, a })} className={styles.sliderNumInput} ariaLabel={t('paint.color.alpha')} />
       </div>
 
       {/* Hex & Optional RGB Inputs */}
@@ -285,19 +267,7 @@ export default function ColorPickerPanel({
           {(['r', 'g', 'b', 'a'] as const).map((channel) => (
             <label key={channel} className={styles.rgbCell}>
               <span>{channel.toUpperCase()}</span>
-              <input
-                type="number"
-                min={0}
-                max={255}
-                value={activeColor[channel]}
-                onChange={(e) =>
-                  setActiveColor({
-                    ...activeColor,
-                    [channel]: clampByte(Number(e.target.value)),
-                  })
-                }
-                className={styles.rgbInput}
-              />
+              <NumberInput integer min={0} max={255} value={activeColor[channel]} onChange={(v) => setActiveColor({ ...activeColor, [channel]: v })} className={styles.rgbInput} />
             </label>
           ))}
         </div>

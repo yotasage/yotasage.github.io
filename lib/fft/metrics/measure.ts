@@ -2,7 +2,7 @@
 // (D8 regions, D9 fill, D11 spurs, E15 overlaps, the leakage limit), turned into the FFT tool's result shapes.
 
 import { measureSpectrumTone } from '../../dsp/estimate';
-import { BIN_NOISE, BIN_SPUR, productName, SNR_MAX_DB, type HarmonicMeasure, type ToneMetrics } from '../../dsp/metrics';
+import { BIN_HARMONIC, BIN_NOISE, BIN_SPUR, productName, SNR_MAX_DB, type HarmonicMeasure, type ToneMetrics } from '../../dsp/metrics';
 import { gcd } from '../../dsp/tone';
 import type { RawSpectrum } from '../dsp/spectrum';
 import type { BinSets, HarmonicInfo, LeakageLimit, NoiseAccount, ResolvedWindowKind, Setup, SpurInfo, ToneInfo, WindowParams } from '../types';
@@ -138,7 +138,8 @@ export function measureSpectrum(raw: RawSpectrum, kind: ResolvedWindowKind, para
   const harmonics = harmonicInfos(tm, est.f0Hz, df, t2 ? Math.max(1e-300, Math.min(ps, t2.power)) : ps, pfs, two);
   const topSpurs = spurInfos(tm, raw.power, df, ps, pfs);
   const noiseMask = new Uint8Array(raw.power.length);
-  for (let k = 0; k < noiseMask.length; k++) noiseMask[k] = tm.label[k] === BIN_NOISE || tm.label[k] === BIN_SPUR ? 1 : 0;
+  // 1: counted as noise; 2: a counted harmonic's (or product's) bin, which SINAD takes at its own power (D48).
+  for (let k = 0; k < noiseMask.length; k++) noiseMask[k] = tm.label[k] === BIN_NOISE || tm.label[k] === BIN_SPUR ? 1 : tm.label[k] === BIN_HARMONIC ? 2 : 0;
   const bins: BinSets = {
     dcEnd: tm.dc.end,
     signalBins: [tm.tone.start, tm.tone.end],

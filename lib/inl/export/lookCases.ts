@@ -54,7 +54,7 @@ export interface LookCase {
   lay: FigureLayout;
   /** The looked input (Default theme, the chart's own size), for the Python spec. */
   fi: FigureInput;
-  /** K27b (BL593): what the spec takes beside the input: a stack's legend place as drawn. */
+  /** K27b (BL893): what the spec takes beside the input: a stack's legend place as drawn. */
   extra?: PyExtras;
   /** The figure at the preset with `theme` (null: the input's), its lines scaled as figures.ts does. */
   draw(theme?: ChartTheme | null, measure?: Measure): { fig: LookFigure; list: DisplayList };

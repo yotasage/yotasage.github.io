@@ -92,7 +92,8 @@
   background: var(--pl-bad);
 }
 
-/* A lane's busy note: centred on its lane (the inline left and top), narrower than the plot's. */
-.laneBusy {
+/* A lane's busy note: centred on its lane (the inline left and top), narrower than the plot's. The
+   class twice: it must win over PlotterEye's .stageBusy whichever sheet loads last. */
+.laneBusy.laneBusy {
   width: min(18rem, 46vw);
 }

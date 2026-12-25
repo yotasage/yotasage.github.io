@@ -26,6 +26,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+import { followTabs, isOpen, openPartByKeys, openTab, partOf } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 
 const S = importedState.default ?? importedState;
@@ -54,9 +58,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -72,29 +74,59 @@ const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.04045 ? 
 const over = (t, u) => [0, 1, 2].map((i) => t[i] * t[3] + u[i] * (1 - t[3])).concat(1);
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const colour = (s) => {
+  if (Array.isArray(s)) return s;
   if (s.startsWith('#')) { const h = s.slice(1); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(1); }
   const p = s.match(/rgba?\(([^)]+)\)/)[1].split(',').map(Number);
   return [p[0], p[1], p[2], p[3] ?? 1];
 };
-const css = readFileSync(join(repo, 'styles/Smith.module.css'), 'utf8');
-const block = (start) => {
-  const i = css.indexOf(start), j = css.indexOf('}', i), o = {};
-  for (const m of css.slice(i, j).matchAll(/--([\w-]+):\s*([^;]+);/g)) o[m[1]] = m[2].trim();
-  return o;
-};
-const LIGHT = block('.root {');
-const DARK = { ...LIGHT, ...block(".root[data-theme='dark'] {") };
-const DARK_SYSTEM = { ...LIGHT, ...block(".root:not([data-theme='light']) {") };
-ok(JSON.stringify(DARK) === JSON.stringify(DARK_SYSTEM), 'the dark theme by the system and by the switch have the same tokens');
-for (const t of [LIGHT, DARK]) t['chart-bg'] = t.field;
-// The site footer's colours on this page (pages/smith-chart/main.tsx LIGHT and DARK).
-const pageTsx = readFileSync(join(repo, 'pages/smith-chart/main.tsx'), 'utf8');
-const footer = (name) => Object.fromEntries([...pageTsx.match(new RegExp(`const ${name} = \\{([^}]+)\\}`))[1].matchAll(/(\w+): '(#[0-9a-f]{6})'/g)].map((m) => [m[1], m[2]]));
 const PARTS = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `part-${i}`);
-// [what, foregrounds, backgrounds, needed]. Text tokens sit on every surface; the chart's inks and lines on the chart.
+// Since the redesign (0e12806e) the tokens of Smith.module.css are the design system's (`--ink: var(--ds-ink)`), set
+// by the theme on <html data-ds-theme> (light, dark, high contrast) or by the system's scheme: they are read from the
+// page itself, each resolved to the colour the browser uses (through a canvas, so every CSS colour form reads the
+// same), and the site footer's colours with them.
+const TOKENS = ['ink', 'ink-2', 'ink-3', 'accent', 'accent-text', 'warn', 'warn-text', ...PARTS, 'bg', 'field', 'raise', 'accent-soft', 'chart-bg', 'grid-label', 'grid-y-ink',
+  'grid-scale-ink', 'grid-axis', 'grid-z-major', 'grid-y-major', 'grid-scale', 'edge'];
+async function tokensOf(scheme, theme) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/smith-chart/main`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('[data-chart]');
+  // The colours at rest: the footer's fade from one theme to the next, and read two frames after the change it was still the old one's.
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important}' });
+  if (theme) await page.evaluate((t) => document.documentElement.setAttribute('data-ds-theme', t), theme);
+  await frame(page);
+  const t = await page.evaluate((names) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 1;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    const rgba = (css) => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = css; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+    const root = document.querySelector('[data-chart]'), probe = document.createElement('span');
+    root.appendChild(probe);
+    const o = { unset: [] };
+    for (const n of names) {
+      if (!getComputedStyle(probe).getPropertyValue(`--${n}`).trim()) o.unset.push(n);
+      probe.style.color = `var(--${n})`;
+      o[n] = rgba(getComputedStyle(probe).color);
+    }
+    probe.remove();
+    // The site footer: its text and its links over the first painted background under them.
+    const footer = document.querySelector('#__next > footer') ?? document.querySelector('footer');
+    const painted = (e) => { for (let n = e; n; n = n.parentElement) { const c = rgba(getComputedStyle(n).backgroundColor); if (c[3] > 0.99) return c; } return rgba(getComputedStyle(document.documentElement).backgroundColor); };
+    o.footer = footer ? { bg: painted(footer), text: rgba(getComputedStyle(footer.querySelector('p, span, small') ?? footer).color), link: rgba(getComputedStyle(footer.querySelector('a, button') ?? footer).color) } : null;
+    o.theme = document.documentElement.getAttribute('data-ds-theme');
+    return o;
+  }, TOKENS);
+  await ctx.close();
+  return t;
+}
+const LIGHT = await tokensOf('light', 'light'), DARK = await tokensOf('light', 'dark'), HC = await tokensOf('light', 'hc'), DARK_SYSTEM = await tokensOf('dark', null);
+for (const [name, t] of [['light', LIGHT], ['dark', DARK], ['high contrast', HC]]) ok(t.unset.length === 0 && t.footer !== null, () => `${name}: every token read from the page is set, and the page has its footer (unset: ${t.unset.join(', ')})`);
+ok(TOKENS.every((n) => JSON.stringify(DARK[n]) === JSON.stringify(DARK_SYSTEM[n])), () => `the dark theme by the system and by the switch have the same tokens (${TOKENS.filter((n) => JSON.stringify(DARK[n]) !== JSON.stringify(DARK_SYSTEM[n])).join(', ')}; the system's page has data-ds-theme="${DARK_SYSTEM.theme}")`);
+// [what, foregrounds, backgrounds, needed]. The accent and the warning colour have a shade of their own for text
+// (BL736); the plain ones paint lines, borders and marks. Text tokens sit on every surface; the chart's inks and lines on the chart.
 const PAIRS = [
-  ['text', ['ink', 'ink-2', 'ink-3', 'accent', 'warn', ...PARTS], ['bg', 'field', 'raise'], 4.5],
-  ['text on a pressed toggle or chip', ['ink', 'ink-2', 'accent'], ['accent-soft/field', 'accent-soft/bg', 'accent-soft/raise'], 4.5],
+  ['text', ['ink', 'ink-2', 'ink-3', 'accent-text', 'warn-text', ...PARTS], ['bg', 'field', 'raise'], 4.5],
+  ['text on a pressed toggle or chip', ['ink', 'ink-2', 'accent-text'], ['accent-soft/field', 'accent-soft/bg', 'accent-soft/raise'], 4.5],
   ['chart text', ['grid-label', 'grid-y-ink', 'grid-scale-ink', 'ink', 'ink-2'], ['chart-bg'], 4.5],
   ['chart lines and parts', ['grid-axis', 'grid-z-major', 'grid-y-major', 'grid-scale', ...PARTS], ['chart-bg'], 3],
   ['focus ring', ['accent'], ['bg', 'field', 'raise'], 3],
@@ -106,7 +138,7 @@ const surface = (t, name) => {
   return over(colour(t[top]), colour(t[under]));
 };
 const table = [];
-for (const [theme, t] of [['light', LIGHT], ['dark', DARK]]) {
+for (const [theme, t] of [['light', LIGHT], ['dark', DARK], ['high contrast', HC]]) {
   for (const [what, fgs, bgs, need] of PAIRS) {
     for (const fg of fgs) {
       for (const bg of bgs) {
@@ -117,12 +149,12 @@ for (const [theme, t] of [['light', LIGHT], ['dark', DARK]]) {
       }
     }
   }
-  const f = footer(theme === 'light' ? 'LIGHT' : 'DARK');
-  for (const fg of ['quiet', 'link', 'ink']) {
-    const q = ratio(colour(f[fg]), colour(f.bg));
+  const f = t.footer ?? { bg: [0, 0, 0, 1], text: [0, 0, 0, 1], link: [0, 0, 0, 1] };
+  for (const fg of ['text', 'link']) {
+    const q = ratio(over(f[fg], f.bg), f.bg);
     table.push({ theme, what: 'site footer', fg: `footer ${fg}`, bg: 'footer bg', q, need: 4.5 });
     counts.pairs++;
-    ok(q >= 4.5, `contrast ${theme}: the footer's ${fg} ${f[fg]} on ${f.bg} is ${q.toFixed(2)}:1`);
+    ok(q >= 4.5, `contrast ${theme}: the footer's ${fg} rgb(${f[fg].slice(0, 3).join(', ')}) on rgb(${f.bg.slice(0, 3).join(', ')}) is ${q.toFixed(2)}:1`);
   }
 }
 {
@@ -144,7 +176,7 @@ const FAMILY = `${START}&u=1,2&g=vswr:1.5:within`;
 const THREE = 'v=1&z0=50&f0=100e6&zl=100:-40&p=ls:20e-9,cp:10e-12,tl:0.1:50&g=pt:40:15';
 
 async function open(context, search = START) {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
@@ -223,6 +255,8 @@ const scanContrast = (page) => page.evaluate(() => {
     if (!t.textContent.trim()) continue;
     const el = t.parentElement;
     if (!el || el.closest('.katex-mathml, script, style, noscript, [hidden]')) continue;
+    // The dots and slashes between the header's and the footer's links are decoration (WCAG 1.4.3 leaves it out).
+    if (el.closest('[aria-hidden="true"]') && /^[·|/\s]+$/.test(t.textContent)) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
     const cs = getComputedStyle(el);
@@ -280,6 +314,7 @@ for (const theme of ['light', 'dark']) {
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await open(ctx, FULL);
+  await openTab(page, 'export'); // Its panel loads with the tab (BL727).
   const live = await page.evaluate(() => {
     const polite = (sel) => {
       const e = document.querySelector(sel);
@@ -322,6 +357,10 @@ async function tabTo(page, sel, max = 600, back = false) {
   return -1;
 }
 async function task(page, what, sel, back = false) {
+  // Since the tabs (0e12806e) a control of another part is reached as a keyboard user reaches it: the part's tab
+  // first (the header's tab list or the inspector's, by Tab and the arrow keys), then Tab into the part.
+  const where = await partOf(page, sel).catch(() => null);
+  if (where && !(await isOpen(page, where))) await openPartByKeys(page, where).catch((e) => { failures.length < 80 && failures.push(`keys: ${what}: ${e.message}`); });
   const n = await tabTo(page, sel, 900, back);
   ok(n >= 0, `keys: Tab reaches ${what} (${sel})`);
   if (n >= 0) ok((await focusState(page)).shown, `keys: ${what} shows its focus`);
@@ -353,15 +392,16 @@ const focusIn = (page, sel) => page.evaluate((s) => !!document.activeElement?.cl
     }
     counts.tabStops = i;
     ok(back, `Tab comes back to the first stop (${first}) after the whole page: no trap (${i} presses)`);
-    ok(first.startsWith('a href=/'), `the first Tab stop is the home link (${first})`);
+    ok(first.startsWith('a href=#main-content'), `the first Tab stop is the header's skip link (${first})`);
     ok(hidden.size === 0, () => `every Tab stop shows its focus: ${[...hidden].slice(0, 6).map(([k, v]) => `${v}× ${k}`).join(' | ')}`);
     console.log(`Tab cycle: ${i} stops, ${seen.size} different`);
-    // The bar's "Tool" link takes the focus to the tool: the next Tab is in it (a skip link).
+    // The header's skip link (the bar's "Tool" link before the shared header) takes the focus to the page's content:
+    // the next Tab is in it.
     await page.keyboard.press('Shift+Tab');
-    await tabTo(page, 'a[href="#tool"]');
+    await tabTo(page, 'a[href="#main-content"]');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    ok(await focusIn(page, '#tool'), 'Enter on the bar\'s Tool link, then Tab: the focus is in the tool (the skip link)');
+    ok(await focusIn(page, 'main'), 'Enter on the skip link, then Tab: the focus is in the page\'s content');
     await page.close();
   }
 
@@ -618,8 +658,12 @@ const focusIn = (page, sel) => page.evaluate((s) => !!document.activeElement?.cl
     await page.keyboard.press('Tab');
     if (await task(page, 'the toolbar\'s Export link', '[data-export-link]')) {
       await page.keyboard.press('Enter');
-      await page.keyboard.press('Tab');
-      ok(await focusIn(page, '[data-export]'), 'keys: Enter on Export, then Tab: the focus is in the export');
+      // The Export button opens the Export tab and keeps the focus (it was a link to #export before the tabs): Tab
+      // goes on through the toolbar and the tab list into the panel, which loads with the tab (BL727).
+      await page.waitForSelector('[data-export]', { timeout: 10000 }).catch(() => {});
+      let presses = 0;
+      do { await page.keyboard.press('Tab'); presses++; } while (presses < 60 && !(await focusIn(page, '[data-export]')));
+      ok(await focusIn(page, '[data-export]'), `keys: Enter on Export, then Tab (${presses} presses): the focus is in the export`);
     }
     await page.waitForFunction(() => document.querySelector('[data-export]').smithExport?.builds > 0, null, { timeout: 5000 }).catch(() => {});
     const done = { toggles: 0, pressed: 0, checks: 0, selects: 0, files: 0, copies: 0, fields: 0, stops: 0, hidden: [] };

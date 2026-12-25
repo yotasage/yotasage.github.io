@@ -71,7 +71,7 @@ export function storeItem(key: string, value: string): StoreResult {
 /**
  * The kept stage settings' text (`{ v: 1, stages, flagsIn, adc? }`, the settings link's shape). L11c: `adc` holds the
  * typed ADC tests by log id (entries with nothing typed left out), so logs of the same name opened later
- * start with them. K27a (BL581): `times`, the typed time corrections, likewise;
+ * start with them. K27a (BL881): `times`, the typed time corrections, likewise;
  * K24c (BL256): `own`, the logs' own Steps and Levels settings, likewise.
  */
 export function settingsText(stages: unknown, flagsIn: boolean, adc?: Readonly<Record<string, { mode: string | null; input: string | null; more?: object }>>, times?: TimeCorrections, own?: Readonly<Record<string, object>>): string {

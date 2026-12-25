@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
 import { budgetFor, buildOf } from './timing.mjs';
 
 import * as importedState from '../../../lib/smith/state.ts';
@@ -26,6 +28,7 @@ import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedGrid from '../../../lib/smith/grid.ts';
 import * as importedSeries from '../../../lib/resistor/eseries.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -58,9 +61,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -300,8 +301,9 @@ try {
     // Drag back to the start point (the engine's node 1 of the circuit before) through the drag API: 1e-9.
     const g0 = engine(c).gamma[1];
     await page.evaluate(([x, y]) => { const l = document.querySelector('[data-chart]').smithPath; l.beginDrag(0); l.dragTo(x, y, true); l.endDrag(true); }, g0);
-    await frame(page); await frame(page);
-    const back = (await linked(page)).parts[0].value;
+    // The link follows the drag's end a little later on a busy PC: waited for (5 s at most), not two frames.
+    let back = typed;
+    for (const until = Date.now() + 5000; back === typed && Date.now() < until;) { await frame(page); back = (await linked(page)).parts[0].value; }
     ok(rel(back, s.v) <= TOL, `${s.name}: typed ${text}, dragged back: ${back} vs ${s.v}`);
     // Now from the start value, by mouse, to where the typed value's handle was.
     await load(page, c);
@@ -517,7 +519,7 @@ try {
       const got = (await linked(p)).parts[0].value;
       ok(got === 33e-12 && held.shown && held.code === 2, `touch: the start circuit's C snaps to 33 pF: ${got} (${JSON.stringify(held)})`);
     }
-    const sw = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+    const sw = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
     ok(sw.s <= sw.c, `${width} px: no horizontal scroll (${sw.s} > ${sw.c})`);
     ok(p.errors.length === 0, `${width} px: no errors: ${p.errors.join(' | ')}`);
     await ctx.close();

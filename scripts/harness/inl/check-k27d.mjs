@@ -1,4 +1,4 @@
-// Step K27d, BL704: the pair's clock when the two meters' rates differ by far more than one offset can follow
+// Step K27d, BL804: the pair's clock when the two meters' rates differ by far more than one offset can follow
 // (lib/inl/pairRate.ts), on owner-like synth pairs with a known rate: the rate, its standard error, the clocks'
 // difference and the matched edges against ref_k27d.py, which tries every rate over the whole logs with numpy alone,
 // and the clock against the truth. Called by check.mjs, or alone with `node check-k27d.mjs` after a build (`.build`).

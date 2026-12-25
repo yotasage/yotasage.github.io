@@ -1,7 +1,7 @@
 // K22 (docs/inl-dnl/notes-K22.md): the ADC tests on the page: the limits' verdict, the offset, gain, hysteresis and
 // fitted sine rows with their reasons (BL402, BL403, BL443–BL445), the notes as warnings (BL405), the code range's view
 // (BL406), a headline limit in the input's own unit (BL442), and a log whose test fails keeping its mode with every
-// request shown as a wait (BL712).
+// request shown as a wait (BL812).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analyseHistogram } from './histogram';
@@ -175,7 +175,7 @@ test('BL442: a headline limit on the LSB in the input’s own unit', () => {
   assert.equal(parseIn('10 mV', 'V'), 0.01);
 });
 
-test('BL712 and a failing setting: every request is a wait, and the log keeps its mode', async () => {
+test('BL812 and a failing setting: every request is a wait, and the log keeps its mode', async () => {
   const log = { id: 'log:A', name: 'A', parts: ['p'] } as unknown as LogInfo;
   const edit = { names: {}, selections: {}, links: {}, adc: { 'log:A': { mode: null, input: null, more: { bits: 2 } } } } as unknown as InlEditState;
   const seen: string[] = [];

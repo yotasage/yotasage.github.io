@@ -24,7 +24,7 @@ import { cornerBox, CORNERS, LEGEND, legendEntries, legendItems, legendLayout, l
  * the axis labels, the gaps around the title and an outside legend, between legend columns, the figure's edge. */
 export const LOOK = Object.freeze({ tickMajor: 4, tickMinor: 2.5, titlePx: 12, labelPx: 10.5, titleGap: 7, outGap: 8, colGap: 10, edge: 2, minorGrid: 0.6 });
 
-/** K27b (BL593): a trace of combined figures the legend does not name again (an earlier chart's has its name and
+/** K27b (BL893): a trace of combined figures the legend does not name again (an earlier chart's has its name and
  *  colour). */
 export interface StackTrace extends ChartTrace {
   unlisted?: boolean;
@@ -411,7 +411,7 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
   let rh = Math.max(40, H - padT - padB);
   let c = probe && rw === W && rh === H ? probe : make(rw, rh);
   if (need && probe && topFree(c) < topFree(probe) - TOL) {
-    // K28 (BL720): the smaller chart has a text over its top plot that the first build had in it: its room too.
+    // K28 (BL820): the smaller chart has a text over its top plot that the first build had in it: its room too.
     padT = Math.ceil(padT + topFree(probe) - topFree(c));
     rh = Math.max(40, H - padT - padB);
     c = make(rw, rh);
@@ -637,7 +637,7 @@ export function textBoxes(items: readonly DisplayItem[], measure: Measure = esti
  * E4d: where an automatic w × h legend goes: the first corner of the room, then of each panel, that covers no text and
  * no data (guides across a panel are not data); null: none is free, the legend goes above. `first` (the place legend.ts
  * picked by data alone, the figure without look fields) is tried first, and kept when nothing is free but it covers
- * no text (data under it, as on the page); `strict` (BL702: a stack, which has no page to match): not kept, above.
+ * no text (data under it, as on the page); `strict` (BL802: a stack, which has no page to match): not kept, above.
  */
 function freeSpot(c: Built, items: readonly DisplayItem[], w: number, h: number, first: Rect | null, measure: Measure, strict = false): (Rect & { corner: Corner }) | null {
   const room = legendRoom(c.panels);

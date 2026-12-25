@@ -1,10 +1,10 @@
 // K28 of the backlog sweep (docs/inl-dnl/notes-K28.md) on the real page, run by the areas it touches (`--area k28`: all):
-// - adc, plotview (`words`, BL720): the ADC chart's "end-point line" stays off the DNL limits, the legend and the data;
-// - report (`report`, BL722): the report's error bars and method for an ADC alone, a DAC alone and both; its PDFs;
-// - exporttab (`combine`, BL721): an ADC's two charts combined by hand follow the page's codes, all codes and back, undo;
-// - annotate, exports (`times`, BL711, BL710): a Drift marker in the Export tab follows a time factor typed later and its
+// - adc, plotview (`words`, BL820): the ADC chart's "end-point line" stays off the DNL limits, the legend and the data;
+// - report (`report`, BL822): the report's error bars and method for an ADC alone, a DAC alone and both; its PDFs;
+// - exporttab (`combine`, BL821): an ADC's two charts combined by hand follow the page's codes, all codes and back, undo;
+// - annotate, exports (`times`, BL811, BL810): a Drift marker in the Export tab follows a time factor typed later and its
 //   undo; its label is over the marks in the TikZ;
-// - results, plotview (`codes`, BL715): codes typed on Transfer, INL, DNL, Runs, Logs and Pair, with Back, Forward, Fit, a
+// - results, plotview (`codes`, BL815): codes typed on Transfer, INL, DNL, Runs, Logs and Pair, with Back, Forward, Fit, a
 //   refused range, the session, the keyboard and a phone.
 // Saves out/k28-*.png, at most 1 000 px wide, and the reports in out/k28/.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -73,7 +73,7 @@ async function words(h, browser, base) {
     await page.waitForTimeout(250);
     seen.push({ dnl, ...(await at()) });
   }
-  ok(seen.every((q) => q.ink > 20 && q.red === 0), 'BL720: "end-point line" stands clear of the DNL limits at every limit typed', JSON.stringify(seen));
+  ok(seen.every((q) => q.ink > 20 && q.red === 0), 'BL820: "end-point line" stands clear of the DNL limits at every limit typed', JSON.stringify(seen));
   await setHeadLimit(page, 'dnl', '0.5');
   await page.waitForTimeout(250);
   await pic(page, h, 'words');
@@ -92,12 +92,12 @@ async function report(h, browser, base) {
   };
   const a = await openFixture(h, browser, base);
   const r1 = await read(a.page, 'adc');
-  ok(r1.adc && !r1.both && !/DAC: /.test(r1.body), 'BL722: a report of ADC tests alone describes their own bars and method', r1.body.match(/Error bars.{0,300}/)?.[0]);
+  ok(r1.adc && !r1.both && !/DAC: /.test(r1.body), 'BL822: a report of ADC tests alone describes their own bars and method', r1.body.match(/Error bars.{0,300}/)?.[0]);
   ok(a.rec.errors.length === 0, 'K28 report (ADC): no page error', a.rec.errors.join(' | '));
   await a.context.close();
   const o = await example(h, browser, base);
   const r2 = await read(o.page, 'dac');
-  ok(!r2.adc && !r2.both, 'BL722: a DAC\'s says nothing of an ADC\'s', r2.body.match(/Error bars.{0,300}/)?.[0]);
+  ok(!r2.adc && !r2.both, 'BL822: a DAC\'s says nothing of an ADC\'s', r2.body.match(/Error bars.{0,300}/)?.[0]);
   await h.dropFiles(o.page, [{ name: 'sweep.csv', b64: Buffer.from(sweepCsv()).toString('base64') }]);
   await o.page.waitForFunction(() => [...document.querySelectorAll('[data-testid=inl-log]')].some((q) => q.dataset.name === 'sweep'), null, { timeout: 60000 });
   await idle(o.page);
@@ -107,7 +107,7 @@ async function report(h, browser, base) {
   await o.page.waitForTimeout(500);
   await idle(o.page);
   const r3 = await read(o.page, 'both');
-  ok(r3.adc && r3.both, 'BL722: a report of both has a paragraph for each', r3.body.match(/DAC: .{0,700}/)?.[0]);
+  ok(r3.adc && r3.both, 'BL822: a report of both has a paragraph for each', r3.body.match(/DAC: .{0,700}/)?.[0]);
   ok(o.rec.errors.length === 0, 'K28 report: no page error', o.rec.errors.join(' | '));
   await o.context.close();
 }
@@ -153,25 +153,25 @@ async function combine(h, browser, base) {
   };
   const is = (codes, ...xs) => (q) => q.codes === codes && q.x.length === xs.length && xs.every((v, i) => Math.abs(q.x[i] - v) < 0.3);
   const shared = await state(is('page', 59.25, 90.75));
-  ok(shared.ok, 'BL721: combined on one x axis, both follow the upper chart\'s codes on the page', JSON.stringify(shared));
+  ok(shared.ok, 'BL821: combined on one x axis, both follow the upper chart\'s codes on the page', JSON.stringify(shared));
   await page.locator('[data-testid=inl-xt-f-sharex]').click();
   const apart = await state(is('page', 59.25, 90.75, 119.25, 160.75));
-  ok(apart.ok && /60 to 90/.test(apart.text) && /120 to 160/.test(apart.text), 'BL721: with an axis each, each follows its own chart, and the field names both', JSON.stringify(apart));
+  ok(apart.ok && /60 to 90/.test(apart.text) && /120 to 160/.test(apart.text), 'BL821: with an axis each, each follows its own chart, and the field names both', JSON.stringify(apart));
   await page.waitForTimeout(500);
   await pic(page, h, 'combine');
   await pickChoice(page, 'inl-xt-f-codes', 'all');
   const all = await state((q) => q.codes === 'all' && q.x[1] > 250 && q.x[3] > 250);
   await page.click('[data-testid=inl-export-view] [data-testid=inl-xt-undo]');
   const back = await state(is('page', 59.25, 90.75, 119.25, 160.75));
-  ok(all.ok && back.ok, 'BL721: All codes shows them all on both, undo takes it back', JSON.stringify({ all, back }));
+  ok(all.ok && back.ok, 'BL821: All codes shows them all on both, undo takes it back', JSON.stringify({ all, back }));
   const py = text(await saveSelected(page, 'python'));
   const tz = text(await saveSelected(page, 'tikz'));
-  ok(/59\.25, 90\.75/.test(py) && /119\.25, 160\.75/.test(py) && /xmin\s*=\s*59\.25/.test(tz) && /xmin\s*=\s*119\.25/.test(tz), 'BL721: its Python and TikZ have both ranges');
+  ok(/59\.25, 90\.75/.test(py) && /119\.25, 160\.75/.test(py) && /xmin\s*=\s*59\.25/.test(tz) && /xmin\s*=\s*119\.25/.test(tz), 'BL821: its Python and TikZ have both ranges');
   await toAnalyser(page);
   await typeCodes(page, 'inl-adc-range', 100, 140);
   await toExport(page);
   const later = await state(is('page', 59.25, 90.75, 99.25, 140.75));
-  ok(later.ok, 'BL721: it follows a range changed in the Analyser later', JSON.stringify(later));
+  ok(later.ok, 'BL821: it follows a range changed in the Analyser later', JSON.stringify(later));
   ok(rec.errors.length === 0, 'K28 combine: no page error', rec.errors.join(' | '));
   await context.close();
 }
@@ -200,9 +200,9 @@ async function times(h, browser, base) {
   const one = await poll(page, notes, (q) => q.m.length === 1);
   await page.keyboard.press('v');
   await chartToTab(page, 'inl-chart-export');
-  // BL710: the label over the data marks: an axis description, which pgfplots draws after them.
+  // BL810: the label over the data marks: an axis description, which pgfplots draws after them.
   const tex = text(await saveSelected(page, 'tikz'));
-  ok(/extra description\/\.append code=\{[\s\S]*visit at/.test(tex), 'BL710: the marker\'s label in the TikZ is drawn over the data marks', tex.match(/extra description.*/)?.[0]);
+  ok(/extra description\/\.append code=\{[\s\S]*visit at/.test(tex), 'BL810: the marker\'s label in the TikZ is drawn over the data marks', tex.match(/extra description.*/)?.[0]);
   const kept = async () => {
     const j = JSON.parse(text(await grab(page, SESSION)));
     return j.export?.figures?.flatMap((f) => f.notes).find((n) => n.kind === 'marker') ?? null;
@@ -226,12 +226,12 @@ async function times(h, browser, base) {
   const chart = await poll(page, notes, (q) => q.m.length === 1 && q.m[0].code !== one.m[0]?.code);
   const w1 = await file('times-after');
   const m1 = await kept();
-  ok(m0?.code === one.m[0]?.code && m1?.code === chart.m[0]?.code && m1.code !== m0.code && !!w0 && !!w1, 'BL711: the figure\'s marker moves with the time factor to where the chart\'s own is, and is drawn', JSON.stringify({ m0, m1, chart: chart.m?.[0]?.code, w0, w1 }));
+  ok(m0?.code === one.m[0]?.code && m1?.code === chart.m[0]?.code && m1.code !== m0.code && !!w0 && !!w1, 'BL811: the figure\'s marker moves with the time factor to where the chart\'s own is, and is drawn', JSON.stringify({ m0, m1, chart: chart.m?.[0]?.code, w0, w1 }));
   await page.click('[data-testid=inl-undo]');
   await idle(page);
   const w2 = await file('times-undone');
   const m2 = await kept();
-  ok(m2?.code === m0?.code && w2 === w0, 'BL711: the correction undone, the marker is back', JSON.stringify({ m2, w2 }));
+  ok(m2?.code === m0?.code && w2 === w0, 'BL811: the correction undone, the marker is back', JSON.stringify({ m2, w2 }));
   ok(rec.errors.length === 0, 'K28 times: no page error', rec.errors.join(' | '));
   await context.close();
 }
@@ -263,7 +263,7 @@ async function codes(h, browser, base) {
     await page.click('[data-testid=inl-view-fwd]');
     const s3 = await poll(page, st, (q) => q.range === s1.range && q.y0 === s1.y0 && q.y1 === s1.y1);
     seen[kind] = { lo, hi, y: [s0.y0, s0.y1, s1.y0, s1.y1] };
-    ok(s0.ok && s1.ok && s2.ok && s3.ok && s1.text.includes(`${a}–${b}`) && s1.y1 - s1.y0 <= (s0.y1 - s0.y0) * 1.1, `BL715: ${kind}: codes ${a} to ${b} typed fit both axes; one Back shows all again, Forward the range`, JSON.stringify({ s0, s1, s2: s2.ok, s3: s3.ok }));
+    ok(s0.ok && s1.ok && s2.ok && s3.ok && s1.text.includes(`${a}–${b}`) && s1.y1 - s1.y0 <= (s0.y1 - s0.y0) * 1.1, `BL815: ${kind}: codes ${a} to ${b} typed fit both axes; one Back shows all again, Forward the range`, JSON.stringify({ s0, s1, s2: s2.ok, s3: s3.ok }));
     if (kind === 'inl' || kind === 'runs' || kind === 'transfer') await pic(page, h, `codes-${kind}`);
   }
   // On the INL (still at its range): refused, All codes, Fit; a code picked does not hold the value axis.
@@ -273,26 +273,26 @@ async function codes(h, browser, base) {
   const bad = await page.locator(`[data-testid=${R}-bad]`).textContent({ timeout: 3000 }).catch(() => null);
   await page.click(`[data-testid=${R}-all]`);
   const full = await poll(page, st, (q) => q.range === `${seen.inl.lo}-${seen.inl.hi}`);
-  ok(new RegExp(`${seen.inl.lo} to ${seen.inl.hi}`).test(bad ?? '') && full.ok, 'BL715: a range outside the codes is refused with those there are; All codes shows them all', bad);
+  ok(new RegExp(`${seen.inl.lo} to ${seen.inl.hi}`).test(bad ?? '') && full.ok, 'BL815: a range outside the codes is refused with those there are; All codes shows them all', bad);
   await typeCodes(page, R, 30, 40);
   const z = await poll(page, st, (q) => q.range === '30-40');
   await page.waitForTimeout(300);
   await page.keyboard.press('Escape');
   const json = JSON.parse(text(await grab(page, SESSION)));
   const kept = Object.entries(json.plots?.views ?? {}).find(([k, v]) => k.startsWith('inl:') && JSON.stringify(v).includes('29.25'));
-  ok(z.ok && !!kept, 'BL715: the session file keeps the range as any zoom', kept?.[0]);
+  ok(z.ok && !!kept, 'BL815: the session file keeps the range as any zoom', kept?.[0]);
   await page.locator(CHART).focus();
   await page.keyboard.press('r');
-  ok((await poll(page, st, (q) => q.range === `${seen.inl.lo}-${seen.inl.hi}`)).ok, 'BL715: Fit takes it away');
+  ok((await poll(page, st, (q) => q.range === `${seen.inl.lo}-${seen.inl.hi}`)).ok, 'BL815: Fit takes it away');
   await chartTab(page, 'hist');
   await page.waitForTimeout(200);
   const gone = await page.locator(`[data-testid=${R}]`).count();
-  ok(gone === 0, 'BL715: the DNL histogram, which has no code axis, has no Codes menu');
+  ok(gone === 0, 'BL815: the DNL histogram, which has no code axis, has no Codes menu');
   await page.click('[data-testid=inl-lang]');
   await chartTab(page, 'inl');
   await page.waitForTimeout(500);
   const nb = await page.locator(`[data-testid=${R}]`).getAttribute('aria-label');
-  ok(/Koder/.test(nb), 'BL715: in Norwegian it is "Koder"', nb);
+  ok(/Koder/.test(nb), 'BL815: in Norwegian it is "Koder"', nb);
   ok(o.rec.errors.length === 0, 'K28 codes: no page error', o.rec.errors.join(' | '));
   await o.context.close();
   const p = await example(h, browser, base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, false);
@@ -302,7 +302,7 @@ async function codes(h, browser, base) {
   const box = await p.page.locator(`[data-testid=${R}-to]`).boundingBox();
   await p.page.screenshot({ path: h.join(h.OUT, 'k28-codes-phone.png') });
   const w = await h.noOverflow(p.page);
-  ok(!!box && box.x >= 0 && box.x + box.width <= 390 && w.sw <= w.w, 'BL715: on a phone the menu fits', JSON.stringify({ box, w }));
+  ok(!!box && box.x >= 0 && box.x + box.width <= 390 && w.sw <= w.w, 'BL815: on a phone the menu fits', JSON.stringify({ box, w }));
   await p.context.close();
 }
 

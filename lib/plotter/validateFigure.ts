@@ -54,6 +54,8 @@ const EYE_UI_FROM = /* @__PURE__ */ members<EyeUiFrom>({ period: 1, half: 1, bit
 const FIT_MODELS = /* @__PURE__ */ members<CurveFitModel>({ poly: 1, exp: 1, gaussian: 1, 'damped-sine': 1, power: 1 });
 const PROTOCOLS = /* @__PURE__ */ members<ProtocolKind>({ spi: 1, i2c: 1, uart: 1, can: 1 });
 const AXES = ['left', 'right'] as const;
+/** The highest index of a run of a family (spiceSweep.ts `SWEEP_LIMITS.maxRuns`). */
+const MAX_RUN = 99_999;
 const HV = ['h', 'v'] as const;
 const SCALES = ['linear', 'log'] as const;
 const RADIXES = ['hex', 'dec', 'bin'] as const;
@@ -329,6 +331,7 @@ export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: bo
   const uiTraceId = c.optRef(`${p}.eye.uiTraceId`, own(eye, 'uiTraceId'));
   putEye('uiFrom', uiFrom ?? (own(eye, 'uiFrom') === undefined && uiTraceId === undefined && f.eye.uiPeriod !== d.eye.uiPeriod ? 'visitor' : undefined));
   putEye('uiTraceId', uiTraceId);
+  putEye('uiRun', c.optInt(`${p}.eye.uiRun`, own(eye, 'uiRun'), 0, MAX_RUN));
   // O2d: the core's document only (checkRequest.ts 'doc'): the fold waits for the measured UI (eyeHold.ts).
   if (opts.hold && own(eye, 'hold') === true) f.eye.hold = true;
   const mask = c.obj(`${p}.eye.mask`, own(eye, 'mask'));
@@ -359,6 +362,7 @@ export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: bo
     const putLane = putter(lane);
     putLane('uiFrom', c.optPick(`${q}.uiFrom`, own(lo, 'uiFrom'), EYE_UI_FROM));
     putLane('uiTraceId', c.optRef(`${q}.uiTraceId`, own(lo, 'uiTraceId')));
+    putLane('uiRun', c.optInt(`${q}.uiRun`, own(lo, 'uiRun'), 0, MAX_RUN));
     if (opts.hold && own(lo, 'hold') === true) lane.hold = true;
     return lane;
   });
@@ -459,6 +463,7 @@ export function checkCursors(c: Checker, p: string, v: unknown): CursorState {
   for (const k of ['aLabel', 'bLabel', 'y1Label', 'y2Label'] as const) put(k, c.optStr(`${p}.${k}`, g(k)));
   for (const k of ['aColor', 'bColor', 'y1Color', 'y2Color'] as const) put(k, c.optColour(`${p}.${k}`, g(k)));
   for (const k of ['aTraceId', 'bTraceId'] as const) put(k, c.optRef(`${p}.${k}`, g(k)));
+  for (const k of ['aRun', 'bRun'] as const) put(k, c.optInt(`${p}.${k}`, g(k), 0, MAX_RUN));
   for (const k of ['lockDeltaX', 'yEnabled', 'bodeMargins', 'laneValues'] as const) put(k, c.optBool(`${p}.${k}`, g(k)));
   for (const k of ['y1', 'y2'] as const) put(k, c.optNum(`${p}.${k}`, g(k)));
   for (const k of ['ySubplot', 'y1Subplot', 'y2Subplot'] as const) put(k, c.optInt(`${p}.${k}`, g(k), 0, L.maxSubplot));

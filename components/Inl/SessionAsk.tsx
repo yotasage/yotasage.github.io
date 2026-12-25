@@ -1,5 +1,5 @@
 /**
- * K29 (BL723): the question after a session opened on other logs, a strip under the title bar that blocks nothing: which
+ * K29 (BL823): the question after a session opened on other logs, a strip under the title bar that blocks nothing: which
  * open log takes the place of each linked log (reference, code, auxiliary) that is not open, first of the analysed log
  * itself when that is not open either. Everything starts at "Leave out", but a log the session names that is open is
  * offered as it was; nothing is linked before the button is pressed, and that is one undo entry. With `ask.files` it says

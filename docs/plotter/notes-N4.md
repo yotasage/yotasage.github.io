@@ -243,6 +243,13 @@ modules-page-dialogs.md (N4b line), modules-harness.md (`ui-align.mjs`).
   a step, the same length; or the same stored times) before any X offset. The dialog then says "C3 and C4 share one
   time axis (one capture): the scope aligned them, and the shift below is the remaining skew, which includes the
   source, the probes and the scope."
+  **BL237 (2026-12-23):** two captures at one scope setting have the same axis too (the benchmark's
+  t3-capture-a/b.csv), and nothing a dataset keeps tells two files of one capture from two files of two (a file's
+  name and size are the same for both; no reader keeps a capture time for every format). So the job also answers
+  `oneCapture` (`sameAxis` and both traces in one dataset), and only then the dialog says "one capture". For two
+  datasets with the same axis it says "… have the same time axis but are two datasets, and the files do not say
+  whether one capture made them. If one did, … the remaining skew …. If two did, it also holds the time between
+  their triggers." That is also what the owner's C3 and C4 get, which are two files of one capture.
 
 ### The owner's captures, again
 

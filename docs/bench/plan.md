@@ -3,14 +3,17 @@
 A tool on the site that connects to the owner's bench instruments to control them, log their readings, and show
 their readings and a live view of their screens. Name **Instrument control**, route `/instruments/main` (owner,
 2026-12-14, D6); the working name in these docs is "the bench" (D30). Owner's request 2026-12-11; answers to the plan's
-questions 2026-12-14 (D6–D31), after the review of the plan ([review-1.md](review-1.md)) D32–D44. **Status: plan
-done; B1a started 2026-12-14 (owner's go), built by another Claude session (yotasage-github-io-f2).**
+questions 2026-12-14 (D6–D31), after the review of the plan ([review-1.md](review-1.md)) D32–D44. **Status: live on
+the site (B1a, B1b, B2 and the combined UI in `main`, 2026-12-17); open: C7e and the owner's pick among the card
+experiments ([Status](#status)).**
 
 ## Documents
 
 | File | What it holds |
 | --- | --- |
-| [plan.md](plan.md) | This index: goal, decisions, ground rules, how each instrument is reached, layers, phases, open questions, status |
+| [plan.md](plan.md) | This index: goal, decisions, ground rules, how each instrument is reached, layers, phases, open questions, status in short |
+| [status.md](status.md) | Every step's state in full, and where things stood on 2026-12-14 |
+| [ui-combine.md](ui-combine.md), [modules-redesign.md](modules-redesign.md) | The combined UI (steps C1–C8, the owner's picks and answers) and its module map |
 | [lab-setup.md](lab-setup.md) | The owner's instruments and network, and what was measured on the two HMC8012s (LAN and USB) |
 | [hmc8012.md](hmc8012.md) | The HMC8012's command set as measured over LAN and VCP: rules for a driver, timing, readings per second, every command, logging and files, `*RST` state, error codes |
 | [hmc8042.md](hmc8042.md) | The HMC8042's command set as measured over VCP: rules for a driver (state first, selected channel, `;:` compounds, stale readback, EasyRamp), timing, readback resolution and rate, limits, outputs and protections, logging to the stick |
@@ -22,7 +25,8 @@ done; B1a started 2026-12-14 (owner's go), built by another Claude session (yota
 | [review-1.md](review-1.md) | The first review of this plan (2026-12-14): eleven findings and the decisions they led to (D32–D44) |
 | [review-2.md](review-2.md) | The second review (2026-12-14): eleven findings and the decisions they led to (D45–D55) |
 | [notes-B1a-R0.md](notes-B1a-R0.md) | What the code steps of B1a read in place of the sources: instrument replies, the log file shape, the serial monitor code used, route chores |
-| [real-run.md](real-run.md), [notes-R1.md](notes-R1.md), [notes-R2.md](notes-R2.md) | The real run's sheet, and run 1 (2026-12-15): what was seen, the comparison, findings F1–F7 and the owner's wishes W1–W7 |
+| [notes-B1b-B2-R0.md](notes-B1b-B2-R0.md) | The plan of B1b and B2 (2026-12-16): facts, proposed decisions D62–D80 for the owner to confirm, steps K0–K5 and M1–M8, open questions |
+| [real-run.md](real-run.md), [notes-R1.md](notes-R1.md), [notes-R2.md](notes-R2.md), [notes-R3.md](notes-R3.md) | The real run's sheet, and run 1 (2026-12-15): what was seen, the comparison, findings F1–F7 and the owner's wishes W1–W7; run 3 overnight (21.7 h): the files equal the meters' own logs, a held-up page four times, fixed on `bench-ui` |
 | [earlier-chat.md](earlier-chat.md) | What an earlier chat (outside this repo) proposed, and what measurement and research changed |
 
 Probe scripts: [scripts/harness/bench/probe/](../../scripts/harness/bench/probe/README.md).
@@ -261,37 +265,15 @@ L1–L9 (D19–D27). Open:
 
 ## Status
 
-| Step | State |
+Every step in full: [status.md](status.md) (with "Where things stood (2026-12-14)" as written then).
+
+| Part | State |
 | --- | --- |
-| Research: browser paths, R&S, other vendors | done 2026-12-11 (research-*.md) |
-| Probes on the two HMC8012s over LAN | done 2026-12-11 (lab-setup.md) |
-| HMC8012 over USB | VCP measured 2026-12-11: inbox driver, ~2 ms per query natively and through Web Serial in Edge. USB TMC/WebUSB not testable on the managed laptop (no driver without full admin rights) (interfaces.md) |
-| HMC8012 command campaign over LAN and VCP | done 2026-12-11 (hmc8012.md; results in `scripts/harness/bench/probe/results/`) |
-| `DATA:STREAM`, `FETC2?`, firmware research | done 2026-12-11 (hmc8012.md, firmware.md) |
-| Two HMC8042s over USB VCP: every command, outputs and protections with nothing connected, logging, screenshots | done 2026-12-14 (hmc8042.md) |
-| HMC8012 resistance on 560 Ω, the HMC8042 on 560 Ω (current readback, CC/CV, fuse, OPP) | done 2026-12-14 (hmc8012.md "Resistance on a known resistor", hmc8042.md) |
-| HMC8042 through an HMC8012 on 560 Ω: current readback against the meter, step timing, EasyRamp, EasyArb, log timestamps | done 2026-12-14 (hmc8042.md "Through an HMC8012 on 560 Ω", "Logging and files") |
-| Four instruments on one USB hub: latency, streaming, screenshots at once, clocks | done 2026-12-14 (lab-setup.md, "Four instruments on one USB hub"): the hub costs nothing |
-| Plan confirmed by the owner | done 2026-12-14 (D6–D44, review in review-1.md); open only for later phases: Q4–Q8 |
-| B1a | **Live on the site 2026-12-15 (merged into `main` at b899d30d after X1–X6; run 2 in notes-R2.md: readings equal the displays, rows a second fixed; the meters' own logs subtract the null taken at `NULL ON`). Left: the full check, Node 22, `verify`, review 3's 5/9/10.** Code done 2026-12-15 on `bench`: research notes (notes-B1a-R0.md), engine E1 (notes-E1.md), logging E2 (notes-E2.md), worker E3 (notes-E3.md), page P1 (notes-P1.md), browser check V1 on the simulated bench, 35 of 35 (notes-V1.md, `scripts/harness/bench/ui/`); `npm run verify` passes. Module map: modules.md, modules-worker.md, modules-page.md. **Real run R1 done 2026-12-15 (notes-R1.md): the tool reads right, FAIL on D34's bar, which cannot be met (D56); fixes F1–F7 and wishes W1–W7 before live (D59).** Known gaps for B1b: events between a stop and the next start are not written, and the events file of a later run in the same visit has no connect and state lines; the protocol has no session start time and no "can be logged" flag; an instrument disconnected by hand returns only through "Connect all"; a streaming meter is only reported |
+| Research, measurements on the four instruments, the plan | Done 2026-12-11 to 2026-12-14 (lab-setup.md, hmc8012.md, hmc8042.md, D1–D61) |
+| B1a | Live on the site 2026-12-15 (`b899d30d`, after X1–X6); real runs R1–R3 (notes-R1.md to notes-R3.md) |
+| B1b, B2 | Built on `bench` 2026-12-16 (K1–K5, M1–M6b, X9); in `main` with the combined UI. Actions on real instruments locked by D81 |
+| The combined UI | `bench-ui`, steps C1–C8 ([ui-combine.md](ui-combine.md)), merged into `main` as `88fbea22` on 2026-12-17 with the debug log (G1–G3). Open: C7e (drag to reorder; two orders, the cards' and the bench view's, the rail's list following the cards') and the owner's choice among the card experiments (`?cards=trends`, `?cards=sizes`) |
 
-## Where things stand (2026-12-14) and how to go on
-
-For a new session, on any computer: everything learnt is in this folder; nothing depends on a local memory.
-
-- **Done:** research (research-*.md, firmware.md); the two HMC8012s measured over LAN, USB VCP (natively and through
-  Web Serial in Edge) and VXI-11, with every documented command and the undocumented `DATA:STREAM` (hmc8012.md,
-  interfaces.md, lab-setup.md); probe scripts and their raw results in `scripts/harness/bench/probe/`.
-- **2026-12-14:** both HMC8042s measured over USB VCP ([hmc8042.md](hmc8042.md)), and all four instruments on one
-  USB hub (lab-setup.md); probe scripts `hmc8042-*.ps1`, `hmc8012-state.ps1`, `hub.ps1`.
-- **Not done:** USB TMC (the owner's managed laptop cannot bind a driver; interfaces.md); the HMC8042 above 20 mA
-  load and over LAN; any other instrument; any tool code. The branch `bench` (worktree `C:\repos\yotasage-bench`) holds
-  only docs so far.
-- **Next:** B1a (started 2026-12-14), planned in steps by
-  [docs/agent-workflow.md](../agent-workflow.md) (the engine move's part first, then transport, session queue with the
-  rules of hmc8012.md and hmc8042.md, Web Serial transport, the simulated instruments, the read-only drivers, logging;
-  then the page).
-- **Before touching the owner's meters:** read lab-setup.md ("The owner's settings", "State at the end of
-  2026-12-11") and hmc8012.md's rules. Ask the owner whether the meters are free (they may be logging), never send
-  `DATA:DEL` or `*RST` unasked, and put the owner's settings back with `probe/owner-settings.ps1` afterwards.
-
+Before touching the owner's meters: read lab-setup.md ("The owner's settings") and hmc8012.md's rules, ask whether the
+meters are free, never send `DATA:DEL` or `*RST` unasked, and put the owner's settings back with
+`probe/owner-settings.ps1` afterwards.

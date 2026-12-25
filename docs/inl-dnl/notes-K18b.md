@@ -14,7 +14,7 @@ Done 2026-12-20 on `inl-dnl-3`, beside steps K7p and K16 in the same worktree. M
 - **Its field: Readings shown** (empty = the chart's own choice). The planned "step" field cannot be backed by data:
   the steps stage keeps one settling profile per log, over all its steps (and with K2's bands only the dominant band's).
   The catalogue's never-drawn `step` option is replaced by `offsets`; an old session's `step` is dropped. A settling
-  chart per step or per band is BL591 (engine work).
+  chart per step or per band is BL891 (engine work).
 - **BL455, the Sweep's band and run bars in Python and TikZ.** Each lane has the visits' colour band and the run bars
   at its foot, as the drawn chart has them under the lane; the lane's y range is widened below by 9 % so they cover no
   reading. The band's code colours (`hsl()` in the chart) are written as hex, since the writers' colour reader takes

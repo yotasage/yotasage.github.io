@@ -5,7 +5,7 @@
 // and `DATA` commands are never sent (they froze the USB interface); every write has a timeout (the session's).
 
 import type { Clock } from '../clock';
-import type { Policy } from '../scpi/policy';
+import type { ActionName, Policy } from '../scpi/policy';
 import type { ScpiError, ScpiSession } from '../scpi/session';
 
 /** Forms of a measured-value query that names the channel instead of selecting it. None is known to work; the
@@ -30,12 +30,15 @@ export const HMC8042_POLICY: Policy = {
   allow: new Set(ALLOW),
   // Never LOG or DATA (they froze the supply's USB interface, rule 12), HCOP or MEAS.
   console: CONSOLE,
+  // M4 (D75): Set clocks, sent only while the clocks command has opened it on the session (`ON_REQUEST`).
+  actions: new Set<ActionName>(['clock-set']),
 };
 
 /** The list with the probe's forms added: only a session whose driver was made with `probeChannelRead` gets it. */
 export const HMC8042_PROBE_POLICY: Policy = {
   allow: new Set(ALLOW.concat(CHANNEL_READ_PROBES.map((p) => p.toUpperCase()))),
   console: CONSOLE,
+  actions: HMC8042_POLICY.actions,
 };
 
 export type SupplyMode = 'off' | 'CV' | 'CC' | '?';
@@ -139,6 +142,8 @@ export class Hmc8042 {
   private readonly slowEvery: number;
   private compound: boolean;
   private pollMs: number;
+  /** L1: one poll every this many ms (0: `pollMs`). */
+  private everyMs = 0;
   private running = false;
   private paused = false;
   private cancelTimer: (() => void) | null = null;
@@ -174,6 +179,33 @@ export class Hmc8042 {
   setPollHz(hz: number | undefined): void {
     const h = hz === undefined || !(hz > 0) ? 1 : hz < 1 ? 1 : hz > 2 ? 2 : hz;
     this.pollMs = 1000 / h;
+  }
+
+  /**
+   * L1 ("every x s", owner 2026-12-17): `ms` > 0 polls once every `ms` instead of `pollHz`, so less flows over the
+   * link; the worker sets it while an interval plan logs. The set values and trip flags are read as often as before
+   * in time (every `slowEvery` × the poll period of `pollHz`), at most once a poll. 0: back to `pollHz`. Takes effect
+   * at once: the next poll is now (or as soon as the one under way is done).
+   */
+  setEvery(ms: number): void {
+    const v = ms > 0 ? ms : 0;
+    if (v === this.everyMs) return;
+    this.everyMs = v;
+    if (!this.running) return;
+    this.nextDue = this.clock.now();
+    if (this.cancelTimer === null) return;
+    this.cancelTimer();
+    this.cancelTimer = null;
+    this.tick();
+  }
+
+  /** The ms between polls set by `setEvery` (0: `pollHz`). */
+  get every(): number {
+    return this.everyMs;
+  }
+
+  private get period(): number {
+    return this.everyMs > 0 ? this.everyMs : this.pollMs;
   }
 
   /** The whole state, nothing changed but the selected channel, which is put back. */
@@ -293,7 +325,7 @@ export class Hmc8042 {
   private readonly tick = (): void => {
     this.cancelTimer = null;
     if (!this.running) return;
-    this.nextDue += this.pollMs;
+    this.nextDue += this.period;
     this.cycle = this.poll().then(this.after, this.after);
   };
 
@@ -301,7 +333,7 @@ export class Hmc8042 {
     this.cycle = null;
     if (!this.running) return;
     const now = this.clock.now();
-    if (this.nextDue <= now) this.nextDue = now + Math.min(this.pollMs, 100);
+    if (this.nextDue <= now) this.nextDue = now + Math.min(this.period, 100);
     this.cancelTimer = this.clock.timer(this.nextDue - now, this.tick);
   };
 
@@ -360,7 +392,9 @@ export class Hmc8042 {
         c.opp = (c.cond & 8) !== 0;
         c.fuse = (c.cond & 1024) !== 0;
       }
-      if (this.count % this.slowEvery === 0 && this.count > 0) {
+      // L1: at an interval, as often in time as at `pollHz`, and at most once a poll.
+      const slow = this.everyMs > 0 ? Math.max(1, Math.round((this.slowEvery * this.pollMs) / this.everyMs)) : this.slowEvery;
+      if (this.count % slow === 0 && this.count > 0) {
         const c = await this.line([
           'INST:NSEL 1', 'VOLT?', 'CURR?', 'VOLT:PROT:TRIP?', 'POW:PROT:TRIP?', 'FUSE:TRIP?',
           'INST:NSEL 2', 'VOLT?', 'CURR?', 'VOLT:PROT:TRIP?', 'POW:PROT:TRIP?', 'FUSE:TRIP?', `INST:NSEL ${this.found}`,

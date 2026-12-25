@@ -111,7 +111,7 @@ interface Ctx {
   out: string[];
   /** Texts and notes of the panel, drawn in a scope clipped to it. */
   texts: string[];
-  /** K28 (BL720): texts over the panel, drawn after its axis (which clips what is in it), at the coordinate `above`. */
+  /** K28 (BL820): texts over the panel, drawn after its axis (which clips what is in it), at the coordinate `above`. */
   above: string[];
   /** K18c: where the corner texts and points' labels went (`TikzFile.placed`). */
   placed: TextPlace[];
@@ -353,7 +353,7 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
             dy = (free[1] === 1 ? -1 : 1) * Math.abs(dy);
             placed = rect(text, free[0], free[1]);
           } else if (s.over) {
-            // K28 (BL720): over the panel's top edge at its right, where the plan left room; outside the panel's clip.
+            // K28 (BL820): over the panel's top edge at its right, where the plan left room; outside the panel's clip.
             const [tw, th] = sized(text);
             D.above.push(head, `\\node[anchor=south east, inner sep=0pt, text=${c.name}, font=${font(s.size * S.k, s.bold)}, yshift=${pt(2 * S.k)}${opacity(s.look, c.alpha).map((o) => `, ${o}`).join('')}] at (above) {${texText(text)}};`);
             D.placed.push({ panel: p.id, id: s.id, text, rect: [1 - tw, 1 + (2 * S.k) / box.h, 1, 1 + (2 * S.k) / box.h + th], backed: false });
@@ -506,7 +506,7 @@ function legendImage(D: Ctx, s: PySeries): string {
   return lineOpts(D, s, s.kind === 'line').join(', ');
 }
 
-/** K27c (BL598): how far (pt) a marker's label in its automatic place moves to stay whole in its panel, as the drawn figure
+/** K27c (BL898): how far (pt) a marker's label in its automatic place moves to stay whole in its panel, as the drawn figure
  *  keeps it: `left` of its point when it would run out on the right, `down` when it would at the top. */
 function markPlace(n: PyNote, p: PyPanel, box: { w: number; h: number }, S: TexScale): { left: number; down: number } {
   const M = NOTE_LOOK.marker;
@@ -555,7 +555,7 @@ function noteText(D: Ctx, n: PyNote, i: number, p: PyPanel, room: { w: number; h
   }
 }
 
-/** K28 (BL710): whether pgfplots draws marks of `s`, which it does after everything else in the axis. */
+/** K28 (BL810): whether pgfplots draws marks of `s`, which it does after everything else in the axis. */
 const hasMarks = (s: PySeries): boolean => s.kind === 'points' || (!!s.look.marker && s.look.marker !== 'none');
 
 /** The figure as a TikZ/pgfplots document at `layout` (`setupLayout(setup, fig.width / fig.height)`). */
@@ -633,7 +633,7 @@ export function tikzFile(fig: PyFigure, layout: SetupLayout, o: TikzOptions = {}
     fig.notes.forEach((n, i) => {
       if (n.panel === q.p.id) noteText(D, n, i, q.p, q.box);
     });
-    // K28 (BL710): a note, or a text with the plot's colour under it, covers marks only as an axis description: those come
+    // K28 (BL810): a note, or a text with the plot's colour under it, covers marks only as an axis description: those come
     // after the marks and before the legend.
     const late = q.p.series.some(hasMarks) && (fig.notes.some((n) => n.panel === q.p.id) || D.texts.some((s) => /, fill=/.test(s)));
     const texts = D.texts.length ? ['\\begin{scope}', '\\clip (rel axis cs:0,0) rectangle (rel axis cs:1,1);', ...D.texts, '\\end{scope}'] : [];

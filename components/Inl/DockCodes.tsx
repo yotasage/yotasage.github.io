@@ -43,7 +43,7 @@ export function codesTsv(rows: readonly CodeRow[], ideal: boolean, interval: '95
 
 const LIMIT_TSV = { '': '', pass: 'pass', inl: 'fail INL', dnl: 'fail DNL', both: 'fail INL and DNL' } as const;
 
-/** K26a (BL585): the Codes table's own choice of N on P's codes (the pair's `PairLinearity.nOnP`, with N's ideal line
+/** K26a (BL885): the Codes table's own choice of N on P's codes (the pair's `PairLinearity.nOnP`, with N's ideal line
  *  carried over by K5), beside the charts' sources; the charts keep showing the pair. */
 const N_ON_P = 'pair:nOnP';
 
@@ -62,7 +62,7 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
 }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState<string | null>(null);
-  // K26a (BL585): N on P's codes, while the pair is the source.
+  // K26a (BL885): N on P's codes, while the pair is the source.
   const [nOnP, setNOnP] = useState(false);
   // K24c (BL251): of the pair that is the source, or the source's log is in.
   const pairSrc = pairSource(sources, chartSource);
@@ -84,7 +84,7 @@ export default function DockCodes({ sources, source: chartSource, onSource, inte
   const iw = unit === 'lsb' ? 88 : 124;
   const dd = unit === 'lsb' ? 4 : unitDecimals(unitFactor(unit, lsbV, source?.table.fullScaleV ?? NaN) * vf);
   const ideal = !!source?.table.ideal;
-  // K26a (BL586): % FS of the measured span (no ideal line) said in the INL and DNL heads' tooltips.
+  // K26a (BL886): % FS of the measured span (no ideal line) said in the INL and DNL heads' tooltips.
   const span = unit === 'pctfs' && source?.table.fullScaleFrom === 'measured' ? t('inl.unit.pctSpan') : '';
   const spanOf = (title?: string) => (span ? (title ? `${title}. ${span}` : span) : title);
   const assumed = tableAssumed(source?.table);

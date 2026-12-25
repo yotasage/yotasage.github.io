@@ -73,7 +73,7 @@ describe('the Two-Tone example (U7d)', () => {
     assert.deepEqual(ids.filter((id) => id.startsWith('IM')), r.imTones.map((_, i) => `IM${i}`));
     assert.equal(r.imTones.length, 4);
     const labels = buildFftFigure(r, VIEW).figure.markers.filter((m) => m.id === 'f1' || m.id === 'f2').map((m) => [m.id, m.label, m.x]);
-    assert.deepEqual(labels.map((l) => l[1]), ['f1', 'f2']);
+    assert.deepEqual(labels.map((l) => l[1]), ['f₁', 'f₂']);
     assert.ok((labels[0][2] as number) < (labels[1][2] as number));
   });
 

@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { makeWaveformId } from '../../lib/waveforms/types';
 import type { Envelope } from '../../lib/plotter/sweep';
-import { RUN_KEY, colorByOf, isFamily, sweepJobParams, withRunShown, withShown, type SweepView } from '../../lib/plotter/sweepView';
+import { RUN_KEY, colorByOf, isFamily, measuredRun, runName, shownRuns, sweepJobParams, withRunShown, withShown, type SweepView } from '../../lib/plotter/sweepView';
 import type { TraceConfig } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
@@ -51,7 +51,7 @@ export function useSweep({ plotHost, sess, resolvedTraces, activeTrace, pushToas
   const family = activeTrace && activeTrace.kind === 'analog' && isFamily(activeTrace.sweep) ? activeTrace : null;
 
   const setView = useCallback(
-    (id: string, label: 'plotter.edit.sweepRuns' | 'plotter.edit.sweepColour' | 'plotter.edit.sweepEnvelope', f: (v: SweepView | undefined) => SweepView) => {
+    (id: string, label: 'plotter.edit.sweepRuns' | 'plotter.edit.sweepColour' | 'plotter.edit.sweepEnvelope' | 'plotter.edit.sweepRun', f: (v: SweepView | undefined) => SweepView) => {
       const tr = resolvedTraces.find((x) => x.config.id === id);
       if (!tr) return;
       editDoc(label, { name: tr.config.label }, (prev) => ({
@@ -71,6 +71,7 @@ export function useSweep({ plotHost, sess, resolvedTraces, activeTrace, pushToas
     [setView, resolvedTraces]
   );
   const setColorBy = useCallback((id: string, by: string) => setView(id, 'plotter.edit.sweepColour', (v) => ({ ...v, colorBy: by })), [setView]);
+  const setMeasured = useCallback((id: string, run: number) => setView(id, 'plotter.edit.sweepRun', (v) => ({ ...v, run })), [setView]);
   const setEnvelope = useCallback(
     (id: string, on: boolean) =>
       setView(id, 'plotter.edit.sweepEnvelope', (v) => {
@@ -131,7 +132,7 @@ export function useSweep({ plotHost, sess, resolvedTraces, activeTrace, pushToas
     [joinable, plotHost, pushToast, t, setDatasets, editDoc, nextColor]
   );
 
-  return { family, setRunShown, showRuns, setColorBy, setEnvelope, envelopes, envJobs, joinable, joinFamily };
+  return { family, setRunShown, showRuns, setColorBy, setMeasured, setEnvelope, envelopes, envJobs, joinable, joinFamily };
 }
 
 export type SweepState = ReturnType<typeof useSweep>;
@@ -146,6 +147,11 @@ export function sweepCommands(s: SweepState, tt: (key: string, params?: Record<s
     const v = f.config.sweepView;
     if (v?.hidden?.length) out.push({ id: 'sweep-all', title: tt('plotter.sweep.cmdShowAll', { name }), keywords: 'runs sweep step family show', run: () => s.showRuns(id, null) });
     out.push({ id: 'sweep-env', title: tt(v?.envelope ? 'plotter.sweep.cmdEnvOff' : 'plotter.sweep.cmdEnvOn', { name }), keywords: 'envelope band min max runs sweep', run: () => s.setEnvelope(id, !v?.envelope) });
+    const shown = shownRuns(f.sweep, v);
+    if (shown.length > 1) {
+      const next = shown[(shown.indexOf(measuredRun(f.sweep, v)) + 1) % shown.length];
+      out.push({ id: 'sweep-run', title: tt('plotter.sweep.cmdRun', { name, run: runName(f.sweep, next) }), keywords: 'measure run sweep step next', run: () => s.setMeasured(id, next) });
+    }
     const cur = colorByOf(f.sweep, v);
     for (const by of [...f.sweep.params, RUN_KEY, '']) {
       if (by === cur) continue;

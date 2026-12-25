@@ -9,15 +9,20 @@
  */
 
 import { pickModeTrace } from './layoutMap';
-import type { EyeConfig, FigureConfig } from './types';
+import { isFamily, measuredRun } from './sweepView';
+import type { EyeConfig, FigureConfig, TraceInfo } from './types';
+
+/** BL769: the run of a family the eye folds and its UI is measured on; undefined for any other trace. */
+export const eyeRunOf = (tr: Pick<TraceInfo, 'config' | 'sweep'> | null | undefined): number | undefined =>
+  tr && isFamily(tr.sweep) ? measuredRun(tr.sweep, tr.config.sweepView) : undefined;
 
 /**
  * Whether the eye's UI should be measured (again) for the trace `traceId`: not when the visitor set it, nor when it
- * was measured on this trace (`uiTraceId`, with or without a UI found).
+ * was measured on this trace (`uiTraceId`, with or without a UI found) and, of a family, on its measured run `run`.
  */
-export function eyeUiNeedsMeasure(eye: EyeConfig, traceId: string | null): boolean {
+export function eyeUiNeedsMeasure(eye: EyeConfig, traceId: string | null, run?: number): boolean {
   if (!traceId || eye.uiFrom === 'visitor') return false;
-  return eye.uiTraceId !== traceId;
+  return eye.uiTraceId !== traceId || eye.uiRun !== run;
 }
 
 /** The analog trace Eye mode folds (the chosen one, else the first visible; a missing `traceId` is none chosen). */
@@ -28,20 +33,20 @@ export function eyeTraceOf<T extends { kind: string; config: { id: string; visib
 }
 
 /** Whether the eye's fold waits for its measured UI: Eye mode on an analog trace whose UI is still to be measured. */
-export function eyeFoldHeld(figure: Pick<FigureConfig, 'mode' | 'eye'>, traceId: string | null): boolean {
-  return figure.mode === 'eye' && eyeUiNeedsMeasure(figure.eye, traceId);
+export function eyeFoldHeld(figure: Pick<FigureConfig, 'mode' | 'eye'>, traceId: string | null, run?: number): boolean {
+  return figure.mode === 'eye' && eyeUiNeedsMeasure(figure.eye, traceId, run);
 }
 
 /**
  * N5: the eye lanes after the first (modeTraces.ts) whose UI is still to be measured on their own analog trace, as a
  * key ('' when none): the core gets those lanes held (`lane.hold`), as the first lane's `eye.hold`.
  */
-export function eyeLanesHeld<T extends { kind: string; config: { id: string; visible: boolean } }>(traces: readonly T[], figure: Pick<FigureConfig, 'mode' | 'eye'>): string {
+export function eyeLanesHeld<T extends Pick<TraceInfo, 'kind' | 'config' | 'sweep'>>(traces: readonly T[], figure: Pick<FigureConfig, 'mode' | 'eye'>): string {
   if (figure.mode !== 'eye' || !figure.eye.lanes?.length) return '';
   const out: string[] = [];
   for (const lane of figure.eye.lanes) {
     const tr = traces.find((t) => t.config.id === lane.traceId && t.config.visible);
-    if (tr && tr.kind === 'analog' && lane.uiFrom !== 'visitor' && lane.uiTraceId !== lane.traceId) out.push(lane.traceId);
+    if (tr && tr.kind === 'analog' && lane.uiFrom !== 'visitor' && (lane.uiTraceId !== lane.traceId || lane.uiRun !== eyeRunOf(tr))) out.push(lane.traceId);
   }
   return out.join(',');
 }

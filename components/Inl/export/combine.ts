@@ -1,5 +1,5 @@
 /**
- * K27b (BL593): which figures of the Export tab's list "Combine these figures" takes, and the figure it makes of two
+ * K27b (BL893): which figures of the Export tab's list "Combine these figures" takes, and the figure it makes of two
  * (parts.ts `combineFigures`), named after both. A figure already of several charts, the Sweep (lanes on their own
  * request), the settling chart, a theory figure and a pair side by side or stacked are refused, each with its reason
  * (`inl.xt.cb.no.<reason>`). Plain TypeScript; the part `exportTab`.

@@ -1,6 +1,7 @@
 # Instrument control: the real run (run sheet)
 
-> **Run 1 and run 2 were on 2026-12-15:** results in [notes-R1.md](notes-R1.md) and [notes-R2.md](notes-R2.md). Its check bar is now D56 (rows and levels), not
+> **Run 1 and run 2 were on 2026-12-15:** results in [notes-R1.md](notes-R1.md) and [notes-R2.md](notes-R2.md). **Run 3 ran overnight to 2026-12-16** (1 s steps,
+> 21.7 h): [notes-R3.md](notes-R3.md); for steps this short give `compare.mjs` `--trim-ms 250 --min-rows 2`. Its check bar is now D56 (rows and levels), not
 > equal values: the meter's own log holds other readings than `FETC?` returns.
 
 For the owner and the coordinator. The run D37 allows: the four instruments (two HMC8012, two HMC8042) with the device
@@ -77,7 +78,9 @@ rows a second as the meter's own log (counts within 2 + 2 per gap, the share of 
 1.5 points above the meter's) and every step's level within 0.1 mV of the meter's log's once a constant offset is
 taken out; `--pair`, A + B within 2 mV at every step, a code's sum repeating within 1 mV and drifting at most 0.3 mV.
 Verdicts: `PASS`; `PASS-OFFSET` when the meter's own log is offset from the bench's by more than 0.1 mV at every step
-(R1's meter A: 39.177 mV; the display decides which file is right); `FAIL`; `NO-STEPS` when no staircase is found.
+(R1's meter A: 39.177 mV; the display decides which file is right); `FAIL`; `NO-STEPS` when fewer than 2 levels are
+shared. A run of a few long levels (fewer than 10 steps, or `--levels`) is judged level by level, `--pair` too, with
+HOLD at the panel allowed for (X8, [notes-X8.md](notes-X8.md)); every report gives bench − meter.
 The clocks are aligned from the steps' edges (the meter's own log stamps its rows 2 360 ppm slow), so no window needs
 setting. Paste the output with `--list 0` into the run's notes (it then lists none of the owner's rows). A bench file
 that was split (a pulled cable goes on in the same file; a power cycle or a changed setting starts `_<n+1>`) is
@@ -132,4 +135,6 @@ rows a second, and it asks the instruments the open queries of notes-X1.
 5. `compare.mjs` per meter and `--pair` (D56: rows a second equal within 0.5 %, levels within 0.1 mV of the meter's
    log after the constant offset, which is reported). Per level and meter: the meter's log, the tool's file and the
    display. A constant 39 mV on A at all five levels means A's own log is offset; one that changes with the level is
-   a gain or range matter; none means run 1's came from something else.
+   a gain or range matter; none means run 1's came from something else. (Done 2026-12-15; since X8 compare.mjs judges
+   the five levels itself: levels PASS-OFFSET on both meters, −39.177 mV (A) and −5 291.789 mV (B) within 0.053 mV
+   at every level, notes-X8.md.)

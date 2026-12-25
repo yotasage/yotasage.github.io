@@ -32,6 +32,8 @@ export interface SerialPortLike extends EventTarget {
   getInfo(): PortIds;
   setSignals(signals: OutputSignals): Promise<void>;
   getSignals(): Promise<InputSignals>;
+  /** Gives up the site's permission for the port (Chromium 103+); absent elsewhere. Used by the bench's Remove (C6). */
+  forget?(): Promise<void>;
 }
 
 /** `open()` refused: a Raspberry Pi board at 1200 baud reboots into BOOTSEL (D17); the page must confirm first. */
@@ -369,6 +371,23 @@ export class SerialLink {
     this.choices = [];
     this.counters.reconnects++;
     this.opts.onEvent?.({ type: 'gap', from, to: stamp() });
+  }
+
+  /**
+   * BL669 (D726): other settings for a link that waits for its device (`waiting`, `ask`); the open that brings the
+   * device back uses them, and what `connectCommands` it sends. False, with nothing changed, in any other state: an
+   * open port keeps its settings until it is closed and opened anew. Never 1200 baud on a Raspberry Pi board (D17).
+   */
+  retune(o: Pick<LinkOptions, 'settings' | 'dtr' | 'rts' | 'pacing' | 'connectCommands' | 'connectDelay'>): boolean {
+    if (this._state.kind !== 'waiting' && this._state.kind !== 'ask') return false;
+    if (isBootselTouch(this.ids, o.settings.baudRate)) throw new TouchGuardError();
+    Object.assign(this.settings, o.settings);
+    this.opts.dtr = o.dtr;
+    this.opts.rts = o.rts;
+    this.pacing = o.pacing ?? NO_PACING;
+    this.connectCommands = o.connectCommands ?? [];
+    this.connectDelay = o.connectDelay ?? 0;
+    return true;
   }
 
   /** ports.ts: two or more free ports match (D16): the page asks. */

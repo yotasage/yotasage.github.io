@@ -16,7 +16,7 @@ test('catalog: every item is well formed and unique, with an extension for each 
   assert.equal(new Set(kinds).size, kinds.length);
   for (const k of CATALOG) {
     assert.match(k.kind, /^[a-z][a-z0-9-]{0,31}$/);
-    // K27b (BL593): a combined figure is made from two of the list, never from a source of its own.
+    // K27b (BL893): a combined figure is made from two of the list, never from a source of its own.
     assert.equal(k.sources.length > 0, k.kind !== 'combined', k.kind);
     assert.equal(k.formats === 'file', !!k.ext, k.kind);
     assert.equal(k.group === 'data', k.formats === 'file', k.kind);
@@ -38,7 +38,7 @@ test('catalog: the synth pair offers every DAC chart and Pair; Auxiliary disable
   assert.equal(s['adc-hist'], undefined, 'no ADC kinds on a DAC source');
   assert.equal(s.sweep, undefined);
   for (const k of ['codes-csv', 'visits-csv', 'runs-csv', 'levels-csv', 'report-pdf', 'report-html', 'numpy-script', 'session-python']) assert.equal(s[k]?.available, true, k);
-  // K26b (BL592): INL has the weighted polynomial as an option, off by default.
+  // K26b (BL892): INL has the weighted polynomial as an option, off by default.
   assert.deepEqual(defaultOptions('inl', true), { wpoly: 'off', layout: 'overlay' });
   assert.deepEqual(defaultOptions('codes-csv', true), {}, 'a data file has no layout');
   assert.deepEqual(optionSpecs('inl', false).map((o) => o.key), ['wpoly']);

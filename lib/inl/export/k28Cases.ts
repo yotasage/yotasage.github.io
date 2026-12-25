@@ -1,8 +1,8 @@
 /**
- * K28's figures as look cases (k27bCases.ts `caseOf`), for check-py.mjs, check-tex.mjs and the unit tests: BL720, the
+ * K28's figures as look cases (k27bCases.ts `caseOf`), for check-py.mjs, check-tex.mjs and the unit tests: BL820, the
  * ADC's transition levels in narrow figures with the limits where the line's name would stand (a corner left free, and
- * none), alone, under a title and in a stack. BL721: the two ADC charts combined by hand at the page's codes (figCodes.ts),
- * each with its own on an axis of its own and both on one. BL710: notes lying on data marks.
+ * none), alone, under a title and in a stack. BL821: the two ADC charts combined by hand at the page's codes (figCodes.ts),
+ * each with its own on an axis of its own and both on one. BL810: notes lying on data marks.
  * Test support only: never imported by the page.
  */
 import type { AdcChartKind } from '../chart/adc';
@@ -36,7 +36,7 @@ const A: SourceRef = { kind: 'adc', id: 'A', name: 'A', sha256: null } as Source
 export const caseCombined = (shared: boolean, a: Partial<ExportFigure> = {}, b: Partial<ExportFigure> = {}): ExportFigure =>
   newFigure('f3', 'combined', A, 'x', combineFigures(newFigure('f1', 'adc-hist', A, 'h', a), newFigure('f2', 'adc-trans', A, 't', b), 'x', shared));
 
-/** BL710: a text box and a code marker's label on the INL's marks, an arrow's tip among them. */
+/** BL810: a text box and a code marker's label on the INL's marks, an arrow's tip among them. */
 const NOTES: readonly InlNote[] = [
   { id: 'n1', kind: 'textbox', subplot: 'inl', x: 63, y: 0.12, text: 'a note on\nthe marks' },
   { id: 'n2', kind: 'marker', subplot: 'inl', trace: 'inl', code: 80 },

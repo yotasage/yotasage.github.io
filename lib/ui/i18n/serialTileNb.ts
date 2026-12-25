@@ -36,6 +36,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialValues.ins.staleAutoHint': 'Automatisk: utdatert etter 3 × den vanlige tiden mellom verdiene.',
   'serialValues.ins.secSource': 'Kommer fra',
   'serialValues.ins.from': '{value} på {port}, fra fangsten {capture}',
+  'serialValues.ins.everyLine': 'Den leser hver linje fra {port}. En logger med steg som tar med eller utelater linjer ({loggers}) skriver bare noen av dem, så denne flisen kan vise en verdi som ikke står i loggfilen.',
   'serialValues.ins.noValue': '{value} på {port}: fangstene har ingen slik verdi',
   'serialValues.ins.portField': 'Port',
   'serialValues.ins.portOther': 'Flisens port',

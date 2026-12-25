@@ -9,6 +9,7 @@ import {
   type ResampleQuality,
 } from '../../lib/paint/types';
 import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/Paint.module.css';
 import type { ModalId } from './ToolBar';
 
@@ -195,11 +196,11 @@ export default function TransformModals({
             <div className={styles.modalGrid2}>
               <label className={styles.modalField}>
                 <span>{t('paint.modal.width')}</span>
-                <input type="number" min={1} max={MAX_CANVAS_DIM} value={newW} onChange={(e) => setNewW(Number(e.target.value))} />
+                <NumberInput integer min={1} max={MAX_CANVAS_DIM} value={newW} onChange={setNewW} className="" />
               </label>
               <label className={styles.modalField}>
                 <span>{t('paint.modal.height')}</span>
-                <input type="number" min={1} max={MAX_CANVAS_DIM} value={newH} onChange={(e) => setNewH(Number(e.target.value))} />
+                <NumberInput integer min={1} max={MAX_CANVAS_DIM} value={newH} onChange={setNewH} className="" />
               </label>
             </div>
             <div className={styles.modalField}>
@@ -240,35 +241,11 @@ export default function TransformModals({
             <div className={styles.modalGrid2}>
               <label className={styles.modalField}>
                 <span>{t('paint.modal.width')}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={MAX_CANVAS_DIM}
-                  value={resW}
-                  onChange={(e) => {
-                    const next = clampDim(Number(e.target.value));
-                    setResW(next);
-                    if (lockAspect && canvasWidth > 0) {
-                      setResH(clampDim((next * canvasHeight) / canvasWidth));
-                    }
-                  }}
-                />
+                <NumberInput integer min={1} max={MAX_CANVAS_DIM} value={resW} onChange={(next) => { setResW(next); if (lockAspect && canvasWidth > 0) setResH(clampDim((next * canvasHeight) / canvasWidth)); }} className="" />
               </label>
               <label className={styles.modalField}>
                 <span>{t('paint.modal.height')}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={MAX_CANVAS_DIM}
-                  value={resH}
-                  onChange={(e) => {
-                    const next = clampDim(Number(e.target.value));
-                    setResH(next);
-                    if (lockAspect && canvasHeight > 0) {
-                      setResW(clampDim((next * canvasWidth) / canvasHeight));
-                    }
-                  }}
-                />
+                <NumberInput integer min={1} max={MAX_CANVAS_DIM} value={resH} onChange={(next) => { setResH(next); if (lockAspect && canvasHeight > 0) setResW(clampDim((next * canvasWidth) / canvasHeight)); }} className="" />
               </label>
             </div>
             <label className={styles.modalCheck}>
@@ -326,19 +303,7 @@ export default function TransformModals({
                   onChange={(e) => { setScaleMode('percent'); setScalePct(Number(e.target.value)); }}
                   aria-label={`${t('paint.modal.scalePercent')} slider`}
                 />
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={scalePct}
-                  onChange={(e) => {
-                    const v = Math.max(1, Math.min(100, Math.round(Number(e.target.value) || 1)));
-                    setScaleMode('percent');
-                    setScalePct(v);
-                  }}
-                  className={styles.modalNumSm}
-                  aria-label={t('paint.modal.scalePercent')}
-                />
+                <NumberInput integer min={1} max={100} value={scalePct} onChange={(v) => { setScaleMode('percent'); setScalePct(v); }} className={styles.modalNumSm} ariaLabel={t('paint.modal.scalePercent')} />
                 <span>%</span>
               </div>
             </div>
@@ -357,13 +322,7 @@ export default function TransformModals({
                   </button>
                 ))}
               </div>
-              <input
-                type="number"
-                min={16}
-                max={MAX_CANVAS_DIM}
-                value={maxEdge}
-                onChange={(e) => { setScaleMode('maxEdge'); setMaxEdge(Math.max(16, Number(e.target.value) || 16)); }}
-              />
+              <NumberInput integer min={16} max={MAX_CANVAS_DIM} value={maxEdge} onChange={(v) => { setScaleMode('maxEdge'); setMaxEdge(v); }} className="" />
             </div>
 
             <label className={styles.modalField}>
@@ -404,11 +363,11 @@ export default function TransformModals({
             <div className={styles.modalGrid2}>
               <label className={styles.modalField}>
                 <span>{t('paint.modal.width')}</span>
-                <input type="number" min={1} max={MAX_CANVAS_DIM} value={csW} onChange={(e) => setCsW(clampDim(Number(e.target.value)))} />
+                <NumberInput integer min={1} max={MAX_CANVAS_DIM} value={csW} onChange={setCsW} className="" />
               </label>
               <label className={styles.modalField}>
                 <span>{t('paint.modal.height')}</span>
-                <input type="number" min={1} max={MAX_CANVAS_DIM} value={csH} onChange={(e) => setCsH(clampDim(Number(e.target.value)))} />
+                <NumberInput integer min={1} max={MAX_CANVAS_DIM} value={csH} onChange={setCsH} className="" />
               </label>
             </div>
             <div className={styles.modalField}>
@@ -479,15 +438,7 @@ export default function TransformModals({
                   onChange={(e) => setAngle(Number(e.target.value))}
                   aria-label={`${t('paint.modal.customAngle')} slider`}
                 />
-                <input
-                  type="number"
-                  min={-180}
-                  max={180}
-                  value={angle}
-                  onChange={(e) => setAngle(Math.max(-180, Math.min(180, Math.round(Number(e.target.value) || 0))))}
-                  className={styles.modalNumSm}
-                  aria-label={t('paint.modal.customAngle')}
-                />
+                <NumberInput integer min={-180} max={180} value={angle} onChange={setAngle} className={styles.modalNumSm} ariaLabel={t('paint.modal.customAngle')} />
                 <span>°</span>
               </div>
             </div>
@@ -547,15 +498,7 @@ export default function TransformModals({
                     onChange={(e) => setBwThreshold(Number(e.target.value))}
                     aria-label={`${t('paint.modal.threshold')} slider`}
                   />
-                  <input
-                    type="number"
-                    min={0}
-                    max={255}
-                    value={bwThreshold}
-                    onChange={(e) => setBwThreshold(Math.max(0, Math.min(255, Math.round(Number(e.target.value) || 0))))}
-                    className={styles.modalNumSm}
-                    aria-label={t('paint.modal.threshold')}
-                  />
+                  <NumberInput integer min={0} max={255} value={bwThreshold} onChange={setBwThreshold} className={styles.modalNumSm} ariaLabel={t('paint.modal.threshold')} />
                 </div>
               </div>
             )}
@@ -572,15 +515,7 @@ export default function TransformModals({
                     onChange={(e) => setPosterizeLevels(Number(e.target.value))}
                     aria-label={`${t('paint.modal.posterizeLevels')} slider`}
                   />
-                  <input
-                    type="number"
-                    min={2}
-                    max={16}
-                    value={posterizeLevels}
-                    onChange={(e) => setPosterizeLevels(Math.max(2, Math.min(16, Math.round(Number(e.target.value) || 2))))}
-                    className={styles.modalNumSm}
-                    aria-label={t('paint.modal.posterizeLevels')}
-                  />
+                  <NumberInput integer min={2} max={16} value={posterizeLevels} onChange={setPosterizeLevels} className={styles.modalNumSm} ariaLabel={t('paint.modal.posterizeLevels')} />
                 </div>
               </div>
             )}
@@ -617,21 +552,21 @@ export default function TransformModals({
               <span>{t('paint.adj.brightness')}</span>
               <div className={styles.modalSliderRow}>
                 <input type="range" min={-100} max={100} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} aria-label={`${t('paint.adj.brightness')} slider`} />
-                <input type="number" min={-100} max={100} value={brightness} onChange={(e) => setBrightness(Math.max(-100, Math.min(100, Math.round(Number(e.target.value) || 0))))} className={styles.modalNumSm} aria-label={t('paint.adj.brightness')} />
+                <NumberInput integer min={-100} max={100} value={brightness} onChange={setBrightness} className={styles.modalNumSm} ariaLabel={t('paint.adj.brightness')} />
               </div>
             </div>
             <div className={styles.modalField}>
               <span>{t('paint.adj.contrast')}</span>
               <div className={styles.modalSliderRow}>
                 <input type="range" min={-100} max={100} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} aria-label={`${t('paint.adj.contrast')} slider`} />
-                <input type="number" min={-100} max={100} value={contrast} onChange={(e) => setContrast(Math.max(-100, Math.min(100, Math.round(Number(e.target.value) || 0))))} className={styles.modalNumSm} aria-label={t('paint.adj.contrast')} />
+                <NumberInput integer min={-100} max={100} value={contrast} onChange={setContrast} className={styles.modalNumSm} ariaLabel={t('paint.adj.contrast')} />
               </div>
             </div>
             <div className={styles.modalField}>
               <span>{t('paint.adj.hue')}</span>
               <div className={styles.modalSliderRow}>
                 <input type="range" min={-180} max={180} value={hue} onChange={(e) => setHue(Number(e.target.value))} aria-label={`${t('paint.adj.hue')} slider`} />
-                <input type="number" min={-180} max={180} value={hue} onChange={(e) => setHue(Math.max(-180, Math.min(180, Math.round(Number(e.target.value) || 0))))} className={styles.modalNumSm} aria-label={t('paint.adj.hue')} />
+                <NumberInput integer min={-180} max={180} value={hue} onChange={setHue} className={styles.modalNumSm} ariaLabel={t('paint.adj.hue')} />
                 <span>°</span>
               </div>
             </div>
@@ -639,7 +574,7 @@ export default function TransformModals({
               <span>{t('paint.adj.saturation')}</span>
               <div className={styles.modalSliderRow}>
                 <input type="range" min={-100} max={100} value={saturation} onChange={(e) => setSaturation(Number(e.target.value))} aria-label={`${t('paint.adj.saturation')} slider`} />
-                <input type="number" min={-100} max={100} value={saturation} onChange={(e) => setSaturation(Math.max(-100, Math.min(100, Math.round(Number(e.target.value) || 0))))} className={styles.modalNumSm} aria-label={t('paint.adj.saturation')} />
+                <NumberInput integer min={-100} max={100} value={saturation} onChange={setSaturation} className={styles.modalNumSm} ariaLabel={t('paint.adj.saturation')} />
               </div>
             </div>
             <div className={styles.modalField}>
@@ -700,7 +635,7 @@ export default function TransformModals({
                 <span>{t('paint.modal.jpegQuality')}</span>
                 <div className={styles.modalSliderRow}>
                   <input type="range" min={10} max={100} value={exportQuality} onChange={(e) => setExportQuality(Number(e.target.value))} aria-label={`${t('paint.modal.jpegQuality')} slider`} />
-                  <input type="number" min={10} max={100} value={exportQuality} onChange={(e) => setExportQuality(Math.max(10, Math.min(100, Math.round(Number(e.target.value) || 10))))} className={styles.modalNumSm} aria-label={t('paint.modal.jpegQuality')} />
+                  <NumberInput integer min={10} max={100} value={exportQuality} onChange={setExportQuality} className={styles.modalNumSm} ariaLabel={t('paint.modal.jpegQuality')} />
                   <span>%</span>
                 </div>
               </div>

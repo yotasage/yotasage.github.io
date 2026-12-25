@@ -16,7 +16,9 @@
 import type { AnalysisResult, PlotThemeId } from '../types';
 import { resolvePlotTheme, type CursorState, type FigureConfig, type PlotThemeChoice, type ResolvedTrace } from '../../plotter/types';
 import type { Steps } from '../../plotter/scene/steps';
-import { exportJob } from '../../plotter/worker/exportRun';
+import { MPL_UNITS } from '../../plotter/scene/matplotlib';
+import { TIKZ_UNITS } from '../../plotter/scene/tikz';
+import { exportJob, type CodeSource, type CodeSources } from '../../plotter/worker/exportRun';
 import { defaultSetup, setupLayout, type ExportSetup, type SetupLayout } from '../../plotter/exportPresets';
 import { computeLegendBox } from '../../plotter/interaction';
 import type { ExportFormat, ExportOpts } from '../../plotter/worker/protocol';
@@ -49,6 +51,13 @@ export interface ExportFigure {
   cursors: CursorState;
   /** E1a: the layout the figure was built at (its size in units, text size, points per unit). */
   layout: SetupLayout;
+  /**
+   * BL713, BL742: the same figure laid out for the TikZ document and for the matplotlib script (with the SVG in its
+   * ZIP), which the plotter's writers draw `TIKZ_UNITS` and `MPL_UNITS` wide at the figure's own text sizes, whatever
+   * the setup: the callouts, short names and legend are placed in that plot area (each built at its first call, then
+   * kept). Without it the files are written from `figure`.
+   */
+  code?: CodeSources;
 }
 
 /** E1b: what the figure carries besides the view. */
@@ -65,6 +74,23 @@ export interface FigureExtras {
  * given) and in `theme`'s export look; E1b: with the conditions caption when `extras.caption` gives its words.
  */
 export function exportFigureOf(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId, layout: SetupLayout = exportLayout(defaultSetup()), extras: FigureExtras = {}): ExportFigure {
+  const fig = figureAt(result, view, words, theme, layout, extras);
+  const at = (units: number) => {
+    let made: CodeSource | undefined;
+    return (): CodeSource => {
+      if (made) return made;
+      // The writer's size: `units` wide, the height from the figure's aspect ratio, no text floor.
+      const heightU = Math.round((units * layout.heightU) / layout.widthU);
+      const same = layout.widthU === units && layout.heightU === heightU && layout.textSize === undefined;
+      const { traces, figure, cursors } = same ? fig : figureAt(result, view, words, theme, { ...layout, widthU: units, heightU, textSize: undefined }, extras);
+      return (made = { traces, figure, cursors });
+    };
+  };
+  fig.code = { tikz: at(TIKZ_UNITS), python: at(MPL_UNITS) };
+  return fig;
+}
+
+function figureAt(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId, layout: SetupLayout, extras: FigureExtras): ExportFigure {
   const look = exportLook(theme);
   // U3c: the pinned markers come with the view; cursors A and B too, in the look's cursor colours.
   if (view.cursors) {
@@ -145,7 +171,7 @@ export function figureExportOpts(fig: ExportFigure, setup?: ExportSetup): Export
  * setup's PDF, SVG, PNG, TikZ and the matplotlib script with its data in one ZIP).
  */
 export function* figureFileSteps(fig: ExportFigure, fmt: FigureFormat, base: string, setup?: ExportSetup): Steps<FigureFile> {
-  const out = yield* exportJob(fig.traces, fig.figure, fig.cursors, JOB[fmt], { ...figureExportOpts(fig, setup), name: base });
+  const out = yield* exportJob(fig.traces, fig.figure, fig.cursors, JOB[fmt], { ...figureExportOpts(fig, setup), name: base }, fig.code);
   const bytes = (b: Uint8Array | undefined) => (b ? (b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer) : new ArrayBuffer(0));
   switch (fmt) {
     case 'png':

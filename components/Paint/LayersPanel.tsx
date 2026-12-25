@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { BLEND_MODES, type BlendMode, type PaintLayer } from '../../lib/paint/types';
 import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/PaintPanels.module.css';
 import { EyeIcon } from './icons';
 
@@ -124,18 +125,7 @@ export default function LayersPanel({
               className={styles.layerRange}
               aria-label={`${t('paint.layer.opacity')} slider`}
             />
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={Math.round(activeLayer.opacity * 100)}
-              onChange={(e) => {
-                const v = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
-                onChangeOpacity(activeLayer.id, v / 100);
-              }}
-              className={styles.sliderNumInput}
-              aria-label={t('paint.layer.opacity')}
-            />
+            <NumberInput integer min={0} max={100} value={Math.round(activeLayer.opacity * 100)} onChange={(v) => onChangeOpacity(activeLayer.id, v / 100)} className={styles.sliderNumInput} ariaLabel={t('paint.layer.opacity')} />
             <span className={styles.sliderUnit}>%</span>
           </div>
         </div>

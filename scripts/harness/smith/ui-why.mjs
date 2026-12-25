@@ -17,8 +17,13 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+import { followTabs, openTab, reveal } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedWhys from '../../../components/Smith/whys.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const { WHYS } = importedWhys.default ?? importedWhys;
@@ -45,9 +50,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -73,14 +76,14 @@ const LINES = 99;
 const openLists = (page) => page.evaluate(() => { for (const s of ['[data-lists]', '[data-lesson-maker]']) { const d = document.querySelector(s); if (d) d.open = true; } });
 
 async function open(context, c = null, hash = '', extra = '') {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (msg) => { if (msg.type() === 'error') page.errors.push(msg.text()); });
   // 'load', not 'networkidle' (M9.3): on a production build the suggestion worker's script request of a challenge
   // link never reports as finished to Playwright, so the network never idles; the link's v=1 below waits for hydration.
   await page.goto(`${base}/smith-chart/main${c ? `?${S.encodeCircuit(c)}${extra}` : ''}${hash}`, { waitUntil: 'load' });
-  await page.waitForSelector('[data-theory]');
+  await page.waitForSelector('[data-theory]', { state: 'attached' });
   await page.waitForFunction(() => window.location.search.includes('v=1'));
   await frame(page);
   return page;
@@ -98,7 +101,7 @@ const inView = (page, selector) => page.evaluate((s) => {
   const r = document.querySelector(s)?.getBoundingClientRect();
   return !!r && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < document.documentElement.clientWidth;
 }, selector);
-const noScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noScroll = (page) => screenFit(page).then((f) => f.fits);
 const bubbleBox = (page) => page.evaluate(() => {
   const r = document.querySelector('[data-why-bubble]')?.getBoundingClientRect();
   return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: document.documentElement.clientWidth, vh: window.innerHeight } : null;
@@ -111,6 +114,9 @@ try {
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
   // M7.2a: with a band in the link, so the Sweep panel's lines are on the page.
   const p = await open(desk, ALL, '', '&sw=50e6:150e6:101');
+  // BL727: the Export panel, with its lines, loads when its tab is opened, and stays.
+  await openTab(p, 'export');
+  await openTab(p, 'circuit');
   await openLists(p);
   await frame(p);
   ok(KEYS.length === LINES, `whys.ts has the ${LINES} lines (${KEYS.length})`);
@@ -143,6 +149,7 @@ try {
   ok(sugKeys.has('solve-suggest'), 'solve-suggest: beside the first suggestion');
   // M6.3a: the guide's lines, with an example loaded (the answer's and the hint's link to the step's topic).
   const pg = await open(desk, ALL);
+  await openTab(pg, 'learn');
   await pg.click('[data-example="reading-a-match"]');
   await frame(pg);
   const guideKeys = new Set();
@@ -181,9 +188,11 @@ try {
     // M9.1: a page behind the context's newest gets no animation frames in this Edge, and Playwright's "stable" wait
     // (scrollIntoViewIfNeeded, click) then never ends: the page in use is brought to the front.
     await p.bringToFront();
-    if (i >= 0 && await p.getAttribute(`[data-tile="${i}"]`, 'aria-pressed') !== 'true') { await p.click(`[data-tile="${i}"]`); await frame(p); }
+    if (i >= 0 && await p.getAttribute(`[data-tile="${i}"]`, 'aria-pressed') !== 'true') { await openTab(p, 'circuit'); await p.click(`[data-tile="${i}"]`); await frame(p); }
     done.add(k);
     const sel = `button[data-why="${k}"]`;
+    // The button's part is opened by its tabs first (the solver's lines are in the Solver tab, the Learn section's in its workspace).
+    await reveal(p, sel);
     await p.locator(sel).first().scrollIntoViewIfNeeded();
     await p.locator(sel).first().click();
     await frame(p);

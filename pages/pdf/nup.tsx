@@ -30,7 +30,7 @@ import { NUP } from '../../lib/pdf/tools';
 import { runBookletPdf, runGetPageBoxes, runNupPdf } from '../../lib/pdf/workerClient';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../../components/UI/fieldClasses';
 
 type ImposeMode = 'nup' | 'booklet';
 type PerSheetChoice = '2' | '4' | '6' | '9' | '16' | 'custom';

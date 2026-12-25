@@ -5,8 +5,18 @@
 
 import { cpus } from 'node:os';
 
+/** `CHECKS_NO_TIMING=1` (the nightly run on GitHub, whose computers are slower and shared): everything is still run and
+ * measured once, but a time over its budget is not judged. It then counts as 0, and the note gives what it was. */
+const JUDGED = !process.env.CHECKS_NO_TIMING;
+const shown = (v) => [v].flat().map((x) => Number(x.toPrecision(3))).join(', ');
+
 /** Measures until `within(value)` holds, at most `attempts` times; the last value and how many measurements it took. */
 export function retried(measure, within, attempts = 3) {
+  if (!JUDGED) {
+    const value = measure();
+    if (within(value)) return { value, tries: 1, note: '' };
+    return { value: Array.isArray(value) ? value.map(() => 0) : 0, tries: 1, note: ` [measured ${shown(value)}: over the budget, not judged here]` };
+  }
   let value, tries = 0;
   do { value = measure(); tries++; } while (!within(value) && tries < attempts);
   return { value, tries, note: tries > 1 ? ` [attempt ${tries} of ${attempts}${within(value) ? '' : ', all over'}]` : '' };

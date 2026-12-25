@@ -257,8 +257,10 @@ export interface ToneMetrics {
   signalPower: number;
   harmonicPower: number;
   noisePower: number;
-  /** Noise and distortion, SINAD's denominator: noisePower + harmonicPower on one tone; on two tones (D45) the noise
-   * fill only in the bins of DC, the tones and the products left out, so no noise is counted twice. */
+  /** Noise and distortion, SINAD's and THD+N's denominator: the unclaimed bins, the counted harmonics (or products,
+   * D45) and the noise fill only in the bins of DC, the tone or tones and the components left out. A counted
+   * component's bins hold their own noise, so this is noisePower + harmonicPower less the fill of those bins: no noise
+   * is counted twice (D48, BL330). */
   nadPower: number;
   fillDensity: number;
   bandBins: number;
@@ -778,7 +780,7 @@ function db(x: number): number {
   return 10 * Math.log10(x);
 }
 
-/** Noise with fill (D9), SNR, SINAD, THD, SFDR and the leakage limit, once every bin is labelled. */
+/** Noise with fill (D9), SNR, SINAD (no noise counted twice, D45 and D48), THD, SFDR and the leakage limit, once every bin is labelled. */
 function account(c: Ctx, tone: BinRegion, tone2: BinRegion | null, harmonics: HarmonicMeasure[], spurs: BinRegion[]) {
   const { inp, p, label } = c;
   const [b0, b1] = inp.band;
@@ -810,11 +812,9 @@ function account(c: Ctx, tone: BinRegion, tone2: BinRegion | null, harmonics: Ha
     harmonicPower += h.power;
     if (h.underNoise) includesNoise = true;
   }
-  // D45: the products' regions carry their own noise, so on two tones the fill goes only to the other claimed bins
-  // (one tone keeps D9's fill of every claimed bin and the harmonics on top, bit for bit as before U7h).
-  const nadPower = tone2
-    ? Math.max(pSig * FLOOR_REL, sumU + harmonicPower + (inp.fill ? fillDensity * (claimed - distortionBins) : 0))
-    : noisePower + harmonicPower;
+  // D45, D48: a counted harmonic's or product's region carries its own noise, so SINAD's fill goes only to the other
+  // claimed bins (DC, the tone or tones, the components left out); P_n keeps D9's fill of every claimed bin.
+  const nadPower = Math.max(pSig * FLOOR_REL, sumU + harmonicPower + (inp.fill ? fillDensity * (claimed - distortionBins) : 0));
   // SFDR over the largest detected component (harmonics above the noise and spurs).
   let worst: { power: number; peakBin: number; harmonic: number | null } | null = null;
   for (const h of harmonics) if (h.counted && !h.underNoise && (!worst || h.power > worst.power)) worst = { power: h.power, peakBin: h.peakBin, harmonic: h.order };

@@ -105,7 +105,7 @@ export function codesText(rows: readonly CodeRow[], ideal: boolean | 'assumed', 
   return joined(out, d);
 }
 
-/** K15: the Codes table's header row (without the limits column), the INL and DNL in `unit`. K27a (BL701): with
+/** K15: the Codes table's header row (without the limits column), the INL and DNL in `unit`. K27a (BL801): with
  *  `measured` (no ideal line, `fullScaleFrom: 'measured'`) % FS is written as "% FS of the measured span". */
 export function codesHead(ideal: boolean | 'assumed', interval: '95' | 'u', unit: ValueUnit = 'lsb', measured = false): string[] {
   const bar = interval === '95' ? 'U95' : 'u';
@@ -127,7 +127,7 @@ export interface LogTables {
   clock: LogClock | null;
   firstMs: number;
   clockOf: string | null;
-  /** K27a (BL581): the typed time correction the log's times are given with (none when left out). */
+  /** K27a (BL881): the typed time correction the log's times are given with (none when left out). */
   time?: TimeCorrection;
 }
 

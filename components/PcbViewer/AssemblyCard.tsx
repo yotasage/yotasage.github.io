@@ -6,7 +6,7 @@ import { Board } from '../../lib/pcb/model';
 import { translate, useI18n } from '../../lib/ui/i18n';
 import type { Locale } from '../../lib/ui/translations';
 import styles from '../../styles/PcbViewer.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import { Checkbox, Field, Select } from '../UI/Fields';
 
 function mm(v: number): string {

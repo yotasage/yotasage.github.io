@@ -22,7 +22,6 @@ export const en = {
   // Live clock strip
   'ts.live.aria': 'Live current Unix timestamp',
   'ts.live.label': 'Current Unix epoch',
-  'ts.live.seconds': 'Seconds',
   'ts.live.milliseconds': 'Milliseconds',
   'ts.live.utc': 'UTC',
   'ts.live.pause': 'Pause',
@@ -300,7 +299,6 @@ export const nb: Record<keyof typeof en, string> = {
   // Live clock strip
   'ts.live.aria': 'Gjeldende Unix-tidsstempel i sanntid',
   'ts.live.label': 'Nåværende Unix-epoke',
-  'ts.live.seconds': 'Sekunder',
   'ts.live.milliseconds': 'Millisekunder',
   'ts.live.utc': 'UTC',
   'ts.live.pause': 'Pause',

@@ -6,7 +6,7 @@
  */
 
 import { checkCount, checkValues, waveformLimits } from '../waveforms/limits';
-import { parseNumericToken } from '../waveforms/loaders';
+import { detectDelimiter, parseNumericToken } from '../waveforms/loaders';
 import { parseTimestampMs, timestampKind } from '../waveforms/timestamp';
 import {
   WaveformChannel,
@@ -63,27 +63,6 @@ function splitRow(line: string, sep: '\t' | ';' | ',' | 'ws'): string[] {
   return out;
 }
 
-function detectSep(sampleLines: string[]): { sep: '\t' | ';' | ',' | 'ws'; decimalComma: boolean } {
-  let tab = 0;
-  let semi = 0;
-  let comma = 0;
-  for (const l of sampleLines) {
-    tab += (l.match(/\t/g) || []).length;
-    semi += (l.match(/;/g) || []).length;
-    comma += (l.match(/,/g) || []).length;
-  }
-  if (tab >= sampleLines.length) {
-    return { sep: '\t', decimalComma: sampleLines.some((l) => /\d,\d/.test(l)) };
-  }
-  if (semi >= sampleLines.length) {
-    return { sep: ';', decimalComma: sampleLines.some((l) => /\d,\d/.test(l)) };
-  }
-  if (comma >= sampleLines.length) {
-    return { sep: ',', decimalComma: false };
-  }
-  return { sep: 'ws', decimalComma: false };
-}
-
 /** Parse ISO 8601 date-time or HH:MM:SS(.mmm) clock timestamp into seconds. */
 export function parseTimestampSeconds(raw: string): number {
   const s = raw.trim().replace(/^["']|["']$/g, '');
@@ -115,7 +94,8 @@ export function inspectDelimitedText(
     .filter((l) => l.length > 0 && !l.startsWith('#') && !l.startsWith('%') && !l.startsWith('//'));
   if (lines.length < 2) return null;
 
-  const detected = detectSep(lines.slice(0, Math.min(12, lines.length)));
+  // The readers' own detection, so the preview and the read agree (BL300).
+  const detected = detectDelimiter(lines.slice(0, Math.min(12, lines.length)));
   const sep = overrideSep ?? detected.sep;
   const decimalComma = overrideDecimalComma ?? detected.decimalComma;
 

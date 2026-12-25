@@ -1,5 +1,5 @@
 /**
- * K28 (BL719, BL720): where the line's name ("end-point line") stands on the ADC's DNL panel: the first corner clear of
+ * K28 (BL819, BL820): where the line's name ("end-point line") stands on the ADC's DNL panel: the first corner clear of
  * the bars, their error bars, the limits and the zero line (top right as before when it is), else over the panel's top
  * edge at its right, where nothing is drawn. The chart gives every free place in order (`FrameOutput.texts`), so a
  * legend put on the finished chart moves the name on to the next one (`textsClearOf`): on the page, in the drawn

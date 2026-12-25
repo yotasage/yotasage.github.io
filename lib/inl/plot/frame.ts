@@ -144,7 +144,7 @@ export interface FrameInput {
   ratio?: boolean;
 }
 
-/** K28 (BL719): a place a text of the chart can stand at, and a text with its free places in order (the first is where it
+/** K28 (BL819): a place a text of the chart can stand at, and a text with its free places in order (the first is where it
  *  is), so a legend put over the finished chart can move it on (chart/adcWords.ts); `w`: its width in px. */
 export interface TextSpot {
   x: number;

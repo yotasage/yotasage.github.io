@@ -435,7 +435,7 @@ export function groupHeld(parts: readonly Part[], edits: readonly GroupEdit[], m
  * (each one median interval after the previous one) in ms after the log's first reading. Flags are remapped onto the
  * union of the parts' flag texts.
  */
-/** BL577: `#UTC Offset;+01:00` as minutes (null when it is not one). */
+/** BL877: `#UTC Offset;+01:00` as minutes (null when it is not one). */
 export function utcOffsetMinutes(text: string | undefined): number | null {
   const m = /^\s*(?:UTC)?\s*([+\-\u2212])\s*(\d{1,2})(?::?(\d{2}))?\s*$/i.exec(text ?? '');
   if (!m) return null;
@@ -443,13 +443,13 @@ export function utcOffsetMinutes(text: string | undefined): number | null {
   return v > 18 * 60 ? null : m[1] === '+' ? v : -v;
 }
 
-/** BL577: whether a part is Instrument control's own file, stamped by the PC's clock (`#Logged By;… PC clock`). */
+/** BL877: whether a part is Instrument control's own file, stamped by the PC's clock (`#Logged By;… PC clock`). */
 export function isPcClockPart(part: Pick<Part, 'source'>): boolean {
   const by = part.source.header['Logged By'];
   return typeof by === 'string' && /\bPC clock\b/i.test(by);
 }
 
-/** BL577: the PC clock of a log whose every part carries it (the UTC offset when all parts give the same), else null. */
+/** BL877: the PC clock of a log whose every part carries it (the UTC offset when all parts give the same), else null. */
 export function pcClockOf(ps: readonly Pick<Part, 'source'>[]): PcClock | null {
   if (!ps.length || !ps.every(isPcClockPart)) return null;
   const offs = ps.map((p) => utcOffsetMinutes(p.source.header['UTC Offset']));

@@ -1,5 +1,5 @@
 // K32 of the backlog sweep (docs/inl-dnl/notes-K32.md) on the real page, run by the areas it touches (`--area k32`: all):
-// - results, memory, report (`colours`, BL726): the third log's colour is not the first differential's, on the card, the
+// - results, memory, report (`colours`, BL826): the third log's colour is not the first differential's, on the card, the
 //   rail, the Logs chart and in the report; a colour chosen or held by a session stays, also one kept as a number.
 // - memory (`own`): ui-k32-session.mjs. adc, settings, exports, report (`offer`, `unit`): ui-k32-adc.mjs.
 // Saves k32-*.png, at most 1 000 px wide.
@@ -48,13 +48,13 @@ async function coloursPart(h, browser, base) {
   await idle(page);
   const c = await colours(page);
   const pair = Object.entries(c.rail).find(([k]) => k.includes('−'));
-  ok(c.cards.F === THIRD && c.rail.F === THIRD && pair?.[1] === GREEN && c.cards.D === '#0072b2' && c.cards.E === '#d55e00' && c.cards.G === '#cc79a7', 'BL726: the third log has a colour of its own on its card and in the rail; the differential and the other logs keep theirs', JSON.stringify(c));
+  ok(c.cards.F === THIRD && c.rail.F === THIRD && pair?.[1] === GREEN && c.cards.D === '#0072b2' && c.cards.E === '#d55e00' && c.cards.G === '#cc79a7', 'BL826: the third log has a colour of its own on its card and in the rail; the differential and the other logs keep theirs', JSON.stringify(c));
   await chartTab(page, 'logs');
   await page.mouse.move(2, 2);
   await page.waitForTimeout(500);
   // The made logs nearly lie on each other, so little of the third is seen (thin and anti-aliased).
   const px = await pixels(page, [THIRD, GREEN]);
-  ok(px.every((n) => n > 5), 'BL726: the Logs chart draws both colours', px.join(' '));
+  ok(px.every((n) => n > 5), 'BL826: the Logs chart draws both colours', px.join(' '));
   for (const th of ['light', 'dark', 'hc']) {
     await page.evaluate((v) => { document.documentElement.dataset.dsTheme = v; }, th);
     await page.waitForTimeout(400);
@@ -62,23 +62,23 @@ async function coloursPart(h, browser, base) {
   }
   await page.evaluate(() => { document.documentElement.dataset.dsTheme = 'light'; });
   const html = text(await grabData(page, 'report-html', { ms: 120000 })).toLowerCase();
-  ok(html.includes(THIRD), 'BL726: the report draws the third log in it');
+  ok(html.includes(THIRD), 'BL826: the report draws the third log in it');
 
   // A session holding a colour keeps it: chosen (hex), or an older one's number.
   const id = await logId(page, 'F');
   const ses = await grab(page, SESSION);
   const s = JSON.parse(text(ses));
-  ok(s.edit.colours[id] === undefined, 'BL726: the session does not hold a colour nobody chose');
+  ok(s.edit.colours[id] === undefined, 'BL826: the session does not hold a colour nobody chose');
   for (const [v, want] of [[2, GREEN], ['#123456', '#123456']]) {
     s.edit.colours = { [id]: v };
     await page.setInputFiles('[data-testid=inl-session-input]', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(s)) });
     await page.waitForTimeout(600);
     await idle(page);
     const k = await colours(page);
-    ok(k.cards.F === want && k.rail.F === want, `BL726: a colour the session holds stays (${v})`, `${k.cards.F} ${k.rail.F}`);
+    ok(k.cards.F === want && k.rail.F === want, `BL826: a colour the session holds stays (${v})`, `${k.cards.F} ${k.rail.F}`);
     await undo(page);
   }
-  ok((await colours(page)).cards.F === THIRD, 'BL726: undo brings the page back to its own');
+  ok((await colours(page)).cards.F === THIRD, 'BL826: undo brings the page back to its own');
   ok(o.rec.errors.length === 0, 'K32 colours: no page error', o.rec.errors.join(' | '));
   await o.context.close();
 }

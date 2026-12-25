@@ -69,7 +69,7 @@ export function lengthBands(spans: readonly SettlingSpan[]): number[] {
 }
 
 /**
- * K27a (BL591): the settling of one step: visit `i`'s own responses after the edge before it and before the edge after
+ * K27a (BL891): the settling of one step: visit `i`'s own responses after the edge before it and before the edge after
  * it, against the level of its own middle (`settlingProfile` of that visit alone, so the median and the 10–90 % band
  * are its readings). Its σ is at least the log's quietest noise block, as a quiet stretch of a few equal readings says
  * nothing. Null for a visit under 4 readings. A single step has no fitted τ (the fit takes the median of three or more).
@@ -85,7 +85,7 @@ export function visitSettling(x: Float64Array, steps: StepsResult, i: number, in
 export interface SettlingStageResult {
   /** The profile shown: that of the band with the most readings (all visits with one band). */
   settling: SettlingProfile;
-  /** K27a (BL591): every band's profile, with two bands or more. */
+  /** K27a (BL891): every band's profile, with two bands or more. */
   settlingBands?: SettlingProfile[];
   trims: Trims;
 }

@@ -1,4 +1,4 @@
-// Step K27a, BL581: a typed time correction (lib/inl/timeCorrection.ts). Stamps made wrong by a known factor and offset
+// Step K27a, BL881: a typed time correction (lib/inl/timeCorrection.ts). Stamps made wrong by a known factor and offset
 // and then corrected give the reference's visits, dwell, rates, drift, Allan axis and pair; what the page keeps on the
 // log's clock moves along; settings, session and link carry it and read as before without it.
 import assert from 'node:assert/strict';
@@ -50,7 +50,7 @@ async function run(parts: Part[], times?: Record<string, TimeCorrection>) {
 const close = (a: number, b: number, tol: number, what: string) => assert.ok(Object.is(a, b) || Math.abs(a - b) <= tol, `${what}: ${a} against ${b}`);
 const rel = (a: number, b: number, tol: number, what: string) => close(a, b, tol * Math.max(Math.abs(a), Math.abs(b)), what);
 
-test('BL581: wrong stamps corrected give the reference: visits, dwell, rates, drift, Allan axis and the pair', async () => {
+test('BL881: wrong stamps corrected give the reference: visits, dwell, rates, drift, Allan axis and the pair', async () => {
   const [p, n] = pairParts();
   const ref = await run([p, n]);
   // Stamps of whole ms are up to half a ms off, so its rates agree less closely (the last column).
@@ -96,7 +96,7 @@ test('BL581: wrong stamps corrected give the reference: visits, dwell, rates, dr
   }
 });
 
-test('BL581: one side corrected pairs with the other on true time, also between two PC-clock logs', async () => {
+test('BL881: one side corrected pairs with the other on true time, also between two PC-clock logs', async () => {
   const [p, n] = pairParts();
   const pc = (q: Part): Part => ({ ...q, source: { ...q.source, header: { 'Logged By': 'Instrument control, PC clock', 'UTC Offset': '+01:00' } } });
   const same = await run([pc(p), pc(n)]);
@@ -112,7 +112,7 @@ test('BL581: one side corrected pairs with the other on true time, also between 
   }
 });
 
-test('BL581: a linked log (reference, code, temperature) and the ADC test read corrected times too', async () => {
+test('BL881: a linked log (reference, code, temperature) and the ADC test read corrected times too', async () => {
   const parts = linkedFixtureParts();
   const byName = (l: Array<{ id: string; name: string }>, k: string) => l.find((q) => q.name === k)!.id;
   const go = async (ps: Part[], times?: Record<string, TimeCorrection>) => {
@@ -131,7 +131,7 @@ test('BL581: a linked log (reference, code, temperature) and the ADC test read c
   rel(got.a.linearity.value!.aux!.slope, ref.a.linearity.value!.aux!.slope, 1e-6, 'level against temperature');
 });
 
-test('BL581: no correction leaves keys and views as they are; a changed one makes new results and going back finds the old', async () => {
+test('BL881: no correction leaves keys and views as they are; a changed one makes new results and going back finds the old', async () => {
   const [p] = pairParts();
   const a = await run([p]);
   const id = a.logs.logs[0].id;
@@ -147,7 +147,7 @@ test('BL581: no correction leaves keys and views as they are; a changed one make
   assert.equal(c.core.close(null).logs.length, 0);
 });
 
-test('BL581: the range, left-out stretches, visit edits and a typed clock stay on the same readings, and undo is exact', async () => {
+test('BL881: the range, left-out stretches, visit edits and a typed clock stay on the same readings, and undo is exact', async () => {
   const [p, n] = pairParts();
   const core = new InlCore({ budgetMs: Infinity });
   core.addParts([p, n]);
@@ -179,7 +179,7 @@ test('BL581: the range, left-out stretches, visit edits and a typed clock stay o
   assert.equal(withoutRemoved(on, [A]).times?.[A], undefined);
 });
 
-test('BL581: settings, session and link keep the correction; older ones read as before; a bad one is refused', () => {
+test('BL881: settings, session and link keep the correction; older ones read as before; a bad one is refused', () => {
   const times = { 'log:A': FIX, 'log:B': { factor: 1, offsetMs: 0 } };
   assert.deepEqual(typedTimes(times), { 'log:A': FIX });
   assert.ok(sameTimes({ x: { factor: 1, offsetMs: 0 } }, undefined));
@@ -207,7 +207,7 @@ test('BL581: settings, session and link keep the correction; older ones read as 
   }
 });
 
-test('BL581: the messages carry the corrections, checked, and stay as they were without', () => {
+test('BL881: the messages carry the corrections, checked, and stay as they were without', () => {
   assert.equal(checkRequest({ v: 1, id: 1, type: 'group', edits: [] }).ok, true);
   assert.equal(checkRequest({ v: 1, id: 1, type: 'group', edits: [], times: { a: FIX } }).ok, true);
   assert.equal(checkRequest({ v: 1, id: 1, type: 'open', files: [], times: { a: FIX } }).ok, true);

@@ -57,6 +57,7 @@ import { useRegisterActions, type PlotActionsRef } from './usePlotKeys';
 import { usePlotWheel } from './usePlotWheel';
 import { useFitY } from './useFitY';
 import type { PlotHostLink } from './usePlotHost';
+import { cursorAsk } from './hostQuery';
 import { hoverAt, markerAt, presentMoved, snapPointOf } from './pointerHover';
 import type { StageHistory } from './usePlotterSession';
 import type { HistoryLabel } from '../../lib/plotter/history';
@@ -337,10 +338,8 @@ export default function PlotCanvasStage({
   // N3: with linked lanes (two or more analog lanes) it also asks every visible analog trace's values (the rows).
   const linked = linkedLanesOf(traces, figure).length > 0;
   useEffect(() => {
-    const snap = cursors.snapMode ?? 'free';
     if (!cursors.enabled) return;
-    const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode: snap, activeTraceId: selectedTraceId, rows: linked };
-    void plotHost.cursorQuery.ask('overlay', msg).then((r) => {
+    void plotHost.cursorQuery.ask('overlay', cursorAsk(cursors, selectedTraceId, linked)).then((r) => {
       if (!r) return;
       cursorSamplesRef.current = { a: r.a, b: r.b };
       cursorRowsRef.current = linked ? r.rows : null;

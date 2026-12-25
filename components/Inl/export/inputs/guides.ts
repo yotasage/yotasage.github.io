@@ -1,5 +1,5 @@
 /**
- * K27b (BL599): the comparison figures' guides and limits (Runs, Up/down, Logs, Pair) as options of the figure, off by
+ * K27b (BL899): the comparison figures' guides and limits (Runs, Up/down, Logs, Pair) as options of the figure, off by
  * default: ±0.5 LSB (`half`), ±1 LSB (`one`) and the typed INL limit (`limit`), drawn where the Analyser's chart draws
  * them (limitWords.ts `chartLimits` over the source's table). A limit per code range or a curve is named by its form in
  * the legend, as on screen. Plain TypeScript; the part `exportTab`.

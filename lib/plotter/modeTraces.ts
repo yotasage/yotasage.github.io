@@ -40,10 +40,11 @@ export function pickModeTraces<T extends { config: { id: string; visible: boolea
 export function laneEye(eye: EyeConfig, traceId: string | null): EyeConfig {
   const lane = traceId ? eye.lanes?.find((l) => l.traceId === traceId) : undefined;
   if (!lane || traceId === eye.traceId) return eye;
-  const { lanes: _lanes, hold: _hold, uiFrom: _f, uiTraceId: _u, ...rest } = eye;
+  const { lanes: _lanes, hold: _hold, uiFrom: _f, uiTraceId: _u, uiRun: _r, ...rest } = eye;
   const out: EyeConfig = { ...rest, traceId: lane.traceId, uiPeriod: lane.uiPeriod, triggerOffset: lane.triggerOffset, uiSpan: lane.uiSpan };
   if (lane.uiFrom !== undefined) out.uiFrom = lane.uiFrom;
   if (lane.uiTraceId !== undefined) out.uiTraceId = lane.uiTraceId;
+  if (lane.uiRun !== undefined) out.uiRun = lane.uiRun;
   if (lane.hold) out.hold = true;
   return out;
 }
@@ -58,6 +59,7 @@ function laneOf(eye: EyeConfig, traceId: string): EyeLaneConfig {
   const out: EyeLaneConfig = { traceId, uiPeriod: eye.uiPeriod, triggerOffset: eye.triggerOffset, uiSpan: eye.uiSpan };
   if (eye.uiFrom !== undefined) out.uiFrom = eye.uiFrom;
   if (eye.uiTraceId !== undefined) out.uiTraceId = eye.uiTraceId;
+  if (eye.uiRun !== undefined) out.uiRun = eye.uiRun;
   return out;
 }
 
@@ -69,7 +71,7 @@ export function withLaneEye(eye: EyeConfig, traceId: string, next: EyeConfig): E
   const lanes = eye.lanes ?? [];
   const i = lanes.findIndex((l) => l.traceId === traceId);
   if (i < 0 || traceId === eye.traceId) return { ...next, traceId: eye.traceId, lanes: eye.lanes };
-  const { uiPeriod: _p, triggerOffset: _o, uiSpan: _s, uiFrom: _f, uiTraceId: _u, traceId: _t, lanes: _l, hold: _h, ...shared } = next;
+  const { uiPeriod: _p, triggerOffset: _o, uiSpan: _s, uiFrom: _f, uiTraceId: _u, uiRun: _r, traceId: _t, lanes: _l, hold: _h, ...shared } = next;
   const own = laneOf(next, traceId);
   const out: EyeConfig = { ...eye, ...shared, lanes: lanes.map((l, k) => (k === i ? own : l)) };
   return out;
@@ -99,12 +101,14 @@ export function modeTracesPatch(figure: FigureConfig, ids: readonly string[], sh
     return { traceId: id, uiPeriod: eye.uiPeriod, triggerOffset: 0, uiSpan: eye.uiSpan };
   };
   const lanes = list.map(own);
-  const { lanes: _l, uiFrom: _f, uiTraceId: _u, ...rest } = eye;
-  if (lanes.length === 0) return { eye: { ...rest, ...(eye.uiFrom !== undefined ? { uiFrom: eye.uiFrom } : {}), ...(eye.uiTraceId !== undefined ? { uiTraceId: eye.uiTraceId } : {}) } };
+  const { lanes: _l, ...single } = eye;
+  if (lanes.length === 0) return { eye: single };
+  const { uiFrom: _f, uiTraceId: _u, uiRun: _r, ...rest } = single;
   const [first, ...more] = lanes;
   const next: EyeConfig = { ...rest, traceId: first.traceId, uiPeriod: first.uiPeriod, triggerOffset: first.triggerOffset, uiSpan: first.uiSpan };
   if (first.uiFrom !== undefined) next.uiFrom = first.uiFrom;
   if (first.uiTraceId !== undefined) next.uiTraceId = first.uiTraceId;
+  if (first.uiRun !== undefined) next.uiRun = first.uiRun;
   if (more.length > 0) next.lanes = more;
   return { eye: next };
 }

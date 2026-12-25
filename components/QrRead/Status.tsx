@@ -17,8 +17,8 @@ export const STATUS_CHECKED =
   'It is still new to real-world codes, so for something that matters, like a payment, a quick look at the details ' +
   'in the app you use is a good idea.';
 export const STATUS_LIMITS =
-  'Not yet: QR Code Model 1, an old form, is read up to version 6 only; a code that is badly damaged or blurred is ' +
-  'found and outlined but not decoded. Reading is done by ZXing-C++, built into this page as WebAssembly.';
+  'Not yet: QR Code Model 1, an old form, is read up to version 6; versions 7 to 12 only from a clean, straight picture ' +
+  'of just the code, and 13 and 14 not at all. A code that is badly damaged or blurred is found and outlined but not decoded. Reading is done by ZXing-C++, built into this page as WebAssembly.';
 
 export function Status() {
   const { t } = useI18n();

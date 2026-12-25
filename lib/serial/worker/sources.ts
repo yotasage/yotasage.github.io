@@ -31,6 +31,8 @@ export interface Source {
   close(): Promise<void>;
   /** Fills the port's share of the counters. */
   count(c: SourceCounters): void;
+  /** BL669 (D726): another spec for a port that waits for its device; false when it does not wait (ports only). */
+  retune?(spec: Extract<SourceSpec, { kind: 'port' }>): boolean;
 }
 
 const notFound = (what: string) => Object.assign(new Error(what), { name: 'NotFoundError' });
@@ -142,7 +144,7 @@ export class PortSource implements Source {
   private asked: { choose(i: number): Promise<SerialLink> } | null = null;
 
   constructor(
-    private readonly spec: Extract<SourceSpec, { kind: 'port' }>,
+    private spec: Extract<SourceSpec, { kind: 'port' }>,
     private readonly ports: PortManager,
     private readonly host: SourceHost,
   ) {}
@@ -207,6 +209,23 @@ export class PortSource implements Source {
 
   async rescan(): Promise<void> {
     if (this.link) await this.link.rescan();
+  }
+
+  /**
+   * BL669 (D726): the profile changed while the port waits for its device (lost, or the page must choose between two):
+   * the open that comes uses `spec`. False when the port does not wait; the page then closes and opens it as before.
+   */
+  retune(spec: Extract<SourceSpec, { kind: 'port' }>): boolean {
+    if (spec.confirmTouch) return false;
+    const old = this.spec;
+    this.spec = spec;
+    let ok = false;
+    try {
+      ok = this.link ? this.link.retune(this.options()) : this.asked !== null;
+    } finally {
+      if (!ok) this.spec = old;
+    }
+    return ok;
   }
 
   async sendBreak(ms: number, onSet?: () => void): Promise<void> {

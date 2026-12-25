@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 
 import { type EvalEnv, type EvalResult, evaluateInput } from '../../lib/calc/eval';
+import { formatValueCopyText, formatValueText } from '../../lib/calc/value';
 import type { StoredHistoryItem, StoredVariable } from '../../lib/calc/storage';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
@@ -196,7 +197,7 @@ export default function HybridView({
                 className={`${styles.btnDanger} ${styles.btnSmall}`}
                 onClick={onClearMemory}
               >
-                {t('calc.history.clear')}
+                {t('calc.history.clearHistory')}
               </button>
             )}
           </div>
@@ -205,51 +206,55 @@ export default function HybridView({
             <p className={styles.emptyPrompt}>{t('calc.history.empty')}</p>
           ) : (
             <ul className={styles.tapeList}>
-              {reversedHistory.map(({ item, ansIndex }) => (
-                <li key={item.id} className={styles.tapeItem}>
-                  <div className={styles.tapeMain}>
-                    <button
-                      type="button"
-                      className={styles.tapeExprBtn}
-                      title={t('calc.history.recall')}
-                      onClick={() => {
-                        onExprChange(item.expr);
-                        inputRef.current?.focus();
-                      }}
-                    >
-                      {item.expr}
-                    </button>
-                    <div className={styles.tapeRes}>= {item.resultText}</div>
-                  </div>
+              {reversedHistory.map(({ item, ansIndex }) => {
+                const hasNumeric = !item.isSymbolic && env.historyValues?.[ansIndex - 1] !== undefined;
+                return (
+                  <li key={item.id} className={styles.tapeItem}>
+                    <div className={styles.tapeMain}>
+                      <button
+                        type="button"
+                        className={styles.tapeExprBtn}
+                        title={t('calc.history.recall')}
+                        onClick={() => {
+                          onExprChange(item.expr);
+                          inputRef.current?.focus();
+                        }}
+                      >
+                        {item.expr}
+                      </button>
+                      <div className={styles.tapeRes}>= {item.value ? formatValueText(item.value) : item.resultText}</div>
+                    </div>
 
-                  <div className={styles.tapeActions}>
-                    <button
-                      type="button"
-                      className={styles.ansTag}
-                      title={t('calc.history.useRef')}
-                      onClick={() => insertToken(`ans${ansIndex}`)}
-                    >
-                      ans{ansIndex}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.btnGhost} ${styles.btnSmall}`}
-                      onClick={() => { void handleCopyTapeResult(item.id, item.resultText); }}
-                    >
-                      {copiedId === item.id ? t('calc.result.copied') : t('calc.result.copy')}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.btnGhost} ${styles.btnSmall}`}
-                      aria-label={t('calc.history.remove')}
-                      title={t('calc.history.remove')}
-                      onClick={() => onRemoveHistory(item.id)}
-                    >
-                      ×
-                    </button>
-                  </div>
-                </li>
-              ))}
+                    <div className={styles.tapeActions}>
+                      <button
+                        type="button"
+                        className={styles.ansTag}
+                        disabled={!hasNumeric}
+                        title={hasNumeric ? t('calc.history.useRef') : undefined}
+                        onClick={() => insertToken(`ans${ansIndex}`)}
+                      >
+                        ans{ansIndex}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.btnGhost} ${styles.btnSmall}`}
+                        onClick={() => { void handleCopyTapeResult(item.id, item.value ? formatValueCopyText(item.value) : item.resultText); }}
+                      >
+                        {copiedId === item.id ? t('calc.result.copied') : t('calc.result.copy')}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.btnGhost} ${styles.btnSmall}`}
+                        aria-label={t('calc.history.remove')}
+                        title={t('calc.history.remove')}
+                        onClick={() => onRemoveHistory(item.id)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

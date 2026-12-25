@@ -137,7 +137,7 @@ within the engine-against-numpy differences above (≤ 2·10⁻⁴ LSB).
   2 342 ppm by at most that, not the 19.04 s between the logs, which both sit on the same PC clock.
 - The two PT100 files and `T8.csv` (temperatures), and the 207 MB debug log beyond its `SYST:TIME?` lines.
 
-## Backlog candidates (now BL575, BL576, BL577 and BL517; for Instrument control BL578 on `bench-ui`)
+## Backlog candidates (now BL875, BL876, BL877 and BL517; for Instrument control BL578 on `bench-ui`)
 
 - Levels: a visit whose start-to-start time rounds to two intervals is taken for two codes even when every other run
   holds 64 and the clustering finds 64 levels; on a polled log two such visits in 1 608 runs made a 65-code axis with

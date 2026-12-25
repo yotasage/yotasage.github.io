@@ -5,7 +5,7 @@ import type { TranslationKey } from '../../lib/ui/translations';
 import { Checkbox, Field } from '../UI/Fields';
 import styles from '../../styles/PdfTools.module.css';
 import signStyles from '../../styles/PdfSign.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 
 export interface SignatureAsset {
   id: string;

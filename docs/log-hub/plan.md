@@ -185,6 +185,8 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 | D82 | **The Python playground gets a custom domain** (answers O10): the owner bought `yotasage.com` on 2026-12-13, and the playground is served at `python.yotasage.com` by the repository `yotasage/python-playground`, at the root of that origin. This site stays at `yotasage.github.io`. How it is set up and what to keep in mind: "The playground's own domain" below. |
 | D83 | **A token expires after 96 h without use** (amends D73's 48 h; Fable's suggestion): a one-run token then survives a weekend with the link down (Friday evening to Monday morning is 64 h). As before it counts only while none of the token's connections is open, and it is changed only at home. |
 | D84 | **The engine move's five questions are answered as recommended** ([engine-steps.md](engine-steps.md) section 9): the hub gets one captures list of its own with the same builder; the serial monitor's own logs get L8's two safety fixes (sessions without a manifest kept and listed, a failed flush retried), as a change its coordinator agrees to; "Clear logs" while files wait for the link deletes them and leaves a list of abandoned ids for the hub to report; value frames (L4) come after the first hub; the move runs on a branch of its own in the serial monitor's worktree, with the freeze of that file's section 7. |
+| D85 | **How the hub stays loaded** (answers O18; owner, 2026-12-17, as recommended): the hub asks for the notification permission when its first feed starts; the guide tells Edge users to keep the hub in a window of its own, never a background tab, and to allow notifications from the address bar (Edge shows no prompt), and says these are Edge’s needs, since Chrome and Firefox kept background hubs in M2; it names what is not verified as **risks with their likely outcome for the visitor** (owner, 2026-12-17), e.g. "a browser short of memory may unload the hub: nothing is logged or sent until you show its tab again, and what the sources no longer hold is lost", and likewise for Safari and a phone off screen; phones keep a link only while the page is on the screen (D60); the sources’ buffers (D10) are sized so a reloaded hub catches up. |
+| D86 | **The engine move goes ahead without asking** (owner, 2026-12-17): when a step of the move (L0 on) needs to change files under `lib/serial/` or the serial monitor’s pages, it changes them without first checking with the sessions working on other branches (the bench); conflicts are resolved at the merge. |
 
 ## The playground's own domain (D52, D82)
 
@@ -204,8 +206,8 @@ it built from to `built-from.txt`; no token for it is stored here. **The playgro
 the `/python/` service worker and forwards to the new address, where files and settings start empty; the home card,
 the command palette and the 404 suggestions link there. Since step PM5 (`366f7107`, the same day) `/python/harness` here is the same hand-over page,
 so no page on this site starts Python or registers its service worker; the engine checks run on the standalone
-build, and `python.yotasage.com` does not serve that test page. Still served from this site until BL507, only
-for size: the playground's files, which nothing here loads. DNSSEC waits for its DS record at `.com`. The steps:
+build, and `python.yotasage.com` does not serve that test page. The playground's files
+are off this site since BL507 (2026-12-24). DNSSEC waits for its DS record at `.com`. The steps:
 
 1. Verify `yotasage.com` for the GitHub account (account settings, Pages, "Add a domain": a TXT record), so nobody
    else can claim a subdomain of it on GitHub Pages. No wildcard record (`*.yotasage.com`) pointing at GitHub.
@@ -224,19 +226,8 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 
 ## Open questions (2026-12-13)
 
-- **O11 WebSocket or one HTTPS `POST` per chunk** (reviews.md has the trade-offs; the reach test measures both). Measured 2026-12-14 ([notes-D60.md](notes-D60.md)): both work on every route and for 32 hidden minutes; WebSocket was about three times faster than a cross-origin POST and needs no preflight, so the measurements favour WebSocket with POST as a fallback. The choice waits for the owner.
-- **O18 How the hub stays loaded in Edge** (from M2, [notes-M2.md](notes-M2.md); measured on a busy PC, two runs).
-  At its defaults Edge discarded hubs that were background tabs after 7 to 8 minutes, with the lock held or not, and
-  froze hubs without lock and permission after 8.5 minutes; a discarded hub logs nothing until someone shows its
-  tab again. Hubs with the notification permission lived 20 minutes, and so did lock holders in a window of their
-  own (minimised or covered). Chrome and Firefox discarded nothing. D22 asks for the permission only on the click
-  that starts a link, so a hub that only logs locally has the lock alone. To decide: whether the hub also asks for
-  notifications when its first feed starts; what the guide tells the visitor (a window of its own, never a
-  background tab); what a source shows when the hub's heartbeat stops, and how long its buffer must be (D10) so a
-  reloaded hub catches up. And since M10 (2026-12-14): Edge shows no notification prompt at all, even in a click,
-  so in Edge the visitor must allow notifications from the address bar. A rerun with Edge started signed out (2026-12-14) showed the same: the lock-holding background tab
-  discarded after 58 s, hubs without lock and permission frozen at 900 s, everything else alive. Still to measure:
-  a quiet PC, pinned tabs and Edge's "never put these sites to sleep" list.
+- *O11 is answered by D87 (2026-12-18): WebSocket only, POST reserved; decisions D87–D100 and the order of work before the freeze are in [decisions-2.md](decisions-2.md).*
+- *O18 is answered by D85 (2026-12-17); the measurements are in [notes-M2.md](notes-M2.md) and [findings.md](findings.md). Still to measure: a quiet PC, pinned tabs and Edge’s "never put these sites to sleep" list, and discards under memory pressure in every browser.*
 
 ## Notes
 
@@ -245,7 +236,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 
 ## Steps (a sketch; none starts before the owner says so; step 2 is L0–L10 in [engine-steps.md](engine-steps.md))
 
-0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52; met 2026-12-14, BL507 left for size only).
+0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75; split on 2026-12-18 into the core, the WebSocket binding `protocol-ws.md` and the reserved POST binding `protocol-post.md`) checked by both reviewers and frozen, with shared test vectors (the unattended night of 2026-12-18 built the link rehearsal and its public runs; summary and decisions for the owner in [night-2026-12-18.md](night-2026-12-18.md); the lab run that comes before the freeze: `scripts/harness/log-hub/rehearsal/GUIDE.md`); BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52; met 2026-12-14, BL507 left for size only).
 1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; on the branch `log-hub`; the list and its state are in [measurements.md](measurements.md): M1–M6, M8, M17 and M21 measured 2026-12-13, M10, M15 and M18 on 2026-12-14, and on 2026-12-14 also M11, M12, M16 and the points M2–M6 left (all but what needs memory pressure); M19 skipped, M20 not measurable on the owner's PC, Safari nowhere; what they mean for the design is in [findings.md](findings.md); the engine map is done: research-engine.md).
 2. Move the logging engine into shared code; the serial monitor's checks pass unchanged (BL635). The journal's needs for resume (D70) are step L8. The bench's first version uses the serial monitor's storage where it is and changes no serial file; L0 and L1 follow after it, as D84 says (owner, 2026-12-14; bench plan D32).
 3. The Log hub on the shared engine, with sources from the serial monitor and simulated sources.

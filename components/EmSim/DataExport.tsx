@@ -55,7 +55,7 @@ export function plain(x: unknown): unknown {
 const FORMATS: [Format, string][] = [['csv', 'CSV'], ['touchstone', 'Touchstone']];
 const slug = (s: string) => s.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
 
-export default function DataExport({ setup, opened, openText }: { setup: Setup; opened: OpenedNote | null; openText: OpenText }) {
+export default function DataExport({ setup, opened, openText, via }: { setup: Setup; opened: OpenedNote | null; openText: OpenText; via: { waiting: boolean; why: string } }) {
   const { t } = useI18n();
   const feed = useExportFeed();
   const [pick, setPick] = useState('trace');
@@ -170,6 +170,9 @@ export default function DataExport({ setup, opened, openText }: { setup: Setup; 
       </div>
       <Whys ks="data-copy data-save" />
       {!sets.length && <p className={css.note} data-data-none>{t('em.dat.noneNote')}</p>}
+      {/* The via's results, when not there (BL734): the wait of the Export tab's own solve, or why there are none. */}
+      {!feed.viaRun && via.waiting && <p className={css.note} role="status" data-data-via-note="solving">{t('em.dat.viaSolving')}</p>}
+      {!feed.viaRun && !via.waiting && via.why && <p className={css.note} data-data-via-note="none">{t('em.dat.viaNone', { why: via.why })}</p>}
 
       <h3 className={`${base.h3} ${css.subhead}`} id="export-project">{t('em.dat.project')}</h3>
       <div className={css.actions}>

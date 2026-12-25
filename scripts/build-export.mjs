@@ -1,5 +1,6 @@
 // Runs a local Next.js static export (`output: 'export'`, `images: { unoptimized: true }`) matching GitHub Pages CI,
-// verifies every route under pages/ emitted an HTML file in out/, and cleans up next.config.mjs and next-env.d.ts.
+// verifies every route under pages/ emitted an HTML file in out/, takes the Python playground's own files out of it as
+// the deploy does (prune-main-export.mjs), and cleans up next.config.mjs and next-env.d.ts.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, posix, relative, sep } from 'node:path';
@@ -92,7 +93,13 @@ try {
   const build = spawnSync(process.execPath, [nextBin, 'build'], {
     cwd: root,
     stdio: 'inherit',
-    env: { ...process.env, NODE_ENV: 'production' },
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      // Off unless the playground's workflow or harness sets it: Next.js folds the variable into the code only when it
+      // has a value, and only then is the playground's code left out of this site's pages (docs/python/move.md PM6).
+      NEXT_PUBLIC_PYTHON_STANDALONE: process.env.NEXT_PUBLIC_PYTHON_STANDALONE ?? '0',
+    },
   });
 
   if (build.error) {
@@ -120,6 +127,8 @@ try {
       exitCode = 1;
     } else {
       console.log(`build-export: verified static export in out/ (${routes.length} HTML routes).`);
+      const prune = spawnSync(process.execPath, [join(root, 'scripts', 'prune-main-export.mjs'), outDir], { cwd: root, stdio: 'inherit' });
+      if (prune.error || prune.status !== 0) exitCode = prune.status || 1;
     }
   }
 } finally {

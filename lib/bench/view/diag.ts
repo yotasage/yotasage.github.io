@@ -3,16 +3,16 @@
 // (worker/debug.ts); this file merges the entries the diagnostics view fetched, filters them, and turns the report
 // plus the page's own state into the JSON and CSV the visitor copies or downloads, with only the parts chosen.
 
-import type { DebugInstrument, DebugReport, DiagEntry, DiagKind } from '../worker/protocol';
+import type { DebugInstrument, DebugLogView, DebugReport, DiagEntry, DiagKind } from '../worker/protocol';
 
 /** Every kind, in the order the diagnostics view lists them. */
 export const DIAG_KINDS: readonly DiagKind[] = [
-  'missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen',
+  'missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen', 'rxError',
   'hold', 'holdEnd', 'panel', 'panelEnd', 'portGone', 'connect', 'back', 'state', 'settings', 'disconnect',
 ];
 
 /** The kinds the worker counts as warnings (X2). */
-export const WARNING_KINDS: readonly DiagKind[] = ['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen'];
+export const WARNING_KINDS: readonly DiagKind[] = ['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen', 'rxError'];
 
 /** The worker keeps this many entries per instrument (worker/diagnostics.ts `DIAG_MAX`); the page keeps no more. */
 export const DIAG_KEEP = 2000;
@@ -95,9 +95,11 @@ export interface DebugParts {
   session: boolean;
   /** The page's settings and its environment (`PageInfo`). */
   page: boolean;
+  /** G3: the opt-in debug log's state and summary (never its lines), when this tab has recorded one. */
+  debugLog?: boolean;
 }
 
-export const DEFAULT_PARTS: DebugParts = { instruments: true, counters: true, diagnostics: true, entries: 200, session: true, page: true };
+export const DEFAULT_PARTS: DebugParts = { instruments: true, counters: true, diagnostics: true, entries: 200, session: true, page: true, debugLog: true };
 
 /** The page's own state for the report: never a file's contents. */
 export interface PageInfo {
@@ -118,15 +120,17 @@ export interface PageInfo {
 
 const PART_NAMES: readonly (keyof Omit<DebugParts, 'entries'>)[] = ['instruments', 'counters', 'diagnostics', 'session', 'page'];
 
-/** The report with only the parts chosen. The top (what it is, when, the protocol) is always there. */
-export function debugExport(report: DebugReport, parts: DebugParts, page: PageInfo): Record<string, unknown> {
+/** The report with only the parts chosen. The top (what it is, when, the protocol) is always there. `log` (G3): the
+ * snapshot's debug log; its part is there when ticked and a log was recorded in this worker's life. */
+export function debugExport(report: DebugReport, parts: DebugParts, page: PageInfo, log?: DebugLogView | null): Record<string, unknown> {
+  const withLog = parts.debugLog === true && log !== undefined && log !== null && log.file !== null;
   const out: Record<string, unknown> = {
     kind: report.kind,
     format: report.format,
     protocol: report.protocol,
     t: report.t,
     iso: report.iso,
-    included: PART_NAMES.filter((p) => parts[p]),
+    included: withLog ? [...PART_NAMES.filter((p) => parts[p]), 'debugLog'] : PART_NAMES.filter((p) => parts[p]),
   };
   if (parts.session) {
     out.clock = report.clock;
@@ -138,6 +142,12 @@ export function debugExport(report: DebugReport, parts: DebugParts, page: PageIn
     out.instruments = report.instruments.map((i) => instrumentPart(i, parts, n));
   }
   if (parts.page) out.page = page;
+  if (withLog) {
+    const l = log as DebugLogView;
+    // G6b: the session's trace file (its own, format 2) and the trace mode beside the events file.
+    const trace = (l.files ?? []).find((f) => f.which === 'trace');
+    out.debugLog = { on: l.on, file: (l.file as { name: string }).name, traceFile: trace === undefined ? null : trace.name, traceMode: l.traceMode ?? null, since: l.since, categories: l.categories, bytes: l.bytes, lines: l.lines, dropped: l.dropped, error: l.error, summary: l.summary };
+  }
   return out;
 }
 

@@ -1,10 +1,11 @@
 // X2a: the dataset fingerprint (./fingerprint.ts) is stable, changes with a sample it reads, the rows or the columns,
-// stays short and base36, and costs at most 5 ms on 10 M samples.
+// stays short and base36, and reads a fixed number of samples whatever the rows (its cost in ms on 10 M samples:
+// fingerprint.timing.test.ts).
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FP_SAMPLES, fingerprint } from './fingerprint';
+import { FP_COLUMNS, FP_SAMPLES, fingerprint } from './fingerprint';
 import { isFp } from '../state/doc';
 
 function column(n: number, seed: number): Float64Array {
@@ -54,17 +55,28 @@ describe('dataset fingerprint (X2a)', () => {
     assert.notEqual(fingerprint([nan1], 4), fingerprint([new Float64Array(4)], 4));
   });
 
-  it('costs at most 5 ms on 10 M samples', () => {
+  // What it costs in ms on 10 M samples is in fingerprint.timing.test.ts (`npm run test:timing`; T2).
+  it('reads FP_SAMPLES samples of each of the first FP_COLUMNS columns, the first and the last among them, whatever the rows', () => {
     const n = 10_000_000;
-    const c = new Float64Array(n);
-    for (let i = 0; i < n; i += 997) c[i] = i;
-    fingerprint([c], n);
-    let best = Infinity;
-    for (let r = 0; r < 5; r++) {
-      const t0 = performance.now();
-      fingerprint([c], n);
-      best = Math.min(best, performance.now() - t0);
+    const read: number[][] = [];
+    const counted = (c: number): ArrayLike<number> =>
+      new Proxy({} as ArrayLike<number>, {
+        get: (_t, key) => {
+          (read[c] ??= []).push(Number(key));
+          return Number(key) * 0.5 + c;
+        },
+      });
+    fingerprint(Array.from({ length: FP_COLUMNS + 4 }, (_, c) => counted(c)), n);
+    assert.equal(read.length, FP_COLUMNS, 'no column past the sixteenth is read');
+    for (const r of read) {
+      assert.equal(r.length, FP_SAMPLES);
+      assert.equal(r[0], 0);
+      assert.equal(r[r.length - 1], n - 1);
+      for (let k = 1; k < r.length; k++) assert.ok(r[k] > r[k - 1], 'evenly spaced, rising');
     }
-    assert.ok(best <= 5, `${best.toFixed(3)} ms`);
+    // A short dataset: every row once.
+    read.length = 0;
+    fingerprint([counted(0)], 5);
+    assert.deepEqual(read, [[0, 1, 2, 3, 4]]);
   });
 });

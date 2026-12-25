@@ -6,12 +6,16 @@
 // engine.md §10 at 1× and 4× CPU throttle (main-thread work per drag frame: median and 95th percentile; script time
 // per frame from CDP's TaskDuration; dropped frames; new impedances per drag frame; whether the fast path was used);
 // no horizontal scroll at 320, 390 and 1440 px in both themes; screenshots of the drawing at 390 and 1440 px.
+// The page opens on the Stackup tab: every page here opens the Trace tab first (tabs.mjs).
 //   tsx ui-drag.mjs [screenshot folder | -] [base URL]      (part of npm run ui)
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 import * as importedSetup from '../../../lib/emsim/setup.ts';
 import * as importedLines from '../../../lib/emsim/lines.ts';
@@ -26,6 +30,7 @@ const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 const BUDGET = { 1: 8, 4: 12 }; // ms of main-thread work per drag frame (engine.md §10)
 
+const ROWS = 76; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -45,7 +50,7 @@ const valueOf = (setup, key) => {
   return x ? x.v : null;
 };
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await launchEdge(chromium);
 const errors = [];
 const open = async (opt = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', ...opt });
@@ -53,6 +58,7 @@ const open = async (opt = {}) => {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(URL0);
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await openTab(page, 'trace'); // the drawing with the handles is the Trace tab's; the page opens on Stackup
   await solved(page);
   return page;
 };
@@ -341,5 +347,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-drag: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-drag', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

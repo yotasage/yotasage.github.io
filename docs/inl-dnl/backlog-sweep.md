@@ -1,7 +1,7 @@
 # INL & DNL analyser: backlog sweep (plan, 2026-12-18)
 
 The owner asked on 2026-12-18 to work through every open INL & DNL backlog item ([inl-dnl.md](../backlog/inl-dnl.md),
-[inl-dnl-2.md](../backlog/inl-dnl-2.md)): 151 rows, 149 here. BL575–BL576 are step K0, being built now. Branch
+[inl-dnl-2.md](../backlog/inl-dnl-2.md)): 151 rows, 149 here. BL875–BL876 are step K0, being built now. Branch
 `inl-dnl-3`. The coordinator runs one step agent at a time
 ([agent-workflow.md](../agent-workflow.md), "Rules for the next large piece of work") and commits after every step.
 A step that closes an item moves its row to `docs/backlog/done.md`.
@@ -74,7 +74,7 @@ owner").
 | BL284 | done (K25a) | H | S | K25a | the value unit kept over a reload (ui-k25a.mjs, area memory) |
 | BL285 | done (K7p) | P | – | – | the pair's Averaging chart from `diffAllan` (notes-K7p.md) |
 | BL286 | done (K7p) | P | – | – | Show ▾ on Averaging: 95 % bounds, clipping (notes-K7p.md) |
-| BL287 | done (K7p) | P | – | – | Show ▾ on INL: weighted polynomial, AICc, zero ends; the Inspector's polynomial and the script and report parts are BL592 (notes-K7p.md) |
+| BL287 | done (K7p) | P | – | – | Show ▾ on INL: weighted polynomial, AICc, zero ends; the Inspector's polynomial and the script and report parts are BL892 (notes-K7p.md) |
 | BL288 | done K17 | X | M | K17 | the Bits chart and hints in the report |
 | BL289 | done K11 | P | S | K11 | code chooser done by V6c (`CodeSelector.tsx`); left: codes overlaid, minimum-τ strip |
 | BL290 | done K9 | P | S | K9 | predicted-DNL tick on carry bars; P and N Bits side by side |
@@ -85,7 +85,7 @@ owner").
 | BL295 | open | E | S | K24b | code log relabels single visits, runs' first/last code |
 | BL296 | open | E+P | M | K24b | linked logs: clock fit, nearest match, code log recognised on opening |
 | BL297 | open | E+P | M | K24b | ratio mode's unit through `LinearityResult` |
-| BL298 | done (K25a) | X | M | K25a | drift model CSV (data row) and P and N beside the pair's Drift model; BL597 for one figure of all three |
+| BL298 | done (K25a) | X | M | K25a | drift model CSV (data row) and P and N beside the pair's Drift model; BL897 for one figure of all three |
 | BL299 | done K10 | E+P | M | K5/K10 | `LogSettings.typed`/`nTyped`, the 2ⁿ − 1 guess, the mid-scale anchor; N's fields and the words in K10 |
 | BL400 | done K10 | E+P | S | K5/K10 | the core's `assume: false` checked; the page's choice (`IdealDraftMore.none`) in K10 |
 | BL401 | open | E | M | K21 | ADC input and code columns in one file |
@@ -118,7 +118,7 @@ owner").
 | BL429 | done K9 | P | S | K9 | panels that ignore y take no y wheel or box |
 | BL431 | done (K13c) | P | – | – | legend by keyboard (LegendKeys.tsx; notes-K13c.md) |
 | BL432 | done K14 | P | S | K14 | notes as rich text (the plotter's `richText`, already imported by frameLook.ts) |
-| BL433 | done (K25a) | P | M | K25a | code markers on Runs, Up/down, Logs, Pair and the ADC charts, in every export; BL598 for charts without a code axis |
+| BL433 | done (K25a) | P | M | K25a | code markers on Runs, Up/down, Logs, Pair and the ADC charts, in every export; BL898 for charts without a code axis |
 | BL434 | done K14 | P | S | K14 | keyboard selection and moving of notes; multi-line editor |
 | BL435 | done K12 | P | S | K12 | the link drops `shown` (`linkPlots` writes `h` and `c` only) |
 | BL436 | done K9 | P | – | K9 | E4c/E4d place it by `fitSide` (results.ts:570); K9 looks once on A0/B0 |
@@ -160,7 +160,7 @@ owner").
 | BL486 | owner | X | S | – | poster/beamer pages in the shared `EXPORT_PRESETS`: FFT coordinator |
 | BL487 | owner | X | L | – | Export shell to `lib/studio/`: E0 Q7, "later, after the owner's word" |
 | BL488 | done (K19a) | X | – | – | INL over DNL as one figure (stack.ts; notes-K19a.md) |
-| BL489 | done (K18b) | X | – | – | settling chart's Python, TikZ and CSV; its field is Readings shown (BL591: a profile per step) |
+| BL489 | done (K18b) | X | – | – | settling chart's Python, TikZ and CSV; its field is Readings shown (BL891: a profile per step) |
 | BL490 | done (K19b) | X | – | – | notes placed and dragged on the preview (notes-K19b.md) |
 | BL491 | waits | X | S | – | caption: the plotter's caption seam must change first (notes-K19b.md), then the owner's default caption text |
 | BL492 | owner | X | M | – | XLSX: E0 found it not worth it (CSV opens everywhere); ask |
@@ -175,7 +175,7 @@ owner").
 | BL518 | done K2 | E | M | K2 | settling trims per dwell class |
 | BL519 | done K2 | E | S | K2 | long-dwell rule trims too much at 16–60 readings |
 | BL520 | owner: leave it | E | S | K2 | a reading on an edge within 6 σ_d; ~3·10⁻⁵ LSB on A3/A8 (notes-K2.md); owner 2026-12-18: a known effect |
-| BL577 | done K3 | E | S | K3 | Recognise Instrument control's PC-clock files; pair two by time, no vote (owner 2026-12-18: no note, typed factor is BL581, later) |
+| BL877 | done K3 | E | S | K3 | Recognise Instrument control's PC-clock files; pair two by time, no vote (owner 2026-12-18: no note, typed factor is BL881, later) |
 
 ## Rules for every step
 
@@ -203,7 +203,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Engine: correctness first
 
-- **K0** (**done 2026-12-18**, [notes-K0.md](notes-K0.md)): BL575, BL576, the levels stage (`levels.ts`, `levelTypes.ts`).
+- **K0** (**done 2026-12-18**, [notes-K0.md](notes-K0.md)): BL875, BL876, the levels stage (`levels.ts`, `levelTypes.ts`).
 - **K1 Clock** (E, M; **done 2026-12-18**, [notes-K1.md](notes-K1.md)): BL517 (all but the 0.9 s question), BL242, BL243. Files: `lib/inl/pairs.ts` (move the vote to a
   `pairVote.ts` first), `pairTypes.ts`, `pairs.test.ts`, `check-pairs.mjs`, `check-a3.mjs` (an A8 case).
   Bar: "ambiguous" leaves out whole-run multiples (on A8 no 510.8 s), A8 B ahead 19.0386 s ± 1 ms, A3 0.76 s,
@@ -214,7 +214,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `levelTypes.ts` (`resolved` trims). Bar: the synthetic logs of notes-A3-steps.md "Step S4" become tests that fail
   before (4 short + 6 long runs keep 4 of 4 settled readings; 30 a code keeps ≥ 28). A3 and A8 DNL change by
   ≤ 2·10⁻⁴ LSB, numpy agrees. Risk: S4 found a lower bar harms A3's late edges, so look at both readings there.
-- **K3 Levels and time** (E, M; **done 2026-12-18**, [notes-K3.md](notes-K3.md); BL239 stopped on, BL257/BL241 page parts to K10; after K0, same files): BL240 + BL257, BL241, BL239, BL577 (Instrument control's PC-clock files: read `#Logged By`/`#UTC Offset`, pair two such logs by time with no vote; no note on the page, owner 2026-12-18).
+- **K3 Levels and time** (E, M; **done 2026-12-18**, [notes-K3.md](notes-K3.md); BL239 stopped on, BL257/BL241 page parts to K10; after K0, same files): BL240 + BL257, BL241, BL239, BL877 (Instrument control's PC-clock files: read `#Logged By`/`#UTC Offset`, pair two such logs by time with no vote; no note on the page, owner 2026-12-18).
   Files: `levels.ts`, `levelTypes.ts`, `stepsNoise.ts`, `lib/inl/logs.ts` (the rate factor and the HMC8012 note on the
   `LogClock`, not in shared `lib/waveforms/`). Bar: the nonmono fixture numbers its skipped code 20 from an expected
   count without `fillGaps`. A factor 1.002342 gives +240 s over A8's 28.5 h. A0/B0/A3/A8 levels unchanged.
@@ -226,9 +226,9 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `linearityPool.ts`, `fullscale.ts`, `linearityTypes.ts`, `export/session.ts` (new fields, old files read).
   Bar: the partial-run synth bend falls from 0.05 to < 0.005 LSB; check-linearity against ref.py to 1e-9; coverage
   stays 90–98 %.
-- **K6 Uncertainty** (E, L → K6a research notes (**done**, [notes-K6a.md](notes-K6a.md)), K6b code: BL246 + BL291 (**done 2026-12-19**, [notes-K6b.md](notes-K6b.md); BL584 added), K6c: BL247 + BL244 + BL584 (**done 2026-12-19**, [notes-K6c.md](notes-K6c.md)); questions 9–10 answered 2026-12-19: both as recommended): BL244, BL247, BL291, BL246. Bar: check-coverage at
+- **K6 Uncertainty** (E, L → K6a research notes (**done**, [notes-K6a.md](notes-K6a.md)), K6b code: BL246 + BL291 (**done 2026-12-19**, [notes-K6b.md](notes-K6b.md); BL884 added), K6c: BL247 + BL244 + BL884 (**done 2026-12-19**, [notes-K6c.md](notes-K6c.md)); questions 9–10 answered 2026-12-19: both as recommended): BL244, BL247, BL291, BL246. Bar: check-coverage at
   95 % ± 3 on the new cases (segmented, step 2, drift path, 2–4 runs), A0/B0 bars compared before and after.
-- **K7 Noise, Allan, polynomial** (E, M; **done 2026-12-19**, engine halves, [notes-K7.md](notes-K7.md); the page parts of all five done in **K7p**, 2026-12-19, [notes-K7p.md](notes-K7p.md), BL592 left): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
+- **K7 Noise, Allan, polynomial** (E, M; **done 2026-12-19**, engine halves, [notes-K7.md](notes-K7.md); the page parts of all five done in **K7p**, 2026-12-19, [notes-K7p.md](notes-K7p.md), BL892 left): BL285, BL286, BL287, BL271, BL272 (engine). Files: `arch.ts`,
   `allanCore.ts`, `noise.ts`, `linearity.ts`, `ref.py`. Bar: new numbers against numpy/scipy (`ref.py`; χ² bounds) to
   1e-9 / 1e-6, synth truths.
 
@@ -237,15 +237,15 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 - **K8 Status line and notes** (P, S–M; **done 2026-12-18**, [notes-K8.md](notes-K8.md)): BL437, BL261, BL416, BL417, BL410. Files: `ShellParts.tsx` (move status out
   of `InlTool.tsx` first), `InlDock.tsx`, `warnings.ts`, styles, `inlPage*.ts`. Bar: `ui -- --area shell`, `tables`,
   `a11y` (no `region`), `studio`; D42 ≥ 60 % at 390 × 844; EN/NB; Light/Dark/HC.
-- **K9 Charts** (P+E, M; **done 2026-12-19**, [notes-K9.md](notes-K9.md), 4ea44a3a; BL589 added): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
+- **K9 Charts** (P+E, M; **done 2026-12-19**, [notes-K9.md](notes-K9.md), 4ea44a3a; BL889 added): BL290, BL269, BL460, BL429, BL424, BL423, BL425, BL426, BL436 (look only). Files:
   `lib/inl/chart/results.ts`, `compare.ts`, `lib/inl/plot/`, `pairSweep.ts`. Bar: `npm run check` with the changed
   goldens listed, `ui -- --area plotview`, `compare`, `overview`, `contrast`.
-- **K10 Inspector fields for K3/K5** (P, S; **done 2026-12-19**, [notes-K10.md](notes-K10.md), 3afa95ab; BL585, BL586 added): BL582 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves), BL463 (the page part: `close` a removed log's parts once its undo entry is gone, the memory held in the Data tab; K4). Files:
+- **K10 Inspector fields for K3/K5** (P, S; **done 2026-12-19**, [notes-K10.md](notes-K10.md), 3afa95ab; BL885, BL886 added): BL882 (each band's trims, K2), BL257 with BL240 (the count field, `LevelsResult.expected` in words), BL241 (the `useNoisy` toggle, K3), BL299, BL400, BL258 (page halves), BL463 (the page part: `close` a removed log's parts once its undo entry is gone, the memory held in the Data tab; K4). Files:
   `InspectorStages.tsx`, `SettingFields.tsx`, `inlSettings*.ts`. Bar: `ui -- --area settings`, `traceinsp`, `memory`
   (old kept settings still read).
-- **K11 Codes and per-code views** (P, M; **done 2026-12-19** in K11 and K11b, [notes-K11.md](notes-K11.md), [notes-K11b.md](notes-K11b.md); BL421 done in K20, BL588 added): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
+- **K11 Codes and per-code views** (P, M; **done 2026-12-19** in K11 and K11b, [notes-K11.md](notes-K11.md), [notes-K11b.md](notes-K11b.md); BL421 done in K20, BL888 added): BL439, BL289, BL268, BL266, BL267, BL419, BL421, BL263. Bar: `ui -- --area
   codesel`, `drift`, `arch`, `results`, `theory`.
-- **K12 State, link, memory** (P+E, M; **done 2026-12-19**, [notes-K12.md](notes-K12.md), 100cb424; BL583 with it, BL284's units choice left): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
+- **K12 State, link, memory** (P+E, M; **done 2026-12-19**, [notes-K12.md](notes-K12.md), 100cb424; BL883 with it, BL284's units choice left): BL276, BL277, BL427, BL435, BL284, BL283, BL281. Files: `export/session.ts`,
   `plot/plotState.ts`, `memory/`, `useInlMemory.ts`, `ui-memory.mjs`. Bar: session and link round trips in unit
   tests; `ui -- --area memory`, `settings`; the link stays ≤ 4 kB; a streamed SHA-256 equals Web Crypto's on A0.
 - **K13 Studio controls** (P, M): BL469, BL446, BL447, BL451, BL453, BL454, BL431, BL471 (BL499 done in K13a, f3e23b38). Split 2026-12-20: **K13b** (**done 2026-12-20**, [notes-K13b.md](notes-K13b.md), 3d34fec8 … c0db2f17; B-JS 110.8 kB) BL469, BL446, BL447, BL451, BL453; **K13c** (**done 2026-12-20**, [notes-K13c.md](notes-K13c.md), da0a6b3e, c20e2e40; B-JS 111.6 kB) BL431, BL454; BL471 once the FFT coordinator answers. Before starting, ask
@@ -253,7 +253,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   would change `CanvasContextMenu.tsx`, it waits. Bar: `ui -- --area toolbar`, `headline`, `plotlooks`, `a11y`,
   `bjs`, and the harness's `selectOption` calls moved to `pickChoice`.
 - **K14 Notes** (P, M; **done 2026-12-19**, [notes-K14.md](notes-K14.md), 6aadbfed; BL433's code markers left): BL432, BL433, BL434. Bar: `ui -- --area annotate`, `a11y`.
-- **K15 Units and limits** (P+E, M–L; **done 2026-12-20**, [notes-K15.md](notes-K15.md), b085d3a3, 92e30ee3; BL595 new; B-JS 112.99 kB): BL264, BL273. Bar: the exports follow the unit; `ui -- --area results`, `headhome`.
+- **K15 Units and limits** (P+E, M–L; **done 2026-12-20**, [notes-K15.md](notes-K15.md), b085d3a3, 92e30ee3; BL895 new; B-JS 112.99 kB): BL264, BL273. Bar: the exports follow the unit; `ui -- --area results`, `headhome`.
 - **K16 Editing on the Sweep, touch, harness** (P+H, M; **done 2026-12-19**, [notes-K16.md](notes-K16.md), 0a2b45f8, 57aea822, 9ddf1f1a; the Sweep made a part of its own first): BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441. K16 was stopped by the weekly usage limit and finished its last commit after the reset, so the coordinator re-ran its areas (overview, shell, tables, plotview, a11y, bjs) on 2026-12-20 at 6323bdac: 542 PASS, no FAIL, B-JS 110.2 kB; the owner's A0/B0 were skipped (the harness looks under `E:\OneDrive - NTNU\MEAS`, the laptop has them under `C:\Users\jonathse\OneDrive - NTNU\MEAS`; pass `--dir`).
 
 ### Exports
@@ -265,12 +265,12 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   **K18 done in part 2026-12-19** ([notes-K18.md](notes-K18.md)): BL280 (from K17), BL493 (found done), BL497's `A-B`
   stems. **K18b done 2026-12-20** ([notes-K18b.md](notes-K18b.md)): BL489, BL455, BL497 (Sweep From/To, the settling
   chart's Readings shown, stem clashes), BL498 (INL part). **K18c** (**done 2026-12-20**, [notes-K18c.md](notes-K18c.md), 78d0fe42, 21823286, 2b06de83): BL496, BL452; BL457's writer part; B-JS 110.8 kB.
-- **K19 Export tab features** (X, L → K19a (**done 2026-12-20**, [notes-K19a.md](notes-K19a.md), c09f5bcd, 796ab044, b416d251, 76f7051d; BL593 new): BL488, BL495; K19b (**done 2026-12-20** for BL490, BL494, [notes-K19b.md](notes-K19b.md), c761ac32, 31ba15c7): BL490, BL494, BL478, BL491; **K19c** (**done 2026-12-20**, [notes-K19c.md](notes-K19c.md), 00cbc8aa, 1c3130ae; BL596 new): BL478; BL491 waits on the plotter's caption seam (notes-K19b.md) and the owner). BL491 is shared if the
+- **K19 Export tab features** (X, L → K19a (**done 2026-12-20**, [notes-K19a.md](notes-K19a.md), c09f5bcd, 796ab044, b416d251, 76f7051d; BL893 new): BL488, BL495; K19b (**done 2026-12-20** for BL490, BL494, [notes-K19b.md](notes-K19b.md), c761ac32, 31ba15c7): BL490, BL494, BL478, BL491; **K19c** (**done 2026-12-20**, [notes-K19c.md](notes-K19c.md), 00cbc8aa, 1c3130ae; BL896 new): BL478; BL491 waits on the plotter's caption seam (notes-K19b.md) and the owner). BL491 is shared if the
   plotter's caption seam must change.
 
 ### Leftovers (added 2026-12-20)
 
-- **K25a Page leftovers** (P+X, M; **done 2026-12-20**, [notes-K25a.md](notes-K25a.md), 414f201d, 028c08ad, 4889d409; stopped early with every item committed: check-py and `--area annotate` after its last fixes, and the Node 22 suite, left for the final verify; BL597, BL598 added; B-JS 112.9 kB): BL284 (the unit kept across reloads, now that K15 gave one; area memory checks it),
+- **K25a Page leftovers** (P+X, M; **done 2026-12-20**, [notes-K25a.md](notes-K25a.md), 414f201d, 028c08ad, 4889d409; stopped early with every item committed: check-py and `--area annotate` after its last fixes, and the Node 22 suite, left for the final verify; BL897, BL898 added; B-JS 112.9 kB): BL284 (the unit kept across reloads, now that K15 gave one; area memory checks it),
   BL298 (the drift model's o(t)/g(t) as CSV; P and N drift charts beside the differential's), BL433 (code markers on
   the More ▾ and ADC charts, with their export), BL497 (the Sweep's lane count asked of the worker in facts.ts).
 - **K25b Engine leftovers** (E, M–L; **done 2026-12-20** for BL248's levels, steps, pairs and 10M tables, [notes-K25b.md](notes-K25b.md), fb9e73fc–edc379b6; BL239 left open with numbers; stopped early: the full check, a3, ui, bench and check:repo left for the final verify): BL239 (the step detector's noise scale per provisional visit; K3 stopped on it,
@@ -279,13 +279,13 @@ tokens. No step below changes a plotter or studio file; those items are under "W
 
 ### Items found during the sweep (added 2026-12-20, after K25a and K25b)
 
-- **K26a Page** (P, M; **done 2026-12-21**, [notes-K26a.md](notes-K26a.md), 3c9ce8ae, 2f33bc58, ef3af01e, fb9dc4f5, f70a5a2e; B-JS 113.2 kB, the bar raised to 113.5; BL599, BL700, BL701 added): BL585 (the Runs view's overlay of the pooled-separately differential's per-run results, `PairLinearity.pooledRuns`; the ideal columns of N on P's codes in the Codes table), BL586 (% FS of the measured span said in the unit or its tooltip when the ideal line is None), BL589 (K9's chart switches and K25a's "P and N beside" in the session file and the link), BL595 (the comparison charts in V or % FS, a per-range limit drawn, its legend name). Bar: `ui -- --area` of the touched charts, memory, results, bjs (≤ 113 kB), a11y.
-- **K26b Export** (X, M; **done 2026-12-21**, [notes-K26b.md](notes-K26b.md), 9823fb9a, 9719bb43; K19c's theory.ts folded into figureInput.ts; BL702, BL703 added): BL597 (the pair's Drift model with P and N as one Export tab figure), BL596 (the theory's figures as Python and TikZ with the look applied; offered with no log open), BL592 (K7p's results in the Inspector, the Python script and the report). Bar: check-py, check-tex, `ui -- --area exporttab,exports,report,drift`, bjs.
-- **K27** (after K26a and K26b; the owner said to continue 2026-12-22) in three steps, K27a and K27b at the same time. BL588 and BL590 wait for the owner's choice.
-  - **K27a Time and settling** (E, W, P; **done 2026-12-22**, [notes-K27a.md](notes-K27a.md)): BL581 (a typed time correction per log), BL591 (settling per step or band), BL463 (removed readings freed with joins in undo reach), BL700 (Up/down for a pair pooled separately), BL701 ("% FS of the measured span" in the Codes CSV/TSV and the Limits tile).
-  - **K27b Export** (X; **done 2026-12-22**, [notes-K27b.md](notes-K27b.md)): BL599 (comparison figures with guides and limits), BL702 (the drift stack's legend off the data), BL703 (the palette's dashes, legend and notes on the theory's figures), BL593 (more composed figures, "Combine these figures"), BL594 (notes placed by touch).
-  - **K27c Markers and figures** (P, X; **done 2026-12-23**, [notes-K27c.md](notes-K27c.md)): BL598 (markers by visit or time), BL591 (the Export tab's "Settling of"), BL705–BL709, howto.md brought up to date, ui.mjs split.
-  - **K27d Drift and clocks** (E, research first; **done 2026-12-23**, [notes-K27d.md](notes-K27d.md)): BL587 (DNL bars under temperature drift), BL704 (the pair's clock fit at a large rate difference), a test for K27a's regrouping fix (75fd8867).
+- **K26a Page** (P, M; **done 2026-12-21**, [notes-K26a.md](notes-K26a.md), 3c9ce8ae, 2f33bc58, ef3af01e, fb9dc4f5, f70a5a2e; B-JS 113.2 kB, the bar raised to 113.5; BL899, BL800, BL801 added): BL885 (the Runs view's overlay of the pooled-separately differential's per-run results, `PairLinearity.pooledRuns`; the ideal columns of N on P's codes in the Codes table), BL886 (% FS of the measured span said in the unit or its tooltip when the ideal line is None), BL889 (K9's chart switches and K25a's "P and N beside" in the session file and the link), BL895 (the comparison charts in V or % FS, a per-range limit drawn, its legend name). Bar: `ui -- --area` of the touched charts, memory, results, bjs (≤ 113 kB), a11y.
+- **K26b Export** (X, M; **done 2026-12-21**, [notes-K26b.md](notes-K26b.md), 9823fb9a, 9719bb43; K19c's theory.ts folded into figureInput.ts; BL802, BL803 added): BL897 (the pair's Drift model with P and N as one Export tab figure), BL896 (the theory's figures as Python and TikZ with the look applied; offered with no log open), BL892 (K7p's results in the Inspector, the Python script and the report). Bar: check-py, check-tex, `ui -- --area exporttab,exports,report,drift`, bjs.
+- **K27** (after K26a and K26b; the owner said to continue 2026-12-22) in three steps, K27a and K27b at the same time. BL888 and BL890 wait for the owner's choice.
+  - **K27a Time and settling** (E, W, P; **done 2026-12-22**, [notes-K27a.md](notes-K27a.md)): BL881 (a typed time correction per log), BL891 (settling per step or band), BL463 (removed readings freed with joins in undo reach), BL800 (Up/down for a pair pooled separately), BL801 ("% FS of the measured span" in the Codes CSV/TSV and the Limits tile).
+  - **K27b Export** (X; **done 2026-12-22**, [notes-K27b.md](notes-K27b.md)): BL899 (comparison figures with guides and limits), BL802 (the drift stack's legend off the data), BL803 (the palette's dashes, legend and notes on the theory's figures), BL893 (more composed figures, "Combine these figures"), BL894 (notes placed by touch).
+  - **K27c Markers and figures** (P, X; **done 2026-12-23**, [notes-K27c.md](notes-K27c.md)): BL898 (markers by visit or time), BL891 (the Export tab's "Settling of"), BL805–BL809, howto.md brought up to date, ui.mjs split.
+  - **K27d Drift and clocks** (E, research first; **done 2026-12-23**, [notes-K27d.md](notes-K27d.md)): BL887 (DNL bars under temperature drift), BL804 (the pair's clock fit at a large rate difference), a test for K27a's regrouping fix (75fd8867).
 
 ### Theory
 
@@ -298,8 +298,8 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   BL448, BL443–BL445 fields; **done 2026-12-23**, [notes-K22.md](notes-K22.md)), K23 export (BL407; **done 2026-12-23**, [notes-K23.md](notes-K23.md)). Bar: `check-adc.mjs` against numpy, `ui -- --area adc`.
 - **K24 Pairs, drift, linked logs**: K24a BL292 (drift bases; **engine done 2026-12-23**, [notes-K24a.md](notes-K24a.md), its page part in K24b), K24b BL293, BL295, BL296, BL297 (**done 2026-12-23**, [notes-K24b.md](notes-K24b.md)), K24c BL251, BL255,
   BL256 (**done 2026-12-23**, [notes-K24c.md](notes-K24c.md)). Bar: `check-drift.mjs`, `ui -- --area drift`, `compare`.
-- **K28 Leftovers** (X; **done 2026-12-23**, [notes-K28.md](notes-K28.md)): BL710, BL711, BL715, BL719–BL722.
-- **K29 Page and report leftovers** (P, X; **done 2026-12-23**, [notes-K29.md](notes-K29.md)): BL723, BL725, BL727, BL728, BL729. **K30 Engine leftovers** (E; **done 2026-12-24**, [notes-K30.md](notes-K30.md)): BL714, BL716, BL724, BL713. BL717 and BL718 wait for a log that needs them.
+- **K28 Leftovers** (X; **done 2026-12-23**, [notes-K28.md](notes-K28.md)): BL810, BL811, BL815, BL819–BL822.
+- **K29 Page and report leftovers** (P, X; **done 2026-12-23**, [notes-K29.md](notes-K29.md)): BL823, BL825, BL827, BL828, BL829. **K30 Engine leftovers** (E; **done 2026-12-24**, [notes-K30.md](notes-K30.md)): BL814, BL816, BL824, BL813. BL817 and BL818 wait for a log that needs them.
 
 ### Waiting (no step)
 
@@ -308,7 +308,7 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 
 ## Questions for the owner (the owner, 2026-12-23: everything that needs their input is saved for last; steps go on with the rest)
 
-1. **BL577** (answered 2026-12-18): recognise Instrument control's PC-clock files and pair them by time; no note about a file's origin; the typed correction is BL581, for later.
+1. **BL877** (answered 2026-12-18): recognise Instrument control's PC-clock files and pair them by time; no note about a file's origin; the typed correction is BL881, for later.
 2. **BL517**: the 0.9 s needs a run with both meters' clocks read near the log starts. Will you record one?
 3. **BL408**: can you get IEEE 1241-2023 §6.2 and IEEE 1658 (NTNU)? Else those claims stay uncited.
 4. **BL485 (EPS), BL492 (XLSX)**: wanted? E0 judged them not worth it.
@@ -316,12 +316,12 @@ BL465, BL476, BL479, BL485, BL486, BL487, BL492.
 6. **BL464, BL479, BL487, BL486**: shared kit, Export shell, poster presets: your word, then the coordinators.
 7. **BL461, BL465, BL498 (shared part), BL238, BL294**: for the plotter's coordinator.
 8. **K21–K24**: answered 2026-12-23: go on without asking.
-   From K21 and K27d: the correlated level uncertainties on by default? The ½ crossing in the Inspector (put under advanced)? BL587: the `shared` rule for DNL bars with few runs?
+   From K21 and K27d: the correlated level uncertainties on by default? The ½ crossing in the Inspector (put under advanced)? BL887: the `shared` rule for DNL bars with few runs?
    From K22 and K24a: a file with an input and a code column tested as ADC stepped by itself? A unit other than volts for a histogram's typed input? The drift model's change per run on by default (K24a suggests Automatic; it touches only the drift-corrected table)?
    From K23: an ADC figure in the Export tab follows the Analyser's codes (as now), or keeps the range it was added with? The report's charts follow that range too (all codes now)?
    From K24b: a file that fits as a code log linked by itself (offered with a button now)?
-   From K24c and K28: another colour for the third log or the first differential (BL726)? A report of a pair with an ADC test on two pages (as now), or squeezed to one?
-   From K29 and K30: a log chosen in place of a missing one takes over that log's own Steps and Levels settings too (only the links now)? BL713: may stepped ADC levels move a little for bars that hold? A log its reference does not cover: no results (as now), or volts marked as such?
+   From K24c and K28: another colour for the third log or the first differential (BL826)? A report of a pair with an ADC test on two pages (as now), or squeezed to one?
+   From K29 and K30: a log chosen in place of a missing one takes over that log's own Steps and Levels settings too (only the links now)? BL813: may stepped ADC levels move a little for bars that hold? A log its reference does not cover: no results (as now), or volts marked as such?
 9. **K6 (notes-K6a.md Q1):** with two runs the run model's honest 95 % interval at A0's code 32 is ±0.033 LSB
    instead of ±0.0068. Default recommended: the run model by default, with a note that one more run narrows the bars
    about 3×; or only from three runs. **Answered 2026-12-19: as recommended** (the run model by default, with that note).

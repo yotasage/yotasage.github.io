@@ -1,4 +1,4 @@
-# Notes: step K0 of the backlog sweep, BL575 and BL576 (2026-12-18)
+# Notes: step K0 of the backlog sweep, BL875 and BL876 (2026-12-18)
 
 ## The cause
 
@@ -24,7 +24,7 @@ has more votes than the step's own. A tie keeps the time's reading, so a log of 
 a missing code that every run shows stays. No threshold was tuned. Where the clustering is ambiguous nothing changes.
 The count of changed steps is `LevelsResult.axis.held`.
 
-BL576: `LevelsResult.axis` (`AxisSupport`: axis positions, the clear clustering's levels, the dominant dwell class's
+BL876: `LevelsResult.axis` (`AxisSupport`: axis positions, the clear clustering's levels, the dominant dwell class's
 aligned runs and full runs, `few`, `held`) replaces the English note "The value clustering finds 64 levels, the runs
 65". The dock's Notes tab (`dockNotes` in `components/Inl/InlDock.tsx`) says it in English and Norwegian
 (`inl.dock.axisClusters`, `inl.dock.axisFew` when under a quarter of at least 4 runs reach every code,
@@ -60,5 +60,5 @@ With 0 steps held no run is read again, so the meters' own logs give exactly wha
 ## Not checked
 
 - The page in a browser: the new Notes words were not looked at (no `npm run ui` area shows the levels' notes).
-- A log whose clustering is ambiguous with jittered stamps: the rule does nothing there, so BL575's fault would remain.
+- A log whose clustering is ambiguous with jittered stamps: the rule does nothing there, so BL875's fault would remain.
 - A run's last visit and a turnaround's first are not timed and keep their own count.

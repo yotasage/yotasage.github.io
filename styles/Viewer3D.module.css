@@ -11,7 +11,7 @@
 }
 
 .page a {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   text-decoration: none;
   font-weight: 500;
 }
@@ -80,7 +80,7 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-size: 0.72rem;
   font-weight: 700;
@@ -186,7 +186,7 @@
   padding: 13px 28px;
   border: var(--ds-border-w) solid transparent;
   border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font: inherit;
   font-size: 1.02rem;
@@ -240,7 +240,7 @@
   padding: 6px 12px;
   border-radius: var(--ds-radius-sm);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 0.86rem;
   font-weight: 500;
 }
@@ -297,7 +297,7 @@
   border: none;
   border-radius: var(--ds-radius-sm);
   background: transparent;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
@@ -426,7 +426,7 @@
 }
 
 .formatList dt {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -534,8 +534,8 @@
 }
 
 .toolButton[aria-pressed='true'] {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
+  border-color: var(--ds-accent-fill);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-weight: 600;
 }

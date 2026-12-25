@@ -16,10 +16,17 @@
 // views are closed); the page heap after GC: the last sample within 10 % of the third, and (EMSIM_SESSION_LONG=1,
 // 10 minutes) the least-squares slope over the samples from minute 2 on under 1 MiB/min; DOM nodes and listeners
 // within 10 % of the third sample; the workers' heaps the same rules.
+// Since the page's tabs (BL711) every action opens the tab its controls are on, as a visitor does: the stackup's value on
+// Stackup, the trace's on Trace, the via's on Via, the files on Export, the runs and the player on Waves; a part that is
+// not shown stays in the page (hidden), so the session also holds every part's memory while another is open. The rest
+// state is on the Waves tab.
 //   tsx ui-session.mjs [screenshot folder | -] [base URL]      (part of npm run ui: 2 minutes; EMSIM_SESSION_LONG=1:
 //   10 minutes; EMSIM_SESSION_MINUTES=n any length)
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 const ARGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=d3d11', '--ignore-gpu-blocklist'];
 const base = process.argv[3] ?? 'http://localhost:3022';
@@ -28,13 +35,18 @@ const LONG = process.env.EMSIM_SESSION_LONG === '1';
 const MINUTES = Number(process.env.EMSIM_SESSION_MINUTES ?? (LONG ? 10 : 2));
 const SAMPLE_S = 30;
 const MiB = 1048576;
+// Rows the script must reach (rows.mjs): the samples, three heaps, nodes and listeners, documents, WebGL at rest, the
+// heap at the end, the GPU buffers, the runs' times, no errors; and a slope row per heap that has three samples from
+// minute 2 on (all three in the long run).
+const ROWS = 11;
+let slopes = 0;
 
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } else { fails.push(what); console.log(`FAIL ${what}`); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const browser = await chromium.launch({ channel: 'msedge', args: ARGS });
+const browser = await launchEdge(chromium, { args: ARGS });
 const errors = [];
 const counts = {};
 const did = (k) => { counts[k] = (counts[k] ?? 0) + 1; };
@@ -107,18 +119,20 @@ try {
 
   // A visitor's actions (each returns the page to where it was, except the via preset and the runs).
   const A = {
-    async width() { const f = page.locator('[data-field="trace.w"] input').first(); await f.scrollIntoViewIfNeeded(); await f.fill((0.31 + 0.001 * (k++ % 9)).toFixed(3)); await f.press('Enter'); await solved(); await undo(); await solved(); },
-    async stackup() { const f = page.locator('[data-field$=".t"] input').first(); await f.scrollIntoViewIfNeeded(); await f.fill((0.2 + 0.001 * (k++ % 7)).toFixed(3)); await f.press('Enter'); await solved(); await undo(); await solved(); },
-    async kind() { await page.selectOption('[data-trace-kind]', 'pair-microstrip'); await solved(); await page.selectOption('[data-trace-kind]', 'microstrip'); await solved(); },
-    async traceDrag() { await mouseDrag('[data-handle="w"]', 24, 0); await solved(); await undo(); await solved(); },
+    async width() { await openTab(page, 'trace'); const f = page.locator('[data-field="trace.w"] input').first(); await f.scrollIntoViewIfNeeded(); await f.fill((0.31 + 0.001 * (k++ % 9)).toFixed(3)); await f.press('Enter'); await solved(); await undo(); await solved(); },
+    async stackup() { await openTab(page, 'stackup'); const f = page.locator('[data-field$=".t"] input').first(); await f.scrollIntoViewIfNeeded(); await f.fill((0.2 + 0.001 * (k++ % 7)).toFixed(3)); await f.press('Enter'); await solved(); await undo(); await solved(); },
+    async kind() { await openTab(page, 'trace'); await page.selectOption('[data-trace-kind]', 'pair-microstrip'); await solved(); await page.selectOption('[data-trace-kind]', 'microstrip'); await solved(); },
+    async traceDrag() { await openTab(page, 'trace'); await mouseDrag('[data-handle="w"]', 24, 0); await solved(); await undo(); await solved(); },
     async fields() {
+      await openTab(page, 'trace');
       await click('[data-field-on]');
       await page.waitForFunction(() => document.querySelector('[data-trace-view]')?.getAttribute('data-field-state') === 'done', null, { timeout: 30000 });
       await mouseDrag('[data-handle="w"]', -16, 0); await solved(); await undo(); await solved();
       await click('[data-field-on]');
     },
-    async viaDrag() { await mouseDrag('[data-via-handle="pad:L1"]', 12, 0); await viaDone(); await undo(); await viaDone(); },
+    async viaDrag() { await openTab(page, 'via'); await mouseDrag('[data-via-handle="pad:L1"]', 12, 0); await viaDone(); await undo(); await viaDone(); },
     async via3d() {
+      await openTab(page, 'via');
       await click('[data-via3d-open]');
       await waitFor('[data-via3d-ready="true"]', { timeout: 30000 });
       await mouseDrag('[data-via3d-host]', 60, 10);
@@ -126,6 +140,7 @@ try {
       await waitFor('[data-via3d]', { state: 'detached', timeout: 10000 });
     },
     async equation() {
+      await openTab(page, 'trace');
       await click('[data-results] [data-eq-open="z0"]');
       await click('[data-eq-derive]');
       await waitFor('dialog[open] [data-derive-step]', { timeout: 30000 });
@@ -135,6 +150,7 @@ try {
       await click('[data-eq-close]');
     },
     async save() {
+      await openTab(page, 'export');
       for (const sel of ['[data-export-save]', '[data-data-save]']) {
         await page.locator(sel).first().scrollIntoViewIfNeeded();
         const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(sel)]);
@@ -142,6 +158,7 @@ try {
       }
     },
     async play() {
+      await openTab(page, 'waves');
       if (!(await page.locator('[data-player-play]').count())) return;
       await click('[data-player-play]');
       await sleep(1500);
@@ -149,9 +166,11 @@ try {
       await click('[data-player-view-set="entry"]'); await sleep(300); await click('[data-player-view-set="side"]');
     },
     async drives() {
+      await openTab(page, 'waves');
       for (const m of ['diff', 'common', 'single', 'diff']) if (await page.locator(`[data-player-mode-set="${m}"]`).count()) { await click(`[data-player-mode-set="${m}"]`); await sleep(400); }
     },
     async waves3d() {
+      await openTab(page, 'waves');
       if (!(await page.locator('[data-waves3d-open]').count())) return;
       await click('[data-waves3d-open]');
       await waitFor('[data-waves3d-ready="true"]', { timeout: 30000 });
@@ -165,6 +184,7 @@ try {
   const fw = [];
   /** A full-wave run: to the end, or cancelled once it is `cancelAt` of the way. */
   async function run(cancelAt = 0) {
+    await openTab(page, 'waves');
     await estimate();
     await click('[data-waves-run]');
     await page.waitForFunction(() => {
@@ -185,6 +205,7 @@ try {
   }
   const preset = async (kd) => {
     viaKind = kd;
+    await openTab(page, 'via');
     await click(`[data-via-preset="${kd}"]`);
     await waitFor(`[data-via-results][data-n="${kd === 'pair' ? 2 : 1}"]`, { timeout: 60000 });
     await viaDone();
@@ -212,11 +233,9 @@ try {
   await page.goto(URL0);
   await waitFor('[data-ready="true"]', { timeout: 30000 });
   await solved();
-  for (const id of ['via', 'waves']) {
-    await page.evaluate((i) => document.getElementById(i)?.scrollIntoView(), id);
-    await waitFor(`#${id}[data-loaded="true"]`, { timeout: 30000 });
-  }
+  await openTab(page, 'via'); // the via is solved by its tab's part of the page
   await viaDone();
+  await openTab(page, 'waves');
   await run(); // the worker's first run (it calibrates)
   const t0 = Date.now();
   await sample(0);
@@ -287,7 +306,7 @@ try {
   for (const [name, key] of [['page heap', (s) => s.heap], ['static worker heap', (s) => s.w.static], ['full-wave worker heap', (s) => s.w.fdtd]]) {
     const sl = slope(key);
     check(within(key(third), key(last)), `${name} after GC: last ${mb(key(last))} MiB within 10 % of the third sample's ${mb(key(third))} MiB`);
-    if (LONG || Number.isFinite(sl)) check(!(sl > 1 * MiB), `${name}: slope from minute 2 on ${Number.isFinite(sl) ? (sl / 1024).toFixed(0) : '–'} kiB/min (under 1 MiB/min)`);
+    if (LONG || Number.isFinite(sl)) { slopes++; check(!(sl > 1 * MiB), `${name}: slope from minute 2 on ${Number.isFinite(sl) ? (sl / 1024).toFixed(0) : '–'} kiB/min (under 1 MiB/min)`); }
   }
   check(within(third.nodes, last.nodes) && within(third.listeners, last.listeners), `DOM nodes ${third.nodes} → ${last.nodes} and listeners ${third.listeners} → ${last.listeners} within 10 %`);
   check(samples.every((s) => s.docs <= third.docs + 1), `documents stay at ${third.docs}`);
@@ -305,6 +324,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\nui-session: ${pass} passed, ${fails.length} failed`);
-for (const f of fails) console.log(`FAIL ${f}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-session', { pass, fails, declared: ROWS + (LONG ? 3 : slopes) });

@@ -165,7 +165,7 @@
 .toolbarPreviewHint {
   border-color: var(--ds-accent-border);
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
 }
 
@@ -199,7 +199,7 @@
 .panePreviewBtnActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
 }
 
@@ -273,7 +273,7 @@
 }
 
 .mdBody a {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -425,7 +425,7 @@
 }
 
 .mdBody :global(.md-callout-tip) :global(.md-callout-title) {
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .mdBody :global(.md-callout-important) {
@@ -443,7 +443,7 @@
 }
 
 .mdBody :global(.md-callout-warning) :global(.md-callout-title) {
-  color: var(--ds-warn);
+  color: var(--ds-warn-text);
 }
 
 .mdBody :global(.md-callout-caution) {
@@ -452,7 +452,7 @@
 }
 
 .mdBody :global(.md-callout-caution) :global(.md-callout-title) {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 /* Markdown Tables */
@@ -517,7 +517,7 @@
 }
 
 .mdBody :global(.md-math-error) {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 /* ==========================================================================
@@ -632,7 +632,7 @@
 .csvActionBtn:hover {
   border-color: var(--ds-accent-border);
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .csvTableWrap {
@@ -696,7 +696,7 @@
 }
 
 .csvSortBtnActive {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .csvSortArrow {
@@ -780,13 +780,13 @@
 
 .htmlPillSafe {
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-good) 32%, transparent);
 }
 
 .htmlPillScripts {
   background: var(--ds-warn-soft);
-  color: var(--ds-warn);
+  color: var(--ds-warn-text);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-warn) 38%, transparent);
 }
 
@@ -852,7 +852,7 @@
 
 .htmlViewportBtnActive {
   background: var(--ds-accent-soft);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 600;
 }
 

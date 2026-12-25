@@ -34,7 +34,7 @@ export interface FiguresPanelProps {
   /** Data kinds the sources at hand give, each with its file extension. */
   /** E5c: the Data and documents rows (DataRows.tsx). */
   dataRows: ReactNode;
-  /** K27b (BL593): the two figures chosen under the rows made one new figure. */
+  /** K27b (BL893): the two figures chosen under the rows made one new figure. */
   onCombine(a: ExportFigure, b: ExportFigure): void;
   empty: ReactNode;
 }

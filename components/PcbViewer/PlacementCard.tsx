@@ -4,7 +4,7 @@ import type { LoadedFile } from '../../lib/pcb/load';
 import { COLUMN_NAMES, defaultMapping, PnpColumn, PnpMapping, PnpUnits } from '../../lib/pcb/pnp';
 import { TranslationKey, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PcbViewer.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import { Checkbox, Field, NumberInput, Select } from '../UI/Fields';
 
 const FROM_KEYS: Record<'file' | 'guess' | 'user', TranslationKey> = {

@@ -1,7 +1,7 @@
 /**
  * K19a (BL488): the stacked figures' cases: the owner-like INL (`inl-owner-all`) over its DNL (`dnl-owner-carries`) as
  * (a) and (b) on one code axis, at IEEE one and two columns and the thesis page, in the plain look, the publication
- * look and with the letters and the shared axis off; K26b (BL597): the pair's Drift model over P's and N's (`model-pn`,
+ * look and with the letters and the shared axis off; K26b (BL897): the pair's Drift model over P's and N's (`model-pn`,
  * the golden `driftfit-model` in three colours and scales, each on its own clock) at IEEE one column and the thesis
  * page. Shaped as lookCases.ts' `LookCase`, so check-py.mjs and
  * check-tex.mjs run them as look cases (matplotlib's JSON, the drawn sheet beside it) and stack.test.ts checks them.
@@ -52,7 +52,7 @@ export function ownerParts(rich = true): StackPart[] {
   return [part('inl', 'a', inl.input()), part('dnl', 'b', dnl.input())];
 }
 
-/** K26b (BL597): the pair's drift model and P's and N's as three parts: the golden drift model, P's offset 1.5 times and
+/** K26b (BL897): the pair's drift model and P's and N's as three parts: the golden drift model, P's offset 1.5 times and
  *  its gain 0.8 times on a clock a fifth longer, N's offset −0.7 times, each in its own colour and named. */
 export function driftPnParts(): StackPart[] {
   const g = goldenCases().find((c) => c.name === 'driftfit-model');
@@ -90,7 +90,7 @@ const figureOf = (v: LookVariant, kind = 'inl-dnl'): ExportFigure =>
 
 let cached: LookCase[] | null = null;
 
-/** K26b (BL597): the drift-model stacks' variants: [name, look, letters, preset]. */
+/** K26b (BL897): the drift-model stacks' variants: [name, look, letters, preset]. */
 const PN_VARIANTS: ReadonlyArray<[string, LookVariant, boolean, ExportPresetId]> = [
   ['driftpn', PLAIN, true, 'ieee-single'],
   ['driftpn-pub', LOOK_VARIANTS[0], true, 'thesis-a4'],

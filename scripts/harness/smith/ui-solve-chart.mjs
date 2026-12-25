@@ -17,6 +17,7 @@ import * as importedGeometry from '../../../lib/smith/geometry.ts';
 import * as importedGoalView from '../../../lib/smith/goalView.ts';
 import * as importedValues from '../../../lib/smith/values.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const N = importedNetwork.default ?? importedNetwork;
@@ -197,6 +198,9 @@ export async function runChartChecks({ p, browser, ok, load, open, settle, linke
     };
     const o0 = await at();
     compare(o0, 'family, first position');
+    // The pointer is taken off the panel first: where an earlier row left it, it can now lie on a member, whose own
+    // hover preview would be the one on the chart (the panel moved into the Solver tab).
+    await p.mouse.move(2, 2);
     await p.focus('[data-family-slider]');
     for (let j = 0; j < 40; j++) await p.keyboard.press('ArrowRight');
     await frame(p);
@@ -283,7 +287,7 @@ export async function runChartChecks({ p, browser, ok, load, open, settle, linke
     await t.locator('[data-solution="1"] [data-value]').first().tap();
     await frame(t);
     await previewOf(t, c, r.solutions[1], '390 px: a tap on solution 2');
-    await t.locator('[data-goal-node]').tap();
+    await t.tap('[data-goal-node]');
     await frame(t);
     await cleared(t, '390 px: a tap elsewhere');
     await load(t, CASES.family);
@@ -294,7 +298,7 @@ export async function runChartChecks({ p, browser, ok, load, open, settle, linke
     await frame(t);
     const after = await s.getAttribute('data-t'), pos = Number(await s.inputValue());
     ok(after !== before && pos > 600, `390 px: a tap on the slider moves it (${before} → ${after}, position ${pos})`);
-    ok(await t.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), '390 px: no horizontal scroll with the slider');
+    ok(await screenFit(t).then((f) => f.fits), '390 px: no horizontal scroll with the slider');
     ok(t.errors.length === 0, () => `390 px chart checks: no errors: ${t.errors.join(' | ')}`);
   }
   await phone.close();

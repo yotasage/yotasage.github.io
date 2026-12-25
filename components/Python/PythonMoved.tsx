@@ -5,6 +5,7 @@
 // the hash. The button stays for when forwarding does not happen. No files are exported (owner, 2026-12-14).
 import { useEffect, useState } from 'react';
 
+import '../../lib/ui/i18nRegister/pythonMove';
 import { useI18n } from '../../lib/ui/i18n';
 import { PYTHON_ORIGIN } from '../../lib/ui/standalone';
 import { useDesignSystemPage } from '../../lib/ui/theme';

@@ -43,7 +43,7 @@ export type CatalogGroup = 'results' | 'compare' | 'arch' | 'drift' | 'adc' | 's
 
 /** Which formats an item is written in: every figure format, the drawn ones only (none now: K19c's theory figures got
  *  their Python and TikZ in K26b; the settling chart has had its own since K18b, BL489), the drawn ones with Python and
- *  TikZ of the drawn shapes but no CSV (K26b, BL596: the theory's figures, theoryCode.ts), or a data or document item's
+ *  TikZ of the drawn shapes but no CSV (K26b, BL896: the theory's figures, theoryCode.ts), or a data or document item's
  *  own file. */
 export type FormatFamily = 'figure' | 'drawn' | 'shapes' | 'file';
 
@@ -77,7 +77,7 @@ export interface CatalogKind {
 export const PAIR_LAYOUT: OptionSpec = Object.freeze({ key: 'layout', type: 'choice', values: Object.freeze(['overlay', 'side', 'stacked']), default: 'overlay' });
 
 const onOff = (key: string, on = false): OptionSpec => ({ key, type: 'choice', values: ['on', 'off'], default: on ? 'on' : 'off' });
-/** K27b (BL599): a comparison figure's ±0.5 and ±1 LSB guides and the typed INL limit (inputs/guides.ts), off by
+/** K27b (BL899): a comparison figure's ±0.5 and ±1 LSB guides and the typed INL limit (inputs/guides.ts), off by
  *  default (Add the chart shown copies the Analyser's). */
 const GUIDES: readonly OptionSpec[] = ['half', 'one', 'limit'].map((k) => onOff(k));
 
@@ -97,7 +97,7 @@ export const THEORY_IDS: readonly string[] = Object.freeze([
 /** Every item, in the order the Add figure menu lists them (charts, then data and documents). */
 export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'transfer', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
-  // K26b (BL592): K7p's choices of the Analyser's Show ▾ per figure (off by default; Add the chart shown copies them).
+  // K26b (BL892): K7p's choices of the Analyser's Show ▾ per figure (off by default; Add the chart shown copies them).
   { kind: 'inl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure', options: [{ key: 'wpoly', type: 'choice', values: ['on', 'off'], default: 'off' }] },
   { kind: 'dnl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
   { kind: 'hist', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
@@ -106,7 +106,7 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
     kind: 'inl-dnl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure', composed: true,
     options: [{ key: 'letters', type: 'choice', values: ['on', 'off'], default: 'on' }, { key: 'sharex', type: 'choice', values: ['on', 'off'], default: 'on' }],
   },
-  // K27b (BL593): the levels over their INL, the runs over the two directions, an ADC's counts over its transitions.
+  // K27b (BL893): the levels over their INL, the runs over the two directions, an ADC's counts over its transitions.
   { kind: 'transfer-inl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true)] },
   { kind: 'runs', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', options: GUIDES },
   { kind: 'updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure', options: [onOff('udBars'), onOff('keepOffset'), ...GUIDES] },
@@ -118,21 +118,21 @@ export const CATALOG: readonly CatalogKind[] = Object.freeze([
   { kind: 'bits', group: 'arch', sources: DAC, needs: ['bits'], formats: 'figure' },
   { kind: 'allan', group: 'arch', sources: DAC, oneCode: true, needs: ['allan'], formats: 'figure', options: [{ key: 'ci', type: 'choice', values: ['on', 'off'], default: 'off' }] },
   { kind: 'model', group: 'drift', sources: DAC, needs: ['drift'], formats: 'figure' },
-  // K26b (BL597): the pair's Drift model over P's and N's (Show ▾ "P and N beside") as (a), (b), (c), each on its own
+  // K26b (BL897): the pair's Drift model over P's and N's (Show ▾ "P and N beside") as (a), (b), (c), each on its own
   // log's clock (stack.ts); not in the session script.
   { kind: 'model-pn', group: 'drift', sources: DAC, pairOnly: true, needs: ['drift'], formats: 'figure', composed: true, options: [{ key: 'letters', type: 'choice', values: ['on', 'off'], default: 'on' }] },
   { kind: 'aux', group: 'drift', sources: DAC, oneCode: true, needs: ['aux'], formats: 'figure' },
   { kind: 'adc-hist', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure', options: [CODES] },
   { kind: 'adc-trans', group: 'adc', sources: ADC, needs: ['adc'], formats: 'figure', options: [CODES] },
   { kind: 'adc-hist-trans', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true), CODES] },
-  // K27b (BL593): two figures of the list as one (parts.ts); of no source type, so Add figure never lists it.
+  // K27b (BL893): two figures of the list as one (parts.ts); of no source type, so Add figure never lists it.
   { kind: 'combined', group: 'results', sources: [], needs: [], formats: 'figure', composed: true, options: [onOff('letters', true), onOff('sharex', true)] },
   {
     kind: 'sweep', group: 'sweep', sources: ['sweep'], needs: ['lanes'], formats: 'figure',
     options: [{ key: 'lanes', type: 'text', default: '' }, { key: 'from', type: 'number', default: 0 }, { key: 'to', type: 'number', default: 0 }],
   },
   { kind: 'settling', group: 'settling', sources: ['settling'], needs: ['steps'], formats: 'figure',
-    // K27c (BL591): `of`, `bandLen` and `atMs` say what it is of (settlingOf.ts).
+    // K27c (BL891): `of`, `bandLen` and `atMs` say what it is of (settlingOf.ts).
     options: [{ key: 'offsets', type: 'number', default: 0 }, { key: 'of', type: 'choice', values: ['', 'band', 'step'], default: '' }, { key: 'bandLen', type: 'number', default: 0 }, { key: 'atMs', type: 'number', default: 0 }] },
   // K19c (BL478): the theory's 21 figures in reading order (lib/inl/theory/figures.ts THEORY_FIGS, kinds `theory-<id>`
   // in lower case: lib/inl/export/theoryDraw.ts `theoryKind`), from the one fixed source `theory`, drawn only; the two

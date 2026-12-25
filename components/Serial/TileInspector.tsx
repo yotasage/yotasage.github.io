@@ -3,7 +3,7 @@
 // U4b, with "Edit the logger", or a port's counter), its place in the strip and Remove. Every change is one undo entry; a typed label joins its
 // keystrokes until the field is left (D109).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { valuesOf } from '../../lib/serial/page/captureList';
+import { narrowerLoggers, valuesOf } from '../../lib/serial/page/captureList';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import { portChoices } from '../../lib/serial/page/portChoices';
 import { portKey } from '../../lib/serial/page/readingSettings';
@@ -98,7 +98,7 @@ export default function TileInspector({ t, v, lo, sources, open, openCapture }: 
           {tile.kind === 'value' && <ValueFields t={t} tile={tile} set={set} v={v} />}
           {tile.kind === 'counter' && (
             <Field label={t('serialValues.ins.counts')}>
-              <select value={tile.counts} onChange={(e) => set({ counts: e.target.value as 'lines' | 'bytes' })} data-testid="serial-ti-counts">
+              <select className={pp.select} value={tile.counts} onChange={(e) => set({ counts: e.target.value as 'lines' | 'bytes' })} data-testid="serial-ti-counts">
                 <option value="lines">{t('serialValues.ins.counts.lines')}</option>
                 <option value="bytes">{t('serialValues.ins.counts.bytes')}</option>
               </select>
@@ -145,7 +145,7 @@ function NameField({ t, tile, set, seal }: { t: TFunc; tile: TileSpec; set: (pat
   return (
     <div className={css.nameField} data-testid="serial-ti-name">
       <Field label={t('serialValues.ins.label')} wide>
-        <input ref={field} type="text" value={text} placeholder={fallback} maxLength={64} spellCheck={false} onChange={(e) => {
+        <input className={pp.input} ref={field} type="text" value={text} placeholder={fallback} maxLength={64} spellCheck={false} onChange={(e) => {
           setText(e.target.value);
           set({ label: e.target.value }, false);
         }} onBlur={() => {
@@ -172,17 +172,20 @@ function TileFrom({ t, v, lo, tile, sources, openCapture }: { t: TFunc; v: Value
   const open = sources.some((x) => portKey(x) === tile.port);
   const port = choices.find((c) => c.key === tile.port);
   const portName = port ? (port.key.startsWith('device:') ? simPortName(port.key.slice(7)) : port.name) : shownPort(tile.port, tile.portName);
+  const narrow = narrowerLoggers(tile, lo.list);
   return (
     <>
       <p className={ins.hint} data-testid="serial-ti-from" data-port={tile.port} data-value={tile.value} data-capture={capture?.id ?? ''}>
         {capture ? <FromText t={t} value={tile.value} port={portName} capture={captureText(capture, t)} onCapture={openCapture && (() => openCapture(capture.id))} /> : t('serialValues.ins.noValue', { value: tile.value, port: portName })}
       </p>
       {!open && <p className={ins.hint} role="note" data-testid="serial-ti-waits">{t('serialValues.waits', { port: portName })}</p>}
+      {/* BL667 (D730): a tile reads every line of its port; a logger of that port with include or exclude steps does not */}
+      {narrow.length > 0 && <p className={ins.hint} role="note" data-testid="serial-ti-every">{t('serialValues.ins.everyLine', { port: portName, loggers: narrow.map((e) => e.spec.name).join(', ') })}</p>}
       <Field label={t('serialValues.ins.portField')} wide>
-        <PortSelect t={t} choices={choices} value={tile.port} otherLabel={t('serialValues.ins.portOther')} onChange={(c) => v.setPort(tile.id, c)} testId="serial-ti-port" />
+        <PortSelect className={pp.select} t={t} choices={choices} value={tile.port} otherLabel={t('serialValues.ins.portOther')} onChange={(c) => v.setPort(tile.id, c)} testId="serial-ti-port" />
       </Field>
       <Field label={t('serialValues.ins.value')} wide>
-        <select value={value ? tile.value : ''} onChange={(e) => v.setValue(tile.id, e.target.value)} data-testid="serial-ti-pick">
+        <select className={pp.select} value={value ? tile.value : ''} onChange={(e) => v.setValue(tile.id, e.target.value)} data-testid="serial-ti-pick">
           {!value && <option value="">{tile.value}</option>}
           {values.map((x) => <option key={x.name} value={x.name}>{x.unit ? `${x.name} [${x.unit}]` : x.name}</option>)}
         </select>
@@ -209,16 +212,16 @@ function ValueFields({ t, tile, set, v }: { t: TFunc; tile: ValueTileSpec; set: 
   return (
     <>
       <Field label={t('serialValues.ins.unit')}>
-        <input type="text" value={tile.unit} maxLength={16} onChange={(e) => set({ unit: e.target.value.trim() }, false)} onBlur={v.seal} data-testid="serial-ti-unit" />
+        <input className={pp.input} type="text" value={tile.unit} maxLength={16} onChange={(e) => set({ unit: e.target.value.trim() }, false)} onBlur={v.seal} data-testid="serial-ti-unit" />
       </Field>
       <Field label={t('serialValues.ins.decimals')}>
-        <select value={tile.decimals === null ? 'auto' : String(tile.decimals)} onChange={(e) => set({ decimals: e.target.value === 'auto' ? null : Number(e.target.value) })} data-testid="serial-ti-decimals">
+        <select className={pp.select} value={tile.decimals === null ? 'auto' : String(tile.decimals)} onChange={(e) => set({ decimals: e.target.value === 'auto' ? null : Number(e.target.value) })} data-testid="serial-ti-decimals">
           <option value="auto">{t('serialValues.ins.decimalsAuto')}</option>
           {Array.from({ length: MAX_DECIMALS + 1 }, (_, k) => <option key={k} value={k}>{k}</option>)}
         </select>
       </Field>
       <Field label={t('serialValues.ins.si')}>
-        <select value={tile.si === null ? 'auto' : tile.si ? 'on' : 'off'} onChange={(e) => set({ si: e.target.value === 'auto' ? null : e.target.value === 'on' })} data-testid="serial-ti-si">
+        <select className={pp.select} value={tile.si === null ? 'auto' : tile.si ? 'on' : 'off'} onChange={(e) => set({ si: e.target.value === 'auto' ? null : e.target.value === 'on' })} data-testid="serial-ti-si">
           <option value="auto">{t('serialValues.ins.siAuto', { v: t(siDefault(tile.unit) ? 'serialValues.ins.on' : 'serialValues.ins.off') })}</option>
           <option value="on">{t('serialValues.ins.on')}</option>
           <option value="off">{t('serialValues.ins.off')}</option>
@@ -239,7 +242,7 @@ function StatsFields({ t, tile, set }: { t: TFunc; tile: ValueTileSpec; set: (p:
     <>
       <Section title={t('serialValues.ins.secStats')} testId="serial-ti-stats">
         <Field label={t('serialValues.ins.window')}>
-          <select value={windowOf(tile)} onChange={(e) => set({ windowMs: Number(e.target.value) === WINDOW_MS ? undefined : Number(e.target.value) })} data-testid="serial-ti-window">
+          <select className={pp.select} value={windowOf(tile)} onChange={(e) => set({ windowMs: Number(e.target.value) === WINDOW_MS ? undefined : Number(e.target.value) })} data-testid="serial-ti-window">
             {WINDOWS.map((w) => <option key={w} value={w}>{t(`serialValues.ins.win.${w}`)}</option>)}
           </select>
         </Field>
@@ -247,7 +250,7 @@ function StatsFields({ t, tile, set }: { t: TFunc; tile: ValueTileSpec; set: (p:
           <span className={ins.label}>{t('serialValues.ins.show')}</span>
           <span className={`${ins.ctrl} ${css.checks}`}>
             {TILE_STATS.map((k) => (
-              <label key={k}>
+              <label key={k} className={pp.check}>
                 <input type="checkbox" checked={!hide.includes(k)} onChange={() => toggle(k)} data-testid={`serial-ti-show-${k}`} />
                 {t(`serialValues.ins.stat.${k}`)}
               </label>
@@ -258,7 +261,7 @@ function StatsFields({ t, tile, set }: { t: TFunc; tile: ValueTileSpec; set: (p:
       </Section>
       <Section title={t('serialValues.ins.stale')} testId="serial-ti-stale">
         <Field label={t('serialValues.ins.stale')}>
-          <select value={tile.staleMs === null ? 'auto' : 'set'} onChange={(e) => set({ staleMs: e.target.value === 'auto' ? null : 10_000 })} data-testid="serial-ti-stale-kind">
+          <select className={pp.select} value={tile.staleMs === null ? 'auto' : 'set'} onChange={(e) => set({ staleMs: e.target.value === 'auto' ? null : 10_000 })} data-testid="serial-ti-stale-kind">
             <option value="auto">{t('serialValues.ins.staleAuto')}</option>
             <option value="set">{t('serialValues.ins.staleSet')}</option>
           </select>
@@ -267,6 +270,7 @@ function StatsFields({ t, tile, set }: { t: TFunc; tile: ValueTileSpec; set: (p:
         {tile.staleMs !== null && (
           <Field label={t('serialValues.ins.staleS')}>
             <input
+              className={pp.input}
               type="number"
               min={0.1}
               step="any"

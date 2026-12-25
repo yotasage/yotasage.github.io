@@ -1,5 +1,5 @@
 /**
- * K26b (BL592): the weighted polynomial INL (K7's `PolyResult.chosen`, lib/inl/polyChoice.ts) in the Inspector's
+ * K26b (BL892): the weighted polynomial INL (K7's `PolyResult.chosen`, lib/inl/polyChoice.ts) in the Inspector's
  * Linearity section: for the selected log and, when a pair is shown, its differential (A − B), the order chosen, by
  * which rule (the F-test or AICc, Show ▾ on the INL chart), the reduced χ² and the codes fitted, then every order tried
  * with its χ², degrees of freedom, F against the order below with its 95 % point, and AICc, the chosen one marked. The

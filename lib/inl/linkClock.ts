@@ -17,7 +17,7 @@ import { DEFAULT_STEP_SETTINGS, type LogClock, type LogView, type StepsResult } 
 import { wanderClockJob, type Series, type WanderMiss } from './linkWander';
 import { part, type Work } from './work';
 
-/** `adcCodes` (K30, BL724): an ADC's codes against its input. Codes that stop at the ends of the ADC's range, its offset and
+/** `adcCodes` (K30, BL824): an ADC's codes against its input. Codes that stop at the ends of the ADC's range, its offset and
  *  its hysteresis move the turns of the codes against the input's, so a turn does not tell two offsets apart there. */
 export type LinkKindOf = 'reference' | 'auxiliary' | 'codeLog' | 'adcCodes';
 

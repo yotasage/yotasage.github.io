@@ -1,15 +1,15 @@
-# K31: the change per run by default, and bars that hold: BL734, BL587, the ADC levels' shared readings
+# K31: the change per run by default, and bars that hold: BL834, BL887, the ADC levels' shared readings
 
 Backlog sweep, branch `inl-dnl-3`, 2026-12-24, from the owner's answers of that day. K32 worked in the same tree.
 
 | item | commit |
 |---|---|
-| BL734: a bending drift taken for a change per run | 9003ec36 |
+| BL834: a bending drift taken for a change per run | 9003ec36 |
 | "Change per run" Automatic by default | 552d61d2 |
-| BL587: the DNL bars' run-to-run term by the steps that switch the same bits | df00864f |
+| BL887: the DNL bars' run-to-run term by the steps that switch the same bits | df00864f |
 | the ADC levels' shared readings counted by default | 349c3283 |
 
-## 1. BL734: bend or change
+## 1. BL834: bend or change
 
 - From three runs on, a change per run is kept only when it predicts the left-out visits better than two witnesses:
   the same drift with bends at the runs' starts, and with bends at their starts and halfway to the next start
@@ -115,7 +115,7 @@ node check-driftbasis.mjs --seeds 200 --first 700000 --layouts updown --models p
   one factorisation). On this laptop, under load, old automatic → new: 10 bit × 4 runs 1640 → 840 ms, 12 bit × 4
   6623 → 2363 ms, 14 bit × 2 5217 → 2788 ms. None takes 247, 465 and 1088 ms.
 
-## 3. BL587: the DNL's bars
+## 3. BL887: the DNL's bars
 
 `lib/inl/stepBars.ts`, used by `linearityPool.ts` and `linearityTable.ts`; numpy: `ref_steps.py`; the exported Python
 script: `lib/inl/export/scriptSteps.ts`.
@@ -163,7 +163,7 @@ npm run check -- --coverage 200 [--cov-cases temp2,pathO]
 
 - `DEFAULT_ADC_SETTINGS.correlated` is true; the box "Neighbouring levels share readings" under Advanced in the Test
   section is the way back, with undo. Advanced opens by itself when the box is off, and the settings line says "off".
-- **Values do not move**, those of the ½ crossing neither (BL713): in the ten made-up sweeps below every level, DNL and INL is
+- **Values do not move**, those of the ½ crossing neither (BL813): in the ten made-up sweeps below every level, DNL and INL is
   equal to the last digit with the box on and off. Only uncertainties of differences change.
 - A stepped test in a session or link made before opens with the box off (`oldDefaults.ts`), so its saved uncertainties
   stay. The stamp covers both K31 defaults: none of these versions was published between them.
@@ -243,7 +243,7 @@ Each run under the harness lock, unless said.
 
 **Module map**
 
-- `modules-linearity.md`: K31 (BL587): [stepBars.ts](../../lib/inl/stepBars.ts): `stepGroups(steps)` (per group of steps that
+- `modules-linearity.md`: K31 (BL887): [stepBars.ts](../../lib/inl/stepBars.ts): `stepGroups(steps)` (per group of steps that
   switch the same bits: the shared change per run, the residual, and the variance at every node of what the runs leave
   open) and `stepHalfWidth(group, w, share, from)` (the 95 % half-width). `stepTermsJob` (linearityPool.ts) takes the bit
   model and returns `StepRunTerm.half`; `LineVar.dnlHalf` (linearityTable.ts) carries it to `dnlK`.
@@ -261,7 +261,7 @@ Each run under the harness lock, unless said.
 - Line 213: "Both are off until you choose them." → "The ½ crossing is off until you choose it; the shared readings are
   counted unless you turn them off."
 
-**Backlog**: close BL734 and BL587. New rows:
+**Backlog**: close BL834 and BL887. New rows:
 
 - With two runs, a drift that bends where the second run starts cannot be told from a change per run (up and back: 170 of
   200 waves are taken for one, and 73 % of the INL's bars hold). The warning of K30 is all that says so.

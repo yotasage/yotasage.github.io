@@ -1,4 +1,4 @@
-// K26a (BL589, BL585, BL595): the chart switches in the session file and the link; the Runs overlay of the pooled-
+// K26a (BL889, BL885, BL895): the chart switches in the session file and the link; the Runs overlay of the pooled-
 // separately differential; the comparison charts in V or % FS, per panel, with the limits drawn where they fall.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -29,7 +29,7 @@ const base = (view: SessionV1['view']): Omit<SessionV1, 'kind' | 'v'> => ({ save
 const enc = (o: unknown) => '#inl=' + Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const dec = (h: string) => JSON.parse(Buffer.from(h.slice(5).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
 
-test('BL589: the session keeps the Runs map scale and the pair\'s P and N with K12\'s switches; only those on are written', () => {
+test('BL889: the session keeps the Runs map scale and the pair\'s P and N with K12\'s switches; only those on are written', () => {
   const view = { source: 'pair', pick: 31, chart: 'bits', half: false, one: true, diff: false, side: false, map: true, pn: true };
   const text = sessionText(base(view));
   assert.deepEqual(JSON.parse(text).view, { source: 'pair', pick: 31, chart: 'bits', one: true, map: true, pn: true });
@@ -43,7 +43,7 @@ test('BL589: the session keeps the Runs map scale and the pair\'s P and N with K
   assert.deepEqual(k12.value.view, { source: null, pick: null, chart: 'runs', diff: true });
 });
 
-test('BL589: the link carries the switches that are on (`w`); an older link has none; unknown words are left out', () => {
+test('BL889: the link carries the switches that are on (`w`); an older link has none; unknown words are left out', () => {
   const h = linkHash({ stages: EMPTY_STAGES, flagsIn: false, view: ['half', 'map', 'pn'] })!;
   assert.deepEqual(dec(h).w, ['half', 'map', 'pn']);
   const r = parseLinkHash(h);
@@ -68,7 +68,7 @@ test('BL589: the link carries the switches that are on (`w`); an older link has 
   assert.match(bad2.why, /^link\.w\[0\]/);
 });
 
-// ---- BL585 ----
+// ---- BL885 ----
 
 function pooledPair() {
   const spec = ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 });
@@ -85,7 +85,7 @@ function pooledPair() {
   return analysePairLinearity(sp, sn, analysePair(sp, sn), { assume: true, differential: 'pooled' });
 }
 
-test('BL585: the pair pooled separately overlays its per-run results on the Runs chart, each P run with its N run', () => {
+test('BL885: the pair pooled separately overlays its per-run results on the Runs chart, each P run with its N run', () => {
   const pl = pooledPair();
   assert.ok(pl.pooled && pl.pooledRuns.length >= 2, `${pl.pooledRuns.length} pooled runs`);
   const src = pooledRunsSource(pl)!;
@@ -106,9 +106,9 @@ test('BL585: the pair pooled separately overlays its per-run results on the Runs
   assert.equal(pooledRunsSource({ pooled: null, pooledRuns: [] }), null);
 });
 
-// ---- BL586 ----
+// ---- BL886 ----
 
-test('BL586: a limit in % FS with no ideal line says it is of the measured span, in the headline\'s words', () => {
+test('BL886: a limit in % FS with no ideal line says it is of the measured span, in the headline\'s words', () => {
   const en = TRANSLATIONS.en as Record<string, string>;
   const T: HeadWords = (k, v) => (en[k] ?? k).replace(/\{(\w+)\}/g, (m, n: string) => (v && n in v ? String(v[n]) : m));
   const lim: Limits = { inl: 0.05, dnl: null, inlForm: { unit: 'pctfs' } };
@@ -134,7 +134,7 @@ test('BL586: a limit in % FS with no ideal line says it is of the measured span,
   assert.ok((TRANSLATIONS.nb as Record<string, string>)['inl.unit.pctSpan']);
 });
 
-// ---- BL595 ----
+// ---- BL895 ----
 
 /** A 3-bit line at codes 0…7 with LSB `q` volts (full scale 8q), the mid-scale step 0.2 LSB short. */
 function lineTable(q: number): LinearityTable {
@@ -150,7 +150,7 @@ function lineTable(q: number): LinearityTable {
 }
 const WORDS = { code: 'Code', inl: 'INL', diff: 'Run − pooled (LSB)', pooled: 'Pooled', level: 'Level', time: 'Time', clock: 'Clock time', cm: 'Common mode', cmNote: 'median', driftTitle: '', map: 'Run − pooled', noRuns: 'No runs' };
 
-test('BL595: each line in V by its own LSB with the source\'s prefix, % FS by its own full scale; LSB stays as it was', () => {
+test('BL895: each line in V by its own LSB with the source\'s prefix, % FS by its own full scale; LSB stays as it was', () => {
   const p = lineTable(0.1);
   const n = lineTable(0.05);
   const v = compareUnitOf('v', p, [p, n])!;
@@ -178,7 +178,7 @@ test('BL595: each line in V by its own LSB with the source\'s prefix, % FS by it
   assert.equal(d.runs.spreadV, before.spreadV, 'volts stay volts');
 });
 
-test('BL595: the chart draws the guides at each panel\'s LSB, the limit at the source\'s, a per-range limit as its path, named in the unit', () => {
+test('BL895: the chart draws the guides at each panel\'s LSB, the limit at the source\'s, a per-range limit as its path, named in the unit', () => {
   const p = lineTable(0.1);
   const n = lineTable(0.05);
   const sp = resultsSeries(p, '95')!;

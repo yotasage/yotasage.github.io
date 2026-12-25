@@ -14,6 +14,7 @@ import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { usePlotterSession } from './usePlotterSession';
 import type { PlotterData } from './usePlotterData';
+import { formulaErrorText } from './formulaErrors';
 import { loadAlignPage } from './useFormulaTraces';
 
 type Session = ReturnType<typeof usePlotterSession>;
@@ -116,7 +117,7 @@ export function useAlign(deps: { sess: Session; data: Pick<PlotterData, 'addForm
         await data.addFormulaTrace({ expression: f.expression, label: f.label, unit: a.unit, base: ds, patch: { subplot: a.subplot, ...(a.xOffset ? { xOffset: a.xOffset } : {}) } });
         pushToast(t('plotter.align.diffAdded', { name: f.label }));
       } catch (err) {
-        pushToast(err instanceof Error ? err.message : String(err), true);
+        pushToast(await formulaErrorText(err, t, String(err)), true);
       }
     })();
   }, [resolvedTraces, datasets, data, pushToast, t]);

@@ -28,7 +28,7 @@ interface LineVar {
   inlDen: Float64Array;
   dnl: Float64Array;
   dnlDen: Float64Array;
-  /** K31 (BL587): per step its 95 % half-width (V) where the runs give one (stepBars.ts), else NaN: Welch–Satterthwaite. */
+  /** K31 (BL887): per step its 95 % half-width (V) where the runs give one (stepBars.ts), else NaN: Welch–Satterthwaite. */
   dnlHalf?: Float64Array;
 }
 

@@ -47,7 +47,7 @@ function zInt(pieces, za, zb) {
   return { mean: (er + air) / (zb - za), harm: (zb - za) / (inv + air) };
 }
 
-function checkAxis(t, name, a, k, hmax) {
+function checkAxis(t, name, a, k, hmax, moved = 0) {
   const L = a.lines;
   let worst = 1, mn = Infinity, mx = 0;
   for (let i = 1; i < L.length; i++) {
@@ -58,7 +58,8 @@ function checkAxis(t, name, a, k, hmax) {
   t.ok(worst <= M.RATIO + 1e-9, () => `${name} ${k}: neighbour ratio ${worst.toFixed(4)} over ${M.RATIO}`);
   t.ok(mn >= M.HMIN - 1e-9, () => `${name} ${k}: smallest cell ${mn} under ${M.HMIN}`);
   t.ok(mx <= hmax * (1 + 1e-9), () => `${name} ${k}: largest cell ${mx} over λ/15 = ${hmax}`);
-  t.eq(a.moved.length, 0, `${name} ${k}: no copper line moved`);
+  t.eq(a.moved.length, moved, moved ? `${name} ${k}: the copper lines moved` : `${name} ${k}: no copper line moved`);
+  t.ok(a.moved.every((q) => Math.abs(q.to - q.from) < M.HMIN), () => `${name} ${k}: a moved copper line stays within ${M.HMIN} mm (${a.moved.map((q) => (q.to - q.from).toFixed(4))})`);
   return { worst, mn };
 }
 
@@ -76,13 +77,16 @@ function feasible(n, cL, cR, G, cap) {
   return lo.every((x, j) => x <= hi[j] * (1 + 1e-12)) && smin <= G * (1 + 1e-12) && smax >= G * (1 - 1e-12);
 }
 
-function checkCase(t, name, setup, kind, opt, stats) {
+/** `moved`: the copper lines the mesher is known to move in this case, per axis (none unless given); what lies on
+ *  such a line is then looked for where it is meshed. */
+function checkCase(t, name, setup, kind, opt, stats, moved = {}) {
   const b = Pr.buildProblem(setup, kind, opt);
   const errs = b.notes.filter((n) => n.level === 'error');
   if (!t.ok(b.ok && errs.length === 0 && b.mesh, () => `${name}: built (${b.notes.map((n) => n.message).join(' | ')})`)) return null;
   const { model: m, mesh, est } = b;
   const ax = { x: mesh.x, y: mesh.y, z: mesh.z };
-  for (const k of ['x', 'y', 'z']) checkAxis(t, name, ax[k], k, m.hmax);
+  for (const k of ['x', 'y', 'z']) checkAxis(t, name, ax[k], k, m.hmax, moved[k] ?? 0);
+  const at = (k, v) => { const mv = ax[k].moved.find((q) => Math.abs(q.from - v) < 1e-9); return mv ? mv.to : v; };
   t.near(m.hmax, C0 / ((0.877 / m.trMin) * Math.sqrt(m.erMax)) / 15, `${name}: λ/15 at f_hi = 0.877/tr_min in εr ${m.erMax}`, 1e-12);
   // copper on lines
   let edges = 0;
@@ -94,7 +98,7 @@ function checkCase(t, name, setup, kind, opt, stats) {
         if (!Number.isFinite(v) || v < m.extent[k][0] || v > m.extent[k][1]) continue;
         edges++;
         if (th && k === 'x') t.ok(th.lines.every((x) => onLine(ax.x.lines, x)), () => `${name}: ${c.id} trace edge ${v}: thirds-rule lines ${th.lines.map((x) => x.toFixed(4))} on mesh lines`);
-        else t.ok(onLine(ax[k].lines, v), () => `${name}: ${c.id} copper edge ${k} = ${v} on a mesh line`);
+        else t.ok(onLine(ax[k].lines, at(k, v)), () => `${name}: ${c.id} copper edge ${k} = ${v} on a mesh line`);
       }
     }
     const has = c.plane || c.shapes.length || m.cyl.some((y) => y.z0 <= c.zb + 1e-9 && y.z1 >= c.zt - 1e-9);
@@ -112,8 +116,9 @@ function checkCase(t, name, setup, kind, opt, stats) {
     t.ok(ok, () => `${name}: ${dl.id} interface ${ze} on a line or averaged (within ${M.HMIN} mm of a fixed line)`);
   }
   // count rules
-  for (const k of ['x', 'y', 'z']) for (const sp of m.spans[k]) {
+  for (const k of ['x', 'y', 'z']) for (const sp0 of m.spans[k]) {
     const L = ax[k].lines;
+    const sp = { ...sp0, a: at(k, sp0.a), b: at(k, sp0.b) };
     let n = 0;
     for (let i = 1; i < L.length; i++) if (L[i - 1] >= sp.a - 1e-9 && L[i] <= sp.b + 1e-9) n++;
     if (n >= sp.n) { t.ok(true, ''); continue; }
@@ -134,7 +139,10 @@ function checkCase(t, name, setup, kind, opt, stats) {
     let ok = true;
     for (let i = 1; i < L.length; i++) if (L[i - 1] >= bl.lo - 1e-9 && L[i] <= bl.hi + 1e-9 && Math.abs(L[i] - L[i - 1] - bl.h) > 1e-9) ok = false;
     t.ok(ok, `${name} ${k}: the barrel block's cells all ${bl.h.toFixed(4)} mm`);
-    t.ok(onLine(L, bl.lo) && onLine(L, bl.hi), `${name} ${k}: block ends on lines`);
+    // the block's lines run from its low end in whole cells (mesh.ts): its high end is on one, but for a pair whose
+    // pitch is not a whole number of cells (noted, `pitch-off-grid`), where the last line is within half a cell of it
+    const end = bl.lo + Math.round((bl.hi - bl.lo) / bl.h) * bl.h, off = Math.abs(end - bl.hi);
+    t.ok(onLine(L, bl.lo) && onLine(L, end) && (off < 1e-9 || (off <= bl.h / 2 + 1e-9 && b.notes.some((q) => q.code === 'pitch-off-grid'))), () => `${name} ${k}: block ends on lines (its last line ${off.toFixed(5)} mm from its end)`);
   }
   // Courant
   const mins = ['x', 'y', 'z'].map((k) => { const L = ax[k].lines; let c = Infinity; for (let i = 1; i < L.length; i++) c = Math.min(c, L[i] - L[i - 1]); return c; });
@@ -157,7 +165,8 @@ function checkCase(t, name, setup, kind, opt, stats) {
   for (const p of m.ports) {
     const along = p.axis === 'y' ? mesh.y.lines : mesh.x.lines, across = p.axis === 'y' ? mesh.x.lines : mesh.y.lines;
     const th = p.axis === 'y' ? thirdsIn(m, p.across[0], p.across[1]) : null;
-    t.ok(onLine(along, p.pos) && (th ? th.lines.every((x) => onLine(across, x)) : onLine(across, p.across[0]) && onLine(across, p.across[1])), `${name} ${p.name}: port end and trace edges (or their thirds-rule lines) on lines`);
+    const ak = p.axis === 'y' ? 'x' : 'y';
+    t.ok(onLine(along, p.pos) && (th ? th.lines.every((x) => onLine(across, x)) : onLine(across, at(ak, p.across[0])) && onLine(across, at(ak, p.across[1]))), `${name} ${p.name}: port end and trace edges (or their thirds-rule lines) on lines`);
     t.ok(onLine(mesh.z.lines, p.zSig) && (p.ref.kind !== 'plane' || onLine(mesh.z.lines, p.ref.z)), `${name} ${p.name}: trace face and plane face on z lines`);
     for (const pl of p.planes) t.ok(onLine(along, pl), `${name} ${p.name}: measurement plane ${pl.toFixed(4)} on a line`);
     const h = p.ref.kind === 'plane' ? Math.abs(p.zSig - p.ref.z) : 0;
@@ -368,8 +377,8 @@ function checkRef(t, stats) {
 export async function run(t) {
   const stats = { worstRatio: 0, epsTight: 0, epsMixed: 0, frac: 0, edges: 0, pec: 0, relaxed: new Set(), energy: {} };
   const rows = [];
-  const add = (name, setup, kind, opt = {}) => {
-    const r = checkCase(t, name, setup, kind, opt, stats);
+  const add = (name, setup, kind, opt = {}, moved = {}) => {
+    const r = checkCase(t, name, setup, kind, opt, stats, moved);
     if (r && r.b.est) rows.push({ name, cells: r.b.est.cells, steps: r.b.est.steps, mb: r.b.est.memory.total / 1e6, ratio: r.ratio });
     return r;
   };
@@ -381,7 +390,22 @@ export async function run(t) {
     add(`trace ${k.kind}`, { ...base, trace: st }, 'trace');
   }
   const c44 = add('via C44', base, 'via');
-  add('via C45 pair', { ...base, via: V.presetVia('pair', s0) }, 'via');
+  // The pair preset (BL142: its feeds along −x and +x, the openEMS fixture's): barrel B's feeds lie at the pitch from
+  // A's, off the block's lines unless the pitch is a whole number of its cells (model.ts `pitch-off-grid`), so the
+  // mesher moves both edges of B's feed on L1 and on L6 to the lines beside them (notes-BL142.md): by the same step under HMIN,
+  // so the trace keeps its width and its four cells. With the feeds along ±y (the preset before, over return vias 3
+  // and 6) both barrels' feeds share their x lines and nothing moves.
+  const pairV = V.presetVia('pair', s0);
+  const c45 = add('via C45 pair', { ...base, via: pairV }, 'via', {}, { y: 4 });
+  if (c45) {
+    const mv = c45.b.mesh.y.moved, w = base.trace.w.v, by = pairV.pitch.v;
+    const steps = mv.map((q) => q.to - q.from);
+    t.ok(c45.b.notes.some((q) => q.code === 'pitch-off-grid') && c45.b.notes.filter((q) => q.code === 'moved').length === 4, () => `via C45 pair: the second barrel off the block lines is noted, and its four moved lines (${c45.b.notes.map((q) => q.code)})`);
+    t.ok(mv.length === 4 && mv.every((q) => q.why === 'feed edge' && Math.abs(Math.abs(q.from - by) - w / 2) < 1e-9), () => `via C45 pair: the moved lines are the edges of barrel B's feeds (${JSON.stringify(mv)})`);
+    t.ok(steps.every((x) => Math.abs(x - steps[0]) < 1e-9), () => `via C45 pair: both edges move by the same step, so the feed keeps its width (${steps.map((x) => x.toFixed(5))})`);
+    t.note(`FDTD mesh: the pair preset's barrel B feeds are meshed ${(steps[0] * 1000).toFixed(1)} µm aside (the pitch ${by} mm is not a whole number of the block's ${c45.b.model.blocks.y[0].h.toFixed(5)} mm cells)`);
+  }
+  add('via C45 pair, feeds along y', { ...base, via: { ...pairV, feeds: [{ ...pairV.feeds[0], angle: 270 }, { ...pairV.feeds[1], angle: 90 }] } }, 'via');
   const bd = clone(base.via);
   bd.exit = 'L3'; bd.feeds[1].layer = 'L3';
   bd.backdrill = { side: 'bottom', depth: S.val(0.3), d: S.val(0.5) };

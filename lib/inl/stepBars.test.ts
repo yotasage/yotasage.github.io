@@ -1,4 +1,4 @@
-// Step K31 (BL587; stepBars.ts): a step's 95 % half-width against known answers (Student's t where all the variance is one
+// Step K31 (BL887; stepBars.ts): a step's 95 % half-width against known answers (Student's t where all the variance is one
 // shared change; a dense integration with scipy elsewhere), the groups' analysis of variance by hand, and the share of
 // true steps it holds in made-up runs.
 import assert from 'node:assert/strict';

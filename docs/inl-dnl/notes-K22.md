@@ -1,6 +1,6 @@
 # Step K22: the ADC page
 
-The page part of the ADC engine built in K21 ([notes-K21.md](notes-K21.md)): BL401–BL406, BL442–BL445, BL448, BL712.
+The page part of the ADC engine built in K21 ([notes-K21.md](notes-K21.md)): BL401–BL406, BL442–BL445, BL448, BL812.
 Written 2026-12-23. The export, the report and the numpy script are K23's (BL407; "For K23" below).
 
 ## 1. What a visitor sees
@@ -24,7 +24,7 @@ Written 2026-12-23. The export, the report and the numpy script are K23's (BL407
   ADC charts, with the first missing, unreached or non-monotonic code picked.
 - **Codes ▾** (BL406): the codes an ADC chart shows, typed. It is an ordinary view: Fit, Back and Forward, session, exports.
 - **Headline limit on the LSB** (BL442): typed and checked in the input column's unit.
-- **Wait** (BL712): "Checking … for an ADC test" and "Calculating the ADC test of …", after 150 ms as every wait.
+- **Wait** (BL812): "Checking … for an ADC test" and "Calculating the ADC test of …", after 150 ms as every wait.
 
 ## 2. Decisions
 
@@ -108,7 +108,7 @@ What a figure, report or script needs from the page state:
 
 **Harness**: `ui-k22.mjs` (area `adc`, or `k22` alone); `k22.test.ts`.
 
-**Backlog, to close**: BL401, BL402, BL403, BL404, BL405, BL406, BL442, BL443, BL444, BL445, BL448, BL712 (the page says
+**Backlog, to close**: BL401, BL402, BL403, BL404, BL405, BL406, BL442, BL443, BL444, BL445, BL448, BL812 (the page says
 what it is doing; a share would need counts in the core).
 
 **New, without ids**

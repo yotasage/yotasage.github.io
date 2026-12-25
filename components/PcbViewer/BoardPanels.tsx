@@ -13,7 +13,7 @@ import {
 } from '../../lib/pcb/render/colors';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import styles from '../../styles/PcbViewer.module.css';
 import { Field, Select } from '../UI/Fields';
 import { formatLength, Units } from './Workspace';

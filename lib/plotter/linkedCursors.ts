@@ -14,6 +14,7 @@
  */
 import type { PlotLayout, SubplotRect } from './layout';
 import { figureXToPx, mapValueToPx } from './layoutMap';
+import { measuredTrace } from './measuredRun';
 import { traceSampleAt } from './traceData';
 import { shownColor } from './traceStyle';
 import { type FigureConfig, type PlotThemeTokens, type ResolvedTrace, type TraceInfo, formatEng } from './types';
@@ -41,8 +42,10 @@ export function cursorRowsOf(traces: ReadonlyArray<ResolvedTrace>, a: number, b:
   const out: CursorValues[] = [];
   for (const tr of traces) {
     if (tr.kind !== 'analog' || !tr.config.visible) continue;
-    const ya = traceSampleAt(tr, a);
-    const yb = traceSampleAt(tr, b);
+    // BL765: of a family, the measured run's.
+    const one = measuredTrace(tr);
+    const ya = traceSampleAt(one, a);
+    const yb = traceSampleAt(one, b);
     const dy = Number.isFinite(ya) && Number.isFinite(yb) ? yb - ya : Number.NaN;
     const slope = Number.isFinite(dy) && Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
     out.push({ traceId: tr.config.id, ya, yb, dy, slope });

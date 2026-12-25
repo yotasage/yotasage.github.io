@@ -71,7 +71,7 @@ test('an x-data label goes to a side of its line or the other edge, a run name k
   const s = { ...t, around: 'stay' as const };
   p.series[p.series.indexOf(t)] = s;
   const tz2 = tex(fig, 'screen');
-  // K27c (BL709): with no free place the reference time's word is left to the legend; a chart without one backs it.
+  // K27c (BL809): with no free place the reference time's word is left to the legend; a chart without one backs it.
   assert.ok((tz2.placed.find((q) => q.id === t.id) as { dropped?: boolean }).dropped);
   p.series[p.series.indexOf(s as never)] = { ...s, drop: false } as never;
   assert.ok(tex(fig, 'screen').placed.find((q) => q.id === t.id)!.backed);

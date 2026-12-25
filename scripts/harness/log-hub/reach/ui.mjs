@@ -105,6 +105,8 @@ async function main() {
   const token = /Test token\s+: (\S+)/.exec(out)[1];
   const plain = token.replace(/-/g, '');
   made.push(/Log file\s+: (\S+)/.exec(out)[1]);
+  // The strangers' log and the path counts of the same run (requests without the token: the page loads, /ping).
+  made.push(made[0].replace(/^reach-/, 'strangers-'), made[0].replace(/^reach-(.*)\.jsonl$/, 'paths-$1.json'));
 
   browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--disable-sync', '--disable-features=msImplicitSignin'] });
   const ctx = await browser.newContext();
@@ -257,7 +259,7 @@ async function main() {
   check('the server summarised eight sockets, all PASS', (out.match(/SUMMARY ws#\d+ tab=\w{6} role=(main|worker) lock=(yes|no) .*: PASS \[TEST MODE \/60\]/g) || []).length === 8 && !/SUMMARY.*FAIL/.test(out));
   check('two of the sockets were cross-origin, through the second address', (out.match(/SUMMARY ws#\d+ tab=\w{6} role=(main|worker) lock=no via=localhost:\d+ cross-origin .*: PASS/g) || []).length === 2 && /DOOR localhost:\d+ \(direct\)/.test(out));
   const holds = (t) => t.toUpperCase().replace(/-/g, '').includes(plain);
-  check('the token is in no file of this run', made.every((f) => !holds(fs.readFileSync(path.join(RESULTS, f), 'utf8'))), made.length + ' files');
+  check('the token is in no file of this run', made.every((f) => !fs.existsSync(path.join(RESULTS, f)) || !holds(fs.readFileSync(path.join(RESULTS, f), 'utf8'))), made.length + ' files');
 }
 
 try {

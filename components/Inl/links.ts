@@ -32,7 +32,7 @@ export interface LogLinks {
   /** K24b (BL296): the code log's and the auxiliary log's clock; absent: the same clock. */
   codeClock?: LinkClock;
   auxClock?: LinkClock;
-  /** BL725: takes no reference though one holds for every log. */
+  /** BL825: takes no reference though one holds for every log. */
   noRef?: true;
 }
 
@@ -40,7 +40,7 @@ export const NO_LINKS: LogLinks = { reference: null, codeLog: null, auxiliary: n
 export const LINK_KINDS = ['reference', 'codeLog', 'auxiliary'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
-/** BL725: the key of the links that hold for every log (only `reference` is used); a log's own goes first. */
+/** BL825: the key of the links that hold for every log (only `reference` is used); a log's own goes first. */
 export const EVERY = '*';
 
 /** A log's own links, as set. */

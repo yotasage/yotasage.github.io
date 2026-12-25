@@ -1,4 +1,4 @@
-// K27d, BL704: the pair's clock fit when the two clocks' rates differ by far more than ±5 readings over the logs
+// K27d, BL804: the pair's clock fit when the two clocks' rates differ by far more than ±5 readings over the logs
 // (pairRate.ts): the map found over a range of rates and offsets, and no map where the staircase could be locked a
 // whole number of steps off or the logs truly do not match.
 import assert from 'node:assert/strict';
@@ -76,7 +76,7 @@ function staircase(o: { codes: number; dwell: number; runs: number; shape: 'saw'
 const RATES = [-19_900, -9000, -2342, -500, 500, 2342, 9000, 19_900];
 
 for (const shape of ['saw', 'triangle'] as const) {
-  test(`BL704: a ${shape} of 5 runs of 32 codes, 60 readings a code: the clock found at rates of ±500 to ±20 000 ppm and offsets of seconds to hours`, () => {
+  test(`BL804: a ${shape} of 5 runs of 32 codes, 60 readings a code: the clock found at rates of ±500 to ±20 000 ppm and offsets of seconds to hours`, () => {
     const st = staircase({ codes: 32, dwell: 60, runs: 5, shape });
     for (const ppm of RATES) {
       for (const aheadMs of [0, -7400, 28_973_000]) {
@@ -98,7 +98,7 @@ for (const shape of ['saw', 'triangle'] as const) {
 /** Largest distance (readings) between the fitted clock and the truth, modulo whole runs of `periodS` s. */
 const offRuns = (e: number, periodS: number) => Math.abs(e - Math.round(e / periodS) * periodS);
 
-test('BL704: never locked a step off: over 240 random staircases the fit is right, whole runs off, or not taken', () => {
+test('BL804: never locked a step off: over 240 random staircases the fit is right, whole runs off, or not taken', () => {
   const r = rng(27);
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)];
   const seen = { right: 0, runs: 0, none: 0 };
@@ -135,7 +135,7 @@ test('BL704: never locked a step off: over 240 random staircases the fit is righ
   assert.ok(seen.right > 100, JSON.stringify(seen));
 });
 
-test('BL704: a ramp of equal steps, which nothing tells from itself a step later, is not matched at a large rate', () => {
+test('BL804: a ramp of equal steps, which nothing tells from itself a step later, is not matched at a large rate', () => {
   for (const shape of ['saw', 'triangle'] as const) {
     const st = staircase({ codes: 64, dwell: 60, runs: 1, shape });
     if (shape === 'saw') st.edges.pop();
@@ -146,7 +146,7 @@ test('BL704: a ramp of equal steps, which nothing tells from itself a step later
   }
 });
 
-test('BL704: a triangle of even steps met whole by its mirror image is not taken when the header clocks speak for the part that truly overlaps', () => {
+test('BL804: a triangle of even steps met whole by its mirror image is not taken when the header clocks speak for the part that truly overlaps', () => {
   // Two logs as long, the second begun three runs later: the mirror image matches every edge, the truth a quarter of them.
   const st = staircase({ codes: 64, dwell: 60, runs: 8, shape: 'triangle', lead: 0 });
   const run = 64 * 60_000;
@@ -156,7 +156,7 @@ test('BL704: a triangle of even steps met whole by its mirror image is not taken
   assert.ok(near.notes.some((t) => /neither is used/.test(t)), near.notes.join('; '));
 });
 
-test('BL704: the dwell alone tells a ramp\'s steps apart when it varies', () => {
+test('BL804: the dwell alone tells a ramp\'s steps apart when it varies', () => {
   const st = staircase({ codes: 64, dwell: 60, runs: 1, shape: 'triangle', jitter: 12 });
   const o = { end: st.end, ppm: -9000, aheadMs: 3_600_000, phase: 0.3, sign: -1 };
   const b = meter(st.edges, o);
@@ -165,7 +165,7 @@ test('BL704: the dwell alone tells a ramp\'s steps apart when it varies', () => 
   assert.ok(clockError(f, b, o) <= 1, `${clockError(f, b, o)}`);
 });
 
-test('BL704: staircases that are not the same are not matched at any rate', () => {
+test('BL804: staircases that are not the same are not matched at any rate', () => {
   // Same dwell, other codes or shape; other dwell; and edges at random.
   const base = { codes: 32, dwell: 60, runs: 6 } as const;
   const a = staircase({ ...base, shape: 'saw' });
@@ -186,7 +186,7 @@ test('BL704: staircases that are not the same are not matched at any rate', () =
   }
 });
 
-test('BL704: a rate that is not wanted is not looked for, and the search runs in slices with progress', () => {
+test('BL804: a rate that is not wanted is not looked for, and the search runs in slices with progress', () => {
   const st = staircase({ codes: 64, dwell: 60, runs: 20, shape: 'saw' });
   const a = meter(st.edges, { end: st.end });
   const b = meter(st.edges, { end: st.end, ppm: 5000, phase: 0.4 });
@@ -214,7 +214,7 @@ const side = (truth: SynthLogTruth) => {
   return { view, steps, levels: findLevels(steps), mask };
 };
 
-test('BL704: the example pair with one clock 1.002342 times fast: matched, mirrored and suggested, either way round', () => {
+test('BL804: the example pair with one clock 1.002342 times fast: matched, mirrored and suggested, either way round', () => {
   // The page's example (300 readings a code, 3 runs, 51 000 readings): the rate moves the logs 120 readings apart.
   const spec = ownerPairSpec({ dwell: 300, runs: 3, filesPerLog: 1 });
   const true0 = synthPair(spec);
@@ -237,7 +237,7 @@ const paired = (o: { method?: 'edges' | 'header'; share?: number; pairs?: number
   fit: { method: o.method ?? 'edges', ...(o.known ? { known: 'pc-clock' } : {}) }, relation: { share: o.share ?? 1, pairs: o.pairs ?? 100 }, settings: { useClock: o.typed ? { offsetMs: 0 } : null },
 }) as unknown as PairResult;
 
-test('BL704: the pair whose edges do not match says so in its INL and DNL figures', () => {
+test('BL804: the pair whose edges do not match says so in its INL and DNL figures', () => {
   assert.equal(pairUnmet(paired({}), true), false);
   assert.equal(pairUnmet(paired({ method: 'header' }), true), true, 'the header clocks');
   assert.equal(pairUnmet(paired({ method: 'header', typed: true }), true), false, 'a typed clock that pairs the codes');

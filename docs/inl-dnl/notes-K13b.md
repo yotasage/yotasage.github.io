@@ -112,7 +112,7 @@ later part). No plotter or FFT file changed: the plotter's `PlSelect` is importe
 
 ## For the coordinator to merge
 
-- Backlog: BL469, BL446, BL447, BL451, BL453 done in K13b → done-2.md ("K13b, notes-K13b.md"). New row: "ui-export*.mjs
+- Backlog: BL469, BL446, BL447, BL451, BL453 done in K13b → done-inl.md ("K13b, notes-K13b.md"). New row: "ui-export*.mjs
   still use the native selects' `selectOption`/`option` (list in notes-K13b.md, Left)", unless K18c takes it.
 - backlog-sweep.md: K13 split; K13b done (BL469, BL446, BL447, BL451, BL453); B-JS 110.8 kB at K13b; K13's rest
   BL454, BL431, BL471.

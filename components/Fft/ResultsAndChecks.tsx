@@ -13,21 +13,11 @@ import type { DockHost } from './dock';
 import { openExportAt } from './export/exportRequest';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult } from '../../lib/fft/types';
-import type { SavedUserPreset } from '../../lib/fft/state/settings';
 import { conditionsLines, type Words } from '../../lib/fft/resultsWords';
 import r from '../../styles/FftPanels.module.css';
 
 export interface ResultsAndChecksProps {
   result: AnalysisResult;
-  /**
-   * Since E1e the settings link and the saved setups are in the Setup panel's head, which reads them from
-   * ./useSavedSetups.ts; FftTool still hands them here, unused, until a step that may change it drops them (BL337).
-   */
-  savedPresets?: SavedUserPreset[];
-  onCopySettingsLink?: () => Promise<{ ok: boolean; dropped: string[] }>;
-  onSaveUserPreset?: (name: string) => void;
-  onLoadUserPreset?: (preset: SavedUserPreset) => void;
-  onDeleteUserPreset?: (id: string) => void;
   /** U1c-2b: the studio shell's dock; its Harmonics table and Spurs tabs show the tables (else they follow Results). */
   dock?: DockHost;
   /** U4c-1 (P2, D37): the f₀ row's coherence line points at the coherence home in Record: opens and flashes it. */

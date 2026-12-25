@@ -6,7 +6,8 @@
 //     the same from frame to frame;
 // (2) Pause holds, Play advances at about FPS_1X frames a second, 2× twice as fast; the Time slider by keys (Home,
 //     arrows, End, Page Down) and by a click picks the frame, its time in ps as the frame's; without Loop the play
-//     stops on the last frame; the loop rests while the player is off screen or the tab hidden, and comes back;
+//     stops on the last frame; the loop rests while the player is off screen (another tab of the Workbench open, or
+//     scrolled out of the window: tabs.mjs) or the browser's tab hidden, and comes back;
 // (3) smooth playback at 1440 and 390 px (390 at devicePixelRatio 3, as a phone), at 1× and 4× CPU throttle: rAF
 //     intervals and main-thread work per frame over 3 s at 2× (a new frame every display frame), as a table;
 //     budget at 1×: interval p95 ≤ 20 ms and work p95 ≤ 4 ms;
@@ -27,6 +28,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedSetup from '../../../lib/emsim/setup.ts';
@@ -41,6 +45,7 @@ const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : nul
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 
+const ROWS = 60; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) { pass++; console.log(`ok   ${what}`); } else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -51,7 +56,7 @@ const URL1 = `${URL0}?${LK.encodeLink(pairS)}#waves`;
 const P = '[data-waves-player]';
 const q = (xs, f) => { const s = xs.slice().sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(f * s.length))] : NaN; };
 
-const browser = await chromium.launch({ channel: 'msedge', args: ARGS });
+const browser = await launchEdge(chromium, { args: ARGS });
 const errors = [];
 try {
   const newPage = async (opt, url = URL1) => {
@@ -151,7 +156,8 @@ try {
     keep.push({ m, f: await frame(page), tt: await page.locator('[data-player-time-text]').textContent(), top: await A(page, 'data-player-top'), note: await page.locator('[data-player-drive-note]').textContent() });
   }
   check(keep.every((x) => x.f === 110 && x.tt === t110), `paused, a change of drive keeps the frame and its time (${keep.map((x) => `${x.m} ${x.f}`).join(', ')}; "${t110}")`);
-  check(keep[0].note === 'differential drive: A + 1 V, B − 1 V' && keep[1].note === 'common drive: A + 1 V, B + 1 V' && /entry A driven alone/.test(keep[2].note) && keep[0].top !== keep[2].top,
+  // The scale is in V/m, so the note names the volts of the drive (the page's own words since its translation).
+  check(keep[0].note === 'the differential drive: A + 1 V, B − 1 V' && keep[1].note === 'the common drive: A + 1 V, B + 1 V' && /entry A driven alone: A \+ 1 V/.test(keep[2].note) && keep[0].top !== keep[2].top,
     `the scale's note says the drive ("${keep[0].note}", "${keep[1].note}") and each drive has its own scale (tops ${keep.map((x) => x.top).join(', ')})`);
   await page.click('[data-player-mode-set="diff"]');
   const dtops = [];
@@ -222,14 +228,31 @@ try {
   check((await A(page, 'data-player-playing')) === 'false' && await frame(page) === n - 1 && (await A(page, 'data-player-loop')) === 'false', `without Loop the play stops on the last frame (${await frame(page)})`);
   await page.click('[data-player-loop-set]');
   await play(page);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(400);
+  // Out of view. Since the page's tabs (BL711) the top of the page no longer hides the player (the Waves tab's page
+  // is short, where the one long page was not): another tab open is what takes it off screen, and a scroll that
+  // really moves it out of the window (to the page's end, or in a lower window).
+  const running = (p, want) => p.waitForFunction(([sel, w]) => document.querySelector(sel)?.getAttribute('data-player-running') === w, [P, want], { timeout: 5000 }).then(() => true, () => false);
+  const outOfView = (p) => p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.bottom <= 0 || r.top >= window.innerHeight; }, '[data-player-canvas]');
+  await openTab(page, 'stackup');
+  await running(page, 'false');
+  const tab0 = await frame(page);
+  await page.waitForTimeout(500); // nothing may happen: the frame holds
+  check((await A(page, 'data-player-running')) === 'false' && (await A(page, 'data-player-playing')) === 'true' && await frame(page) === tab0, 'with another tab of the Workbench open the loop rests (still set to play, the frame holds)');
+  await openTab(page, 'waves');
+  check(await running(page, 'true'), 'back on the Waves tab it plays on');
+  let away = '';
+  for (const [how, height] of [['top', 1000], ['end', 1000], ['top', 400], ['end', 400]]) {
+    await page.setViewportSize({ width: 1440, height });
+    await page.evaluate((h) => window.scrollTo(0, h === 'top' ? 0 : document.documentElement.scrollHeight), how);
+    if (await outOfView(page)) { away = `scrolled to the page's ${how} in a window ${height} px high`; break; }
+  }
+  await running(page, 'false');
   const off0 = await frame(page);
-  await page.waitForTimeout(500);
-  check((await A(page, 'data-player-running')) === 'false' && (await A(page, 'data-player-playing')) === 'true' && await frame(page) === off0, 'off screen the loop rests (still set to play, the frame holds)');
+  await page.waitForTimeout(500); // nothing may happen: the frame holds
+  check(away !== '' && (await A(page, 'data-player-running')) === 'false' && (await A(page, 'data-player-playing')) === 'true' && await frame(page) === off0, `off screen (${away || 'no scroll took the player out of the window'}) the loop rests (still set to play, the frame holds)`);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator(P).scrollIntoViewIfNeeded();
-  await page.waitForTimeout(400);
-  check((await A(page, 'data-player-running')) === 'true', 'back in view it plays on');
+  check(await running(page, 'true'), 'back in view it plays on');
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
   await page.waitForTimeout(200);
   const hid = await A(page, 'data-player-running');
@@ -390,5 +413,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-player: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-player', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

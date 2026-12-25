@@ -52,7 +52,7 @@ export const PROTOCOL_LIMITS = Object.freeze({
  * N7a: `spectrogram` the STFT raster of the range (spectrogram.ts, `params.spectrogram`), `harmonics` the harmonic and peak
  * table of the range's spectrum (harmonics.ts, `params.harmonics`).
  * N2a: `sweepEnvelope` the min and max across the runs of a stepped trace (sweep.ts `Envelope`), `sweepTable` each run's
- * measurements against its parameter values (`SweepRow[]`); `params.sweep.runs` the runs chosen (absent: every run).
+ * measurements against its parameter values (`SweepRow[]`); `params.sweep.runs` the runs chosen (absent: every run). BL769: `stats` with `params.sweep` is over the shown runs.
  */
 export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges' | 'alignEdge' | 'alignXcorr' | 'spectrogram' | 'harmonics' | 'sweepEnvelope' | 'sweepTable';
 export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges', 'alignEdge', 'alignXcorr', 'spectrogram', 'harmonics', 'sweepEnvelope', 'sweepTable'];
@@ -66,6 +66,8 @@ export interface SearchAt {
   edge?: 'rising' | 'falling';
   dir?: 'left' | 'right';
   extremum?: 'peak' | 'pit';
+  /** BL765: the marker's Y, which says which run of a family it stands on. */
+  y?: number;
 }
 
 /**
@@ -79,10 +81,10 @@ export interface AnalysisKey {
   /** The delay's reference trace; the phase trace of `bodeMargins` (N6). */
   refTraceId?: string;
   dataRev: number;
-  /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis; O1e: `others`, further traces sent as columns). */
+  /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis; O1e: `others`, further traces sent as columns; BL758: `run`, the run of a family sent, absent: the first shown). */
   /** O2a `edges`: the counter's threshold mode and the most edge times of each direction returned (edges.ts). */
   /** N4a `align`: the edge alignment's rule (alignEdge.ts); `xcorr`: the largest lag searched (X units; null: half the range). */
-  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] }; edges?: { threshold: EdgeThreshold; cap?: number }; align?: AlignEdgeParams; xcorr?: { maxLag: number | null }; spectrogram?: Partial<SpectrogramParams>; harmonics?: Partial<HarmonicParams>; sweep?: { runs?: number[] } };
+  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[]; run?: number }; edges?: { threshold: EdgeThreshold; cap?: number }; align?: AlignEdgeParams; xcorr?: { maxLag: number | null }; spectrogram?: Partial<SpectrogramParams>; harmonics?: Partial<HarmonicParams>; sweep?: { runs?: number[] } };
   /** The measured X range (`null` ends: open); `null`: the whole record. */
   range: [number | null, number | null] | null;
 }
@@ -137,6 +139,9 @@ export type Request =
       b: number;
       aTraceId: string | null;
       bTraceId: string | null;
+      /** BL769: the runs the cursors snapped to (`CursorState.aRun`). */
+      aRun?: number;
+      bRun?: number;
       snapMode: CursorSnapMode;
       activeTraceId: string | null;
       /** Rows of the cursor table (every visible analog trace), as the Measurements tab shows them. */
@@ -201,7 +206,7 @@ export type Request =
   /** The points to draw of each trace over `[xMin, xMax]` in `columns` columns (`traceSeries`): SVG, PDF, code export. */
   | { v: number; type: 'series'; job: number; traceIds: string[]; xMin: number; xMax: number; columns: number }
   /** The FFT tool's payload of a trace over `range` (`fftHandoffSteps`: every sample, or decimated to `reduceTo`; an uneven axis on a grid of `resampleRate` per X unit, null: its average). */
-  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string; reduceTo: number | null; resampleRate: number | null; others?: string[]; pair?: boolean }
+  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string; reduceTo: number | null; resampleRate: number | null; others?: string[]; pair?: boolean; run?: number }
   /** Saves the workspace JSON (without sample arrays) and the datasets it names, in this order. */
   | { v: number; type: 'store.save'; job: number; json: string; datasetIds: string[] }
   /** Restores the autosave; `legacy`: the page's `localStorage` copies, newest first (a worker cannot read them). */
@@ -298,6 +303,8 @@ export interface SnapAnswer {
   traceId: string | null;
   subplot: number;
   yAxis: 'left' | 'right';
+  /** BL769: of a family, the run it is on. */
+  run?: number;
 }
 
 export interface CursorRow {
@@ -339,7 +346,7 @@ export type Reply =
   /** O2b: a running job's share done (0–1), posted when it moved by at least `PROGRESS_STEP` (jobs.ts) since the last. */
   | { v: number; type: 'jobProgress'; job: number; done: number; count?: ProgressCount }
   /**
-   * O2e: the frame's eye is being made in steps (its fold, mask or persistence picture; core.ts `eyePrep`): its share
+   * O2e: the frame's eye is being made in steps (its fold, mask or persistence picture; eyePrep.ts): its share
    * done, and `ready` once it is all there, when the page asks for the frame again.
    */
   | { v: number; type: 'eyePrep'; done: number; ready: boolean }

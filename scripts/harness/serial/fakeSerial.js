@@ -18,7 +18,7 @@
 //
 // Control, in either realm, as `globalThis.__fakeSerial`: unplug(slot, seconds?), replug(slot), inject(slot, kind),
 // grant(slot), state(), choose(slot | null | undefined) for the next requestPort, notes(slot), received(slot) and
-// clearReceived(slot) (the device's receive times, S4a).
+// clearReceived(slot) (the device's receive times, S4a), opened(slot) (the baud rate of each open, hub only).
 (function () {
   'use strict';
   const G = globalThis;
@@ -159,7 +159,7 @@
       if (!(bufferSize >= 1 && bufferSize <= MAX_BUFFER)) throw typeError('Requested buffer size is out of range.');
       if (this._open) throw domError('The port is already open.', 'InvalidStateError');
       if (!this.connected) throw domError('Failed to open serial port.', 'NetworkError');
-      const ok = await acquire(this._slot, this._gen);
+      const ok = await acquire(this._slot, this._gen, Math.trunc(b));
       if (!ok) throw domError('Failed to open serial port.', 'NetworkError');
       this._open = true;
       this._lost = false;
@@ -465,17 +465,21 @@
     if (reply) applySnapshot(reply.slots);
   }
 
-  function hubAcquire(slotIndex, gen, who) {
+  /** BL669: the baud rate of every open the hub let through, per slot, in order (control.opened). */
+  const openedAt = new Map();
+  function hubAcquire(slotIndex, gen, who, baud) {
     const s = slots[slotIndex];
     if (!s.plugged || s.gen !== gen || (s.busy !== null && s.busy !== who)) return false;
     s.busy = who;
+    if (!openedAt.has(slotIndex)) openedAt.set(slotIndex, []);
+    openedAt.get(slotIndex).push(baud);
     return true;
   }
 
-  async function acquire(slotIndex, gen) {
-    if (isHub) return hubAcquire(slotIndex, gen, realm);
-    const reply = await ask({ t: 'acquire', slot: slotIndex, gen });
-    if (reply === null) return hubAcquire(slotIndex, gen, realm); // no hub: this realm alone
+  async function acquire(slotIndex, gen, baud) {
+    if (isHub) return hubAcquire(slotIndex, gen, realm, baud);
+    const reply = await ask({ t: 'acquire', slot: slotIndex, gen, baud });
+    if (reply === null) return hubAcquire(slotIndex, gen, realm, baud); // no hub: this realm alone
     applySnapshot(reply.slots);
     return reply.ok;
   }
@@ -582,6 +586,8 @@
     },
     /** S6b: the chunks the slot's port gave its reader with `sentLog`: [at (epoch ms), text, …] (hub only). */
     sent: (slotIndex) => (sent.get(slotIndex) ?? []).slice(),
+    /** BL669: the baud rate of each open of the slot's ports so far, in order (hub only). */
+    opened: (slotIndex) => (openedAt.get(slotIndex) ?? []).slice(),
     notes: (slotIndex) => {
       const port = ports.get(`${slotIndex}:${slots[slotIndex].gen}`);
       return port ? [...port._notes] : [];
@@ -616,7 +622,7 @@
           post({ t: 'reply', id: m.id, slots: snapshot() });
           return;
         case 'acquire': {
-          const ok = hubAcquire(m.slot, m.gen, m.from);
+          const ok = hubAcquire(m.slot, m.gen, m.from, m.baud);
           post({ t: 'reply', id: m.id, ok, slots: snapshot() });
           return;
         }

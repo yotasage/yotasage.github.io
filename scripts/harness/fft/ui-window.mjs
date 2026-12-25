@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './lib.mjs';
 import { check, closeArea, exportFigure, npyFloat64, openArea, openMenu, openMore, openSheet, phoneView, pick, shot as shotTo, stored } from './ui-lib.mjs';
+import { screenFit } from '../kit/index.mjs';
 
 const A = 'window';
 const FS = 1e6;
@@ -172,7 +173,7 @@ export async function runWindow(browser, base) {
     await page.locator('[data-testid=fft-win-shape]').click();
     await openSheet(page, 'dock');
     const cols = await page.locator('[data-testid=fft-window-figures] > div').first().evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await screenFit(page).then((f) => f.over);
     report(cols === 2 && overflow <= 0, 'phone: strip in 2 columns, no sideways scroll', `${cols} columns, overflow ${overflow} px`);
     await shot('fft-window-shape-390.png');
     await openMore(page);

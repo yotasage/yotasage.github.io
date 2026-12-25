@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, rateText, sendSummaryParams, type SendRange } from '../../lib/plotter/sendFft';
 import { formatEng } from '../../lib/plotter/types';
+import { runName, shownRuns } from '../../lib/plotter/sweepView';
 import styles from '../../styles/Plotter.module.css';
 import s from '../../styles/PlotterSend.module.css';
 import PlSelect from './PlSelect';
@@ -24,6 +25,8 @@ const MODES: readonly SendMulti['mode'][] = ['one', 'several', 'pair'];
 const MODE_LABEL = { one: 'plotter.send.modeOne', several: 'plotter.send.modeSeveral', pair: 'plotter.send.modePair' } as const;
 /** O1e: "Replace the previous" is kept for the session. */
 const REPLACE_KEY = 'ys.plotter.sendFft.replace.v1';
+/** Runs listed (a family of more can hide some of its runs to reach the rest). */
+const MAX_RUNS = 1000;
 const store = () => {
   try {
     return window.sessionStorage;
@@ -56,6 +59,8 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
   if (!send.open) return null;
   const { draft, checked, plan, basePlan, xUnit, edit } = send;
   const fmt = formatEng;
+  const { family } = send;
+  const famRuns = family?.sweep ? shownRuns(family.sweep, family.config.sweepView) : [];
   const params = sendSummaryParams(send.trace?.config.label ?? '', plan, xUnit, fmt);
   const factor = plan && plan.reduction.kind !== 'none' ? plan.reduction.factor : 1;
   const avg = basePlan ? rateText(basePlan.avgRate, xUnit, fmt) : '–';
@@ -154,6 +159,20 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
               </div>
             )}
             {multi.mode === 'pair' && !send.multiOk && err('plotter.send.errPair')}
+            {family?.sweep && send.run !== undefined && (
+              <label className={s.field}>
+                <span className={s.label}>{t('plotter.send.run')}</span>
+                <PlSelect
+                  value={send.run}
+                  options={(famRuns.length > 0 ? famRuns : [send.run]).slice(0, MAX_RUNS).map((k) => [k, runName(family.sweep!, k)] as const)}
+                  onChange={(k) => send.setRun(family.config.datasetId, k)}
+                  testId="plotter-send-run"
+                  ariaLabel={t('plotter.send.run')}
+                />
+                <span className={s.note}>{t('plotter.send.runNote', { n: String(family.sweep.runs.length) })}</span>
+                {!send.runsAgree && err('plotter.send.errRuns')}
+              </label>
+            )}
             <fieldset className={s.field}>
               <legend className={s.label}>{t('plotter.send.range')}</legend>
               {RANGES.map((r) => (
@@ -220,7 +239,7 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
               data-rate={plan ? plan.rate : ''}
               aria-live="polite"
             >
-              <div>{plan ? t('plotter.send.summary', params) : t('plotter.send.counting')}</div>
+              <div>{plan ? t('plotter.send.summary', params) : send.runsAgree ? t('plotter.send.counting') : '–'}</div>
               {plan && (
                 <div className={s.note}>
                   {t('plotter.send.summaryMore', { duration: fmt(plan.to - plan.from, xUnit), size: fmt(plan.bytes, 'B') })}
@@ -264,7 +283,7 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
           )}
           <div className={styles.modalFooter}>
             <button type="button" className={styles.toolBtn} onClick={send.close} data-testid="plotter-send-cancel">{t('plotter.send.cancel')}</button>
-            <button type="submit" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} disabled={!send.trace || !checked.ok || !send.multiOk || send.sending} data-autofocus data-testid="plotter-send-go">{t('plotter.send.send')}</button>
+            <button type="submit" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} disabled={!send.trace || !checked.ok || !send.multiOk || !send.runsAgree || send.sending} data-autofocus data-testid="plotter-send-go">{t('plotter.send.send')}</button>
           </div>
         </form>
       </div>

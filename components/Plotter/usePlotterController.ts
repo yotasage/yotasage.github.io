@@ -20,7 +20,7 @@ import { useSweep } from './useSweep';
 import { resolvePlotTheme } from '../../lib/plotter/types';
 import type { XTimeAxis } from '../../lib/plotter/clock';
 import type { SiteShade } from '../../lib/plotter/types';
-import { eyeFoldHeld, eyeLanesHeld, eyeTraceOf, withLanesHeld } from '../../lib/plotter/eyeHold';
+import { eyeFoldHeld, eyeLanesHeld, eyeRunOf, eyeTraceOf, withLanesHeld } from '../../lib/plotter/eyeHold';
 
 /**
  * Everything the plotter's regions wire to (U1a): the data host, the session (document, view, undo), the page's UI
@@ -40,7 +40,8 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   const { resolvedTraces, activeTrace } = useResolvedTraces(sess.datasets, sess.traces, sess.figure.waterfallOffset, sess.selectedTraceId);
   // O2d: while the eye's UI is measured the core draws the eye without folding the trace (eyeHold.ts); the same
   // object while nothing changes, so the document is not posted again.
-  const held = eyeFoldHeld(sess.figure, eyeTraceOf(resolvedTraces, sess.figure)?.config.id ?? null);
+  const eyeTrace = eyeTraceOf(resolvedTraces, sess.figure);
+  const held = eyeFoldHeld(sess.figure, eyeTrace?.config.id ?? null, eyeRunOf(eyeTrace));
   // N5: each eye lane after the first is held the same way while its own UI is measured.
   const lanesHeld = eyeLanesHeld(resolvedTraces, sess.figure);
   const hostFigure = useMemo(() => {

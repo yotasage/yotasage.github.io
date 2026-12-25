@@ -46,7 +46,7 @@ export interface ClockCandidate {
 /** D19: the other log's clock onto the reference log's clock, from matched edges or the header clocks. */
 export interface ClockFit {
   method: 'edges' | 'header';
-  /** BL577: both logs are stamped by a PC's clock (Instrument control's own files): `clock` is that clock (the UTC
+  /** BL877: both logs are stamped by a PC's clock (Instrument control's own files): `clock` is that clock (the UTC
    *  offsets' difference, no rate), not a vote's; the edges matched at it are still reported (the page says nothing of it). */
   known?: 'pc-clock';
   /** For the other log: time on the reference clock = t + offsetMs + ratePpm·1e-6·(t − refMs). */
@@ -57,7 +57,7 @@ export interface ClockFit {
   /** Vote bin (the larger reading interval, ms), the best merged bin's votes and the best outside it. */
   vote: { binMs: number; peak: number; next: number };
   candidates: ClockCandidate[];
-  /** K30 (BL714): what the edges say for the match against two logs that share nothing (pairChance.ts; not for a known clock). */
+  /** K30 (BL814): what the edges say for the match against two logs that share nothing (pairChance.ts; not for a known clock). */
   chance?: Evidence;
   /** Step signs of the matched edges: the same (logs follow), opposite (mirrored) or mixed. */
   relation: 'same' | 'opposite' | 'mixed';

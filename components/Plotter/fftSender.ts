@@ -57,7 +57,10 @@ const SHORT: Record<SendRange, 'plotter.send.viewShort' | 'plotter.send.allShort
 export async function deliver(link: SendLink, d: Delivery): Promise<void> {
   const { build, plan: pl, span: rg, xUnit, t } = d;
   if (!build.ok || !build.payload) {
-    d.setParseError(t('plotter.send.failed', { error: build.error ?? '' }));
+    // BL766: the reason in the visitor's language; a failure without a code (an error of the core) as it says it.
+    const key = `plotter.send.why.${build.why?.code}`;
+    const said = build.why ? t(key as Parameters<TFunc>[0], build.why.params) : key;
+    d.setParseError(t('plotter.send.failed', { error: said === key ? (build.error ?? '') : said }));
     return;
   }
   // O1e: several traces are named as the payload names them ("CH1, CH2" or "CH1 − CH2").

@@ -47,7 +47,7 @@ export default function ArchBox({ view, source, onCode }: { view: ArchView; sour
   const canvas = useRef<HTMLCanvasElement | null>(null);
   // V4b-1: the view of the Bits or Averaging chart of this source.
   const lg = useChartLegend({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), kind: view.allan ? 'allan' : 'bits', wrap });
-  // K14 (BL433): text boxes and arrows on this chart too; K27c (BL598): markers on a bit or an averaging time.
+  // K14 (BL433): text boxes and arrows on this chart too; K27c (BL898): markers on a bit or an averaging time.
   const nt = useChartNotes({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap, markers: true, legendSkip: lg.skip });
   const pv = usePlotView({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const cview = pv.view;

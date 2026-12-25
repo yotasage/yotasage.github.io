@@ -49,8 +49,13 @@ export function useWorkspaceSync({ t, onResetRawBytes }: UseWorkspaceSyncOptions
   );
   const [hydrated, setHydrated] = useState(false);
   const [storageEngine, setStorageEngine] = useState<'indexeddb' | 'localstorage' | 'memory'>('indexeddb');
-  const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
   const [localSaveVersion, setLocalSaveVersion] = useState(0);
+  // "Saving…" is worked out while rendering, from the newest edit a finished save took with it: an effect that set
+  // it after every edit left an update waiting at each commit, and edit keys handled back to back across a save
+  // (200 presses of Backspace queued behind slow work) stopped the page with React's "Maximum update depth exceeded"
+  // (#185), as the plotter's did (BL465, BL706).
+  const [savedVersion, setSavedVersion] = useState(0);
+  const saveState: 'saved' | 'saving' = hydrated && localSaveVersion > savedVersion ? 'saving' : 'saved';
 
   const [syncOpen, setSyncOpen] = useState(false);
   const [linkedHandle, setLinkedHandle] = useState<FileSystemFileHandleLike | null>(null);
@@ -176,7 +181,7 @@ export function useWorkspaceSync({ t, onResetRawBytes }: UseWorkspaceSyncOptions
     const hasPending =
       isReset || capturedDirty.size > 0 || capturedDeleted.length > 0 || capturedSettingsDirty;
     if (!hasPending && !forceWrite) {
-      setSaveState('saved');
+      setSavedVersion((v) => Math.max(v, capturedVersion));
       return;
     }
 
@@ -231,17 +236,13 @@ export function useWorkspaceSync({ t, onResetRawBytes }: UseWorkspaceSyncOptions
         setShared(updatedShared);
         setStorageEngine(engine);
 
-        if (localSaveVersionRef.current === capturedVersion) {
-          setSaveState('saved');
-        }
+        setSavedVersion((v) => Math.max(v, capturedVersion));
         if (msg) {
           channelRef.current?.postMessage(msg);
         }
       })
       .catch(() => {
-        if (aliveRef.current && localSaveVersionRef.current === capturedVersion) {
-          setSaveState('saved');
-        }
+        if (aliveRef.current) setSavedVersion((v) => Math.max(v, capturedVersion));
       });
   }, []);
 
@@ -350,7 +351,6 @@ export function useWorkspaceSync({ t, onResetRawBytes }: UseWorkspaceSyncOptions
 
   useEffect(() => {
     if (!hydrated || localSaveVersion === 0) return;
-    setSaveState('saving');
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
     }

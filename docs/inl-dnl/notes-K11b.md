@@ -79,7 +79,7 @@ Module maps:
 - `modules-harness-ui-2.md`: [ui-k11b.mjs](../../scripts/harness/inl/ui-k11b.mjs) (K11b): `areaResultsK11b` (BL263,
   BL267 via `runsK11b`), `areaAdcK11b` (BL419); shots `k11b-<what>-<theme>.png`.
 
-Backlog: BL267, BL419 done (done-2.md). BL263 done: the badges on INL, DNL and Transfer; the comparison,
+Backlog: BL267, BL419 done (done-inl.md). BL263 done: the badges on INL, DNL and Transfer; the comparison,
 architecture, drift and ADC charts keep their readout boxes (a new row if the owner wants badges there too; the
 "source kept" of the row's text is not kept per browser, as sources are per file). BL421 stays open (above).
 backlog-sweep.md: K11b done but BL421, which wants a step of its own.

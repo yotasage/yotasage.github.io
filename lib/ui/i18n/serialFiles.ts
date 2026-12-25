@@ -18,7 +18,6 @@ export const en = {
   'serialFiles.opened': 'Opened {name}: {lines} with their times',
   'serialFiles.openedNoTimes': 'Opened {name}: {lines} (the file has no times)',
   'serialFiles.cut': 'Opened {name}: the newest {n} lines are kept (the scrollback holds {max})',
-  'serialFiles.failed': 'Could not open {name}: {message}',
   'serialFiles.empty': '{name} is empty',
   'serialFiles.readOnly': 'Saved log · read-only',
   'serialFiles.noSend': 'A saved log is read-only: nothing is sent from this tab. Open a port or an example to send.',

@@ -276,13 +276,13 @@ await checkK15({ build, ok, ownerViews });
 // ── 7c. The drift model (L12a) and BL300's decimal commas ────────────────────────────────────────────────────────
 const { checkDrift } = await import('./check-drift.mjs');
 await checkDrift({ build, ok, ownerViews });
-// K27a (BL581): a typed time correction (ref_k27a.py).
+// K27a (BL881): a typed time correction (ref_k27a.py).
 const { checkK27a } = await import('./check-k27a.mjs');
 await checkK27a({ build, ok });
-// K27d (BL704): the pair's clock at a large rate difference (ref_k27d.py).
+// K27d (BL804): the pair's clock at a large rate difference (ref_k27d.py).
 const { checkK27d } = await import('./check-k27d.mjs');
 await checkK27d({ build, ok });
-// K30: a pair's match against chance (BL714) (ref_k30.py).
+// K30: a pair's match against chance (BL814) (ref_k30.py).
 const { checkK30 } = await import('./check-k30.mjs');
 await checkK30({ build, ok });
 

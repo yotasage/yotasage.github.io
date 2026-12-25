@@ -21,6 +21,10 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+import { isOpen, openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedFigure from '../../../lib/smith/figure.ts';
@@ -29,6 +33,7 @@ import * as importedSvg from '../../../lib/smith/figureSvg.ts';
 import * as importedTikz from '../../../lib/smith/figureTikz.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const P = importedParts.default ?? importedParts;
@@ -63,9 +68,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -84,6 +87,7 @@ async function open(context, search = '') {
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
   await page.goto(`${base}/smith-chart/main${search ? `?${search}` : ''}`, { waitUntil: 'networkidle' });
+  await openTab(page, 'export');
   await page.waitForSelector('[data-export]');
   await page.waitForFunction(() => window.location.search.includes('v=1'));
   await frame(page);
@@ -388,14 +392,27 @@ try {
     const page = await open(desk, SWEPT);
     await clearPrefs(page);
     await page.reload({ waitUntil: 'networkidle' });
+    await openTab(page, 'export');
     await page.waitForSelector('[data-export]');
     await toExport(page);
+    // Since the tabs the section is in the inspector column (331 px wide at 1280), narrower than the narrowest figure:
+    // "Fit to screen", ticked at the start, scales the preview to that room, and the true size is the frame with it
+    // unticked (it then scrolls inside itself). Both are checked for each width; the tick is put back.
     const widths = [];
+    const frameNow = () => page.evaluate(() => ({ f: document.querySelector('[data-export-frame]').getBoundingClientRect().width, s: document.querySelector('[data-export-preview] svg').getBoundingClientRect().width,
+      fit: !!document.querySelector('[data-export-frame][data-fitted]'), room: document.querySelector('[data-export-wrap]').clientWidth, box: !!document.querySelector('[data-export-fit]') }));
     for (const [id, mm] of [['column', 88], ['text', 160], ['page', 180]]) {
       await rebuilt(page, () => page.click(`[data-export-size="${id}"]`));
-      const r = await page.evaluate(() => ({ f: document.querySelector('[data-export-frame]').getBoundingClientRect().width, s: document.querySelector('[data-export-preview] svg').getBoundingClientRect().width, fit: !!document.querySelector('[data-export-frame][data-fitted]') }));
+      let r = await frameNow();
+      if (r.fit) {
+        ok(r.box && r.f < mm * PX_PER_MM && r.f <= r.room && r.f >= r.room - 4 && Math.abs(r.s - r.f) <= 0.02, () => `frame at ${mm} mm, fitted: ${r.f} px, svg ${r.s} px in a room of ${r.room} px`);
+        await page.uncheck('[data-export-fit]');
+        await page.waitForFunction(() => !document.querySelector('[data-export-frame]').hasAttribute('data-fitted'), null, { timeout: 5000 }).catch(() => {});
+        r = await frameNow();
+      }
       widths.push(`${mm} mm: ${r.f.toFixed(3)} px (${(mm * PX_PER_MM).toFixed(3)})`);
       ok(!r.fit && Math.abs(r.f - mm * PX_PER_MM) <= 0.02 && Math.abs(r.s - mm * PX_PER_MM) <= 0.02, () => `frame at ${mm} mm: ${r.f} px, svg ${r.s} px, ${mm * PX_PER_MM} expected`);
+      if (r.box) { await page.check('[data-export-fit]'); await page.waitForFunction(() => document.querySelector('[data-export-frame]').hasAttribute('data-fitted'), null, { timeout: 5000 }).catch(() => {}); }
     }
     results.widths = widths;
 
@@ -488,6 +505,7 @@ try {
     results.png = pngs;
     // The options are kept.
     await page.reload({ waitUntil: 'networkidle' });
+    await openTab(page, 'export');
     await page.waitForSelector('[data-export]');
     await frame(page);
     ok(await page.getAttribute('[data-export-size="column"]', 'aria-pressed') === 'true' && await page.getAttribute('[data-export-tex="document"]', 'aria-pressed') === 'true', 'the options are kept after a reload');
@@ -500,11 +518,14 @@ try {
     const page = await open(desk, START);
     await clearPrefs(page);
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('[data-export]');
+    // The page starts on the Circuit tab: the toolbar's Export button (a link to #export before the tabs) opens the Export tab.
+    // The panel itself loads with the tab (BL727).
+    await page.waitForSelector('[data-export-link]');
+    ok(!(await isOpen(page, 'export')), 'a fresh page does not start on the Export tab');
     await page.focus('[data-export-link]');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.querySelector('[data-export]').smithExport.builds > 0, null, { timeout: 5000 }).catch(() => {});
-    ok(await page.evaluate(() => window.location.hash === '#export' && document.querySelector('#export').getBoundingClientRect().top < window.innerHeight), 'Enter on the toolbar\'s Export link goes to the section');
+    await page.waitForFunction(() => document.querySelector('[data-export]')?.smithExport?.builds > 0, null, { timeout: 5000 }).catch(() => {});
+    ok(await isOpen(page, 'export') && await page.evaluate(() => { const r = document.querySelector('#export').getBoundingClientRect(); return r.height > 0 && r.top < window.innerHeight; }), 'Enter on the toolbar\'s Export link goes to the section');
     const tabTo = async (sel) => {
       for (let i = 0; i < 80; i++) {
         await page.keyboard.press('Tab');
@@ -533,14 +554,19 @@ try {
     const page = await open(ctx, START);
     await setPrefs(page, { size: 'page', fit: true });
     await page.reload({ waitUntil: 'networkidle' });
+    await openTab(page, 'export');
     await page.waitForSelector('[data-export]');
     await toExport(page);
-    const st = () => page.evaluate(() => ({
-      sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
-      frame: document.querySelector('[data-export-frame]').getBoundingClientRect().width,
-      wrap: document.querySelector('[data-export-wrap]').getBoundingClientRect().width,
-      note: document.querySelector('[data-export-size-note]').textContent, fit: !!document.querySelector('[data-export-fit]'),
-    }));
+    const st = async () => {
+      const v = await page.evaluate(() => ({
+        sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+        frame: document.querySelector('[data-export-frame]').getBoundingClientRect().width,
+        wrap: document.querySelector('[data-export-wrap]').getBoundingClientRect().width,
+        note: document.querySelector('[data-export-size-note]').textContent, fit: !!document.querySelector('[data-export-fit]'),
+      }));
+      v.sw = v.cw + (await screenFit(page)).over; // The kit's measure (BL723): what reaches past the screen, also where a box hides its overflow.
+      return v;
+    };
     let s = await st();
     ok(s.sw <= s.cw, `${width} px, fitted: no horizontal scroll (${s.sw} > ${s.cw})`);
     ok(s.fit && s.frame <= s.wrap + 0.5 && /scaled to \d+ %/.test(s.note), () => `${width} px: 180 mm is fitted and says it is scaled (${JSON.stringify(s)})`);
@@ -562,8 +588,10 @@ try {
     const page = await open(desk, SWEPT);
     await setPrefs(page, { area: 'view', size: 'page', detail: 'full' });
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('[data-export]');
-    ok((await builds(page)) === 0, 'A/B: nothing is built before the section is near the screen');
+    await page.waitForSelector('[data-export-link]');
+    await frame(page);
+    ok((await page.$('[data-export]')) === null, 'A/B: the section is not on the page before its tab is opened (BL727)');
+    await openTab(page, 'export');
     await toExport(page);
     ok((await builds(page)) > 0, 'A/B: the figure was built');
     await page.evaluate(() => { window.smithPreviewHtml = document.querySelector('[data-export-preview]').innerHTML; });

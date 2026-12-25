@@ -1,5 +1,5 @@
 // Unit tests of the clock fit's vote (lib/inl/pairVote.ts; K1, BL243): the peaks of the windowed typed-array vote are
-// those of the Map it replaced, in one window or many, and the vote is linear in the edges (timed at 65 536 a log).
+// those of the Map it replaced, in one window or many, and the vote is linear in the edges (counted at 65 536 a log).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { voteJob, voteRows, type EdgeList, type VotePeak } from './pairVote';
@@ -81,29 +81,17 @@ test('K1, BL243: the vote finds the peaks the Map did, in one window or in many'
 });
 
 test('K1, BL243: the vote is linear in the edges: 65 536 a log (a 16-bit DAC in one run) against 16 384', () => {
-  const time = (edges: number) => {
-    const a = saw(edges, 64, 0, 1, 3);
-    const b = saw(edges, 64, 19_038, -1, 4);
-    const rows = voteRows(edges, 512);
-    let best = Infinity;
-    let peak = 0;
-    for (let k = 0; k < 3; k++) {
-      const t0 = performance.now();
-      const r = run(a, b, rows);
-      best = Math.min(best, performance.now() - t0);
-      peak = r.v.picked[0].bin;
-    }
-    return { ms: best, peak };
+  const work = (edges: number) => {
+    const r = run(saw(edges, 64, 0, 1, 3), saw(edges, 64, 19_038, -1, 4), voteRows(edges, 512));
+    return { work: r.at.work, peak: r.v.picked[0].bin };
   };
-  time(4096);
-  const small = time(16_384);
-  const big = time(65_536);
-  console.log(`# vote: 16 384 edges ${small.ms.toFixed(0)} ms, 65 536 edges ${big.ms.toFixed(0)} ms (512 × 65 536 = 33.6 M comparisons)`);
+  const small = work(16_384);
+  const big = work(65_536);
   // A step a second: every offset whole steps from the truth gets a vote from each row; the peak is one of them (the
   // fit's refinement tells them apart, not the vote).
   const off = (((big.peak * 200 + 100 - 19_038) % 1000) + 1000) % 1000;
   assert.ok(Math.min(off, 1000 - off) <= 300, `peak at ${big.peak * 200} ms`);
-  // Four times the edges: four times the work (a quadratic vote would take sixteen); loose for a busy machine.
-  assert.ok(big.ms / small.ms < 8, `65 536 edges took ${(big.ms / small.ms).toFixed(1)} times as long as 16 384`);
-  assert.ok(big.ms < 3000, `65 536 edges took ${big.ms.toFixed(0)} ms`);
+  // Four times the edges: four times the counted work (a quadratic vote would take sixteen). The time itself is
+  // judged in pairVote.timing.test.ts.
+  assert.ok(small.work > 0 && big.work / small.work < 5, `${big.work} steps against ${small.work}`);
 });

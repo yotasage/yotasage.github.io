@@ -1,4 +1,4 @@
-// K29 (BL723): a session opened on other logs: what is missing, what still opens, what is asked, and the chosen links.
+// K29 (BL823): a session opened on other logs: what is missing, what still opens, what is asked, and the chosen links.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EVERY, NO_LINKS, type LogLinks } from '../../../components/Inl/links';
@@ -20,14 +20,14 @@ const on = (s: SessionV1, names: string[]) => {
   return sessionLinksLost(s, missingFiles(s, parts as never), names.map((n) => ({ id: `log:${n}`, name: n })), parts);
 };
 
-test('BL723: every file open: the session as it is, no question', () => {
+test('BL823: every file open: the session as it is, no question', () => {
   const s = session(['D', 'R', 'C', 'T'], { links: LINKS });
   const f = on(s, ['D', 'R', 'C', 'T']);
   assert.equal(f.session, s);
   assert.deepEqual(f.ask, { hosts: [], links: [], own: [] });
 });
 
-test('BL723: only linked logs missing: the rest opens, each lost link is asked and none is made', () => {
+test('BL823: only linked logs missing: the rest opens, each lost link is asked and none is made', () => {
   const s = session(['D', 'R', 'C', 'T'], { links: LINKS, names: { 'log:R': 'Vref' }, edits: [{ kind: 'remove', parts: ['R.csv:9:0'] }, { kind: 'split', log: 'log:D', at: 'D.csv:9:0' }, { kind: 'join', logs: ['log:D', 'log:R'] }] as never });
   const f = on(s, ['D', 'T', 'X']);
   assert.ok(f.onlyLinks);
@@ -48,7 +48,7 @@ test('BL723: only linked logs missing: the rest opens, each lost link is asked a
   assert.deepEqual(linksChosen({}, f.ask, { hosts: {}, links: { [r]: 'log:R', [c]: 'log:C' } }, new Set([...open, 'log:R', 'log:C'])), { 'log:D': { ...NO_LINKS, reference: REF, codeLog: 'log:C', codeClock: { offsetMs: 9 } } });
 });
 
-test('BL723: an analysed log missing: not only links; its place is asked first, then its links', () => {
+test('BL823: an analysed log missing: not only links; its place is asked first, then its links', () => {
   const s = session(['D', 'R', 'C', 'T'], { links: LINKS, selections: { 'log:D': { fromMs: 1, toMs: 2, exclusions: [] } } });
   const f = on(s, ['E', 'R', 'Q']);
   assert.equal(f.onlyLinks, false);
@@ -67,12 +67,12 @@ test('BL723: an analysed log missing: not only links; its place is asked first, 
   assert.ok(c);
 });
 
-test('BL723: a log known by its content under another name goes by that name', () => {
+test('BL823: a log known by its content under another name goes by that name', () => {
   const f = on(session(['D', 'T'], { links: { 'log:D': { ...NO_LINKS, reference: { ...REF, log: 'log:Q' }, auxiliary: 'log:T' } } }), ['E', 'Q']);
   assert.deepEqual(f.ask.links.map((l) => [l.was.name, l.open]), [['Q', true], ['T', false]]);
 });
 
-test('BL723: a linked log that is also in a pair, and a file of no log, are needed; the reference of every log is asked once', () => {
+test('BL823: a linked log that is also in a pair, and a file of no log, are needed; the reference of every log is asked once', () => {
   assert.equal(on(session(['D', 'N', 'R'], { links: { 'log:D': { ...NO_LINKS, auxiliary: 'log:N' } }, pairs: [{ p: 'log:D', n: 'log:N' }] as never }), ['D', 'R']).onlyLinks, false);
   const s = session(['D', 'R'], { links: { [EVERY]: { ...NO_LINKS, reference: REF } } });
   s.files.push({ name: 'other.csv', bytes: 1 } as never);

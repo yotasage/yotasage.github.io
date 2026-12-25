@@ -44,7 +44,7 @@
 }
 
 .toolScopeCompare {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
 }
@@ -106,7 +106,7 @@
 .sideTagA {
   background: var(--ds-accent-soft);
   border: var(--ds-border-w) solid var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .sideTagB {
@@ -235,7 +235,7 @@
 }
 
 .ttCellDC {
-  color: var(--ds-warn, #d97706);
+  color: var(--ds-warn-text, #d97706);
   background: color-mix(in srgb, #f59e0b 12%, transparent);
 }
 
@@ -308,13 +308,13 @@
 
 .verdictIconOk {
   background: color-mix(in srgb, var(--ds-good) 16%, transparent);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-good) 38%, transparent);
 }
 
 .verdictIconBad {
   background: color-mix(in srgb, var(--ds-bad) 15%, transparent);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-bad) 38%, transparent);
 }
 
@@ -432,7 +432,7 @@
 }
 
 .statusTextOk {
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 620;
   font-family: var(--ds-font-ui);
   font-size: 0.78rem;
@@ -440,7 +440,7 @@
 }
 
 .statusTextMissing {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-weight: 650;
   font-family: var(--ds-font-ui);
   font-size: 0.78rem;
@@ -521,7 +521,7 @@
 
 .kmapCellMissing {
   background: color-mix(in srgb, var(--ds-bad) 15%, var(--ds-surface-solid));
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .kmapCellExtra {
@@ -648,12 +648,12 @@
 }
 
 .chainBadgeOk {
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 640;
 }
 
 .chainBadgeErr {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-weight: 660;
 }
 

@@ -8,7 +8,7 @@ export const en = {
   'qrgen.err.unexpected': 'Unexpected error: {msg}',
   'qrgen.err.logoRead': 'The logo file could not be read as an image.',
 
-  'qrgen.warn.qr1': 'Model 1 is obsolete. Most phone cameras and apps cannot read it; zxing-cpp based readers can.',
+  'qrgen.warn.qr1': 'Model 1 is obsolete. Most phone cameras and apps cannot read it. Readers based on ZXing-C++ can up to version 6; from version 7 (45 × 45 modules) they usually find no code, as they look for a version field that only Model 2 has. The code itself follows the standard.',
   'qrgen.warn.microRmqr': 'Many phone cameras do not read {sym} yet. Test with the reader that will be used.',
   'qrgen.warn.quietZone': 'The quiet zone is smaller than the {std} modules the standard requires.',
   'qrgen.warn.logoCov': 'The logo hides {covered} % of the data modules; this level can restore about {rec} % of the codewords.',
@@ -348,7 +348,7 @@ export const nb: Record<keyof typeof en, string> = {
   'qrgen.err.unexpected': 'Uventet feil: {msg}',
   'qrgen.err.logoRead': 'Logofilen kunne ikke leses som et bilde.',
 
-  'qrgen.warn.qr1': 'Modell 1 er utdatert. De fleste mobilkameraer og apper kan ikke lese den; lesere basert på zxing-cpp kan.',
+  'qrgen.warn.qr1': 'Modell 1 er utdatert. De fleste mobilkameraer og apper kan ikke lese den. Lesere basert på ZXing-C++ kan opp til versjon 6; fra versjon 7 (45 × 45 moduler) finner de vanligvis ingen kode, fordi de ser etter et versjonsfelt som bare Modell 2 har. Selve koden følger standarden.',
   'qrgen.warn.microRmqr': 'Mange mobilkameraer leser ikke {sym} ennå. Test med leseren som skal brukes.',
   'qrgen.warn.quietZone': 'Stille sone er mindre enn de {std} modulene standarden krever.',
   'qrgen.warn.logoCov': 'Logoen dekker {covered} % av datamodulene; dette nivået kan gjenopprette omtrent {rec} % av kodeordene.',

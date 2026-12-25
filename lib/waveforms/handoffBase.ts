@@ -2,6 +2,7 @@
 // constants, types and the X unit conversion, apart from the sliced build so that decimate.ts stays out of the page's
 // first load (P5c).
 
+import type { HandoffWhy } from './handoffWhy';
 import { MAX_ARRAY_BYTES } from './limits';
 
 /** The payload's version: 3 carries several columns on one time base (O1e); the FFT tool still reads version 2. */
@@ -59,7 +60,10 @@ export interface FftHandoffResult {
   ok: boolean;
   count: number;
   sampleRateHz: number;
+  /** What went wrong, in English. */
   error?: string;
+  /** BL766: the same as a code with its values, for a page that says it in the visitor's language (handoffWhy.ts). */
+  why?: { code: HandoffWhy; params: Record<string, string> };
 }
 
 /** What the build gives: the result and, when it is `ok`, the payload. */

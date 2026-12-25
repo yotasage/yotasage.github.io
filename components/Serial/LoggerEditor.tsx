@@ -16,6 +16,7 @@ import { defaultChoice, portChoices } from '../../lib/serial/page/portChoices';
 import PortSelect from './PortSelect';
 import type { TFunc } from '../../lib/ui/i18n';
 import { simPortName } from '../../lib/serial/simPorts';
+import { NumberInput } from '../UI/Fields';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import '../../lib/ui/i18nRegister/serialLoggerEd';
 import ins from '../../styles/PlotterInspector.module.css';
@@ -46,11 +47,6 @@ function rowOf(e: LoggerEntry, list: readonly ListCapture[]): { names: string[];
   const c = checkLoggerValues({ ...e, spec: { ...e.spec, template: tpl } }, { ...e.spec, template: tpl }, new Set(valuesOf(list).map((v) => v.name)));
   return { names, problem: c.problem ? c.problem.detail : null };
 }
-
-const num = (v: string): number | undefined => {
-  const n = Number(v.replace(',', '.'));
-  return v.trim() !== '' && Number.isFinite(n) && n > 0 ? n : undefined;
-};
 
 function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: LoggerSpec; colour: string }) {
   const format = spec.format;
@@ -117,7 +113,7 @@ function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: 
   );
 }
 
-export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }: { t: TFunc; lo: Loggers; open: boolean; pin?: (column: string) => ReactNode; captures: readonly ListCapture[]; openCapture?: (id: string | null) => void }) {
+export default function LoggerEditor({ t, lo, open, pin, pinned, captures, openCapture }: { t: TFunc; lo: Loggers; open: boolean; pin?: (column: string) => ReactNode; /** BL667: whether a value has (or, on a new logger, will have) a tile of the logger's port. */ pinned?: (value: string) => boolean; captures: readonly ListCapture[]; openCapture?: (id: string | null) => void }) {
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const draft = lo.draft;
   // S6c1 (D289): Escape closes the editor from anywhere on the page, as × does, once nothing else took the key (the
@@ -270,6 +266,8 @@ export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }
                 openCapture(null);
               } : undefined} waiting={!!draft.waitFor} />
               : <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} />}
+            {/* BL667 (D730): a pinned tile is a tile of the port and the value: it does not follow this logger's steps */}
+            {valuesMode && pinned && steps.some((x) => x.text !== '') && (e.values ?? []).some(pinned) && <p className={ins.hint} role="note" data-testid="serial-le-pin-every">{t('serialLoggers.ed.pinEvery')}</p>}
             {/* V4 (R29, R32): what one row holds and when it is written */}
             <RowSection t={t} e={e} names={row.names} setEntry={lo.setDraft} problem={row.problem} />
           </Section>
@@ -298,12 +296,12 @@ export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }
           </Field>
           {rotKind === 'size' && (
             <Field label={t('serialLoggers.ed.sizeMb')}>
-              <input type="text" inputMode="decimal" value={rot.size ? String(Math.round((rot.size / 1_048_576) * 100) / 100) : ''} onChange={(ev) => set((x) => ({ ...x, rotate: { size: Math.max(1024, Math.round((num(ev.target.value) ?? 1) * 1_048_576)) } }))} data-testid="serial-le-size" />
+              <NumberInput step="any" min={0.001} value={shown((rot.size ?? 0) / 1_048_576)} onChange={(v) => set((x) => ({ ...x, rotate: { size: Math.max(1024, Math.round(v * 1_048_576)) } }))} testId="serial-le-size" className="" />
             </Field>
           )}
           {rotKind === 'every' && (
             <Field label={t('serialLoggers.ed.everyMin')}>
-              <input type="text" inputMode="decimal" value={rot.every ? String(rot.every / 60) : ''} onChange={(ev) => set((x) => ({ ...x, rotate: { every: Math.max(1, (num(ev.target.value) ?? 60) * 60) } }))} data-testid="serial-le-rotate-every" />
+              <NumberInput step="any" min={0.02} value={shown((rot.every ?? 0) / 60)} onChange={(v) => set((x) => ({ ...x, rotate: { every: Math.max(1, v * 60) } }))} testId="serial-le-rotate-every" className="" />
             </Field>
           )}
         </Section>
@@ -319,6 +317,9 @@ export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }
     </aside>
   );
 }
+
+/** A size in MB or a time in minutes as its field shows it: to 5 digits after the point, so that what was typed comes back from whole bytes as it was. */
+const shown = (v: number): number => Math.round(v * 1e5) / 1e5;
 
 function gateOf(kind: string, isStart: boolean, prev: StartSpec | StopSpec | undefined): StartSpec | StopSpec | undefined {
   if (kind === 'now') return undefined;
@@ -348,14 +349,14 @@ function GateValue({ t, g, onChange }: { t: TFunc; g: StartSpec | StopSpec; onCh
   if (g.kind === 'lines') {
     return (
       <Field label={t('serialLoggers.ed.lines')}>
-        <input type="text" inputMode="numeric" value={g.count} onChange={(ev) => onChange({ ...g, count: Math.max(0, Math.floor(num(ev.target.value) ?? 0)) })} data-testid="serial-le-gate-lines" />
+        <NumberInput integer min={0} value={g.count} onChange={(count) => onChange({ ...g, count })} testId="serial-le-gate-lines" className="" />
       </Field>
     );
   }
   if (g.kind === 'after') {
     return (
       <Field label={t('serialLoggers.ed.seconds')}>
-        <input type="text" inputMode="decimal" value={g.seconds} onChange={(ev) => onChange({ ...g, seconds: num(ev.target.value) ?? 0 })} data-testid="serial-le-gate-seconds" />
+        <NumberInput step="any" min={0} value={g.seconds} onChange={(seconds) => onChange({ ...g, seconds })} testId="serial-le-gate-seconds" className="" />
       </Field>
     );
   }

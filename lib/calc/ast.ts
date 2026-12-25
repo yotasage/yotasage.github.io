@@ -1,7 +1,8 @@
 // AST node types, constructors, and plain-text / KaTeX printers for Smart Calculator.
 // Framework-free; zero external dependencies; no node:* imports.
 
-import { formatRealLatex, formatRealNumber, type UnitSpec } from './units';
+import { formatRealLatex, formatRealNumber } from './display';
+import type { UnitSpec } from './units';
 
 export type BinaryOp = '+' | '-' | '*' | '/' | '^' | '∠' | '||';
 export type UnaryOp = '+' | '-';
@@ -10,7 +11,7 @@ export type Expr =
   | { kind: 'num'; value: number; raw?: string }
   | { kind: 'ident'; name: string }
   | { kind: 'unit'; spec: UnitSpec }
-  | { kind: 'attach'; expr: Expr; unit: UnitSpec; implicitName?: string }
+  | { kind: 'attach'; expr: Expr; unit: UnitSpec }
   | { kind: 'unary'; op: UnaryOp; arg: Expr }
   | { kind: 'binary'; op: BinaryOp; left: Expr; right: Expr; implicit?: boolean }
   | { kind: 'call'; name: string; args: readonly Expr[] }
@@ -20,12 +21,7 @@ export type Expr =
 export const numNode = (value: number, raw?: string): Expr => ({ kind: 'num', value, raw });
 export const identNode = (name: string): Expr => ({ kind: 'ident', name });
 export const unitNode = (spec: UnitSpec): Expr => ({ kind: 'unit', spec });
-export const attachNode = (expr: Expr, unit: UnitSpec, implicitName?: string): Expr => ({
-  kind: 'attach',
-  expr,
-  unit,
-  implicitName,
-});
+export const attachNode = (expr: Expr, unit: UnitSpec): Expr => ({ kind: 'attach', expr, unit });
 export const unaryNode = (op: UnaryOp, arg: Expr): Expr => ({ kind: 'unary', op, arg });
 export const binaryNode = (
   op: BinaryOp,
@@ -91,7 +87,7 @@ export function substituteVar(expr: Expr, varName: string, replacement: Expr): E
     case 'ident':
       return expr.name === varName ? replacement : expr;
     case 'attach':
-      return attachNode(substituteVar(expr.expr, varName, replacement), expr.unit, expr.implicitName);
+      return attachNode(substituteVar(expr.expr, varName, replacement), expr.unit);
     case 'convert':
       return convertNode(substituteVar(expr.expr, varName, replacement), expr.target);
     case 'assign':
@@ -209,7 +205,14 @@ const FUNC_TEX: Readonly<Record<string, string>> = {
   im: '\\operatorname{Im}',
   arg: '\\arg',
   angle: '\\arg',
+  gamma: '\\Gamma',
+  vswr: '\\operatorname{VSWR}',
+  rl: '\\operatorname{RL}',
+  ml: '\\operatorname{ML}',
 };
+
+/** A literal written in a number base (`0xFF`, `0b1010`, `0o17`), printed as written. */
+const isBaseLiteral = (raw: string | undefined): boolean => raw !== undefined && /^0[xbo]/i.test(raw);
 
 /** Print an AST node as clean, human-readable mathematical plain text. */
 export function exprToText(expr: Expr, parentPrec = 0): string {
@@ -218,7 +221,7 @@ export function exprToText(expr: Expr, parentPrec = 0): string {
 
   switch (expr.kind) {
     case 'num':
-      out = formatRealNumber(expr.value, 8);
+      out = isBaseLiteral(expr.raw) ? (expr.raw as string) : formatRealNumber(expr.value, 8);
       break;
     case 'ident':
       out = expr.name === 'pi' ? 'π' : expr.name;
@@ -248,7 +251,7 @@ export function exprToText(expr: Expr, parentPrec = 0): string {
         out = `${l}·${r}`;
       } else if (expr.op === '/') {
         const l = exprToText(expr.left, 5);
-        const r = exprToText(expr.right, 6);
+        const r = expr.right.kind === 'attach' ? `(${exprToText(expr.right, 0)})` : exprToText(expr.right, 6);
         out = `${l}/${r}`;
       } else if (expr.op === '^') {
         const l = exprToText(expr.left, 9);
@@ -284,7 +287,7 @@ export function exprToLatex(expr: Expr, parentPrec = 0): string {
 
   switch (expr.kind) {
     case 'num':
-      out = formatRealLatex(expr.value, 8);
+      out = isBaseLiteral(expr.raw) ? `\\texttt{${expr.raw}}` : formatRealLatex(expr.value, 8);
       break;
     case 'ident':
       out = identToLatex(expr.name);
@@ -340,6 +343,8 @@ export function exprToLatex(expr: Expr, parentPrec = 0): string {
         out = `\\left|${exprToLatex(expr.args[0], 0)}\\right|`;
       } else if (fn === 'conj' && expr.args.length === 1) {
         out = `\\overline{${exprToLatex(expr.args[0], 0)}}`;
+      } else if (fn === 'vswr2gamma' && expr.args.length === 1) {
+        out = `\\left|\\Gamma\\right|\\left(\\operatorname{VSWR} = ${exprToLatex(expr.args[0], 0)}\\right)`;
       } else if (fn === 'exp' && expr.args.length === 1) {
         out = `e^{${exprToLatex(expr.args[0], 0)}}`;
       } else if ((fn === 'diff' || fn === 'd') && expr.args.length >= 2) {

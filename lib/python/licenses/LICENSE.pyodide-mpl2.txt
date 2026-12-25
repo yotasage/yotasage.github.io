@@ -1,6 +1,6 @@
 Pyodide & micropip — Mozilla Public License Version 2.0 (MPL-2.0)
 
-Served unmodified as separate self-hosted files from /pyodide/ on this site.
+Served unmodified as separate self-hosted files from https://python.yotasage.com/pyodide/.
 Pyodide does not carry the Exhibit B "Incompatible With Secondary Licenses" notice.
 
 Upstream source code:

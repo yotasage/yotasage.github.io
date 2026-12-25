@@ -8,6 +8,8 @@
 // (D521, D522, D532): a column may have a `read` (hex, binary, h:mm:ss) and modifiers, run after the match by
 // mods.ts when it is loaded (`registerMods`); a capture with none is the same as before.
 
+import type { RuleStep } from './rule';
+
 export type ColumnType = 'auto' | 'number' | 'text';
 
 /** V1a (R25, D521): a modifier on a captured value, run in order after the match by mods.ts (`modValue`). */
@@ -49,6 +51,9 @@ export interface RegexCaptureSpec {
   columns?: readonly ColumnSpec[];
   /** Format of the `devtime` group; default: hms when it holds a colon, else seconds. */
   deviceTime?: DeviceTimeFormat;
+  /** BL666 (D731): include and exclude steps of the capture's own: it reads only the lines that pass them (absent:
+   * every line). Applied by mods.ts, as `as` and `units` are. */
+  lines?: readonly RuleStep[];
 }
 
 export interface ValuesCaptureSpec {
@@ -61,6 +66,8 @@ export interface ValuesCaptureSpec {
    * serial.captures) and its unit. Applied by mods.ts (the worker), as modifiers are (D532). */
   as?: readonly string[];
   units?: readonly string[];
+  /** BL666: as in RegexCaptureSpec. */
+  lines?: readonly RuleStep[];
 }
 
 export type CaptureSpec = RegexCaptureSpec | ValuesCaptureSpec;
@@ -134,43 +141,6 @@ export function parseDeviceTime(text: string | undefined, format?: DeviceTimeFor
     s = s * 60 + v;
   }
   return s;
-}
-
-/**
- * A source's device-time rule (D8): a regex with a `devtime` group (seconds, ms or h:mm:ss) or with groups `h`, `m`,
- * `s` and `ms` (each optional). `read` gives seconds or NaN.
- */
-export class DeviceTimeRule {
-  private readonly re: RegExp;
-  private readonly dev: number;
-  private readonly parts: number[];
-
-  constructor(pattern: string, private readonly format?: DeviceTimeFormat) {
-    this.re = new RegExp(pattern);
-    const g = regexGroups(pattern);
-    this.dev = g.indexOf('devtime');
-    this.parts = ['h', 'm', 's', 'ms'].map((n) => g.indexOf(n));
-  }
-
-  read(text: string): number {
-    const m = this.re.exec(text);
-    if (m === null) return NaN;
-    if (this.dev > 0) return parseDeviceTime(m[this.dev], this.format);
-    const [h, mi, s, ms] = this.parts;
-    let any = false;
-    let t = 0;
-    const add = (i: number, k: number): void => {
-      if (i > 0 && m[i] !== undefined) {
-        any = true;
-        t += Number(m[i]) * k;
-      }
-    };
-    add(h, 3600);
-    add(mi, 60);
-    add(s, 1);
-    add(ms, 0.001);
-    return any ? t : NaN;
-  }
 }
 
 class RegexCapture implements Capture {

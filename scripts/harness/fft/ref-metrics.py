@@ -7,8 +7,10 @@ names a reference window (generate.mjs writes them to fixtures/out/), plus the I
   peak bin, is above the floor - 10 dB; never fewer than its main lobe's bins. DC the same from bin 0.
 - Harmonics 2..H folded into the first Nyquist zone; one sharing bins with DC, the tone or an earlier harmonic is
   marked as overlapping and left out (D11).
-- Noise (D9): the mean noise per bin times N/2 (the excluded bins filled). SNR = Ps/Pn, SINAD = Ps/(Pn + sum Ph),
-  THD = sum Ph / Ps, ENOB with the full-scale correction, SFDR by peak bin.
+- Noise (D9): the mean noise per bin times N/2 (the excluded bins filled). SNR = Ps/Pn, THD = sum Ph / Ps. SINAD =
+  Ps/P_NAD with P_NAD = sum Ph + the mean noise per bin times the bins outside the counted harmonics (D48: a counted
+  harmonic's bins hold their own noise, so no noise is counted twice). ENOB with the full-scale correction, SFDR by
+  peak bin. A fixture whose sidecar gives R (tone-harm-noise) takes +-R bins around the tone and each harmonic.
 - Two tones with noise (D45, family two-tone-noise): both tones the signal, every product m*f1 + n*f2 of orders 2..H
   (folded; one sharing bins with DC, a tone or an earlier product left out) the distortion, each component on its
   bin (coherent rectangular) or +-R bins around its centre; P_n = unclaimed + fill * claimed bins, P_NAD = unclaimed +
@@ -141,10 +143,18 @@ def tone_metrics(x, meta, H=10):
         l0, l1, l2 = np.log(P[k_peak - 1 : k_peak + 2])
         f0 = sine_fit(x, k_peak + 0.5 * (l0 - l2) / (l0 - 2 * l1 + l2), True)['f0Bins']
     floor = float(np.median(P[1:])) / LN2
+    R = ref.get('R')
+
+    def region(centre, thr):
+        if R is None:
+            return sp.region(centre, thr)
+        k0 = int(round(centre))
+        return {k for k in range(k0 - R, k0 + R + 1) if 0 <= k < len(P)}
+
     for _ in range(2):
         thr = floor / 10.0
         dc = sp.region(0.0, thr)
-        tone = sp.region(f0, thr)
+        tone = region(f0, thr)
         claimed = set(dc) | set(tone)
         harm = []
         for k in range(2, H + 1):
@@ -152,7 +162,7 @@ def tone_metrics(x, meta, H=10):
             if hb <= 0.5 or hb >= n / 2 - 0.5:
                 harm.append({'order': k, 'overlap': 'edge', 'bins': set()})
                 continue
-            bins = sp.region(hb, thr)
+            bins = region(hb, thr)
             ov = 'dc' if bins & set(dc) else 'fundamental' if bins & set(tone) else 'harmonic' if bins & claimed else None
             harm.append({'order': k, 'overlap': ov, 'bins': bins, 'centre': hb})
             claimed |= bins
@@ -161,16 +171,19 @@ def tone_metrics(x, meta, H=10):
     ps = float(sum(P[k] for k in tone))
     rows = []
     ph = {6: 0.0, 10: 0.0}
+    own = 0
     for h in harm:
         p = float(sum(P[k] for k in h['bins'])) if h['bins'] else 0.0
         counted = h['overlap'] is None
         if counted:
+            own += len(h['bins'])
             for lim in ph:
                 if h['order'] <= lim:
                     ph[lim] += p
         rows.append({'order': h['order'], 'dbc': num(10 * math.log10(p / ps)) if p > 0 else None, 'overlap': h['overlap'], 'bins': len(h['bins'])})
     pn = floor * (n / 2)
-    sinad = 10 * math.log10(ps / (pn + ph[10]))
+    # D48: the counted harmonics' bins carry their own noise, so the fill leaves them out of SINAD's denominator.
+    sinad = 10 * math.log10(ps / (floor * (n / 2 - own) + ph[10]))
     amp = math.sqrt(2 * ps)
     outside = [k for k in range(1, len(P)) if k not in tone and k not in dc]
     k_spur = max(outside, key=lambda k: P[k])
@@ -333,7 +346,7 @@ def main():
         else:
             r.update(tone_metrics(x, meta))
             r['matlabLike'] = matlab_like(x, meta['fs'])
-            if fam in ('tone-coh', 'tone-nc', 'adc-codes'):
+            if fam in ('tone-coh', 'tone-nc', 'adc-codes', 'tone-harm-noise'):
                 r['fit3'] = sine_fit(x, meta['truth']['f0Bins'], False)
                 r['fit4'] = sine_fit(x, r['f0Bins'] if fam == 'tone-nc' else float(meta['truth']['f0Bins']) + 0.01, True)
         out[name] = r

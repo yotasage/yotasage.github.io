@@ -249,7 +249,7 @@ export function setups() {
   const single = V.presetVia('single', st);
   const stub = { ...single, exit: 'L3', feeds: [{ ...single.feeds[0] }, { layer: 'L3', length: Sk.val(2), angle: 0 }] };
   const pair = V.presetVia('pair', st);
-  const pairX = { ...pair, feeds: [{ ...pair.feeds[0], angle: 180 }, { ...pair.feeds[1], angle: 0 }] }; // as via-c45 (BL161)
+  const pairX = { ...pair, feeds: [{ ...pair.feeds[0], angle: 180 }, { ...pair.feeds[1], angle: 0 }] }; // as via-c45 (BL161); the preset's own since BL142 (check-compare.mjs holds them equal)
   const lv = St.presetStructure('pair-microstrip', st, 0.11);
   lv.s = { ...lv.s, v: 0.2 };
   return {

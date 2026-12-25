@@ -25,7 +25,8 @@ const EXCLUDED_SHELL_FILES = new Set([
   'components/PageHead.tsx',
   'lib/citation.ts',
   'styles/design-system.css',
-  'styles/DesignSystem.module.css',
+  'styles/ui-fields.css',
+  'styles/ui-kit.css',
   'styles/Licenses.module.css',
   'styles/SiteFooter.module.css',
 ]);

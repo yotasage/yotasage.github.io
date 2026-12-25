@@ -5,10 +5,11 @@ import type { DirLike } from '../../serial/logger/files';
 import type { LogFile } from '../../serial/logger/sink';
 import { adcPeriodMs, type Hmc8012, type MeterState } from '../drivers/hmc8012';
 import type { Hmc8042, SupplyState } from '../drivers/hmc8042';
-import type { Instrument } from '../drivers/identify';
+import { policyFor, type DriverId, type Instrument } from '../drivers/identify';
 import { bytesPerHour, METER_ROW_BYTES, SUPPLY_ROW_BYTES } from '../log/hmcFormat';
+import { DEFAULT_PLAN } from '../log/plan';
 import type { MeterLog, SupplyLog } from '../log/instrumentLog';
-import { recoveredBlob, removeRecovered, type BenchStore, type RecoveredFile, type StoredFile } from '../log/store';
+import { recoveredGz, removeRecovered, type BenchStore, type RecoveredFile, type StoredFile } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
 import type { Metered, PortHandle, PortSource } from './ports';
 import type { DiagKind, DiagSummary, FileView, InstrumentStatus, InstrumentView, LinkReason, LiveView, PortStatus, PortView } from './protocol';
@@ -19,6 +20,10 @@ export interface Src {
   armed: boolean;
   sim: boolean;
   unwatch: () => void;
+  /** C6 (the owner after R4): the handles any listing of this source has given in this visit, and whether one has
+   * run: a handle that comes after Add instrument and was never listed before is a port the visitor just granted. */
+  seen: WeakSet<PortHandle>;
+  noted: boolean;
 }
 
 export interface PortRec {
@@ -28,10 +33,18 @@ export interface PortRec {
   message: string;
   key: string | null;
   since: number;
-  /** Opens since the visitor's last "Connect all" or the port's last loss. */
+  /** Opens in a row that did not bind, since the visitor's last Connect or the port's last loss or bind (BL547). */
   tries: number;
+  /** Clock ms when its last open started (0: never): the slow tries after `PORT_TRIES` are timed from it (BL547). */
+  at: number;
   busy: boolean;
   metered: Metered | null;
+  /** C6: a hidden instrument is on it (`key`): never opened again in this visit while it stays hidden, and not in
+   * the page's port list. */
+  hidden: boolean;
+  /** C6 (the owner after R4): granted by the visitor through Add instrument just now: a hidden or forgotten instrument
+   * found on it comes back as if connected for the first time. */
+  granted?: boolean;
 }
 
 /** An instrument of an earlier visit (D14), as `instruments.json` in the bench root has it. */
@@ -43,6 +56,17 @@ export interface Remembered {
   driver: Instrument['driver'];
   usb: string;
   lastSeen: number;
+  /** K1 (D65): the visitor's name for it; left out when none. */
+  name?: string;
+  /** C6: removed by the visitor (hidden): never listed or connected until shown again. */
+  hidden?: boolean;
+  /** C6: a simulated instrument (kept only while hidden; the simulated ones are otherwise not remembered). */
+  simulated?: boolean;
+  /** C6: give up the browser's permission for its port when the port is next identified. */
+  forgetPort?: boolean;
+  /** C6: forgotten completely while its port was not there: listed nowhere, kept only until its port is next
+   * identified, when the permission is given up and the record dropped. */
+  gone?: boolean;
 }
 
 export interface Inst {
@@ -121,7 +145,14 @@ export async function readRemembered(root: DirLike, file: string): Promise<Remem
   const out: Remembered[] = [];
   for (const r of list as Remembered[]) {
     if (r && typeof r.key === 'string' && typeof r.model === 'string' && typeof r.serial === 'string') {
-      out.push({ key: r.key, model: r.model, serial: r.serial, firmware: String(r.firmware ?? ''), driver: r.driver ?? 'generic', usb: String(r.usb ?? ''), lastSeen: Number(r.lastSeen) || 0 });
+      const rec: Remembered = { key: r.key, model: r.model, serial: r.serial, firmware: String(r.firmware ?? ''), driver: r.driver ?? 'generic', usb: String(r.usb ?? ''), lastSeen: Number(r.lastSeen) || 0 };
+      if (typeof r.name === 'string' && r.name !== '') rec.name = r.name;
+      // C6: left out by a file of before C6 (nothing hidden); only `true` counts.
+      if (r.hidden === true) rec.hidden = true;
+      if (r.simulated === true) rec.simulated = true;
+      if (r.forgetPort === true) rec.forgetPort = true;
+      if (r.gone === true) rec.gone = true;
+      out.push(rec);
     }
   }
   return out;
@@ -172,8 +203,19 @@ function estimate(i: Inst): number {
   return 0;
 }
 
+/** BL526: each driver's console list in its own order, made once (the page offers it as "Which queries?"). */
+const QUERIES = new Map<DriverId, readonly string[]>();
+export function queriesOf(driver: DriverId): readonly string[] {
+  let q = QUERIES.get(driver);
+  if (q === undefined) {
+    q = Object.freeze([...policyFor(driver).console]);
+    QUERIES.set(driver, q);
+  }
+  return q;
+}
+
 /** `wallNow`: Unix ms now; `diag` its diagnostic summary. Takes the drivers' newest state into the record on the way. */
-export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary): InstrumentView {
+export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nickname = '', nextTry: number | null = null): InstrumentView {
   if (i.meterDrv !== null && i.meterDrv.state !== null) i.meter = i.meterDrv.state;
   if (i.supplyDrv !== null && i.supplyDrv.state !== null) i.supply = i.supplyDrv.state;
   if (i.session !== null && i.session.open) i.lastSeen = wallNow;
@@ -181,16 +223,16 @@ export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary): Ins
   return {
     key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, simulated: i.simulated, status: i.status, message: i.message,
     reason: i.reason, raw: i.raw, diag,
-    port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses,
-    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i),
+    port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses, nextTry,
+    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null, queries: queriesOf(id.driver),
   };
 }
 
-export function absentView(r: Remembered): InstrumentView {
+export function absentView(r: Remembered, nickname = ''): InstrumentView {
   return {
     key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', reason: null, raw: '',
     diag: { total: 0, warnings: 0, unseen: 0, last: 0, acked: 0 }, port: null, usb: r.usb,
-    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0,
+    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, nextTry: null, meter: null, supply: null, estimateBytesPerHour: 0, nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null, queries: queriesOf(r.driver),
   };
 }
 
@@ -242,26 +284,27 @@ export function fileViews(current: StoredFile[], recovered: RecoveredFile[]): Fi
   const files: FileView[] = [];
   for (const f of current) files.push({ ...f, current: true });
   for (const r of recovered) {
-    files.push({
-      session: r.session, id: r.id, name: r.name, kind: r.kind, model: r.model, serial: r.serial, n: r.n, size: r.size, rows: r.rows, state: r.state, started: r.started,
-      ended: r.ended, error: r.error, current: false,
-    });
+    const { found: _found, ...f } = r;
+    files.push({ ...f, current: false });
   }
   return files;
 }
 
-/** A file of this session (once the journal has released it, D49) or of an earlier one, as a Blob. */
-export async function fileBlob(store: BenchStore, recovered: RecoveredFile[], session: string, id: string): Promise<{ blob: Blob; name: string }> {
+/** A file of this session (once the journal has released it, D49) or of an earlier one, as a Blob: BL552 its plain
+ * bytes, or with `gz` as gzip named `<name>.gz`. */
+export async function fileBlob(store: BenchStore, recovered: RecoveredFile[], session: string, id: string, gz = false): Promise<{ blob: Blob; name: string }> {
   if (session === store.session) {
     const entry = store.find(id);
     if (entry === undefined) throw new Error('No such file.');
     if (entry.state === 'open') throw new Error(`${entry.name} is still being written: stop its log first.`);
     await store.released(entry);
-    return { blob: await store.blob(entry), name: entry.name };
+    return gz ? { blob: await store.gzBlob(entry), name: `${entry.name}.gz` } : { blob: await store.blob(entry), name: entry.name };
   }
   const f = recovered.find((r) => r.session === session && r.id === id);
   if (f === undefined) throw new Error('No such file.');
-  return { blob: await recoveredBlob(f), name: f.name };
+  if (!gz) return { blob: await store.recoveredBlob(f), name: f.name };
+  await store.gate(`${f.session}/${f.id}`);
+  return { blob: await recoveredGz(f), name: `${f.name}.gz` };
 }
 
 /** Deletes a released file of this session or a recovered one (taken out of `recovered`). */

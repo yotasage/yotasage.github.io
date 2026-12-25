@@ -6,6 +6,8 @@ import { en as booleanCompareEn, nb as booleanCompareNb } from './i18n/booleanCo
 import { en as booleanExamplesEn, nb as booleanExamplesNb } from './i18n/booleanExamples';
 import { en as booleanGuideEn, nb as booleanGuideNb } from './i18n/booleanGuide';
 import { en as calculatorEn, nb as calculatorNb } from './i18n/calculator';
+import { en as calculatorExamplesEn, nb as calculatorExamplesNb } from './i18n/calculatorExamples';
+import { en as calculatorGuideEn, nb as calculatorGuideNb } from './i18n/calculatorGuide';
 import { en as calculusEn, nb as calculusNb } from './i18n/calculus';
 import { en as calculusIdentitiesEn, nb as calculusIdentitiesNb } from './i18n/calculusIdentities';
 import { en as chmodEn, nb as chmodNb } from './i18n/chmod';
@@ -18,20 +20,26 @@ import { en as siteLicensesEn, nb as siteLicensesNb } from './i18n/siteLicenses'
 import { en as siteReferencesEn, nb as siteReferencesNb } from './i18n/siteReferences';
 import { en as bibliographyEn, nb as bibliographyNb } from './i18n/bibliography';
 import { en as crcEn, nb as crcNb } from './i18n/crc';
-import { en as eeEn, nb as eeNb } from './i18n/ee';
-import { en as emCoreEn, nb as emCoreNb } from './i18n/emCore';
+import { en as emShellEn } from './i18n/emShell';
+import { nb as emShellNb } from './i18n/emShellNb';
+import { en as emCoreEn } from './i18n/emCore';
+import { nb as emCoreNb } from './i18n/emCoreNb';
 import { en as emExamplesEn, nb as emExamplesNb } from './i18n/emExamples';
 import { en as emExportEn, nb as emExportNb } from './i18n/emExport';
-import { en as emStackupEn, nb as emStackupNb } from './i18n/emStackup';
+import { en as emStackupEn } from './i18n/emStackup';
+import { nb as emStackupNb } from './i18n/emStackupNb';
 import { en as emTheory1En, nb as emTheory1Nb } from './i18n/emTheory1';
 import { en as emTheory2En, nb as emTheory2Nb } from './i18n/emTheory2';
 import { en as emTheory3En, nb as emTheory3Nb } from './i18n/emTheory3';
 import { en as emTheory4En, nb as emTheory4Nb } from './i18n/emTheory4';
-import { en as emTraceEn, nb as emTraceNb } from './i18n/emTrace';
+import { en as emTraceEn } from './i18n/emTrace';
+import { nb as emTraceNb } from './i18n/emTraceNb';
 import { en as emViaEn, nb as emViaNb } from './i18n/emVia';
 import { en as emWavesEn, nb as emWavesNb } from './i18n/emWaves';
-import { en as emWhys1En, nb as emWhys1Nb } from './i18n/emWhys1';
-import { en as emWhys2En, nb as emWhys2Nb } from './i18n/emWhys2';
+import { en as emWhys1En } from './i18n/emWhys1';
+import { nb as emWhys1Nb } from './i18n/emWhys1Nb';
+import { en as emWhys2En } from './i18n/emWhys2';
+import { nb as emWhys2Nb } from './i18n/emWhys2Nb';
 import { en as emWhys3En, nb as emWhys3Nb } from './i18n/emWhys3';
 import { en as fftEn } from './i18n/fft';
 import { nb as fftNb } from './i18n/fftNb';
@@ -206,7 +214,14 @@ import { en as benchEn, nb as benchNb } from './i18n/bench';
 import { en as benchDeckEn, nb as benchDeckNb } from './i18n/benchDeck';
 import { en as benchViewEn, nb as benchViewNb } from './i18n/benchView';
 import { en as benchWarnEn, nb as benchWarnNb } from './i18n/benchWarn';
+import { en as benchDebugEn, nb as benchDebugNb } from './i18n/benchDebug';
 import { en as benchDiagEn, nb as benchDiagNb } from './i18n/benchDiag';
+import { en as benchFilesEn, nb as benchFilesNb } from './i18n/benchFiles';
+import { en as benchB1bEn, nb as benchB1bNb } from './i18n/benchB1b';
+import { en as benchB2En, nb as benchB2Nb } from './i18n/benchB2';
+import { en as benchFrameEn, nb as benchFrameNb } from './i18n/benchFrame';
+import { en as benchPlanEn, nb as benchPlanNb } from './i18n/benchPlan';
+import { en as benchWhyEn, nb as benchWhyNb } from './i18n/benchWhy';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
 import { en as notepadEn, nb as notepadNb } from './i18n/notepad';
@@ -227,8 +242,10 @@ import { en as pdfToolsEn, nb as pdfToolsNb } from './i18n/pdfTools';
 import { en as plotterEn } from './i18n/plotter';
 import { nb as plotterNb } from './i18n/plotterNb';
 import { en as plotterFormatsEn, nb as plotterFormatsNb } from './i18n/plotterFormats';
+import { en as plotterFormulaEn, nb as plotterFormulaNb } from './i18n/plotterFormula';
 import { en as plotterRtbEn, nb as plotterRtbNb } from './i18n/plotterRtb';
 import { en as plotterFitEn, nb as plotterFitNb } from './i18n/plotterFit';
+import { en as plotterRunEn, nb as plotterRunNb } from './i18n/plotterRun';
 import { en as plotterSendEn, nb as plotterSendNb } from './i18n/plotterSend';
 import { en as plotterExportEn, nb as plotterExportNb } from './i18n/plotterExport';
 import { en as plotterBodeEn, nb as plotterBodeNb } from './i18n/plotterBode';
@@ -263,22 +280,36 @@ import { en as qrGenEn, nb as qrGenNb } from './i18n/qrGen';
 import { en as qrReadEn, nb as qrReadNb } from './i18n/qrRead';
 import { en as regexEn, nb as regexNb } from './i18n/regex';
 import { en as regexCheatEn, nb as regexCheatNb } from './i18n/regexCheat';
+import { en as regexExplainEn, nb as regexExplainNb } from './i18n/regexExplain';
 import { en as resistorEn, nb as resistorNb } from './i18n/resistor';
 import { en as resistorCombosEn, nb as resistorCombosNb } from './i18n/resistorCombos';
 import { en as resistorDesignEn, nb as resistorDesignNb } from './i18n/resistorDesign';
 import { en as resistorRefEn, nb as resistorRefNb } from './i18n/resistorRef';
+import { en as resistorShellEn, nb as resistorShellNb } from './i18n/resistorShell';
 import { en as resistorTheoryEn, nb as resistorTheoryNb } from './i18n/resistorTheory';
 import { en as simsetupEn, nb as simsetupNb } from './i18n/simsetup';
-import { en as smithCoreEn, nb as smithCoreNb } from './i18n/smithCore';
-import { en as smithExamplesEn, nb as smithExamplesNb } from './i18n/smithExamples';
-import { en as smithLearnEn, nb as smithLearnNb } from './i18n/smithLearn';
-import { en as smithSolveEn, nb as smithSolveNb } from './i18n/smithSolve';
-import { en as smithSweepEn, nb as smithSweepNb } from './i18n/smithSweep';
-import { en as smithTheory1En, nb as smithTheory1Nb } from './i18n/smithTheory1';
-import { en as smithTheory2En, nb as smithTheory2Nb } from './i18n/smithTheory2';
-import { en as smithTheory3En, nb as smithTheory3Nb } from './i18n/smithTheory3';
-import { en as smithTheory4En, nb as smithTheory4Nb } from './i18n/smithTheory4';
-import { en as smithWhysEn, nb as smithWhysNb } from './i18n/smithWhys';
+import { en as smithCoreEn } from './i18n/smithCore';
+import { nb as smithCoreNb } from './i18n/smithCoreNb';
+import { en as smithExamplesEn } from './i18n/smithExamples';
+import { nb as smithExamplesNb } from './i18n/smithExamplesNb';
+import { en as smithLearnEn } from './i18n/smithLearn';
+import { nb as smithLearnNb } from './i18n/smithLearnNb';
+import { en as smithShellEn } from './i18n/smithShell';
+import { nb as smithShellNb } from './i18n/smithShellNb';
+import { en as smithSolveEn } from './i18n/smithSolve';
+import { nb as smithSolveNb } from './i18n/smithSolveNb';
+import { en as smithSweepEn } from './i18n/smithSweep';
+import { nb as smithSweepNb } from './i18n/smithSweepNb';
+import { en as smithTheory1En } from './i18n/smithTheory1';
+import { nb as smithTheory1Nb } from './i18n/smithTheory1Nb';
+import { en as smithTheory2En } from './i18n/smithTheory2';
+import { nb as smithTheory2Nb } from './i18n/smithTheory2Nb';
+import { en as smithTheory3En } from './i18n/smithTheory3';
+import { nb as smithTheory3Nb } from './i18n/smithTheory3Nb';
+import { en as smithTheory4En } from './i18n/smithTheory4';
+import { nb as smithTheory4Nb } from './i18n/smithTheory4Nb';
+import { en as smithWhysEn } from './i18n/smithWhys';
+import { nb as smithWhysNb } from './i18n/smithWhysNb';
 import { en as stimulusEn, nb as stimulusNb } from './i18n/stimulus';
 import { en as textcaseEn, nb as textcaseNb } from './i18n/textcase';
 import { en as timedateEn, nb as timedateNb } from './i18n/timedate';
@@ -308,6 +339,8 @@ export const en = {
   ...booleanExamplesEn,
   ...booleanGuideEn,
   ...calculatorEn,
+  ...calculatorExamplesEn,
+  ...calculatorGuideEn,
   ...calculusEn,
   ...calculusIdentitiesEn,
   ...fftEn,
@@ -401,6 +434,7 @@ export const en = {
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
+  ...plotterRunEn,
   ...plotterSendEn,
   ...plotterExportEn,
   ...plotterBodeEn,
@@ -415,6 +449,7 @@ export const en = {
   ...plotterMultiEn,
   ...plotterSpecEn,
   ...plotterFormatsEn,
+  ...plotterFormulaEn,
   ...plotterShellEn,
   ...plotterStudioEn,
   ...plotterInspectorEn,
@@ -431,7 +466,9 @@ export const en = {
   ...smithTheory3En,
   ...smithTheory4En,
   ...smithWhysEn,
-  ...eeEn,
+  ...resistorShellEn,
+  ...smithShellEn,
+  ...emShellEn,
   ...emCoreEn,
   ...emExamplesEn,
   ...emExportEn,
@@ -458,13 +495,21 @@ export const en = {
   ...benchDeckEn,
   ...benchViewEn,
   ...benchWarnEn,
+  ...benchDebugEn,
   ...benchDiagEn,
+  ...benchFilesEn,
+  ...benchB1bEn,
+  ...benchB2En,
+  ...benchFrameEn,
+  ...benchPlanEn,
+  ...benchWhyEn,
   ...crcEn,
   ...chmodEn,
   ...colorEn,
   ...loremEn,
   ...regexEn,
   ...regexCheatEn,
+  ...regexExplainEn,
   ...textcaseEn,
   ...timedateEn,
   ...timestampEn,
@@ -515,6 +560,8 @@ export const nb: Record<TranslationKey, string> = {
   ...booleanExamplesNb,
   ...booleanGuideNb,
   ...calculatorNb,
+  ...calculatorExamplesNb,
+  ...calculatorGuideNb,
   ...calculusNb,
   ...calculusIdentitiesNb,
   ...fftNb,
@@ -608,6 +655,7 @@ export const nb: Record<TranslationKey, string> = {
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,
+  ...plotterRunNb,
   ...plotterSendNb,
   ...plotterExportNb,
   ...plotterBodeNb,
@@ -622,6 +670,7 @@ export const nb: Record<TranslationKey, string> = {
   ...plotterMultiNb,
   ...plotterSpecNb,
   ...plotterFormatsNb,
+  ...plotterFormulaNb,
   ...plotterShellNb,
   ...plotterStudioNb,
   ...plotterInspectorNb,
@@ -638,7 +687,9 @@ export const nb: Record<TranslationKey, string> = {
   ...smithTheory3Nb,
   ...smithTheory4Nb,
   ...smithWhysNb,
-  ...eeNb,
+  ...resistorShellNb,
+  ...smithShellNb,
+  ...emShellNb,
   ...emCoreNb,
   ...emExamplesNb,
   ...emExportNb,
@@ -665,13 +716,21 @@ export const nb: Record<TranslationKey, string> = {
   ...benchDeckNb,
   ...benchViewNb,
   ...benchWarnNb,
+  ...benchDebugNb,
   ...benchDiagNb,
+  ...benchFilesNb,
+  ...benchB1bNb,
+  ...benchB2Nb,
+  ...benchFrameNb,
+  ...benchPlanNb,
+  ...benchWhyNb,
   ...crcNb,
   ...chmodNb,
   ...colorNb,
   ...loremNb,
   ...regexNb,
   ...regexCheatNb,
+  ...regexExplainNb,
   ...textcaseNb,
   ...timedateNb,
   ...timestampNb,

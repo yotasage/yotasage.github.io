@@ -1,4 +1,4 @@
-/** K31 (BL587): the exported Python script's part for the DNL bars' run-to-run term (script.ts puts it in its body): a
+/** K31 (BL887): the exported Python script's part for the DNL bars' run-to-run term (script.ts puts it in its body): a
  *  port of stepBars.ts and of `stepTermsJob` (linearityPool.ts), numpy alone. */
 export const STEP_TERMS = String.raw`
 def carry_order(code, step):

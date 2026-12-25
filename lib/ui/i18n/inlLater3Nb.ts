@@ -55,7 +55,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.steps.bands': 'Kutt etter besøkslengde',
   'inl.steps.band': 'Besøk på omtrent {len} avlesninger ({n})',
   'inl.steps.bandsNote': 'Besøk av ulik lengde setter seg ulikt, så hvert bånd av lengder har egne kutt.',
-  // K27a (BL591)
+  // K27a (BL891)
   'inl.steps.of': 'Innsving for',
   'inl.steps.ofHint': 'Hva figuren og kuttene ved siden av viser: alle besøk stilt sammen etter kantene, et bånd av besøkslengder, eller ett steg alene.',
   'inl.steps.ofAll': 'Alle besøk ({n})',
@@ -103,7 +103,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.mem.keepAskTitle': 'Be nettleseren beholde de nylige loggene til du sletter dem (den kan si ja, spørre deg eller si nei)',
   // K16 (BL250).
   'inl.part.grabTitle': 'Dra filen til en annen logg, eller trykk mellomrom og velg loggen med ↑/↓',
-  // K27a (BL581)
+  // K27a (BL881)
   'inl.time.factor': 'Tid × faktor',
   'inl.time.factorHint': 'Virkelige sekunder per sekund i tidsstemplene, når du kjenner den virkelige tiden (for eksempel 1.002342). Regnes fra loggens første måling; tomt: som stemplet.',
   'inl.time.offset': 'Tidsforskyvning',

@@ -10,6 +10,7 @@ import type {
 import { useI18n } from '../../lib/ui/i18n';
 import SiInput from './SiInput';
 import styles from '../../styles/Stimulus.module.css';
+import { NumberInput } from '../UI/Fields';
 
 const BIT_WIDTH_CHOICES = [4, 6, 8, 10, 12, 14, 16, 18, 20, 24] as const;
 
@@ -119,31 +120,23 @@ export default function BitStreamControls({
           <>
             <label className={styles.field} htmlFor="exp-bit-vlow">
               <span className={styles.fieldLabel}>{t('stim.exp.bitVlow')}</span>
-              <input
+              <NumberInput
                 id="exp-bit-vlow"
-                type="number"
-                step="0.1"
+                step={0.1}
                 className={styles.input}
                 value={bitOptions.vLow}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) patch({ vLow: v });
-                }}
+                onChange={(vLow) => patch({ vLow })}
               />
             </label>
 
             <label className={styles.field} htmlFor="exp-bit-vhigh">
               <span className={styles.fieldLabel}>{t('stim.exp.bitVhigh')}</span>
-              <input
+              <NumberInput
                 id="exp-bit-vhigh"
-                type="number"
-                step="0.1"
+                step={0.1}
                 className={styles.input}
                 value={bitOptions.vHigh}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) patch({ vHigh: v });
-                }}
+                onChange={(vHigh) => patch({ vHigh })}
               />
             </label>
           </>

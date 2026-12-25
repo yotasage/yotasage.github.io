@@ -134,6 +134,6 @@ tab's figure input, `components/Inl/export/figureInput.ts` and `inputs/results.t
 - **Words**: `lib/ui/i18n/inlUnits.ts`/`inlUnitsNb.ts` (first load: `inl.unit.label`, `inl.lim.perRange`, `asCurve`,
   `formElse`, `tile2`, `titleValue`), `inlUnits2.ts`/`inlUnits2Nb.ts` (the editor's, registered by
   `lib/ui/i18nRegister/inlUnits2.ts`); `inl.head.limitEach` is now "Limit {v} at every code" (the unit in `v`).
-- **Backlog**: BL264 and BL273 done (move to done-2.md). New items to consider: the comparison charts in V / % FS with
+- **Backlog**: BL264 and BL273 done (move to done-inl.md). New items to consider: the comparison charts in V / % FS with
   a per-range limit (from "Left"), and the headhome harness's Customize… unit picks.
 - **backlog-sweep.md**: K15 done, B-JS 112.99 kB.

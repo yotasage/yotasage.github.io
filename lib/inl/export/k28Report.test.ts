@@ -1,4 +1,4 @@
-// K28 (BL722): the report's paragraphs on the bars and the method follow the tests it holds, in both languages.
+// K28 (BL822): the report's paragraphs on the bars and the method follow the tests it holds, in both languages.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { reportWords } from '../../../components/Inl/reportWords';

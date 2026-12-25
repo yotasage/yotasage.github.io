@@ -18,6 +18,12 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+// The page's words (the band's sentences, the kinds' names) are registered by the page; a script that makes the same
+// sentences in Node registers them too.
+import '../../../lib/ui/i18nRegister/smith.ts';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
@@ -25,6 +31,7 @@ import * as importedConvert from '../../../lib/smith/convert.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedReadout from '../../../components/Smith/readout.ts';
 import * as importedBandText from '../../../components/Smith/bandText.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const SW = importedSweep.default ?? importedSweep;
@@ -61,9 +68,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -81,12 +86,14 @@ const CASES = [
 ];
 const D = 4;
 
+/** The two forms the page words out since its texts were translated (d76046f4): ℓ is "Length", θ is "θ at f0". */
+const FORM_WORDS = { len: 'Length', deg: 'θ at f0' };
 /** The report's texts in Node, from the engine: the circuit, every node (z, Z, Γ, VSWR, RL), the sweep's figures and markers. */
 function expected(c, sweep) {
   const parts = c.parts.map((p) => {
     const vals = S.formsOf(p.kind).filter((f) => f.id !== 'n').map((f) => {
       const v = S.formValue(f.id, p, c);
-      return `${f.label} = ${f.unit === 'λ' ? `${Q.formatAmount(v, '', D)} λ` : f.unit === '°' ? `${Q.formatAmount(v, '', D)}°` : Q.formatAmount(v, f.unit, D)}`;
+      return `${FORM_WORDS[f.id] ?? f.label} = ${f.unit === 'λ' ? `${Q.formatAmount(v, '', D)} λ` : f.unit === '°' ? `${Q.formatAmount(v, '', D)}°` : Q.formatAmount(v, f.unit, D)}`;
     });
     return `${S.KIND_NAMES[p.kind]}: ${vals.join(', ')}`;
   });
@@ -275,7 +282,10 @@ try {
       ok(s.chartSvgs === 2 && s.chartFrame && Math.abs(s.chartFrame.w - 150 * 96 / 25.4) < 1 && s.chartFrame.h > 300, () => `${tag}: the chart's copy, two SVGs, 150 mm wide (${s.chartSvgs}, ${JSON.stringify(s.chartFrame)})`);
       ok(s.rim.n > 20 && s.rim.nCut === 0, () => `${tag}: every rim scale label inside the printed chart (${s.rim.n} labels, ${s.rim.nCut} cut: ${s.rim.cut.join(' | ')})`);
       ok(s.plot && s.plotBox && Math.abs(s.plotBox.w / s.plotBox.h - 680 / 240) < 0.02, () => `${tag}: the plot's SVG copy at 680:240 (${JSON.stringify(s.plotBox)})`);
-      ok(s.bodyBg === 'rgb(255, 255, 255)' && s.ink === 'rgb(29, 28, 25)' && s.chartBg === '#fff', () => `${tag}: light colours (${s.bodyBg}, ${s.ink}, ${s.chartBg})`);
+      // The ink is the design system's print ink since 0e12806e (black; the tool's own rgb(29, 28, 25) before): any near-black on white.
+      ok(s.bodyBg === 'rgb(255, 255, 255)' && (s.ink.match(/\d+/g) ?? [255]).slice(0, 3).every((v) => Number(v) <= 48) && s.chartBg === '#fff', () => `${tag}: light colours (${s.bodyBg}, ${s.ink}, ${s.chartBg})`);
+      // The fonts first: a page printed before its web fonts are in has other line breaks, and the two themes' texts then differ.
+      await p.evaluate(() => document.fonts.ready);
       const pdf = await p.pdf({ format: paper, preferCSSPageSize: false });
       const file = join(out, `report-${scheme}-${paper}.pdf`);
       writeFileSync(file, pdf);
@@ -309,7 +319,13 @@ try {
     ok(await p.evaluate(() => window.__printed) === 2, `${scheme}: Print report calls window.print with the chart and the plot made`);
     await ctx.close();
   }
-  if (texts['light A4'] && texts['dark A4']) ok(texts['light A4'].replace(/\d{1,2}\/\d{1,2}\/\d{4},?\d{1,2}:\d{2}:\d{2}(AM|PM)?/g, '') === texts['dark A4'].replace(/\d{1,2}\/\d{1,2}\/\d{4},?\d{1,2}:\d{2}:\d{2}(AM|PM)?/g, ''), 'the light and the dark theme print the same text');
+  // The same letters, units and symbols in both themes, whatever their order, with the numbers left out. The numbers have
+  // their own rows per theme above ("the PDF's text holds every report value"); here they cannot stay, because the
+  // printed chart is now and then 1 px taller in one print than in the other (seen 2026-12-23, in either theme, see
+  // docs/testing/notes-page-checks-2026-12.md), and pdftotext then reads the chart's scattered, partly overlapping
+  // labels (numbers, and the markers' and nodes' names) in another order, among the lines of the text beside it, and merges other ones.
+  const words = (t) => t.replace(/\d{1,2}\/\d{1,2}\/\d{4},?\d{1,2}:\d{2}:\d{2}(AM|PM)?/g, '').replace(/[\d.,+\-−∞°]/g, '').split('').sort().join('');
+  if (texts['light A4'] && texts['dark A4']) ok(words(texts['light A4']).length > 500 && words(texts['light A4']) === words(texts['dark A4']), 'the light and the dark theme print the same text');
 
   // ---------- 320 and 390 px on screen ----------
   for (const [width, scheme] of [[390, 'light'], [320, 'dark']]) {
@@ -319,7 +335,7 @@ try {
     await frame(p);
     const fits = await p.evaluate(() => { const r = document.querySelector('[data-report]').getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth + 0.5; });
     ok(fits, `${width} px: the report fits the width`);
-    ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width} px: no horizontal scroll`);
+    ok(await screenFit(p).then((f) => f.fits), `${width} px: no horizontal scroll`);
     const cut = await cutCells(p);
     ok(cut.length === 0, () => `${width} px: no table cell cut (${cut.slice(0, 4).join(' | ')})`);
     if (outArg && outArg !== '-') await p.screenshot({ path: join(out, `report-${width}.png`) });

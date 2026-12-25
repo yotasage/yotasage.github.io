@@ -17,6 +17,9 @@ import { type Box, eyeBadgeText, placeEyeBadge } from './eyeBadge';
 import { type DayMark, dayMarks } from '../dayMarks';
 import type { MiniFftResult } from '../miniFft';
 import { computeHistogram, type HistogramData } from '../stats';
+import { cursorTrace, measuredTrace } from '../measuredRun';
+import { shownRecord } from '../shownRecord';
+import { isFamily, measuredRun, runName } from '../sweepView';
 import { traceLength, traceSampleAt, traceXf } from '../traceData';
 import type { HistStats } from '../histMulti';
 import type {
@@ -364,16 +367,17 @@ function cursorsOf(c: CursorState | undefined, theme: PlotThemeTokens, layout: P
   if (c.enabled) {
     const snap = c.snapMode ?? 'free';
     const active = snap === 'free' || layout.isHistogram || layout.isXY ? null : (data.find((t) => t.config.visible) ?? null);
-    const sampleOf = (x: number, traceId: string | null | undefined, color: string): SceneCursor['sample'] => {
+    const sampleOf = (x: number, traceId: string | null | undefined, run: number | undefined, color: string): SceneCursor['sample'] => {
       if (!active) return undefined;
-      const tr = snap === 'closest' && traceId ? (data.find((t) => t.config.id === traceId && t.config.visible) ?? active) : active;
-      const y = traceSampleAt(tr, x);
+      const own = snap === 'closest' && traceId ? data.find((t) => t.config.id === traceId && t.config.visible) : undefined;
+      const tr = own ?? active;
+      const y = traceSampleAt(cursorTrace(tr, own && run), x);
       return Number.isFinite(y) ? { traceId: tr.config.id, y, axis: tr.config.yAxis === 'right' ? 'right' : 'left', color } : undefined;
     };
     const aColor = c.aColor || theme.cursorA;
     const bColor = c.bColor || theme.cursorB;
-    out.push({ id: 'A', orientation: 'v', value: c.a, label: c.aLabel ?? 'A', color: aColor, subplot: null, axis: 'left', sample: sampleOf(c.a, c.aTraceId, aColor) });
-    out.push({ id: 'B', orientation: 'v', value: c.b, label: c.bLabel ?? 'B', color: bColor, subplot: null, axis: 'left', sample: sampleOf(c.b, c.bTraceId, bColor) });
+    out.push({ id: 'A', orientation: 'v', value: c.a, label: c.aLabel ?? 'A', color: aColor, subplot: null, axis: 'left', sample: sampleOf(c.a, c.aTraceId, c.aRun, aColor) });
+    out.push({ id: 'B', orientation: 'v', value: c.b, label: c.bLabel ?? 'B', color: bColor, subplot: null, axis: 'left', sample: sampleOf(c.b, c.bTraceId, c.bRun, bColor) });
   }
   if (c.yEnabled) {
     // As the overlay draws them: a lane that is no analog lane falls back to the first analog lane, and a cursor
@@ -479,13 +483,14 @@ export function buildFigure(
     };
     if (sub.kind === 'fft') {
       const fft = layout.cachedMiniFft;
+      const of = sub.traces[0];
       if (fft && sub.fftXDomain) {
         s.inset = {
           kind: 'mini-fft',
           fft,
           xDomain: sub.fftXDomain,
           color: sub.traces[0]?.config.color ?? '#0284c7',
-          badge: `FFT Peak: ${formatEng(fft.peakFreqHz, 'Hz')} (${fft.peakMagDb.toFixed(1)} dB) · N=${fft.nFft}`,
+          badge: `FFT Peak: ${formatEng(fft.peakFreqHz, 'Hz')} (${fft.peakMagDb.toFixed(1)} dB) · N=${fft.nFft}${isFamily(of?.sweep) ? ` · ${runName(of.sweep, measuredRun(of.sweep, of.config.sweepView))}` : ''}`,
           yLabel: 'FFT [dB]',
         };
       }
@@ -496,7 +501,7 @@ export function buildFigure(
     if (layout.isHistogram && series.length > 0) {
       s.content = 'histogram';
       const tr = series[0];
-      const hist = layout.cachedHistogram ?? computeHistogram(tr.trace.y, figure.histogram.bins, figure.histogram.density);
+      const hist = layout.cachedHistogram ?? computeHistogram(shownRecord(tr.trace).y, figure.histogram.bins, figure.histogram.density);
       if (hist) {
         s.histogram = { series: tr, data: hist, density: figure.histogram.density, gaussian: Boolean(figure.histogram.showGaussianFit), gaussianColor: theme.cursorA };
         const multi = layout.cachedHistograms;
@@ -587,7 +592,8 @@ export function buildFigure(
           series.find((t) => t.kind === 'analog');
         if (se) {
           const model = figure.regression.model ?? 'poly';
-          const fit = cachedScientificFit(se.trace.x, se.trace.y, model, figure.regression.degree, layout.xDomain.min, layout.xDomain.max);
+          const one = measuredTrace(se.trace);
+          const fit = cachedScientificFit(one.x, one.y, model, figure.regression.degree, layout.xDomain.min, layout.xDomain.max);
           if (fit) {
             s.fit = {
               series: se,

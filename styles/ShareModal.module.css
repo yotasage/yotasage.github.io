@@ -267,7 +267,7 @@ dialog.dialog::backdrop {
   margin: 0;
   padding: 14px;
   font-size: 0.8rem;
-  color: var(--ds-bad, #dc2626);
+  color: var(--ds-bad-text, #dc2626);
   text-align: center;
   line-height: 1.45;
 }
@@ -479,8 +479,8 @@ dialog.dialog::backdrop {
 }
 
 .primaryBtn {
-  border: var(--ds-border-w, 1px) solid var(--ds-accent, #2563eb);
-  background: var(--ds-accent, #2563eb);
+  border: var(--ds-border-w, 1px) solid var(--ds-accent-fill, #2563eb);
+  background: var(--ds-accent-fill, #2563eb);
   color: var(--ds-accent-ink, #ffffff);
 }
 
@@ -684,7 +684,7 @@ dialog.dialog::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--ds-accent, #2563eb);
+  color: var(--ds-accent-text, #2563eb);
   font-size: 0.79rem;
   font-weight: 600;
   text-decoration: none;

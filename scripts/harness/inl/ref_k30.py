@@ -2,11 +2,11 @@
 
     python ref_k30.py <in.json> <out.json>
 
-`evidence` (BL714): two logs' edges (`t` ms, `s` signed step), the stretches each log covers, a map t_b = at + rate (t − x0),
+`evidence` (BL814): two logs' edges (`t` ms, `s` signed step), the stretches each log covers, a map t_b = at + rate (t − x0),
 the sign relation and the places tried. ln of how much likelier the edges are for two meters on the same steps than for
 logs that share nothing, over the time both cover less three readings at each end of a stretch.
 
-`alias` (BL716): one log's visits as the drift model had them (columns x, weights w, what it leaves r). The bends' part
+`alias` (BL816): one log's visits as the drift model had them (columns x, weights w, what it leaves r). The bends' part
 from whole n × n covariances and the codes' levels from a regression on the codes and x, not the engine's reduced sums.
 """
 import json

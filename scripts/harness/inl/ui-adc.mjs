@@ -414,6 +414,6 @@ export async function areaAdc(browser, base, flags, h) {
   await ph.context.close();
   // K11b (BL419): the ADC rail's picked-code block (ui-k11b.mjs).
   await areaAdcK11b(browser, base, flags, h);
-  // K22 (BL401–BL406, BL442–BL445, BL448, BL712): the fields, verdict, warnings, code range and wait (ui-k22.mjs).
+  // K22 (BL401–BL406, BL442–BL445, BL448, BL812): the fields, verdict, warnings, code range and wait (ui-k22.mjs).
   await areaAdcK22(browser, base, flags, h);
 }

@@ -6,7 +6,7 @@
  */
 
 import { exportFigure } from './scene/export';
-import { matplotlibScript } from './scene/matplotlib';
+import { MPL_UNITS, matplotlibScript } from './scene/matplotlib';
 import { TIKZ_UNITS, tikzDocument } from './scene/tikz';
 import type { CursorState, FigureConfig, ResolvedTrace, SiteShade } from './types';
 
@@ -28,6 +28,6 @@ export function exportPlotTikz(traces: ResolvedTrace[], figure: FigureConfig, cu
 
 /** Generate a matplotlib script (.py) that draws the figure from the data file beside it. */
 export function generateMatplotlibCode(traces: ResolvedTrace[], figure: FigureConfig, cursors?: CursorState, opts: CodeExportOptions = {}): string {
-  const ef = exportFigure(traces, figure, cursors ?? NO_CURSORS, 960, false, opts.isSiteDark ?? false, { xUnit: opts.xUnit }, false);
+  const ef = exportFigure(traces, figure, cursors ?? NO_CURSORS, MPL_UNITS, false, opts.isSiteDark ?? false, { xUnit: opts.xUnit }, false);
   return matplotlibScript(ef, opts.dataFile ?? 'plotter_data.csv');
 }

@@ -90,7 +90,7 @@ export default function Chart({ mode, z0 = 50, tools, sideTop, side, onView, aft
     z0Ref.current = z0;
     const v = view.current;
     if (v) v.onReadout?.(v.readX, v.readY);
-  }, [z0, digits, locale]);
+  }, [z0, digits, t]);
 
   return (
     <div className={styles.work} ref={frame}>

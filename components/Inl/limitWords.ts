@@ -34,6 +34,6 @@ export const limitsText = (t: TFunc, l: Limits): string =>
 
 /** The limits as a chart's guides over `table` (LSB of its chosen line); rows draw only with `paths` (lib/inl/limitPath.ts'
  *  `limitGuides`, with the part `more`), the one numbers always. The legend names the trace by the page's words; K26a
- *  (BL595): a path by `t`'s "Limit per code range (LSB)" (`inl.lim.legend`, a word of the part `more`). */
+ *  (BL895): a path by `t`'s "Limit per code range (LSB)" (`inl.lim.legend`, a word of the part `more`). */
 export const chartLimits = (l: Limits, table: LinearityTable | null | undefined, paths?: typeof LimitGuidesFn, t?: TFunc): LimitGuides =>
   paths ? paths(l, table, t ? (k) => t('inl.lim.legend', { what: limitText(t, l, k) ?? '' }) : undefined) : limitNumbers(l, table);

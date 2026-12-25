@@ -1,5 +1,5 @@
 /**
- * K12 (BL583): the session file's `headline` field (H1, D43), moved from config.ts so it loads with the session module
+ * K12 (BL883): the session file's `headline` field (H1, D43), moved from config.ts so it loads with the session module
  * (lib/inl/export/session.ts, loaded on first use) and not on the page's first load.
  */
 import { plainHead, put, sanitize, type HeadDoc } from './config';

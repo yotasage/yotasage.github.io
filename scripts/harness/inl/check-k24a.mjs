@@ -43,7 +43,7 @@ export function checkK24a({ build, ok, python, cases: owner }) {
       drift: { codePoly: { offsetV: [2e-4, -1e-4], gainV: [6e-6, -3e-6], c0: 15.5 } },
     });
     if (more.bend) {
-      // K31 (BL734): a new slope of o and g from every run's start, and no change per run.
+      // K31 (BL834): a new slope of o and g from every run's start, and no change per run.
       const { truth } = log;
       const slopes = truth.runs.map(() => [1.5e-3 * g(), 4e-5 * g()]);
       const from = truth.runs.map((r) => truth.visits[r.visits[0]].start / truth.n);
@@ -94,7 +94,7 @@ export function checkK24a({ build, ok, python, cases: owner }) {
     const { d } = c;
     const g = ref[i];
     const t = d.runTerm;
-    // K31 (BL734): the drift that bends at the runs' starts, the witness against a change per run.
+    // K31 (BL834): the drift that bends at the runs' starts, the witness against a change per run.
     const wit = d.bendsPress === undefined && g.witness === null ? 0 : Math.abs(d.bendsPress / g.witness - 1);
     ok(wit <= 1e-8, `${c.name}: PRESS of a drift that bends ${d.bendsPress}, numpy ${g.witness}`);
     const same = d.offsetDegree === g.dO && d.gainDegree === g.dG && !!t === g.changes;

@@ -75,7 +75,7 @@ export function changedSettings(x: InlSession): string[] {
     if (v !== null && v !== undefined && v !== EMPTY_IDEAL[k as keyof typeof EMPTY_IDEAL]) out.push(`ideal.${k} = ${val(v)}`);
   }
   if (st.interval !== '95') out.push('bars = u');
-  // K27a (BL581): the files' own times in the report's file table are as stamped.
+  // K27a (BL881): the files' own times in the report's file table are as stamped.
   for (const l of x.logs?.logs ?? []) if (l.time) out.push(`${logName(x.edit, l)}: times corrected ${timeText(l.time)} (file times as stamped)`);
   const lim = limitsOf(st);
   // K15 (BL273): each limit in its unit and form, and the check when it is the value alone.
@@ -111,7 +111,7 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
   // V5b: the chart's notes on it, as on screen (in data units, so they sit on the fitted chart where they belong).
   const chart = (kind: ResultsKind, title: string) => ({
     title,
-    // BL728: the notes are part of each size the legend is tried at, so it stands clear of them as of the data.
+    // BL828: the notes are part of each size the legend is tried at, so it stands clear of them as of the data.
     build: (theme: Parameters<typeof resultsList>[0]['theme'], W: number, H: number, head?: number) => reportLegend((width, height) => {
       const style = { traces: kindTraces(looks, kind) };
       const c = resultsList(resultsInput(src, kind, { ...base, style, names }, t, parts)(theme, width, height));
@@ -224,7 +224,7 @@ export function reportInput(x: InlSession, all: readonly ResultSource[], logs: r
     combine: t(set?.combine === 'normalised' ? 'inl.rep.combineNorm' : 'inl.rep.combinePooled'),
     line: t(`inl.line.${line}`),
   });
-  // K28 (BL722): the texts of the tests the report holds.
+  // K28 (BL822): the texts of the tests the report holds.
   const words = reportWords(t, sources.length || !adc.some((a) => a.result) ? { interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'), method } : null, adc);
   const names = logList.map((l) => logName(x.edit, l)).join(', ');
   return {

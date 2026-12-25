@@ -100,7 +100,7 @@ Done 2026-12-20 on `inl-dnl-3`, beside step K20b (theory figures) and a page ste
   scripts), check-tex's placed-text check, py-util.mjs `runPy(python, script, cwd, env, limitMs, args)`, new
   `ui-exporttab-f.mjs` (area exporttab part 6).
 - **Words**: `inl.xt.kind.session-python` in inlExportTab.ts and Nb (added).
-- **Backlog**: BL496 and BL452 done (done-2.md). BL457: its writer part done here (two lines tried in Python and
+- **Backlog**: BL496 and BL452 done (done-inl.md). BL457: its writer part done here (two lines tried in Python and
   TikZ); narrow it to the drawn chart's note. BL458 unchanged (drawn labels).
 - **styles/InlExportTab.module.css:124**: the raw fallback `#b42318` dropped (`var(--pl-danger)`), so check:repo's
   raw-colour rule passes.

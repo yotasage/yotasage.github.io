@@ -18,7 +18,9 @@
 // gets a new one. Events that happen while no file is open are kept with their own times (at most PENDING_MAX)
 // and written at the head of the next file, before its `start` line; after `start` the owner's `head` writes who
 // is connected and in what state, so every file can be read without the one before it. `stop(true)` (leaving)
-// writes kept events into a file of their own.
+// writes kept events into a file of their own. BL524: kept events are also in the session folder's
+// `pending-events.txt` (lib/bench/log/pending.ts, cut when they reach a file), and `adopt` makes a file of its own of
+// one a dead session left.
 
 import type { Clock } from '../clock';
 import type { MeterEvent, MeterState } from '../drivers/hmc8012';
@@ -28,13 +30,34 @@ import type { CloseInfo } from '../transport/transport';
 import { clockLine, isoLocal, localFields, type ClockPair } from '../../serial/logger/format';
 import type { LogFile } from '../../serial/logger/sink';
 import { eventsName } from './names';
+import { parsePending } from './pending';
 import type { BenchStore } from './store';
 
 /** Every kind a line can have. */
 export const KINDS = [
   'start', 'stop', 'connect', 'disconnect', 'state', 'settings', 'set', 'master', 'armed', 'mode', 'trip', 'selection',
   'outputs-off', 'output-live', 'gap', 'resume', 'panel-pause', 'panel-resume', 'power-cycle', 'file', 'file-closed',
-  'error', 'fault', 'compound', 'probe', 'note', 'present', 'auto-start',
+  'error', 'fault', 'compound', 'probe', 'note', 'present', 'auto-start', 'console', 'nickname', 'stream-stop',
+  // M1: a log's plan set (`rate=…; format=…; applies=now|next start`), a stop time set or taken away
+  // (`at=<local ISO>` or `at=none`), and a run or instrument stopped at its time (`at=…; stopped=<keys>`).
+  'plan', 'stop-after', 'scheduled-stop',
+  // M4: a clock measured (`offset_s=…; unc_ms=…; why=connect|request`, or `failed=…`), and a set (`result=set|refused|
+  // failed; before_s=…; after_s=…; unc_ms=…; date=…; time=…; late_ms=…; tries=…; errors=…; reason=…`).
+  'clock', 'clock-set',
+  // M5: the files on a meter, listed or read (`action=list|read; where=EXT|INT; …; result=…`).
+  'stick',
+  // BL525: the folder copy (K2), source `session`: `action=set|reconnected|cleared; name=<folder>` (`; before=<old>`
+  // when another one replaced it), `action=refused|failed|copying; name=…` (`; error=…` on failed) when its state
+  // changes, and `action=save; file=<name>; target=<name in the folder>` (`; session=<earlier session>` for a
+  // recovered file) for each file saved or joined on request.
+  'folder',
+  // BL556: a receive error on a Web Serial port (worker/rxerrors.ts), source the instrument's key or `session` while
+  // the port holds none: `error=<name>; count=<n>; port=<label>; message=<browser's text>`, and `; folded=yes` after
+  // count on the line that counts the errors of that name folded in over the 10 s after the one before.
+  'rx-error',
+  // BL566a (D-S4): a meter on SENSOR showed SENSOR? (`invalid=yes; reading=<FETC?>; count=<CALC:AVER:COUN?>`) or no
+  // longer does (`invalid=no; reading=…`, `reading=` empty when a settings change ended it): one line each.
+  'sensor',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 
@@ -45,11 +68,16 @@ export const PENDING_MAX = 20_000;
 const ENC = new TextEncoder();
 const field = (s: string): string => s.replace(/[\t\r\n]+/g, ' ');
 const yes = (b: boolean | null): string => (b === null ? '?' : b ? 'on' : 'off');
+/** K1 (D65): `; name=<nickname>` on `connect` and `present` lines, nothing when it has none (a nickname holds no
+ * `;`, tab or line break, so the pairs stay readable). */
+const named = (name: string): string => (name === '' ? '' : `; name=${name}`);
 const num = (v: number | null): string => (v === null || v !== v ? '?' : String(v));
 
 /** The meter's state as `key=value` pairs. */
 export function meterStateText(s: MeterState): string {
-  return `func=${s.func}; conf=${s.conf}; range=${num(s.range)}; autoRange=${yes(s.autoRange)}; rate=${s.rate}; null=${yes(s.nullOn)}; nullValue=${num(s.nullValue)}; trigMode=${s.trigMode}; logging=${yes(s.logging)}; errors=${s.errors.length}`;
+  // BL566a (D-S5): SENS adds its set-up (unit C, F or K).
+  const sn = s.sensor ? `; sensor=${s.sensor.pt}; wires=${s.sensor.wires}; unit=${s.sensor.unit}` : '';
+  return `func=${s.func}; conf=${s.conf}${sn}; range=${num(s.range)}; autoRange=${yes(s.autoRange)}; rate=${s.rate}; null=${yes(s.nullOn)}; nullValue=${num(s.nullValue)}; trigMode=${s.trigMode}; logging=${yes(s.logging)}; errors=${s.errors.length}`;
 }
 
 /** The supply's state as `key=value` pairs. */
@@ -98,17 +126,7 @@ export class EventLog {
   start(): void {
     if (this.file !== null) return;
     const t = this.options.clock.now();
-    const time = this.store.time;
-    const wall = t + time.offsetMs;
-    // Two files started in the same second are told apart: `…_093000.txt`, `…_093000-2.txt`.
-    let name = eventsName(localFields(wall, time.zone));
-    if (name === this.lastName) name = `${name.slice(0, -4)}-${++this.sameName}.txt`;
-    else {
-      this.lastName = name;
-      this.sameName = 1;
-    }
-    const file = (this.file = this.store.create(name, 'events', 'text', t));
-    this.raw('# Instrument control events, format 1\n# columns: time\tsource\tkind\tdetails\n');
+    const file = (this.file = this.open(t));
     this.clockPair();
     const n = this.pending;
     if (n > 0 || this.dropped > 0) {
@@ -123,10 +141,44 @@ export class EventLog {
       this.keptAt = 0;
       this.pending = 0;
       this.dropped = 0;
+      // In the events file now: never in both (BL524).
+      this.store.pending.clear();
     }
     this.line(t, SESSION, 'start', `session=${this.store.session}`);
     this.options.head?.(t);
     this.arm();
+  }
+
+  /** A new events file at stamp `t` with its two head lines. Two files started in the same second are told apart:
+   * `…_093000.txt`, `…_093000-2.txt`. */
+  private open(t: number): LogFile {
+    const time = this.store.time;
+    let name = eventsName(localFields(t + time.offsetMs, time.zone));
+    if (name === this.lastName) name = `${name.slice(0, -4)}-${++this.sameName}.txt`;
+    else {
+      this.lastName = name;
+      this.sameName = 1;
+    }
+    const file = this.store.create(name, 'events', 'text', t);
+    this.store.write(file, ENC.encode('# Instrument control events, format 1\n# columns: time\tsource\tkind\tdetails\n'));
+    return file;
+  }
+
+  /** BL524: the `pending-events.txt` a dead session left (`text`) becomes an events file of its own, closed at once;
+   * false when it holds no whole line. The lines keep their own times; no clock pair, start or stop line. */
+  adopt(text: string, session: string): boolean {
+    const { lines, dropped } = parsePending(text, PENDING_MAX);
+    if (lines.length === 0 && dropped === 0) return false;
+    const t = this.options.clock.now();
+    const file = this.open(t);
+    const n = lines.length;
+    let head = `# ${n} event${n === 1 ? '' : 's'} kept by session ${field(session)} while no events file was open, recovered after it ended without writing them, with their own times:\n`;
+    if (dropped > 0) head += `# ${dropped} earlier events of it were not kept: more than ${PENDING_MAX} happened while no events file was open\n`;
+    this.store.write(file, ENC.encode(head));
+    file.records += n;
+    for (let at = 0; at < n; at += 500) this.store.write(file, ENC.encode(lines.slice(at, Math.min(at + 500, n)).join('')));
+    this.store.close(file);
+    return true;
   }
 
   /** Writes the last line, stops the hourly clock pair and closes the file. `flush`: events kept while no file
@@ -167,6 +219,8 @@ export class EventLog {
     const text = `${isoLocal(t + time.offsetMs, time.zone)}\t${field(source)}\t${kind}\t${field(details)}\n`;
     if (file === null) {
       this.kept.push(text);
+      const side = this.store.pending;
+      side.append(text);
       if (this.pending === PENDING_MAX) {
         this.dropped++;
         // The oldest goes: the array is cut only now and then, so this stays cheap.
@@ -174,6 +228,8 @@ export class EventLog {
           this.kept = this.kept.slice(this.keptAt);
           this.keptAt = 0;
         }
+        // The side file is appended to; rewritten with the kept lines once it holds twice as many.
+        if (side.lines >= 2 * PENDING_MAX) side.rewrite(this.kept, this.keptAt, this.dropped);
       } else this.pending++;
       return;
     }
@@ -188,14 +244,14 @@ export class EventLog {
   }
 
   /** An instrument answered `*IDN?` on a port (`label`: the port as the page names it). */
-  connect(t: number, instrument: Instrument, label: string): void {
-    this.line(t, instrument.key, 'connect', `serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}; idn=${instrument.idn}`);
+  connect(t: number, instrument: Instrument, label: string, name = ''): void {
+    this.line(t, instrument.key, 'connect', `serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}${named(name)}; idn=${instrument.idn}`);
   }
 
   /** At the head of a file: an instrument that is connected already (`status` as the page shows it). Its `state`
    * line follows from the owner. */
-  present(t: number, instrument: Instrument, label: string, status: string, logging: boolean): void {
-    this.line(t, instrument.key, 'present', `status=${status}; logging=${logging ? 'yes' : 'no'}; serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}; idn=${instrument.idn}`);
+  present(t: number, instrument: Instrument, label: string, status: string, logging: boolean, name = ''): void {
+    this.line(t, instrument.key, 'present', `status=${status}; logging=${logging ? 'yes' : 'no'}; serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}${named(name)}; idn=${instrument.idn}`);
   }
 
   /** Its link ended: lost, closed, or frozen (the close did not return while its port is still there). `gone`
@@ -238,6 +294,9 @@ export class EventLog {
         break;
       case 'fault':
         this.fault(source, e);
+        break;
+      case 'sensor':
+        this.line(e.t, source, 'sensor', `invalid=${e.invalid ? 'yes' : 'no'}; reading=${e.text}${e.count !== null ? `; count=${e.count}` : ''}`);
         break;
     }
   }

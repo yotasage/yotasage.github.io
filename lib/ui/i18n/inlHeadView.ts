@@ -109,7 +109,7 @@ export const en = {
   'inl.head.refChip': 'Δ {name}',
   'inl.head.refClear': 'Stop comparing with {name}',
   'inl.head.refGone': 'The headline no longer compares with {name}: it is not open.',
-  // K27d (BL704): a pair whose edges do not match, in the INL and DNL rows (ResultTiles.tsx) and the rail's note.
+  // K27d (BL804): a pair whose edges do not match, in the INL and DNL rows (ResultTiles.tsx) and the rail's note.
   'inl.sum.unmet': 'edges do not match',
   'inl.sum.unmetNote': 'edges do not match, so different codes may be set together: check the clock',
 };

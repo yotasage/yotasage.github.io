@@ -45,7 +45,7 @@ function chartsOf(kinds: readonly string[], ref: SourceRef, env: FigureEnv): Rep
   const look = emptyDoc().look;
   const out: ReportChart[] = [];
   kinds.forEach((kind, i) => {
-    // K26b (BL592): with the Analyser's Show ▾ choices of K7p (the bounds, Up/down's bars, the pair's noise, …).
+    // K26b (BL892): with the Analyser's Show ▾ choices of K7p (the bounds, Up/down's bars, the pair's noise, …).
     const fig = newFigure(`r${i}`, kind, ref, env.t(`inl.xt.kind.${kind}`), { options: { ...defaultOptions(kind, isPairId(ref.id)), ...archOptions(kind, env.x.edit.stages.arch) } });
     let made: ReturnType<typeof figureMake>;
     try {

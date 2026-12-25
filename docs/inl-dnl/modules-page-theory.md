@@ -99,4 +99,4 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
   [inlTheoryFig3.ts](../../lib/ui/i18n/inlTheoryFig3.ts) (drift: `cap`, `altA`, `altB`, `titleA`, `titleB`, `time`, `oAxis`,
   `gAxis`, `runUp`, `runDown`, `tRef`), registered and listed the same way; runs.p3 in inlTheory.ts ends with `{fig:drift}`. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
   drawn figure uses is there with the same `{name}`s.
-- K26b (BL596): the Export tab's theory figures take the look's palette, grid, frame and ticks (theoryDraw.ts `TheoryLook`) and are written as Python and TikZ by lib/inl/export/theoryCode.ts; a change to Kit.tsx's look should be mirrored in `rolePaint`/`axesItems` and is then in the scripts too.
+- K26b (BL896): the Export tab's theory figures take the look's palette, grid, frame and ticks (theoryDraw.ts `TheoryLook`) and are written as Python and TikZ by lib/inl/export/theoryCode.ts; a change to Kit.tsx's look should be mirrored in `rolePaint`/`axesItems` and is then in the scripts too.

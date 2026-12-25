@@ -142,7 +142,7 @@ words and the harness part, so they are one commit; this file is the other.
   `inl.xt.f.noteTipX|Y`, `inl.xt.f.noteTailX|Y`, `inl.xt.undo.noteMove`, `inl.xt.undo.notePlace`;
   `inl.xt.copyWhat.link`, `inl.xt.copy.link`, `-Tip`, `inl.xt.figLinkCopied`, `inl.xt.figLinkTooLong`,
   `inl.xt.figLinkBad`, `inl.xt.figLinkRead`, `inl.xt.figLinkMissed`, `inl.xt.figLinkLate`, `inl.xt.undo.figLink`.
-- **Backlog**: BL490 and BL494 done (done-2.md). BL478 stays open with the plan above (a step of its own). BL491
+- **Backlog**: BL490 and BL494 done (done-inl.md). BL478 stays open with the plan above (a step of its own). BL491
   stays open, waiting on the plotter's caption seam change above (its coordinators' agreement), then the INL part.
   New item if wanted: dragging notes by touch on the preview (a long press, so the page still scrolls).
 - **howto.md** (a line for visitors, if wanted): notes can be placed and dragged on the Export tab's preview; Copy ▾ →

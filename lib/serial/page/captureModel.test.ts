@@ -13,7 +13,7 @@ import {
   checkCaptureList, checkListCapture, readCaptures, renameValue, uniqueValueName, writeCaptures,
 } from './captureCheck';
 import {
-  isWatchName, MAX_LIST_CAPTURES, MAX_LIST_VALUES, newCaptureId, regexColumns, tileSourceOf, usedBy, valueMap, valuesOf, watchName,
+  isWatchName, MAX_LIST_CAPTURES, MAX_LIST_VALUES, narrowerLoggers, newCaptureId, regexColumns, tileSourceOf, usedBy, valueMap, valuesOf, watchName,
   type ListCapture, type ModelParts,
 } from './captureList';
 import { planCaptures, plannedSpec } from './capturePlan';
@@ -291,4 +291,19 @@ test('port tiles: checked in either form, made, moved, waiting', () => {
   assert.equal(moveTile([made], 't4', W_PORT), null);
   assert.equal(tileWaitsFor(made, () => null), 'SCOM2', 'a simulated port by its port name (W2)');
   assert.equal(tileWaitsFor(made, () => 'dev-weather'), null);
+});
+
+test('tiles (BL667): the loggers whose lines a tile does not follow are those of its port that pick its value, save and have steps', () => {
+  const lg = (id: string, port: string, values: string[] | undefined, steps: number, save = true): LoggerEntry => ({
+    id, port, portName: port, on: true, colour: '#000000', dest: 'browser', ...(values ? { values } : {}),
+    spec: { name: id, format: 'csv', ...(steps ? { rule: { steps: Array.from({ length: steps }, () => ({ kind: 'include' as const, text: 'T1' })) } } : {}), ...(save ? {} : { save: false }) },
+  });
+  const loggers = [lg('narrow', 'p1', ['temp', 'hum'], 1), lg('every', 'p1', ['temp'], 0), lg('other-port', 'p2', ['temp'], 2), lg('other-value', 'p1', ['hum'], 1), lg('watch', 'p1', ['temp'], 1, false), lg('own', 'p1', undefined, 1), lg('two', 'p1', ['temp'], 2)];
+  const raw = lg('raw', 'p1', ['temp'], 1);
+  loggers.push({ ...raw, spec: { ...raw.spec, format: 'raw' } });
+  assert.deepEqual(narrowerLoggers({ port: 'p1', value: 'temp' }, loggers).map((e) => e.id), ['narrow', 'two']);
+  assert.deepEqual(narrowerLoggers({ port: 'p1', value: 'hum' }, loggers).map((e) => e.id), ['narrow', 'other-value']);
+  assert.deepEqual(narrowerLoggers({ port: 'p2', value: 'temp' }, loggers).map((e) => e.id), ['other-port']);
+  assert.deepEqual(narrowerLoggers({ port: 'p3', value: 'temp' }, loggers), []);
+  assert.deepEqual(narrowerLoggers({ port: 'p1', value: 'temp' }, []), []);
 });

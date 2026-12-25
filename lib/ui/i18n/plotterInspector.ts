@@ -50,6 +50,7 @@ export const en = {
   'plotter.inspector.gain': 'Y gain',
   'plotter.inspector.offset': 'Y offset',
   'plotter.inspector.fillTo': 'Fill to',
+  'plotter.inspector.fillApart': 'Nothing is filled: the two traces are families of different runs, so their runs cannot be paired. Fill to a family with the same runs, or to a trace without runs.',
   'plotter.inspector.none': 'None',
   'plotter.inspector.slice': 'Slice to digital',
   'plotter.inspector.removeTrace': 'Remove trace',

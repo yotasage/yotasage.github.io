@@ -4,6 +4,8 @@ import { useRouter } from 'next/router';
 import React, { useEffect, useState } from 'react';
 
 import '../styles/design-system.css';
+import '../styles/ui-fields.css';
+import '../styles/ui-kit.css';
 import type ShareModalComponent from '../components/Share/ShareModal';
 import SiteFooter from '../components/SiteFooter';
 import type CommandPaletteComponent from '../components/UI/CommandPalette';

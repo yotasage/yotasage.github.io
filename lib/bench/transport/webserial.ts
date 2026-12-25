@@ -13,7 +13,7 @@ import { SerialLink, type LinkEvent, type SerialPortLike } from '../../serial/po
 import { DEFAULT_SETTINGS, hex4 } from '../../serial/portRules';
 import { realClock, type Clock } from '../clock';
 import { LinkFeed } from '../links';
-import type { PortHandle, PortSource } from '../worker/ports';
+import type { PortHandle, PortSource, RxError } from '../worker/ports';
 import type { Transport } from './transport';
 
 /** Rohde & Schwarz (the HMC8012 is `0aad:00ff`, the HMC8042 `0aad:0135`). */
@@ -43,6 +43,8 @@ export class SerialPortHandle implements PortHandle {
   left = false;
   /** Times it was opened. */
   opens = 0;
+  /** BL556: told of each receive error (the scan sets it). */
+  rxErrors: ((e: RxError) => void) | null = null;
   private link: SerialLink | null = null;
   /** The close of the last life, raced: resolves when the port may be opened again (or is frozen). */
   private closing: Promise<void> | null = null;
@@ -69,6 +71,8 @@ export class SerialPortHandle implements PortHandle {
       close: () => (link === null ? Promise.resolve() : this.shut(link)),
     });
     const onEvent = (e: LinkEvent): void => {
+      // BL556: a receive error leaves the link open (`SerialLink` reads on with a new reader); it is only told on.
+      if (e.type === 'error' && this.rxErrors !== null) this.rxErrors({ name: e.kind, t: this.clock.now(), message: e.message });
       if (e.type !== 'lost') return;
       const l = link;
       if (l === null) {
@@ -88,6 +92,16 @@ export class SerialPortHandle implements PortHandle {
       throw new Error(lostEarly);
     }
     return feed.next();
+  }
+
+  /** C6 (Remove's option): the site's permission for the port is given up; false where the browser has no
+   * `forget()`. The port leaves `getPorts()`, so it is listed no more. */
+  async forget(): Promise<boolean> {
+    const port = this.port;
+    if (typeof port.forget !== 'function') return false;
+    await port.forget();
+    this.left = true;
+    return true;
   }
 
   /** The port left (the `disconnect` event): the link is told at once and not only by its failing read. */

@@ -6,8 +6,13 @@
  */
 import { formulaRefForSignal } from './formulaInsert';
 import { formulaNames } from './math';
+import { signalNames } from './signalNames';
+import { isFamily } from './sweepView';
+import type { SweepInfo } from '../waveforms/spiceSweep';
 import type { TraceConfig } from './types';
 
+/** What `familyBase` reads of a dataset (the page's shell). */
+type FormulaDataset = Parameters<typeof signalNames>[0][number] & { id: string; sweep?: SweepInfo };
 type Formulaic = Pick<TraceConfig, 'id' | 'label' | 'expression'>;
 
 /**
@@ -58,4 +63,31 @@ export function differenceFormula(a: Pick<TraceConfig, 'label'>, b: Pick<TraceCo
   let label = base;
   for (let k = 2; used.has(label.toLowerCase()); k++) label = `${base} (${k})`;
   return { expression: `${ra} - ${rb}`, label };
+}
+
+/**
+ * BL752: the dataset a new formula is evaluated on when it reads a family of runs: the first family it reads, since a
+ * family has no single value at each X of another record while every other record has one at each X of the family.
+ * Undefined when it reads none (or cannot be read: the evaluator then says why).
+ */
+export function familyBase<D extends FormulaDataset>(expression: string, datasets: readonly D[], traces: ReadonlyArray<Pick<TraceConfig, 'label' | 'datasetId'>>): D | undefined {
+  // The names as the catalog has them (worker/studioJobs.ts): a trace's label wins over a channel's name.
+  const of = new Map<string, D>();
+  const names = signalNames(datasets);
+  let k = 0;
+  for (const d of datasets) {
+    for (let i = 0; i < d.channels.length; i++, k++) {
+      of.set(`c${k + 1}`, d);
+      of.set(names[k].toLowerCase(), d);
+    }
+  }
+  for (const t of traces) {
+    const d = datasets.find((x) => x.id === t.datasetId);
+    if (d) of.set(t.label.toLowerCase(), d);
+  }
+  for (const name of formulaNames(expression)) {
+    const d = of.get(name.toLowerCase());
+    if (d && isFamily(d.sweep)) return d;
+  }
+  return undefined;
 }

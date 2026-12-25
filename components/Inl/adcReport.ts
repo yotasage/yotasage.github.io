@@ -24,7 +24,7 @@ const KEEP = new Set(['input', 'max-dnl', 'max-inl', 'missing', 'amplitude', 'of
 const DOT = new Set(['limits', 'gain', 'hysteresis', 'fit', 'lsb', 'steps']);
 
 /** L11c: a chart of an ADC test as the report draws it (no pick, no hover), with the looks. K23: without the chart's own
- *  corner words, which the legend says again. K28 (BL719): the legend is strictly off the data (frameLook.ts), above the
+ *  corner words, which the legend says again. K28 (BL819): the legend is strictly off the data (frameLook.ts), above the
  *  plots when no corner of so small a chart is free. */
 export function adcFigureBuild(a: AdcShown, kind: AdcChartKind, words: AdcWords, look: AdcLook): ((theme: ChartTheme, width: number, height: number) => DisplayList) | null {
   const input = adcInput(a, kind, words, undefined, look);

@@ -7,14 +7,17 @@
 
 import type { PlotDataset } from '../data/dataset';
 import { axisLength, axisSorted, timeAt } from '../data/timeAxis';
-import { traceAxis, traceSeries, traceValues, traceXf } from '../traceData';
+import { makeTrace, traceAxis, traceRunView, traceSeries, traceValues, traceXf } from '../traceData';
 import type { ResolvedTrace } from '../types';
 import { fftHandoffSteps, handoffLayout, type HandoffSource } from '../../waveforms/handoff';
+import { handoffFailed, handoffFault } from '../../waveforms/handoffWhy';
 import type { JobGen } from './jobs';
 import { reportProgress } from './sliced';
 import type { SeriesPart } from './protocol';
 import type { SendPlan } from '../sendFft';
 import { planFromSpan } from '../sendPlan';
+import { sendName, sendRunOf, sendRunsAgree } from '../sendRuns';
+import { isFamily } from '../sweepView';
 
 /** Samples copied per step (about 1–2 ms). */
 export const COPY = 1 << 19;
@@ -105,12 +108,30 @@ export function sendSpan(tr: ResolvedTrace, range: [number | null, number | null
   return axis.kind === 'uniform' ? { i0, i1, xAt, uniform: true, start: axis.t0 + xOffset, step: axis.dt } : { i0, i1, xAt, uniform: false };
 }
 
+/** A trace as the send reads it: the run alone (a view, no copy) under the send's name; a plain trace is itself. */
+function sentTrace(tr: ResolvedTrace, run: number): ResolvedTrace {
+  const v = isFamily(tr.sweep) ? traceRunView(tr, run) : null;
+  return v ? makeTrace({ ...tr.config, label: sendName(tr.config.label, tr.sweep, run) }, v.axis, v.values, traceXf(tr), tr.kind, undefined, tr.runLabel) : tr;
+}
+
+/** The traces of a send, each family cut to the run sent; null when they are families of different runs. */
+function sentTraces(traces: readonly ResolvedTrace[], pick?: number | null): ResolvedTrace[] | null {
+  const lead = traces.find((t) => isFamily(t.sweep));
+  if (!lead) return traces.slice();
+  if (!sendRunsAgree(traces.map((t) => t.sweep))) return null;
+  const run = sendRunOf(lead.sweep!, lead.config.sweepView, pick);
+  return traces.map((t) => sentTrace(t, run));
+}
+
 /**
  * What Send to FFT would send of a trace over `range` (the core's `sendPlan` analysis, O1b): the range's sample count
  * and ends from `sendSpan` (no copy), made into the plan `fftHandoffSteps` follows. A sampled axis that is not sorted
- * counts every sample over the record's ends.
+ * counts every sample over the record's ends. BL758: of a family one run is sent (`run`, absent: the first shown).
  */
-export function sendPlanOf(tr: ResolvedTrace, range: [number | null, number | null] | null, reduceTo: number | null = null, resampleRate: number | null = null, others: readonly ResolvedTrace[] = []): SendPlan | null {
+export function sendPlanOf(trace: ResolvedTrace, range: [number | null, number | null] | null, reduceTo: number | null = null, resampleRate: number | null = null, further: readonly ResolvedTrace[] = [], run?: number): SendPlan | null {
+  const cut = sentTraces([trace, ...further], run);
+  if (!cut) return null;
+  const [tr, ...others] = cut;
   const { i0, i1, xAt, uniform } = sendSpan(tr, range);
   if (i1 <= i0) return null;
   if (others.length > 0) {
@@ -160,9 +181,12 @@ const gainOffset = (tr: ResolvedTrace) => {
  * The FFT payload of a trace over `range` (O1d-1): every sample of the range as it is stored (on a sorted axis only
  * the range's samples are read), evenly spaced ones copied, others resampled to a uniform grid, and with `reduceTo`
  * decimated with an anti-alias filter (`fftHandoffSteps`, sliced like the other copy jobs); `resampleRate` (per X unit) the
- * uniform grid of an uneven axis (O1d-2; null: its average rate).
+ * uniform grid of an uneven axis (O1d-2; null: its average rate); `run` as `sendPlanOf`'s.
  */
-export function* fftHandoffJob(tr: ResolvedTrace, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, others: readonly ResolvedTrace[] = [], pair = false): JobGen {
+export function* fftHandoffJob(trace: ResolvedTrace, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, further: readonly ResolvedTrace[] = [], pair = false, run?: number): JobGen {
+  const cut = sentTraces([trace, ...further], run);
+  if (!cut) return handoffFailed(handoffFault('families'));
+  const [tr, ...others] = cut;
   // O3c: the share done for the page's wait "Preparing C3 for the FFT tool" (copies, grid, decimation).
   return yield* fftHandoffSteps(handoffSource(tr, range, xUnit, reduceTo, resampleRate, others, pair), (f) => reportProgress(f));
 }

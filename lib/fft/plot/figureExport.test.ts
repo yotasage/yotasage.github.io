@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { strFromU8, unzlibSync } from 'fflate';
+import { strFromU8, unzipSync, unzlibSync } from 'fflate';
 
 import { createDefaultSetup, runAnalysis } from '../metrics/analyze';
 import { exportDisplayList, exportFigure } from '../../plotter/scene/export';
@@ -25,6 +25,8 @@ import { computePlotLayout } from '../../plotter/layout';
 import { en as resEn } from '../../ui/i18n/fftResults';
 import { en as plotEn } from '../../ui/i18n/fftPlot';
 import { en as expEn } from '../../ui/i18n/fftExport';
+import { en as figEn } from '../../ui/i18n/fftFigure';
+import { nb as figNb } from '../../ui/i18n/fftFigureNb';
 
 const root = process.cwd();
 setFontFileLoader(async (f) => new Uint8Array(readFileSync(join(root, 'node_modules', ...f.pkg.split('/'), 'files', f.file))));
@@ -145,13 +147,20 @@ describe('the FFT figure export at a preset (E1a)', () => {
 
   it('Default: SVG, TikZ and the PDF\'s content byte for byte as the menu\'s exportJob call', async () => {
     const r = record();
+    let moved = 0;
     for (const view of VIEWS) {
       const fig = exportFigureOf(r, view, englishWords, 'auto');
+      // BL713: the TikZ document is drawn 600 units wide by the plotter's writer, so it is written from the figure
+      // laid out at 600 × 450 (its callouts placed in that plot area), not from the 960 × 720 one of the other files.
+      const at600 = exportFigureOf(r, view, englishWords, 'auto', { ...exportLayout(defaultSetup()), widthU: 600, heightU: 450 });
+      const place = (f: ExportFigure) => JSON.stringify(f.figure.markers.map((m) => [m.showLabel, m.labelDx, m.labelDy]));
+      if (place(at600) !== place(fig)) moved++;
       // U2a-3b's call, as it was before E1a.
       const old = { isSiteDark: false, transparentBg: false, dpi: 300, widthPx: EXPORT_W, heightPx: EXPORT_H, name: 'x' } as const;
       for (const fmt of ['svg', 'tikz', 'pdf'] as FigureFormat[]) {
         const job = fmt === 'pdf' ? 'pdf' : fmt === 'svg' ? 'svg' : 'tikz';
-        const want = await runSliced(exportJob(fig.traces, fig.figure, fig.cursors, job, old));
+        const src = fmt === 'tikz' ? at600 : fig;
+        const want = await runSliced(exportJob(src.traces, src.figure, src.cursors, job, old));
         const wantBytes = want.bytes ?? new TextEncoder().encode(want.text ?? '');
         for (const setup of [undefined, defaultSetup()]) {
           const got = await text(await runSliced(figureFileSteps(exportFigureOf(r, view, englishWords, 'auto', setup && exportLayout(setup)), fmt, 'x', setup)));
@@ -161,6 +170,29 @@ describe('the FFT figure export at a preset (E1a)', () => {
         }
       }
     }
+    assert.ok(moved > 0, 'a view whose callouts sit elsewhere at 600 units than at 960 (so the TikZ row tells the two apart)');
+  });
+
+  it('BL742: the matplotlib script and the SVG in its ZIP are laid out at the script\'s 960 units at every setup', async () => {
+    const r = record();
+    let moved = 0;
+    for (const view of VIEWS) {
+      for (const setup of [defaultSetup(), presetSetup('ieee-single'), presetSetup('ieee-double')]) {
+        const L = exportLayout(setup);
+        const fig = exportFigureOf(r, view, englishWords, 'auto', L);
+        const at960 = exportFigureOf(r, view, englishWords, 'auto', { ...L, widthU: 960, heightU: Math.round((960 * L.heightU) / L.widthU), textSize: undefined });
+        const place = (f: ExportFigure) => JSON.stringify(f.figure.markers.map((m) => [m.showLabel, m.labelDx, m.labelDy]));
+        if (place(at960) !== place(fig)) moved++;
+        const o = { isSiteDark: false, transparentBg: false, name: 'x' } as const;
+        const want = unzipSync((await runSliced(exportJob(at960.traces, at960.figure, at960.cursors, 'zip', o))).bytes!);
+        const got = unzipSync(await text(await runSliced(figureFileSteps(fig, 'mpl', 'x', setup))));
+        assert.deepEqual(Object.keys(got), Object.keys(want));
+        for (const k of Object.keys(want)) assert.equal(strFromU8(got[k]), strFromU8(want[k]), `${view.tab} ${setup.preset} ${k}`);
+        const py = Object.keys(got).find((k) => k.endsWith('.py'))!;
+        assert.ok(strFromU8(got[py]).includes('W, H = 960, '), 'the size the script draws');
+      }
+    }
+    assert.ok(moved > 0, 'a view whose callouts sit elsewhere at a preset than at 960 units');
   });
 
   it('IEEE one column: a 252 × 180 pt PDF, every text 8 pt or more but the title, STIX Two Text embedded', async () => {
@@ -277,3 +309,33 @@ function checkApart(boxes: Box[], plot: Box): void {
     }
   }
 }
+
+describe('f₀ in the figure words and callouts (BL335)', () => {
+  it('the words, English and Norwegian, write f₀, and no figure word is left with a plain f0', () => {
+    for (const [name, dict] of [['en', figEn], ['nb', figNb]] as const) {
+      const d = dict as Record<string, string>;
+      for (const key of ['fft.fig.winAtF0', 'fft.fig.toneAt', 'fft.fig.f0Bin']) assert.ok(d[key].includes('f₀'), `${name} ${key}: ${d[key]}`);
+      for (const [key, v] of Object.entries(d)) assert.ok(!/\bf[0-9]\b/.test(v), `${name} ${key}: ${v}`);
+    }
+  });
+
+  it('the callouts name the tone f₀ (f₁, f₂ of two tones) and every text writer carries the character', async () => {
+    const one = exportFigureOf(record(), { ...VIEW, windowAtF0: true }, englishWords, 'auto');
+    assert.deepEqual(one.figure.markers.filter((m) => m.id === 'f0').map((m) => m.label), ['f₀'], 'the label; the id stays f0');
+    const svg = strFromU8(await text(await runSliced(figureFileSteps(one, 'svg', 'x'))));
+    assert.ok(/>f₀ \([^<]*\)</.test(svg) && svg.includes('Window at f₀ ('), 'SVG: the callout and the legend entry');
+    const tex = strFromU8(await text(await runSliced(figureFileSteps(one, 'tikz', 'x'))));
+    assert.ok(tex.includes('{f\\textsubscript{0} (') && tex.includes('Window at f\\textsubscript{0} ('), 'TikZ: as a subscript');
+    assert.ok(!/f\?|f0 \(/.test(tex), 'TikZ: no "f?" and no plain f0');
+    const zip = unzipSync(await text(await runSliced(figureFileSteps(one, 'mpl', 'x'))));
+    const py = strFromU8(Object.entries(zip).find(([k]) => k.endsWith('.py'))![1]);
+    assert.ok(py.includes('"f₀" + " (') && py.includes('Window at f₀ ('), 'matplotlib: the character in the strings');
+    // Two tones.
+    const n = 4096;
+    const x = new Float64Array(n);
+    for (let i = 0; i < n; i++) x[i] = 0.45 * Math.sin((2 * Math.PI * 401 * i) / n) + 0.45 * Math.sin((2 * Math.PI * 431 * i) / n + 1);
+    const two = runAnalysis({ datasetName: 'r', signalLabel: 'r', unit: 'V', time: null, samples: x, cmMonitor: null, setup: createDefaultSetup({ fs: 1e6, n, fullScale: 2, twoToneMode: true }) });
+    const labels = exportFigureOf(two, VIEW, englishWords, 'auto').figure.markers.filter((m) => m.id === 'f1' || m.id === 'f2').map((m) => m.label);
+    assert.deepEqual(labels, ['f₁', 'f₂']);
+  });
+});

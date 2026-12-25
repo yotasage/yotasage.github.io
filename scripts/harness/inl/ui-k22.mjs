@@ -341,7 +341,7 @@ async function verdictAndRange(h, browser, base, flags) {
   await context.close();
 }
 
-/** BL401, BL403, BL442, BL712: two columns of one file, swept both ways in mV. */
+/** BL401, BL403, BL442, BL812: two columns of one file, swept both ways in mV. */
 async function twoColumns(h, browser, base, flags) {
   const { ok, openPage, dropFiles } = h;
   const { InlCore } = engine();
@@ -352,7 +352,7 @@ async function twoColumns(h, browser, base, flags) {
   const o = await openPage(browser, base);
   const { page, rec } = o;
   await page.waitForSelector('[data-testid=inl-stage]');
-  // Every wait the status line holds, shown or not (BL712).
+  // Every wait the status line holds, shown or not (BL812).
   await page.evaluate(() => {
     window.__waits = [];
     new MutationObserver(() => {
@@ -416,9 +416,9 @@ async function twoColumns(h, browser, base, flags) {
   const head = JSON.parse(text(await grab(page, SESSION))).headline?.tiles?.find((q) => q.fig === 'lsb');
   ok(head?.limit?.own === 'mV' && head.limit.hi === 9, 'BL442: the session file keeps the limit with its unit', JSON.stringify(head));
 
-  // BL712: what the page said while it calculated.
+  // BL812: what the page said while it calculated.
   const waits = await page.evaluate(() => [...new Set(window.__waits)]);
-  ok(waits.some((w) => /^adc\|Calculating the ADC test of sweep…/.test(w)) && waits.some((w) => /^adcLook\|Checking sweep for an ADC test…|^adc\|/.test(w)), 'BL712: the ADC calculation is a wait of the status line, with its words', waits.filter((w) => w.startsWith('adc')).join(' ; '));
+  ok(waits.some((w) => /^adc\|Calculating the ADC test of sweep…/.test(w)) && waits.some((w) => /^adcLook\|Checking sweep for an ADC test…|^adc\|/.test(w)), 'BL812: the ADC calculation is a wait of the status line, with its words', waits.filter((w) => w.startsWith('adc')).join(' ; '));
   // The columns chosen by name, Automatic the way back.
   await openSection(page, 'test');
   await pickChoice(page, 'inl-set-adc-col-input', 'Vin');
@@ -476,7 +476,7 @@ async function longWait(h, browser, base) {
   await idle(page);
   await page.waitForTimeout(400);
   const shown = await page.evaluate(() => [...new Set(window.__shown)]);
-  ok(shown.some((s) => /Calculating the ADC test of sweep/.test(s)), 'BL712: a calculation over 150 ms says so on the status line', shown.join(' | '));
+  ok(shown.some((s) => /Calculating the ADC test of sweep/.test(s)), 'BL812: a calculation over 150 ms says so on the status line', shown.join(' | '));
   await context.close();
 }
 
@@ -502,7 +502,7 @@ async function phone(h, browser, base, flags) {
 }
 
 export async function areaAdcK22(browser, base, flags, h) {
-  console.log('\n--- K22 adc (BL401–BL406, BL442–BL445, BL448, BL712)');
+  console.log('\n--- K22 adc (BL401–BL406, BL442–BL445, BL448, BL812)');
   for (const part of [histogram, verdictAndRange, twoColumns, longWait, phone]) {
     try {
       await part(h, browser, base, flags);

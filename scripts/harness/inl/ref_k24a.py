@@ -36,7 +36,7 @@ def fit(c, d_o, d_g, changes, bends=0):
     D = (code[:, None] == codes[None, :]).astype(float)
     powers = [s ** (j + 1) for j in range(d_o)] + [s ** (j + 1) * (code - c["c0"]) for j in range(d_g)]
     if bends:
-        # K31 (BL734): o and g as straight lines in time that bend at every later run's start (1), and halfway to the next (2).
+        # K31 (BL834): o and g as straight lines in time that bend at every later run's start (1), and halfway to the next (2).
         starts = sorted(s[run == r].min() for r in set(run.tolist()) if r >= 0)
         knots = starts[1:] if bends == 1 else starts[1:] + [(a + b) / 2 for a, b in zip(starts, starts[1:] + [1.0])]
         ramps = [s] + [np.maximum(0, s - k) for k in knots]

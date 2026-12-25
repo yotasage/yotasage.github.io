@@ -1,4 +1,4 @@
-// Step K27a (docs/inl-dnl/backlog-sweep.md; BL701, BL700, BL581, BL591, BL463): the words of % FS of the measured span in
+// Step K27a (docs/inl-dnl/backlog-sweep.md; BL801, BL800, BL881, BL891, BL463): the words of % FS of the measured span in
 // the Codes table's file heads and the Limits tile; Up/down for a pair whose differential is pooled separately.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -20,9 +20,9 @@ import { InlCore } from './worker/core';
 
 const t: TFunc = (k, v) => translate('en', k, v);
 
-// ---- BL701 ----
+// ---- BL801 ----
 
-test('BL701: the Codes files and the Limits tile say % FS is of the measured span when no ideal line is used', () => {
+test('BL801: the Codes files and the Limits tile say % FS is of the measured span when no ideal line is used', () => {
   const head = codesHead(false, '95', 'pctfs', true);
   assert.deepEqual(head.filter((h) => h.includes('% FS')).map((h) => h.replace(' (% FS of the measured span)', '')), ['DNL', 'DNL U95', 'INL end-point', 'INL best fit', 'INL U95']);
   // Volts and LSB have no full scale in them; a typed or assumed full scale keeps the plain unit.
@@ -40,7 +40,7 @@ test('BL701: the Codes files and the Limits tile say % FS is of the measured spa
   assert.ok(!title('measured').includes(words), 'a limit in LSB does not depend on the span');
 });
 
-// ---- BL700 ----
+// ---- BL800 ----
 
 /** A mirrored pair of 16 codes over four runs, up and down in turn, P's output 0.4 LSB higher going up. */
 async function upDownPair(): Promise<{ x: InlSession; pair: ResultSource; lsbV: number }> {
@@ -62,7 +62,7 @@ async function upDownPair(): Promise<{ x: InlSession; pair: ResultSource; lsbV: 
   return { x, pair: resultSources(x).find((q) => q.id === PAIR_SOURCE)!, lsbV };
 }
 
-test('BL700: Up/down of a pair pooled separately is the mean of its per-run results by direction, with bars and the kept offset', async () => {
+test('BL800: Up/down of a pair pooled separately is the mean of its per-run results by direction, with bars and the kept offset', async () => {
   const { x, pair, lsbV } = await upDownPair();
   assert.equal(pair.lin, null, 'pooled separately: no matched result on the source');
   const pl = pair.pairLin!;

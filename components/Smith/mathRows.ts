@@ -13,7 +13,7 @@ import { ROUNDING_FLOOR, RL_CEILING, belowFloor, formatAmount } from '../../lib/
 import {
   admittanceFromGamma, gammaFromImpedance, gammaMag, impedanceFromGamma, returnLoss, vswr, yFromGamma, zFromGamma,
 } from '../../lib/smith/convert';
-import { EQUATION_BY_ID, TexPiece, substitutions, tex, valueTex } from '../../lib/smith/equations';
+import { EQUATIONS, EQUATION_BY_ID, TexPiece, substitutions, tex, valueTex } from '../../lib/smith/equations';
 import {
   M_GI, M_GR, M_MAG, M_ML, M_RL, M_VSWR, M_YI, M_YR, M_ZI, M_ZR, METRIC_STRIDE, evaluateCircuit,
 } from '../../lib/smith/network';
@@ -364,3 +364,8 @@ export function rowOf(sp: Spec, digits: number): MathRow {
   }
   return { id: sp.id, title, lhs: sub.lhs, rhs: sub.rhs, lines, result, bound, raw, binding, targets, target };
 }
+
+/** The registry ids that have a derivation, in the registry's order (the dialog itself loads when one is opened). */
+export const DERIVATION_IDS: readonly string[] = EQUATIONS.filter((e) => e.steps.length > 0).map((e) => e.id);
+const DERIVED = new Set(DERIVATION_IDS);
+export const hasDerivation = (id: string): boolean => DERIVED.has(id);

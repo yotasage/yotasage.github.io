@@ -11,6 +11,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 import * as importedLines from '../../../lib/emsim/lines.ts';
 import * as importedLink from '../../../lib/emsim/link.ts';
@@ -33,6 +36,7 @@ const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 const MIL = 0.0254;
 
+const ROWS = 43; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -43,7 +47,7 @@ const urlOf = (s) => `${URL0}?${LK.encodeLink(s)}`;
 const msAt = (w) => { const s = SU.defaultSetup(); s.trace = { ...s.trace, w: S.val(w) }; return s; };
 const pairAt = (w, sp) => { const s = SU.defaultSetup(); s.trace = { ...ST.presetStructure('pair-microstrip', s.stackup, w), s: S.val(sp) }; return s; };
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
@@ -61,6 +65,7 @@ try {
   const open = async (url, p = page) => {
     await p.goto(url);
     await p.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+    await openTab(p, 'trace'); // the page opens on Stackup (tabs.mjs)
     await solved(p);
   };
   const openTool = async (k, p = page) => {
@@ -221,5 +226,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-calc: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-calc', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

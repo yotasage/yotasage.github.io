@@ -104,7 +104,7 @@ export async function k15Results(browser, base, flags, h) {
   await chartTab(page, 'dnl');
   await untilChart(page, (q) => q.kind === 'dnl');
   await page.locator('[data-testid=inl-charts]').screenshot({ path: join(OUT, 'k15-dnl-pctfs-light.png') });
-  // K26a (BL595): the comparison charts of INL lines take the unit too (ui-k26a.mjs checks their numbers); Noise has none.
+  // K26a (BL895): the comparison charts of INL lines take the unit too (ui-k26a.mjs checks their numbers); Noise has none.
   if (await chartTab(page, 'runs')) {
     const c = await untilChart(page, (q) => q.kind === 'runs' && q.unit === '% FS');
     const n = await page.locator('[data-testid=inl-chart-unit]').count();
@@ -317,7 +317,7 @@ export async function k15Limits(browser, base, flags, h) {
   await page.click('[data-testid=inl-set-limit-inl-reset]');
   const read = await page.textContent('[data-testid=inl-set-limit-inl-rows-read]');
   const r2 = await untilVal(page, () => railLimits(page), (r) => /per code range/.test(r.label));
-  // K26a (BL595): the path's legend entry names its form ("Limit per code range (% FS)").
+  // K26a (BL895): the path's legend entry names its form ("Limit per code range (% FS)").
   const c2 = await untilChart(page, (c) => c.limit === 'NaN' && c.legend.some((x) => /^Limit per code range/.test(x)));
   const s2 = await stripOf(page);
   ok(/3 rows read, codes 0–48/.test(read) && /Line 3 not read/.test(read) && !!r2 && !!c2 && c2.limit === 'NaN' && c2.legend.some((x) => /^Limit per code range/.test(x)) && /per code range/.test(s2?.tiles.inl?.sub ?? ''),

@@ -7,12 +7,13 @@
 // GROUP_MS are one undo step (a field's keystrokes). The shown unit is also in the link (`u`, not a setup parameter:
 // stripped before decodeLink), so a shared link shows the same numbers.
 
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { BibEntry } from '../../lib/bibtex';
 import type Bibliography from '../Bibliography';
-import KatexSpan from '../KatexSpan';
+import type KatexSpanComponent from '../KatexSpan';
 import PillTabs, { PillTabItem } from '../UI/PillTabs';
 import TeachingCallout from '../UI/TeachingCallout';
 import ToolHeader, { WorkspaceTab } from '../UI/ToolHeader';
@@ -48,9 +49,20 @@ const UNIT_PARAM = 'u';
 const HISTORY = 200;
 const GROUP_MS = 1500;
 
+// The Teaching mode's callouts are the only maths outside the lazy parts: KaTeX (75 kB gzip) loads when one is
+// shown, not with the page (BL711; ui-equations.mjs holds the first load free of it).
+const KatexSpan = dynamic(
+  // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .tsx.
+  () => import('../KatexSpan') as Promise<{ default: typeof KatexSpanComponent }>,
+  { ssr: false },
+);
+
 type WorkspaceId = 'workbench' | 'examples' | 'theory';
 type WorkbenchTabId = 'stackup' | 'trace' | 'via' | 'waves' | 'export';
 type TheoryTabId = 'theory' | 'references';
+// Panels that keep the id a `#link` jumps to; their tabs name them (the other panels are `emsim-wb-panel-<id>`).
+const WB_PANELS: Partial<Record<WorkbenchTabId, string>> = { via: 'via', waves: 'waves', export: 'export' };
+const THEORY_PANELS: Record<TheoryTabId, string> = { theory: 'theory', references: 'references' };
 
 // Lazy-loaded chunks triggered on demand when their workspace/tab or hash route becomes active.
 type TheoryMod = typeof import('./Theory');
@@ -141,6 +153,12 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
   const [wbTab, setWbTab] = useState<WorkbenchTabId>('stackup');
   const [theoryTab, setTheoryTab] = useState<TheoryTabId>('theory');
   const jumpTo = useRef('');
+  // Where each in-page link was followed from, so the browser's Back shows that tab at that place again: the parts
+  // are tabs, and the address before the link (often no hash) does not say which was open.
+  const at = useRef({ workspace, wbTab, theoryTab });
+  at.current = { workspace, wbTab, theoryTab };
+  const left = useRef<{ hash: string; workspace: WorkspaceId; wbTab: WorkbenchTabId; theoryTab: TheoryTabId; y: number }[]>([]);
+  const followed = useRef<string | null>(null);
 
   // Keep workbench sub-tab valid when switching into Quick mode.
   useEffect(() => {
@@ -199,13 +217,32 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
 
   useEffect(() => {
     if (window.location.hash) applyHash(window.location.hash);
-    const onHash = () => applyHash(window.location.hash);
+    const onHash = () => {
+      const h = window.location.hash, own = followed.current === h;
+      followed.current = null;
+      const i = own ? -1 : left.current.map((p) => p.hash).lastIndexOf(h);
+      if (i < 0) { applyHash(h); return; }
+      // Back (or Forward) to an address a link was followed from: the tab and the scroll of then.
+      const p = left.current[i];
+      left.current.length = i;
+      jumpTo.current = '';
+      setWorkspace(p.workspace);
+      setWbTab(p.wbTab);
+      setTheoryTab(p.theoryTab);
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.scrollTo(0, p.y)));
+    };
     const onClick = (e: MouseEvent) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
       if (!a) return;
       const href = a.getAttribute('href');
-      if (href && href.length > 1) applyHash(href);
+      if (!href || href.length < 2) return;
+      if (!e.defaultPrevented && href !== window.location.hash) {
+        left.current.push({ hash: window.location.hash, ...at.current, y: window.scrollY });
+        if (left.current.length > 50) left.current.shift();
+        followed.current = href;
+      }
+      applyHash(href);
     };
     window.addEventListener('hashchange', onHash);
     document.addEventListener('click', onClick);
@@ -241,7 +278,8 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
   }, [scrollTarget]);
 
   // M9.1b: a control that Tab moves the focus to, off screen or under the sticky bar, is scrolled into view a frame
-  // later, for engines that do not do it themselves (Playwright's WebKit leaves the page where it was).
+  // later, for engines that do not do it themselves (Playwright's WebKit leaves the page where it was): to the
+  // middle of the window, as Edge does, so that one above the window does not land under the sticky header.
   useEffect(() => {
     let tabbing = false;
     const down = (e: KeyboardEvent) => { if (e.key === 'Tab') tabbing = true; };
@@ -258,7 +296,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
         const r = target.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) return;
         const bar = head ? head.getBoundingClientRect().bottom : 0;
-        if (r.bottom <= bar + 1 || r.top >= window.innerHeight - 1) target.scrollIntoView({ block: 'nearest' });
+        if (r.bottom <= bar + 1 || r.top >= window.innerHeight - 1) target.scrollIntoView({ block: 'center' });
       });
     };
     document.addEventListener('keydown', down, true);
@@ -532,6 +570,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
         workspaces={workspaces}
         activeWorkspace={workspace}
         onWorkspaceChange={setWorkspace}
+        workspaceIdPrefix="emsim-ws"
         showExperienceMode
         allowWideView
         actions={undoRedoActions}
@@ -542,7 +581,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
           {/* ================================================================
               WORKSPACE 1: WORKBENCH (Non-Destructive Sub-Tool Tabs)
              ================================================================ */}
-          <div role="tabpanel" className={styles.workspacePanel} hidden={workspace !== 'workbench'}>
+          <div id="emsim-ws-panel-workbench" role="tabpanel" aria-labelledby="emsim-ws-tab-workbench" className={styles.workspacePanel} hidden={workspace !== 'workbench'}>
             <Status />
             <Whys ks="status home nav undo whys theme" />
 
@@ -627,6 +666,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
                 onChange={setWbTab}
                 ariaLabel={t('emsim.tabsAria')}
                 idPrefix="emsim-wb"
+                panelIds={WB_PANELS}
               />
             </div>
 
@@ -725,7 +765,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
               >
                 <h2 id="export-h" className={styles.h2}>{t('emsim.tab.export')}</h2>
                 {xm ? (
-                  <xm.default setup={setup} unit={unit} digits={digits} opened={opened} openText={openText} />
+                  <xm.default setup={setup} unit={unit} digits={digits} opened={opened} openText={openText} shown={workspace === 'workbench' && wbTab === 'export'} />
                 ) : (
                   <p className={styles.lede}>{t('emsim.loading.export')}</p>
                 )}
@@ -736,7 +776,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
           {/* ================================================================
               WORKSPACE 2: EXAMPLES
              ================================================================ */}
-          <div role="tabpanel" className={styles.workspacePanel} hidden={workspace !== 'examples'}>
+          <div id="emsim-ws-panel-examples" role="tabpanel" aria-labelledby="emsim-ws-tab-examples" className={styles.workspacePanel} hidden={workspace !== 'examples'}>
             <section
               id="examples"
               className={styles.panelCard}
@@ -755,7 +795,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
           {/* ================================================================
               WORKSPACE 3: THEORY & REFERENCES (Non-Destructive Tabs)
              ================================================================ */}
-          <div role="tabpanel" className={styles.workspacePanel} hidden={workspace !== 'theory'}>
+          <div id="emsim-ws-panel-theory" role="tabpanel" aria-labelledby="emsim-ws-tab-theory" className={styles.workspacePanel} hidden={workspace !== 'theory'}>
             <div className={styles.tabBarCard}>
               <PillTabs<TheoryTabId>
                 items={theoryTabs}
@@ -763,6 +803,7 @@ export default function EmSimTool({ references }: { references: BibEntry[] }) {
                 onChange={setTheoryTab}
                 ariaLabel={t('emsim.theoryTabsAria')}
                 idPrefix="emsim-theory"
+                panelIds={THEORY_PANELS}
               />
             </div>
 

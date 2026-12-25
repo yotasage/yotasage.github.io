@@ -23,7 +23,7 @@ import { pdfBytesToSvg, pdfPageRegionToSvg } from '../../lib/pdf/pdfToSvg';
 import { translate, useI18n } from '../../lib/ui/i18n';
 import type { Locale } from '../../lib/ui/translations';
 import styles from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import { Field, NumberInput, Select } from '../UI/Fields';
 import { FigureBox, FigureCanvas } from './FigureCanvas';
 import { Progress } from './ToolPage';

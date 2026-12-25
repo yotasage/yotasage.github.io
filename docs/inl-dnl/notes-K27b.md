@@ -1,26 +1,26 @@
 # Notes K27b: the Export tab's comparison, stacked and theory figures, and notes by touch
 
-Step K27b of [backlog-sweep.md](backlog-sweep.md), on branch `inl-dnl-3`, 2026-12-21 and 22: BL599, BL702, BL703, BL593
-and BL594, one commit each in that order (eb93e782, 911ebe72, 9e023e51, 4a0703b8, 97aa5f99; then 194e496c, one test case's note moved). K27a worked in the same tree at the same time.
+Step K27b of [backlog-sweep.md](backlog-sweep.md), on branch `inl-dnl-3`, 2026-12-21 and 22: BL899, BL802, BL803, BL893
+and BL894, one commit each in that order (eb93e782, 911ebe72, 9e023e51, 4a0703b8, 97aa5f99; then 194e496c, one test case's note moved). K27a worked in the same tree at the same time.
 
 ## What was built
 
-- **BL599.** Runs, Up/down, Logs and Pair in the Export tab have three check boxes, ±0.5 LSB guides, ±1 LSB guides and
+- **BL899.** Runs, Up/down, Logs and Pair in the Export tab have three check boxes, ±0.5 LSB guides, ±1 LSB guides and
   INL limit, off by default. "Add the chart shown" copies the Analyser's switches. The limit is the one typed in the
   Analyser's settings: one number, per code range or a curve, on every line panel, and the legend names it as the
   Analyser does ("per code range"). With none typed the check box says so.
-- **BL702.** An automatic legend of a stacked figure is strictly off the curves: a free corner of any panel, else over
+- **BL802.** An automatic legend of a stacked figure is strictly off the curves: a free corner of any panel, else over
   the panels. The same rule holds for a comparison with a limit per code range or as a curve. The Python and the TikZ
   try the drawn legend's place first, then every panel's corners, then over the panels.
-- **BL703.** In Greyscale and Black the theory's figures tell their curves apart by dash and marker, and the figures that
+- **BL803.** In Greyscale and Black the theory's figures tell their curves apart by dash and marker, and the figures that
   do not name their curves themselves (Figure ids anatomy, nonMono, visits, blocks, runTerm, drift, lsbDef) get a legend in room of
   its own under the panels. Any look can ask for a legend (below, outside right, a corner, dragged) or none. Notes work on
   every theory figure; X runs 0–340 across a panel and Y 0–220 up it.
-- **BL593.** New kinds: Transfer over INL, Runs over Up/down, Histogram over transitions (ADC). "Combine these figures…"
+- **BL893.** New kinds: Transfer over INL, Runs over Up/down, Histogram over transitions (ADC). "Combine these figures…"
   under the list makes a new figure of two; both stay, it keeps each one's ranges, looks and notes, and Swap (a) and (b)
   turns it round. Two charts against the code share the axis (a check box). A name two charts share in one colour is
   in the legend once, else with its letter. A combined figure goes through the saved list, the link and the batch.
-- **BL594.** On the preview a finger held 0.45 s without moving 10 px takes the note under it (14 px beside counts) or
+- **BL894.** On the preview a finger held 0.45 s without moving 10 px takes the note under it (14 px beside counts) or
   places the armed one; only then is scrolling held back. A swipe scrolls, also over a note and while placing. A tap
   still places. The fields work as before.
 
@@ -61,7 +61,7 @@ On the committed state (194e496c, with K27a's commits to b8071be2 under it):
 | ui: exporttab, exports, report, theoryfig, theory, drift, compare, a11y, bjs | 541 checks pass, **1 fails: B-JS 114.2 kB, bar 113.5** |
 
 **B-JS** is not from this step. `check-bjs.mjs --modules` lists no file changed by K27b's commits in the first load. It lists
-twelve that K27a changed, two of them new or grown for BL581 and BL463 (`timeCorrection.ts` 0.62 kB, `removed.ts`
+twelve that K27a changed, two of them new or grown for BL881 and BL463 (`timeCorrection.ts` 0.62 kB, `removed.ts`
 0.44 kB). It is K27a's or the coordinator's to bring down.
 
 `npm run check` was not run whole, nor the ui areas not listed. Touch was tried in Edge with emulated touch input (CDP),
@@ -88,12 +88,12 @@ Test faults found on the way: `ui-exporttab-g.mjs` and `-i.mjs` could read the c
 
 **modules-export.md**
 
-- stack.ts (K27b, BL593): `STACKS` `transfer-inl`, `runs-updown`, `adc-hist-trans`; `COMBINED`, `partShare`, `partId`,
+- stack.ts (K27b, BL893): `STACKS` `transfer-inl`, `runs-updown`, `adc-hist-trans`; `COMBINED`, `partShare`, `partId`,
   `partFirst`, `stackCharts`, `onCodes`, `legendAs`, `StackPart.first`, `StackInput.own`; stackDraw.ts `keptUnder` (room for
   the Runs map's scale). frameLook.ts `lookFigure(…, strict, above)`, `StackTrace.unlisted`.
 - pyspec/common.ts `LegendSpotAt`, `PyExtras.spot`, `withSpot`; types.ts `LegendLoc`, `PyLegend.places`; pyparts.ts
   `STACK_LEGEND_HELPER`; tikzLayout.ts tries `places` in order.
-- New theoryLook.ts, theoryLegend.ts (K27b, BL703), split from theoryDraw.ts; theoryDraw.ts `theoryPanels`,
+- New theoryLook.ts, theoryLegend.ts (K27b, BL803), split from theoryDraw.ts; theoryDraw.ts `theoryPanels`,
   `TheoryShape.legend`. Tests `k27bGuides`, `k27bTheory`, `k27bStacks`; test support `k27bCases.ts` (`guideCases`,
   `composedCases`).
 
@@ -117,5 +117,5 @@ Test faults found on the way: `ui-exporttab-g.mjs` and `-i.mjs` could read the c
 
 **howto.md** may want a line on Combine and on holding a note by touch.
 
-**Backlog**: BL599, BL702, BL703, BL593 and BL594 to done-2.md. New items, without ids: the first three of "Left", and a text
+**Backlog**: BL899, BL802, BL803, BL893 and BL894 to done-inl.md. New items, without ids: the first three of "Left", and a text
 kept off a flat curve on the drift model.

@@ -98,7 +98,7 @@ const WHY: Record<FigId, [string, string]> = {
 function subOf(t: HeadWords, fig: FigId, row: RailTile, rows: HeadRows): string {
   const d = row.data ?? {};
   const s = (k: string, v?: Record<string, string | number>) => t(`inl.head.sub.${k}`, v);
-  // K27d (BL704): a pair whose edges do not match says so before the code.
+  // K27d (BL804): a pair whose edges do not match says so before the code.
   const unmet = d.unmet ? `${t('inl.sum.unmet')} · ` : '';
   switch (fig) {
     case 'inl':
@@ -231,7 +231,7 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
     if (typed !== null && fails !== null) {
       out.state = fails > 0 ? 'fail' : 'pass';
       out.limit = limitHasRows(rows.limits, k) ? t('inl.head.limit', { lim: typed }) : t('inl.head.limitEach', { v: typed });
-      // K26a (BL586): a limit in % FS with no ideal line is of the measured span; said in the whole words.
+      // K26a (BL886): a limit in % FS with no ideal line is of the measured span; said in the whole words.
       if (formOf(rows.limits, k).unit === 'pctfs' && rows.tiles.find((q) => q.k === 'lsb')?.data?.fs === 'measured') out.limit += ` (${t('inl.unit.pctSpan')})`;
       out.limitShort = typed;
     }

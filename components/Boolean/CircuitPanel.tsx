@@ -18,6 +18,7 @@ import type {
 } from '../../lib/boolean/types';
 import { useI18n } from '../../lib/ui/i18n';
 import { useExperienceMode } from '../../lib/ui/mode';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/Boolean.module.css';
 import dStyles from '../../styles/BooleanDiagrams.module.css';
 
@@ -631,18 +632,7 @@ function SingleCircuitView({
           </span>
           <label className={dStyles.delayField}>
             <span>{t('boolean.circuit.instanceDelay')}</span>
-            <input
-              type="number"
-              min={0}
-              max={500}
-              step={1}
-              className={dStyles.delayNumInput}
-              value={getGateDelayNs(selectedGate.id, selectedGate.gateType, typeDelays, overrides)}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v) && v >= 0) onEditGateDelay(which, selectedGate.id, v);
-              }}
-            />
+            <NumberInput min={0} max={500} step={1} className={dStyles.delayNumInput} value={getGateDelayNs(selectedGate.id, selectedGate.gateType, typeDelays, overrides)} onChange={(v) => onEditGateDelay(which, selectedGate.id, v)} />
           </label>
           {overrides[selectedGate.id] !== undefined && (
             <button

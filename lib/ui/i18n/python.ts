@@ -1,17 +1,9 @@
 export const en = {
-  // Page metadata & Home card
+  // Page metadata & Home card ('python.title' and 'python.ogAlt' are in python-move.ts, for the page at the old address)
   'python.pageTitle': 'Python Playground · yotasage',
   'python.metaDescription':
     'Run Python 3.14 locally in your browser with Pyodide (NumPy, SciPy, pandas, SymPy, matplotlib, Pillow), Monaco Editor, interactive Console & REPL, and network access off by default.',
-  'python.ogAlt':
-    'Python Playground running CPython 3.14 locally in the browser with Monaco Editor, xterm.js console and REPL, and network access off by default',
-  'python.title': 'Python Playground',
-  'python.cardTitle': 'Python Playground',
-  'python.cardCategory': 'Code & Computing',
-  'python.cardDesc':
-    'Run Python 3.14 locally in your browser (Pyodide with NumPy, SciPy, pandas, SymPy, matplotlib, Pillow) with Monaco Editor, interactive Console + REPL, Soft/Force Stop, and network access blocked by default.',
 
-  'python.cardTags': 'Python 3.14 (Pyodide)|NumPy · SciPy · pandas|Console + REPL|Network off by default',
 
   // Toolbar & actions
   'python.run': 'Run',
@@ -24,7 +16,6 @@ export const en = {
   'python.forceStopTitle': 'Immediately terminate the Python worker and restart cleanly',
   'python.restart': 'Restart',
   'python.restartTitle': 'Restart the Python worker cleanly',
-  'python.networkBtn': 'Network',
   'python.networkOffShort': 'Network: Off',
   'python.networkPkgShort': 'Network: PyPI',
   'python.networkHostsShort': 'Network: {count} host(s)',
@@ -45,7 +36,6 @@ export const en = {
   'python.paneNavAria': 'Switch between editor and output panes',
   'python.outputNavAria': 'Switch between console, REPL, plots and display',
   'python.editorTabsAria': 'Open workspace files',
-  'python.editorFile': 'main.py',
   'python.editorNoFile': 'Select or create a file in the Files panel to start editing.',
   'python.editorCloseTab': 'Close {file}',
   'python.editorTabLimitNotice': 'At most 15 tabs can be open at once. Close an unsaved tab first.',
@@ -186,7 +176,6 @@ export const en = {
   'python.w1Ack': 'I understand, open Python Playground',
 
   // W2 — Honest status note at top of page
-  'python.w2Title': 'About this tool & current status',
   'python.w2Summary': 'Runs Python locally in your browser (Pyodide). Network access is off by default.',
   'python.w2WorksLabel': 'Works now (v1 complete):',
   'python.w2Works':
@@ -279,15 +268,7 @@ export const nb: Record<keyof typeof en, string> = {
   'python.pageTitle': 'Python-lekeplass · yotasage',
   'python.metaDescription':
     'Kjør Python 3.14 lokalt i nettleseren med Pyodide (NumPy, SciPy, pandas, SymPy, matplotlib, Pillow), Monaco Editor, interaktiv konsoll og REPL, og nettverkstilgang avslått som standard.',
-  'python.ogAlt':
-    'Python-lekeplass som kjører CPython 3.14 lokalt i nettleseren med Monaco Editor, xterm.js-konsoll og REPL, og nettverkstilgang avslått som standard',
-  'python.title': 'Python-lekeplass',
-  'python.cardTitle': 'Python-lekeplass',
-  'python.cardCategory': 'Kode og beregning',
-  'python.cardDesc':
-    'Kjør Python 3.14 lokalt i nettleseren (Pyodide med NumPy, SciPy, pandas, SymPy, matplotlib, Pillow) med Monaco Editor, interaktiv konsoll + REPL, myk/tvungen stopp og nettverk blokkert som standard.',
 
-  'python.cardTags': 'Python 3.14 (Pyodide)|NumPy · SciPy · pandas|Konsoll + REPL|Nettverk av som standard',
 
   // Toolbar & actions
   'python.run': 'Kjør',
@@ -300,7 +281,6 @@ export const nb: Record<keyof typeof en, string> = {
   'python.forceStopTitle': 'Avslutt Python-arbeideren umiddelbart og start på nytt',
   'python.restart': 'Start på nytt',
   'python.restartTitle': 'Start Python-arbeideren på nytt',
-  'python.networkBtn': 'Nettverk',
   'python.networkOffShort': 'Nettverk: Av',
   'python.networkPkgShort': 'Nettverk: PyPI',
   'python.networkHostsShort': 'Nettverk: {count} vert(er)',
@@ -321,7 +301,6 @@ export const nb: Record<keyof typeof en, string> = {
   'python.paneNavAria': 'Bytt mellom editor og utdata',
   'python.outputNavAria': 'Bytt mellom konsoll, REPL, plott og skjerm',
   'python.editorTabsAria': 'Åpne arbeidsområdefiler',
-  'python.editorFile': 'main.py',
   'python.editorNoFile': 'Velg eller opprett en fil i Fil-panelet for å begynne å redigere.',
   'python.editorCloseTab': 'Lukk {file}',
   'python.editorTabLimitNotice': 'Maksimalt 15 faner kan være åpne samtidig. Lukk en ulagret fane først.',
@@ -462,7 +441,6 @@ export const nb: Record<keyof typeof en, string> = {
   'python.w1Ack': 'Jeg forstår, åpne Python-lekeplass',
 
   // W2 — Honest status note at top of page
-  'python.w2Title': 'Om dette verktøyet og status',
   'python.w2Summary': 'Kjører Python lokalt i nettleseren din (Pyodide). Nettverkstilgang er avslått som standard.',
   'python.w2WorksLabel': 'Fungerer nå (v1 ferdig):',
   'python.w2Works':

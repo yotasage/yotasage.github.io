@@ -1,0 +1,1106 @@
+/* The parts every page has: ToolHeader, PillTabs, TeachingCallout and ExamplesGallery of components/UI/ (ds-ui-). With
+   ui-fields.css a global sheet, loaded once by pages/_app.tsx, and not a CSS module on purpose: a module that the pages
+   of many tools import makes the bundler chain the pages' own modules together, and each page then loads up to 100 kB of
+   other tools' styles (BL755, docs/hygiene/notes-first-load-css.md; scripts/check-shared-css.mjs watches it). */
+
+/* Not to be seen, still there for a screen reader or as a file input behind its button. */
+.ds-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   ToolHeader
+   -------------------------------------------------------------------------- */
+
+.ds-ui-skipLink {
+  position: fixed;
+  top: 8px;
+  left: 12px;
+  z-index: 120;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent-fill);
+  color: var(--ds-accent-ink);
+  font-size: 0.84rem;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: var(--ds-shadow-elev);
+  transform: translateY(-200%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.ds-ui-skipLink:focus-visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--ds-ink);
+  outline-offset: 2px;
+}
+
+.ds-ui-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  width: 100%;
+  background: var(--ds-header-bg);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: var(--ds-border-w) solid var(--ds-border);
+}
+
+html[data-ds-theme="hc"] .ds-ui-header {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.ds-ui-headerInner {
+  max-width: 1360px;
+  margin: 0 auto;
+  min-height: 58px;
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+html[data-ds-wide="true"] .ds-ui-headerInner {
+  max-width: none;
+}
+
+.ds-ui-headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.ds-ui-homePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px 0 9px;
+  border-radius: var(--ds-radius-pill);
+  border: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  color: var(--ds-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.ds-ui-homePill:hover {
+  background: var(--ds-well-hover);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-ink);
+}
+
+.ds-ui-homePill:active {
+  transform: scale(0.98);
+}
+
+.ds-ui-homeLabel {
+  line-height: 1;
+}
+
+.ds-ui-brandMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-accent-soft);
+  border: var(--ds-border-w) solid var(--ds-accent-border);
+  color: var(--ds-accent);
+  flex-shrink: 0;
+}
+
+.ds-ui-separator {
+  color: var(--ds-ink-3);
+  font-size: 0.9rem;
+  opacity: 0.55;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.ds-ui-titleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ds-ui-accentDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ds-accent);
+  box-shadow: 0 0 0 3px var(--ds-accent-soft);
+  flex-shrink: 0;
+}
+
+html[data-ds-theme="hc"] .ds-ui-accentDot {
+  box-shadow: none;
+}
+
+.ds-ui-title {
+  margin: 0;
+  font-size: 0.975rem;
+  font-weight: 650;
+  letter-spacing: -0.018em;
+  color: var(--ds-ink);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-ui-headerCenter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.ds-ui-headerRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ds-ui-actionsSlot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Segmented Pill Controls (Mode & Theme) */
+
+.ds-ui-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-well);
+  border: var(--ds-border-w) solid var(--ds-border);
+  flex-shrink: 0;
+}
+
+.ds-ui-segBtn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ds-ink-2);
+  font-family: var(--ds-font-ui);
+  font-size: 0.76rem;
+  font-weight: 550;
+  line-height: 1;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--ds-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ds-ui-segBtn:hover {
+  color: var(--ds-ink);
+}
+
+.ds-ui-segBtnIcon {
+  padding: 0 8px;
+  min-width: 30px;
+}
+
+.ds-ui-segBtnActive {
+  background: var(--ds-surface-solid);
+  color: var(--ds-ink);
+  border-color: var(--ds-border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  font-weight: 600;
+}
+
+html[data-ds-theme="dark"] .ds-ui-segBtnActive {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+html[data-ds-theme="hc"] .ds-ui-segBtnActive {
+  background: var(--ds-accent-fill);
+  color: var(--ds-accent-ink);
+  border-color: var(--ds-accent-fill);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.ds-ui-hcLabel {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* Wide View Toggle Button */
+
+.ds-ui-wideBtn {
+  appearance: none;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--ds-radius-pill);
+  border: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  color: var(--ds-ink-2);
+  font-family: var(--ds-font-ui);
+  font-size: 0.76rem;
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ds-ui-wideBtn:hover {
+  background: var(--ds-well-hover);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-ink);
+}
+
+.ds-ui-wideBtnActive {
+  background: var(--ds-accent-soft);
+  border-color: var(--ds-accent-border);
+  color: var(--ds-accent-text);
+  font-weight: 600;
+}
+
+html[data-ds-theme="hc"] .ds-ui-wideBtnActive {
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
+  color: var(--ds-accent-ink);
+  font-weight: 700;
+}
+
+.ds-ui-wideLabel {
+  line-height: 1;
+}
+
+@media (max-width: 1260px) {
+  .ds-ui-wideLabel {
+    display: none;
+  }
+
+  .ds-ui-wideBtn {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 1020px) {
+  .ds-ui-wideBtn {
+    display: none;
+  }
+}
+
+/* Language Toggle Pill */
+
+.ds-ui-langBtn {
+  appearance: none;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: var(--ds-radius-pill);
+  border: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  color: var(--ds-ink-3);
+  font-family: var(--ds-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ds-ui-langBtn:hover {
+  background: var(--ds-well-hover);
+  border-color: var(--ds-border-strong);
+}
+
+.ds-ui-langItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ds-ui-langFlag {
+  display: block;
+  width: 15px;
+  height: 11px;
+  border-radius: 2px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.16);
+  opacity: 0.56;
+  transition: opacity 0.15s ease;
+  flex-shrink: 0;
+}
+
+html[data-ds-theme="dark"] .ds-ui-langFlag,
+html[data-ds-theme="hc"] .ds-ui-langFlag {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+.ds-ui-langActive {
+  color: var(--ds-ink);
+  font-weight: 700;
+}
+
+.ds-ui-langActive .ds-ui-langFlag,
+.ds-ui-langBtn:hover .ds-ui-langFlag {
+  opacity: 1;
+}
+
+html[data-ds-theme="hc"] .ds-ui-langActive {
+  color: var(--ds-accent-text);
+}
+
+.ds-ui-langSep {
+  opacity: 0.45;
+}
+
+/* Settings Gear Button */
+
+.ds-ui-settingsBtn {
+  position: relative;
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--ds-radius-pill);
+  border: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  color: var(--ds-ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ds-ui-settingsBtn:hover {
+  background: var(--ds-well-hover);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-ink);
+}
+
+.ds-ui-settingsBtnCustomized {
+  border-color: var(--ds-accent-border);
+  color: var(--ds-accent-text);
+}
+
+.ds-ui-settingsDot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ds-accent);
+}
+
+html[data-ds-theme="hc"] .ds-ui-settingsBtn {
+  background: #000000;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+html[data-ds-theme="hc"] .ds-ui-settingsBtn:hover,
+html[data-ds-theme="hc"] .ds-ui-settingsBtnCustomized {
+  border-color: #ffe600;
+  color: #ffe600;
+}
+
+/* Command Palette Trigger Button */
+
+.ds-ui-cmdkBtn {
+  appearance: none;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: var(--ds-radius-pill);
+  border: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  color: var(--ds-ink-2);
+  font-family: var(--ds-font-ui);
+  font-size: 0.75rem;
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ds-ui-cmdkBtn:hover {
+  background: var(--ds-well-hover);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-ink);
+}
+
+.ds-ui-cmdkKbd {
+  font-family: var(--ds-font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ds-ink-3);
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--ds-surface-solid);
+  border: var(--ds-border-w) solid var(--ds-border);
+}
+
+html[data-ds-theme="hc"] .ds-ui-cmdkBtn {
+  background: #000000;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+html[data-ds-theme="hc"] .ds-ui-cmdkBtn:hover {
+  border-color: #ffe600;
+  color: #ffe600;
+}
+
+html[data-ds-theme="hc"] .ds-ui-cmdkKbd {
+  background: #000000;
+  border-color: #ffe600;
+  color: #ffe600;
+}
+
+@media (max-width: 960px) {
+  .ds-ui-cmdkKbd {
+    display: none;
+  }
+
+  .ds-ui-cmdkBtn {
+    width: 32px;
+    padding: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   PillTabs
+   -------------------------------------------------------------------------- */
+
+.ds-ui-pillTabsWrap {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: var(--ds-radius-pill);
+  overflow: hidden;
+}
+
+.ds-ui-pillTabsWrap::before,
+.ds-ui-pillTabsWrap::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 26px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.ds-ui-pillTabsWrap::before {
+  left: 1px;
+  border-top-left-radius: var(--ds-radius-pill);
+  border-bottom-left-radius: var(--ds-radius-pill);
+  background: linear-gradient(to right, var(--ds-well) 25%, transparent);
+}
+
+.ds-ui-pillTabsWrap::after {
+  right: 1px;
+  border-top-right-radius: var(--ds-radius-pill);
+  border-bottom-right-radius: var(--ds-radius-pill);
+  background: linear-gradient(to left, var(--ds-well) 25%, transparent);
+}
+
+.ds-ui-pillTabsWrap[data-overflow-left="true"]::before {
+  opacity: 1;
+}
+
+.ds-ui-pillTabsWrap[data-overflow-right="true"]::after {
+  opacity: 1;
+}
+
+html[data-ds-theme="hc"] .ds-ui-pillTabsWrap::before,
+html[data-ds-theme="hc"] .ds-ui-pillTabsWrap::after {
+  display: none;
+}
+
+.ds-ui-pillTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-well);
+  border: var(--ds-border-w) solid var(--ds-border);
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.ds-ui-pillTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ds-ui-pillTabsSubtle {
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
+  gap: 4px;
+}
+
+.ds-ui-pillTab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ds-ink-2);
+  font-family: var(--ds-font-ui);
+  font-size: 0.83rem;
+  font-weight: 550;
+  line-height: 1;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: var(--ds-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ds-ui-pillTabSm {
+  font-size: 0.77rem;
+  height: 26px;
+  padding: 0 10px;
+}
+
+.ds-ui-pillTab:hover:not(:disabled) {
+  color: var(--ds-ink);
+  background: color-mix(in srgb, var(--ds-surface-solid) 45%, transparent);
+}
+
+.ds-ui-pillTab:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ds-ui-pillTabActive {
+  background: var(--ds-surface-solid);
+  color: var(--ds-ink);
+  border-color: var(--ds-border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  font-weight: 600;
+}
+
+.ds-ui-pillTabActive:hover:not(:disabled) {
+  background: var(--ds-surface-solid);
+}
+
+html[data-ds-theme="dark"] .ds-ui-pillTabActive {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+html[data-ds-theme="hc"] .ds-ui-pillTabActive {
+  background: var(--ds-accent-fill);
+  color: var(--ds-accent-ink);
+  border-color: var(--ds-accent-fill);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.ds-ui-pillTabSubtleActive {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-text);
+  border-color: var(--ds-accent-border);
+  box-shadow: none;
+}
+
+html[data-ds-theme="hc"] .ds-ui-pillTabSubtleActive {
+  background: var(--ds-accent-fill);
+  color: var(--ds-accent-ink);
+  border-color: var(--ds-accent-fill);
+}
+
+.ds-ui-pillTabIcon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ds-ui-pillTabBadge {
+  font-family: var(--ds-font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-ds-theme="hc"] .ds-ui-pillTabActive .ds-ui-pillTabBadge {
+  background: #000000;
+  color: #ffe600;
+}
+
+/* On a phone (BL724): every tab is 44 px high for a finger, and a row of tabs that does not fit wraps onto more rows
+   instead of scrolling the last tabs off the screen (the fades above then have nothing to show). A label wider than
+   its row breaks into lines. The header's workspace tabs take the header's width and share it: a long label goes on
+   two lines before the tabs take a second row, so the sticky header stays low. */
+@media (max-width: 640px) {
+  .ds-ui-pillTabsWrap {
+    border-radius: 22px;
+  }
+
+  .ds-ui-pillTabs {
+    flex-wrap: wrap;
+    border-radius: 25px;
+  }
+
+  .ds-ui-pillTab,
+  .ds-ui-pillTabSm {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 44px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: center;
+  }
+
+  .ds-ui-headerCenter .ds-ui-pillTabsWrap,
+  .ds-ui-headerCenter .ds-ui-pillTabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .ds-ui-headerCenter .ds-ui-pillTab {
+    flex: 1 1 0%;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   TeachingCallout
+   -------------------------------------------------------------------------- */
+
+.ds-ui-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-accent-soft);
+  border: var(--ds-border-w) solid var(--ds-accent-border);
+  border-left: 3px solid var(--ds-accent);
+  color: var(--ds-ink);
+}
+
+.ds-ui-calloutHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ds-ui-calloutIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-solid);
+  border: var(--ds-border-w) solid var(--ds-accent-border);
+  color: var(--ds-accent);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.ds-ui-calloutTitleWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ds-ui-calloutBadge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-accent-text);
+  line-height: 1.1;
+}
+
+.ds-ui-calloutTitle {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ds-ink);
+  line-height: 1.3;
+}
+
+.ds-ui-calloutBody {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--ds-ink-2);
+}
+
+.ds-ui-calloutBody > p:first-child {
+  margin-top: 0;
+}
+
+.ds-ui-calloutBody > p:last-child {
+  margin-bottom: 0;
+}
+
+.ds-ui-calloutFormula {
+  padding: 10px 12px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-solid);
+  border: var(--ds-border-w) solid var(--ds-border);
+  font-family: var(--ds-font-mono);
+  font-size: 0.84rem;
+  color: var(--ds-ink);
+  overflow-x: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-ui-calloutFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.ds-ui-calloutAction {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--ds-accent-text);
+  font-family: var(--ds-font-ui);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.ds-ui-calloutAction:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Header Layout (Tablets & Phones down to 320px)
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1020px) {
+  .ds-ui-headerInner {
+    flex-wrap: wrap;
+    padding: 8px 16px;
+    gap: 8px 12px;
+  }
+
+  .ds-ui-headerCenter {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .ds-ui-headerInner {
+    padding: 6px 12px;
+    gap: 6px 8px;
+    min-height: 48px;
+  }
+
+  .ds-ui-headerLeft {
+    gap: 6px;
+    flex: 1 1 auto;
+  }
+
+  .ds-ui-headerRight {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  /* Theme & language remain 1 tap away inside Settings on compact phone screens. */
+  .ds-ui-hideOnMobile {
+    display: none;
+  }
+
+  .ds-ui-modeSegmented {
+    display: none;
+  }
+
+  .ds-ui-segBtn {
+    font-size: 0.72rem;
+    padding: 0 7px;
+    height: 26px;
+  }
+
+  .ds-ui-segBtnIcon {
+    padding: 0 6px;
+    min-width: 26px;
+  }
+
+  .ds-ui-settingsBtn,
+  .ds-ui-cmdkBtn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .ds-ui-homePill {
+    height: 30px;
+    padding: 0 8px;
+    font-size: 0.78rem;
+  }
+
+  .ds-ui-homeLabel,
+  .ds-ui-separator {
+    display: none;
+  }
+
+  .ds-ui-title {
+    font-size: 0.92rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Shared Examples Gallery Workspace (matches Resistor Lookup Examples tab)
+   -------------------------------------------------------------------------- */
+
+.ds-ui-examplesContainer {
+  max-width: 1120px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ds-ui-examplesPadded {
+  padding: 24px 20px 48px;
+}
+
+.ds-ui-examplesHeader {
+  background: var(--ds-surface);
+  border: var(--ds-border-w) solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  box-shadow: var(--ds-shadow-card);
+  padding: 20px 24px;
+}
+
+.ds-ui-examplesTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ds-ink);
+}
+
+.ds-ui-examplesLead {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--ds-ink-2);
+}
+
+.ds-ui-examplesError {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--ds-radius-sm);
+  border: var(--ds-border-w) solid rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+html[data-ds-theme="dark"] .ds-ui-examplesError {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.4);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.ds-ui-examplesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.ds-ui-exampleCard {
+  appearance: none;
+  font-family: var(--ds-font-ui);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 20px 22px;
+  background: var(--ds-surface);
+  border: var(--ds-border-w) solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  box-shadow: var(--ds-shadow-card);
+  cursor: pointer;
+  width: 100%;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.ds-ui-exampleCard:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--ds-accent-border);
+  box-shadow: var(--ds-shadow-elev);
+}
+
+.ds-ui-exampleCard:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.ds-ui-exampleCard:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.ds-ui-exampleCard:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+html[data-ds-theme="hc"] .ds-ui-exampleCard:hover:not(:disabled) {
+  transform: none;
+  border-color: var(--ds-accent);
+  box-shadow: none;
+}
+
+.ds-ui-exampleCardTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ds-ui-exampleTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-well);
+  border: var(--ds-border-w) solid var(--ds-border);
+  color: var(--ds-ink-2);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.ds-ui-exampleCode {
+  padding: 3px 9px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-accent-soft);
+  border: var(--ds-border-w) solid var(--ds-accent-border);
+  color: var(--ds-accent-text);
+  font-family: var(--ds-font-mono);
+  font-size: 0.8rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-ui-exampleTitle {
+  margin: 2px 0 0;
+  font-size: 1.02rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--ds-ink);
+}
+
+.ds-ui-exampleDesc {
+  margin: 0;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  color: var(--ds-ink-2);
+  flex: 1;
+}
+
+.ds-ui-exampleAction {
+  margin-top: 4px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--ds-accent-text);
+}
+
+@media (max-width: 680px) {
+  .ds-ui-examplesPadded {
+    padding: 16px 12px 36px;
+  }
+
+  .ds-ui-examplesHeader {
+    padding: 16px;
+  }
+
+  .ds-ui-examplesGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ds-ui-exampleCard {
+    padding: 16px;
+  }
+}

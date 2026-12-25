@@ -98,7 +98,7 @@ answer and was not started). No plotter, FFT or Export tab file changed.
 
 ## For the coordinator to merge
 
-- Backlog: BL431 and BL454 done in K13c → done-2.md ("K13c, notes-K13c.md"). BL464's row: add "the chart menu's
+- Backlog: BL431 and BL454 done in K13c → done-inl.md ("K13c, notes-K13c.md"). BL464's row: add "the chart menu's
   shell (ChartMenu.tsx: keys, placing, disabled reasons) beside the plotter's CanvasContextMenu.tsx; notes-K13c.md".
 - backlog-sweep.md: K13c done (BL431, BL454; BL471 still waits for the FFT coordinator); B-JS 111.4 kB at K13c.
 - modules.md (lib/inl/plot): `chartMenu.ts` (K13c: `panelValueAt`, `menuNumber`, `menuTrace`, `menuStep`,

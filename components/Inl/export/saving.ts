@@ -213,7 +213,7 @@ export interface CodeText {
 export async function codeText(format: 'python' | 'tikz' | 'csv', se: SaveEnv): Promise<CodeText | 'plain' | null> {
   const ff = await chosenFigure(se);
   if (!ff) return null;
-  // K26b (BL596): a theory figure's Python and TikZ are its drawn shapes (no CSV).
+  // K26b (BL896): a theory figure's Python and TikZ are its drawn shapes (no CSV).
   if (!ff.make && !ff.code && !(ff.shapes && format !== 'csv')) return 'plain';
   const [job] = fileJobs([ff], filesCtx(se), [format]);
   const files = await job.run(fileStem(se.doc.files.namePattern, ff.values));

@@ -114,7 +114,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
     const m = marks(markBuild, th);
     pv.drawn(c.panels, c.list.items);
     const legend = lg.draw(c, c.list.items, th);
-    // K28 (BL719): the legend's box is its first item; the line's name stays clear of it.
+    // K28 (BL819): the legend's box is its first item; the line's name stays clear of it.
     const box = legend[0]?.k === 'rrect' ? legend[0] : null;
     const items = textsClearOf(c.list.items, c.texts, box);
     drawDisplayList(ctx, { ...c.list, items: [...items, ...nt.draw({ panels: c.panels, th: th, source: m?.source ?? null, traces: c.traces, unit: m?.unit }), ...legend] });

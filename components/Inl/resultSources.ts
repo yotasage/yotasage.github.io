@@ -37,7 +37,7 @@ export interface ResultSource {
   spread: Map<number, CodeSpread>;
   /** Pair only: matched in time or pooled separately, and the common mode's median. */
   matched?: boolean;
-  /** Pair only (K27d, BL704): the logs did not meet in time (`pairUnmet`), so its figures may set different codes together. */
+  /** Pair only (K27d, BL804): the logs did not meet in time (`pairUnmet`), so its figures may set different codes together. */
   unmet?: boolean;
   cm?: number;
   pn?: [string, string];
@@ -66,7 +66,7 @@ export interface ResultSource {
 }
 
 /**
- * K27d (BL704): whether a pair's figures rest on visits that do not belong together: the edges did not match and no clock
+ * K27d (BL804): whether a pair's figures rest on visits that do not belong together: the edges did not match and no clock
  * is typed (matched in time), or fewer than 90 % of the visits paired in time follow one relation of the levels. Pooled
  * separately with nothing overlapping in time needs neither.
  */

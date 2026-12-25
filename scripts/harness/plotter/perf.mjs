@@ -12,8 +12,9 @@ import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { devices } from 'playwright-core';
 import { OUT } from './lib.mjs';
-import { CANVAS, ROUTE, START, choose, launchBrowser, openFiles, showFigure, startExample, startSite } from './ui-lib.mjs';
+import { CANVAS, ROUTE, START, choose, launchBrowser, openFiles, pageShown, showFigure, startExample, startSite } from './ui-lib.mjs';
 import { PERF_INIT, driveFrames, firstLoadJs, frameStats, longTasks, median, memoryNow, ms, now, startIsolatedProxy, waitSave, withLimit } from './perf-lib.mjs';
+import { fillFrames } from './perf-runs.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
@@ -44,7 +45,7 @@ async function newPage(b = base, { viewport = VIEW, device = null, watchDraw = f
 async function closePage(p) { if (!p) return; open.delete(p.context); await p.context.close().catch(() => {}); }
 async function gotoPlotter(p, b = base) {
   await p.page.goto(b + ROUTE, { waitUntil: 'load', timeout: 30000 });
-  await p.page.waitForSelector(CANVAS, { timeout: 20000 });
+  await pageShown(p.page);
   await waitSave(p.page, 0, 10000); // the page's first autosave, 800 ms after it mounts
   // X1: the page opens on the start screen; the rows start from the first example, as the page did on load before.
   await startExample(p.page);
@@ -183,6 +184,15 @@ const ROWS = [
       }
     },
   },
+  // BL759: many filled runs; `work95` is the main thread's, the base frame itself is `frame.ms` of the worker.
+  ...[20, 200].map((n) => ({
+    id: `B-PAN-FILL (${n})`, what: `Pan frame of two families of ${n} runs, the area between them filled run by run`, fixture: `gen-runs-${n}x10k`, budget: '(p95 ≤ 8 ms)',
+    key: 'work95', judge: () => null, show: (v) => `filled: ${FR(v)}; not filled: ${v.off}`,
+    async measure() {
+      const p = await newPage();
+      try { const r = await fillFrames(p.page, base, n); return { ...r.on, off: FR(r.off) }; } finally { await closePage(p); }
+    },
+  })),
   {
     id: 'B-EXPORT', what: 'SVG and PDF export at the largest size offered (Slide 16:9: 1280 px, 720 pt; no 1600 px)', fixture: 'gen-10M-4ch', budget: '≤ 1.5 s, off the main thread',
     key: 'svg', judge: (v) => v.svg <= 1500 && v.pdf <= 1500 && v.svgLt <= 50 && v.pdfLt <= 50,

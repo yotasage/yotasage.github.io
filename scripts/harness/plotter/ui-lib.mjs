@@ -6,6 +6,7 @@ import { spawn, spawnSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
+import { launch } from '../kit/index.mjs';
 import { ROOT } from './lib.mjs';
 
 export const PORT = Number(process.env.PLOTTER_PORT) || 3026;
@@ -58,20 +59,19 @@ export async function startSite(given) {
   return { base, stop };
 }
 
-/** Edge headless, else Chrome, else Playwright's Chromium; `args` are extra command-line switches. */
+/**
+ * Edge headless, else Chrome, else Playwright's Chromium; `args` are extra command-line switches. Always signed out
+ * and without sync (docs/agent-workflow.md: an Edge profile started directly signs in to the Windows user's account).
+ */
 export async function launchBrowser(args = []) {
   if (BROWSER === 'webkit') {
     const browser = await webkit.launch({ headless: true });
     return { browser, name: 'playwright webkit', version: browser.version() };
   }
-  const tried = [];
-  for (const channel of ['msedge', 'chrome', undefined]) {
-    try {
-      const browser = await chromium.launch({ channel, headless: true, args });
-      return { browser, name: channel ?? 'playwright chromium', version: browser.version() };
-    } catch (e) { tried.push(`${channel ?? 'chromium'}: ${String(e.message).split('\n')[0]}`); }
-  }
-  throw new Error(`no browser: ${tried.join('; ')}`);
+  // Through the shared kit (scripts/harness/kit): one --disable-features that holds Playwright's own list,
+  // msImplicitSignin and any of `args`, seen on the browser's own command line before the kit hands the browser over.
+  const { browser, channel, version } = await launch({ chromium, args });
+  return { browser, name: channel ?? 'playwright chromium', version };
 }
 
 /** A fresh context (empty storage) and page on the plotter, with the recorders attached; waits for the first autosave. */
@@ -99,7 +99,7 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
     await prepare(page);
   }
   await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 30000 });
-  await page.waitForSelector(CANVAS, { timeout: 20000 });
+  await pageShown(page);
   if (!(await waitFor(page, async () => (await readState(page)) !== null, 6000))) throw new Error('the page wrote no autosave within 6 s');
   const kind = await waitFor(page, () => page.evaluate(() => window.__plotter?.kind ?? null), 12000);
   if (kind !== HOST) throw new Error(`the page runs its data core on ${kind || 'no host'}, not ${HOST}`);
@@ -111,6 +111,13 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
 }
 
 export const START = '[data-testid=plotter-start]';
+
+/**
+ * Waits until the page shows its plot or, without data, its start screen. The start screen comes 200 ms after the page on
+ * a first visit and hides the plot, so a wait for the plot alone saw it only when the check looked in between: on a busy PC
+ * it often waited its 20 s beside a page that was ready (BL768).
+ */
+export const pageShown = (page, timeout = 20000) => page.waitForSelector(`${START}:visible, ${CANVAS}:visible`, { timeout });
 
 /** Clicks the start screen's first example card when the start screen shows, and waits until it is drawn. */
 export async function startExample(page, index = 0) {

@@ -1,5 +1,5 @@
 /**
- * K23, K28 (BL721): which codes the Export tab's ADC figures show. The option `codes` is `page` (the default: those the
+ * K23, K28 (BL821): which codes the Export tab's ADC figures show. The option `codes` is `page` (the default: those the
  * chart on the page shows, Codes ▾ or a zoom) or `all`; a range typed under Axes (or copied with the chart shown) goes
  * before both. Only the codes are followed: the value axes fit them. `followCodes` gives the figure as it is drawn; the
  * figure kept in the list has no range of its own.

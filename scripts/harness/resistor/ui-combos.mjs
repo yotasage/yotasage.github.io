@@ -1,5 +1,7 @@
 // The Combinations section of /resistor/main in the browser, compared with the engine. Called by ui.mjs (npm run ui).
 
+// The page's words are registered by the page; a script that makes the page's sentences in Node registers them too.
+import '../../../lib/ui/i18nRegister/resistor.ts';
 import { readFileSync } from 'node:fs';
 
 import * as imported from '../../../lib/resistor/index.ts';

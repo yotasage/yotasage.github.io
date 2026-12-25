@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launch as kitLaunch } from '../kit/index.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(here, '..', '..', '..');
@@ -21,18 +22,6 @@ if (!existsSync(pwPath)) {
 }
 const { chromium } = require(pwPath);
 mkdirSync(OUT, { recursive: true });
-
-// Edge must not sign in to the Windows user's Microsoft account (BL506). The last --disable-features wins, so
-// Playwright's own list (chromiumSwitches.ts, 1.65) is repeated here.
-export const EDGE_ARGS = [
-  '--disable-sync',
-  `--disable-features=${[
-    'msImplicitSignin', 'AvoidUnnecessaryBeforeUnloadCheckSync', 'DestroyProfileOnBrowserClose', 'HttpsUpgrades',
-    'HttpsFirstBalancedModeAutoEnable', 'LensOverlay', 'MediaRouter', 'PaintHolding', 'ThirdPartyStoragePartitioning',
-    'AvoidCorsURLLoaderRestartOnRedirect', 'TcpPortRandomizationWin', 'OptimizationHints', 'NetworkTimeServiceQuerying',
-    'AimEnabled', 'PreconnectToSearch', 'msForceBrowserSignIn', 'msEdgeUpdateLaunchServicesPreferredVersion',
-  ].join(',')}`,
-];
 
 // ── Site and browser ─────────────────────────────────────────────────────────────────────────────────────────────
 async function up(url) {
@@ -94,16 +83,8 @@ export async function startSite(given) {
   return { base, stop };
 }
 
-export async function launch() {
-  for (const channel of ['msedge', 'chrome']) {
-    try {
-      return { browser: await chromium.launch({ channel, headless: true, args: EDGE_ARGS }), name: channel };
-    } catch {
-      /* next */
-    }
-  }
-  throw new Error('neither Edge nor Chrome could be started');
-}
+/** Edge, or Chrome, headless and signed out, through the harnesses' shared kit (BL506). */
+export const launch = () => kitLaunch({ chromium, channels: ['msedge', 'chrome'] });
 
 /** A fresh context and page with recorders: requests outside the site, page errors, console errors. */
 export async function openPage(browser, base, ctxOpts = {}, query = '') {

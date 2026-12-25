@@ -8,17 +8,32 @@ import type { SimDevice } from '../transport/sim';
 import { measuredLatency, SimTransport } from '../transport/sim';
 import type { Transport } from '../transport/transport';
 import type { PortHandle, PortSource } from '../worker/ports';
-import { SimHmc8012 } from './hmc8012';
+import { SIM_FILES, type SimFilesOptions, type SimFileSpec } from './files';
+import { SimHmc8012, simSensor } from './hmc8012';
 import { SimHmc8042 } from './hmc8042';
+import type { SimZone } from './rtc';
 
 export class SimPort implements PortHandle {
-  readonly usb = '';
+  /** X9: the USB id of the instrument it emulates (the HMC8012's `0aad:00ff`, the HMC8042's `0aad:0135`), as a real
+   * port of it says; a test that swaps the devices moves it with them. */
+  get usb(): string {
+    return this.device instanceof SimHmc8012 ? '0aad:00ff' : this.device instanceof SimHmc8042 ? '0aad:0135' : '';
+  }
   frozen = false;
   private there = true;
   /** It was away since its last open: a transport that never closed (a hung one) went with the device. */
   private away = false;
   /** Times it was opened. */
   opens = 0;
+  /** C6: times its permission was forgotten (`forget()`); a forgotten port is no longer listed. */
+  forgets = 0;
+  /** C6: a simulated port's instrument is known without opening it (a hidden one is never started); a "test" port
+   * (`simulated: false`, as a real one) is known only by its `*IDN?`. */
+  get known(): string | undefined {
+    if (!this.simulated) return undefined;
+    const d = this.device;
+    return d instanceof SimHmc8012 ? `HMC8012:${d.serial}` : d instanceof SimHmc8042 ? `HMC8042:${d.serial}` : undefined;
+  }
   /** Plugged in. */
   get present(): boolean {
     return this.there;
@@ -52,6 +67,13 @@ export class SimPort implements PortHandle {
     this.transport = new SimTransport(this.clock, this.device, { latency: measuredLatency, seed: this.seed + this.opens, split: 0.03 });
     return Promise.resolve(this.transport);
   }
+
+  /** C6: as Web Serial's `forget()`: the port is gone from the list (until a test puts it back). */
+  forget(): Promise<boolean> {
+    this.forgets++;
+    this.present = false;
+    return Promise.resolve(true);
+  }
 }
 
 export interface SimBenchOptions {
@@ -63,7 +85,36 @@ export interface SimBenchOptions {
   rate?: string;
   /** Time between the meters' readings per rate, as `SimHmc8012` takes it. */
   periodMs?: { SLOW?: number; MED?: number; FAST?: number };
+  /** K3: the second meter streams from the start, as a dead tab's `DATA:STREAM 1` leaves it (the browser check of
+   * "Stop the stream"). Default false. */
+  streaming?: boolean;
+  /** M6a: the second meter's own log runs from the start, as when the owner starts it at the meter (the browser
+   * check of "Set clocks from this computer" refusing it). Default false. */
+  ownLog?: boolean;
+  /** BL566a: both meters on SENSOR from the start, the first in °F, the second in 4W on a 2-wire PT100 (SENSOR?), for
+   * the browser checks of BL566b. Default false. */
+  sensor?: boolean;
+  /** M4: the PC's Unix ms at a stamp (default the stamp itself, as on the computer's clock) and the instruments'
+   * zone (default the machine's). */
+  wall?: (t: number) => number;
+  zone?: SimZone;
+  /** M4: each instrument's clock: offset from the PC in ms and drift in ppm, meter 1, meter 2, supply 1, supply 2.
+   * Default `SIM_CLOCKS`. */
+  clocks?: [SimClock, SimClock, SimClock, SimClock];
+  /** M5: the files on each meter (default `SIM_FILES`) and how fast they come. */
+  files?: [SimFileSpec[], SimFileSpec[]];
+  fileTiming?: SimFilesOptions;
 }
+
+export interface SimClock {
+  offsetMs: number;
+  ppm: number;
+}
+
+/** The owner's four clocks as measured on 2026-12-14 20:00 (lab-setup.md "Clocks"): offsets and drift rates. */
+export const SIM_CLOCKS: [SimClock, SimClock, SimClock, SimClock] = [
+  { offsetMs: 15_716, ppm: 76 }, { offsetMs: -6_116, ppm: -25 }, { offsetMs: -7_642, ppm: -33 }, { offsetMs: -8_995, ppm: -14 },
+];
 
 function hash(n: number): number {
   let z = (n | 0) + 0x9e3779b9;
@@ -87,13 +138,22 @@ export class SimBench implements PortSource {
     const s = options.serials ?? ['SIM0001', 'SIM0002', 'SIM0003', 'SIM0004'];
     const sim = options.simulated ?? true;
     const rate = options.rate ?? 'SLOW';
+    const c = options.clocks ?? SIM_CLOCKS;
+    const f = options.files ?? SIM_FILES;
+    const rtc = (k: number) => ({ wall: options.wall, zone: options.zone, offsetMs: c[k].offsetMs, ppm: c[k].ppm });
     this.meters = [
-      new SimHmc8012(clock, { serial: s[0], rate, input: staircase(1), periodMs: options.periodMs }),
-      new SimHmc8012(clock, { serial: s[1], rate, input: staircase(-1), phaseMs: 63, periodMs: options.periodMs }),
+      new SimHmc8012(clock, { serial: s[0], rate, input: staircase(1), periodMs: options.periodMs, rtc: rtc(0), files: f[0], fileTiming: options.fileTiming }),
+      new SimHmc8012(clock, { serial: s[1], rate, input: staircase(-1), phaseMs: 63, periodMs: options.periodMs, rtc: rtc(1), files: f[1], fileTiming: options.fileTiming }),
     ];
-    this.supplies = [new SimHmc8042(clock, { serial: s[2] }), new SimHmc8042(clock, { serial: s[3] })];
+    this.supplies = [new SimHmc8042(clock, { serial: s[2], rtc: rtc(2) }), new SimHmc8042(clock, { serial: s[3], rtc: rtc(3) })];
     // The first supply feeds something; the second is as the owner leaves his: CH1 armed, master off.
     this.supplies[0].setMaster(true);
+    if (options.streaming === true) this.meters[1].startStream();
+    if (options.ownLog === true) this.meters[1].logging = true;
+    if (options.sensor === true) {
+      simSensor(this.meters[0], 'F');
+      simSensor(this.meters[1], 'invalid');
+    }
     const word = sim ? 'simulated' : 'test';
     this.ports = [
       new SimPort(clock, 'sim1', `${word} HMC8012 (1)`, this.meters[0], sim, 11),

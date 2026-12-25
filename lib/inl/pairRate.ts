@@ -1,4 +1,4 @@
-// The clock fit when the two logs' clocks run at rates too different for one offset (K27d, BL704): the vote of
+// The clock fit when the two logs' clocks run at rates too different for one offset (K27d, BL804): the vote of
 // pairVote.ts looks for one offset, so it loses the pair once the rate moves the logs more than a few readings apart.
 // Here the map t_other = at + rate·(t_ref − x0) is found by a search over rates (within ±`MAX_RATE`) on short stretches
 // of the reference's edges, where a rate moves little, against all of the other log's edges; the best are grown from

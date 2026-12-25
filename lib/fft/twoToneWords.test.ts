@@ -103,6 +103,19 @@ describe('two-tone words (U7h-2, D45)', () => {
     assert.ok(Math.abs(b.snrDb - metric(r, 'M-SNR').value!) < 1e-9, `${b.snrDb} vs ${metric(r, 'M-SNR').value}`);
   });
 
+  it('gives the analysis\'s SNR over the whole band also where the SNR convention counts the products or the harmonics (D48)', () => {
+    // SNR then is SINAD: the counted components' bins at their own power, the noise fill only in the other claimed bins.
+    const conventions = { ...createDefaultSetup({}).conventions, snrExcludesHarmonics: false };
+    for (const two of [true, false]) {
+      const x = analyse({ conventions }, two);
+      const b = bandNoise(x, 0, x.spectrum.power.length - 1)!;
+      assert.ok(b.harmonicsIncluded && b.filled);
+      assert.ok(Math.abs(b.snrDb - metric(x, 'M-SNR').value!) < 1e-9, `${two ? 'two tones' : 'one tone'}: ${b.snrDb} vs ${metric(x, 'M-SNR').value}`);
+      assert.ok(Math.abs(metric(x, 'M-SNR').value! - metric(x, 'M-SNDR').value!) < 1e-9);
+      assert.ok(Math.abs(metric(x, 'M-THDN').value! + metric(x, 'M-SNDR').value!) < 1e-9);
+    }
+  });
+
   it('calls each product out by name in the Harmonics view', () => {
     const f = buildFftFigure(r, VIEW);
     const labels = f.figure.markers.map((m) => m.label);

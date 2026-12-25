@@ -162,15 +162,42 @@ function hCursorItems(fig: SceneFigure, out: DisplayItem[]): void {
   for (const c of fig.cursors) if (c.orientation === 'h' && c.id !== 'Y1' && c.id !== 'Y2') draw(c, c.color);
 }
 
-function markerItems(fig: SceneFigure, out: DisplayItem[]): void {
+type SceneMarker = SceneFigure['markers'][number];
+
+/** A marker's analog lane and its pin in figure units; null on a lane of another kind. */
+function markerPin(fig: SceneFigure, m: SceneMarker): { s: Sub; px: number; py: number } | null {
   const L = fig.layout;
+  const s = L.subplots.find((x) => x.index === m.subplot) ?? L.subplots[0];
+  if (!s || s.kind !== 'analog') return null;
+  const yDom = m.axis === 'right' && s.yRight ? s.yRight : s.yLeft;
+  return { s, px: figureXToPx(m.x, L.xDomain, s), py: mapValueToPx(m.y, yDom, s.y, s.height, true) };
+}
+
+/**
+ * A marker's callout as the page places it (`computeMarkerLabelRect`), for every writer (BL714): the box in figure
+ * units, its pin, and the corner a writer with a font of its own holds still: `dx`, `dy` from the pin to the box's top
+ * left corner, or to its top right corner when `right` (a label never moved that has no room right of its pin is
+ * flipped to the pin's left, where its right edge is the fixed one; held at the lane's left edge it is the left again).
+ * A moved label's offsets are the marker's own numbers. `dashed` is the leader's.
+ */
+export function markerCallout(fig: SceneFigure, m: SceneMarker, pin = markerPin(fig, m)): { px: number; py: number; x: number; y: number; w: number; h: number; caption: string; dx: number; dy: number; right: boolean; dashed: boolean } | null {
+  if (!pin) return null;
+  const { s, px, py } = pin;
+  const caption = `${m.label ? `${m.label} ` : ''}(${formatEng(m.x, fig.xUnit)}, ${formatEng(m.y, m.unit)})`;
+  const w = fig.measure(caption, fontOf(CAPTION)) + 12;
+  const h = 20;
+  const { bx, by } = computeMarkerLabelRect({ labelDx: m.labelDx, labelDy: m.labelDy } as PlotMarker, px, py, s, w, h);
+  const moved = Number.isFinite(m.labelDx) && Number.isFinite(m.labelDy);
+  const right = !moved && bx < px && bx > s.x + 4;
+  return { px, py, x: bx, y: by, w, h, caption, dx: moved ? m.labelDx! : right ? bx + w - px : bx - px, dy: moved ? m.labelDy! : by - py, right, dashed: m.leaderDash ?? moved };
+}
+
+function markerItems(fig: SceneFigure, out: DisplayItem[]): void {
   const th = fig.theme;
   for (const m of fig.markers) {
-    const s = L.subplots.find((x) => x.index === m.subplot) ?? L.subplots[0];
-    if (!s || s.kind !== 'analog') continue;
-    const yDom = m.axis === 'right' && s.yRight ? s.yRight : s.yLeft;
-    const px = figureXToPx(m.x, L.xDomain, s);
-    const py = mapValueToPx(m.y, yDom, s.y, s.height, true);
+    const at = markerPin(fig, m);
+    if (!at) continue;
+    const { s, px, py } = at;
     if (px < s.x - 4 || px > s.x + s.width + 4 || py < s.y - 4 || py > s.y + s.height + 4) continue;
     const pin = shownColor(th, m.color || th.cursorA);
     const halo = { color: th.bg, width: 1.8 };
@@ -183,18 +210,15 @@ function markerItems(fig: SceneFigure, out: DisplayItem[]): void {
       out.push({ k: 'path', xy, segments: true, stroke: { color: pin, width: 2.2 } });
     } else out.push({ k: 'path', xy: Float64Array.of(px, py - 6.5, px + 6.5, py, px, py + 6.5, px - 6.5, py), close: true, fill: pin, stroke: halo });
 
-    if (!m.showLabel) continue;
-    const caption = `${m.label ? `${m.label} ` : ''}(${formatEng(m.x, fig.xUnit)}, ${formatEng(m.y, m.unit)})`;
-    const boxW = fig.measure(caption, fontOf(CAPTION)) + 12;
-    const boxH = 20;
-    const { bx, by } = computeMarkerLabelRect({ labelDx: m.labelDx, labelDy: m.labelDy } as PlotMarker, px, py, s, boxW, boxH);
+    const box = m.showLabel ? markerCallout(fig, m, at) : null;
+    if (!box) continue;
+    const { x: bx, y: by, w: boxW, h: boxH, caption } = box;
     const ax = Math.max(bx, Math.min(bx + boxW, px));
     const ay = Math.max(by, Math.min(by + boxH, py));
     // The leader runs from the marker to the box's nearest point: dashed when the label was moved off its default
     // place (both offsets set, as computeMarkerLabelRect places it), solid at the default place, unless the marker
     // says which (leaderDash).
-    const dashed = m.leaderDash ?? (Number.isFinite(m.labelDx) && Number.isFinite(m.labelDy));
-    out.push(line(px, py, ax, ay, dashed ? { color: pin, width: 1.1, dash: [3, 2] } : { color: pin, width: 1.1 }));
+    out.push(line(px, py, ax, ay, box.dashed ? { color: pin, width: 1.1, dash: [3, 2] } : { color: pin, width: 1.1 }));
     out.push({ k: 'rrect', x: bx, y: by, w: boxW, h: boxH, r: 4, fill: th.legendBg, stroke: { color: m.color || th.legendBorder, width: 1.1 } });
     out.push(text(caption, bx + 6, by + boxH / 2, CAPTION, th.fg, 'left'));
   }

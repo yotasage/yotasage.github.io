@@ -37,17 +37,20 @@ export const RASTER_CAP = 200_000;
 // ---------------------------------------------------------------- views
 
 /** A plane with the components shown on it: `comps` as the player names them (|E| 'E', 'Ex' …), `src` the slices each
- *  is made of (one; or a pair's three components at the nodes, x, y, z, for |E|), `slices` all of the plane's. */
+ *  is made of (one; or a pair's three components at the nodes, x, y, z, for |E|), `slices` all of the plane's, `at`
+ *  where its first slice lies (the outline's cut and the 3D plane's place). */
 export interface PlayerView { view: SnapView; normal: 'x' | 'y' | 'z'; at: number; slices: number[]; comps: SnapComp[]; src: number[][] }
 
-/** The slices grouped by their plane (one view per plane, its components in the order taken). A plane taken as the
- *  three components at the nodes (a pair, M7.2a) shows |E| from all three, then Ez and the in-plane component across
- *  the picture (a side view's along the feeds). */
+/** The slices grouped by their plane (one view per plane, its components in the order taken): the slices of one name
+ *  and normal are one plane wherever each lies in the mesh (BL183: an edge component is taken on its edges' middles
+ *  and |E| on the nodes, so a trace's Ez and |E| from above are 11 µm apart and were two views of one name). A plane
+ *  taken as the three components at the nodes (a pair, M7.2a) shows |E| from all three, then Ez and the in-plane
+ *  component across the picture (a side view's along the feeds). */
 export function playerViews(infos: readonly SliceInfo[], views: readonly SnapView[]): PlayerView[] {
   const out: PlayerView[] = [];
   infos.forEach((s, i) => {
     const v = views[i] ?? (s.normal === 'z' ? 'above' : 'side');
-    let g = out.find((o) => o.view === v && o.normal === s.normal && Math.abs(o.at - s.at) < 1e-6);
+    let g = out.find((o) => o.view === v && o.normal === s.normal);
     if (!g) { g = { view: v, normal: s.normal, at: s.at, slices: [], comps: [], src: [] }; out.push(g); }
     g.slices.push(i);
     if (s.comp[0] !== 'N') { g.comps.push(s.comp); g.src.push([i]); }

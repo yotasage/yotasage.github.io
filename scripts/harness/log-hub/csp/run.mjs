@@ -91,7 +91,7 @@ async function runOne(p) {
   const url = `http://127.0.0.1:${A}${p}`;
   const args = kind === 'firefox'
     ? ['--headless', '--no-remote', '--profile', prof, url]
-    : ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${prof}`, url];
+    : ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-features=msImplicitSignin', `--user-data-dir=${prof}`, url];
   const before = reports.length;
   const child = spawn(exe, args, { stdio: 'ignore' });
   const t0 = Date.now();

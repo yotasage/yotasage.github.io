@@ -32,7 +32,7 @@ export function fitY(view: ChartView | null | undefined, panels: readonly ChartP
   return setDomain(v, panels, panel, 'y', e ? padExtent(e[0], e[1], p.yLog) : null);
 }
 
-/** BL727: whether an item runs from the plot's top edge to its foot (the picked or hovered code's line, a carry's, a shaded
+/** BL827: whether an item runs from the plot's top edge to its foot (the picked or hovered code's line, a carry's, a shaded
  *  code): it stands for a place on x and has no value. Data past both edges ends elsewhere, so it still counts. */
 function edgeToEdge(it: DisplayItem, p: ChartPanel): boolean {
   const ends = (a: number, b: number) => Math.abs(Math.min(a, b) - p.y) < 1 && Math.abs(Math.max(a, b) - p.y - p.h) < 1;

@@ -81,7 +81,7 @@ BL412, BL441) with these notes. No push.
 
 ## For the coordinator to merge
 
-- Backlog: BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441 done → done-2.md (one line each from "What the
+- Backlog: BL250, BL259, BL254, BL428, BL260, BL411, BL412, BL441 done → done-inl.md (one line each from "What the
   visitor gets" above). backlog-sweep.md: K16 done; "Rules for every step": B-JS 109.7 kB at K16.
 - modules-page-view.md (or wherever Overview is listed): `Overview.tsx` is the lazy part `sweep` (InlTool.tsx
   `SweepPart`; `prefetchPart` while opening); new `components/Inl/sweepEdits.ts` (BL259: `editableLane`,

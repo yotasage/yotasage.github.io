@@ -6,11 +6,12 @@
  * X-Y, digital lanes, the mini FFT lane, fills, fits as their closed form with the fitted numbers and residuals,
  * decoder frames, spans, reference lines, every cursor, markers, text boxes, arrows, the legend where the plot has it
  * and the title. Every string goes through `pyStr` (with `mplText`/`mplRuns`), numbers through `pyNum`, colours
- * through `pyColour` (security.md X1).
+ * through `pyColour` (security.md X1). The script and the short forms are in matplotlibBase.ts, the markers' callouts,
+ * text boxes and arrows in matplotlibCallouts.ts (BL715).
  */
-import { mplRuns, mplText, pyColour, pyNum, pyStr } from '../escape';
-import { parseScientificRichText } from '../richText';
-import type { LineStyle, MarkerShape } from '../types';
+import { pyColour, pyStr } from '../escape';
+import type { HistogramData } from '../stats';
+import { isFamily } from '../sweepView';
 import {
   CODE_CAPS,
   analogLane,
@@ -19,82 +20,36 @@ import {
   deltaYReadout,
   digitalRuns,
   eyeStops,
-  fillPolygon,
+  fillPolygons,
   fitFormula,
   frameColour,
   hCursors,
-  markerCaption,
+  ownRows,
   seriesColumns,
   shownVCursors,
-  sig7,
   strideFor,
   timeLanes,
+  xyRunPoints,
 } from './code';
 import { SPEC_BAR_GAP, SPEC_BAR_W } from './displaySpec';
 import { captionPy } from './caption';
 import { refLabelPlaces } from './displayPlot';
+import { drawnAsRuns, xyRuns } from './displaySweep';
+import { familyPy, measuredRowsPy, scalesPy, shownRowsPy } from './sweepCode';
 import { spectrogramPy } from './specCode';
 import type { ExportFigure } from './export';
-import type { SceneAxis, SceneFigure, SceneSeries, SceneSubplot } from './figure';
+import type { SceneAxis, SceneSubplot } from './figure';
+import type { ResolvedTrace } from '../types';
+import { PT, Script, arr, fillArgs, ls, mk, n7, num, pt, rich, str } from './matplotlibBase';
+import { annotations, markers } from './matplotlibCallouts';
 
-/** Points per figure unit (100 units per inch). */
-const PT = 0.72;
-const LS: Record<LineStyle, string> = { solid: '"-"', dashed: '"--"', dotted: '":"', dashdot: '"-."' };
-const MK: Record<MarkerShape, string> = { none: '"o"', circle: '"o"', square: '"s"', triangle: '"^"', diamond: '"D"', cross: '"x"' };
-
-const str = (v: unknown) => pyStr(mplText(v));
-const rich = (v: string) => pyStr(mplRuns(parseScientificRichText(v)));
-const num = (v: number, fallback = 0) => pyNum(v, fallback);
-const n7 = (v: number) => pyNum(sig7(v));
-const pt = (units: number) => pyNum(Math.round(units * PT * 100) / 100);
-const ls = (s: LineStyle) => LS[s] ?? '"-"';
-const mk = (s: MarkerShape) => MK[s] ?? '"o"';
-
-/** A numpy array literal, twelve numbers a line. */
-function arr(values: ArrayLike<number>): string {
-  const parts: string[] = [];
-  for (let i = 0; i < values.length; i += 12) {
-    const row: string[] = [];
-    for (let j = i; j < Math.min(values.length, i + 12); j++) row.push(n7(values[j]));
-    parts.push(row.join(', '));
-  }
-  return parts.length <= 1 ? `np.array([${parts[0] ?? ''}])` : `np.array([\n    ${parts.join(',\n    ')},\n])`;
-}
-
-/** A colour with its alpha baked in: `to_rgba("#rrggbb", a)`. */
-const rgba = (c: string, fallback: string, alpha: number) => `to_rgba(${pyColour(c, fallback)}, ${num(Math.max(0, Math.min(1, alpha)), 1)})`;
-
-/** A fill colour and the alpha the canvas paints it with (`#…` colours take the opacity, others carry their own). */
-function fillArgs(color: string, fallback: string, opacity: number | undefined, def: number): string {
-  const c = color || fallback;
-  return c.startsWith('#')
-    ? `color=${pyColour(c, fallback)}, alpha=${num(Math.max(0.02, Math.min(0.85, typeof opacity === 'number' ? opacity : def)))}`
-    : `color=${pyColour(c, fallback)}`;
-}
+/** The width in figure units the script's figure is laid out at (100 units per inch). */
+export const MPL_UNITS = 960;
 
 const familyOf = (css: string): string => {
   const first = (css.split(',')[0] ?? '').toLowerCase();
   return /mono|courier|consol/.test(first) ? 'monospace' : /times|serif|georgia|cmu/.test(first) && !/sans/.test(first) ? 'serif' : 'sans-serif';
 };
-
-class Script {
-  readonly lines: string[] = [];
-  constructor(
-    readonly fig: SceneFigure,
-    readonly ef: ExportFigure,
-    readonly cols: Map<string, string>
-  ) {}
-  push(...l: string[]): void {
-    this.lines.push(...l);
-  }
-  /** The variable of a lane's axes (`ax0`) and of its right axis (`ax0r`). */
-  axOf(s: SceneSubplot, right = false): string {
-    return `ax${s.index}${right && s.yRight ? 'r' : ''}`;
-  }
-  col(se: SceneSeries): string | null {
-    return this.cols.get(se.id) ?? null;
-  }
-}
 
 /** Ticks, SI-prefixed tick labels, label, grids and limits of one axis of a lane. */
 function axisSetup(S: Script, ax: string, which: 'x' | 'y', a: SceneAxis | null, showLabels: boolean, grid: boolean): void {
@@ -149,6 +104,13 @@ function laneAxes(S: Script, s: SceneSubplot): void {
   if (f.despine) S.push(`${ax}.spines["top"].set_visible(False)`, ...(s.yRight ? [] : [`${ax}.spines["right"].set_visible(False)`]));
 }
 
+/**
+ * BL235: true for a trace whose column cannot be drawn against `x`: the file's X or the trace is a family of runs (its X
+ * goes back at every run start) and the trace is interpolated onto that X.
+ */
+const besideRuns = (S: Script, tr: ResolvedTrace): boolean =>
+  !ownRows(S.ef.traces, tr) && (isFamily(tr.sweep) || isFamily(S.ef.traces.find((t) => t.config.visible)?.sweep));
+
 function seriesLines(S: Script, s: SceneSubplot): void {
   const f = S.fig;
   const d = f.x.domain;
@@ -159,13 +121,24 @@ function seriesLines(S: Script, s: SceneSubplot): void {
     const y = S.col(se);
     if (!y) return;
     const A = S.axOf(s, se.axis === 'right');
+    if (drawnAsRuns(se) && mode !== 'bar' && mode !== 'stem') return familyPy(S, s, se, y);
     const st = se.style;
     const c = pyColour(st.color, '#2563eb');
     const label = `label=${str(se.label)}`;
+    let xv = 'x';
+    let yv = y;
+    if (besideRuns(S, se.trace)) {
+      const r = seriesColumns(se.trace, d, columns);
+      const k = strideFor(r.xs.length, 4 * columns);
+      const every = (v: Float64Array) => arr(k > 1 ? v.filter((_, i) => i % k === 0) : v);
+      S.push(`# ${y} is on the X of the runs in the data file: its own points, reduced to the plot's columns`, `xs, ys = ${every(r.xs)}, ${every(r.ys)}`);
+      xv = 'xs';
+      yv = 'ys';
+    }
     if (mode === 'scatter') {
-      S.push(`${A}.scatter(x, ${y}, s=${num(Math.round((2 * Math.max(3.5, st.markerSize) * PT) ** 2 * 10) / 10)}, marker=${mk(st.marker)}, color=${c}, alpha=${num(st.opacity, 1)}, linewidths=0, ${label})`);
+      S.push(`${A}.scatter(${xv}, ${yv}, s=${num(Math.round((2 * Math.max(3.5, st.markerSize) * PT) ** 2 * 10) / 10)}, marker=${mk(st.marker)}, color=${c}, alpha=${num(st.opacity, 1)}, linewidths=0, ${label})`);
     } else if (mode === 'stem' || mode === 'bar') {
-      S.push(`xs, ys = thin(x, ${y}, ${columns})`);
+      S.push(`xs, ys = thin(${xv}, ${yv}, ${columns})`);
       if (mode === 'stem') {
         S.push(
           `${A}.vlines(xs, 0, ys, color=${c}, lw=${pt(1.4)}, alpha=${num(st.opacity, 1)})`,
@@ -183,11 +156,11 @@ function seriesLines(S: Script, s: SceneSubplot): void {
         return r.raw && r.xs.length <= 250;
       })();
       S.push(
-        `${A}.plot(x, ${y}, color=${c}, lw=${pt(st.lineWidth)}, ls=${ls(st.lineStyle)}, alpha=${num(st.opacity, 1)}${mode === 'step' ? ', drawstyle="steps-post"' : ''}${few ? `, marker=${mk(st.marker)}, ms=${pt(2 * st.markerSize)}` : ''}, ${label})`
+        `${A}.plot(${xv}, ${yv}, color=${c}, lw=${pt(st.lineWidth)}, ls=${ls(st.lineStyle)}, alpha=${num(st.opacity, 1)}${mode === 'step' ? ', drawstyle="steps-post"' : ''}${few ? `, marker=${mk(st.marker)}, ms=${pt(2 * st.markerSize)}` : ''}, ${label})`
       );
       if (mode === 'area') {
         const yd = (se.axis === 'right' && s.yRight ? s.yRight : s.yLeft)!.domain;
-        S.push(`${A}.fill_between(x, ${y}, ${num(Math.max(yd.min, 0))}, color=${c}, alpha=${num(0.2 * st.opacity)}, lw=0)`);
+        S.push(`${A}.fill_between(${xv}, ${yv}, ${num(Math.max(yd.min, 0))}, color=${c}, alpha=${num(0.2 * st.opacity)}, lw=0)`);
       }
     }
   });
@@ -196,9 +169,7 @@ function seriesLines(S: Script, s: SceneSubplot): void {
 
 function fills(S: Script, s: SceneSubplot): void {
   for (const fl of s.fills) {
-    const poly = fillPolygon(fl.series, fl.peer, S.fig.x.domain, s.width);
-    if (!poly) continue;
-    S.push(`${S.axOf(s, fl.series.axis === 'right')}.fill(${arr(poly.xs)}, ${arr(poly.ys)}, color=${pyColour(fl.color, '#2563eb')}, alpha=${num(fl.opacity)}, lw=0)`);
+    for (const poly of fillPolygons(S.fig, s, fl, CODE_CAPS.fillPointsPy)) S.push(`${S.axOf(s, fl.series.axis === 'right')}.fill(${arr(poly.xs)}, ${arr(poly.ys)}, color=${pyColour(poly.colour, '#2563eb')}, alpha=${num(fl.opacity)}, lw=0)`);
   }
 }
 
@@ -242,17 +213,19 @@ function fitLines(S: Script, s: SceneSubplot): void {
     S.push(`xf = ${arr(xs)}`, `yf = ${arr(ys)}`);
   }
   S.push(`${A}.plot(xf, yf, color=${pyColour(fit.color, '#e11d48')}, lw=${pt(2)}, ls=(0, (6, 4)))`);
-  const y = S.col(fit.series);
+  const col = S.col(fit.series);
   if (fit.showResiduals && r.residualsX.length > 0) {
     const lo = r.residualsX[0];
     const hi = r.residualsX[r.residualsX.length - 1];
-    if (form && y) {
+    if (form && col && !besideRuns(S, fit.series.trace)) {
+      const { y, end } = measuredRowsPy(S, fit.series.id, col);
       S.push(
         `m = (x >= ${num(lo)}) & (x <= ${num(hi)}) & np.isfinite(${y})`,
         `rx, ry = x[m], ${y}[m]`,
         `k = max(1, len(rx) // 90)`,
         `${A}.vlines(rx[::k], fit_model(rx[::k]), ry[::k], color=${pyColour(fit.residualColor, '#7c3aed')}, lw=${pt(1)}, alpha=0.5)`
       );
+      end();
     } else {
       const k = Math.max(1, Math.floor(r.residualsX.length / 90));
       const rx: number[] = [];
@@ -268,6 +241,13 @@ function fitLines(S: Script, s: SceneSubplot): void {
   }
 }
 
+/** The lines that make a histogram's `vals` of column `y`; `own`: they are the plot's counts, for a trace whose column is not its own samples but values on the X of runs (BL752). */
+function valsPy(S: Script, tr: ResolvedTrace, d: HistogramData, y: string, withX: boolean): { lines: string[]; own: boolean } {
+  const at = besideRuns(S, tr) ? null : shownRowsPy(S, tr);
+  if (!at) return { lines: ['# not every sample of the data file\'s column is counted: the plot\'s own counts, bin by bin', `vals, counts = ${arr(d.centers)}, ${arr(d.heights)}`], own: true };
+  return { lines: [`vals = ${at(y)}[${withX ? `np.isfinite(${at('x')}) & ` : ''}np.isfinite(${at(y)})]`], own: false };
+}
+
 function histogram(S: Script, s: SceneSubplot): void {
   const h = s.histogram;
   if (!h) return;
@@ -276,9 +256,10 @@ function histogram(S: Script, s: SceneSubplot): void {
   const ax = S.axOf(s);
   const st = h.series.style;
   if (y) {
+    const { lines, own } = valsPy(S, h.series.trace, h.data, y, false);
     S.push(
-      `vals = ${y}[np.isfinite(${y})]`,
-      `${ax}.hist(vals, bins=${arr(h.data.edges)}, density=${h.density ? 'True' : 'False'}, color=${pyColour(st.color, '#2563eb')}, alpha=${num(0.78 * st.opacity)}, edgecolor=${pyColour(S.fig.theme.axesBg, '#ffffff')}, lw=${pt(0.8)}, label=${str(h.series.label)})`
+      ...lines,
+      `${ax}.hist(vals, bins=${arr(h.data.edges)}${own ? ', weights=counts' : ''}, density=${h.density ? 'True' : 'False'}, color=${pyColour(st.color, '#2563eb')}, alpha=${num(0.78 * st.opacity)}, edgecolor=${pyColour(S.fig.theme.axesBg, '#ffffff')}, lw=${pt(0.8)}, label=${str(h.series.label)})`
     );
   }
   if (h.gaussian && h.data.std > 1e-12) {
@@ -302,11 +283,13 @@ function histogramMulti(S: Script, s: SceneSubplot, h: NonNullable<SceneSubplot[
     const y = S.col(m.series);
     const col = pyColour(m.series.style.color, '#2563eb');
     if (y) {
+      const { lines, own } = valsPy(S, m.series.trace, m.data, y, true);
+      const by = own ? ', weights=counts' : '';
       S.push(
-        `vals = ${y}[np.isfinite(x) & np.isfinite(${y})]`,
-        `${ax}.hist(vals, bins=edges, density=${h.density ? 'True' : 'False'}, color=${col}, alpha=${num(0.36 * m.series.style.opacity)}, label=${str(m.series.label)})`,
-        `${ax}.hist(vals, bins=edges, density=${h.density ? 'True' : 'False'}, histtype="step", color=${col}, lw=${pt(1.4)})`,
-        `mu, sigma = vals.mean(), vals.std(ddof=1)`,
+        ...lines,
+        `${ax}.hist(vals, bins=edges${by}, density=${h.density ? 'True' : 'False'}, color=${col}, alpha=${num(0.36 * m.series.style.opacity)}, label=${str(m.series.label)})`,
+        `${ax}.hist(vals, bins=edges${by}, density=${h.density ? 'True' : 'False'}, histtype="step", color=${col}, lw=${pt(1.4)})`,
+        own ? `mu, sigma = ${num(m.data.mean)}, ${num(m.data.std)}` : `mu, sigma = vals.mean(), vals.std(ddof=1)`,
         `${ax}.axvline(mu, color=${col}, lw=${pt(1.8)})`,
         `${ax}.axvline(mu - sigma, color=${col}, lw=${pt(1.2)}, ls=(0, (5, 4)))`,
         `${ax}.axvline(mu + sigma, color=${col}, lw=${pt(1.2)}, ls=(0, (5, 4)))`
@@ -327,11 +310,12 @@ function eye(S: Script, s: SceneSubplot): void {
   if (!e) return;
   const f = S.fig;
   const ax = S.axOf(s);
-  const y = S.col(e.series);
+  const col = S.col(e.series);
   // N5: an eye lane has its own UI, offset, span and X range.
   const cfg = e.config;
   const st = e.series.style;
   if (s.xOwn) S.push(`X0, X1 = ${num(s.xOwn.domain.min)}, ${num(s.xOwn.domain.max, 1)}  # this lane's own X range`);
+  const { y, end } = col ? measuredRowsPy(S, e.series.id, col) : { y: null, end: () => undefined };
   if (y) {
     S.push(
       `# Eye: the samples folded every ${num(Math.max(1, cfg.uiSpan))} UI of ${num(cfg.uiPeriod)}, from the first sample plus the trigger offset`,
@@ -367,6 +351,7 @@ function eye(S: Script, s: SceneSubplot): void {
       );
     }
   }
+  end();
   const mask = e.mask;
   if (mask && mask.polygon.length >= 3) {
     const pass = mask.passed;
@@ -384,9 +369,12 @@ function eye(S: Script, s: SceneSubplot): void {
 /** N7a: the spectrogram from the samples (specCode.ts). */
 function spectrogram(S: Script, s: SceneSubplot): void {
   const sg = s.spectrogram;
-  const y = sg ? S.col(sg.series) : null;
-  if (!sg?.made || !y) return;
+  const col = sg ? S.col(sg.series) : null;
+  if (!sg?.made || !col) return;
+  const { y, end } = measuredRowsPy(S, sg.series.id, col);
+  if (!y) return;
   S.push(...spectrogramPy(S.axOf(s), y, sg.made, sg.unitLabel, { x: s.x + s.width + SPEC_BAR_GAP, y: s.y, w: SPEC_BAR_W, h: s.height }));
+  end();
 }
 
 function xy(S: Script, s: SceneSubplot): void {
@@ -399,7 +387,15 @@ function xy(S: Script, s: SceneSubplot): void {
     const y = S.col(se);
     if (!y) continue;
     const st = se.style;
-    S.push(`${S.axOf(s, se.axis === 'right')}.plot(${xc}, ${y}, color=${pyColour(st.color, '#2563eb')}, lw=${pt(st.lineWidth)}, ls=${ls(st.lineStyle)}, alpha=${num(st.opacity, 1)}, label=${str(se.label)})`);
+    const A = S.axOf(s, se.axis === 'right');
+    const look = `color=${pyColour(st.color, '#2563eb')}, lw=${pt(st.lineWidth)}, ls=${ls(st.lineStyle)}, alpha=${num(st.opacity, 1)}, label=${str(se.label)}`;
+    const runs = xyRuns(xs.trace, se.trace);
+    if (!runs) S.push(`${A}.plot(${xc}, ${y}, ${look})`);
+    else if (ownRows(S.ef.traces, xs.trace) && ownRows(S.ef.traces, se.trace)) {
+      S.push(`# each run on its own: first sample, samples`, `for i, n in [${runs.map((r) => `(${r.start}, ${r.count})`).join(', ')}]:`, `    ${A}.plot(${xc}[i:i + n], ${y}[i:i + n], ${look})`);
+    } else {
+      S.push(`for xs, ys in [  # the data file has another X: each run's points, thinned`, ...xyRunPoints(xs.trace, se.trace, CODE_CAPS.fillPointsPy)!.map((r) => `    (${arr(r.xs)}, ${arr(r.ys)}),`), ']:', `    ${A}.plot(xs, ys, ${look})`);
+    }
   }
 }
 
@@ -609,50 +605,6 @@ function cursors(S: Script): void {
   }
 }
 
-function markers(S: Script): void {
-  const f = S.fig;
-  if (f.markers.length > 0) S.push('', '# Markers');
-  for (const m of f.markers) {
-    const lane = analogLane(f, m.subplot);
-    if (!lane) continue;
-    const ax = S.axOf(lane, m.axis === 'right');
-    const col = pyColour(m.color, '#dc2626');
-    S.push(`${ax}.plot([${num(m.x)}], [${num(m.y)}], ls="none", marker=${mk(m.shape)}, ms=${pt(11)}, color=${col}, mec=${pyColour(f.theme.bg, '#ffffff')}, mew=${pt(1.5)}, zorder=6)`);
-    if (!m.showLabel) continue;
-    const cap = markerCaption(f, m);
-    const text = m.label ? `${str(cap.label)} + ${str(cap.coords)}` : str(cap.coords);
-    S.push(`${ax}.annotate(${text}, xy=(${num(m.x)}, ${num(m.y)}), xytext=(${pt(m.labelDx ?? 12)}, ${pt(-(m.labelDy ?? -26))}), textcoords="offset points", fontsize=${pt(10.5)}, color=${pyColour(f.theme.fg, '#0f172a')}, bbox=dict(boxstyle="round,pad=0.3", fc=${pyColour(f.theme.legendBg, '#ffffff')}, ec=${col}, lw=${pt(1)}), arrowprops=dict(arrowstyle="-", color=${col}, lw=${pt(1)}${m.leaderDash === true ? ', ls=(0, (3, 2))' : ''}), zorder=7)`);
-  }
-}
-
-function annotations(S: Script): void {
-  const f = S.fig;
-  const th = f.theme;
-  if (f.annotations.length > 0) S.push('', '# Text boxes and arrows');
-  for (const a of f.annotations) {
-    const lane = f.subplots.find((s) => s.index === a.subplot) ?? f.subplots[0];
-    if (!lane || lane.kind !== 'analog') continue;
-    const ax = S.axOf(lane, a.yAxis === 'right');
-    const weight = a.fontWeight === 'normal' ? 'normal' : 'semibold';
-    if (a.kind === 'textbox') {
-      const size = a.fontSize ?? 11.5;
-      const pad = a.padding ?? 8;
-      const bw = a.borderWidth ?? 1.25;
-      const bgOp = a.bgOpacity ?? 0.94;
-      const align = a.textAlign === 'center' || a.textAlign === 'right' ? a.textAlign : 'left';
-      S.push(
-        `${ax}.annotate(${str(a.text || 'Note')}, xy=(${num(a.x)}, ${num(a.y)}), xytext=(${pt(pad)}, 0), textcoords="offset points", ha="left", va="center", multialignment=${pyStr(align)}, fontsize=${pt(size)}, fontweight=${pyStr(weight)}, color=${pyColour(a.color || th.fg, '#0f172a')}, linespacing=1.35, bbox=dict(boxstyle="round,pad=${num(Math.round((pad / size) * 100) / 100)}", fc=${bgOp > 0.01 ? rgba(a.bgColor || th.bg, '#ffffff', bgOp) : '"none"'}, ec=${bw > 0 ? pyColour(a.color || th.legendBorder, '#cbd5e1') : '"none"'}, lw=${pt(bw)}), zorder=8)`
-      );
-    } else {
-      const col = pyColour(a.color || th.fg, '#0f172a');
-      const box = a.text ? `, bbox=dict(boxstyle="round,pad=0.3", fc=${pyColour(a.bgColor || th.legendBg, '#ffffff')}, ec=${col}, lw=${pt(1)})` : '';
-      S.push(
-        `${ax}.annotate(${str(a.text)}, xy=(${num(a.x)}, ${num(a.y)}), xytext=(${num(a.x2 ?? a.x)}, ${num(a.y2 ?? a.y)}), ha="center", va="bottom", fontsize=${pt(a.fontSize ?? 11)}, fontweight=${pyStr(weight)}, color=${col}${box}, arrowprops=dict(arrowstyle="-|>", color=${col}, lw=${pt(1.8)}, mutation_scale=${pt(14)}, shrinkA=0, shrinkB=0), zorder=8)`
-      );
-    }
-  }
-}
-
 function legendAndTitle(S: Script): void {
   const f = S.fig;
   const th = f.theme;
@@ -670,6 +622,7 @@ function legendAndTitle(S: Script): void {
       `fig.legend(handles, [${lg.entries.map((e) => str(e.label)).join(', ')}], loc="upper left", bbox_to_anchor=(${num(lg.box.x / f.width)}, ${num(1 - lg.box.y / f.height)}), ncol=${lg.box.outsideTop ? lg.entries.length : 1}, fontsize=${pt(lg.font.size)}, frameon=True, facecolor=${pyColour(th.legendBg, '#ffffff')}, edgecolor=${pyColour(th.legendBorder, '#cbd5e1')}, framealpha=1, borderaxespad=0, handlelength=1.8)`
     );
   }
+  scalesPy(S);
   if (f.title) {
     const first = f.subplots[0];
     const cx = first ? first.x + first.width / 2 : f.width / 2;
@@ -677,7 +630,7 @@ function legendAndTitle(S: Script): void {
   }
 }
 
-/** The matplotlib script of an export figure; `dataFile` is the CSV beside it. */
+/** The matplotlib script of an export figure (built `MPL_UNITS` wide); `dataFile` is the CSV beside it. */
 export function matplotlibScript(ef: ExportFigure, dataFile = 'plotter_data.csv'): string {
   const f = ef.scene;
   const th = f.theme;

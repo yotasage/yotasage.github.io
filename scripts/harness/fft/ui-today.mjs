@@ -166,7 +166,8 @@ async function send(browser, base) {
   const r = await retry(async () => {
     const { context, page } = await openArea(browser, base, `${A}-send`, { viewport: { width: 1440, height: 900 }, route: '/plotter/main' });
     try {
-      await page.locator('[data-testid=plotter-canvas]').waitFor({ timeout: 30_000 });
+      // Its start screen, which hides the plot, or the plot (BL768).
+      await page.waitForSelector('[data-testid=plotter-start]:visible, [data-testid=plotter-canvas]:visible', { timeout: 30_000 });
       await page.click('[data-testid=sidebar-tab-data]');
       await page.locator('[data-testid=plotter-data-panel] input[type=file][multiple]').setInputFiles(csv);
       const qb = page.locator('[data-testid=plotter-tb-send-quick]');

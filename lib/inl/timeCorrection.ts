@@ -1,5 +1,5 @@
 /**
- * K27a (BL581): a typed correction of a log's time stamps, for someone who knows the real timing. With t0 the log's
+ * K27a (BL881): a typed correction of a log's time stamps, for someone who knows the real timing. With t0 the log's
  * first reading, a stamp t becomes t0 + (t − t0)·factor + offsetMs. It is applied in one place, to the joined `LogView`
  * (worker/core.ts `joined`), so everything after the grouping stage (steps, dwell, gaps, schedule, rates per hour,
  * drift, Allan τ, the pair's clock and pairing, linked logs, tables, exports) reads corrected times and nothing else has to know.
@@ -66,7 +66,7 @@ export function stampedTime(t: number, c: TimeCorrection | null | undefined, t0M
 
 /**
  * The view with its times corrected (the same object without a correction). The parts' own arrays are left as they are.
- * `pcClock` (BL577: two logs stamped by one PC keep that clock, unfitted) no longer holds for corrected stamps, so the
+ * `pcClock` (BL877: two logs stamped by one PC keep that clock, unfitted) no longer holds for corrected stamps, so the
  * pair's clock is then fitted from the two logs' own steps, on the corrected times, as for two meters.
  */
 export function correctedView(view: LogView, c: TimeCorrection | null | undefined): LogView {
@@ -104,7 +104,7 @@ export function withTimes(edit: InlEditState, logs: readonly LogInfo[], next: Ti
     for (const [k, clock] of Object.entries(out.clocks)) {
       if (clock.refMs !== null && k.endsWith(`|${log.id}`)) out.clocks = { ...out.clocks, [k]: { ...clock, refMs: move(clock.refMs) } };
     }
-    // K27c (BL598): the markers kept by a visit or a time (pyspec/marks.ts) on this log's charts, and on those of a pair on its clock.
+    // K27c (BL898): the markers kept by a visit or a time (pyspec/marks.ts) on this log's charts, and on those of a pair on its clock.
     const keys = [log.id, ...(out.pairs ?? []).filter((q) => q.p === log.id).map((q) => q.as ?? 'pair')].flatMap((id) => ['drift', 'aux', 'model'].map((k) => `${k}:${id}`));
     const had = out.plots?.notes;
     const moved = keys.filter((k) => had?.[k]?.some((n) => n.kind === 'marker'));

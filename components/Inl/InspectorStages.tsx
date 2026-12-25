@@ -301,7 +301,7 @@ export function LinearitySection({ x, lin, pair, pairLin = null }: { x: InlSessi
         onSet={(v) => commitStages(x, t('inl.undo.setTo', { what: t('inl.lin.bars'), to: v === '95' ? t('inl.lin.bars95') : t('inl.lin.barsU') }), { interval: v })} />
       {/* K15 (BL273): the limits in their unit, per code range or a curve, and the check (LimitFields.tsx). */}
       <LimitFields x={x} />
-      {/* K26b (BL592): the weighted polynomial's order, χ², F and AICc per order (InspectorPoly.tsx). */}
+      {/* K26b (BL892): the weighted polynomial's order, χ², F and AICc per order (InspectorPoly.tsx). */}
       <PolyFacts x={x} lin={lin} pair={pair} />
       {lin && <p className={s.note}>{t('inl.lin.narrow')}</p>}
     </div>

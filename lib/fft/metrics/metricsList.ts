@@ -170,9 +170,9 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       unit: 'dB',
       convention: `band:${fmtSi(p.bwHz, 'Hz', 3)}`,
       formulaTex:
-        '\\text{SNDR} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{sig}}}{P_{\\text{noise}} + P_{\\text{THD}}}\\right)',
+        '\\text{SNDR} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{sig}}}{P_{\\text{NAD}}}\\right),\\quad P_{\\text{NAD}} = \\sum_{k \\notin \\text{DC},\\,\\text{sig}} P[k] + P_{\\text{fill}}',
       description:
-        `Signal-to-Noise-and-Distortion ratio over all active band bins excluding DC and fundamental.${TWO}the signal is both tones and the distortion every IM product of orders 2–n.`,
+        `Signal-to-Noise-and-Distortion ratio over all active band bins excluding DC and fundamental. P_NAD takes the harmonics' bins as measured, their noise included, and fills in the noise only under DC, the fundamental and a harmonic left out, so no noise is counted twice.${TWO}the signal is both tones and the distortion every IM product of orders 2–n.`,
       referenceKey: 'IEEE1241',
       secondary:
         p.setup.bits !== null
@@ -243,8 +243,8 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       unit: 'dB',
       convention: 'thdn:-SNDR',
       formulaTex:
-        '\\text{THD+N} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{noise}} + P_{\\text{THD}}}{P_{\\text{sig}}}\\right)',
-      description: `Total Harmonic Distortion plus Noise relative to the fundamental tone.${TWO}it is relative to both tones' power, the IM products of orders 2–n counted as distortion.`,
+        '\\text{THD+N} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{NAD}}}{P_{\\text{sig}}}\\right)',
+      description: `Total Harmonic Distortion plus Noise relative to the fundamental tone: SINAD's P_NAD over the tone's power.${TWO}it is relative to both tones' power, the IM products of orders 2–n counted as distortion.`,
       referenceKey: 'KesterMT003',
       secondary: fmtPct(100 * Math.sqrt(p.pNoisePlusDist / p.pSig)),
     },

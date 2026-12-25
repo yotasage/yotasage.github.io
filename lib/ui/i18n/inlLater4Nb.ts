@@ -28,7 +28,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.noise.ratioTitle': 'Forhold for gruppegjennomsnitt (1 = hvit støy): per kode, hvor mye mer middelet av avlesningene varierer enn hvit støy ville; over 1 er 1/f-støy eller vandring',
   'inl.noise.ratioRead': 'forhold {r}',
   'inl.noise.ratioNote': '{name}: forhold for gruppegjennomsnitt {m} (største {r} ved kode {c})',
-  // K22 (BL406), K28 (BL715): the codes a chart shows, typed (CodeRange.tsx).
+  // K22 (BL406), K28 (BL815): the codes a chart shows, typed (CodeRange.tsx).
   'inl.adc.range.btn': 'Koder',
   'inl.adc.range.tip': 'Kodene diagrammet viser: skriv inn et område, eller dra på diagrammets akse',
   'inl.adc.range.of': 'Koder {a}–{b}',
@@ -37,7 +37,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.adc.range.set': 'Vis',
   'inl.adc.range.all': 'Alle koder',
   'inl.adc.range.bad': 'Koder fra {a} til {b}, den første under den siste.',
-  // K29 (BL725): the reference that holds for every log (InspectorLinks.tsx).
+  // K29 (BL825): the reference that holds for every log (InspectorLinks.tsx).
   'inl.link.all': 'Referanse for alle logger',
   'inl.link.allHint': 'Én referanse for alle de åpne loggene unntatt seg selv. En logg kan fortsatt ta en annen, eller ingen, under Referanselogg.',
   'inl.link.allRemoved': 'Referanse for alle logger fjernet',
@@ -46,7 +46,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.link.apart': 'Med eget valg: {names}.',
   'inl.link.notOpen': '{name} (ikke åpen)',
   'inl.link.usedAs.all': 'Brukes som referanse for alle logger: analyseres ikke for seg selv.',
-  // K29 (BL723): a session opened on other logs (SessionAsk.tsx).
+  // K29 (BL823): a session opened on other logs (SessionAsk.tsx).
   'inl.ask.head': 'Logger i økten som ikke er åpne',
   'inl.ask.files': 'Økt {name} ble lagret med andre filer: {files}. Åpne dem, eller bruk økten på loggene som er åpne nå.',
   'inl.ask.here': 'Bruk den på de åpne loggene',

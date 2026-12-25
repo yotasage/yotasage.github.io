@@ -110,6 +110,11 @@ export function checkStandalone(dest, { originSource = join(root, 'lib', 'python
     problems.push(`python/main.html has no canonical link to ${PYTHON_ORIGIN}/python/main: build with NEXT_PUBLIC_PYTHON_STANDALONE=1`);
   }
 
+  // The page at the old address forwards here: served here it would forward to itself, again and again.
+  if (main.includes('data-testid="python-moved"')) {
+    problems.push('python/main.html is not the playground but the page that says it has moved');
+  }
+
   for (const file of listHtml(dest)) {
     const name = relative(dest, file).replaceAll('\\', '/');
     for (const ref of rootRelativeRefs(readFileSync(file, 'utf8'))) {

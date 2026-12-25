@@ -25,7 +25,8 @@ const info = (page, id) =>
     const c = window.__serial.client;
     const m = c?.mirrors.get(i);
     const sp = c?.specs.get(i)?.spec;
-    return m ? { state: m.state.kind, st: m.state, counters: m.counters, baud: sp?.settings?.baudRate, parity: sp?.settings?.parity, touch: !!sp?.confirmTouch } : null;
+    // `asked`: the client's last open of it was taken (false after a close or a refused open)
+    return m ? { state: m.state.kind, st: m.state, counters: m.counters, baud: sp?.settings?.baudRate, parity: sp?.settings?.parity, touch: !!sp?.confirmTouch, asked: !!c?.specs.get(i)?.open } : null;
   }, id);
 const rowState = (page, id) => page.evaluate((i) => document.querySelector(`li[data-id="${i}"]`)?.getAttribute('data-state') ?? null, id);
 const rowText = (page, id) => page.evaluate((i) => document.querySelector(`li[data-id="${i}"] [data-testid=serial-port-state]`)?.textContent ?? '', id);
@@ -50,6 +51,13 @@ async function newPage(browser, bundle) {
       // opaque origin
     }
   });
+  // BL738: UI_SLOW_INSPECTOR=1500 makes the Inspector's quarter-second read of the counters that many ms, so a row
+  // that reads a count once, without waiting for it, fails every time instead of now and then.
+  const slow = Number(process.env.UI_SLOW_INSPECTOR) || 0;
+  if (slow) await context.addInitScript((ms) => {
+    const real = window.setInterval;
+    window.setInterval = (fn, every, ...rest) => real(fn, every === 250 ? ms : every, ...rest);
+  }, slow);
   const page = await context.newPage();
   page.on('pageerror', (e) => session.pageErrors.push({ area: G, text: String(e.message).slice(0, 300) }));
   page.on('console', (m) => {
@@ -113,11 +121,83 @@ export async function runConnect(browser, base, bundle) {
     record(G, 'baud and parity reopen the port and are kept', !!b1 && !!b2 && k1?.baud === 9600 && k1?.parity === 'even', `row "${await rowText(page, A)}", kept ${JSON.stringify(k1)}`);
     await page.selectOption('[data-testid=serial-insp-parity]', 'none');
     await page.selectOption('[data-testid=serial-insp-baud]', '115200');
-    const restored = await waitFor(page, async () => {
+    // BL615: the client's settings and the mirror's state alone also look right when the last open was refused (the
+    // port then still runs with the settings before), so the row asks the page's own state of the port too.
+    const settled = async (baud, parity) => {
       const i = await info(page, A);
-      return i?.state === 'open' && i.baud === 115200 && i.parity === 'none';
-    }, 8000);
-    record(G, 'two quick changes in a row both stay (115200 8N1 again)', !!restored, restored ? 'open at 115200 8N1' : `${JSON.stringify((await kept(page))[0])} trace ${(await page.evaluate(() => window.__serialPortsTrace)).join(' | ')}`);
+      return i?.state === 'open' && i.baud === baud && i.parity === parity && i.asked && (await rowState(page, A)) === 'open';
+    };
+    const restored = await waitFor(page, () => settled(115200, 'none'), 8000);
+    await page.waitForTimeout(400);
+    const stays = await settled(115200, 'none');
+    record(G, 'two quick changes in a row both stay (115200 8N1 again)', !!restored && stays, restored && stays ? 'open at 115200 8N1' : `row ${await rowState(page, A)} "${(await message(page)).slice(0, 70)}" ${JSON.stringify(await info(page, A)).slice(0, 200)} kept ${JSON.stringify((await kept(page))[0])} trace ${(await page.evaluate(() => window.__serialPortsTrace)).join(' | ').slice(-900)}`);
+
+    // BL615 (D723): a change made the moment a reopen's open is answered, while the page has not yet heard that the
+    // port is open. The worker answers an open at once and tells the port's state with its next batch, a frame or
+    // more later (longer on a busy computer); here that wait is made on purpose: from the moment an open is asked
+    // (the page having heard of the close) the worker's batches are kept back, until 80 ms after the open's answer
+    // or the next open. Seven changes, each as the open before it is answered; every one reopens the port and none
+    // is refused.
+    const chain = await page.evaluate(async (id) => {
+      const c = window.__serial.client;
+      const real = c.openSource;
+      const steps = [['baud', '9600'], ['parity', 'none'], ['baud', '115200'], ['parity', 'even'], ['baud', '9600'], ['parity', 'none'], ['baud', '115200']];
+      const set = (what, v) => {
+        const el = document.querySelector(`[data-testid=serial-insp-${what}]`);
+        el.value = v;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      let done = 0;
+      let opens = 0;
+      let refused = '';
+      // the worker's batches (the port's state among them) kept back while `holding`, then given in their order
+      const receive = c.receive;
+      const kept = [];
+      let holding = false;
+      let turn = 0;
+      c.receive = function late(m) {
+        if (holding && m.type === 'batch') kept.push(m);
+        else receive.call(this, m);
+      };
+      const release = () => {
+        holding = false;
+        for (const m of kept.splice(0)) receive.call(c, m);
+      };
+      c.openSource = async function slowed(...a) {
+        if (a[0] !== id) return real.apply(this, a);
+        const mine = ++turn;
+        release();
+        const until = performance.now() + 2000;
+        while (c.mirrors.get(id)?.state.kind !== 'closed' && performance.now() < until) await new Promise((r) => setTimeout(r, 5));
+        holding = true;
+        const later = (ms) => setTimeout(() => {
+          if (turn === mine) release();
+        }, ms);
+        later(2500);
+        try {
+          const r = await real.apply(this, a);
+          opens++;
+          later(80);
+          if (done < steps.length) set(...steps[done++]);
+          return r;
+        } catch (e) {
+          refused = String(e?.message ?? e);
+          release();
+          throw e;
+        }
+      };
+      set('parity', 'even');
+      const end = performance.now() + 15000;
+      while (performance.now() < end && !refused && !(done === steps.length && opens === steps.length + 1)) await new Promise((r) => setTimeout(r, 25));
+      c.openSource = real;
+      release();
+      delete c.receive;
+      return { done, opens, refused, of: steps.length };
+    }, A);
+    const chained = await waitFor(page, () => settled(115200, 'none'), 8000);
+    record(G, 'BL615: a change made as a reopen is answered, before the page has heard that the port is open, reopens it: seven in a row, none refused',
+      chain.done === chain.of && chain.opens === chain.of + 1 && chain.refused === '' && !!chained,
+      `${chain.done} of ${chain.of} changes, ${chain.opens} opens, refused "${chain.refused}"; row ${await rowState(page, A)}, ${JSON.stringify(await info(page, A)).slice(0, 160)}; "${(await message(page)).slice(0, 70)}"`);
 
     // 3. D17: 1200 baud on a Raspberry Pi board asks first; Cancel changes nothing; the confirmed touch goes through.
     await page.selectOption('[data-testid=serial-insp-baud]', '1200');
@@ -152,9 +232,15 @@ export async function runConnect(browser, base, bundle) {
       const r = await text(page, `li[data-id="${A}"] [data-testid=serial-port-rate]`);
       return /^0 B\/s in/.test(r) ? null : r;
     }, 4000);
-    const rxN = await text(page, '[data-testid=serial-insp-count-rxBytes]');
-    const txN = await text(page, '[data-testid=serial-insp-count-txBytes]');
-    record(G, 'RX and TX lights blink; rates and byte counts move', !!rx && !!tx && !!rate && rxN !== '0 B' && txN !== '0 B', `rx ${!!rx}, tx ${!!tx}, "${rate}", received ${rxN}, sent ${txN}`);
+    // The Inspector reads the counters four times a second, the row's lights and rate on a timer of their own: the
+    // counts are waited for, not read once (BL738: read once, the sent bytes were still "0 B" in two runs of five).
+    const counts = () => Promise.all([text(page, '[data-testid=serial-insp-count-rxBytes]'), text(page, '[data-testid=serial-insp-count-txBytes]')]);
+    const moved = await waitFor(page, async () => {
+      const [r, x] = await counts();
+      return r !== '0 B' && x === '6 B' ? [r, x] : null;
+    }, 4000);
+    const [rxN, txN] = moved || (await counts());
+    record(G, 'RX and TX lights blink; rates and byte counts move (6 B sent)', !!rx && !!tx && !!rate && !!moved, `rx ${!!rx}, tx ${!!tx}, "${rate}", received ${rxN}, sent ${txN}`);
     await page.evaluate(() => window.__fakeSerial.inject(0, 'FramingError'));
     const fr = await waitFor(page, async () => ((await text(page, '[data-testid=serial-insp-count-framing]')) === '1' ? true : null), 4000);
     const inputs = await text(page, '[data-testid=serial-insp-inputs]');
@@ -215,6 +301,37 @@ export async function runConnect(browser, base, bundle) {
       return i?.state === 'open' && i.counters?.reconnects >= 1 && (await text(page, '[data-testid=serial-insp-count-reconnects]')) === '1' ? i : null;
     }, 8000);
     record(G, 'unplug → waiting → replug reopens', !!waiting && !!back, `"${waiting}" → ${back ? 'open, 1 reconnect' : JSON.stringify(await info(page, A))}`);
+
+    // BL669 (D726): a baud rate chosen while the port waits for its device is what the port opens with when the
+    // device is back: one open, at the new rate, and none at the old one. Then back to 115200 the same way.
+    {
+      const opens = () => page.evaluate(() => window.__fakeSerial.opened(0));
+      const lostAndBack = async (baud) => {
+        const n0 = (await opens()).length;
+        await page.evaluate(() => window.__fakeSerial.unplug(0));
+        const lost = await waitFor(page, async () => (await rowState(page, A)) === 'waiting', 5000);
+        await page.selectOption('[data-testid=serial-insp-baud]', String(baud));
+        const keptIt = await waitFor(page, async () => (await kept(page)).find((p) => p.id === 'usb:2e8a:0009')?.baud === baud, 4000);
+        // the worker has heard of the change before the device is back (the page's own answer from it)
+        const heard = await waitFor(page, async () => (await info(page, A))?.baud === baud, 4000);
+        await page.evaluate(() => window.__fakeSerial.replug(0));
+        const open = await waitFor(page, async () => {
+          const i = await info(page, A);
+          return i?.state === 'open' && (await rowState(page, A)) === 'open' && (await rowText(page, A)).startsWith(`${baud} 8N1`);
+        }, 8000);
+        await page.waitForTimeout(600); // the check is that nothing opens the port a second time
+        return { ok: !!lost && !!keptIt && !!heard && !!open, since: (await opens()).slice(n0), lost: !!lost, keptIt: !!keptIt, heard: !!heard, open: !!open };
+      };
+      const down = await lostAndBack(9600);
+      const lines = await waitFor(page, async () => {
+        const n = (await info(page, A))?.counters?.rxBytes ?? 0;
+        return n > 0;
+      }, 6000);
+      const up = await lostAndBack(115200);
+      record(G, 'BL669: a baud rate chosen while the port waits for its device is the one it opens with (one open each time, never at the old rate)',
+        down.ok && up.ok && down.since.join() === '9600' && up.since.join() === '115200' && !!lines,
+        `to 9600: opens ${JSON.stringify(down.since)} (lost ${down.lost}, kept ${down.keptIt}, worker heard ${down.heard}, open ${down.open}), reads ${!!lines}; back to 115200: opens ${JSON.stringify(up.since)} (lost ${up.lost}, kept ${up.keptIt}, worker heard ${up.heard}, open ${up.open}); row "${await rowText(page, A)}"`);
+    }
 
     // 6. A second, identical board: its own row, told apart by number.
     const b = await connect(page, 1, '[data-testid=serial-ports-connect]');

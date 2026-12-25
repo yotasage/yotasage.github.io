@@ -26,6 +26,7 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import { rateTileList, useTraceRate } from './TraceRate';
 import BodeMarginsBlock from './BodeMargins';
+import MeasuredRun from './MeasuredRun';
 import SweepTable from './SweepTable';
 import CursorTable from './CursorTable';
 import type { SweepState } from './useSweep';
@@ -35,6 +36,7 @@ import EyeResults from './EyeResults';
 import { HistStatsTable, SpecDock } from './lazy';
 import { JobStatus, WaitBusy } from './JobBusy';
 import type { HistoryLabel } from '../../lib/plotter/history';
+import { besideLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 
@@ -217,6 +219,8 @@ export default function AnalysisPanel({
               </span>
             </div>
 
+            {sweep && <MeasuredRun trace={activeTrace} onChange={sweep.setMeasured} />}
+
             {analogTraces.length > 1 && (
               <div className={styles.field}>
                 <label className={styles.fieldLabel}>{t('plotter.scope.delayRef')}</label>
@@ -225,7 +229,7 @@ export default function AnalysisPanel({
                   ariaLabel={t('plotter.scope.delayRef')}
                   value={delayRefId}
                   onChange={setDelayRefId}
-                  options={[['', 'Auto'] as const, ...analogTraces.map((tr) => [tr.config.id, tr.config.label] as const)]}
+                  options={[['', 'Auto'] as const, ...analogTraces.map((tr) => [tr.config.id, besideLabel(activeTrace, tr)] as const)]}
                 />
               </div>
             )}
@@ -390,8 +394,8 @@ export default function AnalysisPanel({
           <div className={styles.metricsGrid}>
             {cursors.enabled && cursorReadout && (
               <>
-                {renderTile(`${t('plotter.scope.cursorA')} (${cursorReadout.labelA})`, formatEng(cursorReadout.ya, yUnit))}
-                {renderTile(`${t('plotter.scope.cursorB')} (${cursorReadout.labelB})`, formatEng(cursorReadout.yb, yUnit))}
+                {renderTile(`${t('plotter.scope.cursorA')} (${cursorReadout.labelA})`, formatEng(cursorReadout.ya, yUnit), undefined, 'plotter-cursor-a-value')}
+                {renderTile(`${t('plotter.scope.cursorB')} (${cursorReadout.labelB})`, formatEng(cursorReadout.yb, yUnit), undefined, 'plotter-cursor-b-value')}
                 {xClock !== null && renderTile(t('plotter.clock.at', { name: t('plotter.scope.cursorA') }), formatClockTime(cursors.a, xClock), undefined, 'plotter-cursor-a-time')}
                 {xClock !== null && renderTile(t('plotter.clock.at', { name: t('plotter.scope.cursorB') }), formatClockTime(cursors.b, xClock), undefined, 'plotter-cursor-b-time')}
                 {renderTile(t('plotter.scope.deltaX'), formatEng(cursorReadout.dx, xUnit))}
@@ -486,6 +490,7 @@ export default function AnalysisPanel({
                 <span className={styles.activeTraceLabel}>{activeTrace?.config.label ?? '—'}</span>
               </span>
             </div>
+            {sweep && <MeasuredRun trace={activeTrace} onChange={sweep.setMeasured} />}
             <div className={styles.field}>
               <label className={styles.fieldLabel}>Window</label>
               <div className={styles.toolbarGroup}>
@@ -534,6 +539,13 @@ export default function AnalysisPanel({
                 formatEng(stats.integral, yUnit && xUnit ? `${yUnit}·${xUnit}` : '')
               )}
               {renderTile(t('plotter.stats.power'), formatEng(stats.avgPower, yUnit ? `${yUnit}²` : ''))}
+              {stats.family && (
+                <>
+                  {renderTile(t('plotter.run.all', { label: t('plotter.stats.samples'), n: stats.family.runs }), String(stats.family.count), undefined, 'plotter-stats-all-count')}
+                  {renderTile(t('plotter.run.all', { label: t('plotter.stats.min'), n: stats.family.runs }), formatEng(stats.family.min, yUnit), undefined, 'plotter-stats-all-min')}
+                  {renderTile(t('plotter.run.all', { label: t('plotter.stats.max'), n: stats.family.runs }), formatEng(stats.family.max, yUnit), undefined, 'plotter-stats-all-max')}
+                </>
+              )}
                 </>
               )}
             </div>
@@ -688,7 +700,7 @@ export default function AnalysisPanel({
           </div>
 
           <WaitBusy kind="formula" testId="plotter-calc-busy" />
-          {calcError && <div className={styles.errorBanner}>{calcError}</div>}
+          {calcError && <div className={styles.errorBanner} role="alert" data-testid="plotter-calc-error">{calcError}</div>}
 
           {derivedTraces.length > 0 && (
             <div style={{ marginTop: '0.55rem' }}>

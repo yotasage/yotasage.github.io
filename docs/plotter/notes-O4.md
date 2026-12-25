@@ -143,7 +143,7 @@ remapped X they are the SI fields as before. The remap fields stay in seconds (t
 | The eye's measured unit interval (O2c) | the UI chip (opens its field) and the mismatch note's "Use measured period" | Inspector and dock fields | one | no (a typed UI is the visitor's, `uiFrom`) | was there |
 | Line width by point density, names by file (F49), 8 traces shown per file | Inspector › Trace; Data panel | — | one | no (new traces only; typed names kept) | was there |
 | Plot theme Auto, SI tick labels | toolbar and Inspector | palette "Theme: …" | one | no | was there |
-| Title and X label from the file | Inspector, double-click | — | one | the X label is replaced when data is added (BL232) | backlog |
+| Title and X label from the file | Inspector, double-click | — | one | **was:** the X label was replaced when data was added, also a typed one; now kept when the plot shows data (BL232, fixed 2026-12-23) | fixed later |
 | Example presets | only on a click | palette | — | not automatic | — |
 
 The layout chip (`plotter-layout` with `data-layout`, `data-digital`; `plotter-layout-chip`, `plotter-layout-menu`,

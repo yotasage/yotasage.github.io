@@ -58,7 +58,7 @@ function readFigure(v: unknown, path: string, opt: ReadOptions, dropped: string[
     dropped.push(`${path}.source`);
     return null;
   }
-  // K27b (BL593): a combined figure needs its two charts.
+  // K27b (BL893): a combined figure needs its two charts.
   const parts = v.kind === 'combined' ? readParts(v.parts) : null;
   if (v.kind === 'combined' && !parts?.every((p) => isKind(p.kind) && p.kind !== 'combined')) {
     dropped.push(`${path}.parts`);
@@ -210,7 +210,7 @@ export function matchFigures(figures: readonly ExportFigure[], sources: readonly
   };
   const out = figures.map((f) => {
     if (f.parts) {
-      // K27b (BL593): each chart of a combined figure on its own source.
+      // K27b (BL893): each chart of a combined figure on its own source.
       const hits = f.parts.map((p) => find(p.source));
       if (hits.some((h) => !h)) unmatched.push(f.id);
       if (hits.every((h, i) => !h || (h.id === f.parts![i].source.id && h.sha256 === f.parts![i].source.sha256))) return f;

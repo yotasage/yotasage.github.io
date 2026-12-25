@@ -26,6 +26,21 @@ test('the events file: every kind of line, a clock pair at the start and every h
   ev.connect(now(), { kind: 'instrument', idn: 'HAMEG,HMC8012,029970603,01.207', maker: 'HAMEG', model: 'HMC8012', serial: '029970603', firmware: '01.207', driver: 'hmc8012', key: M }, 'COM7');
   ev.present(now(), { kind: 'instrument', idn: 'HAMEG,HMC8012,029970603,01.207', maker: 'HAMEG', model: 'HMC8012', serial: '029970603', firmware: '01.207', driver: 'hmc8012', key: M }, 'COM7', 'connected', false);
   ev.line(now(), M, 'auto-start', 'joined the run');
+  // K1's kinds, once each (the worker's own lines are checked in worker/console.test.ts and stream.test.ts).
+  ev.line(now(), M, 'console', 'query=SYST:ERR?; ms=2.4; reply=0,"No error"');
+  ev.line(now(), M, 'nickname', 'from=; to=Left meter');
+  ev.line(now(), 'session', 'stream-stop', 'port=COM9; sent=DATA:STREAM 0; drained=1; quiet=yes');
+  // M1's kinds (the worker's own lines are checked in worker/stopAfter.test.ts and plans.test.ts).
+  ev.line(now(), M, 'plan', 'rate=mean 10 s; format=csv; applies=now');
+  ev.line(now(), 'session', 'stop-after', 'at=2026-12-15T11:30:00.000+01:00');
+  ev.line(now(), 'session', 'scheduled-stop', 'at=2026-12-15T11:30:00.000+01:00; stopped=HMC8012:029970603');
+  // M4's kinds (the worker's own lines are checked in worker/clocks.test.ts).
+  ev.line(now(), M, 'clock', 'offset_s=-6.116; unc_ms=2.4; why=connect');
+  ev.line(now(), M, 'clock-set', 'result=set; before_s=-6.116; after_s=0.002; unc_ms=2.4');
+  // M5's kind (the worker's own lines are checked in worker/stick.test.ts).
+  ev.line(now(), M, 'stick', 'action=read; where=EXT; name=A2.CSV; result=saved; bytes=10024');
+  ev.line(now(), 'session', 'folder', 'action=set; name=Logs');
+  ev.line(now(), M, 'rx-error', 'error=FramingError; count=1; port=USB 0aad:00ff (1); message=A framing error was detected.');
   meter.event({ kind: 'state', t: now(), state: { ...STATE, errors: ['-113,"Undefined header"'] }, previous: null, changed: [] });
   feed(meter, now(), 5, 200);
   await b.clock.advance(1000);
@@ -38,6 +53,9 @@ test('the events file: every kind of line, a clock pair at the start and every h
   meter.event({ kind: 'gap', t: now(), open: true, reason: 'hold' });
   meter.event({ kind: 'state', t: now(), state: { ...STATE, rate: 'MED', settingsKey: 'VOLT|40|MED', held: true }, previous: { ...STATE, rate: 'MED', settingsKey: 'VOLT|40|MED' }, changed: ['held'] });
   meter.event({ kind: 'gap', t: now(), open: false, reason: 'hold' });
+  // BL566a: SENSOR? began and ended (a meter on SENS; the lines are checked in drivers/hmc8012sensor.test.ts).
+  meter.event({ kind: 'sensor', t: now(), invalid: true, text: '3.20000000E+01', count: 71 });
+  meter.event({ kind: 'sensor', t: now(), invalid: false, text: '7.30400009E+01', count: null });
   meter.event({ kind: 'fault', t: now(), code: 'timeout', message: 'FETC? was not\tanswered\nin 300 ms', fatal: true });
   meter.event({ kind: 'gap', t: now(), open: true, reason: 'fault' });
   ev.disconnect(now(), M, { lost: true, message: 'The device has been lost.' }, false);
@@ -101,6 +119,8 @@ test('the events file: every kind of line, a clock pair at the start and every h
   }
   assert.deepEqual(new Set(rows.map((l) => l.split('\t')[2])), new Set(KINDS), 'every kind was written once');
   const has = (line: string): void => assert.ok(text.includes(`${line}\n`), line);
+  has(`\t${M}\tsensor\tinvalid=yes; reading=3.20000000E+01; count=71`);
+  has(`\t${M}\tsensor\tinvalid=no; reading=7.30400009E+01`);
   has(`2026-12-15T09:30:00.000+01:00\tsession\tstart\tsession=${b.store.session}`);
   has(`\t${M}\tconnect\tserial=029970603; model=HMC8012; firmware=01.207; port=COM7; idn=HAMEG,HMC8012,029970603,01.207`);
   has(`\t${M}\tstate\tfunc=VOLT; conf=VOLT,4.0000000E+01; range=40; autoRange=off; rate=SLOW; null=on; nullValue=0.000393; trigMode=AUTO; logging=off; errors=1`);

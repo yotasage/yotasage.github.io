@@ -22,7 +22,7 @@
 }
 
 .row[data-target] > :first-child {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .design .input {
@@ -65,13 +65,13 @@
 }
 
 .hint[data-bad] {
-  color: var(--warn);
+  color: var(--warn-text);
   font-weight: 600;
 }
 
 .hint b {
   font-weight: 600;
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .figure {
@@ -226,12 +226,12 @@
 }
 
 .answer[data-kind='pass'] svg {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .answer[data-kind='fail'] svg,
 .answer[data-kind='none'] svg {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .answer button {
@@ -303,18 +303,18 @@
   gap: 4px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .verdict[data-pass='true'] b {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* ---------------------------------------------------------------------------------------- an opened result */
 
 .out {
   font-weight: 600;
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .temps {
@@ -376,7 +376,7 @@
   font-family: var(--font-ui);
   font-size: 11px;
   font-style: normal;
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .axis {
@@ -558,7 +558,7 @@
 
 .loadsRow [data-over] b,
 .loadsRow [data-over] i {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .warning {

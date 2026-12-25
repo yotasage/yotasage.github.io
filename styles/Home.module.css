@@ -35,7 +35,7 @@
   border-radius: var(--ds-radius-pill);
   background: var(--ds-accent-soft);
   border: var(--ds-border-w) solid var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.015em;
@@ -445,6 +445,8 @@
 /* Per-card signature accent resolves to accessible light / dark / HC values. */
 .card {
   --accent: var(--accent-light);
+  /* The card's accent where it colours words, as --ds-accent-text ("The accent as text" in design-system.css). */
+  --accent-text: color(from var(--accent) xyz-d65 calc(x * min(1, 0.117 / y)) min(y, 0.117) calc(z * min(1, 0.117 / y)));
   position: relative;
   min-width: 0;
   display: flex;
@@ -465,15 +467,18 @@
 @media (prefers-color-scheme: dark) {
   :global(html:not([data-ds-theme])) .card {
     --accent: var(--accent-dark);
+    --accent-text: var(--accent);
   }
 }
 
 :global(html[data-ds-theme="dark"]) .card {
   --accent: var(--accent-dark);
+  --accent-text: var(--accent);
 }
 
 :global(html[data-ds-theme="hc"]) .card {
   --accent: #ffe600;
+  --accent-text: var(--accent);
 }
 
 .cardWide {
@@ -718,7 +723,7 @@
   appearance: none;
   border: var(--ds-border-w) solid var(--ds-border-strong);
   background: var(--ds-surface-solid);
-  color: var(--accent);
+  color: var(--accent-text);
   border-radius: var(--ds-radius-pill);
   padding: 0.2rem 0.65rem;
   font-family: var(--ds-font-ui);
@@ -837,8 +842,8 @@
   height: 36px;
   padding: 0 16px;
   border-radius: var(--ds-radius-pill);
-  border: var(--ds-border-w) solid var(--ds-accent);
-  background: var(--ds-accent);
+  border: var(--ds-border-w) solid var(--ds-accent-fill);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-family: var(--ds-font-ui);
   font-size: 0.85rem;

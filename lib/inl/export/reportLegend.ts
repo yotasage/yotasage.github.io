@@ -1,5 +1,5 @@
 /**
- * K29 (BL728): the legend of the report's INL and DNL charts, strictly off the data, the notes and the chart's words: in
+ * K29 (BL828): the legend of the report's INL and DNL charts, strictly off the data, the notes and the chart's words: in
  * a free corner (frameLook.ts, `strict`); where so small a chart has none, on the line of the chart's title at its right
  * when it fits there, which costs the plot no height; else above the plot.
  */

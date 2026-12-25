@@ -5,7 +5,8 @@ import { CHEAT_SHEET_SECTIONS } from './cheatsheet';
 import { applyExtractionTemplate, compileForExecution, executeRegex } from './engine';
 import { REGEX_EXAMPLES } from './examples';
 import { filterFlagsForFlavor, generateLanguageSnippet } from './flavors';
-import { flattenTokens, parseRegexPattern } from './parser';
+import { en as explainEn, nb as explainNb } from '../ui/i18n/regexExplain';
+import { flattenTokens, parseRegexPattern, type RegexSay } from './parser';
 import { SYNTAX_REFERENCE_GROUPS } from './theory';
 
 test('parser breaks down groups, named groups, character classes, quantifiers, and lookarounds', () => {
@@ -171,4 +172,106 @@ test('cheat sheet sections have unique IDs and valid tokens', () => {
       assert.ok(item.descKey.startsWith('regex.cs.'));
     }
   }
+});
+
+// --- the explanations' words (BL720: they stayed English on the Norwegian page) ---
+
+const fillWords = (text: string, vars?: Record<string, string | number>) => (vars ? text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : text);
+const sayNb: RegexSay = (key, vars) => fillWords(explainNb[key], vars);
+const EXPLAINED = [
+  '^(?<year>\\d{4})-(?:0[1-9]|1[0-2])(?=-\\d{2})$', '<.+?>', 'a*+b++c?+', 'x{3}y{1}z{2,}w{2,5}v{0,1}', '[^a-z\\d_.\\-]+[]abc][a-zA-Z0-9_%+\\-.]{1,}', '[]', '[^]',
+  '\\D\\w\\W\\s\\S\\t\\n\\r\\f\\v\\0', '\\b\\B\\A\\Z\\z\\G', '\\k<name>(?P=name)(?P<name>x)(y)\\1', '\\p{L}\\P{Lu}+', '\\x41\\u00e5\\u{1F600}\\.\\/', '(?#note)(?i)(?i-m:abc)(?:x|y)(?>z)',
+  '(?=a)(?!b)(?<=c)(?<!d)(e)', 'a|b|.', 'hello world', 'x\\',
+];
+
+test('the explanations of a pattern are English unless a language is handed in', () => {
+  const [b, group, digits] = flattenTokens(parseRegexPattern('b(\\d+)'));
+  assert.equal(b.label, 'Literal "b"');
+  assert.equal(b.description, 'Matches the character "b" literally.');
+  assert.equal(group.label, 'Capturing group #1');
+  assert.equal(group.description, 'Groups tokens and captures the matched substring as group #1 (accessible as $1).');
+  assert.equal(digits.label, 'Digit');
+  assert.equal(digits.quantifierDescription, 'Matches 1 or more times, as many times as possible (greedy).');
+  const [cls] = parseRegexPattern('[^a-f\\d_]{2,5}?');
+  assert.equal(cls.label, 'Negated character class');
+  assert.equal(cls.description, 'Matches any single character NOT in the set: range a–f, digit, "_".');
+  assert.equal(cls.quantifierDescription, 'Matches between 2 and 5 times, as few times as possible (lazy / non-greedy).');
+  assert.equal(executeRegex('^a|b', 'ab', 'js', ['g'], '/').tokens[0].label, 'Start anchor');
+});
+
+test('with Norwegian words handed in, no part of an explanation stays English', () => {
+  const [b, group, digits] = flattenTokens(parseRegexPattern('b(\\d+)', false, sayNb));
+  assert.equal(b.label, 'Bokstavelig «b»');
+  assert.equal(group.label, 'Fangstgruppe #1');
+  assert.equal(group.description, 'Grupperer deler og fanger delstrengen de matcher, som gruppe #1 (tilgjengelig som $1).');
+  assert.equal(digits.quantifierDescription, 'Matcher 1 eller flere ganger, så mange ganger som mulig (grådig).');
+  assert.equal(executeRegex('^a|b', 'ab', 'js', ['g'], '/', sayNb).tokens[0].label, 'Startanker');
+
+  let compared = 0;
+  for (const extended of [false, true]) {
+    for (const pattern of [...EXPLAINED, '^\\d+ # digits\n  [a-z]+ # letters']) {
+      const en = flattenTokens(parseRegexPattern(pattern, extended));
+      const no = flattenTokens(parseRegexPattern(pattern, extended, sayNb));
+      assert.equal(no.length, en.length, pattern);
+      en.forEach((token, i) => {
+        // The same parts, whatever the language.
+        assert.deepEqual([no[i].kind, no[i].raw, no[i].start, no[i].end], [token.kind, token.raw, token.start, token.end], pattern);
+        for (const field of ['label', 'description', 'quantifierDescription'] as const) {
+          const text = no[i][field];
+          if (text === undefined) continue;
+          compared++;
+          assert.ok(text !== token[field], `${pattern}: ${field} of ${token.raw} is "${text}" in both languages`);
+          assert.ok(!/\b(?:Matches|Asserts|Groups|the|of|with|times?|range|more)\b/.test(text), `${pattern}: "${text}" has English words`);
+          assert.ok(!/\{\w+\}/.test(text.split(token.raw).join('')), `${pattern}: "${text}" has a placeholder left`);
+        }
+      });
+    }
+  }
+  assert.ok(compared > 150, `${compared} texts compared`);
+});
+
+test('every word of the explanations is used by some pattern, in both languages', () => {
+  const used = new Set<string>();
+  const sayKey: RegexSay = (key, vars) => { used.add(key); return fillWords(explainEn[key], vars); };
+  for (const extended of [false, true]) for (const pattern of [...EXPLAINED, '^\\d+ # digits\n  [a-z]+ # letters']) parseRegexPattern(pattern, extended, sayKey);
+  // (The warnings' words, regex.warn.*, are the engine's and have a test of their own below.)
+  assert.deepEqual(Object.keys(explainEn).filter((key) => !key.startsWith('regex.warn.') && !used.has(key)), []);
+  assert.deepEqual(Object.keys(explainNb).sort(), Object.keys(explainEn).sort());
+});
+
+// One pattern for each warning the engine gives (BL737), with the flavor, flags and delimiter that bring it out.
+const WARNED: [code: string, pattern: string, flavor: Parameters<typeof compileForExecution>[1], delimiter: Parameters<typeof compileForExecution>[3]][] = [
+  ['unescaped-delimiter', 'https://example.com', 'pcre2', '/'],
+  ['py-named-group', '(?P<word>\\w+)', 'js', 'none'],
+  ['anchor-A-js', '\\Aabc', 'js', 'none'],
+  ['anchor-Z-js', 'abc\\Z', 'js', 'none'],
+  ['possessive-unsupported', 'a++b', 'js', 'none'],
+  ['possessive-emulated', 'a++b', 'pcre2', 'none'],
+  ['lookahead-unsupported', '\\d+(?=px)', 'go', 'none'],
+  ['lookbehind-unsupported', '(?<=x)\\d+', 'go', 'none'],
+  ['backref-unsupported', '(\\w+)\\s+\\1', 'rust', 'none'],
+];
+
+test('the engine\'s warnings are English unless a language is handed in, and Norwegian with Norwegian words', () => {
+  const used = new Set<string>();
+  const sayKey: RegexSay = (key, vars) => { used.add(key); return fillWords(explainEn[key], vars); };
+  for (const [code, pattern, flavor, delimiter] of WARNED) {
+    const en = compileForExecution(pattern, flavor, ['g'], delimiter).warnings.find((w) => w.code === code);
+    const no = compileForExecution(pattern, flavor, ['g'], delimiter, sayNb).warnings.find((w) => w.code === code);
+    assert.ok(en && no, `${code}: ${pattern} in ${flavor} gives no such warning`);
+    assert.ok(no.message !== en.message, `${code}: "${no.message}" in both languages`);
+    assert.ok(!/\b(?:does not|uses|Use|found|Preview|are|the|rather than|such as)\b/.test(no.message), `${code}: "${no.message}" has English words`);
+    assert.ok(!/\{\w+\}/.test(no.message) && !/\{\w+\}/.test(en.message), `${code}: "${no.message}" has a placeholder left`);
+    compileForExecution(pattern, flavor, ['g'], delimiter, sayKey);
+    // Through the whole engine too, as the page asks it.
+    assert.equal(executeRegex(pattern, 'abc', flavor, ['g'], delimiter, sayNb).warnings.find((w) => w.code === code)?.message, no.message);
+  }
+  // The English texts are the ones the page showed before they moved to the language tables.
+  assert.equal(compileForExecution('https://example.com', 'pcre2', ['g'], '/').warnings[0].message, 'Unescaped delimiter "/" found inside the pattern. Escape it as \\/ or pick another delimiter such as ~ or #.');
+  assert.equal(compileForExecution('\\d+(?=px)', 'go', ['g'], 'none').warnings[0].message, 'Go (RE2) uses a linear-time finite automaton and does not support lookahead assertions (?=...) / (?!...). Preview still runs via ECMAScript.');
+  assert.equal(compileForExecution('(?P<word>\\w+)', 'js', ['g'], 'none').warnings[0].message, 'JavaScript uses (?<name>...) rather than (?P<name>...). Converted automatically for preview.');
+  // Every warning's words are used, and none is left over.
+  const warnKeys = Object.keys(explainEn).filter((key) => key.startsWith('regex.warn.'));
+  assert.equal(warnKeys.length, WARNED.length);
+  assert.deepEqual(warnKeys.filter((key) => !used.has(key)), []);
 });

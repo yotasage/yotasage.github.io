@@ -10,7 +10,7 @@
 }
 
 .page a {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   text-decoration: none;
   font-weight: 500;
 }
@@ -74,7 +74,7 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-size: 0.72rem;
   font-weight: 700;
@@ -244,8 +244,8 @@
 
 .caseButton.selected,
 .caseButton.selected:hover {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
+  border-color: var(--ds-accent-fill);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-weight: 600;
 }
@@ -363,15 +363,15 @@
 
 .primaryButton {
   composes: button;
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
 .primaryButton:hover:not(:disabled),
 .primaryButton:focus-visible {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   filter: brightness(1.06);
 }

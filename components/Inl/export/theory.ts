@@ -110,7 +110,7 @@ export function theoryWords(id: string, t: TFunc): TheoryWords {
 
 export type TheoryMake = { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList; shapes?: boolean; panels(width: number, height: number): ChartPanel[] };
 
-/** K26b (BL596): what of a look a theory figure takes; K27b (BL703): with its legend, the figure's own when it has one. */
+/** K26b (BL896): what of a look a theory figure takes; K27b (BL803): with its legend, the figure's own when it has one. */
 export const theoryLookOf = (fig: Partial<Pick<ExportFigure, 'legend'>>, look: LookFields | undefined): TheoryLook | undefined =>
   look && { palette: look.palette, grid: look.grid, frame: look.frame, ticks: look.ticks, legend: fig.legend ?? look.legend };
 
@@ -122,7 +122,7 @@ export function theoryMake(fig: Pick<ExportFigure, 'kind' | 'options' | 'title'>
   if (!data || !wordsDone) return 'empty';
   const words = theoryWords(id, t);
   const xGrid = THEORY_XGRID.has(id);
-  // K26b (BL596): the look's palette, grid, frame and ticks on the figure; its Python and TikZ from the drawn shapes.
+  // K26b (BL896): the look's palette, grid, frame and ticks on the figure; its Python and TikZ from the drawn shapes.
   const tl = theoryLookOf(fig, look);
   const titled = !!fig.title.trim();
   const panels = (w: number, h: number) => theoryPanels(id, w, h, titled, tl);
@@ -134,7 +134,7 @@ export function theoryMake(fig: Pick<ExportFigure, 'kind' | 'options' | 'title'>
     panels,
     build(th, w, h) {
       const list = theoryList(data, words, th, w, h, { title: fig.title, xGrid, look: tl });
-      // K27b (BL703): the figure's notes over it, so every file and the shapes' Python and TikZ have them.
+      // K27b (BL803): the figure's notes over it, so every file and the shapes' Python and TikZ have them.
       return notes.length ? withNotes(list, noteLayout(notes, panels(w, h), th)) : list;
     },
   };

@@ -132,7 +132,7 @@
   color: var(--ink-3);
 }
 
-.state[data-done] { color: var(--accent); font-weight: 600; }
+.state[data-done] { color: var(--accent-text); font-weight: 600; }
 .tick { font-weight: 700; }
 
 .figure {
@@ -157,7 +157,7 @@
 .space { flex: 1; }
 
 .btn.btn.btn { padding: 3px 12px; }
-.next.next.next { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.next.next.next { border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 
 @media (pointer: coarse) {
   .btn.btn.btn { min-height: 44px; min-width: 44px; }

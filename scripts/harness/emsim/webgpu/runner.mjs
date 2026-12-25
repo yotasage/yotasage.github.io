@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
+import { launchEdge } from '../edge.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PORT = 3023;
@@ -51,7 +52,7 @@ export async function withWebGpuPage(entry, fn, { timeoutMs = 10 * 60_000, log =
   try {
     let mode = null, page = null;
     for (const headless of [true, false]) {
-      browser = await chromium.launch({ channel: 'msedge', headless, args: ARGS, timeout: 60_000 });
+      browser = await launchEdge(chromium, { headless, args: ARGS, timeout: 60_000 });
       page = await browser.newPage();
       page.on('console', m => { if (m.type() === 'error') log(`[page] ${m.text()}`); });
       page.on('pageerror', e => log(`[page error] ${e.message}`));

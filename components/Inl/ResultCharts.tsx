@@ -149,7 +149,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     setViewPref(field, on);
   };
   // K12 (BL276): the tab and switches for the session file, and a session's put back (a word not a chart is ignored).
-  // K26a (BL589): K9's map scale and the pair's P and N (Bits, Drift model) kept with them.
+  // K26a (BL889): K9's map scale and the pair's P and N (Bits, Drift model) kept with them.
   const pnOn = !!allanMore.pn;
   useEffect(() => publishCharts({ chart: chosenKind, half, one, diff: diffView, side, map: mapFixed, pn: pnOn }), [chosenKind, half, one, diffView, side, mapFixed, pnOn]);
   useEffect(() => {
@@ -160,7 +160,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         if (!(RESULTS_KINDS as readonly string[]).includes(k)) setLastExtra(k);
       }
       // A file older than K12 has no tab and leaves the switches as they are; a newer one writes only those on. K26a
-      // (BL589): a link's switches (`link`) come without a tab.
+      // (BL889): a link's switches (`link`) come without a tab.
       if (typeof v.chart !== 'string' && v.link !== true) return;
       for (const f of ['half', 'one'] as const) keepGuide(f, v[f] === true);
       setDiffView(v.diff === true);
@@ -176,15 +176,15 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const limits = limitsOf(x.edit.stages);
   // K15: the paths come with the part `more`, asked for when a limit has rows.
   const lp = usePart(MORE, limitHasRows(limits, 'inl') || limitHasRows(limits, 'dnl')).mod;
-  // K26a (BL595): a path named in the legend by its form ("Limit per code range (LSB)").
+  // K26a (BL895): a path named in the legend by its form ("Limit per code range (LSB)").
   const guidesMemo = useMemo(() => ({ half, one, ...chartLimits(limits, source?.table, lp?.limitGuides, t) }), [half, one, limits, source?.table, lp, t]);
   // K15 (BL264): the unit of the results charts and the Codes table (an undoable stage setting, in the link).
   const unit = unitOf(x.edit.stages);
-  // K26a (BL586): % FS of the measured span (no ideal line), said in the select's tooltip.
+  // K26a (BL886): % FS of the measured span (no ideal line), said in the select's tooltip.
   const spanFs = source?.table.fullScaleFrom === 'measured';
   const setUnit = (u: ValueUnit) => x.commit(t('inl.undo.setTo', { what: t('inl.unit.label'), to: unitText(u) }), { ...x.edit, stages: { ...x.edit.stages, unit: u === 'lsb' ? undefined : u } });
   // L8b: the comparison tabs a source offers (Runs with per-run results, Logs with any, Pair with an accepted pair).
-  // K26a (BL585), K27a (BL700): Runs and Up/down too for the pair pooled separately, from its per-run results.
+  // K26a (BL885), K27a (BL800): Runs and Up/down too for the pair pooled separately, from its per-run results.
   const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' || k === 'updown' ? !!source?.lin || !!(source?.pairLin?.pooled && source.pairLin.pooledRuns?.length) : k === 'pair' ? sources.some((q) => q.pairLin) : sources.length > 0)), [sources, source]);
   // L13b: Bits with bit weights, Averaging with Allan curves.
   const archOffered = useMemo(() => ARCH_KINDS.filter((k) => (k === 'bits' ? !!source?.bw?.combined : !!source?.arch?.allan?.codes.length)), [source]);
@@ -203,7 +203,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const wpoly = !!(x.edit.stages.arch?.wpoly);
   const rp = useMemo(() => (source ? resultsParts(source, { interval, poly, beforeAfter, wpoly, unit }, t) : null), [source, interval, poly, beforeAfter, wpoly, unit, t]);
   const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
-  // K26a (BL595): the comparisons of INL lines (Runs, Up/down, Logs, Pair) take the unit too, each line by its own LSB.
+  // K26a (BL895): the comparisons of INL lines (Runs, Up/down, Logs, Pair) take the unit too, each line by its own LSB.
   const unitKinds = compareKind === 'runs' || compareKind === 'updown' || compareKind === 'logs' || compareKind === 'pair';
   const archKind = (ARCH_KINDS as readonly string[]).includes(kind) ? (kind as ArchKind) : null;
   // V6d: the More ▾ chart shown, from its part (MoreChart.tsx), and the note and one-code choice it hands back.
@@ -259,7 +259,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     const guides = guidesMemo;
     const L = resultsLayout(rkind, size.w, size.h, series, guides, view);
     const { style } = lg;
-    // K26a (BL595): a limit per code range or curve named by its form on screen too (the page's "Limit" otherwise).
+    // K26a (BL895): a limit per code range or curve named by its form on screen too (the page's "Limit" otherwise).
     const pathName = limitPathOf(guides, rkind)?.name;
     const names = pathName ? { ...lg.names, limit: pathName } : lg.names;
     // E2a: the chart's input as the figures and the Export tab build it (export/inputs/results.ts), with the parts kept here.

@@ -307,7 +307,7 @@ Instrument control's polled files of the same two meters beside them (`HMC8012_0
 - Clock: B 19.04 s ahead, −1.66 ppm, and that is the truth (from the bench's PC-clock files, to 1 ms). The meters'
   logs stamp a 200 ms grid while they convert every 200.47 ms (2 342 ppm, 240 s over the log).
 - The bench's files load; meter A's gives A8's results, meter B's gave a 65-code axis (a polled-stamp gap read as a
-  missing code; notes-A8.md) and, since step K0 (BL575, notes-K0.md), B8's: 64 codes, 96.3377 mV, −0.1688.
+  missing code; notes-A8.md) and, since step K0 (BL875, notes-K0.md), B8's: 64 codes, 96.3377 mV, −0.1688.
 
 ## The harness and the later files
 

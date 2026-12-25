@@ -178,8 +178,8 @@ The Python playground runs at `https://python.yotasage.com` since 2026-12-14 (Lo
 [../python/move.md](../python/move.md)): another origin and, with this site on `github.io`, another site, so a
 visitor's Python code there shares none of this site's storage, `BroadcastChannel` or Web Locks. Left on this
 site's origin: `/python/main`, a hand-over page that unregisters the old `/python/` service worker and forwards to
-the new address, `/python/harness`, the same hand-over page since step PM5 (2026-12-14), and, until BL507 removes them for size,
-the playground's files (`/python/`, `/pyodide/`), which no page here loads or registers.
+the new address, `/python/harness`, the same hand-over page since step PM5 (2026-12-14), and the old service worker's
+file `/python/coi-sw.js`, which no page here registers; the playground's other files are gone since BL507 (2026-12-24).
 
 Browser extensions on a shared computer can read and change the page, the token field included; nothing on the page
 can stop them, so C10's words say so.

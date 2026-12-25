@@ -25,7 +25,7 @@
 .options { display: grid; gap: 14px; min-width: 0; }
 .group { display: grid; gap: 6px; min-width: 0; }
 .label { display: inline-flex; align-items: center; gap: 2px; font-size: 0.8125rem; color: var(--ink-2); }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .btn.btn.btn { padding: 5px 8px; min-height: 32px; font-size: 0.8125rem; overflow-wrap: anywhere; }
@@ -36,12 +36,12 @@
 /* Smith.module.css's .select grows along a flex row; in these column fields that would be its height. */
 .export select { flex: none; }
 .items[open] { display: grid; gap: 8px; }
-.selects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.selects { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 8px; }
 .check { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 0.8125rem; color: var(--ink-2); }
 .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex: none; }
 
-.out { display: grid; gap: 6px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--rule); }
+.out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--rule); }
 .sub { display: flex; align-items: center; gap: 4px; margin: 4px 0 0; font-size: 0.8125rem; font-weight: 650; color: var(--ink-2); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .inline { display: inline-flex; min-width: 0; }

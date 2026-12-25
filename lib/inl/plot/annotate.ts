@@ -60,7 +60,7 @@ export interface MarkerPoint {
 export interface MarkerSource {
   at(trace: string, code: number, p?: ChartPanel): MarkerPoint | null;
   nearest(trace: string, x: number): number | null;
-  /** K27c (BL598): charts whose keys are not codes (export/pyspec/marks.ts): the key drawn nearest a point in px on
+  /** K27c (BL898): charts whose keys are not codes (export/pyspec/marks.ts): the key drawn nearest a point in px on
    *  panel `p`, and the key `n` points on (`dir` −1 or 1; null: none that way). */
   closest?(trace: string, p: ChartPanel, px: number, py: number): number | null;
   step?(trace: string, code: number, dir: number, n: number): number | null;
@@ -71,7 +71,7 @@ export interface NoteOptions {
   /** Required for markers: without it every marker is orphaned. */
   source?: MarkerSource | null;
   /** A marker's label from its code and value (the page's `inl.ann.markerLabel` and unit); default `markerText`. K27c
-   *  (BL598): with its trace and x, for a key that is not a code; `keyed`: the label words such keys itself. */
+   *  (BL898): with its trace and x, for a key that is not a code; `keyed`: the label words such keys itself. */
   label?: (code: number, value: number, trace: string, x: number) => string;
   keyed?: boolean;
   /** The default label's unit (`LSB`, `V`). */

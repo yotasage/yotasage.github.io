@@ -94,5 +94,5 @@ Module maps:
   dark, ≤ 1 000 px), `areaCodeselK11` (BL439), `areaArchK11` (BL289), `areaDriftK11` (BL268, BL266), called by
   ui-codesel.mjs, ui-arch.mjs and ui-drift.mjs.
 
-Backlog: BL439, BL289, BL268, BL266 done (done-2.md, commits c129872d and 01f2273d). BL267, BL419, BL421, BL263 stay
+Backlog: BL439, BL289, BL268, BL266 done (done-inl.md, commits c129872d and 01f2273d). BL267, BL419, BL421, BL263 stay
 open for a step K11b (above). backlog-sweep.md: K11 part done, K11b the four left.

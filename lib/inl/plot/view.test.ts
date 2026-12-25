@@ -200,7 +200,7 @@ const chart = (c: ReturnType<typeof goldenCases>[number], more: object = {}) => 
   const f = c.input!();
   return resultsList({ ...f.input, pick: null, hover: null, ...more } as unknown as Parameters<typeof resultsList>[0]);
 };
-test('BL727: Y fits to the values, not to a picked or hovered code\'s line, on every chart with codes', () => {
+test('BL827: Y fits to the values, not to a picked or hovered code\'s line, on every chart with codes', () => {
   let n = 0;
   for (const c of goldenCases().filter((q) => q.input && ['inl', 'dnl', 'transfer'].includes(q.kind))) {
     const first = chart(c);

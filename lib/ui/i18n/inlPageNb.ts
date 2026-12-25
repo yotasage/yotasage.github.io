@@ -84,7 +84,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.line.ideal': 'ideell linje',
   'inl.insp.title': 'Inspektør',
   'inl.dock.title': 'Tabeller',
-  // BL575/BL576: nivåtrinnets kodeakse (components/Inl/InlDock.tsx dockNotes).
+  // BL875/BL876: nivåtrinnets kodeakse (components/Inl/InlDock.tsx dockNotes).
   'inl.chip.levels': '{n} nivåer',
   'inl.chip.pair': 'par {p} − {n}',
   'inl.ov.title': 'Oversikt',

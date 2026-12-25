@@ -1,0 +1,425 @@
+/* Instrument control: the left rail (C1, from the Gemini redesign's variant B, in this page's tokens of
+   BenchFrame.module.css). The five views as tabs, the instruments with their state, the fold button at its foot (the
+   site's theme and language are in the top bar, C7d). 200 px wide; 60 px of icons at 1366 px and below (the window decides) or when the visitor folds it. No
+   transition: a rail that moves moves every card under a press. The folded look is written once, as a container
+   query on the rail's own width. On a phone only the tabs are left, as the views' bar at the bottom of the screen. */
+
+.rail {
+  container: rail / inline-size;
+  position: relative;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 200px;
+  min-height: 0;
+  padding: 10px 8px 8px;
+  border-right: var(--bn-bw) solid var(--bn-line);
+  background: var(--bn-surface);
+  box-sizing: border-box;
+}
+
+.rail[data-rail='folded'] {
+  width: 60px;
+}
+
+@media (max-width: 1366px) {
+  .rail[data-rail='auto'] {
+    width: 60px;
+  }
+}
+
+/* ---- the views ---------------------------------------------------------------------------------------------------- */
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--bn-r-ctrl);
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-weight: 550;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--bn-ease), color 120ms var(--bn-ease);
+}
+
+.tab svg {
+  flex: 0 0 auto;
+}
+
+/* The view shown: raised on the well, with the ink's mark at its left (the top bar's underline, turned). */
+.tab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--bn-ink);
+  opacity: 0;
+  transition: opacity 160ms var(--bn-ease);
+}
+
+.tab:hover {
+  background: var(--bn-well);
+  color: var(--bn-ink);
+}
+
+.tab[aria-selected='true'] {
+  background: var(--bn-well-2);
+  color: var(--bn-ink);
+  font-weight: 650;
+}
+
+.tab[aria-selected='true']::after {
+  opacity: 1;
+}
+
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.tabName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabCount {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bn-warn-solid);
+  color: var(--bn-on-warn);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.tabDot {
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--bn-go-solid);
+}
+
+/* ---- the roster: the instruments with their state ------------------------------------------------------------------ */
+.roster {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 10px;
+  border-top: var(--bn-bw) solid var(--bn-line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.rosterTitle {
+  margin: 0;
+  padding: 0 10px 2px;
+  color: var(--bn-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rosterNone {
+  margin: 0;
+  padding: 0 10px;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+}
+
+.rosterList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--bn-r-ctrl);
+  background: none;
+  color: var(--bn-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color 120ms var(--bn-ease);
+}
+
+.item:hover {
+  background: var(--bn-well);
+}
+
+.item[aria-current] {
+  background: var(--bn-well-2);
+  box-shadow: inset 2px 0 0 var(--bn-ink);
+}
+
+.item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The state's mark, as on the fronts: a green dot connected, an amber square for a look, a red square frozen. */
+.mark {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--bn-ink-3);
+}
+
+.item[data-status='connected'] .mark {
+  background: var(--bn-go-solid);
+}
+
+.item[data-logging] .mark {
+  box-shadow: 0 0 0 3px var(--bn-go-soft), 0 0 0 4px var(--bn-go-line);
+}
+
+.item[data-status='starting'] .mark,
+.item[data-status='stopping'] .mark,
+.item[data-status='paused'] .mark,
+.item[data-status='lost'] .mark,
+.item[data-status='notAnswering'] .mark {
+  border-radius: 1px;
+  background: var(--bn-warn-solid);
+}
+
+.item[data-status='frozen'] .mark {
+  border-radius: 1px;
+  background: var(--bn-bad);
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.itemName {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemSub {
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemSub i {
+  font-style: normal;
+}
+
+.itemSub b {
+  font-family: var(--bn-sans, inherit);
+  font-weight: 550;
+}
+
+.item[data-logging] .itemSub b {
+  color: var(--bn-go);
+}
+
+.item:is([data-status='paused'], [data-status='lost'], [data-status='notAnswering']) .itemSub b {
+  color: var(--bn-warn);
+}
+
+.item[data-status='frozen'] .itemSub b {
+  color: var(--bn-bad);
+}
+
+/* ---- the foot: the fold button ------------------------------------------------------------------------------------ */
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding-top: 8px;
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+/* The rail's button is not a pressed one: unfolded is its rest. */
+.foot .fold[aria-expanded] {
+  margin-left: auto;
+  background: none;
+}
+
+.foot .fold:hover {
+  background: var(--bn-well-2);
+}
+
+/* ---- folded: 60 px of icons ---------------------------------------------------------------------------------------- */
+@container rail (max-width: 100px) {
+  .tab {
+    justify-content: center;
+    padding: 0;
+    height: 40px;
+  }
+
+  /* The name stays the tab's name for a screen reader, out of sight (the tab is positioned, so it stays inside). */
+  .tabName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .tabCount {
+    position: absolute;
+    top: 2px;
+    right: 1px;
+    min-width: 16px;
+    padding: 0 4px;
+    font-size: 0.625rem;
+    line-height: 16px;
+  }
+
+  .tabDot {
+    position: absolute;
+    top: 7px;
+    right: 9px;
+    margin: 0;
+  }
+
+  .rosterTitle,
+  .rosterNone,
+  .itemText {
+    display: none;
+  }
+
+  .roster {
+    align-items: center;
+  }
+
+  .item {
+    justify-content: center;
+    width: 40px;
+    min-height: 32px;
+    padding: 0;
+  }
+
+  .foot .fold[aria-expanded] {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab::after {
+    transition: none;
+  }
+}
+
+/* ---- a phone: only the views are left, as a bar at the bottom of the screen; every target is 44 px ------------------- */
+@media (max-width: 759px) {
+  .rail {
+    display: contents;
+  }
+
+  .roster,
+  .foot {
+    display: none;
+  }
+
+  .tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    height: calc(56px + env(safe-area-inset-bottom));
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: var(--bn-bw) solid var(--bn-line);
+    background: var(--bn-surface);
+    box-sizing: border-box;
+  }
+
+  .tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    height: auto;
+    padding: 0 2px;
+    border-radius: 0;
+    font-size: 0.6875rem;
+    min-width: 0;
+  }
+
+  .tab:hover,
+  .tab[aria-selected='true'] {
+    background: none;
+  }
+
+  .tabName {
+    flex: 0 0 auto;
+    max-width: 100%;
+    text-align: center;
+  }
+
+  .tab::after {
+    left: 8px;
+    right: 8px;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+  }
+
+  .tabCount,
+  .tabDot {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 6px);
+    margin: 0;
+  }
+}

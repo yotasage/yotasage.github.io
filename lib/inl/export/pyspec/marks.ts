@@ -1,5 +1,5 @@
 /**
- * K27c (BL598): markers on the charts without a code axis. A marker keeps one whole number (`MarkerNote.code`); on these
+ * K27c (BL898): markers on the charts without a code axis. A marker keeps one whole number (`MarkerNote.code`); on these
  * charts it is the key of a point on the chart's own terms, and the figure spec says so (`PyPanel.marks`, by trace), so
  * the page, the Export tab's drawn files and the Python and TikZ writers find a marker's point by one rule, as
  * markers.ts does for codes:

@@ -1,4 +1,4 @@
-// K28 (BL719, BL720): the ADC's line name clear of the bars, the limits and the legend: in the drawn chart at any width,
+// K28 (BL819, BL820): the ADC's line name clear of the bars, the limits and the legend: in the drawn chart at any width,
 // in the figures of k28Cases.ts, in the report's small charts, and in the Python and TikZ of them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -100,7 +100,7 @@ test('the figures: drawn clear, over the panel in Python and TikZ when no corner
   }
 });
 
-test('BL710: in TikZ a note on data marks is an axis description, over the marks and under the legend; else as before', () => {
+test('BL810: in TikZ a note on data marks is an axis description, over the marks and under the legend; else as before', () => {
   const tex = (c: ReturnType<typeof k28Cases>[number], extra = c.extra) => {
     const spec = figureSpec(c.fi, extra);
     return tikzFile(spec, setupLayout(presetSetup(c.preset), spec.width / spec.height)).tex;

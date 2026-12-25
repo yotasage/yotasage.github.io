@@ -2,7 +2,7 @@
 // (render/present.ts movedFrames) and the pyramid's lazy levels (F52).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildPyramid, PyramidBuilder, rangeMinMax } from './data/pyramid';
+import { buildPyramid, PYRAMID_PIECE, PyramidBuilder, rangeMinMax } from './data/pyramid';
 import { computePlotLayout, mapValueToPx, type AxisDomain } from './layout';
 import { deviceWidth, snapLine } from './render/ctx';
 import { movedFrames, type FrameAxes, type ViewLimits } from './render/present';
@@ -20,7 +20,6 @@ import {
 } from './ticks';
 import { axisTimes } from './data/timeAxis';
 import { PLOTTER_PRESETS } from './presets';
-import { timedMessage, timedRetry } from './worker/timingTest';
 import type { ResolvedTrace } from './types';
 
 function presetTraces(i: number) {
@@ -283,30 +282,27 @@ test('F52: a new pyramid builder does not fill its levels; values and built buck
     for (let i = a; i <= Math.min(e, 700000); i++) if (Number.isFinite(v[i])) (lo = Math.min(lo, v[i])), (hi = Math.max(hi, v[i]));
     if (lo <= hi) assert.deepEqual([got.min, got.max], [lo, hi], `window ${a}..${e}`);
   }
-  // 20M samples: the constructor is an allocation, and each step of the worker's build (2^19 samples or 2 ms,
-  // `advanceUntil`) stays near 2 ms, also the first one while the code is cold.
+  // A step of the worker's build (`advanceUntil`: 2^19 samples or 2 ms) is bounded in work whatever the clock says (T2;
+  // the limits in ms on 20M samples are in ticks.timing.test.ts): a new builder has built nothing; out of time a step
+  // still builds one piece and no more; with time it stops at the samples asked; the pieces give the same pyramid.
   for (const T of [Float64Array, Float32Array]) {
-    const big = new T(20_000_000);
+    const big = new T(40 * PYRAMID_PIECE + 12345);
     for (let i = 0; i < big.length; i += 4096) big[i] = i;
-    // Up to three builds (U4b, F55: a step that another file's work or a GC pause delays once is not the builder's; a
-    // slow builder is slow every time).
-    const r = await timedRetry(
-      () => {
-        let worst = 0;
-        const t0 = performance.now();
-        const bb = new PyramidBuilder(big);
-        const ctor = performance.now() - t0;
-        while (!bb.complete) {
-          const s = performance.now();
-          bb.advanceUntil(bb.pyramid.built + (1 << 19), s + 2);
-          worst = Math.max(worst, performance.now() - s);
-        }
-        return { ctor, worst };
-      },
-      ({ ctor, worst }) => [ctor >= 2 && `constructor ${ctor.toFixed(2)} ms`, worst >= 3 && `worst step ${worst.toFixed(2)} ms`]
-    );
-    assert.deepEqual(r.problems, [], timedMessage(T.name, r));
-    console.log(`F52: 20M samples (${T.name}), new PyramidBuilder ${r.value.ctor.toFixed(2)} ms, worst step ${r.value.worst.toFixed(2)} ms${r.runs > 1 ? ` (${r.report})` : ''}`);
+    const bb = new PyramidBuilder(big);
+    assert.equal(bb.pyramid.built, 0, `${T.name}: nothing built by the constructor`);
+    assert.ok(bb.pyramid.done.every((d) => d === 0), `${T.name}: no bucket filled by the constructor`);
+    assert.equal(bb.advanceUntil(big.length, 0), PYRAMID_PIECE, `${T.name}: out of time, one piece`);
+    assert.equal(bb.advanceUntil(big.length, -Infinity), 2 * PYRAMID_PIECE, `${T.name}: out of time again, one more piece`);
+    assert.equal(bb.advanceUntil(bb.pyramid.built + (1 << 19), Infinity), 2 * PYRAMID_PIECE + (1 << 19), `${T.name}: with time, the samples asked and no more`);
+    let steps = 3;
+    while (!bb.complete) {
+      const before: number = bb.pyramid.built;
+      bb.advanceUntil(before + (1 << 19), 0);
+      assert.ok(bb.pyramid.built - before <= PYRAMID_PIECE, `${T.name}: a step built ${bb.pyramid.built - before} samples`);
+      steps++;
+    }
+    assert.equal(steps, 3 + Math.ceil((big.length - 2 * PYRAMID_PIECE - (1 << 19)) / PYRAMID_PIECE), `${T.name}: steps`);
+    assert.deepStrictEqual(bb.pyramid.levels, buildPyramid(big).levels, `${T.name}: built in pieces, the same pyramid`);
   }
   assert.equal(monoWidth('12.5µ', 10), 30);
 });

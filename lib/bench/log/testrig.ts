@@ -1,6 +1,8 @@
 // The log tests' rig: a session on a fake clock and a fake OPFS, the simulated instruments behind the E1 drivers
 // feeding a log, and readers of what was written. Not a test file itself.
 
+import { gunzipSync } from 'node:zlib';
+
 import { MemDir } from '../../serial/logger/fakefs';
 import type { LogFile } from '../../serial/logger/sink';
 import { euZone } from '../../serial/logger/testkit';
@@ -21,6 +23,13 @@ import { BenchStore, type StoredFile } from './store';
 export const ZONE = euZone();
 export const ENC = new TextEncoder();
 export const DEC = new TextDecoder();
+
+/** The text of a ".gz" file as the visitor's own program reads it: every gzip member, one after the other (gzip, 7-Zip
+ * and Python do). Not through `gunzipBlob`: a file compressed while it was written has several members, and the
+ * browsers' DecompressionStream refuses what follows the first, as Node's does since 26 (Node 22 read them all). */
+export async function gunzipText(gz: Blob): Promise<string> {
+  return DEC.decode(gunzipSync(new Uint8Array(await gz.arrayBuffer())));
+}
 
 export interface Bench {
   clock: FakeClock;
@@ -139,7 +148,7 @@ export const eventLines = (text: string): string[][] => text.split('\n').filter(
 export const kindsOf = (text: string, source?: string): string[] => eventLines(text).filter((f) => source === undefined || f[1] === source).map((f) => f[2]);
 
 export const STATE: MeterState = {
-  func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 3.93e-4, trigMode: 'AUTO',
+  func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 3.93e-4, sensor: null, trigMode: 'AUTO',
   logging: false, held: false, errors: [], settingsKey: 'VOLT|40|SLOW', t: 0,
 };
 export const reading = (t: number, text: string): MeterReading => ({ t, value: Number(text) >= 9.9e37 ? Number.NaN : Number(text), text, kept: 'changed', conv: t });

@@ -156,7 +156,10 @@ The owner does not read code; performance is never traded for readability.
   an interleaved A/B with `ui-perf.mjs` against the previous build, the absolute guards only catch drift.
 - **Script size (M9.3, `size.mjs`):** first load of /smith-chart/main ≤ 430 kB gzip (M9.3: 423.1 kB, 1,318 kB raw;
   the resistor page 278.6 kB with the same KaTeX and app chunks), chunks loaded later (the workers) ≤ 45 kB gzip
-  (36.3 kB).
+  (36.3 kB). BL727 (2026-12-23): the first load is 427.3 kB (480.5 before), as the Export tab with its writers, the
+  derivation dialog and the Norwegian words load when they are needed; the theory (its words and components, about
+  35 kB gzip) is the largest part left that a first view does not show. What `size.mjs` counts as loaded later is
+  249 kB (195 before), over its 45: it also counts the site header's own parts on demand.
 - **Memory (M9.3, `ui-memory.mjs`):** a 10-minute session of drags, zooms and undos must not grow the heap after GC
   beyond max(2 MB, 10 %), nor the DOM nodes, listeners or detached DOM nodes beyond a few.
 - **Zooming at 4× (BL51, after M3.2):** script is < 0.5 ms a frame; the cost is Chromium's Layerize, run on every

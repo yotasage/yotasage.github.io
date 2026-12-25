@@ -177,7 +177,7 @@ export function saveSession(x: InlSession, view: SessionView): string {
 export function settingsLink(x: InlSession, logs = false): string | null {
   const e = x.edit;
   const choices = logs ? Object.fromEntries((x.logs?.logs ?? []).map((l) => [l.id, { selection: e.selections[l.id], visits: e.visitEdits[l.id] }])) : undefined;
-  // K26a (BL589): the chart's switches that are on.
+  // K26a (BL889): the chart's switches that are on.
   const cv = chartsNow();
   const view = cv ? CHART_SWITCHES.filter((k) => cv[k]) : [];
   const hash = linkHash({ stages: e.stages, flagsIn: e.flagsIn, adc: e.adc, times: e.times, own: e.own, looks: e.plots?.looks, ...(choices ? { logs: choices } : {}), ...(view.length ? { view } : {}) });

@@ -95,7 +95,7 @@ export function updownOf(t: TFunc, x: InlSession, source: ResultSource, runs: Ru
   const levels = levelsOf(x, source.log);
   const dir = (run: number) => levels?.runs[run]?.codeDirection ?? 0;
   const data = updownData(runs, dir, { up: t('inl.ud.up'), down: t('inl.ud.down'), diff: t('inl.ud.diff') }, [OKABE_ITO[0], OKABE_ITO[1], OKABE_ITO[2]]);
-  // K27a (BL700): the pair pooled separately from its per-run results (each P run less the N run paired with it).
+  // K27a (BL800): the pair pooled separately from its per-run results (each P run less the N run paired with it).
   const lin = source.lin ?? (source.pairLin ? pooledRunsSource(source.pairLin) : null);
   const r = (o.udBars || o.keepOffset) && lin && data.upRuns && data.downRuns ? upDown(lin, dir, { keepOffset: !!o.keepOffset }) : null;
   let offset = '';
@@ -145,7 +145,7 @@ export interface CompareData {
   updown: UpDownView | null;
   /** K7p (BL272): the batch-means ratio asked for (the hover gives it per code). */
   noiseRatio?: boolean;
-  /** K26a (BL595): Runs, Up/down, Logs and Pair in V or % FS (absent: LSB), with each line's factor. */
+  /** K26a (BL895): Runs, Up/down, Logs and Pair in V or % FS (absent: LSB), with each line's factor. */
   unit?: (CompareUnit & { lineK: number[] }) | null;
 }
 
@@ -238,11 +238,11 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
     const runName = (n: number) => t('inl.cmp.run', { n });
     const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, choice: null, codes: [], note: '', log: null, noise: null, updown: null };
     const codesOf = (s: { codes: ArrayLike<number> } | null) => (s ? Array.from(new Set(Array.from(s.codes))).sort((a, b) => a - b) : []);
-    // K26a (BL595): each line's table, for the unit (Logs, Pair), and the pooled table of Runs and Up/down.
+    // K26a (BL895): each line's table, for the unit (Logs, Pair), and the pooled table of Runs and Up/down.
     const tabs: LinearityTable[] = [];
     let runsTab: LinearityTable | null = null;
     if (kind === 'runs') {
-      // K26a (BL585): the pair pooled separately overlays its per-run results (each P run against its paired N run).
+      // K26a (BL885): the pair pooled separately overlays its per-run results (each P run against its paired N run).
       const pr = !source.lin && source.pairLin ? pooledRunsSource(source.pairLin) : null;
       const lin = source.lin ?? pr;
       const name = (r: number) => (pr ? t('inl.cmp.pooledRun', { n: r + 1, m: (pr.nRun.get(r) ?? -1) + 1 }) : runName(r + 1));
@@ -258,7 +258,7 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
       out.codes = codesOf({ codes: out.noise.series.flatMap((q) => Array.from(q.pts.codes)) });
       out.note = noiseNote(t, out.noise) + (dopt.ratio && out.noise.series.length ? ` · ${ratioNote(t, out.noise)}` : '');
     } else if (kind === 'updown') {
-      // K27a (BL700): the pair pooled separately has its per-run results, as Runs.
+      // K27a (BL800): the pair pooled separately has its per-run results, as Runs.
       const pr = !source.lin && source.pairLin ? pooledRunsSource(source.pairLin) : null;
       const lin = source.lin ?? pr;
       out.runs = lin ? runsData(lin, interval, (r) => runName(r + 1)) : null;
@@ -321,7 +321,7 @@ export function compareData(kind: CompareKind | null, sources: readonly ResultSo
         ].filter(Boolean).join(' · ');
       }
     }
-    // K26a (BL595): Runs, Up/down, Logs and Pair in the Analyser's unit (V or % FS), each line by its own LSB.
+    // K26a (BL895): Runs, Up/down, Logs and Pair in the Analyser's unit (V or % FS), each line by its own LSB.
     if (kind === 'runs' || kind === 'updown' || kind === 'logs' || kind === 'pair') compareInUnit(out, x.edit?.stages?.unit ?? 'lsb', source.table, tabs, runsTab);
     // K24b (BL297): a ratio to a reference has no volts.
     out.note = inUnitOf(source.unit, out.note);

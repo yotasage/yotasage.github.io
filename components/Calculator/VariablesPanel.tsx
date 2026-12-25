@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 
+import { validateVariableName } from '../../lib/calc/parse';
 import type { StoredVariable } from '../../lib/calc/storage';
+import { formatVariablesTsv, TSV_DIGITS } from '../../lib/calc/tsv';
 import type { CalcValue } from '../../lib/calc/value';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Calculator.module.css';
@@ -53,8 +55,6 @@ async function copyTsv(tsv: string): Promise<boolean> {
   return false;
 }
 
-const VALID_VAR_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
 export default function VariablesPanel({
   variables,
   evaluated,
@@ -80,12 +80,17 @@ export default function VariablesPanel({
     e.preventDefault();
     const cleanName = newName.trim();
     const cleanExpr = newExpr.trim();
-    if (!VALID_VAR_RE.test(cleanName)) {
-      setAddError('Use letters, digits, and _ (start with a letter).');
+    const nameErr = validateVariableName(cleanName);
+    if (nameErr === 'invalid') {
+      setAddError(t('calc.vars.errInvalidName'));
+      return;
+    }
+    if (nameErr === 'reserved') {
+      setAddError(t('calc.vars.errReservedName', { name: cleanName }));
       return;
     }
     if (!cleanExpr) {
-      setAddError('Enter a value or expression.');
+      setAddError(t('calc.vars.errEmptyExpr'));
       return;
     }
     setAddError(null);
@@ -95,23 +100,29 @@ export default function VariablesPanel({
   };
 
   const handleCopyExcel = async () => {
-    const header = [
-      t('calc.vars.colName'),
-      t('calc.vars.colExpr'),
-      t('calc.vars.colValue'),
-      t('calc.vars.colUnit'),
-      t('calc.vars.colBaseSi'),
-    ].join('\t');
+    const tsv = formatVariablesTsv(
+      variables.map((v) => {
+        const info = evaluated[v.name];
+        return {
+          name: v.name,
+          expr: v.expr,
+          value: info?.value,
+          displayText: info?.displayText,
+          baseSI: info?.baseSI,
+          error: info?.error,
+        };
+      }),
+      {
+        name: t('calc.vars.colName'),
+        expr: t('calc.vars.colExpr'),
+        value: t('calc.vars.colValue'),
+        unit: t('calc.vars.colUnit'),
+        baseSI: t('calc.vars.colBaseSi'),
+      },
+      TSV_DIGITS,
+    );
 
-    const rows = variables.map((v) => {
-      const info = evaluated[v.name];
-      if (!info || info.error) {
-        return [v.name, v.expr, info?.error ?? '', '', ''].join('\t');
-      }
-      return [v.name, v.expr, info.numericPart, info.unitPart, info.baseSI].join('\t');
-    });
-
-    const ok = await copyTsv([header, ...rows].join('\n'));
+    const ok = await copyTsv(tsv);
     if (ok) setCopiedExcel(true);
   };
 

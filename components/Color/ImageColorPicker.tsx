@@ -475,6 +475,8 @@ export default function ImageColorPicker({
             type="file"
             accept="image/*"
             className={styles.hiddenFileInput}
+            tabIndex={-1}
+            aria-hidden="true"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) loadImageFile(f);

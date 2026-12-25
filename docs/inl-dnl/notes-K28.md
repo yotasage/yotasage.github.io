@@ -1,15 +1,15 @@
-# K28: figures, report and code ranges (BL710, BL711, BL715, BL719–BL722)
+# K28: figures, report and code ranges (BL810, BL811, BL815, BL819–BL822)
 
 Step K28 of the backlog sweep, 2026-12-23, on `inl-dnl-3`, beside K24c in the same working tree.
 
 | Item | Commit | What |
 |---|---|---|
-| BL720, BL719 | d45584af, b9190aee | the ADC charts' "end-point line" stands clear of limits, data and legend; the report's legend off the data |
-| BL722 | 29ba2be8, d4215d52 | the report's bars and Method for the tests it holds; charts on a page of their own when the first is full |
-| BL721 | b51307b1 | an ADC's charts combined by hand follow the page's codes |
-| BL710 | b7e4cc7d | TikZ: a note's label over the data marks |
-| BL711 | 6239d34f, 47f2f2be | markers by time in the Export tab follow a time correction |
-| BL715 | 28879e73 | codes typed on the DAC charts |
+| BL820, BL819 | d45584af, b9190aee | the ADC charts' "end-point line" stands clear of limits, data and legend; the report's legend off the data |
+| BL822 | 29ba2be8, d4215d52 | the report's bars and Method for the tests it holds; charts on a page of their own when the first is full |
+| BL821 | b51307b1 | an ADC's charts combined by hand follow the page's codes |
+| BL810 | b7e4cc7d | TikZ: a note's label over the data marks |
+| BL811 | 6239d34f, 47f2f2be | markers by time in the Export tab follow a time correction |
+| BL815 | 28879e73 | codes typed on the DAC charts |
 
 ## Decisions
 
@@ -87,4 +87,4 @@ The final runs were on the tree with K24c's commits in it (852f645a and later).
 
 **Words**: the eight `inl.adc.range.*` moved from inlAdc2 to inlLater4 (English and Norwegian).
 
-**Backlog**: BL710, BL711, BL715, BL719, BL720, BL721 and BL722 to done. New items, without ids: the three of "Left".
+**Backlog**: BL810, BL811, BL815, BL819, BL820, BL821 and BL822 to done. New items, without ids: the three of "Left".

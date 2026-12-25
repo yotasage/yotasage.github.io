@@ -1,5 +1,5 @@
 /**
- * K27b (BL593): the charts of a figure combined from two of the Export tab's list (`ExportFigure.parts`, kind
+ * K27b (BL893): the charts of a figure combined from two of the Export tab's list (`ExportFigure.parts`, kind
  * `combined`): each its kind, source, options and code, as it was in the list. The figure's view, looks, notes and axis
  * labels are its own, on panels and traces named by the part (`a`, `b`: `a-dnl`, `b:inl`; lib/inl/export/stack.ts).
  * `readParts` checks them field by field (a session, the kept settings, a link); `combineFigures` makes the new figure,

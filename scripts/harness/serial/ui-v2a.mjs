@@ -151,6 +151,41 @@ export async function v2aValues(browser, base, bundle) {
       await shut(context);
     }
   }
+
+  // --- BL667 (D730): a tile reads every line of its port; when a logger of that port that picks its value takes only
+  // some lines (an include step), the tile's Inspector says so, naming the logger, and so does the editor at the pin ---
+  {
+    const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en', examples: true });
+    try {
+      await openDevice(page, 'lab-board');
+      await waitFor(page, async () => (await hubParts(page)).tiles.some((x) => x.kind === 'value'), 8000);
+      const tile = (await hubParts(page)).tiles.find((x) => x.kind === 'value');
+      const every = () => page.locator('[data-testid=serial-ti-every]');
+      await page.click(tileSel(tile.id));
+      await page.waitForSelector('[data-testid=serial-tile-inspector] [data-testid=serial-ti-from]', { timeout: 10000 });
+      const before = await every().count();
+      // the temperature logger gets an include step; its pinned value says in the editor what the tile reads
+      const lg = (await hubParts(page)).loggers.find((e) => e.port === tile.port && e.values?.includes(tile.value));
+      await page.click(`[data-testid=serial-logger-row][data-id="${lg?.id}"] [data-testid=serial-logger-edit]`);
+      await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 5000 });
+      const name = await page.inputValue('[data-testid=serial-le-name]');
+      const hintBefore = await page.locator('[data-testid=serial-le-pin-every]').count();
+      await page.click('[data-testid=serial-le-add-include]');
+      await page.fill('[data-testid=serial-le-step-text]', 'clock locked');
+      const hint = await waitFor(page, async () => ((await page.locator('[data-testid=serial-le-pin-every]').count()) ? page.textContent('[data-testid=serial-le-pin-every]') : null), 4000);
+      await waitFor(page, () => page.isEnabled('[data-testid=serial-le-apply]'), 6000);
+      await page.click('[data-testid=serial-le-apply]');
+      await waitFor(page, async () => (await hubParts(page)).loggers.some((e) => e.spec.name === name && e.spec.rule?.steps?.length === 1), 4000);
+      await page.click(tileSel(tile.id));
+      await page.waitForSelector('[data-testid=serial-tile-inspector] [data-testid=serial-ti-from]', { timeout: 10000 });
+      const said = await waitFor(page, async () => ((await every().count()) ? every().textContent() : null), 4000);
+      record(G, 'BL667: a tile of a port whose logger takes only some lines says that it reads every line and names the logger; the editor says so at the pin',
+        !!tile && before === 0 && hintBefore === 0 && /reads every line of the port/.test(hint ?? '') && /reads every line of /.test(said ?? '') && (said ?? '').includes(`(${name})`),
+        `tile ${tile?.label} of ${tile?.value}; before the step: ${before} notes on the tile, ${hintBefore} in the editor; editor "${(hint ?? '').slice(0, 50)}"; tile "${(said ?? '').slice(0, 110)}"`);
+    } finally {
+      await shut(context);
+    }
+  }
 }
 
 /** A tile and a logger as the page kept them before V2a (a logger with its own capture, a tile of its column). */
@@ -198,6 +233,54 @@ export async function v2aSession(browser, base, bundle) {
       record(G, 'V2a: an old kept setup (a logger with its own capture, a tile of its column) opens with the same logger, tile and file names, written back in the new form',
         !!read && !!files && /^temperature/.test(files[0].name) && !!tile && JSON.stringify(rows[0]) === JSON.stringify(['time', 'temp [°C]']) && !!kept.c && JSON.parse(kept.t).list[0].port === LAB_KEY,
         `${read ? brief(read) : 'not read'}; file ${files?.[0]?.name}; columns ${JSON.stringify(rows[0])}; T1 ${tile?.value?.text}`);
+    } finally {
+      await shut(context);
+    }
+  }
+
+  // --- BL666 (D731): an old watch of label=value pairs that left some lines out keeps leaving them out; the builder
+  // shows the condition, and taking it away lets the tile read every line, one undo entry ---------------------------------
+  {
+    const watch = { id: 'l1', port: W_KEY, portName: 'Weather station', spec: { name: 'air', format: 'csv', save: false, rule: { steps: [{ kind: 'exclude', text: 'hum=' }] }, captures: [{ kind: 'values', names: ['temp', 'hum'] }] }, on: true, colour: '#0072b2', dest: 'browser' };
+    const init = ([lg, tile]) => {
+      try {
+        if (sessionStorage.getItem('v2a.kept')) return;
+        sessionStorage.setItem('v2a.kept', '1');
+        localStorage.setItem('serial.loggers', JSON.stringify({ v: 1, list: [lg] }));
+        localStorage.setItem('serial.tiles', JSON.stringify({ list: [tile], collapsed: false }));
+      } catch {
+        // opaque origin
+      }
+    };
+    const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en', init: script(init, [watch, { ...OLD_TILE, logger: 'air' }]) });
+    try {
+      await openDevice(page, 'weather-station');
+      const cap = await waitFor(page, async () => (await hubParts(page)).captures[0] ?? null, 8000);
+      // three of its lines have come (each holds hum=) and the tile, as the watch did, shows none of them
+      await page.waitForFunction(() => !!window.__serialValues, null, { timeout: 10000 });
+      const came = await waitFor(page, async () => {
+        const m = await mirrorOf(page, 'dev-weather-station');
+        return m && m.end >= 3 ? m.end : null;
+      }, 12000);
+      const before = await tileView(page, 't1');
+      const row = `[data-testid=serial-captures] [data-testid=serial-capture-row][data-id="${cap?.id}"] [data-testid=serial-capture-open]`;
+      const title = await page.getAttribute(row, 'title');
+      await page.click(row);
+      await page.waitForSelector('[data-testid=serial-cb-line]', { timeout: 10000 });
+      const said = await page.textContent('[data-testid=serial-cb-line] span');
+      await page.click('[data-testid=serial-cb-line-remove]');
+      await page.click('[data-testid=serial-cb-apply]');
+      const after = await waitFor(page, async () => {
+        const v = await tileView(page, 't1');
+        return v?.state === 'number' ? v : null;
+      }, 10000);
+      const free = (await hubParts(page)).captures[0];
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press('Control+z');
+      const back = await waitFor(page, async () => (await hubParts(page)).captures[0]?.lines ?? null, 4000);
+      record(G, 'BL666: an old watch of pairs that left some lines out still does; the builder shows which, and taking it away is one undo entry',
+        cap?.kind === 'pairs' && cap.lines?.length === 1 && !!came && !!before && before.state !== 'number' && /do not contain “hum=”/.test(title ?? '') && said === 'Lines that do not contain “hum=”' && !!after && !free?.lines && back?.length === 1,
+        `${came} lines, the tile ${before?.state}; "${said}"; without it ${after?.value?.text ?? 'nothing'}; after undo ${back?.length ?? 0} condition(s)`);
     } finally {
       await shut(context);
     }

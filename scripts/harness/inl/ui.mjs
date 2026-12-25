@@ -19,7 +19,7 @@
 // W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
 // K13c: ui-k13c.mjs adds checks to the areas plotlooks (BL431), plotview, annotate, toolbar (BL454) and a11y.
-// K26a: ui-k26a.mjs adds checks to the areas memory (BL589), tables (BL585), results (BL585, BL586) and compare (BL595).
+// K26a: ui-k26a.mjs adds checks to the areas memory (BL889), tables (BL885), results (BL885, BL886) and compare (BL895).
 // K25a: ui-k25a.mjs adds checks to the areas memory (BL284), annotate (BL433) and drift (BL298); BL497's lane count is
 // checked by lib/inl/export/inputs.test.ts and the area exporttab's Sweep figures.
 // K15: ui-k15.mjs adds checks to the areas results, tables, exports (BL264), headline (BL273), headhome and bjs.
@@ -169,18 +169,18 @@ try {
   if (want('report')) await areaReport(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
   if (want('memory')) await areaMemory(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, join, existsSync, readFileSync });
   if (want('memory')) await k25aMemory(browser, site.base, flags, { ok, openPage, waitSummary });
-  // K26a (BL589, BL585, BL586, BL595): ui-k26a.mjs.
+  // K26a (BL889, BL885, BL886, BL895): ui-k26a.mjs.
   if (want('memory')) await k26aMemory(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('tables')) await k26aTables(browser, site.base, flags, { ok, openPage, waitSummary });
   if (want('results')) await k26aResults(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('compare')) await k26aCompare(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
-  // K27a (BL701, BL700, BL581, BL591, BL463): ui-k27a.mjs; 'k27a' runs them alone.
+  // K27a (BL801, BL800, BL881, BL891, BL463): ui-k27a.mjs; 'k27a' runs them alone.
   for (const [a, f] of [['tables', k27aTables], ['compare', k27aCompare], ['settings', k27aTime], ['settings', k27aSettling], ['settings', k27aFree]])
     if (want(a) || areas?.has('k27a')) await f(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('arch')) await areaArch(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('drift')) await areaDrift(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('drift')) await k25aDrift(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
-  // K26b (BL597): the pair's Drift model with P and N as one Export tab figure (ui-k26b.mjs).
+  // K26b (BL897): the pair's Drift model with P and N as one Export tab figure (ui-k26b.mjs).
   if (want('drift')) await k26bDrift(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (want('codesel')) await areaCodesel(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (want('adc')) await areaAdc(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
@@ -192,9 +192,9 @@ try {
   if (want('theoryfig')) await areaTheoryFig(browser, site.base, flags, { ok, openPage, OUT, join });
   // K20 (BL477, BL482): printing the theory, every figure drawn first; BL421's paragraphs in Light and Dark.
   if (want('theoryfig')) await k20Print(browser, site.base, flags, { ok, openPage, OUT, join });
-  // K26b (BL596): the theory's figures with no log, the look, Python and TikZ (ui-k26b.mjs).
+  // K26b (BL896): the theory's figures with no log, the look, Python and TikZ (ui-k26b.mjs).
   if (want('theoryfig')) await k26bTheory(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
-  // K26b (BL592): the Inspector's weighted polynomial and K7p's results in the files (ui-k26b.mjs).
+  // K26b (BL892): the Inspector's weighted polynomial and K7p's results in the files (ui-k26b.mjs).
   const k26bH = { ok, openPage, waitSummary, dropFiles, ownerDir, existsSync, readFileSync, OUT, join, want };
   if (want('results')) await k26bPoly(browser, site.base, flags, k26bH);
   if (want('exports') || want('report')) await k26bPolyExports(browser, site.base, flags, k26bH);
@@ -204,21 +204,21 @@ try {
   }
   // K24c (BL251, BL255, BL256): two pairs, a log's own range and settings: ui-k24c.mjs in the areas it touches, or `k24c` alone.
   await k24cAreas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, OUT, join }, want, areas?.has('k24c'));
-  // K27b (BL599, BL702, BL703, BL593, BL594): ui-k27b.mjs in compare, drift, theoryfig and exporttab, or `k27b` alone.
+  // K27b (BL899, BL802, BL803, BL893, BL894): ui-k27b.mjs in compare, drift, theoryfig and exporttab, or `k27b` alone.
   await k27bAreas(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join }, want, areas?.has('k27b'));
-  // K27c (BL598, BL591, BL705–BL709): ui-k27c.mjs in the areas it touches, or `k27c` alone.
+  // K27c (BL898, BL891, BL805–BL809): ui-k27c.mjs in the areas it touches, or `k27c` alone.
   await k27cAreas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, existsSync, readFileSync, OUT, join }, want, areas?.has('k27c'));
   // K23 (BL407 and K22's leftovers): ui-k23.mjs in adc, exports, report, exporttab and theory, or `k23` alone.
   await k23Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k23'));
-  // K28 (BL710, BL711, BL715, BL720–BL722): ui-k28.mjs in the areas it touches, or `k28` alone.
+  // K28 (BL810, BL811, BL815, BL820–BL822): ui-k28.mjs in the areas it touches, or `k28` alone.
   await k28Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k28'));
-  // K29 (BL723, BL725, BL727–BL729): ui-k29.mjs in the areas it touches, or `k29` alone.
+  // K29 (BL823, BL825, BL827–BL829): ui-k29.mjs in the areas it touches, or `k29` alone.
   await k29Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k29'));
-  // K30 (BL716, BL724): ui-k30.mjs in the areas it touches, or `k30` alone.
+  // K30 (BL816, BL824): ui-k30.mjs in the areas it touches, or `k30` alone.
   await k30Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k30'));
-  // K32 (BL726, the owner's answers of 2026-12-24): ui-k32.mjs in the areas it touches, or `k32` alone.
+  // K32 (BL826, the owner's answers of 2026-12-24): ui-k32.mjs in the areas it touches, or `k32` alone.
   await k32Areas(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, OUT, join }, want, areas?.has('k32'));
-  // K27d (BL704): the pair's clock at a large rate difference: ui-k27d.mjs in compare, or `k27d` alone.
+  // K27d (BL804): the pair's clock at a large rate difference: ui-k27d.mjs in compare, or `k27d` alone.
   if (want('compare') || areas?.has('k27d')) await k27dClock(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.
   if (want('exporttab')) await areaExportTab(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, join });

@@ -164,3 +164,21 @@ test('captures: the old single `capture` writes the same bytes as `captures: [ca
   assert.ok(old.split('\n').length > 10);
   assert.equal(now, old);
 });
+
+test('captures (BL624): each column keeps its newest text that was not empty, with its time, when another capture gave the newest record', () => {
+  const rig = new Rig();
+  rig.now = BASE;
+  const lg = rig.set.add({ name: 'both', format: 'csv', captures: [TEMP, HUM] });
+  assert.deepEqual([lg.lastTexts, lg.lastTimes], [[], []], 'nothing before the first record');
+  rig.line('T1 21.5 C', BASE + 10);
+  assert.deepEqual(lg.lastTexts, ['21.5', '']);
+  assert.ok(lg.lastTimes[0] === BASE + 10 && Number.isNaN(lg.lastTimes[1]), 'humidity has not come yet');
+  rig.line('nothing for either', BASE + 15);
+  rig.line('temp=7,hum=40', BASE + 20);
+  // the newest record is the humidity's: its text for the temperature is empty, the temperature's own newest stays
+  assert.deepEqual(lg.valueTexts, ['', '40']);
+  assert.deepEqual([lg.lastTexts, lg.lastTimes], [['21.5', '40'], [BASE + 10, BASE + 20]]);
+  rig.line('T1 -3 C', BASE + 30);
+  assert.deepEqual([lg.lastTexts, lg.lastTimes], [['-3', '40'], [BASE + 30, BASE + 20]]);
+  rig.set.stopAll();
+});

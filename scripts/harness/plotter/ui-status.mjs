@@ -50,8 +50,7 @@ async function checkLine(page, L) {
     (await count(page, '[data-testid=plotter-readout-bar]')) ? 'the readout bar is still there' : '',
   ], `${parts.dx}; ${parts.dy}; ${parts.slope}; ${parts.invdx}`);
 
-  // --- the saved state after an edit (the last click's save first: React marks it "Saving…" after the click returns) ---
-  await page.waitForTimeout(300);
+  // --- the saved state after an edit (the last click's save first; "Saving…" shows with the edit itself since BL465) ---
   await waitFor(page, async () => ((await page.locator(SAVE).getAttribute('data-state')) === 'saved' ? true : null), 5000);
   const before = (await readState(page))?.savedAt ?? 0;
   const idle = await text(page, SAVE);
@@ -60,11 +59,13 @@ async function checkLine(page, L) {
   const savingText = await text(page, SAVE);
   const saved = await waitFor(page, async () => ((await page.locator(SAVE).getAttribute('data-state')) === 'saved' ? true : null), 5000);
   const after = (await readState(page))?.savedAt ?? 0;
+  // Read before the grid is put back: that edit says "Saving…" again at once.
+  const savedText = await text(page, SAVE);
   await page.click('[data-testid=plotter-toggle-grid]');
   expect(`${L.tag}the saved state: "${L.saving}" after an edit, "${L.saved}" once the autosave holds it`, [
     idle === L.saved ? '' : `before the edit "${idle}"`,
     saving && savingText === L.saving ? '' : `after the edit "${savingText}"`,
-    saved && (await text(page, SAVE)) === L.saved ? '' : `then "${await text(page, SAVE)}"`,
+    saved && savedText === L.saved ? '' : `then "${savedText}"`,
     after > before ? '' : 'the autosave was not newer',
   ]);
   const pts = await text(page, '[data-testid=plotter-status-points]');

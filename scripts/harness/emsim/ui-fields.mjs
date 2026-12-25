@@ -14,6 +14,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 import * as importedLink from '../../../lib/emsim/link.ts';
 import * as importedJobs from '../../../lib/emsim/jobs.ts';
@@ -34,6 +37,7 @@ const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 const BUDGET = { 1: 8, 4: 12 }; // ms of main-thread work per drag frame (engine.md §10)
 
+const ROWS = 105; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const check = (ok, what) => { if (ok) pass++; else { fails.push(what); console.log(`FAIL ${what}`); } };
@@ -80,7 +84,7 @@ function bilinear(g, x, z) {
 }
 
 // ---- the page ----
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await launchEdge(chromium);
 const errors = [];
 async function open(search = '', opt = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', ...opt });
@@ -88,6 +92,7 @@ async function open(search = '', opt = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`${URL0}${search}`);
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await openTab(page, 'trace'); // the page opens on Stackup (tabs.mjs)
   await solved(page);
   return page;
 }
@@ -363,8 +368,7 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`ui-fields: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-fields', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });
 
 // A width dragged for 2 s (synthetic pointer moves every 8 ms) with the field shown: the drag frames' own work, all
 // main-thread work per frame, and the latency of each coarse map from its request.

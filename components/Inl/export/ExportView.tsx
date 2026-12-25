@@ -194,7 +194,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   xRef.current = x;
   const facts = [x.phase, x.logs, x.result, x.adc, x.edit, x.pairKey, x.candidate, x.pairs] as const;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  // K26b (BL596): the theory's figures need no log, so they are offered before any is open.
+  // K26b (BL896): the theory's figures need no log, so they are offered before any is open.
   const entries = useMemo(() => (xRef.current.phase === 'ready' ? sourceFacts(xRef.current, sources, adcAll) : [THEORY_ENTRY]), [...facts, sources, adcAll]);
   const refs = useMemo(() => entries.map((e) => e.ref), [entries]);
   const stRef = useRef(hold.st);
@@ -222,7 +222,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     });
   }, [refs, set]);
 
-  // K28 (BL711): their markers by time follow the logs' time corrections (no undo entry: the correction has its own).
+  // K28 (BL811): their markers by time follow the logs' time corrections (no undo entry: the correction has its own).
   const figs = hold.st?.doc.figures;
   useEffect(() => {
     set((c) => {
@@ -420,11 +420,11 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   };
   function addShown() {
     if (!target || !copy) return;
-    // K26b (BL597): the pair's Drift model shown with P and N beside (DriftBox.tsx) is added as that one figure.
+    // K26b (BL897): the pair's Drift model shown with P and N beside (DriftBox.tsx) is added as that one figure.
     const pn = target.kind === 'model' && !!document.querySelector('[data-testid=inl-drift-pn]') && kindsFor(target.entry.facts).some((q) => q.kind === 'model-pn' && q.available);
     const kind = pn ? 'model-pn' : target.kind;
-    // K26b (BL592): the Analyser's Show ▾ choices of K7p (the weighted polynomial, the bounds, …) come along.
-    // K27b (BL599): and a comparison chart's guides and limit.
+    // K26b (BL892): the Analyser's Show ▾ choices of K7p (the weighted polynomial, the bounds, …) come along.
+    // K27b (BL899): and a comparison chart's guides and limit.
     const options = { ...defaultOptions(kind, target.entry.facts.pair), ...archOptions(kind, x.edit.stages.arch), ...shownGuides(kind, chartsNow(), limitsOf(x.edit.stages)) };
     add(target.entry, kind, { ...copy, options });
   }
@@ -435,7 +435,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     const { id, name, ...rest } = fig;
     edit({ kind: 'replace', id, figure: { ...rest, source: ref } });
   };
-  // K27b (BL593): a combined figure's sources, each once.
+  // K27b (BL893): a combined figure's sources, each once.
   const sourceName = (f: ExportFigure) => [...new Set(partsOf(f).map((p) => label(p.source)))].join(' · ');
   // K18b (BL498): a figure whose source is no longer in the session (its log closed) is marked in the list.
   const gone = (f: ExportFigure) => partsOf(f).some((p) => !entries.some((e) => keyOf(e.ref) === keyOf(p.source)));

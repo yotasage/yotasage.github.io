@@ -28,21 +28,24 @@ const FONTS = `${FRONTS}.map((p) => { let min = 99, worst = '', n = 0; const d =
 const HEIGHTS = `${FRONTS}.map((p) => Math.round(p.getBoundingClientRect().height * 10) / 10).join()`;
 const TURN = (n) => `(() => { const m = new DOMMatrixReadOnly(getComputedStyle(${KEY(n, 'knob')}.firstElementChild).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI); })()`;
 const FOCUS = `(() => { const a = document.activeElement; return a === null ? '' : (a.dataset.rk || a.dataset.act || a.id || a.tagName); })()`;
+/** The redesign: on a desktop the bench view scrolls inside itself, on a phone the document does. */
+const SCROLL_Y = `(${DECK}.scrollTop + scrollY)`;
+const SCROLL_TO = (y) => `(${DECK}.scrollTo(0, ${y}), scrollTo(0, ${y}))`;
 const said = (n) => `${STRIP(n)}.innerText.replace(/\\s+/g, ' ').trim()`;
 
 /** r10, before anything logs: the session bar, the session's size and the events file say the same. */
 export async function idleChecks(page, { check }) {
   const idle = await page.eval(`(() => { const s = ${SESSION}.innerText; const rows = [...document.querySelectorAll('[data-testid="bench-files"] li')].map((li) => li.innerText.replace(/\\s+/g, ' ').trim());
-    return { idle: /Nothing is being logged\\./.test(s), size: /Written this session/.test(s), rows, download: [...document.querySelectorAll('[data-testid="bench-files"] li button')].map((b) => b.disabled).join() }; })()`);
+    return { idle: /Not logging/.test(s), size: /written/.test(s), rows, download: [...document.querySelectorAll('[data-testid="bench-files"] li button')].map((b) => b.disabled).join() }; })()`);
   const ev = idle.rows.filter((r) => /Events/.test(r) && / open /.test(r));
   check('r10 idle: the session bar, the session\'s size and the events file agree', idle.idle && !idle.size && ev.length === 1 && / open · The events file is finished when logging stops or the page closes\./.test(ev[0]) && !idle.rows.some((r) => /being written/.test(r)),
-    `before a start the session bar says "Nothing is being logged." and no "Written this session"; the files list has ${idle.rows.length} row(s): "${(ev[0] ?? '').slice(0, 150)}" (not "being written")`);
+    `before a start the run bar says "Not logging" and no size "written"; the files list has ${idle.rows.length} row(s): "${(ev[0] ?? '').slice(0, 150)}" (not "being written")`);
 }
 
 export async function reviewChecks(page, { check, shots, fronts, press, setDensity, posted }) {
   const shot = async (name) => { if (shots !== null && shots !== undefined) await page.screenshot(`${shots}/${name}.png`); };
   const key = (k, code, vk) => page.key(k, code, vk);
-  await page.eval(`scrollTo(0, 0)`);
+  await page.eval(SCROLL_TO(0));
 
   // ---- r1: "All outputs off" is plainly not there yet ---------------------------------------------------------------
   const off0 = await page.eval(`(() => { const b = ${ALL_OFF}; const cs = getComputedStyle(b); const w = document.querySelector('[data-testid="bench-alloff-msg"]'); const c = cs.borderTopColor.match(/[\\d.]+/g).map(Number);
@@ -101,9 +104,11 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
   await sleep(400);
   const long = await page.eval(`(() => { const s = ${STRIP(0)}; const p = s.querySelector('p'); return { more: s.querySelector('[data-act="msg-more"]') !== null, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)), strip: s.getBoundingClientRect().height }; })()`);
   h.push(await page.eval(HEIGHTS));
-  await page.click(`${STRIP(0)}.querySelector('[data-act="msg-more"]')`);
+  // After the redesign the Stats answer may fit the two lines of a front 590 px wide: "more" is then not offered,
+  // and only that it fits is checked (notes-redesign.md).
+  if (long.more) await page.click(`${STRIP(0)}.querySelector('[data-act="msg-more"]')`);
   await sleep(200);
-  const open = await page.eval(`(() => { const s = ${STRIP(0)}; const p = s.querySelector('p'); return { expanded: s.querySelector('[data-act="msg-more"]').getAttribute('aria-expanded'), lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)), strip: s.getBoundingClientRect().height, pos: getComputedStyle(s).position }; })()`);
+  const open = !long.more ? { expanded: 'n/a', lines: long.lines, strip: long.strip, pos: 'n/a' } : await page.eval(`(() => { const s = ${STRIP(0)}; const p = s.querySelector('p'); return { expanded: s.querySelector('[data-act="msg-more"]').getAttribute('aria-expanded'), lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)), strip: s.getBoundingClientRect().height, pos: getComputedStyle(s).position }; })()`);
   h.push(await page.eval(HEIGHTS));
   await shot('u5-more-open');
   await page.click(`${STRIP(0)}.querySelector('[data-act="msg-clear"]')`);
@@ -125,7 +130,7 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
   check('r4 one legend in the bar, a strip only after a press, a short answer', legend.bar === 1 && /View key/.test(legend.text) && /Control key/.test(legend.text) && /read-only/.test(legend.text) && legend.inFronts === 0 && legend.said === '' && /^(rgba\(0, 0, 0, 0\)\|?)+$/.test(legend.strips)
     && /^Control key ?DC I: measures DC current\. Not sent \(read-only\)\. ?Clear$/.test(short),
     `the legend stands once, in the bench's bar ("${legend.text.slice(0, 90)}…"), and in no front; before a press the four strips are empty and have no background; DC I answers "${short}"`);
-  check('r5 a front is as high after a key, Stats, "more" and given back as before', new Set(h).size === 1 && long.more && long.lines === 2 && open.expanded === 'true' && open.lines > 2 && open.strip > long.strip && open.pos === 'absolute',
+  check('r5 a front is as high after a key, Stats, "more" and given back as before', new Set(h).size === 1 && (long.more ? long.lines === 2 && open.expanded === 'true' && open.lines > 2 && open.strip > long.strip && open.pos === 'absolute' : long.lines <= 2),
     `two per row, heights of the four fronts ${h[0]} px: the same before, after a control key, a view key, Stats on (its answer held to ${long.lines} lines with "more"), "more" opened (${open.lines} lines in a strip of ${Math.round(open.strip)} px laid over what is under it), given back, and taken again (${new Set(h).size} different set(s) of heights in ${h.length} readings)`);
   check('r6 reading paused: said once round the front, and "Paused" on its display (D61: the link, never Local)', count(gave.text, /Reading paused/gi) === 1 && gave.link === 'Paused' && gave.plate === '' && !/log has a gap/.test(gave.text),
     `the banner says "Reading paused…" ${count(gave.text, /Reading paused/gi)} time(s) in the front's text, the display says "${gave.link}" with no plate, and no paragraph stands under the front`);
@@ -154,7 +159,7 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
   await key('Enter', 'Enter', 13);
   await sleep(200);
   const skipped = await page.eval(`({ focus: ${FOCUS}, top: Math.round(document.getElementById('bench-files').getBoundingClientRect().top) })`);
-  await page.eval(`scrollTo(0, 0)`);
+  await page.eval(SCROLL_TO(0));
   check('r7 a front\'s keys are one tab stop, the arrow keys move among them, and a button skips the fronts', stops === '1,1,1,1' && walk.join() === 'acv,aci,dci,s3,s2,knob,s1' && toSide === 'save' && stop1 === 'save' && skipShown.text === 'Skip the instruments' && skipShown.w > 40 && skipShown.h >= 30 && skipped.focus === 'bench-files' && skipped.top < 900,
     `tab stops among the keys of each front: ${stops} (28 before); from DC V: Right, Down, Left, Left, Up, End, Home go to ${walk.join(', ')}; from AC I two Right reach ${toSide}, which is then the front's tab stop (${stop1}); "${skipShown.text}" shows on focus (${Math.round(skipShown.w)} × ${Math.round(skipShown.h)} px) and Enter puts the focus on the files list (${skipped.focus}, ${skipped.top} px from the window's top)`);
   check('r8 HELP is a toggle that says it is on, and local keys explain themselves', setup.aria === 'true' && !setup.disabled && setup.kind === 'local' && /^Instrument only ?SETUP: opens the instrument’s own settings.*Works at the instrument only\./.test(setup.said)
@@ -177,15 +182,15 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
   const dragSaid = await page.eval(said(0));
   hk.push(await page.eval(HEIGHTS));
   await page.eval(`document.activeElement.blur()`);
-  const y0 = await page.eval(`scrollY`);
+  const y0 = await page.eval(SCROLL_Y);
   await mouse('mouseWheel', kb.x, kb.y, { deltaX: 0, deltaY: 120 });
   await sleep(400);
-  const plain = await page.eval(`({ y: scrollY, a: ${TURN(0)} })`);
-  await page.eval(`scrollTo(0, ${y0})`);
+  const plain = await page.eval(`({ y: ${SCROLL_Y}, a: ${TURN(0)} })`);
+  await page.eval(SCROLL_TO(y0));
   await sleep(200);
   for (let i = 0; i < 3; i++) { await mouse('mouseWheel', kb.x, kb.y, { deltaX: 0, deltaY: -120, modifiers: 2 }); await sleep(120); }
   await sleep(400);
-  const ctrl = await page.eval(`({ y: scrollY, a: ${TURN(0)}, zoom: devicePixelRatio })`);
+  const ctrl = await page.eval(`({ y: ${SCROLL_Y}, a: ${TURN(0)}, zoom: devicePixelRatio })`);
   await page.eval(`${KEY(0, 'knob')}.focus()`);
   await key('Enter', 'Enter', 13);
   await sleep(150);
@@ -205,45 +210,41 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
     `a quarter circle (93°) dragged round the knob turns its mark ${norm(a1 - a0)}° in steps of 15° and the strip answers once: "${dragSaid}"; a plain wheel over it scrolls the page (${y0} to ${plain.y} px) and leaves it at ${plain.a}°; three notches with Ctrl turn it ${norm(ctrl.a - a1)}° and the page stays; Enter on the focused knob starts turning ("${turning.said.slice(0, 70)}…"), two Left turn it ${norm(keys.a - ctrl.a)}° with the focus still on the knob, Escape ends it and Left then goes to the ${left.focus} arrow; a button named "${kb.name}" (no slider role) described as "${kb.about.slice(0, 80)}…"; the fronts as high as before; nothing posted to the worker`);
 
   // ---- r12: what is drawn on the instrument is English in Norwegian too -----------------------------------------------
-  await page.eval(`scrollTo(0, 0)`);
+  await page.eval(SCROLL_TO(0));
   await page.click(LANGUAGE);
   await sleep(600);
   await press(0, 'dci');
   const nb = await page.eval(`(() => { const p = ${FRONTS}[0], s = ${FRONTS}[2], d = p.querySelector('[data-deck]'); const txt = (e) => e.innerText.replace(/\\s+/g, ' ').trim();
     return { screen: txt(d.querySelector('[data-testid="bench-screen"]')), soft: [...d.querySelectorAll('ol li')].map(txt).join('|'), title: d.querySelector('p[aria-hidden="true"]').textContent, supply: txt(s.querySelector('[data-testid="bench-screen"]')),
-      said: txt(p.querySelector('[data-testid="bench-front-msg"]')), bar: txt(${DECK}.firstElementChild), state: txt(p.querySelector('[role="status"]')), label: p.querySelector('[data-key="knob"]').getAttribute('aria-label') }; })()`);
+      said: txt(p.querySelector('[data-testid="bench-front-msg"]')), bar: txt(document.querySelector('[data-testid="bench-connect"]')), state: txt(p.querySelector('[role="status"]')), label: p.querySelector('[data-key="knob"]').getAttribute('aria-label') }; })()`);
   await page.click(`${STRIP(0)}.querySelector('[data-act="msg-clear"]')`);
   await page.click(LANGUAGE);
   await sleep(600);
   check('r12 Norwegian: the display, the soft keys and the legends are the instrument\'s own English; what stands round them is Norwegian', /Slow/.test(nb.screen) && /Trig: Auto/.test(nb.screen) && /Reading/.test(nb.screen) && !/Remote|Local/.test(nb.screen) && /Log\b/.test(nb.screen) && /Range:/.test(nb.screen) && /Null: off/.test(nb.screen) && /just now/.test(nb.screen)
     && !/Lokal|Leser|Fjernstyrt|Logg|Område|akkurat|av\b/.test(nb.screen) && /Output on/.test(nb.supply) && /Set /.test(nb.supply) && !/Utgang|Satt/.test(nb.supply) && nb.soft === 'Auto Range off|Range Up|Range Down|2nd Function|PAGE 1|2' && /Digital multimeter/i.test(nb.title)
-    && /^Styretast ?DC I: måler likestrøm\. Ikke sendt \(bare lesing\)\. ?Fjern$/.test(nb.said) && /Paneler/.test(nb.bar) && /Alle utganger av \(kommer\)/.test(nb.bar) && nb.state !== '' && !/^Connected/.test(nb.state) && nb.label === 'Dreieknapp',
+    && /^Styretast ?DC I: måler likestrøm\. Ikke sendt \(bare lesing\)\. ?Fjern$/.test(nb.said) && /Paneler/i.test(nb.bar) && /Alle utganger av \(kommer\)/.test(nb.bar) && nb.state !== '' && !/^Connected/.test(nb.state) && nb.label === 'Dreieknapp',
     `in Bokmål the meter's display reads "${nb.screen.slice(0, 90)}", its soft keys "${nb.soft}", the plate "${nb.title}", the supply's display "${nb.supply.slice(0, 40)}…"; round them: the bar "${nb.bar.slice(0, 70)}…", the state "${nb.state}", the strip "${nb.said}", the knob's name "${nb.label}"`);
 
   // ---- r9: a phone gets to the first reading within 700 px ---------------------------------------------------------------
   await page.size(390, 844, true);
   await setDensity('single');
-  await page.eval(`scrollTo(0, 0)`);
+  await page.eval(SCROLL_TO(0));
   await sleep(500);
   const ph = await page.eval(`(() => { const q = (s) => document.querySelector(s); const box = (e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), h: Math.round(r.height), shown: e.getClientRects().length > 0 }; };
     const v = q('[data-testid="bench-front"] [data-live="value"]'); const strip = q('[data-testid="bench-log-strip"]'); const sr = strip.getBoundingClientRect();
-    return { value: box(v), tab: box(q('[data-live^="tab:"]')), manage: box(q('[data-act="manage"]')), manageOpen: q('[data-act="manage"]').getAttribute('aria-expanded'), add: [...q('[data-testid="bench-connect"]').querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent.trim()).join(),
-      tips: box(q('[data-act="session-tips"]')), hints: q('[data-testid="bench-joins"]') !== null && q('[data-testid="bench-joins"]').getClientRects().length > 0, session: box(q('[data-testid="bench-session"]')), connect: box(q('[data-testid="bench-connect"]')),
+    return { value: box(v), tab: box(q('[data-live^="tab:"]')), folds: document.querySelectorAll('[data-act="manage"], [data-act="session-tips"]').length, tabs: Math.round(q('[role="tablist"]').getBoundingClientRect().top), tabsPos: getComputedStyle(q('[role="tablist"]')).position,
+      session: box(q('[data-testid="bench-session"]')), connect: box(q('[data-testid="bench-connect"]')),
       strip: { text: strip.innerText.replace(/\\s+/g, ' ').trim(), top: Math.round(sr.top), bottom: Math.round(sr.bottom), h: Math.round(sr.height), pos: getComputedStyle(strip).position, stop: Math.round(strip.querySelector('button').getBoundingClientRect().height) }, inner: innerHeight, pad: document.documentElement.style.scrollPaddingBottom }; })()`);
   await shot('u5-phone-top');
-  await page.click(`document.querySelector('[data-act="manage"]')`);
-  await page.click(`document.querySelector('[data-act="session-tips"]')`);
-  await sleep(200);
-  const phOpen = await page.eval(`({ buttons: [...document.querySelector('[data-testid="bench-connect"]').querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).length, hints: document.querySelector('[data-testid="bench-joins"]').getClientRects().length > 0, sw: document.documentElement.scrollWidth })`);
+  // The redesign: no Manage button and no toggle of the session's advice on a phone (the bars are one line each, the
+  // advice is in the run bar's "About a run" panel); the views' tabs are a fixed bar at the bottom, the strip above it.
   await page.eval(`${RK(0, 'trig')}.focus()`);
   await sleep(300);
   const covered = await page.eval(`(() => { const k = ${RK(0, 'trig')}.getBoundingClientRect(); const s = document.querySelector('[data-testid="bench-log-strip"]').getBoundingClientRect(); return { key: Math.round(k.bottom), strip: Math.round(s.top) }; })()`);
-  await page.click(`document.querySelector('[data-act="manage"]')`);
-  await page.click(`document.querySelector('[data-act="session-tips"]')`);
   await page.size(1280, 900);
   await setDensity('one');
-  const wide = await page.eval(`({ strip: document.querySelector('[data-testid="bench-log-strip"]').getClientRects().length, manage: document.querySelector('[data-act="manage"]').getClientRects().length, hints: document.querySelector('[data-testid="bench-joins"]').getClientRects().length > 0 })`);
-  check('r9 a phone: the first reading within 700 px, the bars folded, a strip with the time and Stop all', ph.value.bottom <= 700 && ph.manageOpen === 'false' && ph.add === 'Manage' && !ph.hints && phOpen.buttons >= 6 && phOpen.hints && phOpen.sw <= 390
-    && /^Logging \d+:\d\d(:\d\d)? ?Stop all$/.test(ph.strip.text) && ph.strip.pos === 'sticky' && ph.strip.bottom === ph.inner && ph.strip.h <= 64 && ph.strip.stop >= 44 && ph.pad === '72px' && covered.key <= covered.strip && wide.strip === 0 && wide.manage === 0 && wide.hints,
-    `at 390 × 844 while logging: the first front's reading ends ${ph.value.bottom} px down (1 489 px before; the first tab's reading at ${ph.tab.top} px); the Instruments bar is ${ph.connect.h} px with only "${ph.add}" (opened: ${phOpen.buttons} buttons), the session bar ${ph.session.h} px with its note and advice on a button (opened: shown); the strip "${ph.strip.text}" is ${ph.strip.h} px at the window's bottom (Stop all ${ph.strip.stop} px high) and a focused key ends at ${covered.key} px, above the strip's top at ${covered.strip} px; at 1280 px no strip and no Manage button, the advice in sight`);
+  const wide = await page.eval(`({ strip: document.querySelector('[data-testid="bench-log-strip"]').getClientRects().length })`);
+  check('r9 a phone: the first reading within 700 px, a strip with the time and Stop all above the views\' bar', ph.value.bottom <= 700 && ph.folds === 0 && ph.tabsPos === 'fixed'
+    && /^Logging \d+:\d\d(:\d\d)? ?Stop all$/.test(ph.strip.text) && ph.strip.pos === 'fixed' && Math.abs(ph.strip.bottom - ph.tabs) <= 1 && ph.strip.h <= 64 && ph.strip.stop >= 44 && ph.pad === '128px' && covered.key <= covered.strip && wide.strip === 0,
+    `at 390 × 844 while logging: the first front's reading ends ${ph.value.bottom} px down (1 489 px before; the first tab's reading at ${ph.tab.top} px); the Instruments bar is ${ph.connect.h} px, the run bar ${ph.session.h} px (no Manage or advice toggle: ${ph.folds}); the strip "${ph.strip.text}" is ${ph.strip.h} px, its bottom at ${ph.strip.bottom} px on the views' bar (top ${ph.tabs} px; Stop all ${ph.strip.stop} px high) and a focused key ends at ${covered.key} px, above the strip's top at ${covered.strip} px (scroll padding ${ph.pad}); at 1280 px no strip`);
 }

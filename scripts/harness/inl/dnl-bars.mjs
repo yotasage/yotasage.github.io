@@ -1,4 +1,4 @@
-// K27d, BL587: what the DNL bars of two long runs miss. The owner-like pair of check-coverage.mjs's `temp2`, with one
+// K27d, BL887: what the DNL bars of two long runs miss. The owner-like pair of check-coverage.mjs's `temp2`, with one
 // thing changed at a time, and the engine's run-to-run term of a step (lib/inl/linearityPool.ts `stepTerms`) taken as
 // it is, replaced by the true one, or by another rule; the share of steps whose 95 % interval holds the true DNL, over
 // all, by carry order, by the runs that hold the step and by where the term came from. Results: docs/inl-dnl/notes-K27d.md.

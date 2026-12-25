@@ -1,4 +1,4 @@
-# Step K6c: uncertainty, part 2 (the run model: BL247, BL244, BL584)
+# Step K6c: uncertainty, part 2 (the run model: BL247, BL244, BL884)
 
 Done 2026-12-19 on `inl-dnl-3`, from [notes-K6a.md](notes-K6a.md)'s method and [notes-K6b.md](notes-K6b.md)'s cases;
 the owner's answers to questions 9–10 (2026-12-19): the run model's honest bars by default from two runs, with a note
@@ -25,7 +25,7 @@ that one more run narrows them about 3×. Module lines: [modules-linearity.md](m
   between codes, without an L × L matrix); the table uses its O(entries·p) terminal and best-fit forms
   (`runModelLines`, sliced). `UNCERTAINTY_MODEL`: the LSB's own uncertainty adds under 10⁻⁵ LSB (K6a: 4·10⁻⁶ at A0's
   mid-scale) and is left out.
-- **BL584 (done).** The drift-corrected path under-covered because o(t), g(t) leave each run a smooth pattern in the
+- **BL884 (done).** The drift-corrected path under-covered because o(t), g(t) leave each run a smooth pattern in the
   code (within a run the code follows time), which a bit design puts in ψ. The corrected path's run model adds Legendre
   columns of degree 2 … max(offset degree, gain degree + 1) over the codes the runs share (held at their end value
   beyond, else a partial run's polynomial blows up: A0's corrected bar was ±0.29 LSB before that clamp).
@@ -53,8 +53,8 @@ Run model (after) and D23 (before, the same seeds). P / A − B matched.
 | drift path, 4 short runs | 97.5, 97.7, 97.1 | 97.0 | 95.7, 97.1, 97.1 | 93.8 |
 | drift path, owner 3 runs | 98.4, 96.6, 96.2 / 98.0, 96.5, 96.4 | 98.0 / 97.5 | 85.4, 88.6, 96.2 / 87.2, 90.5, 96.4 | 87.3 / 89.8 |
 
-Within the bar (95 ± 3, focus ≥ 92 %): every INL share and every focus share, and the drift path (BL584). Outside it:
-**DNL of `temp2`** (93.4 / 91.1, D23's own as in K6b: new **BL587**), and over-coverage by under 1 % in three places:
+Within the bar (95 ± 3, focus ≥ 92 %): every INL share and every focus share, and the drift path (BL884). Outside it:
+**DNL of `temp2`** (93.4 / 91.1, D23's own as in K6b: new **BL887**), and over-coverage by under 1 % in three places:
 offset and gain alone A − B (98.7, 98.8: the pooled − normalised term, as D23's), the owner-like drift path's terminal
 INL (98.4: the smooth columns on t(2)). Pure synth without the pipeline (K6a's design, 300 seeds): 2–4 full runs
 94.2–95.0 %, partial runs 97.1–97.9 % (D23 89–92 % at codes 31, 32). check.mjs's 24-seed bounds: `temp2`, `runs4`,

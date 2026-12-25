@@ -37,7 +37,7 @@
 .note {
   margin: 6px 0 0;
   font-size: 0.78125rem;
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .goalPart {
@@ -103,7 +103,7 @@
 .values { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .value b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 500; }
 .who { color: var(--ink-2); }
-.flag { color: var(--warn); font-size: 0.75rem; }
+.flag { color: var(--warn-text); font-size: 0.75rem; }
 .meta {
   grid-column: 1;
   font-size: 0.75rem;

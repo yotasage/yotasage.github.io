@@ -62,7 +62,7 @@ export interface FileFigure {
   plain?(theme: ChartTheme, width: number, height: number): DisplayList;
   /** K18b (BL489): a plain figure's family input for its Python, TikZ and CSV (no look; figureInput.ts `FigureMake.code`). */
   code?(theme: ChartTheme, width: number, height: number): FigureInput;
-  /** K26b (BL596): a plain figure whose Python and TikZ are its drawn shapes (theoryCode.ts; the theory's figures, no CSV). */
+  /** K26b (BL896): a plain figure whose Python and TikZ are its drawn shapes (theoryCode.ts; the theory's figures, no CSV). */
   shapes?: boolean;
   /** E5c: the figure's own page (its own size as a Custom setup; absent: the look's). */
   setup?: ExportSetup;
@@ -90,7 +90,7 @@ export { layoutAtDpi };
 /** Background none: the paper and the plots unpainted (as the preview, matplotlib's `transparent=True`). */
 const CLEAR = { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' };
 
-/** The figure's Python/TikZ/CSV spec with the look, at its page's size (the print colours). K27b (BL593): a stack's
+/** The figure's Python/TikZ/CSV spec with the look, at its page's size (the print colours). K27b (BL893): a stack's
  *  legend is placed where the drawn figure has it, its words measured by `ctx` as the drawn files' (else estimated). */
 export function fileSpec(f: FileFigure, look: ExportLook, ctx?: Pick<FilesContext, 'measure' | 'measureFor' | 'more'>): PyFigure {
   const lay = figureLayout(f.setup ?? look.setup, f.size);
@@ -141,7 +141,7 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
       else throw new Error('A figure needs make or plain');
       return { lay, set, list: figureList(src, theme, lay) };
     })());
-  // K27b (BL593): a stack's legend measured in the drawn files' font, so the scripts have it where those do.
+  // K27b (BL893): a stack's legend measured in the drawn files' font, so the scripts have it where those do.
   const pyFig = async (): Promise<PyFigure> => {
     if (spec) return spec;
     let measure = ctx.measure;
@@ -164,7 +164,7 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
       return [{ name: `${stem}.jpg`, data: withJpgDpi(await blobBytes(await figurePng(list, set, lay.pngScale, 'image/jpeg', ctx.files.jpgQuality)), lay.dpi) }];
     }
     if (f.shapes && f.plain && !f.code) {
-      // K26b (BL596): the list at the page's size and line width (as the drawn files, without the fonts: the scripts
+      // K26b (BL896): the list at the page's size and line width (as the drawn files, without the fonts: the scripts
       // name their own), written as shapes.
       const plain = f.plain;
       const lay = layoutAtDpi(figureLayout(page, f.size), ctx.files.dpi);

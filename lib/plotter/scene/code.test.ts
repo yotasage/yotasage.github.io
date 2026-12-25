@@ -9,6 +9,9 @@ import { mplText, pyStr, texText } from '../escape';
 import { exportPlotTikz, generateMatplotlibCode } from '../exportCode';
 import { type RenderFixture, renderFixtures } from '../render/renderFixtures';
 import type { CursorState, CurveFitModel, FigureConfig } from '../types';
+import { toDisplayList } from './display';
+import { exportFigure } from './export';
+import type { DLPath } from './list';
 
 const FIXTURES = new Map<string, RenderFixture>(renderFixtures().map((f) => [f.name, f] as const));
 const fx = (name: string): RenderFixture => {
@@ -189,6 +192,35 @@ test('hostile text stays inside Python string literals and escaped TeX', () => {
   assert.ok(!/(^|[^\\])\bnan\b/i.test(py.replace(/np\.nan/g, '')), 'no bare nan literal in the script');
 });
 
+test('a marker\'s callout is the display list\'s box in both code exports: its top left at the offsets, 20 units high, the leader dashed when it was moved (BL329)', () => {
+  const f = fx('line');
+  const tr = f.traces.find((t) => t.config.visible) ?? f.traces[0];
+  const at = (k: number) => Math.round((tr.x.length - 1) * k);
+  const marker = (id: string, k: number, more: Partial<FigureConfig['markers'][number]>): FigureConfig['markers'][number] =>
+    ({ id, x: tr.x[at(k)], y: tr.y[at(k)], traceId: tr.config.id, label: id, color: '#dc2626', subplot: tr.config.subplot ?? 0, yAxis: 'left', ...more });
+  const c = code(f, {
+    ...f.figure,
+    markers: [marker('Home', 0.3, {}), marker('Moved', 0.4, { labelDx: 40, labelDy: 30 }), marker('Solid', 0.5, { labelDx: -60, labelDy: -50, leaderDash: false }), marker('Dashed', 0.6, { leaderDash: true })],
+  });
+  const node = (label: string) => c.tex.split('\n').find((l) => l.startsWith('\\node[') && l.includes(`{${label} (`)) ?? '';
+  const leader = (label: string) => c.tex.split('\n')[c.tex.split('\n').indexOf(node(label)) + 1];
+  // The box: its top left corner at the pin plus the offsets (y down: yshift is minus the offset), 0.75 pt a unit;
+  // 10 right and 26 up when they are not set, as computeMarkerLabelRect puts it; 20 units (15 pt) high, text 6 in.
+  for (const label of ['Home', 'Moved', 'Solid', 'Dashed']) has(node(label), '\\node[anchor=north west, inner xsep=4.5pt, inner ysep=0pt, minimum height=15pt, ');
+  has(node('Home'), '[xshift=7.5pt, yshift=19.5pt]');
+  has(node('Moved'), '[xshift=30pt, yshift=-22.5pt]');
+  has(node('Solid'), '[xshift=-45pt, yshift=37.5pt]');
+  assert.deepEqual(['Home', 'Moved', 'Solid', 'Dashed'].map((l) => leader(l).includes('dash pattern=on 2.25pt off 1.5pt')), [false, true, false, true]);
+  // matplotlib: the text's left end and middle, 0.72 pt a unit: 0.476 of its 10.5 units right of the box's left edge
+  // (the box's padding) and 10 units under its top.
+  const note = (label: string) => c.py.split('\n').find((l) => l.includes(`.annotate("${label}" + `)) ?? '';
+  for (const label of ['Home', 'Moved', 'Solid', 'Dashed']) has(note(label), 'textcoords="offset points", ha="left", va="center", fontsize=7.56', 'boxstyle="round,pad=0.476"');
+  has(note('Home'), 'xytext=(10.8, 11.52)');
+  has(note('Moved'), 'xytext=(32.4, -28.8)');
+  has(note('Solid'), 'xytext=(-39.6, 28.8)');
+  assert.deepEqual(['Home', 'Moved', 'Solid', 'Dashed'].map((l) => note(l).includes('ls=(0, (3, 2))')), [false, true, false, true]);
+});
+
 test('reference-line labels at one height are stacked in both code exports (U7f, BL322); a lone one is written as before', () => {
   const f = fx('line');
   const ref = (id: string, label: string, value: number, orientation: 'h' | 'v' = 'h') =>
@@ -217,4 +249,71 @@ test('reference-line labels at one height are stacked in both code exports (U7f,
   const v = of([ref('a', 'T1', xMid, 'v'), ref('b', 'T2', xMid, 'v')]);
   assert.deepEqual([yshifts(v.tex, 'T1'), yshifts(v.tex, 'T2')], [[-7.5], [-7.5 - 18 * 0.75]]);
   has(pyLine(v.py, 'T2'), "xytext=(0, -12.96)", 'ha="left", va="top"');
+});
+
+test('a callout that was never moved is flipped to the left of its pin and held inside the lane in both code exports, as the display list places it (BL714)', () => {
+  const f = fx('line');
+  const tr = f.traces.find((t) => t.config.visible) ?? f.traces[0];
+  const at = (k: number) => Math.round((tr.x.length - 1) * k);
+  const marker = (id: string, k: number, more: Partial<FigureConfig['markers'][number]> = {}): FigureConfig['markers'][number] =>
+    ({ id, x: tr.x[at(k)], y: tr.y[at(k)], traceId: tr.config.id, label: id, color: '#dc2626', subplot: tr.config.subplot ?? 0, yAxis: 'left', ...more });
+  // Home with room, near the right edge (flipped), just under the top of the Y axis (held under the lane's top), a
+  // label wider than the room on either side (held at the lane's left edge), and a moved one near the right edge
+  // (left alone).
+  const yd = exportFigure(f.traces, f.figure, f.cursors, 600, false, false, {}, false).scene.layout.subplots[0].yLeft;
+  const figure: FigureConfig = {
+    ...f.figure,
+    markers: [marker('Home', 0.3), marker('Edge', 0.985), marker('Top', 0.4, { y: yd.max - (yd.max - yd.min) * 0.01 }), marker('Wide'.repeat(40), 0.5), marker('Moved', 0.97, { labelDx: 14, labelDy: 8 })],
+  };
+  const c = code(f, figure);
+  const names = ['Home', 'Edge', 'Top', 'Wide'.repeat(40), 'Moved'];
+  // The display list at each writer's width: per callout its pin (the leader's start) and its box.
+  const listed = (width: number) => {
+    const ef = exportFigure(f.traces, figure, f.cursors, width, false, false, {}, false);
+    const items = toDisplayList(ef.scene, { overlay: true }).items;
+    const out = new Map<string, { px: number; py: number; x: number; y: number; w: number }>();
+    items.forEach((it, i) => {
+      const cap = items[i + 1];
+      if (it.k !== 'rrect' || !cap || cap.k !== 'text') return;
+      const name = names.find((n) => cap.text.startsWith(`${n} (`));
+      const leader = items[i - 1] as DLPath;
+      if (name) out.set(name, { px: leader.xy[0], py: leader.xy[1], x: it.x, y: it.y, w: it.w });
+    });
+    assert.equal(out.size, names.length, `every callout in the display list at ${width}`);
+    return { boxes: out, lane: ef.scene.layout.subplots[0] };
+  };
+  const near = (got: number, want: number, what: string) => assert.ok(Math.abs(got - want) < 0.02, `${what}: ${got} against ${want}`);
+  // TikZ (600 units, 0.75 pt a unit): the anchored corner from the pin.
+  const tikz = listed(600);
+  for (const n of names) {
+    const line = c.tex.split('\n').find((l) => l.startsWith('\\node[anchor=north ') && l.includes(`{${n} (`)) ?? '';
+    const m = /^\\node\[anchor=north (west|east), .*\[xshift=(-?[\d.]+)pt, yshift=(-?[\d.]+)pt\]/.exec(line);
+    assert.ok(m, `the node of ${n.slice(0, 8)}`);
+    const b = tikz.boxes.get(n)!;
+    const east = m[1] === 'east';
+    near(Number(m[2]) / 0.75, (east ? b.x + b.w : b.x) - b.px, `${n.slice(0, 8)} TikZ x`);
+    near(-Number(m[3]) / 0.75, b.y - b.py, `${n.slice(0, 8)} TikZ y`);
+    assert.equal(east, n === 'Edge', `${n.slice(0, 8)}: only the flipped label is anchored at its right corner`);
+    // Inside the lane: the corner the writer holds still, and the top edge.
+    const corner = b.px + Number(m[2]) / 0.75;
+    assert.ok(n === 'Moved' || (corner >= tikz.lane.x + 4 - 0.02 && corner <= tikz.lane.x + tikz.lane.width - 4 + 0.02), `${n.slice(0, 8)} TikZ corner inside the lane`);
+    assert.ok(n === 'Moved' || b.py - Number(m[3]) / 0.75 >= tikz.lane.y + 4 - 0.02, `${n.slice(0, 8)} TikZ top inside the lane`);
+  }
+  // matplotlib (960 units, 0.72 pt a unit): the text's end, 0.476 of its 10.5 units inside the box, and its middle.
+  const mpl = listed(960);
+  for (const n of names) {
+    const line = c.py.split('\n').find((l) => l.includes(`.annotate("${n}" + `)) ?? '';
+    const m = /xytext=\((-?[\d.]+), (-?[\d.]+)\), textcoords="offset points", ha="(left|right)", va="center"/.exec(line);
+    assert.ok(m, `the annotation of ${n.slice(0, 8)}`);
+    const b = mpl.boxes.get(n)!;
+    const right = m[3] === 'right';
+    near(Number(m[1]) / 0.72, right ? b.x + b.w - b.px - 0.476 * 10.5 : b.x - b.px + 0.476 * 10.5, `${n.slice(0, 8)} matplotlib x`);
+    near(-Number(m[2]) / 0.72, b.y - b.py + 10, `${n.slice(0, 8)} matplotlib y`);
+    assert.equal(right, n === 'Edge', `${n.slice(0, 8)}: only the flipped label ends at its right edge`);
+  }
+  // What the old writers wrote for every unmoved label, whatever its place: 10 right and 26 up.
+  const edge = tikz.boxes.get('Edge')!;
+  assert.ok(edge.x + edge.w < edge.px && edge.px + 10 + edge.w > tikz.lane.x + tikz.lane.width - 4, 'the fixture: no room right of Edge');
+  for (const at of [tikz, mpl]) assert.ok(at.boxes.get('Top')!.y - at.boxes.get('Top')!.py > -26 + 1, 'the fixture: Top is held under the lane\'s top');
+  assert.ok(Math.abs(tikz.boxes.get('Wide'.repeat(40))!.x - (tikz.lane.x + 4)) < 1e-9, 'the fixture: Wide is held at the lane\'s left edge');
 });

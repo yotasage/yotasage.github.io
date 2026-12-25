@@ -52,7 +52,7 @@ export const en = {
   'pdf.ff.noAcroSidebar':
     'This document has no interactive AcroForm fields to fill. You can open another PDF or continue with another tool.',
   'pdf.ff.pagesOne': '1 page',
-  'pdf.ff.pagesMany': '{count} pages',
+  'pdf.ff.pagesMany': '{n} pages',
   'pdf.ff.fillableOne': '1 fillable field',
   'pdf.ff.fillableMany': '{count} fillable fields',
   'pdf.ff.unsupportedBadge': ' (+{count} button/sig)',
@@ -289,7 +289,7 @@ export const nb: Record<keyof typeof en, string> = {
   'pdf.ff.noAcroSidebar':
     'Dette dokumentet har ingen interaktive AcroForm-felt å fylle ut. Du kan åpne en annen PDF eller fortsette med et annet verktøy.',
   'pdf.ff.pagesOne': '1 side',
-  'pdf.ff.pagesMany': '{count} sider',
+  'pdf.ff.pagesMany': '{n} sider',
   'pdf.ff.fillableOne': '1 utfyllbart felt',
   'pdf.ff.fillableMany': '{count} utfyllbare felt',
   'pdf.ff.unsupportedBadge': ' (+{count} knapp/sign.)',

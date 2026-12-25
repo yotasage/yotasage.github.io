@@ -46,7 +46,7 @@ export interface SpecMarkers {
   panels: string[];
   /** The traces with at least one code. */
   traces: string[];
-  /** K27c (BL598): the traces' keys on a chart without a code axis (marks.ts); absent: codes. */
+  /** K27c (BL898): the traces' keys on a chart without a code axis (marks.ts); absent: codes. */
   marks?: Readonly<Record<string, PyMarks>>;
 }
 
@@ -89,5 +89,5 @@ export function specMarkers(spec: PyFigure, plain: readonly string[] = []): Spec
   return { source: seriesSource(series), unit, panels: panels.map((p) => p.id), traces };
 }
 
-/** The More ▾ comparisons with markers: codes on Runs, Up/down, Logs, Pair and (K27c, BL598) Noise, visits on Drift. */
+/** The More ▾ comparisons with markers: codes on Runs, Up/down, Logs, Pair and (K27c, BL898) Noise, visits on Drift. */
 export const MARKER_COMPARE: readonly string[] = ['runs', 'updown', 'logs', 'pair', 'noise', 'drift'];

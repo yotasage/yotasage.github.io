@@ -3,7 +3,7 @@
  * side) between ResultCharts, which holds them, and the page, which keeps them in the session file and puts a session's
  * back. ResultCharts publishes each change (`publishCharts`); the page reads them (`useChartsView`) and asks for a
  * session's (`applyCharts`), held until ResultCharts listens when it has not drawn yet.
- * K26a (BL589): also K9's Runs map on ±0.01 LSB (`map`) and the pair's P and N (`pn`: Bits side by side, K25a's Drift
+ * K26a (BL889): also K9's Runs map on ±0.01 LSB (`map`) and the pair's P and N (`pn`: Bits side by side, K25a's Drift
  * model beside), kept with the others in the session file and, with them, in the settings link (`link`: a link's
  * switches put on without a chart tab; `chartsNow` for the link's writer).
  */
@@ -38,7 +38,7 @@ const sub = (f: () => void) => {
   return () => void subs.delete(f);
 };
 export const useChartsView = (): ChartsView | null => useSyncExternalStore(sub, () => now, () => null);
-/** K26a (BL589): the switches on now (for the settings link). */
+/** K26a (BL889): the switches on now (for the settings link). */
 export const chartsNow = (): ChartsView | null => now;
 
 /** A session's chart tab and switches, put on the charts now or when they listen. */

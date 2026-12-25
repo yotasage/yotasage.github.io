@@ -1,6 +1,6 @@
 /**
  * E2b (D83): the settling chart's input (InspectorSteps.tsx before): the steps stage's settling profile of a log with
- * its resolved trims, at any theme and size, for the Inspector's figure and the Export tab. K27c (BL591): the Export
+ * its resolved trims, at any theme and size, for the Inspector's figure and the Export tab. K27c (BL891): the Export
  * tab's figure is of every visit, a band of visit lengths or one step (lib/inl/export/settlingOf.ts); one step's
  * profile comes from the core, asked once by `settlingLoad`, which the preview, the thumbnails and the files await.
  */

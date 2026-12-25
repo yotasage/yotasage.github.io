@@ -24,8 +24,6 @@ export const en = {
   'stim.duration': 'Duration',
   'stim.binSpacing': 'Bin Δf',
   'stim.nyquist': 'Nyquist',
-  'stim.invalidNumber': 'Enter a valid number',
-  'stim.invalidPositive': 'Must be greater than zero',
 
   // Multi-tone controls
   'stim.mt.title': 'Multi-tone synthesis',
@@ -137,10 +135,8 @@ export const en = {
   'stim.plot.xScaleLabel': 'Freq axis',
   'stim.plot.xLin': 'Lin',
   'stim.plot.xLog': 'Log',
-  'stim.plot.timeAxis': 'Time',
   'stim.plot.ampAxis': 'Amplitude (V)',
   'stim.plot.codeAxis': 'Integer code',
-  'stim.plot.freqAxis': 'Frequency',
   'stim.plot.magAxis': 'Magnitude (dBV)',
   'stim.plot.countAxis': 'Samples',
   'stim.plot.hoverHint': 'Hover plot to inspect sample or FFT bin',
@@ -332,8 +328,6 @@ export const nb: Record<keyof typeof en, string> = {
   'stim.duration': 'Varighet',
   'stim.binSpacing': 'Bånd Δf',
   'stim.nyquist': 'Nyquist',
-  'stim.invalidNumber': 'Skriv inn et gyldig tall',
-  'stim.invalidPositive': 'Må være større enn null',
 
   // Multi-tone controls
   'stim.mt.title': 'Flertonesyntese',
@@ -445,10 +439,8 @@ export const nb: Record<keyof typeof en, string> = {
   'stim.plot.xScaleLabel': 'Frekvensakse',
   'stim.plot.xLin': 'Lin',
   'stim.plot.xLog': 'Log',
-  'stim.plot.timeAxis': 'Tid',
   'stim.plot.ampAxis': 'Amplitude (V)',
   'stim.plot.codeAxis': 'Heltallskode',
-  'stim.plot.freqAxis': 'Frekvens',
   'stim.plot.magAxis': 'Amplitude (dBV)',
   'stim.plot.countAxis': 'Prøver',
   'stim.plot.hoverHint': 'Pek på grafen for å lese av prøve eller FFT-bånd',

@@ -183,7 +183,7 @@
 
 .theory .contents a:hover,
 .theory .contents a:focus-visible {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
@@ -197,7 +197,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
@@ -259,7 +259,7 @@
 }
 
 .theory .topic[open] > summary .chevron { transform: rotate(-135deg) translate(-2px, -2px); }
-.theory .topic > summary:hover h3 { color: var(--accent); }
+.theory .topic > summary:hover h3 { color: var(--accent-text); }
 
 .theory .topic > summary:focus-visible {
   outline: 2px solid var(--accent);
@@ -285,7 +285,7 @@
 
 .theory .body li + li { margin-top: 4px; }
 .theory .body b { font-weight: 620; }
-.theory .body a { color: var(--accent); }
+.theory .body a { color: var(--accent-text); }
 
 .theory .jump {
   text-decoration: underline;
@@ -509,8 +509,8 @@
 .theory .figHollow { fill: var(--chart-bg); stroke: currentColor; stroke-width: 0.014; }
 .theory .figInk { color: var(--ink-2); }
 .theory .figLoad { color: var(--ink); }
-.theory .figAccent { color: var(--accent); }
-.theory .disc .figAccentText { fill: var(--accent); }
+.theory .figAccent { color: var(--accent-text); }
+.theory .disc .figAccentText { fill: var(--accent-text); }
 .theory .disc .figBold { fill: var(--ink); font-weight: 650; }
 .theory .figPart1, .theory .key1 { color: var(--part-1); }
 .theory .figPart2, .theory .key2 { color: var(--part-2); }
@@ -541,7 +541,7 @@
 }
 
 .refs a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration-color: var(--rule-strong);
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
@@ -562,7 +562,7 @@
   border: 1px solid var(--rule-strong);
   border-radius: 7px;
   background: var(--field);
-  color: var(--accent);
+  color: var(--accent-text);
   font: 500 0.8125rem var(--font-ui);
   cursor: pointer;
 }
@@ -576,7 +576,7 @@
   padding: 0 2px;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-weight: 650;
   text-decoration: underline;

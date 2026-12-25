@@ -8,7 +8,7 @@
 
 import { keptLength } from './download';
 import { errName, removeIfThere, type DirLike } from './files';
-import { MANIFEST_SLOTS, SESSION_PREFIX, sessionLock, type JournalEntry, type Manifest } from './journal';
+import { MANIFEST_SLOTS, plainName, SESSION_PREFIX, sessionLock, type JournalEntry, type Manifest } from './journal';
 
 export type LogStatus = 'interrupted' | 'unsaved' | 'browser' | 'saved';
 
@@ -83,7 +83,7 @@ export async function scanLogs(root: DirLike, alive: (session: string) => boolea
     for (const entry of manifest.entries) {
       let file: Blob;
       try {
-        file = await (await dir.getFileHandle(entry.id)).getFile();
+        file = await (await dir.getFileHandle(plainName(entry))).getFile();
       } catch (e) {
         if (errName(e) === 'NotFoundError') continue;
         throw e;
@@ -102,7 +102,7 @@ export async function recoverable(root: DirLike, alive: (session: string) => boo
 
 /** The journal file of a found log. */
 export async function logFile(log: FoundLog): Promise<Blob> {
-  return (await log.dir.getFileHandle(log.entry.id)).getFile();
+  return (await log.dir.getFileHandle(plainName(log.entry))).getFile();
 }
 
 /**
@@ -158,7 +158,9 @@ export async function prune(
       sessions++;
       continue;
     }
-    const listed = new Set<string>([...MANIFEST_SLOTS, ...m.entries.map((e) => e.id)]);
+    // The bench (BL552) keeps a finished file compressed as `<id>.gz` beside where its journal file was, and (L3) a file
+    // compressed while it was written as members `<id>.<k>.gz` and its plain rest `plain`: listed too.
+    const listed = new Set<string>([...MANIFEST_SLOTS, ...m.entries.flatMap((e) => [e.id, `${e.id}.gz`, plainName(e), ...Array.from({ length: e.members ?? 0 }, (_, k) => `${e.id}.${k + 1}.gz`)])]);
     const extra: string[] = [];
     for await (const h of dir.values()) if (!listed.has(h.name)) extra.push(h.name);
     for (const name of extra) {

@@ -15,6 +15,7 @@ import type { AxisDomain } from '../../lib/plotter/layout';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import { pickModeTrace } from '../../lib/plotter/layoutMap';
 import { editLabel } from '../../lib/plotter/session';
+import { measuredLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { CursorState, FigureConfig } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
@@ -63,7 +64,7 @@ function SpecMode({ plotHost, traces, figure, box, onUpdateFigure, onOpen }: Spe
     return () => clearTimeout(id);
   }, [pending]);
   const trace = pickModeTrace(traces, figure);
-  const name = trace?.config.label ?? '';
+  const name = trace ? measuredLabel(trace) : '';
   const lane = layout?.isSpectrogram ? layout.subplots.find((s) => s.kind === 'analog') : undefined;
   const sum = layout?.spectrogram ?? null;
   return (

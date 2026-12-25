@@ -1,0 +1,454 @@
+/* ==========================================================================
+   Shared Form Fields, Controls, Buttons, Cards & Messages — Design System v2
+   (ds-field-, named in components/UI/fieldClasses.ts), used by
+   components/UI/Fields.tsx and tools across the site (PDF tools, PCB viewer,
+   3D viewer, QR generator, Base64 image, Text case, etc.); then the references
+   of components/Bibliography.tsx (ds-bib-). A global sheet like ui-kit.css,
+   which says why.
+   Supports Light, Dark, and High Contrast (AAA) themes via --ds-* tokens.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Cards & Containers
+   -------------------------------------------------------------------------- */
+
+.ds-field-card {
+  padding: 20px 22px;
+  background: var(--ds-surface, #333333);
+  border: var(--ds-border-w, 1px) solid var(--ds-border, rgba(255, 255, 255, 0.14));
+  border-radius: var(--ds-radius-card, 14px);
+  box-shadow: var(--ds-shadow-card, none);
+  min-width: 0;
+}
+
+@media (max-width: 520px) {
+  .ds-field-card {
+    padding: 16px 14px;
+  }
+}
+
+.ds-field-card h2 {
+  margin: 0 0 14px;
+  font-size: 1.12rem;
+  font-weight: 650;
+  letter-spacing: -0.016em;
+  color: var(--ds-ink, #ffffff);
+}
+
+.ds-field-card h3 {
+  margin: 18px 0 10px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ds-ink, #ffffff);
+}
+
+.ds-field-card p {
+  margin: 0.45rem 0;
+  line-height: 1.55;
+  color: var(--ds-ink-2, #d4d4d8);
+  font-size: 0.92rem;
+}
+
+.ds-field-cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.ds-field-cardHeader h2 {
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Form Layout & Field Wrappers
+   -------------------------------------------------------------------------- */
+
+.ds-field-fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px 14px;
+}
+
+.ds-field-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ds-field-fieldWide {
+  grid-column: 1 / -1;
+}
+
+.ds-field-field > span {
+  font-size: 0.82rem;
+  font-weight: 550;
+  color: var(--ds-ink-2, #c8c8c8);
+}
+
+.ds-field-help {
+  font-size: 0.78rem;
+  color: var(--ds-ink-3, #9a9a9a);
+  line-height: 1.45;
+}
+
+/* --------------------------------------------------------------------------
+   Inputs, Selects, Textareas, Checkboxes & Color Pickers
+   -------------------------------------------------------------------------- */
+
+.ds-field-input,
+.ds-field-select,
+.ds-field-textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0.48rem 0.65rem;
+  border: var(--ds-border-w, 1px) solid var(--ds-border-strong, #6a6a6a);
+  border-radius: var(--ds-radius-sm, 8px);
+  background: var(--ds-surface-solid, #1f1f1f);
+  color: var(--ds-ink, #ffffff);
+  font-family: var(--ds-font-ui, inherit);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ds-field-input[type='number'] {
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-field-input[type='file'] {
+  padding: 0.4rem 0.55rem;
+  font-size: 0.84rem;
+}
+
+.ds-field-textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+  font-family: var(--ds-font-mono, Menlo, Monaco, Consolas, monospace);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.ds-field-input:hover:not(:disabled),
+.ds-field-select:hover:not(:disabled),
+.ds-field-textarea:hover:not(:disabled) {
+  border-color: var(--ds-accent, #2563eb);
+}
+
+.ds-field-input:focus,
+.ds-field-select:focus,
+.ds-field-textarea:focus {
+  outline: none;
+  border-color: var(--ds-accent, #2563eb);
+  box-shadow: var(--ds-focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.3));
+}
+
+.ds-field-input:focus-visible,
+.ds-field-select:focus-visible,
+.ds-field-textarea:focus-visible {
+  outline: 2px solid var(--ds-accent, #2563eb);
+  outline-offset: 1px;
+  border-color: var(--ds-accent, #2563eb);
+  box-shadow: var(--ds-focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.3));
+}
+
+/* A number field whose text is not taken as it stands (NumberInput): the value in use stays until it is. */
+.ds-field-input[aria-invalid='true'],
+.ds-field-input[aria-invalid='true']:hover,
+.ds-field-input[aria-invalid='true']:focus,
+.ds-field-input[aria-invalid='true']:focus-visible {
+  border-color: var(--ds-bad, #f87171);
+  outline-color: var(--ds-bad, #f87171);
+  box-shadow: 0 0 0 3px var(--ds-bad-soft, rgba(248, 113, 113, 0.14));
+}
+
+/* The same mark on a NumberInput that wears a page's own field style, whatever that style says about its border. */
+.ds-field-notTaken,
+.ds-field-notTaken:hover,
+.ds-field-notTaken:focus,
+.ds-field-notTaken:focus-visible {
+  border-color: var(--ds-bad, #f87171) !important;
+  outline-color: var(--ds-bad, #f87171) !important;
+  box-shadow: 0 0 0 3px var(--ds-bad-soft, rgba(248, 113, 113, 0.14)) !important;
+}
+
+.ds-field-input:disabled,
+.ds-field-select:disabled,
+.ds-field-textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ds-field-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-height: 32px;
+  padding: 0.25rem 0;
+  font-family: var(--ds-font-ui, inherit);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--ds-ink, #ffffff);
+  cursor: pointer;
+}
+
+.ds-field-checkbox input {
+  margin-top: 0.18rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+  accent-color: var(--ds-accent, #2563eb);
+  cursor: pointer;
+}
+
+.ds-field-checkbox input:focus-visible {
+  outline: 2px solid var(--ds-accent, #2563eb);
+  outline-offset: 2px;
+  box-shadow: var(--ds-focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.3));
+}
+
+.ds-field-checkbox input:disabled {
+  cursor: not-allowed;
+}
+
+.ds-field-color {
+  width: 100%;
+  min-height: 36px;
+  height: 2.35rem;
+  padding: 3px;
+  border: var(--ds-border-w, 1px) solid var(--ds-border-strong, #6a6a6a);
+  border-radius: var(--ds-radius-sm, 8px);
+  background: var(--ds-surface-solid, #1f1f1f);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ds-field-color:hover:not(:disabled) {
+  border-color: var(--ds-accent, #2563eb);
+}
+
+.ds-field-color:focus-visible {
+  outline: 2px solid var(--ds-accent, #2563eb);
+  outline-offset: 1px;
+  box-shadow: var(--ds-focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.3));
+}
+
+.ds-field-color:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
+
+.ds-field-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0.45rem 0.95rem;
+  border: var(--ds-border-w, 1px) solid var(--ds-border-strong, #ffffff);
+  border-radius: var(--ds-radius-sm, 8px);
+  background: var(--ds-surface-solid, transparent);
+  color: var(--ds-ink, #ffffff);
+  font-family: var(--ds-font-ui, inherit);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.ds-field-button:hover:not(:disabled),
+.ds-field-button:focus-visible {
+  border-color: var(--ds-accent, #2563eb);
+  background: var(--ds-accent-soft, rgba(37, 99, 235, 0.12));
+  color: var(--ds-ink, #ffffff);
+}
+
+.ds-field-button:focus-visible {
+  outline: 2px solid var(--ds-accent, #2563eb);
+  outline-offset: 2px;
+  box-shadow: var(--ds-focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.3));
+}
+
+.ds-field-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ds-field-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ds-field-primaryButton {
+  background: var(--ds-accent-fill, #2563eb);
+  border-color: var(--ds-accent-fill, #2563eb);
+  color: var(--ds-accent-ink, #ffffff);
+}
+
+.ds-field-primaryButton:hover:not(:disabled),
+.ds-field-primaryButton:focus-visible {
+  background: var(--ds-accent-fill, #2563eb);
+  border-color: var(--ds-accent-fill, #2563eb);
+  color: var(--ds-accent-ink, #ffffff);
+  filter: brightness(1.06);
+}
+
+.ds-field-buttonSmall {
+  min-height: 32px;
+  padding: 0.3rem 0.72rem;
+  font-size: 0.8rem;
+}
+
+.ds-field-buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Info Tables, Monospace & Status Messages
+   -------------------------------------------------------------------------- */
+
+.ds-field-infoTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.ds-field-infoTable th,
+.ds-field-infoTable td {
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--ds-border, #444444);
+  text-align: left;
+  vertical-align: top;
+  color: var(--ds-ink, #ffffff);
+}
+
+.ds-field-infoTable tr:last-child th,
+.ds-field-infoTable tr:last-child td {
+  border-bottom: none;
+}
+
+.ds-field-infoTable th {
+  width: 38%;
+  color: var(--ds-ink-2, #c8c8c8);
+  font-weight: 500;
+}
+
+.ds-field-mono {
+  font-family: var(--ds-font-mono, Menlo, Monaco, Consolas, monospace);
+  font-size: 0.8rem;
+  word-break: break-all;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-field-error {
+  padding: 10px 14px;
+  border: var(--ds-border-w, 1px) solid var(--ds-bad, #ff6b6b);
+  border-radius: var(--ds-radius-sm, 8px);
+  background: var(--ds-bad-soft, rgba(255, 107, 107, 0.12));
+  color: var(--ds-bad-text, #ffb3b3);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.ds-field-warning {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ds-warn, #f5a623);
+  border-radius: 0 var(--ds-radius-sm, 8px) var(--ds-radius-sm, 8px) 0;
+  background: var(--ds-warn-soft, rgba(245, 166, 35, 0.1));
+  color: var(--ds-ink, #f7d9a6);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+/* --------------------------------------------------------------------------
+   High Contrast AAA Overrides
+   -------------------------------------------------------------------------- */
+
+html[data-ds-theme="hc"] .ds-field-warning {
+  border-left-width: 4px;
+  border-color: #fde047;
+}
+
+html[data-ds-theme="hc"] .ds-field-error {
+  border-width: 2px;
+  border-color: #ff6b6b;
+}
+
+/* --------------------------------------------------------------------------
+   References (components/Bibliography.tsx)
+   -------------------------------------------------------------------------- */
+
+.ds-bib-cite {
+  text-decoration: none;
+}
+
+.ds-bib-cite:hover,
+.ds-bib-cite:focus-visible {
+  text-decoration: underline;
+}
+
+.ds-bib-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-bib-item {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0.35rem 0;
+  padding: 0.15rem 0.25rem;
+  border-radius: 4px;
+  line-height: 1.5;
+  scroll-margin-top: calc(var(--ds-header-h, 60px) + 16px);
+}
+
+/* The reference that a citation link jumped to lights up and fades out over 3 seconds. */
+@keyframes ds-bib-target {
+  from {
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--ds-accent, #4da3ff) 24%, transparent);
+  }
+  to {
+    box-shadow: inset 0 0 0 100vmax transparent;
+  }
+}
+
+.ds-bib-item:target {
+  animation: ds-bib-target 3s ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-bib-item:target {
+    animation: none;
+    background: color-mix(in srgb, var(--ds-accent, #4da3ff) 14%, transparent);
+    box-shadow: inset 3px 0 0 var(--ds-accent, #4da3ff);
+  }
+}
+
+.ds-bib-number {
+  flex: none;
+  min-width: 2.25em;
+  text-align: right;
+}
+
+.ds-bib-text {
+  min-width: 0;
+  /* Lets long URLs wrap on phones. */
+  overflow-wrap: anywhere;
+}
+
+.ds-bib-nowrap {
+  white-space: nowrap;
+}

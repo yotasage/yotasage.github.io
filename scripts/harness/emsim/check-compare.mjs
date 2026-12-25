@@ -15,6 +15,8 @@ export function run(t) {
   t.ok(o.format === 'emsim-fullwave-verification' && o.version === 2 && o.step === 'M6.5', 'compare.json: format, version, step');
   t.ok(JSON.stringify(o.limits) === JSON.stringify(LIMITS), 'compare.json: the limits as compare-openems.mjs freezes them');
   const S = L.setups();
+  // BL142: the Via section's pair preset is the structure the via-c45 rows were run on (its feeds along −x and +x)
+  t.ok(L.V.sameVia(L.V.presetVia('pair', S.st), S.vias['via-c45']), 'the pair preset is the via-c45 fixture\'s structure, feeds and all');
   // openEMS and the model, re-computed
   for (const v of o.vias) {
     const fx = L.readFixture(v.id), O = L.fixtureS(fx), f = O.f;

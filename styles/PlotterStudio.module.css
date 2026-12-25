@@ -681,11 +681,13 @@
   }
 }
 
-/* Measurement chips along the bottom of the plot (U4b, design.md §7, D18); `top` is the row's bottom edge. */
+/* Measurement chips along the bottom of the plot (U4b, design.md §7, D18); `top` is the row's bottom edge. Chips that
+   do not fit the plot's width go onto a row above (BL739: on a phone the row cut the last chip off at its edge). */
 .measChips {
   position: absolute;
   z-index: 14;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--pl-space-1);
   transform: translateY(-100%);

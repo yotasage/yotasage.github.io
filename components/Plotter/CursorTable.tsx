@@ -7,6 +7,7 @@
 import type { CursorState, FigureConfig } from '../../lib/plotter/types';
 import { formatEng } from '../../lib/plotter/types';
 import { cursorDeltaX, linkedLanesOf } from '../../lib/plotter/linkedCursors';
+import { measuredLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
@@ -60,7 +61,7 @@ export default function CursorTable({ rows, traces, figure, cursors, activeTrace
         <td>
           <span className={styles.tableTraceCell}>
             <span className={styles.traceSwatch} style={{ background: r.tr.config.color }} />
-            {r.tr.config.label}
+            {measuredLabel(r.tr)}
           </span>
         </td>
         <td>{fmt(r.ya, u)}</td>

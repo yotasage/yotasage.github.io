@@ -544,7 +544,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (pickX !== null) vline(rInner, pickX, L.resY, L.resH, th.accent, 1.5);
     if (hoverX !== null) vline(rInner, hoverX, L.resY, L.resH, th.ink2, 1, [2, 2]);
     items.push({ k: 'clip', x: L.plotX, y: L.resY, w: L.plotW, h: L.resH, items: rInner });
-    // K27c (BL707): the line's name on the right where the levels are not: below rising ones, above falling ones.
+    // K27c (BL807): the line's name on the right where the levels are not: below rising ones, above falling ones.
     const up = s.levels[s.levels.length - 1] >= s.levels[0];
     T.put(items, 'line', textItem(w.line, L.plotX + L.plotW - 6, up ? L.plotY + L.plotH - 4 : L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', up ? 'bottom' : 'top', { maxWidth: L.plotW / 2 }));
   } else if (L.kind === 'inl') {

@@ -285,9 +285,10 @@ export class TerminalView {
     this.invalidate();
   }
 
-  /** Colour rules (S5b, D129): drawn over the rows' own colours; null for none. */
-  setRules(set: ColorRuleSet | null): void {
-    if (set === this.painter.rules) return;
+  /** Colour rules (S5b, D129): drawn over the rows' own colours; null for none. `again` (BL668): the same set colours
+   * differently now (a rule turned on again), so its rows are drawn again. */
+  setRules(set: ColorRuleSet | null, again = false): void {
+    if (set === this.painter.rules && !again) return;
     this.painter.rules = set;
     for (const r of this.pool) r.key = '';
     this.invalidate();

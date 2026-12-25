@@ -30,10 +30,10 @@ export const lineOfSeries = (s: ResultsSeries, name: string, colour: string, bol
   name, colour, codes: s.codes, values: s.inl, bars: bars ? s.inlBar : null, breakBefore: s.breakBefore, bold, ...(id ? { id } : {}),
 });
 
-// ---- Units (K26a, BL595) ----
+// ---- Units (K26a, BL895) ----
 
 /**
- * K26a (BL595): a comparison chart in V or % FS (absent: LSB of each line). `label` is the axis word's unit ("mV",
+ * K26a (BL895): a comparison chart in V or % FS (absent: LSB of each line). `label` is the axis word's unit ("mV",
  * "% FS"), from the source's line (V with the prefix that makes its LSB 1 to 1000); `k` that line's factor from LSB to
  * the unit (the typed limits, in its LSB, are drawn at `k` times their value); `panelK` each panel's own line's factor
  * for its ±0.5 and ±1 LSB guides (the pair side by side: P, N on P's codes, the differential), else `k`.
@@ -166,7 +166,7 @@ export function runLines(d: RunsData, pooledName: string, ink: string): CodeLine
 export type RunsSource = Pick<LinearityResult, 'table' | 'runs'>;
 
 /**
- * K26a (BL585, BL245): the pooled-separately differential's per-run results (`PairLinearity.pooledRuns`, K5: each P run
+ * K26a (BL885, BL245): the pooled-separately differential's per-run results (`PairLinearity.pooledRuns`, K5: each P run
  * against the N run paired with it in time) as the Runs overlay's source, against the pooled-separately table; null
  * when the pair has none. Each run keeps P's run number (`run`); `nRun` gives the N run paired with it. Not fitted
  * (their D9 fit is the overlay's own, `runInl`).

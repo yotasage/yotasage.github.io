@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import type { EdgeResult, EdgeThreshold } from '../../lib/plotter/edges';
 import { formatEng, type CursorState, type FigureConfig } from '../../lib/plotter/types';
+import { measuredLabel } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
@@ -164,7 +165,7 @@ export default function EdgeCounter({ plotHost, traces, activeTrace, figure, cur
                 ariaLabel={t('plotter.edges.trace')}
                 value={trace.config.id}
                 onChange={(id) => update({ traceId: id })}
-                options={analog.map((tr) => [tr.config.id, tr.config.label] as const)}
+                options={analog.map((tr) => [tr.config.id, measuredLabel(tr)] as const)}
               />
             </div>
             <div className={styles.field}>

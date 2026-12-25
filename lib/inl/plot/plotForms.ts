@@ -1,5 +1,5 @@
 /**
- * K12 (BL583): the two outside forms of plotState.ts's `plots` state, moved here so they load with the session module
+ * K12 (BL883): the two outside forms of plotState.ts's `plots` state, moved here so they load with the session module
  * (lib/inl/export/session.ts, loaded on first use) and not on the page's first load:
  *
  * - the session file's `plots` field (`plotsJson`, `readPlots`): views, looks and annotations; old files have none;

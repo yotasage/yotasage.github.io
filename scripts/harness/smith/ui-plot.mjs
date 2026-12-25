@@ -15,6 +15,12 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+// The page's words (the band's sentences, the kinds' names) are registered by the page; a script that makes the same
+// sentences in Node registers them too.
+import '../../../lib/ui/i18nRegister/smith.ts';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedPlot from '../../../lib/smith/plot.ts';
@@ -23,6 +29,7 @@ import * as importedParts from '../../../lib/smith/parts.ts';
 import * as importedConvert from '../../../lib/smith/convert.ts';
 import * as importedQuantity from '../../../lib/quantity.ts';
 import * as importedReadout from '../../../components/Smith/readout.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const SW = importedSweep.default ?? importedSweep;
@@ -55,9 +62,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -98,15 +103,19 @@ function compare(got, want) {
   return { same: worst <= TOL, worst, n: got.length / 2 };
 }
 /** Differences between two BandFigures (empty when equal to `t` relative). */
+// The place of a smooth extremum is known only to about √ε of its scale (the curve is level there, so the last bit
+// of |Γ|², which Edge's and Node's maths round differently, moves it): the frequencies of the best and worst points
+// and the loaded Q found there are compared to 3e-8, every level and band edge to `t`.
+const AT_EXTREMUM = 3e-8;
 function figDiff(a, b, t = 1e-9) {
   const bad = [];
-  const same = (x, y, what) => { if (!rel(x, y, t)) bad.push(`${what} ${x} ≠ ${y}`); };
+  const same = (x, y, what, tol = t) => { if (!rel(x, y, tol)) bad.push(`${what} ${x} ≠ ${y}`); };
   for (const k of ['worstRL', 'bestRL', 'maxVswr', 'threshold', 'fractional']) if (!(Number.isNaN(a[k]) && Number.isNaN(b[k]))) same(a[k], b[k], k);
-  same(a.worst.f, b.worst.f, 'worst.f'); same(a.best.f, b.best.f, 'best.f');
+  same(a.worst.f, b.worst.f, 'worst.f', AT_EXTREMUM); same(a.best.f, b.best.f, 'best.f', AT_EXTREMUM);
   if (a.intervals.length !== b.intervals.length) bad.push(`${a.intervals.length} intervals ≠ ${b.intervals.length}`);
   else a.intervals.forEach((iv, i) => { same(iv.lo, b.intervals[i].lo, `interval ${i} lo`); same(iv.hi, b.intervals[i].hi, `interval ${i} hi`); if (iv.openLo !== b.intervals[i].openLo || iv.openHi !== b.intervals[i].openHi) bad.push(`interval ${i} ends`); });
   if (!a.atF0 !== !b.atF0) bad.push('atF0'); else if (a.atF0) { same(a.atF0.lo, b.atF0.lo, 'atF0.lo'); same(a.atF0.hi, b.atF0.hi, 'atF0.hi'); }
-  if (!a.q !== !b.q) bad.push('q'); else if (a.q) { same(a.q.q, b.q.q, 'q'); same(a.q.f, b.q.f, 'q.f'); }
+  if (!a.q !== !b.q) bad.push('q'); else if (a.q) { same(a.q.q, b.q.q, 'q', AT_EXTREMUM); same(a.q.f, b.q.f, 'q.f', AT_EXTREMUM); }
   return bad;
 }
 
@@ -181,7 +190,7 @@ function tableTexts(c, markers, d) {
   });
 }
 const pageTable = (page) => page.$$eval('[data-marker-row]', (rows) => rows.map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent)));
-const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const noSideScroll = (page) => screenFit(page).then((f) => f.fits);
 
 try {
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
@@ -441,7 +450,8 @@ try {
     // A tap on the chart's trace: a marker there and the plot's cursor at it.
     await pt.$eval('[data-chart]', (e) => e.scrollIntoView({ block: 'center' }));
     await frame(pt);
-    const p2 = await freePoint(pt, 40, 30);
+    // From the band's start: at 320 px the chart is 272 px wide and only the trace's first points are clear of the arcs.
+    const p2 = await freePoint(pt, 0, 30);
     if (p2) {
       vs = await chartState(pt);
       await pt.touchscreen.tap(...client(vs, p2.gr, p2.gi).map(Math.round));

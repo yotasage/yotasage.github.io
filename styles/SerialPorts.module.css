@@ -305,7 +305,8 @@
   border-color: var(--pl-bad);
 }
 
-.bad {
+/* Twice, to win over the grey of the Inspector's hint in any order the sheets load (BL755). */
+.bad.bad {
   color: var(--pl-bad);
 }
 

@@ -105,7 +105,7 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   `RuleSpec` (steps, sources), `Rule` (`test`, `takesSource`, `every`) (D39).
 - [capture.ts](../../lib/serial/logger/capture.ts) (10.4 kB): `CaptureSpec` (regex or values), `ColumnSpec`,
   `createCapture` → `Capture` (`exec`, `columns`, `texts`, `nums`, `devTime`), `captureError`, `regexGroups`,
-  `DeviceTimeRule` (a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `toNumber`,
+  `DeviceTimeRule` (deviceTime.ts; a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `readValueSpans` (valueSpans.ts, off the first load: the same reading with positions, D729), `toNumber`,
   `NUMBER`, `JSON_NUMBER`. U2a: `createCaptures` (one capture as it is, several as `CaptureList`: columns in order, a shared name one column, `keep`), `capturesOf` (the old `capture` as a list of one), `capturesError`.
   V1a: the types `ValueMod`, `ColumnSpec.mods`/`read` (`NumberRead`), `ValuesCaptureSpec.mods`, and the hook
   `registerMods` (D521, D522, D532).
@@ -138,12 +138,13 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
 - [suggest.ts](../../lib/serial/logger/suggest.ts) (13 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
   `suggestValues(lines)` → `ValuesSuggestion` (D26, D46). V1a: `suggestSteps(line, start, end)` → `StepsSuggestion`
   (D527).
-- [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`, S5c2: `LoggerSpec.history`, `HISTORY_SLICE`, `Logger.backlog` (D152); test `history.test.ts`. S6a: `HISTORY_SHARE` (D265: a slice ends early at half the batch limit, without a pause); `Logger.process` returns the lines it went through. `fromPreset` lives in [preset.ts](../../lib/serial/logger/preset.ts) since S6e (D330), re-exported.
+- [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`, S5c2: `LoggerSpec.history`, `HISTORY_SLICE`, `Logger.backlog` (D152); test `history.test.ts`. S6a: `HISTORY_SHARE` (D265: a slice ends early at half the batch limit, without a pause); `Logger.process` returns the lines it went through. D720 (BL617): the batch check holds at the second limit passed in a row or when the share check agrees (`Logger.strike`, `SHARE_WINDOW`; test `slow.test.ts`). `fromPreset` lives in [preset.ts](../../lib/serial/logger/preset.ts) since S6e (D330), re-exported.
   `tick`, `nextDue`, `deviceTime`, `stopAll`), `Logger` (`arm`, `startNow`, `stopNow`, `resume`, `hold`, `state`,
   `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`, `PauseReason`, `fromPreset`
   (D6, D45). U2a: `LoggerSpec.captures`, `keepLast`, `LegacyLoggerSpec`; `LoggerSet.remove(lg, reason)`; tests `captures.test.ts`.
 - [testkit.ts](../../lib/serial/logger/testkit.ts) (3.8 kB): for tests: `Rig` (store, splitter, LoggerSet, MemorySink,
-  settable clock; `line`, `push`, `feed`), `euZone` (EU daylight-saving rules), `BASE`, `csvRows`.
+  settable clock; `line`, `push`, `feed`; the CPU clock of the time checks stands still unless a test gives one, T2),
+  `euZone` (EU daylight-saving rules), `BASE`, `csvRows`.
 - [files.ts](../../lib/serial/logger/files.ts) (3.3 kB): `SyncHandle`, `WritableLike`, `FileLike`, `DirLike` (the File
   System API's parts the storage uses, so tests run on fakefs.ts), `asDir`, `serialRoot()` (OPFS `serial/`), `taken`,
   `removeIfThere`, `syncHandle`, `splitExt`, `errName`.
@@ -171,7 +172,12 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   [format.test.ts](../../lib/serial/logger/format.test.ts) (times, both DST changes, TZ=Europe/Oslo, CSV quoting and
   round trip, names, midnights, rotation), [suggest.test.ts](../../lib/serial/logger/suggest.test.ts),
   [logger.test.ts](../../lib/serial/logger/logger.test.ts) (the day through four loggers against the board's record,
-  sent lines, size rotation, the stalling regex, the share check, watches, device time, presets, tick).
+  sent lines, size rotation, the share check, watches, device time, presets, tick),
+  [logger.timing.test.ts](../../lib/serial/logger/logger.timing.test.ts) (the day's feed within 5 s, the stalling regex
+  on the real clock). **Time limits live in `*.timing.test.ts`**, run by `npm run test:timing` on a quiet PC and never
+  by `npm test` or CI (T2, [docs/testing/notes-T2.md](../testing/notes-T2.md)): also `page/colorRules.timing.test.ts`
+  (60 rows a frame under 1 ms), `worker/core.timing.test.ts` (a signal change within 500 ms, the fire hose's rate and
+  batch time, a stall within 2 s) and `worker/trial.timing.test.ts` (a runaway stopped within 1 s).
 
 ## lib/serial/ — the port layer (S4a)
 
@@ -180,7 +186,7 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 
 - [port.ts](../../lib/serial/port.ts) (21 kB): `SerialLink` (`SerialLink.open(port, LinkOptions, host, confirmTouch)`,
   `state`, `port`, `ids`, `settings`, `counters`, `out`, `inputs`, `send(bytes, pacing?)`, `queued`, `clearQueue`,
-  `setSignals`, `sendBreak`, `choose(i)`, `rescan`, `resume`, `close`); `LinkOptions` (settings, `dtr`/`rts`, pacing,
+  `setSignals`, `sendBreak`, `choose(i)`, `rescan`, `resume`, `retune` (D726: other settings while it waits), `close`); `LinkOptions` (settings, `dtr`/`rts`, pacing,
   `connectCommands`, `connectDelay`, `onChunk(bytes, t)`, `onEvent`, `signalPollMs`, `reconnectHintMs`); `LinkState`
   (closed, opening, open, waiting with `reconnect`, ask with `choices`, failed); `LinkEvent` (state, error, lost, gap,
   signals); `LinkCounters` (D29); `stamp()` (D8); `TouchGuardError`, `PortBusyError`; `SerialPortLike`, `LinkHost`.
@@ -206,13 +212,13 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 - [protocol.ts](../../lib/serial/worker/protocol.ts) (12 kB): `Command`, `WorkerEvent`, `Batch`, `SourceBatch`, `Rows`, `SourceSpec`, `SourceCounters`, `LoggerInfo`, `ValueInfo`, `StorageEvent`, `QueryUpdate`, `WorkerStats`, `ReopenKind`, `WORKER_MARKER`, `TAIL_ROWS`, `FRAME_MS` (D60–D63). U2a: `logger` remove takes `reason: 'move'`; test `move.test.ts`.
 - [pause.ts](../../lib/serial/worker/pause.ts) (3 kB): `PauseGate` (`pause`, `resume`, `take`, `since`, `dropped`, `busy`), `SKIP_MAX` (U4a, D440, D441); test `pause.test.ts`. U4a also: protocol `pause` command and event, `SourceCounters.paused`/`dropped`; core `pause()` and the gate before `chunk()`'s hot path; client `pause(id, on, note)` (paused again after a restart).
 - [core.ts](../../lib/serial/worker/core.ts) (25 kB): `SerialCore` (`handle`; sources, LoggerSet, journal, disk copy, batches with backpressure, stats); marks a source dirty after `signals` and during and after `break` (D124, D137, `touchKept`).
-- [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager), `Source`, `SourceHost`.
+- [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager; `retune`, D726), `Source`, `SourceHost`.
 - [rows.ts](../../lib/serial/worker/rows.ts) (6 kB): `packRows`, `appendRows`, `mergeRows`, `emptyRows`, `rowsMemory`.
 - [queries.ts](../../lib/serial/worker/queries.ts) (5 kB): `Queries` (find and filter in slices, list deltas, `nearest`).
 - [serial.worker.ts](../../lib/serial/worker/serial.worker.ts) (1 kB): the worker entry (holds `__SERIAL_WORKER__`).
 - [spawn.ts](../../lib/serial/worker/spawn.ts) (1 kB): `openSerialClient`, `spawnSerialWorker`, `loadPageCore` (import.meta; never in the harness bundle).
 - [../client.ts](../../lib/serial/client.ts) (21 kB): `SerialClient`, `QueryHandle`, `WorkerLike`, `ClientOptions` (D45 watchdog, D64).
-- [../mirror.ts](../../lib/serial/mirror.ts) (13 kB): `SourceMirror` (RowSource), `ValueTrack`.
+- [../mirror.ts](../../lib/serial/mirror.ts) (13 kB): `SourceMirror` (RowSource), `ValueTrack` (D728: `last`, `lastTimes`, each column's newest text that was not empty; page/newerText.ts, with the Captures rows, picks the newest among tracks).
 - Tests: [core.test.ts](../../lib/serial/worker/core.test.ts), [rows.test.ts](../../lib/serial/worker/rows.test.ts).
 - Harness: [check-worker.mjs](../../scripts/harness/serial/check-worker.mjs) (port 3052; `--seconds`, `--long`, `--only`) and [page/worker-check.js](../../scripts/harness/serial/page/worker-check.js); `node check.mjs --worker`. logger.ts gained the pause reason `restart` and times only the rule in D45's checks (D67).
 - S4c additions: `repeats.ts` (`Repeats`, `RepeatSchedule` moved here and re-exported by page/macros.ts, `RepeatInfo`, `checkRepeat`; D110), `trial.ts` + `trial.worker.ts` (`trialRegExp`, `runTrial`, `serveTrial`; D113), `trialClient.ts` (`RegexTrial`, `TrialResult`); spawn.ts `spawnTrialWorker`, `regexTrial`, `trialRegex`. Tests repeats.test.ts, trial.test.ts; harness check-s4c.mjs (port 3053, `--only`), page/s4c-check.js, `node check.mjs --s4c`.
@@ -227,16 +233,16 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/keys.ts`: "Type in terminal" key → bytes (D101).
 - `lib/serial/page/history.ts`: send history per port, walks, Ctrl+R search, kept form `serial.history` (D102).
 - `lib/serial/page/macros.ts`: macros, F-keys, commands on connect, repeat schedule, kept form `serial.macros` (D103).
-- `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104).
+- `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104); a slow rule is turned off by D721, tells it (`onPause`) and searches again on `resume(id)` (D727).
 - `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105). U2a: `tilesForCapture` takes the captures list.
 - `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106). U2a: `captures` (`MAX_CAPTURES` 16) or the old `capture`, `keepLast`. V1a: unchanged; a spec's `read` and `mods` are dropped (D532).
 - `lib/serial/page/explain.ts` (V1a, D528): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`; loaded on first use with its words (`lib/ui/i18n/serialCapture.ts` + Nb, registered by `lib/ui/i18nRegister/serialCapture.ts`); test `explain.test.ts` (F5's pieces, both languages, step words).
 - V1b, the captures list and its model (D540–D557, API in [notes-V1b.md](notes-V1b.md); not on the first load):
   `lib/serial/page/captureList.ts` (types `ListCapture`, `ModelParts`, `valuesOf`, `regexColumns`, `watchName`,
-  `tileSourceOf`, `usedBy`); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
+  `tileSourceOf`, `usedBy`, `narrowerLoggers`: the loggers whose steps a tile does not follow, D730); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
   `uniqueValueName`, `renameValue`); `capturePlan.ts` (`planCaptures` → loggers' inline captures and a hidden watch
   per port, `plannedSpec`, `pickCaptures`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
-  and port tiles, D506); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
+  and port tiles, D506; `withLines`: an old watch's steps into its regex captures, D722, else kept as the capture's `lines`, D731); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
   `portTiles.ts` (`checkPortTile`, `checkAnyTiles`, `portTile`, `moveTile`, `tileWaitsFor`). Types: tiles.ts
   `PortTileSpec`, `StripTileSpec`, `TileLook`; loggers.ts `LoggerEntry.values`/`headers`. Tests
   `captureModel.test.ts`, `captureMigrate.test.ts` (old forms write the same bytes).
@@ -314,7 +320,7 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 
 - `lib/serial/page/captureBuild.ts` (loaded with the builder; imports mods.ts so previews run modifiers): the step kinds
   that fit at a place (`orderOk`, `kindsAt`, `addable`, D520's order), `newStep`, `moveStep`, `problemStep`;
-  `suggestedCapture` (Capture this value, D581), `exampleCapture` (an example with free names, D588), `toRegex`
+  `spanFinder` (a pairs capture's spans by the engine's reading, D729), `suggestedCapture` (Capture this value, D581), `exampleCapture` (an example with free names, D588), `toRegex`
   (Edit, D583), `regexWithColumns`; `engineSpec` (through capturePlan's `pickCaptures`) and `lineRunner` (values as the
   worker gives them), `spanRegex` / `spansOn` / `markerOf` (value spans, the terminal's marker, D582); `applyCapture`
   (D580, D587: checked, names free, renames carried by `renameValue`). Tests: `captureBuild.test.ts`.

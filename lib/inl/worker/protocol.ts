@@ -135,7 +135,7 @@ export interface OverviewLaneSpec {
 
 export type FixtureRequestName = '1M' | '10M' | 'flags' | 'drift' | 'adc';
 
-/** K27a (BL591): one visit's own settling (`visitSettling`), of the steps result kept under `key`; null for a visit of under 4 readings. */
+/** K27a (BL891): one visit's own settling (`visitSettling`), of the steps result kept under `key`; null for a visit of under 4 readings. */
 export interface SettlingPayload {
   log: string;
   visit: number;
@@ -195,7 +195,7 @@ export interface LogInfo {
   startMs: number | null;
   endMs: number | null;
   flagged: number;
-  /** K27a (BL581): the typed time correction `startMs` and `endMs` (and every result) are given with; absent without one. */
+  /** K27a (BL881): the typed time correction `startMs` and `endMs` (and every result) are given with; absent without one. */
   time?: AppliedTime;
   /** K24b (BL296): the log holds whole numbers by clock time: codes, of a code log or of an ADC (lib/inl/codeKind.ts). */
   codes?: CodeShape;
@@ -437,7 +437,7 @@ const EDITS: Record<GroupEdit['kind'], Check> = {
 const edit: Check = (v, p) => (isObj(v) && typeof v.kind === 'string' && Object.prototype.hasOwnProperty.call(EDITS, v.kind)
   ? EDITS[v.kind as GroupEdit['kind']](v, p) : `${p}.kind: one of ${Object.keys(EDITS).join(', ')} expected`);
 const reqId = int(0, PROTOCOL_LIMITS.id);
-// K27a (BL581): the typed time corrections by log id.
+// K27a (BL881): the typed time corrections by log id.
 const timeFields = { factor: num(...FACTOR_RANGE), offsetMs: num(-OFFSET_MAX_MS, OFFSET_MAX_MS) };
 const timesOf = (v: unknown): Record<string, Check> => (isObj(v) && v.times !== undefined ? { times: record(obj(timeFields), PROTOCOL_LIMITS.logs) } : {});
 

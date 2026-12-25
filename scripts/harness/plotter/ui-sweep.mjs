@@ -10,6 +10,8 @@
 //   here; Copy table gives tab-separated text; hiding a run leaves 3 rows, Undo brings it back.
 // - The `.raw` alone (English only): runs named run 1…4. Join as family (English only): four synthetic RC files
 //   (fixtures/sweeps.mjs) joined into one family of 4 runs, the files' own traces hidden, Undo shows them again.
+// - A family beside a plain trace on another X (English only, BL752): the CSV as downloaded, with either file first, and
+//   the formula `V(out) - probe` typed into the Calculator, against the runs of the file and a tent known by hand.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as importedLoad from '../../../lib/plotter/worker/load.ts';
@@ -17,6 +19,9 @@ import * as importedMeas from '../../../lib/plotter/measurements.ts';
 import * as importedSweep from '../../../lib/waveforms/spiceSweep.ts';
 import * as importedAxis from '../../../lib/plotter/data/timeAxis.ts';
 import { separateRaws } from './fixtures/sweeps.mjs';
+import { formulaErrors } from './ui-formula-errors.mjs';
+import { sweepAreas } from './ui-sweep-areas.mjs';
+import { measuredRun, shownRuns } from './ui-sweep-run.mjs';
 import { REAL, expect, section, skip } from './lib.mjs';
 import { closeArea, diffBox, openArea, openFiles, readState, settle, snap, waitFor, whenIdle } from './ui-lib.mjs';
 
@@ -162,6 +167,26 @@ async function flow(browser, base, lang) {
       control > 0 ? '' : `no pixel of the 10k run at ${y10k.toFixed(3)} V (control; lane ${lane} box ${box.map((v) => v.toFixed(0))} y ${yd.map((v) => v.toFixed(3))} x ${dom.x.map((v) => v.toExponential(2))})`,
     ], `t = 1 ms: ${inGap} px in the gap, ${control} px on the 10k run`);
 
+    // BL234: the hover reads the run whose line is under the pointer: at t = 1 ms, the pointer on each run's own
+    // line in turn, the core's answer for V(out) against that run's samples (interpolated within the run).
+    const runAt = (rr, t) => {
+      let i = rr.start + 1;
+      while (i < rr.start + rr.count - 1 && ref.x[i] < t) i++;
+      return ref.y[i - 1] + ((ref.y[i] - ref.y[i - 1]) * (t - ref.x[i - 1])) / (ref.x[i] - ref.x[i - 1]);
+    };
+    const hoverBad = [];
+    const hoverSaid = [];
+    for (const [k, rr] of ref.runs.entries()) {
+      const want = runAt(rr, t1);
+      const reply = await page.evaluate(([x, y]) => window.__plotter.hover(x, y), [pxX(t1), pxY(want)]);
+      const got = reply?.samples?.find((x) => x.traceId === vout.id)?.y;
+      // The pointer's X is a whole pixel's worth of time off at most: the run's slope there times that.
+      const tol = Math.abs(runAt(rr, t1 + (dom.x[1] - dom.x[0]) / bw) - want) + 1e-6;
+      hoverSaid.push(`${wantLabels[k]}: ${Number(got).toFixed(4)}`);
+      if (!(Math.abs(got - want) <= tol)) hoverBad.push(`on ${wantLabels[k]} the hover reads ${got}, the run has ${want.toFixed(5)} V (±${tol.toExponential(1)})`);
+    }
+    expect(`${area}: the hover reads the run under the pointer (each run on its own, BL234)`, hoverBad, hoverSaid.join(', '));
+
     // The envelope band.
     let before = await readState(page);
     await snap(page, 'envOff');
@@ -279,7 +304,88 @@ async function flow(browser, base, lang) {
       await closeArea('sweep-join', context, page);
     }
   }
+
+  for (const familyFirst of [true, false]) await besidePlain(browser, base, ref, wantLabels, familyFirst);
 }
 
-export const runSweep = (browser, base) => flow(browser, base, 'en');
-export const runSweepNb = (browser, base) => flow(browser, base, 'nb');
+/** The plain record: 0 V at 0 ms, 3 V at 1.5 ms, 0 V at 4 ms. */
+const probe = (t) => (t <= 1.5e-3 ? t / 0.5e-3 : (4e-3 - t) / (2.5e-3 / 3));
+const PROBE = { name: 'probe.csv', mimeType: 'text/csv', buffer: Buffer.from('time [s],probe [V]\n0,0\n0.0015,3\n0.004,0\n') };
+
+/** BL752: the family and the plain record opened in either order, `V(out) - probe` made in the Calculator, the CSV. */
+async function besidePlain(browser, base, ref, labels, familyFirst) {
+  const name = `sweep: the family ${familyFirst ? 'before' : 'after'} a plain trace`;
+  const { context, page } = await openArea(browser, base, `sweep-beside-${familyFirst ? 1 : 2}`, { start: 'keep' });
+  try {
+    for (const files of familyFirst ? [[file(RAW), file(LOG)], [PROBE]] : [[PROBE], [file(RAW), file(LOG)]]) {
+      const n = (await readState(page))?.traces?.length ?? 0;
+      const r = await openFiles(page, files, 30000);
+      if (!r.done?.ok) throw new Error(`${files[0].name} did not open: ${JSON.stringify(r.done)}`);
+      if (!(await waitFor(page, async () => ((await readState(page))?.traces?.length ?? 0) > n, 8000, 200))) throw new Error(`${files[0].name} added no trace`);
+    }
+    await page.getByRole('tab', { name: 'Calculator' }).click();
+    const expr = page.locator('[data-testid=plotter-calc-expr]');
+    const before = await readState(page);
+    await expr.fill('"V(out)" - probe');
+    await expr.press('Enter');
+    const st = await settle(page, before, (s) => s.traces.some((t) => t.expression === '"V(out)" - probe'), 8000);
+    const vout = st.state.traces.find((t) => t.label === 'V(out)');
+    const diff = st.state.traces.find((t) => t.expression === '"V(out)" - probe');
+    await page.click('[data-testid=plotter-open-export]');
+    await page.click('[data-testid=export-fmt-csv]');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('[data-testid=export-download-btn]')]);
+    const lines = readFileSync(await dl.path(), 'utf8').trimEnd().split(/\r?\n/);
+    const rows = lines.map((l) => l.split(','));
+    // The formula's own name has quotation marks, so its header is a quoted field.
+    const head = [...lines[0].matchAll(/(?:"((?:[^"]|"")*)"|([^,]*))(?:,|$)/g)].map((m) => m[1]?.replaceAll('""', '"') ?? m[2]);
+    const col = (h) => rows.slice(1).map((r) => Number(r[head.indexOf(h)]));
+    const bad = [st.ok ? '' : 'no formula trace', diff && diff.datasetId === vout?.datasetId ? '' : 'the formula is not on the family'];
+    let worst = 0;
+    const near = (what, got, want) => {
+      worst = Math.max(worst, got === got ? Math.abs(got - want) : Infinity);
+      if (!(Math.abs(got - want) <= 1e-9) && bad.length < 8) bad.push(`${what}: ${got} for ${want}`);
+    };
+    if (familyFirst) {
+      if (rows.length !== 1 + ref.x.length || !head.includes('probe')) bad.push(`${rows.length - 1} rows, columns ${head}`);
+      const [p, v, d] = [col('probe'), col('V(out)'), col(diff?.label)];
+      for (let i = 0; i < ref.x.length; i++) {
+        near(`probe, row ${i + 1}`, p[i], probe(ref.x[i]));
+        near(`V(out), row ${i + 1}`, v[i], ref.y[i]);
+        near(`V(out) - probe, row ${i + 1}`, d[i], ref.y[i] - probe(ref.x[i]));
+      }
+    } else {
+      const want = [0, 1.5e-3, 4e-3];
+      if (rows.length !== 4) bad.push(`${rows.length - 1} rows`);
+      ref.runs.forEach((rr, k) => {
+        const at = (t, y) => {
+          let i = rr.start + 1;
+          while (i < rr.start + rr.count - 1 && ref.x[i] < t) i++;
+          return y(i - 1) + ((y(i) - y(i - 1)) * (Math.min(t, ref.x[rr.start + rr.count - 1]) - ref.x[i - 1])) / (ref.x[i] - ref.x[i - 1]);
+        };
+        if (!head.includes(`V(out) ${labels[k]}`)) return bad.push(`no column "V(out) ${labels[k]}" in ${head}`);
+        want.forEach((t, i) => {
+          near(`V(out) ${labels[k]} at ${t * 1e3} ms`, col(`V(out) ${labels[k]}`)[i], at(t, (j) => ref.y[j]));
+          near(`V(out) - probe ${labels[k]} at ${t * 1e3} ms`, col(`${diff?.label} ${labels[k]}`)[i], at(t, (j) => ref.y[j] - probe(ref.x[j])));
+        });
+      });
+    }
+    expect(`${name}: the CSV has each trace's own values at each X, and a formula of both is on the runs (BL752)`, bad, `${rows.length - 1} rows, ${head.length} columns, largest difference ${worst.toExponential(1)}`);
+  } catch (e) {
+    expect(`${name}: the CSV and the formula (BL752)`, [String(e?.message ?? e).split('\n')[0]]);
+  } finally {
+    await closeArea(`sweep-beside-${familyFirst ? 1 : 2}`, context, page);
+  }
+}
+
+export async function runSweep(browser, base) {
+  await flow(browser, base, 'en');
+  await formulaErrors(browser, base, 'en');
+  await sweepAreas(browser, base);
+  await measuredRun(browser, base, 'en');
+  await shownRuns(browser, base);
+}
+export async function runSweepNb(browser, base) {
+  await flow(browser, base, 'nb');
+  await formulaErrors(browser, base, 'nb');
+  await measuredRun(browser, base, 'nb');
+}

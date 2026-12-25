@@ -26,7 +26,7 @@ import { OCR } from '../../lib/pdf/tools';
 import { useI18n } from '../../lib/ui/i18n';
 import ocrStyles from '../../styles/PdfOcr.module.css';
 import styles from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../../components/UI/fieldClasses';
 
 interface OcrItem {
   id: string;

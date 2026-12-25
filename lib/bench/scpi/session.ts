@@ -9,8 +9,8 @@
 
 import type { Clock } from '../clock';
 import type { CloseInfo, Transport, TransportSink } from '../transport/transport';
-import type { Policy } from './policy';
-import { consoleRefusal, refusal } from './policy';
+import type { ActionName, Policy } from './policy';
+import { actionRefusal, consoleRefusal, refusal } from './policy';
 
 /** `frozen` comes after `closed`, when the transport's own close did not return (an HMC8042 whose USB interface
  * hangs, plan D36): the port stays taken until the instrument is power-cycled and the page reloaded, and this
@@ -53,6 +53,30 @@ export interface DrainResult {
   quiet: boolean;
 }
 
+/** M5: a reply read as raw bytes until the line is quiet (`readUntilQuiet`): the meter's `DATA:DATA?` is plain text
+ * with no length and no final terminator of its own (hmc8012.md "Logging and files"). */
+export interface ReadOptions {
+  /** The reply is whole once nothing has arrived for this long after its first byte (3000 stick, 400 internal). */
+  quietMs: number;
+  /** No first byte within this long: a timeout, recovered as any other (the line drained, the error queue read). */
+  firstMs: number;
+  /** From the send: the read ends here even while bytes still arrive (`quiet` false); the caller must then drain. */
+  maxMs: number;
+  /** Each chunk as it arrives (a view the session does not keep), with its arrival stamp. */
+  onBytes?(bytes: Uint8Array, t: number): void;
+  priority?: boolean;
+}
+
+export interface ReadResult {
+  bytes: number;
+  /** False when bytes were still arriving at `maxMs`. */
+  quiet: boolean;
+  tSent: number;
+  /** Arrival of the first and the last byte. */
+  tFirst: number;
+  tLast: number;
+}
+
 export interface CommandOptions {
   timeoutMs?: number;
   /** Ahead of everything queued without it (the console, stop and restore commands). */
@@ -84,6 +108,7 @@ export interface SessionOptions {
 const QUERY = 0;
 const WRITE = 1;
 const DRAIN = 2;
+const READ = 3;
 
 interface Request {
   kind: number;
@@ -96,12 +121,28 @@ interface Request {
   tSent: number;
   sendNo: number;
   maxMs: number;
+  /** READ (M5): `timeoutMs` is the wait for the first byte; then whole after `quietMs` without one. */
+  read?: { quietMs: number; onBytes: ((bytes: Uint8Array, t: number) => void) | undefined; done: (r: ReadResult) => void };
 }
 
 const NO_ERROR = /^[+-]?0+\s*,/;
 const MAX_ERRORS = 32;
 const MAX_PARTIAL = 4096;
 const CACHE_LIMIT = 128;
+
+/** An optional observer of a session (Instrument control's debug log, docs/debug-log/plan.md: the links and scpi
+ * categories). Set only while someone listens; null (the default) costs one check on each path. `t` and `tSent` are on
+ * the session's clock. */
+export interface SessionTap {
+  /** A line went out (a query, a write, a read's command, the `SYST:ERR?` of a recovery): its text and bytes. */
+  sent(command: string, bytes: number, t: number): void;
+  /** A reply line to `command`, sent at `tSent`, arrived at `t`. */
+  reply(command: string, text: string, tSent: number, t: number): void;
+  /** `command`, sent at `tSent`, got no reply in time (seen at `t`). */
+  timeout(command: string, tSent: number, t: number): void;
+  /** A chunk of `bytes` bytes arrived from the transport at `t`. */
+  data(bytes: number, t: number): void;
+}
 
 export function encode(line: string): Uint8Array {
   const out = new Uint8Array(line.length + 1);
@@ -115,6 +156,8 @@ export class ScpiSession implements TransportSink {
   readonly counters = { sent: 0, replies: 0, timeouts: 0, refused: 0, strayBytes: 0 };
   /** The last bytes that arrived unasked (at most 256). */
   lastStray = '';
+  /** Optional observer (`SessionTap`); null: nothing is told. */
+  tap: SessionTap | null = null;
 
   private readonly clock: Clock;
   private policy: Policy;
@@ -249,6 +292,69 @@ export class ScpiSession implements TransportSink {
     });
   }
 
+  // The action gate (K1, D80): a write or file query that is on no allow-list, sent only as one of the named
+  // actions of policy.ts and only when the line matches one of that action's patterns exactly.
+
+  /** Sends `line` as part of action `name`: a query (`expectReply`) resolves with its reply, a write with an empty
+   * text once it is sent. A line the action does not send, or an action the session's policy does not allow, is
+   * refused without sending anything. */
+  action(name: ActionName, line: string, options?: CommandOptions & { expectReply?: boolean }): Promise<Reply> {
+    const why = actionRefusal(name, line, this.policy, this.granted);
+    if (why !== null) {
+      this.counters.refused++;
+      return Promise.reject(new ScpiError('refused', line, why));
+    }
+    return new Promise<Reply>((resolve, reject) => {
+      this.enqueue(options?.expectReply === true ? QUERY : WRITE, line, encode(line), options?.timeoutMs ?? this.timeoutMs, options?.priority === true, {
+        reply: (text, t, tSent) => resolve({ text, t, tSent }),
+        fail: reject,
+      });
+    });
+  }
+
+  /** M4: opens an `ON_REQUEST` action (policy.ts) on this session for the command that asked for it; the function
+   * returned closes it again (call it in a `finally`). Opened twice, it stays open until both are closed. */
+  grant(name: ActionName): () => void {
+    this.grants.set(name, (this.grants.get(name) ?? 0) + 1);
+    let open = true;
+    return () => {
+      if (!open) return;
+      open = false;
+      const n = (this.grants.get(name) ?? 1) - 1;
+      if (n > 0) this.grants.set(name, n);
+      else this.grants.delete(name);
+    };
+  }
+
+  private readonly grants = new Map<ActionName, number>();
+  private readonly granted = (name: ActionName): boolean => this.grants.has(name);
+  /** READ: arrival of its first byte (-1 none yet). */
+  private readFirst = -1;
+
+  /** M5: sends an action's query whose reply is raw bytes with no terminator (`DATA:DATA?`), judged by the gate as
+   * `action` does, and reads it until the line has been quiet for `quietMs` after its first byte: no LF cut, every
+   * chunk handed to `onBytes` as it arrives. Nothing else is sent until it ends (rule 1: a line sent while a reply is
+   * on its way cuts it short). No first byte within `firstMs`: rejected with `timeout` after the usual recovery. */
+  readUntilQuiet(name: ActionName, line: string, o: ReadOptions): Promise<ReadResult> {
+    const why = actionRefusal(name, line, this.policy, this.granted);
+    if (why !== null) {
+      this.counters.refused++;
+      return Promise.reject(new ScpiError('refused', line, why));
+    }
+    return new Promise<ReadResult>((resolve, reject) => {
+      if (this.ended) {
+        reject(this.closedError(line));
+        return;
+      }
+      const request: Request = {
+        kind: READ, command: line, bytes: encode(line), timeoutMs: o.firstMs, sink: { reply: () => {}, fail: reject }, drained: null,
+        internal: false, tSent: 0, sendNo: 0, maxMs: o.maxMs, read: { quietMs: o.quietMs, onBytes: o.onBytes, done: resolve },
+      };
+      (o.priority === true ? this.high : this.low).push(request);
+      this.pump();
+    });
+  }
+
   /** Waits, in its turn, until nothing has arrived for `quietMs`, at most `maxMs`; what arrives is dropped. */
   drain(quietMs = this.quietMs, maxMs = this.drainMaxMs, priority = false): Promise<DrainResult> {
     return new Promise<DrainResult>((resolve, reject) => {
@@ -292,7 +398,19 @@ export class ScpiSession implements TransportSink {
 
   data(bytes: Uint8Array, t: number): void {
     const n = bytes.length;
+    if (this.tap !== null) this.tap.data(n, t);
     const cur = this.current;
+    if (cur !== null && cur.kind === READ) {
+      if (this.readFirst < 0) {
+        this.readFirst = t;
+        this.arm(t + cur.read!.quietMs, t);
+      }
+      this.drainBytes += n;
+      this.drainLast = t;
+      const on = cur.read!.onBytes;
+      if (on !== undefined) on(bytes, t);
+      return;
+    }
     if (cur !== null && cur.kind === DRAIN) {
       if (this.drainText.length < 256) this.drainText += text(bytes, 0, Math.min(n, 256 - this.drainText.length));
       this.drainBytes += n;
@@ -352,8 +470,14 @@ export class ScpiSession implements TransportSink {
       return;
     }
     if (this.partial.length > 0) this.stray(this.takePartial());
+    if (request.kind === READ) {
+      this.readFirst = -1;
+      this.drainBytes = 0;
+      this.drainLast = now;
+    }
     request.sendNo = ++this.sendsStarted;
     this.counters.sent++;
+    if (this.tap !== null) this.tap.sent(request.command, request.bytes!.length, now);
     this.arm(now + request.timeoutMs, now);
     this.transport.send(request.bytes!).then(this.sendDone, this.sendFailed);
   }
@@ -403,6 +527,16 @@ export class ScpiSession implements TransportSink {
       } else this.arm(Math.min(quietAt, endAt), now);
       return;
     }
+    if (cur.kind === READ && this.readFirst >= 0) {
+      const quietAt = this.drainLast + cur.read!.quietMs;
+      const endAt = cur.tSent + cur.maxMs;
+      if (now >= quietAt || now >= endAt) {
+        this.current = null;
+        cur.read!.done({ bytes: this.drainBytes, quiet: now >= quietAt, tSent: cur.tSent, tFirst: this.readFirst, tLast: this.drainLast });
+        this.pump();
+      } else this.arm(Math.min(quietAt, endAt), now);
+      return;
+    }
     if (now < this.deadline) {
       this.arm(this.deadline, now);
       return;
@@ -422,6 +556,7 @@ export class ScpiSession implements TransportSink {
       return;
     }
     this.counters.timeouts++;
+    if (this.tap !== null) this.tap.timeout(request.command, request.tSent, this.clock.now());
     if (request.internal) {
       request.sink!.fail(new ScpiError('timeout', request.command, 'No reply.'));
       return;
@@ -460,7 +595,7 @@ export class ScpiSession implements TransportSink {
       request.sink!.fail(this.closedError(request.command));
       return;
     }
-    const what = request.kind === QUERY ? 'did not answer' : 'did not take';
+    const what = request.kind !== WRITE ? 'did not answer' : 'did not take';
     if (dead) {
       const error = new ScpiError('notAnswering', request.command, `The instrument ${what} "${request.command}" and does not answer SYST:ERR? either.`);
       error.errors = errors;
@@ -504,6 +639,7 @@ export class ScpiSession implements TransportSink {
     }
     this.current = null;
     this.counters.replies++;
+    if (this.tap !== null) this.tap.reply(cur.command, line, cur.tSent, t);
     if (this.status === 'notAnswering') this.setStatus('ok', null);
     cur.sink!.reply(line, t, cur.tSent);
     if (this.current === null) this.pump();

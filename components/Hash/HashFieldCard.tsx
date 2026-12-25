@@ -243,7 +243,8 @@ export default function HashFieldCard({
         type="file"
         multiple
         className={styles.hiddenFileInput}
-        aria-label={`${t('hash.field.chooseFile')} (${field.label})`}
+        tabIndex={-1}
+        aria-hidden="true"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
             onAttachFiles(field.id, e.target.files);

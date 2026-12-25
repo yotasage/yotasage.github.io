@@ -1,14 +1,14 @@
-# K29: page and report leftovers (BL723, BL725, BL727–BL729)
+# K29: page and report leftovers (BL823, BL825, BL827–BL829)
 
 Step K29 of the backlog sweep, 2026-12-23, on `inl-dnl-3`, beside K30 in the same working tree.
 
 | Item | Commit | What |
 |---|---|---|
-| BL727 | ae9f9923 | `Y` fits the same range with a code picked as without |
-| BL728 | 2fb3ddb4 | the legends of the report's DAC charts are off the data and every word |
-| BL729 | 6dbf2a93 | an ADC test's input log is named in the report's settings, not in its summary |
-| BL725 | 32733eac | "Reference for every log" in the Linked logs section |
-| BL723 | 5a1bf49f | a session opened on other logs asks which log takes each place |
+| BL827 | ae9f9923 | `Y` fits the same range with a code picked as without |
+| BL828 | 2fb3ddb4 | the legends of the report's DAC charts are off the data and every word |
+| BL829 | 6dbf2a93 | an ADC test's input log is named in the report's settings, not in its summary |
+| BL825 | 32733eac | "Reference for every log" in the Linked logs section |
+| BL823 | 5a1bf49f | a session opened on other logs asks which log takes each place |
 
 ## Decisions
 
@@ -86,4 +86,4 @@ timing taken then may be off.
 **Words**: `inl.rep2.notDac` (inlReport); `inl.link.all*`, `asAll`, `follows`, `apart`, `notOpen`, `usedAs.all` and
 `inl.ask.*` (inlLater4), English and Norwegian.
 
-**Backlog**: BL723, BL725, BL727, BL728 and BL729 to done. New items, without ids: the two of "Left".
+**Backlog**: BL823, BL825, BL827, BL828 and BL829 to done. New items, without ids: the two of "Left".

@@ -1,8 +1,8 @@
 /**
- * K26b (BL596): the theory figures' cases for their Python and TikZ (theoryCode.ts): every one of the 21 at IEEE one
+ * K26b (BL896): the theory figures' cases for their Python and TikZ (theoryCode.ts): every one of the 21 at IEEE one
  * column in the Theory tab's own look, and four with the Export tab's look put on (Okabe–Ito with the major grid, the
  * axes' frame and ticks in; Greyscale with no grid or frame on the thesis page in Computer Modern; Black in Norwegian;
- * Tol bright on a clear background), and K27b's (BL703: the palette's dashes and markers, the legend and notes), each as the files write it: the list at the page's size (figures.ts `figureList`,
+ * Tol bright on a clear background), and K27b's (BL803: the palette's dashes and markers, the legend and notes), each as the files write it: the list at the page's size (figures.ts `figureList`,
  * as files.ts' shapes jobs make it), the script and the TikZ. check-py.mjs and check-tex.mjs run them; the unit tests
  * use the data and words. Test support only: never imported by the page.
  */
@@ -81,7 +81,7 @@ export function theoryCases(): TheoryCase[] {
     theoryCase('allan', 'thesis-a4', { palette: 'grey', grid: 'none', frame: 'none' }),
     theoryCase('sum', 'ieee-single', { palette: 'black', grid: 'both', frame: 'box' }, 'nb'),
     theoryCase('lines', 'ieee-single', { palette: 'tol-bright' }, 'en', true),
-    // K27b (BL703): every figure with a legend in Black at IEEE one column, Greyscale beside it for four, a legend in
+    // K27b (BL803): every figure with a legend in Black at IEEE one column, Greyscale beside it for four, a legend in
     // each other place, and notes.
     ...THEORY_FIGS.filter((f) => theoryEntries(f.id).length).map((f) => theoryCase(f.id, 'ieee-single', { palette: 'black' })),
     theoryCase('drift', 'ieee-double', { palette: 'grey' }),

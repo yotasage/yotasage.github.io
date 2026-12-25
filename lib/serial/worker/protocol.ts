@@ -191,6 +191,9 @@ export interface ValueInfo {
   columns: string[];
   texts: string[];
   nums: number[];
+  /** BL624 (D728): each column's newest text that was not empty ('' when none yet), and its time (NaN then). */
+  last?: string[];
+  lastTimes?: number[];
 }
 
 export type StorageEvent =
@@ -244,6 +247,8 @@ export type Command =
   | { type: 'close'; req: number; id: string }
   /** D16: after the page's Reconnect (requestPort with the port's filter), look for the device again. */
   | { type: 'rescan'; req: number; id: string }
+  /** BL669 (D726): another spec for a port that waits for its device (`waiting`, `ask`); replies whether it was taken. */
+  | { type: 'retune'; req: number; id: string; spec: Extract<SourceSpec, { kind: 'port' }> }
   | { type: 'break'; req: number; id: string; ms?: number }
   /** Drop the writes that wait in the port's queue. */
   | { type: 'clearQueue'; id: string }

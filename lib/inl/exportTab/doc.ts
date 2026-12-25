@@ -147,7 +147,7 @@ export interface ExportFigure {
   /** A chart kind (catalog.ts). */
   kind: string;
   source: SourceRef;
-  /** K27b (BL593): the two charts of a figure combined from the list (parts.ts; kind `combined`), `source` the first's. */
+  /** K27b (BL893): the two charts of a figure combined from the list (parts.ts; kind `combined`), `source` the first's. */
   parts?: readonly FigurePart[];
   /** The kind's own options (catalog.ts `OptionSpec`), read by the provider. */
   options: Readonly<Record<string, OptionValue>>;

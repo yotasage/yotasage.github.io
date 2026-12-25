@@ -17,7 +17,10 @@ import { PROTOCOL_VERSION as v, type Reply } from './protocol';
 import { setSliceStep } from './sliced';
 import { clearSpectrograms, lastSpectrogram } from './specCache';
 
-test('the data core makes the view’s spectrogram in steps and draws it; a zoom shows the last one meanwhile; exports reuse it', async () => {
+/** Three quarters of the 340 steps the two spectrograms took on 2026-12-23. */
+const SPEC_STEPS = 255;
+
+test('the data core makes the view’s spectrogram in steps and draws it; a zoom shows the last one meanwhile; exports reuse it', async (t) => {
   const preset = PLOTTER_PRESETS.find((p) => p.id === 'serdes-eye')!;
   const built = preset.build();
   const replies: Reply[] = [];
@@ -26,10 +29,18 @@ test('the data core makes the view’s spectrogram in steps and draws it; a zoom
     const c = createRecordingCanvas(width, height, 1);
     return { ctx: c.getContext('2d'), frame: () => ({ width, height }) };
   };
-  const core = new DataCore({ post: (m) => replies.push(m), surface, schedule: (fn) => tasks.push(fn) });
+  // T2: the core's clock moves by 1 at every read, so a step lasts 1 and the queue (budget 6, reserve 3) ends every slice
+  // after its second step, whatever the machine's speed or load. The limit in ms is in specFrame.timing.test.ts.
+  let tick = 0;
+  const core = new DataCore({ post: (m) => replies.push(m), surface, schedule: (fn) => tasks.push(fn), now: () => tick++ });
+  let longest = 0;
   const run = async () => {
     for (let round = 0; round < 10000; round++) {
-      while (tasks.length > 0) tasks.shift()?.();
+      while (tasks.length > 0) {
+        const before = core.jobs.steps;
+        tasks.shift()?.();
+        longest = Math.max(longest, core.jobs.steps - before);
+      }
       await new Promise((r) => setTimeout(r, 0));
       if (tasks.length === 0 && core.idle) return;
     }
@@ -70,7 +81,11 @@ test('the data core makes the view’s spectrogram in steps and draws it; a zoom
     assert.equal(f3.layout.specPending, true);
     assert.ok(f3.layout.spectrogram, 'the last one, stretched');
     assert.ok(preps()[preps().length - 1].ready);
-    assert.ok(core.jobs.maxSliceMs < 50, `slices stay short (${core.jobs.maxSliceMs.toFixed(1)} ms)`);
+    // In steps: no slice ran more than two, and the two spectrograms took at least SPEC_STEPS between them (three
+    // quarters of the count on 2026-12-23), so neither was made in one step.
+    assert.equal(longest, 2, `the longest slice ran ${longest} steps`);
+    assert.ok(core.jobs.steps >= SPEC_STEPS, `${core.jobs.steps} steps, under ${SPEC_STEPS}: a step now does more of the work`);
+    t.diagnostic(`${core.jobs.steps} steps in ${core.jobs.slices} slices`);
 
     // An export of the zoomed view at its own size reuses the kept spectrogram (no new one is made).
     const zoomed: FigureConfig = { ...figure, xLim: [xd.min + (xd.max - xd.min) * 0.25, xd.min + (xd.max - xd.min) * 0.5] };

@@ -1,47 +1,32 @@
-// A static server for `out/` (the static export of `npm run build:export`), as GitHub Pages serves it: `/a/b` is
-// `out/a/b.html` or `out/a/b/index.html`, `/_next/...` and public files as they are. No packages; for the site checks.
+// The static export (`out/` of `npm run build:export`) served as GitHub Pages serves it, for the site checks: the
+// kit's static server (scripts/harness/kit/server.mjs) pointed at `out/`.
 
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { OUT, ROOT, serveStatic } from '../kit/index.mjs';
 
-export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-export const OUT = join(ROOT, 'out');
+export { OUT, ROOT };
 
-const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
-  '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain', '.xml': 'application/xml',
-  '.webmanifest': 'application/manifest+json',
-};
-
-function resolve(urlPath) {
-  const clean = normalize(decodeURIComponent(urlPath.split('?')[0])).replace(/^[/\\]+/, '');
-  if (clean.startsWith('..')) return null;
-  const base = join(OUT, clean);
-  for (const f of [base, base + '.html', join(base, 'index.html')]) {
-    if (existsSync(f) && statSync(f).isFile()) return f;
-  }
-  return null;
+/**
+ * Serves `out/` on 127.0.0.1; returns `{ base, port, stop }`. Without a port it takes any free one, so two checks
+ * never meet; a given port that is already in use is refused.
+ */
+export function serveOut(port = 0) {
+  if (!existsSync(join(OUT, 'index.html'))) throw new Error('out/ is missing: run `npm run build:export` first');
+  return serveStatic({ dir: OUT, port });
 }
 
-/** Serves `out/` on `port`; returns `{ base, stop }`. */
-export function serveOut(port) {
-  if (!existsSync(join(OUT, 'index.html'))) throw new Error('out/ is missing: run `npm run build:export` first');
-  const server = createServer((req, res) => {
-    const file = resolve(req.url ?? '/');
-    if (!file) {
-      res.writeHead(404, { 'content-type': 'text/html' });
-      const nf = join(OUT, '404.html');
-      if (existsSync(nf)) createReadStream(nf).pipe(res); else res.end('404');
-      return;
+/** Every page of the export: the HTML files Next.js wrote, as routes. Other HTML (a site verification file) is not a page. */
+export function exportedRoutes(dir = OUT) {
+  const found = [];
+  const walk = (folder, at) => {
+    for (const e of readdirSync(folder, { withFileTypes: true })) {
+      if (e.isDirectory()) { if (at !== '' || e.name !== '_next') walk(join(folder, e.name), `${at}/${e.name}`); continue; }
+      if (!e.name.endsWith('.html') || !readFileSync(join(folder, e.name), 'utf8').includes('__NEXT_DATA__')) continue;
+      const route = `${at}/${e.name.slice(0, -5)}`;
+      found.push(route === '/index' ? '/' : route.replace(/\/index$/, ''));
     }
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    createReadStream(file).pipe(res);
-  });
-  return new Promise((ok, fail) => {
-    server.once('error', fail);
-    server.listen(port, '127.0.0.1', () => ok({ base: `http://127.0.0.1:${port}`, stop: () => new Promise((r) => server.close(() => r())) }));
-  });
+  };
+  walk(dir, '');
+  return found.sort();
 }

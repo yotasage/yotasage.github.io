@@ -92,3 +92,31 @@ test('Defaults: names by file when channel names clash (F49), clock-time offsets
   assert.equal(t.figure.xTimeOrigin, 1000);
   assert.equal(t.traces[1].xOffset, 2.5);
 });
+
+test('Defaults: the first file names the X axis; a plot that shows data keeps its X label when data is added (BL232)', () => {
+  // Opening: the file's X name and unit; a dated file's name alone; a name without a unit.
+  const first = open([dataset('a', 'cap1', ['V'])]);
+  assert.equal(first.figure.xLabel, 'Time [s]');
+  assert.equal(open([dataset('a', 'log', ['V'], 10, { timeOrigin: 1000 })]).figure.xLabel, 'Time');
+  assert.equal(open([dataset('a', 'idx', ['V'], 10, { xName: 'Sample', xUnit: '' })]).figure.xLabel, 'Sample');
+  assert.equal(open([dataset('a', 'ac', ['V'], 10, { xName: 'Frequency', xUnit: 'Hz' }), dataset('b', 'cap', ['V'])]).figure.xLabel, 'Frequency [Hz]');
+
+  const sweep = () => [shellOf(fromWaveformDataset(dataset('b', 'sweep', ['V'], 10, { xName: 'Frequency', xUnit: 'Hz' })))];
+  const into = (xLabel: string, traces = first.traces, replace = false) =>
+    ingestWithDefaults({ existingDatasets: first.datasets, existingTraces: traces, incoming: sweep(), figure: { ...first.figure, xLabel }, replace, palette: ['#111', '#222'] });
+
+  // Added to a plot that shows data: a label the visitor typed stays, and so do the plot's own and an emptied one.
+  assert.equal(into('Time after the trigger').figure.xLabel, 'Time after the trigger');
+  assert.equal(into('Time [s]').figure.xLabel, 'Time [s]');
+  assert.equal(into('').figure.xLabel, '');
+  // The rest of the add is as before: the title stays, the new trace is there.
+  const added = into('Time after the trigger');
+  assert.equal(added.figure.title, first.figure.title);
+  assert.equal(added.traces.length, 2);
+
+  // A new workspace takes the new file's name, whatever the label was.
+  assert.equal(into('Time after the trigger', first.traces, true).figure.xLabel, 'Frequency [Hz]');
+  // Added to a plot that shows nothing (every trace hidden, or none left): the file names the axis, as it sets log X.
+  assert.equal(into('Time after the trigger', first.traces.map((t) => ({ ...t, visible: false }))).figure.xLabel, 'Frequency [Hz]');
+  assert.equal(into('Time after the trigger', []).figure.xLabel, 'Frequency [Hz]');
+});

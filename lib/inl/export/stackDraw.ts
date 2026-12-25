@@ -45,7 +45,7 @@ function lowest(it: DisplayItem): number {
   return it.y + it.h;
 }
 
-/** K27b (BL593): how far below its plots a part draws something it keeps with a shared x axis (the Runs map's scale). */
+/** K27b (BL893): how far below its plots a part draws something it keeps with a shared x axis (the Runs map's scale). */
 function keptUnder(b: Built, height: number): number {
   const { bottom } = plotSpan(b);
   let m = bottom;
@@ -75,7 +75,7 @@ export function stackBuilt(s: StackInput, chart: (fi: FigureInput) => Built): Bu
   const bottoms = probes.map((b, i) => Math.max(60, first0[i]) - plotSpan(b).bottom);
   const titled = stackTitled(s);
   const lift = titled ? Math.max(0, LETTER_ROOM - tops[0]) : 0;
-  // K26b (BL597): apart, a part's title needs its room under the x label of the part above.
+  // K26b (BL897): apart, a part's title needs its room under the x label of the part above.
   const gap = s.shareX ? STACK_GAP.shared : STACK_GAP.apart + (titled ? LETTER_ROOM - 4 : 0);
   let fixed = lift + tops[0] + bottoms[n - 1] + (n - 1) * gap;
   const under = probes.map((b, i) => (s.shareX && i < n - 1 ? keptUnder(b, Math.max(60, first0[i])) : 0));
@@ -116,7 +116,7 @@ export function stackBuilt(s: StackInput, chart: (fi: FigureInput) => Built): Bu
     const before = new Map(named);
     for (const t of b.traces) {
       if (s.own) {
-        // K27b (BL593): combined figures: each trace its part's own, named once in the legend where they are alike.
+        // K27b (BL893): combined figures: each trace its part's own, named once in the legend where they are alike.
         const id = `${part.id}:${t.id}`;
         const st = s.style?.traces[id];
         const base = st?.label || t.label;

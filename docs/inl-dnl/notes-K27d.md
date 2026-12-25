@@ -1,7 +1,7 @@
-# Notes K27d: the regrouping's test, the pair's clock at a large rate difference, the DNL bars of two runs (BL704, BL587), 2026-12-23
+# Notes K27d: the regrouping's test, the pair's clock at a large rate difference, the DNL bars of two runs (BL804, BL887), 2026-12-23
 
 Step K27d of [backlog-sweep.md](backlog-sweep.md), beside K27c in the same checkout. fe831ffa: the test K27a's fix
-lacked. 82a58757: BL704. BL587 is research: the cause is found, no rule tried passes in every case, and the engine is
+lacked. 82a58757: BL804. BL887 is research: the cause is found, no rule tried passes in every case, and the engine is
 unchanged. No golden changed.
 
 ## 1. The regrouping's test (fe831ffa)
@@ -10,7 +10,7 @@ unchanged. No golden changed.
 removed, another setting changes before the answer comes, and the log must still be taken out; an answer whose regrouping
 was undone is dropped. With the fix's line in `useInlSession.ts` put back to what it was, the first test fails.
 
-## 2. BL704: the pair's clock (`lib/inl/pairRate.ts`)
+## 2. BL804: the pair's clock (`lib/inl/pairRate.ts`)
 
 The vote looks for one offset, so it loses the pair when the rate moves the logs more than about ±5 readings apart.
 
@@ -50,7 +50,7 @@ in the worker with the stage's progress.
 the paired visits follow one level relation. Max INL and max DNL then start with "edges do not match" in the rail, the
 headline and the report, and the rail's note says what it means.
 
-## 3. BL587: what the DNL bars of two runs miss
+## 3. BL887: what the DNL bars of two runs miss
 
 **The degrees of freedom of the floor.** With two runs a step's run-to-run variance rests on one difference (1 degree of
 freedom, t = 12.7). D23 pools it per carry order, and raises an order whose estimate comes out small to a floor, the
@@ -149,18 +149,18 @@ On 82a58757 and 42f2905c (the latter adds only the harness script and an option)
 
 **Module map**
 
-- modules.md (lib/inl): pairRate.ts (K27d, BL704): `rateSearchJob(a, b, iv, dh, minShare, cost)` → `{found, unsureMs,
+- modules.md (lib/inl): pairRate.ts (K27d, BL804): `rateSearchJob(a, b, iv, dh, minShare, cost)` → `{found, unsureMs,
   note}`, `MAX_RATE`; called by pairs.ts `fitClockJob`. pairRepeat.ts exports `classOf`, pairVote.ts `lowerBound`.
   headline/view.ts: `data.unmet` of a row goes before the code.
 - modules-page.md: resultSources.ts `pairUnmet`, `ResultSource.unmet`; ResultTiles.tsx and ResultsRail.tsx show it.
 - modules-harness*.md: check-k27d.mjs and ref_k27d.py (`npm run check`); ui-k27d.mjs `k27dClock` (compare, or `--area
-  k27d`); dnl-bars.mjs (BL587, run by hand); check-coverage.mjs `first` (`--cov-first N`). Unit tests k27dRegroup, k27dRate.
+  k27d`); dnl-bars.mjs (BL887, run by hand); check-coverage.mjs `first` (`--cov-first N`). Unit tests k27dRegroup, k27dRate.
 
 **Words** (inlHeadView.ts, EN and NB): `inl.sum.unmet`, `inl.sum.unmetNote`.
 
 **howto.md** (K27c's file in this step): the clock is fitted at rates up to 2 % apart; "edges do not match" in the results.
 
-**Backlog**: BL704 to done. BL587: narrow to the decision below; the cause is known.
+**Backlog**: BL804 to done. BL887: narrow to the decision below; the cause is known.
 
 **New items (no ids)**
 

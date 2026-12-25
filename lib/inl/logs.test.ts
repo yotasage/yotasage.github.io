@@ -261,7 +261,7 @@ test('a time gap inside a part is found; clock corrections apply for display onl
   assert.equal(alignedTimes(view, { offsetMs: 0, ratePpm: 0, refMs: null, auto: true }), view.tMs);
 });
 
-test('K3, BL577: Instrument control\'s own files are recognised by their header as stamped by the PC clock, with the UTC offset', () => {
+test('K3, BL877: Instrument control\'s own files are recognised by their header as stamped by the PC clock, with the UTC offset', () => {
   const pc = (text: string, by: string, off: string | null) =>
     text.replace('#Mode;Unlimited\r\n', `#Mode;Unlimited\r\n#Logged By;${by}\r\n${off === null ? '' : `#UTC Offset;${off}\r\n`}`);
   const t0 = at(17, 13, 25, 39, 351);

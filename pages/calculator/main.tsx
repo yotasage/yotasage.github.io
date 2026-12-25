@@ -1,6 +1,8 @@
 import '../../lib/ui/i18nRegister/calculator';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import DisplaySettings from '../../components/Calculator/DisplaySettings';
+import ExamplesView from '../../components/Calculator/ExamplesView';
 import GuideView from '../../components/Calculator/GuideView';
 import HybridView from '../../components/Calculator/HybridView';
 import LayoutsView from '../../components/Calculator/LayoutsView';
@@ -8,12 +10,15 @@ import NotebookView from '../../components/Calculator/NotebookView';
 import QuickBarView from '../../components/Calculator/QuickBarView';
 import type { EvaluatedVariableInfo } from '../../components/Calculator/VariablesPanel';
 import PageHead from '../../components/PageHead';
-import ExamplesGallery, { type ExampleCardItem } from '../../components/UI/ExamplesGallery';
 import PillTabs, { type PillTabItem } from '../../components/UI/PillTabs';
 import ToolHeader, { type WorkspaceTab } from '../../components/UI/ToolHeader';
-import { type EvalEnv, type EvalResult, evaluateInput } from '../../lib/calc/eval';
+import { DEFAULT_NUMBER_FORMAT, type NumberFormat, setDisplayFormat } from '../../lib/calc/display';
+import { type EvalEnv, type EvalResult } from '../../lib/calc/eval';
 import { CALC_EXAMPLES } from '../../lib/calc/examples';
+import { buildHistoryEnv, resolveCommittedVariableExpr } from '../../lib/calc/history';
 import type { SmartCalcLayoutV1 } from '../../lib/calc/layouts';
+import { evaluateVariableSet } from '../../lib/calc/scope';
+import { splitCalcValueParts } from '../../lib/calc/tsv';
 import {
   type CalcWorkflowTab,
   clearHistoryStorage,
@@ -23,35 +28,23 @@ import {
   loadCustomLayouts,
   loadHistory,
   loadNotebookText,
+  loadNumberFormat,
   loadVariables,
   loadWorkflowTab,
   saveCustomLayouts,
   saveHistory,
   saveNotebookText,
+  saveNumberFormat,
   saveVariables,
   saveWorkflowTab,
   type StoredHistoryItem,
   type StoredVariable,
 } from '../../lib/calc/storage';
-import type { CalcValue } from '../../lib/calc/value';
-import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
+import { useI18n } from '../../lib/ui/i18n';
 import { useDesignSystemPage } from '../../lib/ui/theme';
 import styles from '../../styles/Calculator.module.css';
 
 type WorkspaceId = 'calculator' | 'layouts' | 'examples' | 'guide';
-
-function splitValueAndUnit(formatted: string): { numericPart: string; unitPart: string } {
-  const trimmed = formatted.trim();
-  const degOrPct = trimmed.match(/^(.+?)([°%])$/);
-  if (degOrPct) {
-    return { numericPart: degOrPct[1], unitPart: degOrPct[2] };
-  }
-  const spaceIdx = trimmed.lastIndexOf(' ');
-  if (spaceIdx === -1) return { numericPart: trimmed, unitPart: '' };
-  const tail = trimmed.slice(spaceIdx + 1);
-  if (/^[+-]?\d/.test(tail)) return { numericPart: trimmed, unitPart: '' };
-  return { numericPart: trimmed.slice(0, spaceIdx), unitPart: tail };
-}
 
 export default function SmartCalculatorPage() {
   useDesignSystemPage('#0284c7', '#38bdf8');
@@ -64,7 +57,16 @@ export default function SmartCalculatorPage() {
   const [variables, setVariables] = useState<StoredVariable[]>([]);
   const [notebookText, setNotebookText] = useState<string>(DEFAULT_NOTEBOOK_TEXT);
   const [customLayouts, setCustomLayouts] = useState<SmartCalcLayoutV1[]>([]);
+  const [numberFormat, setNumberFormat] = useState<NumberFormat>(DEFAULT_NUMBER_FORMAT);
   const [hydrated, setHydrated] = useState(false);
+  // The Examples tab works its examples out only once it is first opened, never on page load.
+  const [examplesOpened, setExamplesOpened] = useState(false);
+  if (workspace === 'examples' && !examplesOpened) setExamplesOpened(true);
+
+  // Every formatter reads the display format set here, before any view below renders; each memoised result lists
+  // `numberFormat` (directly, or through `sharedVars` and `evalEnv`, which it remakes) so its text is made again.
+  setDisplayFormat(numberFormat);
+  useEffect(() => () => setDisplayFormat(DEFAULT_NUMBER_FORMAT), []);
 
   useEffect(() => {
     setWorkflow(loadWorkflowTab());
@@ -72,6 +74,7 @@ export default function SmartCalculatorPage() {
     setVariables(loadVariables());
     setNotebookText(loadNotebookText());
     setCustomLayouts(loadCustomLayouts());
+    setNumberFormat(loadNumberFormat());
     setHydrated(true);
   }, []);
 
@@ -100,77 +103,55 @@ export default function SmartCalculatorPage() {
     saveCustomLayouts(customLayouts);
   }, [customLayouts, hydrated]);
 
-  // Sequentially evaluate stored variables so dependent variables update live when edited
+  useEffect(() => {
+    if (!hydrated) return;
+    saveNumberFormat(numberFormat);
+  }, [numberFormat, hydrated]);
+
+  // Evaluate stored variables so each may use any other (in any order) and dependents update live when edited
   const { sharedVars, evaluatedVars } = useMemo(() => {
-    const scope: Record<string, CalcValue> = {};
+    const { values, entries } = evaluateVariableSet(variables);
     const infoMap: Record<string, EvaluatedVariableInfo> = {};
 
     for (const v of variables) {
-      try {
-        const res = evaluateInput(v.expr, { vars: scope });
-        if (res.kind !== 'value') {
-          infoMap[v.name] = {
-            numericPart: res.text,
-            unitPart: '',
-            displayText: res.text,
-            baseSI: '',
-          };
-        } else {
-          scope[v.name] = res.value;
-          const { numericPart, unitPart } = splitValueAndUnit(res.text);
-          infoMap[v.name] = {
-            value: res.value,
-            numericPart,
-            unitPart,
-            displayText: res.text,
-            baseSI: res.baseSI,
-          };
-        }
-      } catch (err) {
+      const res = entries[v.name]?.result;
+      if (!res) {
         infoMap[v.name] = {
           numericPart: '',
           unitPart: '',
           displayText: '',
           baseSI: '',
-          error: err instanceof Error ? err.message : String(err),
+          error: entries[v.name]?.error ?? '',
+        };
+      } else if (res.kind !== 'value') {
+        infoMap[v.name] = {
+          numericPart: res.text,
+          unitPart: '',
+          displayText: res.text,
+          baseSI: '',
+        };
+      } else {
+        const { numericPart, unitPart } = splitCalcValueParts(res.value);
+        infoMap[v.name] = {
+          value: res.value,
+          numericPart,
+          unitPart,
+          displayText: res.text,
+          baseSI: res.baseSI,
         };
       }
     }
 
-    return { sharedVars: scope, evaluatedVars: infoMap };
-  }, [variables]);
+    return { sharedVars: values, evaluatedVars: infoMap };
+    // The texts depend on the display format.
+  }, [variables, numberFormat]);
 
-  // Reconstruct numeric CalcValues for history tape so ans / ans1..ansN work after reloads
-  const evalEnv = useMemo<EvalEnv>(() => {
-    const historyValues: CalcValue[] = [];
-    const runningVars: Record<string, CalcValue> = { ...sharedVars };
-    let lastAns: CalcValue | undefined;
-
-    for (const item of history) {
-      try {
-        const res = evaluateInput(item.expr, {
-          vars: runningVars,
-          ans: lastAns,
-          historyValues,
-        });
-        if (res.kind === 'value') {
-          historyValues.push(res.value);
-          lastAns = res.value;
-          if (res.assignedName && !(res.assignedName in runningVars)) {
-            runningVars[res.assignedName] = res.value;
-          }
-        }
-      } catch {
-        // Keep history resilient if an earlier variable was deleted
-      }
-    }
-
-    return {
-      vars: sharedVars,
-      ans: lastAns,
-      historyValues,
-    };
-  }, [sharedVars, history]);
+  // Reconstruct numeric CalcValues aligned 1:1 with the history tape so ans / ans1..ansN work after reloads
+  const evalEnv = useMemo<EvalEnv>(
+    () => buildHistoryEnv(history, sharedVars),
+    // A new env makes Hybrid and Quick bar format their results again.
+    [sharedVars, history, numberFormat],
+  );
 
   const upsertVariable = useCallback((name: string, varExpr: string) => {
     setVariables((prev) => {
@@ -183,9 +164,8 @@ export default function SmartCalculatorPage() {
   const handleCommit = useCallback(
     (committedExpr: string, result: EvalResult) => {
       if (result.assignedName) {
-        const eqIdx = committedExpr.indexOf('=');
-        const rhsExpr = eqIdx !== -1 ? committedExpr.slice(eqIdx + 1).trim() : committedExpr;
-        if (rhsExpr) upsertVariable(result.assignedName, rhsExpr);
+        const storedExpr = resolveCommittedVariableExpr(committedExpr, result);
+        if (storedExpr) upsertVariable(result.assignedName, storedExpr);
       }
 
       const item: StoredHistoryItem = {
@@ -197,6 +177,7 @@ export default function SmartCalculatorPage() {
         isSymbolic: result.kind === 'symbolic',
         assignedName: result.assignedName,
         timestamp: Date.now(),
+        value: result.kind === 'value' ? result.value : undefined,
       };
       setHistory((prev) => [...prev, item]);
     },
@@ -264,6 +245,19 @@ export default function SmartCalculatorPage() {
     [workflow],
   );
 
+  // The Guide's Lines / Plain text entry: its sheet goes below the visitor's own, which is kept.
+  const handleTryNotebook = useCallback((sheet: string) => {
+    setNotebookText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${sheet}` : sheet));
+    setWorkflow('notebook');
+    setWorkspace('calculator');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const handleOpenExamples = useCallback(() => {
+    setWorkspace('examples');
+    window.scrollTo({ top: 0 });
+  }, []);
+
   const handleSelectExample = useCallback((id: string) => {
     const ex = CALC_EXAMPLES.find((p) => p.id === id);
     if (!ex) return;
@@ -278,31 +272,22 @@ export default function SmartCalculatorPage() {
         return next;
       });
     }
-    setExpr(ex.expr);
-    if (ex.notebookText) {
-      setNotebookText(ex.notebookText);
+    if (ex.workflow === 'notebook') {
+      setNotebookText(ex.notebookText ?? '');
+    } else {
+      setExpr(ex.expr);
     }
     setWorkflow(ex.workflow);
     setWorkspace('calculator');
+    // The Examples tab may be scrolled far down; the example opens at the top of the calculator.
+    window.scrollTo({ top: 0 });
   }, []);
-
-  const exampleItems: readonly ExampleCardItem[] = useMemo(
-    () =>
-      CALC_EXAMPLES.map((p) => ({
-        id: p.id,
-        tag: t(p.tagKey as TranslationKey),
-        code: p.code,
-        title: t(p.titleKey as TranslationKey),
-        description: t(p.descKey as TranslationKey),
-      })),
-    [t],
-  );
 
   const workspaces: readonly WorkspaceTab<WorkspaceId>[] = useMemo(
     () => [
       { id: 'calculator', label: t('calc.workspace.calculator') },
       { id: 'layouts', label: t('calc.workspace.layouts') },
-      { id: 'examples', label: t('ex.tab') },
+      { id: 'examples', label: t('ex.calc.tab') },
       { id: 'guide', label: t('calc.workspace.guide') },
     ],
     [t],
@@ -321,7 +306,7 @@ export default function SmartCalculatorPage() {
     <div className={styles.page} data-ds="v2">
       <PageHead
         title={t('calc.pageTitle')}
-        description="Unit-aware engineering calculator with SI auto-prefixing, complex phasors, editable variables with Excel copy, symbolic and numerical calculus, and bidirectional equation layouts."
+        description={t('calc.metaDescription')}
         path="/calculator/main"
         ogImage="/og/home.png"
         ogAlt="yotasage.github.io browser engineering and utility tools overview"
@@ -343,13 +328,16 @@ export default function SmartCalculatorPage() {
         >
           <div className={styles.topStrip}>
             <p className={styles.lead}>{t('calc.lead')}</p>
-            <PillTabs<CalcWorkflowTab>
-              items={workflowTabs}
-              value={workflow}
-              onChange={setWorkflow}
-              ariaLabel={t('calc.workflow.aria')}
-              size="sm"
-            />
+            <div className={styles.stripControls}>
+              <PillTabs<CalcWorkflowTab>
+                items={workflowTabs}
+                value={workflow}
+                onChange={setWorkflow}
+                ariaLabel={t('calc.workflow.aria')}
+                size="sm"
+              />
+              <DisplaySettings format={numberFormat} onChange={setNumberFormat} />
+            </div>
           </div>
 
           {workflow === 'hybrid' && (
@@ -397,6 +385,7 @@ export default function SmartCalculatorPage() {
           aria-label={t('calc.workspace.layouts')}
         >
           <LayoutsView
+            storedVars={sharedVars}
             customLayouts={customLayouts}
             onSaveCustomLayout={handleSaveCustomLayout}
             onImportCustomLayouts={handleImportCustomLayouts}
@@ -408,15 +397,9 @@ export default function SmartCalculatorPage() {
         <section
           className={styles.workspacePanel}
           hidden={workspace !== 'examples'}
-          aria-label={t('ex.tab')}
+          aria-label={t('ex.calc.tab')}
         >
-          <ExamplesGallery
-            title={t('ex.calc.title')}
-            subtitle={t('ex.calc.lead')}
-            items={exampleItems}
-            defaultActionLabel={t('ex.calc.action')}
-            onSelect={handleSelectExample}
-          />
+          {examplesOpened && <ExamplesView numberFormat={numberFormat} onSelect={handleSelectExample} />}
         </section>
 
         <section
@@ -424,7 +407,11 @@ export default function SmartCalculatorPage() {
           hidden={workspace !== 'guide'}
           aria-label={t('calc.workspace.guide')}
         >
-          <GuideView onTryExample={handleSendToCalculator} />
+          <GuideView
+            onTryExample={handleSendToCalculator}
+            onTryNotebook={handleTryNotebook}
+            onOpenExamples={handleOpenExamples}
+          />
         </section>
       </main>
     </div>

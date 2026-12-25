@@ -16,6 +16,8 @@ interface Props {
   yes: string;
   no: string;
   onYes: () => void;
+  /** The label may go where the button is narrow (a card's secondary actions): `data-fold` on the button. */
+  fold?: boolean;
   children?: React.ReactNode;
 }
 
@@ -24,7 +26,7 @@ interface Props {
  * it asks first, in its own place, with the keeping answer focused, so one stray click or key press cannot put a gap
  * in a run of hours. Escape keeps the log too. No dialog and no mode: the question is two buttons where the one was.
  */
-export default function Confirm({ label, className, disabled, title, testId, act, guard, question, yes, no, onYes, children }: Props) {
+export default function Confirm({ label, className, disabled, title, testId, act, guard, question, yes, no, onYes, fold, children }: Props) {
   const [asked, setAsked] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const back = useRef(false);
@@ -56,13 +58,15 @@ export default function Confirm({ label, className, disabled, title, testId, act
       title={title}
       data-testid={testId}
       data-act={act}
+      data-fold={fold ? '' : undefined}
+      aria-label={fold ? label : undefined}
       onClick={() => {
         const time = guard();
         if (time === null) onYes();
         else setAsked(time);
       }}
     >
-      {children}{label}
+      {children}<span data-lbl="">{label}</span>
     </button>
   );
 }

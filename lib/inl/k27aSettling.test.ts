@@ -1,4 +1,4 @@
-// Step K27a, BL591: the settling chart's other data: the profile of each band of visit lengths, kept with the steps
+// Step K27a, BL891: the settling chart's other data: the profile of each band of visit lengths, kept with the steps
 // result, and one visit's own edges, asked of the core.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -23,7 +23,7 @@ async function analyse(s: SynthLogSpec) {
   return { core, id, key: r.steps.key, x: part.values, sr: r.steps.value as StepsResult };
 }
 
-test('BL591: a log of two dwells keeps a profile per band, each the one of its own visits alone', async () => {
+test('BL891: a log of two dwells keeps a profile per band, each the one of its own visits alone', async () => {
   const { x, sr } = await analyse(spec({
     settleTauS: 0.6, steps: [...[1, -1, 1, -1].map((dir) => ({ kind: 'run' as const, dir: dir as 1 | -1, dwell: 10 })), ...[1, -1, 1].map((dir) => ({ kind: 'run' as const, dir: dir as 1 | -1, dwell: 120 }))],
   }));
@@ -43,13 +43,13 @@ test('BL591: a log of two dwells keeps a profile per band, each the one of its o
   assert.notEqual(sr.settlingBands![0].J, sr.settlingBands![1].J);
 });
 
-test('BL591: a log of one dwell keeps its steps result as before', async () => {
+test('BL891: a log of one dwell keeps its steps result as before', async () => {
   const { sr } = await analyse(spec());
   assert.equal(sr.resolved.bands, undefined);
   assert.ok(!('settlingBands' in sr));
 });
 
-test('BL591: one step falls as the DAC settled, and its trims leave out what is unsettled', async () => {
+test('BL891: one step falls as the DAC settled, and its trims leave out what is unsettled', async () => {
   const { sr, x, core, id, key } = await analyse(spec());
   for (const i of [3, 20]) {
     const { profile: p, visit } = core.settling({ log: id, key, visit: i });
@@ -78,7 +78,7 @@ test('BL591: one step falls as the DAC settled, and its trims leave out what is 
   assert.equal(visitSettling(x, { ...sr, visits: [{ ...sr.visits[1], end: sr.visits[1].start + 3 }] }, 0, 1000), null);
 });
 
-test('BL591: a question about an older result is refused, and the messages are checked', async () => {
+test('BL891: a question about an older result is refused, and the messages are checked', async () => {
   const { core, id, key } = await analyse(spec());
   await core.analyse({ v: 1, defaults: { steps: { k: 9 } } });
   assert.throws(() => core.settling({ log: id, key, visit: 1 }), /analysed again/);

@@ -1,4 +1,4 @@
-// K28 (BL715): a code range typed on the DAC charts: the codes in view, the x axis, and the value axes fitted to what
+// K28 (BL815): a code range typed on the DAC charts: the codes in view, the x axis, and the value axes fitted to what
 // each chart draws there, on every chart drawn against the code (the golden charts, drawn as the page draws them).
 import assert from 'node:assert/strict';
 import test from 'node:test';

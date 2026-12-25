@@ -10,13 +10,13 @@
 // K1: the vote, edge lists and matching are in pairVote.ts, the checks of a staircase that repeats in pairRepeat.ts, and
 // the clock is fitted onto the log whose readings start first (pairClocks.ts, BL242), so a swap of P and N keeps each
 // log's correction; `PairResult.fit` is still N's clock onto P's. 
-// K27d (BL704): a pair whose clocks' rates differ too much for one offset gets both from a search (pairRate.ts).
-// K30 (BL714): a match is taken only when its edges say more than chance would let two unrelated logs' say (pairChance.ts).
+// K27d (BL804): a pair whose clocks' rates differ too much for one offset gets both from a search (pairRate.ts).
+// K30 (BL814): a match is taken only when its edges say more than chance would let two unrelated logs' say (pairChance.ts).
 // Framework-free. The vote is 512 × edges comparisons
 // and the pairing linear in the readings (on the owner's A3/B3 1.2–2.5 s and 0.5–1.2 s), so `pairJob` and
 // `fitClockJob` are generators that yield their progress after a bounded amount of work (BL514, as the steps stage's L5
 // slicing) for the worker to drive in slices; `analysePair` and `fitClock` run them to the end.
-// BL577: two logs stamped by a PC's clock (Instrument control's own files, `LogView.pcClock`) keep that clock (`knownClock`):
+// BL877: two logs stamped by a PC's clock (Instrument control's own files, `LogView.pcClock`) keep that clock (`knownClock`):
 // no vote; the edges matched at it are reported as a fit's.
 import type { LevelsResult } from './levelTypes';
 import type {
@@ -109,7 +109,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     fit.notes.push(`${why}: header clocks, typed offset`);
     return finish();
   };
-  // BL577: two logs stamped by a PC's clock (Instrument control's own files) share it: the clock is known, no vote;
+  // BL877: two logs stamped by a PC's clock (Instrument control's own files) share it: the clock is known, no vote;
   // the edges matched at it are reported as a fit's would be.
   const known = knownClock(ref.view, other.view);
   if (known) {
@@ -153,7 +153,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
   let best: { cand: ClockCandidate; mt: Matches } | null = null;
   const refined: Array<{ cand: ClockCandidate; mt: Matches }> = [];
   const score = (c: ClockCandidate) => c.matched + c.agree;
-  // K30 (BL714): what a match says against chance (pairChance.ts).
+  // K30 (BL814): what a match says against chance (pairChance.ts).
   const [sa, sb] = [coverOf(ref.view, ref.steps), coverOf(other.view, other.steps)];
   const dh = -cs.fallbackOffsetMs;
   const judge = function* (mt: Matches, relation: 'same' | 'opposite', leans = 2 * cs.matchIntervals): Generator<PairProgress, Evidence, void> {
@@ -173,7 +173,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
     if (!best || score(r.cand) > score(best.cand) || (score(r.cand) === score(best.cand) && r.cand.rmsReadings < best.cand.rmsReadings)) best = r;
   }
   fit.candidates.sort((x, y) => score(y) - score(x));
-  // K27d (BL704): the rates may differ by more than one offset can follow; a rate is looked for then (pairRate.ts).
+  // K27d (BL804): the rates may differ by more than one offset can follow; a rate is looked for then (pairRate.ts).
   const rateSearch = function* (): Generator<PairProgress, 'found' | 'unsure' | null, void> {
     if (cs.rate !== 'auto') return null;
     const job = rateSearchJob(a, b, iv, -cs.fallbackOffsetMs, cs.minMatchShare, cost);
@@ -271,7 +271,7 @@ export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: 
   return yield* finish();
 }
 
-/** BL577: the clock of `other` onto `ref` when both are stamped by a PC's clock (the UTC offsets' difference), else null. */
+/** BL877: the clock of `other` onto `ref` when both are stamped by a PC's clock (the UTC offsets' difference), else null. */
 export function knownClock(ref: LogView, other: LogView): LogClock | null {
   const a = ref.pcClock;
   const b = other.pcClock;
@@ -281,7 +281,7 @@ export function knownClock(ref: LogView, other: LogView): LogClock | null {
 }
 
 /** Step 3 of the fit: offset (median) and rate (least squares of t_other − t_ref against t_ref, centred) from the
- *  matched edges, into `fit`; with a `known` clock (BL577) they are reported and the known clock is kept. */
+ *  matched edges, into `fit`; with a `known` clock (BL877) they are reported and the known clock is kept. */
 function fromMatches(fit: ClockFit, a: EdgeList, b: EdgeList, mt: Matches, iv: number, ov: LogView, cs: ClockSettings, known: LogClock | null): void {
   const m = mt.m;
   const x = new Float64Array(m);
@@ -337,7 +337,7 @@ function fromMatches(fit: ClockFit, a: EdgeList, b: EdgeList, mt: Matches, iv: n
   fit.rate = { ppm: s * 1e6, sePpm: se * 1e6, significant, shiftReadings: shift, kept };
   fit.residual = kept ? { rmsReadings: Math.sqrt(ss1 / m), maxReadings: max1, offsetOnlyRms: Math.sqrt(ss0 / m) } : { rmsReadings: Math.sqrt(ss0 / m), maxReadings: max0, offsetOnlyRms: Math.sqrt(ss0 / m) };
   if (known) {
-    // BL577: the PC clock stays; the measured offset (`diffMs`) and rate are reported only.
+    // BL877: the PC clock stays; the measured offset (`diffMs`) and rate are reported only.
     fit.clock = { ...known };
     fit.aheadMs = -known.offsetMs;
   } else if (kept) {

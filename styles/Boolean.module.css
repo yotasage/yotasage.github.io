@@ -159,8 +159,8 @@
 }
 
 .btnPrimary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
@@ -188,7 +188,7 @@
 .btnActiveSoft {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .segmented {
@@ -289,7 +289,7 @@
 .analysisTabActive {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 650;
 }
 
@@ -370,7 +370,7 @@
 
 .eqRemoveBtn:hover {
   border-color: var(--ds-bad);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   background: var(--ds-bad-soft);
 }
 
@@ -529,7 +529,7 @@
 
 .previewErr {
   font-size: 0.82rem;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .insertToolbar {
@@ -555,7 +555,7 @@
 .insertBtn:hover {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent-border);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .examplesRow {
@@ -595,7 +595,7 @@
 
 .exampleBtn:hover {
   border-color: var(--ds-accent);
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   background: var(--ds-accent-soft);
 }
 
@@ -636,7 +636,7 @@
   margin: 0;
   font-size: 0.84rem;
   font-weight: 650;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .resultEquation {
@@ -669,7 +669,7 @@
 .metricLabel {
   font-size: 0.76rem;
   font-weight: 600;
-  color: var(--ds-ink-3);
+  color: var(--ds-ink-2); /* on the result's tint the third ink is 4.48:1 in the dark theme */
 }
 
 .metricVal {
@@ -681,7 +681,7 @@
 .metricDelta {
   font-family: var(--ds-font-mono);
   font-size: 0.76rem;
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 600;
 }
 
@@ -698,12 +698,12 @@
 }
 
 .verifyOk {
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 560;
 }
 
 .verifyBad {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-weight: 580;
 }
 
@@ -867,7 +867,7 @@
 .workTag {
   font-size: 0.73rem;
   font-weight: 600;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .workMath {
@@ -900,7 +900,7 @@
   font-family: var(--ds-font-ui);
   font-size: 0.76rem;
   font-weight: 560;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -984,7 +984,7 @@
 
 .sameSideRuleName {
   font-weight: 620;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 /* Laws reference grid */
@@ -1088,7 +1088,7 @@
   margin: 0;
   font-size: 0.92rem;
   font-weight: 580;
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .errorHint {
@@ -1171,5 +1171,12 @@
     min-width: 0;
     width: 100%;
     max-width: 100%;
+  }
+}
+
+/* On a phone a tab is 44 px high for a finger (BL724). */
+@media (max-width: 640px) {
+  .analysisTab {
+    min-height: 44px;
   }
 }

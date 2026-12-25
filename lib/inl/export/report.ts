@@ -54,7 +54,7 @@ export const plainSpaces = (s: string): string => s.replace(/\s*\u2192\s*/g, '\u
 
 export interface ReportChart {
   title: string;
-  /** `head`: the title's width on the line of `TITLE_LINE` above the chart, whose right end the chart may use (BL728). */
+  /** `head`: the title's width on the line of `TITLE_LINE` above the chart, whose right end the chart may use (BL828). */
   build(theme: ChartTheme, width: number, height: number, head?: number): DisplayList;
 }
 
@@ -133,7 +133,7 @@ const LINE = 12.5;
 const GAP = 12;
 const MIN_CHART_H = 130;
 const MAX_CHART_H = 230;
-/** K28 (BL722): a first page whose tables and texts leave its charts less than this gives them a page of their own. */
+/** K28 (BL822): a first page whose tables and texts leave its charts less than this gives them a page of their own. */
 const LOW_CHART_H = 100;
 
 type Measure = (text: string, css: string) => number;
@@ -496,7 +496,7 @@ ${table(adc, 'adc')}${adc.flatMap((s) => (s.notes ?? []).map((n) => `
         return `<table class="more" data-k="${esc(b.id)}"><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     }
   }).join('\n');
-  // K28 (BL722): a paragraph per kind of test.
+  // K28 (BL822): a paragraph per kind of test.
   const lines = (s: string) => s.split('\n').map((l) => `<p class="note">${esc(l)}</p>`).join('\n');
   return `<!DOCTYPE html>
 <html lang="${esc(r.lang)}"><head><meta charset="utf-8">

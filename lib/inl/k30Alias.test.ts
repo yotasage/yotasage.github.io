@@ -1,4 +1,4 @@
-// Step K30 (BL716, docs/inl-dnl/notes-K30.md): whether the runs can tell drift from INL (driftAlias.ts), on logs with a
+// Step K30 (BL816, docs/inl-dnl/notes-K30.md): whether the runs can tell drift from INL (driftAlias.ts), on logs with a
 // known drift. The rates of false and missed notes are the harness's study (check-driftbasis.mjs --sweep).
 import assert from 'node:assert/strict';
 import test from 'node:test';

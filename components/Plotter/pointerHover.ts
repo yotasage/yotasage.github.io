@@ -143,8 +143,10 @@ export function hoverMove(link: PlotHostLink, a: () => UsePlotCanvasPointerArgs,
     }
     if (now?.kind === 'vCursor' && closest && q.want.snap && !g.cursors.lockDeltaX && (now.cursorId === 'a' || now.cursorId === 'b')) {
       const id = reply.snap?.traceId ?? null;
-      if (now.cursorId === 'a' && g.cursors.aTraceId !== id) g.onUpdateCursors({ aTraceId: id });
-      if (now.cursorId === 'b' && g.cursors.bTraceId !== id) g.onUpdateCursors({ bTraceId: id });
+      // BL769: of a family also the run, which the cursor then reads.
+      const run = reply.snap?.run;
+      if (now.cursorId === 'a' && (g.cursors.aTraceId !== id || g.cursors.aRun !== run)) g.onUpdateCursors({ aTraceId: id, aRun: run });
+      if (now.cursorId === 'b' && (g.cursors.bTraceId !== id || g.cursors.bRun !== run)) g.onUpdateCursors({ bTraceId: id, bRun: run });
       return;
     }
     if (now || !layout) return;

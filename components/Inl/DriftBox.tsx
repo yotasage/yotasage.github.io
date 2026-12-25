@@ -67,7 +67,7 @@ function DriftChart({ view, source, mini = false }: { view: DriftView; source: R
   const canvas = useRef<HTMLCanvasElement | null>(null);
   // V4b-1: the view of the drift model or auxiliary chart of this source.
   const lg = useChartLegend({ key: chartKey(view.aux ? 'aux' : 'model', source.id), kind: view.aux ? 'aux' : 'model', wrap });
-  // K14 (BL433): text boxes and arrows on this chart too; K27c (BL598): markers on a time of the model or a visit.
+  // K14 (BL433): text boxes and arrows on this chart too; K27c (BL898): markers on a time of the model or a visit.
   const nt = useChartNotes({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, markers: true, legendSkip: lg.skip });
   const pv = usePlotView({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const cview = pv.view;

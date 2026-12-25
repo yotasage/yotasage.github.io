@@ -107,7 +107,7 @@ export const en = {
   'inl.xt.f.offsets': 'Readings shown',
   'inl.xt.f.letters': 'Panel letters (a), (b)',
   'inl.xt.f.sharex': 'One code axis for both',
-  // K27b (BL593): more composed figures, and two of the list made one.
+  // K27b (BL893): more composed figures, and two of the list made one.
   'inl.xt.kind.transfer-inl': 'Transfer over INL',
   'inl.xt.kind.runs-updown': 'Runs over Up/down',
   'inl.xt.kind.adc-hist-trans': 'Histogram over transitions',

@@ -8,7 +8,7 @@ export const en = {
     'Checked by automated tests: codes made by this site’s generator in every size and setting are read back exactly, and the previews are checked against the examples and test values of each format’s own standard. It is still new to real-world codes, so for something that matters, like a payment, a quick look at the details in the app you use is a good idea.',
   'qrread.status.more': 'More',
   'qrread.status.limits':
-    'Not yet: QR Code Model 1, an old form, is read up to version 6 only; a code that is badly damaged or blurred is found and outlined but not decoded. Reading is done by ZXing-C++, built into this page as WebAssembly.',
+    'Not yet: QR Code Model 1, an old form, is read up to version 6; versions 7 to 12 only from a clean, straight picture of just the code, and 13 and 14 not at all. A code that is badly damaged or blurred is found and outlined but not decoded. Reading is done by ZXing-C++, built into this page as WebAssembly.',
 
   // Main page workbench
   'qrread.open.title': 'Images and PDFs',
@@ -25,7 +25,6 @@ export const en = {
 
   'qrread.src.pastedImage': 'Pasted image',
   'qrread.src.text': 'Text',
-  'qrread.src.exampleCodes': 'Example codes',
   'qrread.src.cameraAt': 'Camera, {time}',
   'qrread.src.pdfPage': '{name}, page {page} of {pages}',
   'qrread.src.pdfErr': 'The PDF could not be opened.',
@@ -51,7 +50,7 @@ export const en = {
   'qrread.guide.symRmqrStrong': 'rMQR Code',
   'qrread.guide.symRmqr': ' — all 32 rectangular Micro QR sizes (ISO/IEC 23941).',
   'qrread.guide.symQr1Strong': 'QR Code Model 1',
-  'qrread.guide.symQr1': ' — legacy versions 1–6 (versions 7+ are not supported by ZXing-C++).',
+  'qrread.guide.symQr1': ' — legacy versions 1–6; 7–12 from a clean, straight picture of just the code.',
   'qrread.guide.symOtherStrong': 'Optional 1D & 2D barcodes',
   'qrread.guide.symOther':
     ' — enable “Other barcodes too” to decode Data Matrix, Aztec, PDF417, MaxiCode, EAN-13/8, UPC-A/E, Code 128, Code 39, ITF, and Codabar.',
@@ -232,7 +231,7 @@ export const nb: Record<keyof typeof en, string> = {
     'Verifisert med automatiske tester: koder laget med dette nettstedets generator i alle størrelser og innstillinger leses nøyaktig tilbake, og forhåndsvisningene er testet mot eksempler og testverdier fra hvert formats standard. Verktøyet er fortsatt nytt mot koder i felt, så for viktige ting som betalinger er det lurt å dobbeltsjekke detaljene i appen du bruker.',
   'qrread.status.more': 'Mer',
   'qrread.status.limits':
-    'Ikke ennå: QR-kode Modell 1 (et eldre format) støttes bare opp til versjon 6; sterkt skadede eller uskarpe koder blir funnet og markert, men ikke dekodet. Skanningen utføres av ZXing-C++ kompilert til WebAssembly direkte i denne siden.',
+    'Ikke ennå: QR-kode Modell 1 (et eldre format) leses opp til versjon 6; versjon 7 til 12 bare fra et rent, rett bilde av koden alene, og 13 og 14 ikke i det hele tatt. Sterkt skadede eller uskarpe koder blir funnet og markert, men ikke dekodet. Skanningen utføres av ZXing-C++ kompilert til WebAssembly direkte i denne siden.',
 
   // Main page workbench
   'qrread.open.title': 'Bilder og PDF-er',
@@ -249,7 +248,6 @@ export const nb: Record<keyof typeof en, string> = {
 
   'qrread.src.pastedImage': 'Innlimt bilde',
   'qrread.src.text': 'Tekst',
-  'qrread.src.exampleCodes': 'Eksempelkoder',
   'qrread.src.cameraAt': 'Kamera, {time}',
   'qrread.src.pdfPage': '{name}, side {page} av {pages}',
   'qrread.src.pdfErr': 'PDF-filen kunne ikke åpnes.',
@@ -275,7 +273,7 @@ export const nb: Record<keyof typeof en, string> = {
   'qrread.guide.symRmqrStrong': 'rMQR-kode',
   'qrread.guide.symRmqr': ' — alle 32 rektangulære Micro QR-størrelser (ISO/IEC 23941).',
   'qrread.guide.symQr1Strong': 'QR-kode Modell 1',
-  'qrread.guide.symQr1': ' — eldre versjoner 1–6 (versjon 7+ støttes ikke av ZXing-C++).',
+  'qrread.guide.symQr1': ' — eldre versjoner 1–6; 7–12 fra et rent, rett bilde av koden alene.',
   'qrread.guide.symOtherStrong': 'Valgfrie 1D- og 2D-strekkoder',
   'qrread.guide.symOther':
     ' — slå på «Andre strekkoder også» for å dekode Data Matrix, Aztec, PDF417, MaxiCode, EAN-13/8, UPC-A/E, Code 128, Code 39, ITF og Codabar.',

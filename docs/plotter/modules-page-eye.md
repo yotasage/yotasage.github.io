@@ -55,7 +55,7 @@ split from [modules-page.md](modules-page.md) to keep it under 40 kB. Logic: `li
 
 ## O2e: the fold in steps
 
-- The data core folds the eye in steps (lib/plotter/worker/eyeFold.ts, core.ts `prepareEye`); its frames draw only
+- The data core folds the eye in steps (lib/plotter/worker/eyeFold.ts, eyePrep.ts); its frames draw only
   what is kept and say so (`LayoutSnapshot.eyePending`). [hostEyePrep.ts](../../components/Plotter/hostEyePrep.ts)
   (`HostEyePrep`, the link's `eyePrep`): the core's `eyePrep` replies as a `JobProgress` (`progress`, `onChange`), on
   `ready` the link asks its last frame again (`lastAsk`), and the `idle` replies' `longestMs` for

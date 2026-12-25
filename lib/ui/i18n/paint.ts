@@ -15,7 +15,6 @@ export const en = {
   'paint.action.redo': 'Redo',
   'paint.action.copy': 'Copy',
   'paint.action.copyTooltip': 'Copy PNG to clipboard (Ctrl+C)',
-  'paint.action.copyMerged': 'Copy Merged',
   'paint.action.paste': 'Paste',
   'paint.action.pasteTooltip': 'Paste image from clipboard (Ctrl+V)',
   'paint.action.crop': 'Crop',
@@ -133,7 +132,6 @@ export const en = {
   'paint.layer.hide': 'Hide layer',
   'paint.layer.rename': 'Rename layer',
   'paint.layer.background': 'Background',
-  'paint.layer.pasted': 'Pasted Layer',
   'paint.blend.normal': 'Normal',
   'paint.blend.multiply': 'Multiply',
   'paint.blend.screen': 'Screen',
@@ -145,7 +143,6 @@ export const en = {
   // Modals
   'paint.modal.apply': 'Apply',
   'paint.modal.cancel': 'Cancel',
-  'paint.modal.close': 'Close',
   'paint.modal.width': 'Width (px)',
   'paint.modal.height': 'Height (px)',
   'paint.modal.lockAspect': 'Maintain aspect ratio',
@@ -174,7 +171,6 @@ export const en = {
 
   // Color Styles & Adjustments
   'paint.modal.colorStylesTitle': 'Color Styles',
-  'paint.modal.colorStylesScope': 'Target',
   'paint.modal.threshold': 'Black / White Threshold',
   'paint.modal.posterizeLevels': 'Color Levels',
   'paint.style.grayscale': 'Grayscale',
@@ -258,7 +254,6 @@ export const nb: Record<keyof typeof en, string> = {
   'paint.action.redo': 'Gjør om',
   'paint.action.copy': 'Kopier',
   'paint.action.copyTooltip': 'Kopier PNG til utklippstavle (Ctrl+C)',
-  'paint.action.copyMerged': 'Kopier sammenslått',
   'paint.action.paste': 'Lim inn',
   'paint.action.pasteTooltip': 'Lim inn bilde fra utklippstavle (Ctrl+V)',
   'paint.action.crop': 'Beskjær',
@@ -376,7 +371,6 @@ export const nb: Record<keyof typeof en, string> = {
   'paint.layer.hide': 'Skjul lag',
   'paint.layer.rename': 'Gi nytt navn',
   'paint.layer.background': 'Bakgrunn',
-  'paint.layer.pasted': 'Innlimt lag',
   'paint.blend.normal': 'Normal',
   'paint.blend.multiply': 'Multipliser',
   'paint.blend.screen': 'Skjerm',
@@ -388,7 +382,6 @@ export const nb: Record<keyof typeof en, string> = {
   // Modals
   'paint.modal.apply': 'Bruk',
   'paint.modal.cancel': 'Avbryt',
-  'paint.modal.close': 'Lukk',
   'paint.modal.width': 'Bredde (px)',
   'paint.modal.height': 'Høyde (px)',
   'paint.modal.lockAspect': 'Behold sideforhold',
@@ -417,7 +410,6 @@ export const nb: Record<keyof typeof en, string> = {
 
   // Color Styles & Adjustments
   'paint.modal.colorStylesTitle': 'Fargestiler',
-  'paint.modal.colorStylesScope': 'Mål',
   'paint.modal.threshold': 'Svart / hvitt-terskel',
   'paint.modal.posterizeLevels': 'Fargenivåer',
   'paint.style.grayscale': 'Gråtoner',

@@ -1,5 +1,5 @@
 /**
- * K27b (BL703): the theory's figures with a palette's dash and marker cycle, the look's legend and their notes. The
+ * K27b (BL803): the theory's figures with a palette's dash and marker cycle, the look's legend and their notes. The
  * legend's entries are checked against what each figure really draws, its place against the panels, and the swatches
  * against each other in Greyscale and Black, where colour does not tell them apart.
  */

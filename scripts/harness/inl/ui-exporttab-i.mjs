@@ -122,12 +122,12 @@ export async function exportK19cChecks(browser, base, h) {
     title: !!document.querySelector('[data-testid=inl-xt-f-title]'),
     size: !!document.querySelector('[data-testid=inl-xt-f-size-own]'),
   }));
-  ok(tab.note && tab.delta && !tab.axes && !tab.traces && tab.notes && tab.title && tab.size, 'K19c (BL478): the Figure tab of a theory figure has its note, the sum\'s position, the title and the size, and since K27b (BL703) notes; no axes or traces', JSON.stringify(tab));
+  ok(tab.note && tab.delta && !tab.axes && !tab.traces && tab.notes && tab.title && tab.size, 'K19c (BL478): the Figure tab of a theory figure has its note, the sum\'s position, the title and the size, and since K27b (BL803) notes; no axes or traces', JSON.stringify(tab));
   await page.click('[data-testid=inl-xt-copy]');
   const copy = await page.evaluate(() => Object.fromEntries(['png', 'svg', 'python', 'tikz', 'data'].map((k) => [k, !!document.querySelector(`[data-testid=inl-xt-copy-${k}]`)?.matches(':disabled,[aria-disabled=true],[data-disabled]')])));
   await page.keyboard.press('Escape');
-  // K26b (BL596): Python and TikZ of the drawn shapes since; data stays off.
-  ok(!copy.png && !copy.svg && !copy.python && !copy.tikz && copy.data, 'K19c (BL478), K26b (BL596): Copy ▾ gives a theory figure as PNG, SVG, Python and TikZ; data is off', JSON.stringify(copy));
+  // K26b (BL896): Python and TikZ of the drawn shapes since; data stays off.
+  ok(!copy.png && !copy.svg && !copy.python && !copy.tikz && copy.data, 'K19c (BL478), K26b (BL896): Copy ▾ gives a theory figure as PNG, SVG, Python and TikZ; data is off', JSON.stringify(copy));
   let sig = await canvasSig(page);
   const df = page.locator('[data-testid=inl-xt-th-delta]');
   await df.fill('-1.2');

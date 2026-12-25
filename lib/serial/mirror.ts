@@ -321,6 +321,9 @@ export class ValueTrack {
   texts: string[] = [];
   nums: number[] = [];
   time = NaN;
+  /** BL624 (D728): each column's newest text that was not empty ('' when none yet), and its time (NaN then). */
+  last: string[] = [];
+  lastTimes: number[] = [];
   /** History ring: `times[i]` and `values[i * columns.length + c]`, `count` valid, newest at `(head − 1) mod cap`. */
   times: Float64Array;
   values: Float64Array = new Float64Array(0);
@@ -331,15 +334,29 @@ export class ValueTrack {
     this.times = new Float64Array(capacity);
   }
 
-  push(time: number, columns: string[], texts: string[], nums: number[]): void {
+  /** A record. `last` and `lastTimes` are the worker's (a batch brings only its newest record, so a value an earlier
+   * line of the batch gave is in them alone); without them they are kept here from the records pushed. */
+  push(time: number, columns: string[], texts: string[], nums: number[], last?: string[], lastTimes?: number[]): void {
     if (columns.length !== this.columns.length || columns.some((c, i) => c !== this.columns[i])) {
       this.columns = columns;
       this.values = new Float64Array(this.capacity * columns.length);
       this.head = this.count = 0;
+      this.last = columns.map(() => '');
+      this.lastTimes = columns.map(() => NaN);
     }
     this.texts = texts;
     this.nums = nums;
     this.time = time;
+    if (last && lastTimes) {
+      this.last = last;
+      this.lastTimes = lastTimes;
+    } else {
+      for (let c = 0; c < texts.length; c++) {
+        if (texts[c] === '' || texts[c] === undefined) continue;
+        this.last[c] = texts[c];
+        this.lastTimes[c] = time;
+      }
+    }
     const k = columns.length, h = this.head;
     this.times[h] = time;
     for (let c = 0; c < k; c++) this.values[h * k + c] = nums[c] ?? NaN;

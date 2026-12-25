@@ -28,7 +28,7 @@ export interface PyExtras {
   unit?: string;
   /** E7a: a marker's label from its code and value, as the drawn figure words it (annotate.ts `NoteOptions.label`). */
   label?: (code: number, value: number, trace: string, x: number) => string;
-  /** K27b (BL593): where the drawn stack has its legend (look.ts `legendSpot`): a panel and place, or above. */
+  /** K27b (BL893): where the drawn stack has its legend (look.ts `legendSpot`): a panel and place, or above. */
   spot?: LegendSpotAt | null;
   /** E7a: what an empty text box shows (the page's `inl.ann.placeholder`, as the drawn figure). */
   placeholder?: string;
@@ -267,7 +267,7 @@ export function withLook(fig: PyFigure, f: FrameInput & { theme?: ChartTheme }):
 const INNER: readonly LegendLoc[] = ['upper right', 'upper left', 'lower left', 'lower right'];
 
 /**
- * K27b (BL593): a figure of several charts with its legend where the drawn figure has it (`spot`): an automatic one is
+ * K27b (BL893): a figure of several charts with its legend where the drawn figure has it (`spot`): an automatic one is
  * tried there first, then in every panel's corners (one free in the script's own layout), then above; one drawn above
  * goes straight above; a place the visitor chose names the panel it lies in. Outside places stay as they are.
  */

@@ -3,7 +3,7 @@
  * per chart kind (each trace hidden or recoloured, the legend's place) and the annotations per chart key (an opaque
  * slot that V5a types). Pure functions over plain objects for React state, and its three forms:
  *
- * - the session file's `plots` field and the settings link's short form: plotForms.ts (K12, BL583: loaded with the
+ * - the session file's `plots` field and the settings link's short form: plotForms.ts (K12, BL883: loaded with the
  *   session module only, not on the page's first load);
  * - the kept settings (`looksText`, `readLooks`; stored by lib/inl/memory/prefs.ts under `inl.plots.v1`): the looks.
  *

@@ -6,7 +6,7 @@ import { unpackedBatch } from './batch-case.mjs';
 import { GLYPH_WARNING, ok, pool, runPy, TIME_LIMIT_MS } from './py-util.mjs';
 
 /**
- * K26b (BL596): the theory's figures as matplotlib shapes (theoryCode.ts, theoryCases.ts: the 21 at IEEE one column and
+ * K26b (BL896): the theory's figures as matplotlib shapes (theoryCode.ts, theoryCases.ts: the 21 at IEEE one column and
  * four with the Export tab's look): each script runs, saves its PDF and PNG, and its check line has the page's size in
  * inches, every shape and every word of the drawn list (in the order drawn; cmr10's through cmuText), only colours the
  * list has (the look's palette), and no missing glyph.

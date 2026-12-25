@@ -6,6 +6,8 @@
 // bins of the analysis band at their power, the bins it claims for DC, the tone and its harmonics filled at its mean
 // noise per bin when its noise fill is on, else left out; bins outside the analysis band are not counted. Over the
 // whole analysis band this is P_n itself, so the band's integrated noise, mean density and SNR equal the analysis's.
+// Where the SNR convention counts the harmonics as noise, the band's SNR takes the counted harmonics' bins in the range
+// at their own power in place of their fill, as SINAD does (D48): no noise is counted twice.
 // A cursor is a bin of `r.spectrum` (bin k at k·df, DFT or Welch); a CZT zoom's own grid is not covered (U3b).
 
 import type { AnalysisResult, SpectrumScale, YAxisUnit } from './types';
@@ -56,8 +58,9 @@ export interface BandNoise {
   /** Mean density over the counted bins: input-referred unit/√Hz and dB re FS² (or 1 unit²) per Hz. */
   meanAsd: number;
   meanNsdDb: number;
-  /** 10·log10(P_s / noise) (with the harmonics in the range added when the SNR convention counts them). On two tones
-   *  (D45, U7h-2) P_s is both tones' power and the distortion products take the harmonics' place. */
+  /** 10·log10(P_s / noise); when the SNR convention counts the harmonics, the counted harmonics' bins in the range at
+   *  their own power in place of their fill (D48). On two tones (D45, U7h-2) P_s is both tones' power and the
+   *  distortion products take the harmonics' place. */
   snrDb: number;
   harmonicsIncluded: boolean;
   /** Two tones: `excluded` names the tones f₁, f₂ and the distortion products ("2f₁ − f₂"). */
@@ -108,9 +111,18 @@ export function bandNoise(r: CursorSource, first: number, last: number): BandNoi
   const mask = sp.noiseMask;
   let sumU = 0;
   let claimed = 0;
+  // The counted harmonics' (or products') bins in the range: how many, and their power.
+  let own = 0;
+  let sumH = 0;
   for (let k = lo; k <= hi; k++) {
     if (mask[k] === 1) sumU += p[k];
-    else claimed++;
+    else {
+      claimed++;
+      if (mask[k] === 2) {
+        own++;
+        sumH += p[k];
+      }
+    }
   }
   const filled = r.conditions.noiseFill;
   // The analysis's own sum and its floor clamp (lib/dsp/metrics.ts `account`: never under P_s·1e−30).
@@ -128,8 +140,8 @@ export function bandNoise(r: CursorSource, first: number, last: number): BandNoi
     for (const h of r.harmonics) if (h.leftOut === null && meets(h.bins[0], h.bins[1])) excluded.push(harmonicName(h));
   } else for (const h of r.bins.harmonicBins) if (meets(h.start, h.end)) excluded.push(`H${h.order}`);
   const harmonicsIncluded = !r.setup.conventions.snrExcludesHarmonics;
-  let harmonicPower = 0;
-  if (harmonicsIncluded) for (const h of r.harmonics) if (h.counted && h.bin >= lo && h.bin <= hi) harmonicPower += h.power;
+  // Noise and distortion as SINAD counts them (lib/dsp/metrics.ts `account`, nadPower): over the whole band the analysis's own.
+  const nad = harmonicsIncluded ? Math.max(r.tone.power * FLOOR_REL, sumU + sumH + (filled ? r.noise.fillDensity * (claimed - own) : 0)) : power;
   const bins = hi - lo + 1;
   const perBin = power / bins;
   const gainSq = sp.gainSq || 1;
@@ -145,7 +157,7 @@ export function bandNoise(r: CursorSource, first: number, last: number): BandNoi
     rms: Math.sqrt(power / gainSq),
     meanAsd: Math.sqrt(perBin / (Math.max(1e-30, sp.df) * gainSq)),
     meanNsdDb: unitLevel(sp, 'nsdDbfsHz')(perBin),
-    snrDb: 10 * Math.log10((r.tone.power + (pair ? r.secondTone!.power : 0)) / Math.max(1e-300, power + harmonicPower)),
+    snrDb: 10 * Math.log10((r.tone.power + (pair ? r.secondTone!.power : 0)) / Math.max(1e-300, nad)),
     harmonicsIncluded,
     products: pair !== null,
     toneInBand: r.tone.bin >= first && r.tone.bin <= last,

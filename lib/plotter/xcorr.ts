@@ -22,6 +22,7 @@
 
 import { decimateSteps, MACS_PER_SLICE, smoothAtLeast, stageFilter } from '../waveforms/decimate';
 import { fftSmoothSl, fftSmoothSlSteps, nextPow2 } from '../dsp/fft';
+import { FormulaError } from './formulaError';
 import type { Samples, Times } from './measurements';
 import { reportProgress, sliceStep, type Sl } from './worker/sliced';
 
@@ -595,7 +596,7 @@ export interface OwnAxis {
 export function* commonGridSl(x: Float64Array, a: Float64Array, b: Float64Array, cap: number, tick: () => void): Sl<{ dt: number; a: Float64Array; b: Float64Array; t0: number }> {
   const n = Math.min(x.length, a.length, b.length);
   const w: Win = { x, y: a, i0: 0, i1: n };
-  if (!(yield* ascendingSl(w, tick))) throw new Error('The X values must rise for this function.');
+  if (!(yield* ascendingSl(w, tick))) throw new FormulaError('rising');
   let dt = yield* uniformStepSl(w, tick);
   let ga = yield* cleanCopySl(a, 0, n, tick);
   let gb = yield* cleanCopySl(b, 0, n, tick);
@@ -619,7 +620,7 @@ export function* commonGridSl(x: Float64Array, a: Float64Array, b: Float64Array,
  */
 export function* xcorrTraceSl(x: Float64Array, a: Float64Array, b: Float64Array, maxLag: number | null): Sl<OwnAxis> {
   const n = Math.min(x.length, a.length, b.length);
-  if (n < 4) throw new Error('xcorr() needs at least 4 samples.');
+  if (n < 4) throw new FormulaError('fewSamples', { fn: 'xcorr', n: 4 });
   const tick = (): void => undefined;
   const g = yield* commonGridSl(x, a, b, XCORR_MAX_SAMPLES, tick);
   const m = g.a.length;

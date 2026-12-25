@@ -29,6 +29,12 @@ export interface AxisMap {
   offset: number;
 }
 
+/** A stretch of points drawn as a line of its own. */
+export interface XYRun {
+  start: number;
+  count: number;
+}
+
 const IDENT: AxisMap = { gain: 1, offset: 0 };
 
 /** Reusable state: the visited-cell map and the output indices (`-1` = pen up). */
@@ -48,13 +54,27 @@ export class XYReducer {
 
   /**
    * Reduces the first `n` points (default: the shorter array) and returns how many entries `indices` holds. Points
-   * with a non-finite coordinate are skipped and break the line.
+   * with a non-finite coordinate are skipped and break the line. With `runs` (a family of runs, BL754) only their
+   * points are read, each run a line of its own, never joined to the next.
    */
-  reduce(x: Values, y: Values, grid: XYGrid, opts: { lines?: boolean; n?: number; xMap?: AxisMap; yMap?: AxisMap } = {}): number {
-    const n = Math.max(0, Math.min(opts.n ?? Infinity, x.length, y.length));
+  reduce(x: Values, y: Values, grid: XYGrid, opts: { lines?: boolean; n?: number; xMap?: AxisMap; yMap?: AxisMap; runs?: readonly XYRun[] | null } = {}): number {
+    const len = Math.max(0, Math.min(opts.n ?? Infinity, x.length, y.length));
+    const runs = opts.runs ?? null;
+    let n = len;
+    if (runs) {
+      n = 0;
+      for (const r of runs) n += Math.max(0, Math.min(len, r.start + r.count) - r.start);
+    }
     const W = Math.max(1, Math.floor(grid.width));
     const H = Math.max(1, Math.floor(grid.height));
     this.length = 0;
+    if (n <= W * H && runs) {
+      for (const r of runs) {
+        if (this.length > 0) this.push(-1);
+        for (let i = r.start, to = Math.min(len, r.start + r.count); i < to; i++) this.push(i);
+      }
+      return this.length;
+    }
     if (n <= W * H) {
       if (this.indices.length < n) this.indices = new Int32Array(n);
       for (let i = 0; i < n; i++) this.indices[i] = i;
@@ -78,41 +98,48 @@ export class XYReducer {
     let prevOk = false; // the point before was finite
     let prevKept = false;
     let lastOut = -2; // last index written (-1 = pen up, -2 = nothing yet)
-    for (let i = 0; i < n; i++) {
-      const cxf = (fx(x[i] * xm.gain + xm.offset) - x0) * sx;
-      const cyf = (fy(y[i] * ym.gain + ym.offset) - y0) * sy;
-      if (!(cxf - cxf === 0 && cyf - cyf === 0)) {
-        prevOk = false;
-        prevKept = false;
-        continue;
-      }
-      // Cells, clamped one cell beyond the plot on each side (points beyond are all "outside").
-      const cx = cxf < -1 ? -2 : cxf >= W + 1 ? W + 1 : Math.floor(cxf);
-      const cy = cyf < -1 ? -2 : cyf >= H + 1 ? H + 1 : Math.floor(cyf);
-      let keep = false;
-      if (cx >= 0 && cx < W && cy >= 0 && cy < H) {
-        const cell = cy * W + cx;
-        if (visited[cell] === 0) {
-          visited[cell] = 1;
-          keep = true;
+    const lineCount = runs ? runs.length : 1;
+    for (let r = 0; r < lineCount; r++) {
+      const from = runs ? runs[r].start : 0;
+      const to = runs ? Math.min(len, from + runs[r].count) : n;
+      prevOk = false;
+      prevKept = false;
+      for (let i = from; i < to; i++) {
+        const cxf = (fx(x[i] * xm.gain + xm.offset) - x0) * sx;
+        const cyf = (fy(y[i] * ym.gain + ym.offset) - y0) * sy;
+        if (!(cxf - cxf === 0 && cyf - cyf === 0)) {
+          prevOk = false;
+          prevKept = false;
+          continue;
         }
+        // Cells, clamped one cell beyond the plot on each side (points beyond are all "outside").
+        const cx = cxf < -1 ? -2 : cxf >= W + 1 ? W + 1 : Math.floor(cxf);
+        const cy = cyf < -1 ? -2 : cyf >= H + 1 ? H + 1 : Math.floor(cyf);
+        let keep = false;
+        if (cx >= 0 && cx < W && cy >= 0 && cy < H) {
+          const cell = cy * W + cx;
+          if (visited[cell] === 0) {
+            visited[cell] = 1;
+            keep = true;
+          }
+        }
+        if (lines && !keep) {
+          if (!prevOk) keep = true; // starts a run
+          else if (cx - pcx > 1 || pcx - cx > 1 || cy - pcy > 1 || pcy - cy > 1) keep = true;
+        }
+        if (keep) {
+          if (lines && prevOk && !prevKept) {
+            if (lastOut !== -2 && lastOut !== -1) this.push(-1);
+            this.push(i - 1);
+          } else if (lines && !prevOk && lastOut >= 0) this.push(-1);
+          this.push(i);
+          lastOut = i;
+        }
+        prevKept = keep;
+        prevOk = true;
+        pcx = cx;
+        pcy = cy;
       }
-      if (lines && !keep) {
-        if (!prevOk) keep = true; // starts a run
-        else if (cx - pcx > 1 || pcx - cx > 1 || cy - pcy > 1 || pcy - cy > 1) keep = true;
-      }
-      if (keep) {
-        if (lines && prevOk && !prevKept) {
-          if (lastOut !== -2 && lastOut !== -1) this.push(-1);
-          this.push(i - 1);
-        } else if (lines && !prevOk && lastOut >= 0) this.push(-1);
-        this.push(i);
-        lastOut = i;
-      }
-      prevKept = keep;
-      prevOk = true;
-      pcx = cx;
-      pcy = cy;
     }
     return this.length;
   }

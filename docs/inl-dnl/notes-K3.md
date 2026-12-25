@@ -1,9 +1,9 @@
 # Notes: step K3 of the backlog sweep, levels and time (2026-12-18)
 
-Items: BL240 + BL257, BL241, BL577 (as the owner decided on 2026-12-18); BL239 was stopped on (below). Module maps:
+Items: BL240 + BL257, BL241, BL877 (as the owner decided on 2026-12-18); BL239 was stopped on (below). Module maps:
 [modules.md](modules.md) (logs.ts, levelTypes.ts, levels.ts, levelsNoisy.ts) and [modules-pairs.md](modules-pairs.md).
 
-## BL577: Instrument control's PC-clock files
+## BL877: Instrument control's PC-clock files
 
 - `logs.ts`: `isPcClockPart` recognises a part whose header has `#Logged By;… PC clock` (the reader keeps it as the
   field `Logged By`); `utcOffsetMinutes` reads `#UTC Offset;+01:00`; `joinLog` sets `LogView.pcClock` when every part

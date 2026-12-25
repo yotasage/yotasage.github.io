@@ -1,4 +1,4 @@
-// Step K30 (BL713; docs/inl-dnl/notes-K30.md): what the ½ crossing's uncertainty (lib/inl/adc/crossing.ts) leaves out.
+// Step K30 (BL813; docs/inl-dnl/notes-K30.md): what the ½ crossing's uncertainty (lib/inl/adc/crossing.ts) leaves out.
 // Stepped tests of a 32-level ADC at 0.1 LSB steps, noise with median 0, so the truth is the levels handed in. Per case,
 // from every resolved level of every seed: the mean z² = (T − truth)²/u², the share within the 95 % interval ±1.96 u, the
 // share over 4 u, and what makes z² up: the scatter of T over the seeds and its squared bias, both over the mean u².

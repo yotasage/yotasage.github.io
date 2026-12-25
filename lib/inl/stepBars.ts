@@ -1,5 +1,5 @@
 /**
- * K31 (BL587, notes-K31.md): the run-to-run term of a step between neighbouring codes, and the 95 % interval that goes
+ * K31 (BL887, notes-K31.md): the run-to-run term of a step between neighbouring codes, and the 95 % interval that goes
  * with it. With few runs the variance between them rests on one or two differences, and Welch–Satterthwaite with a pooled
  * floor held the true DNL in 91 % of the steps where 95 % was meant (notes-K27d.md, section 3).
  *

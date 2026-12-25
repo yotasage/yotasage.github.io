@@ -17,6 +17,27 @@
 //   E1c-2: a long Y label on two lines), and no legend text squeezed under 0.9 of its width (E51, fixed in E1c-2).
 //   F4 (BL341): every harmonic marker H2–H6 of the figure named, by its full callout or its short label ("H3"); with the
 //   caption (a plot 80 units tall) one has no room even short, XFAIL BL347.
+// - EXP-CHAR (BL707): the two-tone Products view, whose callouts name the products with subscript digits ("2f₁ − f₂"),
+//   at the Default layout (standard fonts) and IEEE one column (embedded STIX Two): the TikZ has no "?" and each
+//   callout's name with `\textsubscript{}` (its compile is EXP-TEX's row "two-tone products"); the PDF read by pdf.js
+//   has no "?", each name reads back with plain digits ("2f1 − f2"), and each of those digits is drawn at 0.6 of the
+//   callout's size, 0.15 of it under the baseline. The names are read from the SVG of the same figure, which writes
+//   the characters themselves. Files in out/exp/char-<layout>/.
+//   BL335: the same rows for the 12-bit example's Spectrum with the window at f₀ ("coh12 f0 window"): the tone's
+//   callout "f₀" and the legend's "Window at f₀"; a text whose embedded font has ₀ writes the character itself, which
+//   the rows count as read. Files in out/exp/char-f0-<layout>/.
+// - EXP-BOX (BL329): the callout boxes of the 12-bit example's and the two-tone example's Spectrum figure in the TikZ
+//   and the matplotlib file against the SVG of the same figure. Per callout, in figure units from its pin: the box's
+//   left edge, its top edge and its height, and whether the leader is dashed. The SVG's are read from its markup; the
+//   TikZ's from a compile of a copy of the file that prints each node's corners and its pin (`\typeout`, calc
+//   library); matplotlib's from a run of the script that prints each annotation's box patch (get_window_extent, 100
+//   units per inch). Limit `BOX_TOL`: 1 unit for both (a TikZ node is its line width larger, matplotlib's box follows its font's line height).
+//   The boxes' widths are each writer's own font's and are not compared. Files in out/exp/box-<case>/.
+//   BL742: both examples also at the IEEE one-column preset; the script is compared with the SVG of the figure at the
+//   960 units it is drawn at.
+//   BL713: the TikZ document is drawn 600 units wide, so its callouts are compared with the SVG of the same figure
+//   built 600 × 450 units (the matplotlib script's with the 960 × 720 one), and per file two more rows: no two
+//   callout boxes overlap (as none do in the SVG), and every box lies inside its plot (1 unit of slack).
 // Run alone: `npx tsx check.mjs --only=exp`.
 
 import { mkdirSync, readFileSync, rmSync, statSync, existsSync, writeFileSync } from 'node:fs';
@@ -34,7 +55,7 @@ import * as importedExpEn from '../../../lib/ui/i18n/fftExport.ts';
 import { figCases, VIEW } from './check-fig.mjs';
 import { fixture } from './fixtures/families.mjs';
 import { analyse } from './check-tone.mjs';
-import { readPdf } from './pdf-read.mjs';
+import { readPdf, smallTexts } from './pdf-read.mjs';
 import { findPdflatex, findPython, pool, run } from './code-runners.mjs';
 import { HERE, ROOT, guard, row, unwrap } from './lib.mjs';
 
@@ -51,6 +72,68 @@ const LOOK_ONLY = { shadows: 'the inside legend\'s drop shadow', transparent: 't
 /** The caption's words (as the Export dialog's `t`). */
 const DICT = { ...unwrap(importedResEn).en, ...unwrap(importedPlotEn).en, ...unwrap(importedExpEn).en };
 const capWords = (key, params) => (DICT[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params?.[k] ?? `{${k}}`));
+
+/** EXP-BOX: the largest difference from the SVG's box, in figure units (the old writers were 20 off). */
+const BOX_TOL = { tikz: 1, mpl: 1 };
+
+/** What names a callout in every format: its caption's digits and points (subscript digits as digits, TeX commands dropped). */
+const boxKey = (caption) => caption.replace(/\\[A-Za-z]+/g, '').replace(/[₀-₉]/g, (c) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(c))).replace(/[^0-9.]/g, '');
+
+/**
+ * The marker callouts of an SVG figure file: per text that ends in its point's coordinates "(x, y)" after a rounded
+ * box and its leader, the box from the pin and the dash (a reference line's label has one value and no pin).
+ */
+function svgCallouts(svg) {
+  const out = [];
+  const re = /<path d="M([-\d.]+) ([-\d.]+)L[-\d.]+ [-\d.]+" fill="none" stroke="[^"]*" stroke-width="[\d.]+"( stroke-dasharray="[^"]*")?\/>\n<path d="(M[^"]*Q[^"]*Z)"[^>]*\/>\n<g [^>]*>\n<text [^>]*>([^<]*)<\/text>/g;
+  for (const m of svg.matchAll(re)) {
+    if (!/\([^()]*, [^()]*\)$/.test(m[5])) continue;
+    const nums = [...m[4].matchAll(/([-\d.]+) ([-\d.]+)/g)].map((p) => [Number(p[1]), Number(p[2])]);
+    const xs = nums.map((p) => p[0]);
+    const ys = nums.map((p) => p[1]);
+    out.push({ text: m[5], left: Math.min(...xs) - Number(m[1]), top: Math.min(...ys) - Number(m[2]), h: Math.max(...ys) - Math.min(...ys), dashed: !!m[3], abs: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+  }
+  return out;
+}
+
+/** BL713: the pairs of boxes ([left, top, right, bottom], y down) that overlap by more than half a unit each way. */
+function overlaps(boxes) {
+  const out = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, b] = [boxes[i].abs, boxes[j].abs];
+      if (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.5) out.push(`"${boxes[i].text}" over "${boxes[j].text}"`);
+    }
+  }
+  return out;
+}
+
+/** The Python that runs a figure script and prints each callout's box patch from its pin, in figure units (y down). */
+const BOX_PY = `import json, runpy, sys
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+ns = runpy.run_path(sys.argv[1])
+fig = ns["fig"]
+fig.canvas.draw()
+r = fig.canvas.get_renderer()
+k = 100.0 / fig.dpi
+out = []
+H = fig.bbox.height
+for ax in fig.axes:
+    a = ax.get_window_extent(r)
+    for t in ax.texts:
+        patch = t.get_bbox_patch()
+        if patch is None or getattr(t, "arrow_patch", None) is None:
+            continue
+        b = patch.get_window_extent(r)
+        px, py = ax.transData.transform(t.xy)
+        if not a.contains(px, py):
+            continue  # matplotlib draws no callout whose pin is outside its axes
+        ls = t.arrow_patch.get_linestyle()
+        out.append({"text": t.get_text(), "left": (b.x0 - px) * k, "top": (py - b.y1) * k, "h": b.height * k, "dashed": ls not in ("solid", "-"), "abs": [b.x0 * k, (H - b.y1) * k, b.x1 * k, (H - b.y0) * k], "plot": [a.x0 * k, (H - a.y1) * k, a.x1 * k, (H - a.y0) * k]})
+print("EXPBOX " + json.dumps(out))
+`;
 
 const cache = new Map();
 function result(name, over = {}) {
@@ -182,6 +265,129 @@ export async function runExpChecks() {
     row({ budget: 'EXP-E31', fixture: 'ideal1M matplotlib CSV', value: lines, truth: bins, ok: lines >= bins, detail: 'rows in the script\'s CSV: every bin' });
   });
 
+  // EXP-CHAR (BL707): subscript digits in the TikZ and the PDF of the two-tone Products view.
+  const SUBS = '₀₁₂₃₄₅₆₇₈₉';
+  // BL335: and of the 12-bit example's Spectrum with the window at f₀, whose tone callout and legend entry say "f₀".
+  const charCases = [['two-tone products', () => result('two-tone'), { tab: 'harmonics' }, { default: 4, ieee: 4 }], ['coh12 f0 window', () => result('tone-coh-12', { band: [1e3, 4e5] }), { windowAtF0: true }, { default: 2, ieee: 1 }]]; // IEEE one column has no room for the tone's callout: its legend entry only
+  for (const [what, make, over, least] of charCases) for (const [layout, setup] of [['default', undefined], ['ieee', IEEE]]) {
+    await guard('EXP-CHAR', `${what} ${layout}`, async () => {
+      const fig = figureOf(make, over, { setup });
+      // The names of the callouts the figure shows, as the SVG of the same figure writes them (the characters
+      // themselves): each text with a subscript digit, up to its coordinates.
+      const svg = new TextDecoder().decode(await fileBytes(fig, 'svg', setup));
+      const names = [...new Set([...svg.matchAll(/>([^<>]*[₀-₉][^<>]*)</g)].map((m) => m[1].replace(/\s*\([^)]*\)\s*$/, '').trim()))];
+      const dir = join(OUT, `char-${what === 'two-tone products' ? '' : 'f0-'}${layout}`);
+      mkdirSync(dir, { recursive: true });
+      const texBytes = await fileBytes(fig, 'tikz', setup);
+      const pdfBytes = await fileBytes(fig, 'pdf', setup);
+      writeFileSync(join(dir, 'figure.tex'), texBytes);
+      writeFileSync(join(dir, 'figure.pdf'), pdfBytes);
+      const tex = new TextDecoder().decode(texBytes);
+      const asTex = (l) => l.replace(/[₀-₉]+/g, (d) => `\\textsubscript{${[...d].map((c) => SUBS.indexOf(c)).join('')}}`).replace(/−/g, '\\ensuremath{-}');
+      const texMissing = names.filter((l) => !tex.includes(asTex(l)));
+      const texQ = (tex.match(/\?/g) ?? []).length;
+      row({ budget: 'EXP-CHAR', fixture: `${what} ${layout}: TikZ`, value: names.length - texMissing.length, truth: names.length, ok: names.length >= least[layout] && texMissing.length === 0 && texQ === 0, detail: `callout names with subscripts written as \\textsubscript{} (${names.join(', ')}); ${texQ} "?" in the file${texMissing.length ? `; not found: ${texMissing.map(asTex).join(', ')}` : ''}` });
+      const pdf = await readPdf(pdfBytes);
+      const bare = (t) => t.replace(/\s+/g, '');
+      // A font that has the subscript digit itself (an embedded face's ₀) writes the character: read as its digit.
+      const all = pdf.items.map((it) => it.str).join('');
+      const plain = bare(all).replace(/[₀-₉]/g, (c) => String(SUBS.indexOf(c)));
+      const real = (all.match(/[₀-₉]/g) ?? []).length;
+      const asPlain = (l) => bare(l.replace(/[₀-₉]/g, (c) => String(SUBS.indexOf(c))));
+      const pdfMissing = names.filter((l) => !plain.includes(asPlain(l)));
+      const pdfQ = pdf.items.filter((it) => it.str.includes('?')).length;
+      row({ budget: 'EXP-CHAR', fixture: `${what} ${layout}: PDF text`, value: names.length - pdfMissing.length, truth: names.length, ok: names.length >= least[layout] && pdfMissing.length === 0 && pdfQ === 0, detail: `callout names read back with plain digits (${names.map(asPlain).join(', ')}); ${pdfQ} texts with "?"${pdfMissing.length ? `; not read back: ${pdfMissing.map(asPlain).join(', ')}` : ''}` });
+      // Each lowered digit: the text item right after an item ending in "f" on the same line, in the same font.
+      const lowered = [];
+      for (let i = 1; i < pdf.items.length; i++) {
+        const a = pdf.items[i - 1];
+        const b = pdf.items[i];
+        if (/f$/.test(a.str) && /^\d$/.test(b.str) && a.font === b.font && Math.abs(b.x - (a.x + a.width)) < 0.5) lowered.push({ scale: b.size / a.size, drop: (a.y - b.y) / a.size });
+      }
+      const want = names.reduce((n, l) => n + [...l].filter((c) => SUBS.includes(c)).length, 0);
+      const worst = lowered.reduce((m, d) => Math.max(m, Math.abs(d.scale - 0.6), Math.abs(d.drop - 0.15)), 0);
+      row({ budget: 'EXP-CHAR', fixture: `${what} ${layout}: PDF subscripts lowered`, value: lowered.length + real, truth: want, ok: lowered.length + real >= want && worst < 0.01, detail: `${real} subscript digits written with the font's own character; ${lowered.length} digits after an "f" drawn at 0.6 of its size and 0.15 of it lower (worst difference ${worst.toFixed(4)}); fonts: ${[...new Set(pdf.fonts.map((f) => f.name.replace(/^[A-Z]{6}\+/, '')))].join(', ')}` });
+    });
+  }
+
+  // EXP-BOX (BL329): the callout boxes of the TikZ and matplotlib files against the SVG's.
+  // BL742: also at the IEEE one-column preset, whose own figure is laid out for a much smaller size than the scripts draw.
+  const boxCases = [['coh12 spec', () => result('tone-coh-12', { band: [1e3, 4e5] })], ['two-tone spec', () => result('two-tone')]];
+  for (const [name, make, setup] of [...boxCases, ...boxCases.map(([n, m]) => [`${n} IEEE`, m, IEEE])]) {
+    await guard('EXP-BOX', name, async () => {
+      const fig = figureOf(make, {}, { setup });
+      const dir = join(OUT, `box-${name.replace(/[^a-z0-9+_-]/gi, '_')}`);
+      mkdirSync(dir, { recursive: true });
+      const svgOf = async (f) => svgCallouts(new TextDecoder().decode(await fileBytes(f, 'svg')));
+      // BL713: each code file against the SVG of the figure at the size that file is drawn at.
+      const drawnAt = (w) => svgOf(X.exportFigureOf(make(), VIEW, F.englishWords, 'auto', { ...fig.layout, widthU: w, heightU: Math.round((w * fig.layout.heightU) / fig.layout.widthU), textSize: undefined }));
+      const wants = { mpl: await drawnAt(960), tikz: await drawnAt(600) };
+      // Each of the SVG's callouts against the one of the same caption in `got`.
+      const judge = (fmt, got, how) => {
+        const want = wants[fmt];
+        let worst = 0;
+        let at = '';
+        let found = 0;
+        const dash = [];
+        for (const w of want) {
+          const g = got.find((x) => boxKey(x.text) === boxKey(w.text));
+          if (!g) continue;
+          found++;
+          for (const k of ['left', 'top', 'h']) {
+            const d = Math.abs(g[k] - w[k]);
+            if (d > worst) {
+              worst = d;
+              at = `"${w.text}" ${k} ${g[k].toFixed(2)} against ${w[k].toFixed(2)}`;
+            }
+          }
+          if (g.dashed !== w.dashed) dash.push(`"${w.text}" ${g.dashed ? 'dashed' : 'solid'}`);
+        }
+        const ok = want.length >= 4 && found === want.length && worst <= BOX_TOL[fmt] && dash.length === 0;
+        row({ budget: 'EXP-BOX', fixture: `${name}: ${fmt === 'tikz' ? 'TikZ' : 'matplotlib'}`, value: worst, truth: BOX_TOL[fmt], ok, detail: `figure units, the largest difference of a box's left edge, top edge or height from the SVG's, each from its pin (${found} of the SVG's ${want.length} callouts found, ${how}); ${at || 'none read'}${dash.length ? `; leader not as the SVG's: ${dash.join(', ')}` : `; leaders as the SVG's (${want.filter((w) => w.dashed).length} dashed)`}` });
+        // BL713: no two boxes overlap (none do in the SVG) and each lies inside its plot.
+        const file = fmt === 'tikz' ? 'TikZ' : 'matplotlib';
+        const over = overlaps(got);
+        const svgOver = overlaps(want);
+        row({ budget: 'EXP-BOX', fixture: `${name}: ${file} boxes apart`, value: over.length, truth: svgOver.length, ok: got.length >= 4 && over.length === 0 && svgOver.length === 0, detail: `pairs of callout boxes that overlap by more than half a unit, of ${got.length} boxes (the SVG at this file's size: ${svgOver.length} of ${want.length})${over.length ? `: ${over.slice(0, 4).join('; ')}` : ''}` });
+        const outside = got.filter((g) => g.abs[0] < g.plot[0] - 1 || g.abs[1] < g.plot[1] - 1 || g.abs[2] > g.plot[2] + 1 || g.abs[3] > g.plot[3] + 1);
+        row({ budget: 'EXP-BOX', fixture: `${name}: ${file} boxes inside the plot`, value: outside.length, truth: 0, ok: got.length >= 4 && outside.length === 0, detail: `callout boxes that reach more than 1 unit outside their plot, of ${got.length}${outside.length ? `: ${outside.slice(0, 3).map((g) => `"${g.text}" ${g.abs.map((v) => v.toFixed(0))} in ${g.plot.map((v) => v.toFixed(0))}`).join('; ')}` : ''}` });
+      };
+      if (!tex?.pgfplots) row({ budget: 'EXP-BOX', fixture: `${name}: TikZ`, status: 'SKIP', detail: 'no pdflatex with pgfplots found' });
+      else {
+        // A copy of the file that prints, after each callout's leader, the node's corners and its pin in points.
+        const doc = new TextDecoder().decode(await fileBytes(fig, 'tikz', setup));
+        const texts = new Map([...doc.matchAll(/\((mk\d+)\) at \(axis cs:[^)]*\) \[[^\]]*\] \{(.*)\};$/gm)].map((m) => [m[1], m[2]]));
+        let n = 0;
+        const dashes = [];
+        const probed = doc
+          .replace('\\begin{document}', '\\usetikzlibrary{calc}\n\\begin{document}')
+          .replace(/^\\draw\[([^\]]*)\] (\(axis cs:[^)]*\)) -- \((mk\d+)\);$/gm, (line, opts, pin, node) => {
+            n++;
+            dashes.push({ dashed: /dash pattern/.test(opts), text: texts.get(node) ?? '' });
+            return `${line}\n\\path let \\p1=(${node}.north west), \\p2=(${node}.south east), \\p3=${pin}, \\p4=(rel axis cs:0,1), \\p5=(rel axis cs:1,0) in \\pgfextra{\\typeout{EXPBOX \\x1 \\y1 \\x2 \\y2 \\x3 \\y3 \\x4 \\y4 \\x5 \\y5}};`;
+          });
+        writeFileSync(join(dir, 'probe.tex'), probed);
+        const r = await run(tex.cmd, ['-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', 'probe.tex'], dir, process.env, 300_000);
+        const log = existsSync(join(dir, 'probe.log')) ? readFileSync(join(dir, 'probe.log'), 'latin1') : r.out;
+        // The log breaks its lines at 79 characters: read without the line ends.
+        const got = [...log.replace(/\r?\n/g, '').matchAll(/EXPBOX ((?:[-\d.]+pt ?){10})/g)].map((m, i) => {
+          const [x1, y1, x2, y2, x3, y3, x4, y4, x5, y5] = m[1].trim().split(' ').map((v) => parseFloat(v) / 0.75);
+          return { left: x1 - x3, top: y3 - y1, h: y1 - y2, abs: [x1, -y1, x2, -y2], plot: [x4, -y4, x5, -y5], ...dashes[i] };
+        });
+        judge('tikz', got, r.status === 0 ? `${n} nodes printed by a pdflatex compile` : `pdflatex exit ${r.status}`);
+      }
+      if (!py) row({ budget: 'EXP-BOX', fixture: `${name}: matplotlib`, status: 'SKIP', detail: 'no Python with matplotlib found' });
+      else {
+        const zip = unzipSync(await fileBytes(fig, 'mpl', setup));
+        for (const [k, v] of Object.entries(zip)) writeFileSync(join(dir, k), v);
+        writeFileSync(join(dir, 'boxes.py'), BOX_PY);
+        const r = await run(py.cmd, ['-E', '-P', 'boxes.py', Object.keys(zip).find((k) => k.endsWith('.py'))], dir, pyEnv, 300_000);
+        const line = /^EXPBOX (.*)$/m.exec(r.out)?.[1];
+        judge('mpl', line ? JSON.parse(line) : [], line ? `matplotlib ${py.version}` : `exit ${r.status}: ${r.out.trim().split('\n').slice(-2).join(' | ')}`);
+      }
+    });
+  }
+
   // EXP-PDF: the IEEE one-column PDF read by pdf.js.
   const pdfCases = [
     ['harm f0w notes', () => result('tone-harm'), { windowAtF0: true, notes: NOTES }, ['dBFS', 'kHz', 'f₀', 'Δ', 'µ', 'Ω', '±']],
@@ -202,8 +408,8 @@ export async function runExpChecks() {
     await guard('EXP-PDF', name, async () => {
       const fig = figureOf(make, over, { setup: IEEE, caption: name === 'harm caption' });
       const pdf = await readPdf(await fileBytes(fig, 'pdf', IEEE));
-      const small = pdf.items.filter((it) => it.size < 8 - 0.01);
-      const min = Math.min(...pdf.items.map((it) => it.size));
+      const small = smallTexts(pdf.items);
+      const min = Math.min(...pdf.items.filter((it) => it.size >= 8 - 0.01 || small.includes(it)).map((it) => it.size));
       const sizeOk = Math.abs(pdf.w - 252) < 0.01 && Math.abs(pdf.h - 180) < 0.01 && small.length === 0;
       row({ budget: 'EXP-PDF', fixture: `${name}: 8 pt floor`, value: min, truth: 8, ok: sizeOk, detail: `pt, smallest of ${pdf.items.length} texts; page ${pdf.w.toFixed(1)} × ${pdf.h.toFixed(1)} pt${small.length ? `; under 8 pt: ${small.map((it) => `"${it.str}" ${it.size.toFixed(2)}`).join(', ')}` : ''}` });
       const plain = pdf.items.map((it) => it.str).join('');

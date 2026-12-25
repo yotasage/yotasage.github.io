@@ -81,7 +81,7 @@ lib/ui/i18nRegister/inlLater.ts and in the Norwegian loader.
   protocol.ts `InlSettingsV1.arch` (`archCheck`); core.ts puts `arch` in the linearity key only when set; coreTicks.ts
   `linearityTicks(…, archSet)`, `pairLinearityTicks(…, archSet)`. modules-harness-ui.md: ui-k7p.mjs. Words:
   inlLater4.ts / inlLater4Nb.ts (modules-page.md's list of word files).
-- **Backlog**: BL285, BL286, BL287, BL271 and BL272 are done (move to done-2.md). Left for later, if wanted: the
+- **Backlog**: BL285, BL286, BL287, BL271 and BL272 are done (move to done-inl.md). Left for later, if wanted: the
   polynomial in the Inspector with every order's χ², F and AICc (`chosen.degrees`), the Python script and the report
   drawing the bounds, the weighted polynomial, Up/down's bars and the pair's noise (K17's files: `python.ts`,
   `pyspec/`, `report*`); the report's longer pages now get the pair's Averaging through `archView` (BL285) without

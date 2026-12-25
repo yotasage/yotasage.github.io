@@ -8,6 +8,7 @@
 // Framework-free; loaded only where the list is used (B-JS, D549).
 
 import { regexGroups, type ColumnSpec, type DeviceTimeFormat, type ValueMod } from '../logger/capture';
+import type { RuleStep } from '../logger/rule';
 import type { StepCapture } from '../logger/steps';
 import type { LoggerEntry } from './loggers';
 import { isWatchName, WATCH_PREFIX, type StripTileSpec, type TileSpec } from './tiles';
@@ -38,12 +39,16 @@ export interface RegexListCapture {
   deviceTime?: DeviceTimeFormat;
   /** Absent: one value per named group (or g1…), as the engine names them; else these, each with its group. */
   columns?: ColumnSpec[];
+  /** BL666 (D731): the lines it reads (include and exclude steps, from an old watch); absent: every line. */
+  lines?: RuleStep[];
 }
 
 export interface PairsListCapture {
   id: string;
   kind: 'pairs';
   values: PairValue[];
+  /** BL666: as in RegexListCapture. */
+  lines?: RuleStep[];
 }
 
 export type ListCapture = StepsListCapture | RegexListCapture | PairsListCapture;
@@ -155,4 +160,14 @@ export function usedBy(parts: Pick<ModelParts, 'loggers' | 'tiles'>, value: stri
     tiles: parts.tiles.filter((t) => t.kind === 'value' && t.value === value).map((t) => t.id),
     loggers: parts.loggers.filter((e) => e.values?.includes(value)).map((e) => e.id),
   };
+}
+
+/**
+ * BL667 (D730): the saving loggers of a tile's port that pick its value and take only some lines (include or exclude
+ * steps). A tile is a port and a value (D500) and reads every line of the port, so it can show a value from a line
+ * such a logger does not write: the tile's Inspector and the logger editor's pin say so. A raw logger is not one: it
+ * writes the port's bytes as they came, whatever its steps.
+ */
+export function narrowerLoggers(tile: { port: string; value: string }, loggers: readonly LoggerEntry[]): LoggerEntry[] {
+  return loggers.filter((e) => e.port === tile.port && e.spec.save !== false && e.spec.format !== 'raw' && (e.spec.rule?.steps?.length ?? 0) > 0 && !!e.values?.includes(tile.value));
 }

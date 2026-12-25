@@ -1,4 +1,4 @@
-"""K27a (BL581): a typed time correction worked out here from the raw stamps, by numpy alone.
+"""K27a (BL881): a typed time correction worked out here from the raw stamps, by numpy alone.
 
     python ref_k27a.py <in.json> <out.json>
 

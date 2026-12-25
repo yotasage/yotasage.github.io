@@ -1,5 +1,5 @@
 import { filterFlagsForFlavor, FLAVORS } from './flavors';
-import { flattenTokens, parseRegexPattern } from './parser';
+import { englishWords, flattenTokens, parseRegexPattern, type RegexSay } from './parser';
 import {
   DelimiterOption,
   ExecutionResult,
@@ -96,6 +96,7 @@ export function compileForExecution(
   flavor: RegexFlavorId,
   flags: readonly RegexFlagId[],
   delimiter: DelimiterOption,
+  say: RegexSay = englishWords,
 ): CompileOutput {
   const spec = FLAVORS[flavor];
   const warnings: RegexDiagnostic[] = [];
@@ -105,7 +106,7 @@ export function compileForExecution(
     warnings.push({
       severity: 'warning',
       code: 'unescaped-delimiter',
-      message: `Unescaped delimiter "${delimiter}" found inside the pattern. Escape it as \\${delimiter} or pick another delimiter such as ~ or #.`,
+      message: say('regex.warn.unescapedDelimiter', { delimiter }),
     });
   }
 
@@ -159,7 +160,7 @@ export function compileForExecution(
       warnings.push({
         severity: 'warning',
         code: 'py-named-group',
-        message: `${spec.shortName} uses (?<name>...) rather than (?P<name>...). Converted automatically for preview.`,
+        message: say('regex.warn.pyNamedGroup', { flavor: spec.shortName }),
       });
     }
     src = src.replace(/\(\?P<([A-Za-z_][A-Za-z0-9_]*)>/g, '(?<$1>');
@@ -176,7 +177,7 @@ export function compileForExecution(
       warnings.push({
         severity: 'warning',
         code: 'anchor-A-js',
-        message: 'JavaScript does not support \\A. Use ^ without the m flag to match start of string.',
+        message: say('regex.warn.anchorA'),
       });
     }
     src = src.replace(/(^|[^\\])\\A/g, '$1^');
@@ -186,7 +187,7 @@ export function compileForExecution(
       warnings.push({
         severity: 'warning',
         code: 'anchor-Z-js',
-        message: 'JavaScript does not support \\Z/\\z. Use $ without the m flag to match end of string.',
+        message: say('regex.warn.anchorZ'),
       });
     }
     src = src.replace(/(^|[^\\])\\[Zz]/g, '$1$');
@@ -208,13 +209,13 @@ export function compileForExecution(
       warnings.push({
         severity: 'warning',
         code: 'possessive-unsupported',
-        message: `${spec.shortName} does not support possessive quantifiers (*+, ++, ?+).`,
+        message: say('regex.warn.possessiveUnsupported', { flavor: spec.shortName }),
       });
     } else {
       warnings.push({
         severity: 'warning',
         code: 'possessive-emulated',
-        message: `Possessive quantifiers (*+, ++) are simulated as greedy in browser preview.`,
+        message: say('regex.warn.possessiveEmulated'),
       });
     }
     src = src.replace(/(\*|\+|\?|\{\d+(?:,\d*)?\})\+/g, '$1');
@@ -228,21 +229,21 @@ export function compileForExecution(
     warnings.push({
       severity: 'warning',
       code: 'lookahead-unsupported',
-      message: `${spec.name} uses a linear-time finite automaton and does not support lookahead assertions (?=...) / (?!...). Preview still runs via ECMAScript.`,
+      message: say('regex.warn.lookahead', { flavor: spec.name }),
     });
   }
   if (!spec.supportsLookbehind && flat.some((t) => t.kind === 'lookbehind' || t.kind === 'negLookbehind')) {
     warnings.push({
       severity: 'warning',
       code: 'lookbehind-unsupported',
-      message: `${spec.name} does not support lookbehind assertions (?<=...) / (?<!...). Preview still runs via ECMAScript.`,
+      message: say('regex.warn.lookbehind', { flavor: spec.name }),
     });
   }
   if (!spec.supportsBackreferences && flat.some((t) => t.kind === 'backreference')) {
     warnings.push({
       severity: 'warning',
       code: 'backref-unsupported',
-      message: `${spec.name} guarantees linear-time execution by disallowing backreferences (\\1, \\k<name>). Preview still runs via ECMAScript.`,
+      message: say('regex.warn.backref', { flavor: spec.name }),
     });
   }
 
@@ -425,11 +426,12 @@ export function executeRegex(
   flavor: RegexFlavorId,
   flags: readonly RegexFlagId[],
   delimiter: DelimiterOption,
+  say?: RegexSay,
 ): ExecutionResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const activeFlags = filterFlagsForFlavor(flags, flavor);
   const extended = activeFlags.includes('x');
-  const tokens = parseRegexPattern(pattern, extended);
+  const tokens = parseRegexPattern(pattern, extended, say);
 
   const flatTokens = flattenTokens(tokens);
   const groupNames: { index: number; name?: string }[] = [];
@@ -454,7 +456,7 @@ export function executeRegex(
     };
   }
 
-  const compiled = compileForExecution(pattern, flavor, activeFlags, delimiter);
+  const compiled = compileForExecution(pattern, flavor, activeFlags, delimiter, say);
   if (compiled.error) {
     return {
       valid: false,

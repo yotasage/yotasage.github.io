@@ -152,8 +152,9 @@ const cancelled = (): Error => Object.assign(new Error('cancelled'), { code: 'ca
  */
 export async function openUnit(unit: OpenUnit, id: string, watch?: ReadWatch, fix: ReadFix = {}, name = unit.file.name): Promise<ParsedDataset> {
   const stream = await streamReaders();
-  // E22: space-separated numbers with decimal commas are taken for comma-separated by the readers' detection (the
-  // plotter's too); they read right with the delimiter and the decimal comma given.
+  // E22: space-separated numbers with decimal commas were taken for comma-separated by the readers' detection; they
+  // read right with the delimiter and the decimal comma given. Since BL300 the readers' own detection
+  // (`detectDelimiter`, lib/waveforms/loaders.ts) finds them too; this check stays for the few it leaves alone (",5").
   if (!unit.companion && fix.delimiter === undefined && fix.decimalComma === undefined && looksSpacedDecimalComma(await unit.file.slice(0, SNIFF_BYTES).text())) {
     fix = { ...fix, delimiter: 'ws', decimalComma: true };
   }

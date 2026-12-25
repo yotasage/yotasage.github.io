@@ -8,6 +8,7 @@
 // undo entry that also removes those tiles and unpicks those values (model.ts `deleteCapture`, BL622).
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
+import { newerText } from '../../lib/serial/page/newerText';
 import { captureValues, type ListCapture } from '../../lib/serial/page/captureList';
 import type { LoggerEntry, PortRef } from '../../lib/serial/page/loggers';
 import type { StripTileSpec } from '../../lib/serial/page/tiles';
@@ -20,7 +21,7 @@ import cl from '../../styles/SerialCapList.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import vs from '../../styles/SerialValues.module.css';
-import { captureText } from './captureText';
+import { captureText, linesText } from './captureText';
 import { portLabel } from './LoggersPanel';
 import { loadModel } from './modelLoad';
 import type { Loggers } from './useLoggers';
@@ -34,21 +35,21 @@ const nameOf = (c: ListCapture): string => captureValues(c).map((v) => v.name).j
 
 /** The capture in a few words: steps as V1a's sentences, a regex as itself, pairs as "label=value pairs: …". */
 function shortText(c: ListCapture, t: TFunc): string {
-  return c.kind === 'pairs' ? t('serialCaps.pairs', { labels: c.values.map((v) => v.label ?? v.name).join(', ') }) : captureText(c, t);
+  return c.kind === 'pairs' ? linesText(c, t) + t('serialCaps.pairs', { labels: c.values.map((v) => v.label ?? v.name).join(', ') }) : captureText(c, t);
 }
 
 /**
  * The latest text of `value` on port `port`: from the watch of a tile of that port and value (D561), else from a
- * logger of that port that picks it (its column is the value's header); the newest of them. Null when none feeds it.
+ * logger of that port that picks it (its column is the value's header); the newest of them that gave the value. Null
+ * when none feeds it or none has given it yet.
  */
 export function latestReading(client: SerialClient | null, lo: Loggers, tiles: readonly StripTileSpec[], port: string, value: string): string | null {
   if (!client) return null;
-  let best: { time: number; text: string } | null = null;
+  // BL624 (D728): the value's own newest text, not the newest record's (which is empty for it when another capture of
+  // the same logger matched the newest line)
+  const best = { time: -Infinity, text: '' };
   const look = (key: number | null | undefined, column: string) => {
-    const tr = key === null || key === undefined ? undefined : client.values.get(key);
-    const i = tr ? tr.columns.indexOf(column) : -1;
-    if (!tr || i < 0 || !(tr.time >= (best?.time ?? -Infinity))) return;
-    best = { time: tr.time, text: tr.texts[i] ?? '' };
+    if (key !== null && key !== undefined) newerText(best, client.values.get(key), column);
   };
   for (const t of tiles) {
     if (t.kind !== 'value' || t.port !== port || t.value !== value) continue;
@@ -56,8 +57,7 @@ export function latestReading(client: SerialClient | null, lo: Loggers, tiles: r
     if (f) look(f.key, f.column);
   }
   for (const e of lo.list) if (e.port === port && e.values?.includes(value)) look(lo.placedKey(e.id), e.headers?.[value] ?? value);
-  const b = best as { time: number; text: string } | null;
-  return b && b.text !== '' ? b.text : null;
+  return best.text !== '' ? best.text : null;
 }
 
 interface Users {

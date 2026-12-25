@@ -1,0 +1,6 @@
+﻿found: "TEMP, PT100, RTD";C;0;0.0E+00
+DC V: CONF?;ADCR?;TRIG:MODE?;:UNIT:TEMP?     "VOLT,4.0000001E-01";SLOW;AUTO;C (9 ms) 
+DC V: UNIT:TEMP?                             C (2 ms) 
+DC V: TEMP:NULL?                             0 (2 ms) 
+put back: "TEMP, PT100, FRTD";C;0;0.0E+00 errors: 
+corrected: the meter had been found on RTD (2W); the put-back above set FRTD by mistake and was set back to RTD (TEMP:TRAN:TYPE RTD).

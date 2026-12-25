@@ -56,7 +56,7 @@ export const en = {
   'inl.steps.bands': 'Trims by visit length',
   'inl.steps.band': 'Visits of about {len} readings ({n})',
   'inl.steps.bandsNote': 'Visits of different lengths settle differently, so each band of lengths has its own trims.',
-  // K27a (BL591): what the settling chart shows (InspectorSettling.tsx).
+  // K27a (BL891): what the settling chart shows (InspectorSettling.tsx).
   'inl.steps.of': 'Settling of',
   'inl.steps.ofHint': 'What the chart and the trims beside it show: every visit lined up by its edges, a band of visit lengths, or one step alone.',
   'inl.steps.ofAll': 'All visits ({n})',
@@ -104,7 +104,7 @@ export const en = {
   'inl.mem.keepAskTitle': 'Ask the browser to keep the recent logs until you clear them (it may agree, ask you, or say no)',
   // K16 (BL250): moving a file between logs by dragging its row, or by keys.
   'inl.part.grabTitle': 'Drag this file to another log, or press Space and choose the log with ↑/↓',
-  // K27a (BL581): a log's typed time correction (TimeFields.tsx, the log card, the tables, the status line).
+  // K27a (BL881): a log's typed time correction (TimeFields.tsx, the log card, the tables, the status line).
   'inl.time.factor': 'Time × factor',
   'inl.time.factorHint': 'Real seconds per second on the time stamps, for when you know the real timing (for example 1.002342). Counted from the log’s first reading; empty: as stamped.',
   'inl.time.offset': 'Time offset',

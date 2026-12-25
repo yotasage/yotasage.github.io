@@ -8,13 +8,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ScientificFitResult } from '../../lib/plotter/curveFit';
 import type { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
-import { eyeFoldHeld, eyeTraceOf } from '../../lib/plotter/eyeHold';
+import { eyeFoldHeld, eyeRunOf, eyeTraceOf } from '../../lib/plotter/eyeHold';
 import type { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import type { computeStats } from '../../lib/plotter/stats';
 import type { CursorRow } from '../../lib/plotter/worker/protocol';
 import { CursorSnapMode, CursorState, FigureConfig } from '../../lib/plotter/types';
 import type { PlotHostLink } from './usePlotHost';
 import { jobSpec, keyRange, placeJob, useHostJobsProgress } from './useHostJob';
+import { isFamily, measuredLabel, readRun } from '../../lib/plotter/sweepView';
+import { cursorAsk } from './hostQuery';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 type Measurements = ReturnType<typeof computeWaveformMeasurements>;
@@ -92,14 +94,14 @@ export function useAnalysisResults(opts: {
     if (!onMeasure || !analogActive) return undefined;
     let live = true;
     void plotHost.cursorQuery
-      .ask('panel', { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode, activeTraceId: analogActive.config.id, rows: wantRows })
+      .ask('panel', cursorAsk(cursors, analogActive.config.id, wantRows))
       .then((r) => {
         if (live && r) setCursorReply({ a: r.a, b: r.b, rows: r.rows, at: [cursors.a, cursors.b] });
       });
     return () => {
       live = false;
     };
-  }, [plotHost, onMeasure, analogActive, cursors.a, cursors.b, cursors.aTraceId, cursors.bTraceId, snapMode, wantRows, traces]);
+  }, [plotHost, onMeasure, analogActive, cursors.a, cursors.b, cursors.aTraceId, cursors.bTraceId, cursors.aRun, cursors.bRun, snapMode, wantRows, traces]);
 
   const cursorReadout = useMemo(() => {
     if (!onMeasure || !analogActive || !cursorReply) return null;
@@ -109,9 +111,14 @@ export function useAnalysisResults(opts: {
     const dy = yb - ya;
     const freq = Math.abs(dx) > 1e-18 ? 1 / Math.abs(dx) : Number.NaN;
     const slope = Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
-    const label = (id: string | null) => traces.find((t) => t.config.id === id)?.config.label ?? analogActive.config.label;
-    return { ya, yb, dx, dy, freq, slope, labelA: label(cursorReply.a.traceId), labelB: label(cursorReply.b.traceId) };
-  }, [onMeasure, analogActive, cursors, cursorReply, traces]);
+    // BL769: a cursor on the trace it snapped to reads, and is named by, the run it snapped to (queries.ts `resolveCursorSample`).
+    const label = (id: string | null, own: string | null | undefined, run: number | undefined) => {
+      const tr = traces.find((t) => t.config.id === id) ?? analogActive;
+      const snapped = snapMode === 'closest' && !!own && own === id;
+      return measuredLabel(tr, snapped && isFamily(tr.sweep) ? readRun(tr.sweep, tr.config.sweepView, run) : undefined);
+    };
+    return { ya, yb, dx, dy, freq, slope, labelA: label(cursorReply.a.traceId, cursors.aTraceId, cursors.aRun), labelB: label(cursorReply.b.traceId, cursors.bTraceId, cursors.bRun) };
+  }, [onMeasure, analogActive, cursors, cursorReply, traces, snapMode]);
 
   const cursorTableRows = useMemo(() => {
     if (!wantRows || !cursorReply) return [];
@@ -132,7 +139,7 @@ export function useAnalysisResults(opts: {
   // O2c: a missing `traceId` (none chosen yet) is the first visible trace, as the eye draws it.
   // O2d: no eye job while the UI is measured (eyeHold.ts): it would fold at a UI about to be replaced.
   const eyeAnalog = eyeTraceOf(traces, figure);
-  const eyeHeld = eyeFoldHeld(figure, eyeAnalog?.config.id ?? null);
+  const eyeHeld = eyeFoldHeld(figure, eyeAnalog?.config.id ?? null, eyeRunOf(eyeAnalog));
   const specs = [
     onMeasure ? jobSpec(plotHost, 'measurements', analogActive, range) : null,
     onMeasure && refTrace ? jobSpec(plotHost, 'delay', analogActive, null, { ref: refTrace }) : null,

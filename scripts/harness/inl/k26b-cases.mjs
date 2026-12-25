@@ -1,4 +1,4 @@
-// K26b (BL592): K7p's results on their golden inputs, for check-py.mjs and check-tex.mjs (moved here by K27b): the
+// K26b (BL892): K7p's results on their golden inputs, for check-py.mjs and check-tex.mjs (moved here by K27b): the
 // weighted polynomial on the INL (trace wpoly, dash-dot), the Averaging chart's 95 % bounds (trace ci, a fill under the
 // curve), Up/down's bars on up − down (a band) and the pair's Noise as its differential and common mode.
 // [name, input, trace, legend label (null: the spec's own)].

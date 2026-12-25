@@ -137,11 +137,17 @@ export function findAccessibleForeground(fg: RGBA, bg: RGBA, targetRatio: number
   return darker ?? lighter ?? (relativeLuminance(bg) > 0.5 ? { r: 0, g: 0, b: 0, a: 1 } : { r: 255, g: 255, b: 255, a: 1 });
 }
 
-/** Picks readable black or white ink on top of an arbitrary swatch color. */
-export function pickReadableInk(bg: RGBA): '#0f172a' | '#ffffff' {
+/**
+ * Picks readable dark or white ink on top of an arbitrary swatch color. On a few middling colors (#EB2563) neither
+ * the page's dark ink nor white reaches the 4.5:1 of WCAG AA; black then does (one of black and white always has 4.58).
+ */
+export function pickReadableInk(bg: RGBA): '#0f172a' | '#ffffff' | '#000000' {
   const darkInk: RGBA = { r: 15, g: 23, b: 42, a: 1 };
   const lightInk: RGBA = { r: 255, g: 255, b: 255, a: 1 };
-  return wcagContrastRatio(darkInk, bg) >= wcagContrastRatio(lightInk, bg) ? '#0f172a' : '#ffffff';
+  const dark = wcagContrastRatio(darkInk, bg);
+  const light = wcagContrastRatio(lightInk, bg);
+  if (Math.max(dark, light) < 4.5) return '#000000';
+  return dark >= light ? '#0f172a' : '#ffffff';
 }
 
 // ---------------------------------------------------------------------------

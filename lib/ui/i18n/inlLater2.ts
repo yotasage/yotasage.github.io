@@ -14,9 +14,9 @@ export const en = {
   'inl.cmp.spread': "Each counted run's INL on the pooled line, its own offset and gain removed by least squares on the codes it shares with the pool (so a partial run compares too), the pooled INL bold; the largest difference between runs is {v} at code {c}",
   'inl.cmp.logsNote': 'Every log against its own codes and its own line',
   'inl.cmp.nOnP': "{n} on {p}'s codes",
-  // K26a (BL585): the Runs overlay of the differential pooled separately, per P run with the N run paired with it.
+  // K26a (BL885): the Runs overlay of the differential pooled separately, per P run with the N run paired with it.
   'inl.cmp.pooledRun': 'Run {n} · N run {m}',
-  // K26a (BL595): a limit per code range or curve named in the legend ("Limit per code range (LSB)").
+  // K26a (BL895): a limit per code range or curve named in the legend ("Limit per code range (LSB)").
   'inl.lim.legend': 'Limit {what}',
   'inl.cmp.pooledRuns': 'Pooled separately: each run of {p} less the run of {n} paired with it in time',
   'inl.cmp.pairNote': 'P, N on P\'s codes and the differential, each on its own line; common mode median {m}, range {r}',

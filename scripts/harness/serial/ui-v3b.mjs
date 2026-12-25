@@ -112,6 +112,33 @@ export async function v3bValues(browser, base, bundle) {
     record(G, 'V3b: Apply in the view is one undo entry: "Changed the capture temp", and one Ctrl+Z on the Monitor takes it back',
       !!applied && /Changed the capture temp/.test(undoAfter ?? '') && !!undone && undoThen === undoBefore, `"${undoBefore}" → "${undoAfter}" → "${undoThen}"`);
 
+    // the numbers of a modifier follow Revert and a row taken away (BL629): one scale is applied, then changed
+    await toCaptures(page);
+    const nums = (n) => page.locator(`${CB} [data-testid=serial-cb-mods] > li:nth-child(${n}) input[type=number]`).evaluateAll((l) => l.map((x) => x.value).join(' '));
+    const type = (n, i, v) => page.locator(`${CB} [data-testid=serial-cb-mods] > li:nth-child(${n}) input[type=number]`).nth(i).fill(v);
+    await page.selectOption(`${CB} [data-testid=serial-cb-addmod]`, 'scale');
+    await type(1, 0, '2');
+    await type(1, 2, '10');
+    await page.click(`${CB} [data-testid=serial-cb-apply]`);
+    await waitFor(page, async () => page.isDisabled(`${CB} [data-testid=serial-cb-revert]`), 3000);
+    await type(1, 0, '7.5');
+    await type(1, 1, '4');
+    await type(1, 2, '');
+    const typed = await nums(1);
+    await page.click(`${CB} [data-testid=serial-cb-revert]`);
+    await waitFor(page, async () => page.isDisabled(`${CB} [data-testid=serial-cb-revert]`), 3000);
+    const reverted = await nums(1);
+    await page.selectOption(`${CB} [data-testid=serial-cb-addmod]`, 'scale');
+    await type(2, 0, '3');
+    await page.click(`${CB} [data-testid=serial-cb-mods] > li:nth-child(1) button`);
+    await waitFor(page, async () => (await page.locator(`${CB} [data-testid=serial-cb-mods] > li`).count()) === 1, 3000);
+    const left = await nums(1);
+    record(G, 'V3b: Revert puts the numbers of a modifier back, and a row taken away leaves the other row its own numbers (BL629)',
+      typed === '7.5 4 ' && reverted === '2  10' && left === '3  ', `typed "${typed}", after Revert "${reverted}" (2, empty, 10), after the first row went "${left}" (3, empty, empty)`);
+    await page.click(`${CB} [data-testid=serial-cb-mods] > li:nth-child(1) button`);
+    await page.click(`${CB} [data-testid=serial-cb-apply]`);
+    await waitFor(page, async () => page.isDisabled(`${CB} [data-testid=serial-cb-revert]`), 3000);
+
     // Used by: the list's link and the builder's go to the Monitor and select tile T1
     await toCaptures(page);
     await tempRow(page).locator('[data-testid=serial-capture-use][data-kind=tile]').click();

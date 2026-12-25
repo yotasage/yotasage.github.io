@@ -24,6 +24,7 @@ import {
   reduceSession,
   type PlotterSession,
   type SessionAction,
+  type UndoFeedback,
 } from '../../lib/plotter/session';
 import { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabels';
@@ -107,6 +108,8 @@ export interface WorkspaceInit {
 }
 
 const NUDGE_COMMIT_MS = 400;
+/** No item flashes: one array, so what depends on the flash is not worked out again. */
+const NO_FLASH: SelectedCanvasItem[] = [];
 
 export function usePlotterSession(plotHost: PlotHostLink) {
   const { t } = useI18n();
@@ -237,26 +240,32 @@ export function usePlotterSession(plotHost: PlotHostLink) {
 
   // --- D37 feedback: the status line for 2 s and one flash of the items the step touched ---
   const labelText = useCallback((l: HistoryLabel) => t(l.key, l.params), [t]);
-  const [feedback, setFeedback] = useState<{ status: string; flashed: string } | null>(null);
-  const [flash, setFlash] = useState<SelectedCanvasItem[]>([]);
+  // Worked out while the step is rendered, and ended by the timers: an effect that set them after every Undo and Redo
+  // left an update waiting at each commit, as the autosave's "Saving…" did (BL465, below).
   const fb = session.feedback;
-  useEffect(() => {
-    if (!fb) return;
+  const step = useMemo(() => {
+    if (!fb) return null;
     const h = session.figures[fb.figureId]?.history;
-    if (!h) return;
+    if (!h) return null;
     const before = fb.kind === 'undo' ? h.future[0]?.state : h.past[h.past.length - 1]?.state;
     const items = changedCanvasItems(before?.figure, h.present.figure);
     const status = t(fb.kind === 'undo' ? 'plotter.undo.undone' : 'plotter.undo.redone', { label: labelText(fb.label) });
-    setFeedback({ status, flashed: items.map((it) => `${it.kind}:${it.id}`).join(' ') });
     const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setFlash(still ? [] : items);
-    const t1 = window.setTimeout(() => setFlash([]), 150);
-    const t2 = window.setTimeout(() => setFeedback(null), 2000);
+    return { status, flashed: items.map((it) => `${it.kind}:${it.id}`).join(' '), flash: still || items.length === 0 ? NO_FLASH : items };
+  }, [fb]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The steps whose flash (150 ms) and status line (2 s) are over. */
+  const [over, setOver] = useState<{ flash: UndoFeedback | null; status: UndoFeedback | null }>({ flash: null, status: null });
+  useEffect(() => {
+    if (!fb) return;
+    const t1 = window.setTimeout(() => setOver((o) => ({ flash: fb, status: o.status })), 150);
+    const t2 = window.setTimeout(() => setOver((o) => ({ flash: o.flash, status: fb })), 2000);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, [fb?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fb]);
+  const feedback = step !== null && over.status !== fb ? step : null;
+  const flash = feedback !== null && over.flash !== fb ? feedback.flash : NO_FLASH;
 
   const uLabel = undoLabel(fig.history);
   const rLabel = redoLabel(fig.history);
@@ -368,15 +377,18 @@ export function usePlotterSession(plotHost: PlotHostLink) {
 
   // The status line's saved state (U3b, design.md §10): "Saving…" from a change until its save is written, then "Saved";
   // "Not saved" when neither the core's store nor `localStorage` (too large) took it. A newer change wins over an older save.
-  const [saveState, setSaveState] = useState<'saving' | 'saved' | 'unsaved'>('saving');
+  // "Saving…" is worked out while rendering, from what the last finished save wrote: an effect that set it after every
+  // change left an update waiting at each commit, and 50 edit keys handled with no task of React's between them
+  // (keys queued behind slow work) stopped the page with "Maximum update depth exceeded" (BL465).
+  const [written, setWritten] = useState<{ session: PlotterSession; datasets: DatasetShell[]; state: 'saved' | 'unsaved' } | null>(null);
+  const saveState: 'saving' | 'saved' | 'unsaved' = written !== null && written.session === session && written.datasets === datasets ? written.state : 'saving';
   const saveSeqRef = useRef(0);
   useEffect(() => {
     if (!restoreDone) return;
     const seq = ++saveSeqRef.current;
-    setSaveState('saving');
     const done = (state: 'saved' | 'unsaved') => {
       if (saveSeqRef.current !== seq) return;
-      setSaveState(state);
+      setWritten({ session, datasets, state });
       if (state === 'saved') writeSessionHint(datasets.length > 0);
     };
     const timer = window.setTimeout(async () => {

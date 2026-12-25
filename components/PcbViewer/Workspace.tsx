@@ -16,7 +16,7 @@ import { BACKGROUND_DARK, BACKGROUND_LIGHT, BoardView, LayerStyle, ViewMode } fr
 import { computePcbStats } from '../../lib/pcb/stats';
 import { Locale, translate, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PcbViewer.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import AssemblyCard from './AssemblyCard';
 import { BoardInfo, Card, RealisticFields } from './BoardPanels';
 import BoardStats from './BoardStats';

@@ -8,6 +8,7 @@ import { jobSpec, placeJob, useHostJobsProgress, type PlaceJob } from './useHost
 import { useWaitClock } from './JobBusy';
 import { timeLeftText, waitWhatText } from './waitWords';
 import type { PlotHostLink } from './usePlotHost';
+import { isFamily, measuredLabel, measuredRun, runName } from '../../lib/plotter/sweepView';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { marginLine } from './BodeMargins';
 import { useBodeMargins } from './useBodeMargins';
@@ -84,7 +85,7 @@ export default function MeasureChips({ plotHost, traces, activeTrace, figure, cu
           <button key={k} type="button" className={studio.measChip} data-testid={`plotter-chip-${k}`} data-meas={k} title={tip} onClick={() => onOpen(k)}>
             <span className={studio.measChipDot} style={{ background: k === 'gm' ? bode.pair?.phase.config.color : bode.pair?.gain.config.color }} aria-hidden="true" />
             <span className={studio.measChipLabel}>{t(k === 'gm' ? 'plotter.bode.gm' : 'plotter.bode.pm')}</span>
-            <span className={studio.measChipValue}>{r === undefined ? '…' : r && r[k] ? marginLine(t, r[k], k, xUnit) : t('plotter.bode.noneShort')}</span>
+            <span className={studio.measChipValue}>{r === undefined ? '…' : r && r[k] ? marginLine(t, r[k], k, xUnit, bode.runOf(r[k])) : r?.why ? '–' : t('plotter.bode.noneShort')}</span>
           </button>
         ))}
       </div>
@@ -110,17 +111,19 @@ export default function MeasureChips({ plotHost, traces, activeTrace, figure, cu
   if (fin(m.fallTime9010)) chips.push({ id: 'fall', label: t('plotter.scope.fall9010'), value: formatEng(m.fallTime9010, xUnit) });
   if (fin(m.dutyCyclePct)) chips.push({ id: 'duty', label: t('plotter.scope.duty'), value: `${m.dutyCyclePct.toFixed(1)}%` });
   if (chips.length === 0) return null;
-  const tip = t('plotter.chips.tip', { trace: analog.config.label, range: t(SCOPE_KEY[rangeScope]) });
+  const name = measuredLabel(analog);
+  const tip = t('plotter.chips.tip', { trace: name, range: t(SCOPE_KEY[rangeScope]) });
   return (
     <div
       className={studio.measChips}
       style={{ left: box.left + 6, top: box.bottom - 6, maxWidth: Math.max(0, box.width - 12) }}
       role="group"
-      aria-label={`${t('plotter.chips.label')} · ${analog.config.label}`}
+      aria-label={`${t('plotter.chips.label')} · ${name}`}
       data-testid="plotter-meas-chips"
       data-trace={analog.config.id}
     >
       <span className={studio.measChipDot} style={{ background: analog.config.color }} aria-hidden="true" />
+      {isFamily(analog.sweep) && <span className={studio.measChipLabel} data-testid="plotter-chip-run">{runName(analog.sweep, measuredRun(analog.sweep, analog.config.sweepView))}</span>}
       {chips.map((c) => (
         <button key={c.id} type="button" className={studio.measChip} data-testid={`plotter-chip-${c.id}`} data-meas={c.id} title={tip} onClick={() => onOpen(c.id)}>
           <span className={studio.measChipLabel}>{c.label}</span>

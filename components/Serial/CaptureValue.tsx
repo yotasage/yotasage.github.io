@@ -3,6 +3,7 @@
 // lower, upper, trim, replace, × ÷ +, words to numbers, decimals) and what it gives on the sample (`= 31.25 °C`, run
 // as the worker runs it), then "Used by" with its tiles and loggers as links. A regex capture shows a row per group, a
 // pairs capture a row per label. Loaded with the builder.
+import { useState } from 'react';
 import type { ColumnSpec, ValueMod } from '../../lib/serial/logger/capture';
 import { MAX_MODS, MAX_NAME, MAX_UNIT } from '../../lib/serial/logger/steps';
 import type { LineValues } from '../../lib/serial/page/captureBuild';
@@ -28,7 +29,7 @@ function newMod(kind: ValueMod['kind']): ValueMod {
   }
 }
 
-const wordsText = (m: Extract<ValueMod, { kind: 'words' }>): string => m.words.map((w) => `${w.text}=${w.value}`).join(', ');
+const wordsText = (words: readonly { text: string; value: number }[]): string => words.map((w) => `${w.text}=${w.value}`).join(', ');
 function wordsOf(text: string): { text: string; value: number }[] {
   const out: { text: string; value: number }[] = [];
   for (const part of text.split(',')) {
@@ -41,12 +42,28 @@ function wordsOf(text: string): { text: string; value: number }[] {
   return out;
 }
 
-/** A number field that keeps what is typed while it is no number yet. */
+/** What is typed in a field, kept while it is not yet a value (`1.`, `ON=`), and replaced when the value changes from
+ *  outside: Revert, or a row above taken away (BL629). `shown` is the value as text, `canon` what a typed text gives. */
+function useTyped(shown: string, canon: (text: string) => string): [string, (text: string) => void] {
+  const [s, setS] = useState({ text: shown, shown });
+  if (s.shown !== shown) setS({ text: shown, shown });
+  return [s.shown === shown ? s.text : shown, (text) => setS({ text, shown: canon(text) })];
+}
+
+const numText = (n: number | undefined): string => (n === undefined || Number.isNaN(n) ? '' : String(n));
+const canonNum = (text: string): string => (text === '' ? '' : numText(Number(text)));
+
 function NumField({ value, onChange, label, testId }: { value: number | undefined; onChange: (n: number | undefined) => void; label: string; testId?: string }) {
+  const [text, type] = useTyped(numText(value), canonNum);
   return (
-    <input type="number" step="any" defaultValue={value ?? ''} aria-label={label} title={label} placeholder={label}
-      onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))} data-testid={testId} />
+    <input type="number" step="any" value={text} aria-label={label} title={label} placeholder={label}
+      onChange={(e) => { type(e.target.value); onChange(e.target.value === '' ? undefined : Number(e.target.value)); }} data-testid={testId} />
   );
+}
+
+function WordsField({ m, set, label }: { m: Extract<ValueMod, { kind: 'words' }>; set: (m: ValueMod) => void; label: string }) {
+  const [text, type] = useTyped(wordsText(m.words), (x) => wordsText(wordsOf(x)));
+  return <input type="text" value={text} aria-label={label} title={label} onChange={(e) => { type(e.target.value); set({ ...m, words: wordsOf(e.target.value) }); }} data-testid="serial-cb-words" />;
 }
 
 function ModRow({ t, m, set }: { t: TFunc; m: ValueMod; set: (m: ValueMod) => void }) {
@@ -71,7 +88,7 @@ function ModRow({ t, m, set }: { t: TFunc; m: ValueMod; set: (m: ValueMod) => vo
         </>
       );
     case 'words':
-      return <input type="text" defaultValue={wordsText(m)} aria-label={t('serialCapture.b.words')} title={t('serialCapture.b.words')} onChange={(e) => set({ ...m, words: wordsOf(e.target.value) })} />;
+      return <WordsField m={m} set={set} label={t('serialCapture.b.words')} />;
     case 'decimals':
       return <NumField value={m.places} label={t('serialCapture.b.places')} onChange={(n) => set({ ...m, places: n ?? NaN })} />;
     default:

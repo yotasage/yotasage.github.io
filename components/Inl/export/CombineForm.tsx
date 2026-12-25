@@ -1,5 +1,5 @@
 /**
- * K27b (BL593): "Combine these figures" under the Figures list: two figures of the list, one over the other, made one
+ * K27b (BL893): "Combine these figures" under the Figures list: two figures of the list, one over the other, made one
  * new figure (combine.ts). The upper one starts as the chosen figure, the lower one as the next that can be combined;
  * a figure that cannot is listed with why. The two stay in the list, and Undo takes the new one away again.
  */

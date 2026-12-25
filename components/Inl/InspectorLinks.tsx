@@ -3,7 +3,7 @@
  * and an auxiliary log, each with what the core reported. K24b (BL293, BL296): each linked log's clock is typed or fitted
  * (lib/inl/linkClock.ts) with how it was found, its uncertainty, or why there is no fit; the reference's match and largest
  * gap; and logs of whole numbers are marked as they are opened (lib/inl/codeKind.ts): offered as the code log when they
- * fit the log, else left to the visitor. BL725: a reference for every log, which one log can leave (another, or none) and
+ * fit the log, else left to the visitor. BL825: a reference for every log, which one log can leave (another, or none) and
  * follow again. Each change is one undo entry.
  */
 import { codeKind } from '../../lib/inl/codeKind';
@@ -26,7 +26,7 @@ import s from '../../styles/InlSettings.module.css';
 
 type FactRow = [string, string, string];
 
-/** BL725: the choice of no reference for a log while one holds for every log. */
+/** BL825: the choice of no reference for a log while one holds for every log. */
 const NONE = '-';
 
 const secondsOf = (text: string): number | null => {
@@ -100,7 +100,7 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
   const commitTo = (id: string, label: string, next: LogLinks) => x.commit(label, { ...e, links: { ...e.links, [id]: next } });
   const commit = (label: string, next: LogLinks) => commitTo(log.id, label, next);
   const mine = used.get(log.id);
-  // BL725: the reference that holds for every log, and its way back (each log keeps the links it has of its own).
+  // BL825: the reference that holds for every log, and its way back (each log keeps the links it has of its own).
   const all = e.links?.[EVERY]?.reference ?? null;
   const dropAll = () => {
     const links = Object.fromEntries(Object.entries(e.links ?? {}).flatMap(([id, { noRef: _n, ...l }]) => (id === EVERY ? [] : [[id, l]])));
@@ -152,7 +152,7 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
     const { [k]: _, ...rest } = cur;
     commit(t('inl.undo.setTo', { what, to }), next.fit || next.offsetMs ? { ...rest, [k]: next } : rest);
   };
-  // BL725: the reference this log would follow, whether it does, and the logs that have a choice of their own.
+  // BL825: the reference this log would follow, whether it does, and the logs that have a choice of their own.
   const shared = all && all.log !== log.id && ids.has(all.log) ? all : null;
   const ref = cur.reference ?? (cur.noRef ? null : shared);
   const follows = !!shared && ref === shared;

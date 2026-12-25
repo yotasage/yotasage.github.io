@@ -26,6 +26,7 @@ Decisions D580–D589 in [decisions-build-7.md](decisions-build-7.md); notes in 
   `serial-cb-step-err`, `serial-cb-leaves[data-ok][data-kept]`), "+ Add a step" `serial-cb-add`, `Marked`.
 - `components/Serial/CaptureValue.tsx`: `ValueFields` (a row per value: `serial-cb-label` for pairs, `serial-cb-name`
   with `data-autofocus`, `serial-cb-name-err`, `serial-cb-unit`, `ModsList` with `serial-cb-addmod`, `serial-cb-factor`,
+  whose typed text is kept while it is no value yet and replaced when the value changes from outside: `useTyped`, BL629;
   the result `serial-cb-result[data-text]`, "Used by" `serial-cb-used` with `serial-cb-used-tile` / `-logger`).
 - `components/Serial/CaptureRegex.tsx`: `RegexSection` ("As a regular expression", `serial-cb-regex-head`, the regex
   `serial-cb-regex` with the pointed piece marked, `serial-cb-explain` loading lib/serial/page/explain.ts,

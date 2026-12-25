@@ -61,7 +61,7 @@
 }
 
 .combos .linkButton:hover {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration-color: currentColor;
 }
 
@@ -129,7 +129,7 @@
 
 .combos .bestLabel[aria-pressed='true'] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -280,7 +280,7 @@
 }
 
 .combos .actions button[data-copied='true'] {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .actions button span:empty {
@@ -369,7 +369,7 @@
 }
 
 .sharesRow [data-over] b {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .detailNote {
@@ -413,7 +413,7 @@
 }
 
 .combos button.listName:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .listFrom {
@@ -450,8 +450,8 @@
 }
 
 .combos .button[data-primary] {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
   color: var(--accent-ink);
   font-weight: 600;
 }
@@ -459,7 +459,7 @@
 .combos .button[data-on] {
   border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -471,7 +471,7 @@
 
 .combos .button[data-quiet]:hover {
   border-color: transparent;
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .none {
@@ -561,7 +561,7 @@
 }
 
 .bad {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .chips {
@@ -589,7 +589,7 @@
 .valueChip[data-bad='true'] {
   border-style: dashed;
   border-color: var(--warn);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .valueChip[data-twice='true'] {
@@ -619,7 +619,7 @@
 .limit {
   margin: 0;
   font-size: 13px;
-  color: var(--warn);
+  color: var(--warn-text);
   max-width: 72ch;
 }
 

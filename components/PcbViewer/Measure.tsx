@@ -5,7 +5,7 @@ import { nearestPoint, PointKind, pointIndex } from '../../lib/pcb/points';
 import { BoardView } from '../../lib/pcb/render/view';
 import { TranslationKey, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PcbViewer.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 
 export interface MeasurePoint {
   p: Pt;

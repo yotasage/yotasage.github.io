@@ -13,6 +13,9 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+import { screenFit } from '../kit/index.mjs';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
 const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null;
@@ -37,9 +40,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0;
@@ -333,7 +334,7 @@ const narrow = await browser.newContext({ viewport: { width: 320, height: 640 },
 const pageNarrow = await open(narrow);
 for (const mode of ['Z', 'ZY']) {
   await setView(pageNarrow, { mode, zoom: 1, centre: 0 });
-  const sc = await pageNarrow.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  const sc = await screenFit(pageNarrow).then((f) => ({ sw: f.pageWidth, cw: f.width }));
   ok(sc.sw <= sc.cw, `no horizontal scroll at 320 px in ${mode}: ${sc.sw} > ${sc.cw}`);
   checkLabels(await readBoxes(pageNarrow), `320 px ${mode}`);
 }

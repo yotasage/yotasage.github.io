@@ -301,7 +301,7 @@ test('the state on connect: the queries of the notes, the error queue emptied fi
   assert.deepEqual(
     { ...state, t: 0 },
     {
-      func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 4.41e-4, trigMode: 'AUTO',
+      func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 4.41e-4, sensor: null, trigMode: 'AUTO',
       logging: false, held: false, errors: ['-113,"Undefined header"', '-410,"Query INTERRUPTED"'], settingsKey: 'VOLT|40|SLOW', t: 0,
     },
   );
@@ -529,6 +529,56 @@ test('X6, review 3 finding 4: missed answers keep the count (the conversions the
   t.diagnostic(`busy twice for 350 ms: ${busy.rows} rows for ${busy.made} conversions, ${busy.meter.stats.carried} carried, faults ${busy.meter.stats.faults}`);
   assert.ok(busy.meter.stats.faults >= 1 && busy.events.filter((e) => e.kind === 'fault' && e.fatal).length === 0);
   assert.ok(Math.abs(busy.rows - busy.made) <= 1, `${busy.rows} rows, ${busy.made} conversions`);
+});
+
+test('R3: a held-up page (4.3 s, as the overnight run\'s at 02:24) keeps the count, and the rows of the hold-up are stamped a conversion apart, also when a reply waited through it', async (t) => {
+  for (const inFlight of [true, false]) {
+    let armed = false;
+    const r = await probe({ input: noisy, latency: 2, split: 0, periodMs: { SLOW: R1.SLOW } }, 60_000, async (x) => {
+      await x.clock.advance(20_000);
+      if (inFlight) {
+        // Held up just after a FETC? whose answer is a new value went out: that reply waits through the hold-up and
+        // comes first after it (meter A at 02:24:46).
+        const real = x.sim.command.bind(x.sim);
+        let before: string | null = null;
+        x.sim.command = (line, time) => {
+          const reply = real(line, time);
+          if (line === 'FETC?' && !armed) {
+            if (time >= 1_000_000.25 + 20_000 && before !== null && reply !== before) armed = true;
+            before = reply;
+          }
+          return reply;
+        };
+        while (!armed) await x.clock.advance(1);
+      }
+      await x.clock.stall(4300);
+    });
+    const rows = r.readings;
+    let same = 1;
+    let most = 1;
+    let back = 0;
+    for (let i = 1; i < rows.length; i++) {
+      same = rows[i].t === rows[i - 1].t ? same + 1 : 1;
+      most = Math.max(most, same);
+      if (rows[i].t < rows[i - 1].t) back++;
+    }
+    const gap = longestGap(rows, 0);
+    t.diagnostic(`${inFlight ? 'a reply waiting' : 'no reply waiting'}: ${r.rows} rows for ${r.made} conversions, longest gap ${gap.toFixed(0)} ms, at most ${most} rows on one stamp, faults ${r.meter.stats.faults}`);
+    assert.ok(Math.abs(r.rows - r.made) <= 1, `${r.rows} rows, ${r.made} conversions`);
+    // The trace: one `late` fault, not fatal, not counted towards the three that end polling.
+    const late = r.events.filter((e) => e.kind === 'fault' && e.code === 'late');
+    assert.equal(late.length, 1, `late faults ${late.length}`);
+    assert.ok(late[0].kind === 'fault' && !late[0].fatal && /held up for 4\.\d s/.test(late[0].message), late[0].kind === 'fault' ? late[0].message : '');
+    assert.equal(r.meter.stats.faults, 0);
+    assert.equal(r.meter.stats.heldUp, 1);
+    assert.ok(r.meter.stats.carried >= 19, `carried ${r.meter.stats.carried}`);
+    assert.equal(back, 0, 'stamps never go back');
+    assert.ok(most <= 2, `${most} rows on one stamp`);
+    assert.ok(gap < 2.5 * R1.SLOW, `longest gap ${gap} ms`);
+    // The late reply teaches nothing about the lag a held reading's stamp gets (it would move them by 4 s / 16).
+    const delay = (r.meter as unknown as { delay: number }).delay;
+    assert.ok(delay < 150, `lag learnt ${delay} ms`);
+  }
 });
 
 test('F3 (D58): the meter\'s own logging is read every LOG_STATE_MS while polling; a change is a state event', async () => {

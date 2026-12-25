@@ -34,10 +34,15 @@ export const READ_FILES = `(() => {
 export const OVERFLOW = `({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth })`;
 export const OPFS = `(async () => {
   const out = [];
+  // BL555: a folder removed while it is walked (a joined \`.parts\` folder of the folder copy) is left out.
   const walk = async (dir, at) => {
-    for await (const [name, h] of dir.entries()) {
-      if (h.kind === 'directory') await walk(h, at + name + '/');
-      else out.push(at + name);
+    try {
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === 'directory') await walk(h, at + name + '/');
+        else out.push(at + name);
+      }
+    } catch (e) {
+      if (!e || e.name !== 'NotFoundError') throw e;
     }
   };
   await walk(await navigator.storage.getDirectory(), '');
@@ -59,3 +64,6 @@ export const numberOf = (name) => {
 
 /** The site's theme switch: its three buttons are light, dark and high contrast. */
 export const THEME_GROUP = `[...document.querySelectorAll('[role="group"]')].find((g) => g.querySelectorAll('button').length === 3 && [...g.querySelectorAll('button')].every((b) => b.hasAttribute('aria-label') && b.hasAttribute('aria-pressed')))`;
+
+/** The redesign: a view's tab (instruments, files, clocks, diagnostics, settings); `Page.click` on it shows the view. */
+export const TAB = (id) => `document.querySelector('[role="tab"][data-tab="${id}"]')`;

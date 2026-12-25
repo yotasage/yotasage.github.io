@@ -7,10 +7,10 @@ the same tree at the same time.
 |---|---|
 | a chosen log takes over the missing log's own Steps and Levels | a67ddde2 |
 | a file with an input and a code column is offered the stepped test | d7090f3d |
-| BL726 the third log's colour | de2e3393 |
+| BL826 the third log's colour | de2e3393 |
 | a histogram's typed input in another unit than volts; limits in volts converted | 92f94532 |
 
-## 1. The third log's colour (BL726)
+## 1. The third log's colour (BL826)
 
 - `#8878F8`, a violet, as `THIRD_LOG` in `components/Inl/format.ts`; `logColour` (`logLook.ts`) gives it to the third log
   (and the eleventh, as the list repeats after eight).
@@ -116,7 +116,7 @@ howto.md:
 - ADC histogram: "The known input can be in volts, amperes or a unit of your own. Choose the unit first, then type the
   numbers. A limit in volts is converted when the input is in mV or µV; for another quantity, type the limit in LSB or % FS."
 
-Backlog: close BL726. Add: an INL or DNL limit typed in an ADC input's own unit (A, mA), as the headline's limits can be.
+Backlog: close BL826. Add: an INL or DNL limit typed in an ADC input's own unit (A, mA), as the headline's limits can be.
 
 ## For the owner
 

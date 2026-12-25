@@ -25,7 +25,7 @@ import { runFillFormPdf, runInspectFormFields } from '../../lib/pdf/workerClient
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
 import styles from '../../styles/PdfTools.module.css';
-import fieldStyles from '../../styles/Fields.module.css';
+import fieldStyles from '../UI/fieldClasses';
 import { Checkbox, Field } from '../UI/Fields';
 import { ContinueWith } from './ContinueWith';
 import { PasswordPrompt } from './PasswordPrompt';
@@ -861,7 +861,7 @@ export function FormFiller() {
             <div className={styles.fileBanner}>
               <strong>{doc.name}</strong>
               <span className={styles.fileBannerMeta}>
-                {pageCount === 1 ? t('pdf.ff.pagesOne') : t('pdf.ff.pagesMany', { count: pageCount })} · {formatBytes(doc.bytes.length)}
+                {pageCount === 1 ? t('pdf.ff.pagesOne') : t('pdf.ff.pagesMany', { n: pageCount })} · {formatBytes(doc.bytes.length)}
               </span>
               <span
                 className={[

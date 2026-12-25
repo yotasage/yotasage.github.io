@@ -6,6 +6,7 @@
  * moves) send from an animation frame; awaited asks (a click) go as soon as the lane is free.
  */
 import { PROTOCOL_VERSION, type Reply } from '../../lib/plotter/worker/protocol';
+import type { CursorState } from '../../lib/plotter/types';
 import type { DataHost } from '../../lib/plotter/worker/host';
 import type { PlotHostLink } from './usePlotHost';
 
@@ -123,3 +124,8 @@ export class QueryLane<T extends LaneType> {
     if (this.waiting.size > 0) this.pump(false);
   }
 }
+
+/** What the `cursors` query asks for A and B; `rows`: also every visible analog trace's values. */
+export const cursorAsk = (c: CursorState, activeTraceId: string | null, rows: boolean) => ({
+  a: c.a, b: c.b, aTraceId: c.aTraceId ?? null, bTraceId: c.bTraceId ?? null, aRun: c.aRun, bRun: c.bRun, snapMode: c.snapMode ?? 'free', activeTraceId, rows,
+});

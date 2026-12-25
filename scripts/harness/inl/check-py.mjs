@@ -139,7 +139,7 @@ for (const g of G.goldenCases()) {
 // The CSV form, and an 11-bit ramp ADC (more codes than STEP_CODES: steps).
 const inlCase = cases.find((k) => k.name === 'inl-owner-all@ieee-single');
 cases.push({ ...inlCase, name: 'inl-owner-all-csv@ieee-single', golden: null, opts: { embedLimit: 0 } });
-// K26b (BL592): K7p's results in the figure scripts (k26b-cases.mjs; `k26b` names the trace and its legend label).
+// K26b (BL892): K7p's results in the figure scripts (k26b-cases.mjs; `k26b` names the trace and its legend label).
 for (const [name, fi, trace, label] of k26bInputs(G)) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: null, k26b: { trace, label }, fi, input: fi.input, extra: {}, preset, opts: {} });
 {
   const t = Synth.adcLevels({ bits: 11, seed: 5, dnlSigma: 0.05, bowLsb: 1.5 });
@@ -180,7 +180,7 @@ for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'),
 const Stack = lib('lib/inl/export/stackCases.js');
 for (const sc of Stack.stackCases()) cases.push({ name: sc.name, golden: null, look: sc, stack: true, fi: sc.fi, input: sc.fi.input, extra: sc.extra ?? {}, preset: sc.preset, opts: {} });
 
-// K27b: the comparison charts with their guides and limits (BL599), the composed figures (BL593), run and checked as look cases.
+// K27b: the comparison charts with their guides and limits (BL899), the composed figures (BL893), run and checked as look cases.
 for (const lk of [...lib('lib/inl/export/k27bCases.js').k27bCases(), ...lib('lib/inl/export/k27cCases.js').k27cCases(), ...lib('lib/inl/export/k23Cases.js').k23Cases(), ...lib('lib/inl/export/k28Cases.js').k28Cases()]) cases.push({ name: lk.name, golden: null, look: lk, stack: lk.fi.family === 'stack', fi: lk.fi, input: lk.fi.input, extra: lk.extra ?? {}, preset: lk.preset, opts: {} });
 
 // ── 1. Spec against the input ─────────────────────────────────────────────────────────────────────────────────────
@@ -246,7 +246,7 @@ for (let i = 0; i < cases.length; i++) {
   const n = checkCase(k, J, E, HOSTILE);
   if (k.look) tally.looks += checkLook(k, J, E);
   if (k.k26b) {
-    // K26b (BL592): the trace is in the spec (with its look) and drawn by the script under its id, named in the legend.
+    // K26b (BL892): the trace is in the spec (with its look) and drawn by the script under its id, named in the legend.
     const series = k.spec.panels.flatMap((p) => p.series).filter((s) => s.trace === k.k26b.trace);
     const ids = new Set(series.map((s) => s.id));
     const drawn = JSON.stringify(J);
@@ -285,7 +285,7 @@ console.log(`  K18c: ${tally.clearTexts} chart texts clear of the data drawn, ${
 console.log(`    on a backing: ${[...new Set(tally.backedNames.map((t) => t.replace(/^\S+@\S+ /, '')))].join(', ')} (in ${new Set(tally.backedNames.map((t) => t.split(' ')[0])).size} cases)`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
-console.log(`  K26b (BL592): ${tally.k26b ?? 0} figures with K7p's results (the weighted polynomial, the Averaging bounds, Up/down's bars, the pair's noise) drawn by their scripts`);
+console.log(`  K26b (BL892): ${tally.k26b ?? 0} figures with K7p's results (the weighted polynomial, the Averaging bounds, Up/down's bars, the pair's noise) drawn by their scripts`);
 reportStack(tally);
 {
   // E7a: the Export tab's script has the drawn files' size and DPI, and its marker labels in the page's words.
@@ -403,8 +403,8 @@ async function lookSheet() {
     const Fs = lib('lib/plotter/fonts/svg.js');
     Fl.setFontFileLoader(async (f) => new Uint8Array(readFileSync(join(root, 'node_modules', ...f.pkg.split('/'), 'files', f.file))));
     const { chromium } = createRequire(import.meta.url)(pwPath);
-    const { EDGE_ARGS } = await import('./ui-site.mjs');
-    const browser = await chromium.launch({ channel: 'msedge', headless: true, args: EDGE_ARGS });
+    const { launch } = await import('../kit/index.mjs');
+    const { browser } = await launch({ chromium, channels: ['msedge'] });
     try {
       const page = await browser.newPage({ deviceScaleFactor: 2 });
       for (const k of looks) {

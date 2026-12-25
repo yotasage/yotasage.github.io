@@ -25,7 +25,7 @@ const CLEAR_RATIO = 5;
 const VOTE_AGREEMENT = 0.6;
 /** Window of recent members for a run's dwell while it is being read. */
 const WINDOW = 15;
-/** BL576: a code axis is said to rest on few runs when, of at least this many runs, under a quarter reach every code. */
+/** BL876: a code axis is said to rest on few runs when, of at least this many runs, under a quarter reach every code. */
 const FEW_FULL_RUNS = 4;
 
 const med = (xs: number[]): number => (xs.length ? median(Float64Array.from(xs), xs.length) : NaN);
@@ -237,7 +237,7 @@ function isStaircase(visits: Visit[], members: number[], edgeStep: number): bool
 
 /** Positions inside a run: one per visit, more across a hole in time or for a visit that lasts several dwells (DNL = −1).
  *  `timed[k]` is set where the codes from visit k to the next were read from its start-to-start time; `fixed` gives
- *  that count for some timed visits however long they last (BL575: the runs' consensus between the same two levels). */
+ *  that count for some timed visits however long they last (BL875: the runs' consensus between the same two levels). */
 function positions(visits: Visit[], members: number[], edgeStep: number, sharedStart: boolean, fixed?: ReadonlyMap<number, number>): { p: number[]; spans: number[]; timed: boolean[]; dir: 1 | -1; disorder: number; dwell: number; dwellMs: number; regular: boolean } {
   const lens = members.filter((i) => !isCut(visits[i])).map((i) => len(visits[i]));
   const dwell = lens.length ? med(lens) : med(members.map((i) => len(visits[i])));
@@ -277,7 +277,7 @@ function positions(visits: Visit[], members: number[], edgeStep: number, sharedS
 }
 
 /**
- * BL575: how many codes lie from a visit's level to the next visit's in a run is a property of the DAC (two codes at
+ * BL875: how many codes lie from a visit's level to the next visit's in a run is a property of the DAC (two codes at
  * one level, DNL = −1, or a code whose visit was too short to keep), the same in every run that steps between those
  * two levels; the start-to-start time of one visit, and the time hole after it, are not (a polled log's jittered rows
  * stretch them by half a dwell). Where the value clustering is clear, every timed step is given the count most runs'
@@ -724,7 +724,7 @@ export function* findLevelsJob(steps: StepsResult, settings: Partial<LevelSettin
       disorder: r.disorder, conflicts: r.conflicts,
     };
   });
-  // BL576: what the code axis rests on (the page's notes say it in words): the dominant class's runs, and how many reach every code.
+  // BL876: what the code axis rests on (the page's notes say it in words): the dominant class's runs, and how many reach every code.
   let support: AxisSupport | null = null;
   if (aligned.length) {
     const dominant = runs.filter((q) => q.align !== 'none' && rc.classes[q.dwellClass]?.dominant);

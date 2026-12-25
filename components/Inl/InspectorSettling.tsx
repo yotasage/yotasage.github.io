@@ -1,7 +1,7 @@
 /**
  * The settling part of the Inspector's Steps section (InspectorSteps.tsx): the trims suggested and used, the bands of
- * visit lengths (K10, BL582) and the settling chart (lib/inl/chart/settling.ts, drawn by the plotter's canvas writer).
- * K27a (BL591): "Settling of" chooses what is shown: every visit (or, with visits of two dwells or more, each band of
+ * visit lengths (K10, BL882) and the settling chart (lib/inl/chart/settling.ts, drawn by the plotter's canvas writer).
+ * K27a (BL891): "Settling of" chooses what is shown: every visit (or, with visits of two dwells or more, each band of
  * lengths, the one with the most readings first) or one step, a visit's own edges, asked of the core for that visit
  * (`settling` request). The visit starts at the one picked in the Sweep or the tables. It changes only this chart.
  */

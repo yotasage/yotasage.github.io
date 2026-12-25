@@ -53,6 +53,8 @@ export interface SolverCtx {
   folded: string;
   back: string;
   locale: Locale;
+  /** Changes with the words in use (`t`): the Norwegian ones arrive after `locale` has changed. */
+  words: unknown;
 }
 
 // ---- Texts (four significant digits with their zeros, as the rest of the theory) ----
@@ -451,4 +453,4 @@ function solverTopics({ topic, cite, L, jump, Eq, outcome, lists, locale }: Solv
  */
 export const SolverTopics = React.memo(function SolverTopics(props: SolverCtx) {
   return <>{solverTopics(props)}</>;
-}, (a, b) => a.outcome === b.outcome && a.lists === b.lists && a.bib === b.bib && a.folded === b.folded && a.back === b.back && a.locale === b.locale);
+}, (a, b) => a.outcome === b.outcome && a.lists === b.lists && a.bib === b.bib && a.folded === b.folded && a.back === b.back && a.locale === b.locale && a.words === b.words);

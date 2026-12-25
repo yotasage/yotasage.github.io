@@ -28,7 +28,7 @@ export const en = {
   'inl.noise.ratioTitle': 'Batch-means ratio (1 = white noise): per code, how much more the mean of its readings varies than white noise would; above 1 is 1/f noise or a walk',
   'inl.noise.ratioRead': 'ratio {r}',
   'inl.noise.ratioNote': '{name}: batch-means ratio {m} (largest {r} at code {c})',
-  // K22 (BL406), K28 (BL715): the codes a chart shows, typed (CodeRange.tsx).
+  // K22 (BL406), K28 (BL815): the codes a chart shows, typed (CodeRange.tsx).
   'inl.adc.range.btn': 'Codes',
   'inl.adc.range.tip': 'The codes the chart shows: type a range, or drag on the chart’s axis',
   'inl.adc.range.of': 'Codes {a}–{b}',
@@ -37,7 +37,7 @@ export const en = {
   'inl.adc.range.set': 'Show',
   'inl.adc.range.all': 'All codes',
   'inl.adc.range.bad': 'Codes from {a} to {b}, the first below the last.',
-  // K29 (BL725): the reference that holds for every log (InspectorLinks.tsx).
+  // K29 (BL825): the reference that holds for every log (InspectorLinks.tsx).
   'inl.link.all': 'Reference for every log',
   'inl.link.allHint': 'One reference for all the open logs but itself. A log can still take another one, or none, under Reference log.',
   'inl.link.allRemoved': 'Reference for every log removed',
@@ -46,7 +46,7 @@ export const en = {
   'inl.link.apart': 'With a choice of their own: {names}.',
   'inl.link.notOpen': '{name} (not open)',
   'inl.link.usedAs.all': 'Used as the reference for every log: not analysed on its own.',
-  // K29 (BL723): a session opened on other logs (SessionAsk.tsx).
+  // K29 (BL823): a session opened on other logs (SessionAsk.tsx).
   'inl.ask.head': 'Logs of the session that are not open',
   'inl.ask.files': 'Session {name} was saved with other files: {files}. Open them, or use the session on the logs that are open now.',
   'inl.ask.here': 'Use it on the open logs',

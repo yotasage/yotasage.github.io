@@ -1,5 +1,5 @@
 // K31: the defaults a saved session or settings link was made with. Two defaults changed on 2026-12-24: the drift model's
-// change per run (none → automatic, BL734) and the shared readings of a stepped ADC test's levels (independent →
+// change per run (none → automatic, BL834) and the shared readings of a stepped ADC test's levels (independent →
 // counted; the uncertainties only). A file made before names the choice only when it was not the default, so one
 // without the stamp gets the old choice written out, and its results stay as they were saved. The settings a browser
 // keeps are not a saved result: they take the new defaults. Works on the parsed JSON, before it is checked. Framework-free.

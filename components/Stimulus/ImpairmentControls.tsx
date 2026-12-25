@@ -9,6 +9,7 @@ import type {
 import { useI18n } from '../../lib/ui/i18n';
 import SiInput from './SiInput';
 import styles from '../../styles/Stimulus.module.css';
+import { NumberInput } from '../UI/Fields';
 
 const QUANTIZE_OPTIONS = [0, 8, 10, 12, 14, 16, 20, 24] as const;
 
@@ -73,17 +74,14 @@ export default function ImpairmentControls({
       <div className={styles.seedRow}>
         <label className={styles.field} htmlFor="stim-rng-seed">
           <span className={styles.fieldLabel}>{t('stim.imp.seed')}</span>
-          <input
+          <NumberInput
             id="stim-rng-seed"
-            type="number"
             min={0}
             step={1}
+            integer
             className={styles.input}
             value={impairments.rngSeed}
-            onChange={(e) => {
-              const v = Math.floor(Number(e.target.value));
-              if (Number.isFinite(v) && v >= 0) patch({ rngSeed: v });
-            }}
+            onChange={(rngSeed) => patch({ rngSeed })}
           />
         </label>
         <button type="button" className={styles.btnSecondary} onClick={handleRandomizeSeed}>
@@ -119,31 +117,23 @@ export default function ImpairmentControls({
             <div className={styles.formGrid2}>
               <label className={styles.field} htmlFor="stim-norm-min">
                 <span className={styles.fieldLabel}>{t('stim.imp.normMin')}</span>
-                <input
+                <NumberInput
                   id="stim-norm-min"
-                  type="number"
                   step="any"
                   className={styles.input}
                   value={impairments.normalizeMin}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) patch({ normalizeMin: v });
-                  }}
+                  onChange={(normalizeMin) => patch({ normalizeMin })}
                 />
               </label>
 
               <label className={styles.field} htmlFor="stim-norm-max">
                 <span className={styles.fieldLabel}>{t('stim.imp.normMax')}</span>
-                <input
+                <NumberInput
                   id="stim-norm-max"
-                  type="number"
                   step="any"
                   className={styles.input}
                   value={impairments.normalizeMax}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) patch({ normalizeMax: v });
-                  }}
+                  onChange={(normalizeMax) => patch({ normalizeMax })}
                 />
               </label>
             </div>
@@ -232,16 +222,12 @@ export default function ImpairmentControls({
               <label className={styles.field} htmlFor="stim-noise-val" style={{ gridColumn: '1 / -1' }}>
                 <span className={styles.fieldLabel}>{t('stim.imp.noiseVal')}</span>
                 {impairments.noiseSpecMode === 'snr' ? (
-                  <input
+                  <NumberInput
                     id="stim-noise-val"
-                    type="number"
-                    step="1"
+                    step={1}
                     className={styles.input}
                     value={impairments.noiseValue}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v)) patch({ noiseValue: v });
-                    }}
+                    onChange={(noiseValue) => patch({ noiseValue })}
                   />
                 ) : (
                   <SiInput
@@ -345,31 +331,23 @@ export default function ImpairmentControls({
               <>
                 <label className={styles.field} htmlFor="stim-clip-min">
                   <span className={styles.fieldLabel}>{t('stim.imp.clipMin')}</span>
-                  <input
+                  <NumberInput
                     id="stim-clip-min"
-                    type="number"
-                    step="0.1"
+                    step={0.1}
                     className={styles.input}
                     value={impairments.clipMin}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v)) patch({ clipMin: v });
-                    }}
+                    onChange={(clipMin) => patch({ clipMin })}
                   />
                 </label>
 
                 <label className={styles.field} htmlFor="stim-clip-max">
                   <span className={styles.fieldLabel}>{t('stim.imp.clipMax')}</span>
-                  <input
+                  <NumberInput
                     id="stim-clip-max"
-                    type="number"
-                    step="0.1"
+                    step={0.1}
                     className={styles.input}
                     value={impairments.clipMax}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v)) patch({ clipMax: v });
-                    }}
+                    onChange={(clipMax) => patch({ clipMax })}
                   />
                 </label>
               </>

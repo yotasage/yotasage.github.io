@@ -1,5 +1,5 @@
 /**
- * K12 (BL583): the text measure of the charts' notes, moved from plotNotes.ts (first load) since only parts loaded
+ * K12 (BL883): the text measure of the charts' notes, moved from plotNotes.ts (first load) since only parts loaded
  * later use it (the notes part, the report).
  */
 import { fontCss, type SceneFont } from '../../lib/plotter/scene/font';

@@ -27,7 +27,6 @@ export const en = {
   'crc.params.koopman': 'Koopman',
   'crc.params.algebraic': 'Algebraic',
   'crc.params.checkVector': 'Check("123456789")',
-  'crc.params.checkVerified': 'Matches RevEng catalog',
 
   'crc.input.title': 'Input payload',
   'crc.input.modeUtf8': 'UTF-8 Text',
@@ -44,7 +43,6 @@ export const en = {
   'crc.input.lengthBits': '{bits} bits ({bytes} bytes)',
 
   'crc.result.title': 'Computed CRC',
-  'crc.result.hexUpper': 'Hex (UPPER)',
   'crc.result.hexLower': 'Hex (lower)',
   'crc.result.decimal': 'Decimal',
   'crc.result.binary': 'Binary',
@@ -117,7 +115,6 @@ export const nb: Record<keyof typeof en, string> = {
   'crc.params.koopman': 'Koopman',
   'crc.params.algebraic': 'Algebraisk',
   'crc.params.checkVector': 'Check("123456789")',
-  'crc.params.checkVerified': 'Samsvarer med RevEng-katalog',
 
   'crc.input.title': 'Inndata',
   'crc.input.modeUtf8': 'UTF-8-tekst',
@@ -134,7 +131,6 @@ export const nb: Record<keyof typeof en, string> = {
   'crc.input.lengthBits': '{bits} biter ({bytes} byte)',
 
   'crc.result.title': 'Beregnet CRC',
-  'crc.result.hexUpper': 'Hex (STORE)',
   'crc.result.hexLower': 'Hex (små)',
   'crc.result.decimal': 'Desimal',
   'crc.result.binary': 'Binær',

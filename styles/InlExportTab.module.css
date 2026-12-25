@@ -370,7 +370,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  /* K27b (BL594): a hold takes a note, not the browser's own menu or selection. */
+  /* K27b (BL894): a hold takes a note, not the browser's own menu or selection. */
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -883,7 +883,7 @@
   font-size: 0.72rem;
 }
 
-/* K27b (BL593): the two figures to combine, under the list. */
+/* K27b (BL893): the two figures to combine, under the list. */
 .combine {
   display: flex;
   flex-direction: column;

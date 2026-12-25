@@ -82,7 +82,7 @@ function hashLooks(looks: Readonly<Record<string, unknown>>): Record<string, unk
 function packFigure(f: ExportFigure, autoName: AutoName): Record<string, unknown> {
   const o: Record<string, unknown> = { k: f.kind, s: `${KIND_CHAR[f.source.kind]}${logKey(f.source.name)}` };
   if (f.name !== autoName(f.source, f.kind)) o.n = f.name;
-  // K27b (BL593): a combined figure's two charts, each its kind, source, options and code.
+  // K27b (BL893): a combined figure's two charts, each its kind, source, options and code.
   if (f.parts) o.p = f.parts.map((p) => ({ k: p.kind, s: `${KIND_CHAR[p.source.kind]}${logKey(p.source.name)}`, o: diff(p.options, defaultOptions(p.kind, isPair(p.source))), ...(p.code !== null ? { c: p.code } : {}) }));
   const opt = diff(f.options, defaultOptions(f.kind, isPair(f.source)));
   if (opt) o.o = opt;

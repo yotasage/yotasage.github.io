@@ -25,8 +25,13 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium, firefox, webkit } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+import { followTabs, isOpen, partOf, partTab, waitOpen, workspaceTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedExamples from '../../../lib/smith/examples.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const X = importedExamples.default ?? importedExamples;
@@ -70,7 +75,7 @@ const SOLVE = `${START}&u=1,2&g=pt:50:0`;
 const SWEEP = `${START}&sw=60e6:160e6:301&mk=95e6,120e6`;
 
 async function open(context, search = START) {
-  const page = await context.newPage();
+  const page = followTabs(await context.newPage());
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
@@ -86,7 +91,7 @@ const query = (page) => page.evaluate(() => window.location.search.slice(1));
 const linked = async (page) => S.decodeCircuit(await query(page)).circuit;
 const changed = (page, before) => page.waitForFunction((b) => window.location.search.slice(1) !== b, before, { timeout: 5000 }).then(() => true).catch(() => false);
 const has = async (page, sel) => (await page.$(sel)) !== null;
-const noScroll = (page) => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+const noScroll = (page) => screenFit(page).then((f) => ({ sw: f.pageWidth, cw: f.width }));
 const view = (page) => page.evaluate(() => {
   const box = document.querySelector('[data-chart]'), v = box.smithChart, r = box.getBoundingClientRect();
   return { cx: v.cx, cy: v.cy, k: v.k, left: r.left, top: r.top, w: r.width, h: r.height, scrollY: window.scrollY, scale: window.visualViewport?.scale ?? 1 };
@@ -98,8 +103,23 @@ const centre = (page, sel) => page.evaluate((s) => {
   return [b.left + b.width / 2, b.top + b.height / 2];
 }, sel);
 
-/** A press of `sel`: a mouse click or a tap. */
+/**
+ * Since the tabs (0e12806e): opens the part that holds the first element of `sel`, by its tabs (the workspace's in the
+ * header, then the part's own), pressed as everything else here is.
+ */
+async function show(page, how, sel) {
+  const name = await partOf(page, sel.replace(/:visible/g, '')).catch(() => null);
+  if (!name || await isOpen(page, name)) return;
+  const ws = workspaceTab(page, name);
+  if (await ws.getAttribute('aria-selected') !== 'true') { await hit(page, how, ws); await frame(page); }
+  const tab = partTab(page, name);
+  if (tab && await tab.getAttribute('aria-selected') !== 'true') { await hit(page, how, tab); await frame(page); }
+  await waitOpen(page, name);
+}
+
+/** A press of `sel`: a mouse click or a tap, after its part is opened. */
 async function press(page, how, sel) {
+  await show(page, how, sel);
   await hit(page, how, page.locator(sel).first());
   await frame(page);
 }
@@ -278,6 +298,7 @@ async function walk(name, ctx, how, cdpFor) {
     });
     if (folded) await press(page, how, '[data-browsers-panel] > summary');
     ok(await page.evaluate(() => document.querySelector('[data-browsers-panel]').open), 'the Equations panel is open');
+    await show(page, how, '[data-browsers-panel] [data-math-eq]');
     await page.locator('[data-browsers-panel] [data-math-eq]').first().scrollIntoViewIfNeeded();
     await mathml(page, '[data-browsers-panel]', 'the Equations panel');
     await press(page, how, '[data-browsers-panel] [data-derive-open]:visible');
@@ -403,7 +424,10 @@ async function walk(name, ctx, how, cdpFor) {
     let downloads = 0;
     const names = [];
     page.on('download', (d) => { downloads++; names.push(d.suggestedFilename()); });
-    // The figure is built only when the section comes near the screen (its buttons are disabled until then).
+    // The figure is built only when the section comes near the screen (its buttons are disabled until then): since the
+    // tabs, when its tab is opened. The panel itself loads with the tab (BL727).
+    await show(page, how, '[data-tab-panel="export"]');
+    await page.waitForSelector('[data-export]', { timeout: 10000 }).catch(() => {});
     await page.evaluate(() => document.querySelector('[data-export]')?.scrollIntoView({ block: 'start' }));
     ok(await page.waitForFunction(() => document.querySelector('[data-export]')?.smithExport?.builds > 0, null, { timeout: 8000 }).then(() => true, () => false), 'the export figure is built near the screen');
     const files = ['[data-export-svg]', '[data-export-png]', '[data-export-tex-save]', '[data-export-csv="nodes"]', '[data-export-csv="trace"]', '[data-export-csv="markers"]', '[data-export-s1p]', '[data-export-project]'];
@@ -537,7 +561,7 @@ try {
   for (const [name, type] of BROWSERS) {
     let browser = null;
     if (name === 'chromium') {
-      for (const channel of ['msedge', 'chrome']) { try { browser = await chromium.launch({ channel }); break; } catch { /* next */ } }
+      browser = await launchEdge(chromium);
     } else {
       try { browser = await type.launch(); } catch (e) { console.log(`${name}: not installed (npx playwright-core install ${name}): ${e.message.split('\n')[0]}`); }
     }

@@ -69,9 +69,9 @@ for (const g of G.goldenCases()) {
 for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'), look: lk, spec: X.figureSpec(lk.fi), preset: lk.preset });
 // K19a (BL488): the stacked figures (stackCases.ts), as look cases.
 for (const sc of lib('lib/inl/export/stackCases.js').stackCases()) cases.push({ name: sc.name, look: sc, stack: true, spec: X.figureSpec(sc.fi, sc.extra ?? {}), preset: sc.preset });
-// K26b (BL592): K7p's results as TikZ (the same inputs as check-py.mjs: k26b-cases.mjs).
+// K26b (BL892): K7p's results as TikZ (the same inputs as check-py.mjs: k26b-cases.mjs).
 for (const [name, fi] of k26bInputs(G)) for (const preset of ['ieee-single', 'thesis-a4']) cases.push({ name: `${name}@${preset}`, golden: { name, input: () => fi }, spec: X.figureSpec(fi), preset, k26b: true });
-// K27b: the comparison charts with their guides and limits (BL599), as look cases.
+// K27b: the comparison charts with their guides and limits (BL899), as look cases.
 for (const lk of [...lib('lib/inl/export/k27bCases.js').k27bCases(), ...lib('lib/inl/export/k27cCases.js').k27cCases(), ...lib('lib/inl/export/k23Cases.js').k23Cases(), ...lib('lib/inl/export/k28Cases.js').k28Cases()]) cases.push({ name: lk.name, look: lk, stack: lk.fi.family === 'stack', spec: X.figureSpec(lk.fi, lk.extra ?? {}), preset: lk.preset });
 {
   const g = G.goldenCases().find((q) => q.name === 'inl-owner-all');
@@ -196,7 +196,7 @@ console.log(`tikz figures (E4a): ${cases.length} documents (${new Set(cases.map(
     }
     const p = k.spec.panels.find((q) => q.id === t.panel);
     const r = t.rect;
-    // K28 (BL720): the ADC's line name clear of the guide lines too, or over the panel's top edge (`over`).
+    // K28 (BL820): the ADC's line name clear of the guide lines too, or over the panel's top edge (`over`).
     const over = p.series.find((s) => s.id === t.id)?.over;
     if (over) {
       const [a, b] = p.yLim;
@@ -209,7 +209,7 @@ console.log(`tikz figures (E4a): ${cases.length} documents (${new Set(cases.map(
     const hit = onData(p, r);
     ok(!hit, `${k.name}: the text "${t.text}" ${r.map((v) => v.toFixed(3))} sits on ${hit}`);
   }
-  console.log(`  K28 (BL720): ${guided} line names in a corner clear of the guide lines, ${overs} over their panel`);
+  console.log(`  K28 (BL820): ${guided} line names in a corner clear of the guide lines, ${overs} over their panel`);
   ok(guided > 0 && overs > 0, 'K28: no line name in a corner, or none over its panel');
   // The Allan chart's minimum label: never on a backing (free of data, or left out for the legend's same words).
   const allan = cases.filter((k) => k.name.startsWith('allan-'));
@@ -494,7 +494,7 @@ function finish() {
 }
 
 /**
- * K26b (BL596): the theory's figures as TikZ shapes (theoryCode.ts, theoryCases.ts: the 21 at IEEE one column and four
+ * K26b (BL896): the theory's figures as TikZ shapes (theoryCode.ts, theoryCases.ts: the 21 at IEEE one column and four
  * with the Export tab's look) compile with pdflatex, with no missing character or overfull box, on the drawn page
  * (MediaBox within 0.5 pt), and (with pdftotext on PATH) the page's text has every word of the drawn list's ASCII words.
  */

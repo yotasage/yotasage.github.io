@@ -315,7 +315,7 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
       if (err.length) T.put(top, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
     }
     limit(top, 'dnl', Y, L.y0, L.y1);
-    // K28 (BL720): the line's name where nothing is drawn (the pick and hover lines come and go: not counted).
+    // K28 (BL820): the line's name where nothing is drawn (the pick and hover lines come and go: not counted).
     const line = textItem(w.line, 0, 0, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 });
     texts = [placeText(line, Math.min(L.plotW / 2, w.line.length * 10.5 * 0.62), { x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH }, top, d.missing.length > 0 && input.ownLegend !== false)];
     pickHover(top, L.plotY, L.plotH);

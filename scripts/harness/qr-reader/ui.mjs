@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launch, screenFit } from '../kit/index.mjs';
 import { zlibSync } from 'fflate';
 
 import * as encMod from '../../../lib/qr/encoder.ts';
@@ -74,11 +75,14 @@ const videoFile = join(work, 'camera.y4m');
 writeFileSync(videoFile, y4m(grey([encode(CAMERA_TEXT, opts({}))], 8, 40, 640, 480)));
 
 let browser;
+// Edge is started signed out (a new profile otherwise signs in to the Windows user's Microsoft account and syncs, BL506)
+// through the shared kit (scripts/harness/kit): one --disable-features that holds Playwright's own list and
+// msImplicitSignin, seen on the browser's own command line before the kit hands the browser over. The camera's
+// switches are this script's own.
 const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${videoFile}`];
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel, args }); break; } catch { /* Try the next browser. */ }
-}
-if (!browser) { console.error('Neither Edge nor Chrome could be started.'); process.exit(1); }
+try {
+  browser = (await launch({ chromium, channels: ['msedge', 'chrome'], args })).browser;
+} catch (e) { console.error(`Neither Edge nor Chrome could be started: ${e.message}`); process.exit(1); }
 
 let passed = 0;
 const failures = [];
@@ -156,9 +160,10 @@ await waitRead(pdfPage).catch(() => undefined);
 ok(await pdfPage.locator('article[data-kind="contact"]').count() === 1, 'PDF: the contact on page 2 is read');
 ok((await source('card.pdf, page 1 of 2').innerText().catch(() => '')).includes('No code found'), 'PDF: page 1 has no code');
 
-// The example.
-await page.getByRole('button', { name: 'Try an example' }).click();
-const example = source('Example codes');
+// The example: picked in the Examples workspace (the header's tab), read back in the workbench.
+await page.getByRole('tab', { name: 'Examples', exact: true }).click();
+await page.getByRole('button', { name: /Three Codes in One Image/ }).click();
+const example = source('multi-code-sheet.png');
 await waitRead(example);
 const kinds = await example.locator('article[data-kind]').evaluateAll((els) => els.map((e) => e.getAttribute('data-kind')).sort().join(','));
 ok(kinds === 'contact,url,wifi', `the example has a Wi-Fi network, a contact and a link: ${kinds}`);
@@ -204,8 +209,9 @@ await page.getByRole('button', { name: 'Stop camera' }).click();
 for (const width of [320, 390]) {
   await page.setViewportSize({ width, height: 800 });
   await page.waitForTimeout(200);
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  ok(over <= 0, `${width} px: no horizontal scroll (${over} px too wide)`);
+  // The kit's measure (BL723): what is on the page against the screen's width, also where a box hides its overflow.
+  const fit = await screenFit(page);
+  ok(fit.fits, `${width} px: no horizontal scroll and nothing cut off (${fit.over} px too wide: ${fit.problems.join('; ')})`);
   const wide = await page.evaluate(() => [...document.querySelectorAll('article, section, aside')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
   ok(wide.length === 0, `${width} px: every card fits (${wide.join(', ')})`);
 }
@@ -220,7 +226,8 @@ ok(await page.locator('section[data-status]').count() === 0, 'Clear all empties 
 
 // The home page has the card.
 await page.goto(`${base}/`, { waitUntil: 'networkidle' });
-ok(await page.locator('a[href="/qr-reader/main"]').count() === 1, 'the home page links to the reader');
+// Among the cards: the page also lists the tools opened lately, the reader now among them.
+ok(await page.locator('li[class*="_card"] a[href="/qr-reader/main"]').count() === 1, 'the home page has the reader\'s card');
 
 ok(workers.some((u) => !/pdf.worker/.test(u)), `the codes are read in a worker of their own: ${workers.join(', ')}`);
 ok(errors.length === 0, `no errors on the page: ${errors.slice(0, 3).join(' | ')}`);
@@ -228,6 +235,12 @@ ok(outside.length === 0, `no requests to other sites: ${outside.slice(0, 3).join
 
 await browser.close();
 rmSync(work, { recursive: true, force: true });
+// The rows this script checks when it runs to its end, recorded on 2026-12-23. Fewer means it ended early or a part
+// of it ran over nothing, and fails the run; a thrown error ends the script without this count, with exit code 1.
+// Rows added: raise the number. Removed on purpose: lower it, and say why in the commit.
+const DECLARED = 32;
+if (passed + failures.length < DECLARED) failures.push(`the script checked ${passed + failures.length} rows, fewer than the ${DECLARED} it declares: it ended early, or a part of it ran over nothing`);
+else if (passed + failures.length > DECLARED) console.log(`the script checked ${passed + failures.length} rows, more than the ${DECLARED} it declares: raise DECLARED in ui.mjs`);
 console.log(failures.join('\n'));
 console.log(`${passed} passed, ${failures.length} failed.`);
 process.exit(failures.length ? 1 : 0);

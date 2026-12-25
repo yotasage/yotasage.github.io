@@ -49,6 +49,8 @@ export interface SweepCtx {
   folded: string;
   back: string;
   locale: Locale;
+  /** Changes with the words in use (`t`): the Norwegian ones arrive after `locale` has changed. */
+  words: unknown;
 }
 
 const WQ = 'WikiQ', S3 = 'SteerVol3';
@@ -347,4 +349,4 @@ export const SweepTopics = React.memo(function SweepTopics(props: SweepCtx) {
   }, [on, layer]);
   return <>{sweepTopics(props, fig)}</>;
   // The circuit reaches the boxes by SweepCircuitContext: a new circuit renders them alone.
-}, (a, b) => a.sweep === b.sweep && a.layer === b.layer && a.bib === b.bib && a.folded === b.folded && a.back === b.back && a.locale === b.locale);
+}, (a, b) => a.sweep === b.sweep && a.layer === b.layer && a.bib === b.bib && a.folded === b.folded && a.back === b.back && a.locale === b.locale && a.words === b.words);

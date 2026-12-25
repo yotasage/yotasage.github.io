@@ -196,13 +196,14 @@ export function figureTikz(fig: Figure, options: TikzOptions = {}): FigureTikz {
     if (!name) colours.set(hex, (name = `smith${hex.slice(1).toUpperCase()}`));
     return name;
   };
-  const styles = new Map<string, string>();       // definition → name
+  const styles = new Map<string, string>();       // prefix and definition → name
   const styleDefs: string[] = [];
   const style = (prefix: string, def: string): string => {
-    let name = styles.get(def);
+    const key = prefix + def;
+    let name = styles.get(key);
     if (!name) {
       name = `${prefix}${styleDefs.length + 1}`;
-      styles.set(def, name);
+      styles.set(key, name);
       styleDefs.push(`  ${name}/.style={${def}}`);
     }
     return name;
@@ -214,8 +215,13 @@ export function figureTikz(fig: Figure, options: TikzOptions = {}): FigureTikz {
   };
   const strokeStyle = (s: Stroke): string =>
     style('sk', `draw=${colour(s.colour)}, line width=${num(s.width)}mm${s.dash.length ? `, dash pattern=${dash(s.dash)}` : ''}`);
-  const markStyle = (s: Stroke, shape: string): string =>
-    style('mk', `draw=${colour(s.colour)}, fill=${colour(s.fill || s.colour)}, line width=${num(shape === 'cross' ? s.width * 1.6 : s.width)}mm`);
+  // A mark's style paints what its shape paints in figureSvg.ts and no more. With both `draw` and `fill` in one
+  // style for every shape, \fill also drew the outline (a dot larger by the line width) and \draw also filled
+  // (a target's ring as a solid disc): BL226.
+  const markFill = (hex: string): string => style('mk', `fill=${colour(hex)}`);
+  const markDraw = (s: Stroke, width: number): string => style('mk', `draw=${colour(s.colour)}, line width=${num(width)}mm`);
+  const markBoth = (s: Stroke): string =>
+    style('mk', `draw=${colour(s.colour)}, fill=${colour(s.fill || s.colour)}, line width=${num(s.width)}mm`);
   const textStyle = (ink: string, size: number): string =>
     style('tx', `text=${colour(ink)}, font=\\fontsize{${num(size)}}{${num(size * 1.2)}}\\selectfont, text height=${num(TEXT_HEIGHT_EM * size)}pt, text depth=0pt, inner sep=0pt, outer sep=0pt`);
 
@@ -295,17 +301,17 @@ export function figureTikz(fig: Figure, options: TikzOptions = {}): FigureTikz {
   };
 
   const mark = (p: MarkPrim): string => {
-    const s = strokeOf(mode, p.role, p.sub, p.index), name = markStyle(s, p.shape), x = p.x, y = p.y, h = p.size / 2;
+    const s = strokeOf(mode, p.role, p.sub, p.index), x = p.x, y = p.y, h = p.size / 2;
     switch (p.shape) {
-      case 'dot': return `  \\fill[${name}] ${pt(x, y)} circle[radius=${num(h)}];`;
-      case 'target': return `  \\draw[${name}] ${pt(x, y)} circle[radius=${num(h - s.width / 2)}];\n  \\fill[${name}] ${pt(x, y)} circle[radius=${num(h * 0.3)}];`;
+      case 'dot': return `  \\fill[${markFill(s.fill || s.colour)}] ${pt(x, y)} circle[radius=${num(h)}];`;
+      case 'target': return `  \\draw[${markDraw(s, s.width)}] ${pt(x, y)} circle[radius=${num(h - s.width / 2)}];\n  \\fill[${markFill(s.colour)}] ${pt(x, y)} circle[radius=${num(h * 0.3)}];`;
       case 'cross': {
         const q = h * 0.8;
-        return `  \\draw[${name}] ${pt(x - q, y + q)} -- ${pt(x + q, y - q)} ${pt(x - q, y - q)} -- ${pt(x + q, y + q)};`;
+        return `  \\draw[${markDraw(s, s.width * 1.6)}] ${pt(x - q, y + q)} -- ${pt(x + q, y - q)} ${pt(x - q, y - q)} -- ${pt(x + q, y + q)};`;
       }
       case 'triangle': {
         const t = h * 1.1;
-        return `  \\filldraw[${name}] ${pt(x, y + t)} -- ${pt(x + t * 0.866, y - t / 2)} -- ${pt(x - t * 0.866, y - t / 2)} -- cycle;`;
+        return `  \\filldraw[${markBoth(s)}] ${pt(x, y + t)} -- ${pt(x + t * 0.866, y - t / 2)} -- ${pt(x - t * 0.866, y - t / 2)} -- cycle;`;
       }
     }
     return '';

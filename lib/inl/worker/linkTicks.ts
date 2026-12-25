@@ -24,7 +24,7 @@ export function clockTicks(side: AnalysedSide, link: LogView, kind: LinkKindOf, 
 
 const NO_LEVELS: LevelsResult = { levels: [], visits: [] } as unknown as LevelsResult;
 
-/** K30 (BL724): a stepped ADC test's code log on the input log's clock. Only the steps both logs show are used: the input's
+/** K30 (BL824): a stepped ADC test's code log on the input log's clock. Only the steps both logs show are used: the input's
  *  steps against the changes of code. What the codes say of the input's value is what the test is to find (its offset and
  *  hysteresis would pass for a clock's). The input's steps are found with the default settings. */
 export function adcCodeClock(input: LogView, mask: SampleMask, codes: LogView, typed: LogClock | null): LinkClockReport {

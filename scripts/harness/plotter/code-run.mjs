@@ -5,7 +5,11 @@
 // matplotlib may be installed in the user's site packages, which `-I` would hide) and must write figure.png; the TikZ
 // compiles with `pdflatex -no-shell-escape -halt-on-error`. Each is skipped with a note where Python with matplotlib
 // and pandas, or pdflatex with pgfplots, is missing. Writes out/code-run/<case>/ (plotter_data.csv, figure.py,
-// figure.png, figure.tex, figure.pdf, figure.log). Run: `npx tsx code-run.mjs [case-name-filter]`.
+// figure.png, figure.tex, figure.pdf, figure.log). The case `line+edge-callouts` (BL714) has three markers whose labels
+// were never moved: one with room, one at the right edge of the plot and one under its top. Its boxes are read from a
+// compile of a copy of the TikZ that prints each node's corners, its pin and the axis's corners, and from a run of the
+// script that prints each callout's box patch and its axes: every box lies inside its plot, the one at the edge with
+// its right edge 10 units left of its pin (the page's flip), the one under the top 4 units under it. The cases `family-…` (BL235) are families of runs. Run: `npx tsx code-run.mjs [case-name-filter]`.
 // Python: PLOTTER_PYTHON, else C:\Python314\python.exe, else python3/python on PATH. pdflatex: PLOTTER_PDFLATEX, else
 // pdflatex on PATH, else C:\texlive\2026\bin\windows\pdflatex.exe.
 import { spawn, spawnSync } from 'node:child_process';
@@ -15,12 +19,17 @@ import { cpus } from 'node:os';
 import * as importedCode from '../../../lib/plotter/exportCode.ts';
 import * as importedExporters from '../../../lib/plotter/exporters.ts';
 import * as importedFixtures from '../../../lib/plotter/render/renderFixtures.ts';
+import * as importedTraceData from '../../../lib/plotter/traceData.ts';
+import * as importedTimeAxis from '../../../lib/plotter/data/timeAxis.ts';
+import * as importedSweep from '../../../lib/plotter/sweep.ts';
+import * as importedSweepCache from '../../../lib/plotter/sweepCache.ts';
 import { expect, HERE, note, printSummary, section, skip } from './lib.mjs';
 
 const unwrap = (m) => m.default ?? m;
 const code = unwrap(importedCode);
 const exporters = unwrap(importedExporters);
 const { renderFixtures } = unwrap(importedFixtures);
+const [traceData, timeAxis, sweep, sweepCache] = [importedTraceData, importedTimeAxis, importedSweep, importedSweepCache].map(unwrap);
 const OUT_DIR = join(HERE, 'out', 'code-run');
 const FILTER = process.argv[2] ?? '';
 const t0 = performance.now();
@@ -74,13 +83,106 @@ function withOverlay(c) {
   };
 }
 
+/** BL714: markers whose labels were never moved, with room, at the plot's right edge and just under its top. */
+function edgeCallouts(c) {
+  const tr = c.traces.find((t) => t.config.visible && t.kind !== 'digital') ?? c.traces[0];
+  const at = (f) => Math.round((tr.x.length - 1) * f);
+  let top = 0;
+  for (let i = 1; i < tr.y.length; i++) if (tr.y[i] > tr.y[top]) top = i;
+  const marker = (label, i) => ({ id: label, x: tr.x[i], y: tr.y[i], traceId: tr.config.id, label, color: '#dc2626', subplot: tr.config.subplot ?? 0, yAxis: 'left' });
+  return { ...c, name: `${c.name}+edge-callouts`, callouts: ['Home', 'Edge', 'Top'], figure: { ...c.figure, yLeftLim: [Math.min(...tr.y), tr.y[top]], markers: [marker('Home', at(0.3)), marker('Edge', at(0.985)), marker('Top', top)] } };
+}
+
+/**
+ * BL235: families of runs (RC charging, one run per resistor), each run drawn on its own: four runs with the envelope
+ * band on, 200 runs of 1500 samples with a ripple (the TikZ's caps against pdflatex's memory, a ramp as colour scale) and a
+ * family beside a trace on another X that comes first in the data file. BL752, BL754: that trace after the family, its
+ * histogram, the areas between runs and a trace, and the X-Y view.
+ */
+function families(base) {
+  const family = (rs, per, ripple = 0) => {
+    const x = new Float64Array(rs.length * per);
+    const y = new Float64Array(rs.length * per);
+    const runs = rs.map((r, k) => {
+      for (let i = 0; i < per; i++) {
+        const t = 4e-3 * (i / (per - 1)) ** (1 + (k % 5) * 0.02);
+        x[k * per + i] = t;
+        y[k * per + i] = 1 - Math.exp(-t / (r * 1e-7)) + ripple * Math.sin(t * 2e4);
+      }
+      return { start: k * per, count: per, label: `r=${r}`, values: [r] };
+    });
+    const tr = traceData.makeTrace({ ...base.traces[0].config, id: 'fam', label: 'V(out)', unit: 'V', visible: true, yAxis: 'left', subplot: 0, sweepView: { envelope: true } }, timeAxis.detectTimeAxis(x), y, { xOffset: 0, gain: 1, offset: 0 }, 'analog', undefined, 'fam', { params: ['r'], runs, from: 'log' });
+    const g = sweep.envelopeSl(tr.x, tr.y, runs, null);
+    let s = g.next();
+    while (!s.done) s = g.next();
+    sweepCache.rememberEnvelope(tr, null, s.value);
+    return tr;
+  };
+  const x = Float64Array.from({ length: 900 }, (_, i) => i * 5e-6);
+  const other = traceData.makeTrace({ ...base.traces[0].config, id: 'other', label: 'Measured', color: '#0072b2', visible: true, yAxis: 'left', subplot: 0 }, timeAxis.detectTimeAxis(x), x.map((t) => 0.5 + 0.4 * Math.sin(3e3 * t)), { xOffset: 0, gain: 1, offset: 0 }, 'analog', undefined, 'other');
+  const four = family([1000, 2000, 4700, 10000], 300);
+  const figure = { ...base.figure, mode: 'line', subplotMode: 'single', subplotConfigs: {}, title: 'Family of runs', xLim: null, yLeftLim: null, yRightLim: null, spans: [], refLines: [], markers: [], annotations: [] };
+  const c = (name, traces, over = {}) => ({ name, traces, figure: { ...figure, ...over }, cursors: base.cursors });
+  const many = family(Array.from({ length: 200 }, (_, k) => 1000 + 50 * k), 1500, 0.1);
+  const again = (tr, over, y = tr.values) => traceData.makeTrace({ ...tr.config, ...over }, tr.axis, y, tr.transform, 'analog', undefined, 'fam', tr.sweep);
+  const filled = (tr) => again(tr, { fillBetweenTraceId: 'other' });
+  const twin = again(four, { id: 'twin', label: 'V(out) squared', color: '#0072b2' }, Float64Array.from(four.values, (v) => v * v));
+  return [c('family-envelope', [four]), c('family-200-runs', [many]), c('family-beside-trace', [other, four]),
+    // BL752: the other trace on the family's X (its column, and its histogram from the plot's own counts).
+    c('family-first', [four, other]), c('family-first-histogram', [four, other], { mode: 'histogram', histogram: { ...base.figure.histogram, traceId: 'other', moreTraceIds: ['fam'] } }),
+    // BL754: the areas between each run and the other trace, and a curve per run in the X-Y view (200 runs too).
+    c('family-fill', [filled(four), other]), c('family-fill-200-runs', [filled(many), other]), c('family-xy', [four, twin], { mode: 'xy', xyXTraceId: 'fam' }), c('family-xy-beside', [other, four, twin], { mode: 'xy', xyXTraceId: 'fam' })];
+}
+
+/** The Python that runs figure.py and prints each callout's box, its pin and its axes, in figure units (y down). */
+const BOX_PY = `import json, runpy
+import matplotlib
+matplotlib.use("Agg")
+ns = runpy.run_path("figure.py")
+fig = ns["fig"]
+fig.canvas.draw()
+r = fig.canvas.get_renderer()
+k = 100.0 / fig.dpi
+out = []
+for ax in fig.axes:
+    a = ax.get_window_extent(r)
+    for t in ax.texts:
+        patch = t.get_bbox_patch()
+        if patch is None or getattr(t, "arrow_patch", None) is None:
+            continue
+        b = patch.get_window_extent(r)
+        px, py = ax.transData.transform(t.xy)
+        out.append({"text": t.get_text(), "l": (b.x0 - px) * k, "r": (b.x1 - px) * k, "t": (py - b.y1) * k, "b": (py - b.y0) * k, "al": (a.x0 - px) * k, "ar": (a.x1 - px) * k, "at": (py - a.y1) * k, "ab": (py - a.y0) * k})
+print("EXPBOX " + json.dumps(out))
+`;
+
+/** BL714: what is wrong with the measured callout boxes (from their pins, y down) of the edge-callouts case. */
+function judgeCallouts(c, boxes) {
+  const bad = [];
+  for (const name of c.callouts) {
+    const b = boxes.find((x) => x.text.startsWith(`${name} (`));
+    if (!b) {
+      bad.push(`${name}: no box read`);
+      continue;
+    }
+    // One unit of slack: a TikZ node is its line width larger, matplotlib's box follows its font's line height.
+    if (b.l < b.al - 1 || b.r > b.ar + 1 || b.t < b.at - 1 || b.b > b.ab + 1) bad.push(`${name}: box ${[b.l, b.t, b.r, b.b].map((v) => v.toFixed(1))} outside its plot ${[b.al, b.at, b.ar, b.ab].map((v) => v.toFixed(1))} (left, top, right, bottom from the pin)`);
+    if (name === 'Home' && Math.abs(b.l - 10) > 1) bad.push(`Home: left edge ${b.l.toFixed(1)} from the pin, not 10`);
+    if (name === 'Edge' && Math.abs(b.r + 10) > 1) bad.push(`Edge: right edge ${b.r.toFixed(1)} from the pin, not -10 (flipped to the left)`);
+    if (name === 'Top' && Math.abs(b.t - (b.at + 4)) > 1) bad.push(`Top: top edge ${(b.t - b.at).toFixed(1)} under the plot's top, not 4`);
+  }
+  return bad;
+}
+
 function cases() {
   const out = [];
   for (const f of renderFixtures()) {
     const c = { name: f.name, traces: f.traces, figure: f.figure, cursors: f.cursors };
     out.push(c);
+    if (f.name === 'line') out.push(edgeCallouts(c));
     if (['line', 'decoders', 'line-stacked-dual', 'fit-damped-sine-residuals', 'mini-fft-cursors', 'line-log'].includes(f.name)) out.push(withOverlay(c));
   }
+  out.push(...families(out[0]));
   return out.filter((c) => c.name.includes(FILTER));
 }
 
@@ -148,6 +250,12 @@ await pool(list, Math.max(2, Math.min(6, cpus().length - 1)), async (c) => {
       const ok = r.status === 0 && existsSync(png) && statSync(png).size > 1000;
       writeFileSync(join(dir, 'python.log'), r.out);
       expect(`${c.name}: matplotlib script runs and writes figure.png`, ok ? [] : [`exit ${r.status}: ${r.out.trim().split('\n').slice(-3).join(' | ')}`], `${(script.length / 1024).toFixed(1)} kB`);
+      if (ok && c.callouts) {
+        writeFileSync(join(dir, 'boxes.py'), BOX_PY);
+        const b = await run(py.cmd, ['-E', '-P', 'boxes.py'], dir, pyEnv, 300_000);
+        const m = /^EXPBOX (.*)$/m.exec(b.out);
+        expect(`${c.name}: matplotlib callouts inside the plot, flipped and held as the page does (BL714)`, m ? judgeCallouts(c, JSON.parse(m[1])) : [`exit ${b.status}: ${b.out.trim().split('\n').slice(-2).join(' | ')}`]);
+      }
     })());
   }
   if (tex?.pgfplots) {
@@ -156,6 +264,24 @@ await pool(list, Math.max(2, Math.min(6, cpus().length - 1)), async (c) => {
       const log = existsSync(join(dir, 'figure.log')) ? readFileSync(join(dir, 'figure.log'), 'latin1') : r.out;
       const err = /^! .*$/m.exec(log)?.[0];
       const ok = r.status === 0 && existsSync(join(dir, 'figure.pdf')) && !err;
+      if (ok && c.callouts) {
+        // A copy that prints, after each callout's leader, the node's corners, its pin and the axis's corners (pt).
+        const texts = new Map([...doc.matchAll(/\((mk\d+)\) at \(axis cs:[^)]*\) \[[^\]]*\] \{(.*)\};$/gm)].map((m) => [m[1], m[2]]));
+        const order = [];
+        const probed = doc.replace('\\begin{document}', '\\usetikzlibrary{calc}\n\\begin{document}').replace(/^\\draw\[[^\]]*\] (\(axis cs:[^)]*\)) -- \((mk\d+)\);$/gm, (line, pin, node) => {
+          order.push(texts.get(node) ?? '');
+          return `${line}\n\\path let \\p1=(${node}.north west), \\p2=(${node}.south east), \\p3=${pin}, \\p4=(rel axis cs:0,1), \\p5=(rel axis cs:1,0) in \\pgfextra{\\typeout{EXPBOX \\x1 \\y1 \\x2 \\y2 \\x3 \\y3 \\x4 \\y4 \\x5 \\y5}};`;
+        });
+        writeFileSync(join(dir, 'probe.tex'), probed);
+        const pr = await run(tex.cmd, ['-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', 'probe.tex'], dir, process.env, 300_000);
+        const plog = existsSync(join(dir, 'probe.log')) ? readFileSync(join(dir, 'probe.log'), 'latin1') : pr.out;
+        // The log breaks its lines at 79 characters: read without the line ends.
+        const boxes = [...plog.replace(/\r?\n/g, '').matchAll(/EXPBOX ((?:[-\d.]+pt ?){10})/g)].map((m, i) => {
+          const [x1, y1, x2, y2, x3, y3, x4, y4, x5, y5] = m[1].trim().split(' ').map((v) => parseFloat(v) / 0.75);
+          return { text: order[i], l: x1 - x3, r: x2 - x3, t: y3 - y1, b: y3 - y2, al: x4 - x3, ar: x5 - x3, at: y3 - y4, ab: y3 - y5 };
+        });
+        expect(`${c.name}: TikZ callouts inside the plot, flipped and held as the page does (BL714)`, pr.status === 0 ? judgeCallouts(c, boxes) : [`the probe's pdflatex exit ${pr.status}`]);
+      }
       expect(`${c.name}: TikZ compiles`, ok ? [] : [`exit ${r.status}: ${err ?? r.out.trim().split('\n').slice(-2).join(' | ')} ${err ? (log.slice(log.indexOf(err), log.indexOf(err) + 300).split('\n').slice(1, 4).join(' | ')) : ''}`], `${(doc.length / 1024).toFixed(1)} kB`);
     })());
   }

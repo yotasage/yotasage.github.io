@@ -1,12 +1,12 @@
-# Step K26b: the Export tab's items found during the sweep (BL597, BL596, BL592)
+# Step K26b: the Export tab's items found during the sweep (BL897, BL896, BL892)
 
 Done 2026-12-21 on `inl-dnl-3`, beside step K26a (page) in the same checkout. All three items are done. No plotter,
-FFT, DSP or studio file changed. Commits: 9823fb9a (BL597 and BL596 together, see "How it is built": K19c's fold-in of
-theory.ts into figureInput.ts sits under both), 9719bb43 (BL592) and this file.
+FFT, DSP or studio file changed. Commits: 9823fb9a (BL897 and BL896 together, see "How it is built": K19c's fold-in of
+theory.ts into figureInput.ts sits under both), 9719bb43 (BL892) and this file.
 
 ## What the visitor gets
 
-- **BL597, the pair's Drift model with P and N as one figure.** Add figure ▾ has "Drift model with P and N" under Drift
+- **BL897, the pair's Drift model with P and N as one figure.** Add figure ▾ has "Drift model with P and N" under Drift
   for the pair only (needs its drift model; Norwegian "Driftmodell med P og N"). One figure: the pair's drift model over
   P's and N's as (a), (b), (c), each titled with its letter and its log's name ("(a) A − B", "(b) A", "(c) B"), each in
   its log's colour and on its own log's clock (no shared x: the Figure tab offers the letters, not "One code axis"),
@@ -14,7 +14,7 @@ theory.ts into figureInput.ts sits under both), 9719bb43 (BL592) and this file.
   axes, three titles) and CSV. Its page: a preset's width, its height 2.6 times (1 + 0.8 per chart after the first); the
   Default draws it at its own 760 × 840 units. The Drift model chart's button with Show ▾ "P and N beside" on now adds
   this figure (before K26b: the pair's chart alone). Not in the session script (composed kinds never are).
-- **BL596, the theory's figures as Python and TikZ, with the look, with no log open.** Each of the 21 is written as a
+- **BL896, the theory's figures as Python and TikZ, with the look, with no log open.** Each of the 21 is written as a
   matplotlib script and a TikZ picture of the shapes the Export tab draws (every line, area, circle and word at its
   place in figure units, each panel clipped to its box), at the drawn files' page, text size, font (STIX, or cmr10 on
   the thesis preset) and DPI; Copy ▾ Python and TikZ and the code views have them. No CSV: the figures are drawings,
@@ -24,7 +24,7 @@ theory.ts into figureInput.ts sits under both), 9719bb43 (BL592) and this file.
   Figure tab's note says so). With no log open the Export tab offers them: Add figure ▾ shows the group Theory and says
   "Open logs in the Analyser for the charts of your measurements; the theory's figures need none", and the empty list
   offers Add figure with "Add the chart shown" disabled.
-- **BL592, K7p's results where they were missing.**
+- **BL892, K7p's results where they were missing.**
   - The Inspector's Linearity section ends with **Weighted polynomial**: for the selected log and, with a pair shown,
     its differential, "A − B: order 3 by the F-test, reduced χ² 205 over 62 codes" (", zero at the end codes" when set)
     and a table of every order tried: χ², degrees of freedom, F against the order below with its 95 % point, AICc, the
@@ -56,7 +56,7 @@ theory.ts into figureInput.ts sits under both), 9719bb43 (BL592) and this file.
   N), K19c's fold-in: `figureMake(fig, env, lanes?, lookFields?)` answers a theory figure through theory.ts
   `theoryMake(fig, t, look)`, `ownSetup` (`theoryPage`) and `ownSize` (`theoryFigSize`) too; theory.ts lost
   `makeFigure`, `figureSetup`, `figureSize`; Preview.tsx, thumbs.ts, saving.ts call figureInput.ts' three (the look
-  passed). `FigureMake` (plain) `shapes`. BL592: `ARCH_OPTIONS` (option key → `ArchEdit` flag), `archOptions(kind,
+  passed). `FigureMake` (plain) `shapes`. BL892: `ARCH_OPTIONS` (option key → `ArchEdit` flag), `archOptions(kind,
   arch)`; the INL's `wpoly`, Averaging's `ci` (archView's `AllanMore.ci`), Up/down's and Noise's `DriftOptions` from the
   figure's options.
 - **The theory's look and code**: theoryDraw.ts `TheoryLook` (`palette`, `grid`, `frame`, `ticks`), `lookColours(look)`,
@@ -128,25 +128,25 @@ rasterised).
 - The theory's figures in Python and TikZ are drawn shapes, not plots of data (no axes objects, no CSV). The look's
   legend and notes still do not apply to them, and nor does the palette's dash/marker cycle (Greyscale and Black change
   the colours only; the figures' own dashes carry their meaning).
-- BL592's options are kept per figure; the Analyser's Show ▾ choices are copied only by "Add the chart shown" and the
+- BL892's options are kept per figure; the Analyser's Show ▾ choices are copied only by "Add the chart shown" and the
   chart button (no forced link between the two afterwards).
-- During BL597's check run a `check-bjs.mjs --modules` was started once without the harness lock (it builds `.next`);
+- During BL897's check run a `check-bjs.mjs --modules` was started once without the harness lock (it builds `.next`);
   no other agent held the lock at that moment and no run of K26a failed from it, but the module list was not read.
 
 ## For the coordinator to merge
 
 **modules-export.md**
 
-- stack.ts (K26b, BL597): `STACKS['model-pn']`, `stackSharesX`, `StackPart.name`, `partTitle`, `stackTitled`; stackDraw.ts
+- stack.ts (K26b, BL897): `STACKS['model-pn']`, `stackSharesX`, `StackPart.name`, `partTitle`, `stackTitled`; stackDraw.ts
   draws `partTitle` and leaves its room apart; stackCases.ts `STACK3_SIZE`, `driftPnParts`, `driftPnStack`, the three
   `stack-driftpn*` cases. Test `stackPn.test.ts`.
-- New [theoryCode.ts](../../lib/inl/export/theoryCode.ts) (K26b, BL596): `shapesPython`, `shapesTikz`, `ShapesOptions`,
+- New [theoryCode.ts](../../lib/inl/export/theoryCode.ts) (K26b, BL896): `shapesPython`, `shapesTikz`, `ShapesOptions`,
   `shapesOf`, `subpaths`, `theoryTex`. theoryDraw.ts: `TheoryLook`, `lookColours`, `theoryInk(th, look)`,
   `TheoryListOptions.look`. Test support [theoryCases.ts](../../lib/inl/export/theoryCases.ts) (`THEORY_MODS`,
   `theoryWordsOf`, `theoryDataOf`, `theoryCase`, `theoryCases`). Test `theoryCode.test.ts` (`INL_THEORY_CODE_OUT`).
 - python.ts (K26b): partial x sharing (`ax.sharex`) and the hidden y tick label at a stack's corners when not all panels
   share one axis.
-- pyspec/more.ts (K26b, BL592): `allanSpec` fill `ci`, `allanField` `ciLo`, `ciHi`; pyspec/results.ts: a poly overlay's
+- pyspec/more.ts (K26b, BL892): `allanSpec` fill `ci`, `allanField` `ciLo`, `ciHi`; pyspec/results.ts: a poly overlay's
   `id` as its trace, dash-dot. Test `pyspec/k7pSpec.test.ts`.
 
 **modules-export-tab-2.md** (a K26b line)
@@ -163,7 +163,7 @@ rasterised).
 
 **modules-page-results.md** (Inspector)
 
-- New [InspectorPoly.tsx](../../components/Inl/InspectorPoly.tsx) (K26b, BL592): `PolyFacts` in `LinearitySection`
+- New [InspectorPoly.tsx](../../components/Inl/InspectorPoly.tsx) (K26b, BL892): `PolyFacts` in `LinearitySection`
   (InspectorStages.tsx), test ids above; styles/InlPoly.module.css.
 
 **modules-page-theory.md**: the Export tab's theory figures take the look's palette, grid, frame and ticks
@@ -184,5 +184,5 @@ mirrored in `rolePaint`/`axesItems` and is then in the scripts too.
 udBars|keepOffset|pairNoise|ratio`, `inl.xt.th.note` reworded; inlReport.ts `inl.poly.*` (title, hint, head, ends,
 ruleF, ruleAic, none, caption, order, chosenOrder, dof, fCrit, fTip, fCritTip, aiccTip).
 
-**Backlog**: BL597, BL596 and BL592 done (done-2.md). Possible new items: the drift-model stack's legend kept off the
+**Backlog**: BL897, BL896 and BL892 done (done-inl.md). Possible new items: the drift-model stack's legend kept off the
 data (or per part); the palette's dashes and markers on the theory's figures.

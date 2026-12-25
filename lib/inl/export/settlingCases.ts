@@ -40,7 +40,7 @@ export function settlingProfileCase(): SettlingProfile {
   };
 }
 
-/** K27c (BL591): the profile of one step: its own noisy readings (the band is the median), no fitted τ. */
+/** K27c (BL891): the profile of one step: its own noisy readings (the band is the median), no fitted τ. */
 export function stepProfileCase(): SettlingProfile {
   const p = settlingProfileCase();
   const own = (r: AlignedResponse, seed: number): AlignedResponse => {

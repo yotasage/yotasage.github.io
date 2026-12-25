@@ -11,7 +11,7 @@
 }
 
 .page a {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   text-decoration: none;
   font-weight: 500;
 }
@@ -80,7 +80,7 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-size: 0.72rem;
   font-weight: 700;
@@ -186,7 +186,7 @@
   padding: 13px 26px;
   border: var(--ds-border-w) solid transparent;
   border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font: inherit;
   font-size: 1.02rem;
@@ -240,7 +240,7 @@
   padding: 6px 12px;
   border-radius: var(--ds-radius-sm);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 0.86rem;
   font-weight: 500;
 }
@@ -297,7 +297,7 @@
   border: none;
   border-radius: var(--ds-radius-sm);
   background: transparent;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
@@ -426,7 +426,7 @@
 }
 
 .formatList dt {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -554,8 +554,8 @@
 }
 
 .toolButton[aria-pressed='true'] {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
+  border-color: var(--ds-accent-fill);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   font-weight: 600;
   position: relative;
@@ -564,8 +564,8 @@
 
 .toolButton[aria-pressed='true']:hover:not(:disabled),
 .toolButton[aria-pressed='true']:focus-visible {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
+  border-color: var(--ds-accent-fill);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   filter: brightness(1.06);
   box-shadow: var(--ds-focus-ring);
@@ -1306,7 +1306,7 @@
 }
 
 .guessBadge {
-  color: var(--ds-warn);
+  color: var(--ds-warn-text);
   font-weight: 600;
 }
 
@@ -1427,18 +1427,18 @@
 
 .badgeRead {
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .badgeLater {
   background: var(--ds-warn-soft);
-  color: var(--ds-warn);
+  color: var(--ds-warn-text);
 }
 
 .badgeUnsupported,
 .badgeError {
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .badgeIgnored,
@@ -1457,7 +1457,7 @@
 .fileWarnings {
   margin: 0.25rem 0 0;
   padding-left: 1.1rem;
-  color: var(--ds-warn);
+  color: var(--ds-warn-text);
   font-size: 0.76rem;
   line-height: 1.4;
 }
@@ -1563,14 +1563,14 @@
 }
 
 .fsDrawerTabActive {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
-  border-color: var(--ds-accent);
+  border-color: var(--ds-accent-fill);
 }
 
 .fsDrawerTabActive:hover,
 .fsDrawerTabActive:focus-visible {
-  background: var(--ds-accent);
+  background: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 

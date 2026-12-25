@@ -43,6 +43,9 @@ import { Change, DEFAULT_VIEW, View, resolveView, viewFromParams, viewToParams }
 type WorkspaceId = 'workbench' | 'examples' | 'theory';
 type WorkbenchTabId = 'lookup' | 'drawing' | 'combinations' | 'design';
 type TheoryTabId = 'theory' | 'reference' | 'references';
+// The panels keep the ids that `#lookup`, `#design`, `#theory` … jump to; their tabs name them.
+const WB_PANELS: Record<WorkbenchTabId, string> = { lookup: 'lookup', drawing: 'drawing', combinations: 'combinations', design: 'design' };
+const THEORY_PANELS: Record<TheoryTabId, string> = { theory: 'theory', reference: 'reference', references: 'references' };
 
 interface ExamplePreset {
   id: 'i2c' | 'led' | 'rf' | 'opamp' | 'smd3' | 'eia96';
@@ -447,6 +450,7 @@ export default function ResistorTool({ references }: { references: BibEntry[] })
                   onChange={setWbTab}
                   ariaLabel={t('resistor.tabsAria')}
                   idPrefix="resistor-wb"
+                  panelIds={WB_PANELS}
                 />
               </div>
 
@@ -604,6 +608,7 @@ export default function ResistorTool({ references }: { references: BibEntry[] })
                 onChange={setTheoryTab}
                 ariaLabel={t('resistor.theoryTabsAria')}
                 idPrefix="resistor-theory"
+                panelIds={THEORY_PANELS}
               />
             </div>
 

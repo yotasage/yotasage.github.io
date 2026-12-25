@@ -8,6 +8,9 @@ import { join, resolve } from 'node:path';
 
 import { chromium } from 'playwright-core';
 
+import { screenFit } from '../kit/index.mjs';
+import { launchEdge } from './edge.mjs';
+
 const folder = process.argv[2];
 const base = process.argv[3] ?? 'http://localhost:3020';
 if (!folder) {
@@ -27,9 +30,7 @@ const cases = [
 ];
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) {
   console.error('Neither Edge nor Chrome could be started.');
   process.exit(1);
@@ -49,8 +50,8 @@ for (const [name, width, colorScheme, query, open, crop] of cases) {
   // The bar at the top stays in view and would lie over the picture; so would the mark of the dev server.
   await page.addStyleTag({ content: 'header, nextjs-portal { visibility: hidden !important; }' });
   await page.waitForTimeout(250);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  if (overflow > 0) problems.push(`${name}: the page is ${overflow} px wider than the window`);
+  const fit = await screenFit(page);
+  if (!fit.fits) problems.push(`${name}: the page is ${fit.over} px wider than the window: ${fit.problems.join('; ')}`);
   await page.locator(crop).first().screenshot({ path: join(folder, `${name}.png`) });
   await context.close();
 }

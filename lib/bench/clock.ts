@@ -29,6 +29,9 @@ interface Timer {
   fn: (() => void) | null;
 }
 
+/** FakeClock.run's real-time grace after its fake time runs out. */
+const REAL_GRACE_MS = 20_000;
+
 function macrotask(): Promise<void> {
   const g = globalThis as { setImmediate?: (fn: () => void) => unknown };
   if (typeof g.setImmediate === 'function') return new Promise((resolve) => g.setImmediate!(resolve));
@@ -88,8 +91,24 @@ export class FakeClock implements Clock {
     if (t > this.t) this.t = t;
   }
 
+  /** A synchronous call that takes `ms` (a held OPFS flush in a test): the time moves on at once, nothing fires. */
+  move(ms: number): void {
+    this.t += ms;
+  }
+
+  /** The event loop held up for `ms` (a paused page or a busy computer, R3): the time jumps on, and the timers that
+   * fell due meanwhile fire late, at its end, in their order, each seeing the time the hold-up ended. */
+  async stall(ms: number): Promise<void> {
+    await macrotask();
+    this.t += ms;
+    await this.advanceTo(this.t);
+  }
+
   /** Advances in steps of `stepMs` until `promise` settles (at most `maxMs`), and gives its outcome: for a call
-   * that needs the clock to move before it returns. */
+   * that needs the clock to move before it returns. The fake time runs out in a burst that takes little real time,
+   * so a call that also waits on real work (gzip through CompressionStream, a streamed `Response.blob()`) gets a grace
+   * of up to `REAL_GRACE_MS` of real time, the clock still stepping, before it counts as hung: on a slow computer
+   * (CI's runners) that work can outlast the burst (BL552's debug-file test failed there with nothing wrong). */
   async run<T>(promise: Promise<T>, stepMs = 10, maxMs = 60000): Promise<T> {
     let settled = false;
     const done = (): void => {
@@ -99,7 +118,12 @@ export class FakeClock implements Clock {
     const end = this.t + maxMs;
     await macrotask();
     while (!settled && this.t < end) await this.advance(stepMs);
-    if (!settled) throw new Error(`Not settled after ${maxMs} ms of fake time.`);
+    const realEnd = Date.now() + REAL_GRACE_MS;
+    while (!settled && Date.now() < realEnd) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await this.advance(stepMs);
+    }
+    if (!settled) throw new Error(`Not settled after ${maxMs} ms of fake time and ${REAL_GRACE_MS} ms of real time.`);
     return promise;
   }
 

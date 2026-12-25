@@ -9,10 +9,13 @@
  */
 
 import type { ScientificFitResult } from '../curveFit';
-import { traceAxis, traceWindowY, traceYRange } from '../traceData';
+import { traceAxis } from '../traceData';
 import { COPY_CHUNK, copiesOf, copiesToMake, samplesOf, timesOf } from './copies';
 import { axisTimingSl } from '../axisTiming';
 import { bodeMarginsSl } from '../bodeMargins';
+import { bodeRunsSl } from '../bodeRuns';
+import { isFamily } from '../sweepView';
+import { measuredTrace } from '../measuredRun';
 import { sendPlanOf } from './exportJobs';
 import type { CurveFitModel, ResolvedTrace } from '../types';
 import { findDirectionalExtremum, findNextThresholdCrossing } from '../extrema';
@@ -28,6 +31,8 @@ import { alignXcorrSl } from '../xcorr';
 import { spectrogramSl } from '../spectrogram';
 import { harmonicsSl } from '../harmonics';
 import { envelopeSl, sweepTableSl } from '../sweep';
+import { shownRecord } from '../shownRecord';
+import { familyExtremes, measuredBeside, runAtPoint, shownY } from './measuredRuns';
 import { rememberEnvelope } from '../sweepCache';
 import { scientificFitSl, statsSl } from './slicedStats';
 
@@ -150,8 +155,13 @@ const MEASURE_PASSES = 7;
 const DELAY_PASSES = 7;
 const STATS_ALL = 10;
 
+/** BL765: the kinds that read a family of runs whole or run by run themselves; every other reads the measured run. */
+const WHOLE: ReadonlySet<AnalysisKey['kind']> = new Set(['rangeY', 'yFit', 'yFitLog', 'bodeMargins', 'sendPlan', 'sweepEnvelope', 'sweepTable', 'peaks']);
+
 /** The job for `key`. Throws (the job ends in `error`) when the key lacks what its kind needs. */
-export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): Steps<unknown> {
+export function* analysisJob({ key, trace: whole, ref: wholeRef, others }: AnalysisInput): Steps<unknown> {
+  const tr = WHOLE.has(key.kind) ? whole : measuredTrace(whole);
+  const ref = wholeRef && !WHOLE.has(key.kind) ? measuredBeside(whole, wholeRef) : wholeRef;
   const lo = key.range?.[0] ?? undefined;
   const hi = key.range?.[1] ?? undefined;
   switch (key.kind) {
@@ -179,10 +189,9 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
     }
     case 'yFit':
     case 'yFitLog': {
-      // O1a Fit Y: the pyramid's exact bounds with the transforms (one step), as the automatic Y reads them.
+      // O1a Fit Y: the pyramid's exact bounds with the transforms (one step), of a family's shown runs (BL769).
       if (tr.kind !== 'analog') return null;
-      const pos = key.kind === 'yFitLog';
-      const b = lo === undefined && hi === undefined ? traceYRange(tr, pos) : traceWindowY(tr, lo ?? -Infinity, hi ?? Infinity, pos);
+      const b = shownY(tr, lo, hi, key.kind === 'yFitLog');
       return Number.isFinite(b.min) && Number.isFinite(b.max) ? { min: b.min, max: b.max } : null;
     }
     case 'timing': {
@@ -199,11 +208,16 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const pt = parts(cg + cp, 6);
       const g = yield* pt.copy(copiesOf(tr), cg);
       const p = yield* pt.copy(copiesOf(ref), cp);
-      return yield* pt.rest(counted(bodeMarginsSl(g.x, g.y, p.x, p.y, { gainDb: tr.config.unit === 'dB', phaseRad: ref.config.unit === 'rad' }), 0, 1, 2, Math.max(g.x.length, p.x.length)));
+      const units = { gainDb: tr.config.unit === 'dB', phaseRad: ref.config.unit === 'rad' };
+      // BL758: beside a family each shown run is measured on its own.
+      const sl = isFamily(tr.sweep) || isFamily(ref.sweep)
+        ? bodeRunsSl({ ...g, sweep: tr.sweep }, { ...p, sweep: ref.sweep }, key.params?.sweep?.runs ?? null, units)
+        : bodeMarginsSl(g.x, g.y, p.x, p.y, units);
+      return yield* pt.rest(counted(sl, 0, 1, 2, Math.max(g.x.length, p.x.length)));
     }
     case 'sendPlan':
       // O1b: what Send to FFT sends over the range (counts and ends only, two binary searches); O1d-2: reduced, or resampled at a rate.
-      return tr.kind === 'analog' ? sendPlanOf(tr, key.range, key.params?.send?.reduceTo ?? null, key.params?.send?.rate ?? null, others ?? []) : null;
+      return tr.kind === 'analog' ? sendPlanOf(tr, key.range, key.params?.send?.reduceTo ?? null, key.params?.send?.rate ?? null, others ?? [], key.params?.send?.run) : null;
     case 'eye': {
       const eye = key.params?.eye;
       if (!eye) throw new Error('eye needs params.eye');
@@ -215,10 +229,16 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       return { metrics: fold.metrics, mask: yield* scaledProgress(eyeMaskFor(fold, eye), 0.92, 1), opening };
     }
     case 'stats': {
-      const c = copiesToMake(tr, 'both');
+      // BL769: `params.sweep` asks for the statistics of every shown run together, the samples the histogram counts.
+      const over = key.params?.sweep ? shownRecord(whole) : tr;
+      const c = copiesToMake(over, 'both');
       const p = parts(c, STATS_ALL);
-      const { x, y } = yield* p.copy(copiesOf(tr), c);
-      return yield* p.rest(statsSl(x, y, lo, hi));
+      const { x, y } = yield* p.copy(copiesOf(over), c);
+      if (!isFamily(whole.sweep) || key.params?.sweep) return yield* p.rest(statsSl(x, y, lo, hi));
+      // BL765: the run's statistics, and beside them the lowest, highest and count of every shown run.
+      const st = yield* p.rest(statsSl(x, y, lo, hi), 0, 0.7);
+      const family = yield* p.rest(familyExtremes(whole, lo, hi), 0.7, 1);
+      return st && family ? { ...st, family } : st;
     }
     case 'fit': {
       const reg = key.params?.regression;
@@ -251,10 +271,16 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const at = key.params?.at;
       if (!at?.dir || !at.extremum) throw new Error('extremum needs params.at.dir and extremum');
       if (tr.kind !== 'analog') return null;
-      const { x, y } = yield* scaledProgress(copiesOf(tr), 0, 0.98);
+      // BL765: on a family the run the marker stands on.
+      const { x, y } = yield* scaledProgress(copiesOf(at.y === undefined ? tr : runAtPoint(whole, at.x, at.y)), 0, 0.98);
       return x.length < 3 ? null : findDirectionalExtremum(x, y, at.x, at.extremum, at.dir);
     }
     case 'peaks': {
+      if (isFamily(whole.sweep)) {
+        // BL765: over the shown runs only (a peak of a hidden run would stand on nothing).
+        const f = yield* familyExtremes(whole, lo, hi);
+        return f && { minX: f.minX, minVal: f.min, maxX: f.maxX, maxVal: f.max };
+      }
       const c = tr.kind === 'analog' ? copiesToMake(tr, 'both') : 0;
       return yield* parts(c, 1).rest(peaksSliced(tr, lo ?? -Infinity, hi ?? Infinity));
     }
@@ -288,8 +314,11 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const res = edge && ap
         ? yield* p.rest(alignEdgeSl({ x: xr, y: yr }, { x: xt, y: yt }, ap, lo, hi))
         : yield* p.rest(alignXcorrSl({ x: xr, y: yr }, { x: xt, y: yt }, { lo, hi, maxLag: key.params?.xcorr?.maxLag ?? null }));
-      // N4c: `sameAxis` when both come from one capture (the same stored time axis): the shift is the remaining skew.
-      return { ...res, xOffset: res.shift === null ? null : (tr.transform?.xOffset ?? 0) + res.shift, sameAxis: sameTimeAxis(ref.axis, tr.axis) };
+      // N4c: `sameAxis` when both have the same stored time axis. BL237: `oneCapture` only when they are also channels
+      // of one dataset: two files of two captures at one scope setting have the same axis too, and nothing a dataset
+      // keeps tells them from two files of one capture, so for those the page says what the shift is in either case.
+      const sameAxis = sameTimeAxis(wholeRef?.axis, whole.axis);
+      return { ...res, xOffset: res.shift === null ? null : (tr.transform?.xOffset ?? 0) + res.shift, sameAxis, oneCapture: sameAxis && ref.config.datasetId === tr.config.datasetId };
     }
     case 'spectrogram':
     case 'harmonics': {

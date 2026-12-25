@@ -104,5 +104,5 @@ on K13b's PlSelect, asked by the coordinator), 796ab044 (BL488), b416d251 (BL495
 - **Words** (added): `inl.xt.kind.inl-dnl` in inlExportTab.ts and Nb; `inl.xt.f.letters`, `inl.xt.f.sharex`,
   `inl.xt.sheet`, `-Tip`, `-Title`, `-Count`, `-Keys`, `-Wait`, `-None`, `-Pick`, `inl.xt.notInBatch`,
   `inl.xt.thumbWaiting|Gone|Empty|Failed`, `inl.wait.sheet` in inlExportTab3.ts and Nb.
-- **Backlog**: BL488 and BL495 done (done-2.md). New item if wanted: more compositions and a "Combine these figures"
+- **Backlog**: BL488 and BL495 done (done-inl.md). New item if wanted: more compositions and a "Combine these figures"
   action (see Left). notes-K13b.md's "Left" item on ui-export*.mjs' native selects is done (c09f5bcd).

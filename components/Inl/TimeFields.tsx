@@ -1,5 +1,5 @@
 /**
- * K27a (BL581): the selected log's typed time correction in the Inspector's Data section: a rate factor and an offset
+ * K27a (BL881): the selected log's typed time correction in the Inspector's Data section: a rate factor and an offset
  * (lib/inl/timeCorrection.ts), empty while the times are as stamped. Each change is one undo entry, which also moves
  * the log's range, left-out stretches and visit edits along; clearing a field takes that part back.
  */

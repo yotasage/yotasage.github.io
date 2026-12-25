@@ -1,7 +1,7 @@
 /**
  * What a theory figure's marks are drawn with in the Export tab (K19c, BL478; split from theoryDraw.ts by K27b): the
  * print colours, Kit's classes as widths, dashes and fills (`rolePaint`), a look's palette on them, and the display
- * list's primitives (paths, circles, texts placed in a panel). K27b (BL703): a palette's dash and marker cycle on the
+ * list's primitives (paths, circles, texts placed in a panel). K27b (BL803): a palette's dash and marker cycle on the
  * data colours (`lookPaint`, `markerPoly`): Greyscale and Black tell the lines apart by dash (the accent's wider), the
  * points by shape (the accent's a diamond) and the areas by tint or outline; a coloured palette's second round of
  * colours takes its dashes. Framework-free; the part `exportTab` and the unit tests.
@@ -43,13 +43,13 @@ export interface TheoryInk {
   data: readonly string[];
 }
 
-/** K26b (BL596): what of the Export tab's look a theory figure takes (`auto` or absent: the Theory tab's own). */
+/** K26b (BL896): what of the Export tab's look a theory figure takes (`auto` or absent: the Theory tab's own). */
 export interface TheoryLook {
   palette?: PaletteId;
   grid?: GridMode;
   frame?: FrameMode;
   ticks?: TickMode;
-  /** K27b (BL703): the legend (the figure's own, or the look's). */
+  /** K27b (BL803): the legend (the figure's own, or the look's). */
   legend?: LegendLook;
 }
 
@@ -67,7 +67,7 @@ export const isMono = (look: TheoryLook | undefined): boolean => look?.palette =
 export function theoryInk(th: ChartTheme, look?: TheoryLook): TheoryInk {
   const ink: TheoryInk = { ink: th.ink, ink2: th.ink2, ink3: INK3, grid: th.grid, axis: th.axis, canvas: th.plot, accent: th.accent, bad: BAD, data: lookColours(look) };
   // Greyscale and Black: the accent and the faults in black too, as the charts' guides go grey or black.
-  // K27b (BL703): the muted marks (the ideal, a guide) too, grey or black.
+  // K27b (BL803): the muted marks (the ideal, a guide) too, grey or black.
   if (isMono(look)) return { ...ink, accent: '#000000', bad: '#000000', ink3: look?.palette === 'black' ? '#000000' : GREYS[1] };
   return ink;
 }
@@ -115,7 +115,7 @@ export function rolePaint(role: Role, k: string, ink: TheoryInk): Paint {
   }
 }
 
-// ---- K27b (BL703): the palette's cycle ----
+// ---- K27b (BL803): the palette's cycle ----
 
 /** The palettes' dashes for a theory figure's lines (view-box units, on and off). */
 export const CYCLE_DASH: Readonly<Record<string, readonly number[]>> = Object.freeze({ dashed: [7, 3.5], dotted: [1.75, 2.5], dashdot: [7, 2.5, 1.75, 2.5] });

@@ -11,7 +11,7 @@
 
 import { belowFloor, ROUNDING_FLOOR } from '../../lib/quantity';
 import { gammaMag, mismatchLoss, returnLoss, vswr, yFromGamma, zFromGamma } from '../../lib/smith/convert';
-import { EQUATION_BY_ID, EQUATIONS, evaluate, symbolOf, tex, valueTex, variablesOf } from '../../lib/smith/equations';
+import { EQUATION_BY_ID, evaluate, symbolOf, tex, valueTex, variablesOf } from '../../lib/smith/equations';
 import type { Equation, Node, TexPiece } from '../../lib/smith/equations';
 import { goalMismatch, goalNode, goalTarget } from '../../lib/smith/goal';
 import type { Circuit } from '../../lib/smith/network';
@@ -21,10 +21,8 @@ import type { Circuit as StateCircuit } from '../../lib/smith/state';
 import { BETA, COLOUR_KEYS, ColourKey, Spec, Subject, Var, ellVar, sentinel, specsFor, subjectName, texOf, v } from './mathRows';
 import { eqTitle } from './smithText';
 
-/** The registry ids that have a derivation, in the registry's order. */
-export const DERIVATION_IDS: readonly string[] = EQUATIONS.filter((e) => e.steps.length > 0).map((e) => e.id);
-const HAS = new Set(DERIVATION_IDS);
-export const hasDerivation = (id: string): boolean => HAS.has(id);
+// Which equations have one: known before this module is loaded (DerivationHost.tsx, BL727).
+export { DERIVATION_IDS, hasDerivation } from './mathRows';
 
 /** One step as the dialog prints it. */
 export interface DerivationStep {

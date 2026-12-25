@@ -1,5 +1,5 @@
 /**
- * K28 (BL715): the codes a DAC chart shows, typed (CodeRange.tsx), on the charts drawn against the code; nothing on the
+ * K28 (BL815): the codes a DAC chart shows, typed (CodeRange.tsx), on the charts drawn against the code; nothing on the
  * others. The value axes fit the codes shown once the chart has drawn them: both are one step of its zoom, so Back takes
  * the range away at once. In the part `more` (MoreChart.tsx).
  */

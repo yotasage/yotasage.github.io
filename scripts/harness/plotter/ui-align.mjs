@@ -12,9 +12,12 @@
 // - the busy note with Cancel and Run again on two 10 M-sample WAVs (cross-correlation of the whole traces);
 // - the dialog at 390 px fits the width;
 // - the owner's WFMSS16 (C3) and WFMSS17 (C4) by exact path (one capture, a differential pair; N4c): the opposite
-//   slope is pre-selected and the one-capture note shown; every edge pair gives a remaining skew under 0.2 % of the
+//   slope is pre-selected and, as they are two files, the note says the files do not tell whether one capture made
+//   them (BL237); every edge pair gives a remaining skew under 0.2 % of the
 //   period over about 399 pairs; the first edge alone lies within 0.05 µs of it; the same slope moves C4 by
 //   −10.008 µs ± 10 ns with the half-period warning (SKIP where missing).
+// - BL237: two CSV files of two captures with the same stored time axis are not called one capture (the note says
+//   the files do not tell, and what the shift is in either case); the two channels of one file are.
 // "alignnb": the pair's flow with the Norwegian words.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -330,15 +333,67 @@ async function phoneFlow(browser, base) {
   }
 }
 
+/** What the dialog says about two traces with the same stored time axis: the preview's flags and the note's words. */
+const axisNote = (page) => page.evaluate(() => {
+  const e = document.querySelector('[data-testid=plotter-align-preview]');
+  return { sameAxis: e?.dataset.sameAxis, oneCapture: e?.dataset.oneCapture, note: document.querySelector('[data-testid=plotter-align-same-axis]')?.textContent ?? '' };
+});
+
+/**
+ * BL237: two files of two captures at one setting (the same stored time axis: 20 000 samples at 1 ns, the second
+ * pulse train 37 ns later) and the two channels of one file (the RC filter's vin and vout).
+ */
+async function captureFlow(browser, base) {
+  const area = 'align';
+  const edges = pulseEdges(13, 20000);
+  let two;
+  let one;
+  let ctx = await openArea(browser, base, area, { start: 'keep' });
+  try {
+    const { page } = ctx;
+    const r0 = await openFiles(page, [pulseCsv('capA', edges, 20000, 1, 0, NOISE, 3), pulseCsv('capB', edges, 20000, 1, 37, NOISE, 4)], 60000);
+    if (!r0.done?.ok) throw new Error(`the two captures did not open: ${JSON.stringify(r0.done)}`);
+    await whenIdle(page, 30000);
+    const st = (await settle(page, null, (x) => (x?.traces?.length ?? 0) >= 2, 4000)).state;
+    await openAlign(page, st.traces.findIndex((t) => t.label === 'capB'));
+    const p = await preview(page, (v) => v.state === 'failed' || Number.isFinite(v.shift));
+    two = { ...(await axisNote(page)), shift: p?.shift, datasets: new Set(st.traces.map((t) => t.datasetId)).size };
+  } finally {
+    await closeArea(area, ctx.context, ctx.page);
+  }
+  ctx = await openArea(browser, base, area, { start: 'keep' });
+  try {
+    const { page } = ctx;
+    const r0 = await openFiles(page, [rcCsv()], 60000);
+    if (!r0.done?.ok) throw new Error(`the RC file did not open: ${JSON.stringify(r0.done)}`);
+    await whenIdle(page, 30000);
+    const st = (await settle(page, null, (x) => (x?.traces?.length ?? 0) >= 2, 4000)).state;
+    await openAlign(page, st.traces.findIndex((t) => t.label === 'vout'));
+    await page.click('[data-testid=plotter-align-method-xcorr]');
+    const p = await preview(page, (v) => v.rho !== null);
+    one = { ...(await axisNote(page)), shift: p?.shift, datasets: new Set(st.traces.map((t) => t.datasetId)).size };
+  } finally {
+    await closeArea(area, ctx.context, ctx.page);
+  }
+  expect('align: two files with the same stored time axis are not called one capture, the two channels of one file are (BL237)', [
+    two.datasets === 2 && two.sameAxis === 'true' && two.oneCapture === 'false' ? '' : `two files ${JSON.stringify(two)}`,
+    /capA/.test(two.note) && /capB/.test(two.note) && /do not say whether one capture/.test(two.note) && !/\(one capture\)/.test(two.note) ? '' : `two files' note "${two.note}"`,
+    Math.abs(two.shift - -37e-9) <= 1e-9 ? '' : `two files' shift ${two.shift}`,
+    one.datasets === 1 && one.sameAxis === 'true' && one.oneCapture === 'true' ? '' : `one file ${JSON.stringify(one)}`,
+    /vin/.test(one.note) && /vout/.test(one.note) && /\(one capture\): the scope aligned them/.test(one.note) ? '' : `one file's note "${one.note}"`,
+  ], `two files: "${two.note.slice(0, 90)}…"; one file: "${one.note.slice(0, 60)}…"`);
+}
+
 /**
  * The owner's WFMSS16 (C3) and WFMSS17 (C4): channels 3 and 4 of one RTB2004 capture (one time axis), the differential
- * output of a DAC, so C4 is C3 inverted. N4c: the dialog says they share one capture and pre-selects the opposite slope;
+ * output of a DAC, so C4 is C3 inverted. N4c: the dialog pre-selects the opposite slope; BL237: they are two files with
+ * the same time axis, so its note says the files do not tell whether one capture made them (it did);
  * every edge pair gives the remaining skew (C4 falling − C3 rising, C4 rising − C3 falling), which includes the source,
  * the probes and the scope. The same slope moves C4 by about half a period (−10.008 µs, O2a's median) with a warning.
  */
 async function ownerFlow(browser, base) {
   const files = ['WFMSS16.FXM', 'WFMSS16.FLT', 'WFMSS17.FXM', 'WFMSS17.FLT'].map((f) => join(MEAS, f));
-  const name = "align: the owner's WFMSS16 (C3) and WFMSS17 (C4), one capture: the opposite slope is pre-selected, every edge pair gives a remaining skew under 0.2 % of the period with about 399 pairs; the first edge alone within 0.05 µs of it; the same slope moves C4 by −10.008 µs ± 0.01 µs with a half-period warning";
+  const name = "align: the owner's WFMSS16 (C3) and WFMSS17 (C4), two files of one capture: the opposite slope is pre-selected, the note says the files do not tell, every edge pair gives a remaining skew under 0.2 % of the period with about 399 pairs; the first edge alone within 0.05 µs of it; the same slope moves C4 by −10.008 µs ± 0.01 µs with a half-period warning";
   if (BROWSER === 'webkit' || !files.every((f) => existsSync(f))) return skip(name, "the owner's capture folder is not on this machine (or WebKit)");
   const area = 'align';
   const { context, page } = await openArea(browser, base, area, { start: 'keep' });
@@ -355,7 +410,7 @@ async function ownerFlow(browser, base) {
       const num = (k) => (e?.dataset[k] ? Number(e.dataset[k]) : null);
       return {
         pairs: num('pairs'), spread: num('spread'), se: num('stderr'), period: num('period'), refDuty: num('refDuty'), duty: num('duty'),
-        pairing: e?.dataset.pairing, inverted: e?.dataset.inverted, sameAxis: e?.dataset.sameAxis, warn: e?.dataset.warn,
+        pairing: e?.dataset.pairing, inverted: e?.dataset.inverted, sameAxis: e?.dataset.sameAxis, oneCapture: e?.dataset.oneCapture, warn: e?.dataset.warn,
         opposite: document.querySelector('[data-testid=plotter-align-pairing-opposite]')?.checked ?? null,
         note: document.querySelector('[data-testid=plotter-align-same-axis]')?.textContent ?? '',
       };
@@ -384,7 +439,7 @@ async function ownerFlow(browser, base) {
     expect(name, [
       /C3/.test(ref) ? '' : `reference "${ref}"`,
       dr.opposite === true && dr.pairing === 'opposite' && dr.inverted === 'true' ? '' : `opposite slope not pre-selected ${JSON.stringify(dr)}`,
-      dr.sameAxis === 'true' && /C3/.test(dr.note) && /C4/.test(dr.note) ? '' : `one-capture note ${JSON.stringify(dr)}`,
+      dr.sameAxis === 'true' && dr.oneCapture === 'false' && /C3/.test(dr.note) && /C4/.test(dr.note) && /do not say whether one capture/.test(dr.note) ? '' : `same-axis note ${JSON.stringify(dr)}`,
       pr?.state === 'done' && Math.abs(pr.shift) < 0.002 * period ? '' : `rising/falling skew ${JSON.stringify(pr)}`,
       pf?.state === 'done' && Math.abs(pf.shift) < 0.002 * period ? '' : `falling/rising skew ${JSON.stringify(pf)}`,
       dr.pairs >= 395 && dr.pairs <= 400 && df.pairs >= 395 && df.pairs <= 400 ? '' : `pairs ${dr.pairs} / ${df.pairs}`,
@@ -402,6 +457,7 @@ export async function runAlign(browser, base) {
   await guard('align: tfmag of the RC filter', () => tfFlow(browser, base));
   await guard('align: busy and cancel on 10 M samples', () => busyFlow(browser, base));
   await guard('align: phone width', () => phoneFlow(browser, base));
+  await guard('align: one capture or two files', () => captureFlow(browser, base));
   await guard("align: the owner's WFMSS16/17", () => ownerFlow(browser, base));
   note('align: the pair', `ref 20 000 samples at 1 ns, late 50 000 at 0.4 ns delayed ${DELAY} ns, noise ${NOISE} V RMS`);
 }

@@ -1,4 +1,4 @@
-// Step K30 (BL714): how often the pair's clock fit (lib/inl/pairs.ts, pairChance.ts) takes two logs that share nothing,
+// Step K30 (BL814): how often the pair's clock fit (lib/inl/pairs.ts, pairChance.ts) takes two logs that share nothing,
 // and how often it loses or misplaces two that do, over made pairs (lib/inl/k30PairFixture.ts).
 //   node study-k30-pairs.mjs [--pairs 1000] [--first 1] [--families any,whole] [--rev d7f44a49] [--show 5]
 //   node study-k30-pairs.mjs --owner --dir <folder> --a A0.CSV --b B0.CSV [--rev d7f44a49]

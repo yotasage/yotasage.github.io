@@ -51,6 +51,15 @@ function pattern(x: unknown): PatternSpec {
   return p;
 }
 
+/** Include and exclude steps from outside, rebuilt (a rule's, or a capture's own lines, BL666); throws when refused. */
+export function ruleSteps(x: unknown): RuleStep[] {
+  if (!Array.isArray(x) || x.length > MAX_STEPS) throw new Bad('shape', 'rule');
+  return x.map((s) => {
+    if (!isObj(s) || (s.kind !== 'include' && s.kind !== 'exclude')) throw new Bad('shape', 'rule');
+    return { kind: s.kind, ...pattern(s) };
+  });
+}
+
 function gate(x: unknown, start: boolean): StartSpec | StopSpec | undefined {
   if (x === undefined) return undefined;
   if (!isObj(x)) throw new Bad('shape', start ? 'start' : 'stop');
@@ -154,13 +163,7 @@ export function checkLoggerSpec(x: unknown): Checked<LoggerSpec> {
       if (!isObj(x.rule)) throw new Bad('shape', 'rule');
       const r = x.rule;
       const rule: { steps?: RuleStep[]; sources?: string[] } = {};
-      if (r.steps !== undefined) {
-        if (!Array.isArray(r.steps) || r.steps.length > MAX_STEPS) throw new Bad('shape', 'rule');
-        rule.steps = r.steps.map((s) => {
-          if (!isObj(s) || (s.kind !== 'include' && s.kind !== 'exclude')) throw new Bad('shape', 'rule');
-          return { kind: s.kind, ...pattern(s) };
-        });
-      }
+      if (r.steps !== undefined) rule.steps = ruleSteps(r.steps);
       if (r.sources !== undefined) {
         if (!Array.isArray(r.sources) || r.sources.length > 16 || !r.sources.every((s) => text(s, 128))) throw new Bad('shape', 'sources');
         rule.sources = r.sources as string[];

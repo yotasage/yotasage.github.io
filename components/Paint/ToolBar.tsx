@@ -1,5 +1,6 @@
 import type { PanelId, PanelLayout, Rect, ShapeFillMode, ToolId, ToolOptions } from '../../lib/paint/types';
 import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
+import { NumberInput } from '../UI/Fields';
 import styles from '../../styles/Paint.module.css';
 import { RedoIcon, ToolSvgIcon, UndoIcon } from './icons';
 
@@ -272,12 +273,6 @@ export function ToolOptionsBar({
     activeTool === 'rect' ||
     activeTool === 'ellipse';
 
-  const clampNum = (raw: string, min: number, max: number, fallback: number) => {
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed)) return fallback;
-    return Math.max(min, Math.min(max, Math.round(parsed)));
-  };
-
   const maxSize = activeTool === 'pencil' ? 24 : 150;
 
   return (
@@ -298,17 +293,7 @@ export function ToolOptionsBar({
             className={styles.optRange}
             aria-label={`${t('paint.opt.size')} slider`}
           />
-          <input
-            type="number"
-            min={1}
-            max={maxSize}
-            value={options.brushSize}
-            onChange={(e) =>
-              onChangeOptions({ brushSize: clampNum(e.target.value, 1, maxSize, options.brushSize) })
-            }
-            className={styles.optNumCompact}
-            aria-label={t('paint.opt.size')}
-          />
+          <NumberInput integer min={1} max={maxSize} value={options.brushSize} onChange={(v) => onChangeOptions({ brushSize: v })} className={styles.optNumCompact} ariaLabel={t('paint.opt.size')} />
           <span className={styles.optUnit}>px</span>
         </div>
       )}
@@ -326,17 +311,7 @@ export function ToolOptionsBar({
               className={styles.optRange}
               aria-label={`${t('paint.opt.hardness')} slider`}
             />
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={options.brushHardness}
-              onChange={(e) =>
-                onChangeOptions({ brushHardness: clampNum(e.target.value, 0, 100, options.brushHardness) })
-              }
-              className={styles.optNumCompact}
-              aria-label={t('paint.opt.hardness')}
-            />
+            <NumberInput integer min={0} max={100} value={options.brushHardness} onChange={(v) => onChangeOptions({ brushHardness: v })} className={styles.optNumCompact} ariaLabel={t('paint.opt.hardness')} />
             <span className={styles.optUnit}>%</span>
           </div>
           <div className={styles.optField}>
@@ -350,17 +325,7 @@ export function ToolOptionsBar({
               className={styles.optRange}
               aria-label={`${t('paint.opt.opacity')} slider`}
             />
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={options.brushOpacity}
-              onChange={(e) =>
-                onChangeOptions({ brushOpacity: clampNum(e.target.value, 1, 100, options.brushOpacity) })
-              }
-              className={styles.optNumCompact}
-              aria-label={t('paint.opt.opacity')}
-            />
+            <NumberInput integer min={1} max={100} value={options.brushOpacity} onChange={(v) => onChangeOptions({ brushOpacity: v })} className={styles.optNumCompact} ariaLabel={t('paint.opt.opacity')} />
             <span className={styles.optUnit}>%</span>
           </div>
         </>
@@ -378,17 +343,7 @@ export function ToolOptionsBar({
             className={styles.optRange}
             aria-label={`${t('paint.opt.tolerance')} slider`}
           />
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={options.fillTolerance}
-            onChange={(e) =>
-              onChangeOptions({ fillTolerance: clampNum(e.target.value, 0, 100, options.fillTolerance) })
-            }
-            className={styles.optNumCompact}
-            aria-label={t('paint.opt.tolerance')}
-          />
+          <NumberInput integer min={0} max={100} value={options.fillTolerance} onChange={(v) => onChangeOptions({ fillTolerance: v })} className={styles.optNumCompact} ariaLabel={t('paint.opt.tolerance')} />
           <span className={styles.optUnit}>%</span>
         </div>
       )}
@@ -424,14 +379,7 @@ export function ToolOptionsBar({
         <>
           <label className={styles.optField}>
             <span>{t('paint.opt.fontSize')}</span>
-            <input
-              type="number"
-              min={8}
-              max={240}
-              value={options.fontSize}
-              onChange={(e) => onChangeOptions({ fontSize: Math.max(8, Math.min(240, Number(e.target.value) || 24)) })}
-              className={styles.optNum}
-            />
+            <NumberInput integer min={8} max={240} value={options.fontSize} onChange={(v) => onChangeOptions({ fontSize: v })} className={styles.optNum} />
           </label>
           <button
             type="button"

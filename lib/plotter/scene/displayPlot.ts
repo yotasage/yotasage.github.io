@@ -8,14 +8,14 @@ import { visibleTransitions } from '../data/digital';
 import { XYReducer } from '../data/xy';
 import { type AxisDomain, decimateSeries, mapValueToPx } from '../layout';
 import { SeriesBuffer, drawSeries } from '../data/draw';
-import { traceAxis, tracePyramid, traceSeries, traceValues, traceXf } from '../traceData';
+import { traceAxis, tracePyramid, traceRunSeries, traceSeries, traceValues, traceXf } from '../traceData';
 import { shownColor } from '../traceStyle';
 import type { HistogramData } from '../stats';
 import type { MarkerShape, ResolvedTrace } from '../types';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { type DLStroke, type DisplayItem, PointList, dashOf } from './list';
 import { spectrogramItems } from './displaySpec';
-import { drawnAsRuns, sweepHoverPath, sweepScaleItems, sweepSeriesItems } from './displaySweep';
+import { drawnAsRuns, fillPairs, sweepHoverPath, sweepScaleItems, sweepSeriesItems, xyRuns } from './displaySweep';
 import { type SceneFigure, type SceneFont, type SceneLegend, type SceneSeries, type SceneSubplot, fontCss } from './figure';
 
 const LOG_BUFFERS = new WeakMap<object, SeriesBuffer[]>();
@@ -39,6 +39,10 @@ export function axisSeries(
   const mode = drawSeries(tracePyramid(tr), traceValues(tr), traceAxis(tr), traceXf(tr), { xMin: d.min, xMax: d.max, columns: Math.max(1, Math.round(columns)), logX: true }, buf);
   return { xs: buf.xs.subarray(0, buf.length), ys: buf.ys.subarray(0, buf.length), mode };
 }
+
+/** `axisSeries` of run `k` of a family, or of the whole trace (`k` -1). */
+export const runOrWhole = (tr: ResolvedTrace, k: number, d: AxisDomain, columns: number, slot: number): { xs: Float64Array; ys: Float64Array } =>
+  k < 0 ? axisSeries(tr, d, columns, slot) : traceRunSeries(tr, k, d.min, d.max, columns, slot, d.log);
 
 /** Shared by every X-Y lane (its visited map is reused). */
 const XY_REDUCER = new XYReducer();
@@ -349,6 +353,8 @@ function xyItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
     const yT = traceXf(se.trace);
     const n = Math.min(xVals.length, yVals.length);
     const yd = yDomOf(s, se);
+    // BL754: each run of a family a curve of its own, never joined to the next.
+    const runs = xyRuns(xSrc.trace, se.trace);
     // One point per newly occupied device pixel (F13), segments kept where they join drawn cells.
     const count = XY_REDUCER.reduce(
       xVals,
@@ -363,7 +369,7 @@ function xyItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
         logX: xd.log,
         logY: yd.log,
       },
-      { lines: true, n, xMap: { gain: xT.gain, offset: xT.offset }, yMap: { gain: yT.gain, offset: yT.offset } }
+      { lines: true, n, xMap: { gain: xT.gain, offset: xT.offset }, yMap: { gain: yT.gain, offset: yT.offset }, runs }
     );
     const idx = XY_REDUCER.indices;
     const pts = new PointList(count);
@@ -390,20 +396,23 @@ function fillItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void 
   const maxBuckets = Math.max(180, Math.round(s.width * 0.7));
   for (const f of s.fills) {
     const yd = yDomOf(s, f.series);
-    const a = axisSeries(f.series.trace, xd, maxBuckets, 1);
-    const b = axisSeries(f.peer, xd, maxBuckets, 2);
-    if (a.xs.length < 2 || b.xs.length < 2) continue;
-    const xy = new Float64Array((a.xs.length + b.xs.length) * 2);
-    let o = 0;
-    for (let i = 0; i < a.xs.length; i++) {
-      xy[o++] = mapValueToPx(a.xs[i], xd, s.x, s.width);
-      xy[o++] = mapValueToPx(a.ys[i], yd, s.y, s.height, true);
+    // BL754: one area, or one per run of a family.
+    for (const pair of fillPairs(fig, f.series, f.peer, f.color)) {
+      const a = runOrWhole(f.series.trace, pair.a, xd, maxBuckets, 1);
+      const b = runOrWhole(f.peer, pair.b, xd, maxBuckets, 2);
+      if (a.xs.length < 2 || b.xs.length < 2) continue;
+      const xy = new Float64Array((a.xs.length + b.xs.length) * 2);
+      let o = 0;
+      for (let i = 0; i < a.xs.length; i++) {
+        xy[o++] = mapValueToPx(a.xs[i], xd, s.x, s.width);
+        xy[o++] = mapValueToPx(a.ys[i], yd, s.y, s.height, true);
+      }
+      for (let i = b.xs.length - 1; i >= 0; i--) {
+        xy[o++] = mapValueToPx(b.xs[i], xd, s.x, s.width);
+        xy[o++] = mapValueToPx(b.ys[i], yd, s.y, s.height, true);
+      }
+      out.push({ k: 'path', xy, close: true, fill: pair.colour, alpha: f.opacity });
     }
-    for (let i = b.xs.length - 1; i >= 0; i--) {
-      xy[o++] = mapValueToPx(b.xs[i], xd, s.x, s.width);
-      xy[o++] = mapValueToPx(b.ys[i], yd, s.y, s.height, true);
-    }
-    out.push({ k: 'path', xy, close: true, fill: f.color, alpha: f.opacity });
   }
 }
 

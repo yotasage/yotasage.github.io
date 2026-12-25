@@ -32,7 +32,7 @@ export type MarkerNote = {
   labelDx?: number;
   labelDy?: number;
   showLabel?: boolean;
-  /** K28 (BL711): the time correction `code` is on, for a marker by time in a figure of the Export tab (export/figTimes.ts). */
+  /** K28 (BL811): the time correction `code` is on, for a marker by time in a figure of the Export tab (export/figTimes.ts). */
   on?: { factor: number; offsetMs: number };
 };
 

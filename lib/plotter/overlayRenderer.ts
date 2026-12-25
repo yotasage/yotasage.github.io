@@ -466,13 +466,13 @@ export function drawCursorSnapDots(
   if (snapMode === 'free' || layout.isHistogram || layout.isXY) return;
   const activeTrace = currentTrace(traces, selectedTraceId);
 
-  const drawDot = (xVal: number, traceId: string | null | undefined, color: string, answer?: CursorSampleAnswer) => {
+  const drawDot = (xVal: number, traceId: string | null | undefined, run: number | undefined, color: string, answer?: CursorSampleAnswer) => {
     if (xVal < layout.xDomain.min || xVal > layout.xDomain.max) return;
     // The page's traces have no samples (P3c3b): their dots wait for the core's answer; exports compute them here.
     if (!answer && !traces.every(hasSamples)) return;
     const { trace, y } = answer
       ? { trace: traces.find((t) => t.config.id === answer.traceId) ?? null, y: answer.y }
-      : resolveCursorSample(xVal, traceId, snapMode, activeTrace as ResolvedTrace | null, traces as ResolvedTrace[]);
+      : resolveCursorSample(xVal, traceId, snapMode, activeTrace as ResolvedTrace | null, traces as ResolvedTrace[], run);
     if (!trace || !Number.isFinite(y)) return;
     const sub =
       layout.subplots.find((s) => s.traces.some((t) => t.config.id === trace.config.id)) ??
@@ -499,8 +499,8 @@ export function drawCursorSnapDots(
   };
 
   if (samples === null) return;
-  drawDot(cursors.a, cursors.aTraceId, cursors.aColor || theme.cursorA, samples?.a);
-  drawDot(cursors.b, cursors.bTraceId, cursors.bColor || theme.cursorB, samples?.b);
+  drawDot(cursors.a, cursors.aTraceId, cursors.aRun, cursors.aColor || theme.cursorA, samples?.a);
+  drawDot(cursors.b, cursors.bTraceId, cursors.bRun, cursors.bColor || theme.cursorB, samples?.b);
 }
 
 /** Render live transient interaction previews (marker snap preview, arrow draft, trace drag drop-zones). */

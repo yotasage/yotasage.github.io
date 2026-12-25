@@ -53,10 +53,16 @@ cost about 45% less, before counting savings from fewer checks.
   allow more for a build (the serial monitor: up to 3 at once, 2026-12-09); then follow the rules for parallel agents. And
   (owner, 2026-12-09) one research or documentation agent may run beside the code step agent, if it only reads and
   writes its own notes file, runs no builds, browsers or harness UI, and commits only its own path.
+- **Check for another active session first** (owner, 2026-12-18): before multi-step work, look for another session or
+  agent working in the same checkout (`git status` and `git log` with changes or new commits that are not yours,
+  files changing while you work, `git worktree list`). If there is one, make a worktree of your own in the repos
+  folder (`git worktree add E:\repos\yotasage-<tool> -b <tool>`) and do all the work, harness runs and commits there;
+  merge into `main` when done. The rules below are for agents one coordinator runs together on purpose.
 - **Rules for parallel agents in one worktree** (learnt in the serial monitor's S4a, S4b and S2b, 2026-12-09):
   - one shared lock folder (`.local/harness.lock`, taken with `mkdir` in a loop with a time limit) around every
     `npm test`, `npm run verify`, build and harness browser run, each wrapped in `timeout` and released whatever the
-    exit code; never held while editing;
+    exit code; never held while editing. Release it by its absolute path: an exit trap with a relative `rmdir` after a
+    `cd` left the lock behind and held two agents up for about 25 minutes (2026-12-24);
   - a new test file is run on its own until it passes, and every timer it starts is cleared or `unref`'d: `npm test`
     runs every agent's tests, and a half-written test that hung held the lock for half an hour, twice;
   - each agent gets its own decision numbers and harness port; one agent owns the shared docs and commits itself, the
@@ -107,15 +113,29 @@ step) and stops them, or asks the owner when the permission system blocks that.
 
 ### Test harness
 
+What to check and how is in [testing/guide.md](testing/guide.md); a brief for a step with checks names it.
+
 Keep the harness for a tool in the repo, for example `scripts/harness/<tool>/` with a `package.json` of its own (not
 the site's) and `node_modules` ignored, so it survives the session and works on other machines. The PCB viewer's
 harness was in a session's scratch folder; its contents are described in the plan's "Verification" section.
 
 **Edge started directly signs in to the owner's Microsoft account** (seen 2026-12-14, Log hub M10): a new profile
 made with `--user-data-dir` signed itself in with the Windows user's account and began syncing, so a setting written
-into a throwaway profile can reach the owner's real Edge. Every harness that starts `msedge.exe` itself passes
-`--disable-sync --disable-features=msImplicitSignin` (merged into its own `--disable-features` list); the Log hub's
-kits do (`scripts/harness/log-hub/measure/m1/browsers.mjs`), the other harnesses are BL506.
+into a throwaway profile can reach the owner's real Edge. Edge must get `--disable-sync` and the feature
+`msImplicitSignin` disabled. **The harness kit does this** (`scripts/harness/kit/`, BL506 done 2026-12-23): `launch`
+for Edge through Playwright and `spawnEdge` for `msedge.exe` started directly, each on a profile in a temporary
+folder it removes, and each asks the running browser for its command line and refuses to go on when the flags are
+not there. Start Edge through it. Do not add `--disable-features=msImplicitSignin` to Playwright's `args` by hand:
+Playwright passes a `--disable-features` list of its own (16 entries in 1.65), the browser keeps only the last
+entry on its command line, and so the hand-written one switches Playwright's off; the kit takes Playwright's entry
+out and passes one merged entry (and does the same for `--enable-features`, which has the same trap). Every tool's
+harness starts its browser through the kit since 2026-12-23, each from one launch place (`edge.mjs`, or
+`launchBrowser`/`launchEdge` in its `ui-lib.mjs` or `lib.mjs`), and **`npm run check:repo` refuses a script under
+`scripts/` that starts Chromium or Edge any other way** (`scripts/check-launches.mjs`). Its dated list holds the
+files that still do: the Log hub's kits, Instrument control's `cdp.mjs` and the serial monitor's `background.mjs` and
+`storage.mjs` start `msedge.exe` themselves with the right flags in one entry, and the INL & DNL analyser's two
+scripts start Edge through Playwright without `msImplicitSignin`; they move when next changed. To see the flags of
+any harness script, run it with `HARNESS_SHOW_FLAGS=1`.
 
 ## Limits, pauses and lost connections
 

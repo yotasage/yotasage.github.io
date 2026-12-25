@@ -11,126 +11,66 @@
   min-width: 0;
 }
 
-/* The bar: the density, and "All outputs off". */
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+/* The view scrolls inside itself: its parts keep their own heights. */
+.deck > * {
+  flex-shrink: 0;
 }
 
-.seg {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.86rem;
+/* In the Instruments view's bar: a density's words go where the bar is short of room (its icon and tooltip stay). */
+@media (max-width: 1599px) {
+  .segWord {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
-.segLabel {
-  margin-right: 8px;
-  color: var(--ds-ink-2);
-  font-weight: 600;
-}
-
-.seg button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 4px 12px;
-  border: 1px solid var(--ds-border-strong);
-  background: var(--ds-surface);
-  color: var(--ds-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
-}
-
-.seg button + button {
-  margin-left: -1px;
-}
-
-.seg button:first-of-type {
-  border-radius: var(--ds-radius-ctrl) 0 0 var(--ds-radius-ctrl);
-}
-
-.seg button:last-of-type {
-  border-radius: 0 var(--ds-radius-ctrl) var(--ds-radius-ctrl) 0;
-}
-
-.seg button:hover {
-  background: var(--ds-well);
-}
-
-.seg button[aria-pressed='true'] {
-  position: relative;
-  border-color: var(--ds-accent);
-  background: var(--ds-accent-soft);
-}
-
-.seg svg {
-  width: 18px;
-  height: 12px;
-  fill: var(--ds-ink-3);
-}
-
-.seg button[aria-pressed='true'] svg {
-  fill: var(--ds-accent);
-}
-
-.seg button:focus-visible,
-.allOff:focus-visible,
-.detailsToggle:focus-visible,
-.clear:focus-visible {
-  position: relative;
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 2px;
-}
-
-/* "All outputs off" does nothing yet (the tool is read-only), so it is drawn as what it is: muted, plain, with
+/* "All outputs off" does nothing yet (the tool is read-only), so it is drawn as what it is: muted, dashed, with
    "not yet" in its label. Its reason opens under it on a press or on keyboard focus, over the page (nothing
-   moves). The control step gives it its weight. */
+   moves). The control step gives it its weight, and its place at the end of the run bar. */
 .allOffBox {
   position: relative;
-  margin-left: auto;
+  display: inline-flex;
 }
 
 .allOff {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 4px 12px;
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-ctrl);
+  height: 30px;
+  padding: 0 10px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-ctrl);
   background: transparent;
-  color: var(--ds-ink-2);
+  color: var(--bn-ink-3);
   font: inherit;
-  font-size: 0.86rem;
   font-weight: 550;
+  white-space: nowrap;
   cursor: help;
 }
 
 .allOff small {
-  font-size: 0.86em;
-  font-weight: 500;
+  font-size: 0.92em;
+  font-weight: 450;
 }
 
 .allOffWhy {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
-  z-index: 8;
+  z-index: 50;
   display: none;
   width: min(340px, 86vw);
-  padding: 9px 12px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-sm);
-  background: var(--ds-surface-solid);
-  box-shadow: var(--ds-shadow-card);
-  color: var(--ds-ink);
-  font-size: 0.84rem;
-  line-height: 1.45;
+  padding: 12px 14px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-2);
+  color: var(--bn-ink-2);
+  line-height: 1.5;
+  white-space: normal;
 }
 
 .allOffWhy[data-shown],
@@ -155,15 +95,13 @@
   height: auto;
   align-self: flex-start;
   clip-path: none;
-  padding: 8px 14px;
-  border: 1px solid var(--ds-accent);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-surface-solid);
-  color: var(--ds-ink);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-ink);
+  color: var(--bn-on-ink);
   font: inherit;
   font-weight: 600;
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 2px;
 }
 
 .saidLine {
@@ -177,9 +115,14 @@
   }
 }
 
-/* The tabs of single mode: each with its instrument's state mark, name and reading. */
+/* The tabs of single mode: each with its instrument's state mark, name and reading. The row scrolls sideways in
+   itself; it is positioned so that nothing placed out of flow in a tab escapes that. */
 .tabs {
   min-width: 0;
+}
+
+.tabs > * {
+  position: relative;
 }
 
 .tabs [role='tab'] {
@@ -201,23 +144,22 @@
 
 .tabName b {
   font-weight: 650;
-  letter-spacing: 0.02em;
 }
 
 .tabName small {
-  font-family: var(--ds-font-mono);
-  font-size: 0.72rem;
-  color: var(--ds-ink-2);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  color: var(--bn-ink-3);
 }
 
 .tabValue {
   min-width: 9ch;
-  font-family: var(--ds-font-mono);
+  font-family: var(--bn-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 550;
   text-align: right;
-  color: var(--ds-ink);
+  color: var(--bn-ink);
 }
 
 /* Logging: a filled dot. Not logging: a ring. Held up: two bars. Lost: a triangle. */
@@ -226,21 +168,20 @@
   height: 10px;
   flex: 0 0 auto;
   box-sizing: border-box;
-  border: 2px solid var(--ds-ink-3);
+  border: 2px solid var(--bn-ink-3);
   border-radius: 50%;
-  transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
 .tabMark[data-state='on'] {
-  border-color: var(--ds-good);
-  background: var(--ds-good);
+  border-color: var(--bn-go-solid);
+  background: var(--bn-go-solid);
 }
 
 .tabMark[data-state='hold'] {
   width: 9px;
   border-width: 0 3px;
   border-radius: 0;
-  border-color: var(--ds-warn);
+  border-color: var(--bn-warn-solid);
 }
 
 .tabMark[data-state='bad'] {
@@ -248,7 +189,7 @@
   height: 11px;
   border: 0;
   border-radius: 0;
-  background: var(--ds-bad);
+  background: var(--bn-bad);
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
@@ -256,10 +197,10 @@
   min-width: 16px;
   padding: 2px 0;
   border-radius: 999px;
-  background: var(--ds-warn);
-  color: #1a1205;
+  background: var(--bn-warn-solid);
+  color: var(--bn-on-warn);
   font-style: normal;
-  font-size: 0.72rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   text-align: center;
 }
@@ -276,103 +217,108 @@
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 
 /* Two in a row need the room: under 760 px of window they stand one over the other. */
 @media (min-width: 760px) {
+  /* BL568: two fronts no wider than lets the first row be seen whole (Fit), or the zoom of that (useFit.ts). */
   .deck[data-density='two'] .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: calc(2 * var(--bn-card-w, 100vw) + 12px);
+    margin: 0 auto;
   }
 }
 
 .deck[data-density='one'] .grid {
   width: 100%;
-  max-width: 1080px;
+  max-width: var(--bn-card-w, 1080px);
   margin: 0 auto;
 }
 
-/* One at a time: the front is the largest of the three densities. Its details open under it, or beside it on a
-   very wide window. */
+/* One at a time: the front is the largest of the three densities, as large as the window's height lets it be. */
 .single {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
   width: 100%;
-  max-width: 1400px;
+  max-width: min(1400px, calc((100dvh - 330px) * 2.35));
+  min-width: min(100%, 640px);
   margin: 0 auto;
 }
 
-@media (min-width: 1700px) {
-  .single[data-details] {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    max-width: none;
-  }
-}
-
-.detailsBox {
+/* A front with the line that belongs to it (`.head`): who it is and whether it logs at the left, the actions that
+   exist today at the right, and between them the link's words when they matter (paused, lost, stuck), in the same
+   line, so a front is as high paused as read. The front itself stands in a plain column: in a grid or a wrapping
+   row its size (it is a size container) is asked for at every reading, and its whole style worked out again. */
+.unit {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-}
-
-.detailsToggle {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 7px;
-  min-height: 36px;
-  padding: 4px 12px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-surface);
-  color: var(--ds-ink);
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.detailsToggle svg {
-  width: 12px;
-  height: 12px;
-  transition: transform 0.14s ease;
-}
-
-.detailsToggle[aria-expanded='true'] svg {
-  transform: rotate(90deg);
-}
-
-.unit,
-.details {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-card);
-  background: var(--ds-surface);
-  box-shadow: var(--ds-shadow-card);
+  padding: 10px 12px 12px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-1);
   box-sizing: border-box;
 }
 
-.unit[data-logging] {
-  border-color: var(--ds-accent-border);
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
 }
 
-.unit p,
-.details p {
+.unit[data-logging] {
+  border-color: var(--bn-go-line);
+  box-shadow: inset 0 2px 0 var(--bn-go-solid), var(--bn-shadow-1);
+}
+
+.unit[data-status='paused'],
+.unit[data-status='lost'],
+.unit[data-status='notAnswering'],
+.unit[data-held] {
+  border-color: var(--bn-warn-line);
+  box-shadow: inset 0 2px 0 var(--bn-warn-solid), var(--bn-shadow-1);
+}
+
+.unit[data-status='frozen'] {
+  border-color: var(--bn-bad-line);
+  box-shadow: inset 0 2px 0 var(--bn-bad), var(--bn-shadow-1);
+}
+
+.unit p {
   margin: 0;
 }
 
-/* The slim bar that belongs to a panel: who it is, whether it logs, and the actions that exist today. */
-/* One line at every width from a laptop's two per row up (the file's name gives way), so a pill that changes
-   its words ("Logging paused") never adds a row. */
+/* C7e: a front is moved by its head, as a card is (reorder.ts). */
+.head {
+  cursor: grab;
+}
+
+.unit[data-lifted] {
+  z-index: 6;
+  box-shadow: var(--bn-shadow-2);
+  cursor: grabbing;
+}
+
+@media (hover: none) {
+  .head {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 .slim {
   display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 6px 10px;
   min-height: 28px;
@@ -381,65 +327,82 @@
 
 .unitName {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
 }
 
 .ident {
-  font-size: 0.82rem;
-  color: var(--ds-ink-2);
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
 }
 
 .ident b {
-  font-family: var(--ds-font-mono);
-  font-weight: 550;
-  color: var(--ds-ink);
+  font-family: var(--bn-mono);
+  font-weight: 500;
 }
 
-/* The state and the actions. The row has the height of a two-line banner at all times, so a front that is given
-   back (its state then a filled banner) is as high as before. */
 .row2 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px 10px;
-  min-height: 48px;
+  display: contents;
 }
 
 .slimEnd {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 6px;
+  max-width: 100%;
   margin-left: auto;
 }
 
 .slimEnd button[data-primary]:not(:disabled) {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
-  color: var(--ds-accent-ink);
+  border-color: var(--bn-ink);
+  background: var(--bn-ink);
+  color: var(--bn-on-ink);
 }
 
-.slimEnd button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.slimEnd button[data-act='start'][data-primary]:not(:disabled) {
+  border-color: var(--bn-go-solid);
+  background: var(--bn-go-solid);
+  color: var(--bn-on-go);
 }
 
 .state {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 0.84rem;
-  line-height: 1.3;
-  color: var(--ds-ink-2);
+  overflow: hidden;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--bn-ink-2);
 }
 
 .state > span:last-child {
-  display: -webkit-box;
+  min-width: 0;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+}
+
+/* The reason beside the status word: readable on the amber band in every theme. */
+.state > span > span {
+  color: var(--bn-ink-2);
+}
+
+/* While all is well the link's words are for a screen reader: the pill says whether it logs. */
+.unit[data-status='connected']:not([data-held]) .state,
+.unit[data-status='starting'] .state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .stateMark {
@@ -447,12 +410,11 @@
   height: 8px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--ds-ink-3);
-  transition: background-color 0.25s ease;
+  background: var(--bn-ink-3);
 }
 
 .unit[data-status='connected'] .stateMark {
-  background: var(--ds-good);
+  background: var(--bn-go-solid);
 }
 
 .unit[data-status='starting'] .stateMark,
@@ -461,35 +423,39 @@
 .unit[data-status='lost'] .stateMark,
 .unit[data-status='notAnswering'] .stateMark {
   border-radius: 1px;
-  background: var(--ds-warn);
+  background: var(--bn-warn-solid);
 }
 
 .unit[data-status='frozen'] .stateMark {
   border-radius: 1px;
-  background: var(--ds-bad);
+  background: var(--bn-bad);
 }
 
 .unit[data-status='paused'] .state,
 .unit[data-status='lost'] .state,
 .unit[data-status='notAnswering'] .state,
-.unit[data-status='frozen'] .state {
-  padding: 5px 10px;
-  border-radius: var(--ds-radius-sm);
-  background: var(--ds-warn-soft);
-  color: var(--ds-ink);
-  font-weight: 600;
+.unit[data-status='frozen'] .state,
+.unit[data-held] .state {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: var(--bn-warn-soft);
+  color: var(--bn-ink);
+  font-weight: 550;
+  box-sizing: border-box;
 }
 
 .unit[data-status='frozen'] .state {
-  background: var(--ds-bad-soft);
+  background: var(--bn-bad-soft);
 }
 
 .file {
   margin-left: auto;
-  font-family: var(--ds-font-mono);
-  font-size: 0.76rem;
   min-width: 0;
   overflow: hidden;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
 }
 
@@ -618,7 +584,7 @@
   background: #ff9a8f;
 }
 
-.plate span {
+.plate > span[aria-hidden] {
   display: inline-block;
   width: 1.3em;
   margin-right: 0.3em;
@@ -626,6 +592,13 @@
   background: #1a1205;
   color: #fbbf24;
   text-align: center;
+}
+
+/* C7f (BL547): the next automatic try ("Next try 04:20") or the wait while the port is tried, on the plate's own line. */
+.plateTry {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .softLabels {
@@ -685,6 +658,21 @@
   font-size: max(var(--f), 0.86em);
   font-weight: 500;
   color: #a7b0bc;
+}
+
+/* BL566b (D-S8): the SENSOR menu's Connection writes both, the one set in the reading's yellow as the meter marks it. */
+.softLabels small[data-wires] {
+  display: flex;
+  gap: 0.7em;
+}
+
+.softLabels small[data-wires] b {
+  font-weight: 500;
+}
+
+.softLabels small[data-wires] b[data-on] {
+  color: #ffd43b;
+  font-weight: 700;
 }
 
 /* Keys: a cap with an edge under it that goes when pressed. */
@@ -1265,14 +1253,13 @@
   gap: 12px;
 }
 
-/* The one legend of the kinds, in the bench's bar. */
+/* The one legend of the kinds, behind "The keys" in the Instruments view's bar. */
 .legendLine {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
-  font-size: 0.82rem;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--ds-ink-2);
 }
 
@@ -1361,85 +1348,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
-}
-
-/* Single mode's details: the card's back, what is pinned first; in columns under the front, one beside it. */
-.details .detailItems {
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-}
-
-.detailItems > div[data-pinned] dt {
-  font-weight: 650;
-  color: var(--ds-ink);
-}
-
-@media (min-width: 1700px) {
-  .single[data-details] .details .detailItems {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* The empty bench. */
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 30px 16px 28px;
-  border: 1px dashed var(--ds-border-strong);
-  border-radius: var(--ds-radius-card);
-  text-align: center;
-}
-
-.emptyBench {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  width: 100%;
-  max-width: 620px;
-  margin-bottom: 8px;
-}
-
-.emptyBench span {
-  position: relative;
-  aspect-ratio: 222 / 88;
-  border: 1px dashed var(--ds-border-strong);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--ds-ink) 3%, transparent);
-}
-
-.emptyBench i {
-  position: absolute;
-  top: 12%;
-  left: 5%;
-  width: 38%;
-  height: 62%;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--ds-ink) 9%, transparent);
-}
-
-.emptyBench b {
-  position: absolute;
-  top: 26%;
-  right: 8%;
-  height: 34%;
-  aspect-ratio: 1;
-  border: 1px dashed var(--ds-border-strong);
-  border-radius: 50%;
-}
-
-.emptyTitle {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 650;
-}
-
-.emptyText {
-  max-width: 46ch;
-  margin: 0;
-  color: var(--ds-ink-2);
-  font-size: 0.9rem;
-  line-height: 1.5;
 }
 
 /* Fine print and SHIFT marks only where they can be read (10 px or more). */
@@ -1552,49 +1460,28 @@
 }
 
 @media (max-width: 759px) {
-  .seg button {
-    min-height: 44px;
-    padding: 4px 10px;
-  }
-
-  .seg svg,
-  .segLabel {
-    display: none;
-  }
-
-  .allOff,
-  .detailsToggle {
-    min-height: 44px;
+  .allOff {
+    height: 44px;
   }
 
   .tabs [role='tab'] {
     height: 44px;
   }
 
-  .slimEnd button,
-  .bar > button {
+  .slimEnd button {
     min-height: 44px;
   }
 
-  /* A phone: the reading first. The tabs and the front come before the bar and the legend; in a front the
-     display comes before the state and the actions, and the file's name is left to the details. */
-  .bar,
-  .legendLine {
-    order: 3;
-  }
-
+  /* A phone: in a front the name, then the display, then the state and the actions; the file's name is left to
+     the details. */
   .unit {
     gap: 8px;
     padding: 10px;
   }
 
   .slim {
-    order: -2;
+    flex: 0 0 100%;
     flex-wrap: wrap;
-  }
-
-  .front {
-    order: -1;
   }
 
   .file,
@@ -1602,13 +1489,30 @@
     display: none;
   }
 
-  .row2 {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
+  .slimEnd,
+  .state {
+    flex: 0 0 100%;
+    margin-left: 0;
+    justify-content: flex-start;
   }
 
-  .slimEnd {
-    margin-left: 0;
+  .state {
+    height: auto;
+    white-space: normal;
+  }
+
+  /* C7f: the link's words stand under the actions (as on a card since C7e), so a link that ends or comes back moves
+     no button; wrapped, the band grows with them instead of cutting the second line off. */
+  .unit[data-status='paused'] .state,
+  .unit[data-status='lost'] .state,
+  .unit[data-status='notAnswering'] .state,
+  .unit[data-status='frozen'] .state,
+  .unit[data-held] .state {
+    order: 1;
+    height: auto;
+    min-height: 26px;
+    padding-top: 3px;
+    padding-bottom: 3px;
   }
 }
 
@@ -1619,7 +1523,6 @@
   .arrow,
   .knob,
   .knob i,
-  .detailsToggle svg,
   .lamp,
   .socketHalo,
   .stateMark,
@@ -1645,30 +1548,11 @@
 /* Step X4 (W5): new warnings on a front, beside its model's name; they lead to its details. */
 .slim .frontTrouble {
   display: inline-flex;
-  min-height: 28px;
-  padding: 2px 8px;
 }
 
 .unit[data-held] .stateMark {
   border-radius: 1px;
-  background: var(--ds-warn);
-}
-
-.unit[data-held] .state {
-  padding: 5px 10px;
-  border-radius: var(--ds-radius-sm);
-  background: var(--ds-warn-soft);
-  color: var(--ds-ink);
-  font-weight: 600;
-}
-
-.details:focus {
-  outline: none;
-}
-
-.details:focus-visible {
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 2px;
+  background: var(--bn-warn-solid);
 }
 
 @media (max-width: 759px) {

@@ -1,4 +1,4 @@
-// K26b (BL597): the pair's Drift model with P's and N's beside it as one Export tab figure (`model-pn`): three
+// K26b (BL897): the pair's Drift model with P's and N's beside it as one Export tab figure (`model-pn`): three
 // drift-model charts over each other, each named after its source and on its own clock (stack.ts, no shared x), drawn
 // (stackDraw.ts) and as the Python/TikZ spec (stack.ts `stackSpec`); figureInput.ts' `driftPn` from the session is
 // checked in the browser (scripts/harness/inl/ui-k26b.mjs, area drift).

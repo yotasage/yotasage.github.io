@@ -158,7 +158,8 @@ export async function fftT4(browser, base, fx) {
     const plotter = await ctx.newPage();
     plotter.setDefaultTimeout(60_000);
     await plotter.goto(`${base}/plotter/main`, { waitUntil: 'load', timeout: 60_000 });
-    await plotter.locator('[data-testid=plotter-canvas]').waitFor({ timeout: 60_000 });
+    // Its start screen, which hides the plot, or the plot (BL768).
+    await plotter.waitForSelector('[data-testid=plotter-start]:visible, [data-testid=plotter-canvas]:visible', { timeout: 60_000 });
     const s = newSession(plotter);
     // Open both files (Data tab, Open files, two files in the dialog).
     await clickCounted(s, plotter.locator('[data-testid=sidebar-tab-data]'), 'Data tab');

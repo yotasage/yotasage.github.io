@@ -1,4 +1,4 @@
-/** K30 (BL724): a stepped ADC test pairs its code log on the fitted clock, with the typed offset as fallback. */
+/** K30 (BL824): a stepped ADC test pairs its code log on the fitted clock, with the typed offset as fallback. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AdcRequestSettings } from '../adc/analyse';

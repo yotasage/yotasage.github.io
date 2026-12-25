@@ -7,6 +7,7 @@ import { realClock } from '../clock';
 import { connect } from '../drivers/identify';
 import { SimHmc8012 } from '../sim/hmc8012';
 import type { CloseInfo } from './transport';
+import type { RxError } from '../worker/ports';
 import { INSTRUMENT_VENDOR, SerialPorts, SIGNAL_POLL_MS, type SerialApi } from './webserial';
 
 // `SerialLink` runs under Node on a small stand-in port (streams, open, close, getInfo, getSignals), so the adapter
@@ -84,6 +85,13 @@ class FakePort extends EventTarget implements SerialPortLike {
     this.rc = null;
     this.lost = true;
     rc?.error(new DOMException('The device has been lost.', 'NetworkError'));
+  }
+  /** A receive error (BL556): the stream errors with it, and the next `readable` is a new one, as Chromium does. */
+  rxError(name: string): void {
+    const rc = this.rc;
+    this.rs = null;
+    this.rc = null;
+    rc?.error(new DOMException(`A ${name} was detected.`, name));
   }
   async setSignals(_s: OutputSignals): Promise<void> {}
   async getSignals(): Promise<InputSignals> {
@@ -236,4 +244,47 @@ test('Web Serial X2 (F4): a port that went away is not frozen though its close n
   const again = await handle.open();
   await again.close();
   stop();
+});
+
+test('Web Serial C6: forget() gives up the port\'s permission once and the port leaves the list; a browser without it keeps the permission', async () => {
+  const clock = realClock();
+  const port = new FakePort(METER, null);
+  const old = new FakePort(METER, null);
+  const serial = new FakeSerial([port, old]);
+  let forgets = 0;
+  (port as unknown as { forget(): Promise<void> }).forget = () => {
+    forgets++;
+    serial.ports = serial.ports.filter((p) => p !== port);
+    return Promise.resolve();
+  };
+  const source = new SerialPorts(serial, { clock, signalPollMs: 0 });
+  const [h, h2] = await source.list();
+  assert.equal(await h.forget(), true);
+  assert.deepEqual([forgets, h.left], [1, true]);
+  assert.deepEqual((await source.list()).map((x) => x.id), [h2.id], 'the port is listed no more');
+  assert.equal(await h2.forget(), false, 'no forget() in this browser: nothing happens');
+  assert.deepEqual([old.opens, port.opens], [0, 0], 'neither port was opened');
+});
+
+test('Web Serial BL556: Break, Framing, Buffer overrun and Parity errors are told through rxErrors and the link goes on', async () => {
+  const clock = realClock();
+  const port = new FakePort(METER, new SimHmc8012(clock, { serial: '029645241' }));
+  const source = new SerialPorts(new FakeSerial([port]), { clock });
+  const [handle] = await source.list();
+  const told: RxError[] = [];
+  handle.rxErrors = (e) => told.push(e);
+  const ended: CloseInfo[] = [];
+  const { session } = await connect(await handle.open(), { clock, identify: IDENTIFY, onEnded: (info) => ended.push(info) });
+  const names = ['BreakError', 'FramingError', 'BufferOverrunError', 'ParityError'];
+  for (const name of names) {
+    const before = stamp();
+    port.rxError(name);
+    await sleep(20);
+    assert.equal(told.at(-1)?.name, name);
+    assert.ok((told.at(-1)?.t ?? 0) >= before - 1, 'stamped on the bench clock');
+    assert.match((await session.ask('FETC?')).text, /\d/, `read on after a ${name}`);
+  }
+  assert.deepEqual(told.map((e) => [e.name, e.message]), names.map((n) => [n, `A ${n} was detected.`]));
+  assert.deepEqual([ended.length, session.open, port.opens], [0, true, 1], 'the link was neither lost nor opened again');
+  await session.close();
 });

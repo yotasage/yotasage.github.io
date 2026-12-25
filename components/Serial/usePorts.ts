@@ -1,5 +1,5 @@
 // The page's real ports (S5a2): connecting through the browser's chooser, the profiles of D57 (kept in the settings
-// hub's `ports` part, D80), names (D58), settings changes that reopen the port, the 1200-baud confirmation for
+// hub's `ports` part, D80), names (D58), settings changes that reopen the port (given to the worker's link while it waits for its device, BL669), the 1200-baud confirmation for
 // Raspberry Pi boards (D17), the states of D52–D55 (waiting, Reconnect, ask, Open again), output signals and break,
 // and the reopen after a reload (D27). The Ports panel and the Inspector only call what this returns.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
@@ -148,6 +148,8 @@ export function usePorts(d: PortsDeps) {
   openedRef.current = opened;
   const busy = useRef(new Set<string>());
   const again = useRef(new Set<string>());
+  /** BL669 (D726): ports whose waiting link is being given a changed profile (how many answers are still to come). */
+  const tuning = useRef(new Map<string, number>());
   /** D117: profiles whose ports were not there at the reload keep their open count until the visitor changes it. */
   const missing = useRef(new Map<string, number>());
   /** W2 (D660): the name each opened port's {port} writes, as last sent to the worker. */
@@ -217,8 +219,10 @@ export function usePorts(d: PortsDeps) {
     if (!e || e.kind !== 'port' || !c) return false;
     busy.current.add(id);
     try {
-      const st = c.mirrors.get(id)?.state.kind;
-      if (st && st !== 'closed' && st !== 'failed') await c.closeSource(id).catch(() => undefined);
+      // Always closed first, whatever the mirror says (BL615, D723): the mirror hears of an open a frame or more after
+      // the open's own answer, so just after a reopen it may still say `closed` while the worker has the port open,
+      // and an open without a close is then refused ("The source is open."). Closing a closed source does nothing.
+      await c.closeSource(id).catch(() => undefined);
       return await openWith(id, e.name, idsOf(e), touchNow);
     } finally {
       busy.current.delete(id);
@@ -232,6 +236,40 @@ export function usePorts(d: PortsDeps) {
       }
     }
   }, [openWith]);
+
+  /**
+   * BL669 (D726): the profile changed while the port waits for its device (`waiting`, or `ask` between two): the
+   * worker's link takes the profile now, so the open that brings the device back is made with it, and none at the old
+   * baud rate first. When the worker's port no longer waits (the device came back before this was heard) the port is
+   * closed and opened as an open port's is.
+   */
+  const retune = useCallback(async (id: string): Promise<void> => {
+    const e = entry(id);
+    const c = deps.current.clientRef.current;
+    if (!e || e.kind !== 'port' || !c) return;
+    const ids = idsOf(e);
+    const p = profileFor(deps.current.hub.get().ports.list, ids);
+    const spec = specFor(ids, p, false);
+    const line = spec.settings as LineSettings;
+    tuning.current.set(id, (tuning.current.get(id) ?? 0) + 1);
+    let ok = false;
+    try {
+      ok = await c.retune(id, spec);
+    } catch {
+      ok = false;
+    } finally {
+      const n = (tuning.current.get(id) ?? 1) - 1;
+      if (n > 0) tuning.current.set(id, n);
+      else tuning.current.delete(id);
+    }
+    const o = openedRef.current[id];
+    if (!entry(id) || !o || o.touch) return;
+    trace('retune', id, line, ok);
+    if (ok) {
+      markOpened(id, { settings: line, rest: restKey(p), touch: false });
+      deps.current.setSources((l) => l.map((s) => (s.id === id ? { ...s, settings: settingsLabel(line) } : s)));
+    } else if (!needsGrantRef.current[id] && c.mirrors.get(id)?.state.kind !== 'failed' && !sameSettings(o.settings, line)) void reopen(id);
+  }, [reopen]);
 
   /** "Connect a port": the browser's chooser in the click itself, then the profile's settings (D57). */
   const connect = useCallback(() => {
@@ -380,11 +418,17 @@ export function usePorts(d: PortsDeps) {
       // A port being reopened counts too: its open may have read the profile before this change.
       trace('effect', s.id, busy.current.has(s.id), o?.settings, want, st);
       if (busy.current.has(s.id)) again.current.add(s.id);
-      // The mirror may still say `closed` just after a reopen resolved; a waiting or asking link keeps its settings
-      // until it opens, and a port whose open failed waits for Open again or Reconnect.
-      else if (o && !o.touch && st !== 'waiting' && st !== 'ask' && st !== 'failed' && !needsGrantRef.current[s.id] && !sameSettings(o.settings, want)) void reopen(s.id);
+      // BL669 (D726): a waiting or asking link has no port to close and open; it is given the changed profile (line
+      // settings, and what else an open takes: DTR and RTS, pacing, the commands on connect), which the open that
+      // brings the device back uses. A change while an earlier one is still on its way is sent too, so the last wins.
+      else if (st === 'waiting' || st === 'ask') {
+        if (o && !o.touch && (tuning.current.has(s.id) || !sameSettings(o.settings, want) || o.rest !== restKey(profileFor(list, idsOf(s))))) void retune(s.id);
+      }
+      // The mirror may still say `closed` just after a reopen resolved; a port whose open failed waits for Open again
+      // or Reconnect.
+      else if (o && !o.touch && st !== 'failed' && !needsGrantRef.current[s.id] && !sameSettings(o.settings, want)) void reopen(s.id);
     }
-  }, [list, reopen]);
+  }, [list, reopen, retune]);
 
   const sources = d.sources;
   // U4a: a closed source is removed in the worker with its pause; its id may come back unpaused (an example).

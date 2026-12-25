@@ -18,7 +18,6 @@ export const en = {
   'notepad.layout.label': 'Layout',
   'notepad.layout.single': 'Single',
   'notepad.layout.split': 'Side-by-side',
-  'notepad.layout.grid': 'Grid',
   'notepad.layout.gridWithDims': 'Grid {rows}×{cols}',
   'notepad.layout.diff': 'Compare / Diff',
 
@@ -34,7 +33,6 @@ export const en = {
   'notepad.findToggle': 'Find & Replace',
   'notepad.syncToggle': 'Storage & Sync',
   'notepad.wrap': 'Wrap',
-  'notepad.whitespace': 'Symbols',
   'notepad.minimap': 'Minimap',
 
   'notepad.symbols.menu': 'Symbols',
@@ -282,7 +280,6 @@ export const nb: Record<keyof typeof en, string> = {
   'notepad.layout.label': 'Visning',
   'notepad.layout.single': 'Enkel',
   'notepad.layout.split': 'Side om side',
-  'notepad.layout.grid': 'Rutenett',
   'notepad.layout.gridWithDims': 'Rutenett {rows}×{cols}',
   'notepad.layout.diff': 'Sammenlign / Diff',
 
@@ -298,7 +295,6 @@ export const nb: Record<keyof typeof en, string> = {
   'notepad.findToggle': 'Søk og erstatt',
   'notepad.syncToggle': 'Lagring og synk',
   'notepad.wrap': 'Linjebryting',
-  'notepad.whitespace': 'Symboler',
   'notepad.minimap': 'Minikart',
 
   'notepad.symbols.menu': 'Symboler',

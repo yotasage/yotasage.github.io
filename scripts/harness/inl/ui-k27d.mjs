@@ -1,4 +1,4 @@
-// K27d (docs/inl-dnl/backlog-sweep.md; BL704), in the area compare or alone with `--area k27d`: the example pair with A's
+// K27d (docs/inl-dnl/backlog-sweep.md; BL804), in the area compare or alone with `--area k27d`: the example pair with A's
 // times typed × 1.002342: the clock fit finds the rate, the pair's INL and DNL are those of before and nothing warns; ×
 // 1.05, beyond the search: the headline's and the rail's INL and DNL say "edges do not match", the rail's note says what
 // that means, in English and Norwegian, in Light and Dark, at 1440 and 390 px; one Undo each takes it back.
@@ -41,7 +41,7 @@ async function factor(page, v) {
 
 export async function k27dClock(browser, base, h) {
   const { ok, openPage, waitSummary, OUT, join } = h;
-  console.log('\n=== K27d: a pair whose clocks run at different rates (BL704)');
+  console.log('\n=== K27d: a pair whose clocks run at different rates (BL804)');
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 1000 } });
   const page = o.page;
   try {
@@ -59,17 +59,17 @@ export async function k27dClock(browser, base, h) {
     await factor(page, '1.002342');
     const s1 = await until(page, (s) => /ppm/.test(s.clock));
     const ppm = +(/([−+-]?[\d\s.,]+)\s*ppm/.exec(s1.clock)?.[1] ?? '').replace(/[\s,]/g, '').replace('−', '-');
-    ok(Math.abs(Math.abs(ppm) - 2342) < 8, 'K27d (BL704): × 1.002342 on A alone: the clock is fitted, with the rate', s1.clock);
-    ok(Math.abs(s1.inl - s0.inl) < 1e-3 && Math.abs(s1.dnl - s0.dnl) < 1e-3 && !WARN.test(JSON.stringify(s1)), 'K27d (BL704): the pair\'s max INL and DNL are those of before, without a warning', `INL ${s0.inl} → ${s1.inl}, DNL ${s0.dnl} → ${s1.dnl} LSB`);
+    ok(Math.abs(Math.abs(ppm) - 2342) < 8, 'K27d (BL804): × 1.002342 on A alone: the clock is fitted, with the rate', s1.clock);
+    ok(Math.abs(s1.inl - s0.inl) < 1e-3 && Math.abs(s1.dnl - s0.dnl) < 1e-3 && !WARN.test(JSON.stringify(s1)), 'K27d (BL804): the pair\'s max INL and DNL are those of before, without a warning', `INL ${s0.inl} → ${s1.inl}, DNL ${s0.dnl} → ${s1.dnl} LSB`);
 
     await factor(page, '1.05');
     const s2 = await until(page, (s) => WARN.test(s.head[0]));
-    ok(s2.head.every((q) => WARN.test(q)) && s2.rail.every((q) => WARN.test(q)) && !WARN.test(s2.log), 'K27d (BL704): × 1.05, no rate matches: the headline\'s and the rail\'s INL and DNL of the pair say that the edges do not match, A\'s and B\'s own do not', JSON.stringify(s2.head));
-    ok(/different codes may be set together/.test(s2.note), 'K27d (BL704): the rail\'s note says what it means', s2.note);
+    ok(s2.head.every((q) => WARN.test(q)) && s2.rail.every((q) => WARN.test(q)) && !WARN.test(s2.log), 'K27d (BL804): × 1.05, no rate matches: the headline\'s and the rail\'s INL and DNL of the pair say that the edges do not match, A\'s and B\'s own do not', JSON.stringify(s2.head));
+    ok(/different codes may be set together/.test(s2.note), 'K27d (BL804): the rail\'s note says what it means', s2.note);
     await page.screenshot({ path: join(OUT, 'k27d-unmet-light.png'), scale: 'css', clip: { x: 440, y: 0, width: 1000, height: 700 } });
     await page.click('[data-testid=inl-lang]');
     const nb = await until(page, (s) => /flankene passer ikke/.test(s.head[0]));
-    ok(nb.head.every((q) => /flankene passer ikke/.test(q)) && /ulike koder kan være satt sammen/.test(nb.note) && !RAW.test(await page.evaluate(() => document.body.innerText)), 'K27d (BL704): the same in Norwegian, no raw key', `${nb.head[0]} / ${nb.note}`);
+    ok(nb.head.every((q) => /flankene passer ikke/.test(q)) && /ulike koder kan være satt sammen/.test(nb.note) && !RAW.test(await page.evaluate(() => document.body.innerText)), 'K27d (BL804): the same in Norwegian, no raw key', `${nb.head[0]} / ${nb.note}`);
     await page.click('[data-testid=inl-lang]');
     await page.evaluate(() => (document.documentElement.dataset.dsTheme = 'dark'));
     await page.screenshot({ path: join(OUT, 'k27d-unmet-dark.png'), scale: 'css', clip: { x: 440, y: 0, width: 1000, height: 700 } });
@@ -84,7 +84,7 @@ export async function k27dClock(browser, base, h) {
     const s3 = await until(page, (s) => !WARN.test(s.head[0]) && /ppm/.test(s.clock));
     await page.click('[data-testid=inl-undo]');
     const s4 = await until(page, (s) => s.inl === s0.inl && s.clock === s0.clock);
-    ok(s3.inl === s1.inl && s4.inl === s0.inl && s4.clock === s0.clock, 'K27d (BL704): one Undo gives the fitted rate back, one more the example as opened', `${s3.inl}, ${s4.inl} LSB`);
+    ok(s3.inl === s1.inl && s4.inl === s0.inl && s4.clock === s0.clock, 'K27d (BL804): one Undo gives the fitted rate back, one more the example as opened', `${s3.inl}, ${s4.inl} LSB`);
     ok(o.rec.errors.length === 0 && o.rec.outside.length === 0, 'K27d: no page error', [...o.rec.errors, ...o.rec.outside].slice(0, 3).join(' '));
 
   } catch (e) {

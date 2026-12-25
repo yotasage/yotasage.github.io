@@ -1,4 +1,4 @@
-// K29 (BL725): a reference that holds for every log: which logs follow it, what goes to the core, one log that differs,
+// K29 (BL825): a reference that holds for every log: which logs follow it, what goes to the core, one log that differs,
 // and the edit kept by a session file and by a log taken out.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -20,7 +20,7 @@ const settings = (links: Record<string, LogLinks>, of: ReadonlySet<string> = ids
   return s;
 };
 
-test('BL725: every log follows it but the reference itself, which is not analysed', () => {
+test('BL825: every log follows it but the reference itself, which is not analysed', () => {
   assert.deepEqual(settings(every), { v: 1, defaults: { reference: spec('log:R') }, only: ['log:A', 'log:B', 'log:S'] });
   assert.equal(linksOf(every, 'log:A').reference!.log, 'log:R');
   assert.equal(linksOf(every, 'log:R').reference, null);
@@ -28,7 +28,7 @@ test('BL725: every log follows it but the reference itself, which is not analyse
   assert.deepEqual(settings(every, new Set(['log:A'])), { v: 1 }, 'its log is not open');
 });
 
-test('BL725: one log takes another reference, one takes none; the reference is analysed when no log follows it', () => {
+test('BL825: one log takes another reference, one takes none; the reference is analysed when no log follows it', () => {
   const links = { ...every, 'log:A': { ...NO_LINKS, reference: ref('log:S') }, 'log:B': { ...NO_LINKS, noRef: true as const } };
   const s = settings(links);
   assert.deepEqual(s.logs, { 'log:A': { reference: spec('log:S') }, 'log:B': { reference: null } });
@@ -41,12 +41,12 @@ test('BL725: one log takes another reference, one takes none; the reference is a
   assert.deepEqual(codes.only, ['log:A', 'log:B']);
 });
 
-test('BL725: links without it give the settings they gave before', () => {
+test('BL825: links without it give the settings they gave before', () => {
   const links = { 'log:A': { ...NO_LINKS, reference: ref('log:R') } };
   assert.deepEqual(settings(links), { v: 1, logs: { 'log:A': { reference: spec('log:R') } }, only: ['log:A', 'log:B', 'log:S'] });
 });
 
-test('BL725: kept by a session file and when another log is taken out; gone with its own log', () => {
+test('BL825: kept by a session file and when another log is taken out; gone with its own log', () => {
   const edit = { ...EMPTY_EDIT, links: { ...every, 'log:B': { ...NO_LINKS, codeLog: 'log:S', noRef: true as const } } } as InlEditState;
   const back = parseSession(sessionText({ saved: '', files: [], logs: [], edit, view: { source: null, pick: null } }));
   assert.ok(back.ok);
@@ -57,7 +57,7 @@ test('BL725: kept by a session file and when another log is taken out; gone with
   assert.deepEqual(settings(withoutRemoved(edit, ['log:R']).links!, new Set(['log:A', 'log:B', 'log:S'])).defaults, undefined);
 });
 
-test('BL725: in the core each following log is on the reference, the one that takes none stays in volts', async () => {
+test('BL825: in the core each following log is on the reference, the one that takes none stays in volts', async () => {
   const [d, r] = linkedFixtureParts();
   const core = new InlCore({ budgetMs: Infinity });
   const logs = core.addParts([d, r, plainPart('E', d.tAbsMs!, d.values, 'DCV', 'V'), plainPart('F', d.tAbsMs!, d.values, 'DCV', 'V')]);

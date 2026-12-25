@@ -84,8 +84,31 @@ function* svgSteps(traces: ResolvedTrace[], figure: FigureConfig, cursors: Curso
   return yield* itemsCounted(displayListSvgSteps(list, svgOpts), countItems(list.items), 0.2, 1);
 }
 
-/** One export as a job for `JobQueue`. */
-export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, format: ExportFormat, o: ExportOpts): Steps<ExportOut> {
+/** The figure a code file is written from (`CodeSources`). */
+export interface CodeSource {
+  traces: ResolvedTrace[];
+  figure: FigureConfig;
+  cursors: CursorState;
+}
+
+/**
+ * BL713, BL742: the figures the TikZ document and the matplotlib script are written from when they are not the drawn
+ * one, each called when its file is written: a tool that places its callouts itself places them for the size each file
+ * is drawn at (the FFT's figureExport.ts; the TikZ is `TIKZ_UNITS` wide, the script `MPL_UNITS`).
+ */
+export interface CodeSources {
+  tikz?: () => CodeSource;
+  python?: () => CodeSource;
+}
+
+/** One export as a job for `JobQueue`; `code` gives the code files figures of their own. */
+export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, format: ExportFormat, o: ExportOpts, code: CodeSources = {}): Steps<ExportOut> {
+  const drawn: CodeSource = { traces, figure, cursors };
+  const texOf = (): string => {
+    const t = code.tikz?.() ?? drawn;
+    return exportPlotTikz(t.traces, t.figure, t.cursors);
+  };
+  const pyOf = () => code.python?.() ?? drawn;
   switch (format) {
     case 'png':
       return { blob: yield* plotPngSteps(traces, figure, cursors, o.dpi ?? 300, o.transparentBg, rasterOf(o)) };
@@ -95,11 +118,16 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
       return { bytes: yield* plotPdfSteps(traces, figure, cursors, pdfOf(o)) };
     case 'tikz':
       // The figure and the writer in one step: a few ms on 10M samples (series are the lane's columns, the rest capped).
-      return cut(exportPlotTikz(traces, figure, cursors), o.limit);
-    case 'python':
-      return cut(generateMatplotlibCode(traces, figure, cursors), o.limit);
-    case 'zip':
-      return { bytes: yield* zipBundleSteps(traces, figure, cursors, o.name) };
+      return cut(texOf(), o.limit);
+    case 'python': {
+      const p = pyOf();
+      return cut(generateMatplotlibCode(p.traces, p.figure, p.cursors), o.limit);
+    }
+    case 'zip': {
+      // The SVG beside the script is as wide as the script's figure, so it is drawn from the same one.
+      const p = pyOf();
+      return { bytes: yield* zipBundleSteps(p.traces, p.figure, p.cursors, o.name) };
+    }
     case 'bundle': {
       // E3b: the preset's PDF, SVG and PNG with the TikZ and the matplotlib script and its data, in one ZIP.
       const name = bundleName(o.name ?? 'plotter');
@@ -108,7 +136,7 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
       const pdf = yield* scaledProgress(plotPdfSteps(traces, figure, cursors, pdfOf(o)), 0.15, 0.35);
       const png = yield* scaledProgress(plotPngSteps(traces, figure, cursors, dpi, o.transparentBg, rasterOf(o)), 0.35, 0.55);
       const pngBytes = new Uint8Array(yield* awaitStep(png.arrayBuffer()));
-      const tex = exportPlotTikz(traces, figure, cursors);
+      const tex = texOf();
       yield;
       const files: BundleFile[] = [
         { name: `${name}.pdf`, bytes: pdf, stored: true },
@@ -116,7 +144,8 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
         { name: `${name}_${Math.round(dpi)}dpi.png`, bytes: pngBytes, stored: true },
         { name: `${name}.tex`, bytes: strToU8(tex) },
       ];
-      return { bytes: yield* scaledProgress(zipBundleSteps(traces, figure, cursors, name, files), 0.55, 1) };
+      const p = pyOf();
+      return { bytes: yield* scaledProgress(zipBundleSteps(p.traces, p.figure, p.cursors, name, files), 0.55, 1) };
     }
     case 'csv':
       return yield* delimitedCutSteps(traces, ',', o.limit);

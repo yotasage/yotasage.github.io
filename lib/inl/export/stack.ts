@@ -27,9 +27,9 @@ export interface StackPart {
   letter: string;
   /** Its share of the plots' height. */
   share: number;
-  /** K26b (BL597): its name over its top plot, after the letter (`(b) A`); absent: the letter alone. */
+  /** K26b (BL897): its name over its top plot, after the letter (`(b) A`); absent: the letter alone. */
   name?: string;
-  /** K27b (BL593): the panel that sets its x axis (default `main`; the ADC's transitions: `dnl`). */
+  /** K27b (BL893): the panel that sets its x axis (default `main`; the ADC's transitions: `dnl`). */
   first?: string;
   /** The chart's family input at `width` × `height` units (no look fields: the stack hands them in). */
   make(width: number, height: number): FigureInput;
@@ -47,7 +47,7 @@ export interface StackInput extends FrameInput {
   shareX: boolean;
   /** Panel letters (a), (b), … over each part. */
   letters: boolean;
-  /** K27b (BL593): figures the visitor combined: every trace id is its part's (`a:inl`), so each keeps its own look; the
+  /** K27b (BL893): figures the visitor combined: every trace id is its part's (`a:inl`), so each keeps its own look; the
    *  legend names a trace once when an earlier part has its name and colour, else with the part's letter (`legendAs`). */
   own?: boolean;
 }
@@ -55,14 +55,14 @@ export interface StackInput extends FrameInput {
 /** The stacked figures the Export tab offers: each composed kind's charts, top to bottom. */
 export const STACKS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'inl-dnl': Object.freeze(['inl', 'dnl']),
-  /** K26b (BL597): the pair's Drift model over P's and N's, each on its own log's clock (no shared x). */
+  /** K26b (BL897): the pair's Drift model over P's and N's, each on its own log's clock (no shared x). */
   'model-pn': Object.freeze(['model', 'p', 'n']),
-  /** K27b (BL593): the levels over their INL, the runs over the two directions, an ADC's code counts over its transitions. */
+  /** K27b (BL893): the levels over their INL, the runs over the two directions, an ADC's code counts over its transitions. */
   'transfer-inl': Object.freeze(['transfer', 'inl']),
   'runs-updown': Object.freeze(['runs', 'updown']),
   'adc-hist-trans': Object.freeze(['adc-hist', 'adc-trans']),
 });
-/** K27b (BL593): the kind of a figure the visitor combined from two of the list (its charts in `ExportFigure.parts`). */
+/** K27b (BL893): the kind of a figure the visitor combined from two of the list (its charts in `ExportFigure.parts`). */
 export const COMBINED = 'combined';
 export const isStackKind = (kind: string): boolean => kind === COMBINED || Object.prototype.hasOwnProperty.call(STACKS, kind);
 /** K27b: a chart's share of a stack's height (the ADC's transitions are two plots), its id there and its x axis' panel. */
@@ -75,7 +75,7 @@ export const stackCharts = (fig: { kind?: string; parts?: readonly { kind: strin
 /** K27b: the charts drawn against the code, which may share one x axis in a stack. */
 const ON_CODES = new Set(['transfer', 'inl', 'dnl', 'runs', 'updown', 'pair', 'logs', 'adc-hist', 'adc-trans']);
 export const onCodes = (kind: string): boolean => ON_CODES.has(kind);
-/** K26b (BL597): whether a stack's parts may share one x axis (INL over DNL on the codes; not the drift models, each
+/** K26b (BL897): whether a stack's parts may share one x axis (INL over DNL on the codes; not the drift models, each
  *  on its own log's clock). */
 export const stackSharesX = (kind: string): boolean => kind !== 'model-pn';
 
@@ -100,7 +100,7 @@ export const stackPanelId = (part: Pick<StackPart, 'id'>, panel: string): string
 /** The letter's text of part `i` (`(a)`). */
 export const letterOf = (p: Pick<StackPart, 'letter'>): string => `(${p.letter})`;
 
-/** K26b (BL597): the text over a part's top plot: its letter (when the stack has letters) and its name, or null. */
+/** K26b (BL897): the text over a part's top plot: its letter (when the stack has letters) and its name, or null. */
 export function partTitle(s: Pick<StackInput, 'letters'>, p: Pick<StackPart, 'letter' | 'name'>): string | null {
   const t = [s.letters ? letterOf(p) : '', p.name ?? ''].filter(Boolean).join(' ');
   return t || null;
@@ -180,7 +180,7 @@ export function traceIdIn(taken: Map<string, string>, part: Pick<StackPart, 'id'
 }
 
 /**
- * K27b (BL593): how the legend names a trace of combined figures (`own`): `label` as it is when no earlier part has it,
+ * K27b (BL893): how the legend names a trace of combined figures (`own`): `label` as it is when no earlier part has it,
  * null (not named again) when an earlier part has it in the same colour, else with its part's letter. `had` holds the
  * names so far with their colours; a name the visitor gave (`given`) is kept.
  */

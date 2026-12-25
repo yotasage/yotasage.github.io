@@ -12,6 +12,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
+import { launchEdge } from './edge.mjs';
+import { finish } from './rows.mjs';
+import { openTab } from './tabs.mjs';
 
 import * as importedLines from '../../../lib/emsim/lines.ts';
 import * as importedLink from '../../../lib/emsim/link.ts';
@@ -29,6 +32,7 @@ const shots = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : nul
 const base = process.argv[3] ?? 'http://localhost:3022';
 const URL0 = `${base}/em-sim/main`;
 
+const ROWS = 55; // the rows this script checks: finish() fails it when fewer were checked (rows.mjs)
 let pass = 0;
 const fails = [];
 const times = [];
@@ -37,7 +41,7 @@ const same = (a, b, tol = 1e-9) => Math.abs(Number(a) - b) <= tol * Math.max(1, 
 const linked = (p) => LK.decodeLink(new URL(p.url()).search).setup;
 const mainOf = (r, key) => (!r || !r.ok ? null : key === 'z0' ? r.lines[0].z0 : key === 'zdiff' ? r.pair.zdiff : r.pair.zcm);
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await launchEdge(chromium);
 try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
@@ -61,6 +65,7 @@ try {
   // ---- the target on C39 by keyboard: typed and Enter ----
   await page.goto(URL0);
   await page.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await openTab(page, 'trace'); // the page opens on Stackup (tabs.mjs)
   await solved();
   await openTool('target');
   const target = async (text, what, p = page) => {
@@ -213,6 +218,7 @@ try {
   tp.on('pageerror', (e) => errors.push(String(e)));
   await tp.goto(URL0);
   await tp.waitForSelector('[data-ready="true"]', { timeout: 30000 });
+  await openTab(tp, 'trace'); // the page opens on Stackup (tabs.mjs)
   await solved(tp);
   await tp.locator('[data-tool-tab="sweep"]').scrollIntoViewIfNeeded();
   await tp.tap('[data-tool-tab="sweep"]');
@@ -288,5 +294,4 @@ try {
 }
 console.log('Times at 1× (page round trip):');
 for (const [what, ms] of times) console.log(`  ${what.padEnd(34)} ${ms.toFixed(0).padStart(6)} ms`);
-console.log(`ui-tools: ${pass} passed, ${fails.length} failed${shots ? `; screenshots in ${shots}` : ''}`);
-process.exit(fails.length ? 1 : 0);
+finish('ui-tools', { pass, fails, declared: ROWS, note: shots ? `; screenshots in ${shots}` : '' });

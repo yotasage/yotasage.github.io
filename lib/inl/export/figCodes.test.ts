@@ -1,4 +1,4 @@
-// K28 (BL721): the ADC figures combined by hand follow the page's codes as a single one does: each chart its own on an
+// K28 (BL821): the ADC figures combined by hand follow the page's codes as a single one does: each chart its own on an
 // axis of its own, one range on a shared axis, an own range kept, and the ways back.
 import assert from 'node:assert/strict';
 import test from 'node:test';

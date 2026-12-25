@@ -162,7 +162,7 @@ export function linearityOfRecords(
 
 /** `linearityOfRecords` sliced (K4): yields inside the passes over the records, after every run's table and between
  *  the pooled pieces. `ms` counts the time between the job's first and last piece. `model` (BL291): the drift model
- *  whose corrected visits these are, for the combined table's bars; `smooth` (K6c, BL584): the highest degree of the
+ *  whose corrected visits these are, for the combined table's bars; `smooth` (K6c, BL884): the highest degree of the
  *  run model's smooth columns (the drift model's, max(offset degree, gain degree + 1); 0 for none). */
 export function* linearityOfRecordsJob(
   records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,

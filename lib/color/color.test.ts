@@ -7,6 +7,7 @@ import {
   findAccessibleForeground,
   simulateCvd,
   wcagContrastRatio,
+  pickReadableInk,
 } from './accessibility';
 import {
   cmykToRgb,
@@ -197,4 +198,15 @@ test('image region sampling and dominant color quantization work deterministical
   assert.equal(dominant.length, 2);
   const shares = dominant.map((d) => d.share).reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(shares - 1) < 0.01);
+});
+
+test('the ink on a swatch is at least 4.5:1 on every color (BL736)', () => {
+  // The dark ink and white both miss it on #EB2563 (4.23 and 4.22); black has it.
+  assert.equal(pickReadableInk({ r: 0xeb, g: 0x25, b: 0x63, a: 1 }), '#000000');
+  assert.equal(pickReadableInk({ r: 255, g: 255, b: 255, a: 1 }), '#0f172a');
+  assert.equal(pickReadableInk({ r: 0x25, g: 0x63, b: 0xeb, a: 1 }), '#ffffff');
+  const inks = { '#0f172a': { r: 15, g: 23, b: 42, a: 1 }, '#ffffff': { r: 255, g: 255, b: 255, a: 1 }, '#000000': { r: 0, g: 0, b: 0, a: 1 } };
+  let lowest = Infinity;
+  for (let r = 0; r <= 255; r += 15) for (let g = 0; g <= 255; g += 15) for (let b = 0; b <= 255; b += 15) lowest = Math.min(lowest, wcagContrastRatio(inks[pickReadableInk({ r, g, b, a: 1 })], { r, g, b, a: 1 }));
+  assert.ok(lowest >= 4.5, `the weakest is ${lowest.toFixed(2)}:1`);
 });

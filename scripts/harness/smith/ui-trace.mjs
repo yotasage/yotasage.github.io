@@ -18,10 +18,15 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
+import { openTab } from './tabs.mjs';
+
 import * as importedState from '../../../lib/smith/state.ts';
 import * as importedSweep from '../../../lib/smith/sweep.ts';
 import * as importedNetwork from '../../../lib/smith/network.ts';
 import * as importedParts from '../../../lib/smith/parts.ts';
+import { screenFit } from '../kit/index.mjs';
 
 const S = importedState.default ?? importedState;
 const SW = importedSweep.default ?? importedSweep;
@@ -51,9 +56,7 @@ const stopServer = () => {
 };
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); stopServer(); process.exit(1); }
 
 let passed = 0, failed = 0;
@@ -120,7 +123,7 @@ const viewState = (page) => page.evaluate(() => {
 });
 const client = (vs, gr, gi) => [vs.left + vs.w / 2 + (gr - vs.cx) * vs.k, vs.top + vs.h / 2 - (gi - vs.cy) * vs.k];
 /** A trace point clear of the circuit's path, its handles and the markers, from index `from` on (page's own trace). */
-const freePoint = (page, from, margin = 40) => page.evaluate(([from, margin]) => {
+const freePoint = (page, from, margin = 40, room = 16) => page.evaluate(([from, margin, room]) => {
   const box = document.querySelector('[data-chart]'), v = box.smithChart, t = box.smithTrace, path = box.smithPath, tr = t.shown;
   const step = Math.max(1, Math.floor(tr.n / 400));
   for (let i = from; i < tr.n - 1; i += step) {
@@ -129,12 +132,12 @@ const freePoint = (page, from, margin = 40) => page.evaluate(([from, margin]) =>
     if (path.pick(px, py)[0] !== 0 || path.handleAt(px, py) >= 0 || t.markerHit(px, py) >= 0) continue;
     // Clear of the arcs by more than their pick distance, so the click is the trace's.
     let clear = true;
-    for (let dx = -16; dx <= 16 && clear; dx += 8) for (let dy = -16; dy <= 16; dy += 8) if (path.pick(px + dx, py + dy)[0] !== 0) { clear = false; break; }
+    for (let dx = -room; dx <= room && clear; dx += room / 2) for (let dy = -room; dy <= room; dy += room / 2) if (path.pick(px + dx, py + dy)[0] !== 0) { clear = false; break; }
     if (!clear) continue;
     return { i, f: tr.freqs[i], lo: tr.freqs[i - 1] ?? tr.freqs[i], hi: tr.freqs[i + 1], gr: tr.gamma[2 * i], gi: tr.gamma[2 * i + 1] };
   }
   return null;
-}, [from, margin]);
+}, [from, margin, room]);
 
 // ui-drag.mjs's 4× drag (10 parts, snapping off, a 2 s circle of synthetic pointer moves every 8 ms on the handle of
 // part 3), with the trace's own frames recorded when the page has it.
@@ -285,6 +288,7 @@ try {
     }
     ok(await pm.evaluate(() => document.activeElement?.getAttribute('data-sweep-marker')) === '0', 'the marker keeps the focus');
     // A second marker by the panel's button (at f0), then Delete on the first and the panel's Remove on the other.
+    await openTab(pm, 'sweep');
     await pm.click('[data-sweep-add]');
     await frame(pm);
     m = await marks(pm);
@@ -308,6 +312,7 @@ try {
     ok(m.length === 2 && m.every((x, i) => x === back[i]), () => `markers from the link: ${m} (${back})`);
     ok(await pm.$$eval('[data-sweep-marker]', (els) => els.every((e) => !e.hidden)), 'both are shown');
     // The band's fields: a log band from the panel, the stop typed, the markers outside left out.
+    await openTab(pm, 'sweep');
     await pm.click('[data-sweep-log="log"]');
     await pm.fill('#smith-f-sweep-stop', '120 MHz');
     await frame(pm);
@@ -392,7 +397,12 @@ try {
       await full(p);
       await p.locator('[data-chart]').scrollIntoViewIfNeeded();
       await frame(p);
-      const q = await freePoint(p, 60, 30);
+      // From the band's start: at 320 px the chart is 272 px wide and only the trace's first points are clear of the arcs.
+      // Its unit circle is 69 px in radius there (72 until BL726), where no point has 16 px to spare: 12 are enough for a
+      // tap that lands where it is sent.
+      const q = await freePoint(p, 0, 30, 12);
+      ok(q !== null, `${width} px: a point of the trace is clear of the arcs for a tap`);
+      if (!q) { await ctx.close(); continue; }
       const vt = await viewState(p);
       const cdp = await ctx.newCDPSession(p);
       const at = client(vt, q.gr, q.gi);
@@ -403,7 +413,7 @@ try {
       await frame(p);
       const tm = await marks(p);
       ok(tm.length === 2 && tm[1] >= q.lo && tm[1] <= q.hi && linkOf(p).sweep.markers.length === 2, () => `${width} px: a tap on the trace adds a marker (${tm}; ${q.lo}…${q.hi})`);
-      const sw = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+      const sw = await screenFit(p).then((f) => ({ s: f.pageWidth, c: f.width }));
       ok(sw.s <= sw.c, `${width} px: no horizontal scroll (${sw.s} > ${sw.c})`);
       const panel = await p.$eval('[data-sweep]', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, vw: document.documentElement.clientWidth }; });
       ok(panel.l >= 0 && panel.r <= panel.vw, `${width} px: the Sweep panel fits (${JSON.stringify(panel)})`);

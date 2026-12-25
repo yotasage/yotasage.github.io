@@ -35,7 +35,7 @@ function relDiff(a, b) {
 /** Every number ref.py computes, compared with the TS table (also check-drift.mjs's corrected tables, K6b). */
 export function compareTable(t, ref, bw) {
   const parts = [];
-  // K31 (BL587): a step's coverage factor comes from an integral that the page sums on a coarse grid (within about 1 %)
+  // K31 (BL887): a step's coverage factor comes from an integral that the page sums on a coarse grid (within about 1 %)
   // and ref_steps.py on a fine one.
   let bars = 0;
   const factor = (got, want) => (bars = Math.max(bars, got ? relDiff(got, want) : Infinity));

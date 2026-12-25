@@ -100,7 +100,7 @@ test('K6b: the drift-corrected INL, DNL and level bars carry gᵀ·Cov·g of the
     for (let j = 0; j < p; j++) c += d.coef[j] * x[j];
     return { ...r, mean: r.mean - c };
   });
-  // K6c: the run model of the corrected path has the drift model's smooth columns (BL584), without the model term too.
+  // K6c: the run model of the corrected path has the drift model's smooth columns (BL884), without the model term too.
   const plain = linearityOfRecords(corrected, runs, { ...pooled.settings, ...lin }, levels.settings.codeStep, pooled.idealUsed, null, Math.max(d.offsetDegree, d.gainDegree + 1)).table;
   const sum = new Map<number, { w: number; x: Float64Array }>();
   const seen = new Set<string>();

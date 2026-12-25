@@ -472,7 +472,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     }
   } else if (n === 1) body.push(`fig, ${axes[0]} = plt.subplots(figsize=(W_IN, H_IN), layout="constrained")`);
   else body.push(`fig, (${axes.join(', ')}) = plt.subplots(${n}, 1, sharex=${shared ? 'True' : 'False'}, height_ratios=[${shares.join(', ')}], figsize=(W_IN, H_IN), layout="constrained")`);
-  // K26b (BL597): panels that share x with another (a drift model's g with its o in a stack of parts each on its own
+  // K26b (BL897): panels that share x with another (a drift model's g with its o in a stack of parts each on its own
   // clock) share it here too, the upper one's tick labels left to the lower one.
   if (!fig.grid && n > 1 && !shared) fig.panels.forEach((p, i) => {
     const j = p.xFrom ? fig.panels.findIndex((q) => q.id === p.xFrom) : -1;
@@ -530,7 +530,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     body.push('# The y labels and the texts again, the legend placed (it may have made the panels smaller).', `fit_labels(${r4(fig.tickSize * k)})`, ...again);
   }
 
-  // K26b (BL597): parts each on its own x axis (a stack apart) have the corner a y tick label at the bottom meets the x
+  // K26b (BL897): parts each on its own x axis (a stack apart) have the corner a y tick label at the bottom meets the x
   // tick labels in: such a y label is left out, as the drawn figure's frame does.
   if (!fig.grid && n > 1 && !shared) body.push('fig.canvas.draw()', 'for ax in PANELS:', '    xs = [t.get_window_extent() for t in ax.get_xticklabels() if t.get_visible() and t.get_text().strip()]', '    for t in ax.get_yticklabels():', '        if t.get_visible() and t.get_text().strip() and any(t.get_window_extent().overlaps(e) for e in xs):', '            t.set_visible(False)');
   const all = fig.panels.flatMap((p) => p.series);
@@ -625,7 +625,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     ...(uses.stack ? ['', STACK_LEGEND_HELPER.trimEnd()] : []),
   ];
   const set = (ids: string[]) => (ids.length ? `{${ids.map((id) => pyStr(id)).join(', ')}}` : 'set()');
-  // K28 (BL720): the guide lines, and the texts kept clear of them too.
+  // K28 (BL820): the guide lines, and the texts kept clear of them too.
   const dataLine = `DATA = {${dataIds.map((id) => pyStr(id)).join(', ')}}\nGUIDES = ${set(all.filter((s) => s.kind === 'hline').map((s) => s.id))}\nOVER = ${set(all.filter((s) => s.kind === 'text' && !!s.over).map((s) => s.id))}`;
   const head = [...intro, ...imports, 'HERE = os.path.dirname(os.path.abspath(__file__))', ...consts, '', ...rc, '', '', ...helpers, '', '', '# The artists that are data (the legend keeps clear of them).', dataLine, ''];
 

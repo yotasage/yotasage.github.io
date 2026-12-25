@@ -1,5 +1,5 @@
 /**
- * K29 (BL723): a session opened on other logs than it was saved with. `sessionLinksLost` says which of its files are not
+ * K29 (BL823): a session opened on other logs than it was saved with. `sessionLinksLost` says which of its files are not
  * open, whether only its linked logs (reference, code, auxiliary) are among them, the session without the logs that are
  * not there, and the question for the visitor: which open log takes the place of each. `linksChosen` puts the answer
  * into the links. Nothing is linked here that was not chosen (components/Inl/SessionAsk.tsx).

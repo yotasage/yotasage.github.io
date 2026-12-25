@@ -206,7 +206,7 @@ function carryOrder(code: number, codeStep: number): number {
   return j;
 }
 
-/** D23, K31 (BL587): the run-to-run term of each step between neighbouring codes from the included runs' own levels after
+/** D23, K31 (BL887): the run-to-run term of each step between neighbouring codes from the included runs' own levels after
  *  their fits (the step d_r = z_r(k) − z_r(k′) of every run holding both codes), by the group of steps that switch the
  *  same bits: the steps of its carry order, or with thermometer MSBs (`bits`) those onto its segment (stepBars.ts). A
  *  step whose group no two runs hold takes the other orders' second smallest estimate, a step that no run holds whole

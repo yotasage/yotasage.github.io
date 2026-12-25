@@ -5,7 +5,7 @@
 // (lib/ui/i18nRegister/inlTheory.ts), so they load with the part `theory`. The numbers are the analyser's own drift
 // engine on a made-up log (lib/inl/drift.ts); they restate what it computes and cite nothing new.
 export const en = {
-  // K27b (BL703): the legend's words the figures share in the Export tab.
+  // K27b (BL803): the legend's words the figures share in the Export tab.
   'inl.th.fig.lg.measured': 'Measured',
   'inl.th.fig.lg.ideal': 'Ideal',
   'inl.th.fig.lg.levels': 'Levels',
@@ -29,7 +29,7 @@ export const en = {
 };
 
 export const nb: Record<keyof typeof en, string> = {
-  // K27b (BL703): the legend's words the figures share in the Export tab.
+  // K27b (BL803): the legend's words the figures share in the Export tab.
   'inl.th.fig.lg.measured': 'Målt',
   'inl.th.fig.lg.ideal': 'Ideell',
   'inl.th.fig.lg.levels': 'Nivåer',

@@ -55,7 +55,7 @@ wanted. **The owner-like drift path under-covers (85–87 % INL), and BL291 does
 bars by under 1 % on that design): with the run changes alone and no drift at all (12 seeds), the pooled path covers
 99 % and the corrected path 87 % (codes 24–39: 81 %), so o(t) and g(t) take up part of the runs' top-bit changes. A
 run-clustered covariance of the coefficients (tried, then removed) widened some bars by 36 % and moved the coverage by
-< 0.1 %. New item **BL584** for K6c.
+< 0.1 %. New item **BL884** for K6c.
 
 ## The owner's logs: drift-corrected bars, 95 % half-width at the largest |INL| (LSB)
 
@@ -87,6 +87,6 @@ drift-corrected bars move (A3, A8: thousands of runs fix the model, the term is 
 
 - The cases and their 200-seed baseline above (`npm run check -- --coverage 200 --cov-cases …`, or all in ~40 min).
 - Weak spots of D23: the moved bit's codes with 2 runs (88–90 %), the step-2 differential's (90.8 %), the over-cover of
-  offset and gain alone (99 %), and the drift path on owner-like runs (BL584, 85–87 %).
+  offset and gain alone (99 %), and the drift path on owner-like runs (BL884, 85–87 %).
 - The run model on the corrected path must take the WS guard into account (`denWith`); the model term (`ModelTerm`)
   adds independently of it.

@@ -38,9 +38,9 @@ export const en = {
   'inl.rep2.visits': 'Visits',
   'inl.rep2.codesCut': 'The first {n} of {all} codes; every code is in the Codes CSV.',
   'inl.rep2.noCharts': 'No other chart has data for this source.',
-  // BL729 (components/Inl/reportInput.ts).
+  // BL829 (components/Inl/reportInput.ts).
   'inl.rep2.notDac': '{name}: a signal with no staircase of DAC levels, such as an ADC test\'s input, so it has no INL or DNL and is not in the summary.',
-  // K28 (BL722): the bars and the method of the ADC tests (components/Inl/reportWords.ts).
+  // K28 (BL822): the bars and the method of the ADC tests (components/Inl/reportWords.ts).
   'inl.rep2.dacTests': 'DAC: {text}',
   'inl.rep2.adcTests': 'ADC tests: {text}',
   'inl.rep2.adc.bar95': 'Bars (±) are 1.96 u, a 95 % interval for normally distributed errors.',
@@ -55,7 +55,7 @@ export const en = {
   'inl.rep2.adc.m.mean': 'Stepped input: at every input step the share of readings at or above a code is taken, and the code\'s transition level is the balance point of that share along the input.',
   'inl.rep2.adc.m.half': 'Stepped input: at every input step the share of readings at or above a code is taken, and the code\'s transition level is where a curve fitted to the shares near ½ crosses ½.',
   'inl.rep2.adc.against': 'LSB, DNL and INL are against the {line}: DNL from the width between a code\'s two transition levels, INL from each transition level\'s distance to the line, both in LSB.',
-  // K26b (BL592): the weighted polynomial in the Inspector (components/Inl/InspectorPoly.tsx).
+  // K26b (BL892): the weighted polynomial in the Inspector (components/Inl/InspectorPoly.tsx).
   'inl.poly.title': 'Weighted polynomial',
   'inl.poly.hint': 'A polynomial fitted to the INL with each code weighted by its uncertainty, its order chosen by the F-test or AICc. Show ▾ on the INL chart draws it and chooses the rule.',
   'inl.poly.head': '{name}: order {d} by {rule}, reduced χ² {chi} over {n} codes',

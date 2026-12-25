@@ -1,0 +1,103 @@
+# Instrument control, the page in a browser: the checks (part 1)
+
+Each check of [check.mjs](check.mjs) and its parts by id, in the order they run: steps V1 to U5. The rest is in
+[checks-2.md](checks-2.md) and [checks-3.md](checks-3.md); how to run them is in the [README](README.md).
+
+The page as it is now (the redesign and the combined UI, steps C1–C8): the views (Instruments, Files, Clocks,
+Diagnostics, Settings) are tabs on the left rail; the **run bar** is across the top of the view; a card's **Details**
+opens its **inspector** at the stage's right (the card's `data-face` is then `back`, its front stays in sight), one at
+a time. Checks marked **since the redesign** assert the new behaviour where the old one is gone by design; every
+change is listed in [notes-redesign.md](notes-redesign.md).
+
+| Id | What must hold |
+| --- | --- |
+| a1 | Four connected panels with a live value within 10 s of opening the page. |
+| a2 | Each panel has a model and a serial; meters first, then supplies, each kind by serial. |
+| a3 | Both meters' values change within 1.5 s. |
+| v1 | By default every card shows its front only (`data-face` front): "Details" with `aria-expanded` false and `aria-controls` naming the inspector, no counter, firmware or latency in sight, nothing pinned, no trouble mark, no inspector shown. |
+| v2 | "Details" on meter 1 opens its inspector at the stage's right: the button still says "Details", `aria-expanded` true, counters, latency, firmware and its own units in sight, a pin per item; the card beside the inspector keeps at least its least width, 300 px. |
+| v3 | **Since the redesign:** the front stays in sight beside the inspector, not `inert`, and its reading is written to while meter 2's changes. |
+| v4 | Enter on the focused Details opens the inspector; after a reload meter 1's inspector is open again and the other cards show their fronts. |
+| v5 | **Since the redesign:** one inspector at a time: a second card's Details closes the first, and there is no "Show details on all cards". |
+| v6 | With meter 2 made to miss 3 answers and given 3 new warnings (the worker's messages changed on their way into the page through `hook.mjs`: the simulated bench cannot miss one), its front shows a mark "3 new warnings since you last acknowledged. Show the details." and the others none; the mark opens its inspector (Missed 3, the focus on Details); with the messages as the worker sends them the mark is gone. |
+| v7 | A pin pressed with Enter in meter 1's inspector shows "Readings a second" with its number on that front only, the large reading's box where it was; it survives a reload; its × on the front unpins it. |
+| v8 | "Use these on every HMC8012" gives both meters the pins; one meter's own choice differs and "As HMC8012" takes the model's again; the same for the supplies; the Settings view lists each model's pins. |
+| v9 | Units: supply 1 shows `10.7 mA` and "6 V · 500 mA" by default; `0.0107 A` and "6 V · 0.5 A" with the tool in base units; prefixes again with the HMC8042 set to them; base units with that one supply set to them (its choice offers "As HMC8042: SI prefixes"); and back at each level. A meter on its 40 V range reads volts either way and goes on reading with Settings open; Settings says the log files stay in base units; one key, version 1. |
+| o1 | Step U5, "Instruments that differ" in the Settings view (o1–o3 run after v9). None at first: a line says so and there is no "Reset all". After base units and the Standard look chosen in meter 2's inspector (the default is Screen) and one more pin in supply 1's, three lines: "<model> <serial> Units: base units", "Look: Standard" (button "As the tool") and "Pins: Rows, Readings a second, Last poll" (button "As HMC8042", named "As HMC8042: Pins on <instrument>"), none marked "not connected". With a fourth instrument written into the stored settings and a reload: four lines, that one "(not connected)", the others not. At 390 px no sideways scroll and every line's button at least 40 px high. |
+| o2 | "As HMC8042" on supply 1's line removes that line only; its card shows the model's pins at once and its level is gone from the stored settings; the focus is on a line that is left. Enter on the button of meter 2's look clears that one: two lines left, the card in the Screen look and still in base units. |
+| o3 | "Reset all" asks in place "Clear all 2 own settings of the instruments listed? This cannot be undone." with "Clear 2" and "Keep them", the keeping answer focused; Escape keeps both lines and the panel open, the focus back on "Reset all"; "Clear 2" leaves no line (the quiet line again, focus on the section's title), the cards as before the check and the models' settings (`m:HMC8012`, `m:HMC8042`) kept. |
+| v10 | With text that is no JSON under `bench.settings` the page opens with the defaults and no error; with the settings put back the pins are there. (Then the origin's private files are emptied: each reload above left an events file.) |
+| m1 | Before a start every panel says "Readings a second" (meters 4 to 6) and none "Rows a second". |
+| m2 | While logging every panel says "Rows a second": meters 4 to 6, the supply with its master off 0.0. |
+| m3 | "Logging for" shows the time since Start all within 2.5 s (the worker's `logSince`), and the line that instruments which connect join the run is there. |
+| a4 | No console error, failed request or uncaught exception in any tab or worker during the whole run. |
+| b1 | 20 s after Start all, each meter has 4 to 6 rows a second (the simulated SLOW rate is 5). |
+| b2 | Supply 1 has 0.9 to 2 rows a second. |
+| b3 | Supply 2 (master off) has 0 rows, shows "off" and the "No live output yet" line. |
+| b4 | Supply values are plain numbers with units (`6.000 V`, `10.7 mA`) and the set values ("6 V · 500 mA") hold no exponent. |
+| b5 | Four files are listed as being written (three data files and the events file; supply 2 has none), Download and Delete off. |
+| u1 | Steps U1 and C5: at 1366 × 768 (the window set to it for the check, then back to 1280 × 900) the four cards stand in one row and both meter readings are at least 42 px tall, their boxes keeping one width over 3 s of changing values. |
+| u2 | A meter whose reading was paused ("Pause reading") shows its reading dimmed with "not updating" and the pill "Logging paused"; the other meter says "just now" and "Logging". |
+| u3 | With the page's clock set 11 minutes on, Stop all asks "Logging has run for 0:1x:xx. Stop logging on every instrument? The files so far are kept." / "Stop logging" / "Keep logging", with "Keep logging" focused; Escape keeps all four logging and puts the focus back on Stop all. |
+| u4 | Settings says "Ask before stopping a log that has run for [10] minutes", on; 11 minutes in, supply 2's own Stop asks in its own words; with the setting off it stops at once; the setting is then put on at 30 minutes. |
+| u5 | With 30 minutes set and the clock 11 minutes on, Stop all asks nothing. |
+| c1 | Within 3 s of Stop all every file, the events file too, is "finished" with Download and Delete enabled. |
+| c2 | Each downloaded data file: header with `#` lines and the column line, every row in the instrument's shape with an `hh:mm:ss:mmm` time, times strictly rising, lines ending CR LF, and as many rows as the panel and the list showed. Supply 2 has no file. |
+| c3 | The events file has a `start` line and a `stop` line. |
+| d1 | Cards are the default. With four instruments logging, View: Bench shows four fronts and no card, with the cards' value texts (the same decimals and units) and the run bar still there; at 1280 px the density is one per row. |
+| e1 | After "Pause reading" on meter 1 its rows stand still for 2.5 s while meter 2 gains at least 8, and the panel says "Reading paused". |
+| e2 | After "Resume reading" meter 1 gains rows again, in the same file. |
+| e3 | Meter 1's file has one step of 2.5 to 6 s between rows. |
+| e4 | The events file has `panel-pause` then `panel-resume` for meter 1. |
+| f1 | A second Start all writes files numbered `_2`. |
+| f2 | After a reload while logging (the page asks before leaving; the harness answers yes) the four files are listed under "Recovered from earlier sessions" with a size, download, pass the row checks, and the meter files hold at most 6 rows fewer than the list last showed. |
+| f3 | Start all after the reload writes files numbered `_3`; no two listed files have the same name. |
+| f4 | After the renderer is killed while logging (`Page.crash`), a new tab lists the files as recovered; same row checks and limit. |
+| g1 | Delete asks "Delete this file for good?"; "Keep" keeps the file; "Yes, delete" removes it from the list and one file leaves the browser's private storage. |
+| h1 | A second tab on the same URL shows no panel and says the tool is open in another tab; the first tab logs on. |
+| i1 | With the window minimised for about 3.3 s while logging, the was-hidden warning's time grows by 2 to 5 s and the meter keeps gaining rows. Skipped, and said so, if Edge keeps the page "visible". |
+| j1–j5 | `scrollWidth` is no wider than the window at 1280 px and 390 px: while logging, with the files list filled, and with recovered files. |
+| j6 | Dark theme: dark page background; the hint's link in the Files view's bar, a meter value and a panel title have a contrast of at least 4.5. |
+| j7 | Light theme: the hint's link in the Files view's bar has a contrast of at least 4.5. |
+| n1 | **Since the redesign:** meter 2 disconnected by hand offers "Connect" as its one main action, and no (disabled) "Start logging"; its Connect brings it back and the other three stay connected. |
+| n2 | Connected during a Start all run, meter 2 logs by itself. |
+| n3 | Meter 1 stopped by hand, disconnected and connected again stays stopped, its Start offered; the run's time counts on from the run's start. |
+| n4 | The run's events file has one `auto-start` line, naming meter 2. |
+| n5 | The front panel of supply 1 given back and taken again between two runs opens no events file; the next run's events file has the clock pair on line 3, the kept `panel-pause` and `panel-resume` before its `start` line, then four `present` and four `state` lines; no two events files have the same name. |
+| l1 | With four instruments logging, each look (Standard, Screen; chosen with the bar's switch) shows the four cards with the same value texts as Standard (the same decimals and units, in SI prefixes and in base units): a screen in 0 / 4 cards, a drawn front in none; supply 1's power is V·I in mW (W in base units) and Standard has none. |
+| l2 | A channel that is off says "off" in every look, with no current and no power, and no "0 V", "0 A" or "0 W" is on those cards' faces. |
+| l3 | A meter whose reading was paused looks stale in every look beside one that is read: "not updating", a dimmer value colour, and on the screens "Local" (`data-link` local) against "Remote". |
+| l4 | In each look `scrollWidth` is no wider than the window at 1280 px and 390 px, no screen is wider than its box, and the meters' reading boxes keep their widths over 2 s. |
+| l5 | In the Screen look, in the dark and the light theme: the screen surface is dark (luminance under 0.05), and every text on it (annunciators that are off left out) has a contrast of at least 4.5, the readings too. |
+| l6 | The Front panel look of step U3 is gone (step U5; run after l7): the bar's switch offers Standard and Screen only, the look selects of Settings and of the four cards' inspectors offer `standard` and `screen` only, and the page has no drawn front, no light, no option, button or mention of it, and nothing to focus inside a screen. Settings stored with `"look":"panel"` show the Screen look, with no error (a4): at the tool all four cards, at `m:HMC8012` the two meters, at one meter's `i:` scope that meter; the next change writes `screen` in its place. Then the key is removed and the page is Standard again. |
+| l7 | The look at three levels through the page's own controls: the bar's switch (tool: Screen), "Look of every HMC8042" in Settings (Standard), "Look of this card" in meter 2's inspector (Standard; it offers "As the tool: Screen"); one key, version 1; the same after a reload; the card's "As …" button and the bar's "Use it on all cards (2 set their own)" go back. |
+| l8 | 10 s per look while four instruments log (`Performance.getMetrics`): script, layout and style time under 3 % of a core; layouts and style recalculations a second are printed. |
+| d1 | Cards are the default. With four instruments logging, View: Bench shows four fronts and no card, with the cards' value texts (the same decimals and units) and the run bar still there; at 1280 px the density is two per row. |
+| d1b | Each front is 222 : 88 wide to high (within 0.03). |
+| d2 | Per front 28 keys, every one a `<button>` with a name; every control and view key is described as its kind (`aria-describedby`); the local keys (POWER, SETUP, SHIFT, a meter's up and down arrows) are `aria-disabled`, not `disabled`, and say they work at the instrument only; the supply's three output keys are marked; nothing else in a front can take focus, no drawing is read out, and a front's keys are one tab stop. |
+| d3 | Every control key of the four fronts pressed (182 presses: block, menu, arrows, knob, the soft keys of both pages and of a meter's MEAS menu), MASTER and "All outputs off": each answers in place "Not sent (read-only)." and the list of messages posted to the worker is the same before and after. |
+| d4 | View keys: PAGE flips the soft-key labels; MEAS shows its menu and lights; Stats shows count, min ≤ mean ≤ max and PktoPk = max − min, labelled "of the readings shown here", counting on, Reset starts again; back leaves the menu; with HELP lit a control key only explains itself; a supply's CH2 moves the soft keys to channel 2 and says the instrument's own channel is unchanged. Nothing is posted to the worker. |
+| d5 | The soft key "Pause Read" pauses the tool's reading of a meter (`panel` posted once each way): its front is grey, its display says "Local" and "not updating" with no plate, the soft key becomes "Resume Read", the meter beside it is unchanged and also says "Local" (D57); "Resume Read" reads it again. |
+| d6 | Two per row (two columns), one per row (one column, wider fronts), one at a time (one front, wider still, four tabs); every front has Details at every density and no inspector is open; "Fit the window" gives two at 1600 px, one at 1280 px and 1000 px, single at 390 px. |
+| d7 | Single mode: four tabs named with model, serial and state; Arrow right, End and Home move selection and focus and change the front; one front in the page; the tabs of the instruments not shown go on reading; both meters' files gain 4 to 6 rows a second meanwhile; the inspector (opened with the front's Details, closed again after) and the files list say the same row count (within one update). |
+| d8 | View, density and the instrument shown are in `bench.settings` (version 1) and hold after a reload. |
+| d9 | No sideways scroll at 1280 px and 390 px in any density, and no front wider than its box. |
+| d10 | Dark and light theme, with a control key and an output key pressed, a front given back and "All outputs off" pressed: key legends (local keys too), the display's texts and soft-key labels, the strips' messages and the bars have a contrast of at least 4.5; the display is dark in both. |
+| d11 | At 390 px every button of the bench that can be pressed is at least 44 px in both directions (the pins of the details and the "Clear" links left out), in each density. |
+| d12 | 10 s per density while four instruments log: script, layout and style time under 3 % of a core. |
+| d13 | Opened without `#sim` the bench is empty and says so, with Add instrument and Try with simulated instruments; the latter brings four fronts; View: Cards shows the cards and the Look switch again. |
+| r1 | "All outputs off (not yet)": `aria-disabled` and focusable, a solid border that is not red, no icon; its reason opens over the page on a press (the bench as high as before) and closes on Escape or on leaving it. |
+| r2 | No text on a front is under 10 px on the page (a drawing's text by its scale) at 1280 px in each density, two per row at 1600 px and one per row at 1024 px; a meter's reading takes at least 80 % of its display's width without overflowing and is at least 2.5 times the next largest text on it. |
+| r3 | Unlit view keys (MEAS, HELP, CH2) have the plain cap's colour and a corner tick; lit keys (DC V, CH1, CH1 ON/OFF, MASTER) are filled and their light is more than twice as long; output keys are rounder; a local key has a broken edge. |
+| r4 | The legend of the kinds stands once, in the bench's bar, and in no front; before a press the strips are empty without a background; DC I answers "Control key DC I: measures DC current. Not sent (read-only)." |
+| r5 | Two per row: the four fronts' heights are the same before and after a control key, a view key, Stats on (its answer held to two lines with "more"), "more" opened (laid over what is under it; pressed only when the answer is longer than two lines, else that it fits is checked), a front given back, and taken again. |
+| r6 | Reading paused: "Reading paused" stands once in the front's text (the banner), the display says "Local" with no plate, and no paragraph stands under the front. |
+| r7 | One tab stop among the keys of each front; from DC V the arrow keys, End and Home go to AC V, AC I, DC I, soft key 3, soft key 2, the knob, soft key 1; the key last reached is the tab stop; "Skip the instruments" shows on focus and Enter puts the focus on the files list. |
+| r8 | SETUP (`aria-disabled`, not `disabled`) answers Enter with what it does and "Works at the instrument only."; HELP has `aria-pressed`, and while it is on the strip says "Help is on: press any key…"; POWER then explains itself. |
+| r9 | **Since the redesign:** at 390 × 844 while logging the first front's reading ends within 700 px; nothing is folded (no "Manage", no advice toggle); the views' bar is fixed at the window's bottom with a strip above it holding the time and a 44 px Stop all, and the scroll padding is 128 px so a focused key stops above them; at 1280 px there is no strip. |
+| r10 | Before anything logs the run bar says "Not logging" with no size written, and the session's events file reads "open" with the line that it is finished when logging stops or the page closes. |
+| r11 | At 1280 px one at a time is the widest front, then one per row, then two per row. |
+| r12 | In Bokmål the display (Slow, Trig: Auto, Local and no Remote, Log, Range, Null: off, Output on, Set), the soft-key labels and the plate are English, and the bar, the state, the strip's answer and the knob's name are Norwegian. |
+| r13 | The knob: a quarter circle dragged round it turns its mark 90° in steps of 15° and the strip answers once; a plain wheel over it scrolls the bench view (`bench-deck`, the document does not scroll) and does not turn it; three notches with Ctrl turn it 45° and the view stays; Enter on the focused knob starts turning, two Left turn it −30° with the focus on the knob, Escape ends it and Left then moves to the left arrow; it is a named button with no slider role; the fronts keep their height and nothing is posted to the worker. |
+| s1 | The words for a meter left streaming say that nothing is sent to it unless the visitor presses **Stop the stream** (step K3; the button itself is q5's, on `#sim-stream`), and what to do at the meter otherwise, in English and Norwegian (read from `lib/ui/i18n/bench.ts`). |
+| k1 | In Norwegian none of 48 English labels is left, read view by view: the Instruments view and Settings, the run bar with its Note panel, the cards (fronts, then each card's inspector in turn) and the Files view; and 16 Norwegian ones are there. |

@@ -58,7 +58,7 @@
 
 .quickBadge {
   font-weight: 700;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-size: 0.82rem;
 }
 
@@ -162,15 +162,15 @@
 
 .primaryButton {
   composes: button;
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
 }
 
 .primaryButton:hover:not(:disabled),
 .primaryButton:focus-visible {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
+  background: var(--ds-accent-fill);
+  border-color: var(--ds-accent-fill);
   color: var(--ds-accent-ink);
   filter: brightness(1.08);
 }
@@ -192,7 +192,7 @@
 .copyBtnCopied {
   border-color: var(--ds-good);
   background: var(--ds-good-soft);
-  color: var(--ds-good);
+  color: var(--ds-good-text);
 }
 
 .segmented {
@@ -334,7 +334,7 @@
   border-radius: var(--ds-radius-sm);
   border: var(--ds-border-w) solid color-mix(in srgb, var(--ds-bad) 45%, transparent);
   background: var(--ds-bad-soft);
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
   font-size: 0.83rem;
   font-weight: 550;
   line-height: 1.45;
@@ -343,7 +343,7 @@
 .decodeStatus {
   margin: 0;
   font-size: 0.82rem;
-  color: var(--ds-good);
+  color: var(--ds-good-text);
   font-weight: 550;
 }
 
@@ -497,7 +497,7 @@
 .rowDigit {
   font-size: 1.08rem;
   font-weight: 700;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   line-height: 1.15;
 }
 
@@ -541,7 +541,7 @@
   font-variant-numeric: tabular-nums;
   font-size: 0.78rem;
   font-weight: 650;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .specialGrid {
@@ -678,7 +678,7 @@
 .commandLabel {
   font-size: 0.78rem;
   font-weight: 650;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .commandCode {
@@ -802,7 +802,7 @@
 .matchedLine {
   margin: 4px 0 0;
   font-size: 0.81rem;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
   font-weight: 550;
 }
 
@@ -913,11 +913,11 @@
 .presetOctal {
   font-size: 1.05rem;
   font-weight: 750;
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .presetOctalCaution {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .presetSymbolic {
@@ -933,11 +933,11 @@
 }
 
 .presetMetaCaution {
-  color: var(--ds-bad);
+  color: var(--ds-bad-text);
 }
 
 .presetMetaActive {
-  color: var(--ds-accent);
+  color: var(--ds-accent-text);
 }
 
 .presetTitle {

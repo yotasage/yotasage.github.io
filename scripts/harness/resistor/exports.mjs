@@ -8,15 +8,15 @@ import { join, resolve } from 'node:path';
 
 import { chromium } from 'playwright-core';
 
+import { launchEdge } from './edge.mjs';
+
 const folder = process.argv[2];
 const base = process.argv[3] ?? 'http://localhost:3020';
 if (!folder) { console.error('Usage: node exports.mjs <folder outside the repo> [base URL]'); process.exit(1); }
 mkdirSync(folder, { recursive: true });
 
 let browser;
-for (const channel of ['msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel }); break; } catch { /* Try the next browser. */ }
-}
+browser = await launchEdge(chromium);
 if (!browser) { console.error('Neither Edge nor Chrome could be started.'); process.exit(1); }
 
 // query, style, format, background

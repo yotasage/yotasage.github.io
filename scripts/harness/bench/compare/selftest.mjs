@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { checkBar, checkSum, parseEvents } from './bar.mjs';
 import { compare, main, pairTimes, parseLog, reportText, scaled, timeOfDay } from './compare.mjs';
+import { benchHead, evLine, fetc, meterHead, tod } from './fixtures.mjs';
+import { levelsSelftest } from './selftest-levels.mjs';
 
 let seed = 12345;
 const rnd = () => {
@@ -14,29 +16,7 @@ const rnd = () => {
   return seed / 4294967296;
 };
 const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
-const p2 = (n) => String(n).padStart(2, '0');
-/** ms after midnight → `hh:mm:ss:mmm`, wrapping at midnight as the instruments do. */
-const tod = (ms) => {
-  const t = ((Math.round(ms) % 86_400_000) + 86_400_000) % 86_400_000;
-  return `${p2(Math.floor(t / 3_600_000))}:${p2(Math.floor(t / 60_000) % 60)}:${p2(Math.floor(t / 1000) % 60)}:${String(t % 1000).padStart(3, '0')}`;
-};
-const dateOf = (ms) => (ms >= 86_400_000 ? '2026-12-16' : '2026-12-15');
-const meterHead = (startMs, n) => ['"Rohde&Schwarz HMC8012 -Log-File"', '"Date:"; 2026-12-15', `"Start Time:"; ${tod(startMs).slice(0, 8)}`, '"Stop Time:"; 00:00:00', '', '"Measurement Settings:"', '#ADC Rate;Slow',
-  '#AC Filter;------', '#Input Imp.;10M', '', '"Logging Settings:"', '#Mode;Unlimited', '#Logging Interval[s];0.000', '', `"Actual Count:";${n}        ;`, '', '"DCV[V];Flag;Timestamp";'];
-// The bench's header has the date of its own first row: the next day when it starts after midnight.
-const benchHead = (firstMs) => ['"Rohde&Schwarz HMC8012 -Log-File"', `"Date:"; ${dateOf(firstMs)}`, `"Start Time:"; ${tod(firstMs).slice(0, 8)}`, '', '"Measurement Settings:"', '#ADC Rate;Slow', '#Function;DCV',
-  '#Range[V];40', '#Serial No.;029970603', '', '"Logging Settings:"', '#Logged By;Instrument control, FETC? polled, PC clock', '', '"DCV[V];Flag;Timestamp";'];
-/** Nine significant digits as `FETC?` gives them: `-5.77011919E+00`. */
-const fetc = (x) => {
-  const [m, e] = x.toExponential(8).split('e');
-  return `${m}E${e[0]}${e.slice(1).padStart(2, '0')}`;
-};
 const ok = (name) => console.log(`ok  ${name}`);
-/** An events file line (lib/bench/log/events.ts) at PC ms `ms`. */
-const evLine = (ms, source, kind, details) => {
-  const t = ((Math.round(ms) % 86_400_000) + 86_400_000) % 86_400_000;
-  return `${dateOf(ms)}T${tod(t).slice(0, 8)}.${String(t % 1000).padStart(3, '0')}+01:00\t${source}\t${kind}\t${details}`;
-};
 const KEY = 'HMC8012:029970603';
 
 // ---- D56: a staircase on two clocks ---------------------------------------------------------------------------------
@@ -116,6 +96,15 @@ const mvOf = (v) => v * 1000;
   assert.ok(Math.abs(r.clock.start - (2700 + 200.47 + 70)) < 60, `clock ${r.clock.start}`);
   assert.ok(r.steps >= 70, `steps ${r.steps}`);
   ok(`a clean staircase passes: ${r.rows.bench} rows against ${r.rows.meter}, ${r.steps} steps within ${mvOf(r.levels.max).toFixed(3)} mV, clock ${(r.clock.start / 1000).toFixed(3)} s and ${r.clock.ppm.toFixed(0)} ppm found`);
+
+  // R3: 1 s steps through 64 codes (the sawtooth comes again every 64 s), and a run long enough that the meter log's
+  // slow stamps have moved out of the window by the log's middle (R3's 21.7 h: 91 s against 30 s; here 1.7 h, 7 s
+  // against a window of 5 s); the window holds at the log's start, so the right pass of the sawtooth is found.
+  const r3 = bar(stair({ n: 30_000, stepMs: 1000, codes: 64, baseV: -6.1 }), { windowMs: 5000, trimMs: 250, minRows: 2 });
+  assert.equal(r3.verdict, 'PASS', JSON.stringify(r3.why));
+  assert.ok(Math.abs(r3.clock.start - (2700 + 200.47 + 70)) < 60 && Math.abs(r3.clock.ppm - 2350) < 30, `clock ${r3.clock.start} ms, ${r3.clock.ppm} ppm`);
+  assert.ok(r3.steps >= 5000 && mvOf(r3.levels.max) < 0.1, `steps ${r3.steps}, max ${mvOf(r3.levels.max)}`);
+  ok(`R3's 1 s steps over 64 codes, the middle of the log out of the window: PASS, clock ${(r3.clock.start / 1000).toFixed(3)} s and ${r3.clock.ppm.toFixed(0)} ppm found, ${r3.steps} steps within ${mvOf(r3.levels.max).toFixed(3)} mV`);
 
   f = stair({ ...clean, doubleEvery: 25 });
   r = bar(f);
@@ -280,6 +269,7 @@ ok('times of day and rounding half away from zero');
     assert.equal(got.code, 0, got.text);
     assert.match(got.text, /\nPASS: the same rows a second and every step's level within 0\.100 mV over 10 min/);
     assert.match(got.text, /rows paired one by one \(informational/);
+    assert.match(got.text, /^D56's bar \(rows and levels\)/); // a staircase of 10 steps or more stays on the staircase path (X8)
     f = stair({ n: 3300, meterOffsetV: 0.039 });
     got = main([file('HMC8012_029970603_2.CSV', f.bench), file('A8.CSV', f.meter)]);
     assert.equal(got.code, 0);
@@ -318,5 +308,7 @@ ok('times of day and rounding half away from zero');
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+levelsSelftest();
 
 console.log('selftest passed');

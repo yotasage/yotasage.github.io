@@ -1,39 +1,39 @@
 # Notes K27c: markers on every chart with points, the settling figure of one step, and labels in figures
 
-Step K27c of [backlog-sweep.md](backlog-sweep.md), on branch `inl-dnl-3`, 2026-12-22 and 23: the split of ui.mjs, BL598,
-BL591, BL705, BL706–BL709 and howto.md. K27d (DNL bars, the pair's clock fit) worked in the same tree at the same time.
+Step K27c of [backlog-sweep.md](backlog-sweep.md), on branch `inl-dnl-3`, 2026-12-22 and 23: the split of ui.mjs, BL898,
+BL891, BL805, BL806–BL809 and howto.md. K27d (DNL bars, the pair's clock fit) worked in the same tree at the same time.
 
 ## What was built
 
 - **ui.mjs split.** ui-site.mjs has the build, the server, the browser and the page helpers, ui-shell.mjs the area shell
   and the Open Graph image, ui.mjs the list of areas. Edge started by ui.mjs and check-py.mjs has
   `--disable-sync --disable-features=msImplicitSignin`.
-- **BL598.** M works on Noise, Bits, Drift, Averaging, Drift model and Auxiliary. A marker's `code` is then a key: the
+- **BL898.** M works on Noise, Bits, Drift, Averaging, Drift model and Auxiliary. A marker's `code` is then a key: the
   code (Noise, the residual of Bits), the visit's middle time (Drift, Auxiliary), a time (Drift model), the bit, or the
   averaging time. The spec's panels hold the points a marker can take (`marks`, by trace), so the page, the drawn figures,
   the Python and the TikZ follow one rule and use the same words. A typed time correction moves the markers kept by a time
   (`withTimes`). The Sweep and the DNL histogram have no points to pin to, and the button there says so.
-- **BL591.** The Export tab's settling figure has **Settling of**: every visit or each band, and One step with ‹ ›. A band is
+- **BL891.** The Export tab's settling figure has **Settling of**: every visit or each band, and One step with ‹ ›. A band is
   kept by its length and a step by its middle time as stamped, so both survive a new split and a time correction. One step
   is asked of the core, so the preview, thumbnails and saves wait for it (`settlingLoad`). Another source drops the choice.
-- **BL705.** Add figure ▾ offers Runs, Up/down, Runs over Up/down and the Runs CSV for a pair pooled separately, from the same
+- **BL805.** Add figure ▾ offers Runs, Up/down, Runs over Up/down and the Runs CSV for a pair pooled separately, from the same
   `pooledRunsSource` as the page's charts.
 - **howto.md** follows the tool again: the markers, Settling of, Times, Units, figures of two charts, notes by touch and the
   longer report; "Not done yet" is gone, and the limits that still hold are in its place.
 
 ## Changes to figures that existed
 
-- **Markers' labels in Python and TikZ** (BL598): a label placed by the tool that was cut off at the panel's right or top edge
+- **Markers' labels in Python and TikZ** (BL898): a label placed by the tool that was cut off at the panel's right or top edge
   goes to the left of its point, or lower.
-- **BL706.** Python: the legend above a titled single chart is measured outside the layout, against its panel, as in the
+- **BL806.** Python: the legend above a titled single chart is measured outside the layout, against its panel, as in the
   stacks (`legend_above`, shared by `place_legend` and `place_stack_legend`). It can take more rows. A legend larger than its panel no longer counts as
   fitting in a corner of it (`clear`), since the layout shrank the panel for it. Of 223 pictures compared before and after
   that last change, one differs, this step's own flat drift model.
-- **BL707.** Transfer: the line's name is at the bottom right under rising levels, at the top right above falling ones. On
+- **BL807.** Transfer: the line's name is at the bottom right under rising levels, at the top right above falling ones. On
   the page and in the drawn figures; Python and TikZ name the line in the legend only.
-- **BL708.** The Runs map: a row's name has the colour its run's line is drawn in, under a palette and also when a run's
+- **BL808.** The Runs map: a row's name has the colour its run's line is drawn in, under a palette and also when a run's
   colour is changed in the Analyser. In Python and TikZ the row names are in ink, as before.
-- **BL709.** Drift model: a run's name goes to the panel's top, else its foot, else where it is free; the word at the reference
+- **BL809.** Drift model: a run's name goes to the panel's top, else its foot, else where it is free; the word at the reference
   time has four places. With no free place the legend has it. In Python and TikZ that word is left out when no place is
   free, unless there is no legend.
 
@@ -81,8 +81,8 @@ the flat drift model, from TikZ. `npm run check`, perf and bench were not run.
 
 **Module map**
 
-- modules-export.md: pyspec/marks.ts (K27c, BL598): the points of each kind a marker can take; types.ts `PyPanel.marks`;
-  pyparts.ts `fit_mark`, `legend_above`, `clear`; tikz.ts `markPlace`. settlingOf.ts (BL591): `settlingOf`, `settlingShown`,
+- modules-export.md: pyspec/marks.ts (K27c, BL898): the points of each kind a marker can take; types.ts `PyPanel.marks`;
+  pyparts.ts `fit_mark`, `legend_above`, `clear`; tikz.ts `markPlace`. settlingOf.ts (BL891): `settlingOf`, `settlingShown`,
   `bandsOf`, `mainBand`, `visitAt`, `stepOptions`, `bandOptions`, `allOptions`, `firstStep`. Test support k27cCases.ts
   (`markerCases`, `textCases`, `flatModel`, `fallingTransfer`), settlingCases.ts `stepProfileCase`. Tests marks, settlingOf,
   facts, k27cTexts.
@@ -97,4 +97,4 @@ the flat drift model, from TikZ. `npm run check`, perf and bench were not run.
 **Words** (English and Norwegian): inlNotes.ts, inlView.ts, inlLater2.ts and inlPage.ts say "point" where they said "code" for a
 marker; 20 keys moved from inlPage.ts to inlLater3.ts.
 
-**Backlog**: BL598, BL591, BL705, BL706, BL707, BL708 and BL709 to done-2.md. New items, without ids: the first two of "Left".
+**Backlog**: BL898, BL891, BL805, BL806, BL807, BL808 and BL809 to done-inl.md. New items, without ids: the first two of "Left".

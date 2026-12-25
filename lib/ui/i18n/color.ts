@@ -28,7 +28,6 @@ export const en = {
   'color.picker.oklchHue': 'OKLCH Hue',
   'color.picker.showHarmoniesOnWheel': 'Show harmony dots',
   'color.picker.eyedropper': 'Eyedropper',
-  'color.picker.eyedropperUnsupported': 'Screen eyedropper is supported in Chromium browsers.',
   'color.picker.random': 'Random',
   'color.picker.saveSwatch': 'Save swatch',
   'color.picker.saved': 'Saved',
@@ -62,7 +61,6 @@ export const en = {
   'color.swatches.empty': 'Save any color to build a custom palette.',
   'color.swatches.removeAria': 'Remove swatch {hex}',
   'color.swatches.clearSaved': 'Clear saved',
-  'color.swatches.exportSaved': 'Export palette',
 
   // Harmonies, scale, mixer
   'color.palette.heading': 'Palettes, harmonies & mixer',
@@ -95,7 +93,6 @@ export const en = {
 
   // Contrast & CVD
   'color.contrast.heading': 'Contrast & vision check',
-  'color.contrast.fg': 'Foreground (active)',
   'color.contrast.bg': 'Background',
   'color.contrast.swap': 'Swap FG / BG',
   'color.contrast.presetLight': 'White',
@@ -217,7 +214,6 @@ export const nb: Record<keyof typeof en, string> = {
   'color.picker.oklchHue': 'OKLCH-fargetone',
   'color.picker.showHarmoniesOnWheel': 'Vis harmonipunkter',
   'color.picker.eyedropper': 'Pipette',
-  'color.picker.eyedropperUnsupported': 'Skjermpipette støttes i Chromium-nettlesere.',
   'color.picker.random': 'Tilfeldig',
   'color.picker.saveSwatch': 'Lagre farge',
   'color.picker.saved': 'Lagret',
@@ -251,7 +247,6 @@ export const nb: Record<keyof typeof en, string> = {
   'color.swatches.empty': 'Lagre farger for å bygge din egen palett.',
   'color.swatches.removeAria': 'Fjern farge {hex}',
   'color.swatches.clearSaved': 'Tøm lagrede',
-  'color.swatches.exportSaved': 'Eksporter palett',
 
   // Harmonies, scale, mixer
   'color.palette.heading': 'Paletter, harmonier og blander',
@@ -284,7 +279,6 @@ export const nb: Record<keyof typeof en, string> = {
 
   // Contrast & CVD
   'color.contrast.heading': 'Kontrast og synssjekk',
-  'color.contrast.fg': 'Forgrunn (aktiv)',
   'color.contrast.bg': 'Bakgrunn',
   'color.contrast.swap': 'Bytt FG / BG',
   'color.contrast.presetLight': 'Hvit',

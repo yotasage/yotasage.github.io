@@ -1,6 +1,6 @@
 /**
  * L9a, K29: what puts a session file or a settings link on the open logs, loaded with the first session or link
- * (useSessionFile.ts). A session whose files are all open is applied as one undo entry. K29 (BL723): when only logs it
+ * (useSessionFile.ts). A session whose files are all open is applied as one undo entry. K29 (BL823): when only logs it
  * links to are missing, it is applied without those links and the visitor is asked which open log takes each place
  * (SessionAsk.tsx; K32: with the missing log's own Steps and Levels settings); when more is missing it waits for the files, and the visitor may use it on the open logs instead.
  */
@@ -80,14 +80,14 @@ export function applyLinkTo(l: LinkSettings, cur: InlSession, t: TFunc, setMsg: 
   const ll = linkLooksOn(l.looks, ids);
   const looks = ll ? looksPlots(withLinkLooks(cur.edit.plots?.looks ?? {}, ll)) : null;
   // K12 (BL277): each log's range, left-out stretches and visit edits, on the opened log of its key.
-  // K27a (BL581): first the time corrections, which move what the page already holds; the link's ranges are on them.
+  // K27a (BL881): first the time corrections, which move what the page already holds; the link's ranges are on them.
   const edit = withTimes(cur.edit, cur.logs?.logs ?? [], timesFromLink(l, ids, cur.edit.times));
   const lg = l.logs ? logsFromLink(l.logs, ids, edit) : null;
   // K24c (BL256): the logs' own Steps and Levels settings come with the shared ones they differ from.
   const { own: _own, ...rest } = edit;
   const own = ownFromLink(l.own, ids);
   cur.commit(t('inl.exp.undoLink'), { ...rest, stages: l.stages, flagsIn: l.flagsIn, ...(own ? { own } : {}), ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}), ...(lg ? { selections: lg.selections, visitEdits: lg.visitEdits } : {}) });
-  // K26a (BL589): the sender's chart switches (an older link has none and leaves the receiver's as they are).
+  // K26a (BL889): the sender's chart switches (an older link has none and leaves the receiver's as they are).
   if (l.view) applyCharts({ link: true, ...Object.fromEntries(l.view.map((f) => [f, true])) });
   setMsg(lg?.missed ? t('inl.exp.linkLogsMissed', { n: lg.missed }) : t('inl.exp.linkApplied'));
 }

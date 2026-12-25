@@ -10,16 +10,17 @@
 // page's whole fetch stays one message of that size.
 
 import type { MeterEvent } from '../drivers/hmc8012';
+import { SENSOR_END_NOTE, SENSOR_START_NOTE } from '../drivers/hmc8012sensor';
 import type { SupplyEvent } from '../drivers/hmc8042';
 import type { DiagEntry, DiagInstrument, DiagKind, DiagnosticsReply, DiagSummary } from './protocol';
 
 export const DIAG_MAX = 2000;
 
 export const DIAG_KINDS: readonly DiagKind[] = [
-  'connect', 'back', 'state', 'settings', 'missed', 'fault', 'hold', 'holdEnd', 'errorQueue', 'trip', 'panel', 'panelEnd', 'lost', 'notAnswering', 'frozen', 'portGone', 'disconnect',
+  'connect', 'back', 'state', 'settings', 'missed', 'fault', 'hold', 'holdEnd', 'errorQueue', 'trip', 'panel', 'panelEnd', 'lost', 'notAnswering', 'frozen', 'portGone', 'disconnect', 'console', 'rxError',
 ];
 
-const WARNINGS: ReadonlySet<DiagKind> = new Set<DiagKind>(['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen']);
+const WARNINGS: ReadonlySet<DiagKind> = new Set<DiagKind>(['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen', 'rxError']);
 
 export function isWarning(kind: DiagKind): boolean {
   return WARNINGS.has(kind);
@@ -32,6 +33,8 @@ export interface DiagNote {
   message: string;
   raw?: string;
   command?: string | null;
+  /** BL556: how many happenings the entry stands for in `counts` (folded receive errors); 1 when absent. */
+  count?: number;
 }
 
 /** The fault codes of the session (scpi/session.ts `ScpiErrorCode`) in the site's words. */
@@ -40,6 +43,8 @@ function faultText(code: string, fatal: boolean): string {
   switch (code) {
     case 'timeout':
       return `No answer in time.${then}`;
+    case 'late':
+      return `The page was held up (a paused tab or a busy computer): nothing was read meanwhile, and those readings are written with the value before.${then}`;
     case 'notAnswering':
       return `It stopped answering, also to the question for its error queue.${then}`;
     case 'writeTimeout':
@@ -61,7 +66,8 @@ function common(t: number, kind: 'errors' | 'fault' | 'gap', e: { errors?: reado
     // D61: a timeout soon after the meter's own logging started or stopped is a missed answer like any other, the fact
     // noted ("It came 1.2 s after the meter's own logging started.").
     const note = e.note !== undefined && e.note !== '' ? ` It ${e.note}.` : '';
-    return [{ t, kind: code === 'timeout' && !e.fatal ? 'missed' : 'fault', message: faultText(code, e.fatal === true) + note, raw: e.message ?? '', command: e.command ?? null }];
+    // R3: a held-up page (`late`, seen by a meter's polling) is missed answers too.
+    return [{ t, kind: (code === 'timeout' || code === 'late') && !e.fatal ? 'missed' : 'fault', message: faultText(code, e.fatal === true) + note, raw: e.message ?? '', command: e.command ?? null }];
   }
   switch (e.reason) {
     case 'panel':
@@ -89,6 +95,13 @@ export function meterNotes(e: MeterEvent): DiagNote[] {
       return common(e.t, 'errors', e);
     case 'fault':
       return common(e.t, 'fault', e);
+    case 'sensor':
+      // BL566a (D-S4): a warning when it starts, a note when it ends (no kind of their own yet).
+      if (!e.invalid) return [{ t: e.t, kind: 'settings', message: SENSOR_END_NOTE, raw: e.text }];
+      return [{
+        t: e.t, kind: 'fault', command: 'CALC:AVER:COUN?', raw: `FETC? ${e.text}; CALC:AVER:COUN? ${e.count ?? ''}`,
+        message: SENSOR_START_NOTE,
+      }];
   }
 }
 
@@ -185,7 +198,7 @@ export class Diagnostics {
     }
     const warning = WARNINGS.has(note.kind);
     const e: DiagEntry = { seq: ++this.seq, t, key, kind: note.kind, warning, message: note.message, raw: note.raw ?? '', command: note.command ?? null };
-    b.counts[e.kind]++;
+    b.counts[e.kind] += note.count ?? 1;
     b.total++;
     b.last = e.seq;
     if (warning) {

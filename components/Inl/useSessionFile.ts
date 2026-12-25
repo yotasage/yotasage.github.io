@@ -4,7 +4,7 @@
  * become one undo entry and its view (source, picked code) is shown, else the page says which files to open and
  * applies it once they are. A `#inl=` link in the address is read when the page opens: its stage settings are applied
  * to the files opened next, as one undo entry. Anything refused says why in the toolbar's message. K29: what applies
- * them is sessionApply.ts, loaded with the first one; it also asks for the linked logs that are not open (BL723).
+ * them is sessionApply.ts, loaded with the first one; it also asks for the linked logs that are not open (BL823).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
@@ -33,7 +33,7 @@ export interface ExportMessage {
 export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: SessionV1) => void) {
   const { t } = useI18n();
   const [msg, setMsg] = useState<ExportMessage | null>(null);
-  /** K29 (BL723): the question after a session opened on other logs (SessionAsk.tsx). */
+  /** K29 (BL823): the question after a session opened on other logs (SessionAsk.tsx). */
   const [ask, setAsk] = useState<SessionAskState | null>(null);
   const pending = useRef<PendingSession | null>(null);
   const link = useRef<(LinkSettings & { m: typeof SessionApply }) | null>(null);

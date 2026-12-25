@@ -17,6 +17,9 @@
  *     averaging against frequency: magnitude in dB, phase in degrees, coherence (transfer.ts)
  */
 
+import type { SweepInfo } from '../waveforms/spiceSweep';
+import { alignInto, perRun } from './alignRuns';
+import { FormulaError } from './formulaError';
 import { commonGridSl, xcorrTraceSl, type OwnAxis } from './xcorr';
 import { transferSl } from './transfer';
 import { drain } from './worker/sliced';
@@ -25,6 +28,8 @@ export interface EvalContext {
   x: Float64Array;
   /** Map of canonical/case-insensitive channel lookup names -> Float64Array (aligned to x). */
   channels: Map<string, Float64Array>;
+  /** BL758: the runs of `x` when it is a family's: the functions that read more than one sample work run by run. */
+  runs?: SweepInfo['runs'];
   /**
    * O3: hears the share of the expression read so far (tokens consumed / tokens, then 1): each signal is read, aligned
    * and combined as its tokens are consumed, so the share follows the work by the expression's parts.
@@ -78,7 +83,7 @@ function tokenize(expr: string): Token[] {
       while (i < n && expr[i] !== quote) {
         s += expr[i++];
       }
-      if (i >= n) throw new Error(`Unterminated string literal at position ${start}`);
+      if (i >= n) throw new FormulaError('openQuote', { at: start });
       i++;
       tokens.push({ kind: 'str', value: s, pos: start });
       continue;
@@ -91,7 +96,7 @@ function tokenize(expr: string): Token[] {
       while (i < n && expr[i] !== ']') {
         s += expr[i++];
       }
-      if (i >= n) throw new Error(`Unterminated bracketed channel reference at position ${start}`);
+      if (i >= n) throw new FormulaError('openBracket', { at: start });
       i++;
       tokens.push({ kind: 'str', value: s.trim(), pos: start });
       continue;
@@ -195,7 +200,7 @@ function tokenize(expr: string): Token[] {
       }
     }
 
-    throw new Error(`Unexpected character "${c}" at position ${i}`);
+    throw new FormulaError('badChar', { char: c, at: i });
   }
 
   tokens.push({ kind: 'eof', value: '', pos: n });
@@ -439,7 +444,16 @@ function computeDelay(x: Float64Array, y: Float64Array, dt: number): Float64Arra
   if (n === 0) return out;
   const shiftedX = new Float64Array(n);
   for (let i = 0; i < n; i++) shiftedX[i] = x[i] - dt;
-  return alignChannelToX(x, y, shiftedX);
+  // An X that goes back (a sweep up and down): each rising stretch is delayed on its own (BL752).
+  let s = 0;
+  for (let i = 1; i < n; i++) {
+    if (!(x[i] < x[i - 1])) continue;
+    alignInto(x.subarray(s, i), y.subarray(s, i), shiftedX.subarray(s, i), out.subarray(s, i));
+    s = i;
+  }
+  if (s === 0) return alignChannelToX(x, y, shiftedX);
+  alignInto(x.subarray(s, n), y.subarray(s, n), shiftedX.subarray(s), out.subarray(s));
+  return out;
 }
 
 function computeRollingRms(y: Float64Array, windowSize: number): Float64Array {
@@ -467,7 +481,7 @@ function computeEnvelope(x: Float64Array, y: Float64Array): Float64Array {
  */
 export function evaluateWaveformExpression(expression: string, ctx: EvalContext): Float64Array {
   const r = evaluateFormula(expression, ctx);
-  if (r.x) throw new Error('This formula gives values over its own X (lag or frequency); it is kept as a dataset of its own.');
+  if (r.x) throw new FormulaError('ownAxisKept');
   return r.y;
 }
 
@@ -475,7 +489,7 @@ export function evaluateWaveformExpression(expression: string, ctx: EvalContext)
 export function evaluateFormula(expression: string, ctx: EvalContext): { x: Float64Array | null; y: Float64Array } {
   let own: OwnAxis | null = null;
   const trimmed = expression.trim();
-  if (!trimmed) throw new Error('Expression cannot be empty.');
+  if (!trimmed) throw new FormulaError('empty');
   const tokens = tokenize(trimmed);
   let cursor = 0;
   const len = ctx.x.length;
@@ -493,7 +507,7 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
     if (name.toLowerCase() === 'x' || name.toLowerCase() === 'time' || name.toLowerCase() === 't') {
       return ctx.x;
     }
-    throw new Error(`Unknown signal "${name}". Click a signal chip below to insert an exact name.`);
+    throw new FormulaError('unknownSignal', { name });
   };
 
   function parseExpression(): EvalVal {
@@ -570,7 +584,7 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
     if (tok.kind === 'num') {
       consume();
       const v = Number.parseFloat(tok.value);
-      if (!Number.isFinite(v)) throw new Error(`Invalid number "${tok.value}"`);
+      if (!Number.isFinite(v)) throw new FormulaError('badNumber', { text: tok.value });
       return v;
     }
 
@@ -582,7 +596,7 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
     if (tok.kind === 'lparen') {
       consume();
       const val = parseExpression();
-      if (peek().kind !== 'rparen') throw new Error('Missing closing parenthesis ")"');
+      if (peek().kind !== 'rparen') throw new FormulaError('noParen');
       consume();
       return val;
     }
@@ -598,10 +612,10 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
         if (lower === 'ch') {
           const argTok = peek();
           if (argTok.kind !== 'str' && argTok.kind !== 'id') {
-            throw new Error('ch(...) expects a quoted signal name, e.g. ch("V(out)")');
+            throw new FormulaError('chName');
           }
           consume();
-          if (peek().kind !== 'rparen') throw new Error('Missing ")" after ch(...)');
+          if (peek().kind !== 'rparen') throw new FormulaError('noParenAfterCh');
           consume();
           return lookupChannel(argTok.value);
         }
@@ -614,10 +628,10 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
             args.push(parseExpression());
           }
         }
-        if (peek().kind !== 'rparen') throw new Error(`Missing ")" in ${tok.value}(...)`);
+        if (peek().kind !== 'rparen') throw new FormulaError('noParenIn', { fn: tok.value });
         consume();
         if (OWN_AXIS_FUNCTIONS.has(lower)) {
-          if (at !== 0 || peek().kind !== 'eof') throw new Error(`${lower}() gives values over its own X (lag or frequency), so it must be the whole formula.`);
+          if (at !== 0 || peek().kind !== 'eof') throw new FormulaError('ownAxisWhole', { fn: lower });
           own = evalOwnAxis(lower, args);
           return own.y;
         }
@@ -629,11 +643,11 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
       return lookupChannel(tok.value);
     }
 
-    throw new Error(`Unexpected token "${tok.value || 'end of expression'}"`);
+    throw tok.value ? new FormulaError('badToken', { text: tok.value }) : new FormulaError('endedEarly');
   }
 
   function evalOwnAxis(name: string, args: EvalVal[]): OwnAxis {
-    if (args.length < 2 || typeof args[0] === 'number' || typeof args[1] === 'number') throw new Error(`${name}(a, b) needs two signals.`);
+    if (args.length < 2 || typeof args[0] === 'number' || typeof args[1] === 'number') throw new FormulaError('twoSignals', { fn: name });
     const extra = args[2];
     const opt = extra === undefined ? null : typeof extra === 'number' ? extra : extra[0];
     if (name === 'xcorr') return drain(xcorrTraceSl(ctx.x, args[0], args[1], opt));
@@ -642,8 +656,11 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
     return { x: t.f, y: name === 'tfmag' ? t.magDb : name === 'tfphase' ? t.phaseDeg : t.coherence };
   }
 
+  /** `fn` over the record, or over each run of a family. */
+  const along = (val: EvalVal, fn: (x: Float64Array, y: Float64Array) => Float64Array) => perRun(ctx.x, toArray(val, len), ctx.runs, fn);
+
   function evalFunction(name: string, args: EvalVal[]): EvalVal {
-    if (args.length === 0) throw new Error(`${name}() requires at least one argument.`);
+    if (args.length === 0) throw new FormulaError('oneArgument', { fn: name });
     const a0 = args[0];
     switch (name) {
       case 'abs': return mapUnary(a0, Math.abs);
@@ -659,33 +676,33 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
       case 'acos': return mapUnary(a0, Math.acos);
       case 'atan': return mapUnary(a0, Math.atan);
       case 'atan2': {
-        if (args.length < 2) throw new Error('atan2(y, x) requires 2 arguments.');
+        if (args.length < 2) throw new FormulaError('arguments', { call: 'atan2(y, x)', n: 2 });
         return broadcastBinary(a0, args[1], len, Math.atan2);
       }
       case 'sign': return mapUnary(a0, Math.sign);
       case 'db20': return mapUnary(a0, (v) => 20 * Math.log10(Math.max(Math.abs(v), 1e-18)));
       case 'db10': return mapUnary(a0, (v) => 10 * Math.log10(Math.max(Math.abs(v), 1e-18)));
       case 'pow': {
-        if (args.length < 2) throw new Error('pow(a, b) requires 2 arguments.');
+        if (args.length < 2) throw new FormulaError('arguments', { call: 'pow(a, b)', n: 2 });
         return broadcastBinary(a0, args[1], len, Math.pow);
       }
       case 'min': {
-        if (args.length < 2) throw new Error('min(a, b) requires 2 arguments.');
+        if (args.length < 2) throw new FormulaError('arguments', { call: 'min(a, b)', n: 2 });
         return broadcastBinary(a0, args[1], len, Math.min);
       }
       case 'max': {
-        if (args.length < 2) throw new Error('max(a, b) requires 2 arguments.');
+        if (args.length < 2) throw new FormulaError('arguments', { call: 'max(a, b)', n: 2 });
         return broadcastBinary(a0, args[1], len, Math.max);
       }
       case 'clip':
       case 'clamp': {
-        if (args.length < 3) throw new Error(`${name}(sig, lo, hi) requires 3 arguments.`);
+        if (args.length < 3) throw new FormulaError('arguments', { call: `${name}(sig, lo, hi)`, n: 3 });
         const lo = typeof args[1] === 'number' ? args[1] : args[1][0];
         const hi = typeof args[2] === 'number' ? args[2] : args[2][0];
         return mapUnary(a0, (v) => Math.max(lo, Math.min(hi, v)));
       }
       case 'if': {
-        if (args.length < 3) throw new Error('if(cond, thenVal, elseVal) requires 3 arguments.');
+        if (args.length < 3) throw new FormulaError('arguments', { call: 'if(cond, thenVal, elseVal)', n: 3 });
         const cArr = toArray(a0, len);
         const tArr = toArray(args[1], len);
         const fArr = toArray(args[2], len);
@@ -693,54 +710,54 @@ export function evaluateFormula(expression: string, ctx: EvalContext): { x: Floa
         for (let i = 0; i < len; i++) out[i] = cArr[i] !== 0 ? tArr[i] : fArr[i];
         return out;
       }
-      case 'diff': return computeDiff(ctx.x, toArray(a0, len));
-      case 'integ': return computeInteg(ctx.x, toArray(a0, len));
+      case 'diff': return along(a0, computeDiff);
+      case 'integ': return along(a0, computeInteg);
       case 'movavg':
       case 'smooth': {
         const k = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 9;
-        return computeMovAvg(toArray(a0, len), k);
+        return along(a0, (_x, y) => computeMovAvg(y, k));
       }
       case 'rms': {
         const k = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 31;
-        return computeRollingRms(toArray(a0, len), k);
+        return along(a0, (_x, y) => computeRollingRms(y, k));
       }
-      case 'envelope': return computeEnvelope(ctx.x, toArray(a0, len));
-      case 'detrend': return computeDetrend(ctx.x, toArray(a0, len));
+      case 'envelope': return along(a0, computeEnvelope);
+      case 'detrend': return along(a0, computeDetrend);
       case 'norm': return computeNorm(toArray(a0, len));
-      case 'unwrap': return computeUnwrap(toArray(a0, len));
+      case 'unwrap': return along(a0, (_x, y) => computeUnwrap(y));
       case 'savgol': {
         const w = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 11;
-        return computeSavgol(toArray(a0, len), w);
+        return along(a0, (_x, y) => computeSavgol(y, w));
       }
       case 'lowpass': {
-        if (args.length < 2) throw new Error('lowpass(sig, fc) requires cutoff frequency fc.');
+        if (args.length < 2) throw new FormulaError('cutoff', { call: 'lowpass(sig, fc)' });
         const fc = typeof args[1] === 'number' ? args[1] : args[1][0];
-        return computeLowpass(ctx.x, toArray(a0, len), fc);
+        return along(a0, (x, y) => computeLowpass(x, y, fc));
       }
       case 'highpass': {
-        if (args.length < 2) throw new Error('highpass(sig, fc) requires cutoff frequency fc.');
+        if (args.length < 2) throw new FormulaError('cutoff', { call: 'highpass(sig, fc)' });
         const fc = typeof args[1] === 'number' ? args[1] : args[1][0];
-        return computeHighpass(ctx.x, toArray(a0, len), fc);
+        return along(a0, (x, y) => computeHighpass(x, y, fc));
       }
       case 'bandpass': {
-        if (args.length < 3) throw new Error('bandpass(sig, fLow, fHigh) requires 3 arguments.');
+        if (args.length < 3) throw new FormulaError('arguments', { call: 'bandpass(sig, fLow, fHigh)', n: 3 });
         const f1 = typeof args[1] === 'number' ? args[1] : args[1][0];
         const f2 = typeof args[2] === 'number' ? args[2] : args[2][0];
-        return computeBandpass(ctx.x, toArray(a0, len), f1, f2);
+        return along(a0, (x, y) => computeBandpass(x, y, f1, f2));
       }
       case 'delay': {
-        if (args.length < 2) throw new Error('delay(sig, dt) requires shift amount dt.');
+        if (args.length < 2) throw new FormulaError('shift', { call: 'delay(sig, dt)' });
         const dt = typeof args[1] === 'number' ? args[1] : args[1][0];
-        return computeDelay(ctx.x, toArray(a0, len), dt);
+        return along(a0, (x, y) => computeDelay(x, y, dt));
       }
       default:
-        throw new Error(`Unsupported function "${name}()"`);
+        throw new FormulaError('noFunction', { fn: name });
     }
   }
 
   const result = parseExpression();
   if (peek().kind !== 'eof') {
-    throw new Error(`Unexpected trailing token "${peek().value}"`);
+    throw new FormulaError('trailing', { text: peek().value });
   }
   const out = own ? (own as OwnAxis).y : toArray(result, len);
   ctx.onProgress?.(1);
@@ -772,7 +789,10 @@ export function formulaNames(expression: string): string[] {
   return [...out];
 }
 
-/** Resample a channel onto targetX using linear interpolation so cross-run math works cleanly. */
+/**
+ * Resample a channel onto targetX using linear interpolation so cross-run math works cleanly. Neither is a family of
+ * runs here, though targetX may go back (alignRuns.ts `alignSignal` reads families).
+ */
 export function alignChannelToX(
   srcX: Float64Array,
   srcY: Float64Array,
@@ -786,30 +806,7 @@ export function alignChannelToX(
   ) {
     return srcY;
   }
-  const n = targetX.length;
-  const m = srcX.length;
-  const out = new Float64Array(n);
-  if (m === 0) return out;
-  if (m === 1) {
-    out.fill(srcY[0]);
-    return out;
-  }
-  let j = 0;
-  for (let i = 0; i < n; i++) {
-    const tx = targetX[i];
-    if (tx <= srcX[0]) {
-      out[i] = srcY[0];
-      continue;
-    }
-    if (tx >= srcX[m - 1]) {
-      out[i] = srcY[m - 1];
-      continue;
-    }
-    while (j + 1 < m - 1 && srcX[j + 1] < tx) j++;
-    const x0 = srcX[j];
-    const x1 = srcX[j + 1];
-    const alpha = x1 > x0 ? (tx - x0) / (x1 - x0) : 0;
-    out[i] = srcY[j] + (srcY[j + 1] - srcY[j]) * alpha;
-  }
+  const out = new Float64Array(targetX.length);
+  alignInto(srcX, srcY, targetX, out);
   return out;
 }

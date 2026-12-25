@@ -8,7 +8,7 @@
 // calls preventDefault so that finger drags the handle instead.
 
 import { MODE_Z } from '../../lib/smith/grid';
-import { GridLayer, SCALE_ROOM_PX, fitK } from './gridSvg';
+import { GridLayer, fitK } from './gridSvg';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -127,8 +127,14 @@ export class ChartView {
 
     this.w = box.clientWidth;
     this.h = box.clientHeight;
-    this.kFit = fitK(this.w, this.h);
+    this.grid.measure();
+    this.kFit = fitK(this.w, this.h, this.grid.roomPx);
     this.k = this.kFit;
+    // The labels' font may come after the page (a web font, font-display: swap): the rim's scales are laid out for
+    // the font in use, so when fonts have come the layer measures again (a map lookup when it already knows).
+    const fonts = document.fonts, fontsCame = (): void => { if (this.grid.measure()) this.refit(); };
+    fonts.addEventListener('loadingdone', fontsCame);
+    this.off.push(() => fonts.removeEventListener('loadingdone', fontsCame));
 
     const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions) => {
       box.addEventListener(type, fn, opts);
@@ -185,7 +191,7 @@ export class ChartView {
     const kMin = this.kFit, kMax = this.kFit * MAX_ZOOM;
     this.k = k < kMin ? kMin : k > kMax ? kMax : k;
     // The centre stays where the chart and its scales are: within 1 + the scale ring of Γ = 0 on each axis.
-    const lim = 1 + SCALE_ROOM_PX / this.k;
+    const lim = 1 + this.grid.roomPx / this.k;
     this.cx = cx < -lim ? -lim : cx > lim ? lim : cx;
     this.cy = cy < -lim ? -lim : cy > lim ? lim : cy;
     this.request(DIRTY_VIEW);
@@ -222,11 +228,16 @@ export class ChartView {
 
   private resize(w: number, h: number): void {
     if (w === this.w && h === this.h) return;
-    const zoom = this.kFit > 0 ? this.k / this.kFit : 1;
     this.w = w;
     this.h = h;
-    this.kFit = fitK(w, h);
     this.rectStale = true;
+    this.refit();
+  }
+
+  /** The box or the room of the rim's scales changed: the whole chart fits again, the zoom and the centre stay. */
+  private refit(): void {
+    const zoom = this.kFit > 0 ? this.k / this.kFit : 1;
+    this.kFit = fitK(this.w, this.h, this.grid.roomPx);
     this.setView(this.cx, this.cy, this.kFit * zoom);
   }
 

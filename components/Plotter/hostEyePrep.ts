@@ -1,6 +1,6 @@
 /**
  * O2e: the page's side of the data core making what the frame's eye needs in steps (its fold, mask and persistence
- * picture; lib/plotter/worker/eyeFold.ts, core.ts `prepareEye`): the core's `eyePrep` replies as a job's progress for
+ * picture; lib/plotter/worker/eyeFold.ts, eyePrep.ts): the core's `eyePrep` replies as a job's progress for
  * `JobBusy` (EyeUiStage.tsx: "Folding C3 into the eye…"), null when nothing is being made; on `ready` the link asks
  * for its last frame again. N7b: the same for the frame's spectrogram (`specPrep` replies, worker/specPrep.ts) as
  * `specProgress` (SpecStage.tsx: "Computing the spectrogram of C3…"). Also the core's longest drain from its `idle`

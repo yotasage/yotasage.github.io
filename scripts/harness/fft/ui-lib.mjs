@@ -11,6 +11,7 @@ import { spawn, spawnSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { launch } from '../kit/index.mjs';
 import { ROOT } from './lib.mjs';
 
 export const PORT = Number(process.env.FFT_PORT) || 3029;
@@ -104,16 +105,13 @@ export async function startSite(given) {
   return { base, stop };
 }
 
-/** Edge headless, else Chrome, else Playwright's Chromium. */
+/** Edge headless, else Chrome, else Playwright's Chromium; signed out and without sync (a new Edge profile otherwise
+ * signs in to the Microsoft account of the machine, docs/agent-workflow.md). */
 export async function launchBrowser(args = []) {
-  const tried = [];
-  for (const channel of ['msedge', 'chrome', undefined]) {
-    try {
-      const browser = await chromium.launch({ channel, headless: true, args });
-      return { browser, name: channel ?? 'playwright chromium', version: browser.version() };
-    } catch (e) { tried.push(`${channel ?? 'chromium'}: ${String(e.message).split('\n')[0]}`); }
-  }
-  throw new Error(`no browser: ${tried.join('; ')}`);
+  // Through the shared kit (scripts/harness/kit): one --disable-features that holds Playwright's own list,
+  // msImplicitSignin and any of `args`, seen on the browser's own command line before the kit hands the browser over.
+  const { browser, channel, version } = await launch({ chromium, args });
+  return { browser, name: channel ?? 'playwright chromium', version };
 }
 
 // --- one area -------------------------------------------------------------------------------------------------
