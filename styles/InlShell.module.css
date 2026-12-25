@@ -533,7 +533,7 @@
   font-size: var(--pl-text-s);
 }
 
-.railEmpty {
+.railEmpty.railEmpty {
   margin: var(--pl-space-3);
 }
 

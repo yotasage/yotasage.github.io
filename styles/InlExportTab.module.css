@@ -61,7 +61,9 @@
   gap: var(--pl-space-1);
 }
 
-.row {
+/* The class twice here and in .pick, .gone and .warn: each wins over the shared class beside it (.traceRow, .muted,
+   .runMeta, .note) whichever sheet loads first (BL755). */
+.row.row {
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;
 }
 
@@ -120,7 +122,7 @@
 }
 
 /* K18b (BL498): a figure whose source is closed. */
-.gone {
+.gone.gone {
   color: var(--pl-danger);
   font-style: italic;
 }
@@ -853,7 +855,7 @@
   margin-left: auto;
 }
 
-.pick {
+.pick.pick {
   margin: 0;
   padding: var(--pl-space-3);
   font-size: 0.8rem;
@@ -954,7 +956,7 @@
   min-width: 0;
 }
 
-.warn {
+.warn.warn {
   margin: 0.25rem 0;
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--pl-warn, var(--pl-bad));

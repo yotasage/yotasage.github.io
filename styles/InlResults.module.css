@@ -1044,7 +1044,8 @@
 
 /* K13c (BL454): the charts' context menu (ChartMenu.tsx): the plotter's canvas menu (Plotter.module.css `contextMenu`,
    `contextMenuItem`), fixed at the pointer, with the toolbar menu's focus and disabled looks for its keys. */
-.ctxMenu {
+/* Twice: wins over the plotter's .contextMenu (absolute) whichever sheet loads first (BL755). */
+.ctxMenu.ctxMenu {
   position: fixed;
   z-index: 60;
   max-width: min(20rem, calc(100vw - 16px));
