@@ -3,8 +3,9 @@
    (PlotterToolbar.module.css `.primary`, over FftPanels' `.menuBtn`) with its word where the row has room, the dialog without a focus ring of its own (it
    takes the focus only to hand it on, as the FFT's other dialogs), and the dialog's wait row. */
 
-.primary,
-.primary:hover:not(:disabled) {
+/* The class twice: wins over .menuBtn whichever sheet loads first (BL755); .caption the same over the plotter's .field. */
+.primary.primary,
+.primary.primary:hover:not(:disabled) {
   background: var(--pl-accent);
   border-color: var(--pl-accent);
   color: var(--pl-accent-ink);
@@ -61,7 +62,7 @@
 
 /* E1d-2: the caption part (components/Fft/export/ExportCaption.tsx): the switch, the cut note, the caption's whole
    text in a well, and Copy for LaTeX. */
-.caption {
+.caption.caption {
   gap: var(--pl-space-1);
 }
 

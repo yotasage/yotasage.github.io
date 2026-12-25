@@ -215,22 +215,23 @@
 }
 
 /* U8c-2: the pointer over a callout (labelMarks.ts `labelGrip`'s data-label), and while one is moved. */
-.curCanvas[data-label='1'] {
+/* The class twice: win over the hand's cursors (Fft .plotCanvas) whichever sheet loads first (BL755). */
+.curCanvas.curCanvas[data-label='1'] {
   cursor: grab;
 }
 
-.curCanvas[data-label='drag'] {
+.curCanvas.curCanvas[data-label='drag'] {
   cursor: grabbing;
 }
 
 /* U8d-2a (D43): the notes' tools place with a crosshair; the pointer over a note (components/Fft/notes/NotesLayer.tsx's
    data-note) moves it. */
-[data-tool='text'] > .curCanvas,
-[data-tool='arrow'] > .curCanvas {
+[data-tool='text'] > .curCanvas.curCanvas,
+[data-tool='arrow'] > .curCanvas.curCanvas {
   cursor: crosshair;
 }
 
-.curCanvas[data-note='1'] {
+.curCanvas.curCanvas[data-note='1'] {
   cursor: move;
 }
 

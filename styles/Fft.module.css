@@ -179,15 +179,16 @@
   text-overflow: ellipsis;
 }
 
-.statusGood {
+/* Twice: win over the results' .sub (FftPanels) whichever sheet loads first (BL755). */
+.statusGood.statusGood {
   color: var(--pl-good);
 }
 
-.statusWarn {
+.statusWarn.statusWarn {
   color: var(--pl-warn);
 }
 
-.statusBad {
+.statusBad.statusBad {
   color: var(--pl-bad);
 }
 

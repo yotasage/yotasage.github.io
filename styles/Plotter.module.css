@@ -1386,7 +1386,8 @@
 }
 
 /* The curve fit's model and degree lists (U2b: the plotter's own select) keep their natural width. */
-.fitSelect {
+/* Twice: wins over the select's own .wrap whichever sheet loads first (BL755). */
+.fitSelect.fitSelect {
   width: auto;
   min-width: 9rem;
 }
