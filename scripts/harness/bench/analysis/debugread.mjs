@@ -161,12 +161,15 @@ export const TRACE_KINDS = new Set(['reply', 'timeout', 'send', 'same']);
  *   { kind: 'timeout', t, tSend, key, cmd, ms, above }       a send and no reply (ms = waited_ms)
  *   { kind: 'send', t, key, cmd }                            a send no reply followed (a write, or held long: see above)
  *   { kind: 'same', t, from, key, cmd, text, n, maxMs }      n more replies like the key's last reply line, after `from`
- *                                                            (the key's line before), the last at t; none slower than maxMs
+ *                                                            (the key's line before), the last at t; none slower than maxMs.
+ *                                                            With cmd= in the line: like the key's last reply line of that
+ *                                                            command (a status question), after that command's line before
  * `above` (send=above): the send was written as a `send` line before, so it is no write. A `same` line with no reply
  * line of its key before it (a part that starts mid-fold) gives null and counts in `unplaced`. */
 export class TraceReader {
   base = new Map();
   prevT = new Map();
+  byCmd = new Map();
   unplaced = 0;
 
   /** `p`: the four fields (split4); `t`: the line's time in ms. */
@@ -175,21 +178,35 @@ export class TraceReader {
     const kind = p[2];
     if (!TRACE_KINDS.has(kind)) return null;
     const d = parseDetails(p[3]);
+    if (kind === 'same' && d.cmd !== undefined) {
+      const r = this.byCmd.get(key)?.get(d.cmd);
+      if (r === undefined) {
+        this.unplaced++;
+        return null;
+      }
+      const from = r.t;
+      r.t = t;
+      return { kind, t, from, key, cmd: d.cmd, text: r.text, n: num(d.n), maxMs: num(d.max_ms) };
+    }
     const before = this.prevT.get(key);
     this.prevT.set(key, t);
     if (kind === 'reply') {
       const ms = num(d.ms);
       const r = { kind, t, tSend: t - ms, key, cmd: d.cmd ?? '', text: d.text ?? '', ms, above: d.send === 'above' };
       this.base.set(key, r);
+      if (!this.byCmd.has(key)) this.byCmd.set(key, new Map());
+      this.byCmd.get(key).set(r.cmd, { text: r.text, t });
       return r;
     }
     if (kind === 'timeout') {
       this.base.set(key, null);
+      this.byCmd.delete(key);
       const ms = num(d.waited_ms);
       return { kind, t, tSend: t - ms, key, cmd: d.cmd ?? '', ms, above: d.send === 'above' };
     }
     if (kind === 'send') {
       this.base.set(key, null);
+      this.byCmd.delete(key);
       return { kind, t, key, cmd: d.cmd ?? '' };
     }
     const r = this.base.get(key);

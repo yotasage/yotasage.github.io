@@ -131,12 +131,15 @@ function byKey<T extends TraceTuple>(us: readonly T[]): Map<string, T[]> {
 const SLOW = 60;
 const norm = (s: string, max: number): string => field(clip(s, max));
 
-/** Expanded against raw, per key: every tuple's kind, command and text in order; unfolded ones' times to the ms and
+/** Per key and command: a status question's folded answers come back in one row, not between the readings. */
+const byCommand = <T extends TraceTuple>(us: readonly T[]): Map<string, T[]> => byKey(us.map((u) => ({ ...u, key: `${u.key} ${norm(u.cmd, CMD_MAX)}` })));
+
+/** Expanded against raw, per key and command: every tuple's kind, command and text in order; unfolded ones' times to the ms and
  * latencies to 0.1 ms; folded ones near their own time and no slower than their fold's most; every slow reply and
  * every timeout unfolded. */
 function compare(raw: readonly TraceTuple[], exp: readonly ExpandedTuple[], maxFoldMs: number): { folded: number } {
-  const rk = byKey(raw);
-  const ek = byKey(exp);
+  const rk = byCommand(raw);
+  const ek = byCommand(exp);
   assert.deepEqual([...ek.keys()].sort(), [...rk.keys()].sort());
   let folded = 0;
   for (const [key, r] of rk) {
@@ -238,7 +241,7 @@ test('a slow reply ends the fold and is written in full', () => {
   assert.equal(parseDetails(lines[2].details).ms, '80');
 });
 
-test('a command change ends the fold, and the command after it is written in full', () => {
+test('a status question ends the readings\' fold the first time, and the reading after it is written in full', () => {
   clock = W0;
   const { w, lines } = writer();
   ex(w, '1');
@@ -250,6 +253,78 @@ test('a command change ends the fold, and the command after it is written in ful
   w.flush();
   assert.equal(kinds(lines), 'reply same2 reply reply same1');
   assert.equal(parseDetails(lines[2].details).text, STATE_REPLY);
+});
+
+test('an unchanged status answer writes nothing and leaves the readings\' fold open; a changed or slow one is written in full', () => {
+  clock = W0;
+  const { w, lines } = writer({ maxFoldMs: Infinity });
+  const round = (state: string, ms = 7): void => {
+    ex(w, '1');
+    ex(w, '1');
+    ex(w, state, ms, STATE);
+  };
+  round('A');
+  for (let i = 0; i < 5; i++) round('A', 7 + i);
+  assert.equal(kinds(lines), 'reply same1 reply reply', 'nothing for five unchanged answers');
+  round('B');
+  round('B');
+  round('B', 90);
+  w.flush();
+  // The change: the status fold, the readings' fold, the new answer; the readings go on in full after it.
+  assert.equal(kinds(lines), 'reply same1 reply reply same5 same11 reply reply same1 same3 reply');
+  assert.deepEqual(parseDetails(lines[4].details), { n: '5', max_ms: '11', cmd: STATE });
+  assert.equal(parseDetails(lines[5].details).cmd, undefined);
+  assert.equal(parseDetails(lines[10].details).ms, '90');
+  const got = expand(text(lines));
+  assert.equal(got.unplaced, 0);
+  const states = got.tuples.filter((u) => u.kind === 'reply' && u.cmd === STATE);
+  assert.deepEqual(states.map((u) => u.text).join(''), 'AAAAAABBB');
+  assert.deepEqual(states.slice(0, 6).map((u) => Math.round(u.t - W0)), [59, 138, 217, 295, 374, 453], 'spread as asked, every 78 ms');
+  assert.equal(got.tuples.filter((u) => u.kind === 'reply' && u.cmd === 'FETC?').length, 18);
+});
+
+test('a line of several commands with a reading in it is a reading, folded as one', () => {
+  clock = W0;
+  const { w, lines } = writer({ maxFoldMs: 5000 });
+  const line = 'INST:NSEL?;INST:NSEL 1;MEAS:VOLT?;MEAS:CURR?;INST:NSEL 1';
+  for (let i = 0; i < 8; i++) ex(w, '1;5.000;0.1000', 20, line, K, 1000);
+  assert.equal(kinds(lines), 'reply same5');
+  assert.equal(parseDetails(lines[1].details).cmd, undefined);
+});
+
+test('a status fold is written every statusFoldMs, and a timeout, a write and a new part end it', () => {
+  clock = W0;
+  const { w, lines } = writer({ statusFoldMs: 10_000 });
+  for (let i = 0; i < 13; i++) ex(w, 'ok', 4, 'SYST:ERR?', K, 1000);
+  assert.equal(kinds(lines), 'reply same10');
+  w.tick(W0 + 11_004 + 10_000);
+  assert.equal(kinds(lines), 'reply same10 same2');
+  ex(w, 'ok', 4, 'SYST:ERR?');
+  w.add({ t: clock, key: K, kind: 'send', cmd: 'FETC?', text: '', ms: NaN });
+  w.add({ t: clock + 300, key: K, kind: 'timeout', cmd: 'FETC?', text: '', ms: 300 });
+  clock += 400;
+  ex(w, 'ok', 4, 'SYST:ERR?');
+  assert.equal(kinds(lines.slice(3)), 'same1 timeout reply');
+  w.add({ t: clock, key: K, kind: 'send', cmd: '*CLS', text: '', ms: NaN });
+  clock += 5;
+  ex(w, 'ok', 4, 'SYST:ERR?');
+  ex(w, 'ok', 4, 'SYST:ERR?');
+  w.reset();
+  const at = lines.length;
+  ex(w, 'ok', 4, 'SYST:ERR?');
+  assert.equal(kinds(lines.slice(6)), 'send reply same1 reply');
+  assert.equal(expand(text(lines.slice(at))).unplaced, 0, 'a part starts with a line in full');
+  assert.equal(expand(text(lines.slice(1, 2))).unplaced, 1);
+});
+
+test('questions with ever new texts keep no more than 32 references a key, and none is lost', () => {
+  clock = W0;
+  const { w, lines } = writer();
+  for (let i = 0; i < 100; i++) for (let j = 0; j < 3; j++) ex(w, 'x', 4, `Q${i}?`);
+  const held = (w as unknown as { keys: Map<string, { status: Map<string, unknown> }> }).keys.get(K)!.status.size;
+  assert.ok(held <= 32, String(held));
+  w.flush();
+  assert.equal(expand(text(lines)).tuples.length, 600);
 });
 
 test('a timeout ends the fold, has a line of its own, and the next reply is written in full', () => {

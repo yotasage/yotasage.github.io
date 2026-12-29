@@ -55,7 +55,9 @@ Under the card's buttons, **The SCPI trace** says how the trace is kept while it
 - **Off:** no trace and no captures.
 - **Around faults only:** no rolling trace; only the time around each fault, as captures (below).
 - **Folded + around faults** (the default): a rolling trace in which a reply that repeats the one before is folded
-  into one `same` line, and the captures. About five days of four meters fit in 200 MB.
+  into one `same` line, and the captures. A status question (is its own log on, its settings, its errors) whose answer
+  does not change is folded on its own, a line a minute. About six days of four voltage meters fit in 200 MB, and about
+  ten days when two of the four measure temperature.
 - **Every exchange:** every command and every reply on a line of its own, and the captures. It fills its cap about
   six times faster.
 

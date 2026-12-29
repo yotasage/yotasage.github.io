@@ -131,7 +131,7 @@ test('G9a the retention view: rates on the fake clock, how long each cap holds, 
   await r.clock.advance(30_000);
   let ret = dbg(r).view().retention!;
   assert.equal(ret.files[1].perHour, null, 'no rate in the first minute');
-  for (let k = 0; k < 9; k++) await r.clock.advance(10_000);
+  for (let k = 0; k < 15; k++) await r.clock.advance(10_000);
   ret = dbg(r).view().retention!;
   const [evr, trr, car] = ret.files;
   // Nothing compressed, nothing dropped yet on the events: its rate is its stored bytes over the span (both from 0 at
@@ -196,7 +196,7 @@ test('G9a the download: a contents block, the events and each capture read back 
   await a.run(a.client.compress(true));
   await drain(a);
   await a.run(a.client.compress(false));
-  await a.clock.advance(20_000);
+  await a.clock.advance(200_000);
   await a.run(a.client.debugStop());
   const d = folder(root);
   assert.ok(d.names().some((n) => /_part-\d+\.txt\.gz$/.test(n)) && d.names().some((n) => /_part-\d+\.txt$/.test(n)), d.names().join(', '));

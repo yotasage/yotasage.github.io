@@ -60,7 +60,8 @@ const scpi1 = +/scpi (\d+)/.exec(sp1)[1];
 const scpi2 = +/as format 1's send and reply lines: (\d+)/.exec(sp2.slice(sp2.indexOf('\ntrace ')))[1];
 ok('split.mjs: format 1\'s send and reply lines = 2 × replies + timeouts + writes of format 2', scpi1 === scpi2, `${scpi1} / ${scpi2}`);
 const jumps = (s) => [...s.matchAll(/jump of (\d+) s/g)].map((m) => +m[1]);
-ok('split.mjs: the dropped span is the same jump in both (format 2: in the trace)', same(jumps(sp1), jumps(sp2)) && jumps(sp1).length === 1, `${jumps(sp1)} s`);
+// Format 2's last line before the cut can be a status question's fold, whose time is its last answer's (asked every 2 s).
+ok('split.mjs: the dropped span is the same jump in both (format 2: in the trace), to 3 s', jumps(sp1).length === 1 && jumps(sp2).length === 1 && Math.abs(jumps(sp1)[0] - jumps(sp2)[0]) <= 3, `${jumps(sp1)} s, ${jumps(sp2)} s`);
 ok('split.mjs: the events\' dropped line names the trace and the same span', /dropped at .*file=trace;.*span_s=180/.test(sp2));
 ok('split.mjs: gzipped trace gives the same counts', sp2.includes(/trace lines: [^\n]*/.exec(spz)[0]) && sp2.includes(/exchanges: [^\n]*/.exec(spz)[0]));
 const data = (f) => readFileSync(f, 'utf8').split('\n').filter((l) => l !== '' && !l.startsWith('#'));
@@ -88,13 +89,14 @@ for (const [name, path] of [['trace', P.trace], ['capture', P.capture]]) {
   ok(`debugread.mjs reads the ${name} as trace2.ts's expand`, got.length === want.length && same(got, want), `${got.length} tuples`);
 }
 
-// Against the source tuples: per instrument in order, every reply written in full with its time and ms; every folded
+// Against the source tuples: per instrument and command in order, every reply written in full with its time and ms; every folded
 // one no slower than its fold's max_ms and inside its span; and how far the spread puts a folded repeat's time.
 const kept = (t) => t < fx.B1 || t >= fx.B2;
+const kc = (x) => `${x.key} ${x.cmd}`;
 const src = new Map();
-for (const x of fx.tuples) if (x.kind === 'reply' && kept(x.t)) (src.get(x.key) ?? src.set(x.key, []).get(x.key)).push(x);
+for (const x of fx.tuples) if (x.kind === 'reply' && kept(x.t)) (src.get(kc(x)) ?? src.set(kc(x), []).get(kc(x))).push(x);
 const exp = new Map();
-for (const x of lib.trace2.expand(fx.traceText).tuples) if (x.kind === 'reply') (exp.get(x.key) ?? exp.set(x.key, []).get(x.key)).push(x);
+for (const x of lib.trace2.expand(fx.traceText).tuples) if (x.kind === 'reply') (exp.get(kc(x)) ?? exp.set(kc(x), []).get(kc(x))).push(x);
 let bad = 0, full = 0, folded = 0, devMax = 0, devSum = 0;
 for (const [k, a] of src) {
   const b = exp.get(k);

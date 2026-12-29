@@ -545,7 +545,7 @@ export class DebugLog extends ProbeHost {
       const w = this.writerOpts;
       o.pending.push(
         headerText(this.tool, { stamp: now, wall: now + this.offset }, this.zone, ['scpi'], this.meta, 'trace') +
-          commentText([`trace: mode=${this.mode}; slow_ms=${w.slowMs ?? 60}; fold_ms=${w.maxFoldMs ?? 5000}; lines as docs/debug-log/notes-G6a.md`]),
+          commentText([`trace: mode=${this.mode}; slow_ms=${w.slowMs ?? 60}; fold_ms=${w.maxFoldMs ?? 5000}; status_fold_ms=${w.statusFoldMs ?? 60_000}; lines as docs/debug-log/notes-G6a.md`]),
       );
     }
     return o;

@@ -88,13 +88,14 @@ async function poll(r: Rig, seconds: number, from = 0): Promise<void> {
 }
 
 /** The trace file's tuples back against those handed to the bus: everything but each folded repeat's own latency
- * and time (trace2.ts's losses). */
+ * and time, and where between the readings a status question's folded answers came, so per command (trace2.ts's losses). */
 function compare(raw: readonly TraceTuple[], exp: readonly ExpandedTuple[]): number {
   const byKey = <T extends TraceTuple>(us: readonly T[]): Map<string, T[]> => {
     const m = new Map<string, T[]>();
     for (const u of us) {
-      let l = m.get(u.key);
-      if (l === undefined) m.set(u.key, (l = []));
+      const k = `${u.key} ${u.cmd}`;
+      let l = m.get(k);
+      if (l === undefined) m.set(k, (l = []));
       l.push(u);
     }
     return m;

@@ -158,7 +158,7 @@ export function makeFixture(outDir, lib = loadLib()) {
   }
   w.flush();
   const traceText = headerText('Instrument control', pair, zone, cats, { session: 'fixture' }, 'trace')
-    + '# trace: mode=folded; slow_ms=60; fold_ms=5000; lines as docs/debug-log/notes-G6a.md\n'
+    + '# trace: mode=folded; slow_ms=60; fold_ms=5000; status_fold_ms=60000; lines as docs/debug-log/notes-G6a.md\n'
     + trace.map((l) => l + '\n').join('') + `# trace end: ${iso(T0 + 8 * MIN)}; lines=${trace.length}\n`;
 
   // One capture: every exchange 30 s either side of the stall at 6.4 min, unfolded (as capture.ts writes it).
