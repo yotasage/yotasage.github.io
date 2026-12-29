@@ -42,14 +42,13 @@ export interface DebugInput {
 const finite = (v: number): number | null => (Number.isFinite(v) ? v : null);
 
 function instrument(v: InstrumentView, l: LiveView | undefined, x: InstrumentExtra | undefined, input: DebugInput): DebugInstrument {
-  const t = input.snapshot.t;
   const d = input.diag.instrument(v.key, 0, input.entries ?? DEBUG_ENTRIES);
   const { key: _key, ...diagnostics } = d;
   return {
     key: v.key, nickname: v.nickname, model: v.model, serial: v.serial, firmware: v.firmware, driver: v.driver, simulated: v.simulated, port: v.port, usb: v.usb, status: v.status,
     reason: v.reason, message: v.message, raw: v.raw, since: v.since, lastSeen: v.lastSeen, losses: v.losses, paused: x !== undefined && x.paused,
     state: v.meter ?? v.supply,
-    reading: l === undefined || l.t === 0 ? null : { t: l.t, ageMs: Math.max(0, t - l.t), text: l.text, value: finite(l.value), channels: l.channels, anyLive: l.anyLive },
+    reading: l === undefined || l.t === 0 ? null : { t: l.t, ageMs: Math.max(0, l.ageMs), text: l.text, value: finite(l.value), channels: l.channels, anyLive: l.anyLive },
     counters: {
       readings: l?.readings ?? 0, perSecond: l?.perSecond ?? 0, polls: l?.polls ?? 0, held: l?.held ?? 0, missed: l?.timeouts ?? 0, faults: l?.faults ?? 0,
       relocks: l?.relocks ?? 0, skipped: l?.skipped ?? 0,

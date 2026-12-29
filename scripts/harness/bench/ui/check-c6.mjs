@@ -223,6 +223,11 @@ export async function c6SerialChecks(browser, base, { check, errors, make, setSc
     await until('meter 2 logging', 8000, () => page.eval(`${cardOf(serial2)}.dataset.logging !== undefined`));
     await sleep(1500);
     await page.eval(`window.__now = Date.now; Date.now = () => window.__now() + 11 * 60000; 1`);
+    // The PC's clock away from the readings' (10.6 s after the owner's nine days; here 11 min): the ages are the readings' own.
+    await sleep(1500);
+    const aged = await page.eval(`[...${PANELS}].map((p) => ({ status: p.dataset.status, stale: p.hasAttribute('data-stale') || p.querySelector('[data-stale]') !== null, text: p.innerText.replace(/\\s+/g, ' ') }))`);
+    check('rm6b with the PC\'s clock 11 min ahead of the readings\' the four live cards are not stale, their trends neither, and none says "not updating"',
+      aged.length === 4 && aged.every((a) => a.status === 'connected' && !a.stale && !/not updating/.test(a.text)), aged.map((a) => `${a.status}${a.stale ? ' stale' : ''}${/not updating/.test(a.text) ? ' "not updating"' : ''}`).join(', '));
     await page.click(`${cardOf(serial2)}.querySelector('[data-act="card-more"]')`);
     await until('the card\'s menu', 3000, () => page.eval(`${cardOf(serial2)}.querySelector('[data-act="remove"]') !== null`));
     await page.click(`${cardOf(serial2)}.querySelector('[data-act="remove"]')`);

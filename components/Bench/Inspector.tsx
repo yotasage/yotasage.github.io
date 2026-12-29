@@ -64,7 +64,7 @@ export default function Inspector({ inst, busy, bus, client, settings, update, i
   const all = itemsFor(inst);
   const items = useMemo(() => (deck ? [...all.filter((i) => pinIds.value.includes(i.id)), ...all.filter((i) => !pinIds.value.includes(i.id))] : all), [all, pinIds.value, deck]);
   const pins = useMemo(() => pinnedItems(pinIds.value, inst), [pinIds.value, inst]);
-  const ctx = useRef<ItemCtx>({ inst, l: undefined, t, units, read: false });
+  const ctx = useRef<ItemCtx>({ inst, l: undefined, clock: bus.clock, t, units, read: false });
   const c = ctx.current;
   c.inst = inst;
   c.t = t;

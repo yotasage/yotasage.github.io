@@ -134,7 +134,7 @@ export class BenchCore {
       rxDebug: (t, source, d) => this.tools.debug.rxError(t, source, d),
     };
     this.scan = new PortScan(host);
-    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED, pair: cfg.pair, debugEnv: cfg.debug });
+    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: () => this.wallOffset(), zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED, pair: cfg.pair, debugEnv: cfg.debug });
     if (cfg.ports !== null) {
       this.scan.add(cfg.ports, false);
       void this.scan.note();
@@ -860,8 +860,14 @@ export class BenchCore {
 
   // --- what the page gets ----------------------------------------------------------------------------------------
 
+  /** The PC's time of a stamp, by its clock now: `offset`, the files' scale, is seconds off after days. */
   private wall(t: number): number {
-    return Math.round(t + this.offset);
+    return Math.round(t + this.wallOffset());
+  }
+
+  private wallOffset(): number {
+    const p = this.cfg.pair();
+    return p.wall - p.stamp;
   }
 
   private problem(text: string): void {

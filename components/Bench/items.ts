@@ -13,6 +13,8 @@ export interface ItemCtx {
   inst: InstrumentView;
   /** Undefined until the instrument has a link or a log. */
   l: LiveView | undefined;
+  /** Now on the scale of `l.t` (the bus's clock). */
+  clock: { now(): number };
   t: TFunc;
   units: Units;
   /** The instrument is read now (connected or starting). */
@@ -40,7 +42,7 @@ export function ageOf(c: ItemCtx, out: { stale: boolean }): string {
     out.stale = false;
     return c.t('bench.panel.noReading');
   }
-  const ms = Math.max(0, Date.now() - l.t);
+  const ms = Math.max(0, c.clock.now() - l.t);
   const ago = ms < 2000 ? c.t('bench.panel.fresh') : ms < 100000 ? c.t('bench.panel.ago', { s: Math.floor(ms / 1000) }) : c.t('bench.panel.agoTime', { time: fmtDuration(ms) });
   out.stale = !c.read || ms > STALE_MS;
   return out.stale ? `${ago} · ${c.t('bench.panel.notLive')}` : ago;
@@ -144,7 +146,7 @@ export function pinnedItems(pins: readonly string[], inst: InstrumentView): Item
 export function itemLabel(id: string, t: TFunc): string {
   const item = BY_ID.get(id);
   if (item === undefined) return id;
-  return id === 'rate' ? t('bench.log.readRate') : item.label({ t, inst: NO_INST, l: undefined, units: 'si', read: false });
+  return id === 'rate' ? t('bench.log.readRate') : item.label({ t, inst: NO_INST, l: undefined, clock: Date, units: 'si', read: false });
 }
 
 /** One item's text by id, for a card face that places it itself (the Screen look's null and set values). */

@@ -273,7 +273,9 @@ this computer, to download from Files and attach to an issue. While it is on, th
   the instrument connects (a wait of 1–2.5 s, shown in the section) and when you press **Check clocks**; a card's
   back and the bench view's details have the same line with **Check clock** for that one instrument. Only what was
   measured is shown; nothing is guessed between measurements.
-- What it means: the tool's own files always take this computer's time, so the offset does not change them. The
+- What it means: the tool's own files always take this computer's time, so the offset does not change them. (Their rows
+  keep the scale they start with, which leaves this computer's clock by about a second a day; the events file's hourly
+  `# clock pair` lines say by how much.) The
   instruments' own log files (on their USB sticks) and their screens take their own clocks. Instrument clocks
   drift (two HMC8012s can move apart by several seconds a day), so a measurement is right when it was made and drifts
   after.

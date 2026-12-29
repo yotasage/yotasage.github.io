@@ -184,7 +184,7 @@ export class Clocks {
 
   private env(): ClockEnv {
     const h = this.host;
-    return { clock: h.clock, wallOffset: h.wallOffset, zone: h.zone, stop: this.stop };
+    return { clock: h.clock, wallOffset: h.wallOffset(), zone: h.zone, stop: this.stop };
   }
 
   /** Why its clock is not read now ('' when it can be). */

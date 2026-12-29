@@ -65,6 +65,11 @@ export class TrendCore {
     return b;
   }
 
+  /** Now on the scale of the readings' times. */
+  now(): number {
+    return this.bus.clock.now();
+  }
+
   /** A meter's one ring, or a supply's U1, I1, U2, I2; undefined before its first reading. */
   rings(key: string): readonly TrendRing[] | undefined {
     return this.byKey.get(key);
@@ -87,10 +92,9 @@ let frame = 0;
 
 function flush(): void {
   frame = 0;
-  const now = Date.now();
   const views = [...pending];
   pending.clear();
-  for (const v of views) v.draw(now);
+  for (const v of views) v.draw();
 }
 
 interface Plot {
@@ -235,8 +239,9 @@ export class TrendView {
     if (frame === 0) frame = requestAnimationFrame(flush);
   }
 
-  draw(now: number): void {
+  draw(): void {
     if (!this.active || !this.visible || this.el === null || this.t === null) return;
+    const now = this.core.now();
     const rings = this.core.rings(this.key);
     const newest = rings === undefined ? 0 : rings[0].lastT;
     // C7c: without a new reading a long span moves less than a pixel in 250 ms: it is drawn again when it has moved one.

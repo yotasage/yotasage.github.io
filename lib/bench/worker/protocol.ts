@@ -311,7 +311,8 @@ export interface InstrumentView {
 /** The numbers that move, per instrument with a link or a log. At most about ten messages a second carry them. */
 export interface LiveView {
   key: string;
-  /** Unix ms of the last reading (0: none yet) and its age when the message was made. */
+  /** Unix ms of the last reading (0: none yet) on the data files' scale, which leaves the PC's clock by about a second
+   * a day, and its age when the message was made. Count its age from `LiveNow`, never from `Date.now()`. */
   t: number;
   ageMs: number;
   /** Meter: the reply as sent and its number (NaN: over range or no number). Supply: '' and NaN. */

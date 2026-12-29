@@ -10,11 +10,12 @@ import { stopAtRefusal } from '../log/plan';
 import type { ToolHost } from './tools';
 
 interface Deadline {
-  /** Unix ms as the page gave it, and the stamp it stands for on the worker's clock. */
+  /** Unix ms on the PC's clock, as the page gave it. */
   at: number;
-  t: number;
   cancel: () => void;
 }
+
+const LOOK_MS = 3_600_000;
 
 export class StopTimes {
   private run: Deadline | null = null;
@@ -107,19 +108,23 @@ export class StopTimes {
   }
 
   private arm(key: string | null, at: number, now: number): Deadline {
-    const t = now + (at - this.host.wall(now));
-    const d: Deadline = { at, t, cancel: () => {} };
-    d.cancel = this.host.clock.timer(t - now, () => this.fire(key, d));
+    const d: Deadline = { at, cancel: () => {} };
+    this.wait(key, d, now);
     return d;
+  }
+
+  /** Waits for `at` on the PC's clock, looked at again every hour: a timer's own clock is seconds off after days. */
+  private wait(key: string | null, d: Deadline, now: number): void {
+    d.cancel = this.host.clock.timer(Math.min(d.at - this.host.wall(now), LOOK_MS), () => this.fire(key, d));
   }
 
   private fire(key: string | null, d: Deadline): void {
     const host = this.host;
     if (key === null ? this.run !== d : this.each.get(key) !== d) return;
     const now = host.clock.now();
-    if (now < d.t) {
-      // A real timer may fire a little early: wait for the rest.
-      d.cancel = host.clock.timer(d.t - now, () => this.fire(key, d));
+    if (host.wall(now) < d.at) {
+      // An hour's look, or a real timer that fired a little early: wait for the rest.
+      this.wait(key, d, now);
       return;
     }
     if (key === null) this.run = null;

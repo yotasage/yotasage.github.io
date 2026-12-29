@@ -45,7 +45,7 @@ export interface Rig {
  * lock.test.ts gives `realAllowed` itself. */
 export const ALL_ACTIONS: readonly ActionName[] = ['stream-stop', 'clock-set', 'stick-list', 'stick-read'];
 
-export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOptions; iso?: string; slowMs?: number; realAllowed?: readonly ActionName[]; debug?: DebugEnv } = {}): Rig {
+export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOptions; iso?: string; slowMs?: number; realAllowed?: readonly ActionName[]; debug?: DebugEnv; ppm?: number } = {}): Rig {
   const start = o.start ?? 1_000_000.25;
   const clock = new FakeClock(start);
   const root = o.root ?? new MemDir('bench');
@@ -65,7 +65,8 @@ export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOption
     // `slowMs`: a storage that takes its time, as a real one can
     root: () => new Promise((resolve) => (o.slowMs ? clock.timer(o.slowMs, () => resolve(root)) : resolve(root))),
     held: () => new Promise((resolve) => (o.slowMs ? clock.timer(o.slowMs, () => resolve(new Set<string>())) : resolve(new Set<string>()))),
-    pair: () => ({ stamp: clock.now(), wall: clock.now() - start + wall0 }),
+    // `ppm`: the PC's clock leaves the monotonic one, as it does by about a second a day
+    pair: () => ({ stamp: clock.now(), wall: (clock.now() - start) * (1 + (o.ppm ?? 0) / 1e6) + wall0 }),
     zone: ZONE,
     lock: false,
     realAllowed: o.realAllowed ?? ALL_ACTIONS,

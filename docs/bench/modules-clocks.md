@@ -15,7 +15,7 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   midnight (PC's or an instrument's by its offset) within 6 s; `SYST:DATE` of the target second (the first whole PC
   second ≥ 600 ms ahead) and `*OPC?`; `SYST:TIME h,m,s` to every link `LEAD_MS` (2) before that second; a line handed
   over more than `TIME_TOLERANCE_MS` (5) off its moment is sent again for the next second (3 tries); then `*OPC?`,
-  `SYST:ERR?` until `0,…` (at most 10), `SYST:LOC`. `ClockEnv { clock; wallOffset (PC Unix ms = stamp + it); zone;
+  `SYST:ERR?` until `0,…` (at most 10), `SYST:LOC`. `ClockEnv { clock; wallOffset (PC Unix ms = stamp + it, read from the PC's clock as each measurement or set starts: notes-R5.md); zone;
   stop: Stop }`; `class Stop { stopped; wait(clock, ms); stop() }` (every wait rejects, nothing more is sent);
   `localToUnix`, `unixToLocal`.
 - `worker/clocks.ts`: `class Clocks` (in `BenchTools.clocks`): `connected(key)` (from `core.ts` `startDriver`, one line:

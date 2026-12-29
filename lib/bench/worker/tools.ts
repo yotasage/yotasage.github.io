@@ -37,8 +37,8 @@ export interface ToolHost extends ScanHost {
   recovered(): RecoveredFile[];
   /** M1: Stop, as the page's (`log { on: false, keys }`): the instruments named, or all. */
   stop(keys?: string[]): void;
-  /** M4: the PC's Unix ms of a stamp is `stamp + wallOffset` (unrounded), and the local zone. */
-  readonly wallOffset: number;
+  /** M4: the PC's Unix ms of a stamp is `stamp + wallOffset()` (unrounded, read from its clock now), and the local zone. */
+  wallOffset(): number;
   readonly zone: TimeZone;
   /** X9 (D81): the actions allowed on instruments that are not simulated (`REAL_ACTIONS_ALLOWED`; a test may list more). */
   readonly realAllowed: readonly ActionName[];

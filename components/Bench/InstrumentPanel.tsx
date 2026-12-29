@@ -216,7 +216,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   // A channel's power, V·I of the same answer, for the looks that show it (the instrument's own display does).
   const power = useMemo(() => [new FixedFormat('W', 4, units), new FixedFormat('W', 4, units), new FixedFormat('W', 4, units)], [units]);
   const watts = look !== 'standard';
-  const ctx = useRef<ItemCtx>({ inst, l: undefined, t, units, read });
+  const ctx = useRef<ItemCtx>({ inst, l: undefined, clock: bus.clock, t, units, read });
   const c = ctx.current;
   c.inst = inst;
   c.t = t;

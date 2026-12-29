@@ -2,16 +2,20 @@
 // The worker sends numbers up to ten times a second; they are written straight into elements marked `data-live`
 // (empty in React's tree, so React never touches their text), and only when the text changed.
 
+import { LiveNow } from '../../lib/bench/view/livenow';
 import type { LiveView } from '../../lib/bench/worker/protocol';
 
 export class LiveBus {
   live: ReadonlyMap<string, LiveView> = new Map();
+  /** Now on the scale of the readings' times: what their ages and the trends count from, never `Date.now()`. */
+  readonly clock = new LiveNow();
   private readonly fns = new Set<() => void>();
 
   /** The client's newest map (a new object whenever a number moved). */
   push(live: ReadonlyMap<string, LiveView>): void {
     if (live === this.live) return;
     this.live = live;
+    this.clock.take(live.values());
     this.emit();
   }
 

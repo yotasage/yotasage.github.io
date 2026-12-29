@@ -145,7 +145,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
   const statFormat = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
   const fixed = useMemo(() => [new FixedFormat('V', 3, units), new FixedFormat('A', 4, units), new FixedFormat('V', 3, units), new FixedFormat('A', 4, units)], [units]);
   const power = useMemo(() => [new FixedFormat('W', 4, units), new FixedFormat('W', 4, units), new FixedFormat('W', 4, units)], [units]);
-  const ctx = useRef<ItemCtx>({ inst, l: undefined, t: te, units, read });
+  const ctx = useRef<ItemCtx>({ inst, l: undefined, clock: bus.clock, t: te, units, read });
   const c = ctx.current;
   c.inst = inst;
   c.units = units;
