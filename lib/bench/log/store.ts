@@ -197,7 +197,7 @@ export class BenchStore {
     const journal = await Journal.start(root, {
       flushMs,
       lock: o.lock,
-      wall: () => clock.now() + o.time.offsetMs,
+      wall: () => o.time.wall(clock.now()),
       mono: () => clock.now(),
       timer: (fn, ms) => {
         const cancel = clock.timer(ms, () => {
@@ -234,7 +234,7 @@ export class BenchStore {
    * part of it goes to the folder): a stick or combined file, which is dropped when it does not end well and goes to
    * the folder only once whole (`FolderCopy.whole`). */
   create(name: string, logger: string, format: LogFormat, t: number, whole = false): LogFile {
-    const wall = t + this.time.offsetMs;
+    const wall = this.time.wall(t);
     const file: LogFile = { logger, loggerId: 0, name, format, index: this.index++, pair: { stamp: t, wall }, stamp: t, wall, bytes: 0, records: 0 };
     this.journal.open(file);
     const e = this.journal.entries[this.journal.entries.length - 1];

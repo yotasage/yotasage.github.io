@@ -99,10 +99,10 @@ test('the events file: every kind of line, a clock pair at the start and every h
   assert.deepEqual(lines.slice(0, 3), [
     '# Instrument control events, format 1',
     '# columns: time\tsource\tkind\tdetails',
-    `# clock pair: unix_ms=${Date.parse('2026-12-15T08:30:00.000Z')} stamp_ms=1000000.250 local=2026-12-15T09:30:00.000+01:00`,
+    `# clock pair: unix_ms=${Date.parse('2026-12-15T08:30:00.000Z')} stamp_ms=1000000.250 local=2026-12-15T09:30:00.000+01:00 rows_off_ms=0.0`,
   ]);
   const pairs = lines.filter((l) => l.startsWith('# clock pair: '));
-  assert.deepEqual(pairs.map((l) => l.slice(-29)), ['2026-12-15T09:30:00.000+01:00', '2026-12-15T10:30:00.000+01:00', '2026-12-15T11:30:00.000+01:00', '2026-12-15T11:30:08.000+01:00']);
+  assert.deepEqual(pairs.map((l) => (/ local=(\S+) rows_off_ms=0\.0$/.exec(l) as RegExpExecArray)[1]), ['2026-12-15T09:30:00.000+01:00', '2026-12-15T10:30:00.000+01:00', '2026-12-15T11:30:00.000+01:00', '2026-12-15T11:30:08.000+01:00']);
   assert.deepEqual(pairs.map((l) => Number(/unix_ms=(\d+)/.exec(l)?.[1]) - Number(/stamp_ms=([\d.]+)/.exec(l)?.[1])), [b.time.offsetMs, b.time.offsetMs, b.time.offsetMs, b.time.offsetMs].map((o) => Math.round(1_000_000.25 + o) - 1_000_000.25));
   const rows = lines.filter((l) => l[0] !== '#');
   assert.equal(rows.length, eventsFile.records);

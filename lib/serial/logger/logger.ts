@@ -14,6 +14,7 @@ import {
   clockLine, CsvWriter, EOL, jsonValue, LOCAL_ZONE, TimeWriter, type ClockPair, type LogFormat, type TimeKind, type TimeZone,
 } from './format';
 import { Gate, NOT_LINE, WITH_LINE, GO_ON, type StartSpec, type StopSpec } from './gate';
+import { PcClock, readTick } from './pcclock';
 import { fileName, Rotation, type RotateSpec } from './rotate';
 import { Rule, type RuleSpec } from './rule';
 import type { CloseReason, LogFile, LogSink } from './sink';
@@ -110,6 +111,10 @@ interface Env {
   sink: LogSink;
   zone: TimeZone;
   clock: () => ClockPair;
+  /** The lines' times: the PC's clock, followed; one for every logger of the set. */
+  time: PcClock;
+  /** No logger of the set runs. */
+  idle: () => boolean;
   cpu: () => number;
   batchLimit: number;
 }
@@ -188,7 +193,7 @@ export class Logger {
   private st = STOPPED;
   private due = Infinity;
   private pair: ClockPair = { stamp: 0, wall: 0 };
-  private startStamp = 0;
+  private startWall = 0;
   private readonly throttle: Throttle | null;
   private readonly rot: Rotation;
   private readonly tw: TimeWriter;
@@ -288,10 +293,16 @@ export class Logger {
   }
 
   private wallOf(t: number): number {
-    return this.pair.wall + (t - this.pair.stamp);
+    return this.env.time.wall(t);
   }
 
-  private readonly toStamp = (wall: number): number => this.pair.stamp + (wall - this.pair.wall);
+  /** The times on the clock that lie ahead (start, stop, rotation), by the clock as it is now. */
+  retime(): void {
+    if (this.st === STOPPED) return;
+    this.gate.retime(this.env.time.stampOf);
+    this.rot.retime(this.env.time.stampOf);
+    this.setDue();
+  }
 
   private setDue(): void {
     this.due = this.st === ARMED ? this.gate.startDue : this.st >= RUNNING ? Math.min(this.gate.stopDue, this.rot.dueStamp) : Infinity;
@@ -301,9 +312,10 @@ export class Logger {
   arm(): void {
     if (this.st !== STOPPED) return;
     this.pair = this.env.clock();
+    if (this.env.idle()) this.env.time.restart();
     this.st = ARMED;
     this.pause = null;
-    if (this.gate.arm(this.pair.stamp, this.toStamp)) this.begin(this.pair.stamp);
+    if (this.gate.arm(this.pair.stamp, this.env.time.stampOf)) this.begin(this.pair.stamp);
     else this.setDue();
   }
 
@@ -311,6 +323,7 @@ export class Logger {
   startNow(): void {
     if (this.st === RUNNING || this.st === PAUSED) return;
     this.pair = this.env.clock();
+    if (this.env.idle()) this.env.time.restart();
     this.begin(this.pair.stamp);
   }
 
@@ -338,10 +351,10 @@ export class Logger {
 
   private begin(stamp: number): void {
     this.st = RUNNING;
-    this.startStamp = stamp;
     this.throttle?.reset();
-    this.gate.begin(stamp, this.toStamp);
-    if (this.saves) this.openFile(stamp, this.wallOf(stamp));
+    this.gate.begin(stamp, this.env.time.stampOf);
+    this.startWall = this.wallOf(stamp);
+    if (this.saves) this.openFile(stamp, this.startWall);
     this.setDue();
   }
 
@@ -368,7 +381,7 @@ export class Logger {
     this.file = file;
     this.files++;
     env.sink.open(file);
-    this.rot.plan(stamp, wall, this.pair);
+    this.rot.plan(stamp, wall, env.time.stampOf);
     let head = this.clockLine ? clockLine(this.format, this.pair, env.zone) : '';
     this.headerDue = this.format === 'csv';
     if (this.headerDue && this.cols !== null) {
@@ -484,7 +497,8 @@ export class Logger {
   }
 
   private note(text: string, t: number): void {
-    const time = this.tw.write(this.wallOf(t), t - this.startStamp);
+    const wall = this.wallOf(t);
+    const time = this.tw.write(wall, wall - this.startWall);
     this.append(`${time === '' ? '' : `${time} `}# ${text}${this.eol}`);
   }
 
@@ -538,7 +552,8 @@ export class Logger {
   }
 
   private row(b: LineBatch, i: number, text: string, t: number, f: number): string {
-    const time = this.tw.write(this.wallOf(t), t - this.startStamp);
+    const wall = this.wallOf(t);
+    const time = this.tw.write(wall, wall - this.startWall);
     if (this.format === 'text') {
       if (this.tplLit === null) return `${time === '' ? '' : `${time} `}${f & SENT ? '→ ' : ''}${text}${this.eol}`;
       return this.fill(b, i, text, time);
@@ -639,23 +654,29 @@ export interface LoggerSetOptions {
   shareLimit?: number;
 }
 
-const defaultClock = (): ClockPair => ({ stamp: performance.timeOrigin + performance.now(), wall: Date.now() });
+const defaultClock = (): ClockPair => readTick(() => performance.timeOrigin + performance.now());
+/** The loggers' times ahead are looked at again after this long (ms of lines or ticks). */
+const RETIME_MS = 10_000;
 
 export class LoggerSet {
   readonly loggers: Logger[] = [];
   private readonly env: Env;
   private readonly shareLimit: number;
   private nextId = 0;
+  private retimed = -Infinity;
   private readonly devRules = new Map<string, DeviceTimeRule>();
   private readonly names = new Map<string, string>();
   private times = new Float64Array(1024);
   private flags = new Uint16Array(1024);
 
   constructor(options: LoggerSetOptions) {
+    const clock = options.clock ?? defaultClock;
     this.env = {
       sink: options.sink,
       zone: options.zone ?? LOCAL_ZONE,
-      clock: options.clock ?? defaultClock,
+      clock,
+      time: new PcClock(clock),
+      idle: () => this.loggers.every((l) => l.state === 'stopped' || l.state === 'armed'),
       cpu: options.cpu ?? (() => performance.now()),
       batchLimit: options.batchLimit ?? 50,
     };
@@ -697,6 +718,7 @@ export class LoggerSet {
     const dev = this.devRules.get(source);
     const batch = this.batch(store, from, to, source, dev);
     const last = batch.times[count - 1];
+    this.follow(last);
     for (const lg of this.loggers) {
       if (!lg.rule.takesSource(source) || (lg.state === 'stopped' && lg.nextDue === Infinity)) continue;
       if (lg.backlog >= 0) {
@@ -784,11 +806,20 @@ export class LoggerSet {
 
   /** Bytes as they came, before decoding (raw loggers); `sent` for bytes the page sent. */
   bytes(chunk: Uint8Array, t: number, source = '', sent = false): void {
+    this.follow(t);
     for (const lg of this.loggers) if (lg.format === 'raw' && lg.rule.takesSource(source)) lg.chunk(chunk, t, sent);
+  }
+
+  /** Now and then, the times on the clock that lie ahead by the PC's clock as it is now. */
+  private follow(t: number): void {
+    if (Math.abs(t - this.retimed) < RETIME_MS) return;
+    this.retimed = t;
+    for (const lg of this.loggers) lg.retime();
   }
 
   /** Due starts, stops and rotations without lines (call at `nextDue()`, from a timer). */
   tick(stamp: number): void {
+    this.follow(stamp);
     for (const lg of this.loggers) {
       lg.advance(stamp);
       lg.flush();

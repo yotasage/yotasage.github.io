@@ -362,9 +362,13 @@ export class DebugLog extends ProbeHost {
 
   // --- reading -----------------------------------------------------------------------------------------------------
 
-  /** Local ISO text of a monotonic time, read against the last clock pair. */
+  /** Local ISO text of a monotonic time: the tool's own scale (`DebugClock.at`), or read against the last clock pair. */
   time(t: number): string {
-    return this.times.write(t + this.offset, 0);
+    return this.times.write(this.wallAt(t), 0);
+  }
+
+  private wallAt(t: number): number {
+    return this.clock.at !== undefined ? this.clock.at(t) : t + this.offset;
   }
 
   /** Writes what is waiting now (also used on pagehide, and by tests). */
@@ -469,6 +473,7 @@ export class DebugLog extends ProbeHost {
 
   /** A capture line's time: read against the clock pair in effect at `t` (the newest at or before it). */
   private timeAt(t: number): string {
+    if (this.clock.at !== undefined) return this.time(t);
     const o = this.offsets;
     let off = this.offset;
     for (let i = o.length - 1; i >= 0; i--) {
@@ -553,7 +558,7 @@ export class DebugLog extends ProbeHost {
 
   private push(o: Out, t: number, source: string, kind: string, details: string): void {
     const text = `${this.time(t)}\t${field(source)}\t${field(kind)}\t${details}\n`;
-    const wall = t + this.offset;
+    const wall = this.wallAt(t);
     if (wall < o.first) o.first = wall;
     if (wall > o.last) o.last = wall;
     o.pending.push(text);

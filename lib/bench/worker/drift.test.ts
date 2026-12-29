@@ -57,3 +57,26 @@ test('an instrument clock is measured against the PC clock as it is now', async 
   assert.ok(Math.abs(moved + 18) < 0.5, `moved ${moved} s`);
   await r.end();
 });
+
+test('the rows of every instrument and the events stay on the PC clock through the run, and the events file says so', async () => {
+  // At 300 ppm, twenty times the owner's laptop: 2.2 s in two hours without following.
+  const r = await connected({ ppm: 300, iso: ISO, start: START });
+  await r.run(r.client.startLog());
+  await r.clock.advance(2 * 3_600_000);
+  const now = Date.parse(ISO) + 0.37 + (r.clock.now() - START) * (1 + 300 / 1e6);
+  assert.ok(now - (Date.parse(ISO) + r.clock.now() - START) > 2000);
+  await r.run(r.client.stopLog());
+  await r.clock.advance(200);
+  for (const f of r.files('data')) {
+    const last = r.text(f).trimEnd().split('\r\n').pop() as string;
+    const m = /(\d\d):(\d\d):(\d\d):(\d\d\d)$/.exec(last)!;
+    const tod = ((Number(m[1]) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000 + Number(m[4]);
+    const late = ((now + 3_600_000) % 86_400_000) - tod;
+    // The newest reading is up to a second old (a supply's), never on the old scale 2 s back.
+    assert.ok(late > -5 && late < 1100, `${f.name}: ${late} ms`);
+  }
+  const pairs = [...r.text(r.files('events')[0]).matchAll(/^# clock pair: .* rows_off_ms=(-?[\d.]+)$/gm)].map((x) => Number(x[1]));
+  assert.ok(pairs.length >= 4, `${pairs.length} pairs`);
+  assert.ok(pairs.every((x) => Math.abs(x) <= 7), pairs.join(', '));
+  await r.end();
+});

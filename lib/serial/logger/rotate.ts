@@ -4,7 +4,7 @@
 // midnight, found in the zone's own rules so 23- and 25-hour days end at the right instant. Names are
 // `<logger>-<YYYY-MM-DD>-<HHmmss>.<ext>` in local time of the file's start; a name already used gets `-2`, `-3`….
 
-import { clockText, dateText, EXTENSION, localFields, type ClockPair, type LogFormat, type TimeZone } from './format';
+import { clockText, dateText, EXTENSION, localFields, type LogFormat, type TimeZone } from './format';
 
 export interface RotateSpec {
   /** Bytes. */
@@ -65,8 +65,8 @@ export class Rotation {
     return this.size > 0;
   }
 
-  /** A file opened at line-clock `stamp`, clock time `wall`, under the clock pair `pair`. */
-  plan(stamp: number, wall: number, pair: ClockPair): void {
+  /** A file opened at line-clock `stamp`, clock time `wall`; `toStamp` turns a clock time into the line clock. */
+  plan(stamp: number, wall: number, toStamp: (wall: number) => number): void {
     this.dueStamp = Infinity;
     this.dueWall = Infinity;
     if (this.every > 0) {
@@ -75,12 +75,17 @@ export class Rotation {
     }
     if (this.spec.midnight) {
       const w = nextLocalMidnight(wall, this.zone);
-      const s = pair.stamp + (w - pair.wall);
+      const s = toStamp(w);
       if (s < this.dueStamp) {
         this.dueStamp = s;
         this.dueWall = w;
       }
     }
+  }
+
+  /** The next timed rotation by the clock as it is now. */
+  retime(toStamp: (wall: number) => number): void {
+    if (this.dueWall < Infinity) this.dueStamp = toStamp(this.dueWall);
   }
 
   /** Would `add` more bytes pass the size of a file holding `bytes` and `records` records? */

@@ -30,6 +30,24 @@ all the while. The trends were drawn against `Date.now()` too, so they were dash
 - **The instruments' clocks** were measured against, and would have been set to, the offset of the page's start: ten
   seconds off here. `wallOffset()` is read as each measurement and each set starts.
 - **A stop time** is looked at again every hour against the PC's clock.
-- **The files keep their scale:** one offset for a session, no jump, the hourly clock pairs beside it (BL839).
+## The files follow the PC's clock (owner, 2026-12-29)
 
-Checks: `livenow.test.ts`, `worker/drift.test.ts` (fails without the fix), `rm6b` in `check-c6.mjs`.
+The rows kept one offset for a session, so they left the PC's clock with the drift; the owner asked for the best match
+to the PC's clock without jumps. `PcClock` (`lib/serial/logger/pcclock.ts`) turns a stamp into a time for the data
+files, the events, the debug log and the serial monitor's loggers (whose files read the clock anew at each start, a jump at
+every midnight):
+
+- the PC's clock is looked at every 10 s of lines and the offset moved there over 20 s, by at most 0.5 ms a second: 200 ms
+  between two rows are never off by more than 0.1 ms, times never go back, all instruments share one offset (D20);
+- at this PC's 13.6 ppm a row stays within 0.4 ms of the PC's clock (`pcclock.test.ts`, nine days), rounded to 1 ms
+  in the file; `Date.now()` has whole milliseconds only, so it is read as it turns (`readTick`, up to 1 ms of waiting every 10 s);
+- the offset is remembered by stamp, so a row held back, a mean's start and a capture get the time they had;
+- a pause with nothing written is used to catch up unseen; a PC clock set by hand during a log is followed at the same
+  slow rate, and a run started when nothing logs takes the PC's time at once;
+- the serial loggers' timed starts, stops and rotations look at the clock again too.
+
+The events file's `# clock pair` lines end with `rows_off_ms`: how far the rows are from the PC's clock at that moment.
+**A file with it needs no correction by the clock pairs; one without it (up to 2026-12-29, R5's too) does.** What stays:
+the PC's own error against the world's time (Windows' business), and a reading's way over USB (hmc8012.md).
+
+Checks: `livenow.test.ts`, `lib/serial/logger/pcclock.test.ts` and `drift.test.ts`, `worker/drift.test.ts` (fails without the fix), `rm6b` in `check-c6.mjs`.

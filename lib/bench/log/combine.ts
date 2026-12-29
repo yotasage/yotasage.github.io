@@ -35,7 +35,7 @@ import { settle } from '../clock';
 import { adcPeriodMs } from '../drivers/hmc8012';
 import { CsvRowWriter } from './csvFormat';
 import { TOLERANCE_RE } from './plan';
-import { EOL, LocalTime } from './hmcFormat';
+import { EOL, LocalTime, logTime } from './hmcFormat';
 
 /** The rates a combined file can have (D73): one row every 0.2, 0.5, 1, 2, 5, 10 or 60 s. */
 export const COMBINE_RATES_MS: readonly number[] = [200, 500, 1000, 2000, 5000, 10_000, 60_000];
@@ -616,7 +616,7 @@ export async function combineFiles(sources: readonly CombineSource[], o: Combine
   for (const tr of list) cols += tr.cols;
   const rowMax = 29 + cols * (FIELD + 1) + 2;
   const w = new CsvRowWriter();
-  const local = new LocalTime({ offsetMs: 0, zone: o.zone });
+  const local = new LocalTime(logTime({ stamp: 0, wall: 0 }, o.zone));
   let pos = 0;
   let pending = 0;
   let rows = 0;

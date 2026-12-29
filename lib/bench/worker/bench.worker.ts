@@ -4,6 +4,7 @@
 // which puts its fake Web Serial in front of it (B1b).
 
 import { LOCAL_ZONE } from '../../serial/logger/format';
+import { readPair, readTick } from '../../serial/logger/pcclock';
 import { heldSessions } from '../../serial/logger/recover';
 import { stamp } from '../../serial/port';
 import { realClock } from '../clock';
@@ -34,7 +35,8 @@ const core = new BenchCore({
     if (!handle || !('createSyncAccessHandle' in handle.prototype)) throw new Error('this browser cannot write files from a worker (no createSyncAccessHandle)');
     return benchRoot();
   },
-  pair: () => ({ stamp: stamp(), wall: Date.now() }),
+  pair: () => readPair(stamp),
+  tick: () => readTick(stamp),
   zone: LOCAL_ZONE,
   held: heldSessions,
   ports: serial === null ? null : new SerialPorts(serial, { clock }),

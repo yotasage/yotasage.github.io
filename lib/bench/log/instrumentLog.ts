@@ -203,12 +203,12 @@ abstract class InstrumentLog {
   /** The interval a reading at stamp `t` falls in: the one gathered, or a later one (the gathered one is written
    * first). A reading stamped before the gathered interval counts in it. */
   protected slotOf(t: number): void {
-    const wall = Math.round(t + this.local.time.offsetMs);
+    const wall = Math.round(this.local.time.wall(t));
     const k = Math.floor(wall / this.intervalMs);
     if (k > this.slot || this.slot !== this.slot) {
       if (this.slot === this.slot) this.flush();
       this.slot = k;
-      this.slotT = k * this.intervalMs - this.local.time.offsetMs;
+      this.slotT = this.local.time.stampOf(k * this.intervalMs);
     }
   }
 

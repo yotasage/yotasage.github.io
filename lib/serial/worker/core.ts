@@ -593,7 +593,7 @@ export class SerialCore {
     }, Math.max(0, due - stamp()));
   }
 
-  /** One timer for the loggers' timed starts, stops and rotations. */
+  /** One timer for the loggers' timed starts, stops and rotations; looked at again every hour, by the PC's clock then. */
   private armLoggers(): void {
     const due = this.set.nextDue();
     if (due === Infinity || (this.logTimer !== null && due >= this.logAt)) return;
@@ -606,7 +606,7 @@ export class SerialCore {
       this.loggersDirty = true;
       this.schedule();
       this.armLoggers();
-    }, Math.max(0, Math.min(due - stamp(), 2 ** 31 - 1)));
+    }, Math.max(0, Math.min(due - stamp(), 3_600_000)));
   }
 
   // --- loggers and storage -----------------------------------------------------------------------------------------------

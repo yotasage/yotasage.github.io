@@ -15,7 +15,7 @@ import { SimHmc8012 } from '../sim/hmc8012';
 import { SimHmc8042 } from '../sim/hmc8042';
 import { measuredLatency, SimTransport } from '../transport/sim';
 import { EventLog } from './events';
-import { logTime, type LogTime } from './hmcFormat';
+import { logTime, type FixedTime } from './hmcFormat';
 import { MeterLog, SupplyLog } from './instrumentLog';
 import { BenchStore, type StoredFile } from './store';
 
@@ -33,7 +33,7 @@ export async function gunzipText(gz: Blob): Promise<string> {
 
 export interface Bench {
   clock: FakeClock;
-  time: LogTime;
+  time: FixedTime;
   root: MemDir;
   store: BenchStore;
   events: EventLog;

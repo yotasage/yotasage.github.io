@@ -69,6 +69,12 @@ export class Gate {
     }
   }
 
+  /** The clock times ahead, by the clock as it is now. */
+  retime(toStamp: (wall: number) => number): void {
+    if (this.start.kind === 'at' && this.startDue < Infinity) this.startDue = toStamp(this.start.wall);
+    if (this.stop.kind === 'at' && this.stopDue < Infinity) this.stopDue = toStamp(this.stop.wall);
+  }
+
   /** A line while armed (before the rule). */
   startLine(text: string): number {
     const s = this.start;

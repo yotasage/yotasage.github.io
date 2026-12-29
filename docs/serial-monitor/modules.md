@@ -132,6 +132,9 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
 - [format.ts](../../lib/serial/logger/format.ts) (5.3 kB): `LogFormat`, `TimeKind`, `TimeZone`, `LOCAL_ZONE`,
   `fixedZone`, `ClockPair`, `TimeWriter` (D9, a cached second), `isoLocal`, `localFields`, `CsvWriter` (quoting, the
   formula guard), `jsonValue`, `clockLine`, `EXTENSION`, `EOL` (D40).
+- [pcclock.ts](../../lib/serial/logger/pcclock.ts) (shared with the bench): `PcClock` (`wall`, `stampOf`, `restart`) turns a
+  line's stamp into the time written, following the PC's clock without jumps (at most 0.5 ms/s); `readPair`, `readTick`
+  (the pair as the millisecond turns). Gate and rotation move their due times with `retime`. Tests `pcclock.test.ts`, `drift.test.ts`.
 - [rotate.ts](../../lib/serial/logger/rotate.ts) (3.3 kB): `RotateSpec`, `Rotation` (`plan`, `full`, `dueStamp`),
   `fileName`, `safeName`, `nextLocalMidnight` (D10, D43).
 - [sink.ts](../../lib/serial/logger/sink.ts) (2.7 kB): `LogFile`, `LogSink`, `CloseReason`, `MemorySink` (D44). `CloseReason` adds `move` (U2a).

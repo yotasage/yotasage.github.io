@@ -11,8 +11,8 @@
 //
 // Times: a reading's stamp `t` is on the scale of `stamp()` (lib/serial/port.ts). A session reads one clock pair
 // (`{ stamp: stamp(), wall: Date.now() }`) and every row's clock time is `t + (wall − stamp)`, rounded to the
-// millisecond, shown in the zone's local time. One offset for all instruments of a session, so their rows are on
-// one scale exactly (D20).
+// millisecond, shown in the zone's local time. The offset follows the PC's clock without jumps (`PcClock`, since
+// 2026-12-29) and is one for all instruments of a session, so their rows are on one scale exactly (D20).
 
 import { dateText, offsetText, type ClockPair, type TimeZone } from '../../serial/logger/format';
 import { type SensorSetup, tempAscii } from '../drivers/hmc8012sensor';
@@ -20,13 +20,22 @@ import { type SensorSetup, tempAscii } from '../drivers/hmc8012sensor';
 export const EOL = '\r\n';
 const DAY_MS = 86_400_000;
 
-/** How stamps become clock time: Unix ms = `t + offsetMs`, local time by `zone`. */
+/** How stamps become clock time (Unix ms, not rounded) and back, and the zone of its local time. */
 export interface LogTime {
-  offsetMs: number;
+  wall(t: number): number;
+  stampOf(wall: number): number;
   zone: TimeZone;
 }
 
-export const logTime = (pair: ClockPair, zone: TimeZone): LogTime => ({ offsetMs: pair.wall - pair.stamp, zone });
+/** One offset for good: Unix ms = `t + offsetMs`. */
+export interface FixedTime extends LogTime {
+  offsetMs: number;
+}
+
+export const logTime = (pair: ClockPair, zone: TimeZone): FixedTime => {
+  const offsetMs = pair.wall - pair.stamp;
+  return { offsetMs, zone, wall: (t) => t + offsetMs, stampOf: (w) => w - offsetMs };
+};
 
 /** Local time fields of a stamp, without allocating: the zone is asked once per minute of clock time. */
 export class LocalTime {
@@ -42,7 +51,7 @@ export class LocalTime {
 
   /** Takes a stamp and returns its local time of day in ms. */
   at(t: number): number {
-    const wall = Math.round(t + this.time.offsetMs);
+    const wall = Math.round(this.time.wall(t));
     const minute = Math.floor(wall / 60_000);
     if (minute !== this.minute) {
       this.minute = minute;

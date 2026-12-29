@@ -112,6 +112,8 @@ class BenchDebugClock implements DebugClock {
   constructor(
     private readonly clock: Clock,
     private readonly pair: () => ClockPair,
+    /** The data and events files' time of a stamp, so the debug log's lines are on their scale. */
+    readonly at: (t: number) => number,
   ) {}
   now(): number {
     return this.clock.now();
@@ -277,7 +279,7 @@ export class BenchDebug {
   folderState: (id: string, folder: string, writing: boolean) => { target: string; copied: number; saved: boolean } | null = () => null;
 
   constructor(private readonly host: DebugHost) {
-    this.clock = new BenchDebugClock(host.clock, () => host.pair());
+    this.clock = new BenchDebugClock(host.clock, () => host.pair(), (t) => host.store()?.time.wall(t) ?? this.clock.wall() - this.clock.now() + t);
     this.taps = new Taps(() => this.sessions());
     this.index = new IndexWriter((folder) => this.opfsDir(folder).catch(() => null), (folder) => this.indexOf(folder));
   }

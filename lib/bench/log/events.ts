@@ -153,7 +153,7 @@ export class EventLog {
    * `…_093000.txt`, `…_093000-2.txt`. */
   private open(t: number): LogFile {
     const time = this.store.time;
-    let name = eventsName(localFields(t + time.offsetMs, time.zone));
+    let name = eventsName(localFields(time.wall(t), time.zone));
     if (name === this.lastName) name = `${name.slice(0, -4)}-${++this.sameName}.txt`;
     else {
       this.lastName = name;
@@ -207,16 +207,19 @@ export class EventLog {
     if (this.file !== null) this.store.write(this.file, ENC.encode(text));
   }
 
-  /** A clock pair line now (also written by itself at the start, every hour and at the stop). */
+  /** A clock pair line now, with how far the rows' times are from the PC's clock (also written by itself at the start, every hour and at the stop). */
   clockPair(): void {
-    this.raw(clockLine('text', this.options.pair(), this.store.time.zone));
+    const pair = this.options.pair();
+    const time = this.store.time;
+    const off = time.wall(pair.stamp) - pair.wall;
+    this.raw(clockLine('text', pair, time.zone).replace(/\n$/, ` rows_off_ms=${(Math.round(off * 10) / 10 || 0).toFixed(1)}\n`));
   }
 
   /** One event at stamp `t`. While no file is open it is kept and written at the head of the next one. */
   line(t: number, source: string, kind: EventKind, details: string): void {
     const file = this.file;
     const time = this.store.time;
-    const text = `${isoLocal(t + time.offsetMs, time.zone)}\t${field(source)}\t${kind}\t${field(details)}\n`;
+    const text = `${isoLocal(time.wall(t), time.zone)}\t${field(source)}\t${kind}\t${field(details)}\n`;
     if (file === null) {
       this.kept.push(text);
       const side = this.store.pending;

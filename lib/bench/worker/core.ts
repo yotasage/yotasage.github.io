@@ -14,13 +14,13 @@
 
 import type { DirLike } from '../../serial/logger/files';
 import type { ClockPair, TimeZone } from '../../serial/logger/format';
+import { PcClock } from '../../serial/logger/pcclock';
 import type { Clock } from '../clock';
 import type { Instrument } from '../drivers/identify';
 import { Hmc8012, type MeterEvent, type MeterReading } from '../drivers/hmc8012';
 import { Hmc8042, type SupplyEvent, type SupplyReading } from '../drivers/hmc8042';
 import { LinkRouter, type Bound } from '../links';
 import { EventLog, meterStateText, SESSION, supplyStateText } from '../log/events';
-import { logTime } from '../log/hmcFormat';
 import { MeterLog, SupplyLog } from '../log/instrumentLog';
 import { recoverPending } from '../log/pending';
 import { BenchStore, recoverFiles, tidy, type RecoveredFile } from '../log/store';
@@ -55,6 +55,8 @@ export interface CoreConfig {
   root(): Promise<DirLike>;
   /** The PC's clock and the stamp clock, read together. */
   pair(): ClockPair;
+  /** The same as the PC clock's millisecond turns (waits for it): what the files' times follow. Default `pair`. */
+  tick?(): ClockPair;
   zone: TimeZone;
   /** Sessions whose lock is held (`heldSessions()`); none when left out. */
   held?(): Promise<Set<string>>;
@@ -84,7 +86,9 @@ export class BenchCore {
   private events: EventLog | null = null;
   private router: LinkRouter | null = null;
   private root: DirLike | null = null;
-  private offset: number;
+  /** The live readings' scale, fixed (LiveNow); the files' times follow the PC's clock. */
+  private readonly offset: number;
+  private readonly pc: PcClock;
   private recovered: RecoveredFile[] = [];
   private simSrc: Src | null = null;
   private readonly insts = new Map<string, Inst>();
@@ -116,6 +120,7 @@ export class BenchCore {
     this.liveMs = cfg.liveMs ?? 100;
     const pair = cfg.pair();
     this.offset = pair.wall - pair.stamp;
+    this.pc = new PcClock(cfg.tick ?? cfg.pair);
     const host: ScanHost = {
       clock: this.clock,
       insts: this.insts,
@@ -278,8 +283,7 @@ export class BenchCore {
     try {
       const root = await this.cfg.root();
       this.root = root;
-      const time = logTime(this.cfg.pair(), this.cfg.zone);
-      this.offset = time.offsetMs;
+      const time = { wall: this.pc.wall, stampOf: this.pc.stampOf, zone: this.cfg.zone };
       this.store = await BenchStore.open(root, { clock, time, flushMs: this.cfg.flushMs, lock: this.cfg.lock });
     } catch (e) {
       this.boot = 'failed';
@@ -290,7 +294,7 @@ export class BenchCore {
     this.end(b);
     const store = this.store;
     store.onReleased(() => this.touch());
-    const events = (this.events = new EventLog(store, { clock, pair: this.cfg.pair, head: (t) => this.head(t) }));
+    const events = (this.events = new EventLog(store, { clock, pair: this.cfg.tick ?? this.cfg.pair, head: (t) => this.head(t) }));
     b = this.begin('recovering', null, 0);
     try {
       const held = this.cfg.held ? await this.cfg.held() : new Set<string>();
@@ -601,6 +605,7 @@ export class BenchCore {
 
   private setLogging(on: boolean, keys: string[] | undefined): void {
     const now = this.clock.now();
+    if (on && this.logSince === null) this.pc.restart(); // no log runs: the PC's time at once, should it have been set
     const list = keys === undefined ? Array.from(this.insts.values()) : keys.map((k) => this.inst(k));
     for (const i of list) {
       if (i.log === null) {

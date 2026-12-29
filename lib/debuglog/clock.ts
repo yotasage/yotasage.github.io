@@ -7,6 +7,9 @@ export interface DebugClock {
   now(): number;
   /** The PC's clock in ms since 1970: `Date.now()`. */
   wall(): number;
+  /** The time a line stamped `t` (of `now()`) gets, when the tool's other files have a scale of their own (`PcClock`);
+   * without it, by the last clock pair. */
+  at?(t: number): number;
   /** Calls `fn` once after `ms`; returns a cancel function. */
   timer(ms: number, fn: () => void): () => void;
 }
