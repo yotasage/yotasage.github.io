@@ -54,7 +54,24 @@ loggers, journal, folder copy and `cut` write what released code wrote.
   that changes it must say so.
 - The new test in `journal.test.ts` needs the fire hose, so it stays in `lib/serial/` with that file. `root.test.ts` can move.
 
+## The page's browser checks, and a doubt about speed
+
+`npm run ui` (the coordinator, 2026-12-30): 436 rows, 433 PASS, 3 FAIL, all of time: B-LATENCY at B-RATE (p95 24.7 ms of 20), the
+paced send (9.0 ms off, 2 allowed) and the progress of a slow search. They were compared with a build of `4c196c51`:
+
+| Comparison | Before L0 | With L0 |
+| --- | --- | --- |
+| Three areas in turn, 5 runs each | hose p95 19.5–25.4 ms | 20.1–27.2 ms, pauses of 84 and 108 ms in two runs |
+| Mirrored order, 10 runs each | median p95 20.95 ms | 20.75 ms (p = 0.8), a pause of 109 ms in one run |
+| Hose alone, random order, 50 each, quiet PC | median p95 19.9, longest pause 33 ms | 20.4 (p = 0.08), 31 ms |
+| The same, 16 busy threads of 32, 40 each | median p95 40.3, longest pause 137 ms | 41.1, 105 ms |
+
+The long pauses are the worker's batches coming late (the page kept its frames). They came with the PC's load, and the worst run
+of all was the build before L0 (138 of 360 frames). So nothing found says L0 is slower; a p95 0.3 to 0.5 ms higher cannot be
+ruled out. The paced send and the slow search were not measured this closely: with L0 the send failed once more in 5
+repeats and the search once more in 15, and neither in as many before it, on a busy PC.
+
 ## Not checked
 
-`npm run ui`, `perf`, `soak` and the real board were not run. The page check opened `/serial-monitor/main` and
+`perf`, `soak` and the real board were not run. The page check opened `/serial-monitor/main` and
 `/instruments/main` from the export: 17 passed, 1 skipped. No old browser profile with real logs was tried.
