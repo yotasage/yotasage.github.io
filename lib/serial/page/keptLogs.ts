@@ -5,8 +5,8 @@
 // hook), another live tab's files are left (named as kept), and the kept folder is forgotten. Framework-free over
 // files.ts's DirLike (Node tests on fakefs in keptLogs.test.ts).
 
-import { errName, type DirLike } from '../logger/files';
-import { readManifest, sessionDirs } from '../logger/recover';
+import { errName, type DirLike } from '../../logging/files';
+import { readManifest, sessionDirs } from '../../logging/recover';
 import type { KeptHook } from './keptHook';
 
 export { keptHook, setKeptHook, type KeptHook } from './keptHook';

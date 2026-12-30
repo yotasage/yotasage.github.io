@@ -12,7 +12,7 @@
 // where a following view looks), so its scanned lines are one stretch [scannedFrom, scannedTo) and its list grows at
 // both ends (S4d, D135).
 
-import { escapeRegExp } from './logger/text';
+import { escapeRegExp } from '../logging/text';
 import { BLOCK_LINES, type Block, type LineStore } from './store';
 
 export { escapeRegExp };

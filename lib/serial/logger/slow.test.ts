@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BASE } from './testbase';
+import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 /**

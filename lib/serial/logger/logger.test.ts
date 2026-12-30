@@ -8,7 +8,7 @@ import { simulate } from '../devices/simulate';
 import { NOTE, SENT, CLEAR } from '../store';
 import { DeviceTimeRule } from './deviceTime';
 import { fromPreset, type LoggerSpec } from './logger';
-import { BASE, csvRows } from './testbase';
+import { BASE, csvRows } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 const lab = deviceById('lab-board') as NonNullable<ReturnType<typeof deviceById>>;

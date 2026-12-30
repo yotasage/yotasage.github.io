@@ -2,7 +2,7 @@
 // every reading. Comma-separated, `#` lines first (instrument, settings, rate: the plotter and the INL & DNL
 // analyser skip them), one header line of names with units in brackets (`DCV mean [V]`, which the plotter's
 // `inferUnitFromName` reads), then rows. The first column is the local time with its UTC offset and milliseconds,
-// `2026-12-15T09:30:00.040+01:00` (isoLocal of lib/serial/logger/format.ts), so a file needs no date line and
+// `2026-12-15T09:30:00.040+01:00` (isoLocal of lib/logging/format.ts), so a file needs no date line and
 // midnight and daylight saving need nothing special. An off supply channel, a reading that is no number and a
 // value without a reading in the interval are blank, never 0 (D52, D61). Lines end in CR LF, as the HMC files.
 

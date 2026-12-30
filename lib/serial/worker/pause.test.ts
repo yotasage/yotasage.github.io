@@ -6,8 +6,8 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { fireHoseLine } from '../devices/fireHose';
-import { MemDir } from '../logger/fakefs';
-import type { JournalEntry } from '../logger/journal';
+import { MemDir } from '../../logging/fakefs';
+import type { JournalEntry } from '../../logging/journal';
 import type { InputSignals, OutputSignals, SerialPortLike } from '../port';
 import type { SerialLike } from '../ports';
 import type { PortIds } from '../portRules';

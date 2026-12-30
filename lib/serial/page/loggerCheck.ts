@@ -7,7 +7,7 @@ import type { LoggerSpec } from '../logger/logger';
 import { captureError, capturesError, type CaptureSpec, type ColumnSpec, type DeviceTimeFormat } from '../logger/capture';
 import { patternError, type PatternSpec, type RuleStep } from '../logger/rule';
 import type { StartSpec, StopSpec } from '../logger/gate';
-import type { LogFormat, TimeKind } from '../logger/format';
+import type { LogFormat, TimeKind } from '../../logging/format';
 
 export const MAX_LOGGERS = 32;
 export const MAX_PATTERN = 1024;

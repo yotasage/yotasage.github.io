@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { euZone } from '../../serial/logger/testbase';
+import { euZone } from '../../logging/testbase';
 import { FakeClock, prng, settle } from '../clock';
 import { ScpiError, ScpiSession } from '../scpi/session';
 import { SimHmc8012 } from '../sim/hmc8012';

@@ -10,7 +10,7 @@ import { LineList, ROWS_BASE, type FilterMode, type Query } from './find';
 import { SourceMirror, ValueTrack } from './mirror';
 import type { LoggerSpec } from './logger/logger';
 import { capturesOf } from './logger/capture';
-import type { Dest } from './logger/journal';
+import type { Dest } from '../logging/journal';
 import type { SerialLike } from './ports';
 import type { SerialCore } from './worker/core';
 import type {

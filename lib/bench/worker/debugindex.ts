@@ -34,7 +34,7 @@
 // the episode's end after the checkpoint.
 
 import type { PartInfo, PartsSink } from '../../debuglog';
-import { removeIfThere, type DirLike } from '../../serial/logger/files';
+import { removeIfThere, type DirLike } from '../../logging/files';
 import type { FileView } from './protocol';
 import { GZ, gzipPlainSize, openPlain, settlePair } from '../log/gzip';
 import { CAPTURE_RE, type CaptureEntry } from './debugcaptures';

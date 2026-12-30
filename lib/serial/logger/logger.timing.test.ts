@@ -10,7 +10,7 @@ import { deviceById } from '../devices/index';
 import { recordingLabBoard } from '../devices/labBoard';
 import { simulate } from '../devices/simulate';
 import { fromPreset } from './logger';
-import { BASE } from './testbase';
+import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 const enc = new TextEncoder();

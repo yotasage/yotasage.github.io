@@ -4,9 +4,9 @@
 // writes, says how much was freed). Works on every page of the site; on the serial page itself the page's hook
 // (useLogs.ts) forgets this tab's own files through its worker and drops the folder it holds.
 
-import { asDir, type DirLike } from '../logger/files';
-import { heldSessions } from '../logger/recover';
-import { SERIAL_ROOT } from '../logger/root';
+import { asDir, type DirLike } from '../../logging/files';
+import { heldSessions } from '../../logging/recover';
+import { SERIAL_ROOT } from '../../logging/root';
 import '../../ui/i18nRegister/serialFilesStore';
 import type { TFunc } from '../../ui/i18n';
 import type { ExtraStore, ExtraStoreView } from '../../ui/storageExtras';

@@ -6,9 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { partName, partsDirName } from '../../serial/logger/copy';
-import type { DirLike, FileLike } from '../../serial/logger/files';
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import { partName, partsDirName } from '../../logging/copy';
+import type { DirLike, FileLike } from '../../logging/files';
+import { MemDir, MemFile } from '../../logging/fakefs';
 import { settle } from '../clock';
 import { dataRows, DEC } from '../log/testrig';
 import type { FileView } from './protocol';

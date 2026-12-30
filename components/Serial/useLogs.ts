@@ -5,10 +5,10 @@
 // which gives the loggers' destinations to the worker; recover.ts and copy.ts load on first use.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
-import { canPickFolder, downloadEntry, downloadName, keptLength, logBlob, offerDownload } from '../../lib/serial/logger/download';
-import { asDir, serialRoot } from '../../lib/serial/logger/files';
-import type { JournalEntry } from '../../lib/serial/logger/journal';
-import type { FoundLog } from '../../lib/serial/logger/recover';
+import { canPickFolder, downloadEntry, downloadName, keptLength, logBlob, offerDownload } from '../../lib/logging/download';
+import { asDir, serialRoot } from '../../lib/logging/files';
+import type { JournalEntry } from '../../lib/logging/journal';
+import type { FoundLog } from '../../lib/logging/recover';
 import { folderPermission, loadFolder, pickFolder, saveFolder } from '../../lib/serial/page/folder';
 import { setKeptHook } from '../../lib/serial/page/keptHook';
 import { logRows, type LogRow } from '../../lib/serial/page/logs';
@@ -17,12 +17,12 @@ import type { TFunc } from '../../lib/ui/i18n';
 import type { WaitHandle } from '../../lib/waits/registry';
 import { waits } from './waits';
 
-type RecoverModule = typeof import('../../lib/serial/logger/recover');
-type CopyModule = typeof import('../../lib/serial/logger/copy');
+type RecoverModule = typeof import('../../lib/logging/recover');
+type CopyModule = typeof import('../../lib/logging/copy');
 // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
-const loadRecover = () => import('../../lib/serial/logger/recover') as Promise<RecoverModule>;
+const loadRecover = () => import('../../lib/logging/recover') as Promise<RecoverModule>;
 // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
-const loadCopy = () => import('../../lib/serial/logger/copy') as Promise<CopyModule>;
+const loadCopy = () => import('../../lib/logging/copy') as Promise<CopyModule>;
 
 /** `ready`: the copy runs; `ask`: "Reconnect folder" (after a restart, or `refused` once the visitor said no). */
 export type FolderState =

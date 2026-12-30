@@ -13,7 +13,7 @@ import { PageProbe } from './probes/page';
 import type { DebugProbe } from './host';
 import { DebugLog } from './record';
 import { RingSink } from './sink';
-import { fixedZone } from '../serial/logger/format';
+import { fixedZone } from '../logging/format';
 
 class RingSinkText {
   readonly clock = new FakeDebugClock();

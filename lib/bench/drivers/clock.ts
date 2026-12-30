@@ -21,7 +21,7 @@
 import type { Clock } from '../clock';
 import type { Reply, ScpiSession } from '../scpi/session';
 
-/** Minutes east of UTC at an instant (lib/serial/logger/format.ts `TimeZone`). */
+/** Minutes east of UTC at an instant (lib/logging/format.ts `TimeZone`). */
 export interface Zone {
   offset(wall: number): number;
 }

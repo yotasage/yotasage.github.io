@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
+import { MemDir } from '../../logging/fakefs';
 import { parseTimestampMs } from '../../waveforms/timestamp';
 import { adcPeriodMs, Hmc8012, HMC8012_POLICY } from '../drivers/hmc8012';
 import { Hmc8042, HMC8042_POLICY } from '../drivers/hmc8042';

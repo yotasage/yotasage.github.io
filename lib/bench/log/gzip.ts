@@ -10,7 +10,7 @@
 // commit: while both are there, the plain one is the file and the `.gz` may be half made or not yet checked
 // (`settlePair` deletes it).
 
-import { errName, removeIfThere, type DirLike } from '../../serial/logger/files';
+import { errName, removeIfThere, type DirLike } from '../../logging/files';
 
 export const GZ = '.gz';
 export const GZ_MIME = 'application/gzip';

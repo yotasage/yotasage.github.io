@@ -1,8 +1,8 @@
 // npm run check: the serial monitor's checks. (1) The device unit tests (lib/serial/devices/*.test.ts, also run by
 // the site's npm test) compiled here and run with node:test, one row per device; (2) the S2 engine's unit tests
 // (lib/serial/*.test.ts: decode, ansi, lines, store, find), one row per module, and its bench in Node (bench-lines.mjs:
-// ingest rate, B-MEM's worker share for 1 M lines, B-FIND), and the S3a loggers' tests (lib/serial/logger/*.test.ts,
-// one row per part) and bench (bench-loggers.mjs: the lab board's day through four loggers, B-RATE-LOG in Node);
+// ingest rate, B-MEM's worker share for 1 M lines, B-FIND), and the S3a loggers' tests (lib/serial/logger/*.test.ts and
+// lib/logging/*.test.ts, one row per part) and bench (bench-loggers.mjs: the lab board's day through four loggers, B-RATE-LOG in Node);
 // (3) the fake Web Serial in a plain Edge page served on 127.0.0.1:3050 and in that page's dedicated worker: open,
 // read, write, signals, errors, unplug and replug; (4) the S3b storage in Edge started by path (storage.mjs): recovery
 // after a killed renderer and the disk copy into the real test folder (B-JOURNAL, B-COPY). Prints one line per row

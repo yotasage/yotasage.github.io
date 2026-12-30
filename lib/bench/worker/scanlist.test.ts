@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
+import { MemDir } from '../../logging/fakefs';
 import { FakeClock } from '../clock';
 import { ZONE } from '../log/testrig';
 import type { SerialPortLike } from '../../serial/port';

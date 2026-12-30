@@ -6,12 +6,12 @@
 const MARKER = '__SERIAL_WORKER__';
 importScripts('/serial-lib.js');
 const L = self.__serialLib.load;
-const { PortManager } = L('ports');
-const { TouchGuardError } = L('port');
-const { paceSchedule } = L('pacing');
-const { requestFilter } = L('portRules');
-const P = L('profiles');
-const { fireHoseLine } = L('devices/fireHose');
+const { PortManager } = L('serial/ports');
+const { TouchGuardError } = L('serial/port');
+const { paceSchedule } = L('serial/pacing');
+const { requestFilter } = L('serial/portRules');
+const P = L('serial/profiles');
+const { fireHoseLine } = L('serial/devices/fireHose');
 const ctl = () => self.__fakeSerial;
 const enc = new TextEncoder();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

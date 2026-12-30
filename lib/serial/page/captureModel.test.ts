@@ -8,7 +8,7 @@ import '../logger/mods';
 import type { LoggerSpec } from '../logger/logger';
 import type { StepCapture } from '../logger/steps';
 import { compilePattern, compileSteps } from '../logger/stepsCompile';
-import { BASE } from '../logger/testbase';
+import { BASE } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
 import {
   checkCaptureList, checkListCapture, readCaptures, renameValue, uniqueValueName, writeCaptures,

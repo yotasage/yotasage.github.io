@@ -14,7 +14,7 @@
 // millisecond, shown in the zone's local time. The offset follows the PC's clock without jumps (`PcClock`, since
 // 2026-12-29) and is one for all instruments of a session, so their rows are on one scale exactly (D20).
 
-import { dateText, offsetText, type ClockPair, type TimeZone } from '../../serial/logger/format';
+import { dateText, offsetText, type ClockPair, type TimeZone } from '../../logging/format';
 import { type SensorSetup, tempAscii } from '../drivers/hmc8012sensor';
 
 export const EOL = '\r\n';

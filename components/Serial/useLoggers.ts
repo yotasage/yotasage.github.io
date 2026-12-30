@@ -6,7 +6,7 @@
 // (suggestRule) and Record (D28, with "include the lines already shown").
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
-import type { JournalEntry } from '../../lib/serial/logger/journal';
+import type { JournalEntry } from '../../lib/logging/journal';
 import type { LoggerSpec } from '../../lib/serial/logger/logger';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { ListCapture } from '../../lib/serial/page/captureList';

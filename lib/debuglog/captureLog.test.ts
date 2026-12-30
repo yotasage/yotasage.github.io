@@ -26,7 +26,7 @@ import { DebugLog } from './record';
 import { DebugRelay } from './relay';
 import { PartsSink, type LineSpan } from './sink';
 import type { TraceMode } from './bus';
-import { fixedZone } from '../serial/logger/format';
+import { fixedZone } from '../logging/format';
 
 const KB = 1024;
 

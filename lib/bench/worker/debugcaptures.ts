@@ -9,7 +9,7 @@
 
 import type { CaptureFile, CaptureInfo, CaptureSink, PartDir, PartFile } from '../../debuglog';
 import { GZ, gzipPlainSize, settlePair } from '../log/gzip';
-import type { DirLike } from '../../serial/logger/files';
+import type { DirLike } from '../../logging/files';
 
 /** A capture file's name: `<session>_capture-<nnnn>-<trigger>.txt`, maybe `.gz` (G8b: a part's recovery
  * `…-episode-close-<source>`, the source in lower case letters, digits and hyphens). */

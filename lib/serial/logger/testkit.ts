@@ -5,8 +5,8 @@ import type { SimResult } from '../devices/simulate';
 import { LineSplitter, type LineOptions } from '../lines';
 import { LineStore } from '../store';
 import { LoggerSet, type LoggerSetOptions } from './logger';
-import { MemorySink } from './sink';
-import { euZone } from './testbase';
+import { MemorySink } from '../../logging/sink';
+import { euZone } from '../../logging/testbase';
 
 export class Rig {
   now = 0;

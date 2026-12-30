@@ -16,8 +16,8 @@
 // and the lines stay kept in memory as before.
 
 import type { Clock } from '../clock';
-import { errName, removeIfThere, syncHandle, type DirLike, type SyncHandle } from '../../serial/logger/files';
-import { sessionDirs } from '../../serial/logger/recover';
+import { errName, removeIfThere, syncHandle, type DirLike, type SyncHandle } from '../../logging/files';
+import { sessionDirs } from '../../logging/recover';
 
 export const PENDING_FILE = 'pending-events.txt';
 /** The first line of a rewritten file: how many earlier lines were not kept. */

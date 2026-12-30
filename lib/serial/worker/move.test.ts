@@ -4,9 +4,9 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../logger/fakefs';
-import type { JournalEntry } from '../logger/journal';
-import { csvRows } from '../logger/testbase';
+import { MemDir } from '../../logging/fakefs';
+import type { JournalEntry } from '../../logging/journal';
+import { csvRows } from '../../logging/testbase';
 import { moveLogger, newEntry, planLoggers, placedSpec, waitingFor, type LoggerEntry, type Placed } from '../page/loggers';
 import { SerialCore } from './core';
 import type { Command, StorageEvent, WorkerEvent } from './protocol';

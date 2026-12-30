@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 import { DebugRelay, expand, type CategoryId, type RelayBatch, type TraceMode, type TraceTuple } from '../../debuglog';
 import { FakeTarget } from '../../debuglog/fakes';
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import { MemDir, MemFile } from '../../logging/fakefs';
 import type { BenchStore } from '../log/store';
 import { DEC } from '../log/testrig';
 import { readDownload } from './debugdownload';

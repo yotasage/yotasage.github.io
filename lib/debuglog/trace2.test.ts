@@ -6,7 +6,7 @@ import { detailsText, field } from './format';
 import { clip } from './probes/types';
 import { CMD_MAX, TEXT_MAX, Trace2Writer, expand, parseDetails, type ExpandedTuple, type Trace2Kind, type Trace2Options } from './trace2';
 import type { TraceTuple } from './tuple';
-import { TimeWriter, fixedZone } from '../serial/logger/format';
+import { TimeWriter, fixedZone } from '../logging/format';
 
 const W0 = 1765787400000; // 2026-12-15 08:30 UTC, the times are the PC's (wall) ms
 const KEYS = ['HMC8012:029677825', 'HMC8012:029781787', 'HMC8012:029677826', 'HMC8012:029781788'];

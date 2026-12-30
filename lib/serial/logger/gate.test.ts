@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { StartSpec, StopSpec } from './gate';
-import { BASE } from './testbase';
+import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 /** Lines `line 0`…`line 99` a second apart from BASE through one text logger; which were logged, per file. */

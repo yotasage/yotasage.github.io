@@ -15,7 +15,7 @@ import { PageProbe } from './probes/page';
 import { DebugLog } from './record';
 import { DebugRelay, type RelayBatch } from './relay';
 import { PartsSink, RingSink } from './sink';
-import { fixedZone } from '../serial/logger/format';
+import { fixedZone } from '../logging/format';
 
 function setup(capBytes?: number, partBytes?: number) {
   const clock = new FakeDebugClock();

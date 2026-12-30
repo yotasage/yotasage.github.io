@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
+import { MemDir } from '../../logging/fakefs';
 import { HMC8012_POLICY } from '../drivers/hmc8012';
 import { HMC8042_POLICY } from '../drivers/hmc8042';
 import { refusal } from '../scpi/policy';

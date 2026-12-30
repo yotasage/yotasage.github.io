@@ -5,8 +5,8 @@
 (function () {
   'use strict';
   const L = __serialLib.load;
-  const { SerialClient } = L('client');
-  const { RegexTrial } = L('worker/trialClient');
+  const { SerialClient } = L('serial/client');
+  const { RegexTrial } = L('serial/worker/trialClient');
   const CON = { usbVendorId: 0x1209, usbProductId: 0x5e05 };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (what, ok, ms = 10000) => {

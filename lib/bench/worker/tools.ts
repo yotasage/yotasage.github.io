@@ -4,7 +4,7 @@
 // and the files found on load, (M1) the core's Stop. M1 also reaches `log` (`plan`), the views and new logs through
 // one line each in core.ts.
 
-import type { ClockPair, TimeZone } from '../../serial/logger/format';
+import type { ClockPair, TimeZone } from '../../logging/format';
 import type { ActionName } from '../scpi/policy';
 import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply, DebugMarkReply } from './protocol';
 import { Clocks } from './clocks';

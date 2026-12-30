@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { readPart } from '../../inl/logs';
-import type { MemDir } from '../../serial/logger/fakefs';
-import type { LogFile } from '../../serial/logger/sink';
+import type { MemDir } from '../../logging/fakefs';
+import type { LogFile } from '../../logging/sink';
 import { parseHmcLog } from '../../waveforms/hmcLog';
 import { settle } from '../clock';
 import type { MeterReading } from '../drivers/hmc8012';

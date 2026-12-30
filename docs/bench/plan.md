@@ -215,7 +215,7 @@ listed in those files.
 4. **Drivers** (`lib/bench/drivers/`): one per model or family, matched by `*IDN?` (Hameg instruments answer
    `HAMEG,<model>,<serial>,<firmware>`), declaring capabilities.
 5. **Logging and data** (`lib/bench/log/`): timestamped readings from many instruments on the shared logging engine
-   (D9, D31; today `lib/serial/logger/`, moving to `lib/logging/`); reading the instruments' own log files back
+   (D9, D31; `lib/logging/`); reading the instruments' own log files back
    (`DATA:LIST?`, `DATA:DATA?`); exports and hand-offs.
 6. **Page** (`components/Bench/`, `pages/instruments/main.tsx`, `styles/Bench*.module.css`; D30):
    built from each driver's declared capabilities.

@@ -1,7 +1,7 @@
 // Instrument control's own debug-log probes (G2, docs/debug-log/plan.md "What it records"): storage, links and the
 // SCPI trace, run in the bench worker by worker/debuglog.ts. Like the generic probes of lib/debuglog they do nothing
 // until the recorder starts them for a ticked category: then they set the optional hooks of the shared journal
-// (`Journal.timing`, lib/serial/logger/journal.ts) and of the SCPI sessions (`ScpiSession.tap`), and take them away
+// (`Journal.timing`, lib/logging/journal.ts) and of the SCPI sessions (`ScpiSession.tap`), and take them away
 // again at stop, so while a category is off its hot paths cost one null check and nothing else.
 //
 // storage: every journal write, flush and manifest write over 20 ms is a line (file, bytes, ms) and a tracked value
@@ -18,7 +18,7 @@
 import type { CategoryId, DebugProbe, DebugRecorder } from '../../debuglog';
 import { CMD_MAX, TEXT_MAX, TraceBus, unavailable } from '../../debuglog';
 import { clip, listen, type ListenerTarget } from '../../debuglog/probes/types';
-import type { Journal, JournalOp, JournalTiming } from '../../serial/logger/journal';
+import type { Journal, JournalOp, JournalTiming } from '../../logging/journal';
 import type { ScpiSession, SessionTap } from '../scpi/session';
 
 /** The parts of `navigator.storage` the storage probe reads (both exist in a worker in Chromium). */

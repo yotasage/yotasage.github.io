@@ -3,15 +3,15 @@
 /* global self, importScripts */
 importScripts('/serial-lib.js');
 const L = self.__serialLib.load;
-const { Journal } = L('logger/journal');
-const { serialRoot, asDir } = L('logger/files');
-const { DiskCopy } = L('logger/copy');
-const { LoggerSet } = L('logger/logger');
-const { fileName } = L('logger/rotate');
-const { LOCAL_ZONE } = L('logger/format');
-const { LineStore } = L('store');
-const { LineSplitter } = L('lines');
-const { fireHoseLine } = L('devices/fireHose');
+const { Journal } = L('logging/journal');
+const { serialRoot, asDir } = L('logging/files');
+const { DiskCopy } = L('logging/copy');
+const { LoggerSet } = L('serial/logger/logger');
+const { fileName } = L('logging/rotate');
+const { LOCAL_ZONE } = L('logging/format');
+const { LineStore } = L('serial/store');
+const { LineSplitter } = L('serial/lines');
+const { fireHoseLine } = L('serial/devices/fireHose');
 
 const RATE = 15; // lines per ms: the fire hose, 1.005 MB/s (B-RATE)
 const enc = new TextEncoder();

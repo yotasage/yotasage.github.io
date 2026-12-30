@@ -9,7 +9,7 @@ import './mods';
 import type { CaptureSpec } from './capture';
 import type { LoggerSpec } from './logger';
 import { escapeTemplate, parseTemplate, renameInTemplate, templateNames, writeTemplate } from './template';
-import { BASE } from './testbase';
+import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 const NUM = String.raw`-?\d+(?:\.\d+)?`;

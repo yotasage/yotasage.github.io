@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { createCapture, parseDeviceTime, readValues, regexGroups, toNumber, captureError } from './capture';
 import { DeviceTimeRule } from './deviceTime';
 import { patternError, Rule } from './rule';
-import { Throttle } from './throttle';
-import { BASE } from './testbase';
+import { Throttle } from '../../logging/throttle';
+import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 const LINES = ['Internal, sine 1000 Hz, T1 31.25 C', 'Internal, dc, code 4, T1 not ready', 'boot: WARN low battery', 'ERROR: bus fault', 'ok'];

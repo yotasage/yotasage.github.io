@@ -5,9 +5,9 @@
 (function () {
   'use strict';
   const L = self.__serialLib.load;
-  const { serialRoot } = L('logger/files');
-  const { heldSessions, scanLogs, logFile } = L('logger/recover');
-  const { fireHoseLine } = L('devices/fireHose');
+  const { serialRoot } = L('logging/files');
+  const { heldSessions, scanLogs, logFile } = L('logging/recover');
+  const { fireHoseLine } = L('serial/devices/fireHose');
   let worker = null;
 
   function startWorker() {

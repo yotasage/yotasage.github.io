@@ -3,9 +3,9 @@
 // storage, whose sync access handles exist only here. The string below marks this chunk for the browser harness,
 // which puts its fake Web Serial in front of it (B1b).
 
-import { LOCAL_ZONE } from '../../serial/logger/format';
-import { readPair, readTick } from '../../serial/logger/pcclock';
-import { heldSessions } from '../../serial/logger/recover';
+import { LOCAL_ZONE } from '../../logging/format';
+import { readPair, readTick } from '../../logging/pcclock';
+import { heldSessions } from '../../logging/recover';
 import { stamp } from '../../serial/port';
 import { realClock } from '../clock';
 import { benchRoot } from '../log/store';

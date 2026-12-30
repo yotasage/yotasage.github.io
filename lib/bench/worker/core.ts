@@ -12,9 +12,9 @@
 // What the page gets is throttled: one timer, at most one message per `liveMs` (100 ms): a full snapshot when the
 // structure changed, else the live numbers. A `done` is preceded by the snapshot it led to.
 
-import type { DirLike } from '../../serial/logger/files';
-import type { ClockPair, TimeZone } from '../../serial/logger/format';
-import { PcClock } from '../../serial/logger/pcclock';
+import type { DirLike } from '../../logging/files';
+import type { ClockPair, TimeZone } from '../../logging/format';
+import { PcClock } from '../../logging/pcclock';
 import type { Clock } from '../clock';
 import type { Instrument } from '../drivers/identify';
 import { Hmc8012, type MeterEvent, type MeterReading } from '../drivers/hmc8012';

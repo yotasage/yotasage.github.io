@@ -9,7 +9,7 @@ import { deviceById } from '../devices/index';
 import { simulate } from '../devices/simulate';
 import { capturesError, capturesOf, createCapture, createCaptures, type CaptureSpec } from './capture';
 import type { LegacyLoggerSpec, LoggerSpec } from './logger';
-import { BASE, csvRows } from './testbase';
+import { BASE, csvRows } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 const NUM = String.raw`-?\d+(?:\.\d+)?`;

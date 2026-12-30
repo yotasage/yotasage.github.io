@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
-import type { LogFile } from '../../serial/logger/sink';
+import { MemDir } from '../../logging/fakefs';
+import type { LogFile } from '../../logging/sink';
 import { compressFile, joinPlain, memberName, packMember } from './gzip';
 import { livePackable, recoveredBlob, recoveredGz, recoverFiles, removeRecovered, tidy, type BenchStore } from './store';
 import { bench, DEC, ENC, gunzipText, hash } from './testrig';

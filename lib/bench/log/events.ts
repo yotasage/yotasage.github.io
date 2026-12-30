@@ -6,7 +6,7 @@
 //   2026-12-15T09:30:00.000+01:00<TAB>session<TAB>start<TAB>session=s-…
 //   2026-12-15T09:30:00.412+01:00<TAB>HMC8012:029970603<TAB>state<TAB>func=VOLT; range=40; rate=SLOW; …
 //
-// A line starting with `#` is a comment; the clock pair line (as lib/serial/logger/format.ts `clockLine`) is one,
+// A line starting with `#` is a comment; the clock pair line (as lib/logging/format.ts `clockLine`) is one,
 // written at the start and every hour: it ties the PC's clock to the stamps the rows' times come from. Every other
 // line has four fields split by a tab: the PC's local date and time with the UTC offset (ISO 8601, milliseconds),
 // the source (`session`, or the instrument's key `<model>:<serial>`), the kind (one word from KINDS) and the
@@ -27,8 +27,8 @@ import type { MeterEvent, MeterState } from '../drivers/hmc8012';
 import type { SupplyEvent, SupplyState } from '../drivers/hmc8042';
 import type { Instrument } from '../drivers/identify';
 import type { CloseInfo } from '../transport/transport';
-import { clockLine, isoLocal, localFields, type ClockPair } from '../../serial/logger/format';
-import type { LogFile } from '../../serial/logger/sink';
+import { clockLine, isoLocal, localFields, type ClockPair } from '../../logging/format';
+import type { LogFile } from '../../logging/sink';
 import { eventsName } from './names';
 import { parsePending } from './pending';
 import type { BenchStore } from './store';

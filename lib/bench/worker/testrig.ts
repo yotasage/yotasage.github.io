@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
+import { MemDir } from '../../logging/fakefs';
 import { FakeClock } from '../clock';
 import { dataRows, DEC, eventLines, ZONE } from '../log/testrig';
 import type { ActionName } from '../scpi/policy';

@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { fireHoseLine } from '../devices/fireHose';
 import { LineSplitter } from '../lines';
 import { LineStore } from '../store';
-import { lines, logFile, rig, settle } from './fakefs';
-import { MANIFEST_SLOTS, type JournalEvent } from './journal';
+import { lines, logFile, rig, settle } from '../../logging/fakefs';
+import { MANIFEST_SLOTS, type JournalEvent } from '../../logging/journal';
 import { LoggerSet } from './logger';
-import { readManifest } from './recover';
-import { MemorySink, type LogFile, type LogSink } from './sink';
-import { BASE, euZone } from './testbase';
+import { readManifest } from '../../logging/recover';
+import { MemorySink, type LogFile, type LogSink } from '../../logging/sink';
+import { BASE, euZone } from '../../logging/testbase';
 
 test('journal: four loggers write the same bytes as MemorySink, across rotations, with the manifest up to date', async () => {
   const { time, j, dir } = await rig();

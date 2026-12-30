@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isoLocal } from '../../serial/logger/format';
-import type { LogFile } from '../../serial/logger/sink';
+import { isoLocal } from '../../logging/format';
+import type { LogFile } from '../../logging/sink';
 import type { SupplyReading } from '../drivers/hmc8042';
 import { combineFiles, type CombineSource } from './combine';
 import { MeterLog, SupplyLog } from './instrumentLog';

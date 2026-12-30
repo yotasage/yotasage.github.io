@@ -6,8 +6,8 @@
 // engine writes them (D605) and a CSV sample. A new logger starts with one click (D150).
 import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { DEVICE_IDS } from './SerialToolbar';
-import { fileName, type RotateSpec } from '../../lib/serial/logger/rotate';
-import { LOCAL_ZONE, type LogFormat, type TimeKind } from '../../lib/serial/logger/format';
+import { fileName, type RotateSpec } from '../../lib/logging/rotate';
+import { LOCAL_ZONE, type LogFormat, type TimeKind } from '../../lib/logging/format';
 import type { StartSpec, StopSpec } from '../../lib/serial/logger/gate';
 import type { LoggerSpec } from '../../lib/serial/logger/logger';
 import type { RuleStep } from '../../lib/serial/logger/rule';

@@ -1,4 +1,4 @@
-// The bench's storage (D43, D49): a thin layer over the serial monitor's journal (lib/serial/logger/journal.ts,
+// The bench's storage (D43, D49): a thin layer over the serial monitor's journal (lib/logging/journal.ts,
 // used as it is) with the root folder `bench` in the origin's private storage. One session folder per worker life;
 // every data file and the events file is one journal entry, written through a sync access handle (dedicated worker
 // only). B1a has the journal, recovery on load and Download; K2 (D68) the live copy to a folder (worker/folder.ts,
@@ -13,16 +13,16 @@
 // (a flush can take 10 ms, which would delay the stamp of a meter reply). A closed file's handle is released at the
 // next flush: `released` fires then, and only then may the file be offered for download (D49).
 //
-// The journal's Web Lock is named `serial-journal:<session>` whatever the root (a fixed prefix in journal.ts):
+// The journal's Web Lock is named `serial-journal:<session>` whatever the root (journal.ts's default prefix):
 // harmless, as session names are random and recovery only looks at the folders of its own root.
 
 import type { Clock } from '../clock';
-import { keptLength, logBlob, MIME } from '../../serial/logger/download';
-import { errName, removeIfThere, type DirLike } from '../../serial/logger/files';
-import type { LogFormat } from '../../serial/logger/format';
-import { Journal, type JournalEntry, type Manifest } from '../../serial/logger/journal';
-import { logFile, prune, readManifest, sessionDirs, settle, type FoundLog, type LogStatus } from '../../serial/logger/recover';
-import type { LogFile } from '../../serial/logger/sink';
+import { keptLength, logBlob, MIME } from '../../logging/download';
+import { errName, removeIfThere, type DirLike } from '../../logging/files';
+import type { LogFormat } from '../../logging/format';
+import { Journal, type JournalEntry, type Manifest } from '../../logging/journal';
+import { logFile, prune, readManifest, sessionDirs, settle, type FoundLog, type LogStatus } from '../../logging/recover';
+import type { LogFile } from '../../logging/sink';
 import type { LogTime } from './hmcFormat';
 import { isCombinedName, NameCounter, parseDataName } from './names';
 import { compressFile, GZ, GZ_MIME, gunzipBlob, gzipBlob, joinGz, joinPlain, memberName, memberNames, membersSize, packMember, settlePair, type PackOptions, type Packed } from './gzip';
@@ -455,7 +455,7 @@ export class BenchStore {
 // --- recovery on load (D43) ----------------------------------------------------------------------------------------
 
 /** The files of sessions that are not alive, oldest session first. `alive(session)`: in the worker, the store's
- * own session or one whose lock is held (`heldSessions()` of lib/serial/logger/recover.ts). As the serial monitor's
+ * own session or one whose lock is held (`heldSessions()` of lib/logging/recover.ts). As the serial monitor's
  * `scanLogs`, and BL552: a file kept compressed (`<id>.gz` only) is found too, and a `.gz` beside its plain file (a
  * compress cut by a crash) is deleted first (gzip.ts `settlePair`). */
 export async function recoverFiles(root: DirLike, alive: (session: string) => boolean): Promise<RecoveredFile[]> {

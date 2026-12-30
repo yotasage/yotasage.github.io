@@ -30,7 +30,7 @@
 // memory whole (a night of logs is several MB per file); the output goes out in pieces of 256 kB. The work gives
 // the event loop back every `sliceMs` of real time and reports its progress in input rows then.
 
-import type { TimeZone } from '../../serial/logger/format';
+import type { TimeZone } from '../../logging/format';
 import { settle } from '../clock';
 import { adcPeriodMs } from '../drivers/hmc8012';
 import { CsvRowWriter } from './csvFormat';

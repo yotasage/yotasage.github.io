@@ -12,10 +12,9 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, printSummary, record, ROOT, serve, timeLimit } from './lib.mjs';
+import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, LIB_DIR, printSummary, record, ROOT, serve, SERIAL_DIR as SERIAL, timeLimit } from './lib.mjs';
 
 export const S4C_PORT = 3053;
-const SERIAL = join(ROOT, 'lib', 'serial');
 
 /** lib/serial/worker (not spawn.ts) and client.ts with what they import, and with `tests` the S4c tests. */
 function compileAll({ tests = false } = {}) {
@@ -24,7 +23,7 @@ function compileAll({ tests = false } = {}) {
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
-      isolatedModules: true, skipLibCheck: true, strict: true, noEmit: false, outDir, rootDir: SERIAL,
+      isolatedModules: true, skipLibCheck: true, strict: true, noEmit: false, outDir, rootDir: LIB_DIR,
       typeRoots: [join(ROOT, 'node_modules', '@types')], types: ['node'],
     },
     files: [join(SERIAL, 'client.ts'), ...worker.map((f) => join(SERIAL, 'worker', f))],
@@ -34,7 +33,7 @@ function compileAll({ tests = false } = {}) {
   const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
-  const tfiles = tests ? readdirSync(join(outDir, 'worker')).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, 'worker', f)) : [];
+  const tfiles = tests ? readdirSync(join(outDir, 'serial', 'worker')).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, 'serial', 'worker', f)) : [];
   return { outDir, tests: tfiles, cleanup: () => rmSync(outDir, { recursive: true, force: true }) };
 }
 const PORTS = [{ device: 'command-console', granted: true }];
@@ -62,7 +61,7 @@ const DEVICE_LOG = `
 `;
 
 const WORKER = `importScripts('/fake.js', '/serial-lib.js');
-self.__serialLib.load('worker/serial.worker');
+self.__serialLib.load('serial/worker/serial.worker');
 self.addEventListener('message', (e) => {
   if (e.data && e.data.type === '__rx') self.postMessage({ type: '__rx', id: e.data.id, log: self.__devInput.splice(0) });
 });
@@ -108,7 +107,7 @@ export async function runS4c({ only = null } = {}) {
       '/fake.js': fake,
       '/serial-lib.js': lib,
       '/worker.js': WORKER,
-      '/trial-worker.js': "importScripts('/serial-lib.js');\nself.__serialLib.load('worker/trial.worker');\n",
+      '/trial-worker.js': "importScripts('/serial-lib.js');\nself.__serialLib.load('serial/worker/trial.worker');\n",
     });
     browser = await launchEdge();
     const scenario = async (name, row, ms, check) => {

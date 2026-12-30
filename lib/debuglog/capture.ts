@@ -23,7 +23,7 @@ import type { TraceTuple } from './tuple';
 import { TupleRing } from './captureRing';
 import { SEVERITY_NAMES, TriggerTable, type Hit, type Observation, type Severity } from './captureTriggers';
 import { reasonsText, type CaptureEvents, type CaptureFile, type CaptureInfo, type CaptureKind, type CaptureOptions, type CaptureSink, type CaptureStats, type ObserveResult, type Reason, type WindowRequest } from './captureTypes';
-import { LOCAL_ZONE, TimeWriter } from '../serial/logger/format';
+import { LOCAL_ZONE, TimeWriter } from '../logging/format';
 import { EpisodeKeeper, episodeSettings, type EpisodeSettings } from './episode';
 import type { CaptureConfig } from './settings';
 

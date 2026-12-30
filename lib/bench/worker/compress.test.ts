@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import { MemDir, MemFile } from '../../logging/fakefs';
 import { gunzipBlob } from '../log/gzip';
 import { DEC, ENC, gunzipText } from '../log/testrig';
 import type { FileView } from './protocol';

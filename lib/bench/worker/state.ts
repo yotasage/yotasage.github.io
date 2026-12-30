@@ -1,8 +1,8 @@
 // What the bench core keeps per port and per instrument, the rules that tell a power cycle from a pulled cable,
 // and how its records become the views the page gets (protocol.ts). No behaviour of its own: core.ts drives it.
 
-import type { DirLike } from '../../serial/logger/files';
-import type { LogFile } from '../../serial/logger/sink';
+import type { DirLike } from '../../logging/files';
+import type { LogFile } from '../../logging/sink';
 import { adcPeriodMs, type Hmc8012, type MeterState } from '../drivers/hmc8012';
 import type { Hmc8042, SupplyState } from '../drivers/hmc8042';
 import { policyFor, type DriverId, type Instrument } from '../drivers/identify';

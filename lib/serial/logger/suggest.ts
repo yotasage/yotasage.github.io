@@ -10,7 +10,7 @@
 import { readValues } from './capture';
 import type { Separator, Step } from './steps';
 import { runSteps } from './stepsRun';
-import { escapeRegExp } from './text';
+import { escapeRegExp } from '../../logging/text';
 
 export interface RuleSuggestion {
   /** Regex source with one named group. */

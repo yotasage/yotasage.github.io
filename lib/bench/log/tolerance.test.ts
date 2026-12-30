@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { LogFile } from '../../serial/logger/sink';
+import type { LogFile } from '../../logging/sink';
 import type { SupplyReading } from '../drivers/hmc8042';
 import { combineFiles, dataHead, type CombineSource } from './combine';
 import { MeterLog, SupplyLog } from './instrumentLog';

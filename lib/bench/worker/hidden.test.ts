@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
+import { MemDir } from '../../logging/fakefs';
 import { DEC } from '../log/testrig';
 import { REMEMBERED_FILE } from './core';
 import { readRemembered, writeRemembered, type Remembered } from './state';

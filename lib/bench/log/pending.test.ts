@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { MemDir } from '../../serial/logger/fakefs';
-import type { LogFile } from '../../serial/logger/sink';
+import type { MemDir } from '../../logging/fakefs';
+import type { LogFile } from '../../logging/sink';
 import { PENDING_MAX } from './events';
 import { PENDING_FILE, recoverPending } from './pending';
 import { recoverFiles, tidy } from './store';

@@ -6,7 +6,7 @@
 // hose, as CSV and as a text template. Prints one row per measurement and, last,
 // `BENCH <json>` for check.mjs.
 //
-// usage: node bench-loggers.mjs [folder of compiled lib/serial]
+// usage: node bench-loggers.mjs [folder compileSerial made]
 
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -20,12 +20,12 @@ if (!dir) {
   cleanup = c.cleanup;
 }
 const require = createRequire(join(dir, 'bench.js'));
-const { BASE } = require('./logger/testbase.js');
-const { Rig } = require('./logger/testkit.js');
-const { fromPreset } = require('./logger/logger.js');
-const { simulate } = require('./devices/simulate.js');
-const { deviceById } = require('./devices/index.js');
-const { fireHoseLine } = require('./devices/fireHose.js');
+const { BASE } = require('./logging/testbase.js');
+const { Rig } = require('./serial/logger/testkit.js');
+const { fromPreset } = require('./serial/logger/logger.js');
+const { simulate } = require('./serial/devices/simulate.js');
+const { deviceById } = require('./serial/devices/index.js');
+const { fireHoseLine } = require('./serial/devices/fireHose.js');
 
 const rows = [];
 const row = (name, ok, detail) => {
@@ -110,9 +110,9 @@ const row = (name, ok, detail) => {
 
 // --- V1a: captures built of steps against the hand-written regex (D502, D531) ---------------------------------------
 {
-  const { createCapture } = require('./logger/capture.js');
-  const { compileSteps } = require('./logger/stepsCompile.js');
-  require('./logger/mods.js'); // runs the modifiers, as the worker does (D532)
+  const { createCapture } = require('./serial/logger/capture.js');
+  const { compileSteps } = require('./serial/logger/stepsCompile.js');
+  require('./serial/logger/mods.js'); // runs the modifiers, as the worker does (D532)
   const lab = deviceById('lab-board');
   const gps = deviceById('gps-receiver');
   const labLines = (await simulate(lab.program, { seconds: 3600, seed: 1, lineEnd: '\r\n' })).text.split(/\r?\n/);
@@ -152,8 +152,8 @@ const row = (name, ok, detail) => {
 
 // --- V1b: a logger of ten values (captures built of steps, planned from the list) on the fire hose (D501, D554) ------
 {
-  const { planCaptures } = require('./page/capturePlan.js');
-  const { compileSteps } = require('./logger/stepsCompile.js');
+  const { planCaptures } = require('./serial/page/capturePlan.js');
+  const { compileSteps } = require('./serial/logger/stepsCompile.js');
   const LINES = 150_000;
   const enc = new TextEncoder();
   const chunks = [];

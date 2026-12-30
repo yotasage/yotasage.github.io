@@ -3,7 +3,7 @@ import { fileMatches, type FileFilter, type FileSort, filterOn, NO_FILTER, sortF
 import { readsFiles } from '../../lib/bench/view/stick';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, DebugLogView, FileView, FolderView, InstrumentView } from '../../lib/bench/worker/protocol';
-import { offerDownload } from '../../lib/serial/logger/download';
+import { offerDownload } from '../../lib/logging/download';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import frame from '../../styles/BenchFrame.module.css';

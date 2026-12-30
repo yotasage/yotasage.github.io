@@ -24,9 +24,9 @@
 
 import type { PartInfo } from '../../debuglog';
 import { parseDetails } from '../../debuglog/trace2';
-import { isoLocal, type TimeZone } from '../../serial/logger/format';
+import { isoLocal, type TimeZone } from '../../logging/format';
 import { openPlain } from '../log/gzip';
-import type { DirLike } from '../../serial/logger/files';
+import type { DirLike } from '../../logging/files';
 import type { CaptureEntry } from './debugcaptures';
 import { PART_RE, type DebugFile } from './debugindex';
 

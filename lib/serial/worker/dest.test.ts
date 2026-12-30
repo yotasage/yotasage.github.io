@@ -3,8 +3,8 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../logger/fakefs';
-import type { JournalEntry } from '../logger/journal';
+import { MemDir } from '../../logging/fakefs';
+import type { JournalEntry } from '../../logging/journal';
 import { SerialCore } from './core';
 import type { Command, StorageEvent, WorkerEvent } from './protocol';
 

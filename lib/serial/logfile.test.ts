@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { LogTimes, logKindOf, splitFields } from './logfile';
-import { CsvWriter, LOCAL_ZONE, TimeWriter, clockLine } from './logger/format';
+import { CsvWriter, LOCAL_ZONE, TimeWriter, clockLine } from '../logging/format';
 
 const WALL = Date.UTC(2026, 11, 9, 13, 3, 21, 512);
 

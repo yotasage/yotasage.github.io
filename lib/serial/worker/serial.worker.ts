@@ -2,7 +2,7 @@
 // below marks this chunk for the harness, which puts its fake Web Serial in front of it (notes-S1.md).
 
 import { SerialCore } from './core';
-import type { Journal } from '../logger/journal';
+import type { Journal } from '../../logging/journal';
 import { isOpenReadHello, serveOpenRead } from './openRead';
 import type { Command } from './protocol';
 import type { SerialLike } from '../ports';

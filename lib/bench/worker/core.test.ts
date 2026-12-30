@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
+import { MemDir } from '../../logging/fakefs';
 import { parseHmcLog } from '../../waveforms/hmcLog';
 import { FakeClock } from '../clock';
 import { HMC8012_POLICY } from '../drivers/hmc8012';

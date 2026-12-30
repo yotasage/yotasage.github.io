@@ -6,7 +6,7 @@
 // Reload reads it again. A tab holds its lines in the worker's store (up to the scrollback, the newest kept past it)
 // and a window of them on the page; closing it closes the source and frees both (D464).
 import type { SerialClient } from '../../lib/serial/client';
-import { keptLength } from '../../lib/serial/logger/download';
+import { keptLength } from '../../lib/logging/download';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { closeTab, keepTab, NO_TABS, openTab, showTab, sizeTab, type LogTab, type TabList } from '../../lib/serial/page/logTabs';
 import type { LogRow } from '../../lib/serial/page/logs';

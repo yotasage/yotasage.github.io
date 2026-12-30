@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 
 import { TRIGGERS, type TriggerSettings } from '../../debuglog';
 import { FakeTarget } from '../../debuglog/fakes';
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import { MemDir, MemFile } from '../../logging/fakefs';
 import { DEC } from '../log/testrig';
 import type { Compressor } from './compress';
 import { DEBUG_DIR, type BenchDebug, type DebugEnv } from './debuglog';

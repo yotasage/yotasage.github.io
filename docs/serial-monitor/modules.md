@@ -96,15 +96,14 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
 - [view/wrap.ts](../../lib/serial/view/wrap.ts) (7.6 kB): `RowMap` (visual rows over base rows), `LineCells`, `lineCells`, `rowsOf`, `colsFor`, `cellAt`, `partOf`, `UNKNOWN` (D310–D313); window.ts gains `reframe` (D311). Test: `view/wrap.test.ts`.
 - settings.ts gains `ViewSettings.wrap`, `WrapMode`, `wrapsAt` (D310).
 
-## lib/serial/logger/ — loggers (S3a) and storage (S3b)
+## lib/serial/logger/ — loggers (S3a)
 
 Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API and what S3b/S4/S5c need:
-[notes-S3a.md](notes-S3a.md) and [notes-S3b.md](notes-S3b.md); rules D39–D50. Since L0
-([notes-L0.md](../log-hub/notes-L0.md)) only `preset.ts` and `testkit.ts` import from the rest of `lib/serial/`.
+[notes-S3a.md](notes-S3a.md) and [notes-S3b.md](notes-S3b.md); rules D39–D50. **The storage (S3b), the formats, rotation,
+throttling and the PC clock are in `lib/logging/` since L1**, shared with Instrument control, the debug log and the
+planned Log hub: [docs/logging/modules.md](../logging/modules.md). Of what is left here only `preset.ts` and `testkit.ts`
+import from the rest of `lib/serial/`.
 
-- Small files without imports (L0): `lineFlags.ts` (`CLEAR`, `NOTE`, `SENT`; store.ts re-exports them), `text.ts`
-  (`escapeRegExp`, `NUMBER`, `JSON_NUMBER`), `source.ts` (types: `LineSource`, the lines a logger reads; `LineValues`), `root.ts`
-  (`LogRoot`, `SERIAL_ROOT`: the OPFS folder, lock prefix, database and picker id, which never change).
 - [rule.ts](../../lib/serial/logger/rule.ts) (2.6 kB): `PatternSpec`, `compilePattern`, `patternError`, `RuleStep`,
   `RuleSpec` (steps, sources), `Rule` (`test`, `takesSource`, `every`) (D39).
 - [capture.ts](../../lib/serial/logger/capture.ts) (10.4 kB): `CaptureSpec` (regex or values), `ColumnSpec`,
@@ -129,19 +128,8 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   `parseTemplate`, `writeTemplate`, `templateNames`, `escapeTemplate`, `renameInTemplate`, `TEMPLATE_FIELDS`; logger.ts
   gains `LoggerSpec.template` (a text row from a template, D542) and `when: 'all'` (D543); capture.ts the types
   `ValuesCaptureSpec.as`/`units`, applied by mods.ts (D545). Test `template.test.ts`.
-- [throttle.ts](../../lib/serial/logger/throttle.ts) (3.5 kB): `ThrottleSpec` (every, onChange, nth), `Throttle`
-  (`pass`, `reset`, `held`), `throttleActive` (D41).
 - [gate.ts](../../lib/serial/logger/gate.ts) (3.9 kB): `StartSpec`, `StopSpec`, `Gate` (`arm`, `startLine`, `begin`,
   `stopLine`, `recorded`, `startDue`, `stopDue`), `GO_ON`/`WITH_LINE`/`NOT_LINE` (D42).
-- [format.ts](../../lib/serial/logger/format.ts) (5.3 kB): `LogFormat`, `TimeKind`, `TimeZone`, `LOCAL_ZONE`,
-  `fixedZone`, `ClockPair`, `TimeWriter` (D9, a cached second), `isoLocal`, `localFields`, `CsvWriter` (quoting, the
-  formula guard), `jsonValue`, `clockLine`, `EXTENSION`, `EOL` (D40).
-- [pcclock.ts](../../lib/serial/logger/pcclock.ts) (shared with the bench): `PcClock` (`wall`, `stampOf`, `restart`) turns a
-  line's stamp into the time written, following the PC's clock without jumps (at most 0.5 ms/s); `readPair`, `readTick`
-  (the pair as the millisecond turns). Gate and rotation move their due times with `retime`. Tests `pcclock.test.ts`, `drift.test.ts`.
-- [rotate.ts](../../lib/serial/logger/rotate.ts) (3.3 kB): `RotateSpec`, `Rotation` (`plan`, `full`, `dueStamp`),
-  `fileName`, `safeName`, `nextLocalMidnight` (D10, D43).
-- [sink.ts](../../lib/serial/logger/sink.ts) (2.7 kB): `LogFile`, `LogSink`, `CloseReason`, `MemorySink` (D44). `CloseReason` adds `move` (U2a).
 - [suggest.ts](../../lib/serial/logger/suggest.ts) (13 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
   `suggestValues(lines)` → `ValuesSuggestion` (D26, D46). V1a: `suggestSteps(line, start, end)` → `StepsSuggestion`
   (D527).
@@ -151,31 +139,9 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   (D6, D45). U2a: `LoggerSpec.captures`, `keepLast`, `LegacyLoggerSpec`; `LoggerSet.remove(lg, reason)`; tests `captures.test.ts`.
 - [testkit.ts](../../lib/serial/logger/testkit.ts) (3.8 kB): for tests: `Rig` (store, splitter, LoggerSet, MemorySink,
   settable clock; `line`, `push`, `feed`; the CPU clock of the time checks stands still unless a test gives one, T2).
-  `testbase.ts`: `euZone` (EU daylight-saving rules), `BASE`, `csvRows`, for tests that need no `Rig`.
-- [files.ts](../../lib/serial/logger/files.ts) (3.3 kB): `SyncHandle`, `WritableLike`, `FileLike`, `DirLike` (the File
-  System API's parts the storage uses, so tests run on fakefs.ts), `asDir`, `openRoot(root)`, `serialRoot()` (OPFS `serial/`), `taken`,
-  `removeIfThere`, `syncHandle`, `splitExt`, `errName`.
-- [journal.ts](../../lib/serial/logger/journal.ts) (18 kB): `Journal` (the `LogSink` of D44 in the worker: `create`,
-  `start(root)`, `open`/`write`/`close`, `flush`, `listen` → `JournalEvent` open/close/released/error, `entries`,
-  `readable`/`read`/`released`/`file` for the copy, `noteCopied`, `markDone`, `setDest`, `dispose`, `writes`/`flushes`
-  `Timings`), `JournalEntry`, `Manifest`, `Dest`, `MANIFEST_SLOTS`, `sessionLock`, `openSession` (D7, D47, D48).
-- [copy.ts](../../lib/serial/logger/copy.ts) (10.5 kB): `DiskCopy` (`start`, `stop`, `resume`, `copyNow`, `idle`,
-  `timings`, `joins`; options interval, maxPart, onProgress, onError, onJoined), `joinLog`, `saveKept`, `pickTarget`,
-  `partsDirName`, `partName` (D7, D49).
-- [download.ts](../../lib/serial/logger/download.ts) (3 kB): `keptLength`, `logBlob`, `MIME`, `downloadName`,
-  `offerDownload`, `downloadEntry`, `canPickFolder` (Firefox's path, D12, D50).
-- [recover.ts](../../lib/serial/logger/recover.ts) (7 kB): `scanLogs(root, alive)` → `FoundLog` (interrupted, unsaved,
-  browser, saved; size and kept bytes), `recoverable`, `heldSessions(prefix)` (Web Locks), `readManifest`, `saveManifest`,
-  `logFile`, `settle` (done, keep, discard), `prune`, `sessionDirs` (D50).
-- [fakefs.ts](../../lib/serial/logger/fakefs.ts) (8 kB): for tests: `MemDir`/`MemFile` (OPFS-like locks, swap-file
-  writables, `crash()`), `FakeTime`, and the storage tests' `rig`, `logFile`, `lines`, `settle`.
-- `oldData.test.ts` with `oldDataFixture.ts` (never regenerated): logs written by released code are found, settled and
-  pruned byte for byte as then. `root.test.ts`: the names, and a second root's locks.
-- Storage tests: [journal.test.ts](../../lib/serial/logger/journal.test.ts) (four loggers through the journal equal
-  MemorySink across rotations, flush and manifest rates, pending handles, a full disk, a cut manifest slot, dispose),
-  [copy.test.ts](../../lib/serial/logger/copy.test.ts) (parts per interval, the join, maxPart, `-2`, parts that do
-  not add up, no permission), [recover.test.ts](../../lib/serial/logger/recover.test.ts) (a crashed session, save
-  what was kept, statuses, settle, prune, and download's blob).
+- [journal.test.ts](../../lib/serial/logger/journal.test.ts) (four loggers through the journal equal MemorySink across
+  rotations, flush and manifest rates, pending handles, a full disk, a cut manifest slot, dispose) and
+  `drift.test.ts` (a logger's times follow the PC's clock) stay here: they use the `Rig` or the fire hose.
 - Tests: [rule.test.ts](../../lib/serial/logger/rule.test.ts) (rules, sources, captures, device times, values,
   throttling), [gate.test.ts](../../lib/serial/logger/gate.test.ts) (each start and stop kind),
   [format.test.ts](../../lib/serial/logger/format.test.ts) (times, both DST changes, TZ=Europe/Oslo, CSV quoting and

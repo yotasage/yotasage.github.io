@@ -5,7 +5,7 @@
 // steps' compiled regex piece by piece (explainRegex). Loaded with the Guide's part only (it pulls in the logger
 // engine and the regex parser). Framework-free; the words are the page's (the Guide's and serialCapture.ts's keys).
 
-import { fixedZone } from '../logger/format';
+import { fixedZone } from '../../logging/format';
 import type { LoggerSpec } from '../logger/logger';
 import type { Step, StepCapture } from '../logger/steps';
 import { compilePattern, compileSteps } from '../logger/stepsCompile';

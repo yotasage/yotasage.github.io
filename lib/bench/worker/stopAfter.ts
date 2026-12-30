@@ -4,7 +4,7 @@
 // `scheduled-stop` line in the events file. A time ends with the run or the instrument's log (it is dropped when
 // they no longer log, before any new start) and with the worker: after a reload there is none.
 
-import { isoLocal } from '../../serial/logger/format';
+import { isoLocal } from '../../logging/format';
 import { SESSION } from '../log/events';
 import { stopAtRefusal } from '../log/plan';
 import type { ToolHost } from './tools';

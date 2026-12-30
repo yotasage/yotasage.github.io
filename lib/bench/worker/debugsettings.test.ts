@@ -10,7 +10,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { debugSettings, TRIGGERS, type DebugSettings, type TriggerSettings } from '../../debuglog';
 import { FakeTarget } from '../../debuglog/fakes';
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import { MemDir, MemFile } from '../../logging/fakefs';
 import { DEC } from '../log/testrig';
 import type { Compressor } from './compress';
 import { readDownload } from './debugdownload';

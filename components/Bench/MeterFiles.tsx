@@ -1,5 +1,5 @@
 import React, { useState, useSyncExternalStore } from 'react';
-import { offerDownload } from '../../lib/serial/logger/download';
+import { offerDownload } from '../../lib/logging/download';
 import { realRefusal } from '../../lib/bench/scpi/policy';
 import { fileWords, isSupply, MeterFilesMemory, NO_FILES, readsFiles, stickWait, type Said, type Where } from '../../lib/bench/view/stick';
 import type { BenchClient } from '../../lib/bench/worker/client';

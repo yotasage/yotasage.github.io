@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CsvWriter, fixedZone, isoLocal, jsonValue, localFields, LOCAL_ZONE, TimeWriter, clockLine } from './format';
-import { fileName, nextLocalMidnight, safeName } from './rotate';
-import { BASE, csvRows, euZone } from './testbase';
+import { CsvWriter, fixedZone, isoLocal, jsonValue, localFields, LOCAL_ZONE, TimeWriter, clockLine } from '../../logging/format';
+import { fileName, nextLocalMidnight, safeName } from '../../logging/rotate';
+import { BASE, csvRows, euZone } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 const EU = euZone();

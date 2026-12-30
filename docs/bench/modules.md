@@ -3,7 +3,7 @@
 Where the code is and what it exports. Read this instead of the code; read a file only for what is not here.
 Everything under `lib/bench/` is framework-free (no React, no DOM, no Web Serial types) and runs on an injected
 clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`. The engine imports nothing of
-`lib/serial/`; `lib/bench/log/` imports `lib/serial/logger/` as it is (D32).
+`lib/serial/`; `lib/bench/log/` imports `lib/logging/` as it is (D32).
 **The worker, the page↔worker protocol, the state the page renders and the page's client are in
 [modules-worker.md](modules-worker.md)** (step E3: `lib/bench/worker/`, `transport/webserial.ts`, `sim/bench.ts`) with its commands in [modules-worker-commands.md](modules-worker-commands.md).
 **The page** (step P1: `pages/instruments/main.tsx`, `components/Bench/`, `styles/Bench.module.css`, the words in
@@ -238,7 +238,7 @@ How the worker (E3) wires it, once per worker life:
 
 ```ts
 const pair = { stamp: stamp(), wall: Date.now() };              // lib/serial/port.ts
-const time = logTime(pair, LOCAL_ZONE);                         // lib/serial/logger/format.ts
+const time = logTime(pair, LOCAL_ZONE);                         // lib/logging/format.ts
 const store = await BenchStore.open(await benchRoot(), { clock: realClock(), time });
 const events = new EventLog(store, { clock, pair: () => ({ stamp: stamp(), wall: Date.now() }) });
 events.start();
@@ -323,7 +323,7 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   (`RecoveredFile` = `StoredFile` + `found: FoundLog`), `recoveredBlob(file): Promise<Blob>` (to the last whole
   line), `removeRecovered(file, wall?)`, `tidy(root, alive, wall?)`, K2: `recoveredFile(found)` (the view of a
   found file, again after its manifest entry changed). `alive`: the own session, or one in `heldSessions()` of
-  `lib/serial/logger/recover.ts`. K2: `tidy` never prunes saved files (the serial monitor drops them after a day):
+  `lib/logging/recover.ts`. K2: `tidy` never prunes saved files (the serial monitor drops them after a day):
   a file reaching the folder stays in OPFS until the visitor deletes it (D49).
 
 ### `events.ts`

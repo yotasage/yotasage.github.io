@@ -21,7 +21,7 @@
 // both in one file (`format 2` alone). Format 1 (before G6b) was one file with `send` and `reply` lines; readers that
 // look only at `reply` lines with `ms=` (scripts/harness/bench/analysis/lat.mjs) read the trace file of format 2 too.
 
-import { clockLine, type ClockPair, type TimeZone } from '../serial/logger/format';
+import { clockLine, type ClockPair, type TimeZone } from '../logging/format';
 
 export const FORMAT_VERSION = 2;
 

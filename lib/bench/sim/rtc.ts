@@ -7,7 +7,7 @@
 
 import type { Clock } from '../clock';
 
-/** Minutes east of UTC at an instant (lib/serial/logger/format.ts `TimeZone`, structurally). */
+/** Minutes east of UTC at an instant (lib/logging/format.ts `TimeZone`, structurally). */
 export interface SimZone {
   offset(wall: number): number;
 }

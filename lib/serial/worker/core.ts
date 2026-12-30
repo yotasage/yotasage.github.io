@@ -11,10 +11,10 @@ import { LoggerSet, type Logger } from '../logger/logger';
 import { DeviceTimeRule } from '../logger/deviceTime';
 // V1a (D532): the captures' modifiers run here, in the worker (registered with capture.ts when this loads).
 import '../logger/mods';
-import type { LogSink } from '../logger/sink';
-import { Journal, type Dest, type JournalEntry } from '../logger/journal';
-import { DiskCopy } from '../logger/copy';
-import { asDir, serialRoot, type DirLike } from '../logger/files';
+import type { LogSink } from '../../logging/sink';
+import { Journal, type Dest, type JournalEntry } from '../../logging/journal';
+import { DiskCopy } from '../../logging/copy';
+import { asDir, serialRoot, type DirLike } from '../../logging/files';
 import { PortManager, type SerialLike } from '../ports';
 import { DeviceSource, PortSource, stamp, type Source } from './sources';
 import { FileSource } from './fileSource';

@@ -3,7 +3,7 @@ import { COMBINE_DEFAULT_MS, COMBINE_MAX_FILES, COMBINE_RATES_MS } from '../../l
 import { combineListed, combineWhy } from '../../lib/bench/view/clocks';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { type BusyView, type CombineReply, errorText, type FileView } from '../../lib/bench/worker/protocol';
-import { offerDownload } from '../../lib/serial/logger/download';
+import { offerDownload } from '../../lib/logging/download';
 import { useI18n } from '../../lib/ui/i18n';
 import bench from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';

@@ -1,4 +1,4 @@
-// Made lib/serial/logger/oldDataFixture.ts once (step L0 of docs/log-hub/engine-steps.md): two sessions in a browser's
+// Made lib/logging/oldDataFixture.ts once (step L0 of docs/log-hub/engine-steps.md): two sessions in a browser's
 // private storage as released code wrote them, and what that code itself said and did when it found them. It takes the
 // code from the history, compiles it in a temporary folder and never touches today's. Do not run it again for a newer
 // commit: the fixture is worth something because it is old. `node make-old-data.mjs [file]` writes to another file, to
@@ -237,7 +237,7 @@ export interface OldData {
 
 `;
   const text = `${head}export const OLD_SERIAL: OldData = ${lay(await serial())};\n\nexport const OLD_BENCH: OldData = ${lay(await bench())};\n`;
-  writeFileSync(process.argv[2] ?? join(ROOT, 'lib', 'serial', 'logger', 'oldDataFixture.ts'), text);
+  writeFileSync(process.argv[2] ?? join(ROOT, 'lib', 'logging', 'oldDataFixture.ts'), text);
   console.log(`${text.length} characters`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });

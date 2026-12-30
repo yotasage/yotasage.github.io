@@ -35,9 +35,9 @@
 import { captureConfig, CATEGORY_IDS, DebugLog, type DebugCaptureOptions, type DebugCaps, type DebugSettings, type TriggerSettings, DEFAULT_TRACE_MODE, EnvironmentProbe, isCategory, isTraceMode, PartsSink, readDebugSettings, settingsDetails, TRACE_MODES, workerProbes, type CategoryId, type DebugClock, type DebugProbe, type DetailValue, type DebugFileStats, type PartDir, type PartFile, type RelayBatch, type TraceBus, type TraceMode } from '../../debuglog';
 import type { NavigatorLike } from '../../debuglog/probes/environment';
 import type { ListenerTarget } from '../../debuglog/probes/types';
-import { errName, removeIfThere, syncHandle, type DirLike, type SyncHandle } from '../../serial/logger/files';
-import { localFields, type ClockPair, type TimeZone } from '../../serial/logger/format';
-import { heldSessions } from '../../serial/logger/recover';
+import { errName, removeIfThere, syncHandle, type DirLike, type SyncHandle } from '../../logging/files';
+import { localFields, type ClockPair, type TimeZone } from '../../logging/format';
+import { heldSessions } from '../../logging/recover';
 import type { Clock } from '../clock';
 import { compressFile, GZ, GZ_MIME, gzipBlob, openGz, openPlain, type PackOptions, type Packed } from '../log/gzip';
 import type { BenchStore } from '../log/store';

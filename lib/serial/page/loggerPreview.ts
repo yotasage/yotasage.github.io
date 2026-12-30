@@ -9,9 +9,9 @@ import { capturesOf, createCapture, regexGroups, type Capture } from '../logger/
 // engine's (this file is loaded with the logger editor only)
 import '../logger/mods';
 import { LoggerSet, type Logger, type LoggerSpec } from '../logger/logger';
-import { MemorySink } from '../logger/sink';
+import { MemorySink } from '../../logging/sink';
 import { Rule, type PatternSpec } from '../logger/rule';
-import type { TimeZone } from '../logger/format';
+import type { TimeZone } from '../../logging/format';
 import { LineStore } from '../store';
 
 /** The CSV sample's own logger (a name no visitor gives). */

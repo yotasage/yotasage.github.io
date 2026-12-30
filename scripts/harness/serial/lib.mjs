@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, '..', '..', '..');
-export const DEVICES_DIR = join(ROOT, 'lib', 'serial', 'devices');
+export const LIB_DIR = join(ROOT, 'lib');
+export const DEVICES_DIR = join(LIB_DIR, 'serial', 'devices');
 /** The string a worker script holds so that installFakeSerial prefixes the fake to it (S4's worker keeps it). */
 export const WORKER_MARKER = '__SERIAL_WORKER__';
 export const PORT = 3050;
@@ -34,9 +35,9 @@ export function compileDevices() {
       strict: true,
       noEmit: false,
       outDir,
-      // V2a: lib/serial (the devices' presets name page types and their tests check through the engine since V5a);
-      // the devices' own modules are read from outDir/devices
-      rootDir: join(ROOT, 'lib', 'serial'),
+      // V2a: more than the devices (their presets name page types and their tests check through the engine since V5a,
+      // whose storage half is in lib/logging/ since L1); the devices' own modules are read from outDir/serial/devices
+      rootDir: LIB_DIR,
       typeRoots: [join(ROOT, 'node_modules', '@types')],
       types: ['node'],
     },
@@ -48,7 +49,7 @@ export function compileDevices() {
   const r = spawnSync(process.execPath, [tsc, '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
-  const dev = join(outDir, 'devices');
+  const dev = join(outDir, 'serial', 'devices');
   const names = readdirSync(dev).filter((f) => f.endsWith('.js'));
   return {
     outDir: dev,
@@ -58,16 +59,19 @@ export function compileDevices() {
   };
 }
 
-export const SERIAL_DIR = join(ROOT, 'lib', 'serial');
+export const SERIAL_DIR = join(LIB_DIR, 'serial');
 export const LOGGER_DIR = join(SERIAL_DIR, 'logger');
+/** The shared logging engine (the storage half since L1). */
+export const LOGGING_DIR = join(LIB_DIR, 'logging');
 
-/** Compiles lib/serial (the S2 engine and its tests, with the devices they use) into a temporary folder as CommonJS,
- * keeping the folder layout (devices in devices/). Returns the folder, the engine's compiled test files and cleanup. */
+/** Compiles lib/serial (the S2 engine and its tests, with the devices they use) and lib/logging into a temporary folder
+ * as CommonJS, keeping the layout of lib/ (serial/, serial/devices/, logging/). Returns the folder, the engine's compiled
+ * test files, the loggers' (of serial/logger/ and logging/) and cleanup. */
 export function compileSerial() {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-engine-'));
   const ts = (dir) => readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
   // V1b: the plan from the captures list (page/capturePlan.ts and what it imports), for bench-loggers.mjs
-  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR), ...ts(LOGGER_DIR), join(SERIAL_DIR, 'page', 'capturePlan.ts')];
+  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR), ...ts(LOGGER_DIR), ...ts(LOGGING_DIR), join(SERIAL_DIR, 'page', 'capturePlan.ts')];
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'],
@@ -80,7 +84,7 @@ export function compileSerial() {
       strict: true,
       noEmit: false,
       outDir,
-      rootDir: SERIAL_DIR,
+      rootDir: LIB_DIR,
       typeRoots: [join(ROOT, 'node_modules', '@types')],
       types: ['node'],
     },
@@ -92,10 +96,11 @@ export function compileSerial() {
   const r = spawnSync(process.execPath, [tsc, '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
+  const testsIn = (...dir) => readdirSync(join(outDir, ...dir)).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, ...dir, f));
   return {
     outDir,
-    tests: readdirSync(outDir).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, f)),
-    loggerTests: readdirSync(join(outDir, 'logger')).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, 'logger', f)),
+    tests: testsIn('serial'),
+    loggerTests: [...testsIn('serial', 'logger'), ...testsIn('logging')],
     cleanup: () => rmSync(outDir, { recursive: true, force: true }),
   };
 }
@@ -123,15 +128,17 @@ export function bundleDevices(compiled) {
   return parts.join('\n');
 }
 
-/** One classic script that defines `globalThis.__serialLib.load(id)` over every compiled module of lib/serial (ids are
- * paths without `.js`: `store`, `logger/journal`, `devices/fireHose`), for the storage pages and their worker. Modules
- * run when first loaded. */
+const TEST_ONLY = ['fakefs.js', 'testkit.js', 'testbase.js', 'oldDataFixture.js'];
+
+/** One classic script that defines `globalThis.__serialLib.load(id)` over every compiled module of lib/serial and
+ * lib/logging (ids are paths under lib/ without `.js`: `serial/store`, `logging/journal`, `serial/devices/fireHose`), for
+ * the storage pages and their worker. Modules run when first loaded; the tests' own helpers are left out. */
 export function bundleSerial(outDir) {
   const parts = ['(function () {', '"use strict";', 'const defs = Object.create(null);', 'const cache = Object.create(null);'];
   const walk = (dir, prefix) => {
     for (const f of readdirSync(join(outDir, dir), { withFileTypes: true })) {
       if (f.isDirectory()) walk(join(dir, f.name), `${prefix}${f.name}/`);
-      else if (f.name.endsWith('.js') && !f.name.endsWith('.test.js') && !['fakefs.js', 'testkit.js'].includes(f.name)) {
+      else if (f.name.endsWith('.js') && !f.name.endsWith('.test.js') && !TEST_ONLY.includes(f.name)) {
         const code = readFileSync(join(outDir, dir, f.name), 'utf8');
         parts.push(`defs[${JSON.stringify(prefix + f.name.slice(0, -3))}] = function (exports, require, module) {\n${code}\n};`);
       }

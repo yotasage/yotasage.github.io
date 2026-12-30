@@ -8,7 +8,7 @@ import type { Clock } from '../clock';
 import { combineFiles, combineRateRefusal, COMBINE_MAX_FILES, type CombineOptions, type CombineSource } from '../log/combine';
 import { combinedName, dataKind, isCombinedName, parseDataName } from '../log/names';
 import type { BenchStore, RecoveredFile } from '../log/store';
-import { localFields, offsetText, type TimeZone } from '../../serial/logger/format';
+import { localFields, offsetText, type TimeZone } from '../../logging/format';
 import type { BusyView, CombineReply } from './protocol';
 
 export interface CombineHost {

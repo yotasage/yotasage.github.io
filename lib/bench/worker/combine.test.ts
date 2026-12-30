@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { parseHmcLog } from '../../waveforms/hmcLog';
 import { parseDelimitedText } from '../../waveforms/loaders';
 import type { WaveformDataset } from '../../waveforms/types';
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import { MemDir, MemFile } from '../../logging/fakefs';
 import { dsTimes } from '../log/testrig';
 import type { LogPlan } from '../log/plan';
 import type { BusyView, FileView } from './protocol';

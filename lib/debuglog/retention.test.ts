@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { FakeDebugClock, MemoryDir, T0 } from './fakes';
 import { DebugLog } from './record';
 import { CAPTURES_CAP_BYTES, DEFAULT_CAP_BYTES, EVENTS_CAP_BYTES, MB, PartsSink, TRACE_CAP_BYTES, storedSize } from './sink';
-import { fixedZone } from '../serial/logger/format';
+import { fixedZone } from '../logging/format';
 
 const ENC = new TextEncoder();
 const bytes = (n: number): Uint8Array => ENC.encode('x'.repeat(n - 1) + '\n');

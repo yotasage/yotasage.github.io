@@ -144,6 +144,7 @@ given less than seems to fit.
   `docs/serial-monitor/modules.md`, which is at 37,137 B; `docs/bench/modules.md:6` names the old folder and has 600 B left).
 - **Done when:** the base; `node check.mjs --storage`; `npm run ui` (every area: the worker's chunk must load the moved
   files); B-JS; Instrument control's page check (`scripts/harness/bench/ui/check.mjs`): its worker loads the moved files too.
+  **Built 2026-12-30:** [notes-L1.md](notes-L1.md).
 
 ### L2. Move the logger and the text-line layer (changed 2026-12-13: D37, D55)
 
@@ -255,8 +256,8 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 | File or budget | Today | Touched by | What to do |
 | --- | --- | --- | --- |
 | B-JS (the serial page's first load) | 116.5 of 120 kB (119.4 before L0) | L2, L5, L10 | **Tight.** 3.5 kB of room: `format.ts` and `rule.ts` must not import `capture.ts` or `find.ts` again |
-| `docs/serial-monitor/modules.md` | 37,137 B | every step | L1 moves the logger part to `docs/logging/modules.md` first |
-| `docs/bench/modules.md` | 40,360 B | L1 | 600 B left: the line on the storage gets shorter, never longer |
+| `docs/serial-monitor/modules.md` | 34,256 B | every step | L1 moved the storage part to `docs/logging/modules.md` |
+| `docs/bench/modules.md` | 40,342 B | L1 | 600 B left: a line on the storage gets shorter, never longer |
 | `docs/serial-monitor/modules-page.md` | 35,554 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |
 | `lib/serial/worker/core.ts` | 33,425 B | L3 | Falls by about 8 kB (**Unsure**) |
 | `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file |
@@ -264,7 +265,7 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 | `lib/serial/client.ts` | 26,139 B | L3 | Falls |
 | `components/Serial/LoggerEditor.tsx` | 24,731 B | L5 | Slots and capabilities add 1–2 kB: fits |
 | `components/Serial/CaptureBuilder.tsx` | 23,966 B | L10 | The host adds little: fits |
-| `lib/serial/logger/journal.ts` | 24,010 B | L8 | Adds 3–4 kB: fits |
+| `lib/logging/journal.ts` | 24,252 B | L8 | Adds 3–4 kB: fits |
 
 ## 6. Order and parallel work
 

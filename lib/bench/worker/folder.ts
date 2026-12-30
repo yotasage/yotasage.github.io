@@ -1,5 +1,5 @@
 // K2 (D43, D68): the live copy to a folder the visitor picked, in the worker beside the journal (only the worker can
-// read files its sync handles hold). The serial monitor's DiskCopy (lib/serial/logger/copy.ts, used unchanged)
+// read files its sync handles hold). The serial monitor's DiskCopy (lib/logging/copy.ts, used unchanged)
 // writes a part of every file that goes to the folder every 10 s and joins the parts into the file's D50 name when
 // it closes (`pickTarget` adds `-2`… on a clash); this file starts and stops it with the folder, turns its progress
 // and errors into a `copy` wait and the folder's state, and saves finished or recovered files on request.
@@ -22,10 +22,10 @@
 //   (`debugCopy`), which is handed the same folder.
 
 import type { Clock } from '../clock';
-import { DiskCopy, joinLog, partsDirName, pickTarget, type CopyProgress, type JoinResult } from '../../serial/logger/copy';
-import { asDir, errName, removeIfThere, splitExt, taken, type DirLike } from '../../serial/logger/files';
-import type { JournalEntry } from '../../serial/logger/journal';
-import { readManifest, saveManifest, type FoundLog } from '../../serial/logger/recover';
+import { DiskCopy, joinLog, partsDirName, pickTarget, type CopyProgress, type JoinResult } from '../../logging/copy';
+import { asDir, errName, removeIfThere, splitExt, taken, type DirLike } from '../../logging/files';
+import type { JournalEntry } from '../../logging/journal';
+import { readManifest, saveManifest, type FoundLog } from '../../logging/recover';
 import { SESSION, type EventLog } from '../log/events';
 import type { CompressKind } from '../log/compressPolicy';
 import { compressAs, GZ, SLICE_BYTES, type PackOptions } from '../log/gzip';

@@ -7,8 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isoLocal } from '../../serial/logger/format';
-import type { LogFile } from '../../serial/logger/sink';
+import { isoLocal } from '../../logging/format';
+import type { LogFile } from '../../logging/sink';
 import { parseDelimitedText } from '../../waveforms/loaders';
 import { Hmc8012, HMC8012_POLICY } from '../drivers/hmc8012';
 import { Hmc8042, HMC8042_POLICY } from '../drivers/hmc8042';

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, FileView, FolderView } from '../../lib/bench/worker/protocol';
-import { canPickFolder } from '../../lib/serial/logger/download';
+import { canPickFolder } from '../../lib/logging/download';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';

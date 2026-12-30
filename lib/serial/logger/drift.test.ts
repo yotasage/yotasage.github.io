@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BASE } from './testbase';
+import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 
 test('a logger that runs for days beside a drifting line clock: lines on the PC clock, midnight files at midnight, a stop at its time', () => {

@@ -9,7 +9,7 @@
 // mods.ts when it is loaded (`registerMods`); a capture with none is the same as before.
 
 import type { RuleStep } from './rule';
-import { NUMBER } from './text';
+import { NUMBER } from '../../logging/text';
 
 export type ColumnType = 'auto' | 'number' | 'text';
 

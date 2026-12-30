@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { JournalEntry } from '../logger/journal';
+import type { JournalEntry } from '../../logging/journal';
 import { afterRemoveAll, groupFiles, groupState, pickGroup, pickKeep, pickPlan, pickRange, pickToggle, shownFiles } from './logPick';
 import { dayOf, logTree, visibleItems } from './logTree';
 import { logRows } from './logs';

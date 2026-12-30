@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { suggestRule } from '../logger/suggest';
 import { SENT } from '../store';
-import { euZone } from '../logger/testbase';
+import { euZone } from '../../logging/testbase';
 import {
   cleanSpec, effectiveDest, newLoggerId, planLoggers, placedSpec, readLoggers, recordEntry, suggestedEntry, uniqueName, workerSpec, writeLoggers,
   type LoggerEntry, type Placed,

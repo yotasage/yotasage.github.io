@@ -16,7 +16,7 @@ import { listFiles, readFile, Refused, SizeGuess, type Memory } from '../drivers
 import { STICK_LOGGER } from '../log/store';
 import { realRefusal } from '../scpi/policy';
 import type { ScpiSession } from '../scpi/session';
-import type { LogFile } from '../../serial/logger/sink';
+import type { LogFile } from '../../logging/sink';
 import type { Clocks } from './clocks';
 import type { BusyView, StickFile, StickRead, StickReply } from './protocol';
 import type { Inst } from './state';

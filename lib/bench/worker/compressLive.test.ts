@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
+import { MemDir } from '../../logging/fakefs';
 import { memberName } from '../log/gzip';
 import { gunzipText } from '../log/testrig';
 import { HOLD_MS, LIVE_BATCH_MS } from './compress';

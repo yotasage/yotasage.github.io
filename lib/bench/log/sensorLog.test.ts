@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fixedZone } from '../../serial/logger/format';
-import type { LogFile } from '../../serial/logger/sink';
+import { fixedZone } from '../../logging/format';
+import type { LogFile } from '../../logging/sink';
 import { parseHmcLog } from '../../waveforms/hmcLog';
 import { SENSOR_TEXT } from '../drivers/hmc8012sensor';
 import { dataHead } from './combine';

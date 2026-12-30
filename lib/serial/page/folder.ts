@@ -4,7 +4,7 @@
 // folder", one click that calls requestPermission() (it needs the click), while the journal keeps every line.
 // Browser-only (IndexedDB and the File System Access API); the words live in lib/ui/i18n/serialLogs.ts.
 
-import { SERIAL_ROOT } from '../logger/root';
+import { SERIAL_ROOT } from '../../logging/root';
 
 export const FOLDER_STORE = 'handles';
 export const FOLDER_KEY = 'folder';

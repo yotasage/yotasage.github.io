@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
+import { MemDir } from '../../logging/fakefs';
 import { DEC, eventLines } from '../log/testrig';
 import { REMEMBERED_FILE } from './core';
 import { cleanNickname, NICKNAME_MAX, nicknameRefusal, Nicknames } from './names';

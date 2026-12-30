@@ -13,7 +13,7 @@ import { DebugLog } from './record';
 import { PartsSink } from './sink';
 import { expand, type ExpandedTuple } from './trace2';
 import type { TraceTuple } from './tuple';
-import { fixedZone } from '../serial/logger/format';
+import { fixedZone } from '../logging/format';
 
 const KB = 1024;
 const KEYS = ['HMC8012:1', 'HMC8012:2', 'HMC8042:3'];

@@ -2,7 +2,7 @@
 // ANSI → store, memory for 1 M lines of 80 characters (B-MEM's worker share), and find and filter over them (B-FIND).
 // Prints one row per measurement and, last, `BENCH <json>` for check.mjs. Needs --expose-gc for the memory row.
 //
-// usage: node --expose-gc bench-lines.mjs [folder of compiled lib/serial]
+// usage: node --expose-gc bench-lines.mjs [folder compileSerial made]
 
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -16,10 +16,10 @@ if (!dir) {
   cleanup = c.cleanup;
 }
 const require = createRequire(join(dir, 'bench.js'));
-const { LineStore } = require('./store.js');
-const { LineSplitter } = require('./lines.js');
-const { compileQuery, FilterView, findNearest, Search } = require('./find.js');
-const { fireHoseLine } = require('./devices/fireHose.js');
+const { LineStore } = require('./serial/store.js');
+const { LineSplitter } = require('./serial/lines.js');
+const { compileQuery, FilterView, findNearest, Search } = require('./serial/find.js');
+const { fireHoseLine } = require('./serial/devices/fireHose.js');
 
 const rows = [];
 const row = (name, ok, detail) => {

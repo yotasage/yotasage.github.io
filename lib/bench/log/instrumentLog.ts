@@ -43,8 +43,8 @@
 
 import type { MeterEvent, MeterReading, MeterState } from '../drivers/hmc8012';
 import type { SupplyEvent, SupplyReading } from '../drivers/hmc8042';
-import type { JournalEntry } from '../../serial/logger/journal';
-import type { LogFile } from '../../serial/logger/sink';
+import type { JournalEntry } from '../../logging/journal';
+import type { LogFile } from '../../logging/sink';
 import type { EventLog } from './events';
 import { MeanAcc } from './average';
 import { csvMeterHeader, CsvRowWriter, csvSupplyHeader, isNumber } from './csvFormat';

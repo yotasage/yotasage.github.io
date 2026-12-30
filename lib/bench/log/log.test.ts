@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { groupParts, joinLog, readPart } from '../../inl/logs';
 import type { Part } from '../../inl/types';
-import type { LogFile } from '../../serial/logger/sink';
+import type { LogFile } from '../../logging/sink';
 import { parseHmcLog } from '../../waveforms/hmcLog';
 import { DISPLAY_MS } from '../drivers/hmc8012';
 import { MeterLog } from './instrumentLog';

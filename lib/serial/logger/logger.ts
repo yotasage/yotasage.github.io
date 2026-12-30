@@ -11,16 +11,16 @@ import { capturesOf, createCaptures, type Capture, type CaptureSpec } from './ca
 import type { DeviceTimeRule } from './deviceTime';
 import {
   clockLine, CsvWriter, EOL, jsonValue, LOCAL_ZONE, TimeWriter, type ClockPair, type LogFormat, type TimeKind, type TimeZone,
-} from './format';
+} from '../../logging/format';
 import { Gate, NOT_LINE, WITH_LINE, GO_ON, type StartSpec, type StopSpec } from './gate';
-import { CLEAR, NOTE, SENT } from './lineFlags';
-import { PcClock, readTick } from './pcclock';
-import { fileName, Rotation, type RotateSpec } from './rotate';
+import { CLEAR, NOTE, SENT } from '../../logging/lineFlags';
+import { PcClock, readTick } from '../../logging/pcclock';
+import { fileName, Rotation, type RotateSpec } from '../../logging/rotate';
 import { Rule, type RuleSpec } from './rule';
-import type { CloseReason, LogFile, LogSink } from './sink';
-import type { LineSource } from './source';
+import type { CloseReason, LogFile, LogSink } from '../../logging/sink';
+import type { LineSource } from '../../logging/source';
 import { parseTemplate } from './template';
-import { Throttle, throttleActive, type ThrottleSpec } from './throttle';
+import { Throttle, throttleActive, type ThrottleSpec } from '../../logging/throttle';
 
 export interface LoggerSpec {
   name: string;

@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
-import { fixedZone } from '../../serial/logger/format';
+import { MemDir, MemFile } from '../../logging/fakefs';
+import { fixedZone } from '../../logging/format';
 import { TraceBus } from '../../debuglog/bus';
 import { kv, MemCaptureSink, rows } from '../../debuglog/captureTestKit';
 import { FakeDebugClock, MemoryDir } from '../../debuglog/fakes';

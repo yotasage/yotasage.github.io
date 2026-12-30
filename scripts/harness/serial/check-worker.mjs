@@ -17,19 +17,18 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, printSummary, record, ROOT, serve, timeLimit } from './lib.mjs';
+import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, LIB_DIR, printSummary, record, ROOT, serve, SERIAL_DIR as SERIAL, timeLimit } from './lib.mjs';
 
 export const WORKER_CHECK_PORT = 3052;
-const SERIAL = join(ROOT, 'lib', 'serial');
 
-/** lib/serial with its devices, loggers and worker (not spawn.ts: import.meta cannot run in the classic bundle). */
+/** lib/serial with its devices, loggers and worker, and what they import of lib/logging (not spawn.ts: import.meta cannot run in the classic bundle). */
 export function compileAll({ tests = false } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-worker-'));
   const ts = (dir) => readdirSync(join(SERIAL, dir)).filter((f) => f.endsWith('.ts') && (tests ? dir === 'worker' : !f.endsWith('.test.ts')) && f !== 'spawn.ts').map((f) => join(SERIAL, dir, f));
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
-      isolatedModules: true, skipLibCheck: true, strict: true, noEmit: false, outDir, rootDir: SERIAL,
+      isolatedModules: true, skipLibCheck: true, strict: true, noEmit: false, outDir, rootDir: LIB_DIR,
       typeRoots: [join(ROOT, 'node_modules', '@types')], types: ['node'],
     },
     files: [...ts('.'), ...ts('devices'), ...ts('logger'), ...ts('worker')],
@@ -39,7 +38,7 @@ export function compileAll({ tests = false } = {}) {
   const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
-  const tfiles = tests ? readdirSync(join(outDir, 'worker')).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, 'worker', f)) : [];
+  const tfiles = tests ? readdirSync(join(outDir, 'serial', 'worker')).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, 'serial', 'worker', f)) : [];
   return { outDir, tests: tfiles, cleanup: () => rmSync(outDir, { recursive: true, force: true }) };
 }
 
@@ -126,7 +125,7 @@ export async function runWorker({ seconds = 60, only = null } = {}) {
       '/fake.js': fake,
       '/serial-lib.js': lib,
       '/worker-check.js': page,
-      '/worker.js': "importScripts('/fake.js', '/serial-lib.js');\nself.__serialLib.load('worker/serial.worker');\n",
+      '/worker.js': "importScripts('/fake.js', '/serial-lib.js');\nself.__serialLib.load('serial/worker/serial.worker');\n",
     });
     browser = await launchEdge();
     const fresh = async () => {

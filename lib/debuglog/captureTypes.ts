@@ -6,7 +6,7 @@ import type { DetailValue } from './format';
 import type { MaybePromise } from './sink';
 import type { TupleRingOptions } from './captureRing';
 import type { Severity, TriggerTable } from './captureTriggers';
-import type { TimeZone } from '../serial/logger/format';
+import type { TimeZone } from '../logging/format';
 import type { EpisodeSettings } from './episode';
 
 /** One capture file as it is written. */

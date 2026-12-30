@@ -6,7 +6,7 @@
 // closes while it is copied is read from its journal file once released. Apart from core.ts's protocol because that
 // file was another step's this step; BL612 moves it there.
 
-import type { Journal } from '../logger/journal';
+import type { Journal } from '../../logging/journal';
 
 /** The worker's first message on its own: the page's end of the channel. */
 export interface OpenReadHello {

@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { partsDirName } from '../../serial/logger/copy';
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import { partsDirName } from '../../logging/copy';
+import { MemDir, MemFile } from '../../logging/fakefs';
 import { DEFAULT_POLICY, policyFromOld, setMode, type CompressPolicy } from '../log/compressPolicy';
 import { gunzipBlob, memberName } from '../log/gzip';
 import { eventLines, gunzipText } from '../log/testrig';

@@ -11,7 +11,7 @@ import { DEVICES, deviceById, type DeviceEntry, type DeviceId } from '../devices
 import { simulate, type SimStep } from '../devices/simulate';
 import type { LoggerSpec } from '../logger/logger';
 import { compilePattern, compileSteps } from '../logger/stepsCompile';
-import { BASE } from '../logger/testbase';
+import { BASE } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
 import { checkCaptureList } from './captureCheck';
 import { valueMap, type ListCapture } from './captureList';

@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { LoggerSet, type LoggerSpec } from '../logger/logger';
-import { MemorySink } from '../logger/sink';
+import { MemorySink } from '../../logging/sink';
 import { compileSteps } from '../logger/stepsCompile';
 import { LineStore } from '../store';
 import type { ListCapture } from './captureList';

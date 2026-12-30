@@ -51,7 +51,7 @@ export function dataKind(name: string): { format: 'hmc' | 'csv'; avgS: number; e
 const p2 = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
 
 /** `InstrumentControl_events_2026-12-15_093000.txt` from the session's start as local fields (a Date whose UTC
- * fields are the local ones, `localFields` of lib/serial/logger/format.ts). */
+ * fields are the local ones, `localFields` of lib/logging/format.ts). */
 export function eventsName(local: Date): string {
   const date = `${local.getUTCFullYear()}-${p2(local.getUTCMonth() + 1)}-${p2(local.getUTCDate())}`;
   return `InstrumentControl_events_${date}_${p2(local.getUTCHours())}${p2(local.getUTCMinutes())}${p2(local.getUTCSeconds())}.txt`;

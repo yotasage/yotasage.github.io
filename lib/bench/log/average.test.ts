@@ -4,9 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir } from '../../serial/logger/fakefs';
-import type { LogFile } from '../../serial/logger/sink';
-import { isoLocal } from '../../serial/logger/format';
+import { MemDir } from '../../logging/fakefs';
+import type { LogFile } from '../../logging/sink';
+import { isoLocal } from '../../logging/format';
 import { parseHmcLog } from '../../waveforms/hmcLog';
 import { parseDelimitedText } from '../../waveforms/loaders';
 import type { WaveformDataset } from '../../waveforms/types';

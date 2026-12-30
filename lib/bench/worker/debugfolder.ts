@@ -20,7 +20,7 @@
 //   later.
 
 import type { Clock } from '../clock';
-import { errName, type DirLike, type WritableLike } from '../../serial/logger/files';
+import { errName, type DirLike, type WritableLike } from '../../logging/files';
 import { GZ, gunzipBlob, gunzipEach, gzipInto, SLICE_BYTES, type SliceOptions } from '../log/gzip';
 import type { FolderMode } from '../log/compressPolicy';
 

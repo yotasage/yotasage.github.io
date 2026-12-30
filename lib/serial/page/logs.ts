@@ -3,7 +3,7 @@
 // first, with what became of it, its size and times; and the question before a logger with lines kept only in this
 // browser is deleted. Framework-free (Node tests in logs.test.ts).
 
-import type { JournalEntry } from '../logger/journal';
+import type { JournalEntry } from '../../logging/journal';
 import type { LoggerDest } from './loggers';
 
 /**

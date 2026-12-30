@@ -13,7 +13,7 @@ import { capturesOf, type CaptureSpec } from '../logger/capture';
 import type { LoggerSpec } from '../logger/logger';
 import { compilePattern, compileSteps } from '../logger/stepsCompile';
 import { DEFAULT_SETTINGS } from '../settings';
-import { BASE } from '../logger/testbase';
+import { BASE } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
 import { checkCaptureList, readCaptures, writeCaptures } from './captureCheck';
 import { valueMap, valuesOf, type ListCapture } from './captureList';

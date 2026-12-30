@@ -37,7 +37,7 @@ import { storedSize, type DebugSink, type LineSpan } from './sink';
 import { SummaryState, summaryLines, type DebugSummary, type TraceSummary } from './summary';
 import { Trace2Writer, type Trace2Kind, type Trace2Options } from './trace2';
 import type { TraceTuple } from './tuple';
-import { LOCAL_ZONE, TimeWriter, clockLine, type TimeZone } from '../serial/logger/format';
+import { LOCAL_ZONE, TimeWriter, clockLine, type TimeZone } from '../logging/format';
 
 /** The SCPI trace (G6b): where the tuples come from, where its lines go, and how they are written. */
 export interface DebugTraceOptions {

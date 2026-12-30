@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
 import type { SupplyReading } from '../drivers/hmc8042';
-import type { LogFile } from '../../serial/logger/sink';
+import type { LogFile } from '../../logging/sink';
 import { MeterLog, SupplyLog } from './instrumentLog';
 import { bench, feed, meterRig, reading, STATE, supplyRig } from './testrig';
 

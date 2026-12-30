@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { DEVICES } from '../devices';
 import { fromPreset } from '../logger/logger';
-import type { JournalEntry } from '../logger/journal';
+import type { JournalEntry } from '../../logging/journal';
 import { checkProfile, defaultProfile } from '../profiles';
 import { DEFAULT_SETTINGS, DEFAULT_VIEW } from '../settings';
 import { checkRules, ruleFromPreset, type ColorRule } from './colorRules';

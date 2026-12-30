@@ -23,7 +23,7 @@ const root = resolve(here, '../../../..');
 /** trace2.ts and format.ts compiled to CommonJS in a temp folder. */
 export function loadLib() {
   const out = mkdtempSync(join(tmpdir(), 'debuglog-fixture-'));
-  const files = ['lib/debuglog/trace2.ts', 'lib/debuglog/format.ts', 'lib/serial/logger/format.ts', 'lib/bench/worker/debugdownload.ts'].map((f) => join(root, f));
+  const files = ['lib/debuglog/trace2.ts', 'lib/debuglog/format.ts', 'lib/logging/format.ts', 'lib/bench/worker/debugdownload.ts'].map((f) => join(root, f));
   const cfg = {
     compilerOptions: { target: 'ES2022', module: 'node16', moduleResolution: 'node16', isolatedModules: true, skipLibCheck: true, strict: false, outDir: out, rootDir: root, types: [], lib: ['ES2022', 'dom'] },
     files,
@@ -33,7 +33,7 @@ export function loadLib() {
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}\n');
   const req = createRequire(join(out, 'x.js'));
-  return { dir: out, trace2: req('./lib/debuglog/trace2.js'), format: req('./lib/debuglog/format.js'), logfmt: req('./lib/serial/logger/format.js'), download: req('./lib/bench/worker/debugdownload.js') };
+  return { dir: out, trace2: req('./lib/debuglog/trace2.js'), format: req('./lib/debuglog/format.js'), logfmt: req('./lib/logging/format.js'), download: req('./lib/bench/worker/debugdownload.js') };
 }
 
 const KEYS = ['HMC8012:029970603', 'HMC8012:029645241', 'HMC8012:029677825', 'HMC8012:029781787'];

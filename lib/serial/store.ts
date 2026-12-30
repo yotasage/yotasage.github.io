@@ -28,7 +28,7 @@ export const PAUSED = 8;
 /** Closed at the longest line; the text goes on in the next line. */
 export const CUT = 16;
 // 32, 64 and 128: a "screen cleared" separator, a sent line and the tool's own note, which the loggers read too.
-export { CLEAR, NOTE, SENT } from './logger/lineFlags';
+export { CLEAR, NOTE, SENT } from '../logging/lineFlags';
 /** The text has characters outside ASCII (set by the store). */
 export const WIDE = 256;
 /** An error came with the line (framing, parity, break). */

@@ -14,8 +14,8 @@ import { ACTIONS, refusal } from '../scpi/policy';
 import { HMC8012_POLICY } from '../drivers/hmc8012';
 import type { SimHmc8012 } from '../sim/hmc8012';
 import type { BusyView } from './protocol';
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
-import type { DirLike } from '../../serial/logger/files';
+import { MemDir, MemFile } from '../../logging/fakefs';
+import type { DirLike } from '../../logging/files';
 import { settle } from '../clock';
 import { BENCHES, connected, M1, M2, S1, SERIALS, type Rig } from './testrig';
 

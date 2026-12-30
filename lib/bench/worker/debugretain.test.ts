@@ -10,8 +10,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
-import type { DirLike, SyncHandle } from '../../serial/logger/files';
+import { MemDir, MemFile } from '../../logging/fakefs';
+import type { DirLike, SyncHandle } from '../../logging/files';
 import { DEFAULT_POLICY, setMode, type FolderMode } from '../log/compressPolicy';
 import { compressFile, GZ, gunzipBlob, openPlain } from '../log/gzip';
 import { DEC } from '../log/testrig';

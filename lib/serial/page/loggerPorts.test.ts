@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { CaptureSpec } from '../logger/capture';
 import type { Logger } from '../logger/logger';
-import { csvRows } from '../logger/testbase';
+import { csvRows } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
 import { cleanSpec, moveLogger, newEntry, planLoggers, placedSpec, waitingFor, type LoggerEntry, type Placed } from './loggers';
 import { checkLoggerSpec } from './loggerCheck';

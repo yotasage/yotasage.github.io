@@ -5,7 +5,7 @@
 // and can be stopped there.
 import type { QueryHandle, SerialClient } from '../../lib/serial/client';
 import type { SourceMirror } from '../../lib/serial/mirror';
-import { offerDownload } from '../../lib/serial/logger/download';
+import { offerDownload } from '../../lib/logging/download';
 import { copyLong } from '../../lib/serial/view/copyLong';
 import type { CopyOptions } from '../../lib/serial/view/copy';
 import { LINE_END } from '../../lib/serial/view/select';

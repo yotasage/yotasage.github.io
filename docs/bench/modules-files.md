@@ -119,7 +119,7 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   `gate`), `gate(key)` (set by the compressor; `blob` waits there too), `compressing`; `blob` decompresses, `remove`
   deletes the `.gz` too. `recoverFiles` is the serial monitor's `scanLogs` with `settlePair` per entry (a `.gz`-only
   entry is found with `keep` = the manifest's bytes); `recoveredBlob`, `recoveredGz`, `compressRecovered`, `isPackedFound`,
-  `removeRecovered` (and its `.gz`). `lib/serial/logger/recover.ts` `prune` keeps `<id>.gz` of listed entries.
+  `removeRecovered` (and its `.gz`). `lib/logging/recover.ts` `prune` keeps `<id>.gz` of listed entries.
 - `worker/compress.ts`: `Compressor` (`set(on)`, `gate(key)`, `kick()`, `idle()`, `end()`, `done`, `options`),
   `HOLD_MS` (5 min: a file given out plain is not compressed for that long), `SWEEP_MS` (60 s). One file at a time:
   this session's closed and released entries, closed recovered ones (not interrupted, not `forFolder`), then the
@@ -139,7 +139,7 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
 
 ## Compressed while written (L3, [notes-L3.md](notes-L3.md))
 
-- `serial/logger/journal.ts` (additive; the serial monitor never sets them): `JournalEntry.packed`, `members`, `plain`
+- `lib/logging/journal.ts` (additive; the serial monitor never sets them): `JournalEntry.packed`, `members`, `plain`
   (`<id>.p<k>`, '' when all is in members), `plainName(e)`; `Open.base` (writes at `size - base`, `read` from `base`);
   `cut(entry, upto, stage?)` (a new plain file gets the bytes since `upto` in one synchronous run, then the manifest is
   written and flushed: the commit; the old plain file goes after it); `commitManifest()`; `forget` deletes `plain`.

@@ -4,9 +4,9 @@
 (function () {
   'use strict';
   const L = __serialLib.load;
-  const { SerialClient } = L('client');
-  const { SerialCore } = L('worker/core');
-  const { fireHoseLine } = L('devices/fireHose');
+  const { SerialClient } = L('serial/client');
+  const { SerialCore } = L('serial/worker/core');
+  const { fireHoseLine } = L('serial/devices/fireHose');
   const HOSE = { usbVendorId: 0x1209, usbProductId: 0x5e07 };
   const LAB = { usbVendorId: 0x1209, usbProductId: 0x5e01 };
   const RATE = 15; // fire hose lines per ms

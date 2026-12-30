@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import { MemDir, MemFile } from '../../logging/fakefs';
 import { compressFile, gunzipBlob, gzipBlob, gzipPlainSize, openGz, openPlain, settlePair } from './gzip';
 import { ENC, hash } from './testrig';
 
