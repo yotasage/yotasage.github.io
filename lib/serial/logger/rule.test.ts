@@ -5,7 +5,8 @@ import { createCapture, parseDeviceTime, readValues, regexGroups, toNumber, capt
 import { DeviceTimeRule } from './deviceTime';
 import { patternError, Rule } from './rule';
 import { Throttle } from './throttle';
-import { BASE, Rig } from './testkit';
+import { BASE } from './testbase';
+import { Rig } from './testkit';
 
 const LINES = ['Internal, sine 1000 Hz, T1 31.25 C', 'Internal, dc, code 4, T1 not ready', 'boot: WARN low battery', 'ERROR: bus fault', 'ok'];
 const pick = (r: Rule): string[] => LINES.filter((l) => r.test(l));

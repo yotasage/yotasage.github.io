@@ -20,7 +20,8 @@ if (!dir) {
   cleanup = c.cleanup;
 }
 const require = createRequire(join(dir, 'bench.js'));
-const { BASE, Rig } = require('./logger/testkit.js');
+const { BASE } = require('./logger/testbase.js');
+const { Rig } = require('./logger/testkit.js');
 const { fromPreset } = require('./logger/logger.js');
 const { simulate } = require('./devices/simulate.js');
 const { deviceById } = require('./devices/index.js');

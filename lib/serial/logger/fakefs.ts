@@ -4,11 +4,10 @@
 // and a folder where a file is asked for TypeMismatchError. Counters for flushes and writable closes, and failing
 // writes on demand (a full disk).
 
-import { fireHoseLine } from '../devices/fireHose';
 import type { DirLike, FileLike, SyncHandle, WritableLike } from './files';
 import { Journal, type Dest } from './journal';
 import type { LogFile } from './sink';
-import { BASE } from './testkit';
+import { BASE } from './testbase';
 
 const err = (name: string, msg: string): Error => new DOMException(msg, name);
 
@@ -237,8 +236,14 @@ export function logFile(name: string, format: LogFile['format'] = 'text', wall =
   return { logger: name.split('-')[0], loggerId: 0, name, format, index: 0, pair: { stamp: 5, wall }, stamp: 5, wall, bytes: 0, records: 0 };
 }
 
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const RING = ALPHABET + ALPHABET;
+/** Numbered lines of 67 bytes with the LF, the same as the fire hose's (journal.test.ts compares them). */
 export function lines(from: number, n: number): Uint8Array {
   let s = '';
-  for (let i = from; i < from + n; i++) s += `${fireHoseLine(i)}\n`;
+  for (let i = from; i < from + n; i++) {
+    const at = i % ALPHABET.length;
+    s += `${String(i).padStart(10, '0')} ${RING.slice(at, at + 55)}\n`;
+  }
   return enc.encode(s);
 }

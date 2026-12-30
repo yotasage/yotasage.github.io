@@ -9,7 +9,8 @@ import './mods';
 import type { CaptureSpec } from './capture';
 import type { LoggerSpec } from './logger';
 import { escapeTemplate, parseTemplate, renameInTemplate, templateNames, writeTemplate } from './template';
-import { BASE, Rig } from './testkit';
+import { BASE } from './testbase';
+import { Rig } from './testkit';
 
 const NUM = String.raw`-?\d+(?:\.\d+)?`;
 const TEMP: CaptureSpec = { kind: 'regex', pattern: `T1 (?<temp>${NUM}) C`, columns: [{ name: 'temp', unit: '°C' }] };

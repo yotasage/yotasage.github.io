@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { nameParts } from '../../inl/logs';
 import { fixedZone } from '../../serial/logger/format';
-import { euZone } from '../../serial/logger/testkit';
+import { euZone } from '../../serial/logger/testbase';
 import { hmcTimeMs, isHmcLog } from '../../waveforms/hmcLog';
 import { prng } from '../clock';
 import { bytesPerHour, LocalTime, logTime, METER_ROW_BYTES, meterColumn, meterHeader, nanRow, RowWriter, supplyHeader } from './hmcFormat';

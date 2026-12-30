@@ -7,17 +7,18 @@
 // a second or more)
 // and the stream and the other loggers go on.
 
-import { CLEAR, NOTE, SENT, type LineStore } from '../store';
 import { capturesOf, createCaptures, type Capture, type CaptureSpec } from './capture';
 import type { DeviceTimeRule } from './deviceTime';
 import {
   clockLine, CsvWriter, EOL, jsonValue, LOCAL_ZONE, TimeWriter, type ClockPair, type LogFormat, type TimeKind, type TimeZone,
 } from './format';
 import { Gate, NOT_LINE, WITH_LINE, GO_ON, type StartSpec, type StopSpec } from './gate';
+import { CLEAR, NOTE, SENT } from './lineFlags';
 import { PcClock, readTick } from './pcclock';
 import { fileName, Rotation, type RotateSpec } from './rotate';
 import { Rule, type RuleSpec } from './rule';
 import type { CloseReason, LogFile, LogSink } from './sink';
+import type { LineSource } from './source';
 import { parseTemplate } from './template';
 import { Throttle, throttleActive, type ThrottleSpec } from './throttle';
 
@@ -98,7 +99,7 @@ export type PauseReason =
 
 /** A batch of lines handed to each logger: lines [from, from + count) of `store`. */
 export interface LineBatch {
-  store: LineStore;
+  store: LineSource;
   source: string;
   from: number;
   count: number;
@@ -710,7 +711,7 @@ export class LoggerSet {
   }
 
   /** New lines [from, to) of a source's store; call after each push, before the next. */
-  lines(store: LineStore, from: number, to: number, source = ''): void {
+  lines(store: LineSource, from: number, to: number, source = ''): void {
     from = Math.max(from, store.first);
     to = Math.min(to, store.end);
     const count = to - from;
@@ -730,7 +731,7 @@ export class LoggerSet {
   }
 
   /** Lines [from, to) decoded once (one TextDecoder call per store block) with their times and flags. */
-  private batch(store: LineStore, from: number, to: number, source: string, dev?: DeviceTimeRule): LineBatch {
+  private batch(store: LineSource, from: number, to: number, source: string, dev?: DeviceTimeRule): LineBatch {
     const count = to - from;
     const texts = count === 1 ? [store.text(from)] : store.textRange(from, to).split('\n');
     if (this.times.length < count) {
@@ -776,7 +777,7 @@ export class LoggerSet {
    * D152: a `history` logger takes the store's lines from where it is, at most HISTORY_SLICE, up to `to`; D265: the
    * slice ends early, without a pause, once it has used HISTORY_SHARE of the batch limit, and the next batch goes on.
    */
-  private catchUp(lg: Logger, store: LineStore, to: number, source: string): void {
+  private catchUp(lg: Logger, store: LineSource, to: number, source: string): void {
     const a = Math.max(lg.backlog, store.first);
     const b = Math.min(to, a + HISTORY_SLICE);
     if (b <= a) {

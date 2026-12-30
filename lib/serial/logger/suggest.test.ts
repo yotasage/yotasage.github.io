@@ -5,7 +5,8 @@ import { deviceById } from '../devices/index';
 import { simulate } from '../devices/simulate';
 import { suggestRule, suggestSteps, suggestValues, unitOf, type StepsSuggestion } from './suggest';
 import { compilePattern } from './stepsCompile';
-import { BASE, csvRows, Rig } from './testkit';
+import { BASE, csvRows } from './testbase';
+import { Rig } from './testkit';
 
 const LAB = 'Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 31.25 C';
 const PICO = 'Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples) on GP0-5, DAC_CLK on GP15, RC32504A NOT configured, U10 31.25 C';

@@ -124,7 +124,7 @@ given less than seems to fit.
   `lib/serial/page/oldFormsFixture.ts` is for stored loggers): the serial monitor's by the code at `1e2d669b`, and by the
   code at `8ae9f6a0` a session with a file cut into members, as the bench keeps them. Every later step keeps it.
 - **Out:** any move, any harness change. **Done when:** the base; B-RATE-LOG within its budget (`bench-loggers.mjs`,
-  a row of `check`); B-JS (`check-bjs.mjs`) not above 119.4 kB.
+  a row of `check`); B-JS (`check-bjs.mjs`) not above 119.4 kB. **Built 2026-12-30:** [notes-L0.md](notes-L0.md).
 
 ### L1. Move the storage half to `lib/logging/`
 
@@ -254,7 +254,7 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 
 | File or budget | Today | Touched by | What to do |
 | --- | --- | --- | --- |
-| B-JS (the serial page's first load) | 119.4 of 120 kB | L0, L2, L5, L10 | **The tightest.** 0.6 kB of room: win room back first, or agree a new budget (section 7) |
+| B-JS (the serial page's first load) | 116.5 of 120 kB (119.4 before L0) | L2, L5, L10 | **Tight.** 3.5 kB of room: `format.ts` and `rule.ts` must not import `capture.ts` or `find.ts` again |
 | `docs/serial-monitor/modules.md` | 37,137 B | every step | L1 moves the logger part to `docs/logging/modules.md` first |
 | `docs/bench/modules.md` | 40,360 B | L1 | 600 B left: the line on the storage gets shorter, never longer |
 | `docs/serial-monitor/modules-page.md` | 35,554 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |

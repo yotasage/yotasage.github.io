@@ -10,7 +10,8 @@ import { deviceById } from '../devices/index';
 import { recordingLabBoard } from '../devices/labBoard';
 import { simulate } from '../devices/simulate';
 import { fromPreset } from './logger';
-import { BASE, Rig } from './testkit';
+import { BASE } from './testbase';
+import { Rig } from './testkit';
 
 const enc = new TextEncoder();
 const lab = deviceById('lab-board') as NonNullable<ReturnType<typeof deviceById>>;

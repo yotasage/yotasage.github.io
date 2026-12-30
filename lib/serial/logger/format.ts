@@ -3,7 +3,7 @@
 // started, Unix seconds, or none. The ISO text of a second is built once and reused for every line in that second.
 // Time zones are an interface so tests can use fixed rules; the page uses the browser's (LOCAL_ZONE).
 
-import { JSON_NUMBER, NUMBER } from './capture';
+import { JSON_NUMBER, NUMBER } from './text';
 
 export type LogFormat = 'raw' | 'text' | 'csv' | 'json';
 export type TimeKind = 'iso' | 'utc' | 'since' | 'unix' | 'none';

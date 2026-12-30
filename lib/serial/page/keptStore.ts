@@ -6,6 +6,7 @@
 
 import { asDir, type DirLike } from '../logger/files';
 import { heldSessions } from '../logger/recover';
+import { SERIAL_ROOT } from '../logger/root';
 import '../../ui/i18nRegister/serialFilesStore';
 import type { TFunc } from '../../ui/i18n';
 import type { ExtraStore, ExtraStoreView } from '../../ui/storageExtras';
@@ -24,7 +25,7 @@ export const SERIAL_KEYS = [
 async function root(): Promise<DirLike | null> {
   try {
     const opfs = await navigator.storage.getDirectory();
-    return asDir(await opfs.getDirectoryHandle('serial'));
+    return asDir(await opfs.getDirectoryHandle(SERIAL_ROOT.opfs));
   } catch {
     return null;
   }

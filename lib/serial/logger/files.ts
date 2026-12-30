@@ -1,6 +1,8 @@
 // The parts of the File System API the storage uses (D7): OPFS for the journal and a picked folder for the disk copy.
 // Small structural interfaces, so the journal, the copy and recovery run on Node's fakefs.ts in tests; a real
-// FileSystemDirectoryHandle is cast with asDir. The serial monitor's OPFS root is `serial/`, one folder per session.
+// FileSystemDirectoryHandle is cast with asDir. A tool's logs are in its own folder (root.ts), one folder per session.
+
+import { SERIAL_ROOT, type LogRoot } from './root';
 
 /** FileSystemSyncAccessHandle (dedicated workers only; exclusive while open). */
 export interface SyncHandle {
@@ -39,13 +41,13 @@ export interface DirLike {
 
 export const asDir = (h: FileSystemDirectoryHandle): DirLike => h as unknown as DirLike;
 
-/** The serial monitor's folder in the origin's private storage (OPFS). */
-export const ROOT_NAME = 'serial';
-
-export async function serialRoot(): Promise<DirLike> {
+/** A tool's folder in the origin's private storage (OPFS), made when missing. */
+export async function openRoot(root: LogRoot): Promise<DirLike> {
   const opfs = await navigator.storage.getDirectory();
-  return asDir(await opfs.getDirectoryHandle(ROOT_NAME, { create: true }));
+  return asDir(await opfs.getDirectoryHandle(root.opfs, { create: true }));
 }
+
+export const serialRoot = (): Promise<DirLike> => openRoot(SERIAL_ROOT);
 
 const errName = (e: unknown): string => (e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '');
 

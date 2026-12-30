@@ -3,7 +3,7 @@
 // every line. A source filter picks the ports a logger listens to. Plain text that is case sensitive is matched with
 // `includes` (no regex); everything else with one precompiled RegExp without the `g` flag, so `test` keeps no state.
 
-import { escapeRegExp } from '../find';
+import { escapeRegExp } from './text';
 
 /** A text to look for: plain text or a JavaScript regex source; case sensitive unless `caseSensitive` is false. */
 export interface PatternSpec {

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { DEVICES } from './devices';
 import './logger/mods';
 import type { LoggerSpec } from './logger/logger';
-import { BASE, csvRows, Rig } from './logger/testkit';
+import { BASE, csvRows } from './logger/testbase';
+import { Rig } from './logger/testkit';
 import { deviceShort, shownPort, SIM_PORT_NUMBERS, simPortName } from './simPorts';
 
 test('simulated ports: every device has its own fixed SCOM number, in the examples’ order', () => {

@@ -9,6 +9,7 @@
 // mods.ts when it is loaded (`registerMods`); a capture with none is the same as before.
 
 import type { RuleStep } from './rule';
+import { NUMBER } from './text';
 
 export type ColumnType = 'auto' | 'number' | 'text';
 
@@ -88,11 +89,6 @@ export interface Capture {
   devTime: number;
   exec(text: string): boolean;
 }
-
-/** A decimal (optionally signed, with exponent) or hex number as text. */
-export const NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$|^[-+]?0[xX][0-9a-fA-F]+$/;
-/** A number literal JSON accepts as it is. */
-export const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 
 export function toNumber(text: string | undefined): number {
   if (text === undefined || !NUMBER.test(text)) return NaN;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { fireHoseLine } from '../devices/fireHose';
 import { LineSplitter } from '../lines';
 import { LineStore } from '../store';
 import { lines, logFile, rig, settle } from './fakefs';
@@ -8,7 +9,7 @@ import { MANIFEST_SLOTS, type JournalEvent } from './journal';
 import { LoggerSet } from './logger';
 import { readManifest } from './recover';
 import { MemorySink, type LogFile, type LogSink } from './sink';
-import { BASE, euZone } from './testkit';
+import { BASE, euZone } from './testbase';
 
 test('journal: four loggers write the same bytes as MemorySink, across rotations, with the manifest up to date', async () => {
   const { time, j, dir } = await rig();
@@ -139,4 +140,10 @@ test('journal: a manifest slot cut by a crash leaves the other; dispose closes e
   for (const it of dir.items.values()) assert.ok(!('locked' in it) || !it.locked, `${it.name} unlocked`);
   await settle();
   assert.deepEqual(dir.names(), [j.entries[0].id, ...MANIFEST_SLOTS].sort(), 'the spare file is removed');
+});
+
+test('journal: the storage tests\' lines are the fire hose\'s, byte for byte', () => {
+  for (const from of [0, 55, 9_990, 1_234_567_800]) {
+    assert.equal(new TextDecoder().decode(lines(from, 130)), Array.from({ length: 130 }, (_, i) => `${fireHoseLine(from + i)}\n`).join(''));
+  }
 });

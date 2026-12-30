@@ -4,7 +4,7 @@
 // or the ones named; a logger without captures compares the line's text), and every `nth` line. The state moves on
 // only when a record is written, except the nth count, which counts every line that reaches it.
 
-import type { Capture } from './capture';
+import type { LineValues } from './source';
 
 export interface ThrottleSpec {
   /** Seconds: at most one record per interval. */
@@ -34,7 +34,7 @@ export class Throttle {
   /** Lines held back. */
   held = 0;
 
-  constructor(spec: ThrottleSpec, private readonly capture: Capture | null) {
+  constructor(spec: ThrottleSpec, private readonly capture: LineValues | null) {
     this.interval = (spec.every ?? 0) * 1000;
     this.tolerance = Math.min(this.interval * 0.02, 50);
     this.nth = Math.max(1, Math.floor(spec.nth ?? 1));

@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { MemDir } from '../../serial/logger/fakefs';
 import type { LogFile } from '../../serial/logger/sink';
-import { euZone } from '../../serial/logger/testkit';
+import { euZone } from '../../serial/logger/testbase';
 import type { WaveformDataset } from '../../waveforms/types';
 import { FakeClock, settle } from '../clock';
 import { Hmc8012, HMC8012_POLICY, type MeterEvent, type MeterReading, type MeterState } from '../drivers/hmc8012';

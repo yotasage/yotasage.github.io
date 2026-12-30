@@ -1,8 +1,8 @@
 // Where each value of a line of values stands (BL628, D729): `readValues` (capture.ts) with positions, for the terminal's
-// marks and the capture builder's sample (captureBuild.ts). A file of its own because capture.ts is on the page's first
-// load (B-JS) and this is not: it loads with the builder.
+// marks and the capture builder's sample (captureBuild.ts). A file of its own so that the logger, which makes no
+// positions, does not load it: it loads with the builder.
 
-import { NUMBER } from './capture';
+import { NUMBER } from './text';
 
 const WIDE_SPACE = /\s/;
 /** A character `SPLIT` splits at: a comma or white space (the rare ones beyond ASCII asked of the regex). */

@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 
 import { compileSteps } from '../logger/stepsCompile';
 import { suggestValues } from '../logger/suggest';
-import { BASE, Rig } from '../logger/testkit';
+import { BASE } from '../logger/testbase';
+import { Rig } from '../logger/testkit';
 import { SettingsHub } from '../settings';
 import { DEVICES } from '../devices';
 import { CAPTURES_KEY, valueMap } from './captureList';

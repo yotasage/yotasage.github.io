@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import { CsvWriter, fixedZone, isoLocal, jsonValue, localFields, LOCAL_ZONE, TimeWriter, clockLine } from './format';
 import { fileName, nextLocalMidnight, safeName } from './rotate';
-import { BASE, csvRows, euZone, Rig } from './testkit';
+import { BASE, csvRows, euZone } from './testbase';
+import { Rig } from './testkit';
 
 const EU = euZone();
 

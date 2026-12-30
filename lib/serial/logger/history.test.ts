@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import { SENT } from '../store';
 import { HISTORY_SHARE, HISTORY_SLICE } from './logger';
-import { BASE, csvRows, Rig } from './testkit';
+import { BASE, csvRows } from './testbase';
+import { Rig } from './testkit';
 
 /** Lines of a text log without its clock line: [time, text]. */
 function body(text: string): string[] {

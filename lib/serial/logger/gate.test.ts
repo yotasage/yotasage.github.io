@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { StartSpec, StopSpec } from './gate';
-import { BASE, Rig } from './testkit';
+import { BASE } from './testbase';
+import { Rig } from './testkit';
 
 /** Lines `line 0`…`line 99` a second apart from BASE through one text logger; which were logged, per file. */
 function run(start: StartSpec, stop: StopSpec = { kind: 'manual' }, before?: (rig: Rig) => void): number[][] {

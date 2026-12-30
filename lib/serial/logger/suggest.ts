@@ -7,10 +7,10 @@
 // suggestValues recognises lines of numbers and `name:value` pairs (D26) and proposes a values capture. V1a (D527):
 // suggestSteps proposes the same value as steps (steps.ts) instead of a regex.
 
-import { escapeRegExp } from '../find';
 import { readValues } from './capture';
 import type { Separator, Step } from './steps';
 import { runSteps } from './stepsRun';
+import { escapeRegExp } from './text';
 
 export interface RuleSuggestion {
   /** Regex source with one named group. */

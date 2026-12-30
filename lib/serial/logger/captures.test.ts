@@ -9,7 +9,8 @@ import { deviceById } from '../devices/index';
 import { simulate } from '../devices/simulate';
 import { capturesError, capturesOf, createCapture, createCaptures, type CaptureSpec } from './capture';
 import type { LegacyLoggerSpec, LoggerSpec } from './logger';
-import { BASE, csvRows, Rig } from './testkit';
+import { BASE, csvRows } from './testbase';
+import { Rig } from './testkit';
 
 const NUM = String.raw`-?\d+(?:\.\d+)?`;
 const TEMP: CaptureSpec = { kind: 'regex', pattern: `T1 (?<temp>${NUM}) C` };

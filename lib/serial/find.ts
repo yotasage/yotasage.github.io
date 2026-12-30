@@ -12,7 +12,10 @@
 // where a following view looks), so its scanned lines are one stretch [scannedFrom, scannedTo) and its list grows at
 // both ends (S4d, D135).
 
+import { escapeRegExp } from './logger/text';
 import { BLOCK_LINES, type Block, type LineStore } from './store';
+
+export { escapeRegExp };
 
 export interface Query {
   text: string;
@@ -33,10 +36,6 @@ export interface Matcher {
 }
 
 export type Compiled = { matcher: Matcher; error?: undefined } | { matcher?: undefined; error: string };
-
-export function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-}
 
 export function compileQuery(query: Query): Compiled {
   if (query.text === '') return { error: 'The search text is empty.' };

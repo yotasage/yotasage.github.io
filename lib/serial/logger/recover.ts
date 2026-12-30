@@ -8,7 +8,8 @@
 
 import { keptLength } from './download';
 import { errName, removeIfThere, type DirLike } from './files';
-import { MANIFEST_SLOTS, plainName, SESSION_PREFIX, sessionLock, type JournalEntry, type Manifest } from './journal';
+import { MANIFEST_SLOTS, plainName, SESSION_PREFIX, type JournalEntry, type Manifest } from './journal';
+import { SERIAL_ROOT } from './root';
 
 export type LogStatus = 'interrupted' | 'unsaved' | 'browser' | 'saved';
 
@@ -52,21 +53,20 @@ export async function saveManifest(dir: DirLike, m: Manifest, wall = Date.now())
   await w.close();
 }
 
-/** Sessions whose Web Lock is held now (live tabs and workers of this origin). */
-export async function heldSessions(): Promise<Set<string>> {
+/** Sessions whose Web Lock is held now (live tabs and workers of this origin), by their tool's `LogRoot.lockPrefix`. */
+export async function heldSessions(prefix = SERIAL_ROOT.lockPrefix): Promise<Set<string>> {
   const locks = (navigator as Navigator & { locks?: LockManager }).locks;
   const held = new Set<string>();
   if (!locks) return held;
   const q = await locks.query();
   for (const l of [...(q.held ?? []), ...(q.pending ?? [])]) {
     const name = l.name ?? '';
-    const prefix = sessionLock('');
     if (name.startsWith(prefix)) held.add(name.slice(prefix.length));
   }
   return held;
 }
 
-/** The session folders under the serial root. */
+/** The session folders under a tool's root. */
 export async function sessionDirs(root: DirLike): Promise<DirLike[]> {
   const out: DirLike[] = [];
   for await (const h of root.values()) if (h.kind === 'directory' && h.name.startsWith(SESSION_PREFIX)) out.push(h);

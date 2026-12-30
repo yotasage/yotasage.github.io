@@ -10,6 +10,7 @@
 import type { ClockPair, LogFormat } from './format';
 import type { CloseReason, LogFile, LogSink } from './sink';
 import { removeIfThere, syncHandle, type DirLike, type SyncHandle } from './files';
+import { SERIAL_ROOT } from './root';
 
 /** Where a file goes besides the journal: nowhere (kept in the browser), a picked folder (copy.ts), a download. */
 export type Dest = 'browser' | 'folder' | 'download';
@@ -68,8 +69,9 @@ export interface Manifest {
 
 export const MANIFEST_SLOTS = ['manifest-0.json', 'manifest-1.json'] as const;
 export const SESSION_PREFIX = 's-';
-/** The Web Lock a live session holds; recovery leaves sessions whose lock is held alone. */
-export const sessionLock = (session: string): string => `serial-journal:${session}`;
+/** The Web Lock a live session holds (`prefix`: its tool's `LogRoot.lockPrefix`); recovery leaves sessions whose lock is
+ * held alone. */
+export const sessionLock = (session: string, prefix = SERIAL_ROOT.lockPrefix): string => prefix + session;
 
 export function newSessionName(wall = Date.now()): string {
   return `${SESSION_PREFIX}${wall.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -97,6 +99,8 @@ export interface JournalOptions {
   timer?: (fn: () => void, ms: number) => unknown;
   /** Hold the session's Web Lock; default: when navigator.locks exists. */
   lock?: boolean;
+  /** The lock's name before the session's (`LogRoot.lockPrefix`); default the serial monitor's. */
+  lockPrefix?: string;
 }
 
 /** What a timing hook is told: a file write, a file flush, a manifest write, a manifest slot's flush. */
@@ -149,7 +153,7 @@ const ENC = new TextEncoder();
 const pad6 = (n: number): string => String(n).padStart(6, '0');
 const message = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
 
-/** Makes a new session folder under the serial root. */
+/** Makes a new session folder under a tool's root. */
 export async function openSession(root: DirLike, wall = Date.now()): Promise<{ session: string; dir: DirLike }> {
   const session = newSessionName(wall);
   return { session, dir: await root.getDirectoryHandle(session, { create: true }) };
@@ -215,7 +219,7 @@ export class Journal implements LogSink {
       if (!locks) throw new Error('Web Locks are missing');
       let granted!: () => void;
       const got = new Promise<void>((r) => (granted = r));
-      void locks.request(sessionLock(o.session), () => {
+      void locks.request(sessionLock(o.session, o.lockPrefix), () => {
         granted();
         return new Promise<void>((r) => (j.unlock = r));
       });

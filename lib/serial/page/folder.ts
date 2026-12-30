@@ -4,11 +4,10 @@
 // folder", one click that calls requestPermission() (it needs the click), while the journal keeps every line.
 // Browser-only (IndexedDB and the File System Access API); the words live in lib/ui/i18n/serialLogs.ts.
 
-export const FOLDER_DB = 'yotasage_serial_v1';
+import { SERIAL_ROOT } from '../logger/root';
+
 export const FOLDER_STORE = 'handles';
 export const FOLDER_KEY = 'folder';
-/** The picker's id: the browser opens it where it was last time. */
-export const PICKER_ID = 'serial-logs';
 
 /** `granted`: the copy runs; `prompt`: one click on "Reconnect folder"; `denied`: the visitor said no (choose again). */
 export type FolderPermission = 'granted' | 'prompt' | 'denied';
@@ -20,7 +19,7 @@ type PermHandle = FileSystemDirectoryHandle & {
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(FOLDER_DB, 1);
+    const req = indexedDB.open(SERIAL_ROOT.idbName, 1);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(FOLDER_STORE)) req.result.createObjectStore(FOLDER_STORE);
     };
@@ -87,7 +86,7 @@ export async function pickFolder(): Promise<{ handle: FileSystemDirectoryHandle 
   const pick = (globalThis as { showDirectoryPicker?: (o: object) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
   if (typeof pick !== 'function') return { why: 'error', message: 'showDirectoryPicker is missing' };
   try {
-    return { handle: await pick({ id: PICKER_ID, mode: 'readwrite', startIn: 'documents' }) };
+    return { handle: await pick({ id: SERIAL_ROOT.pickerId, mode: 'readwrite', startIn: 'documents' }) };
   } catch (e) {
     const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '';
     const message = e instanceof Error ? e.message : String(e);

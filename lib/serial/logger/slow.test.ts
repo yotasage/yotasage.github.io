@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BASE, Rig } from './testkit';
+import { BASE } from './testbase';
+import { Rig } from './testkit';
 
 /**
  * A CPU clock that goes on by the next scripted step at every reading, then by nothing. The set reads it once before
