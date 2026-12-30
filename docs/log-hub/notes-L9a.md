@@ -85,3 +85,8 @@ and the serial monitor's function of the same name calls it and then does the ti
 ## Not checked
 
 `perf`, `soak`, `background`, the real board, Instrument control's page (nothing it imports changed).
+
+## Checked again by the coordinator (2026-12-30)
+
+Types and `check:repo` pass. The unit tests on Node 22: 3,137, of which 3 failed, all of Instrument control and with limits on real time, while
+another program kept the processor at about 70 %. Their files are the same as before the engine move, and alone they passed three of three (BL846).
