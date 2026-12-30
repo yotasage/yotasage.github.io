@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 
 import type { CaptureSpec, RegexCaptureSpec } from '../../logging/capture';
 import type { LoggerSpec } from '../../logging/logger';
-import { captureAt, colsOf, withCaptures, withPattern, withUnit } from './captureEdit';
+import { captureAt, colsOf, withCaptures, withPattern, withUnit } from '../../logging/page/captureEdit';
+import { cleanSpec } from '../../logging/page/loggers';
 import { previewCaptures, previewLogger, type PreviewLine } from './loggerPreview';
-import { cleanSpec } from './loggers';
 
 const TEMP: RegexCaptureSpec = { kind: 'regex', pattern: String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C` };
 const OK: RegexCaptureSpec = { kind: 'regex', pattern: String.raw`^OK, dc, code (?<code>\d+)` };

@@ -4,7 +4,7 @@
 // one line per capture, its name and ×; the words, values and "Used by" are the Captures view's). "+" and a click on
 // a row call the page's `openCapture` (Inspector › Capture, V3).
 import { cloneElement, type ReactElement } from 'react';
-import type { ListCapture } from '../../lib/serial/page/captureList';
+import type { ListCapture } from '../../lib/logging/page/captureList';
 import type { TFunc } from '../../lib/ui/i18n';
 import s from '../../styles/Serial.module.css';
 import lg from '../../styles/SerialLoggers.module.css';

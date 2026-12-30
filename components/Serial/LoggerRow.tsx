@@ -12,7 +12,7 @@ import {
   columnChoices, columnHeader, FIELD_HEADER, insertAtCaret, moveColumn, rowColumns, seedTemplate, sharedHeaders, templateChoices,
   unknownNames, whenChoices, whenKind, whenOf, withColumns, withHeader, withTemplate, withWhen, WHEN_TIMED, type WhenKind,
 } from '../../lib/serial/page/loggerRow';
-import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import pp from '../../styles/SerialPorts.module.css';
@@ -127,7 +127,7 @@ function Columns({ t, e, names, setEntry }: { t: TFunc; e: LoggerEntry; names: r
 /**
  * W5 (R38, D690): each value's name in this logger's file (the CSV header or the JSON key), a labelled field per
  * value of the row with the capture's name as its placeholder: empty writes the capture's name. The capture keeps its
- * own name everywhere else; a rename of it keeps the name given here (captureCheck.ts `renameValue`).
+ * own name everywhere else; a rename of it keeps the name given here (modelPlan.ts `renameValue`).
  */
 function NamesInFile({ t, e, cols, setEntry }: { t: TFunc; e: LoggerEntry; cols: readonly string[]; setEntry: SetEntry }) {
   if (cols.length === 0) return null;

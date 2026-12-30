@@ -1,19 +1,17 @@
-// The tool's captures (V1b; feedback-2.md "The model", D500, D540): one list for the whole tool, kept by the settings
-// hub under `serial.captures`, in sessions and links. A capture is steps (V1a's StepCapture: one value), a regex (one
-// value per column: named groups, or columns given with their group, unit, read and modifiers) or label=value pairs
-// (one value per label listed). Value names are unique in the list; tiles (a port + a value) and loggers (a port +
-// the values they pick) name them. This file holds the types and what reads them without checks: the values of the
-// list, a regex's columns as the engine makes them, and where a tile's value comes from. Checks and edits are in
-// captureCheck.ts, the worker's plan in capturePlan.ts, the reading of old setups in captureMigrate.ts.
+// A tool's captures (V1b; the serial monitor's feedback-2.md "The model", D500, D540; shared since L9a): one list for the
+// whole tool, kept under a key of its own, in sessions and links. A capture is steps (V1a's StepCapture: one value), a
+// regex (one value per column: named groups, or columns given with their group, unit, read and modifiers) or label=value
+// pairs (one value per label listed). Value names are unique in the list; loggers (a port + the values they pick) name
+// them, and so does what else a tool shows values in (the serial monitor's tiles: lib/serial/page/modelParts.ts). This
+// file holds the types and what reads them without checks: the values of the list and a regex's columns as the engine
+// makes them. Checks and edits are in captureCheck.ts, the worker's plan in capturePlan.ts.
 // Framework-free; loaded only where the list is used (B-JS, D549).
 
-import { regexGroups, type ColumnSpec, type DeviceTimeFormat, type ValueMod } from '../../logging/capture';
-import type { RuleStep } from '../../logging/rule';
-import type { StepCapture } from '../../logging/steps';
+import { regexGroups, type ColumnSpec, type DeviceTimeFormat, type ValueMod } from '../capture';
+import type { RuleStep } from '../rule';
+import type { StepCapture } from '../steps';
 import type { LoggerEntry } from './loggers';
-import { isWatchName, WATCH_PREFIX, type StripTileSpec, type TileSpec } from './tiles';
 
-export const CAPTURES_KEY = 'serial.captures';
 /** Captures in the list (D548). */
 export const MAX_LIST_CAPTURES = 64;
 /** Values of all captures together (D548). */
@@ -54,16 +52,15 @@ export interface PairsListCapture {
 export type ListCapture = StepsListCapture | RegexListCapture | PairsListCapture;
 export type CaptureKind = ListCapture['kind'];
 
-/** The hub's part (`serial.captures`). */
+/** The list as a tool keeps it. */
 export interface CapturesSettings {
   list: ListCapture[];
 }
 
-/** The parts V1b's model spans: the captures, the loggers and the tiles (each a settings hub part). */
-export interface ModelParts {
+/** What names a value: the captures that give it and the loggers that pick it. */
+export interface ListParts {
   captures: ListCapture[];
   loggers: LoggerEntry[];
-  tiles: StripTileSpec[];
 }
 
 /** A value of the list. */
@@ -129,45 +126,4 @@ export function valueMap(list: readonly ListCapture[]): Map<string, ValueInfo> {
   const m = new Map<string, ValueInfo>();
   for (const v of valuesOf(list)) if (!m.has(v.name)) m.set(v.name, v);
   return m;
-}
-
-/**
- * The hidden watches (D501, D550; V2a, D561): one logger per port and capture that value tiles of that port use,
- * `save: false`, holding the whole capture (so a tile added or removed never changes another capture's watch and its
- * tiles keep their history). Its name starts with a control character no name typed in the page has (the readers of
- * the new forms refuse it in a visitor's logger), and the page's lists leave it out (tiles.ts `isWatchName`).
- */
-export { WATCH_PREFIX, isWatchName };
-export const watchName = (port: string, capture: string): string => `${WATCH_PREFIX}${port} ${capture}`;
-/** The watch's entry id (loggers' ids are `l<n>`). */
-export const watchId = (port: string, capture: string): string => `w:${port}|${capture}`;
-
-/**
- * Where a tile's numbers come from, as the values strip reads them (a logger's name and its column): a port tile from
- * the watch of its port and its value's capture and the value's column (named as the value; null when the list lacks
- * the value), a tile from before V1b from its logger and column; null for a counter tile.
- */
-export function tileSourceOf(t: StripTileSpec | TileSpec, list: readonly ListCapture[]): { logger: string; column: string } | null {
-  if (t.kind !== 'value') return null;
-  if (!('port' in t)) return { logger: t.logger, column: t.column };
-  const v = valueMap(list).get(t.value);
-  return v ? { logger: watchName(t.port, v.captureId), column: t.value } : null;
-}
-
-/** The tiles and loggers that use a value ("Used by", D500). */
-export function usedBy(parts: Pick<ModelParts, 'loggers' | 'tiles'>, value: string): { tiles: string[]; loggers: string[] } {
-  return {
-    tiles: parts.tiles.filter((t) => t.kind === 'value' && t.value === value).map((t) => t.id),
-    loggers: parts.loggers.filter((e) => e.values?.includes(value)).map((e) => e.id),
-  };
-}
-
-/**
- * BL667 (D730): the saving loggers of a tile's port that pick its value and take only some lines (include or exclude
- * steps). A tile is a port and a value (D500) and reads every line of the port, so it can show a value from a line
- * such a logger does not write: the tile's Inspector and the logger editor's pin say so. A raw logger is not one: it
- * writes the port's bytes as they came, whatever its steps.
- */
-export function narrowerLoggers(tile: { port: string; value: string }, loggers: readonly LoggerEntry[]): LoggerEntry[] {
-  return loggers.filter((e) => e.port === tile.port && e.spec.save !== false && e.spec.format !== 'raw' && (e.spec.rule?.steps?.length ?? 0) > 0 && !!e.values?.includes(tile.value));
 }

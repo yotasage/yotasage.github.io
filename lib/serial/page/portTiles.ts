@@ -5,8 +5,8 @@
 // first load carries (B-JS). Framework-free.
 
 import { nameProblem } from '../../logging/steps';
-import type { ValueInfo } from './captureList';
-import type { PortRef } from './loggers';
+import type { ValueInfo } from '../../logging/page/captureList';
+import type { PortRef } from '../../logging/page/loggers';
 import { checkTile, MAX_TILES, newTileId, type PortTileSpec, type StripTileSpec, type TileSpec } from './tiles';
 import { shownPort } from '../simPorts';
 

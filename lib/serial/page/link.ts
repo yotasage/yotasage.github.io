@@ -10,11 +10,11 @@ import type { LoggerSpec } from '../../logging/logger';
 import type { Pacing } from '../pacing';
 import type { LineSettings, PortIds } from '../portRules';
 import { checkProfile, type LineEnd, type PortProfile } from '../profiles';
+import type { ListCapture } from '../../logging/page/captureList';
 import type { ColorRule } from './colorRules';
 import { checkMacros, type Macro } from './macros';
 import { checkParts, DEVICE_IDS, type FilterSpec, type Problem } from './session';
 import type { PortTileSpec, TileSpec } from './tiles';
-import type { ListCapture } from './captureList';
 
 export const LINK_KEY = 'cfg';
 export const LINK_VERSION = 1;

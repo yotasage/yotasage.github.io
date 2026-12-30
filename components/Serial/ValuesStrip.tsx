@@ -3,7 +3,7 @@
 // offer (D26); and two small parts used elsewhere: the logger editor's pin beside a capture column and the status
 // line's keep-awake chip (D11, D171).
 import { useLayoutEffect, type CSSProperties } from 'react';
-import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import type { StripTileSpec as TileSpec } from '../../lib/serial/page/tiles';
 import type { TFunc } from '../../lib/ui/i18n';
 import { shownPort } from '../../lib/serial/simPorts';

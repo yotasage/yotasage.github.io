@@ -3,7 +3,7 @@
 // Edit and Delete; D28's Record with "include the lines already shown"). Live counters come from LoggerLive at most
 // four times a second, so a busy logger never re-renders the page.
 import { useRef, useState, useSyncExternalStore } from 'react';
-import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import type { LoggerInfo } from '../../lib/serial/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import tb from '../../styles/PlotterToolbar.module.css';

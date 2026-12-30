@@ -3,8 +3,8 @@
 // open. A logger's own port that is none of these (a saved log's tab, a profile since dropped) is listed first so the
 // field always shows what the logger has. Loaded with the editor only. Framework-free (portChoices.test.ts).
 
+import type { PortRef } from '../../logging/page/loggers';
 import { portKey } from './readingSettings';
-import type { PortRef } from './loggers';
 import type { PortIds } from '../portRules';
 import { portLabel } from '../usbNames';
 

@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
+import { readLoggers, writeLoggers } from '../../logging/page/loggers';
 import { decodeLink, encodeLink, withLink } from './link';
-import { readLoggers, writeLoggers } from './loggers';
 import { OLD_FORMS } from './oldFormsFixture';
 import { readSession, writeSession } from './session';
 

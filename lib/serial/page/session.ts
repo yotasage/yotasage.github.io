@@ -8,14 +8,14 @@ import type { DeviceId } from '../devices';
 import type { LoggerSpec } from '../../logging/logger';
 import { checkProfile, MAX_PROFILES, type PortProfile } from '../profiles';
 import { parseView, type ViewSettings } from '../settings';
+import { checkLoggerSpec, MAX_LOGGERS, MAX_PATTERN, type ProblemCode } from '../../logging/page/loggerCheck';
+import type { LoggerDest } from '../../logging/page/loggers';
+import { checkCaptureList } from '../../logging/page/captureCheck';
+import { valuesOf, type ListCapture } from '../../logging/page/captureList';
 import { checkRules, type ColorRule } from './colorRules';
-import { checkLoggerSpec, MAX_LOGGERS, MAX_PATTERN, type ProblemCode } from './loggerCheck';
 import { checkMacros, MAX_MACRO_SETS, type Macro } from './macros';
-import type { LoggerDest } from './loggers';
 import type { PortTileSpec, TileSpec } from './tiles';
 import { checkAnyTiles } from './portTiles';
-import { checkCaptureList } from './captureCheck';
-import { valuesOf, type ListCapture } from './captureList';
 import { checkLoggerValues } from './loggerValues';
 import { compilePattern } from '../../logging/stepsCompile';
 

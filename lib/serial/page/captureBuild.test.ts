@@ -11,9 +11,10 @@ import {
   addable, applyCapture, emptyCapture, exampleCapture, kindsAt, lineRunner, markerOf, moveStep, newStep, orderOk,
   problemStep, regexWithColumns, suggestedCapture, toRegex, checkSteps, compilePattern,
 } from './captureBuild';
-import { checkListCapture } from './captureCheck';
+import { checkListCapture } from '../../logging/page/captureCheck';
+import type { ListCapture, StepsListCapture } from '../../logging/page/captureList';
 import { CAPTURE_EXAMPLES } from './captureExamples';
-import type { ListCapture, ModelParts, StepsListCapture } from './captureList';
+import type { ModelParts } from './modelParts';
 import { explainRegex } from './explain';
 import { markLines } from './loggerPreview';
 import { offerParts } from './model';

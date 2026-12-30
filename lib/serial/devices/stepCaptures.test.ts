@@ -6,7 +6,7 @@ import '../../logging/mods';
 import { checkSteps } from '../../logging/steps';
 import { compilePattern, compileSteps } from '../../logging/stepsCompile';
 import { runSteps } from '../../logging/stepsRun';
-import { checkCaptureList } from '../page/captureCheck';
+import { checkCaptureList } from '../../logging/page/captureCheck';
 import { DEVICES, deviceById, type DeviceEntry, type LoggerPreset } from './index';
 import { simulate, type SimStep } from './simulate';
 

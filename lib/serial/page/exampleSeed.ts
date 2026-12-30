@@ -9,9 +9,9 @@ import { regexGroups, type ColumnSpec, type RegexCaptureSpec } from '../../loggi
 import type { LoggerSpec } from '../../logging/logger';
 import { fromPreset } from '../logger/preset';
 import type { LoggerPreset, TilePreset } from '../devices';
-import { uniqueValueName } from './captureCheck';
-import { MAX_LIST_CAPTURES, MAX_LIST_VALUES, newCaptureId, valuesOf, type ListCapture, type StepsListCapture } from './captureList';
-import { newLoggerId, nextColour, uniqueName, type LoggerEntry, type PortRef } from './loggers';
+import { uniqueValueName } from '../../logging/page/captureCheck';
+import { MAX_LIST_CAPTURES, MAX_LIST_VALUES, newCaptureId, valuesOf, type ListCapture, type StepsListCapture } from '../../logging/page/captureList';
+import { newLoggerId, nextColour, uniqueName, type LoggerEntry, type PortRef } from '../../logging/page/loggers';
 import { MAX_TILES, tileFromPreset, type PortTileSpec, type StripTileSpec, type TileSpec } from './tiles';
 
 export { EXAMPLES_SEEN_KEY, readSeen, writeSeen } from './examplesSeen';

@@ -7,7 +7,7 @@ import { euZone } from '../../logging/testbase';
 import {
   cleanSpec, effectiveDest, newLoggerId, planLoggers, placedSpec, readLoggers, recordEntry, suggestedEntry, uniqueName, workerSpec, writeLoggers,
   type LoggerEntry, type Placed,
-} from './loggers';
+} from '../../logging/page/loggers';
 import { csvSample, markLines, previewLogger, specPatterns, type PreviewLine } from './loggerPreview';
 
 const LAB = (t: string) => `Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 ${t} C`;

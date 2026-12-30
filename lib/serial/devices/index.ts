@@ -5,9 +5,9 @@
 // USB IDs: vendor 0x1209 (pid.codes, the shared vendor ID of open hardware) with product IDs made up for the
 // simulation (0x5E01…0x5E07); the port layer names them as simulated devices.
 
+import type { StepsListCapture } from '../../logging/page/captureList';
 import { bootingGadget } from './bootingGadget';
 import { commandConsole } from './commandConsole';
-import type { StepsListCapture } from '../page/captureList';
 import type { DeviceProgram } from './contract';
 import { fireHose } from './fireHose';
 import { flakySensor } from './flakySensor';

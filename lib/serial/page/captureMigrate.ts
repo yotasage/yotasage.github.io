@@ -15,14 +15,15 @@ import { capturesOf, regexGroups, type CaptureSpec, type ColumnSpec, type RegexC
 import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
 import type { RuleStep } from '../../logging/rule';
 import { nameProblem } from '../../logging/steps';
-import { uniqueValueName } from './captureCheck';
+import { uniqueValueName } from '../../logging/page/captureCheck';
 import {
   captureValues, MAX_LIST_CAPTURES, MAX_LIST_VALUES, newCaptureId, regexColumns, valuesOf,
-  type ListCapture, type ModelParts, type PairValue,
-} from './captureList';
-import { ROW_FIELDS } from './capturePlan';
-import { MAX_PATTERN } from './loggerCheck';
-import type { LoggerEntry } from './loggers';
+  type ListCapture, type PairValue,
+} from '../../logging/page/captureList';
+import { ROW_FIELDS } from '../../logging/page/capturePlan';
+import { MAX_PATTERN } from '../../logging/page/loggerCheck';
+import type { LoggerEntry } from '../../logging/page/loggers';
+import type { ModelParts } from './modelParts';
 import type { PortTileSpec, StripTileSpec, TileSpec, ValueTileSpec } from './tiles';
 
 export interface MigrateNote {

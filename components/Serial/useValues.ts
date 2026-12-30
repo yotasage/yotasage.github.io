@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
 import type { SourceMirror } from '../../lib/serial/mirror';
-import type { PortRef } from '../../lib/serial/page/loggers';
+import type { PortRef } from '../../lib/logging/page/loggers';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import type { PortTileSpec, StripTileSpec } from '../../lib/serial/page/tiles';
 import type { UndoHistory } from '../../lib/serial/page/undo';

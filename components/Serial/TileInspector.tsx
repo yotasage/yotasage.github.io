@@ -3,8 +3,9 @@
 // U4b, with "Edit the logger", or a port's counter), its place in the strip and Remove. Every change is one undo entry; a typed label joins its
 // keystrokes until the field is left (D109).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { narrowerLoggers, valuesOf } from '../../lib/serial/page/captureList';
-import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import { valuesOf } from '../../lib/logging/page/captureList';
+import { narrowerLoggers } from '../../lib/serial/page/modelParts';
+import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import { portChoices } from '../../lib/serial/page/portChoices';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import { TILE_RENAME_EVENT, takeRename } from '../../lib/serial/page/tileRename';
@@ -114,7 +115,7 @@ export default function TileInspector({ t, v, lo, sources, open, openCapture }: 
 /**
  * W5 (R39, D693, D694): "Name on the tile", the tile's own name, with the name it shows without one as the
  * placeholder: a value tile's capture value (a label equal to it is no name of its own, so the field shows it empty
- * and the tile follows a rename of the value, captureCheck.ts `renameValue`), a counter's kind. Typing joins its
+ * and the tile follows a rename of the value, modelPlan.ts `renameValue`), a counter's kind. Typing joins its
  * keystrokes into one undo entry until the field is left (D109). A double-click or F2 on the tile puts the focus here
  * (tileRename.ts).
  */

@@ -12,13 +12,18 @@ import { compilePattern, compileSteps } from '../../logging/stepsCompile';
 import { suggestRule, suggestSteps, suggestValues } from '../../logging/suggest';
 import type { LoggerPreset, TilePreset } from '../devices';
 import type { PartCodecs, Settings, SettingsHub } from '../settings';
-import { readCaptures, renameValue, uniqueValueName, writeCaptures } from './captureCheck';
-import { CAPTURES_KEY, captureValues, newCaptureId, valueMap, valuesOf, type ListCapture, type PairsListCapture, type StepsListCapture } from './captureList';
+import { capturesCodec, readCaptures, uniqueValueName } from '../../logging/page/captureCheck';
+import {
+  captureValues, newCaptureId, valueMap, valuesOf,
+  type ListCapture, type PairsListCapture, type StepsListCapture,
+} from '../../logging/page/captureList';
+import { plannedSpec } from '../../logging/page/capturePlan';
+import { cleanSpec, newLoggerId, uniqueName, type LoggerEntry, type PortRef } from '../../logging/page/loggers';
+import { planCaptures, renameValue, type CapturePlan } from './modelPlan';
+import { CAPTURES_KEY, LOGGERS_KEY } from './modelParts';
 import { migrate } from './captureMigrate';
-import { planCaptures, plannedSpec, type CapturePlan } from './capturePlan';
 import { exampleModel } from './exampleSeed';
 import { readLoggerEntries, writeLoggerEntries } from './loggerValues';
-import { cleanSpec, LOGGERS_KEY, newLoggerId, uniqueName, type LoggerEntry, type PortRef } from './loggers';
 import { moveTile, portTile } from './portTiles';
 import { readAnyTiles, TILES_CODEC, TILES_KEY } from './tilesCodec';
 import { MAX_TILES, type PortTileSpec, type StripTileSpec, type TileSpec } from './tiles';
@@ -27,7 +32,7 @@ import type { UndoHistory } from './undo';
 export { compileSteps, renameValue, moveTile, portTile, suggestValues, valuesOf, valueMap, captureValues };
 export {
   cleanSpec, effectiveDest, moveLogger, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, uniqueName,
-} from './loggers';
+} from '../../logging/page/loggers';
 export { stepsWords } from '../../logging/steps';
 export { pickValues } from './loggerRow';
 
@@ -36,7 +41,7 @@ type Parts = Pick<Settings, ModelPart>;
 
 /** The kept forms of the three parts from V2a on (the hub's codecs after `adopt`). */
 export const CODECS: PartCodecs = {
-  captures: { key: CAPTURES_KEY, read: (raw) => readCaptures(raw, compilePattern), write: writeCaptures },
+  captures: capturesCodec(CAPTURES_KEY, compilePattern),
   loggers: { key: LOGGERS_KEY, read: (raw) => ({ list: readLoggerEntries(raw) }), write: (v) => writeLoggerEntries(v.list) },
   tiles: TILES_CODEC,
 };

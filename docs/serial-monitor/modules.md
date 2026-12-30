@@ -181,16 +181,16 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/macros.ts`: macros, F-keys, commands on connect, repeat schedule, kept form `serial.macros` (D103).
 - `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104); a slow rule is turned off by D721, tells it (`onPause`) and searches again on `resume(id)` (D727).
 - `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105). U2a: `tilesForCapture` takes the captures list.
-- `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106). U2a: `captures` (`MAX_CAPTURES` 16) or the old `capture`, `keepLast`. V1a: unchanged; a spec's `read` and `mods` are dropped (D532).
+- The loggers' entries and plan, the checks of a logger's spec, the captures list with its checks and plan, and the editor's edits of captures are in `lib/logging/page/` since L9a ([map](../logging/modules.md)).
 - `lib/serial/page/explain.ts` (V1a, D528): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`; loaded on first use with its words (`lib/ui/i18n/serialCapture.ts` + Nb, registered by `lib/ui/i18nRegister/serialCapture.ts`); test `explain.test.ts` (F5's pieces, both languages, step words).
 - V1b, the captures list and its model (D540–D557, API in [notes-V1b.md](notes-V1b.md); not on the first load):
-  `lib/serial/page/captureList.ts` (types `ListCapture`, `ModelParts`, `valuesOf`, `regexColumns`, `watchName`,
-  `tileSourceOf`, `usedBy`, `narrowerLoggers`: the loggers whose steps a tile does not follow, D730); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
-  `uniqueValueName`, `renameValue`); `capturePlan.ts` (`planCaptures` → loggers' inline captures and a hidden watch
-  per port, `plannedSpec`, `pickCaptures`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
+  the list and the loggers' half of the plan are shared (above); what tiles add is `lib/serial/page/modelParts.ts`
+  (`LOGGERS_KEY`, `CAPTURES_KEY`, `ModelParts`, `watchName`, `watchId`, `tileSourceOf`, `usedBy`, `narrowerLoggers`: the loggers
+  whose steps a tile does not follow, D730) and `modelPlan.ts` (`planCaptures`: the shared `planEntries`, then a hidden watch
+  per port and capture; `renameValue`: the shared `renameInLists`, then the tiles; `waitingFor`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
   and port tiles, D506; `withLines`: an old watch's steps into its regex captures, D722, else kept as the capture's `lines`, D731); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
   `portTiles.ts` (`checkPortTile`, `checkAnyTiles`, `portTile`, `moveTile`, `tileWaitsFor`). Types: tiles.ts
-  `PortTileSpec`, `StripTileSpec`, `TileLook`; loggers.ts `LoggerEntry.values`/`headers`. Tests
+  `PortTileSpec`, `StripTileSpec`, `TileLook`. Tests
   `captureModel.test.ts`, `captureMigrate.test.ts` (old forms write the same bytes).
 - V2a, the page on the model (D560–D569, notes-V2a.md): `lib/serial/page/model.ts` (the model part, loaded on first
   use by components/Serial/modelLoad.ts: `CODECS` and `keptParts` for the hub's `adopt`, `imported` (migrate),
@@ -198,9 +198,8 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   `exampleParts`, `newTile`, `withValue`, `offers`/`offerParts`, `logValueDraft`, `joinDraft`/`draftSpec`/`savedParts`,
   `togglePin`, `loggerOfTile`, and re-exports of loggers.ts' helpers); `examplesSeen.ts` (`serial.examplesSeen`, on
   the first load, apart from exampleSeed.ts); `tilesCodec.ts` reads either form (`readAnyTiles`) and keeps port tiles;
-  `values.ts` keeps only `activeLoggers` (watches left out) and `moved`; capturePlan.ts `planCaptures` makes a watch per
-  port and capture (`watchId(port, capture)`, `watchName(port, capture)`, `CapturePlan.feeds`); captureList.ts
-  `tileSourceOf(tile, list)`; tiles.ts `tileColumn`, `WATCH_PREFIX`, `isWatchName`; settings.ts the part `captures`
+  `values.ts` keeps only `activeLoggers` (watches left out) and `moved`; modelPlan.ts `planCaptures` makes a watch per
+  port and capture (`CapturePlan.feeds`); tiles.ts `tileColumn`, `WATCH_PREFIX`, `isWatchName`; settings.ts the part `captures`
   and `SettingsHub.adopt`/`read` (loggers and tiles no longer read at construction); session.ts `Session.captures`,
   `SessionLogger.values`/`headers`; link.ts `LinkSetup.captures`/`picks` (key `k`); sessionApply.ts `planOpen`
   migrates. Tests `values.test.ts` (rewritten for the model), `captureModel.test.ts` (the watches),

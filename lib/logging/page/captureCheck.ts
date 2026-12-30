@@ -1,15 +1,16 @@
-// serial.captures from outside (V1b, D548): the kept list, a session's or a link's, each capture rebuilt from known
-// parts only, within the limits, in loggerCheck.ts's style (a bad entry is left out with why, the rest kept); steps
-// and modifiers by V1a's own checks (checkSteps, checkMods, nameProblem). Also the list's edits that span parts:
-// a value's new name (`uniqueValueName`) and its rename, which carries its tiles and loggers along (`renameValue`,
-// one change of the three parts: one undo entry in the page). Framework-free.
+// A tool's captures from outside (V1b, D548; shared since L9a): the kept list, a session's or a link's, each capture
+// rebuilt from known parts only, within the limits, in loggerCheck.ts's style (a bad entry is left out with why, the
+// rest kept); steps and modifiers by V1a's own checks (checkSteps, checkMods, nameProblem). Also the list's edits that
+// span parts: a value's new name (`uniqueValueName`) and its rename, which carries the loggers that pick it along
+// (`renameInLists`; the serial monitor's `renameValue` takes its tiles along too: lib/serial/page/modelPlan.ts).
+// Framework-free.
 
-import { captureError, type ColumnSpec, type ColumnType, type DeviceTimeFormat, type NumberRead, type RegexCaptureSpec } from '../../logging/capture';
-import { checkMods, checkSteps, MAX_NAME, MAX_UNIT, nameProblem, type StepCapture } from '../../logging/steps';
-import { renameInTemplate } from '../../logging/template';
+import { captureError, type ColumnSpec, type ColumnType, type DeviceTimeFormat, type NumberRead, type RegexCaptureSpec } from '../capture';
+import { checkMods, checkSteps, MAX_NAME, MAX_UNIT, nameProblem, type StepCapture } from '../steps';
+import { renameInTemplate } from '../template';
 import {
-  CAPTURES_KEY, captureValues, isCaptureId, MAX_CAPTURE_VALUES, MAX_LIST_CAPTURES, MAX_LIST_VALUES, regexColumns, valueMap,
-  type CapturesSettings, type ListCapture, type ModelParts, type PairValue,
+  captureValues, isCaptureId, MAX_CAPTURE_VALUES, MAX_LIST_CAPTURES, MAX_LIST_VALUES, regexColumns, valueMap,
+  type CapturesSettings, type ListCapture, type ListParts, type PairValue,
 } from './captureList';
 import { MAX_PATTERN, ruleSteps, type ProblemCode } from './loggerCheck';
 import type { LoggerEntry } from './loggers';
@@ -179,7 +180,7 @@ export function checkCaptureList(x: unknown, compile: CompilePattern): { list: L
   return { list, problems };
 }
 
-/** The hub's reader of `serial.captures` (D548): a damaged entry is left out, the rest kept. */
+/** The reader of the kept list (D548): a damaged entry is left out, the rest kept. */
 export function readCaptures(raw: string | null | undefined, compile: CompilePattern): CapturesSettings {
   if (!raw || raw.length > 1_000_000) return { list: [] };
   try {
@@ -191,8 +192,8 @@ export function readCaptures(raw: string | null | undefined, compile: CompilePat
 
 export const writeCaptures = (v: CapturesSettings): string => JSON.stringify({ v: 1, list: v.list.slice(0, MAX_LIST_CAPTURES) });
 
-/** The hub's codec pair (V2 adds the part `captures` to Settings and hands this in, as TILES_CODEC). */
-export const capturesCodec = (compile: CompilePattern) => ({ key: CAPTURES_KEY, read: (raw: string | null) => readCaptures(raw, compile), write: writeCaptures });
+/** The list's key with its reader and writer, as the serial monitor's settings hub takes them; the key is the tool's. */
+export const capturesCodec = (key: string, compile: CompilePattern) => ({ key, read: (raw: string | null) => readCaptures(raw, compile), write: writeCaptures });
 
 /**
  * A valid value name not in `taken`, made from `base` (D552): characters other than letters, digits and `_` become
@@ -213,12 +214,11 @@ export function uniqueValueName(base: string, taken: ReadonlySet<string>): strin
 }
 
 /**
- * Value `from` renamed `to` across the model (D500, D553): its capture (a regex's columns given, keeping their group;
- * a pair keeps its label; steps name their group anew), the loggers that pick it (their values, columns, template,
- * throttle's columns and header: one the logger had of its own stays, else the header follows the name) and its tiles
- * (a label equal to the old name follows too). One change of three parts: the page's one undo entry.
+ * Value `from` renamed `to` in the captures and the loggers (D500, D553): its capture (a regex's columns given, keeping
+ * their group; a pair keeps its label; steps name their group anew) and the loggers that pick it (their values, columns,
+ * template, throttle's columns and header: one the logger had of its own stays, else the header follows the name).
  */
-export function renameValue(parts: ModelParts, from: string, to: string): { value: ModelParts; problem?: undefined } | { value?: undefined; problem: CaptureProblem } {
+export function renameInLists(parts: ListParts, from: string, to: string): { value: ListParts; problem?: undefined } | { value?: undefined; problem: CaptureProblem } {
   const vm = valueMap(parts.captures);
   const v = vm.get(from);
   if (!v) return { problem: { code: 'unknown', detail: `There is no value “${from}”.` } };
@@ -247,6 +247,5 @@ export function renameValue(parts: ModelParts, from: string, to: string): { valu
     out.spec = spec;
     return out;
   });
-  const tiles = parts.tiles.map((t) => (t.kind === 'value' && t.value === from ? { ...t, value: to, label: t.label === from ? to : t.label } : t));
-  return { value: { captures, loggers, tiles } };
+  return { value: { captures, loggers } };
 }

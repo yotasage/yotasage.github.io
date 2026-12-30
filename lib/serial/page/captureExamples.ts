@@ -6,7 +6,7 @@
 // unique (captureCheck.ts uniqueValueName) when the list has it. Loaded with the builder only, never on the first load;
 // captureExamples.test.ts checks every example through checkListCapture, runSteps and the compiled capture.
 
-import type { PairsListCapture, StepsListCapture } from './captureList';
+import type { PairsListCapture, StepsListCapture } from '../../logging/page/captureList';
 
 export type ExampleId = 'unit' | 'labelValue' | 'pairs' | 'csv' | 'nmea' | 'hex' | 'digits' | 'state' | 'clock' | 'scaled' | 'brackets';
 

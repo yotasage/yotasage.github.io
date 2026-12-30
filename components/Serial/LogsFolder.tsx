@@ -4,7 +4,7 @@
 // is reachable at every width), the words for a refused or cancelled pick, and the question before a logger with lines
 // kept only in this browser is deleted.
 import { useEffect, useRef } from 'react';
-import type { LoggerDest, LoggerEntry } from '../../lib/serial/page/loggers';
+import type { LoggerDest, LoggerEntry } from '../../lib/logging/page/loggers';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import lg from '../../styles/SerialLoggers.module.css';

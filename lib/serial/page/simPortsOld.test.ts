@@ -4,9 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { shownPort, SIM_PORT_NUMBERS, simPortName } from '../simPorts';
+import { readLoggers } from '../../logging/page/loggers';
 import { decodeLink, withLink } from './link';
 import { sessionOfLink } from './linkApply';
-import { readLoggers, waitingFor } from './loggers';
+import { waitingFor } from './modelPlan';
 import { OLD_FORMS } from './oldFormsFixture';
 import { tileWaitsFor } from './portTiles';
 import { DEVICE_IDS, readSession } from './session';

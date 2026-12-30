@@ -70,8 +70,8 @@ export const LOGGING_DIR = join(LIB_DIR, 'logging');
 export function compileSerial() {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-engine-'));
   const ts = (dir) => readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
-  // V1b: the plan from the captures list (page/capturePlan.ts and what it imports), for bench-loggers.mjs
-  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR), ...ts(LOGGER_DIR), ...ts(LOGGING_DIR), ...ts(join(LOGGING_DIR, 'worker')), join(SERIAL_DIR, 'page', 'capturePlan.ts')];
+  // V1b: the plan from the captures list and the tiles (page/modelPlan.ts and what it imports), for bench-loggers.mjs
+  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR), ...ts(LOGGER_DIR), ...ts(LOGGING_DIR), ...ts(join(LOGGING_DIR, 'worker')), join(SERIAL_DIR, 'page', 'modelPlan.ts')];
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'],

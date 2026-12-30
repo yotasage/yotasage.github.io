@@ -9,8 +9,8 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
 import { newerText } from '../../lib/serial/page/newerText';
-import { captureValues, type ListCapture } from '../../lib/serial/page/captureList';
-import type { LoggerEntry, PortRef } from '../../lib/serial/page/loggers';
+import { captureValues, type ListCapture } from '../../lib/logging/page/captureList';
+import type { LoggerEntry, PortRef } from '../../lib/logging/page/loggers';
 import type { StripTileSpec } from '../../lib/serial/page/tiles';
 import type { UndoHistory } from '../../lib/serial/page/undo';
 import type { SettingsHub } from '../../lib/serial/settings';
@@ -65,7 +65,7 @@ interface Users {
   loggers: LoggerEntry[];
 }
 
-/** The tiles and loggers that use any value of a capture (captureList.ts `usedBy`, by capture). */
+/** The tiles and loggers that use any value of a capture (modelParts.ts `usedBy`, by capture). */
 function usersOf(c: ListCapture, tiles: readonly StripTileSpec[], loggers: readonly LoggerEntry[]): Users {
   const names = new Set(captureValues(c).map((v) => v.name));
   return {

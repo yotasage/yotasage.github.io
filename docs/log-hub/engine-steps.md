@@ -220,15 +220,15 @@ Section 4. Every change is behind a `LogRoot` option or an optional field, so `s
 
 ### L9. Page logic of loggers and captures (new: D37, D55)
 
-- **L9a, the model:** `loggers.ts` (14,645 B; the storage key and the simulated ports stay behind), `loggerCheck.ts`,
+- **L9a, the model** (built 2026-12-30: [notes-L9a.md](notes-L9a.md), with what L9b meets): `loggers.ts` (14,645 B; the storage key and the simulated ports stay behind), `loggerCheck.ts`,
   `captureList.ts`, `captureCheck.ts`, `capturePlan.ts`, `captureEdit.ts`. `captureList.ts:13` and `capturePlan.ts`
   import `./tiles`: the tile and watch parts stay in `lib/serial/page/`, and the brief starts with a short research
-  note on that cut (**Unsure**: 21 and 18 lines mention tiles or watches).
+  note on that cut (**Unsure**: 21 and 18 lines mention tiles or watches). They are in `lib/logging/page/` now.
 - **L9b, builder and row:** `captureBuild.ts`, `captureExamples.ts`, `explain.ts`, `loggerRow.ts`, `loggerValues.ts`,
   `loggerPreview.ts` (it imports `../store`: a `LineSource`).
 - **Stay:** `captureMigrate.ts`, `oldFormsFixture.ts`, `tiles.ts`. All paths are in `lib/serial/page/`; tests move by
   the rule above. Framework-free, tests only. **Done when:** the base; `bench-loggers.mjs` (it requires
-  `page/capturePlan.js`, `:154`, so `lib.mjs:69` follows the move).
+  `page/capturePlan.js`, `:154`, so `lib.mjs:69` follows the move; since L9a `page/modelPlan.js`).
 
 ### L10. Capture builder components (new)
 
@@ -318,7 +318,7 @@ L0 → L1 → L2 → L3 ──────────→ L5a → L5b → L10
 
 1. **B-JS** (section 5): a lazy boundary moved by accident fails the serial monitor's budget at once.
 2. **Harness plumbing** (L1): a wrong module id fails every storage row; run `node check.mjs --storage` first.
-3. **The tile cut** (L9a): the captures list names tiles; a careless cut changes what `serial.captures` stores.
+3. **The tile cut** (L9a, done): the captures list names tiles; a careless cut changes what `serial.captures` stores.
 4. **The hub pulls serial code:** guarded by L1's `check-repo` rule and by the hub's own first-load check.
 5. **A serial-visible journal change** (L8): keeping `dirty` after a failed flush retries every 100 ms; the error is
    reported once, and `journal.test.ts` must stay as it is.

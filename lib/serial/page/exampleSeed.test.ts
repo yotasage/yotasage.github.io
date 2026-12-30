@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 import { DEVICES } from '../devices';
 import { createCapture } from '../../logging/capture';
+import type { LoggerEntry } from '../../logging/page/loggers';
 import { exampleSetup, readSeen, writeSeen } from './exampleSeed';
-import type { LoggerEntry } from './loggers';
 import { checkTiles, type TileSpec } from './tiles';
 
 const dev = (id: string) => DEVICES.find((d) => d.id === id)!;

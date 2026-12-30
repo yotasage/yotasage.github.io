@@ -160,7 +160,7 @@ Decisions D690–D697; notes in [notes-W5.md](notes-W5.md).
   `HeaderInput` `serial-le-col-header[data-column]`, `serial-le-col-header-bad`); the chip's `serial-le-col-head`
   (`→ header`); `TextRow` takes `headers` for `unknownNames`. Styles `.names`, `.nameLabel`, `.nameInput`, `.nameBad`
   in `SerialLoggers.module.css`.
-- `lib/serial/page/capturePlan.ts` `plannedSpec`, `loggerRow.ts` `unknownNames(template, names, headers)`,
+- `lib/logging/page/capturePlan.ts` `plannedSpec`, `loggerRow.ts` `unknownNames(template, names, headers)`,
   `loggerValues.ts` `checkLoggerValues`: a template may name a value by the logger's own header (D692).
 - `components/Serial/TileInspector.tsx` `NameField` (`serial-ti-name`, `serial-ti-label`), first in the body;
   `SerialValues.module.css` `.nameField`. `components/Serial/ValuesStrip.tsx`: double-click and F2 on a tile.

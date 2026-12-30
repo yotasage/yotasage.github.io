@@ -7,14 +7,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { compileSteps } from '../../logging/stepsCompile';
-import type { ListCapture } from './captureList';
-import { renameValue } from './captureCheck';
-import { plannedSpec } from './capturePlan';
+import type { ListCapture } from '../../logging/page/captureList';
+import { plannedSpec } from '../../logging/page/capturePlan';
+import type { LoggerEntry } from '../../logging/page/loggers';
+import { renameValue } from './modelPlan';
 import { decodeLink, encodeLink, withLink, type LinkSetup } from './link';
 import { previewLogger, type PreviewLine } from './loggerPreview';
 import { unknownNames, withHeader } from './loggerRow';
 import { checkLoggerValues, readLoggerEntries, writeLoggerEntries } from './loggerValues';
-import type { LoggerEntry } from './loggers';
 import { emptySession, readSession, writeSession } from './session';
 import { readTiles, writeTiles } from './tilesCodec';
 import type { PortTileSpec } from './tiles';

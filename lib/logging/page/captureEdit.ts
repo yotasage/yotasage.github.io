@@ -1,9 +1,10 @@
-// The logger editor's edits of a spec's captures (U2b, R19, D401): a regex capture's new pattern or unit, the list of
-// captures with the CSV columns that follow from it, each capture's columns as the engine makes them, and which
-// capture a trial's `where` names. Loaded with the editor only. Framework-free (captureEdit.test.ts).
+// The logger editor's edits of a spec's captures (U2b, R19, D401; shared since L9a): a regex capture's new pattern or
+// unit, the list of captures with the CSV columns that follow from it, each capture's columns as the engine makes them,
+// and which capture a trial's `where` names. Loaded with the editor only. Framework-free (Node tests in
+// lib/serial/page/captureEdit.test.ts).
 
-import { createCapture, regexGroups, type CaptureSpec, type ColumnSpec, type RegexCaptureSpec } from '../../logging/capture';
-import type { LoggerSpec } from '../../logging/logger';
+import { createCapture, regexGroups, type CaptureSpec, type ColumnSpec, type RegexCaptureSpec } from '../capture';
+import type { LoggerSpec } from '../logger';
 
 /** The capture index a trial's `where` names (`capture` 0, `capture.2` 2), or -1. */
 export const captureAt = (where: string): number => (where === 'capture' ? 0 : where.startsWith('capture.') ? Number(where.slice(8)) : -1);

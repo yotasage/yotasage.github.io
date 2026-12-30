@@ -12,9 +12,10 @@ import { BASE } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
 import { SettingsHub } from '../settings';
 import { DEVICES } from '../devices';
-import { CAPTURES_KEY, valueMap } from './captureList';
-import { plannedSpec } from './capturePlan';
-import type { LoggerEntry } from './loggers';
+import { valueMap } from '../../logging/page/captureList';
+import { plannedSpec } from '../../logging/page/capturePlan';
+import type { LoggerEntry } from '../../logging/page/loggers';
+import { CAPTURES_KEY } from './modelParts';
 import {
   CODECS, commitParts, draftSpec, exampleParts, keptParts, loggerOfTile, logValueDraft, newTile, offerParts, offers, plan, savedParts, togglePin, withValue,
 } from './model';

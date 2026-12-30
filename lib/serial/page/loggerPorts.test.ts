@@ -8,8 +8,9 @@ import type { CaptureSpec } from '../../logging/capture';
 import type { Logger } from '../../logging/logger';
 import { csvRows } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
-import { cleanSpec, moveLogger, newEntry, planLoggers, placedSpec, waitingFor, type LoggerEntry, type Placed } from './loggers';
-import { checkLoggerSpec } from './loggerCheck';
+import { cleanSpec, moveLogger, newEntry, planLoggers, placedSpec, type LoggerEntry, type Placed } from '../../logging/page/loggers';
+import { checkLoggerSpec } from '../../logging/page/loggerCheck';
+import { waitingFor } from './modelPlan';
 
 const LAB = { key: 'device:lab-board', name: 'Lab board' };
 const WX = { key: 'device:weather-station', name: 'Weather station' };

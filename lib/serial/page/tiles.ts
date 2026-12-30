@@ -48,7 +48,7 @@ export interface ValueTileSpec extends TileLook {
 /**
  * V1b (D500, D546): a tile of a port and a value of serial.captures. `port` is D130's key, as a logger's (an open port,
  * a kept profile or an example); while it is not open the tile waits for it. Fed by the port's hidden watch
- * (capturePlan.ts); checked by portTiles.ts.
+ * (modelPlan.ts); checked by portTiles.ts.
  */
 export interface PortTileSpec extends TileLook {
   port: string;

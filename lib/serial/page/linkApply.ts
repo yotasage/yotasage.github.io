@@ -6,9 +6,9 @@
 
 import type { DeviceId } from '../devices';
 import { defaultProfile, type PortProfile } from '../profiles';
+import { captureValues } from '../../logging/page/captureList';
 import { linkProfileOf, type LinkSetup } from './link';
 import { emptySession, type FilterSpec, type Session } from './session';
-import { captureValues } from './captureList';
 import type { SessionParts } from './sessionApply';
 
 /** The tab the link is made from: its source id, D130's port key, its example or its port's profile. */

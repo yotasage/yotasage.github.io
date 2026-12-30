@@ -1,18 +1,16 @@
-// The page's loggers (S5c2, D150–D158): what the Loggers panel lists and the settings hub keeps under `serial.loggers`
-// (one entry per logger: its id, the port it logs by D130's port key, the engine's LoggerSpec, on or off, its colour,
-// where it saves), the entries "Log this value" and Record make, and the plan that brings the worker's loggers in line
-// with the entries (`planLoggers`): undo and redo only change the entries, and the plan adds, removes, starts and
+// A page's loggers (S5c2, D150–D158; shared since L9a): what a Loggers panel lists and a tool keeps under a key of its
+// own (one entry per logger: its id, the port it logs by D130's port key, the engine's LoggerSpec, on or off, its
+// colour, where it saves), the entries "Log this value" and Record make, and the plan that brings the worker's loggers
+// in line with the entries (`planLoggers`): undo and redo only change the entries, and the plan adds, removes, starts and
 // stops the worker's loggers to match. A logger may be made for a port that is not open (U2a, R14: it waits, D153)
 // and moved to another port (`moveLogger`, R15: one change of the list, so one undo entry; the plan closes its file
-// as `move` and opens a new one on the new port). Framework-free (Node tests in loggers.test.ts).
+// as `move` and opens a new one on the new port). A port is only a key and a name here. Framework-free (Node tests in
+// lib/serial/page/loggers.test.ts and loggers without tiles in modelAlone.test.ts).
 
-import type { RegexCaptureSpec } from '../../logging/capture';
-import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
-import type { RuleSuggestion } from '../../logging/suggest';
+import type { RegexCaptureSpec } from '../capture';
+import type { LegacyLoggerSpec, LoggerSpec } from '../logger';
+import type { RuleSuggestion } from '../suggest';
 import { checkLoggerSpec, MAX_LOGGER_NAME, MAX_LOGGERS } from './loggerCheck';
-import { shownPort } from '../simPorts';
-
-export const LOGGERS_KEY = 'serial.loggers';
 
 /** Where a logger's files go besides the browser's journal, which keeps every line (D7, D157): nowhere else, the
  * picked folder (a disk copy every 10 s and at rotation), or a download of each finished file (S5e1). */
@@ -42,7 +40,7 @@ export interface LoggerEntry {
   /** Record's "include the lines already shown" (D28): the first start logs the store's lines first. Not kept. */
   history?: boolean;
   /**
-   * V1b (D500, D541): the values of serial.captures it picks, in order; the plan (capturePlan.ts) makes them the spec's
+   * V1b (D500, D541): the values of the captures list it picks, in order; the plan (capturePlan.ts) makes them the spec's
    * captures, and `spec.columns`, `spec.template` and `spec.throttle.onChange` name them. Absent: the spec's own
    * captures, as before V1b (a logger whose old captures could not join the list keeps them, D551).
    */
@@ -188,10 +186,8 @@ export function moveLogger(list: readonly LoggerEntry[], id: string, port: PortR
   return out;
 }
 
-/** The port an "on" logger waits for (its name, else its key), or null when its port is open or it is off (D153). */
-export function waitingFor(e: LoggerEntry, sourceOf: (port: string) => string | null): string | null {
-  return e.on && !sourceOf(e.port) ? shownPort(e.port, e.portName) : null;
-}
+/** Whether an "on" logger waits for its port, which has no open source (D153). How the port is named is the tool's. */
+export const isWaiting = (e: LoggerEntry, sourceOf: (port: string) => string | null): boolean => e.on && !sourceOf(e.port);
 
 /** The spec the worker gets: the entry's, listening to `source` only. */
 export function workerSpec(e: LoggerEntry, source: string, history: boolean): LoggerSpec {

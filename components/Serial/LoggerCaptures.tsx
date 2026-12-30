@@ -7,17 +7,17 @@
 // where a regex failed. Loaded with LoggerEditor.tsx only.
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { capturesError, capturesOf, type CaptureSpec } from '../../lib/logging/capture';
-import { captureAt, colsOf, withCaptures, withPattern, withUnit } from '../../lib/serial/page/captureEdit';
+import { captureAt, colsOf, withCaptures, withPattern, withUnit } from '../../lib/logging/page/captureEdit';
 import type { LoggerSpec } from '../../lib/logging/logger';
-import { MAX_CAPTURES } from '../../lib/serial/page/loggerCheck';
+import { MAX_CAPTURES } from '../../lib/logging/page/loggerCheck';
 import type { MarkedLine } from '../../lib/serial/page/loggerPreview';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import type { PreviewState } from './useLoggers';
-import { valuesOf, type ListCapture } from '../../lib/serial/page/captureList';
-import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import { valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
+import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import { captureText } from './captureText';
 import { pickValues } from '../../lib/serial/page/loggerRow';
 

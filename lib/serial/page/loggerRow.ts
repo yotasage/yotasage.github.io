@@ -7,9 +7,9 @@
 
 import type { LoggerSpec } from '../../logging/logger';
 import { escapeTemplate, parseTemplate, templateNames, TEMPLATE_FIELDS } from '../../logging/template';
-import { valueMap, type ListCapture } from './captureList';
-import { ROW_FIELDS } from './capturePlan';
-import type { LoggerEntry } from './loggers';
+import { valueMap, type ListCapture } from '../../logging/page/captureList';
+import { ROW_FIELDS } from '../../logging/page/capturePlan';
+import type { LoggerEntry } from '../../logging/page/loggers';
 /** The engine's header of each field column (logger.ts HEADER). */
 export const FIELD_HEADER: Readonly<Record<string, string>> = { time: 'time', deviceTime: 'device_time', source: 'source', line: 'line' };
 

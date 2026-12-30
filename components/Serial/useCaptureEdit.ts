@@ -3,7 +3,7 @@
 // `openCapture(null)` a new empty one with the examples, a value pick ("Capture this value") a new one suggested from
 // it; every opening selects Inspector › Capture. The builder (CaptureBuilder.tsx, lazy) turns an ask into its draft.
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { ListCapture } from '../../lib/serial/page/captureList';
+import type { ListCapture } from '../../lib/logging/page/captureList';
 import type { ValuePick } from './types';
 
 export interface CaptureAsk {

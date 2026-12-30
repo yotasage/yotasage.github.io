@@ -1,13 +1,14 @@
 // U2a (R14, R15, D364–D366) in the worker: a logger made for the lab board while it is closed waits; it starts with
 // a new journal file when the port opens; moved to the weather station it closes that file with reason `move` and goes
-// on in a new file there. The page's plan (lib/serial/page/loggers.ts) gives the commands, as useLoggers does.
+// on in a new file there. The page's plan (lib/logging/page/loggers.ts) gives the commands, as useLoggers does.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { MemDir } from '../../logging/fakefs';
 import type { JournalEntry } from '../../logging/journal';
 import { csvRows } from '../../logging/testbase';
-import { moveLogger, newEntry, planLoggers, placedSpec, waitingFor, type LoggerEntry, type Placed } from '../page/loggers';
+import { moveLogger, newEntry, planLoggers, placedSpec, type LoggerEntry, type Placed } from '../../logging/page/loggers';
+import { waitingFor } from '../page/modelPlan';
 import { SerialCore } from './core';
 import type { Command, StorageEvent, WorkerEvent } from './protocol';
 

@@ -6,11 +6,12 @@
 import type { LoggerSpec } from '../../logging/logger';
 import { nameProblem } from '../../logging/steps';
 import { MAX_TEMPLATE, parseTemplate, TEMPLATE_FIELDS, templateNames } from '../../logging/template';
-import { isWatchName, regexColumns } from './captureList';
+import { regexColumns } from '../../logging/page/captureList';
+import { ROW_FIELDS } from '../../logging/page/capturePlan';
+import { MAX_COLUMNS, MAX_LOGGERS, type Checked } from '../../logging/page/loggerCheck';
+import { readLoggers, type LoggerEntry } from '../../logging/page/loggers';
+import { isWatchName } from './tiles';
 import { headerProblem } from './captureMigrate';
-import { ROW_FIELDS } from './capturePlan';
-import { MAX_COLUMNS, MAX_LOGGERS, type Checked } from './loggerCheck';
-import { readLoggers, type LoggerEntry } from './loggers';
 
 /** What a logger entry adds to the spec checkLoggerSpec reads. */
 export interface LoggerValues {

@@ -3,12 +3,12 @@
 // time column, clear separator, scrollback limit) are kept in localStorage under `serial.view` (D19), each field
 // validated on its own: a damaged or hand-edited entry gives the default for that field only.
 
+import type { LoggersSettings } from '../logging/page/loggers';
+import type { CapturesSettings } from '../logging/page/captureList';
 import type { TimeForm } from './view/time';
 import { MACROS_KEY } from './page/macros';
 import { PROFILES_KEY, readProfiles, writeProfiles, type PortProfile } from './profiles';
-import type { LoggersSettings } from './page/loggers';
 import type { StripTileSpec } from './page/tiles';
-import type { CapturesSettings } from './page/captureList';
 import {
   DEFAULT_SEND, parseSend, readMacroSettings, SEND_KEY, writeMacroSettings,
   type FilterSettings, type MacroSettings, type RulesSettings, type SendSettings,

@@ -152,7 +152,7 @@ const row = (name, ok, detail) => {
 
 // --- V1b: a logger of ten values (captures built of steps, planned from the list) on the fire hose (D501, D554) ------
 {
-  const { planCaptures } = require('./serial/page/capturePlan.js');
+  const { planCaptures } = require('./serial/page/modelPlan.js');
   const { compileSteps } = require('./logging/stepsCompile.js');
   const LINES = 150_000;
   const enc = new TextEncoder();

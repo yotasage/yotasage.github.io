@@ -13,12 +13,12 @@ import type { LoggerSpec } from '../../logging/logger';
 import { compilePattern, compileSteps } from '../../logging/stepsCompile';
 import { BASE } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
-import { checkCaptureList } from './captureCheck';
-import { valueMap, type ListCapture } from './captureList';
+import { checkCaptureList } from '../../logging/page/captureCheck';
+import { valueMap, type ListCapture } from '../../logging/page/captureList';
+import type { LoggerEntry } from '../../logging/page/loggers';
 import { migrate } from './captureMigrate';
-import { planCaptures } from './capturePlan';
+import { planCaptures } from './modelPlan';
 import { exampleSetup } from './exampleSeed';
-import type { LoggerEntry } from './loggers';
 import { deleteCapture, exampleParts, plan } from './model';
 import type { StripTileSpec } from './tiles';
 

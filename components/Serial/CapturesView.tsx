@@ -6,7 +6,7 @@
 // tablet (768–1279 px) has two columns, the builder's sections stacked; a phone (< 768 px) one pane at a time, the list
 // first and the builder after a choice, with a way back (as the Logs view, U3b).
 import { cloneElement, useEffect, useRef, useState, type ReactElement } from 'react';
-import { captureValues } from '../../lib/serial/page/captureList';
+import { captureValues } from '../../lib/logging/page/captureList';
 import type { SerialView } from '../../lib/serial/page/layoutExtras';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialCapture';

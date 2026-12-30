@@ -13,13 +13,15 @@ import { compilePattern, compileSteps } from '../../logging/stepsCompile';
 import { runSteps, type StepRun } from '../../logging/stepsRun';
 import { suggestRule, suggestSteps } from '../../logging/suggest';
 import { readValueSpans } from '../../logging/valueSpans';
-import { checkListCapture, renameValue, uniqueValueName } from './captureCheck';
+import { checkListCapture, uniqueValueName } from '../../logging/page/captureCheck';
 import {
   captureValues, MAX_LIST_CAPTURES, MAX_LIST_VALUES, newCaptureId, regexColumns, valuesOf,
-  type ListCapture, type ModelParts, type RegexListCapture, type StepsListCapture,
-} from './captureList';
+  type ListCapture, type RegexListCapture, type StepsListCapture,
+} from '../../logging/page/captureList';
+import { pickCaptures } from '../../logging/page/capturePlan';
+import { renameValue } from './modelPlan';
+import type { ModelParts } from './modelParts';
 import type { CaptureExample } from './captureExamples';
-import { pickCaptures } from './capturePlan';
 
 export { compilePattern, compileSteps, runSteps, checkSteps };
 export type { StepRun };

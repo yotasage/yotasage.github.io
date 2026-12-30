@@ -17,7 +17,8 @@ import {
   applyCapture, checkSteps, compilePattern, emptyCapture, exampleCapture, lineRunner, markerOf, problemStep, regexWithColumns,
   runSteps, suggestedCapture, toRegex, type LineValues,
 } from '../../lib/serial/page/captureBuild';
-import { captureValues, newCaptureId, usedBy, valuesOf, type ListCapture } from '../../lib/serial/page/captureList';
+import { captureValues, newCaptureId, valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
+import { usedBy } from '../../lib/serial/page/modelParts';
 import type { CaptureExample } from '../../lib/serial/page/captureExamples';
 import { nameProblem } from '../../lib/logging/steps';
 import type { SourceMirror } from '../../lib/serial/mirror';

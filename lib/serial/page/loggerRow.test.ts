@@ -10,14 +10,14 @@ import { LoggerSet, type LoggerSpec } from '../../logging/logger';
 import { MemorySink } from '../../logging/sink';
 import { compileSteps } from '../../logging/stepsCompile';
 import { LineStore } from '../store';
-import type { ListCapture } from './captureList';
-import { plannedSpec } from './capturePlan';
+import type { ListCapture } from '../../logging/page/captureList';
+import { plannedSpec } from '../../logging/page/capturePlan';
+import type { LoggerEntry } from '../../logging/page/loggers';
 import { previewLogger, type PreviewLine } from './loggerPreview';
 import {
   columnChoices, columnHeader, insertAtCaret, moveColumn, pickValues, rowColumns, rowValues, seedTemplate, sharedHeaders,
   templateChoices, unknownNames, whenChoices, whenOf, withColumns, withHeader, withTemplate, withWhen, type WhenKind,
 } from './loggerRow';
-import type { LoggerEntry } from './loggers';
 
 const LIST: ListCapture[] = [
   { id: 'c1', kind: 'steps', steps: [{ kind: 'between', text: 'T1 ', until: ' C' }, { kind: 'read', as: 'number' }], name: 'temp', unit: '°C' },
