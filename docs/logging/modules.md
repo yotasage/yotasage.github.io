@@ -2,9 +2,9 @@
 
 `lib/logging/` keeps logs on the visitor's own device. Its loggers pick lines, read values from them and write them as
 text, CSV or JSON; its storage half names the files, writes them to the browser's private storage (OPFS) as the data
-comes, copies them to a picked folder, and finds them again after a crash. Moved out of the serial monitor on 2026-12-30
-(steps L1 and L2 of [engine-steps.md](../log-hub/engine-steps.md)). Read this instead of the code, and a file only for
-what is not here.
+comes, copies them to a picked folder, and finds them again after a crash. `lib/logging/worker/` runs both in a tool's
+worker. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3a of
+[engine-steps.md](../log-hub/engine-steps.md)). Read this instead of the code, and a file only for what is not here.
 
 ## Who uses it
 
@@ -13,7 +13,7 @@ what is not here.
 | Serial monitor | `lib/serial/` ([its map](../serial-monitor/modules.md)), `components/Serial/` | All of it |
 | Instrument control | `lib/bench/log/`, `lib/bench/worker/`, `components/Bench/` ([its map](../bench/modules.md)) | `journal`, `files`, `recover`, `download`, `copy`, `sink`, `format`, `pcclock`; its own folder `bench/`, never `logger.ts` or the captures |
 | Debug log | `lib/debuglog/` ([its map](../debug-log/modules.md)) | `format` |
-| Log hub | planned ([plan](../log-hub/plan.md)) | A root of its own |
+| Log hub | planned ([plan](../log-hub/plan.md)) | All of it, through a `LogHost` with a root of its own |
 
 ## Rules
 
@@ -30,7 +30,7 @@ what is not here.
    types (`LineSource`, `LogSink`, `LogRoot`). A test that needs a tool's parts stays with the tool.
 5. **`journal.ts`, `recover.ts` and `copy.ts` are not in a page's first load.** The worker imports them; a page loads
    them with `import('…')` on first use (`components/Serial/useLogs.ts`). The first load has 120 kB (B-JS).
-6. **`capture.ts` and `mods.ts` are not in the first load either.** The worker's core imports `mods.ts`, which registers
+6. **`capture.ts` and `mods.ts` are not in the first load either.** The worker's `host.ts` imports `mods.ts`, which registers
    itself with `capture.ts` (D532); on the page only `lib/serial/page/captureBuild.ts` and `loggerPreview.ts` load it,
    themselves loaded on first use. `rule.ts`, `format.ts`, `modsCheck.ts` and `text.ts` stay small and import none of them.
 7. **The logger reads lines only through `LineSource`** (`source.ts`), a whole batch at a time. `anySource.test.ts` in
@@ -118,11 +118,30 @@ what is not here.
 Decision numbers here are the serial monitor's ([decisions](../serial-monitor/decisions.md) and its later parts); how the
 loggers are used: [notes-S3a.md](../serial-monitor/notes-S3a.md), the storage: [notes-S3b.md](../serial-monitor/notes-S3b.md).
 
+## In a tool's worker
+
+- [worker/host.ts](../../lib/logging/worker/host.ts) (14 kB): `LogHost`, a worker's `LoggerSet`, journal, disk copy,
+  per-logger destinations and the timer for what is due without lines (L3a, D110–D113). `start(dest)` opens the storage
+  (null, or why not), `run(cmd)` takes the logging commands and answers through `env.reply`/`fail` (what it throws is
+  the core's to answer), `lines` and `bytes` take what came (ask `active` first), `deviceTime`, `sourceName`, `due` and
+  `fill(batch)` give the next batch its news, `stats`, `journal`, `session`, `loggers`, `dispose`. `LogHostEnv` is what it
+  gets from outside: the `LogRoot`, `open` (a folder in memory for tests), `changed`, `reply`, `fail`, `time` (`HostTime`,
+  for tests). It knows nothing of ports, of how bytes become lines, or of when a batch goes.
+- [worker/protocol.ts](../../lib/logging/worker/protocol.ts) (3.5 kB): `LogCommand` (`logger`, `loggerDest`, `folder`,
+  `folderResume`, `dest`, `entry`), `LoggerOp`, `LogBatch` (`LoggerInfo`, `ValueInfo`, `StorageEvent`), `JournalStats`,
+  `errorOf`. A tool's protocol takes these in beside its own; the serial monitor's re-exports them for its page.
+
 ## Tests
 
 - For tests only: [fakefs.ts](../../lib/logging/fakefs.ts) (8.5 kB): `MemDir`/`MemFile` (OPFS-like locks, swap-file
   writables, `crash()`), `FakeTime`, `rig`, `logFile`, `lines`, `settle`. [testbase.ts](../../lib/logging/testbase.ts)
   (2 kB): `BASE`, `euZone` (EU daylight-saving rules), `csvRows`.
+  [arraySource.ts](../../lib/logging/arraySource.ts) (1.3 kB): `ArraySource`, a `LineSource` that is a plain array and
+  throws on a line outside its range.
+- `worker/host.test.ts`: a `LogHost` on an in-memory OPFS and a virtual clock, fed from an array: add, start, lines,
+  rotation and a start hours ahead without lines, raw and sent bytes, values once per change, remove with `move`,
+  destinations with and without parts, folder set, cleared, denied and resumed, done and forget, no storage, dispose,
+  the lock's prefix (skipped on Node 22, which has no Web Locks). In the harness: the row `worker / unit: host`.
 - `copy.test.ts` (parts per interval, the join, maxPart, `-2`, parts that do not add up, no permission),
   `recover.test.ts` (a crashed session, save what was kept, statuses, settle, prune, download's blob),
   `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `oldData.test.ts` with `oldDataFixture.ts`

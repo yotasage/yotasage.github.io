@@ -17,32 +17,36 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, LIB_DIR, printSummary, record, ROOT, serve, SERIAL_DIR as SERIAL, timeLimit } from './lib.mjs';
+import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, LIB_DIR, LOGGING_DIR, printSummary, record, ROOT, serve, SERIAL_DIR as SERIAL, timeLimit } from './lib.mjs';
 
 export const WORKER_CHECK_PORT = 3052;
 
-/** lib/serial with its devices, loggers and worker, and what they import of lib/logging (not spawn.ts: import.meta cannot run in the classic bundle). */
+/** lib/serial with its devices, loggers and worker, lib/logging/worker/ and what they import of lib/logging (not
+ * spawn.ts: import.meta cannot run in the classic bundle). */
 export function compileAll({ tests = false } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-worker-'));
   const ts = (dir) => readdirSync(join(SERIAL, dir)).filter((f) => f.endsWith('.ts') && (tests ? dir === 'worker' : !f.endsWith('.test.ts')) && f !== 'spawn.ts').map((f) => join(SERIAL, dir, f));
+  const host = readdirSync(join(LOGGING_DIR, 'worker')).filter((f) => f.endsWith('.ts') && (tests || !f.endsWith('.test.ts'))).map((f) => join(LOGGING_DIR, 'worker', f));
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
       isolatedModules: true, skipLibCheck: true, strict: true, noEmit: false, outDir, rootDir: LIB_DIR,
       typeRoots: [join(ROOT, 'node_modules', '@types')], types: ['node'],
     },
-    files: [...ts('.'), ...ts('devices'), ...ts('logger'), ...ts('worker')],
+    files: [...ts('.'), ...ts('devices'), ...ts('logger'), ...ts('worker'), ...host],
   };
   const cfg = join(outDir, 'tsconfig.json');
   writeFileSync(cfg, JSON.stringify(tsconfig));
   const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
-  const tfiles = tests ? readdirSync(join(outDir, 'serial', 'worker')).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, 'serial', 'worker', f)) : [];
+  const testsIn = (dir) => readdirSync(join(outDir, dir)).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, dir, f));
+  const tfiles = tests ? [...testsIn('serial/worker'), ...testsIn('logging/worker')] : [];
   return { outDir, tests: tfiles, cleanup: () => rmSync(outDir, { recursive: true, force: true }) };
 }
 
-/** The worker's unit tests (lib/serial/worker/*.test.ts), one row per name prefix ("core: …" → core). */
+/** The worker's unit tests (lib/serial/worker/*.test.ts) and the LogHost's (lib/logging/worker/*.test.ts), one row per
+ * name prefix ("core: …" → core). */
 function unitRows() {
   const c = compileAll({ tests: true });
   try {

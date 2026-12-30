@@ -7,12 +7,15 @@
 import type { Query, FilterMode } from '../find';
 import type { LineOptions } from '../lines';
 import type { StoreLimits } from '../store';
-import type { LoggerSpec, LoggerState, PauseReason } from '../../logging/logger';
-import type { Dest, JournalEntry } from '../../logging/journal';
+import type { Dest } from '../../logging/journal';
+import type { JournalStats, LogBatch, LogCommand } from '../../logging/worker/protocol';
 import type { DeviceId } from '../devices/index';
 import type { RepeatInfo } from './repeats';
 
 export type { RepeatEnd, RepeatInfo } from './repeats';
+// The loggers' and the storage's part of this protocol is the shared engine's.
+export { errorOf } from '../../logging/worker/protocol';
+export type { LoggerInfo, LoggerOp, StorageEvent, ValueInfo } from '../../logging/worker/protocol';
 
 export const PROTOCOL = 1;
 /** In the worker's chunk so the harness's fake serial is added to it (notes-S1.md). */
@@ -168,40 +171,7 @@ export interface SourceBatch {
   counters: SourceCounters;
 }
 
-// --- loggers, values, storage, queries ---------------------------------------------------------------------------------
-
-export interface LoggerInfo {
-  key: number;
-  name: string;
-  state: LoggerState;
-  pause: PauseReason | null;
-  lines: number;
-  records: number;
-  unmatched: number;
-  bytes: number;
-  files: number;
-  file: string | null;
-  columns: string[];
-}
-
-/** The latest captured values of a logger (the strip, D26) and when they were taken. */
-export interface ValueInfo {
-  key: number;
-  time: number;
-  columns: string[];
-  texts: string[];
-  nums: number[];
-  /** BL624 (D728): each column's newest text that was not empty ('' when none yet), and its time (NaN then). */
-  last?: string[];
-  lastTimes?: number[];
-}
-
-export type StorageEvent =
-  | { type: 'open' | 'close' | 'released'; entry: JournalEntry }
-  | { type: 'error'; entry: JournalEntry | null; error: string }
-  | { type: 'progress'; entry: JournalEntry; phase: 'part' | 'join'; done: number; total: number }
-  | { type: 'copyError'; entry: JournalEntry | null; name: string; message: string }
-  | { type: 'joined'; entry: JournalEntry; target: string };
+// --- queries, the batch ------------------------------------------------------------------------------------------------
 
 export interface QueryUpdate {
   qid: number;
@@ -219,15 +189,13 @@ export interface QueryUpdate {
   error?: string;
 }
 
-export interface Batch {
+/** One frame's news; `loggers`, `values` and `storage` are the LogHost's (LogBatch). */
+export interface Batch extends LogBatch {
   type: 'batch';
   seq: number;
   /** Worker's D8 clock when posted. */
   at: number;
   sources: SourceBatch[];
-  loggers?: LoggerInfo[];
-  values?: ValueInfo[];
-  storage?: StorageEvent[];
   queries?: QueryUpdate[];
   /** Repeats that sent or ended since the last batch (D110); an ended one has `end` set and is gone from the worker. */
   repeats?: RepeatInfo[];
@@ -237,9 +205,9 @@ export interface Batch {
 
 // --- page → worker ------------------------------------------------------------------------------------------------------
 
-export type LoggerOp = 'remove' | 'arm' | 'start' | 'stop' | 'resume';
-
 export type Command =
+  /** Loggers, the folder, destinations and journal files: the shared LogHost runs them. */
+  | LogCommand
   /** `cpuFactor` (harness only): stretch the core's own work by spinning, as a CPU that many times slower would (CDP
    * cannot throttle a worker). */
   | { type: 'init'; journal: boolean; dest?: Dest; frameMs?: number; cpuFactor?: number }
@@ -280,20 +248,10 @@ export type Command =
   | { type: 'flag'; id: string; n: number; mask: number; on: boolean }
   | { type: 'note'; id: string; text: string; flags?: number }
   | { type: 'rows'; req: number; id: string; from: number; to: number }
-  | { type: 'logger'; req: number; op: 'add'; key: number; spec: LoggerSpec; held?: number; dest?: Dest }
-  /** `reason` of a remove (U2a, D364): `move` when the logger goes on on another port (its file's close reason). */
-  | { type: 'logger'; req: number; op: LoggerOp; key: number; reason?: 'move' }
   | { type: 'find'; qid: number; id: string; query: Query }
   | { type: 'filter'; qid: number; id: string; filters: { query: Query; mode: FilterMode }[]; from?: number }
   | { type: 'unquery'; qid: number }
   | { type: 'nearest'; req: number; qid: number; from: number; dir: 1 | -1 }
-  | { type: 'folder'; req: number; handle: FileSystemDirectoryHandle | null }
-  | { type: 'folderResume'; req: number }
-  | { type: 'dest'; dest: Dest }
-  /** S5e1: a logger's destination for its new files and its open one (one with parts in the folder ends there). */
-  | { type: 'loggerDest'; key: number; dest: Dest }
-  /** S5e1: a journal file the page settled: downloaded or saved to the folder (`done`, as `target`), or deleted. */
-  | { type: 'entry'; req: number; op: 'done' | 'forget'; id: string; target?: string }
   | { type: 'ack'; seq: number }
   | { type: 'frame'; ms: number }
   | { type: 'ping'; n: number }
@@ -310,19 +268,11 @@ export type WorkerEvent =
   | { type: 'pong'; n: number; at: number }
   | Batch;
 
-export interface WorkerStats {
+export interface WorkerStats extends JournalStats {
   /** Chunks handled and the longest one (ms, with loggers), the longest gap between two chunks of a source (ms). */
   chunks: number;
   chunkMax: number;
   chunkGapMax: number;
-  /** The journal's write and flush timings (ms; S3b's Timings). */
-  writes: number;
-  writeP95: number;
-  writeMax: number;
-  writeMaxAt: number;
-  flushes: number;
-  flushP95: number;
-  flushMax: number;
   /** Bytes the stores hold (typed arrays). */
   storeMemory: number;
   batches: number;
@@ -340,10 +290,4 @@ export const TAIL_ROWS = 4096;
 export function rowBuffers(r: Rows, out: Transferable[]): void {
   out.push(r.text.buffer, r.start.buffer, r.time.buffer, r.span.buffer, r.flags.buffer, r.runFirst.buffer, r.runAt.buffer, r.runStyle.buffer);
   if (r.dev) out.push(r.dev.buffer);
-}
-
-/** A reply's error as a plain object. */
-export function errorOf(e: unknown): { name: string; message: string } {
-  if (e instanceof Error) return { name: e.name, message: e.message };
-  return { name: 'Error', message: String(e) };
 }

@@ -98,7 +98,7 @@ given less than seems to fit.
 | L0 | Seams, nothing leaves `lib/serial` | Added: test-rig cuts, old-data fixture | 200–350 changed, 150 new | 90k |
 | L1 | Move the storage half | Counts and harness lines updated | renames, 150–250 changed | 110k |
 | L2 | Move the logger and the text-line layer | **Changed** (D37, D55): `steps*`, `suggest` move too | renames, 100–200 changed | 100k |
-| L3 | `LogHost`, logging protocol and client | Added: `openRead.ts` (BL612) | 600–900 | 150k |
+| L3 | `LogHost`, logging protocol and client (L3a, L3b) | Added: `openRead.ts` (BL612) | 600–900 | 150k |
 | L4 | Value frames | `logger.ts` split first; not before the first hub | 400–700, new tests | 120k |
 | L5 | Shared editor components (L5a, L5b) | **Narrowed:** its page logic is L9 | 1,500–2,500 touched | 2 × 150k |
 | L6 | Logs page logic, storage manager per root | After L8 (`keptLogs.ts`) | 500–900 | 110k |
@@ -161,6 +161,9 @@ given less than seems to fit.
   **Built 2026-12-30:** [notes-L2.md](notes-L2.md).
 
 ### L3. `LogHost`, the logging protocol and client
+
+**Split on 2026-12-30:** L3a is the host and the protocol (**built the same day:** [notes-L3a.md](notes-L3a.md)); L3b, still to do, is
+the page's client and `openRead.ts`.
 
 - `lib/logging/worker/host.ts` takes from `lib/serial/worker/core.ts`: the fields at `:91-99`, `:108-109`, `:117-118`;
   the journal's start (`:171-181`); `armLoggers` (`:595-608`); `loggerOp`, `loggerDest`, `entryOp`, `storageEvent`,
@@ -260,7 +263,7 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 | `docs/serial-monitor/modules.md` | 30,693 B | every step | L1 and L2 moved the engine's part to `docs/logging/modules.md` |
 | `docs/bench/modules.md` | 40,342 B | L1 | 600 B left: a line on the storage gets shorter, never longer |
 | `docs/serial-monitor/modules-page.md` | 35,554 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |
-| `lib/serial/worker/core.ts` | 33,425 B | L3 | Falls by about 8 kB (**Unsure**) |
+| `lib/serial/worker/core.ts` | 26,467 B | L3a | Was 33,453 B before L3a |
 | `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file |
 | `lib/logging/logger.ts` | 31,733 B | L0, L2, L4 | **Split before L4** (`row.ts`); L4 adds 3–5 kB (**Unsure**) |
 | `lib/serial/client.ts` | 26,139 B | L3 | Falls |

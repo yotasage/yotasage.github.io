@@ -1,20 +1,18 @@
 // The serial monitor's worker core (S4b, architecture §1): per source, chunks → S2's splitter (decode, lines, ANSI) →
-// the line store → S3's LoggerSet → S3b's journal and disk copy; find and filter in slices (queries.ts); and at most
-// one batch per frame to the page with the new rows, counters, the open line, logger states, values, storage events
-// and query results, posted only after the page acked the one before (D60, D61). The same class runs on the page when
-// no worker can be made (client.ts); there the journal cannot open (no sync access handles) and loggers only feed the
-// values until S5e's download path (D64).
+// the line store → the loggers, the journal and the disk copy of the shared LogHost (lib/logging/worker/host.ts); find
+// and filter in slices (queries.ts); and at most one batch per frame to the page with the new rows, counters, the open
+// line, logger states, values, storage events and query results, posted only after the page acked the one before (D60,
+// D61). The same class runs on the page when no worker can be made (client.ts); there the journal cannot open (no sync
+// access handles) and loggers only feed the values until S5e's download path (D64).
 
 import { LineStore, GAP, NOTE, SENT } from '../store';
 import { LineSplitter } from '../lines';
-import { LoggerSet, type Logger } from '../../logging/logger';
 import { DeviceTimeRule } from '../../logging/deviceTime';
-// V1a (D532): the captures' modifiers run here, in the worker (registered with capture.ts when this loads).
-import '../../logging/mods';
-import type { LogSink } from '../../logging/sink';
-import { Journal, type Dest, type JournalEntry } from '../../logging/journal';
-import { DiskCopy } from '../../logging/copy';
-import { asDir, serialRoot, type DirLike } from '../../logging/files';
+import type { DirLike } from '../../logging/files';
+import type { Journal } from '../../logging/journal';
+import type { Logger } from '../../logging/logger';
+import { SERIAL_ROOT } from '../../logging/root';
+import { LogHost } from '../../logging/worker/host';
 import { PortManager, type SerialLike } from '../ports';
 import { DeviceSource, PortSource, stamp, type Source } from './sources';
 import { FileSource } from './fileSource';
@@ -25,8 +23,8 @@ import { Repeats, type RepeatEnd, type RepeatInfo } from './repeats';
 import { waitUntil } from '../pacing';
 import {
   FRAME_MS, PROTOCOL, TAIL_ROWS, WORKER_MARKER, errorOf, rowBuffers,
-  type Batch, type Command, type LoggerInfo, type SourceBatch, type SourceCounters, type SourceEvent, type SourceOptions,
-  type ReopenKind, type SourceSpec, type SourceState, type StorageEvent, type ValueInfo, type WorkerEvent, type WorkerStats,
+  type Batch, type Command, type SourceBatch, type SourceCounters, type SourceEvent, type SourceOptions,
+  type ReopenKind, type SourceSpec, type SourceState, type WorkerEvent, type WorkerStats,
 } from './protocol';
 
 export interface CoreEnv {
@@ -38,7 +36,6 @@ export interface CoreEnv {
   root?: () => Promise<DirLike>;
 }
 
-const DISCARD: LogSink = { open() {}, write() {}, close() {} };
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 /** Why a source's repeats end, by its new state (D110). */
@@ -88,25 +85,16 @@ class Src {
 
 export class SerialCore {
   private readonly sources = new Map<string, Src>();
-  private set = new LoggerSet({ sink: DISCARD });
-  private readonly loggers = new Map<number, Logger>();
-  private readonly keys = new Map<Logger, number>();
-  /** S5e1: each logger's destination by its LoggerSet id (the journal's destOf). */
-  private readonly dests = new Map<number, Dest>();
-  private adding: Dest | undefined = undefined;
-  private readonly valueTimes = new Map<number, number>();
-  private journal: Journal | null = null;
-  private copy: DiskCopy | null = null;
+  /** The loggers and their storage. */
+  private readonly logHost: LogHost;
   private ports: PortManager | null = null;
   private readonly queries: Queries;
   private started = false;
   private readonly waiting: Command[] = [];
 
   private readonly dirty = new Set<Src>();
-  private loggersDirty = false;
+  /** The storage, a query or a repeat has news; the LogHost itself knows about its loggers. */
   private other = false;
-  private storage: StorageEvent[] = [];
-  private readonly progress = new Map<string, StorageEvent>();
   private awaiting = false;
   private batchTimer: ReturnType<typeof setTimeout> | null = null;
   private lastPost = -Infinity;
@@ -114,14 +102,22 @@ export class SerialCore {
   private cpuFactor = 1;
   private seq = 0;
   private busy = 0;
-  private logTimer: ReturnType<typeof setTimeout> | null = null;
-  private logAt = Infinity;
   private readonly st = { chunks: 0, chunkMax: 0, chunkGapMax: 0, batches: 0 };
   /** D110: repeating sends, timed here; their changes ride in the next batch. */
   private readonly repeats: Repeats;
   private readonly repeatChanges = new Map<string, RepeatInfo>();
 
   constructor(private readonly env: CoreEnv) {
+    this.logHost = new LogHost({
+      root: SERIAL_ROOT,
+      open: env.root,
+      changed: (what) => {
+        if (what === 'storage') this.other = true;
+        this.schedule();
+      },
+      reply: (req, value) => this.reply(req, value),
+      fail: (req, e) => this.fail(req, e),
+    });
     this.queries = new Queries(() => {
       this.other = true;
       this.schedule();
@@ -140,6 +136,16 @@ export class SerialCore {
         return k === 'closed' ? 'closed' : k === 'waiting' || k === 'ask' ? 'lost' : null;
       },
     });
+  }
+
+  /** The journal, for the reads of a log still being written (serial.worker.ts); null before init or without OPFS. */
+  get journal(): Journal | null {
+    return this.logHost.journal;
+  }
+
+  /** The loggers by the page's keys; the tests read their counters. */
+  get loggers(): ReadonlyMap<number, Logger> {
+    return this.logHost.loggers;
   }
 
   // --- commands ------------------------------------------------------------------------------------------------------
@@ -167,18 +173,7 @@ export class SerialCore {
   }
 
   private async init(cmd: Extract<Command, { type: 'init' }>): Promise<void> {
-    let storage: string | null = null;
-    if (cmd.journal) {
-      try {
-        const j = await Journal.start(await (this.env.root ?? serialRoot)(), { dest: cmd.dest });
-        j.listen((e) => this.storageEvent(e as StorageEvent));
-        j.destOf = (f) => this.dests.get(f.loggerId) ?? this.adding;
-        this.journal = j;
-      } catch (e) {
-        storage = errorOf(e).message;
-      }
-    } else storage = 'off';
-    this.set = new LoggerSet({ sink: this.journal ?? DISCARD });
+    const storage = cmd.journal ? await this.logHost.start(cmd.dest) : 'off';
     if (cmd.frameMs) this.frame(cmd.frameMs);
     if (cmd.cpuFactor && cmd.cpuFactor > 1) this.cpuFactor = Math.min(16, cmd.cpuFactor);
     if (this.env.serial) {
@@ -190,7 +185,7 @@ export class SerialCore {
       }
     }
     this.started = true;
-    this.env.post({ type: 'ready', v: PROTOCOL, marker: WORKER_MARKER, session: this.journal?.session ?? null, storage, local: this.env.local });
+    this.env.post({ type: 'ready', v: PROTOCOL, marker: WORKER_MARKER, session: this.logHost.session, storage, local: this.env.local });
     for (const c of this.waiting.splice(0)) this.handle(c);
   }
 
@@ -212,12 +207,6 @@ export class SerialCore {
     const s = this.src(id).source;
     if (!s) throw new Error('The source is not open.');
     return s;
-  }
-
-  private logger(key: number): Logger {
-    const lg = this.loggers.get(key);
-    if (!lg) throw new Error(`There is no logger ${key}.`);
-    return lg;
   }
 
   private run(cmd: Command): void {
@@ -318,7 +307,12 @@ export class SerialCore {
         return;
       }
       case 'logger':
-        return this.loggerOp(cmd);
+      case 'loggerDest':
+      case 'folder':
+      case 'folderResume':
+      case 'dest':
+      case 'entry':
+        return this.logHost.run(cmd);
       case 'find':
         this.queries.find(cmd.qid, cmd.id, this.src(cmd.id).store, cmd.query);
         return;
@@ -330,20 +324,6 @@ export class SerialCore {
         return;
       case 'nearest':
         return this.reply(cmd.req, this.queries.nearest(cmd.qid, cmd.from, cmd.dir));
-      case 'folder':
-        return this.folder(cmd.req, cmd.handle);
-      case 'folderResume':
-        if (!this.copy) throw new Error('No folder is set.');
-        void this.copy.resume().then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
-        return;
-      case 'dest':
-        if (this.journal) this.journal.dest = cmd.dest;
-        return;
-      case 'loggerDest':
-        return this.loggerDest(cmd.key, cmd.dest);
-      case 'entry':
-        void this.entryOp(cmd).then((v) => this.reply(cmd.req, v), (e) => this.fail(cmd.req, e));
-        return;
       case 'frame':
         return this.frame(cmd.ms);
       case 'stats':
@@ -448,10 +428,10 @@ export class SerialCore {
     if (o.line) s.sp.setOptions(o.line);
     if (o.limits) s.store.setLimits(o.limits);
     if (o.deviceTime !== undefined) {
-      this.set.deviceTime(s.id, o.deviceTime ? new DeviceTimeRule(o.deviceTime) : null);
+      this.logHost.deviceTime(s.id, o.deviceTime ? new DeviceTimeRule(o.deviceTime) : null);
       s.devRule = !!o.deviceTime;
     }
-    if (o.name !== undefined) this.set.sourceName(s.id, o.name || null);
+    if (o.name !== undefined) this.logHost.sourceName(s.id, o.name || null);
     this.touch(s);
   }
 
@@ -465,7 +445,7 @@ export class SerialCore {
     if (!s.source) throw new Error('The source is not open.');
     const t = stamp();
     if (echo) this.append(s, (text ?? decoder.decode(bytes)).replace(/\r?\n$|\r$/, ''), t, SENT);
-    if (this.set.loggers.length) this.set.bytes(bytes, t, s.id, true);
+    if (this.logHost.active) this.logHost.bytes(bytes, t, s.id, true);
     await s.source.send(bytes);
   }
 
@@ -530,7 +510,7 @@ export class SerialCore {
     }
     const t0 = now();
     try {
-      if (this.set.loggers.length) this.set.bytes(bytes, t, s.id);
+      if (this.logHost.active) this.logHost.bytes(bytes, t, s.id);
       const n0 = s.store.end;
       s.sp.push(bytes, t);
       this.newLines(s, n0);
@@ -557,11 +537,7 @@ export class SerialCore {
   private newLines(s: Src, n0: number): void {
     const end = s.store.end;
     if (end <= n0) return;
-    if (this.set.loggers.length || s.devRule) {
-      this.set.lines(s.store, n0, end, s.id);
-      this.loggersDirty = true;
-      this.armLoggers();
-    }
+    if (this.logHost.active || s.devRule) this.logHost.lines(s.store, n0, end, s.id);
     this.queries.grew(s.id);
   }
 
@@ -593,140 +569,21 @@ export class SerialCore {
     }, Math.max(0, due - stamp()));
   }
 
-  /** One timer for the loggers' timed starts, stops and rotations; looked at again every hour, by the PC's clock then. */
-  private armLoggers(): void {
-    const due = this.set.nextDue();
-    if (due === Infinity || (this.logTimer !== null && due >= this.logAt)) return;
-    if (this.logTimer !== null) clearTimeout(this.logTimer);
-    this.logAt = due;
-    this.logTimer = setTimeout(() => {
-      this.logTimer = null;
-      this.logAt = Infinity;
-      this.set.tick(stamp());
-      this.loggersDirty = true;
-      this.schedule();
-      this.armLoggers();
-    }, Math.max(0, Math.min(due - stamp(), 3_600_000)));
-  }
-
-  // --- loggers and storage -----------------------------------------------------------------------------------------------
-
-  private loggerOp(cmd: Extract<Command, { type: 'logger' }>): void {
-    if (cmd.op === 'add') {
-      if (this.loggers.has(cmd.key)) throw new Error(`Logger ${cmd.key} exists.`);
-      // A logger that starts at once opens its file inside add(), before its id is known: destOf reads `adding`.
-      this.adding = cmd.dest;
-      let lg: Logger;
-      try {
-        lg = this.set.add(cmd.spec);
-      } finally {
-        this.adding = undefined;
-      }
-      this.loggers.set(cmd.key, lg);
-      this.keys.set(lg, cmd.key);
-      if (cmd.dest) this.dests.set(lg.id, cmd.dest);
-      if (cmd.held && lg.state === 'running') lg.hold({ kind: 'restart', ms: cmd.held });
-    } else {
-      const lg = this.logger(cmd.key);
-      if (cmd.op === 'remove') {
-        this.set.remove(lg, cmd.reason);
-        this.dests.delete(lg.id);
-        this.loggers.delete(cmd.key);
-        this.keys.delete(lg);
-        this.valueTimes.delete(cmd.key);
-      } else if (cmd.op === 'arm') lg.arm();
-      else if (cmd.op === 'start') lg.startNow();
-      else if (cmd.op === 'stop') lg.stopNow();
-      else lg.resume();
-    }
-    this.armLoggers();
-    this.loggersDirty = true;
-    this.schedule();
-    this.reply(cmd.req);
-  }
-
-  /** S5e1: a logger's destination; its open file follows unless it already has parts in the folder (it is finished
-   * there, so no parts folder is left behind). */
-  private loggerDest(key: number, dest: Dest): void {
-    const lg = this.logger(key);
-    this.dests.set(lg.id, dest);
-    const j = this.journal;
-    if (!j) return;
-    for (const e of j.entries) {
-      if (e.loggerId !== lg.id || e.state !== 'open' || e.dest === dest) continue;
-      if (e.dest === 'folder' && e.parts > 0) continue;
-      j.setDest(e, dest);
-    }
-    if (dest === 'folder') void this.copy?.copyNow();
-  }
-
-  private async entryOp(cmd: Extract<Command, { type: 'entry' }>): Promise<boolean> {
-    const j = this.journal;
-    const e = j?.entry(cmd.id);
-    if (!j || !e) return false;
-    if (cmd.op === 'forget') return j.forget(e);
-    j.markDone(e, cmd.target ?? e.target);
-    return true;
-  }
-
-  private storageEvent(e: StorageEvent): void {
-    this.storage.push(e);
-    this.other = true;
-    this.schedule();
-  }
-
-  private folder(req: number, handle: FileSystemDirectoryHandle | null): void {
-    const j = this.journal;
-    if (!j) throw new Error('The browser storage is not available, so there is nothing to copy.');
-    this.copy?.stop();
-    this.copy = null;
-    if (!handle) {
-      j.dest = 'browser';
-      return this.reply(req);
-    }
-    // Without per-logger destinations (S4b's callers) every file goes to the folder; with them (the page, S5e1) each
-    // logger's own choice stands and the folder only starts the copy.
-    if (!this.dests.size) {
-      j.dest = 'folder';
-      for (const e of j.entries) if (e.state === 'open' && e.dest === 'browser') j.setDest(e, 'folder');
-    }
-    const progress = (entry: JournalEntry, ev: StorageEvent) => {
-      this.progress.set(entry.id, ev);
-      this.other = true;
-      this.schedule();
-    };
-    this.copy = new DiskCopy(j, asDir(handle), {
-      onProgress: (p) => progress(p.entry, { type: 'progress', entry: p.entry, phase: p.phase, done: p.done, total: p.total }),
-      onError: (entry, error) => this.storageEvent({ type: 'copyError', entry, ...errorOf(error) }),
-      onJoined: (entry) => this.storageEvent({ type: 'joined', entry, target: entry.target }),
-    });
-    this.copy.start();
-    this.reply(req);
-  }
+  // --- the end, timings ----------------------------------------------------------------------------------------------
 
   private async dispose(): Promise<void> {
     this.repeats.stopAll();
     for (const s of this.sources.values()) if (s.source) await this.close(s).catch(() => {});
-    this.set.stopAll();
-    this.copy?.stop();
-    this.journal?.flush();
-    this.journal?.dispose();
+    this.logHost.dispose();
     this.queries.dispose();
   }
 
   private stats(): WorkerStats {
-    const j = this.journal;
     let mem = 0;
     for (const s of this.sources.values()) mem += s.store.memory();
     return {
       ...this.st,
-      writes: j ? j.writes.n : 0,
-      writeP95: j ? j.writes.quantile(0.95) : 0,
-      writeMax: j ? j.writes.max : 0,
-      writeMaxAt: j ? j.writes.maxAt : 0,
-      flushes: j ? j.flushes.n : 0,
-      flushP95: j ? j.flushes.quantile(0.95) : 0,
-      flushMax: j ? j.flushes.max : 0,
+      ...this.logHost.stats(),
       storeMemory: mem,
     };
   }
@@ -745,7 +602,7 @@ export class SerialCore {
 
   private schedule(): void {
     if (this.awaiting || this.batchTimer !== null) return;
-    if (this.dirty.size === 0 && !this.loggersDirty && !this.other) return;
+    if (this.dirty.size === 0 && !this.logHost.due && !this.other) return;
     this.batchTimer = setTimeout(this.flush, Math.max(0, this.lastPost + this.frameMs - now()));
   }
 
@@ -760,19 +617,9 @@ export class SerialCore {
     const b: Batch = { type: 'batch', seq: ++this.seq, at: stamp(), sources, busy: this.busy + this.queries.spent };
     this.busy = 0;
     this.queries.spent = 0;
-    if (this.loggersDirty) {
-      this.loggersDirty = false;
-      b.loggers = this.loggerInfos();
-      const v = this.values();
-      if (v) b.values = v;
-    }
+    this.logHost.fill(b);
     if (this.other) {
       this.other = false;
-      if (this.storage.length || this.progress.size) {
-        b.storage = this.storage.concat([...this.progress.values()]);
-        this.storage = [];
-        this.progress.clear();
-      }
       if (this.repeatChanges.size) {
         b.repeats = [...this.repeatChanges.values()];
         this.repeatChanges.clear();
@@ -850,28 +697,6 @@ export class SerialCore {
     if (s.events.length) {
       out.events = s.events;
       s.events = [];
-    }
-    return out;
-  }
-
-  private loggerInfos(): LoggerInfo[] {
-    const out: LoggerInfo[] = [];
-    for (const [key, lg] of this.loggers) {
-      out.push({
-        key, name: lg.spec.name, state: lg.state, pause: lg.pause, lines: lg.lines, records: lg.records, unmatched: lg.unmatched,
-        bytes: lg.bytes, files: lg.files, file: lg.file ? lg.file.name : null, columns: lg.columnNames,
-      });
-    }
-    return out;
-  }
-
-  private values(): ValueInfo[] | undefined {
-    let out: ValueInfo[] | undefined;
-    for (const [key, lg] of this.loggers) {
-      const t = lg.valueTime;
-      if (!lg.capture || t !== t || this.valueTimes.get(key) === t) continue;
-      this.valueTimes.set(key, t);
-      (out ??= []).push({ key, time: t, columns: lg.capture.columns.map((c) => c.name), texts: lg.valueTexts.slice(), nums: lg.valueNums.slice(), last: lg.lastTexts.slice(), lastTimes: lg.lastTimes.slice() });
     }
     return out;
   }

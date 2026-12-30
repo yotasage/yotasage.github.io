@@ -66,12 +66,12 @@ export const LOGGING_DIR = join(LIB_DIR, 'logging');
 
 /** Compiles lib/serial (the S2 engine and its tests, with the devices they use) and lib/logging into a temporary folder
  * as CommonJS, keeping the layout of lib/ (serial/, serial/devices/, logging/). Returns the folder, the engine's compiled
- * test files, the loggers' (of serial/logger/ and logging/) and cleanup. */
+ * test files, the loggers' (of serial/logger/ and logging/; logging/worker/'s run in check-worker.mjs) and cleanup. */
 export function compileSerial() {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-engine-'));
   const ts = (dir) => readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
   // V1b: the plan from the captures list (page/capturePlan.ts and what it imports), for bench-loggers.mjs
-  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR), ...ts(LOGGER_DIR), ...ts(LOGGING_DIR), join(SERIAL_DIR, 'page', 'capturePlan.ts')];
+  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR), ...ts(LOGGER_DIR), ...ts(LOGGING_DIR), ...ts(join(LOGGING_DIR, 'worker')), join(SERIAL_DIR, 'page', 'capturePlan.ts')];
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'],
@@ -128,7 +128,7 @@ export function bundleDevices(compiled) {
   return parts.join('\n');
 }
 
-const TEST_ONLY = ['fakefs.js', 'testkit.js', 'testbase.js', 'oldDataFixture.js'];
+const TEST_ONLY = ['fakefs.js', 'arraySource.js', 'testkit.js', 'testbase.js', 'oldDataFixture.js'];
 
 /** One classic script that defines `globalThis.__serialLib.load(id)` over every compiled module of lib/serial and
  * lib/logging (ids are paths under lib/ without `.js`: `serial/store`, `logging/journal`, `serial/devices/fireHose`), for

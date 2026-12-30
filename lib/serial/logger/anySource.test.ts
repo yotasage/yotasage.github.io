@@ -5,60 +5,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { ArraySource } from '../../logging/arraySource';
 import { DeviceTimeRule } from '../../logging/deviceTime';
 import { CLEAR, NOTE, SENT } from '../../logging/lineFlags';
 import { HISTORY_SLICE, LoggerSet, type LoggerSpec } from '../../logging/logger';
 import '../../logging/mods';
 import { MemorySink, type LogFile } from '../../logging/sink';
-import type { LineSource } from '../../logging/source';
 import { compileSteps } from '../../logging/stepsCompile';
 import { BASE, csvRows, euZone } from '../../logging/testbase';
 import { Rig } from './testkit';
-
-/** The least a source can be: rows in an array. A line outside [first, end) is a fault of the reader. */
-class ArraySource implements LineSource {
-  first = 0;
-  private readonly rows: { text: string; time: number; flags: number; dev: number }[] = [];
-
-  get end(): number {
-    return this.rows.length;
-  }
-
-  add(text: string, time: number, flags: number): void {
-    this.rows.push({ text, time, flags, dev: NaN });
-  }
-
-  private at(n: number): { text: string; time: number; flags: number; dev: number } {
-    if (n < this.first || n >= this.rows.length) throw new RangeError(`line ${n} is outside ${this.first}–${this.rows.length}`);
-    return this.rows[n];
-  }
-
-  text(n: number): string {
-    return this.at(n).text;
-  }
-
-  textRange(from: number, to: number): string {
-    const out: string[] = [];
-    for (let n = from; n < to; n++) out.push(this.at(n).text);
-    return out.join('\n');
-  }
-
-  time(n: number): number {
-    return this.at(n).time;
-  }
-
-  flags(n: number): number {
-    return this.at(n).flags;
-  }
-
-  deviceTime(n: number): number {
-    return this.at(n).dev;
-  }
-
-  setDeviceTime(n: number, t: number): void {
-    this.at(n).dev = t;
-  }
-}
 
 /** The line store and the array side by side: every line, batch and call goes to both. */
 class Pair {

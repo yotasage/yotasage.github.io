@@ -16,7 +16,7 @@ import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, LIB_DI
 
 export const S4C_PORT = 3053;
 
-/** lib/serial/worker (not spawn.ts) and client.ts with what they import, and with `tests` the S4c tests. */
+/** lib/serial/worker (not spawn.ts) and client.ts with what they import (lib/logging/worker too), and with `tests` the S4c tests. */
 function compileAll({ tests = false } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-s4c-'));
   const worker = readdirSync(join(SERIAL, 'worker')).filter((f) => f.endsWith('.ts') && f !== 'spawn.ts' && (!f.endsWith('.test.ts') || (tests && /^(repeats|trial)\.test\.ts$/.test(f))));

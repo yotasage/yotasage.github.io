@@ -9,8 +9,9 @@
 // (row, PASS/FAIL/SKIP, detail); exit 1 on any FAIL. `node check.mjs --storage` runs only the storage's tests and rows.
 // (5) the port layer (S4a, ports.mjs): lib/serial/port.ts and ports.ts in a dedicated worker over the fake;
 // `node check.mjs --ports` runs only those rows and the port unit tests.
-// (6) the worker (S4b, check-worker.mjs, port 3052): its unit tests, B-RATE at full speed and at 4×, B-RATE-LOG,
-// B-LATENCY's worker part, the D45 watchdog and the page core; `node check.mjs --worker` runs only those (about 6 min).
+// (6) the worker (S4b, check-worker.mjs, port 3052): its unit tests and the shared LogHost's (lib/logging/worker/), B-RATE
+// at full speed and at 4×, B-RATE-LOG, B-LATENCY's worker part, the D45 watchdog and the page core; `node check.mjs
+// --worker` runs only those (about 6 min).
 // (7) the S4c engine additions (check-s4c.mjs, port 3053): repeats in the worker, raw commands on connect, the regex
 // trial worker; `node check.mjs --s4c` runs only those (about 15 s).
 
