@@ -8,7 +8,7 @@ import type { Query, FilterMode } from '../find';
 import type { LineOptions } from '../lines';
 import type { StoreLimits } from '../store';
 import type { Dest } from '../../logging/journal';
-import type { JournalStats, LogBatch, LogCommand } from '../../logging/worker/protocol';
+import type { JournalStats, LogBatch, LogCommand, ReadProgress } from '../../logging/worker/protocol';
 import type { DeviceId } from '../devices/index';
 import type { RepeatInfo } from './repeats';
 
@@ -266,6 +266,8 @@ export type WorkerEvent =
   | { type: 'reply'; req: number; ok: false; name: string; message: string }
   | { type: 'rows'; req: number; id: string; rows: Rows | null; first: number; end: number }
   | { type: 'pong'; n: number; at: number }
+  /** How far the read of an open log got (LogCommand's `readOpen`). */
+  | ReadProgress
   | Batch;
 
 export interface WorkerStats extends JournalStats {

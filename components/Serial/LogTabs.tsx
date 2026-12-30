@@ -79,7 +79,7 @@ export default function LogTabs({ t, lo, rd, wrap, onAsk, onBack, headRef }: Log
   const rowOf = (k: string): LogRow | null => byKey.get(k) ?? s.rows[k] ?? null;
   const row = active ? rowOf(active) : null;
   const mirror = run?.mirror ?? null;
-  const deps = useMemo(() => ({ kept: L.kept }), [L.kept]);
+  const deps = useMemo(() => ({ kept: L.kept, client: L.client }), [L.kept, L.client]);
   const c = viewer.client();
 
   const rr = useLogReading({

@@ -4,7 +4,8 @@
 // writes the value, unit, age, stale mark, min/max/mean of the window and the sparkline into the frame's parts at most
 // four times a second, and only what changed. Counter tiles read their port's mirror (lines, bytes) into a RateMeter.
 import type { SerialClient } from '../../lib/serial/client';
-import type { SourceMirror, ValueTrack } from '../../lib/serial/mirror';
+import type { ValueTrack } from '../../lib/logging/valueTrack';
+import type { SourceMirror } from '../../lib/serial/mirror';
 import {
   ageParts, countOf, formatValue, RateMeter, sparkPath, TileStats, tileView, windowOf, type PortTileSpec, type StripTileSpec as TileSpec, type TileView,
 } from '../../lib/serial/page/tiles';

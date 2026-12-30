@@ -353,9 +353,11 @@ export function useLogs(d: LogsDeps) {
     return file.slice(0, await keptLength(file, r.entry.format));
   }, []);
 
+  const client = useCallback(() => clientRef.current, [clientRef]);
+
   const api = useMemo(() => ({
-    canPick, folder, note, rows, scanned, others, checked, choose, reconnect, forget, scan, download, save, remove, kept, clearNote: () => setNote(null),
-  }), [canPick, folder, note, rows, scanned, others, checked, choose, reconnect, forget, scan, download, save, remove, kept]);
+    canPick, folder, note, rows, scanned, others, checked, choose, reconnect, forget, scan, download, save, remove, kept, client, clearNote: () => setNote(null),
+  }), [canPick, folder, note, rows, scanned, others, checked, choose, reconnect, forget, scan, download, save, remove, kept, client]);
 
   // The harness's handle: the list, this session's entries, and a folder handed over without the picker (an OPFS
   // stand-in where the native dialog cannot be driven).

@@ -9,7 +9,7 @@
 // half away from zero on the digits written (1.005 → 1.01) and SI prefixes move the decimal point exactly. Framework-free.
 
 import type { TilePreset } from '../devices';
-import type { ValueTrack } from '../mirror';
+import type { ValueTrack } from '../../logging/valueTrack';
 import { regexGroups, type CaptureSpec } from '../../logging/capture';
 
 export const MAX_TILES = 64;

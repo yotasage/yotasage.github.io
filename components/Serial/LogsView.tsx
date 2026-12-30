@@ -203,7 +203,7 @@ export default function LogsView({ t, lo, rd, wrap }: LogsViewProps) {
     else els.current.delete(key);
   }, []);
 
-  const deps = useMemo(() => ({ kept: L.kept }), [L.kept]);
+  const deps = useMemo(() => ({ kept: L.kept, client: L.client }), [L.kept, L.client]);
   /** A press previews the file in the reader, a double-click keeps it open (D460); either ends a selection of several. */
   const select = (key: string, keep = false) => {
     const it = items.find((x) => x.key === key);

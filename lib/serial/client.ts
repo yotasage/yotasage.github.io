@@ -1,16 +1,19 @@
 // The page's side of the serial monitor's worker (S4b, after lib/plotter/worker/host.ts): one SerialClient holds the
 // worker (or, when none can be made, the same core on the page over a MessageChannel, D64), a SourceMirror per source
-// (the RowSource S5's view draws), the loggers' states and values, the storage events, find and filter lists, and the
-// watchdog of D45: a worker that does not answer a ping for 1.5 s while the page's own timer ran on time is "stalled"
-// (the page says so within 2 s); `restart()` makes a new worker with the same sources, loggers, queries and folder,
-// holds the loggers with a regex that were running ("restart" pause) and marks the gap in each source's new lines.
+// (the RowSource S5's view draws), the loggers and their storage in the shared LogClient (lib/logging/worker/client.ts),
+// find and filter lists, and the watchdog of D45: a worker that does not answer a ping for 1.5 s while the page's own
+// timer ran on time is "stalled" (the page says so within 2 s); `restart()` makes a new worker with the same sources,
+// loggers, queries and folder, holds the loggers with a regex that were running ("restart" pause) and marks the gap in
+// each source's new lines.
 // Spawning the worker and loading the page core are passed in (spawn.ts), so this file loads in Node and the harness.
 
 import { LineList, ROWS_BASE, type FilterMode, type Query } from './find';
-import { SourceMirror, ValueTrack } from './mirror';
+import { SourceMirror } from './mirror';
 import type { LoggerSpec } from '../logging/logger';
-import { capturesOf } from '../logging/capture';
 import type { Dest } from '../logging/journal';
+import type { ValueTrack } from '../logging/valueTrack';
+import { LogClient } from '../logging/worker/client';
+import type { OpenLog } from '../logging/worker/protocol';
 import type { SerialLike } from './ports';
 import type { SerialCore } from './worker/core';
 import type {
@@ -94,7 +97,6 @@ const remoteError = (name: string, message: string): Error => {
   return K ? new K(message) : Object.assign(new Error(message), { name });
 };
 const now = (): number => performance.now();
-const hasRegex = (s: LoggerSpec): boolean => capturesOf(s).some((c) => c.kind === 'regex' || c.lines?.some((x) => x.regex)) || !!s.rule?.steps?.some((x) => x.regex);
 
 export class SerialClient {
   kind: 'worker' | 'local' = 'worker';
@@ -102,8 +104,6 @@ export class SerialClient {
   /** Why the journal is not open (null when it is). */
   storage: string | null = null;
   readonly mirrors = new Map<string, SourceMirror>();
-  readonly values = new Map<number, ValueTrack>();
-  loggers: LoggerInfo[] = [];
   /** The running repeats by id (D110): the page's list with Stop. */
   readonly repeats = new Map<string, RepeatInfo>();
   stalled = false;
@@ -118,15 +118,19 @@ export class SerialClient {
   private readonly rowCalls = new Map<number, { mirror: SourceMirror; gen: number; asked: number } | { done: (r: Rows | null) => void }>();
   private readonly listeners = new Map<keyof ClientEvents, Set<Listener<never[]>>>();
   private readonly specs = new Map<string, { spec: SourceSpec; options: SourceOptions; open: boolean }>();
-  private readonly loggerSpecs = new Map<number, LoggerSpec>();
   /** U4a (D440): the paused sources and their Pause note, paused again in a restarted worker. */
   private readonly held = new Map<string, string | undefined>();
-  /** S5e1: each logger's destination, given again to a restarted worker. */
-  private readonly loggerDests = new Map<number, Dest>();
-  private nextKey = 1;
   private readonly queries = new Map<number, { h: QueryHandle; cmd: Command }>();
   private nextQid = 1;
-  private folderHandle: FileSystemDirectoryHandle | null = null;
+  /** The loggers, their values, the folder, and the reads of open logs. */
+  private readonly logs = new LogClient({
+    next: () => ++this.req,
+    post: (cmd) => this.post(cmd),
+    call: (cmd) => this.call(cmd),
+    loggers: (l) => this.emit('loggers', l),
+    values: (key, t) => this.emit('values', key, t),
+    storage: (e) => this.emit('storage', e),
+  });
   private ping = 0;
   private pingAt = -1;
   private lastTick = 0;
@@ -276,6 +280,8 @@ export class SerialClient {
         if (mc.gen === mc.mirror.generation) mc.mirror.applyRows(mc.asked, m.rows, m.first);
         return;
       }
+      case 'readProgress':
+        return this.logs.progress(m);
       case 'batch':
         return this.apply(m);
     }
@@ -293,19 +299,7 @@ export class SerialClient {
     }
     this.post({ type: 'ack', seq: b.seq });
     if (b.queries) for (const u of b.queries) this.applyQuery(u);
-    if (b.loggers) {
-      this.loggers = b.loggers;
-      this.emit('loggers', b.loggers);
-    }
-    if (b.values) {
-      for (const v of b.values) {
-        let t = this.values.get(v.key);
-        if (!t) this.values.set(v.key, (t = new ValueTrack()));
-        t.push(v.time, v.columns, v.texts, v.nums, v.last, v.lastTimes);
-        this.emit('values', v.key, t);
-      }
-    }
-    if (b.storage) for (const e of b.storage) this.emit('storage', e);
+    this.logs.apply(b);
     if (b.repeats) {
       for (const r of b.repeats) {
         if (r.end === null) this.repeats.set(r.id, r);
@@ -382,17 +376,10 @@ export class SerialClient {
     this.pingAt = -1;
     await this.start();
     this.lastHeard = now();
-    const errors: string[] = [];
-    const note = (what: string) => (e: Error) => errors.push(`${what}: ${e.name}: ${e.message}`);
-    const was = new Map(this.loggers.map((l) => [l.key, l.state]));
-    for (const [key, spec] of this.loggerSpecs) {
-      const st = was.get(key);
-      const held = hasRegex(spec) && (st === 'running' || st === 'paused') ? ms : undefined;
-      await this.call({ type: 'logger', req: ++this.req, op: 'add', key, spec, held, dest: this.loggerDests.get(key) }).catch(note(`logger ${spec.name}`));
-    }
-    if (this.folderHandle) await this.call({ type: 'folder', req: ++this.req, handle: this.folderHandle }).catch(note('folder'));
+    // the loggers before the sources, so they miss none of the new lines
+    const errors = await this.logs.restore(ms);
     for (const [id, s] of this.specs) {
-      if (s.open) await this.call({ type: 'open', req: ++this.req, id, spec: s.spec, options: s.options, restarted: ms }).catch(note(`source ${id}`));
+      if (s.open) await this.call({ type: 'open', req: ++this.req, id, spec: s.spec, options: s.options, restarted: ms }).catch((e: Error) => errors.push(`source ${id}: ${e.name}: ${e.message}`));
       if (this.held.has(id)) {
         const n = this.held.get(id);
         this.post({ type: 'pause', id, on: true, ...(n !== undefined ? { note: n } : {}) });
@@ -556,55 +543,56 @@ export class SerialClient {
     this.post({ type: 'note', id, text });
   }
 
-  // --- loggers and storage --------------------------------------------------------------------------------------------
+  // --- loggers and storage (each as the LogClient's of the same name) --------------------------------------------------
 
-  /** Adds a logger; resolves with its key (rejects with the SyntaxError of a bad regex or column). */
-  async addLogger(spec: LoggerSpec, dest?: Dest): Promise<number> {
-    const key = this.nextKey++;
-    await this.call({ type: 'logger', req: ++this.req, op: 'add', key, spec, dest });
-    this.loggerSpecs.set(key, spec);
-    if (dest) this.loggerDests.set(key, dest);
-    return key;
+  /** The loggers' states as the last batch with news of them had them. */
+  get loggers(): LoggerInfo[] {
+    return this.logs.loggers;
   }
 
-  /** S5e1: where a logger's files go (its open file too, unless that has parts in the folder already). */
+  get values(): Map<number, ValueTrack> {
+    return this.logs.values;
+  }
+
+  addLogger(spec: LoggerSpec, dest?: Dest): Promise<number> {
+    return this.logs.addLogger(spec, dest);
+  }
+
   loggerDest(key: number, dest: Dest): void {
-    this.loggerDests.set(key, dest);
-    this.post({ type: 'loggerDest', key, dest });
+    this.logs.loggerDest(key, dest);
   }
 
-  /** S5e1: a journal file of this session was downloaded or saved to the folder (as `target`); false when unknown. */
   entryDone(id: string, target?: string): Promise<boolean> {
-    return this.call<boolean>({ type: 'entry', req: ++this.req, op: 'done', id, target });
+    return this.logs.entryDone(id, target);
   }
 
-  /** S5e1: deletes a closed journal file of this session; false while it is open or unknown. */
   forgetEntry(id: string): Promise<boolean> {
-    return this.call<boolean>({ type: 'entry', req: ++this.req, op: 'forget', id });
+    return this.logs.forgetEntry(id);
   }
 
-  /** `reason` (a remove only, U2a, D364): `move` closes the file as moved to another port. */
-  async logger(key: number, op: LoggerOp, reason?: 'move'): Promise<void> {
-    await this.call({ type: 'logger', req: ++this.req, op, key, ...(reason ? { reason } : {}) });
-    if (op === 'remove') {
-      this.loggerSpecs.delete(key);
-      this.loggerDests.delete(key);
-      this.values.delete(key);
-    }
+  logger(key: number, op: LoggerOp, reason?: 'move'): Promise<void> {
+    return this.logs.logger(key, op, reason);
   }
 
-  /** The picked folder (S5e posts it again after "Reconnect folder" with `resumeFolder`); null: the browser only. */
-  async setFolder(handle: FileSystemDirectoryHandle | null): Promise<void> {
-    await this.call({ type: 'folder', req: ++this.req, handle });
-    this.folderHandle = handle;
+  setFolder(handle: FileSystemDirectoryHandle | null): Promise<void> {
+    return this.logs.setFolder(handle);
   }
 
   resumeFolder(): Promise<void> {
-    return this.call({ type: 'folderResume', req: ++this.req });
+    return this.logs.resumeFolder();
   }
 
   setDest(dest: Dest): void {
-    this.post({ type: 'dest', dest });
+    this.logs.setDest(dest);
+  }
+
+  /** Whether an open log can be read: only by a worker, as the page core has no journal (D64). */
+  get canReadOpen(): boolean {
+    return this.host?.kind === 'worker';
+  }
+
+  readOpen(id: string, progress: (done: number, of: number) => void): Promise<OpenLog> {
+    return this.canReadOpen ? this.logs.readOpen(id, progress) : Promise.reject(new Error('no worker to read an open log'));
   }
 
   stats(): Promise<WorkerStats> {

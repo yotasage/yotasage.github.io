@@ -1,7 +1,7 @@
 // The Captures section's reading of a value fed by several tracks (BL624, D728). A file of its own because mirror.ts is
 // on the page's first load (B-JS) and the section's rows are not.
 
-import type { ValueTrack } from '../mirror';
+import type { ValueTrack } from '../../logging/valueTrack';
 
 /**
  * BL624 (D728): `best` becomes column `column` of `track`'s newest text that was not empty when that is newer than

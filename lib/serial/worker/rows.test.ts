@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { createRandom } from '../devices/random';
 import { LineSplitter } from '../lines';
 import { BOOKMARK, LineStore } from '../store';
-import { SourceMirror, ValueTrack } from '../mirror';
+import { ValueTrack } from '../../logging/valueTrack';
+import { SourceMirror } from '../mirror';
 import { appendRows, emptyRows, mergeRows, packRows } from './rows';
 import type { SourceBatch, SourceCounters } from './protocol';
 

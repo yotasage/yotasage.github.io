@@ -41,6 +41,21 @@ export type StorageEvent =
   | { type: 'copyError'; entry: JournalEntry | null; name: string; message: string }
   | { type: 'joined'; entry: JournalEntry; target: string };
 
+/** A log read while it is written (`readOpen`): its bytes as they were; `open` false when it was closed by then. */
+export interface OpenLog {
+  blob: Blob;
+  open: boolean;
+}
+
+/** How far a `readOpen` got, in bytes. A message of its own, sent at once: in a batch it would wait for the page's
+ * acknowledgement of the batch before. */
+export interface ReadProgress {
+  type: 'readProgress';
+  req: number;
+  done: number;
+  of: number;
+}
+
 /** The logging part of a batch; a part without news is absent. */
 export interface LogBatch {
   loggers?: LoggerInfo[];
@@ -74,7 +89,10 @@ export type LogCommand =
   /** S5e1: a logger's destination for its new files and its open one (one with parts in the folder ends there). */
   | { type: 'loggerDest'; key: number; dest: Dest }
   /** S5e1: a journal file the page settled: downloaded or saved to the folder (`done`, as `target`), or deleted. */
-  | { type: 'entry'; req: number; op: 'done' | 'forget'; id: string; target?: string };
+  | { type: 'entry'; req: number; op: 'done' | 'forget'; id: string; target?: string }
+  /** U3b (D465): the bytes of a journal file while its logger still writes it, up to now; replies an OpenLog, with
+   * ReadProgress on the way (openRead.ts). */
+  | { type: 'readOpen'; req: number; id: string };
 
 /** A reply's error as a plain object. */
 export function errorOf(e: unknown): { name: string; message: string } {

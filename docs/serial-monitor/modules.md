@@ -100,7 +100,7 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
 
 **The logging engine is in `lib/logging/` since L1 and L2**, shared with Instrument control, the debug log and the
 planned Log hub: loggers, rules, captures and their steps, templates, suggestions, formats, rotation and storage, all in
-[docs/logging/modules.md](../logging/modules.md). The worker runs them in a `LogHost` beside the line pipeline (L3a). API and
+[docs/logging/modules.md](../logging/modules.md). The worker runs them in a `LogHost` beside the line pipeline (L3a), and `SerialClient` talks to it through a `LogClient` (L3b). API and
 what S3b/S4/S5c need: [notes-S3a.md](notes-S3a.md) and [notes-S3b.md](notes-S3b.md); rules D39–D50. Here are only two
 files that need the rest of `lib/serial/`, and the tests that run the engine on this tool's lines.
 
@@ -161,11 +161,11 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 - [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager; `retune`, D726), `Source`, `SourceHost`.
 - [rows.ts](../../lib/serial/worker/rows.ts) (6 kB): `packRows`, `appendRows`, `mergeRows`, `emptyRows`, `rowsMemory`.
 - [queries.ts](../../lib/serial/worker/queries.ts) (5 kB): `Queries` (find and filter in slices, list deltas, `nearest`).
-- [serial.worker.ts](../../lib/serial/worker/serial.worker.ts) (1 kB): the worker entry (holds `__SERIAL_WORKER__`).
+- [serial.worker.ts](../../lib/serial/worker/serial.worker.ts) (0.8 kB): the worker entry (holds `__SERIAL_WORKER__`).
 - [spawn.ts](../../lib/serial/worker/spawn.ts) (1 kB): `openSerialClient`, `spawnSerialWorker`, `loadPageCore` (import.meta; never in the harness bundle).
-- [../client.ts](../../lib/serial/client.ts) (21 kB): `SerialClient`, `QueryHandle`, `WorkerLike`, `ClientOptions` (D45 watchdog, D64).
-- [../mirror.ts](../../lib/serial/mirror.ts) (13 kB): `SourceMirror` (RowSource), `ValueTrack` (D728: `last`, `lastTimes`, each column's newest text that was not empty; page/newerText.ts, with the Captures rows, picks the newest among tracks).
-- Tests: [core.test.ts](../../lib/serial/worker/core.test.ts), [rows.test.ts](../../lib/serial/worker/rows.test.ts).
+- [../client.ts](../../lib/serial/client.ts) (25 kB): `SerialClient`, `QueryHandle`, `WorkerLike`, `ClientOptions` (D45 watchdog, D64). Its logging calls are passed on to the shared `LogClient` (L3b); `canReadOpen`, `readOpen` (a log still being written, D465; refused on the page core).
+- [../mirror.ts](../../lib/serial/mirror.ts) (11 kB): `SourceMirror` (RowSource). `ValueTrack` is in `lib/logging/valueTrack.ts` since L3b (page/newerText.ts, with the Captures rows, picks the newest among tracks).
+- Tests: [core.test.ts](../../lib/serial/worker/core.test.ts), [rows.test.ts](../../lib/serial/worker/rows.test.ts), [readOpen.test.ts](../../lib/serial/worker/readOpen.test.ts) (a log still being written, read through client, core and host).
 - Harness: [check-worker.mjs](../../scripts/harness/serial/check-worker.mjs) (port 3052; `--seconds`, `--long`, `--only`) and [page/worker-check.js](../../scripts/harness/serial/page/worker-check.js); `node check.mjs --worker`. logger.ts gained the pause reason `restart` and times only the rule in D45's checks (D67).
 - S4c additions: `repeats.ts` (`Repeats`, `RepeatSchedule` moved here and re-exported by page/macros.ts, `RepeatInfo`, `checkRepeat`; D110), `trial.ts` + `trial.worker.ts` (`trialRegExp`, `runTrial`, `serveTrial`; D113), `trialClient.ts` (`RegexTrial`, `TrialResult`); spawn.ts `spawnTrialWorker`, `regexTrial`, `trialRegex`. Tests repeats.test.ts, trial.test.ts; harness check-s4c.mjs (port 3053, `--only`), page/s4c-check.js, `node check.mjs --s4c`.
 

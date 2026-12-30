@@ -162,8 +162,8 @@ given less than seems to fit.
 
 ### L3. `LogHost`, the logging protocol and client
 
-**Split on 2026-12-30:** L3a is the host and the protocol (**built the same day:** [notes-L3a.md](notes-L3a.md)); L3b, still to do, is
-the page's client and `openRead.ts`.
+**Split on 2026-12-30, both parts built the same day:** L3a is the host and the protocol ([notes-L3a.md](notes-L3a.md)), L3b the
+page's client and the read of an open log ([notes-L3b.md](notes-L3b.md)). **L3 is done.**
 
 - `lib/logging/worker/host.ts` takes from `lib/serial/worker/core.ts`: the fields at `:91-99`, `:108-109`, `:117-118`;
   the journal's start (`:171-181`); `armLoggers` (`:595-608`); `loggerOp`, `loggerDest`, `entryOp`, `storageEvent`,
@@ -266,7 +266,7 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 | `lib/serial/worker/core.ts` | 26,467 B | L3a | Was 33,453 B before L3a |
 | `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file |
 | `lib/logging/logger.ts` | 31,733 B | L0, L2, L4 | **Split before L4** (`row.ts`); L4 adds 3–5 kB (**Unsure**) |
-| `lib/serial/client.ts` | 26,139 B | L3 | Falls |
+| `lib/serial/client.ts` | 24,615 B | L3b | Was 26,145 B before L3b |
 | `components/Serial/LoggerEditor.tsx` | 24,731 B | L5 | Slots and capabilities add 1–2 kB: fits |
 | `components/Serial/CaptureBuilder.tsx` | 23,966 B | L10 | The host adds little: fits |
 | `lib/logging/journal.ts` | 24,252 B | L8 | Adds 3–4 kB: fits |

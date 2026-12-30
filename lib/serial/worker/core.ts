@@ -117,6 +117,7 @@ export class SerialCore {
       },
       reply: (req, value) => this.reply(req, value),
       fail: (req, e) => this.fail(req, e),
+      progress: (req, done, of) => this.env.post({ type: 'readProgress', req, done, of }),
     });
     this.queries = new Queries(() => {
       this.other = true;
@@ -138,7 +139,7 @@ export class SerialCore {
     });
   }
 
-  /** The journal, for the reads of a log still being written (serial.worker.ts); null before init or without OPFS. */
+  /** The journal, for the tests; null before init or without OPFS. */
   get journal(): Journal | null {
     return this.logHost.journal;
   }
@@ -312,6 +313,7 @@ export class SerialCore {
       case 'folderResume':
       case 'dest':
       case 'entry':
+      case 'readOpen':
         return this.logHost.run(cmd);
       case 'find':
         this.queries.find(cmd.qid, cmd.id, this.src(cmd.id).store, cmd.query);

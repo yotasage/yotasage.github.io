@@ -231,7 +231,7 @@ in the tab's tooltip, BL645 several downloads as one ZIP, BL650 the head's 31 px
 line's chips and the start page, BL655 a tile menu, BL656–BL658 a logger's own names in templates, text loggers and the
 preview, BL660–BL664 the meter view's send bar, key, min and max since start, chosen tiles and settings, BL665 a tile's
 width that never shrinks; from before, BL618 the builder's home (the owner chooses after trying both), BL620, BL621 and
-BL623–BL634 (the second feedback's leftovers), BL601–BL605, BL608, BL609 and BL612–BL617. The real Pico 2's rows still wait for the
+BL623–BL634 (the second feedback's leftovers), BL601–BL605, BL608, BL609 and BL613–BL617 (BL612 done 2026-12-30). The real Pico 2's rows still wait for the
 owner's one click.
 
 

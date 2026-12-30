@@ -19,6 +19,7 @@ import '../mods';
 import type { LogRoot } from '../root';
 import type { LogSink } from '../sink';
 import type { LineSource } from '../source';
+import { copyOpen } from './openRead';
 import { errorOf, type JournalStats, type LogBatch, type LogCommand, type LoggerInfo, type StorageEvent, type ValueInfo } from './protocol';
 
 export interface LogHostEnv {
@@ -31,6 +32,8 @@ export interface LogHostEnv {
   /** The answer to a command with a `req`, after its change. */
   reply(req: number, value?: unknown): void;
   fail(req: number, e: unknown): void;
+  /** How far a `readOpen` got (ReadProgress), to be sent at once and not with a batch. */
+  progress?(req: number, done: number, of: number): void;
   /** For tests: a clock of their own; default the PC's. */
   time?: HostTime;
 }
@@ -107,7 +110,7 @@ export class LogHost {
     return this.files?.session ?? null;
   }
 
-  /** The journal, for reading a log while it is written; null before `start` and without storage. */
+  /** The journal, to look at only; null before `start` and without storage. */
   get journal(): Journal | null {
     return this.files;
   }
@@ -186,6 +189,10 @@ export class LogHost {
         return;
       case 'entry':
         void this.entryOp(cmd).then((v) => this.env.reply(cmd.req, v), (e) => this.env.fail(cmd.req, e));
+        return;
+      case 'readOpen':
+        if (!this.files) throw new Error('no journal in this worker');
+        void copyOpen(this.files, cmd.id, (done, of) => this.env.progress?.(cmd.req, done, of)).then((r) => this.env.reply(cmd.req, r), (e) => this.env.fail(cmd.req, e));
         return;
     }
   }

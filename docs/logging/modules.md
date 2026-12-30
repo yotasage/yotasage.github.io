@@ -3,7 +3,7 @@
 `lib/logging/` keeps logs on the visitor's own device. Its loggers pick lines, read values from them and write them as
 text, CSV or JSON; its storage half names the files, writes them to the browser's private storage (OPFS) as the data
 comes, copies them to a picked folder, and finds them again after a crash. `lib/logging/worker/` runs both in a tool's
-worker. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3a of
+worker and has the page's side of it. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3 of
 [engine-steps.md](../log-hub/engine-steps.md)). Read this instead of the code, and a file only for what is not here.
 
 ## Who uses it
@@ -13,7 +13,7 @@ worker. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3a of
 | Serial monitor | `lib/serial/` ([its map](../serial-monitor/modules.md)), `components/Serial/` | All of it |
 | Instrument control | `lib/bench/log/`, `lib/bench/worker/`, `components/Bench/` ([its map](../bench/modules.md)) | `journal`, `files`, `recover`, `download`, `copy`, `sink`, `format`, `pcclock`; its own folder `bench/`, never `logger.ts` or the captures |
 | Debug log | `lib/debuglog/` ([its map](../debug-log/modules.md)) | `format` |
-| Log hub | planned ([plan](../log-hub/plan.md)) | All of it, through a `LogHost` with a root of its own |
+| Log hub | planned ([plan](../log-hub/plan.md)) | All of it, through a `LogHost` with a root of its own and a `LogClient` |
 
 ## Rules
 
@@ -118,18 +118,29 @@ worker. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3a of
 Decision numbers here are the serial monitor's ([decisions](../serial-monitor/decisions.md) and its later parts); how the
 loggers are used: [notes-S3a.md](../serial-monitor/notes-S3a.md), the storage: [notes-S3b.md](../serial-monitor/notes-S3b.md).
 
-## In a tool's worker
+## In a tool's worker, and on its page
 
 - [worker/host.ts](../../lib/logging/worker/host.ts) (14 kB): `LogHost`, a worker's `LoggerSet`, journal, disk copy,
   per-logger destinations and the timer for what is due without lines (L3a, D110–D113). `start(dest)` opens the storage
   (null, or why not), `run(cmd)` takes the logging commands and answers through `env.reply`/`fail` (what it throws is
   the core's to answer), `lines` and `bytes` take what came (ask `active` first), `deviceTime`, `sourceName`, `due` and
   `fill(batch)` give the next batch its news, `stats`, `journal`, `session`, `loggers`, `dispose`. `LogHostEnv` is what it
-  gets from outside: the `LogRoot`, `open` (a folder in memory for tests), `changed`, `reply`, `fail`, `time` (`HostTime`,
-  for tests). It knows nothing of ports, of how bytes become lines, or of when a batch goes.
-- [worker/protocol.ts](../../lib/logging/worker/protocol.ts) (3.5 kB): `LogCommand` (`logger`, `loggerDest`, `folder`,
-  `folderResume`, `dest`, `entry`), `LoggerOp`, `LogBatch` (`LoggerInfo`, `ValueInfo`, `StorageEvent`), `JournalStats`,
-  `errorOf`. A tool's protocol takes these in beside its own; the serial monitor's re-exports them for its page.
+  gets from outside: the `LogRoot`, `open` (a folder in memory for tests), `changed`, `reply`, `fail`, `progress` (to be
+  sent at once), `time` (`HostTime`, for tests). It knows nothing of ports, of how bytes become lines, or of when a batch goes.
+- [worker/client.ts](../../lib/logging/worker/client.ts) (7 kB): `LogClient`, the page's side of a `LogHost` (L3b, D114–D117):
+  `loggers` (their latest states) and `values` (a `ValueTrack` per key), `addLogger` (a key of its own; what is refused is
+  not kept), `logger(key, op, reason)`, `loggerDest`, `entryDone`, `forgetEntry`, `setFolder`, `resumeFolder`, `setDest`,
+  `readOpen(id, progress)`; `apply(batch)` and `progress(message)` take what the worker sent, and `restore(ms)` gives a new
+  worker the loggers and then the folder, and says what failed. `LogClientEnv` is what it gets: `next` (a number for a
+  call), `post`, `call`, and who hears the news. It knows nothing of ports, of sources or of a stalled worker. In a
+  page's first load.
+- [worker/openRead.ts](../../lib/logging/worker/openRead.ts) (2 kB): `copyOpen`, `OPEN_READ_SLICE`: the bytes of a log its
+  logger still writes, 4 MiB at a time with a yield between, for the host's `readOpen` (D465, D115).
+- [valueTrack.ts](../../lib/logging/valueTrack.ts) (2.6 kB): `ValueTrack`, a logger's latest values and a ring of 512 per
+  column (`push`, `series`; `last`, `lastTimes`: each column's newest text that was not empty, D728).
+- [worker/protocol.ts](../../lib/logging/worker/protocol.ts) (4.1 kB): `LogCommand` (`logger`, `loggerDest`, `folder`,
+  `folderResume`, `dest`, `entry`, `readOpen`), `LoggerOp`, `LogBatch` (`LoggerInfo`, `ValueInfo`, `StorageEvent`), `OpenLog`,
+  `ReadProgress` (a message of its own beside the batches), `JournalStats`, `errorOf`. A tool's protocol takes these in beside its own; the serial monitor's re-exports them for its page.
 
 ## Tests
 
@@ -142,6 +153,10 @@ loggers are used: [notes-S3a.md](../serial-monitor/notes-S3a.md), the storage: [
   rotation and a start hours ahead without lines, raw and sent bytes, values once per change, remove with `move`,
   destinations with and without parts, folder set, cleared, denied and resumed, done and forget, no storage, dispose,
   the lock's prefix (skipped on Node 22, which has no Web Locks). In the harness: the row `worker / unit: host`.
+- `worker/client.test.ts`: a `LogClient` against a real `LogHost`, with messages that arrive later and as copies: keys, a
+  refused logger, news held before it is told, remove, destinations, the folder, files settled and forgotten, a new worker
+  (order, held loggers, failures), an open log read slice by slice, one that closes meanwhile, a read cut off by a restart.
+  In the harness: `worker / unit: log client`.
 - `copy.test.ts` (parts per interval, the join, maxPart, `-2`, parts that do not add up, no permission),
   `recover.test.ts` (a crashed session, save what was kept, statuses, settle, prune, download's blob),
   `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `oldData.test.ts` with `oldDataFixture.ts`

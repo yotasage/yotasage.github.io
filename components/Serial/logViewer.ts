@@ -2,7 +2,7 @@
 // the visitor is on the Monitor (the view unmounts there) and the tabs are found as left for the rest of the visit
 // (D462; a reload starts with none). Each tab's log is read into a worker source of its own (`log-<n>-<t>`, through
 // useLogFile's `logReader`, D463) that only the view draws: no Monitor tab, logger, session or value sees it. A log
-// still being written is read up to the moment it was opened, through the worker's journal handle (openRead.ts, D465);
+// still being written is read up to the moment it was opened, through the worker's journal handle (`readOpen`, D465);
 // Reload reads it again. A tab holds its lines in the worker's store (up to the scrollback, the newest kept past it)
 // and a window of them on the page; closing it closes the source and frees both (D464).
 import type { SerialClient } from '../../lib/serial/client';
@@ -11,7 +11,6 @@ import type { SourceMirror } from '../../lib/serial/mirror';
 import { closeTab, keepTab, NO_TABS, openTab, showTab, sizeTab, type LogTab, type TabList } from '../../lib/serial/page/logTabs';
 import type { LogRow } from '../../lib/serial/page/logs';
 import type { FilterSpec } from '../../lib/serial/page/readingSettings';
-import { canReadOpen, readOpen } from '../../lib/serial/worker/openRead';
 import { advance, type WaitProgress } from '../../lib/waits/registry';
 import { logReader } from './useLogFile';
 
@@ -115,6 +114,8 @@ function dropTabs(closed: readonly LogTab[], except: string): string[] {
 export interface OpenDeps {
   /** What was kept of a closed log (useLogs' `kept`). */
   kept: (r: LogRow) => Promise<Blob>;
+  /** The page's client (useLogs' `client`), whose worker reads a log it is still writing. */
+  client: () => SerialClient | null;
 }
 
 function freshRun(filters: FilterSpec[] = []): TabRun {
@@ -144,8 +145,9 @@ async function load(row: LogRow, d: OpenDeps): Promise<void> {
     let writing = false;
     const readAt = Date.now();
     if (row.status === 'writing') {
-      if (!row.live || !canReadOpen()) throw Object.assign(new Error('elsewhere'), { words: 'elsewhere' });
-      const got = await readOpen(row.entry.id, step);
+      const c = d.client();
+      if (!row.live || !c?.canReadOpen) throw Object.assign(new Error('elsewhere'), { words: 'elsewhere' });
+      const got = await c.readOpen(row.entry.id, step);
       writing = got.open;
       blob = got.blob.slice(0, await keptLength(got.blob, row.entry.format));
     } else blob = await d.kept(row);

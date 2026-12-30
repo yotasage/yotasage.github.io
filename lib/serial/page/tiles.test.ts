@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DEVICES } from '../devices';
 import { capturesOf } from '../../logging/capture';
 import { fromPreset } from '../logger/preset';
-import { ValueTrack } from '../mirror';
+import { ValueTrack } from '../../logging/valueTrack';
 import { newerText } from './newerText';
 import {
   ageParts, checkTiles, formatValue, parseDecimal, RateMeter, siDefault, sparkPath, textPlaces, tileFromPreset, tilesForCapture, TileStats,

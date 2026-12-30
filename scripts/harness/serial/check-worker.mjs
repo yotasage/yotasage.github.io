@@ -45,8 +45,8 @@ export function compileAll({ tests = false } = {}) {
   return { outDir, tests: tfiles, cleanup: () => rmSync(outDir, { recursive: true, force: true }) };
 }
 
-/** The worker's unit tests (lib/serial/worker/*.test.ts) and the LogHost's (lib/logging/worker/*.test.ts), one row per
- * name prefix ("core: …" → core). */
+/** The worker's unit tests (lib/serial/worker/*.test.ts) and the LogHost's and LogClient's (lib/logging/worker/*.test.ts),
+ * one row per name prefix ("core: …" → core). */
 function unitRows() {
   const c = compileAll({ tests: true });
   try {
