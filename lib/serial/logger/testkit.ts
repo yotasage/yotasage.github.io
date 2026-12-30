@@ -4,7 +4,7 @@
 import type { SimResult } from '../devices/simulate';
 import { LineSplitter, type LineOptions } from '../lines';
 import { LineStore } from '../store';
-import { LoggerSet, type LoggerSetOptions } from './logger';
+import { LoggerSet, type LoggerSetOptions } from '../../logging/logger';
 import { MemorySink } from '../../logging/sink';
 import { euZone } from '../../logging/testbase';
 

@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { CaptureSpec } from '../logger/capture';
-import type { Logger } from '../logger/logger';
+import type { CaptureSpec } from '../../logging/capture';
+import type { Logger } from '../../logging/logger';
 import { csvRows } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
 import { cleanSpec, moveLogger, newEntry, planLoggers, placedSpec, waitingFor, type LoggerEntry, type Placed } from './loggers';

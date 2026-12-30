@@ -1,5 +1,5 @@
 // The serial monitor's words for captures built of steps (V1a, R24, R25; D528, D530), in English: each step and
-// modifier as a sentence (lib/serial/logger/steps.ts `stepText`, `stepsWords`), why steps from a session or a link
+// modifier as a sentence (lib/logging/steps.ts `stepText`, `stepsWords`), why steps from a session or a link
 // were refused (`checkSteps`, `checkMods`), and Explain's words for the pieces of a regex
 // (lib/serial/page/explain.ts), the examples' titles (V5a) and the capture builder's own words (V3a, `serialCapture.b.*`).
 // Registered by the builder's part when it loads (D332's way) through

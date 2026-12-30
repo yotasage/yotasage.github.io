@@ -107,7 +107,7 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
   `CapturesPanel.tsx` clones its `rows` with `compact: true`; the Captures view's clone is the full form. Styles
   `.line`, `.name` in `SerialCapList.module.css`. The delete question's title id comes from `useId` (D654).
 - Units in square brackets (R36, D653): `LoggerCaptures.tsx` (columns and values), `TileInspector.tsx` (value list),
-  `lib/serial/logger/logger.ts` `resolveColumns` (CSV header), `lib/serial/page/loggerPreview.ts` (finds a column by
+  `lib/logging/logger.ts` `resolveColumns` (CSV header), `lib/serial/page/loggerPreview.ts` (finds a column by
   `name [`).
 - Harness `ui-w1.mjs` (`w1Select` in area select, `w1Values` in area values, `w1Phone` in area phone); `ui-v2b.mjs`
   checks the full rows in the Captures view and the Monitor's compact row for opening a capture.

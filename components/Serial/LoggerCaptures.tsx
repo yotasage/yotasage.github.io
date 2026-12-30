@@ -6,9 +6,9 @@
 // LoggerRow.tsx). Also the editor's Values (V2a, V4) and shared pieces: Section, Field, MarkedRow and the words for
 // where a regex failed. Loaded with LoggerEditor.tsx only.
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { capturesError, capturesOf, type CaptureSpec } from '../../lib/serial/logger/capture';
+import { capturesError, capturesOf, type CaptureSpec } from '../../lib/logging/capture';
 import { captureAt, colsOf, withCaptures, withPattern, withUnit } from '../../lib/serial/page/captureEdit';
-import type { LoggerSpec } from '../../lib/serial/logger/logger';
+import type { LoggerSpec } from '../../lib/logging/logger';
 import { MAX_CAPTURES } from '../../lib/serial/page/loggerCheck';
 import type { MarkedLine } from '../../lib/serial/page/loggerPreview';
 import type { TFunc } from '../../lib/ui/i18n';

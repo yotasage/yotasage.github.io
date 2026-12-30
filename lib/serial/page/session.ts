@@ -5,7 +5,7 @@
 // too large. Framework-free.
 
 import type { DeviceId } from '../devices';
-import type { LoggerSpec } from '../logger/logger';
+import type { LoggerSpec } from '../../logging/logger';
 import { checkProfile, MAX_PROFILES, type PortProfile } from '../profiles';
 import { parseView, type ViewSettings } from '../settings';
 import { checkRules, type ColorRule } from './colorRules';
@@ -17,7 +17,7 @@ import { checkAnyTiles } from './portTiles';
 import { checkCaptureList } from './captureCheck';
 import { valuesOf, type ListCapture } from './captureList';
 import { checkLoggerValues } from './loggerValues';
-import { compilePattern } from '../logger/stepsCompile';
+import { compilePattern } from '../../logging/stepsCompile';
 
 export const SESSION_FORMAT = 'serial-monitor-session';
 export const SESSION_VERSION = 1;

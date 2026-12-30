@@ -254,7 +254,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `howto.md` for visitors, decisions in `decisions*.md` (D346 on in `decisions-build-5.md`), `test-files.md` (the owner's
   Pico 2 on COM11: what it prints, which commands the harness may send, never 1200 baud). **Where code lives: the module
   map**, `modules.md` (`lib/serial/` engine, `lib/serial/logger/`, `lib/serial/worker/`, `lib/serial/devices/`, the
-  harness; formats and storage, shared with other tools, in `lib/logging/`: [docs/logging/modules.md](docs/logging/modules.md)) and `modules-page.md` (`components/Serial/`, `styles/Serial*.module.css`, words in `lib/ui/i18n/serial*.ts`,
+  harness; the logging engine, shared with other tools, in `lib/logging/`: [docs/logging/modules.md](docs/logging/modules.md)) and `modules-page.md` (`components/Serial/`, `styles/Serial*.module.css`, words in `lib/ui/i18n/serial*.ts`,
   English and `*Nb.ts`, words of a lazy part with that part); read the part you need rather than the code. Checks in
   `scripts/harness/serial/`: `npm run check` (engine, worker, devices), `npm run ui` (next build, then the areas in Edge
   with a fake Web Serial in page and worker), `npm run perf`, `soak`, `background`, `pico` (the real board, after the

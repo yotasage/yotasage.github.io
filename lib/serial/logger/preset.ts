@@ -1,9 +1,9 @@
-// A device preset's logger as a spec (D6), apart from the engine in logger.ts (S6e, D330): the page's example seeding
-// (lib/serial/page/exampleSeed.ts) needs only this, and importing it from logger.ts brought the whole engine (Logger,
-// LoggerSet, gate, rotate, throttle) into the page's first load. logger.ts re-exports it.
+// A device preset's logger as a spec (D6), apart from the engine in lib/logging/logger.ts (S6e, D330): the page's
+// example seeding (lib/serial/page/exampleSeed.ts) needs only this, and importing it from the engine brought all of that
+// (Logger, LoggerSet, gate, rotate, throttle) into the page's first load.
 
 import type { LoggerPreset } from '../devices/index';
-import type { LoggerSpec } from './logger';
+import type { LoggerSpec } from '../../logging/logger';
 
 export function fromPreset(p: LoggerPreset): LoggerSpec {
   const steps = [

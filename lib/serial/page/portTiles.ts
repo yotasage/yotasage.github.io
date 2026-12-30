@@ -4,7 +4,7 @@
 // stale limit, window, hidden statistics) is checked by checkTile itself. Kept out of tiles.ts, which the page's
 // first load carries (B-JS). Framework-free.
 
-import { nameProblem } from '../logger/steps';
+import { nameProblem } from '../../logging/steps';
 import type { ValueInfo } from './captureList';
 import type { PortRef } from './loggers';
 import { checkTile, MAX_TILES, newTileId, type PortTileSpec, type StripTileSpec, type TileSpec } from './tiles';

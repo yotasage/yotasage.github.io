@@ -5,8 +5,8 @@
 // old specs' combinations included. The engine's spec stays what it was (columns name values and fields; headers are
 // LoggerEntry.headers, D547), so an old logger nobody edits writes the same bytes. Framework-free.
 
-import type { LoggerSpec } from '../logger/logger';
-import { escapeTemplate, parseTemplate, templateNames, TEMPLATE_FIELDS } from '../logger/template';
+import type { LoggerSpec } from '../../logging/logger';
+import { escapeTemplate, parseTemplate, templateNames, TEMPLATE_FIELDS } from '../../logging/template';
 import { valueMap, type ListCapture } from './captureList';
 import { ROW_FIELDS } from './capturePlan';
 import type { LoggerEntry } from './loggers';

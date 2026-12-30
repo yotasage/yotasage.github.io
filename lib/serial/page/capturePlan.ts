@@ -6,10 +6,10 @@
 // A logger picking a value the list no longer has is left out (`blocked`) rather than write something else.
 // Framework-free; the steps' compiler is passed in (stepsCompile.ts `compileSteps`) so the page chooses where it loads.
 
-import type { CaptureSpec, RegexCaptureSpec, ValuesCaptureSpec } from '../logger/capture';
-import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
-import type { StepCapture } from '../logger/steps';
-import { parseTemplate, TEMPLATE_FIELDS, writeTemplate } from '../logger/template';
+import type { CaptureSpec, RegexCaptureSpec, ValuesCaptureSpec } from '../../logging/capture';
+import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
+import type { StepCapture } from '../../logging/steps';
+import { parseTemplate, TEMPLATE_FIELDS, writeTemplate } from '../../logging/template';
 import { captureValues, regexColumns, valueMap, watchId, watchName, type ListCapture } from './captureList';
 import type { LoggerEntry } from './loggers';
 import type { StripTileSpec } from './tiles';

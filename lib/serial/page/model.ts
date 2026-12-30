@@ -6,10 +6,10 @@
 // the strip's offer, a logger saved with new captures, a rename), each the parts after it for one undo entry.
 // Framework-free.
 
-import { capturesOf } from '../logger/capture';
-import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
-import { compilePattern, compileSteps } from '../logger/stepsCompile';
-import { suggestRule, suggestSteps, suggestValues } from '../logger/suggest';
+import { capturesOf } from '../../logging/capture';
+import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
+import { compilePattern, compileSteps } from '../../logging/stepsCompile';
+import { suggestRule, suggestSteps, suggestValues } from '../../logging/suggest';
 import type { LoggerPreset, TilePreset } from '../devices';
 import type { PartCodecs, Settings, SettingsHub } from '../settings';
 import { readCaptures, renameValue, uniqueValueName, writeCaptures } from './captureCheck';
@@ -28,7 +28,7 @@ export { compileSteps, renameValue, moveTile, portTile, suggestValues, valuesOf,
 export {
   cleanSpec, effectiveDest, moveLogger, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, uniqueName,
 } from './loggers';
-export { stepsWords } from '../logger/steps';
+export { stepsWords } from '../../logging/steps';
 export { pickValues } from './loggerRow';
 
 export type ModelPart = 'captures' | 'loggers' | 'tiles';

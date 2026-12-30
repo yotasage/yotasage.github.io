@@ -5,8 +5,8 @@
 // under `serial.examplesSeen`, so a logger or tile the visitor removed is not brought back on the next open.
 // Framework-free (Node tests in exampleSeed.test.ts).
 
-import { regexGroups, type ColumnSpec, type RegexCaptureSpec } from '../logger/capture';
-import type { LoggerSpec } from '../logger/logger';
+import { regexGroups, type ColumnSpec, type RegexCaptureSpec } from '../../logging/capture';
+import type { LoggerSpec } from '../../logging/logger';
 import { fromPreset } from '../logger/preset';
 import type { LoggerPreset, TilePreset } from '../devices';
 import { uniqueValueName } from './captureCheck';

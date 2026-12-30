@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createCapture } from '../logger/capture';
-import '../logger/mods';
-import { checkSteps } from '../logger/steps';
-import { compilePattern, compileSteps } from '../logger/stepsCompile';
-import { runSteps } from '../logger/stepsRun';
+import { createCapture } from '../../logging/capture';
+import '../../logging/mods';
+import { checkSteps } from '../../logging/steps';
+import { compilePattern, compileSteps } from '../../logging/stepsCompile';
+import { runSteps } from '../../logging/stepsRun';
 import { checkCaptureList } from '../page/captureCheck';
 import { DEVICES, deviceById, type DeviceEntry, type LoggerPreset } from './index';
 import { simulate, type SimStep } from './simulate';

@@ -5,14 +5,14 @@
 // here), its value and spans on a line, a marker for the terminal's rows, "Edit" (steps → a hand-written regex) and
 // Apply: the capture checked, its renamed values carried to tiles and loggers (renameValue), put in the list.
 
-import '../logger/mods';
-import { createCapture, type Capture, type CaptureSpec, type ColumnSpec } from '../logger/capture';
-import { Rule } from '../logger/rule';
-import { checkSteps, LINE_KINDS, type Step, type StepKind, type StepsProblem } from '../logger/steps';
-import { compilePattern, compileSteps } from '../logger/stepsCompile';
-import { runSteps, type StepRun } from '../logger/stepsRun';
-import { suggestRule, suggestSteps } from '../logger/suggest';
-import { readValueSpans } from '../logger/valueSpans';
+import '../../logging/mods';
+import { createCapture, type Capture, type CaptureSpec, type ColumnSpec } from '../../logging/capture';
+import { Rule } from '../../logging/rule';
+import { checkSteps, LINE_KINDS, type Step, type StepKind, type StepsProblem } from '../../logging/steps';
+import { compilePattern, compileSteps } from '../../logging/stepsCompile';
+import { runSteps, type StepRun } from '../../logging/stepsRun';
+import { suggestRule, suggestSteps } from '../../logging/suggest';
+import { readValueSpans } from '../../logging/valueSpans';
 import { checkListCapture, renameValue, uniqueValueName } from './captureCheck';
 import {
   captureValues, MAX_LIST_CAPTURES, MAX_LIST_VALUES, newCaptureId, regexColumns, valuesOf,

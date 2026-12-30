@@ -19,7 +19,7 @@ import {
 } from '../../lib/serial/page/captureBuild';
 import { captureValues, newCaptureId, usedBy, valuesOf, type ListCapture } from '../../lib/serial/page/captureList';
 import type { CaptureExample } from '../../lib/serial/page/captureExamples';
-import { nameProblem } from '../../lib/serial/logger/steps';
+import { nameProblem } from '../../lib/logging/steps';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { UndoHistory } from '../../lib/serial/page/undo';
 import type { Settings, SettingsHub } from '../../lib/serial/settings';

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { SENT } from '../store';
-import { HISTORY_SHARE, HISTORY_SLICE } from './logger';
+import { HISTORY_SHARE, HISTORY_SLICE } from '../../logging/logger';
 import { BASE, csvRows } from '../../logging/testbase';
 import { Rig } from './testkit';
 

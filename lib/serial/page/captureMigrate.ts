@@ -11,10 +11,10 @@
 // column, a column its spec names that no capture has) keeps them inline, unchanged (D551). Pure and idempotent.
 
 import { escapeRegExp } from '../find';
-import { capturesOf, regexGroups, type CaptureSpec, type ColumnSpec, type RegexCaptureSpec } from '../logger/capture';
-import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
-import type { RuleStep } from '../logger/rule';
-import { nameProblem } from '../logger/steps';
+import { capturesOf, regexGroups, type CaptureSpec, type ColumnSpec, type RegexCaptureSpec } from '../../logging/capture';
+import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
+import type { RuleStep } from '../../logging/rule';
+import { nameProblem } from '../../logging/steps';
 import { uniqueValueName } from './captureCheck';
 import {
   captureValues, MAX_LIST_CAPTURES, MAX_LIST_VALUES, newCaptureId, regexColumns, valuesOf,

@@ -6,7 +6,7 @@ import { LineSplitter } from '../lines';
 import { LineStore } from '../store';
 import { lines, logFile, rig, settle } from '../../logging/fakefs';
 import { MANIFEST_SLOTS, type JournalEvent } from '../../logging/journal';
-import { LoggerSet } from './logger';
+import { LoggerSet } from '../../logging/logger';
 import { readManifest } from '../../logging/recover';
 import { MemorySink, type LogFile, type LogSink } from '../../logging/sink';
 import { BASE, euZone } from '../../logging/testbase';

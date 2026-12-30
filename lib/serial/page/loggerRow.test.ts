@@ -6,9 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LoggerSet, type LoggerSpec } from '../logger/logger';
+import { LoggerSet, type LoggerSpec } from '../../logging/logger';
 import { MemorySink } from '../../logging/sink';
-import { compileSteps } from '../logger/stepsCompile';
+import { compileSteps } from '../../logging/stepsCompile';
 import { LineStore } from '../store';
 import type { ListCapture } from './captureList';
 import { plannedSpec } from './capturePlan';

@@ -6,10 +6,10 @@
 // engine and the regex parser). Framework-free; the words are the page's (the Guide's and serialCapture.ts's keys).
 
 import { fixedZone } from '../../logging/format';
-import type { LoggerSpec } from '../logger/logger';
-import type { Step, StepCapture } from '../logger/steps';
-import { compilePattern, compileSteps } from '../logger/stepsCompile';
-import { runSteps } from '../logger/stepsRun';
+import type { LoggerSpec } from '../../logging/logger';
+import type { Step, StepCapture } from '../../logging/steps';
+import { compilePattern, compileSteps } from '../../logging/stepsCompile';
+import { runSteps } from '../../logging/stepsRun';
 import { explainRegex, type ExplainPiece } from './explain';
 import { previewLogger } from './loggerPreview';
 

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { deviceById } from '../devices/index';
 import { recordingLabBoard } from '../devices/labBoard';
 import { simulate } from '../devices/simulate';
-import { fromPreset } from './logger';
+import { fromPreset } from './preset';
 import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 

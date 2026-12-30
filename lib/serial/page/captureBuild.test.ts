@@ -4,9 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readValues } from '../logger/capture';
-import type { Step } from '../logger/steps';
-import { readValueSpans } from '../logger/valueSpans';
+import { readValues } from '../../logging/capture';
+import type { Step } from '../../logging/steps';
+import { readValueSpans } from '../../logging/valueSpans';
 import {
   addable, applyCapture, emptyCapture, exampleCapture, kindsAt, lineRunner, markerOf, moveStep, newStep, orderOk,
   problemStep, regexWithColumns, suggestedCapture, toRegex, checkSteps, compilePattern,

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEVICES } from '../devices';
-import { fromPreset, type LoggerSpec } from '../logger/logger';
+import type { LoggerSpec } from '../../logging/logger';
+import { fromPreset } from '../logger/preset';
 import { defaultProfile } from '../profiles';
 import { DEFAULT_VIEW } from '../settings';
 import { ruleFromPreset, type ColorRule } from './colorRules';

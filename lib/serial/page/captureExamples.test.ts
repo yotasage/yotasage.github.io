@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createCapture } from '../logger/capture';
-import { modValue } from '../logger/mods';
-import { compilePattern, compileSteps } from '../logger/stepsCompile';
-import { runSteps } from '../logger/stepsRun';
+import { createCapture } from '../../logging/capture';
+import { modValue } from '../../logging/mods';
+import { compilePattern, compileSteps } from '../../logging/stepsCompile';
+import { runSteps } from '../../logging/stepsRun';
 import { en } from '../../ui/i18n/serialCapture';
 import { nb } from '../../ui/i18n/serialCaptureNb';
 import { CAPTURE_EXAMPLES, exampleIdeaKey, exampleTitleKey, type CaptureExample } from './captureExamples';

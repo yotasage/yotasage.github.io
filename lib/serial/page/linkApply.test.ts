@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEVICES } from '../devices';
-import { fromPreset } from '../logger/logger';
+import { fromPreset } from '../logger/preset';
 import { checkProfile, defaultProfile } from '../profiles';
 import { DEFAULT_VIEW } from '../settings';
 import { checkRules, ruleFromPreset, type ColorRule } from './colorRules';

@@ -2,8 +2,8 @@
 // captures with the CSV columns that follow from it, each capture's columns as the engine makes them, and which
 // capture a trial's `where` names. Loaded with the editor only. Framework-free (captureEdit.test.ts).
 
-import { createCapture, regexGroups, type CaptureSpec, type ColumnSpec, type RegexCaptureSpec } from '../logger/capture';
-import type { LoggerSpec } from '../logger/logger';
+import { createCapture, regexGroups, type CaptureSpec, type ColumnSpec, type RegexCaptureSpec } from '../../logging/capture';
+import type { LoggerSpec } from '../../logging/logger';
 
 /** The capture index a trial's `where` names (`capture` 0, `capture.2` 2), or -1. */
 export const captureAt = (where: string): number => (where === 'capture' ? 0 : where.startsWith('capture.') ? Number(where.slice(8)) : -1);

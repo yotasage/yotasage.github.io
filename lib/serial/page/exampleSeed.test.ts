@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEVICES } from '../devices';
-import { createCapture } from '../logger/capture';
+import { createCapture } from '../../logging/capture';
 import { exampleSetup, readSeen, writeSeen } from './exampleSeed';
 import type { LoggerEntry } from './loggers';
 import { checkTiles, type TileSpec } from './tiles';

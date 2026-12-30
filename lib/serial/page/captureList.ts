@@ -7,9 +7,9 @@
 // captureCheck.ts, the worker's plan in capturePlan.ts, the reading of old setups in captureMigrate.ts.
 // Framework-free; loaded only where the list is used (B-JS, D549).
 
-import { regexGroups, type ColumnSpec, type DeviceTimeFormat, type ValueMod } from '../logger/capture';
-import type { RuleStep } from '../logger/rule';
-import type { StepCapture } from '../logger/steps';
+import { regexGroups, type ColumnSpec, type DeviceTimeFormat, type ValueMod } from '../../logging/capture';
+import type { RuleStep } from '../../logging/rule';
+import type { StepCapture } from '../../logging/steps';
 import type { LoggerEntry } from './loggers';
 import { isWatchName, WATCH_PREFIX, type StripTileSpec, type TileSpec } from './tiles';
 

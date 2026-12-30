@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { compileSteps } from '../logger/stepsCompile';
+import { compileSteps } from '../../logging/stepsCompile';
 import type { ListCapture } from './captureList';
 import { renameValue } from './captureCheck';
 import { plannedSpec } from './capturePlan';
@@ -18,7 +18,7 @@ import type { LoggerEntry } from './loggers';
 import { emptySession, readSession, writeSession } from './session';
 import { readTiles, writeTiles } from './tilesCodec';
 import type { PortTileSpec } from './tiles';
-import type { LoggerSpec } from '../logger/logger';
+import type { LoggerSpec } from '../../logging/logger';
 
 const LIST: ListCapture[] = [
   { id: 'c1', kind: 'steps', steps: [{ kind: 'between', text: 'T1 ', until: ' C' }, { kind: 'read', as: 'number' }], name: 'temp', unit: '°C' },

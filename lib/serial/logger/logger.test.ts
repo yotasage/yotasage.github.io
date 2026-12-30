@@ -6,8 +6,9 @@ import { recordingLabBoard } from '../devices/labBoard';
 import { fireHose } from '../devices/fireHose';
 import { simulate } from '../devices/simulate';
 import { NOTE, SENT, CLEAR } from '../store';
-import { DeviceTimeRule } from './deviceTime';
-import { fromPreset, type LoggerSpec } from './logger';
+import { DeviceTimeRule } from '../../logging/deviceTime';
+import type { LoggerSpec } from '../../logging/logger';
+import { fromPreset } from './preset';
 import { BASE, csvRows } from '../../logging/testbase';
 import { Rig } from './testkit';
 

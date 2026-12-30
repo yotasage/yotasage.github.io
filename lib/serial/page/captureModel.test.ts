@@ -4,10 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import '../logger/mods';
-import type { LoggerSpec } from '../logger/logger';
-import type { StepCapture } from '../logger/steps';
-import { compilePattern, compileSteps } from '../logger/stepsCompile';
+import '../../logging/mods';
+import type { LoggerSpec } from '../../logging/logger';
+import type { StepCapture } from '../../logging/steps';
+import { compilePattern, compileSteps } from '../../logging/stepsCompile';
 import { BASE } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
 import {

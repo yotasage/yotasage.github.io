@@ -6,9 +6,9 @@
 // and moved to another port (`moveLogger`, R15: one change of the list, so one undo entry; the plan closes its file
 // as `move` and opens a new one on the new port). Framework-free (Node tests in loggers.test.ts).
 
-import type { RegexCaptureSpec } from '../logger/capture';
-import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
-import type { RuleSuggestion } from '../logger/suggest';
+import type { RegexCaptureSpec } from '../../logging/capture';
+import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
+import type { RuleSuggestion } from '../../logging/suggest';
 import { checkLoggerSpec, MAX_LOGGER_NAME, MAX_LOGGERS } from './loggerCheck';
 import { shownPort } from '../simPorts';
 

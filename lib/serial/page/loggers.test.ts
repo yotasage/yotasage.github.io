@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { suggestRule } from '../logger/suggest';
+import { suggestRule } from '../../logging/suggest';
 import { SENT } from '../store';
 import { euZone } from '../../logging/testbase';
 import {

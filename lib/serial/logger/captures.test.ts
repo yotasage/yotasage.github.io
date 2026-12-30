@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 
 import { deviceById } from '../devices/index';
 import { simulate } from '../devices/simulate';
-import { capturesError, capturesOf, createCapture, createCaptures, type CaptureSpec } from './capture';
-import type { LegacyLoggerSpec, LoggerSpec } from './logger';
+import { capturesError, capturesOf, createCapture, createCaptures, type CaptureSpec } from '../../logging/capture';
+import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
 import { BASE, csvRows } from '../../logging/testbase';
 import { Rig } from './testkit';
 

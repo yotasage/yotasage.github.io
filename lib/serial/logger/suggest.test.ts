@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 import { deviceById } from '../devices/index';
 import { simulate } from '../devices/simulate';
-import { suggestRule, suggestSteps, suggestValues, unitOf, type StepsSuggestion } from './suggest';
-import { compilePattern } from './stepsCompile';
+import { suggestRule, suggestSteps, suggestValues, unitOf, type StepsSuggestion } from '../../logging/suggest';
+import { compilePattern } from '../../logging/stepsCompile';
 import { BASE, csvRows } from '../../logging/testbase';
 import { Rig } from './testkit';
 

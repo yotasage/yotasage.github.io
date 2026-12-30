@@ -1,16 +1,17 @@
 # The shared logging engine: module map
 
-`lib/logging/` keeps logs on the visitor's own device: it names files, writes them to the browser's private storage
-(OPFS) as the data comes, copies them to a picked folder, and finds them again after a crash. Moved out of the serial
-monitor on 2026-12-30 (step L1 of [engine-steps.md](../log-hub/engine-steps.md)); the logger itself and the text lines
-follow in L2. Read this instead of the code, and a file only for what is not here.
+`lib/logging/` keeps logs on the visitor's own device. Its loggers pick lines, read values from them and write them as
+text, CSV or JSON; its storage half names the files, writes them to the browser's private storage (OPFS) as the data
+comes, copies them to a picked folder, and finds them again after a crash. Moved out of the serial monitor on 2026-12-30
+(steps L1 and L2 of [engine-steps.md](../log-hub/engine-steps.md)). Read this instead of the code, and a file only for
+what is not here.
 
 ## Who uses it
 
 | Tool | Where | What it takes |
 | --- | --- | --- |
-| Serial monitor | `lib/serial/` (its loggers in `lib/serial/logger/`, [its map](../serial-monitor/modules.md)), `components/Serial/` | All of it |
-| Instrument control | `lib/bench/log/`, `lib/bench/worker/`, `components/Bench/` ([its map](../bench/modules.md)) | `journal`, `files`, `recover`, `download`, `copy`, `sink`, `format`, `pcclock`; its own folder `bench/`, never `logger.ts` |
+| Serial monitor | `lib/serial/` ([its map](../serial-monitor/modules.md)), `components/Serial/` | All of it |
+| Instrument control | `lib/bench/log/`, `lib/bench/worker/`, `components/Bench/` ([its map](../bench/modules.md)) | `journal`, `files`, `recover`, `download`, `copy`, `sink`, `format`, `pcclock`; its own folder `bench/`, never `logger.ts` or the captures |
 | Debug log | `lib/debuglog/` ([its map](../debug-log/modules.md)) | `format` |
 | Log hub | planned ([plan](../log-hub/plan.md)) | A root of its own |
 
@@ -29,7 +30,51 @@ follow in L2. Read this instead of the code, and a file only for what is not her
    types (`LineSource`, `LogSink`, `LogRoot`). A test that needs a tool's parts stays with the tool.
 5. **`journal.ts`, `recover.ts` and `copy.ts` are not in a page's first load.** The worker imports them; a page loads
    them with `import('…')` on first use (`components/Serial/useLogs.ts`). The first load has 120 kB (B-JS).
-6. Framework-free. A `FileSystemSyncAccessHandle` exists only in a dedicated worker, so the journal runs there.
+6. **`capture.ts` and `mods.ts` are not in the first load either.** The worker's core imports `mods.ts`, which registers
+   itself with `capture.ts` (D532); on the page only `lib/serial/page/captureBuild.ts` and `loggerPreview.ts` load it,
+   themselves loaded on first use. `rule.ts`, `format.ts`, `modsCheck.ts` and `text.ts` stay small and import none of them.
+7. **The logger reads lines only through `LineSource`** (`source.ts`), a whole batch at a time. `anySource.test.ts` in
+   `lib/serial/logger/` holds it to that. Nothing is added per line in the loop of `Logger.process` without measuring
+   (B-RATE-LOG, `scripts/harness/serial/bench-loggers.mjs`).
+8. Framework-free. A `FileSystemSyncAccessHandle` exists only in a dedicated worker, so the journal runs there.
+
+## Loggers
+
+- [logger.ts](../../lib/logging/logger.ts) (32 kB): `LoggerSpec`, `LegacyLoggerSpec`, `LoggerSet` (`add`, `remove(lg, reason)`,
+  `lines`, `bytes`, `tick`, `nextDue`, `deviceTime`, `sourceName`, `stopAll`), `Logger` (`arm`, `startNow`, `stopNow`,
+  `resume`, `hold`, `state`, `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`,
+  `PauseReason` (D6, D45). `LoggerSpec.captures`, `keepLast`; `template` (a text row from a template, D542) and
+  `when: 'all'` (D543); `history` with `HISTORY_SLICE`, `Logger.backlog` (D152) and `HISTORY_SHARE` (D265: a slice ends
+  early at half the batch limit, without a pause). The batch check holds a logger at the second limit passed in a row or
+  when the share check agrees (`Logger.strike`, `SHARE_WINDOW`, D720).
+- [gate.ts](../../lib/logging/gate.ts) (4.2 kB): `StartSpec`, `StopSpec`, `Gate` (`arm`, `startLine`, `begin`, `stopLine`,
+  `recorded`, `startDue`, `stopDue`), `GO_ON`/`WITH_LINE`/`NOT_LINE` (D42).
+- [rule.ts](../../lib/logging/rule.ts) (2.6 kB): `PatternSpec`, `compilePattern`, `patternError`, `RuleStep`, `RuleSpec`
+  (steps, sources), `Rule` (`test`, `takesSource`, `every`) (D39).
+- [template.ts](../../lib/logging/template.ts) (3.4 kB): `parseTemplate`, `writeTemplate`, `templateNames`,
+  `escapeTemplate`, `renameInTemplate`, `TEMPLATE_FIELDS` (D542).
+- [deviceTime.ts](../../lib/logging/deviceTime.ts) (1.3 kB): `DeviceTimeRule`, a source's `devtime` or `h`/`m`/`s` rule (D8).
+
+## Captures: values from a line
+
+- [capture.ts](../../lib/logging/capture.ts) (16 kB): `CaptureSpec` (regex or values), `ColumnSpec` (`mods`, `read`:
+  `NumberRead`), `ValueMod`, `createCapture` → `Capture` (`exec`, `columns`, `texts`, `nums`, `devTime`),
+  `createCaptures` (one capture as it is, several as `CaptureList`: columns in order, a shared name one column, `keep`),
+  `capturesOf` (the old `capture` as a list of one), `captureError`, `capturesError`, `regexGroups`, `parseDeviceTime`,
+  `readValues` (D26), `toNumber`, `ValuesCaptureSpec.mods`/`as`/`units` (applied by mods.ts, D545), `registerMods` (D532).
+- [valueSpans.ts](../../lib/logging/valueSpans.ts) (2.7 kB): `readValueSpans`, `readValues` with positions, off the first
+  load (D729).
+- [mods.ts](../../lib/logging/mods.ts) (6.4 kB): `modValue`, `readNumber`, `hasMods`, `withMods` (`ModCapture`).
+  [modsCheck.ts](../../lib/logging/modsCheck.ts) (2.4 kB): `cleanMod`, `cleanMods`, `MAX_MODS`, `MAX_WORDS`, `MAX_PLACES`.
+- [steps.ts](../../lib/logging/steps.ts) (17 kB), captures built of steps (D520–D531, semantics in
+  [notes-V1a.md](../serial-monitor/notes-V1a.md)): the model (`Step`, `StepCapture`, `ReadStep`, `Separator`), shared
+  helpers (`variants`, `litAt`, `findLit`, `readPattern`, `partsOf`, `firstFinds`, `NUMBER_TOKEN`), `checkSteps`,
+  `checkMods` (with a word key for why), `nameProblem`, the limits, words (`stepWords`, `stepText`, `stepsWords`,
+  `modWords`). A `read` step takes the whole of what is left, so a unit after the number needs `between`.
+- [stepsCompile.ts](../../lib/logging/stepsCompile.ts) (14 kB): `compilePattern`, `compileSteps` → a `RegexCaptureSpec`.
+  [stepsRun.ts](../../lib/logging/stepsRun.ts) (6 kB): `runSteps` → `StepRun` (value, span, each step's part).
+- [suggest.ts](../../lib/logging/suggest.ts) (13 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
+  `suggestValues(lines)` → `ValuesSuggestion` (D26, D46), `suggestSteps(line, start, end)` → `StepsSuggestion` (D527).
 
 ## Writing
 
@@ -70,8 +115,8 @@ follow in L2. Read this instead of the code, and a file only for what is not her
 - [download.ts](../../lib/logging/download.ts) (3 kB): `keptLength`, `logBlob`, `MIME`, `downloadName`, `offerDownload`,
   `downloadEntry`, `canPickFolder` (Firefox's path, D12, D50).
 
-Decisions D7–D50 are the serial monitor's ([decisions](../serial-monitor/decisions.md)); how the storage is used:
-[notes-S3b.md](../serial-monitor/notes-S3b.md).
+Decision numbers here are the serial monitor's ([decisions](../serial-monitor/decisions.md) and its later parts); how the
+loggers are used: [notes-S3a.md](../serial-monitor/notes-S3a.md), the storage: [notes-S3b.md](../serial-monitor/notes-S3b.md).
 
 ## Tests
 
@@ -83,7 +128,10 @@ Decisions D7–D50 are the serial monitor's ([decisions](../serial-monitor/decis
   `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `oldData.test.ts` with `oldDataFixture.ts`
   (made by `scripts/harness/serial/make-old-data.mjs`): logs written by released code are found, settled and pruned
   byte for byte as then.
-- In `lib/serial/logger/`, since they need the serial monitor's loggers or fire hose: `journal.test.ts`,
-  `format.test.ts` (rotation too), `drift.test.ts`, `rule.test.ts` (throttling).
+- `mods.test.ts`, `steps.test.ts` (known lines, compiled regex = `runSteps` on 4000 generated lines per step kind,
+  checks, words).
+- In `lib/serial/logger/`, since they need the serial monitor's line store (the `Rig`) or its simulated devices:
+  `logger`, `captures`, `gate`, `history`, `slow`, `suggest`, `template`, `rule` (throttling too), `format` (rotation
+  too), `journal`, `drift` and `anySource` `.test.ts`; time limits in `logger.timing.test.ts`.
 - In browsers: `scripts/harness/serial/` (`npm run check`, whose rows `logger / …` run both folders' tests, and
   `node check.mjs --storage` for a killed renderer and the copy to a real folder), `scripts/harness/bench/ui/`.

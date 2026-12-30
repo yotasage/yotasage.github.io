@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
 import type { JournalEntry } from '../../lib/logging/journal';
-import type { LoggerSpec } from '../../lib/serial/logger/logger';
+import type { LoggerSpec } from '../../lib/logging/logger';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { ListCapture } from '../../lib/serial/page/captureList';
 import type { LoggerDest, LoggerEntry, Placed, PortRef } from '../../lib/serial/page/loggers';

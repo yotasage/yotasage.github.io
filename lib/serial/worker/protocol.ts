@@ -7,7 +7,7 @@
 import type { Query, FilterMode } from '../find';
 import type { LineOptions } from '../lines';
 import type { StoreLimits } from '../store';
-import type { LoggerSpec, LoggerState, PauseReason } from '../logger/logger';
+import type { LoggerSpec, LoggerState, PauseReason } from '../../logging/logger';
 import type { Dest, JournalEntry } from '../../logging/journal';
 import type { DeviceId } from '../devices/index';
 import type { RepeatInfo } from './repeats';

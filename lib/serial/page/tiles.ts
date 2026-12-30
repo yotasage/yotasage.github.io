@@ -10,7 +10,7 @@
 
 import type { TilePreset } from '../devices';
 import type { ValueTrack } from '../mirror';
-import { regexGroups, type CaptureSpec } from '../logger/capture';
+import { regexGroups, type CaptureSpec } from '../../logging/capture';
 
 export const MAX_TILES = 64;
 export const MAX_DECIMALS = 9;
@@ -125,7 +125,7 @@ export function tilesForCapture(logger: string, captures: readonly CaptureSpec[]
   return out;
 }
 
-/** One capture's columns as the engine names them (logger/capture.ts). */
+/** One capture's columns as the engine names them (lib/logging/capture.ts). */
 function columnsOfCapture(capture: CaptureSpec, cols: { name: string; unit: string }[]): void {
   if (capture.kind === 'regex') {
     if (capture.columns?.length) for (const c of capture.columns) cols.push({ name: c.name, unit: c.unit ?? '' });
@@ -136,7 +136,7 @@ function columnsOfCapture(capture: CaptureSpec, cols: { name: string; unit: stri
       } catch {
         groups = [];
       }
-      // as the capture names its columns: the named groups, or `g1`… when none is named (logger/capture.ts)
+      // as the capture names its columns: the named groups, or `g1`… when none is named (lib/logging/capture.ts)
       for (let i = 1; i < groups.length; i++) if (groups[i] !== null && groups[i] !== 'devtime') cols.push({ name: groups[i] as string, unit: '' });
       if (cols.length === 0) for (let i = 1; i < groups.length; i++) if (groups[i] !== 'devtime') cols.push({ name: `g${i}`, unit: '' });
     }

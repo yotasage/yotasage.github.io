@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fireHoseLine } from '../devices/fireHose';
 import { GAP, LineStore, NOTE, SENT } from '../store';
 import { LineSplitter } from '../lines';
-import { LoggerSet } from '../logger/logger';
+import { LoggerSet } from '../../logging/logger';
 import { SerialClient, type WorkerLike } from '../client';
 import type { SourceMirror } from '../mirror';
 import { SerialCore } from './core';

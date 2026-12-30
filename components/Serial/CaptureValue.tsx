@@ -4,8 +4,8 @@
 // as the worker runs it), then "Used by" with its tiles and loggers as links. A regex capture shows a row per group, a
 // pairs capture a row per label. Loaded with the builder.
 import { useState } from 'react';
-import type { ColumnSpec, ValueMod } from '../../lib/serial/logger/capture';
-import { MAX_MODS, MAX_NAME, MAX_UNIT } from '../../lib/serial/logger/steps';
+import type { ColumnSpec, ValueMod } from '../../lib/logging/capture';
+import { MAX_MODS, MAX_NAME, MAX_UNIT } from '../../lib/logging/steps';
 import type { LineValues } from '../../lib/serial/page/captureBuild';
 import type { ListCapture, PairValue } from '../../lib/serial/page/captureList';
 import type { TFunc } from '../../lib/ui/i18n';

@@ -4,9 +4,9 @@
 // a value's new name (`uniqueValueName`) and its rename, which carries its tiles and loggers along (`renameValue`,
 // one change of the three parts: one undo entry in the page). Framework-free.
 
-import { captureError, type ColumnSpec, type ColumnType, type DeviceTimeFormat, type NumberRead, type RegexCaptureSpec } from '../logger/capture';
-import { checkMods, checkSteps, MAX_NAME, MAX_UNIT, nameProblem, type StepCapture } from '../logger/steps';
-import { renameInTemplate } from '../logger/template';
+import { captureError, type ColumnSpec, type ColumnType, type DeviceTimeFormat, type NumberRead, type RegexCaptureSpec } from '../../logging/capture';
+import { checkMods, checkSteps, MAX_NAME, MAX_UNIT, nameProblem, type StepCapture } from '../../logging/steps';
+import { renameInTemplate } from '../../logging/template';
 import {
   CAPTURES_KEY, captureValues, isCaptureId, MAX_CAPTURE_VALUES, MAX_LIST_CAPTURES, MAX_LIST_VALUES, regexColumns, valueMap,
   type CapturesSettings, type ListCapture, type ModelParts, type PairValue,

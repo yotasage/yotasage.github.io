@@ -1,5 +1,5 @@
-// A source's device-time rule (D8). A file of its own because capture.ts is on the page's first load (B-JS) and only the
-// worker reads device times by a source's rule.
+// A source's device-time rule (D8). A file of its own because the page uses capture.ts too (B-JS) and only the worker reads
+// device times by a source's rule.
 
 import { parseDeviceTime, regexGroups, type DeviceTimeFormat } from './capture';
 

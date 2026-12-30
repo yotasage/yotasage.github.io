@@ -5,8 +5,8 @@
 // written" in words (loggerRow.ts `whenOf`/`withWhen`) and "Only when a value changes". Every change is the editor's
 // draft, applied with Apply as one undo entry. Loaded with LoggerEditor.tsx only.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import type { LoggerSpec } from '../../lib/serial/logger/logger';
-import { parseTemplate } from '../../lib/serial/logger/template';
+import type { LoggerSpec } from '../../lib/logging/logger';
+import { parseTemplate } from '../../lib/logging/template';
 import { headerProblem } from '../../lib/serial/page/captureMigrate';
 import {
   columnChoices, columnHeader, FIELD_HEADER, insertAtCaret, moveColumn, rowColumns, seedTemplate, sharedHeaders, templateChoices,

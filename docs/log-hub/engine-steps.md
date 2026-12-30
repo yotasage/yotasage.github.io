@@ -10,7 +10,7 @@
 
 **The owner's go: 2026-12-30** (D103). This is plan step 2 (BL635), on the branch `logging-engine` in the worktree
 `E:\repos\yotasage-serial`. Paths without a folder are in
-`lib/serial/logger/`. Sizes are bytes from `wc -c`; the budget is 40,960 B a file (`scripts/check-repo.mjs:15`).
+`lib/serial/logger/` (since L1 and L2 most are in `lib/logging/`: [its map](../logging/modules.md)). Sizes are bytes from `wc -c`; the budget is 40,960 B a file (`scripts/check-repo.mjs:15`).
 Labels as in research-engine.md: **Unsure** marks what was not checked. Line numbers in L3–L10 and in sections 2 and 4 are
 those of `1e2d669b`: find the place by its name.
 
@@ -158,6 +158,7 @@ given less than seems to fit.
   give byte-equal text, CSV and JSON files: the engine no longer needs the line store.
 - **Keep** the lazy boundaries: `mods.ts` is loaded by the worker (`lib/serial/worker/core.ts:13`) and by
   `lib/serial/page/captureBuild.ts`, never by the page's first load (B-JS). **Done when:** as L1.
+  **Built 2026-12-30:** [notes-L2.md](notes-L2.md).
 
 ### L3. `LogHost`, the logging protocol and client
 
@@ -256,12 +257,12 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 | File or budget | Today | Touched by | What to do |
 | --- | --- | --- | --- |
 | B-JS (the serial page's first load) | 116.5 of 120 kB (119.4 before L0) | L2, L5, L10 | **Tight.** 3.5 kB of room: `format.ts` and `rule.ts` must not import `capture.ts` or `find.ts` again |
-| `docs/serial-monitor/modules.md` | 34,256 B | every step | L1 moved the storage part to `docs/logging/modules.md` |
+| `docs/serial-monitor/modules.md` | 30,693 B | every step | L1 and L2 moved the engine's part to `docs/logging/modules.md` |
 | `docs/bench/modules.md` | 40,342 B | L1 | 600 B left: a line on the storage gets shorter, never longer |
 | `docs/serial-monitor/modules-page.md` | 35,554 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |
 | `lib/serial/worker/core.ts` | 33,425 B | L3 | Falls by about 8 kB (**Unsure**) |
 | `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file |
-| `lib/serial/logger/logger.ts` | 31,842 B | L0, L2, L4 | **Split before L4** (`row.ts`); L4 adds 3–5 kB (**Unsure**) |
+| `lib/logging/logger.ts` | 31,733 B | L0, L2, L4 | **Split before L4** (`row.ts`); L4 adds 3–5 kB (**Unsure**) |
 | `lib/serial/client.ts` | 26,139 B | L3 | Falls |
 | `components/Serial/LoggerEditor.tsx` | 24,731 B | L5 | Slots and capabilities add 1–2 kB: fits |
 | `components/Serial/CaptureBuilder.tsx` | 23,966 B | L10 | The host adds little: fits |
@@ -292,7 +293,7 @@ L0 → L1 → L2 → L3 ──────────→ L5a → L5b → L10
 - **Answered 2026-12-17 and 2026-12-30** (D86, D103): the steps run without asking other sessions; conflicts are resolved at
   the merge. The branch takes in `main` before each step and is merged when a group of steps is done and checked, so it
   never lives long beside work on Instrument control, which changes these files too (`70eec891`).
-- **A freeze:** no serial monitor or Instrument control step touches `lib/serial/logger/`, `lib/serial/worker/core.ts`, `protocol.ts`,
+- **A freeze:** no serial monitor or Instrument control step touches `lib/logging/`, `lib/serial/logger/`, `lib/serial/worker/core.ts`, `protocol.ts`,
   `client.ts`, the logger and capture files of `lib/serial/page/` and `components/Serial/` while L-steps run; and where
   they run (a branch and worktree of their own, or the serial monitor's).
 - **Shared files:** the two module maps (section 5), CLAUDE.md's serial bullet, `scripts/harness/serial/lib.mjs` and

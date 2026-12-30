@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { stepText, type Step } from '../../lib/serial/logger/steps';
+import { stepText, type Step } from '../../lib/logging/steps';
 import { pieceText } from '../../lib/serial/page/explain';
 import { figureLatest, figureRegex, figureSteps, figureUses, F3_TEMPLATE, LAB_CAPTURE, type FileLines } from '../../lib/serial/page/guideFigures';
 import type { TFunc } from '../../lib/ui/i18n';

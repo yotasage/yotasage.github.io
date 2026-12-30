@@ -22,7 +22,7 @@ if (!dir) {
 const require = createRequire(join(dir, 'bench.js'));
 const { BASE } = require('./logging/testbase.js');
 const { Rig } = require('./serial/logger/testkit.js');
-const { fromPreset } = require('./serial/logger/logger.js');
+const { fromPreset } = require('./serial/logger/preset.js');
 const { simulate } = require('./serial/devices/simulate.js');
 const { deviceById } = require('./serial/devices/index.js');
 const { fireHoseLine } = require('./serial/devices/fireHose.js');
@@ -110,9 +110,9 @@ const row = (name, ok, detail) => {
 
 // --- V1a: captures built of steps against the hand-written regex (D502, D531) ---------------------------------------
 {
-  const { createCapture } = require('./serial/logger/capture.js');
-  const { compileSteps } = require('./serial/logger/stepsCompile.js');
-  require('./serial/logger/mods.js'); // runs the modifiers, as the worker does (D532)
+  const { createCapture } = require('./logging/capture.js');
+  const { compileSteps } = require('./logging/stepsCompile.js');
+  require('./logging/mods.js'); // runs the modifiers, as the worker does (D532)
   const lab = deviceById('lab-board');
   const gps = deviceById('gps-receiver');
   const labLines = (await simulate(lab.program, { seconds: 3600, seed: 1, lineEnd: '\r\n' })).text.split(/\r?\n/);
@@ -153,7 +153,7 @@ const row = (name, ok, detail) => {
 // --- V1b: a logger of ten values (captures built of steps, planned from the list) on the fire hose (D501, D554) ------
 {
   const { planCaptures } = require('./serial/page/capturePlan.js');
-  const { compileSteps } = require('./serial/logger/stepsCompile.js');
+  const { compileSteps } = require('./logging/stepsCompile.js');
   const LINES = 150_000;
   const enc = new TextEncoder();
   const chunks = [];

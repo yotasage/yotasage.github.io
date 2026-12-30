@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { StartSpec, StopSpec } from './gate';
+import type { StartSpec, StopSpec } from '../../logging/gate';
 import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 

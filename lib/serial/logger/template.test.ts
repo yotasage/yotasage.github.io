@@ -5,10 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import './mods';
-import type { CaptureSpec } from './capture';
-import type { LoggerSpec } from './logger';
-import { escapeTemplate, parseTemplate, renameInTemplate, templateNames, writeTemplate } from './template';
+import '../../logging/mods';
+import type { CaptureSpec } from '../../logging/capture';
+import type { LoggerSpec } from '../../logging/logger';
+import { escapeTemplate, parseTemplate, renameInTemplate, templateNames, writeTemplate } from '../../logging/template';
 import { BASE } from '../../logging/testbase';
 import { Rig } from './testkit';
 

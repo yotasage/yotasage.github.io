@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
+import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
 import { decodeLink, encodeLink, withLink } from './link';
 import { readLoggers, writeLoggers } from './loggers';
 import { OLD_FORMS } from './oldFormsFixture';

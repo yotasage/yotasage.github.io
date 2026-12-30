@@ -6,12 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import '../logger/mods';
+import '../../logging/mods';
 import { DEVICES, deviceById, type DeviceId } from '../devices/index';
 import { simulate } from '../devices/simulate';
-import { capturesOf, type CaptureSpec } from '../logger/capture';
-import type { LoggerSpec } from '../logger/logger';
-import { compilePattern, compileSteps } from '../logger/stepsCompile';
+import { capturesOf, type CaptureSpec } from '../../logging/capture';
+import type { LoggerSpec } from '../../logging/logger';
+import { compilePattern, compileSteps } from '../../logging/stepsCompile';
 import { DEFAULT_SETTINGS } from '../settings';
 import { BASE } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';

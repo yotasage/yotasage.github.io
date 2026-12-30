@@ -3,9 +3,9 @@
 // the kept form's readers before V1b are unchanged); and the kept list `serial.loggers` read and written with them,
 // for V2 to hand the hub in place of loggers.ts's readLoggers/writeLoggers. Framework-free.
 
-import type { LoggerSpec } from '../logger/logger';
-import { nameProblem } from '../logger/steps';
-import { MAX_TEMPLATE, parseTemplate, TEMPLATE_FIELDS, templateNames } from '../logger/template';
+import type { LoggerSpec } from '../../logging/logger';
+import { nameProblem } from '../../logging/steps';
+import { MAX_TEMPLATE, parseTemplate, TEMPLATE_FIELDS, templateNames } from '../../logging/template';
 import { isWatchName, regexColumns } from './captureList';
 import { headerProblem } from './captureMigrate';
 import { ROW_FIELDS } from './capturePlan';

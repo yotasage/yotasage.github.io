@@ -6,8 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { compileSteps } from '../logger/stepsCompile';
-import { suggestValues } from '../logger/suggest';
+import { compileSteps } from '../../logging/stepsCompile';
+import { suggestValues } from '../../logging/suggest';
 import { BASE } from '../../logging/testbase';
 import { Rig } from '../logger/testkit';
 import { SettingsHub } from '../settings';

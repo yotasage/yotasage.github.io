@@ -6,7 +6,7 @@
 // came from a link is shown (`linkSummary`) before anything runs or connects (D33, as D22). Framework-free.
 
 import type { DeviceId } from '../devices';
-import type { LoggerSpec } from '../logger/logger';
+import type { LoggerSpec } from '../../logging/logger';
 import type { Pacing } from '../pacing';
 import type { LineSettings, PortIds } from '../portRules';
 import { checkProfile, type LineEnd, type PortProfile } from '../profiles';

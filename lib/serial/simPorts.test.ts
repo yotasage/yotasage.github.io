@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEVICES } from './devices';
-import './logger/mods';
-import type { LoggerSpec } from './logger/logger';
+import '../logging/mods';
+import type { LoggerSpec } from '../logging/logger';
 import { BASE, csvRows } from '../logging/testbase';
 import { Rig } from './logger/testkit';
 import { deviceShort, shownPort, SIM_PORT_NUMBERS, simPortName } from './simPorts';

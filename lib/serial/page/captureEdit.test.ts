@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { CaptureSpec, RegexCaptureSpec } from '../logger/capture';
-import type { LoggerSpec } from '../logger/logger';
+import type { CaptureSpec, RegexCaptureSpec } from '../../logging/capture';
+import type { LoggerSpec } from '../../logging/logger';
 import { captureAt, colsOf, withCaptures, withPattern, withUnit } from './captureEdit';
 import { previewCaptures, previewLogger, type PreviewLine } from './loggerPreview';
 import { cleanSpec } from './loggers';

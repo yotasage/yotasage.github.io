@@ -1,8 +1,8 @@
 // A capture of the list in a few words (V2a, D566): the "Comes from" line of Inspector › Tile and the logger editor's
 // Values. Steps read as V1a's sentences (their words register with this part), a regex as itself, pairs as their labels.
 import type { ListCapture } from '../../lib/serial/page/captureList';
-import type { RuleStep } from '../../lib/serial/logger/rule';
-import { stepsWords, stepText } from '../../lib/serial/logger/steps';
+import type { RuleStep } from '../../lib/logging/rule';
+import { stepsWords, stepText } from '../../lib/logging/steps';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialCapture';
 

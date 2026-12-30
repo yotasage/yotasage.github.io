@@ -96,52 +96,23 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
 - [view/wrap.ts](../../lib/serial/view/wrap.ts) (7.6 kB): `RowMap` (visual rows over base rows), `LineCells`, `lineCells`, `rowsOf`, `colsFor`, `cellAt`, `partOf`, `UNKNOWN` (D310–D313); window.ts gains `reframe` (D311). Test: `view/wrap.test.ts`.
 - settings.ts gains `ViewSettings.wrap`, `WrapMode`, `wrapsAt` (D310).
 
-## lib/serial/logger/ — loggers (S3a)
+## lib/serial/logger/ — what ties the loggers to this tool
 
-Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API and what S3b/S4/S5c need:
-[notes-S3a.md](notes-S3a.md) and [notes-S3b.md](notes-S3b.md); rules D39–D50. **The storage (S3b), the formats, rotation,
-throttling and the PC clock are in `lib/logging/` since L1**, shared with Instrument control, the debug log and the
-planned Log hub: [docs/logging/modules.md](../logging/modules.md). Of what is left here only `preset.ts` and `testkit.ts`
-import from the rest of `lib/serial/`.
+**The logging engine is in `lib/logging/` since L1 and L2**, shared with Instrument control, the debug log and the
+planned Log hub: loggers, rules, captures and their steps, templates, suggestions, formats, rotation and storage, all in
+[docs/logging/modules.md](../logging/modules.md). S4 runs a `LoggerSet` per worker beside the line pipeline. API and
+what S3b/S4/S5c need: [notes-S3a.md](notes-S3a.md) and [notes-S3b.md](notes-S3b.md); rules D39–D50. Here are only two
+files that need the rest of `lib/serial/`, and the tests that run the engine on this tool's lines.
 
-- [rule.ts](../../lib/serial/logger/rule.ts) (2.6 kB): `PatternSpec`, `compilePattern`, `patternError`, `RuleStep`,
-  `RuleSpec` (steps, sources), `Rule` (`test`, `takesSource`, `every`) (D39).
-- [capture.ts](../../lib/serial/logger/capture.ts) (10.4 kB): `CaptureSpec` (regex or values), `ColumnSpec`,
-  `createCapture` → `Capture` (`exec`, `columns`, `texts`, `nums`, `devTime`), `captureError`, `regexGroups`,
-  `DeviceTimeRule` (deviceTime.ts; a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `readValueSpans` (valueSpans.ts, off the first load: the same reading with positions, D729), `toNumber`,
-  U2a: `createCaptures` (one capture as it is, several as `CaptureList`: columns in order, a shared name one column, `keep`), `capturesOf` (the old `capture` as a list of one), `capturesError`.
-  V1a: the types `ValueMod`, `ColumnSpec.mods`/`read` (`NumberRead`), `ValuesCaptureSpec.mods`, and the hook
-  `registerMods` (D521, D522, D532).
-- [mods.ts](../../lib/serial/logger/mods.ts) (V1a, 5 kB): `modValue`, `readNumber`, `hasMods`, `withMods`
-  (`ModCapture`); registers itself with capture.ts when loaded (worker/core.ts imports it, D532).
-  [modsCheck.ts](../../lib/serial/logger/modsCheck.ts) (2.5 kB): `cleanMod`, `cleanMods`, `MAX_MODS`, `MAX_WORDS`,
-  `MAX_PLACES`. Test `mods.test.ts`.
-- V1a, captures built of steps (D520–D531; semantics and API in [notes-V1a.md](notes-V1a.md)):
-  [steps.ts](../../lib/serial/logger/steps.ts) (17 kB): the model (`Step`, `StepCapture`, `ReadStep`, `Separator`),
-  shared helpers (`variants`, `litAt`, `findLit`, `readPattern`, `partsOf`, `firstFinds`, `NUMBER_TOKEN`),
-  `checkSteps`, `checkMods` (with a word key for why), `nameProblem`, the limits, words (`stepWords`, `stepText`, `stepsWords`, `modWords`);
-  [stepsCompile.ts](../../lib/serial/logger/stepsCompile.ts) (14 kB): `compilePattern`, `compileSteps` → a
-  `RegexCaptureSpec`; [stepsRun.ts](../../lib/serial/logger/stepsRun.ts) (6 kB): `runSteps` → `StepRun` (value, span,
-  each step's part); test `steps.test.ts` (known lines, compiled regex = runSteps on 4000 generated lines per step
-  kind, checks, words).
-- V1b ([notes-V1b.md](notes-V1b.md), D540–D557): [template.ts](../../lib/serial/logger/template.ts) (3 kB):
-  `parseTemplate`, `writeTemplate`, `templateNames`, `escapeTemplate`, `renameInTemplate`, `TEMPLATE_FIELDS`; logger.ts
-  gains `LoggerSpec.template` (a text row from a template, D542) and `when: 'all'` (D543); capture.ts the types
-  `ValuesCaptureSpec.as`/`units`, applied by mods.ts (D545). Test `template.test.ts`.
-- [gate.ts](../../lib/serial/logger/gate.ts) (3.9 kB): `StartSpec`, `StopSpec`, `Gate` (`arm`, `startLine`, `begin`,
-  `stopLine`, `recorded`, `startDue`, `stopDue`), `GO_ON`/`WITH_LINE`/`NOT_LINE` (D42).
-- [suggest.ts](../../lib/serial/logger/suggest.ts) (13 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
-  `suggestValues(lines)` → `ValuesSuggestion` (D26, D46). V1a: `suggestSteps(line, start, end)` → `StepsSuggestion`
-  (D527).
-- [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`, S5c2: `LoggerSpec.history`, `HISTORY_SLICE`, `Logger.backlog` (D152); test `history.test.ts`. S6a: `HISTORY_SHARE` (D265: a slice ends early at half the batch limit, without a pause); `Logger.process` returns the lines it went through. D720 (BL617): the batch check holds at the second limit passed in a row or when the share check agrees (`Logger.strike`, `SHARE_WINDOW`; test `slow.test.ts`). `fromPreset` lives in [preset.ts](../../lib/serial/logger/preset.ts) since S6e (D330), re-exported.
-  `tick`, `nextDue`, `deviceTime`, `stopAll`), `Logger` (`arm`, `startNow`, `stopNow`, `resume`, `hold`, `state`,
-  `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`, `PauseReason`, `fromPreset`
-  (D6, D45). U2a: `LoggerSpec.captures`, `keepLast`, `LegacyLoggerSpec`; `LoggerSet.remove(lg, reason)`; tests `captures.test.ts`.
+- [preset.ts](../../lib/serial/logger/preset.ts) (1 kB): `fromPreset`, a simulated device's preset as a `LoggerSpec` (D330);
+  imported from here only, never from the engine (L2).
 - [testkit.ts](../../lib/serial/logger/testkit.ts) (3.8 kB): for tests: `Rig` (store, splitter, LoggerSet, MemorySink,
   settable clock; `line`, `push`, `feed`; the CPU clock of the time checks stands still unless a test gives one, T2).
 - [journal.test.ts](../../lib/serial/logger/journal.test.ts) (four loggers through the journal equal MemorySink across
   rotations, flush and manifest rates, pending handles, a full disk, a cut manifest slot, dispose) and
   `drift.test.ts` (a logger's times follow the PC's clock) stay here: they use the `Rig` or the fire hose.
+- [anySource.test.ts](../../lib/serial/logger/anySource.test.ts) (L2): the same lines from the line store and from a plain
+  array give the same text, CSV and JSON files byte for byte.
 - Tests: [rule.test.ts](../../lib/serial/logger/rule.test.ts) (rules, sources, captures, device times, values,
   throttling), [gate.test.ts](../../lib/serial/logger/gate.test.ts) (each start and stop kind),
   [format.test.ts](../../lib/serial/logger/format.test.ts) (times, both DST changes, TZ=Europe/Oslo, CSV quoting and

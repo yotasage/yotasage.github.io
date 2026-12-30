@@ -4,13 +4,13 @@
 // CSV sample of the captures. Its regexes are tried first in S4c's trial worker (D45, D113: `trialPatterns`), so a
 // runaway one never runs here. Framework-free.
 
-import { capturesOf, createCapture, regexGroups, type Capture } from '../logger/capture';
+import { capturesOf, createCapture, regexGroups, type Capture } from '../../logging/capture';
 // V4 (D605): the captures' modifiers, units and renamed pairs run here as in the worker, so the file's rows are the
 // engine's (this file is loaded with the logger editor only)
-import '../logger/mods';
-import { LoggerSet, type Logger, type LoggerSpec } from '../logger/logger';
+import '../../logging/mods';
+import { LoggerSet, type Logger, type LoggerSpec } from '../../logging/logger';
 import { MemorySink } from '../../logging/sink';
-import { Rule, type PatternSpec } from '../logger/rule';
+import { Rule, type PatternSpec } from '../../logging/rule';
 import type { TimeZone } from '../../logging/format';
 import { LineStore } from '../store';
 

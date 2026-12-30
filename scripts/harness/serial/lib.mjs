@@ -36,7 +36,7 @@ export function compileDevices() {
       noEmit: false,
       outDir,
       // V2a: more than the devices (their presets name page types and their tests check through the engine since V5a,
-      // whose storage half is in lib/logging/ since L1); the devices' own modules are read from outDir/serial/devices
+      // which is in lib/logging/ since L2); the devices' own modules are read from outDir/serial/devices
       rootDir: LIB_DIR,
       typeRoots: [join(ROOT, 'node_modules', '@types')],
       types: ['node'],
@@ -61,7 +61,7 @@ export function compileDevices() {
 
 export const SERIAL_DIR = join(LIB_DIR, 'serial');
 export const LOGGER_DIR = join(SERIAL_DIR, 'logger');
-/** The shared logging engine (the storage half since L1). */
+/** The shared logging engine (the storage half since L1, the loggers and captures since L2). */
 export const LOGGING_DIR = join(LIB_DIR, 'logging');
 
 /** Compiles lib/serial (the S2 engine and its tests, with the devices they use) and lib/logging into a temporary folder

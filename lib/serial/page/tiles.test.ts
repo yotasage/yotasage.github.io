@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEVICES } from '../devices';
-import { capturesOf } from '../logger/capture';
-import { fromPreset } from '../logger/logger';
+import { capturesOf } from '../../logging/capture';
+import { fromPreset } from '../logger/preset';
 import { ValueTrack } from '../mirror';
 import { newerText } from './newerText';
 import {
