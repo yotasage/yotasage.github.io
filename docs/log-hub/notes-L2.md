@@ -31,10 +31,12 @@ by file). No stored name or byte changed. What is where: [docs/logging/modules.m
 - `recover`, three rows: the killed tab's two logs were not offered within 15 s, so the rows after it failed too.
 
 Afterwards the areas `select`, `loggers`, `values`, `logs`, `folder` and `recover` ran in that order three times on the same
-code: 190 of 190 rows each time; `select` and `recover` alone three times: 28 of 28. **The cause was not found.** A busy
-moment of the PC fits the first two. For `recover` one possibility, not tested: the page looks for logs once when it
-loads (`useLogs.ts` `scan`) and passes over a session whose lock is still held, so a killed tab whose worker ends late is
-offered only at the next look. That code is older than L1.
+code: 190 of 190 rows each time; `select` and `recover` alone three times: 28 of 28. A busy
+moment of the PC fits the first two; their cause was not found. **For `recover` the coordinator found it (BL841):** the page
+looks for logs once, about 0.4 s after it opens (`useLogs.ts` `scan`), and passes over a session whose lock is still held, so the
+logs of a killed tab whose worker ends late are not offered on that load. Killing a tab and opening the page again 60 times
+gave it twice; both times the log was whole on the disk and the one lock query named the dead session. The code is that of step S5e2,
+and L0 to L2 changed only its import paths; the build before L0 was not looped.
 
 Instrument control and the debug log import nothing that moved (grep), so the bench's page check was not run.
 
