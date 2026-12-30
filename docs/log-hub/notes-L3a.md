@@ -55,3 +55,11 @@ of each, before and after: 129 and 128 ms without loggers, 563 and 564 with four
 ## Not checked
 
 `soak`, `background`, the real board, Instrument control's page (it imports nothing that changed).
+
+## Checked again by the coordinator (2026-12-30)
+
+- **B-LATENCY is not slower.** The published build (`85c3466b`) and this one in random order, 50 runs each: the p95 of a run
+  has the median 19.7 ms before and 19.8 after, middle half 19.2–20.3 and 19.4–20.2, highest 21.4 and 21.7. A run passes the
+  20 ms limit in 32 of 50 before and 30 of 50 after, so a single run over it says nothing (BL776).
+- `npm run check` once more: 180 rows, 177 PASS, 0 FAIL, 3 SKIP. B-RATE-LOG 4×: longest backlog 56.0 ms, p95 14.3. The
+  longest moment varies (39 to 63 ms over four runs) with one slow write, which the 4× setting stretches; the p95 does not.
