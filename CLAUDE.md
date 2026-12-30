@@ -23,7 +23,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - **Files the user gives a tool never leave the device.** No uploads, no analytics, no third-party requests.
   Owner's direction (2026-12-11): exceptions only for tools the owner names, only with explicit approval from the
   person at the machine, clearly visible while on, and impossible to start any other way. Remote sending only from a
-  planned Log hub tool ([docs/log-hub/plan.md](docs/log-hub/plan.md); planning and measurements only, no site code before the owner says so)
+  planned Log hub tool ([docs/log-hub/plan.md](docs/log-hub/plan.md); the local hub is being built since 2026-12-30, the remote link waits for its frozen protocol)
   that the serial monitor and the bench feed tab to tab; the bench talks only to its instruments and local helper. The
   rules (C1–C11, approved 2026-12-11, extended 2026-12-13) and their enforcement: [docs/connections/policy.md](docs/connections/policy.md).
 - **Check the licence of a new dependency.** MIT/BSD/Apache-2.0/ISC are fine, and so are (approved 2026-11-25)
@@ -272,8 +272,9 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `nextjs.yml` build with the variable at `0`, which keeps its code out of the pages, and run
   `scripts/prune-main-export.mjs` (an explicit list of paths; `public/` keeps everything for `npm run dev` and the
   playground's own build). A new file in `public/python/` goes on that list.
-- Log hub (`/log-hub/main`, planned; no site code yet): [docs/log-hub/plan.md](docs/log-hub/plan.md) (decisions D1–D86;
-  D87–D91 in `decisions-2.md`: O11 answered 2026-12-18, WebSocket only with POST reserved; steps 0–6), `protocol.md`
+- Log hub (`/log-hub/main`, no page yet; its logging engine is being moved into shared code since 2026-12-30, D103, branch
+  `logging-engine` in `E:\repos\yotasage-serial`): [docs/log-hub/plan.md](docs/log-hub/plan.md) (decisions D1–D86;
+  D87 on in `decisions-2.md`: O11 answered 2026-12-18, WebSocket only with POST reserved; steps 0–6), `protocol.md`
   (the link protocol, version 1, with `protocol-ws.md` and `protocol-post.md`, checked in four review rounds by two other LLMs; frozen only after the link
   rehearsal's lab run and the owner's fault tests at home, D89; the night of 2026-12-18 did the rest, `night-2026-12-18.md`), `reviews.md`, `engine-steps.md` (moving the serial monitor's logging
   engine into `lib/logging/`, L0–L10), `research-*.md`; the rules for any connection beyond the site in

@@ -3,14 +3,16 @@
 | | |
 | --- | --- |
 | Written by | Documentation agent (Claude), read only; no code changed, no build, test, browser or harness run |
-| Date | 2026-12-13 |
+| Date | 2026-12-13; brought up to date 2026-12-30 against `main` at `8ae9f6a0` (section 1.1; L0–L2, sections 5 and 7) |
 | Replaces | The step list and risks of [research-engine.md](research-engine.md) section 7 (2026-12-11) |
 | Code read | The serial monitor at `1e2d669b` (after its third feedback, W1–W7), in the worktree `E:\repos\yotasage-serial` |
 | Read | [plan.md](plan.md) (decisions), [reviews.md](reviews.md) "Second round", [protocol.md](protocol.md) §5–§8; `journal.ts`, `recover.ts`, `download.ts`, `files.ts`, `sink.ts` whole; outlines and ranges of `logger.ts`, `copy.ts`, `fakefs.ts`, `worker/core.ts`, `protocol.ts`, `client.ts`, the page logic's heads, the harness's `lib.mjs` |
 
-No step starts before the owner says so (plan "Steps"). This is plan step 2 (BL635). Paths without a folder are in
+**The owner's go: 2026-12-30** (D103). This is plan step 2 (BL635), on the branch `logging-engine` in the worktree
+`E:\repos\yotasage-serial`. Paths without a folder are in
 `lib/serial/logger/`. Sizes are bytes from `wc -c`; the budget is 40,960 B a file (`scripts/check-repo.mjs:15`).
-Labels as in research-engine.md: **Unsure** marks what was not checked.
+Labels as in research-engine.md: **Unsure** marks what was not checked. Line numbers in L3–L10 and in sections 2 and 4 are
+those of `1e2d669b`: find the place by its name.
 
 ## 1. What changed since 2026-12-11
 
@@ -26,6 +28,28 @@ Labels as in research-engine.md: **Unsure** marks what was not checked.
 - **Found while checking:** nine of the thirteen engine tests run the engine through the serial line pipeline
   (`testkit.ts`'s `Rig`, a simulated device, `../lines`, `../store`). They stay in `lib/serial/logger/` as the serial
   monitor's tests of the shared engine; only `copy`, `recover`, `mods` and `steps` `.test.ts` can move.
+
+### 1.1 What changed since 2026-12-13 (checked 2026-12-30)
+
+- **The engine has three users now, all live:** the serial monitor, Instrument control (`lib/bench/`) and the debug log
+  (`lib/debuglog/`). 27 non-test files of the bench, 4 of the debug log and 4 in `components/Bench/` name
+  `lib/serial/logger/`, with 39 test files. They use the storage half (`journal`, `files`, `recover`, `download`, `copy`,
+  `sink`, `format`) and `pcclock`, never `logger.ts`: L1 touches them, L2 only their tests.
+- **The bench writes to its own OPFS root `bench/` with the lock prefix `serial-journal:`** (`lib/bench/log/store.ts`), and
+  its folder has its own database and picker (`components/Bench/folder.ts`: `yotasage_bench_v1`, `bench-logs`). Its prefix
+  must stay: an old tab and a new one side by side must see each other's live sessions, or recovery takes a file that is
+  being written. Only a new root (`log-hub/`) gets a prefix of its own.
+- **New in the journal** (bench steps L1–L3, other steps than these): `JournalEntry` has optional `packed`, `members`, `plain`
+  (a file compressed while it is written, `Journal.cut`), `plainName`, and `prune` knows `<id>.gz` and `<id>.<k>.gz`. A read
+  before `base` throws. For L8: `cut` flushes what it moves, so the watermark is `o.size` after it, and a file that waits
+  for the link is never cut past what the receiver has acknowledged.
+- **New files:** `pcclock.ts` (a session's rows follow the computer's clock; the bench's worker uses it too) goes with the
+  storage half; `deviceTime.ts` and `valueSpans.ts` (split off for B-JS) go with the logger.
+- **Section 2's points 1, 2, 5, 6 and 7 still hold** in today's code; a failed flush of a manifest slot forgets it the same
+  way (`slotDirty`).
+- **Test helpers cross the line:** the bench's tests take `euZone` from `testkit.ts`, and `fakefs.ts` takes `BASE` from it,
+  while `testkit.ts` needs the serial line pipeline. L0 splits the two.
+- **Baseline** at `8ae9f6a0`: `npm run verify` passes with 3,095 unit tests (3 skipped); B-JS 119.4 kB.
 
 ## 2. Checked 2026-12-13: the reviews' journal claims against the code
 
@@ -63,7 +87,7 @@ Labels as in research-engine.md: **Unsure** marks what was not checked.
 
 **For every step.** Assertions of existing tests do not change; only import paths may. A test moves when everything
 it imports has moved; otherwise it stays in `lib/serial/` (`npm test` finds tests anywhere, and `check.mjs` keys its
-rows by test name). The base "done when" is `npm run verify` (2,046 unit tests at W7, plus the step's new ones) and,
+rows by test name). The base "done when" is `npm run verify` (3,095 unit tests on 2026-12-30, plus the step's new ones) and,
 in `scripts/harness/serial`, `npm run check` with the same row names as before. Each step updates the module maps and
 leaves `docs/log-hub/notes-L<n>.md`. Imports are rewritten by a script, never by re-export stubs (they hide the
 dependency's direction). Context guesses follow `docs/agent-workflow.md` "Plan": under about 200k tokens, page steps
@@ -87,42 +111,47 @@ given less than seems to fit.
 
 - **New files** in `lib/serial/logger/`: `lineFlags.ts` (`CLEAR`, `NOTE`, `SENT`; `lib/serial/store.ts` re-exports
   them), `text.ts` (`escapeRegExp`, `NUMBER`, `JSON_NUMBER`), `source.ts` (`LineSource`: the `LineStore` members the
-  logger uses; the `Capture` shape `throttle.ts:7` needs), `root.ts` (`LogRoot { opfs, lockPrefix, idbName, pickerId }`
-  with the serial monitor's values as the default).
-- **Changed:** `logger.ts:9`, `:94-102`, `:661-750` (a `LineSource`, not a `LineStore`); `rule.ts:6`, `suggest.ts:10`,
-  `format.ts:6`, `throttle.ts:7` (the tiny modules); `files.ts:43-48`, `journal.ts:62`, `:197`, `recover.ts:56-74` (a
-  `LogRoot`); `lib/serial/page/folder.ts:7-11`, `keptLogs.ts`, `keptStore.ts` (pass the serial root); `fakefs.ts:7`,
-  `:11` (no fire hose, no `testkit.ts`; `lines()` must give the same bytes, `journal.test.ts:98` counts them).
-- **New test** `oldData.test.ts`: a manifest and journal files as today's `Journal` writes them (a fixture generated
-  once at `1e2d669b` and never again, as `lib/serial/page/oldFormsFixture.ts` is for stored loggers) are listed by
-  `scanLogs` with today's statuses and kept lengths, then settled and pruned as today. Every later step keeps it.
+  logger uses: `first`, `end`, `text`, `textRange`, `time`, `flags`, `deviceTime`, `setDeviceTime`; the `Capture` shape `throttle.ts:7` needs), `root.ts` (`LogRoot { opfs, lockPrefix, idbName, pickerId }`
+  with the serial monitor's values as the default; the bench keeps its own root and folder, section 1.1), `testbase.ts`
+  (`BASE`, `euZone`, `csvRows` out of `testkit.ts`; no imports but `format.ts`'s types).
+- **Changed:** `logger.ts:10`, `:101`, `:713`, `:733`, `:779` (a `LineSource`, not a `LineStore`); `rule.ts:6`, `suggest.ts:10`,
+  `format.ts:6`, `valueSpans.ts:5`, `throttle.ts:7` (the tiny modules); `files.ts:43-48`, `journal.ts:72` and `create`,
+  `recover.ts` `heldSessions` (a `LogRoot`); `lib/serial/page/folder.ts:7-11`, `keptLogs.ts`, `keptStore.ts` (pass the serial root); `fakefs.ts:7`,
+  `:11` (no fire hose, no `testkit.ts`; `lines()` must give the same bytes, `journal.test.ts` counts them); the tests that take
+  `BASE`, `euZone` or `csvRows`, the bench's too.
+- **New test** `oldData.test.ts`: manifests and journal files as released code wrote them are listed by `scanLogs` with
+  today's statuses and kept lengths, then settled and pruned as today. Two fixtures, generated once and never again (as
+  `lib/serial/page/oldFormsFixture.ts` is for stored loggers): the serial monitor's by the code at `1e2d669b`, and by the
+  code at `8ae9f6a0` a session with a file cut into members, as the bench keeps them. Every later step keeps it.
 - **Out:** any move, any harness change. **Done when:** the base; B-RATE-LOG within its budget (`bench-loggers.mjs`,
   a row of `check`); B-JS (`check-bjs.mjs`) not above 119.4 kB.
 
 ### L1. Move the storage half to `lib/logging/`
 
 - **Moves** (`git mv`): `sink.ts`, `format.ts`, `rotate.ts`, `throttle.ts`, `files.ts`, `journal.ts`, `copy.ts`,
-  `recover.ts`, `download.ts`, `fakefs.ts`, L0's four files, and `copy.test.ts`, `recover.test.ts`, `oldData.test.ts`.
-  `journal.test.ts` and `format.test.ts` stay (they use the `Rig`).
-- **Importers** (grep 2026-12-13, not 43): 39 non-test files outside the folder (12 in `components/Serial/`, 27 in
-  `lib/serial/`) and 30 test files import `logger/*`; of the imports, `journal` 17, `format` 5, `files` 4, `fakefs` 4,
-  `sink` 3, `recover` 3, `download` 3, `copy` 1, `rotate` 1 are this step's. The script must also rewrite
+  `recover.ts`, `download.ts`, `fakefs.ts`, `pcclock.ts`, L0's five files, and `copy.test.ts`, `recover.test.ts`,
+  `oldData.test.ts`, `pcclock.test.ts`. `journal.test.ts`, `format.test.ts` and `drift.test.ts` stay (they use the `Rig`).
+- **Importers** (grep 2026-12-30): 75 non-test files outside the folder (27 in `lib/serial/`, 27 in `lib/bench/`, 12 in
+  `components/Serial/`, 4 each in `lib/debuglog/` and `components/Bench/`, 1 in `lib/ui/`, a comment) and 69 test files name
+  `logger/*`; of the references, `format` 32, `fakefs` 28, `sink` 22, `journal` 21, `files` 18, `recover` 10, `download` 8,
+  `copy` 6, `pcclock` 2, `rotate` 1 are this step's. Comments that name a moved path follow it. The script must also rewrite
   `import('…')` and `typeof import('…')` (`components/Serial/useLogs.ts:20-25` loads `recover` and `copy` that way).
 - **Harness:** `scripts/harness/serial/lib.mjs:39`, `:83` (`rootDir` becomes `lib`), `:98` (`loggerTests` from both
   folders), `bundleSerial` (`:129`: module ids get a folder prefix), `check-worker.mjs:32`, `check-s4c.mjs:27`,
-  `page/storage-page.js:8-9`, `page/storage-worker.js:6-11`.
-- **New:** a rule in `scripts/check-repo.mjs` that nothing in `lib/logging/` imports `lib/serial/`, with a fixture
+  `page/storage-page.js:8-9`, `page/storage-worker.js:6-11`; and `scripts/harness/bench/analysis/fixture.mjs:26`, `:36`.
+- **New:** a rule in `scripts/check-repo.mjs` that nothing in `lib/logging/` imports `lib/serial/`, `lib/bench/` or `lib/debuglog/`, with a fixture
   that must fail; `docs/logging/modules.md` (the shared engine's module map: the storage lines leave
-  `docs/serial-monitor/modules.md`, which is at 35,297 B).
+  `docs/serial-monitor/modules.md`, which is at 37,137 B; `docs/bench/modules.md:6` names the old folder and has 600 B left).
 - **Done when:** the base; `node check.mjs --storage`; `npm run ui` (every area: the worker's chunk must load the moved
-  files); B-JS.
+  files); B-JS; Instrument control's page check (`scripts/harness/bench/ui/check.mjs`): its worker loads the moved files too.
 
 ### L2. Move the logger and the text-line layer (changed 2026-12-13: D37, D55)
 
 - **Moves:** `logger.ts`, `gate.ts`, `rule.ts`, `capture.ts`, `mods.ts`, `modsCheck.ts`, `template.ts`, and now also
-  `steps.ts`, `stepsCompile.ts`, `stepsRun.ts`, `suggest.ts`; tests `mods.test.ts`, `steps.test.ts`.
-- **Stay:** `preset.ts` (a simulated device's preset), `testkit.ts` (the `Rig`) and the tests `captures`, `format`,
-  `gate`, `history`, `journal`, `logger`, `rule`, `suggest`, `template` `.test.ts`. `logger.ts:778` re-exports
+  `steps.ts`, `stepsCompile.ts`, `stepsRun.ts`, `suggest.ts`, `deviceTime.ts`, `valueSpans.ts`; tests `mods.test.ts`,
+  `steps.test.ts`.
+- **Stay:** `preset.ts` (a simulated device's preset), `testkit.ts` (the `Rig`) and the tests `captures`, `drift`, `format`,
+  `gate`, `history`, `journal`, `logger`, `logger.timing`, `rule`, `slow`, `suggest`, `template`. `logger.ts` re-exports
   `fromPreset`: the line goes and its users import `preset.ts`.
 - **New test** (in `lib/serial/logger/`): the same lines through the `Rig` and through an array-backed `LineSource`
   give byte-equal text, CSV and JSON files: the engine no longer needs the line store.
@@ -226,15 +255,16 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 | File or budget | Today | Touched by | What to do |
 | --- | --- | --- | --- |
 | B-JS (the serial page's first load) | 119.4 of 120 kB | L0, L2, L5, L10 | **The tightest.** 0.6 kB of room: win room back first, or agree a new budget (section 7) |
-| `docs/serial-monitor/modules.md` | 35,297 B | every step | L1 moves the logger part to `docs/logging/modules.md` first |
-| `docs/serial-monitor/modules-page.md` | 34,528 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |
-| `lib/serial/worker/core.ts` | 33,191 B | L3 | Falls by about 8 kB (**Unsure**) |
+| `docs/serial-monitor/modules.md` | 37,137 B | every step | L1 moves the logger part to `docs/logging/modules.md` first |
+| `docs/bench/modules.md` | 40,360 B | L1 | 600 B left: the line on the storage gets shorter, never longer |
+| `docs/serial-monitor/modules-page.md` | 35,554 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |
+| `lib/serial/worker/core.ts` | 33,425 B | L3 | Falls by about 8 kB (**Unsure**) |
 | `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file |
-| `lib/serial/logger/logger.ts` | 29,044 B | L0, L2, L4 | **Split before L4** (`row.ts`); L4 adds 3–5 kB (**Unsure**) |
-| `lib/serial/client.ts` | 25,585 B | L3 | Falls |
-| `components/Serial/LoggerEditor.tsx` | 24,320 B | L5 | Slots and capabilities add 1–2 kB: fits |
-| `components/Serial/CaptureBuilder.tsx` | 23,376 B | L10 | The host adds little: fits |
-| `lib/serial/logger/journal.ts` | 18,692 B | L8 | Adds 3–4 kB: fits |
+| `lib/serial/logger/logger.ts` | 31,842 B | L0, L2, L4 | **Split before L4** (`row.ts`); L4 adds 3–5 kB (**Unsure**) |
+| `lib/serial/client.ts` | 26,139 B | L3 | Falls |
+| `components/Serial/LoggerEditor.tsx` | 24,731 B | L5 | Slots and capabilities add 1–2 kB: fits |
+| `components/Serial/CaptureBuilder.tsx` | 23,966 B | L10 | The host adds little: fits |
+| `lib/serial/logger/journal.ts` | 24,010 B | L8 | Adds 3–4 kB: fits |
 
 ## 6. Order and parallel work
 
@@ -258,7 +288,10 @@ L0 → L1 → L2 → L3 ──────────→ L5a → L5b → L10
 
 ## 7. To agree with the serial monitor's coordinator
 
-- **A freeze:** no serial monitor step touches `lib/serial/logger/`, `lib/serial/worker/core.ts`, `protocol.ts`,
+- **Answered 2026-12-17 and 2026-12-30** (D86, D103): the steps run without asking other sessions; conflicts are resolved at
+  the merge. The branch takes in `main` before each step and is merged when a group of steps is done and checked, so it
+  never lives long beside work on Instrument control, which changes these files too (`70eec891`).
+- **A freeze:** no serial monitor or Instrument control step touches `lib/serial/logger/`, `lib/serial/worker/core.ts`, `protocol.ts`,
   `client.ts`, the logger and capture files of `lib/serial/page/` and `components/Serial/` while L-steps run; and where
   they run (a branch and worktree of their own, or the serial monitor's).
 - **Shared files:** the two module maps (section 5), CLAUDE.md's serial bullet, `scripts/harness/serial/lib.mjs` and
@@ -271,7 +304,7 @@ L0 → L1 → L2 → L3 ──────────→ L5a → L5b → L10
   unless the owner chooses so (question 2). L0's `oldData.test.ts` and `oldFormsFixture.ts` are the proof that logs and
   setups kept today still open.
 - **B-JS:** who wins back room before L5, or a new number.
-- **Decision numbers:** the L-steps take theirs from the Log hub's series (the next free number in plan.md), recorded in their notes.
+- **Decision numbers:** the L-steps take theirs from the Log hub's series (the next free number in decisions-2.md; D101 and D102 are on the branches `log-hub` and `log-hub-lab3`), recorded in their notes.
 
 ## 8. Risks
 
@@ -282,6 +315,8 @@ L0 → L1 → L2 → L3 ──────────→ L5a → L5b → L10
 5. **A serial-visible journal change** (L8): keeping `dirty` after a failed flush retries every 100 ms; the error is
    reported once, and `journal.test.ts` must stay as it is.
 6. **Words:** the editor and builder say "port" and "line"; keys stay, a `vocab` picks the few that differ.
+7. **Three live tools on one engine** (since 2026-12-14): a fault in a moved file stops Instrument control's logging as well.
+   The bench's unit tests and page check are part of L1's bar, and the owner's long runs stay on the published version.
 
 ## 9. Questions for the owner (answered 2026-12-13)
 

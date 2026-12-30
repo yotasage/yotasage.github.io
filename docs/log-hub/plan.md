@@ -4,8 +4,8 @@
 that may send logs to a computer outside the visitor's own. Owner's direction 2026-12-11, from a discussion about
 logging on shared lab computers that allow no installs and no own sign-in.
 
-**Status: planning only.** Decisions D1–D50 answered by the owner on 2026-12-11, D51–D81 after four review rounds on
-2026-12-13, D82–D84 the same evening. The step-1 measurements run on the branch `log-hub` (owner, 2026-12-13). **No work beyond docs starts until the owner says so** (D29); code will be on the branch `log-hub`.
+**Status: the engine move (step 2) started 2026-12-30** (D103), on the branch `logging-engine`; no page yet. Decisions D1–D50 answered by the owner on 2026-12-11, D51–D81 after four review rounds on
+2026-12-13, D82–D84 the same evening. The step-1 measurements run on the branch `log-hub` (owner, 2026-12-13). The remote link waits for the frozen protocol (D89).
 
 | File | What it holds |
 | --- | --- |
@@ -234,7 +234,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 - Catch-up for a feed with no logger behind it comes from the source's memory (its short buffer, and for the serial
   monitor its line store), so a hub tab closed longer than that loses data; the hub says so when it happens.
 
-## Steps (a sketch; none starts before the owner says so; step 2 is L0–L10 in [engine-steps.md](engine-steps.md))
+## Steps (a sketch; the owner's go for the local hub, steps 2 and 3: D103; step 2 is L0–L10 in [engine-steps.md](engine-steps.md))
 
 0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75; split on 2026-12-18 into the core, the WebSocket binding `protocol-ws.md` and the reserved POST binding `protocol-post.md`) checked by both reviewers and frozen, with shared test vectors (the unattended night of 2026-12-18 built the link rehearsal and its public runs; summary and decisions for the owner in [night-2026-12-18.md](night-2026-12-18.md); the lab run that comes before the freeze: `scripts/harness/log-hub/rehearsal/GUIDE.md`); BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52; met 2026-12-14, BL507 left for size only).
 1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; on the branch `log-hub`; the list and its state are in [measurements.md](measurements.md): M1–M6, M8, M17 and M21 measured 2026-12-13, M10, M15 and M18 on 2026-12-14, and on 2026-12-14 also M11, M12, M16 and the points M2–M6 left (all but what needs memory pressure); M19 skipped, M20 not measurable on the owner's PC, Safari nowhere; what they mean for the design is in [findings.md](findings.md); the engine map is done: research-engine.md).
