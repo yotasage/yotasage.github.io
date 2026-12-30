@@ -96,7 +96,8 @@ worker and has the page's side of it. Moved out of the serial monitor on 2026-12
 
 ## Storage
 
-- [root.ts](../../lib/logging/root.ts) (1 kB): `LogRoot` (folder, lock prefix, database, picker id), `SERIAL_ROOT`.
+- [root.ts](../../lib/logging/root.ts) (1 kB): `LogRoot` (folder, lock prefix, database, picker id, and `fileIds`: every new file gets
+  a `JournalEntry.fid`, 16 random bytes as hex, that stays with it; the serial monitor's root does not ask), `SERIAL_ROOT`.
 - [files.ts](../../lib/logging/files.ts) (3.5 kB): `SyncHandle`, `WritableLike`, `FileLike`, `DirLike` (the parts of the
   File System API the storage uses, so tests run on fakefs.ts), `asDir`, `openRoot(root)`, `serialRoot()`, `taken`,
   `removeIfThere`, `syncHandle`, `splitExt`, `errName`.
@@ -159,7 +160,7 @@ loggers are used: [notes-S3a.md](../serial-monitor/notes-S3a.md), the storage: [
   In the harness: `worker / unit: log client`.
 - `copy.test.ts` (parts per interval, the join, maxPart, `-2`, parts that do not add up, no permission),
   `recover.test.ts` (a crashed session, save what was kept, statuses, settle, prune, download's blob),
-  `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `oldData.test.ts` with `oldDataFixture.ts`
+  `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `fileIds.test.ts`, `oldData.test.ts` with `oldDataFixture.ts`
   (made by `scripts/harness/serial/make-old-data.mjs`): logs written by released code are found, settled and pruned
   byte for byte as then.
 - `mods.test.ts`, `steps.test.ts` (known lines, compiled regex = `runSteps` on 4000 generated lines per step kind,

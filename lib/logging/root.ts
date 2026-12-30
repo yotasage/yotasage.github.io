@@ -10,6 +10,8 @@ export interface LogRoot {
   readonly idbName: string;
   /** The folder picker's id: the browser opens it where it was last time. */
   readonly pickerId: string;
+  /** Give every new file an id of its own (`JournalEntry.fid`), for a tool that sends its files elsewhere. */
+  readonly fileIds?: boolean;
 }
 
 /** The serial monitor's, and the default everywhere. Instrument control has a folder, a database and a picker of its own

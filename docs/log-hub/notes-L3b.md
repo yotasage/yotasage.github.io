@@ -63,3 +63,9 @@ slice. The Logs view gets the page's client from `useLogs` (`client`).
 ## Not checked
 
 `perf`, `soak`, `background`, the real board, Instrument control's page (nothing it imports changed).
+
+## Checked again by the coordinator (2026-12-30)
+
+Types, `check:repo` and the unit tests on Node 22 (3,128, 0 failed, 4 skipped) pass. `npm run check` once more: 182 rows, 178 PASS,
+1 FAIL, 3 SKIP. B-COPY passed (60 to 62 ms a part). The failure was `worker / CPU 4×: page and worker`, the harness's own calibration, with
+3.30 where it wants more than 3.5; it failed on 2026-12-09 too, with 2.85 (BL844).

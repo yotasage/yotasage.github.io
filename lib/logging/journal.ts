@@ -52,6 +52,9 @@ export interface JournalEntry {
   packed?: number;
   members?: number;
   plain?: string;
+  /** The file's own id, for a root with `fileIds`: 16 random bytes as lower-case hex, the same for as long as the file
+   * is kept (`id` repeats in every session). Absent in files made without it. */
+  fid?: string;
 }
 
 /** The plain journal file of an entry (L3: the rest after its members; '' when none is left). */
@@ -101,6 +104,8 @@ export interface JournalOptions {
   lock?: boolean;
   /** The lock's name before the session's (`LogRoot.lockPrefix`); default the serial monitor's. */
   lockPrefix?: string;
+  /** Give new files a `fid` (`LogRoot.fileIds`); default no. */
+  fileIds?: boolean;
 }
 
 /** What a timing hook is told: a file write, a file flush, a manifest write, a manifest slot's flush. */
@@ -153,6 +158,8 @@ const ENC = new TextEncoder();
 const pad6 = (n: number): string => String(n).padStart(6, '0');
 const message = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
 
+const newFileId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
 /** Makes a new session folder under a tool's root. */
 export async function openSession(root: DirLike, wall = Date.now()): Promise<{ session: string; dir: DirLike }> {
   const session = newSessionName(wall);
@@ -178,6 +185,7 @@ export class Journal implements LogSink {
   private readonly manifestMs: number;
   private readonly wall: () => number;
   private readonly mono: () => number;
+  private readonly fileIds: boolean;
   private readonly timer: (fn: () => void, ms: number) => unknown;
   private readonly byFile = new Map<LogFile, Open>();
   private readonly byId = new Map<string, Open>();
@@ -206,6 +214,7 @@ export class Journal implements LogSink {
     this.wall = o.wall ?? Date.now;
     this.mono = o.mono ?? (() => performance.now());
     this.timer = o.timer ?? ((fn, ms) => setTimeout(fn, ms));
+    this.fileIds = o.fileIds === true;
     this.slots = slots;
     this.started = this.wall();
   }
@@ -258,6 +267,7 @@ export class Journal implements LogSink {
       pair: { stamp: file.pair.stamp, wall: file.pair.wall }, stamp: file.stamp, wall: file.wall, state: 'open', reason: null,
       bytes: 0, records: 0, dest: this.destOf?.(file) ?? this.dest, target: '', copied: 0, parts: 0, done: false, updated: now, ended: 0, error: null,
     };
+    if (this.fileIds) entry.fid = newFileId();
     let release!: () => void;
     const released = new Promise<void>((r) => (release = r));
     const o: Open = { file, entry, h: null, pend: null, size: 0, base: 0, dirty: false, closing: false, release, released };

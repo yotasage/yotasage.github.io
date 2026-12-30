@@ -93,7 +93,7 @@ export class LogHost {
     const { root, open, time: t } = this.env;
     try {
       const j = await Journal.start(await (open ? open() : openRoot(root)), {
-        dest, lockPrefix: root.lockPrefix, ...(t && { wall: () => t.wall(), mono: () => t.stamp(), timer: this.later }),
+        dest, lockPrefix: root.lockPrefix, fileIds: root.fileIds, ...(t && { wall: () => t.wall(), mono: () => t.stamp(), timer: this.later }),
       });
       j.listen((e) => this.storageEvent(e as StorageEvent));
       j.destOf = (f) => this.dests.get(f.loggerId) ?? this.adding;

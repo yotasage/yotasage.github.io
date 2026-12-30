@@ -212,6 +212,9 @@ page's client and the read of an open log ([notes-L3b.md](notes-L3b.md)). **L3 i
 
 ### L8. The journal for resume (new: D70)
 
+**Split on 2026-12-30:** L8a is the file id (**built the same day:** [notes-L8a.md](notes-L8a.md)), all the hub's first version
+needs; L8b is the rest, before the remote link.
+
 Section 4. Every change is behind a `LogRoot` option or an optional field, so `serial/` reads and writes as today.
 **Done when:** the base; `node check.mjs --storage`; `oldData.test.ts` untouched; the new tests of section 4.
 
@@ -246,7 +249,7 @@ Section 4. Every change is behind a `LogRoot` option or an optional field, so `s
 | One boundary rule | `download.ts:25-34`, `copy.ts:216-219` | `recordEnd` in a new `records.ts`, used by `keptLength`, the copy's cut and the sender's cap | If sender and recovery disagree, a recovered file looks shorter than `held` and is `replaced` |
 | "Awaiting link" | `recover.ts:150`, `:118-120`; `journal.ts:501-508`; `lib/serial/page/keptLogs.ts:73-103` | Optional `JournalEntry.link { awaiting, acked }`; `prune` skips awaiting entries; `forget`, discard and "Clear logs" go through and report the file as abandoned; `noteAcked` beside `noteCopied` (`journal.ts:471`) | Nothing in scope is pruned before it is acknowledged; a visitor's delete sends `EVENT abandoned` |
 | Sessions without a manifest | `recover.ts:81-82`, `:156-158` | `LogRoot.keepUnreadable`: `prune` leaves them, `scanLogs` lists their files with sizes | A full disk can break both slots; the bytes may be half sent |
-| A file id | `journal.ts:17-47`, `:229-235` | Optional `JournalEntry.fid`: 16 bytes from `crypto.getRandomValues`, set in `open()` when the root asks; the manifest stays `v: 1` | `FILE`'s `id` must survive reloads and sessions; `j000001` repeats in each |
+| A file id (**built, L8a**) | `journal.ts:17-47`, `:229-235` | Optional `JournalEntry.fid`: 16 bytes from `crypto.getRandomValues`, set in `open()` when the root asks; the manifest stays `v: 1` | `FILE`'s `id` must survive reloads and sessions; `j000001` repeats in each |
 | Torn tail cut on disk | `recover.ts:122-127` | `LogRoot.truncateTorn`: settling an interrupted log cuts the file to `keep` (`truncate` added to `WritableLike`, `files.ts:16-20`, and to `fakefs.ts`); the sender caps reads at the watermark anyway | `HAVE`'s hash of the last min(held, 4096) bytes must meet the same bytes after a crash |
 | Reads while writing | `journal.ts:449-468` | None in the engine; a test that `read` up to `flushed()` is stable while writes go on | The page (D33) reads chunks and the tail hash through the worker, as `openRead.ts` does |
 

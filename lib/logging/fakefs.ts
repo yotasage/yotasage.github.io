@@ -223,11 +223,11 @@ export const settle = async (): Promise<void> => {
 };
 
 /** A journal on a fake OPFS with a virtual clock. */
-export async function rig(o: { dest?: Dest } = {}) {
+export async function rig(o: { dest?: Dest; fileIds?: boolean } = {}) {
   const root = new MemDir('serial');
   const time = new FakeTime();
   time.now = 1000;
-  const j = await Journal.start(root, { lock: false, wall: () => BASE + time.now, mono: time.clock, timer: time.timer, dest: o.dest });
+  const j = await Journal.start(root, { lock: false, wall: () => BASE + time.now, mono: time.clock, timer: time.timer, dest: o.dest, fileIds: o.fileIds });
   return { root, time, j, dir: root.items.get(j.session) as MemDir };
 }
 
