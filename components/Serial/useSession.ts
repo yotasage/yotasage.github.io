@@ -9,7 +9,7 @@ import type { SerialClient } from '../../lib/serial/client';
 import type { DeviceId } from '../../lib/serial/devices';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { portKey } from '../../lib/serial/page/readingSettings';
-import { offerKind, offerRows, readSeen, SEEN_KEY, writeSeen, type OfferKind } from '../../lib/serial/page/recoverOffer';
+import { lateRows, LOOK_AGAIN_MS, offerKind, offerRows, readSeen, SEEN_KEY, writeSeen, type OfferKind } from '../../lib/serial/page/recoverOffer';
 import type { Problem, Session } from '../../lib/serial/page/session';
 import type { OpenSource, Runaway, SessionParts, SessionSummary } from '../../lib/serial/page/sessionApply';
 import type { UndoHistory } from '../../lib/serial/page/undo';
@@ -355,13 +355,27 @@ export function useSession(d: SessionDeps) {
   }, [logs, logs.checked]);
   const [offered, setOffered] = useState<string[] | null>(null);
   const [states, setStates] = useState<Record<string, Offer['state']>>({});
+  // BL841: the look a log is offered at: the first, then up to LOOK_AGAIN_MS.length more while another session is held (a
+  // tab that has just died can hold its lock a moment longer). `was`: the sessions held at the look before.
+  const look = useRef<{ n: number; was: readonly string[] | null }>({ n: 0, was: null });
   useEffect(() => {
-    if (offered !== null || !logs.scanned) return;
+    if (!logs.scanned) return;
+    const { n, was } = look.current;
+    if (was === logs.others || (was !== null && was.length === 0)) return;
     const seen = readSeen(safeGet(SEEN_KEY));
-    const keys = offerRows(logs.rows, new Set(seen)).map((r) => r.key);
-    setOffered(keys);
+    const keys = (was === null ? offerRows(logs.rows, new Set(seen)) : lateRows(logs.rows, was, logs.others, new Set(seen))).map((r) => r.key);
+    if (was === null || keys.length) setOffered((xs) => [...(xs ?? []), ...keys]);
     if (keys.length) safeSet(SEEN_KEY, writeSeen([...seen, ...keys]));
-  }, [logs.rows, logs.scanned, offered]);
+    look.current.was = n < LOOK_AGAIN_MS.length ? logs.others : [];
+  }, [logs.rows, logs.scanned, logs.others]);
+  useEffect(() => {
+    if (!logs.scanned || logs.others.length === 0 || look.current.n >= LOOK_AGAIN_MS.length) return undefined;
+    const id = setTimeout(() => {
+      look.current.n++;
+      void logs.scan();
+    }, LOOK_AGAIN_MS[look.current.n]);
+    return () => clearTimeout(id);
+  }, [logs.scanned, logs.others, logs.scan]);
   const offers: Offer[] = useMemo(() => (offered ?? []).flatMap((k) => {
     const row = logs.rows.find((r) => r.key === k);
     return row ? [{ row, kind: offerKind(row, logs.folder.kind, logs.canPick), state: states[k] ?? 'idle' }] : [];

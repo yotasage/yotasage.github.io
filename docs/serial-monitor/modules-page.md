@@ -75,7 +75,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `lib/ui/i18n/serialSession.ts` + `serialSessionNb.ts`. `usePorts` gains `reopenProfiles` (D27's path as a function), `useLogs` `checked`,
   `useReading` `filterHandle()`. lib: `page/sessionApply.ts` (`sessionOf`, `sessionPatterns`, `STRESS_LINES`,
   `withoutRunaways`, `sessionSummary`, `planOpen`, `portKeyOfProfile`, `normalSession`, `exampleSourceId`),
-  `page/recoverOffer.ts` (`offerKind`, `offerRows`, `readSeen`, `writeSeen`, `SEEN_KEY`); `page/session.ts`'s
+  `page/recoverOffer.ts` (`offerKind`, `offerRows`, BL841 `lateRows`, `readSeen`, `writeSeen`, `SEEN_KEY`); `page/session.ts`'s
   `SessionLogger` gains `port`, `portName`, `colour`, `dest` and `FilterSpec` `on`. Test `page/sessionApply.test.ts`.
   Harness `ui-recover.mjs` (area `recover`), `ui-session.mjs` (area `session`).
 - S5d2, publishing: `components/Serial/SerialNote.tsx` (the status note under the title bar, `data-testid`

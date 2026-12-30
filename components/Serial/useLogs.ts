@@ -58,6 +58,8 @@ export function useLogs(d: LogsDeps) {
   const [version, setVersion] = useState(0);
   const [past, setPast] = useState<FoundLog[]>([]);
   const [scanned, setScanned] = useState(false);
+  /** BL841: the sessions with files here that another tab held at the last look (a new array for each look). */
+  const [others, setOthers] = useState<readonly string[]>([]);
   /** S5e2: the kept folder and its permission have been looked at (recovery on load waits for it). */
   const [checked, setChecked] = useState(false);
   const live = useRef(new Map<string, JournalEntry>());
@@ -249,7 +251,10 @@ export function useLogs(d: LogsDeps) {
         pruned.current = true;
         await rec.prune(root, alive).catch(() => undefined);
       }
-      setPast(await rec.scanLogs(root, alive));
+      const logs = await rec.scanLogs(root, alive);
+      const dirs = held.size ? await rec.sessionDirs(root) : [];
+      setPast(logs);
+      setOthers(dirs.map((d) => d.name).filter((s) => held.has(s) && s !== own));
       setScanned(true);
     } catch (e) {
       sayRef.current(tRef.current('serialLogs.scanFailed', { message: errText(e) }), 'error');
@@ -349,8 +354,8 @@ export function useLogs(d: LogsDeps) {
   }, []);
 
   const api = useMemo(() => ({
-    canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, kept, clearNote: () => setNote(null),
-  }), [canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, kept]);
+    canPick, folder, note, rows, scanned, others, checked, choose, reconnect, forget, scan, download, save, remove, kept, clearNote: () => setNote(null),
+  }), [canPick, folder, note, rows, scanned, others, checked, choose, reconnect, forget, scan, download, save, remove, kept]);
 
   // The harness's handle: the list, this session's entries, and a folder handed over without the picker (an OPFS
   // stand-in where the native dialog cannot be driven).

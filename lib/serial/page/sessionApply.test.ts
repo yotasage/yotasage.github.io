@@ -13,7 +13,7 @@ import { migrate } from './captureMigrate';
 import type { LogRow } from './logs';
 import { checkMacros, macroFromPreset, type Macro } from './macros';
 import { newFilterId, type FilterSpec } from './readingSettings';
-import { offerKind, offerRows, readSeen, writeSeen, MAX_SEEN } from './recoverOffer';
+import { lateRows, offerKind, offerRows, readSeen, writeSeen, MAX_SEEN } from './recoverOffer';
 import { readSession, writeSession } from './session';
 import {
   exampleSourceId, normalSession, planOpen, sessionOf, sessionPatterns, sessionSummary, STRESS_LINES, withoutRunaways,
@@ -167,6 +167,16 @@ test('recovery offers each earlier interrupted or unsaved log once, resumed into
   assert.deepEqual(readSeen(writeSeen(many)), many.slice(-MAX_SEEN));
   assert.deepEqual(readSeen('{"x":1}'), []);
   assert.deepEqual(readSeen('not json'), []);
+});
+
+test('BL841: a further look offers the logs of sessions that were held at the look before and are free now, and no others', () => {
+  const at = (session: string, id: string, status: Parameters<typeof row>[1]) => ({ ...row(`${session}/${id}`, status, 'browser'), session });
+  const rows = [at('dead', '2', 'interrupted'), at('dead', '1', 'unsaved'), at('dead', '3', 'browser'), at('live', '1', 'interrupted'), at('old', '1', 'interrupted')];
+  const keys = (was: string[], held: string[], seen: string[] = []) => lateRows(rows, was, held, new Set(seen)).map((r) => r.key);
+  assert.deepEqual(keys(['dead', 'live'], ['live']), ['dead/1', 'dead/2'], 'not the live tab, and not a log the first look had');
+  assert.deepEqual(keys(['dead', 'live'], ['dead', 'live']), []);
+  assert.deepEqual(keys(['dead'], [], ['dead/1']), ['dead/2'], 'each once');
+  assert.deepEqual(keys([], []), []);
 });
 
 test('BL666: the regexes of the lines a capture takes go to the trial too', () => {

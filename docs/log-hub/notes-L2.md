@@ -36,7 +36,7 @@ moment of the PC fits the first two; their cause was not found. **For `recover` 
 looks for logs once, about 0.4 s after it opens (`useLogs.ts` `scan`), and passes over a session whose lock is still held, so the
 logs of a killed tab whose worker ends late are not offered on that load. Killing a tab and opening the page again 60 times
 gave it twice; both times the log was whole on the disk and the one lock query named the dead session. The code is that of step S5e2,
-and L0 to L2 changed only its import paths; the build before L0 was not looped.
+and L0 to L2 changed only its import paths; the build before L0 was not looped. Fixed the same day, after L2 ([../backlog/done-3.md](../backlog/done-3.md)).
 
 Instrument control and the debug log import nothing that moved (grep), so the bench's page check was not run.
 

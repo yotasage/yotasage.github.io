@@ -202,3 +202,36 @@ export async function runRecover(browser, base, bundle) {
     await context.close();
   }
 }
+
+/** BL841: a killed tab whose lock is freed late. A second tab of the site asks for the dead session's lock before the kill,
+ * so it holds it from then on: the page must not offer the logs while it is held, and must once it is free. */
+export async function runRecoverLate(browser, base, bundle) {
+  const { context, page: first } = await openArea(browser, base, G, { bundle });
+  try {
+    await first.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
+    await first.click('[data-device=lab-board]');
+    await waitFor(first, () => first.evaluate((id) => (window.__serial?.client?.mirrors.get(id)?.size ?? 0) >= 3, LAB), 20000);
+    await first.click('[data-testid=serial-record]');
+    const e = await waitFor(first, async () => (await live(first)).find((x) => x.state === 'open'), 15000, 250);
+    await first.waitForTimeout(2500); // a few lines in the file
+    const sess = await first.evaluate(() => window.__serial.client.session);
+    const holder = await context.newPage();
+    await holder.goto(`${base}/text-case/main`, { waitUntil: 'load', timeout: 60000 });
+    await holder.evaluate((name) => void navigator.locks.request(name, () => new Promise((r) => (window.__free = r))), `serial-journal:${sess}`);
+    await first.close({ runBeforeUnload: false });
+    const got = await waitFor(holder, () => holder.evaluate(() => typeof window.__free === 'function'), 10000);
+    const page = await context.newPage();
+    track(page);
+    await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForSelector('[data-testid=serial-shell]', { timeout: 30000 });
+    await page.waitForTimeout(4000); // nothing must happen: the looks at 0, 1 and 3 s find the lock held
+    const early = (await offers(page)).length;
+    await holder.evaluate(() => window.__free());
+    const t0 = Date.now();
+    const late = await waitFor(page, async () => (await offers(page)).find((x) => x.key === `${sess}/${e?.id}`), 13000);
+    record(G, 'a killed tab whose lock is freed late: not offered while held, offered after it (BL841)', !!e && got && early === 0 && !!late,
+      `${early} offered in 4 s with the lock held; ${late ? `offered ${((Date.now() - t0) / 1000).toFixed(1)} s after it was free` : 'never offered'}`);
+  } finally {
+    await context.close();
+  }
+}
