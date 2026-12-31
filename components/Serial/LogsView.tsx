@@ -25,7 +25,7 @@ import { LiveCounts } from './LogDetails';
 import LogSelection from './LogSelection';
 import LogTabs from './LogTabs';
 import { closeLog, openLog, viewer } from './logViewer';
-import { folderWanted, NoteText, ReconnectBar } from './LogsFolder';
+import { folderWanted, NoteText, ReconnectBar } from '../Logging/LogsFolder';
 import { formatBytes } from './usePorts';
 import type { LoggerLive, Loggers } from './useLoggers';
 import type { Reading } from './useReading';

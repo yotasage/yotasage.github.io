@@ -1,9 +1,9 @@
 // The Inspector's Logger (S5c2, design.md "One home per control", ux.md "Logger editor"): name and file, the rule's
 // include and exclude steps, the format and its time, Values and row (V4: the values it picks, "New capture…", what
-// one row holds and when it is written, LoggerRow.tsx), start and stop, rotation, where it saves (this browser, or a
-// folder: LogsFolder.tsx), its colour, and the live preview over the port's last 200 lines: the trial's verdict (a
-// runaway regex named, D156), how many lines matched and each value's range, the file's header and newest rows as the
-// engine writes them (D605) and a CSV sample. A new logger starts with one click (D150).
+// one row holds and when it is written, ../Logging/LoggerRow.tsx), start and stop, rotation, where it saves (this browser,
+// or a folder: ../Logging/DestSection.tsx), its colour, and the live preview over the port's last 200 lines: the trial's
+// verdict (a runaway regex named, D156), how many lines matched and each value's range, the file's header and newest rows as
+// the engine writes them (D605) and a CSV sample. A new logger starts with one click (D150).
 import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { DEVICE_IDS } from './SerialToolbar';
 import { fileName, type RotateSpec } from '../../lib/logging/rotate';
@@ -24,16 +24,17 @@ import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import { countText, portLabel, stateText } from './LoggersPanel';
-import { DestSection } from './DestSection';
-import { CapturesSection, Field, MarkedRow, Section, ValuesSection, whereText } from './LoggerCaptures';
+import { DestSection } from '../Logging/DestSection';
+import { CapturesSection, Field, MarkedRow, Section, ValuesSection, whereText } from '../Logging/LoggerCaptures';
 import { capturesOf } from '../../lib/logging/capture';
 import { parseTemplate } from '../../lib/logging/template';
 import { valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
 import { colsOf } from '../../lib/logging/page/captureEdit';
 import { checkLoggerValues } from '../../lib/serial/page/modelRead';
 import { rowValues, unknownNames } from '../../lib/logging/page/loggerRow';
-import { RowSection } from './LoggerRow';
-import type { Loggers, PreviewState } from './useLoggers';
+import { RowSection } from '../Logging/LoggerRow';
+import type { PreviewState } from '../Logging/host';
+import type { Loggers } from './useLoggers';
 
 /**
  * V4: the names a logger's row can write (its values in the engine's order, or an inline logger's capture columns)

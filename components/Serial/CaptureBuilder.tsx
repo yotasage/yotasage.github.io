@@ -31,7 +31,7 @@ import ins from '../../styles/PlotterInspector.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import c from '../../styles/SerialCapture.module.css';
 import { CaptureLines, marked, shownLines, type Line } from './CaptureLines';
-import { lineText } from './captureText';
+import { lineText } from '../Logging/captureText';
 import { Examples, RegexField, RegexSection } from './CaptureRegex';
 import { StepCards } from './CaptureSteps';
 import { ValueFields, type UsedLinks } from './CaptureValue';

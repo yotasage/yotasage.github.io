@@ -4,7 +4,7 @@
 text, CSV or JSON; its storage half names the files, writes them to the browser's private storage (OPFS) as the data
 comes, copies them to a picked folder, and finds them again after a crash. `lib/logging/worker/` runs both in a tool's
 worker and has the page's side of it; `lib/logging/page/` is what a page keeps, plans and shows of its loggers and
-captures, without React. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3 and L9 of
+captures, without React; `components/Logging/` has the parts that show them. Moved out of the serial monitor from 2026-12-30 on (steps L1 to L3, L9 and L5a of
 [engine-steps.md](../log-hub/engine-steps.md)). Read this instead of the code, and a file only for what is not here.
 
 ## Who uses it
@@ -26,7 +26,8 @@ captures, without React. Moved out of the serial monitor on 2026-12-30 (steps L1
    sessions through the locks, or recovery takes a file that is being written. Instrument control uses the prefix
    `serial-journal:` too, and must keep it. A new tool gets a `LogRoot` with a prefix that no other prefix begins with.
 3. **`oldData.test.ts` shows both.** Its fixture was written by released code and is never regenerated or edited.
-4. **Nothing here imports from `lib/serial/`, `lib/bench/` or `lib/debuglog/`,** types and tests included
+4. **Nothing here, nor in `components/Logging/`, imports from `lib/serial/`, `lib/bench/`, `lib/debuglog/`, `components/Serial/`
+   or `components/Bench/`,** types and tests included
    (`scripts/check-logging-imports.mjs`, part of `npm run check:repo`). What the engine needs comes in through its own
    types (`LineSource`, `LogSink`, `LogRoot`). A test that needs a tool's parts stays with the tool.
 5. **`journal.ts`, `recover.ts` and `copy.ts` are not in a page's first load.** The worker imports them; a page loads
@@ -201,6 +202,28 @@ Since L9b, what a logger's row, the preview and the capture builder need (all lo
 - [page/explain.ts](../../lib/logging/page/explain.ts) (7 kB): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`
   (D528). Loaded on its first use, with its words (`lib/ui/i18nRegister/serialCapture.ts`).
 
+## A page's parts: `components/Logging/`
+
+React parts of the loggers' page that any tool can show (L5a, D131–D134). They take plain properties and a host, are drawn inside an
+element with the studio's tokens, and use the words `serialLoggers.*` and `serialLogs.*`, which the page registers. The editor and the
+panel around them are still in `components/Serial/` (step L5b).
+
+- [host.ts](../../components/Logging/host.ts) (types only): `LoggersHost` (`list`, `logs`, `setDraft`, `setDest`, `asking`, `cancelRemove`,
+  `remove`), `FolderHost` (`canPick`, `folder`, `note`, `choose`, `reconnect`, `clearNote`), `FolderView`, `FolderNote`, `PreviewState`. The
+  serial monitor's `Loggers` is one as it is.
+- [LoggerCaptures.tsx](../../components/Logging/LoggerCaptures.tsx) (17 kB): `ValuesSection` (the list's values a logger picks, Rename; optional:
+  `pin`, `openCapture`, `newCapture`, `waiting`), `CapturesSection` (a logger's own captures with their preview; optional `pin`), and the
+  editor's `Section`, `Field`, `MarkedRow`, `whereText`. Loaded with the editor.
+- [LoggerRow.tsx](../../components/Logging/LoggerRow.tsx) (15 kB): `RowSection`: columns as chips, names in the file, a text row's template,
+  "When a row is written"; `columnWord`. Loaded with the editor.
+- [DestSection.tsx](../../components/Logging/DestSection.tsx) (3.4 kB): "Saves to". Loaded with the editor, so not in the first load (D130).
+- [LogsFolder.tsx](../../components/Logging/LogsFolder.tsx) (4 kB): `ReconnectBar`, `FolderAsk` (the toolbar's), `NoteText`, `RemoveQuestion`,
+  `folderWanted`. In the serial page's first load.
+- [captureText.ts](../../components/Logging/captureText.ts) (1.6 kB): `captureText`, `linesText`, `lineText`: a capture in a few words; registers
+  the words of `serialCapture`. Used by the serial monitor's captures list, builder and tile Inspector too.
+- Styles: `LoggingFolder.module.css` (the folder's bar and notes, "Saves to"); `SerialLoggers`, `SerialPorts` (button, dialog, `.bad`) and
+  `PlotterInspector` `.module.css`, shared with the serial monitor (D133).
+
 ## Tests
 
 - [arraySource.ts](../../lib/logging/arraySource.ts) (1.3 kB): `ArraySource`, a `LineSource` that is a plain array and
@@ -232,5 +255,7 @@ Since L9b, what a logger's row, the preview and the capture builder need (all lo
 - In `lib/serial/logger/`, since they need the serial monitor's line store (the `Rig`) or its simulated devices:
   `logger`, `captures`, `gate`, `history`, `slow`, `suggest`, `template`, `rule` (throttling too), `format` (rotation
   too), `journal`, `drift` and `anySource` `.test.ts`; time limits in `logger.timing.test.ts`.
+- `components/Logging/` without the serial monitor: `scripts/harness/logging/parts.tsx`, a second tool in small, used by area `parts` of the
+  serial harness's `npm run ui` (`ui-logging-parts.mjs`; it needs no site).
 - In browsers: `scripts/harness/serial/` (`npm run check`, whose rows `logger / …` run both folders' tests, and
   `node check.mjs --storage` for a killed renderer and the copy to a real folder), `scripts/harness/bench/ui/`.

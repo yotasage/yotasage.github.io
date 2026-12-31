@@ -1,7 +1,7 @@
 // The serial monitor's `npm run ui` (S5a1): next build, next start on 3050 (or a base URL given as the first
 // argument), Edge headless with the fake Web Serial in every page and its worker, the areas in turn (UI_ONLY=a,b picks
 // some), then the session's checks: every request to the site itself, no page error, no console error, and the
-// Serial*.module.css files free of raw colours outside SerialTokens.module.css. One table; exit 1 on a FAIL.
+// Serial*.module.css and Logging*.module.css files free of raw colours outside SerialTokens.module.css. One table; exit 1 on a FAIL.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,6 +26,7 @@ import { runOffline } from './ui-offline.mjs';
 import { runLink } from './ui-link.mjs';
 import { runFiles } from './ui-files.mjs';
 import { runKeys } from './ui-keys.mjs';
+import { runParts } from './ui-logging-parts.mjs';
 import { runPerf } from './ui-perf.mjs';
 import { shellConnect, shellPhone, shellSend, shellStart } from './ui-shellfix.mjs';
 import { checkBjs } from './check-bjs.mjs';
@@ -63,7 +64,7 @@ const also = (run, ...more) => async (...a) => {
   }
   if (first) throw first;
 };
-const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect, u4aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: also(runSelect, w1Select), loggers: also(runLoggers, u1aLoggers, u1bLoggers, u2bLoggers, u4aLoggers, u4bLoggers, v0Loggers, v4Loggers), values: also(runValues, u4bValues, v2aValues, v2bValues, v3aValues, v3bValues, w1Values), logs: also(runLogs, u3aLogs, u3bLogs), folder: runFolder, recover: also(runRecover, runRecoverLate), session: also(runSession, v2aSession, v4Session), phone: also(runPhone, shellPhone, u1aPhone, u1bPhone, u3aPhone, u3bPhone, u4aPhone, v0Phone, v2bPhone, v3aPhone, v3bPhone, v6aPhone, w1Phone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys, u1bKeys, u4aKeys), wrap: runWrap, guide: also(u4bGuide, v6aGuide), bjs: runBjs, perf: also(runPerf, v3aPerf) };
+const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect, u4aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: also(runSelect, w1Select), loggers: also(runLoggers, u1aLoggers, u1bLoggers, u2bLoggers, u4aLoggers, u4bLoggers, v0Loggers, v4Loggers), values: also(runValues, u4bValues, v2aValues, v2bValues, v3aValues, v3bValues, w1Values), logs: also(runLogs, u3aLogs, u3bLogs), folder: runFolder, recover: also(runRecover, runRecoverLate), session: also(runSession, v2aSession, v4Session), phone: also(runPhone, shellPhone, u1aPhone, u1bPhone, u3aPhone, u3bPhone, u4aPhone, v0Phone, v2bPhone, v3aPhone, v3bPhone, v6aPhone, w1Phone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys, u1bKeys, u4aKeys), wrap: runWrap, guide: also(u4bGuide, v6aGuide), parts: runParts, bjs: runBjs, perf: also(runPerf, v3aPerf) };
 /** S6b (D336): area perf (ui-perf.mjs, about 5 minutes) is `npm run perf`'s; `npm run ui` runs it only when named. */
 const BY_NAME_ONLY = new Set(['perf']);
 /** Area bjs (S5d1): B-JS of the build just made (or the newest build), by check-bjs.mjs. */
@@ -93,7 +94,7 @@ AREAS.keys = also(AREAS.keys, w4Keys);
 function tokenProblems() {
   const dir = join(ROOT, 'styles');
   const out = [];
-  for (const f of readdirSync(dir).filter((x) => /^Serial.*\.module\.css$/.test(x) && x !== 'SerialTokens.module.css')) {
+  for (const f of readdirSync(dir).filter((x) => /^(Serial|Logging).*\.module\.css$/.test(x) && x !== 'SerialTokens.module.css')) {
     const text = readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of text.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(|--ds-/g)) out.push(`${f}: ${m[0]}`);
   }

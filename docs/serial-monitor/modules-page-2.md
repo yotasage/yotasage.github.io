@@ -51,9 +51,9 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
   `ValuesSection` or, for a logger with captures of its own (D551), `CapturesSection`, then `RowSection`; `rowOf`
   gives the row's names (`rowValues`) and V1b's check (`checkLoggerValues`, `serial-le-row-problem`). The preview's
   file lines (`serial-le-head[data-skipped]`, `serial-le-skipped`) are the header and the newest rows (D605).
-- `components/Serial/LoggerCaptures.tsx`: `ValuesSection` with "New capture…" (`serial-le-new-capture`, the wait note
+- `components/Logging/LoggerCaptures.tsx`: `ValuesSection` with "New capture…" (`serial-le-new-capture`, the wait note
   `serial-le-new-waits`; D601), ticks through `pickValues`; `CapturesSection` without "Keep the last value".
-- `components/Serial/LoggerRow.tsx` (lazy, with the editor): `RowSection` (`serial-le-row`); CSV and JSON chips
+- `components/Logging/LoggerRow.tsx` (lazy, with the editor): `RowSection` (`serial-le-row`); CSV and JSON chips
   (`serial-le-row-cols`, `serial-le-col[data-column][data-header]` focusable, Alt+← Alt+→ move, Delete removes, with
   `serial-le-col-left`/`-right`/`-remove` and a value's `serial-le-col-header`), "+ Add a column…"
   (`serial-le-col-add`), the shared-header note `serial-le-col-shared`; text: `serial-le-text-kind` (line | template),
@@ -156,7 +156,7 @@ Decisions D670–D677; notes in [notes-W3.md](notes-W3.md).
 
 Decisions D690–D697; notes in [notes-W5.md](notes-W5.md).
 
-- `components/Serial/LoggerRow.tsx`: `NamesInFile` (`serial-le-names`, label `#serial-le-names-label`, rows of
+- `components/Logging/LoggerRow.tsx`: `NamesInFile` (`serial-le-names`, label `#serial-le-names-label`, rows of
   `HeaderInput` `serial-le-col-header[data-column]`, `serial-le-col-header-bad`); the chip's `serial-le-col-head`
   (`→ header`); `TextRow` takes `headers` for `unknownNames`. Styles `.names`, `.nameLabel`, `.nameInput`, `.nameBad`
   in `SerialLoggers.module.css`.

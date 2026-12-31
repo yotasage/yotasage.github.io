@@ -5,7 +5,7 @@
 // limits live in *.timing.test.ts, run by `npm run test:timing` only), that every harness starts Chromium or Edge
 // through the shared kit (scripts/check-launches.mjs), that the placeholders of translated sentences are the
 // same in both languages and filled where used (scripts/check-placeholders.mjs), that no translated sentence is
-// left that nothing uses (scripts/check-i18n-unused.mjs), and that the shared logging engine imports nothing from the
+// left that nothing uses (scripts/check-i18n-unused.mjs), and that the shared logging code imports nothing from the
 // tools that use it (scripts/check-logging-imports.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
@@ -1094,7 +1094,7 @@ const checks = [
   ['Placeholders of translated sentences (same in EN and NB, filled where used, BL729)', checkPlaceholders],
   ['Translation keys that nothing uses (BL731)', checkUnusedKeys],
   ['CSS modules shared by two tools (they put one\'s styles into the other\'s first load, BL755)', () => sharedCssProblems(root)],
-  ['Shared logging engine (lib/logging imports nothing from serial, bench or debuglog)', () => loggingImportProblems(root, stripCommentsSimple)],
+  ['Shared logging code (lib/logging and components/Logging import nothing from serial, bench or debuglog)', () => loggingImportProblems(root, stripCommentsSimple)],
   ['Studio CSS tokens (Plotter*, Inl*, Fft*: no raw colours or --ds-* outside StudioTokens)', plotterCssTokenProblems],
 ];
 

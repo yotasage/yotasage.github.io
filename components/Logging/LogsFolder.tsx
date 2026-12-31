@@ -5,13 +5,12 @@
 import { useEffect, useRef } from 'react';
 import type { TFunc } from '../../lib/ui/i18n';
 import lg from '../../styles/SerialLoggers.module.css';
-import lgs from '../../styles/SerialLogs.module.css';
+import lgs from '../../styles/LoggingFolder.module.css';
 import pp from '../../styles/SerialPorts.module.css';
-import type { Loggers } from './useLoggers';
-import type { FolderNote } from './useLogs';
+import type { FolderNote, LoggersHost } from './host';
 
 /** Whether any logger saves to the folder (then a folder that needs its permission again asks). */
-export const folderWanted = (lo: Loggers): boolean => lo.list.some((e) => e.dest === 'folder');
+export const folderWanted = (lo: Pick<LoggersHost, 'list'>): boolean => lo.list.some((e) => e.dest === 'folder');
 
 /** The words of the last pick that gave no folder. */
 export function NoteText({ t, note, onClose }: { t: TFunc; note: FolderNote | null; onClose: () => void }) {
@@ -25,7 +24,7 @@ export function NoteText({ t, note, onClose }: { t: TFunc; note: FolderNote | nu
 }
 
 /** "Reconnect folder" as a bar (the Logs section and the editor). */
-export function ReconnectBar({ t, lo, testId = 'serial-folder-ask' }: { t: TFunc; lo: Loggers; testId?: string }) {
+export function ReconnectBar({ t, lo, testId = 'serial-folder-ask' }: { t: TFunc; lo: Pick<LoggersHost, 'logs'>; testId?: string }) {
   const f = lo.logs.folder;
   if (f.kind !== 'ask') return null;
   return (
@@ -44,7 +43,7 @@ export function ReconnectBar({ t, lo, testId = 'serial-folder-ask' }: { t: TFunc
 }
 
 /** The toolbar's "Reconnect folder" while a folder logger waits for it (every width; S5d's sheets host the rest). */
-export function FolderAsk({ t, lo }: { t: TFunc; lo: Loggers }) {
+export function FolderAsk({ t, lo }: { t: TFunc; lo: Pick<LoggersHost, 'list' | 'logs'> }) {
   const f = lo.logs.folder;
   if (f.kind !== 'ask' || !folderWanted(lo)) return null;
   return (
@@ -55,7 +54,7 @@ export function FolderAsk({ t, lo }: { t: TFunc; lo: Loggers }) {
 }
 
 /** ux.md: "deleting one with unsaved lines asks". The lines stay in Logs; undo brings the logger back. */
-export function RemoveQuestion({ t, lo }: { t: TFunc; lo: Loggers }) {
+export function RemoveQuestion({ t, lo }: { t: TFunc; lo: Pick<LoggersHost, 'asking' | 'cancelRemove' | 'remove'> }) {
   const ref = useRef<HTMLDialogElement>(null);
   const a = lo.asking;
   useEffect(() => {

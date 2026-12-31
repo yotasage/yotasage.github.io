@@ -58,6 +58,7 @@
     "components/Regex/**/*",
     "pages/regex/**/*",
     "components/Equations/**/*",
+    "components/Logging/**/*",
     "lib/simsetup/**/*",
     "components/SimSetup/**/*",
     "lib/stimulus/**/*",

@@ -15,6 +15,7 @@ import { logRows, type LogRow } from '../../lib/serial/page/logs';
 import type { StorageEvent } from '../../lib/serial/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { WaitHandle } from '../../lib/waits/registry';
+import type { FolderNote } from '../Logging/host';
 import { waits } from './waits';
 
 type RecoverModule = typeof import('../../lib/logging/recover');
@@ -28,12 +29,6 @@ const loadCopy = () => import('../../lib/logging/copy') as Promise<CopyModule>;
 export type FolderState =
   | { kind: 'none' }
   | { kind: 'ready' | 'ask'; handle: FileSystemDirectoryHandle; name: string; refused?: boolean };
-
-/** Why the last pick gave no folder (the system-folder refusal is a `cancel`: Edge rejects it the same way). */
-export interface FolderNote {
-  why: 'cancel' | 'gesture' | 'error' | 'store';
-  message: string;
-}
 
 export interface LogsDeps {
   t: TFunc;

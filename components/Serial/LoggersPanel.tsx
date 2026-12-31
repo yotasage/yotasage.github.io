@@ -12,7 +12,7 @@ import lg from '../../styles/SerialLoggers.module.css';
 import Popover from './Popover';
 import { formatBytes } from './usePorts';
 import type { Loggers } from './useLoggers';
-import { FolderAsk, folderWanted, ReconnectBar, RemoveQuestion } from './LogsFolder';
+import { FolderAsk, folderWanted, ReconnectBar, RemoveQuestion } from '../Logging/LogsFolder';
 import { FoldHead, LoggersLight } from './SectionFold';
 import { activeLoggers } from '../../lib/serial/page/values';
 import { shownPort } from '../../lib/serial/simPorts';

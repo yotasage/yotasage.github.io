@@ -189,6 +189,8 @@ page's client and the read of an open log ([notes-L3b.md](notes-L3b.md)). **L3 i
 
 ### L5. The shared editor's components
 
+**L5a built 2026-12-31:** [notes-L5a.md](notes-L5a.md), with the host and what L5b meets.
+
 - **Moves** to `components/Logging/`: `LoggerRow.tsx`, `LoggerCaptures.tsx`, `LogsFolder.tsx`, `DestSection.tsx` (L5a: they take props or
   a few `lo.*` members), then `LoggerEditor.tsx`, `LoggersPanel.tsx` with `LoggerEditorHost` (L5b; research-engine.md
   section 4). The port choice becomes the `sourcePicker` slot; `capabilities.raw` is false in the hub (D55).
@@ -267,7 +269,7 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 | `docs/bench/modules.md` | 40,342 B | L1 | 600 B left: a line on the storage gets shorter, never longer |
 | `docs/serial-monitor/modules-page.md` | 35,554 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |
 | `lib/serial/worker/core.ts` | 26,467 B | L3a | Was 33,453 B before L3a |
-| `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file |
+| `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file. 31,123 B since L5a |
 | `lib/logging/logger.ts` | 31,733 B | L0, L2, L4 | **Split before L4** (`row.ts`); L4 adds 3–5 kB (**Unsure**) |
 | `lib/serial/client.ts` | 24,615 B | L3b | Was 26,145 B before L3b |
 | `components/Serial/LoggerEditor.tsx` | 24,731 B | L5 | Slots and capabilities add 1–2 kB: fits |

@@ -5,12 +5,12 @@ import type { LoggerDest, LoggerEntry } from '../../lib/logging/page/loggers';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
-import lgs from '../../styles/SerialLogs.module.css';
+import lgs from '../../styles/LoggingFolder.module.css';
 import { NoteText, ReconnectBar } from './LogsFolder';
-import type { Loggers } from './useLoggers';
+import type { LoggersHost } from './host';
 
 /** The editor's Saves to: choices applied at once (one undo entry each, D180), the folder's state and its words. */
-export function DestSection({ t, lo, e, isNew }: { t: TFunc; lo: Loggers; e: LoggerEntry; isNew: boolean }) {
+export function DestSection({ t, lo, e, isNew }: { t: TFunc; lo: Pick<LoggersHost, 'logs' | 'setDraft' | 'setDest'>; e: LoggerEntry; isNew: boolean }) {
   const L = lo.logs;
   const cur: LoggerDest = !L.canPick && e.dest === 'folder' ? 'download' : e.dest;
   const options: LoggerDest[] = L.canPick ? ['browser', 'folder'] : ['browser', 'download'];

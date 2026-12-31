@@ -12,7 +12,7 @@ import type { SourceMirror } from '../../lib/serial/mirror';
 import type { ListCapture } from '../../lib/logging/page/captureList';
 import type { LoggerDest, LoggerEntry, Placed, PortRef } from '../../lib/logging/page/loggers';
 import { unsavedLines } from '../../lib/serial/page/logs';
-import type { LoggerPreview, PreviewLine } from '../../lib/logging/page/loggerPreview';
+import type { PreviewLine } from '../../lib/logging/page/loggerPreview';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import type { UndoHistory } from '../../lib/serial/page/undo';
 import type { Settings, SettingsHub } from '../../lib/serial/settings';
@@ -21,6 +21,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import { shownPort } from '../../lib/serial/simPorts';
 import { CURATED_SWATCHES } from '../../lib/ui/swatches';
 import type { WaitHandle } from '../../lib/waits/registry';
+import type { PreviewState } from '../Logging/host';
 import type { SourceEntry, ValuePick } from './types';
 import { waits } from './waits';
 import { useLogs } from './useLogs';
@@ -53,16 +54,6 @@ export interface LoggersDeps {
   /** Shows the Inspector (the editor's place). */
   openInspector: () => void;
 }
-
-/** The editor's preview state (D155, D156). */
-export type PreviewState =
-  | { kind: 'idle' }
-  | { kind: 'trying'; where: string }
-  | { kind: 'ok'; result: LoggerPreview; untried: boolean }
-  /** A regex took the trial's whole second on one line: named, never saved (D45, D156). */
-  | { kind: 'runaway'; where: string; line: number; text: string; ms: number }
-  | { kind: 'error'; where: string; message: string }
-  | { kind: 'nolines' };
 
 export interface Draft {
   entry: LoggerEntry;

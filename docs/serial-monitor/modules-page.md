@@ -1,6 +1,7 @@
 # Serial monitor: module map, the page
 
-The page’s files (`pages/serial-monitor/main.tsx`, `components/Serial/`, `styles/Serial*.module.css`, the words). The engine, worker and harness are in [modules.md](modules.md).
+The page’s files (`pages/serial-monitor/main.tsx`, `components/Serial/`, `styles/Serial*.module.css`, the words). The engine, worker and harness are in [modules.md](modules.md); the loggers' parts
+shared with other tools, `components/Logging/`, in [the logging map](../logging/modules.md).
 From V3a (the capture builder) on: [modules-page-2.md](modules-page-2.md).
 
 ## The page — shell, start screen, terminal (S5a1)
@@ -59,8 +60,8 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `page/values.test.ts`. Harness `ui-values.mjs` (area `values`).
 - S5e1, storage: `useLogs.ts` (the folder kept in IndexedDB and posted to the worker while granted, Reconnect, the
   copy's waits, Firefox's downloads, the Logs list, `window.__serialLogs`; D180–D191; used by `useLoggers` as
-  `lo.logs`); the Logs list, since U3a the Logs view (LogsView.tsx, LogDetails.tsx); `DestSection.tsx` (the editor's Saves to, loaded with it since L9b), `LogsFolder.tsx` (`ReconnectBar`, `FolderAsk` on the
-  toolbar, `NoteText`, `RemoveQuestion`); `styles/SerialLogs.module.css`; `lib/ui/i18n/serialLogs.ts` + `serialLogsNb.ts`. lib:
+  `lo.logs`); the Logs list, since U3a the Logs view (LogsView.tsx, LogDetails.tsx); the folder's controls and the editor's Saves to are
+  in `components/Logging/` since L5a ([map](../logging/modules.md)); `lib/ui/i18n/serialLogs.ts` + `serialLogsNb.ts`. lib:
   `page/folder.ts` (`loadFolder`, `saveFolder`, `folderPermission`, `pickFolder`, `FOLDER_DB`), `page/logs.ts`
   (`LogRow`, `LogStatus`, `liveStatus`, `logRows`, `rowActions`, `unsavedLines`). Engine:
   `Journal.destOf`, `entry`, `forget`; protocol `logger add … dest`, `loggerDest`, `entry`; `SerialClient.addLogger(spec,
@@ -182,7 +183,7 @@ Key map and the Inspector’s reading sections (S6d2):
 
 ## The editor's captures and Port field (U2b)
 
-- `LoggerCaptures.tsx` (the Captures section: rows, each capture's preview, the columns list with pins, Keep the last value; also the editor's `Section`, `Field`, `MarkedRow`, `whereText`), loaded with `LoggerEditor.tsx`, which has the Port field (`PortField`) and picks a port for a logger made with no port shown (D395–D406).
+- `LoggerCaptures.tsx` (in `components/Logging/` since L5a; the Captures section: rows, each capture's preview, the columns list with pins, Keep the last value; also the editor's `Section`, `Field`, `MarkedRow`, `whereText`), loaded with `LoggerEditor.tsx`, which has the Port field (`PortField`) and picks a port for a logger made with no port shown (D395–D406).
 - lib `captureEdit.ts` and `loggerPreview.ts` (`previewCaptures`, `LoggerPreview.caps`) in `lib/logging/page/`, `lib/serial/page/portChoices.ts` (`portChoices`, `profileKey`, `defaultChoice`; test `portChoices.test.ts`).
 - `useLoggers.ts`: `Draft.ask`, New logger and Record with no port, the move in `saveDraft` (one undo entry, `serialLoggers.undo.move`), `sources` and `profiles` on its API. `LoggersPanel.tsx`: + and Record on with no port.
 - Harness `ui-u2b.mjs` (`u2bLoggers`, area `loggers`).
@@ -241,8 +242,8 @@ Key map and the Inspector’s reading sections (S6d2):
 - `ValuesStrip.tsx`: "+ Tile" (`serial-values-tile`, D565), the title names value and port, colour from a logger of the
   port picking the value. `TileInspector.tsx`: `TileFrom` (Comes from `serial-ti-from[data-port][data-value][data-capture]`, D730's note `serial-ti-every` when a logger of the port with steps picks the value, and `serial-le-pin-every` in LoggerEditor.tsx at the pin,
   `serial-ti-waits`, Port `serial-ti-port`, Value `serial-ti-pick`, "Edit the capture" `serial-ti-logger`).
-  `PortSelect.tsx` (the Port field's grouped list, shared with LoggerEditor's PortField). `captureText.ts` (a capture in a
-  few words; registers serialCapture's words). `LoggerCaptures.tsx`: `ValuesSection` (`serial-le-values`,
+  `PortSelect.tsx` (the Port field's grouped list, shared with LoggerEditor's PortField). `captureText.ts` and `LoggerCaptures.tsx` are in
+  `components/Logging/` since L5a: `ValuesSection` (`serial-le-values`,
   `serial-le-value[data-value]`, `serial-le-rename`, `serial-le-rename-input`, `serial-le-everyline`) and
   `CapturesSection`'s `adding`/`offset`; `LoggersPanel.tsx` `stateText(…, missing)` (state `blocked`, D567).
 - `useReading.ts`: `seedExample(id, dev, model)` (captures, loggers, tiles and rules one undo entry);

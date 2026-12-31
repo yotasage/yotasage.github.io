@@ -21,7 +21,7 @@ import cl from '../../styles/SerialCapList.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import vs from '../../styles/SerialValues.module.css';
-import { captureText, linesText } from './captureText';
+import { captureText, linesText } from '../Logging/captureText';
 import { portLabel } from './LoggersPanel';
 import { loadModel } from './modelLoad';
 import type { Loggers } from './useLoggers';

@@ -20,7 +20,7 @@ import css from '../../styles/SerialValues.module.css';
 import type { SourceEntry } from './types';
 import type { Values } from './useValues';
 import type { Loggers } from './useLoggers';
-import { captureText } from './captureText';
+import { captureText } from '../Logging/captureText';
 import PortSelect from './PortSelect';
 import { DEVICE_IDS } from './SerialToolbar';
 import { shownPort, simPortName } from '../../lib/serial/simPorts';

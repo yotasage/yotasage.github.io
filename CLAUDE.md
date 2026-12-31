@@ -254,7 +254,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `howto.md` for visitors, decisions in `decisions*.md` (D346 on in `decisions-build-5.md`), `test-files.md` (the owner's
   Pico 2 on COM11: what it prints, which commands the harness may send, never 1200 baud). **Where code lives: the module
   map**, `modules.md` (`lib/serial/` engine, `lib/serial/logger/`, `lib/serial/worker/`, `lib/serial/devices/`, the
-  harness; the logging engine, shared with other tools, in `lib/logging/`: [docs/logging/modules.md](docs/logging/modules.md)) and `modules-page.md` (`components/Serial/`, `styles/Serial*.module.css`, words in `lib/ui/i18n/serial*.ts`,
+  harness; the logging engine, shared with other tools, in `lib/logging/`, and its page parts in `components/Logging/`: [docs/logging/modules.md](docs/logging/modules.md)) and `modules-page.md` (`components/Serial/`, `styles/Serial*.module.css`, words in `lib/ui/i18n/serial*.ts`,
   English and `*Nb.ts`, words of a lazy part with that part); read the part you need rather than the code. Checks in
   `scripts/harness/serial/`: `npm run check` (engine, worker, devices), `npm run ui` (next build, then the areas in Edge
   with a fake Web Serial in page and worker), `npm run perf`, `soak`, `background`, `pico` (the real board, after the
@@ -277,7 +277,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   D87 on in `decisions-2.md`: O11 answered 2026-12-18, WebSocket only with POST reserved; steps 0–6), `protocol.md`
   (the link protocol, version 1, with `protocol-ws.md` and `protocol-post.md`, checked in four review rounds by two other LLMs; frozen only after the link
   rehearsal's lab run and the owner's fault tests at home, D89; the night of 2026-12-18 did the rest, `night-2026-12-18.md`), `reviews.md`, `engine-steps.md` (moving the serial monitor's logging
-  engine into `lib/logging/`, L0–L10; storage, loggers, the worker's `LogHost` and the page's `LogClient` are there since L1 to L3, the page's logic of loggers and captures (lists, builder, row, preview) since L9), `research-*.md`; the rules for any connection beyond the site in
+  engine into `lib/logging/`, L0–L10; storage, loggers, the worker's `LogHost` and the page's `LogClient` are there since L1 to L3, the page's logic of loggers and captures (lists, builder, row, preview) since L9, the first page parts of the loggers in `components/Logging/` since L5a), `research-*.md`; the rules for any connection beyond the site in
   [docs/connections/policy.md](docs/connections/policy.md). Branch `log-hub` in the worktree `E:\repos\yotasage-log-hub`:
   the step-1 measurements M1–M21 (owner's go 2026-12-13; scripts in `scripts/harness/log-hub/measure/`, each leaving
   `docs/log-hub/notes-M<n>.md`), one agent at a time. Kits in `scripts/harness/log-hub/`: `reach/` (the test the owner

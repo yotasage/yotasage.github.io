@@ -15,7 +15,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
-import type { PreviewState } from './useLoggers';
+import type { PreviewState } from './host';
 import { valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
 import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import { captureText } from './captureText';
