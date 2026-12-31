@@ -104,3 +104,8 @@ and BL851 (some fields of the logger editor are the browser's bare boxes). Both 
 ## Not checked
 
 `npm run check`, `perf`, `soak`, `background`, the real board and Instrument control's page (nothing in `lib/` changed), Firefox and Safari.
+
+## Checked again by the coordinator (2026-12-31)
+
+The six areas with the time limits once more, on a quiet PC (6 to 20 % load): 161 rows, 160 PASS, 1 FAIL, which is the latency with four tiles, a
+p95 of 20.4 ms of 20 (BL776). The other seven that failed on the busy PC kept their limits.
