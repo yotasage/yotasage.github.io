@@ -107,3 +107,13 @@ the first line (BL847). It did so before too.
 
 BL847 was worse than first noted: the error also took the batch's lines from every logger after the faulty one. It is fixed
 (a named column that the first values lack stays empty), with a test of its own (`lateColumns.test.ts`).
+
+**The release checks on `468e6318`,** those that failed on a busy PC run again on a quiet one:
+
+- Unit tests 3,144 (3 skipped, 0 failed; Node 22: 4 skipped). First load 116.0 kB. Every page of the site: 589 of 590, and the one (the
+  Scratchpad's typing) passed three of three later. Speed tests 27 of 27, twice. Instrument control: the known BL840, and all over serial.
+- `npm run ui`: 437 rows, 434 PASS, 3 FAIL, all B-LATENCY with a p95 of 20.3 to 20.5 ms of 20 (BL776). Not run again.
+- `npm run check`: the first run failed two time limits (B-FIND, the journal's flush), which passed in the second. The second failed
+  B-RATE-LOG 4× in two rows: a stall of 2.8 s and a refused write (BL849). Neither came back.
+- **B-RATE-LOG 4× against the published build** (`85c3466b`), eight runs each in mixed order, no failure in either. The longest backlog of a run: 31
+  to 118 ms before (median 74), 33 to 222 after (median 60); p95 14.2 to 16.5 and 14.1 to 17.4. No difference shown; the longest ones hold one slow write.
