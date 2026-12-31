@@ -1,5 +1,5 @@
 // V3a (R24–R27, D502, D503, D508; D580–D589; shared since L9b): the capture builder's logic, framework-free and loaded
-// with the builder (components/Serial/CaptureBuilder.tsx): which step kinds fit at a place (D520's order), a new step of a kind, the
+// with the builder (components/Logging/CaptureBuilder.tsx): which step kinds fit at a place (D520's order), a new step of a kind, the
 // capture a value clicked in the terminal suggests (V1a's suggestSteps, the list's own when it has the same steps),
 // an example made a capture of the list (V5a), the capture as the engine runs it (with its modifiers: mods.ts is loaded
 // here), its value and spans on a line, a marker for the terminal's rows, "Edit" (steps → a hand-written regex) and

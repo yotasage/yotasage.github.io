@@ -10,7 +10,8 @@ import type { LineValues } from '../../lib/logging/page/captureBuild';
 import type { ListCapture, PairValue } from '../../lib/logging/page/captureList';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
-import c from '../../styles/SerialCapture.module.css';
+import c from '../../styles/CaptureBuilder.module.css';
+import type { UsedLinks } from './host';
 
 const MOD_KINDS: readonly ValueMod['kind'][] = ['lower', 'upper', 'trim', 'replace', 'scale', 'words', 'decimals'];
 
@@ -128,19 +129,16 @@ function Result({ t, v }: { t: TFunc; v: LineValues['values'][number] | undefine
   return <p className={c.result} data-testid="serial-cb-result" data-text={v.text}>= {v.text}{v.unit ? ` ${v.unit}` : ''}{n}</p>;
 }
 
-export interface UsedLinks {
-  tiles: { id: string; label: string }[];
-  loggers: { id: string; label: string }[];
-}
-
-function UsedBy({ t, used, onTile, onLogger }: { t: TFunc; used: UsedLinks; onTile?: (id: string) => void; onLogger?: (id: string) => void }) {
-  const none = used.tiles.length + used.loggers.length === 0;
+function UsedBy({ t, used, onTile, onLogger }: { t: TFunc; used: UsedLinks; onTile?: (id: string) => void; onLogger: (id: string) => void }) {
+  // a tile is named only where it can be opened
+  const tiles = onTile ? used.tiles ?? [] : [];
+  const none = tiles.length + used.loggers.length === 0;
   return (
     <p className={c.used} data-testid="serial-cb-used">
       <span>{t('serialCapture.b.usedBy')}</span>
       {none && <span>{t('serialCapture.b.usedNone')}</span>}
-      {used.tiles.map((x) => <button key={`t${x.id}`} type="button" className={c.linkBtn} onClick={() => onTile?.(x.id)} data-testid="serial-cb-used-tile">{t('serialCapture.b.usedTile', { name: x.label })}</button>)}
-      {used.loggers.map((x) => <button key={`l${x.id}`} type="button" className={c.linkBtn} onClick={() => onLogger?.(x.id)} data-testid="serial-cb-used-logger">{t('serialCapture.b.usedLogger', { name: x.label })}</button>)}
+      {tiles.map((x) => <button key={`t${x.id}`} type="button" className={c.linkBtn} onClick={() => onTile?.(x.id)} data-testid="serial-cb-used-tile">{t('serialCapture.b.usedTile', { name: x.label })}</button>)}
+      {used.loggers.map((x) => <button key={`l${x.id}`} type="button" className={c.linkBtn} onClick={() => onLogger(x.id)} data-testid="serial-cb-used-logger">{t('serialCapture.b.usedLogger', { name: x.label })}</button>)}
     </p>
   );
 }
@@ -185,7 +183,7 @@ export function ValueFields({ t, cap, set, values, used, nameErr, onTile, onLogg
   /** A message about a value's name (taken, not a name), by its place. */
   nameErr: (i: number) => string | null;
   onTile?: (id: string) => void;
-  onLogger?: (id: string) => void;
+  onLogger: (id: string) => void;
 }) {
   const rows = rowsOf(cap);
   return (

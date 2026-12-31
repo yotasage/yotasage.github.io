@@ -9,7 +9,7 @@ import type { ExplainPiece } from '../../lib/logging/page/explain';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import lg from '../../styles/Loggers.module.css';
-import c from '../../styles/SerialCapture.module.css';
+import c from '../../styles/CaptureBuilder.module.css';
 
 type ExplainModule = typeof import('../../lib/logging/page/explain');
 let explainMod: Promise<ExplainModule> | null = null;

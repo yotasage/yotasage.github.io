@@ -7,7 +7,7 @@ import { addable, kindsAt, moveStep, newStep, phaseOf, type StepRun } from '../.
 import { MAX_COUNT, MAX_DIGITS, MAX_STEP_TEXT, READS, SEPARATORS, type ReadAs, type Separator, type Step, type StepKind } from '../../lib/logging/steps';
 import type { TFunc } from '../../lib/ui/i18n';
 import { NumberInput } from '../UI/Fields';
-import c from '../../styles/SerialCapture.module.css';
+import c from '../../styles/CaptureBuilder.module.css';
 
 const SEP_WORD: Record<Separator, string> = { ',': 'comma', ';': 'semicolon', '\t': 'tab', ' ': 'space', '|': 'bar' };
 const GROUPS = ['lines', 'narrow', 'read'] as const;

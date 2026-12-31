@@ -37,7 +37,7 @@ import { useLoggers, type Loggers } from './useLoggers';
 import lgcss from '../../styles/Loggers.module.css';
 import { loadModel, modelHub } from './modelLoad';
 import { useValues } from './useValues';
-import { useCaptureEdit } from './useCaptureEdit';
+import { useCaptureEdit } from '../Logging/useCaptureEdit';
 import ValuesStrip, { AwakeChip, TilePin } from './ValuesStrip';
 import { RecoverBar, SaveMenu } from './SessionUi';
 import { useSession } from './useSession';

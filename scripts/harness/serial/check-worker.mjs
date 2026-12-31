@@ -22,11 +22,11 @@ import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, LIB_DI
 export const WORKER_CHECK_PORT = 3052;
 
 /** lib/serial with its devices, loggers and worker, lib/logging/worker/ and what they import of lib/logging (not
- * spawn.ts: import.meta cannot run in the classic bundle). */
+ * spawn.ts and spawnTrial.ts: import.meta cannot run in the classic bundle). */
 export function compileAll({ tests = false } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-worker-'));
   const ts = (dir) => readdirSync(join(SERIAL, dir)).filter((f) => f.endsWith('.ts') && (tests ? dir === 'worker' : !f.endsWith('.test.ts')) && f !== 'spawn.ts').map((f) => join(SERIAL, dir, f));
-  const host = readdirSync(join(LOGGING_DIR, 'worker')).filter((f) => f.endsWith('.ts') && (tests || !f.endsWith('.test.ts'))).map((f) => join(LOGGING_DIR, 'worker', f));
+  const host = readdirSync(join(LOGGING_DIR, 'worker')).filter((f) => f.endsWith('.ts') && (tests || !f.endsWith('.test.ts')) && f !== 'spawnTrial.ts').map((f) => join(LOGGING_DIR, 'worker', f));
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,

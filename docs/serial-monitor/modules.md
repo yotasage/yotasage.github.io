@@ -123,7 +123,7 @@ files that need the rest of `lib/serial/`, and the tests that run the engine on 
   on the real clock). **Time limits live in `*.timing.test.ts`**, run by `npm run test:timing` on a quiet PC and never
   by `npm test` or CI (T2, [docs/testing/notes-T2.md](../testing/notes-T2.md)): also `page/colorRules.timing.test.ts`
   (60 rows a frame under 1 ms), `worker/core.timing.test.ts` (a signal change within 500 ms, the fire hose's rate and
-  batch time, a stall within 2 s) and `worker/trial.timing.test.ts` (a runaway stopped within 1 s).
+  batch time, a stall within 2 s) and `lib/logging/worker/trial.timing.test.ts` (a runaway stopped within 1 s).
 
 ## lib/serial/ — the port layer (S4a)
 
@@ -167,7 +167,7 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 - [../mirror.ts](../../lib/serial/mirror.ts) (11 kB): `SourceMirror` (RowSource). `ValueTrack` is in `lib/logging/valueTrack.ts` since L3b (page/newerText.ts, with the Captures rows, picks the newest among tracks).
 - Tests: [core.test.ts](../../lib/serial/worker/core.test.ts), [rows.test.ts](../../lib/serial/worker/rows.test.ts), [readOpen.test.ts](../../lib/serial/worker/readOpen.test.ts) (a log still being written, read through client, core and host).
 - Harness: [check-worker.mjs](../../scripts/harness/serial/check-worker.mjs) (port 3052; `--seconds`, `--long`, `--only`) and [page/worker-check.js](../../scripts/harness/serial/page/worker-check.js); `node check.mjs --worker`. logger.ts gained the pause reason `restart` and times only the rule in D45's checks (D67).
-- S4c additions: `repeats.ts` (`Repeats`, `RepeatSchedule` moved here and re-exported by page/macros.ts, `RepeatInfo`, `checkRepeat`; D110), `trial.ts` + `trial.worker.ts` (`trialRegExp`, `runTrial`, `serveTrial`; D113), `trialClient.ts` (`RegexTrial`, `TrialResult`); spawn.ts `spawnTrialWorker`, `regexTrial`, `trialRegex`. Tests repeats.test.ts, trial.test.ts; harness check-s4c.mjs (port 3053, `--only`), page/s4c-check.js, `node check.mjs --s4c`.
+- S4c additions: `repeats.ts` (`Repeats`, `RepeatSchedule` moved here and re-exported by page/macros.ts, `RepeatInfo`, `checkRepeat`; D110), the regex trial (D113; in [lib/logging/worker/](../logging/modules.md) since step L10). Tests repeats.test.ts; harness check-s4c.mjs (port 3053, `--only`), page/s4c-check.js, `node check.mjs --s4c`.
 
 ## The page
 

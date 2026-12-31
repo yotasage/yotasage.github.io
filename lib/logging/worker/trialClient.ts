@@ -4,7 +4,7 @@
 // on named, and a fresh worker started for the next try. A new run while one is in flight supersedes it (its worker is
 // replaced, as one exec cannot be cut). Without workers (none can be made, or the script fails to load) nothing is
 // tried: the pattern is only compiled on the page and the result says so (`untried`), and the editor accepts it with a
-// warning. Spawning is passed in (spawn.ts), so this file loads in Node and the harness.
+// warning. Spawning is passed in (spawnTrial.ts), so this file loads in Node and the harness.
 
 import { TRIAL_TIMEOUT_MS, trialRegExp, type TrialMode, type TrialReply, type TrialRequest } from './trial';
 

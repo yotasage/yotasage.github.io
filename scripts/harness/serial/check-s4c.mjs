@@ -4,7 +4,7 @@
 //  - D112 commands on connect with raw bytes, byte-exact at the open and again after a replug.
 //  - D113 the regex trial: a normal pattern over 200 lines within B-PREVIEW (50 ms, warm), a catastrophic one stopped at
 //    the 1 s limit with the line it stalled on while the serial worker and the page carry on, and no worker (untried).
-// The repeat and trial unit tests run first (lib/serial/worker/{repeats,trial}.test.ts). `node check-s4c.mjs` alone, or
+// The repeat and trial unit tests run first (lib/serial/worker/repeats.test.ts, lib/logging/worker/trial.test.ts). `node check-s4c.mjs` alone, or
 // `node check.mjs --s4c`, or as part of `npm run check`.
 
 import { spawnSync } from 'node:child_process';
@@ -12,28 +12,31 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, LIB_DIR, printSummary, record, ROOT, serve, SERIAL_DIR as SERIAL, timeLimit } from './lib.mjs';
+import { bundleSerial, devicesBundle, fakeSerialScript, HERE, launchEdge, LIB_DIR, LOGGING_DIR, printSummary, record, ROOT, serve, SERIAL_DIR as SERIAL, timeLimit } from './lib.mjs';
 
 export const S4C_PORT = 3053;
 
-/** lib/serial/worker (not spawn.ts) and client.ts with what they import (lib/logging/worker too), and with `tests` the S4c tests. */
+/** lib/serial/worker (not spawn.ts) and client.ts with what they import (lib/logging/worker too), the trial's files there, and with
+ * `tests` the S4c tests. */
 function compileAll({ tests = false } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-s4c-'));
-  const worker = readdirSync(join(SERIAL, 'worker')).filter((f) => f.endsWith('.ts') && f !== 'spawn.ts' && (!f.endsWith('.test.ts') || (tests && /^(repeats|trial)\.test\.ts$/.test(f))));
+  const worker = readdirSync(join(SERIAL, 'worker')).filter((f) => f.endsWith('.ts') && f !== 'spawn.ts' && (!f.endsWith('.test.ts') || (tests && f === 'repeats.test.ts')));
+  const trial = readdirSync(join(LOGGING_DIR, 'worker')).filter((f) => /^trial.*\.ts$/.test(f) && (!f.endsWith('.test.ts') || (tests && f === 'trial.test.ts')));
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
       isolatedModules: true, skipLibCheck: true, strict: true, noEmit: false, outDir, rootDir: LIB_DIR,
       typeRoots: [join(ROOT, 'node_modules', '@types')], types: ['node'],
     },
-    files: [join(SERIAL, 'client.ts'), ...worker.map((f) => join(SERIAL, 'worker', f))],
+    files: [join(SERIAL, 'client.ts'), ...worker.map((f) => join(SERIAL, 'worker', f)), ...trial.map((f) => join(LOGGING_DIR, 'worker', f))],
   };
   const cfg = join(outDir, 'tsconfig.json');
   writeFileSync(cfg, JSON.stringify(tsconfig));
   const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
-  const tfiles = tests ? readdirSync(join(outDir, 'serial', 'worker')).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, 'serial', 'worker', f)) : [];
+  const testsIn = (dir) => readdirSync(join(outDir, dir)).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, dir, f));
+  const tfiles = tests ? [...testsIn('serial/worker'), ...testsIn('logging/worker')] : [];
   return { outDir, tests: tfiles, cleanup: () => rmSync(outDir, { recursive: true, force: true }) };
 }
 const PORTS = [{ device: 'command-console', granted: true }];
@@ -107,7 +110,7 @@ export async function runS4c({ only = null } = {}) {
       '/fake.js': fake,
       '/serial-lib.js': lib,
       '/worker.js': WORKER,
-      '/trial-worker.js': "importScripts('/serial-lib.js');\nself.__serialLib.load('serial/worker/trial.worker');\n",
+      '/trial-worker.js': "importScripts('/serial-lib.js');\nself.__serialLib.load('logging/worker/trial.worker');\n",
     });
     browser = await launchEdge();
     const scenario = async (name, row, ms, check) => {

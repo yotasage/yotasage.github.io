@@ -1,15 +1,11 @@
-// V3b (R31, BL626, D592): the wide builder's sample lines, in the Captures view: the shown port's last lines the capture
+// V3b (R31, BL626, D592): the wide builder's sample lines, in the Captures view: the tool's last lines the capture
 // finds and does not find, up to SHOWN, each with the value it gives or "no value", the sample's line marked; a press
 // makes a line the sample, so the steps show where a line that gives nothing goes wrong. Loaded with the builder.
 import type { ReactNode } from 'react';
 import type { LineRunner, LineValues } from '../../lib/logging/page/captureBuild';
 import type { TFunc } from '../../lib/ui/i18n';
-import c from '../../styles/SerialCapture.module.css';
-
-export interface Line {
-  n: number;
-  text: string;
-}
+import c from '../../styles/CaptureBuilder.module.css';
+import type { CaptureLine } from './host';
 
 /** How many lines the wide builder lists. */
 const SHOWN = 12;
@@ -18,9 +14,9 @@ const FOUND = 6;
 
 /**
  * The lines to list, oldest first: the newest SHOWN lines, with the newest FOUND lines the capture finds kept among them
- * (older lines that give nothing make way for them), so a port that prints much else still shows where values come from.
+ * (older lines that give nothing make way for them), so a source that prints much else still shows where values come from.
  */
-export function shownLines(lines: readonly Line[], matched: readonly Line[]): Line[] {
+export function shownLines(lines: readonly CaptureLine[], matched: readonly CaptureLine[]): CaptureLine[] {
   const keep = new Set(matched.slice(-FOUND).map((l) => l.n));
   const at = new Set(lines.slice(-SHOWN).map((l) => l.n));
   for (const n of keep) at.add(n);
@@ -57,7 +53,7 @@ function given(v: LineValues | null): string | null {
 
 export function CaptureLines({ t, rows, runner, selected, onPick }: {
   t: TFunc;
-  rows: readonly Line[];
+  rows: readonly CaptureLine[];
   /** Null while a hand-written regex is being tried: every line then gives nothing yet. */
   runner: LineRunner | null;
   selected: number | undefined;

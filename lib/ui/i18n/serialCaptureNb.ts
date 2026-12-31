@@ -141,7 +141,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialCapture.ex.brackets': 'Tekst i klammer',
   'serialCapture.ex.brackets.idea': 'Teksten mellom «[» og «]», med store bokstaver.',
 
-  // V3a (R24–R27, D580–D589): fangstbyggeren (components/Serial/CaptureBuilder.tsx og delene)
+  // V3a (R24–R27, D580–D589): fangstbyggeren (components/Logging/CaptureBuilder.tsx og delene)
   'serialCapture.b.new': 'Ny fangst',
   'serialCapture.b.kind': 'fangst',
   'serialCapture.b.close': 'Lukk fangstbyggeren',
@@ -211,6 +211,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialCapture.b.regexBad': 'Dette er ikke et regulært uttrykk verktøyet kan kjøre: {message}',
   'serialCapture.b.trying': 'Prøver det regulære uttrykket på portens linjer …',
   'serialCapture.b.runaway': 'Dette regulære uttrykket brukte {ms} ms på én linje: endre det før det tas i bruk.',
+  'serialCapture.b.untried': 'Mønsteret kunne ikke prøves i en bakgrunnstråd her; det kjøres som det er.',
   'serialCapture.b.secLines': 'Hvilke linjer',
   'serialCapture.b.linesNote': 'Fangsten leser bare linjene som oppfyller alle disse. Ta bort en, så leser den flere linjer.',
   'serialCapture.b.lineRemove': 'Fjern «{text}»',

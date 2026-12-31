@@ -8,7 +8,7 @@ import '../../lib/ui/i18nRegister/serialRules';
 import css from '../../styles/SerialSend.module.css';
 import ic from '../../styles/SerialInspect.module.css';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
-import InspectorFrame from './InspectorFrame';
+import InspectorFrame from '../Logging/InspectorFrame';
 import type { Reading } from './useReading';
 import '../../lib/ui/i18nRegister/serialReadParts';
 

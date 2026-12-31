@@ -1,9 +1,11 @@
-// What a tool gives the loggers' parts of this folder (steps L5a and L5b, D131, D135; docs/logging/modules.md): the picked
-// folder, the loggers with their live counters, and the editor's draft with its preview, as plain values and calls. The
+// What a tool gives the parts of this folder (steps L5a, L5b and L10, D131, D135, D140; docs/logging/modules.md): the picked
+// folder, the loggers with their live counters, the editor's draft with its preview, and what the capture builder tries and
+// saves its captures with, as plain values and calls. The
 // names are those the serial monitor's `useLoggers` and `useLogs` have had all along (it adds two in
 // components/Serial/loggerHost.ts); a second tool writes these members itself. Each part asks for the members it uses
 // (`Pick`). What only one tool has (a port to choose, a pin to a tile, a builder to open) is an optional property of the
 // part that shows it, never a member here. Types only.
+import type { ApplyProblem } from '../../lib/logging/page/captureBuild';
 import type { ListCapture } from '../../lib/logging/page/captureList';
 import type { LoggerPreview } from '../../lib/logging/page/loggerPreview';
 import type { LoggerDest, LoggerEntry } from '../../lib/logging/page/loggers';
@@ -110,4 +112,42 @@ export interface LoggerEditorHost extends LoggersHost {
   setColour: (id: string, hex: string) => void;
   /** Renames a value of the captures list everywhere it is used. */
   renameValue: (from: string, to: string) => unknown;
+}
+
+/** A line the capture builder tries its capture on: a number that stays the line's own while others come and go. */
+export interface CaptureLine {
+  n: number;
+  text: string;
+}
+
+/** "Capture this value": characters `start`–`end` (UTF-16 offsets, end exclusive) of the line `text`; `line` and `source`
+ * when it is one of the tool's lines. */
+export interface LinePick {
+  text: string;
+  start: number;
+  end: number;
+  line?: number;
+  source?: string;
+}
+
+/** What shows a value, as links. `tiles`: for a tool that has them. */
+export interface UsedLinks {
+  loggers: { id: string; label: string }[];
+  tiles?: { id: string; label: string }[];
+}
+
+/** What the capture builder (CaptureBuilder.tsx) needs. It tries a visitor's regex in the throwaway worker itself, so a tool
+ * has nothing to give for that and cannot leave it out (D139). */
+export interface CaptureBuilderHost {
+  /** The captures list. */
+  list: readonly ListCapture[];
+  /** The newest lines to try a capture on (some 200), oldest first, asked for once a second while the builder is shown; null
+   * when there are none to show: then a line can be pasted. The same function as long as the lines come from the same place. */
+  lines: (() => CaptureLine[]) | null;
+  /** Puts a capture in the list and takes along what uses its values (lib/logging/page/captureBuild.ts `applyInLists`), as one
+   * change to undo where the tool has that. `isNew`: it was made here, and takes a free id if the list has got its own
+   * meanwhile. `edit`: only its form changed, from steps to a regex. Gives it as the list has it, or why it was refused. */
+  apply: (capture: ListCapture, how: { isNew: boolean; edit: boolean }) => Promise<{ capture: ListCapture } | { problem: ApplyProblem }>;
+  /** What uses a value of the list. */
+  used: (value: string) => UsedLinks;
 }

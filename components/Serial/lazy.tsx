@@ -18,7 +18,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ph from '../../styles/SerialPhone.module.css';
-import type CaptureBuilderComponent from './CaptureBuilder';
+import type CaptureBuilderComponent from './SerialCaptureBuilder';
 import type * as FindBarModule from './FindBar';
 import type KeyMapComponent from './KeyMap';
 import type LoggerEditorComponent from './SerialLoggerEditor';
@@ -70,7 +70,7 @@ const loadTile = () =>
   import('./TileInspector') as Promise<{ default: typeof TileInspectorComponent }>;
 const loadCapture = () =>
   // @ts-expect-error TS2835, see above.
-  import('./CaptureBuilder') as Promise<{ default: typeof CaptureBuilderComponent }>;
+  import('./SerialCaptureBuilder') as Promise<{ default: typeof CaptureBuilderComponent }>;
 const loadPort = () =>
   // @ts-expect-error TS2835, see above.
   import('./PortInspector') as Promise<{ default: typeof PortInspectorComponent }>;

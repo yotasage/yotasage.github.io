@@ -1,6 +1,6 @@
 /* The serial monitor's Captures view (V3b, R31, D590–D594): over the Monitor as the other title-bar tabs' views
    (Serial.module.css .wsView), the capture list on the left in the Logs view's browser look, the builder in the rest
-   (its own sections side by side from 1280 px, SerialCapture.module.css). A tablet: two columns; a phone (< 768 px):
+   (its own sections side by side from 1280 px, CaptureBuilder.module.css). A tablet: two columns; a phone (< 768 px):
    one pane at a time, the list first, with a way back. Loaded with the view's part only. Tokens only (--pl-*). */
 
 .view {

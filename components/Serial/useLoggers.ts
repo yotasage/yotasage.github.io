@@ -28,7 +28,7 @@ import { useLogs } from './useLogs';
 import { loadModel, model } from './modelLoad';
 
 type PreviewModule = typeof import('../../lib/logging/page/loggerPreview');
-type SpawnModule = typeof import('../../lib/serial/worker/spawn');
+type TrialModule = typeof import('../../lib/logging/worker/spawnTrial');
 
 /** The editor's preview lines (B-PREVIEW, D155) and how long the draft rests before it is tried. */
 export const PREVIEW_LINES = 200;
@@ -327,7 +327,7 @@ export function useLoggers(d: LoggersDeps) {
     setPreview({ kind: 'idle' });
     openInspector();
     // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
-    void (import('../../lib/serial/worker/spawn') as Promise<SpawnModule>).then((m) => m.regexTrial().warm());
+    void (import('../../lib/logging/worker/spawnTrial') as Promise<TrialModule>).then((m) => m.regexTrial().warm());
   }, [openInspector]);
 
   const edit = useCallback((id: string) => {
@@ -382,15 +382,7 @@ export function useLoggers(d: LoggersDeps) {
   useEffect(() => {
     const m = model();
     if (!m) return;
-    setDraftState((dr) => {
-      const known = dr?.waitFor;
-      if (!dr || !known) return dr;
-      const fresh = captures.filter((c) => !known.includes(c.id));
-      if (fresh.length === 0) return dr;
-      const names = fresh.flatMap((c) => m.captureValues(c).map((v) => v.name));
-      const { waitFor: _w, ...rest } = dr;
-      return { ...rest, entry: m.pickValues(dr.entry, names) };
-    });
+    setDraftState((dr) => dr && m.pickAwaited(dr, captures));
   }, [captures]);
   useEffect(() => {
     if (!draft) return undefined;
@@ -407,7 +399,7 @@ export function useLoggers(d: LoggersDeps) {
       let untried = false;
       if (pats.length > 0 && lines.length > 0) {
         // @ts-expect-error -- as above
-        const sp = (await import('../../lib/serial/worker/spawn')) as SpawnModule;
+        const sp = (await import('../../lib/logging/worker/spawnTrial')) as TrialModule;
         const texts = lines.map((l) => l.text);
         w = waits.begin({ kind: 'trial', name: spec.name });
         for (const p of pats) {

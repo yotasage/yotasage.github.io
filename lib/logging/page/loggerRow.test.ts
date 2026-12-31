@@ -12,7 +12,7 @@ import { plannedSpec } from './capturePlan';
 import type { LoggerEntry } from './loggers';
 import { previewLogger, type PreviewLine } from './loggerPreview';
 import {
-  columnChoices, columnHeader, insertAtCaret, moveColumn, pickValues, rowColumns, rowValues, seedTemplate, sharedHeaders,
+  columnChoices, columnHeader, insertAtCaret, moveColumn, pickAwaited, pickValues, rowColumns, rowValues, seedTemplate, sharedHeaders,
   templateChoices, unknownNames, whenChoices, whenOf, withColumns, withHeader, withTemplate, withWhen, type WhenKind,
 } from './loggerRow';
 
@@ -80,6 +80,16 @@ test('chips ↔ spec: the default row, moved, added, removed, headers, picks', (
   assert.deepEqual([one.values, one.spec.columns, one.headers, one.spec.throttle?.onChange], [['code'], ['time', 'code'], undefined, undefined]);
   assert.equal(pickValues(entry({}, ['temp']), ['temp']).values?.length, 1, 'picked once');
   assert.equal(pickValues(entry({}, ['temp']), ['hum']).spec.columns, undefined, 'the default row follows the picks');
+});
+
+test('a draft that waits for a capture picks the values of the first the list gains', () => {
+  const pairs = (id: string, ...names: string[]): ListCapture => ({ id, kind: 'pairs', values: names.map((name) => ({ name })) });
+  const draft = { entry: entry({}, ['temp']), isNew: true, base: '', waitFor: ['c1'] };
+  assert.equal(pickAwaited(draft, [pairs('c1', 'temp')]), draft, 'the list as it was, or one gone from it: still waiting');
+  assert.equal(pickAwaited(draft, []), draft);
+  const got = pickAwaited(draft, [pairs('c1', 'temp'), pairs('c2', 'hum', 'temp2')]);
+  assert.deepEqual([got.entry.values, 'waitFor' in got, got.isNew], [['temp', 'hum', 'temp2'], false, true]);
+  assert.equal(pickAwaited(got, [pairs('c3', 'x')]), got, 'picked once');
 });
 
 test('when ↔ spec both ways, older specs included', () => {

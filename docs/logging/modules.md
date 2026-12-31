@@ -4,7 +4,7 @@
 text, CSV or JSON; its storage half names the files, writes them to the browser's private storage (OPFS) as the data
 comes, copies them to a picked folder, and finds them again after a crash. `lib/logging/worker/` runs both in a tool's
 worker and has the page's side of it; `lib/logging/page/` is what a page keeps, plans and shows of its loggers and
-captures, without React; `components/Logging/` has the parts that show them. Moved out of the serial monitor from 2026-12-30 on (steps L1 to L3, L9 and L5 of
+captures, without React; `components/Logging/` has the parts that show them. Moved out of the serial monitor from 2026-12-30 on (steps L1 to L3, L9, L5 and L10 of
 [engine-steps.md](../log-hub/engine-steps.md)). Read this instead of the code, and a file only for what is not here.
 
 ## Who uses it
@@ -144,6 +144,11 @@ loggers are used: [notes-S3a.md](../serial-monitor/notes-S3a.md), the storage: [
   worker the loggers and then the folder, and says what failed. `LogClientEnv` is what it gets: `next` (a number for a
   call), `post`, `call`, and who hears the news. It knows nothing of ports, of sources or of a stalled worker. In a
   page's first load.
+- The regex trial (S4c, D45, D113; here since L10, D139): [worker/trial.ts](../../lib/logging/worker/trial.ts) (3.7 kB: `trialRegExp`, `runTrial`,
+  `serveTrial`, the 1 s limit), [worker/trial.worker.ts](../../lib/logging/worker/trial.worker.ts) (the throwaway worker),
+  [worker/trialClient.ts](../../lib/logging/worker/trialClient.ts) (6.5 kB: `RegexTrial`, `TrialResult`: `ok`, `error`, `timeout`, `superseded`,
+  `untried` when no worker can be made) and [worker/spawnTrial.ts](../../lib/logging/worker/spawnTrial.ts) (`regexTrial`, the page's one; `trialRegex`;
+  `import.meta`, so never in the harness's bundle). A visitor's regex goes through `trialRegex` before it runs anywhere else. Loaded on first use.
 - [worker/openRead.ts](../../lib/logging/worker/openRead.ts) (2 kB): `copyOpen`, `OPEN_READ_SLICE`: the bytes of a log its
   logger still writes, 4 MiB at a time with a yield between, for the host's `readOpen` (D465, D115).
 - [valueTrack.ts](../../lib/logging/valueTrack.ts) (2.6 kB): `ValueTrack`, a logger's latest values and a ring of 512 per
@@ -187,7 +192,7 @@ Since L9b, what a logger's row, the preview and the capture builder need (all lo
 - [page/loggerRow.ts](../../lib/logging/page/loggerRow.ts) (12 kB): "Values and row" as data (D600–D606): `pickValues`, `rowValues` (the
   values in the engine's capture order), `rowColumns`, `withColumns`, `moveColumn`, `columnChoices`, `FIELD_HEADER`,
   `columnHeader`, `withHeader`, `sharedHeaders`; `templateChip`, `insertAtCaret`, `seedTemplate`, `templateChoices`,
-  `unknownNames`, `withTemplate`; `WhenKind`, `WhenChoice`, `WHEN_TIMED`, `WHEN_SECONDS`, `whenOf`, `whenChoices`, `withWhen`,
+  `unknownNames`, `withTemplate`; `pickAwaited` (the values of the capture a draft waits for, D601); `WhenKind`, `WhenChoice`, `WHEN_TIMED`, `WHEN_SECONDS`, `whenOf`, `whenChoices`, `withWhen`,
   `whenKind`.
 - [page/loggerPreview.ts](../../lib/logging/page/loggerPreview.ts) (13 kB): `previewLogger(spec, lines)` → `LoggerPreview` (counts; `head`:
   the file's lines before its first row and its newest rows, `skipped` the rows between; the CSV sample, the ranges, the
@@ -205,15 +210,17 @@ Since L9b, what a logger's row, the preview and the capture builder need (all lo
 
 ## A page's parts: `components/Logging/`
 
-React parts of the loggers' page that any tool can show: the list, the editor and what they are made of (L5, D131–D138). They take
+React parts that any tool can show: the loggers' list and editor (L5, D131–D138) and the capture builder (L10, D139–D142). They take
 plain properties and a host, are drawn inside an element with the studio's tokens, and use the words `serialLoggers.*` and `serialLogs.*`,
-which the page registers (the editor registers its own). The serial monitor's side is `components/Serial/loggerHost.tsx` and `SerialLoggerEditor.tsx`.
+which the page registers (the editor registers its own). The serial monitor's side is `components/Serial/loggerHost.tsx`, `SerialLoggerEditor.tsx` and `SerialCaptureBuilder.tsx`.
 
 - [host.ts](../../components/Logging/host.ts) (types only): `LoggersHost` (`list`, `logs`, `setDraft`, `setDest`, `asking`, `cancelRemove`,
   `remove`), `FolderHost` (`canPick`, `folder`, `note`, `choose`, `reconnect`, `clearNote`), `FolderView`, `FolderNote`, `PreviewState`;
   `LoggerEditorHost` adds `live` (`LoggersLive`: `subscribe`, `get`, `infos`, `files`), `draft` (`EditorDraft`), `preview`, `canSave`, `blocked`,
   `refusals`, `sourceFor`, `sourceLabel`, `capabilities.raw`, `newLogger`, `edit`, `closeEditor`, `saveDraft`, `start`, `stop`, `resume`,
-  `setColour`, `renameValue`. Every member is needed; what a tool may leave out is a property of a part.
+  `setColour`, `renameValue`. `CaptureBuilderHost`: `list`, `lines` (the newest lines, or null for a field to paste one in), `apply`, `used`
+  (`UsedLinks`: `loggers`, and `tiles` for a tool that has them); `CaptureLine`, `LinePick`. Every member is needed; what a tool may leave out is a
+  property of a part.
 - [LoggersPanel.tsx](../../components/Logging/LoggersPanel.tsx) (9 kB): `LoggersPanel`, the list with Start, Stop, Resume and Delete, the folder's bar
   and the question before a logger goes (`LoggersPanelHost`, a part of the host; optional: `head`, an element in the title's place, `folded`,
   `onLogs` with `logCount`, the line to the saved logs); `stateText`, `countText`. It scrolls inside a column of some height. In the
@@ -227,11 +234,22 @@ which the page registers (the editor registers its own). The serial monitor's si
 - [LoggerRow.tsx](../../components/Logging/LoggerRow.tsx) (15 kB): `RowSection`: columns as chips, names in the file, a text row's template,
   "When a row is written"; `columnWord`. Loaded with the editor.
 - [DestSection.tsx](../../components/Logging/DestSection.tsx) (3.4 kB): "Saves to". Loaded with the editor, so not in the first load (D130).
+- [CaptureBuilder.tsx](../../components/Logging/CaptureBuilder.tsx) (21 kB): the capture builder over one capture of the list: the sample lines, steps, a pattern or
+  pairs, the values, the examples. It tries a pattern in the trial's worker itself (D139) and says so when it could not (D141). `ed`: a `useCaptureEdit`;
+  `layout` (`side`, `wide`), `frame`; `onLogger` (needed). Optional: `onTile` (without it tiles are not named), `onGuide` (the steps' `?`), `mark` (the
+  values marked in lines the tool shows itself). Loaded on first use.
+- With it: [CaptureSteps.tsx](../../components/Logging/CaptureSteps.tsx) (10 kB, `StepCards`), [CaptureValue.tsx](../../components/Logging/CaptureValue.tsx) (13 kB,
+  `ValueFields`, `ModsList`, "Used by"), [CaptureRegex.tsx](../../components/Logging/CaptureRegex.tsx) (6.5 kB, `RegexSection` with Explain and Edit, `RegexField`,
+  `Examples`), [CaptureLines.tsx](../../components/Logging/CaptureLines.tsx) (3.7 kB, `CaptureLines`, `shownLines`, `marked`).
+- [useCaptureEdit.ts](../../components/Logging/useCaptureEdit.ts) (2.4 kB): which capture is open and its draft, kept on the page so it outlives its tab:
+  `ask`, `draft`, `setDraft`, `openCapture(id | null, pick?)`, `close`. In the serial page's first load.
+- [InspectorFrame.tsx](../../components/Logging/InspectorFrame.tsx) (4 kB): the head with × around a section, Escape, the focus in and back (D323). The builder's
+  frame, and the serial monitor's Colour rules and Macro.
 - [LogsFolder.tsx](../../components/Logging/LogsFolder.tsx) (4 kB): `ReconnectBar`, `FolderAsk` (the toolbar's), `NoteText`, `RemoveQuestion`,
   `folderWanted`. In the serial page's first load.
 - [captureText.ts](../../components/Logging/captureText.ts) (1.6 kB): `captureText`, `linesText`, `lineText`: a capture in a few words; registers
   the words of `serialCapture`. Used by the serial monitor's captures list, builder and tile Inspector too.
-- Styles: `Loggers.module.css` (list, editor, preview; with the serial monitor's left column and Record), `LoggingFolder.module.css` (the folder's bar and notes,
+- Styles: `CaptureBuilder.module.css` (the builder), `Loggers.module.css` (list, editor, preview; with the serial monitor's left column and Record), `LoggingFolder.module.css` (the folder's bar and notes,
   "Saves to"); shared with the serial monitor and named after it: `Serial` (a section's head, the round ×, the empty line), `SerialPorts` (button, dialog, `.bad`);
   `PlotterInspector` (D133, D138).
 

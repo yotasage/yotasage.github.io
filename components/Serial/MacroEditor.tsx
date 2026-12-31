@@ -9,7 +9,7 @@ import '../../lib/ui/i18nRegister/serialMacro';
 import { NumberInput } from '../UI/Fields';
 import css from '../../styles/SerialSend.module.css';
 import ic from '../../styles/SerialInspect.module.css';
-import InspectorFrame from './InspectorFrame';
+import InspectorFrame from '../Logging/InspectorFrame';
 import { REPEATS } from './MacroRow';
 import type { Reading } from './useReading';
 import '../../lib/ui/i18nRegister/serialReadParts';

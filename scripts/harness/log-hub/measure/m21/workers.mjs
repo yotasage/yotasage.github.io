@@ -17,7 +17,7 @@ const ROOT = path.resolve(HERE, '../../../../..');
 // Strings that only one worker's code holds, to name the loaders the browser run drives (and a few more).
 export const MARKERS = {
   'hash (lib/hash/hash.worker.ts)': { has: ['BLAKE2s-256', 'RIPEMD-160', 'jobId'] },
-  'serial trial (lib/serial/worker/trial.worker.ts)': { has: ['slowLine', 'type:"ready"'], not: ['__SERIAL_WORKER__'] },
+  'serial trial (lib/logging/worker/trial.worker.ts)': { has: ['slowLine', 'type:"ready"'], not: ['__SERIAL_WORKER__'] },
   'fft dsp (lib/fft/worker/dspWorker.ts)': { has: ['phase:"reading"'] },
   'qr scan (lib/qrread/scan.worker.ts)': { has: ['/qr/zxing_reader.wasm'] },
   'resistor combine (lib/resistor/combine.worker.ts)': { has: ['suggestions:', 'progress:'] },

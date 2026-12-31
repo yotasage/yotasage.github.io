@@ -14,7 +14,7 @@ import s from '../../styles/Serial.module.css';
 import v from '../../styles/SerialCapView.module.css';
 import lg from '../../styles/Loggers.module.css';
 import { model } from './modelLoad';
-import type { CaptureEdit } from './useCaptureEdit';
+import type { CaptureEdit } from '../Logging/useCaptureEdit';
 
 const phoneNow = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 

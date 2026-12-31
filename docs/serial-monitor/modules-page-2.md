@@ -6,29 +6,33 @@ the capture builder (V3a), started because part 1 neared 36 kB. The engine, work
 
 ## The capture builder and Inspector › Capture (V3a)
 
-Decisions D580–D589 in [decisions-build-7.md](decisions-build-7.md); notes in [notes-V3a.md](notes-V3a.md).
+Decisions D580–D589 in [decisions-build-7.md](decisions-build-7.md); notes in [notes-V3a.md](notes-V3a.md). Since step L10 of the engine's
+move the builder and its parts are in `components/Logging/` ([map](../logging/modules.md#a-pages-parts-componentslogging),
+[notes](../log-hub/notes-L10.md)); the test ids and words below are as they were.
 
-- `components/Serial/useCaptureEdit.ts` (first load): the builder's ask (`{ id | null, pick?, n }`) and draft
+- `components/Serial/SerialCaptureBuilder.tsx` (lazy, `CaptureBuilder` in lazy.tsx with its 150 ms wait, preloaded at idle): the serial
+  monitor's side: the shown port's last 200 lines, Apply with the tiles as one undo entry (`applyCapture`, `commitParts`), "Used by" with
+  tiles, the terminal's marker while shown, and the Guide's part for `?` (`GUIDE_ID`).
+- `components/Logging/useCaptureEdit.ts` (first load): the builder's ask (`{ id | null, pick?, n }`) and draft
   (`CaptureDraft`: the capture, `isNew`, `base`, the sample, `prior` for Edit's undo) kept on the page, so a draft
   outlives its tab; `openCapture(id | null, pick?)` selects the tab. SerialTool.tsx: `cap = useCaptureEdit(...)`,
   `openCapture` (also sets `window.__serialCaptureOpened` for V2b's rows), `onCaptureValue`, the tab `capture` in
   `tabKey` while `cap.ask`, and `CaptureBuilder` as the right part; `useValues` gets `openCapture` for "Edit the
   capture" (`editCapture`: the tile's value's capture; TileInspector shows the button whenever the list has the value).
-- `components/Serial/CaptureBuilder.tsx` (lazy, `CaptureBuilder` in lazy.tsx with its 150 ms wait, preloaded at idle;
-  `serial-capture-builder` in the InspectorFrame, `serial-cb[data-capture][data-capture-kind][data-new]`): the ask
-  turned into a draft (`suggestedCapture` for a pick), the draft following the list on undo and redo, the shown port's
-  last 200 lines read every second, a hand-written regex tried in the trial worker first, the sample
+- `components/Logging/CaptureBuilder.tsx` (`serial-capture-builder` in the InspectorFrame,
+  `serial-cb[data-capture][data-capture-kind][data-new]`): the ask
+  turned into a draft (`suggestedCapture` for a pick), the draft following the list on undo and redo, the lines
+  read every second, a hand-written regex tried in the trial worker first, the sample
   (`serial-cb-sample`, `serial-cb-mark`, the stepper `serial-cb-prev`/`-pos`/`-next`, `serial-cb-paste` with no port),
-  Apply / Add to the list (`serial-cb-apply`), Revert, Cancel, Edit, Use, the Guide `?` (`GUIDE_ID`, V6 retargets it),
-  and the terminal's marker while shown. Props `layout` (`side` | `wide`) and `frame` for V3b's Captures view.
-- `components/Serial/CaptureSteps.tsx`: `StepCards` (`serial-cb-step[data-kind]` with `serial-cb-kind`, the fields
+  Apply / Add to the list (`serial-cb-apply`), Revert, Cancel, Edit, Use, the Guide `?`. Props `layout` (`side` | `wide`) and `frame` for V3b's Captures view.
+- `components/Logging/CaptureSteps.tsx`: `StepCards` (`serial-cb-step[data-kind]` with `serial-cb-kind`, the fields
   `serial-cb-text`/`-until`/`-n`/`-sep`/`-as`/`-digits`, `serial-cb-case`, ↑ ↓, `serial-cb-remove`, `serial-cb-help`,
   `serial-cb-step-err`, `serial-cb-leaves[data-ok][data-kept]`), "+ Add a step" `serial-cb-add`, `Marked`.
-- `components/Serial/CaptureValue.tsx`: `ValueFields` (a row per value: `serial-cb-label` for pairs, `serial-cb-name`
+- `components/Logging/CaptureValue.tsx`: `ValueFields` (a row per value: `serial-cb-label` for pairs, `serial-cb-name`
   with `data-autofocus`, `serial-cb-name-err`, `serial-cb-unit`, `ModsList` with `serial-cb-addmod`, `serial-cb-factor`,
   whose typed text is kept while it is no value yet and replaced when the value changes from outside: `useTyped`, BL629;
   the result `serial-cb-result[data-text]`, "Used by" `serial-cb-used` with `serial-cb-used-tile` / `-logger`).
-- `components/Serial/CaptureRegex.tsx`: `RegexSection` ("As a regular expression", `serial-cb-regex-head`, the regex
+- `components/Logging/CaptureRegex.tsx`: `RegexSection` ("As a regular expression", `serial-cb-regex-head`, the regex
   `serial-cb-regex` with the pointed piece marked, `serial-cb-explain` loading lib/logging/page/explain.ts,
   `serial-cb-pieces` / `serial-cb-piece[data-key]`, `serial-cb-edit`), `RegexField` (`serial-cb-pattern`,
   `serial-cb-pattern-err`), `Examples` (`serial-cb-examples`, `[data-example]`, `serial-cb-use`).
@@ -37,7 +41,7 @@ Decisions D580–D589 in [decisions-build-7.md](decisions-build-7.md); notes in 
   (`<hash>_serial-sel`, `-find`, `-cur`, `-cap`, D589). `Terminal.tsx`: the selection's bar `serial-pick-bar` with
   `serial-log-value` and `serial-capture-value` (placed by pickButton.ts as one element); `TermMenu.tsx`:
   `serial-menu-capture-value`.
-- Styles: `styles/SerialCapture.module.css` (the Inspector's look, `data-wide` side by side);
+- Styles: `styles/CaptureBuilder.module.css` (the Inspector's look, `data-wide` side by side);
   `.pickBar` in SerialSelect.module.css; `::highlight(serial-cap)` in SerialTerminal.module.css.
 - Words: `serialCapture.b.*` in lib/ui/i18n/serialCapture.ts / serialCaptureNb.ts (lazy, D332); first load:
   `serial.rt.capture`, `serialPhone.loading.capture`, `serialSelect.captureValue`, `serialSelect.captureValueTitle`.
@@ -72,10 +76,10 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
   `serial-capview-count`, `serial-capview-new` and the rows (V2b's `CaptureRows` element, cloned with `selected`,
   `toMonitor`, `bodyId="serial-capview-body"`), the builder `serial-capview-main` with `serial-capview-back` and
   `serial-capview-title`; Used by links go to the Monitor (D593). Styles `styles/SerialCapView.module.css`.
-- `components/Serial/CaptureLines.tsx` (with the builder): `shownLines`, `marked`, `CaptureLines`
+- `components/Logging/CaptureLines.tsx` (with the builder): `shownLines`, `marked`, `CaptureLines`
   (`serial-cb-lines`, `serial-cb-line[data-line][data-ok][data-selected]`, `serial-cb-line-value`,
   `serial-cb-line-mark`); CaptureBuilder.tsx wide: the lines, the examples always, Use on a listed capture starts a
-  new one, the intro `serial-cb-intro` with no capture open; SerialCapture.module.css `.lines`, `.line`, `.lineText`,
+  new one, the intro `serial-cb-intro` with no capture open; CaptureBuilder.module.css `.lines`, `.line`, `.lineText`,
   `.lineValue`, `.intro`, the stacked split below 1280 px.
 - `CaptureRows.tsx`: `selected`, `toMonitor`, `bodyId`. SerialTool.tsx: `capB(wide?)`, the view in SerialShell's
   `view` slot, Inspector › Capture empty while the view shows, `openCaptureTab` leaves the sidebar alone there.
@@ -165,7 +169,7 @@ Decisions D690–D697; notes in [notes-W5.md](notes-W5.md).
 - `components/Serial/TileInspector.tsx` `NameField` (`serial-ti-name`, `serial-ti-label`), first in the body;
   `SerialValues.module.css` `.nameField`. `components/Serial/ValuesStrip.tsx`: double-click and F2 on a tile.
 - `lib/serial/page/tileRename.ts` (W5): `askRename(id)`, `takeRename(id)`, `TILE_RENAME_EVENT`.
-- `components/Serial/CaptureBuilder.tsx`: `serial-cb-noport` in the Value section and the intro.
+- `components/Logging/CaptureBuilder.tsx`: `serial-cb-noport` in the Value section and the intro.
 - Tests `lib/serial/page/ownNames.test.ts`; harness `scripts/harness/serial/ui-w5.mjs` (`w5Loggers`, `w5Values`,
   `w5Phone`, hooked into areas loggers, values, phone); `ui-v4.mjs` fills the header by its new selector.
 

@@ -143,7 +143,7 @@ export const en = {
   'serialCapture.ex.brackets': 'Text in brackets',
   'serialCapture.ex.brackets.idea': 'The text between “[” and “]”, in upper case.',
 
-  // V3a (R24–R27, D580–D589): the capture builder (components/Serial/CaptureBuilder.tsx and its parts)
+  // V3a (R24–R27, D580–D589): the capture builder (components/Logging/CaptureBuilder.tsx and its parts)
   'serialCapture.b.new': 'New capture',
   'serialCapture.b.kind': 'capture',
   'serialCapture.b.close': 'Close the capture builder',
@@ -213,6 +213,7 @@ export const en = {
   'serialCapture.b.regexBad': 'This is not a regular expression this tool can run: {message}',
   'serialCapture.b.trying': 'Trying the regular expression on the port’s lines…',
   'serialCapture.b.runaway': 'This regular expression took {ms} ms on one line: change it before it is used.',
+  'serialCapture.b.untried': 'The pattern could not be tried in a worker here; it runs as it is.',
   'serialCapture.b.secLines': 'Which lines',
   'serialCapture.b.linesNote': 'The capture reads only the lines that pass all of these. Take one away and it reads more lines.',
   'serialCapture.b.lineRemove': 'Remove “{text}”',

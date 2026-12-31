@@ -235,6 +235,9 @@ Section 4. Every change is behind a `LogRoot` option or an optional field, so `s
 
 ### L10. Capture builder components (new)
 
+**Done 2026-12-31:** [notes-L10.md](notes-L10.md). The serial monitor's side is `SerialCaptureBuilder.tsx`; the regex trial is in `lib/logging/worker/` now,
+and `InspectorFrame.tsx` and `useCaptureEdit.ts` came along.
+
 - **Moves** to `components/Logging/`: `CaptureBuilder.tsx` (23,376 B), `CaptureSteps.tsx`, `CaptureValue.tsx`,
   `CaptureRegex.tsx`, `CaptureLines.tsx`, behind a host for what is serial today: the sample lines (`SourceMirror`,
   `terminalView`; `CaptureBuilder.tsx:49`, `:108`), the worker it starts through `lib/serial/worker/spawn`
@@ -268,13 +271,13 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 | B-JS (the serial page's first load) | 116.2 of 120 kB (119.4 before L0) | L2, L5, L10 | **Tight.** 4 kB of room: `format.ts` and `rule.ts` must not import `capture.ts` or `find.ts` again; the sheets a lazy part loads decide the order of every studio tool's styles ([notes-L5b.md](notes-L5b.md)); one file more of the same code costs 1.1 kB ([notes-L9b.md](notes-L9b.md)) |
 | `docs/serial-monitor/modules.md` | 30,693 B | every step | L1 and L2 moved the engine's part to `docs/logging/modules.md` |
 | `docs/bench/modules.md` | 40,342 B | L1 | 600 B left: a line on the storage gets shorter, never longer |
-| `docs/serial-monitor/modules-page.md` | 35,554 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |
+| `docs/serial-monitor/modules-page.md` | 35,455 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |
 | `lib/serial/worker/core.ts` | 26,467 B | L3a | Was 33,453 B before L3a |
-| `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file. 31,123 B since L5a, 30,729 B since L5b |
+| `components/Serial/useLoggers.ts` | 31,537 B | L5, L9 | Must not grow: the host's serial side in a new file. 31,123 B since L5a, 30,729 B since L5b, 30,408 B since L10 |
 | `lib/logging/logger.ts` | 31,733 B | L0, L2, L4 | **Split before L4** (`row.ts`); L4 adds 3–5 kB (**Unsure**) |
 | `lib/serial/client.ts` | 24,615 B | L3b | Was 26,145 B before L3b |
 | `components/Logging/LoggerEditor.tsx` | 22,900 B | L5 | Was 24,780 B in `components/Serial/` |
-| `components/Serial/CaptureBuilder.tsx` | 23,966 B | L10 | The host adds little: fits |
+| `components/Logging/CaptureBuilder.tsx` | 22,064 B | L10 | Was 24,070 B in `components/Serial/` |
 | `lib/logging/journal.ts` | 24,252 B | L8 | Adds 3–4 kB: fits |
 
 ## 6. Order and parallel work

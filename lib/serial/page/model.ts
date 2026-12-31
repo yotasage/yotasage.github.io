@@ -30,12 +30,12 @@ import { readAnyTiles, TILES_CODEC, TILES_KEY } from './tilesCodec';
 import { MAX_TILES, type PortTileSpec, type StripTileSpec, type TileSpec } from './tiles';
 import type { UndoHistory } from './undo';
 
-export { compileSteps, renameValue, moveTile, portTile, suggestValues, valuesOf, valueMap, captureValues };
+export { compileSteps, renameValue, moveTile, portTile, suggestValues, valuesOf, valueMap };
 export {
   cleanSpec, effectiveDest, moveLogger, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, uniqueName,
 } from '../../logging/page/loggers';
 export { stepsWords } from '../../logging/steps';
-export { pickValues } from '../../logging/page/loggerRow';
+export { pickAwaited } from '../../logging/page/loggerRow';
 
 export type ModelPart = 'captures' | 'loggers' | 'tiles';
 type Parts = Pick<Settings, ModelPart>;

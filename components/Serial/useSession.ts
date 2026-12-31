@@ -28,7 +28,7 @@ import { loadModel } from './modelLoad';
 
 type SessionModule = typeof import('../../lib/serial/page/session');
 type ApplyModule = typeof import('../../lib/serial/page/sessionApply');
-type SpawnModule = typeof import('../../lib/serial/worker/spawn');
+type TrialModule = typeof import('../../lib/logging/worker/spawnTrial');
 type LinkModule = typeof import('../../lib/serial/page/link');
 type LinkApplyModule = typeof import('../../lib/serial/page/linkApply');
 // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
@@ -36,7 +36,7 @@ const loadSession = () => import('../../lib/serial/page/session') as Promise<Ses
 // @ts-expect-error -- as above
 const loadApply = () => import('../../lib/serial/page/sessionApply') as Promise<ApplyModule>;
 // @ts-expect-error -- as above
-const loadSpawn = () => import('../../lib/serial/worker/spawn') as Promise<SpawnModule>;
+const loadTrial = () => import('../../lib/logging/worker/spawnTrial') as Promise<TrialModule>;
 // @ts-expect-error -- as above
 const loadLink = () => import('../../lib/serial/page/link') as Promise<LinkModule>;
 // @ts-expect-error -- as above
@@ -180,7 +180,7 @@ export function useSession(d: SessionDeps) {
     const hits: Runaway[] = [];
     let untried = false;
     if (pats.length) {
-      const sp = await loadSpawn();
+      const sp = await loadTrial();
       const w = waits.begin({ kind: 'session.trial' });
       try {
         for (let i = 0; i < pats.length; i++) {

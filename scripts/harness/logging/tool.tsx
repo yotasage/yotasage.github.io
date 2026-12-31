@@ -1,16 +1,21 @@
 // The loggers' list and editor in a second tool in small (step L5b of docs/log-hub/engine-steps.md), shown by parts.tsx: one
-// source that is always there, a captures list, and nothing else: no port field, no raw format, no pins, no builder, no
-// view of the saved logs. Its host is what a tool has to write itself. The loggers are the engine's own, planned as a tool's
+// source that is always there, a captures list, and nothing else: no port field, no raw format, no pins, no view of the
+// saved logs; with `builder` (L10) the capture builder beside them, on the source's own lines, with no tiles, Guide or
+// terminal. Its hosts are what a tool has to write itself. The loggers are the engine's own, planned as a tool's
 // worker plans them and writing to files in memory, so a check can read what a press led to.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { EditorDraft, LoggerEditorHost, PreviewState } from '../../../components/Logging/host';
+import CaptureBuilder from '../../../components/Logging/CaptureBuilder';
+import type { CaptureBuilderHost, EditorDraft, LoggerEditorHost, PreviewState } from '../../../components/Logging/host';
 import LoggerEditor from '../../../components/Logging/LoggerEditor';
 import { LoggersPanel } from '../../../components/Logging/LoggersPanel';
+import { useCaptureEdit } from '../../../components/Logging/useCaptureEdit';
 import { ArraySource } from '../../../lib/logging/arraySource';
 import { LoggerSet, type Logger } from '../../../lib/logging/logger';
 import '../../../lib/logging/mods';
+import { applyInLists } from '../../../lib/logging/page/captureBuild';
 import { previewLogger } from '../../../lib/logging/page/loggerPreview';
+import { pickAwaited } from '../../../lib/logging/page/loggerRow';
 import { newLoggerId, nextColour, placedSpec, planLoggers, uniqueName, type LoggerEntry, type Placed } from '../../../lib/logging/page/loggers';
 import { planEntries, plannedSpec } from '../../../lib/logging/page/capturePlan';
 import type { ListCapture } from '../../../lib/logging/page/captureList';
@@ -50,12 +55,16 @@ function tell() {
   flushSync(() => subs.forEach((fn) => fn()));
 }
 
-export function SmallTool({ t, captures, lines }: { t: TFunc; captures: readonly ListCapture[]; lines: readonly string[] }) {
+const NOTHING = () => undefined;
+
+export function SmallTool({ t, captures: given, lines, builder = false }: { t: TFunc; captures: readonly ListCapture[]; lines: readonly string[]; builder?: boolean }) {
+  const [captures, setCaptures] = useState(given);
+  const ed = useCaptureEdit(NOTHING);
   const [list, setListState] = useState<LoggerEntry[]>([]);
   const [draft, setDraft] = useState<EditorDraft | null>(null);
   const [asking, setAsking] = useState<LoggerEditorHost['asking']>(null);
-  const setList = (next: LoggerEntry[]) => {
-    const plan = planEntries(captures, next, compileSteps);
+  const setList = (next: LoggerEntry[], caps = captures) => {
+    const plan = planEntries(caps, next, compileSteps);
     for (const op of planLoggers(plan.entries, placed, (key) => (key === FROM.key ? 'src' : null), new Set())) {
       const g = running.get(op.id), p = placed.get(op.id), e = plan.entries.find((x) => x.id === op.id);
       if (op.op === 'add' && e) {
@@ -106,7 +115,7 @@ export function SmallTool({ t, captures, lines }: { t: TFunc; captures: readonly
     resume: (id) => running.get(id)?.resume(),
     setColour: (id, colour) => patch(id, { colour }),
     setDest: (id, dest) => patch(id, { dest }),
-    renameValue: () => undefined,
+    renameValue: NOTHING,
     cancelRemove: () => setAsking(null),
     remove: (id, force) => {
       const n = infos.get(id)?.records ?? 0;
@@ -119,9 +128,37 @@ export function SmallTool({ t, captures, lines }: { t: TFunc; captures: readonly
       if (draft?.entry.id === id) setDraft(null);
     },
   };
+  /** The lines so far, the first ones and those that came; one function for good, as the source is always the same. */
+  const newest = useRef(() => {
+    const out = lines.map((text, n) => ({ n, text }));
+    for (let n = 0; n < source.end; n++) out.push({ n: lines.length + n, text: source.text(n) });
+    return out.slice(-200);
+  });
+  const caps: CaptureBuilderHost = {
+    list: captures,
+    lines: newest.current,
+    apply: async (capture) => {
+      const r = applyInLists({ captures: [...captures], loggers: list }, capture);
+      if (!('added' in r)) return { problem: r.problem };
+      setCaptures(r.value.captures);
+      setList(r.value.loggers, r.value.captures);
+      // the open logger as the list has it now (a value renamed), and what "New capture…" waited for
+      setDraft((d) => {
+        const e = d && r.value.loggers.find((x) => x.id === d.entry.id);
+        return d && pickAwaited(e && JSON.stringify(d.entry) === d.base ? { ...d, entry: e, base: JSON.stringify(e) } : d, r.value.captures);
+      });
+      return { capture: r.value.captures.find((x) => x.id === capture.id) as ListCapture };
+    },
+    used: (value) => ({ loggers: list.filter((e) => e.values?.includes(value)).map((e) => ({ id: e.id, label: e.spec.name })) }),
+  };
+  const newCapture = () => {
+    setDraft((d) => d && { ...d, waitFor: captures.map((x) => x.id) });
+    ed.openCapture(null);
+  };
   Object.assign(window, {
     __tool: {
       list,
+      captures,
       /** Lines arrive from the source. */
       feed: (texts: readonly string[]) => {
         for (const x of texts) {
@@ -137,7 +174,8 @@ export function SmallTool({ t, captures, lines }: { t: TFunc; captures: readonly
   return (
     <div data-testid="tool" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 16 }}>
       <div style={{ display: 'flex', flex: '1 1 240px', flexDirection: 'column', height: 260, minWidth: 0 }}><LoggersPanel t={t} lo={lo} /></div>
-      <div style={{ flex: '1 1 300px', minWidth: 0 }}><LoggerEditor t={t} lo={lo} open captures={captures} /></div>
+      <div style={{ flex: '1 1 300px', minWidth: 0 }}><LoggerEditor t={t} lo={lo} open captures={captures} {...(builder ? { openCapture: ed.openCapture, newCapture } : {})} /></div>
+      {builder && ed.ask && <div style={{ flex: '1 1 300px', minWidth: 0 }}><CaptureBuilder t={t} ed={ed} host={caps} open onLogger={lo.edit} /></div>}
     </div>
   );
 }

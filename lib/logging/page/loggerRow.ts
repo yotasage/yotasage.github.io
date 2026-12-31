@@ -7,7 +7,7 @@
 
 import type { LoggerSpec } from '../logger';
 import { escapeTemplate, parseTemplate, templateNames, TEMPLATE_FIELDS } from '../template';
-import { valueMap, type ListCapture } from './captureList';
+import { captureValues, valueMap, type ListCapture } from './captureList';
 import { ROW_FIELDS } from './capturePlan';
 import type { LoggerEntry } from './loggers';
 /** The engine's header of each field column (logger.ts HEADER). */
@@ -38,6 +38,17 @@ export function pickValues<E extends Pick<LoggerEntry, 'values' | 'headers' | 's
     else delete out.headers;
   }
   return out;
+}
+
+/**
+ * V4 (D601): a logger's draft that waits for a capture ("New capture…": `waitFor`, the list's ids then) once the list has one
+ * more: its values are picked and the draft waits no longer. The same draft while there is none.
+ */
+export function pickAwaited<D extends { entry: LoggerEntry; waitFor?: readonly string[] }>(draft: D, captures: readonly ListCapture[]): D {
+  const { waitFor, ...rest } = draft;
+  const fresh = waitFor ? captures.filter((c) => !waitFor.includes(c.id)) : [];
+  if (fresh.length === 0) return draft;
+  return { ...rest, entry: pickValues(draft.entry, fresh.flatMap((c) => captureValues(c).map((v) => v.name))) } as D;
 }
 
 // --- the columns (CSV and JSON) ---------------------------------------------------------------------------------------
