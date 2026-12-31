@@ -1,21 +1,21 @@
 // V3a (R24, R26; D528, D583, D588): the capture builder's "As a regular expression" (folded at first): the regex the
-// capture runs as (a steps capture's compiled one, a hand-written one as typed), Explain (lib/serial/page/explain.ts,
+// capture runs as (a steps capture's compiled one, a hand-written one as typed), Explain (lib/logging/page/explain.ts,
 // loaded on its first press) as a list of pieces whose source is marked in the regex while pointed at or focused, and
 // for steps Edit, which turns them into this regex as a capture of the list (one undo entry; steps cannot be read back
 // from a regex). Also the regex field of a hand-written capture and the examples (V5a's catalogue) with their Use.
 import { useEffect, useState } from 'react';
-import { CAPTURE_EXAMPLES, exampleIdeaKey, exampleTitleKey, type CaptureExample } from '../../lib/serial/page/captureExamples';
-import type { ExplainPiece } from '../../lib/serial/page/explain';
+import { CAPTURE_EXAMPLES, exampleIdeaKey, exampleTitleKey, type CaptureExample } from '../../lib/logging/page/captureExamples';
+import type { ExplainPiece } from '../../lib/logging/page/explain';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import c from '../../styles/SerialCapture.module.css';
 
-type ExplainModule = typeof import('../../lib/serial/page/explain');
+type ExplainModule = typeof import('../../lib/logging/page/explain');
 let explainMod: Promise<ExplainModule> | null = null;
 const loadExplain = (): Promise<ExplainModule> => {
   // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
-  explainMod ??= import('../../lib/serial/page/explain') as Promise<ExplainModule>;
+  explainMod ??= import('../../lib/logging/page/explain') as Promise<ExplainModule>;
   return explainMod;
 };
 

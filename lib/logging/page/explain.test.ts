@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { compilePattern } from '../../logging/stepsCompile';
-import { stepsWords, type StepCapture } from '../../logging/steps';
+import { compilePattern } from '../stepsCompile';
+import { stepsWords, type StepCapture } from '../steps';
 import { en } from '../../ui/i18n/serialCapture';
 import { nb } from '../../ui/i18n/serialCaptureNb';
 import { explainRegex, pieceText } from './explain';

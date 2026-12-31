@@ -7,11 +7,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { LoggerSpec } from '../../lib/logging/logger';
 import { parseTemplate } from '../../lib/logging/template';
-import { headerProblem } from '../../lib/serial/page/captureMigrate';
+import { headerProblem } from '../../lib/logging/page/loggerValues';
 import {
   columnChoices, columnHeader, FIELD_HEADER, insertAtCaret, moveColumn, rowColumns, seedTemplate, sharedHeaders, templateChoices,
   unknownNames, whenChoices, whenKind, whenOf, withColumns, withHeader, withTemplate, withWhen, WHEN_TIMED, type WhenKind,
-} from '../../lib/serial/page/loggerRow';
+} from '../../lib/logging/page/loggerRow';
 import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';

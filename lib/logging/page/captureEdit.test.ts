@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { CaptureSpec, RegexCaptureSpec } from '../../logging/capture';
-import type { LoggerSpec } from '../../logging/logger';
-import { captureAt, colsOf, withCaptures, withPattern, withUnit } from '../../logging/page/captureEdit';
-import { cleanSpec } from '../../logging/page/loggers';
+import type { CaptureSpec, RegexCaptureSpec } from '../capture';
+import type { LoggerSpec } from '../logger';
+import { captureAt, colsOf, withCaptures, withPattern, withUnit } from './captureEdit';
+import { cleanSpec } from './loggers';
 import { previewCaptures, previewLogger, type PreviewLine } from './loggerPreview';
 
 const TEMP: RegexCaptureSpec = { kind: 'regex', pattern: String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C` };

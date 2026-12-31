@@ -50,16 +50,19 @@ export function planCaptures(list: readonly ListCapture[], loggers: readonly Log
   return { entries, blocked, unfed, feeds };
 }
 
+/** The tiles that show value `from` show it as `to`; a label equal to the old name follows too (D553). */
+export const renameTiles = (tiles: readonly StripTileSpec[], from: string, to: string): StripTileSpec[] =>
+  tiles.map((t) => (t.kind === 'value' && t.value === from ? { ...t, value: to, label: t.label === from ? to : t.label } : t));
+
 /**
  * Value `from` renamed `to` across the model (D500, D553): its capture and the loggers that pick it (`renameInLists`)
- * and its tiles (a label equal to the old name follows too). One change of three parts: the page's one undo entry.
+ * and its tiles. One change of three parts: the page's one undo entry.
  */
 export function renameValue(parts: ModelParts, from: string, to: string): { value: ModelParts; problem?: undefined } | { value?: undefined; problem: CaptureProblem } {
   const r = renameInLists(parts, from, to);
   if (r.problem) return { problem: r.problem };
   if (r.value === parts) return { value: parts }; // the same name: nothing changed
-  const tiles = parts.tiles.map((t) => (t.kind === 'value' && t.value === from ? { ...t, value: to, label: t.label === from ? to : t.label } : t));
-  return { value: { captures: r.value.captures, loggers: r.value.loggers, tiles } };
+  return { value: { captures: r.value.captures, loggers: r.value.loggers, tiles: renameTiles(parts.tiles, from, to) } };
 }
 
 /** The port an "on" logger waits for (its name, else its key), or null when its port is open or it is off (D153). */

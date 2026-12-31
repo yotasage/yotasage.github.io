@@ -2,7 +2,7 @@
 // finds and does not find, up to SHOWN, each with the value it gives or "no value", the sample's line marked; a press
 // makes a line the sample, so the steps show where a line that gives nothing goes wrong. Loaded with the builder.
 import type { ReactNode } from 'react';
-import type { LineRunner, LineValues } from '../../lib/serial/page/captureBuild';
+import type { LineRunner, LineValues } from '../../lib/logging/page/captureBuild';
 import type { TFunc } from '../../lib/ui/i18n';
 import c from '../../styles/SerialCapture.module.css';
 

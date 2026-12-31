@@ -23,6 +23,7 @@ import {
 import { ROW_FIELDS } from '../../logging/page/capturePlan';
 import { MAX_PATTERN } from '../../logging/page/loggerCheck';
 import type { LoggerEntry } from '../../logging/page/loggers';
+import { headerProblem } from '../../logging/page/loggerValues';
 import type { ModelParts } from './modelParts';
 import type { PortTileSpec, StripTileSpec, TileSpec, ValueTileSpec } from './tiles';
 
@@ -40,12 +41,6 @@ export interface OldParts {
   loggers: readonly LoggerEntry[];
   tiles: readonly (TileSpec | StripTileSpec)[];
 }
-
-/** Names a header must not have: the engine's own columns and the template's fields (D547). */
-export const HEADER_TAKEN: ReadonlySet<string> = new Set([...ROW_FIELDS, 'port']);
-// eslint-disable-next-line no-control-regex
-const HEADER_BAD = /[{}\u0000-\u001f]/;
-export const headerProblem = (h: string): boolean => h === '' || h.length > 64 || HEADER_TAKEN.has(h) || HEADER_BAD.test(h);
 
 // --- recipes: what a capture does, without its names --------------------------------------------------------------
 

@@ -10,8 +10,8 @@ import type { LoggerSpec } from '../../logging/logger';
 import type { Step, StepCapture } from '../../logging/steps';
 import { compilePattern, compileSteps } from '../../logging/stepsCompile';
 import { runSteps } from '../../logging/stepsRun';
-import { explainRegex, type ExplainPiece } from './explain';
-import { previewLogger } from './loggerPreview';
+import { explainRegex, type ExplainPiece } from '../../logging/page/explain';
+import { previewLogger } from '../../logging/page/loggerPreview';
 
 /** The lab board's status line (lib/serial/devices/labBoard.ts prints it every second). */
 export const LAB_LINE = 'Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 31.25 C';

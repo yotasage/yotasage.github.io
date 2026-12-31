@@ -29,7 +29,7 @@ Decisions D580–D589 in [decisions-build-7.md](decisions-build-7.md); notes in 
   whose typed text is kept while it is no value yet and replaced when the value changes from outside: `useTyped`, BL629;
   the result `serial-cb-result[data-text]`, "Used by" `serial-cb-used` with `serial-cb-used-tile` / `-logger`).
 - `components/Serial/CaptureRegex.tsx`: `RegexSection` ("As a regular expression", `serial-cb-regex-head`, the regex
-  `serial-cb-regex` with the pointed piece marked, `serial-cb-explain` loading lib/serial/page/explain.ts,
+  `serial-cb-regex` with the pointed piece marked, `serial-cb-explain` loading lib/logging/page/explain.ts,
   `serial-cb-pieces` / `serial-cb-piece[data-key]`, `serial-cb-edit`), `RegexField` (`serial-cb-pattern`,
   `serial-cb-pattern-err`), `Examples` (`serial-cb-examples`, `[data-example]`, `serial-cb-use`).
 - The terminal: `terminalView.ts` `setMarker(fn | null)`; `terminalRows.ts` asks the marker for drawn text rows only,
@@ -107,7 +107,7 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
   `CapturesPanel.tsx` clones its `rows` with `compact: true`; the Captures view's clone is the full form. Styles
   `.line`, `.name` in `SerialCapList.module.css`. The delete question's title id comes from `useId` (D654).
 - Units in square brackets (R36, D653): `LoggerCaptures.tsx` (columns and values), `TileInspector.tsx` (value list),
-  `lib/logging/logger.ts` `resolveColumns` (CSV header), `lib/serial/page/loggerPreview.ts` (finds a column by
+  `lib/logging/logger.ts` `resolveColumns` (CSV header), `lib/logging/page/loggerPreview.ts` (finds a column by
   `name [`).
 - Harness `ui-w1.mjs` (`w1Select` in area select, `w1Values` in area values, `w1Phone` in area phone); `ui-v2b.mjs`
   checks the full rows in the Captures view and the Monitor's compact row for opening a capture.
@@ -161,7 +161,7 @@ Decisions D690–D697; notes in [notes-W5.md](notes-W5.md).
   (`→ header`); `TextRow` takes `headers` for `unknownNames`. Styles `.names`, `.nameLabel`, `.nameInput`, `.nameBad`
   in `SerialLoggers.module.css`.
 - `lib/logging/page/capturePlan.ts` `plannedSpec`, `loggerRow.ts` `unknownNames(template, names, headers)`,
-  `loggerValues.ts` `checkLoggerValues`: a template may name a value by the logger's own header (D692).
+  `loggerValues.ts` `checkEntryParts`: a template may name a value by the logger's own header (D692).
 - `components/Serial/TileInspector.tsx` `NameField` (`serial-ti-name`, `serial-ti-label`), first in the body;
   `SerialValues.module.css` `.nameField`. `components/Serial/ValuesStrip.tsx`: double-click and F2 on a tile.
 - `lib/serial/page/tileRename.ts` (W5): `askRename(id)`, `takeRename(id)`, `TILE_RENAME_EVENT`.

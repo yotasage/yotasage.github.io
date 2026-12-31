@@ -24,14 +24,14 @@ import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import { countText, portLabel, stateText } from './LoggersPanel';
-import { DestSection } from './LogsFolder';
+import { DestSection } from './DestSection';
 import { CapturesSection, Field, MarkedRow, Section, ValuesSection, whereText } from './LoggerCaptures';
 import { capturesOf } from '../../lib/logging/capture';
 import { parseTemplate } from '../../lib/logging/template';
 import { valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
 import { colsOf } from '../../lib/logging/page/captureEdit';
-import { checkLoggerValues } from '../../lib/serial/page/loggerValues';
-import { rowValues, unknownNames } from '../../lib/serial/page/loggerRow';
+import { checkLoggerValues } from '../../lib/serial/page/modelRead';
+import { rowValues, unknownNames } from '../../lib/logging/page/loggerRow';
 import { RowSection } from './LoggerRow';
 import type { Loggers, PreviewState } from './useLoggers';
 

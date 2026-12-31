@@ -7,7 +7,7 @@ import type { DeviceId } from '../devices';
 import { MAX_PROFILES, type PortProfile } from '../profiles';
 import type { Settings } from '../settings';
 import { cleanSpec, newLoggerId, nextColour, uniqueName, type LoggerEntry } from '../../logging/page/loggers';
-import { specPatterns } from './loggerPreview';
+import { specPatterns } from '../../logging/page/loggerPreview';
 import { migrate } from './captureMigrate';
 import { newFilterId, type FilterSpec as ViewFilter } from './readingSettings';
 import { emptySession, type FilterSpec, type Problem, type Session, type SessionLogger, type SessionPart, type SessionSource } from './session';

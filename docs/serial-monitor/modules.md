@@ -181,14 +181,14 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/macros.ts`: macros, F-keys, commands on connect, repeat schedule, kept form `serial.macros` (D103).
 - `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104); a slow rule is turned off by D721, tells it (`onPause`) and searches again on `resume(id)` (D727).
 - `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105). U2a: `tilesForCapture` takes the captures list.
-- The loggers' entries and plan, the checks of a logger's spec, the captures list with its checks and plan, and the editor's edits of captures are in `lib/logging/page/` since L9a ([map](../logging/modules.md)).
-- `lib/serial/page/explain.ts` (V1a, D528): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`; loaded on first use with its words (`lib/ui/i18n/serialCapture.ts` + Nb, registered by `lib/ui/i18nRegister/serialCapture.ts`); test `explain.test.ts` (F5's pieces, both languages, step words).
+- The loggers' entries and plan, the checks of a logger's spec, the captures list with its checks and plan, and the editor's edits of captures are in `lib/logging/page/` since L9a, and since L9b also the logger's row and its preview, the kept form with the picked values, the capture builder's logic, its examples and "Explain" ([map](../logging/modules.md)). The words of the last three stay in `lib/ui/i18n/serialCapture.ts` + Nb.
 - V1b, the captures list and its model (D540–D557, API in [notes-V1b.md](notes-V1b.md); not on the first load):
   the list and the loggers' half of the plan are shared (above); what tiles add is `lib/serial/page/modelParts.ts`
   (`LOGGERS_KEY`, `CAPTURES_KEY`, `ModelParts`, `watchName`, `watchId`, `tileSourceOf`, `usedBy`, `narrowerLoggers`: the loggers
   whose steps a tile does not follow, D730) and `modelPlan.ts` (`planCaptures`: the shared `planEntries`, then a hidden watch
-  per port and capture; `renameValue`: the shared `renameInLists`, then the tiles; `waitingFor`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
-  and port tiles, D506; `withLines`: an old watch's steps into its regex captures, D722, else kept as the capture's `lines`, D731); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
+  per port and capture; `renameValue`: the shared `renameInLists`, then the tiles (`renameTiles`); `waitingFor`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
+  and port tiles, D506; `withLines`: an old watch's steps into its regex captures, D722, else kept as the capture's `lines`, D731); `modelRead.ts`
+  (`checkLoggerValues`, `readLoggerEntries`: the shared ones with a hidden watch's name refused);
   `portTiles.ts` (`checkPortTile`, `checkAnyTiles`, `portTile`, `moveTile`, `tileWaitsFor`). Types: tiles.ts
   `PortTileSpec`, `StripTileSpec`, `TileLook`. Tests
   `captureModel.test.ts`, `captureMigrate.test.ts` (old forms write the same bytes).
@@ -263,31 +263,20 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 
 ## The capture builder's logic (V3a)
 
-- `lib/serial/page/captureBuild.ts` (loaded with the builder; imports mods.ts so previews run modifiers): the step kinds
-  that fit at a place (`orderOk`, `kindsAt`, `addable`, D520's order), `newStep`, `moveStep`, `problemStep`;
-  `spanFinder` (a pairs capture's spans by the engine's reading, D729), `suggestedCapture` (Capture this value, D581), `exampleCapture` (an example with free names, D588), `toRegex`
-  (Edit, D583), `regexWithColumns`; `engineSpec` (through capturePlan's `pickCaptures`) and `lineRunner` (values as the
-  worker gives them), `spanRegex` / `spansOn` / `markerOf` (value spans, the terminal's marker, D582); `applyCapture`
-  (D580, D587: checked, names free, renames carried by `renameValue`). Tests: `captureBuild.test.ts`.
+- Shared since L9b: `lib/logging/page/captureBuild.ts` ([map](../logging/modules.md)). `lib/serial/page/captureApply.ts`, loaded with
+  the builder: `applyCapture` (D580, D587), the shared `applyInLists`, then the tiles take the renamed values' names. Test:
+  `captureApply.test.ts`.
 - `lib/serial/page/layoutExtras.ts`: `RightTab` `capture` after `tile` (D584).
 
 ## The logger's row (V4)
 
-- `lib/serial/page/loggerRow.ts` (loaded with the logger editor; `pickValues` also through model.ts): `pickValues`
-  (a tick with its row, headers and "on change"), `rowValues` (the values in the engine's capture order), `rowColumns`
-  (the logger's columns or the engine's default), `withColumns`, `moveColumn`, `columnChoices`, `FIELD_HEADER`,
-  `columnHeader`, `withHeader`, `sharedHeaders`; `templateChip`, `insertAtCaret`, `seedTemplate`, `templateChoices`,
-  `unknownNames`, `withTemplate`; `WhenKind`, `WhenChoice`, `WHEN_TIMED`, `WHEN_SECONDS`, `whenOf`, `whenChoices`,
-  `withWhen`, `whenKind` (D600–D606). Test: `loggerRow.test.ts` (also the preview against a separate engine run).
-- `lib/serial/page/loggerPreview.ts` (V4, D605): loads mods.ts; `LoggerPreview.head` is the file's lines before its
-  first row and its newest rows, `skipped` the rows left out between.
+- Shared since L9b: `lib/logging/page/loggerRow.ts` (loaded with the logger editor; `pickValues` also through model.ts) and
+  `loggerPreview.ts` ([map](../logging/modules.md)). Test here: `loggerPreview.test.ts`, the preview against the file the
+  engine writes from the line store.
 
 ## The capture examples (V5a)
 
-- `lib/serial/page/captureExamples.ts`: the builder's eleven examples (R26, D620–D622): `CAPTURE_EXAMPLES`
-  (`{ id, sample, capture, values }`), `ExampleId`, `ExampleCapture`, `ExampleValue`, `CaptureExample`,
-  `exampleTitleKey(id)`, `exampleIdeaKey(id)`; types only imported; loaded with the builder. Test:
-  `captureExamples.test.ts`.
+- The builder's eleven examples (R26, D620–D622) are in `lib/logging/page/captureExamples.ts` since L9b.
 - `lib/serial/devices/index.ts`: `LoggerPreset.captures` (V5a, D623): the rule's values as step captures without ids.
   Test: `lib/serial/devices/stepCaptures.test.ts` (same values as the rule on the devices' own lines, D624).
 - `lib/ui/i18n/serialCapture.ts` / `serialCaptureNb.ts`: `serialCapture.ex.<id>` and `serialCapture.ex.<id>.idea`.

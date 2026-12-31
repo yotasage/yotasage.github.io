@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { stepText, type Step } from '../../lib/logging/steps';
-import { pieceText } from '../../lib/serial/page/explain';
+import { pieceText } from '../../lib/logging/page/explain';
 import { figureLatest, figureRegex, figureSteps, figureUses, F3_TEMPLATE, LAB_CAPTURE, type FileLines } from '../../lib/serial/page/guideFigures';
 import type { TFunc } from '../../lib/ui/i18n';
 // the steps' and Explain's words are the builder's own (D630)

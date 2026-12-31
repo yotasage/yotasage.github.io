@@ -1,6 +1,6 @@
-// The model of loggers and captures as a second tool uses it (step L9a of docs/log-hub/engine-steps.md): keys of its own,
-// no tiles and no simulated ports. Captures and loggers are made, kept, read back and planned, and what the plan gives
-// writes the rows it should.
+// The model of loggers and captures as a second tool uses it (steps L9a and L9b of docs/log-hub/engine-steps.md): keys of
+// its own, no tiles and no simulated ports. Captures are built from a clicked value, explained and applied; loggers are
+// made, kept, read back with the values they pick, previewed and planned, and what the plan gives writes the rows it should.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -10,10 +10,15 @@ import '../mods';
 import { MemorySink } from '../sink';
 import { compilePattern, compileSteps } from '../stepsCompile';
 import { BASE, euZone } from '../testbase';
+import { applyInLists, lineRunner, suggestedCapture, toRegex } from './captureBuild';
 import { capturesCodec, renameInLists } from './captureCheck';
-import { newCaptureId, valuesOf, type ListCapture } from './captureList';
-import { planEntries } from './capturePlan';
-import { isWaiting, moveLogger, newEntry, planLoggers, readLoggers, recordEntry, writeLoggers, type LoggerEntry, type PortRef } from './loggers';
+import { newCaptureId, valuesOf, type ListCapture, type StepsListCapture } from './captureList';
+import { planEntries, plannedSpec } from './capturePlan';
+import { explainRegex } from './explain';
+import { previewLogger, type PreviewLine } from './loggerPreview';
+import { pickValues, withHeader, withWhen } from './loggerRow';
+import { isWaiting, moveLogger, newEntry, planLoggers, readLoggers, recordEntry, type LoggerEntry, type PortRef } from './loggers';
+import { readEntries, writeLoggerEntries } from './loggerValues';
 
 const CAPTURES = capturesCodec('second.captures', compilePattern);
 const LOGGERS = 'second.loggers';
@@ -44,9 +49,14 @@ test('a second tool: captures and loggers are kept under its own keys and read b
   assert.deepEqual(CAPTURES.read(kept.get('second.captures') ?? null), { list });
   const all = loggers();
   assert.deepEqual(all.map((e) => [e.id, e.spec.name]), [['l1', 'values'], ['l2', 'record'], ['l3', 'values-2']]);
-  kept.set(LOGGERS, writeLoggers(all));
-  // this reader is the form from before V1b: the picked values are read by loggerValues.ts, which moves in step L9b
+  kept.set(LOGGERS, writeLoggerEntries(all));
+  const names = new Set(valuesOf(list).map((v) => v.name));
+  assert.deepEqual(readEntries(kept.get(LOGGERS), names), all, 'whole, with the values they pick and their headers');
+  // the reader of the form from before V1b takes the same text, without the picked values
   assert.deepEqual(readLoggers(kept.get(LOGGERS)), all.map(({ values: _v, headers: _h, ...e }) => e));
+  // a logger whose value is gone from the list is left out; one with a name the tool keeps for itself too, when it says so
+  assert.deepEqual(readEntries(kept.get(LOGGERS), new Set(['temp', 'volt'])).map((e) => e.id), ['l1', 'l2']);
+  assert.deepEqual(readEntries(kept.get(LOGGERS), names, (n) => (n === 'record' ? 'kept' : null)).map((e) => e.id), ['l1', 'l3']);
   assert.deepEqual([...kept.keys()], ['second.captures', 'second.loggers']);
 });
 
@@ -89,4 +99,37 @@ test('a second tool: a value renamed takes the loggers that pick it along; a log
   const moved = moveLogger(parts.loggers, 'l3', BOARD);
   assert.ok(moved && !isWaiting(moved[2], sourceOf));
   assert.deepEqual([moved[2].port, moved[2].portName], ['link:board', 'Board']);
+});
+
+test('a second tool: a capture is built from a clicked value, explained, applied and changed, and a logger that picks it is previewed', () => {
+  const line = 'P1 rail: U=3.312 V, ok';
+  const at = line.indexOf('3.312');
+  const made = suggestedCapture([], line, at, at + 5);
+  assert.ok(made?.isNew);
+  const cap = { ...(made.capture as StepsListCapture), name: 'rail' };
+  assert.equal(cap.kind, 'steps');
+  assert.deepEqual(lineRunner(cap)?.run(line).values.map((v) => [v.name, v.text, v.num, v.unit]), [['rail', '3.312', 3.312, 'V']]);
+  assert.ok(explainRegex(compilePattern(cap)).some((x) => x.key === 'serialCapture.x.value' && x.params.name === 'rail'));
+
+  // Apply puts it in the list; the logger picks it, with a header of its own and only when it changed
+  const first = applyInLists({ captures: [], loggers: [] }, cap);
+  assert.ok('added' in first && first.added);
+  assert.deepEqual([first.value.captures, first.renames], [[cap], []]);
+  const picked = pickValues(newEntry([], BOARD, { name: 'rail', format: 'csv', time: 'since', clockLine: false }, '#0072b2'), ['rail']);
+  const e = { ...withHeader(picked, 'rail', 'P1'), spec: withWhen(picked.spec, { kind: 'latest', every: 2 }) };
+
+  // Apply again under another name, as a regex: the logger follows, and what else the tool shows can follow the rename
+  const again = applyInLists({ captures: first.value.captures, loggers: [e] }, { ...toRegex({ ...cap, name: 'supply' }) });
+  assert.ok('added' in again && !again.added);
+  assert.deepEqual(again.renames, [['rail', 'supply']]);
+  assert.deepEqual([again.value.loggers[0].values, again.value.loggers[0].headers], [['supply'], { supply: 'P1' }]);
+  assert.equal(applyInLists(again.value, { ...cap, id: 'c2', name: 'supply' }).problem?.key, 'serialCapture.b.err.taken');
+
+  // the preview of the planned spec: what it matched, the file's rows, the range, the marks
+  const lines = [3.312, 3.318, 3.301, 3.305, 3.309].map((v, i): PreviewLine => ({ text: i === 1 ? 'boot' : line.replace('3.312', String(v)), time: BASE + i * 1000, flags: 0 }));
+  const pv = previewLogger(plannedSpec(again.value.loggers[0], again.value.captures, compileSteps).spec, lines, { zone: euZone() });
+  assert.equal(pv.error, undefined);
+  assert.deepEqual([pv.given, pv.records, pv.head], [5, 3, ['time,P1 [V]', '0.000,3.312', '2.000,3.301', '4.000,3.309']]);
+  assert.deepEqual(pv.ranges, [{ name: 'P1', min: '3.301', max: '3.312' }]);
+  assert.deepEqual(pv.marked.map((m) => m.groups.map((g) => m.text.slice(g.start, g.end))), [['3.312'], [], ['3.301'], ['3.305'], ['3.309']]);
 });

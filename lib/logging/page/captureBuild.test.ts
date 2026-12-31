@@ -1,33 +1,24 @@
 // V3a (D580–D589): the capture builder's logic: the steps' order in the menus, "Capture this value", Edit, the value on
-// a line with its modifiers, the terminal's marker, the examples as captures of the list, and Apply with a rename that
-// carries tiles and loggers along.
+// a line with its modifiers, the terminal's marker and the examples as captures of the list. Apply with a rename that
+// carries loggers along is in modelAlone.test.ts, with tiles in lib/serial/page/captureApply.test.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readValues } from '../../logging/capture';
-import type { Step } from '../../logging/steps';
-import { readValueSpans } from '../../logging/valueSpans';
+import { readValues } from '../capture';
+import type { Step } from '../steps';
+import { readValueSpans } from '../valueSpans';
 import {
-  addable, applyCapture, emptyCapture, exampleCapture, kindsAt, lineRunner, markerOf, moveStep, newStep, orderOk,
+  addable, applyInLists, exampleCapture, kindsAt, lineRunner, markerOf, moveStep, newStep, orderOk,
   problemStep, regexWithColumns, suggestedCapture, toRegex, checkSteps, compilePattern,
 } from './captureBuild';
-import { checkListCapture } from '../../logging/page/captureCheck';
-import type { ListCapture, StepsListCapture } from '../../logging/page/captureList';
+import { checkListCapture } from './captureCheck';
+import { MAX_LIST_CAPTURES, MAX_LIST_VALUES, type ListCapture, type StepsListCapture } from './captureList';
 import { CAPTURE_EXAMPLES } from './captureExamples';
-import type { ModelParts } from './modelParts';
 import { explainRegex } from './explain';
-import { markLines } from './loggerPreview';
-import { offerParts } from './model';
 
 const LAB = 'Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 31.25 C';
 const T1 = 'T1 (?<temp>-?\\d+(?:\\.\\d+)?) C';
 const lab = (): StepsListCapture => ({ id: 'c1', kind: 'steps', steps: [{ kind: 'between', text: 'T1 ', until: ' C' }, { kind: 'read', as: 'number' }], name: 'temp', unit: '°C' });
-const parts = (captures: ListCapture[]): ModelParts => ({
-  captures,
-  loggers: [{ id: 'l1', port: 'device:lab-board', portName: 'Lab board', spec: { name: 'temperature', format: 'csv', columns: ['time', 'temp'] }, on: true, colour: '#4c8bf5', dest: 'browser', values: ['temp'] }],
-  tiles: [{ kind: 'value', id: 't1', label: 'temp', unit: '°C', decimals: null, si: null, port: 'device:lab-board', portName: 'Lab board', value: 'temp' } as ModelParts['tiles'][number]],
-});
-
 test('captureBuild: the steps keep D520’s order in the menus', () => {
   assert.equal(orderOk(['contains', 'between', 'read']), true);
   assert.equal(orderOk(['between', 'contains']), false);
@@ -90,7 +81,7 @@ test('captureBuild: every example as a capture of the list gives its stated valu
     assert.deepEqual(r.values.map((v) => v.text), ex.values.map((v) => v.text), ex.id);
     assert.deepEqual(r.values.map((v) => (Number.isNaN(v.num) ? 'NaN' : v.num)), ex.values.map((v) => (Number.isNaN(v.num) ? 'NaN' : v.num)), ex.id);
     assert.ok(markerOf(c)!(ex.sample), `${ex.id} marks its sample`);
-    const a = applyCapture({ captures: list, loggers: [], tiles: [] }, c);
+    const a = applyInLists({ captures: list, loggers: [] }, c);
     assert.ok(a.value, `${ex.id}: ${JSON.stringify(a.problem)}`);
     list.splice(0, list.length, ...a.value!.captures);
   }
@@ -98,25 +89,6 @@ test('captureBuild: every example as a capture of the list gives its stated valu
   // a second time every name is taken: the example gets free names
   const twice = exampleCapture(list, CAPTURE_EXAMPLES[0], 'c99') as StepsListCapture;
   assert.equal(twice.name, 't1_2');
-});
-
-test('captureBuild: Apply adds, changes in place and carries a rename to tiles and loggers', () => {
-  const add = applyCapture(parts([]), lab());
-  assert.equal(add.value?.captures.length, 1);
-  assert.equal('added' in add && add.added, true);
-  const empty = applyCapture(parts([]), emptyCapture([]));
-  assert.equal(empty.problem?.key, 'serialCapture.err.name');
-  const renamed = applyCapture(parts([lab()]), { ...lab(), name: 'board_temp' });
-  assert.ok(renamed.value);
-  assert.deepEqual(renamed.value!.loggers[0].values, ['board_temp']);
-  assert.deepEqual(renamed.value!.loggers[0].spec.columns, ['time', 'board_temp']);
-  assert.equal((renamed.value!.tiles[0] as { value: string }).value, 'board_temp');
-  assert.equal((renamed.value!.captures[0] as StepsListCapture).name, 'board_temp');
-  const clash = applyCapture(parts([lab(), { id: 'c2', kind: 'regex', pattern: '(?<hum>\\d+)' }]), { ...lab(), name: 'hum' });
-  assert.deepEqual(clash.problem, { key: 'serialCapture.b.err.taken', params: { name: 'hum' } });
-  // Edit applied: the steps become a regex in place, the value keeps its name
-  const ed = applyCapture(parts([lab()]), toRegex(lab()));
-  assert.deepEqual([ed.value?.captures[0].kind, ed.value?.captures[0].id, ed.value?.loggers[0].values], ['regex', 'c1', ['temp']]);
 });
 
 /** Lines of labels, numbers, separators and words in a seeded random order (BL628). */
@@ -206,7 +178,7 @@ test('captureBuild (BL666): a capture with lines of its own reads, marks and is 
     assert.deepEqual(all.filter((x) => mark(x) !== null), want[k], 'marked exactly where it is read');
     // kept, sent in a session and applied as it is; its lines taken away it reads every line
     assert.deepEqual(checkListCapture(JSON.parse(JSON.stringify(c)), compilePattern).value, c);
-    assert.deepEqual(applyCapture(parts([]), c).value?.captures, [c]);
+    assert.deepEqual(applyInLists({ captures: [], loggers: [] }, c).value?.captures, [c]);
     const { lines: _l, ...free } = c as Exclude<ListCapture, { kind: 'steps' }>;
     assert.ok(all.filter((x) => lineRunner(free as ListCapture)!.run(x).ok).length > want[k].length);
   });
@@ -217,14 +189,13 @@ test('captureBuild (BL666): a capture with lines of its own reads, marks and is 
   assert.equal('lines' in checkListCapture({ ...cases[0], lines: [] }, compilePattern).value!, false);
 });
 
-test('captureBuild (BL666): the strip’s offer makes its own pairs capture beside one that reads only some lines, and the preview marks only those', () => {
-  const lines = [{ kind: 'include' as const, text: 'locked' }];
-  const some: ListCapture = { id: 'c1', kind: 'pairs', values: [{ name: 'temp' }], lines };
-  const s = { captures: { list: [some] }, loggers: { list: [] }, tiles: { list: [] } } as unknown as Parameters<typeof offerParts>[0];
-  const made = offerParts(s, { key: 'p1', name: 'P1' }, ['temp']);
-  assert.equal(made.captures.list.length, 2);
-  assert.equal((made.captures.list[1] as { lines?: unknown }).lines, undefined);
-  assert.equal(offerParts(made, { key: 'p2', name: 'P2' }, ['temp']).captures.list.length, 2, 'the one that reads every line is taken again');
-  const marked = markLines({ name: 'x', format: 'csv', captures: [{ kind: 'regex', pattern: 'T(?<t>\\d)', lines }] }, [{ text: 'T1 locked', time: 0 }, { text: 'T2', time: 1 }] as never);
-  assert.deepEqual(marked.map((m) => m.groups.length), [1, 0]);
+test('captureBuild: Apply refuses a new capture when the list has all it may, and still changes one that is in it', () => {
+  const full = Array.from({ length: MAX_LIST_CAPTURES }, (_, i): ListCapture => ({ id: `c${i + 1}`, kind: 'pairs', values: [{ name: `v${i}` }] }));
+  const one = (id: string, name: string): ListCapture => ({ id, kind: 'pairs', values: [{ name }] });
+  const apply = (captures: ListCapture[], c: ListCapture) => applyInLists({ captures, loggers: [] }, c);
+  assert.equal(apply(full, one('c99', 'new')).problem?.key, 'serialCapture.b.err.full');
+  assert.equal(apply(full.slice(1), one('c99', 'new')).value?.captures.length, MAX_LIST_CAPTURES);
+  assert.deepEqual(apply(full, one('c3', 'new')).value?.captures[2], one('c3', 'new'));
+  const many = Array.from({ length: MAX_LIST_VALUES / 16 }, (_, i): ListCapture => ({ id: `c${i + 1}`, kind: 'pairs', values: Array.from({ length: 16 }, (__, k) => ({ name: `v${i}_${k}` })) }));
+  assert.equal(apply(many, one('c99', 'new')).problem?.key, 'serialCapture.b.err.values');
 });

@@ -14,12 +14,13 @@
 // with no capture open shows a line on what a capture is and the examples.
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import {
-  applyCapture, checkSteps, compilePattern, emptyCapture, exampleCapture, lineRunner, markerOf, problemStep, regexWithColumns,
+  checkSteps, compilePattern, emptyCapture, exampleCapture, lineRunner, markerOf, problemStep, regexWithColumns,
   runSteps, suggestedCapture, toRegex, type LineValues,
-} from '../../lib/serial/page/captureBuild';
+} from '../../lib/logging/page/captureBuild';
+import { applyCapture } from '../../lib/serial/page/captureApply';
 import { captureValues, newCaptureId, valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
 import { usedBy } from '../../lib/serial/page/modelParts';
-import type { CaptureExample } from '../../lib/serial/page/captureExamples';
+import type { CaptureExample } from '../../lib/logging/page/captureExamples';
 import { nameProblem } from '../../lib/logging/steps';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { UndoHistory } from '../../lib/serial/page/undo';

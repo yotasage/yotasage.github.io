@@ -3,7 +3,7 @@
 // remove, a `?` to the Guide, and what the step leaves of the sample (runSteps' trace, the kept part marked); a step a
 // check refuses says why under its fields. "+ Add a step" offers only the kinds that fit. Loaded with the builder.
 import type { ReactNode } from 'react';
-import { addable, kindsAt, moveStep, newStep, phaseOf, type StepRun } from '../../lib/serial/page/captureBuild';
+import { addable, kindsAt, moveStep, newStep, phaseOf, type StepRun } from '../../lib/logging/page/captureBuild';
 import { MAX_COUNT, MAX_DIGITS, MAX_STEP_TEXT, READS, SEPARATORS, type ReadAs, type Separator, type Step, type StepKind } from '../../lib/logging/steps';
 import type { TFunc } from '../../lib/ui/i18n';
 import { NumberInput } from '../UI/Fields';

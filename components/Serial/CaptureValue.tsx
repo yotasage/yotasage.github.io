@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import type { ColumnSpec, ValueMod } from '../../lib/logging/capture';
 import { MAX_MODS, MAX_NAME, MAX_UNIT } from '../../lib/logging/steps';
-import type { LineValues } from '../../lib/serial/page/captureBuild';
+import type { LineValues } from '../../lib/logging/page/captureBuild';
 import type { ListCapture, PairValue } from '../../lib/logging/page/captureList';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';

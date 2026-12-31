@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createCapture } from '../../logging/capture';
-import { modValue } from '../../logging/mods';
-import { compilePattern, compileSteps } from '../../logging/stepsCompile';
-import { runSteps } from '../../logging/stepsRun';
+import { createCapture } from '../capture';
+import { modValue } from '../mods';
+import { compilePattern, compileSteps } from '../stepsCompile';
+import { runSteps } from '../stepsRun';
 import { en } from '../../ui/i18n/serialCapture';
 import { nb } from '../../ui/i18n/serialCaptureNb';
-import { checkCaptureList, checkListCapture } from '../../logging/page/captureCheck';
-import { captureValues, type ListCapture } from '../../logging/page/captureList';
-import { pickCaptures } from '../../logging/page/capturePlan';
+import { checkCaptureList, checkListCapture } from './captureCheck';
+import { captureValues, type ListCapture } from './captureList';
+import { pickCaptures } from './capturePlan';
 import { CAPTURE_EXAMPLES, exampleIdeaKey, exampleTitleKey, type CaptureExample } from './captureExamples';
 
 const withId = (ex: CaptureExample, id = 'c1'): ListCapture => ({ id, ...ex.capture }) as ListCapture;

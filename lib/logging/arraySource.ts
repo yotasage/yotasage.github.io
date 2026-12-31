@@ -1,5 +1,6 @@
-// For tests: the plainest source of lines there is, so that a test of the loggers or of the LogHost needs no tool's line
-// store (lib/serial/logger/anySource.test.ts compares the two, worker/host.test.ts runs a host on it).
+// The plainest source of lines there is, for a few lines at hand: the logger's preview (page/loggerPreview.ts, at most some
+// thousand lines), and tests of the loggers and the LogHost, which need no tool's line store then. That a logger writes
+// the same from it as from the serial monitor's store is held by lib/serial/logger/anySource.test.ts.
 
 import type { LineSource } from './source';
 

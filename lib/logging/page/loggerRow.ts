@@ -5,11 +5,11 @@
 // old specs' combinations included. The engine's spec stays what it was (columns name values and fields; headers are
 // LoggerEntry.headers, D547), so an old logger nobody edits writes the same bytes. Framework-free.
 
-import type { LoggerSpec } from '../../logging/logger';
-import { escapeTemplate, parseTemplate, templateNames, TEMPLATE_FIELDS } from '../../logging/template';
-import { valueMap, type ListCapture } from '../../logging/page/captureList';
-import { ROW_FIELDS } from '../../logging/page/capturePlan';
-import type { LoggerEntry } from '../../logging/page/loggers';
+import type { LoggerSpec } from '../logger';
+import { escapeTemplate, parseTemplate, templateNames, TEMPLATE_FIELDS } from '../template';
+import { valueMap, type ListCapture } from './captureList';
+import { ROW_FIELDS } from './capturePlan';
+import type { LoggerEntry } from './loggers';
 /** The engine's header of each field column (logger.ts HEADER). */
 export const FIELD_HEADER: Readonly<Record<string, string>> = { time: 'time', deviceTime: 'device_time', source: 'source', line: 'line' };
 

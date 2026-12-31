@@ -1,7 +1,7 @@
 // The serial monitor's words for captures built of steps (V1a, R24, R25; D528, D530), in English: each step and
 // modifier as a sentence (lib/logging/steps.ts `stepText`, `stepsWords`), why steps from a session or a link
 // were refused (`checkSteps`, `checkMods`), and Explain's words for the pieces of a regex
-// (lib/serial/page/explain.ts), the examples' titles (V5a) and the capture builder's own words (V3a, `serialCapture.b.*`).
+// (lib/logging/page/explain.ts), the examples' titles (V5a) and the capture builder's own words (V3a, `serialCapture.b.*`).
 // Registered by the builder's part when it loads (D332's way) through
 // lib/ui/i18nRegister/serialCapture.ts; the Norwegian (serialCaptureNb.ts) only when Norwegian is chosen (D236).
 export const en = {
@@ -119,7 +119,7 @@ export const en = {
   'serialCapture.q.range': 'from {min} to {max} times',
   'serialCapture.q.lazy': '(as few as needed)',
 
-  // V5a (R26, D620): the builder's examples (lib/serial/page/captureExamples.ts): a title and a one-line idea each
+  // V5a (R26, D620): the builder's examples (lib/logging/page/captureExamples.ts): a title and a one-line idea each
   'serialCapture.ex.unit': 'A number with a unit',
   'serialCapture.ex.unit.idea': 'The text between “T1 ” and “ C”, read as a number, in °C.',
   'serialCapture.ex.labelValue': 'Label and value',

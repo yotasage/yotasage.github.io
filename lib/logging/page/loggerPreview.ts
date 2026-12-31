@@ -4,22 +4,23 @@
 // CSV sample of the captures. Its regexes are tried first in S4c's trial worker (D45, D113: `trialPatterns`), so a
 // runaway one never runs here. Framework-free.
 
-import { capturesOf, createCapture, regexGroups, type Capture } from '../../logging/capture';
+import { capturesOf, createCapture, regexGroups, type Capture } from '../capture';
 // V4 (D605): the captures' modifiers, units and renamed pairs run here as in the worker, so the file's rows are the
 // engine's (this file is loaded with the logger editor only)
-import '../../logging/mods';
-import { LoggerSet, type Logger, type LoggerSpec } from '../../logging/logger';
-import { MemorySink } from '../../logging/sink';
-import { Rule, type PatternSpec } from '../../logging/rule';
-import type { TimeZone } from '../../logging/format';
-import { LineStore } from '../store';
+import '../mods';
+import { LoggerSet, type Logger, type LoggerSpec } from '../logger';
+import { MemorySink } from '../sink';
+import { Rule, type PatternSpec } from '../rule';
+import type { TimeZone } from '../format';
+import { ArraySource } from '../arraySource';
 
 /** The CSV sample's own logger (a name no visitor gives). */
 const SAMPLE = '__csv sample__';
 
 export interface PreviewLine {
+  /** As a source of lines gives it: no raw LF or CR (source.ts). */
   text: string;
-  /** The line clock's time (D8) and the store's flags (SENT, NOTE…). */
+  /** The line clock's time (D8) and the line's flags (lineFlags.ts: SENT, NOTE…). */
   time: number;
   flags: number;
 }
@@ -164,9 +165,9 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
   }
   out.marked = markLines(spec, lines, o.marked ?? MARK_LINES);
   out.caps = previewCaptures(spec, lines);
-  const store = new LineStore({ lines: lines.length + 16 });
-  for (const l of lines) store.appendText(l.text, l.time, l.flags);
-  set.lines(store, store.first, store.end);
+  const source = new ArraySource();
+  for (const l of lines) source.add(l.text, l.time, l.flags);
+  set.lines(source, source.first, source.end);
   set.stopAll();
   out.lines = lg.lines;
   out.records = lg.records;

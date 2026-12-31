@@ -128,7 +128,7 @@ export function bundleDevices(compiled) {
   return parts.join('\n');
 }
 
-const TEST_ONLY = ['fakefs.js', 'arraySource.js', 'testkit.js', 'testbase.js', 'oldDataFixture.js'];
+const TEST_ONLY = ['fakefs.js', 'testkit.js', 'testbase.js', 'oldDataFixture.js'];
 
 /** One classic script that defines `globalThis.__serialLib.load(id)` over every compiled module of lib/serial and
  * lib/logging (ids are paths under lib/ without `.js`: `serial/store`, `logging/journal`, `serial/devices/fireHose`), for

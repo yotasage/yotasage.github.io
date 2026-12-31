@@ -12,7 +12,7 @@ import type { SourceMirror } from '../../lib/serial/mirror';
 import type { ListCapture } from '../../lib/logging/page/captureList';
 import type { LoggerDest, LoggerEntry, Placed, PortRef } from '../../lib/logging/page/loggers';
 import { unsavedLines } from '../../lib/serial/page/logs';
-import type { LoggerPreview, PreviewLine } from '../../lib/serial/page/loggerPreview';
+import type { LoggerPreview, PreviewLine } from '../../lib/logging/page/loggerPreview';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import type { UndoHistory } from '../../lib/serial/page/undo';
 import type { Settings, SettingsHub } from '../../lib/serial/settings';
@@ -26,7 +26,7 @@ import { waits } from './waits';
 import { useLogs } from './useLogs';
 import { loadModel, model } from './modelLoad';
 
-type PreviewModule = typeof import('../../lib/serial/page/loggerPreview');
+type PreviewModule = typeof import('../../lib/logging/page/loggerPreview');
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
 
 /** The editor's preview lines (B-PREVIEW, D155) and how long the draft rests before it is tried. */
@@ -419,7 +419,7 @@ export function useLoggers(d: LoggersDeps) {
       if (seq !== previewSeq.current) return;
       const lines = linesOf(draftPort);
       // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
-      const pv = (await import('../../lib/serial/page/loggerPreview')) as PreviewModule;
+      const pv = (await import('../../lib/logging/page/loggerPreview')) as PreviewModule;
       if (seq !== previewSeq.current) return;
       const pats = pv.specPatterns(spec);
       let untried = false;

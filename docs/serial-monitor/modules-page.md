@@ -47,7 +47,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
 - S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, repeat; the editor is Inspector › Macro since S6d2,, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group: find, filter, Colours, Marks ▾, undo); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts` + `serialSendNb.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
 - S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
 - S5c1, the selection: `copySelection.ts` (Ctrl+C and the menu's copies, the copy wait, `window.__serialCopy`), `TermMenu.tsx` (the terminal's menu), `pickButton.ts` ("Log this value" button); `terminalView.ts` gains `copySpec`, `valuePick`, `logged`, `picks`, `onContext`, `timesShown`, the bars' buttons; `Terminal.tsx` `onLogValue`; `SerialClient.rowsFor`; `styles/SerialSelect.module.css`; `lib/ui/i18n/serialSelect.ts` + `serialSelectNb.ts`. Harness: `ui-select.mjs` (area select).
-- S5c2, loggers: `useLoggers.ts` (entries ↔ worker plan, live counters `LoggerLive`, the editor's draft and preview with the trial, Log this value, Record, `window.__serialLoggers`; D150–D164); `LoggersPanel.tsx` (the left column's Loggers section, `stateText`, `RecordTools` on the toolbar); `LoggerEditor.tsx` (Inspector › Logger with the preview); `styles/SerialLoggers.module.css`; `lib/ui/i18n/serialLoggers.ts` + `serialLoggersNb.ts`. lib: `lib/logging/page/loggers.ts` (shared since L9a, [map](../logging/modules.md)), `page/loggerPreview.ts` (`previewLogger`, `specPatterns`, `csvSample`); tests `page/loggers.test.ts`, `logger/history.test.ts`. Harness `ui-loggers.mjs` (area `loggers`).
+- S5c2, loggers: `useLoggers.ts` (entries ↔ worker plan, live counters `LoggerLive`, the editor's draft and preview with the trial, Log this value, Record, `window.__serialLoggers`; D150–D164); `LoggersPanel.tsx` (the left column's Loggers section, `stateText`, `RecordTools` on the toolbar); `LoggerEditor.tsx` (Inspector › Logger with the preview); `styles/SerialLoggers.module.css`; `lib/ui/i18n/serialLoggers.ts` + `serialLoggersNb.ts`. lib: `loggers.ts` and `loggerPreview.ts` in `lib/logging/page/` ([map](../logging/modules.md)); test `logger/history.test.ts`. Harness `ui-loggers.mjs` (area `loggers`).
 - S5c3, values (and `terminalView.ts`'s follow through a resize, D176): `useValues.ts` (the tiles part with undo, pins and their join to a logger's save, the offer and
   "Values in these lines", keep awake, the Web Lock and the leave warning, `window.__serialValues`; D165–D175);
   `tileBoard.ts` (`TileBoard`: values events → `TileStats`, paints at 4 Hz outside React, `view(id)` for the harness);
@@ -59,7 +59,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `page/values.test.ts`. Harness `ui-values.mjs` (area `values`).
 - S5e1, storage: `useLogs.ts` (the folder kept in IndexedDB and posted to the worker while granted, Reconnect, the
   copy's waits, Firefox's downloads, the Logs list, `window.__serialLogs`; D180–D191; used by `useLoggers` as
-  `lo.logs`); the Logs list, since U3a the Logs view (LogsView.tsx, LogDetails.tsx); `LogsFolder.tsx` (`DestSection` for the editor's Saves to, `ReconnectBar`, `FolderAsk` on the
+  `lo.logs`); the Logs list, since U3a the Logs view (LogsView.tsx, LogDetails.tsx); `DestSection.tsx` (the editor's Saves to, loaded with it since L9b), `LogsFolder.tsx` (`ReconnectBar`, `FolderAsk` on the
   toolbar, `NoteText`, `RemoveQuestion`); `styles/SerialLogs.module.css`; `lib/ui/i18n/serialLogs.ts` + `serialLogsNb.ts`. lib:
   `page/folder.ts` (`loadFolder`, `saveFolder`, `folderPermission`, `pickFolder`, `FOLDER_DB`), `page/logs.ts`
   (`LogRow`, `LogStatus`, `liveStatus`, `logRows`, `rowActions`, `unsavedLines`). Engine:
@@ -129,7 +129,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
 - S6c1, review fixes (D280–D293): `useReading.ts` `seedExample` sets up an example's loggers and tiles on its first
   open, one undo entry with its colour rules (lib `page/exampleSeed.ts`: `exampleSetup`, `presetSpec`, `readSeen`,
   `writeSeen`, `EXAMPLES_SEEN_KEY` = `serial.examplesSeen`, test `exampleSeed.test.ts`); `LoggerEditor.tsx` marks the
-  preview's last lines (`MarkedRow`; lib `loggerPreview.ts` `markLines`, `MarkedLine`), closes on Escape, drops the
+  preview's last lines (`MarkedRow`; `lib/logging/page/loggerPreview.ts` `markLines`, `MarkedLine`), closes on Escape, drops the
   kind word the name says; `LoggersPanel.tsx` `portLabel`, `countText`, Record off on a saved log's tab
   (`useLoggers.isFile`); `SerialTool.tsx` clears the selection and follows after "Log this value" and drops a
   message on a language switch; `suggest.ts` `unitOf` and `RuleSuggestion.unit` (`suggestedEntry` puts it on the
@@ -169,7 +169,7 @@ Key map and the Inspector’s reading sections (S6d2):
 
 ## Loggers without a port and several captures (U2a, engine)
 
-- lib: the entries and their plan are in `lib/logging/page/loggers.ts` (L9a), `waitingFor` in `page/modelPlan.ts`; tests `loggerPorts.test.ts`, `oldForms.test.ts` with `oldFormsFixture.ts` (HEAD f1a4ff0e's sessions, links and kept setups). `loggerPreview.ts`: `specPatterns` names `capture.1`…, `markLines(…, only?)`. useLoggers.ts and useValues.ts read the list; the editor's capture rows are U2b's.
+- lib: the entries and their plan are in `lib/logging/page/loggers.ts` (L9a), `waitingFor` in `page/modelPlan.ts`; tests `loggerPorts.test.ts`, `oldForms.test.ts` with `oldFormsFixture.ts` (HEAD f1a4ff0e's sessions, links and kept setups). useLoggers.ts and useValues.ts read the list; the editor's capture rows are U2b's.
 
 ## The right sidebar's tabs (U1b)
 
@@ -183,7 +183,7 @@ Key map and the Inspector’s reading sections (S6d2):
 ## The editor's captures and Port field (U2b)
 
 - `LoggerCaptures.tsx` (the Captures section: rows, each capture's preview, the columns list with pins, Keep the last value; also the editor's `Section`, `Field`, `MarkedRow`, `whereText`), loaded with `LoggerEditor.tsx`, which has the Port field (`PortField`) and picks a port for a logger made with no port shown (D395–D406).
-- lib `lib/logging/page/captureEdit.ts` (shared since L9a; test `page/captureEdit.test.ts`), `page/portChoices.ts` (`portChoices`, `profileKey`, `defaultChoice`; test `portChoices.test.ts`); `page/loggerPreview.ts` `previewCaptures`, `LoggerPreview.caps`.
+- lib `captureEdit.ts` and `loggerPreview.ts` (`previewCaptures`, `LoggerPreview.caps`) in `lib/logging/page/`, `lib/serial/page/portChoices.ts` (`portChoices`, `profileKey`, `defaultChoice`; test `portChoices.test.ts`).
 - `useLoggers.ts`: `Draft.ask`, New logger and Record with no port, the move in `saveDraft` (one undo entry, `serialLoggers.undo.move`), `sources` and `profiles` on its API. `LoggersPanel.tsx`: + and Record on with no port.
 - Harness `ui-u2b.mjs` (`u2bLoggers`, area `loggers`).
 

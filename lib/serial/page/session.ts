@@ -16,7 +16,7 @@ import { checkRules, type ColorRule } from './colorRules';
 import { checkMacros, MAX_MACRO_SETS, type Macro } from './macros';
 import type { PortTileSpec, TileSpec } from './tiles';
 import { checkAnyTiles } from './portTiles';
-import { checkLoggerValues } from './loggerValues';
+import { checkLoggerValues } from './modelRead';
 import { compilePattern } from '../../logging/stepsCompile';
 
 export const SESSION_FORMAT = 'serial-monitor-session';

@@ -23,7 +23,8 @@ import { planCaptures, renameValue, type CapturePlan } from './modelPlan';
 import { CAPTURES_KEY, LOGGERS_KEY } from './modelParts';
 import { migrate } from './captureMigrate';
 import { exampleModel } from './exampleSeed';
-import { readLoggerEntries, writeLoggerEntries } from './loggerValues';
+import { writeLoggerEntries } from '../../logging/page/loggerValues';
+import { readLoggerEntries } from './modelRead';
 import { moveTile, portTile } from './portTiles';
 import { readAnyTiles, TILES_CODEC, TILES_KEY } from './tilesCodec';
 import { MAX_TILES, type PortTileSpec, type StripTileSpec, type TileSpec } from './tiles';
@@ -34,7 +35,7 @@ export {
   cleanSpec, effectiveDest, moveLogger, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, uniqueName,
 } from '../../logging/page/loggers';
 export { stepsWords } from '../../logging/steps';
-export { pickValues } from './loggerRow';
+export { pickValues } from '../../logging/page/loggerRow';
 
 export type ModelPart = 'captures' | 'loggers' | 'tiles';
 type Parts = Pick<Settings, ModelPart>;

@@ -3,8 +3,8 @@
 `lib/logging/` keeps logs on the visitor's own device. Its loggers pick lines, read values from them and write them as
 text, CSV or JSON; its storage half names the files, writes them to the browser's private storage (OPFS) as the data
 comes, copies them to a picked folder, and finds them again after a crash. `lib/logging/worker/` runs both in a tool's
-worker and has the page's side of it; `lib/logging/page/` is what a page keeps and plans: its lists of loggers and
-captures. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3 and L9a of
+worker and has the page's side of it; `lib/logging/page/` is what a page keeps, plans and shows of its loggers and
+captures, without React. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3 and L9 of
 [engine-steps.md](../log-hub/engine-steps.md)). Read this instead of the code, and a file only for what is not here.
 
 ## Who uses it
@@ -32,7 +32,7 @@ captures. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3 and L9a 
 5. **`journal.ts`, `recover.ts` and `copy.ts` are not in a page's first load.** The worker imports them; a page loads
    them with `import('…')` on first use (`components/Serial/useLogs.ts`). The first load has 120 kB (B-JS).
 6. **`capture.ts` and `mods.ts` are not in the first load either.** The worker's `host.ts` imports `mods.ts`, which registers
-   itself with `capture.ts` (D532); on the page only `lib/serial/page/captureBuild.ts` and `loggerPreview.ts` load it,
+   itself with `capture.ts` (D532); on the page only `page/captureBuild.ts` and `page/loggerPreview.ts` load it,
    themselves loaded on first use. `rule.ts`, `format.ts`, `modsCheck.ts` and `text.ts` stay small and import none of them.
    Nor is `page/`: it takes `capture.ts` with it. A page's first load names its types only; the serial monitor loads the
    code with `lib/serial/page/model.ts` and the editors (D560).
@@ -41,7 +41,9 @@ captures. Moved out of the serial monitor on 2026-12-30 (steps L1 to L3 and L9a 
    (B-RATE-LOG, `scripts/harness/serial/bench-loggers.mjs`).
 8. **`page/` knows no storage key, no tile and no kind of port.** A port is a key and a name. The key a list is kept under,
    the name shown for a port and whatever else shows values are the tool's (the serial monitor's:
-   `lib/serial/page/modelParts.ts` and `modelPlan.ts`, D120–D123).
+   `lib/serial/page/modelParts.ts`, `modelPlan.ts`, `modelRead.ts` and `captureApply.ts`, D120–D126). The words are still
+   the serial monitor's: `steps.ts`, `page/explain.ts`, `page/captureExamples.ts` and `page/captureBuild.ts` give keys
+   `serialCapture.…`, which stay (D129).
 9. Framework-free. A `FileSystemSyncAccessHandle` exists only in a dedicated worker, so the journal runs there.
 
 ## Loggers
@@ -159,7 +161,7 @@ values picked, the file's form). The plan turns both into the specs the worker g
   `suggestedEntry`, `moveLogger`, `newLoggerId`, `uniqueName`, `nextColour`, `cleanSpec`; `isWaiting` (on, but its port has no
   source); `planLoggers` → `LoggerOp[]` (add, remove with its reason, arm, stop, dest) against what is `Placed`,
   `workerSpec`, `placedSpec`; `readLoggers`/`writeLoggers`, the kept form without the picked values (with them:
-  `lib/serial/page/loggerValues.ts` until L9b).
+  `loggerValues.ts`).
 - [page/loggerCheck.ts](../../lib/logging/page/loggerCheck.ts) (10 kB): `checkLoggerSpec`, a logger's spec from outside checked and
   rebuilt (D106; it drops a column's `read` and `mods`, D532), `ruleSteps`, `Checked`, `ProblemCode`, the limits (`MAX_LOGGERS` 32,
   `MAX_CAPTURES` 16, `MAX_PATTERN`, `MAX_COLUMNS`, `MAX_STEPS`, `MAX_LOGGER_NAME`).
@@ -174,13 +176,38 @@ values picked, the file's form). The plan turns both into the specs the worker g
 - [page/captureEdit.ts](../../lib/logging/page/captureEdit.ts) (5 kB): the editor's edits of a spec's own captures: `withPattern`,
   `withUnit`, `withCaptures`, `colsOf`, `captureAt` (D401).
 
+Since L9b, what a logger's row, the preview and the capture builder need (all loaded on first use but `loggerValues.ts` and
+`loggerRow.ts`'s `pickValues`, which the serial monitor's model part takes, itself loaded once the page is up):
+
+- [page/loggerValues.ts](../../lib/logging/page/loggerValues.ts) (8 kB): the kept form with the picked values: `readEntries(raw,
+  names, refuse)`, `writeLoggerEntries`, `checkEntryParts` (values, headers, template and `when` from outside),
+  `headerProblem`, `HEADER_TAKEN`. `refuse` says which logger names the tool keeps for itself (D125).
+- [page/loggerRow.ts](../../lib/logging/page/loggerRow.ts) (12 kB): "Values and row" as data (D600–D606): `pickValues`, `rowValues` (the
+  values in the engine's capture order), `rowColumns`, `withColumns`, `moveColumn`, `columnChoices`, `FIELD_HEADER`,
+  `columnHeader`, `withHeader`, `sharedHeaders`; `templateChip`, `insertAtCaret`, `seedTemplate`, `templateChoices`,
+  `unknownNames`, `withTemplate`; `WhenKind`, `WhenChoice`, `WHEN_TIMED`, `WHEN_SECONDS`, `whenOf`, `whenChoices`, `withWhen`,
+  `whenKind`.
+- [page/loggerPreview.ts](../../lib/logging/page/loggerPreview.ts) (13 kB): `previewLogger(spec, lines)` → `LoggerPreview` (counts; `head`:
+  the file's lines before its first row and its newest rows, `skipped` the rows between; the CSV sample, the ranges, the
+  marked lines, `caps`), `specPatterns` (`capture`, `capture.1`…: what the regex trial tries first), `markLines(…, only?)`,
+  `previewCaptures`, `csvSample`. The engine runs over an `ArraySource` of the lines, which hold no raw line breaks (D127).
+- [page/captureBuild.ts](../../lib/logging/page/captureBuild.ts) (16 kB): the kinds of step that fit at a place (`orderOk`, `kindsAt`, `addable`,
+  D520), `newStep`, `moveStep`, `problemStep`; `suggestedCapture` (Capture this value, D581), `exampleCapture` (D588), `toRegex`
+  (Edit, D583), `regexWithColumns`; `engineSpec` and `lineRunner` (values as the worker gives them), `spanFinder` (D729),
+  `spanRegex`, `spansOn`, `markerOf` (D582); `applyInLists` → `Applied` (Apply, D580, D587: the two lists, `added`, and `renames`
+  for what else of the tool shows the values, D126).
+- [page/captureExamples.ts](../../lib/logging/page/captureExamples.ts) (5 kB): `CAPTURE_EXAMPLES` (`{ id, sample, capture, values }`, eleven;
+  D620–D622), `exampleTitleKey`, `exampleIdeaKey`. Types only imported.
+- [page/explain.ts](../../lib/logging/page/explain.ts) (7 kB): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`
+  (D528). Loaded on its first use, with its words (`lib/ui/i18nRegister/serialCapture.ts`).
+
 ## Tests
 
+- [arraySource.ts](../../lib/logging/arraySource.ts) (1.3 kB): `ArraySource`, a `LineSource` that is a plain array and
+  throws on a line outside its range; in the tests, and since L9b under the preview.
 - For tests only: [fakefs.ts](../../lib/logging/fakefs.ts) (8.5 kB): `MemDir`/`MemFile` (OPFS-like locks, swap-file
   writables, `crash()`), `FakeTime`, `rig`, `logFile`, `lines`, `settle`. [testbase.ts](../../lib/logging/testbase.ts)
   (2 kB): `BASE`, `euZone` (EU daylight-saving rules), `csvRows`.
-  [arraySource.ts](../../lib/logging/arraySource.ts) (1.3 kB): `ArraySource`, a `LineSource` that is a plain array and
-  throws on a line outside its range.
 - `worker/host.test.ts`: a `LogHost` on an in-memory OPFS and a virtual clock, fed from an array: add, start, lines,
   rotation and a start hours ahead without lines, raw and sent bytes, values once per change, remove with `move`,
   destinations with and without parts, folder set, cleared, denied and resumed, done and forget, no storage, dispose,
@@ -194,10 +221,12 @@ values picked, the file's form). The plan turns both into the specs the worker g
   `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `fileIds.test.ts`, `oldData.test.ts` with `oldDataFixture.ts`
   (made by `scripts/harness/serial/make-old-data.mjs`): logs written by released code are found, settled and pruned
   byte for byte as then.
-- `page/modelAlone.test.ts`: a second tool without tiles, with its own keys: captures and loggers made, kept, read back, planned
-  and run to their files. `page/captureCheck.test.ts`: a list's values, checks, limits, kept form and names. The rest of the
-  page's model is tested in `lib/serial/page/` (`loggers`, `loggerPorts`, `captureEdit`, `captureModel` `.test.ts`), as those tests
-  need the preview (until L9b), the `Rig` or tiles.
+- `page/modelAlone.test.ts`: a second tool without tiles, with its own keys: captures and loggers made, kept, read back whole,
+  planned and run to their files; a capture built, explained and applied, its logger previewed. In `page/` too:
+  `captureCheck` (a list's values, checks, limits, kept form and names), `loggers`, `captureEdit`, `captureBuild`,
+  `captureExamples`, `explain`, `loggerRow` and `loggerValues` `.test.ts`. What needs tiles, the `Rig` or the line store is in `lib/serial/page/`:
+  `loggerPorts`, `captureModel` (the kept loggers' checks too), `modelRead`, `captureApply`, `loggerPreview` (the preview against the
+  engine's own file) `.test.ts`.
 - `mods.test.ts`, `steps.test.ts` (known lines, compiled regex = `runSteps` on 4000 generated lines per step kind,
   checks, words).
 - In `lib/serial/logger/`, since they need the serial monitor's line store (the `Rig`) or its simulated devices:

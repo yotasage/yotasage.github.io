@@ -157,7 +157,7 @@ given less than seems to fit.
 - **New test** (in `lib/serial/logger/`): the same lines through the `Rig` and through an array-backed `LineSource`
   give byte-equal text, CSV and JSON files: the engine no longer needs the line store.
 - **Keep** the lazy boundaries: `mods.ts` is loaded by the worker (`lib/serial/worker/core.ts:13`) and by
-  `lib/serial/page/captureBuild.ts`, never by the page's first load (B-JS). **Done when:** as L1.
+  `lib/logging/page/captureBuild.ts`, never by the page's first load (B-JS). **Done when:** as L1.
   **Built 2026-12-30:** [notes-L2.md](notes-L2.md).
 
 ### L3. `LogHost`, the logging protocol and client
@@ -189,7 +189,7 @@ page's client and the read of an open log ([notes-L3b.md](notes-L3b.md)). **L3 i
 
 ### L5. The shared editor's components
 
-- **Moves** to `components/Logging/`: `LoggerRow.tsx`, `LoggerCaptures.tsx`, `LogsFolder.tsx` (L5a: they take props or
+- **Moves** to `components/Logging/`: `LoggerRow.tsx`, `LoggerCaptures.tsx`, `LogsFolder.tsx`, `DestSection.tsx` (L5a: they take props or
   a few `lo.*` members), then `LoggerEditor.tsx`, `LoggersPanel.tsx` with `LoggerEditorHost` (L5b; research-engine.md
   section 4). The port choice becomes the `sourcePicker` slot; `capabilities.raw` is false in the hub (D55).
 - The serial monitor's side of the host goes in a new `components/Serial/loggerHost.ts`, not into `useLoggers.ts`
@@ -224,8 +224,8 @@ Section 4. Every change is behind a `LogRoot` option or an optional field, so `s
   `captureList.ts`, `captureCheck.ts`, `capturePlan.ts`, `captureEdit.ts`. `captureList.ts:13` and `capturePlan.ts`
   import `./tiles`: the tile and watch parts stay in `lib/serial/page/`, and the brief starts with a short research
   note on that cut (**Unsure**: 21 and 18 lines mention tiles or watches). They are in `lib/logging/page/` now.
-- **L9b, builder and row:** `captureBuild.ts`, `captureExamples.ts`, `explain.ts`, `loggerRow.ts`, `loggerValues.ts`,
-  `loggerPreview.ts` (it imports `../store`: a `LineSource`).
+- **L9b, builder and row** (built 2026-12-30: [notes-L9b.md](notes-L9b.md), with what L5 and L10 meet): `captureBuild.ts`, `captureExamples.ts`, `explain.ts`, `loggerRow.ts`, `loggerValues.ts`,
+  `loggerPreview.ts` (it imports `../store`: a `LineSource`). They are in `lib/logging/page/` now.
 - **Stay:** `captureMigrate.ts`, `oldFormsFixture.ts`, `tiles.ts`. All paths are in `lib/serial/page/`; tests move by
   the rule above. Framework-free, tests only. **Done when:** the base; `bench-loggers.mjs` (it requires
   `page/capturePlan.js`, `:154`, so `lib.mjs:69` follows the move; since L9a `page/modelPlan.js`).
@@ -262,7 +262,7 @@ entries; `forget` reports; an unreadable session is kept with the option and rem
 
 | File or budget | Today | Touched by | What to do |
 | --- | --- | --- | --- |
-| B-JS (the serial page's first load) | 116.5 of 120 kB (119.4 before L0) | L2, L5, L10 | **Tight.** 3.5 kB of room: `format.ts` and `rule.ts` must not import `capture.ts` or `find.ts` again |
+| B-JS (the serial page's first load) | 116.0 of 120 kB (119.4 before L0) | L2, L5, L10 | **Tight.** 4 kB of room: `format.ts` and `rule.ts` must not import `capture.ts` or `find.ts` again; one file more of the same code costs 1.1 kB ([notes-L9b.md](notes-L9b.md)) |
 | `docs/serial-monitor/modules.md` | 30,693 B | every step | L1 and L2 moved the engine's part to `docs/logging/modules.md` |
 | `docs/bench/modules.md` | 40,342 B | L1 | 600 B left: a line on the storage gets shorter, never longer |
 | `docs/serial-monitor/modules-page.md` | 35,554 B | L5, L6, L9, L10 | The moved parts' lines go to the shared map, never added here |

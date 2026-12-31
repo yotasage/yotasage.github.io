@@ -1,26 +1,25 @@
-// V3a (R24–R27, D502, D503, D508; D580–D589): the capture builder's logic, framework-free and loaded with the builder
-// (components/Serial/CaptureBuilder.tsx): which step kinds fit at a place (D520's order), a new step of a kind, the
+// V3a (R24–R27, D502, D503, D508; D580–D589; shared since L9b): the capture builder's logic, framework-free and loaded
+// with the builder (components/Serial/CaptureBuilder.tsx): which step kinds fit at a place (D520's order), a new step of a kind, the
 // capture a value clicked in the terminal suggests (V1a's suggestSteps, the list's own when it has the same steps),
 // an example made a capture of the list (V5a), the capture as the engine runs it (with its modifiers: mods.ts is loaded
 // here), its value and spans on a line, a marker for the terminal's rows, "Edit" (steps → a hand-written regex) and
-// Apply: the capture checked, its renamed values carried to tiles and loggers (renameValue), put in the list.
+// Apply: the capture checked, its renamed values carried to the loggers (renameInLists), put in the list. What else of a
+// tool shows values follows the `renames` Apply gives (the serial monitor's tiles: lib/serial/page/captureApply.ts).
 
-import '../../logging/mods';
-import { createCapture, type Capture, type CaptureSpec, type ColumnSpec } from '../../logging/capture';
-import { Rule } from '../../logging/rule';
-import { checkSteps, LINE_KINDS, type Step, type StepKind, type StepsProblem } from '../../logging/steps';
-import { compilePattern, compileSteps } from '../../logging/stepsCompile';
-import { runSteps, type StepRun } from '../../logging/stepsRun';
-import { suggestRule, suggestSteps } from '../../logging/suggest';
-import { readValueSpans } from '../../logging/valueSpans';
-import { checkListCapture, uniqueValueName } from '../../logging/page/captureCheck';
+import '../mods';
+import { createCapture, type Capture, type CaptureSpec, type ColumnSpec } from '../capture';
+import { Rule } from '../rule';
+import { checkSteps, LINE_KINDS, type Step, type StepKind, type StepsProblem } from '../steps';
+import { compilePattern, compileSteps } from '../stepsCompile';
+import { runSteps, type StepRun } from '../stepsRun';
+import { suggestRule, suggestSteps } from '../suggest';
+import { readValueSpans } from '../valueSpans';
+import { checkListCapture, renameInLists, uniqueValueName } from './captureCheck';
 import {
   captureValues, MAX_LIST_CAPTURES, MAX_LIST_VALUES, newCaptureId, regexColumns, valuesOf,
-  type ListCapture, type RegexListCapture, type StepsListCapture,
-} from '../../logging/page/captureList';
-import { pickCaptures } from '../../logging/page/capturePlan';
-import { renameValue } from './modelPlan';
-import type { ModelParts } from './modelParts';
+  type ListCapture, type ListParts, type RegexListCapture, type StepsListCapture,
+} from './captureList';
+import { pickCaptures } from './capturePlan';
 import type { CaptureExample } from './captureExamples';
 
 export { compilePattern, compileSteps, runSteps, checkSteps };
@@ -313,12 +312,20 @@ export interface ApplyProblem {
   params: Record<string, string | number>;
 }
 
+/** What Apply made: the two lists, whether the capture is new in its list, and the values renamed ([from, to], in order). */
+export interface Applied {
+  value: ListParts;
+  added: boolean;
+  renames: readonly (readonly [from: string, to: string])[];
+  problem?: undefined;
+}
+
 /**
  * The capture put in the list (D580): checked as a capture from outside would be, its value names free among the other
  * captures' values; a capture already in the list keeps its place, and a value renamed (same place among its values)
- * carries its tiles and loggers along (renameValue, D553). One change of the three parts: one undo entry.
+ * carries the loggers that pick it along (renameInLists, D553).
  */
-export function applyCapture(parts: ModelParts, c: ListCapture): { value: ModelParts; added: boolean; problem?: undefined } | { value?: undefined; problem: ApplyProblem } {
+export function applyInLists(parts: ListParts, c: ListCapture): Applied | { value?: undefined; problem: ApplyProblem } {
   const checked = checkListCapture(c, compilePattern);
   if (checked.problem) {
     const p = checked.problem;
@@ -333,18 +340,20 @@ export function applyCapture(parts: ModelParts, c: ListCapture): { value: ModelP
   if (!before) {
     if (parts.captures.length >= MAX_LIST_CAPTURES) return { problem: { key: 'serialCapture.b.err.full', params: { max: MAX_LIST_CAPTURES } } };
     if (valuesOf(parts.captures).length + names.length > MAX_LIST_VALUES) return { problem: { key: 'serialCapture.b.err.values', params: { max: MAX_LIST_VALUES } } };
-    return { value: { ...parts, captures: [...parts.captures, value] }, added: true };
+    return { value: { captures: [...parts.captures, value], loggers: parts.loggers }, added: true, renames: [] };
   }
-  let p: ModelParts = parts;
+  let p = parts;
+  const renames: [string, string][] = [];
   const old = captureValues(before).map((v) => v.name);
   if (old.length === names.length) {
     // (two of its names swapped clash half way and are refused as taken)
     for (let i = 0; i < old.length; i++) {
       if (old[i] === names[i]) continue;
-      const r = renameValue(p, old[i], names[i]);
+      const r = renameInLists(p, old[i], names[i]);
       if (r.problem) return { problem: { key: 'serialCapture.b.err.taken', params: { name: names[i] } } };
       p = r.value;
+      renames.push([old[i], names[i]]);
     }
   }
-  return { value: { ...p, captures: p.captures.map((x) => (x.id === c.id ? value : x)) }, added: false };
+  return { value: { captures: p.captures.map((x) => (x.id === c.id ? value : x)), loggers: p.loggers }, added: false, renames };
 }

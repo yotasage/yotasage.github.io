@@ -5,7 +5,7 @@
 // stops the worker's loggers to match. A logger may be made for a port that is not open (U2a, R14: it waits, D153)
 // and moved to another port (`moveLogger`, R15: one change of the list, so one undo entry; the plan closes its file
 // as `move` and opens a new one on the new port). A port is only a key and a name here. Framework-free (Node tests in
-// lib/serial/page/loggers.test.ts and loggers without tiles in modelAlone.test.ts).
+// loggers.test.ts and loggers without tiles in modelAlone.test.ts).
 
 import type { RegexCaptureSpec } from '../capture';
 import type { LegacyLoggerSpec, LoggerSpec } from '../logger';

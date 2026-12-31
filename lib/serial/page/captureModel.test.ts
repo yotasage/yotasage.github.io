@@ -17,7 +17,8 @@ import { planLoggers, readLoggers, type LoggerEntry } from '../../logging/page/l
 import { planCaptures, renameValue } from './modelPlan';
 import { isWatchName, type PortTileSpec, type StripTileSpec } from './tiles';
 import { CAPTURES_KEY, LOGGERS_KEY, narrowerLoggers, tileSourceOf, usedBy, watchName, type ModelParts } from './modelParts';
-import { checkLoggerValues, readLoggerEntries, writeLoggerEntries } from './loggerValues';
+import { writeLoggerEntries } from '../../logging/page/loggerValues';
+import { checkLoggerValues, readLoggerEntries } from './modelRead';
 import { checkAnyTiles, checkPortTile, moveTile, portTile, tileWaitsFor } from './portTiles';
 
 const NUM = String.raw`-?\d+(?:\.\d+)?`;

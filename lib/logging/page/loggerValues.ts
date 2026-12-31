@@ -1,17 +1,25 @@
 // A logger's V1b parts from outside (D541, D542, D543, D547): the values it picks, its own headers, its text template
 // and "all of them", checked in loggerCheck.ts's style (checkLoggerSpec reads the rest of the spec and drops these, so
-// the kept form's readers before V1b are unchanged); and the kept list `serial.loggers` read and written with them,
-// for V2 to hand the hub in place of loggers.ts's readLoggers/writeLoggers. Framework-free.
+// the kept form's readers before V1b are unchanged); and the kept list read and written with them, in place of
+// loggers.ts's readLoggers/writeLoggers. A tool that keeps some names for itself says which (`Refuse`; the serial
+// monitor's: lib/serial/page/modelRead.ts, the Log hub's D125). Framework-free.
 
-import type { LoggerSpec } from '../../logging/logger';
-import { nameProblem } from '../../logging/steps';
-import { MAX_TEMPLATE, parseTemplate, TEMPLATE_FIELDS, templateNames } from '../../logging/template';
-import { regexColumns } from '../../logging/page/captureList';
-import { ROW_FIELDS } from '../../logging/page/capturePlan';
-import { MAX_COLUMNS, MAX_LOGGERS, type Checked } from '../../logging/page/loggerCheck';
-import { readLoggers, type LoggerEntry } from '../../logging/page/loggers';
-import { isWatchName } from './tiles';
-import { headerProblem } from './captureMigrate';
+import type { LoggerSpec } from '../logger';
+import { nameProblem } from '../steps';
+import { MAX_TEMPLATE, parseTemplate, TEMPLATE_FIELDS, templateNames } from '../template';
+import { regexColumns } from './captureList';
+import { ROW_FIELDS } from './capturePlan';
+import { MAX_COLUMNS, MAX_LOGGERS, type Checked } from './loggerCheck';
+import { readLoggers, type LoggerEntry } from './loggers';
+
+/** Names a header must not have: the engine's own columns and the template's fields (D547). */
+export const HEADER_TAKEN: ReadonlySet<string> = new Set([...ROW_FIELDS, 'port']);
+// eslint-disable-next-line no-control-regex
+const HEADER_BAD = /[{}\u0000-\u001f]/;
+export const headerProblem = (h: string): boolean => h === '' || h.length > 64 || HEADER_TAKEN.has(h) || HEADER_BAD.test(h);
+
+/** Why a tool does not take a logger of this name (the reason in words), or null when it does. */
+export type Refuse = (name: string) => string | null;
 
 /** What a logger entry adds to the spec checkLoggerSpec reads. */
 export interface LoggerValues {
@@ -37,12 +45,13 @@ function inlineColumns(spec: LoggerSpec): string[] {
  * A logger's V1b parts (`x` the entry from outside, `spec` its checked spec): values (unique value names, and in
  * `names` when the list is given), headers (of picked values; not a logger's own column or field, no braces), the
  * template (text logs only; every name a picked value or a field) and `when`. A logger that picks values has no
- * captures of its own, and its columns name picked values or fields. Its name is not a watch's.
+ * captures of its own, and its columns name picked values or fields. Its name is not one the tool refuses.
  */
-export function checkLoggerValues(x: unknown, spec: LoggerSpec, names?: ReadonlySet<string>): Checked<LoggerValues> {
+export function checkEntryParts(x: unknown, spec: LoggerSpec, names?: ReadonlySet<string>, refuse?: Refuse): Checked<LoggerValues> {
   const no = (detail: string, code: 'shape' | 'unknown' | 'duplicate' | 'limit' = 'shape'): Checked<LoggerValues> => ({ problem: { code, detail } });
   if (!isObj(x)) return no('The logger is not one.');
-  if (isWatchName(spec.name)) return no('The name is kept for the page’s own watches.');
+  const refused = refuse?.(spec.name);
+  if (refused) return no(refused);
   const out: LoggerValues = {};
   const sx = isObj(x.spec) ? x.spec : {};
   if (x.values !== undefined) {
@@ -87,11 +96,11 @@ export function checkLoggerValues(x: unknown, spec: LoggerSpec, names?: Readonly
 }
 
 /**
- * The kept list `serial.loggers` with V1b's parts (D541): each entry as readLoggers reads it, plus its values, headers,
+ * The kept list with V1b's parts (D541): each entry as readLoggers reads it, plus its values, headers,
  * template and `when`; an entry whose parts are refused is left out, as readLoggers leaves out a bad spec. `names`:
  * the list's value names, when known (else the plan reports a value the list lacks).
  */
-export function readLoggerEntries(raw: string | null | undefined, names?: ReadonlySet<string>): LoggerEntry[] {
+export function readEntries(raw: string | null | undefined, names?: ReadonlySet<string>, refuse?: Refuse): LoggerEntry[] {
   const base = readLoggers(raw);
   if (base.length === 0) return base;
   const rawList = (JSON.parse(raw as string) as { list: unknown[] }).list;
@@ -99,7 +108,7 @@ export function readLoggerEntries(raw: string | null | undefined, names?: Readon
   for (const e of rawList) if (isObj(e) && typeof e.id === 'string' && !byId.has(e.id)) byId.set(e.id, e);
   const out: LoggerEntry[] = [];
   for (const e of base) {
-    const c = checkLoggerValues(byId.get(e.id), e.spec, names);
+    const c = checkEntryParts(byId.get(e.id), e.spec, names, refuse);
     if (!c.value) continue;
     const { values, headers, template, when } = c.value;
     const spec: LoggerSpec = { ...e.spec };
@@ -113,7 +122,7 @@ export function readLoggerEntries(raw: string | null | undefined, names?: Readon
   return out;
 }
 
-/** The kept form of the list with V1b's parts (readLoggerEntries reads it; readLoggers reads all but those parts). */
+/** The kept form of the list with V1b's parts (readEntries reads it; readLoggers reads all but those parts). */
 export function writeLoggerEntries(list: readonly LoggerEntry[]): string {
   return JSON.stringify({
     v: 1,

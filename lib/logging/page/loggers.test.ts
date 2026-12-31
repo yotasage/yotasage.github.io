@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { suggestRule } from '../../logging/suggest';
-import { SENT } from '../store';
-import { euZone } from '../../logging/testbase';
+import { suggestRule } from '../suggest';
+import { SENT } from '../lineFlags';
+import { euZone } from '../testbase';
 import {
   cleanSpec, effectiveDest, newLoggerId, planLoggers, placedSpec, readLoggers, recordEntry, suggestedEntry, uniqueName, workerSpec, writeLoggers,
   type LoggerEntry, type Placed,
-} from '../../logging/page/loggers';
+} from './loggers';
 import { csvSample, markLines, previewLogger, specPatterns, type PreviewLine } from './loggerPreview';
 
 const LAB = (t: string) => `Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 ${t} C`;

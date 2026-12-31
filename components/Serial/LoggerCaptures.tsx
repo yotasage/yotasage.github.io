@@ -10,7 +10,7 @@ import { capturesError, capturesOf, type CaptureSpec } from '../../lib/logging/c
 import { captureAt, colsOf, withCaptures, withPattern, withUnit } from '../../lib/logging/page/captureEdit';
 import type { LoggerSpec } from '../../lib/logging/logger';
 import { MAX_CAPTURES } from '../../lib/logging/page/loggerCheck';
-import type { MarkedLine } from '../../lib/serial/page/loggerPreview';
+import type { MarkedLine } from '../../lib/logging/page/loggerPreview';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import pp from '../../styles/SerialPorts.module.css';
@@ -19,7 +19,7 @@ import type { PreviewState } from './useLoggers';
 import { valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
 import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import { captureText } from './captureText';
-import { pickValues } from '../../lib/serial/page/loggerRow';
+import { pickValues } from '../../lib/logging/page/loggerRow';
 
 export function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   const [closed, setClosed] = useState(false);
