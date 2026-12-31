@@ -7,9 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { type PickPlan } from '../../lib/serial/page/logPick';
 import { rowActions } from '../../lib/serial/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import v from '../../styles/SerialLogView.module.css';
-import { formatBytes } from './usePorts';
+import { formatBytes } from '../../lib/logging/page/bytes';
 import type { Loggers } from './useLoggers';
 
 export interface LogSelectionProps {

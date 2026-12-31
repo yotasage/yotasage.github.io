@@ -95,19 +95,6 @@ const safeSettings = (ids: PortIds, s: LineSettings): LineSettings => (isBootsel
 /** The part of a profile that applies only at the next open (D116). */
 const restKey = (p: PortProfile): string => JSON.stringify([p.dtr, p.rts, p.pacing, p.lineEnd, p.connectCommands, p.connectDelay]);
 
-/** `1.2 kB`, `812 B`, `3.4 MB` (1000-based, as rates are). */
-export function formatBytes(n: number): string {
-  if (n < 1000) return `${Math.round(n)} B`;
-  const units = ['kB', 'MB', 'GB', 'TB'];
-  let v = n / 1000;
-  let i = 0;
-  while (v >= 1000 && i < units.length - 1) {
-    v /= 1000;
-    i++;
-  }
-  return `${v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
-}
-
 /** Names of port sources: the profile's name or the device's (D58); alike names get " · 2", " · 3" in order. */
 function portNames(list: readonly PortProfile[], sources: readonly SourceEntry[], mod: NamesModule): Map<string, string> {
   const base = new Map<string, string>();

@@ -4,7 +4,7 @@
 that may send logs to a computer outside the visitor's own. Owner's direction 2026-12-11, from a discussion about
 logging on shared lab computers that allow no installs and no own sign-in.
 
-**Status: the engine move (step 2) started 2026-12-30** (D103), on the branch `logging-engine`; L0 to L2 were merged into `main` and published the same day, L3 (the worker's and the page's half of the logging), L8a (an id for each file) and L9 (the page's logic of loggers and captures) on 2026-12-31 (`f1dba33a`); L5a (the loggers' shared page parts, [notes-L5a.md](notes-L5a.md)) built, not merged; no page yet. Decisions D1–D50 answered by the owner on 2026-12-11, D51–D81 after four review rounds on
+**Status: the engine move (step 2) started 2026-12-30** (D103), on the branch `logging-engine`; L0 to L2 were merged into `main` and published the same day, L3 (the worker's and the page's half of the logging), L8a (an id for each file) and L9 (the page's logic of loggers and captures) on 2026-12-31 (`f1dba33a`); L5 (the loggers' shared page parts: list and editor, [notes-L5a.md](notes-L5a.md), [notes-L5b.md](notes-L5b.md)) built, not merged; no page yet. Decisions D1–D50 answered by the owner on 2026-12-11, D51–D81 after four review rounds on
 2026-12-13, D82–D84 the same evening. The step-1 measurements run on the branch `log-hub` (owner, 2026-12-13). The remote link waits for the frozen protocol (D89).
 
 | File | What it holds |

@@ -11,7 +11,7 @@ import { tabMove } from '../../lib/serial/page/logTabs';
 import type { LogRow } from '../../lib/serial/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
 import { estimateTimeLeft } from '../../lib/waits/timeLeft';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import v from '../../styles/SerialLogView.module.css';
 import tc from '../../styles/SerialTerminal.module.css';
 import { copySelection, type CopyMode } from './copySelection';
@@ -23,7 +23,7 @@ import Terminal from './Terminal';
 import type { TerminalView } from './terminalView';
 import { useLogReading } from './useLogReading';
 import type { Loggers } from './useLoggers';
-import { formatBytes } from './usePorts';
+import { formatBytes } from '../../lib/logging/page/bytes';
 import type { Reading } from './useReading';
 
 export interface LogTabsProps {

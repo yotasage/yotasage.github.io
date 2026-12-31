@@ -18,11 +18,11 @@ import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialCapsList';
 import s from '../../styles/Serial.module.css';
 import cl from '../../styles/SerialCapList.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import vs from '../../styles/SerialValues.module.css';
 import { captureText, linesText } from '../Logging/captureText';
-import { portLabel } from './LoggersPanel';
+import { portLabel } from './loggerHost';
 import { loadModel } from './modelLoad';
 import type { Loggers } from './useLoggers';
 import type { Values } from './useValues';
@@ -127,8 +127,7 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
     else cells.current.delete(value);
   };
 
-  const portName = (p: { port: string; portName: string }) => portLabel(t, p);
-  const shownName = port ? portName({ port: port.key, portName: port.name }) : '';
+  const shownName = port ? portLabel({ port: port.key, portName: port.name }) : '';
 
   const pin = async (value: string) => {
     if (!port) return;
@@ -165,7 +164,7 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
     else setAsking({ id: c.id, name: nameOf(c), users });
   };
 
-  const tileName = (x: StripTileSpec) => t('serialCaps.tile', { name: x.label || (x.kind === 'value' ? x.value : x.counts), port: x.kind === 'value' ? portName(x) : '' });
+  const tileName = (x: StripTileSpec) => t('serialCaps.tile', { name: x.label || (x.kind === 'value' ? x.value : x.counts), port: x.kind === 'value' ? portLabel(x) : '' });
 
   if (compact) {
     return (

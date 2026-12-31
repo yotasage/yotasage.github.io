@@ -6,10 +6,10 @@ import { useSyncExternalStore } from 'react';
 import { openCounts } from '../../lib/serial/page/logTree';
 import { rowActions, type LogRow } from '../../lib/serial/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import v from '../../styles/SerialLogView.module.css';
-import { portLabel } from './LoggersPanel';
-import { formatBytes } from './usePorts';
+import { portLabel } from './loggerHost';
+import { formatBytes } from '../../lib/logging/page/bytes';
 import type { LoggerLive, Loggers } from './useLoggers';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -83,7 +83,7 @@ export function LogFacts({ t, lo, row }: { t: TFunc; lo: Loggers; row: LogRow })
       {logger && (
         <>
           <dt>{t('serialLogView.d.port')}</dt>
-          <dd>{portLabel(t, logger)}</dd>
+          <dd>{portLabel(logger)}</dd>
         </>
       )}
       <dt>{t('serialLogView.d.format')}</dt>

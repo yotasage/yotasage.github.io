@@ -8,7 +8,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 
 const FIELDS = 'input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])';
 

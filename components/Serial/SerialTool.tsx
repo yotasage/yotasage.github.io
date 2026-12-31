@@ -29,11 +29,12 @@ import { copySelection, type CopyMode } from './copySelection';
 import { monitorShown, SERIAL_LAYOUT_KEY, useSerialLayout } from './useSerialLayout';
 import { parseExtras, RIGHT_TABS, shownTab, type SerialView } from '../../lib/serial/page/layoutExtras';
 import { RightPane, RightTabBar } from './RightTabs';
-import { LoggersPanel, RecordTools } from './LoggersPanel';
+import { LoggersPanel } from '../Logging/LoggersPanel';
+import { LoggersHead, RecordTools, useLoggerHost } from './loggerHost';
 import { CapturesPanel } from './CapturesPanel';
 import { CaptureRows } from './lazy';
 import { useLoggers, type Loggers } from './useLoggers';
-import lgcss from '../../styles/SerialLoggers.module.css';
+import lgcss from '../../styles/Loggers.module.css';
 import { loadModel, modelHub } from './modelLoad';
 import { useValues } from './useValues';
 import { useCaptureEdit } from './useCaptureEdit';
@@ -382,6 +383,7 @@ export default function SerialTool() {
   // S5d3: a saved log opened as a read-only tab (Save ▾ › Open a saved log…, and Logs' Open).
   const lf = useLogFile({ t, getClient, begin, setMirrors, failed, say, limits: () => ({ lines: viewSet.current.scrollback, bytes: scrollbackBytes(viewSet.current.scrollback) }) });
   const editingMacro = macroEdit ? rd.macros.find((m) => m.id === macroEdit) ?? null : null;
+  const loHost = useLoggerHost(lo);
   // U1b (R16, D380–D382): the right sidebar's tabs with something to show; the chosen one is shown while it has, else
   // the next one with content. When the chosen tab's subject goes (its port closed, the logger deleted or closed), the
   // tab shown in its place becomes the chosen one, so a reload does not bring back what was closed.
@@ -400,7 +402,7 @@ export default function SerialTool() {
   const rightPart = shown === 'colours' ? <RulesInspector rd={rd} open={L.rightOpen} />
     : shown === 'macro' && editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} />
     : shown === 'tile' ? <TileInspector t={t} v={values} lo={lo} sources={names} open={L.rightOpen} openCapture={openCapture} />
-    : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} captures={settings.captures.list} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} pinned={values.pinned} openCapture={openCapture} />
+    : shown === 'logger' ? <LoggerEditor t={t} lo={loHost} open={L.rightOpen} captures={settings.captures.list} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} pinned={values.pinned} openCapture={openCapture} />
     : shown === 'capture' ? (L.view === 'captures' ? null : capB())
     : shown === 'port' && named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onClose={(id) => void closeSource(id)} />
     : null;
@@ -411,7 +413,7 @@ export default function SerialTool() {
   const shownPort = entry && entry.kind !== 'file' ? { key: portKey(entry), name: entry.name } : null;
   const capRows = <CaptureRows t={t} v={values} lo={lo} hub={hub} history={rd.history} client={() => clientRef.current} port={shownPort} openCapture={openCapture} />;
   const capsPanel = <CapturesPanel t={t} captures={settings.captures.list} folded={L.folded.captures} onFold={(f) => L.setFold('captures', f)} onNew={() => openCapture(null)} rows={capRows} />;
-  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}{capsPanel}<LoggersPanel t={t} lo={lo} active={active} folded={L.folded.loggers} onFold={(f) => L.setFold('loggers', f)} onLogs={() => L.setView('logs')} /></div> : ports);
+  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}{capsPanel}<LoggersPanel t={t} lo={loHost} head={<LoggersHead t={t} live={lo.live} folded={L.folded.loggers} onFold={(f) => L.setFold('loggers', f)} />} folded={L.folded.loggers} logCount={lo.logs.rows.length} onLogs={() => L.setView('logs')} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
   const setWs = L.setView;
   // W6 (R42, D700, D703): the terminal's × shows the start page (only the view: ports, loggers and lines run on); its

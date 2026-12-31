@@ -14,7 +14,7 @@ import type { MarkedLine } from '../../lib/logging/page/loggerPreview';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import pp from '../../styles/SerialPorts.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import type { PreviewState } from './host';
 import { valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
 import type { LoggerEntry } from '../../lib/logging/page/loggers';
@@ -226,7 +226,7 @@ export function CapturesSection({ t, spec, set, preview, colour, pin }: {
 export function ValuesSection({ t, e, captures, add, setEntry, pin, rename, openCapture, newCapture, waiting }: {
   t: TFunc;
   /** V2b (D571): a value's capture names itself as a link that opens it (Inspector › Capture). */
-  openCapture?: (id: string | null) => void;
+  openCapture?: (id: string) => void;
   /** V4 (D601): "New capture…": the builder opened for a new capture, whose values this logger picks once added. */
   newCapture?: () => void;
   /** The draft waits for that capture. */

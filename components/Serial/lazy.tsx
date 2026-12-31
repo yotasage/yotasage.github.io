@@ -21,7 +21,7 @@ import ph from '../../styles/SerialPhone.module.css';
 import type CaptureBuilderComponent from './CaptureBuilder';
 import type * as FindBarModule from './FindBar';
 import type KeyMapComponent from './KeyMap';
-import type LoggerEditorComponent from './LoggerEditor';
+import type LoggerEditorComponent from './SerialLoggerEditor';
 import type MacroEditorComponent from './MacroEditor';
 import type MacroRowComponent from './MacroRow';
 import type PortInspectorComponent from './PortInspector';
@@ -64,7 +64,7 @@ function Loading({ part }: { part: Part }) {
 
 const loadEditor = () =>
   // @ts-expect-error TS2835, see above.
-  import('./LoggerEditor') as Promise<{ default: typeof LoggerEditorComponent }>;
+  import('./SerialLoggerEditor') as Promise<{ default: typeof LoggerEditorComponent }>;
 const loadTile = () =>
   // @ts-expect-error TS2835, see above.
   import('./TileInspector') as Promise<{ default: typeof TileInspectorComponent }>;

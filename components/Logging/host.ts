@@ -1,10 +1,13 @@
-// What a tool gives the loggers' parts of this folder (step L5a, D131; docs/logging/modules.md): the picked folder, the
-// loggers and the editor's draft, as plain values and calls. The names are those the serial monitor's `useLoggers` and
-// `useLogs` have had all along, so its `Loggers` is a `LoggersHost` as it stands, with no object made in between; a second
-// tool writes these few members itself. Each part asks for the members it uses (`Pick`). What only one tool has (a pin to
-// a tile, a builder to open) is an optional property of the part that shows it, never a member here. Types only.
+// What a tool gives the loggers' parts of this folder (steps L5a and L5b, D131, D135; docs/logging/modules.md): the picked
+// folder, the loggers with their live counters, and the editor's draft with its preview, as plain values and calls. The
+// names are those the serial monitor's `useLoggers` and `useLogs` have had all along (it adds two in
+// components/Serial/loggerHost.ts); a second tool writes these members itself. Each part asks for the members it uses
+// (`Pick`). What only one tool has (a port to choose, a pin to a tile, a builder to open) is an optional property of the
+// part that shows it, never a member here. Types only.
+import type { ListCapture } from '../../lib/logging/page/captureList';
 import type { LoggerPreview } from '../../lib/logging/page/loggerPreview';
 import type { LoggerDest, LoggerEntry } from '../../lib/logging/page/loggers';
+import type { LoggerInfo } from '../../lib/logging/worker/protocol';
 
 /** The editor's preview state (D155, D156). */
 export type PreviewState =
@@ -49,4 +52,62 @@ export interface LoggersHost {
   cancelRemove: () => void;
   /** Deletes a logger; `force`: the visitor has answered. */
   remove: (id: string, force?: boolean) => void;
+}
+
+/** The logger in the editor. */
+export interface EditorDraft {
+  entry: LoggerEntry;
+  isNew: boolean;
+  /** The saved entry's JSON (for "changed"), '' for a new one. */
+  base: string;
+  /** V2a (D562): captures made for it ("Log this value") that join the list when it is saved. */
+  add?: ListCapture[];
+  /** V4 (D601): "New capture…" opened the builder: the list's capture ids then. The first capture the list gains has
+   * its values picked in this draft. */
+  waitFor?: string[];
+}
+
+/** The loggers' counters, outside React's tree: a batch can bring them every frame, and only the parts that show them
+ * draw again, as often as `subscribe` calls (the serial monitor: at most four times a second). */
+export interface LoggersLive {
+  subscribe: (fn: () => void) => () => void;
+  /** A number that changes with every call of the subscribers. */
+  get: () => number;
+  /** By the entry's id. */
+  infos: ReadonlyMap<string, LoggerInfo>;
+  /** The files by logger name, newest last. */
+  files: ReadonlyMap<string, readonly { name: string }[]>;
+}
+
+/** Everything the list (LoggersPanel.tsx) and the editor (LoggerEditor.tsx) need. */
+export interface LoggerEditorHost extends LoggersHost {
+  live: LoggersLive;
+  draft: EditorDraft | null;
+  preview: PreviewState;
+  /** Whether the draft can be saved (its preview went well, it has a name and a source). */
+  canSave: boolean;
+  /** Loggers that wait because the captures list lacks values they pick, by id with the names. */
+  blocked: Readonly<Record<string, readonly string[]>>;
+  /** Loggers the engine refused, by id with its words. */
+  refusals: Readonly<Record<string, string>>;
+  /** The state of what a logger reads (`open` while it can write), or null when that is not there. */
+  sourceFor: (e: LoggerEntry) => { state: string } | null;
+  /** Its name as shown, there or not. */
+  sourceLabel: (e: LoggerEntry) => string;
+  /** `raw`: bytes as they came can be logged; without it that format is not offered (D55). */
+  capabilities: { readonly raw: boolean };
+  newLogger: () => void;
+  /** Opens a saved logger in the editor (again: its draft is dropped). */
+  edit: (id: string) => void;
+  closeEditor: () => void;
+  /** Saves the draft; `start`: a new logger starts at once. */
+  saveDraft: (start: boolean) => unknown;
+  start: (id: string) => void;
+  stop: (id: string) => void;
+  /** Lets a paused logger go on. */
+  resume: (id: string) => void;
+  /** A saved logger's colour, at once. */
+  setColour: (id: string, hex: string) => void;
+  /** Renames a value of the captures list everywhere it is used. */
+  renameValue: (from: string, to: string) => unknown;
 }

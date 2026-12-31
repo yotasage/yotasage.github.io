@@ -7,7 +7,7 @@ import { cloneElement, type ReactElement } from 'react';
 import type { ListCapture } from '../../lib/logging/page/captureList';
 import type { TFunc } from '../../lib/ui/i18n';
 import s from '../../styles/Serial.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import { model } from './modelLoad';
 import { FoldHead } from './SectionFold';
 

@@ -1,4 +1,4 @@
-// The words of the logger editor (S6e, D332): registered when its part (components/Serial/LoggerEditor.tsx) loads, not
+// The words of the logger editor (S6e, D332): registered when its part (components/Logging/LoggerEditor.tsx) loads, not
 // with the page's other words in serial.ts, so the first load does not carry them; the Norwegian is loaded only when
 // Norwegian is chosen (D236), at once if it already is. With "module": "node16" our own files need the
 // `@ts-expect-error` on `import()` (CLAUDE.md).

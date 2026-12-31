@@ -8,7 +8,7 @@ import { CAPTURE_EXAMPLES, exampleIdeaKey, exampleTitleKey, type CaptureExample 
 import type { ExplainPiece } from '../../lib/logging/page/explain';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import c from '../../styles/SerialCapture.module.css';
 
 type ExplainModule = typeof import('../../lib/logging/page/explain');

@@ -1,5 +1,6 @@
-/* The serial monitor's loggers (S5c2): the left panel's Loggers section, the Inspector's Logger editor and its
-   preview, the toolbar's Record. Only --pl-* and --se-* tokens (D81); a logger's own colour comes inline. */
+/* The loggers (S5c2; shared since the Log hub's step L5b): their list, the logger editor and its preview, and what only the
+   serial monitor has: its left column and the toolbar's Record. Only --pl-* and --se-* tokens (D81); a logger's own
+   colour comes inline. */
 
 /* The left column: Ports above, Captures (V2b) and Loggers below, each scrolling on its own. */
 .leftCol {

@@ -28,7 +28,7 @@ import type { Settings, SettingsHub } from '../../lib/serial/settings';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialCapture';
 import ins from '../../styles/PlotterInspector.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import c from '../../styles/SerialCapture.module.css';
 import { CaptureLines, marked, shownLines, type Line } from './CaptureLines';
 import { lineText } from '../Logging/captureText';

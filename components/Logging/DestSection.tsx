@@ -4,7 +4,7 @@
 import type { LoggerDest, LoggerEntry } from '../../lib/logging/page/loggers';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import lgs from '../../styles/LoggingFolder.module.css';
 import { NoteText, ReconnectBar } from './LogsFolder';
 import type { LoggersHost } from './host';

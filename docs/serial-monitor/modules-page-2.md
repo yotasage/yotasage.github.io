@@ -63,7 +63,7 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
   the capture the list gains while a draft waits (through `model().pickValues`).
 - Words `serialLoggers.row.*` and `serialLoggers.ed.newCapture*`, `.skipped` in `lib/ui/i18n/serialLoggerEd.ts` and
   `serialLoggerEdNb.ts`; styles `.rowSec`, `.chips`, `.chip`, `.chipName`, `.chipHead`, `.chipBtn`, `.plusSel` in
-  `styles/SerialLoggers.module.css`.
+  `styles/Loggers.module.css`.
 
 ## The Captures view (V3b)
 
@@ -159,7 +159,7 @@ Decisions D690–D697; notes in [notes-W5.md](notes-W5.md).
 - `components/Logging/LoggerRow.tsx`: `NamesInFile` (`serial-le-names`, label `#serial-le-names-label`, rows of
   `HeaderInput` `serial-le-col-header[data-column]`, `serial-le-col-header-bad`); the chip's `serial-le-col-head`
   (`→ header`); `TextRow` takes `headers` for `unknownNames`. Styles `.names`, `.nameLabel`, `.nameInput`, `.nameBad`
-  in `SerialLoggers.module.css`.
+  in `Loggers.module.css`.
 - `lib/logging/page/capturePlan.ts` `plannedSpec`, `loggerRow.ts` `unknownNames(template, names, headers)`,
   `loggerValues.ts` `checkEntryParts`: a template may name a value by the logger's own header (D692).
 - `components/Serial/TileInspector.tsx` `NameField` (`serial-ti-name`, `serial-ti-label`), first in the body;

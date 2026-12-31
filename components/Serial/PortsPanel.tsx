@@ -8,7 +8,8 @@ import { IconClose, IconPanelSide, IconPlug } from './icons';
 import { LIT_MS, onLightTick } from './lightTimer';
 import { FoldHead, PortsLights } from './SectionFold';
 import type { SourceEntry } from './types';
-import { formatBytes, type PortsApi } from './usePorts';
+import { formatBytes } from '../../lib/logging/page/bytes';
+import type { PortsApi } from './usePorts';
 
 interface PanelProps {
   t: TFunc;

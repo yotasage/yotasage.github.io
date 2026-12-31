@@ -16,7 +16,7 @@ import type { LoggerEntry } from '../../lib/logging/page/loggers';
 import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import pp from '../../styles/SerialPorts.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import { Field } from './LoggerCaptures';
 
 const TEMPLATE_WORD: Readonly<Record<string, string>> = { time: 'time', port: 'source', line: 'line', deviceTime: 'deviceTime' };

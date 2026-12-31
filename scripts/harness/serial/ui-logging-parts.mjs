@@ -1,8 +1,9 @@
-// Area `parts` of the serial monitor's `npm run ui` (step L5a of docs/log-hub/engine-steps.md): the loggers' shared parts
+// Area `parts` of the serial monitor's `npm run ui` (steps L5a and L5b of docs/log-hub/engine-steps.md): the loggers' shared parts
 // (components/Logging/) in a page that is not the serial monitor's: ../logging/parts.tsx, a second tool in small with the
 // smallest host the parts take. Compiled with the repo's TypeScript (strict) and put into one script with React and the
 // real stylesheets, so the list of what came along is known: nothing of lib/serial/, components/Serial/ or Instrument
-// control. Then each part is used as a visitor would, and what only the serial monitor has must not show.
+// control. Then each part is used as a visitor would, and what only the serial monitor has must not show; last the list
+// with the editor (../logging/tool.tsx), over loggers of the real engine that write to files in memory.
 //
 // Alone: UI_ONLY=parts node ui.mjs <any base URL>  (the area needs no site; without a base URL, ui.mjs builds it first).
 
@@ -61,8 +62,8 @@ function bundle() {
 
 /** The studio's tokens with plain values: the parts take every colour and size from the page around them. */
 function tokens() {
-  const f = join(ROOT, 'styles/StudioTokens.module.css'), g = join(ROOT, 'styles/design-system.css');
-  return [f, g].filter(existsSync).map((x) => readFileSync(x, 'utf8').replace(/:global\(([^)]*\)?)\)/g, '$1')).join('\n');
+  const f = join(ROOT, 'styles/StudioTokens.module.css'), g = join(ROOT, 'styles/design-system.css'), u = join(ROOT, 'styles/ui-fields.css');
+  return [f, g, u].filter(existsSync).map((x) => readFileSync(x, 'utf8').replace(/:global\(([^)]*\)?)\)/g, '$1')).join('\n');
 }
 
 export async function runParts(browser) {
@@ -70,7 +71,7 @@ export async function runParts(browser) {
   const of = (re) => b.files.filter((f) => re.test(f));
   const tool = of(/^(lib\/(serial|bench|debuglog)|components\/(Serial|Bench))\//);
   const parts = of(/^components\/Logging\//);
-  record(G, 'the shared parts come with nothing of the serial monitor or Instrument control', tool.length === 0 && parts.length === 5, `${b.files.length} files, ${parts.length} of components/Logging/${tool.length ? `; from a tool: ${tool.join(' ')}` : ''}`);
+  record(G, 'the shared parts come with nothing of the serial monitor or Instrument control', tool.length === 0 && parts.length === 7, `${b.files.length} files, ${parts.length} of components/Logging/${tool.length ? `; from a tool: ${tool.join(' ')}` : ''}`);
 
   const context = await browser.newContext({ viewport: { width: 390, height: 1400 } });
   try {
@@ -146,9 +147,91 @@ export async function runParts(browser) {
     s = await st();
     record(G, 'the question before a logger goes: Escape keeps it, the button deletes it', asked && shut === true && JSON.stringify(s.calls.at(-1)) === '["remove","l1",true]', JSON.stringify(s.calls.at(-1)));
 
+    await list(page);
+
     const raw = await page.evaluate(() => (document.body.innerHTML.match(/serial(?:Loggers|Logs|Capture)\.[\w.]+/g) ?? []));
     record(G, 'every sentence has its words, with no error and no request', raw.length === 0 && errors.length === 0 && requests.length === 0, `${raw.length} bare keys, ${errors.length} errors, ${requests.length} requests${errors.length ? `: ${errors[0]}` : ''}`);
   } finally {
     await context.close();
   }
+}
+
+/** The list and the editor: a logger from its first press to its last. */
+async function list(page) {
+  const id = (x) => `[data-testid=${x}]`;
+  const has = (x) => page.locator(id(x)).count();
+  const text = async (x) => (await page.locator(id(x)).first().innerText()).replace(/\s+/g, ' ').trim();
+  const row = () => page.$$eval(id('serial-logger-row'), (a) => a.map((x) => `${x.querySelector('[data-testid=serial-logger-edit]').firstElementChild.innerText.replace(/\s+/g, ' ')} ${x.dataset.state}`).join('; '));
+  const feed = (...lines) => page.evaluate((l) => window.__tool.feed(l), lines);
+  const files = () => page.evaluate(() => window.__tool.files());
+  await page.evaluate(() => window.__parts.tool());
+  const none = await text('serial-loggers');
+  await page.click(id('serial-logger-new'));
+  await page.fill(id('serial-le-name'), 'room');
+  const formats = await page.$$eval(`${id('serial-le-format')} option`, (a) => a.map((x) => x.value).join(' '));
+  const ONLY_SERIAL = ['serial-le-port', 'serial-le-ask', 'serial-le-waits', 'serial-le-filenote', 'serial-le-pin', 'serial-le-pin-every', 'serial-le-new-capture', 'serial-le-capture', 'serial-loggers-fold', 'serial-loggers-light', 'serial-logs-open', 'serial-record', 'serial-le-dest-folder'];
+  const shown = async () => { const out = []; for (const x of ONLY_SERIAL) if (x !== 'serial-le-capture' ? await has(x) : await page.locator(`button${id(x)}`).count()) out.push(x); return out; };
+  const extra = [...await shown()];
+  record(G, 'a second tool lists its loggers and opens a new one, with no port field, raw format, pin, builder, fold or logs', /^Loggers \+ /i.test(none) && !(await has('serial-logger-row')) && formats === 'csv text json' && extra.length === 0, `"${none}"; formats ${formats}; ${extra.length} shown${extra.length ? `: ${extra.join(' ')}` : ''}`);
+
+  // a CSV logger of a picked value, its preview, and started
+  await page.selectOption(id('serial-le-format'), 'csv');
+  await page.check(`${id('serial-le-value')}[data-value=temp]`);
+  const seen = await text('serial-le-preview-count');
+  const cols = await page.$$eval(`${id('serial-le-csv')} th`, (a) => a.map((x) => x.textContent).join('|'));
+  const head = (await page.locator(id('serial-le-head')).textContent()).split('\n').at(-1);
+  extra.push(...await shown());
+  record(G, 'the editor previews what the logger will write as it is set up', /^Matches 2 of 3; temp: 21\.5 … 21\.7/.test(seen) && cols === 'time|temp [°C]' && head.endsWith(',21.7') && extra.length === 0, `"${seen}"; ${cols}; last row "${head}"`);
+  await page.click(id('serial-le-start'));
+  await feed('temp=20.5 hum=39', 'boot', 'temp=20.6 hum=39');
+  const runs = [await row(), await text('serial-logger-count'), await has('serial-le-apply'), await text('serial-le-counters')];
+  await page.click(id('serial-logger-stop'));
+  await feed('temp=99 hum=99');
+  const stopped = await row();
+  await page.click(id('serial-logger-start'));
+  await feed('temp=20.7 hum=39');
+  const out = await files();
+  const rows = out.map((x) => x.text.split('\r\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split(',').at(-1)).join(' '));
+  record(G, 'it starts, counts, stops and starts again, and its files hold the rows of the time it ran', runs[0] === 'room CSV running' && runs[1].startsWith('2 lines') && runs[2] === 1 && stopped === 'room CSV stopped' && (await row()) === 'room CSV running' && rows.join('; ') === 'temp [°C] 20.5 20.6; temp [°C] 20.7' && out[0].closed && !out[1].closed, `${runs.join(', ')}; then ${stopped}; files: ${rows.join('; ')}`);
+
+  // a change to the saved one; a second one saved stopped
+  await page.selectOption(id('serial-le-format'), 'json');
+  const dirty = await page.isEnabled(id('serial-le-apply'));
+  await page.click(id('serial-le-revert'));
+  const back = await page.inputValue(id('serial-le-format'));
+  await page.selectOption(id('serial-le-format'), 'json');
+  await page.click(id('serial-le-apply'));
+  const applied = `${await page.isEnabled(id('serial-le-apply'))}`;
+  await page.click(id('serial-logger-new'));
+  await page.click(id('serial-le-save'));
+  const two = await row();
+  record(G, 'a saved logger is changed, taken back and applied; a second one is saved without starting', dirty && back === 'csv' && applied === 'false' && two === 'room JSON running; log TEXT stopped', `back to ${back}; ${two}`);
+
+  // how it looks, and that nothing is wider than the page
+  const wide = [];
+  await page.locator(id('serial-logger-edit')).first().click();
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((x) => document.documentElement.setAttribute('data-ds-theme', x), theme);
+    for (const width of [390, 1200]) {
+      await page.setViewportSize({ width, height: 1400 });
+      const w = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (w > width) wide.push(`${theme} ${width}: ${w}`);
+      const cut = await page.$$eval(id('serial-logger-row'), (a) => { const b = a[0].closest('section').getBoundingClientRect(); return a.filter((x) => x.getBoundingClientRect().bottom > b.bottom + 1).length; });
+      if (cut) wide.push(`${theme} ${width}: ${cut} rows out of the list`);
+      await shot(page, `parts-tool-${width}-${theme}`);
+    }
+  }
+  extra.push(...await shown());
+  record(G, 'the list and the editor fit the page at 390 and 1200 px, light and dark', wide.length === 0 && extra.length === 0, wide.join('; ') || 'nothing wider than the page, every row in the list');
+
+  // Escape closes the editor; a logger with lines asks before it goes, one without does not
+  await page.keyboard.press('Escape');
+  const shut = await has('serial-logger-editor');
+  await page.locator(id('serial-logger-delete')).last().click();
+  const left = await row();
+  await feed('temp=20.8 hum=39');
+  await page.locator(id('serial-logger-delete')).first().click();
+  const asked = await page.locator(id('serial-remove-dialog')).evaluate((d) => d.open);
+  await page.click(id('serial-remove-go'));
+  record(G, 'Escape closes the editor, and the loggers are deleted, one with lines only after the question', shut === 0 && left === 'room JSON running' && asked && !(await has('serial-logger-row')) && (await files()).every((x) => x.closed), `${left}; asked ${asked}; ${await has('serial-logger-row')} left, every file closed`);
 }

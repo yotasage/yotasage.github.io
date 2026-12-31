@@ -48,7 +48,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
 - S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, repeat; the editor is Inspector › Macro since S6d2,, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group: find, filter, Colours, Marks ▾, undo); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts` + `serialSendNb.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
 - S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
 - S5c1, the selection: `copySelection.ts` (Ctrl+C and the menu's copies, the copy wait, `window.__serialCopy`), `TermMenu.tsx` (the terminal's menu), `pickButton.ts` ("Log this value" button); `terminalView.ts` gains `copySpec`, `valuePick`, `logged`, `picks`, `onContext`, `timesShown`, the bars' buttons; `Terminal.tsx` `onLogValue`; `SerialClient.rowsFor`; `styles/SerialSelect.module.css`; `lib/ui/i18n/serialSelect.ts` + `serialSelectNb.ts`. Harness: `ui-select.mjs` (area select).
-- S5c2, loggers: `useLoggers.ts` (entries ↔ worker plan, live counters `LoggerLive`, the editor's draft and preview with the trial, Log this value, Record, `window.__serialLoggers`; D150–D164); `LoggersPanel.tsx` (the left column's Loggers section, `stateText`, `RecordTools` on the toolbar); `LoggerEditor.tsx` (Inspector › Logger with the preview); `styles/SerialLoggers.module.css`; `lib/ui/i18n/serialLoggers.ts` + `serialLoggersNb.ts`. lib: `loggers.ts` and `loggerPreview.ts` in `lib/logging/page/` ([map](../logging/modules.md)); test `logger/history.test.ts`. Harness `ui-loggers.mjs` (area `loggers`).
+- S5c2, loggers: `useLoggers.ts` (entries ↔ worker plan, live counters `LoggerLive`, the editor's draft and preview with the trial, Log this value, Record, `window.__serialLoggers`; D150–D164); `loggerHost.tsx` (since L5b: `useLoggerHost`, what the shared list and editor get; `portLabel`; `LoggersHead`, the section's fold with its light; `RecordTools` on the toolbar); `SerialLoggerEditor.tsx` (Inspector › Logger: the shared editor with the Port field, the saved-log note, pins and the names kept for watches; loaded on first use). The list and the editor themselves, `LoggersPanel.tsx` and `LoggerEditor.tsx`, are in `components/Logging/`; `styles/Loggers.module.css`; `lib/ui/i18n/serialLoggers.ts` + `serialLoggersNb.ts`. lib: `loggers.ts` and `loggerPreview.ts` in `lib/logging/page/` ([map](../logging/modules.md)); test `logger/history.test.ts`. Harness `ui-loggers.mjs` (area `loggers`).
 - S5c3, values (and `terminalView.ts`'s follow through a resize, D176): `useValues.ts` (the tiles part with undo, pins and their join to a logger's save, the offer and
   "Values in these lines", keep awake, the Web Lock and the leave warning, `window.__serialValues`; D165–D175);
   `tileBoard.ts` (`TileBoard`: values events → `TileStats`, paints at 4 Hz outside React, `view(id)` for the harness);
@@ -131,7 +131,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   open, one undo entry with its colour rules (lib `page/exampleSeed.ts`: `exampleSetup`, `presetSpec`, `readSeen`,
   `writeSeen`, `EXAMPLES_SEEN_KEY` = `serial.examplesSeen`, test `exampleSeed.test.ts`); `LoggerEditor.tsx` marks the
   preview's last lines (`MarkedRow`; `lib/logging/page/loggerPreview.ts` `markLines`, `MarkedLine`), closes on Escape, drops the
-  kind word the name says; `LoggersPanel.tsx` `portLabel`, `countText`, Record off on a saved log's tab
+  kind word the name says; `portLabel`, `countText`, Record off on a saved log's tab
   (`useLoggers.isFile`); `SerialTool.tsx` clears the selection and follows after "Log this value" and drops a
   message on a language switch; `suggest.ts` `unitOf` and `RuleSuggestion.unit` (`suggestedEntry` puts it on the
   capture); `macros.ts` `freeKey` from F2; `values.ts` `hasValuesLogger` takes regex loggers; `keptStore.ts` lists
@@ -164,7 +164,7 @@ Key map and the Inspector’s reading sections (S6d2):
 
 - `SerialTitleBar.tsx` takes `start: { shown, onStart }`, `view`, `onView` (PillTabs `serial-ws-*`; Start `serial-start-button`, D354); `SerialViews.tsx` (the Guide since U4b); SerialShell takes `view` (the other tab's view over the Monitor, `#serial-ws-panel-monitor` inert and hidden, D347), sets `data-view`, closes the phone's sheets on another tab and stops Escape there (D349, D353).
 - `useSerialLayout.ts` returns `view`, `setView`, `folded`, `setFold`; `showLeft` unfolds; exports `monitorShown()` (D349). lib `page/layoutExtras.ts` (`SerialView`, `SERIAL_VIEWS`, `FoldPart`, `LayoutExtras`, `DEFAULT_EXTRAS`, `parseExtras`, `withExtras`; test `layoutExtras.test.ts`, D356).
-- `SectionFold.tsx` (`FoldHead`, `PortsLights`, `LoggersLight`, D350, D351); `lightTimer.ts` (`onLightTick`, `LIGHT_MS`, `LIT_MS`, D352); `PortsPanel.tsx` and `LoggersPanel.tsx` take `folded`, `onFold`; `PhoneSheets.tsx`'s `useSerialSheets` takes `onShowPart` (D353).
+- `SectionFold.tsx` (`FoldHead`, `PortsLights`, D350, D351; `LoggersLight` in `loggerHost.tsx`); `lightTimer.ts` (`onLightTick`, `LIGHT_MS`, `LIT_MS`, D352); `PortsPanel.tsx` and `LoggersHead` take `folded`, `onFold`; `PhoneSheets.tsx`'s `useSerialSheets` takes `onShowPart` (D353).
 - Styles: Serial.module.css `.views`, `.monitorView`, `.wsView`, `.wsHead`, `.wsNote`, `.startBtn`, `.foldable`, `.foldBtn`, `.foldCaret`, `.foldTitle`, `.foldSummary`, `.foldCount`; SerialPhone.module.css's title-bar rule (two rows, D348). Words `serial.shell.start*`, `serial.ws.*`, `serial.fold.*` in serial.ts + serialNb.ts (`serial.shell.examples*` gone).
 - Harness: `ui-u1a.mjs` (rows in areas start, connect, loggers, keys and phone).
 
@@ -183,9 +183,9 @@ Key map and the Inspector’s reading sections (S6d2):
 
 ## The editor's captures and Port field (U2b)
 
-- `LoggerCaptures.tsx` (in `components/Logging/` since L5a; the Captures section: rows, each capture's preview, the columns list with pins, Keep the last value; also the editor's `Section`, `Field`, `MarkedRow`, `whereText`), loaded with `LoggerEditor.tsx`, which has the Port field (`PortField`) and picks a port for a logger made with no port shown (D395–D406).
+- `LoggerCaptures.tsx` (in `components/Logging/` since L5a; the Captures section: rows, each capture's preview, the columns list with pins, Keep the last value; also the editor's `Section`, `Field`, `MarkedRow`, `whereText`), loaded with the editor; `SerialLoggerEditor.tsx` has the Port field (`PortField`) and picks a port for a logger made with no port shown (D395–D406).
 - lib `captureEdit.ts` and `loggerPreview.ts` (`previewCaptures`, `LoggerPreview.caps`) in `lib/logging/page/`, `lib/serial/page/portChoices.ts` (`portChoices`, `profileKey`, `defaultChoice`; test `portChoices.test.ts`).
-- `useLoggers.ts`: `Draft.ask`, New logger and Record with no port, the move in `saveDraft` (one undo entry, `serialLoggers.undo.move`), `sources` and `profiles` on its API. `LoggersPanel.tsx`: + and Record on with no port.
+- `useLoggers.ts`: `Draft.ask`, New logger and Record with no port, the move in `saveDraft` (one undo entry, `serialLoggers.undo.move`), `sources` and `profiles` on its API. + and Record are on with no port.
 - Harness `ui-u2b.mjs` (`u2bLoggers`, area `loggers`).
 
 ## The Logs view (U3a, U3b)
@@ -193,7 +193,7 @@ Key map and the Inspector’s reading sections (S6d2):
 - `LogsView.tsx` (lazy part `LogsView`: the browser with the folder line and the tree `serial-logs-list` of `TreeRow`s, `serial-logtree-day`, `serial-logtree-logger`, `serial-log-row` with `data-row` = `<session>/<journal id>`; the delete question `serial-logdel-*`; module memory `kept`, D425) and `LogDetails.tsx` (`LogFacts`, `LogFileActions`, `rowName`, `LiveCounts`, `useRowCounts`, `stampText`); D420–D429.
 - lib `page/logTree.ts` (`logTree`, `visibleItems`, `treeMove`, `afterRemove`, `openCounts`, `dayOf`, `fileKey`; test `logTree.test.ts`).
 - `LoggersPanel.tsx` takes `onLogs` (the line `serial-logs-open`) and shows `ReconnectBar` under its section; `LogsPanel.tsx` is gone; `SerialViews.tsx` is the Guide's only.
-- Words `serialLogView.ts` + `serialLogViewNb.ts` (`lib/ui/i18nRegister/serialLogView.ts`); `serialLogs.open*` in serialLogs.ts. Styles `SerialLogView.module.css`; SerialLoggers.module.css `.logsLink`.
+- Words `serialLogView.ts` + `serialLogViewNb.ts` (`lib/ui/i18nRegister/serialLogView.ts`); `serialLogs.open*` in serialLogs.ts. Styles `SerialLogView.module.css`; Loggers.module.css `.logsLink`.
 - Harness `ui-u3a.mjs` (`u3aLogs` in area logs, `u3aPhone` in area phone; `openLogs`, `toMonitor`, `pickLog`, `logAct`, `seedFive`).
 - U3b, the tabbed reader (D460–D469): `LogTabs.tsx` (the tab strip `serial-logtab` / `serial-logtab-close`, the panel `serial-logtab-body` with the head `serial-logview-details` (`data-key`, `data-status`, `data-phase`), the phone's picker `serial-logtab-pick`, Details `serial-logtab-facts`, Keep open, the notes `serial-logtab-writing` / `-stopped` / `-cut` / `-failed` / `-note`, Reload `serial-logtab-reload`, the progress `serial-logtab-progress`, the Monitor's FindBar, FilterBar and Terminal), `logViewer.ts` (the tabs' store outside React: `viewer`, `openLog`, `reloadLog`, `keepLog`, `showLog`, `closeLog`, `stopLog`, `setFilters`, `setTop`, `setDetails`, `TabRun`; sources `log-<n>-<t>`), `useLogReading.ts` (find and filters of the shown tab as `FindHost & FilterHost`), `logRead.ts` (`readLog`, `openFile`: S5d3's reader, loaded on first use by `useLogFile.ts`, which keeps `logReader` and `open`).
 - lib `page/logTabs.ts` (`openTab`, `keepTab`, `showTab`, `sizeTab`, `closeTab`, `tabMove`, `MAX_TABS`, `MAX_BYTES`; test `logTabs.test.ts`); a log being written is read by the client's `readOpen` (`canReadOpen`), which `logViewer.ts` gets through `useLogs`' `client` (L3b, BL612).
@@ -242,10 +242,10 @@ Key map and the Inspector’s reading sections (S6d2):
 - `ValuesStrip.tsx`: "+ Tile" (`serial-values-tile`, D565), the title names value and port, colour from a logger of the
   port picking the value. `TileInspector.tsx`: `TileFrom` (Comes from `serial-ti-from[data-port][data-value][data-capture]`, D730's note `serial-ti-every` when a logger of the port with steps picks the value, and `serial-le-pin-every` in LoggerEditor.tsx at the pin,
   `serial-ti-waits`, Port `serial-ti-port`, Value `serial-ti-pick`, "Edit the capture" `serial-ti-logger`).
-  `PortSelect.tsx` (the Port field's grouped list, shared with LoggerEditor's PortField). `captureText.ts` and `LoggerCaptures.tsx` are in
+  `PortSelect.tsx` (the Port field's grouped list, for the logger editor's PortField too). `captureText.ts` and `LoggerCaptures.tsx` are in
   `components/Logging/` since L5a: `ValuesSection` (`serial-le-values`,
   `serial-le-value[data-value]`, `serial-le-rename`, `serial-le-rename-input`, `serial-le-everyline`) and
-  `CapturesSection`'s `adding`/`offset`; `LoggersPanel.tsx` `stateText(…, missing)` (state `blocked`, D567).
+  `CapturesSection`'s `adding`/`offset`; `stateText(…, missing)` (state `blocked`, D567).
 - `useReading.ts`: `seedExample(id, dev, model)` (captures, loggers, tiles and rules one undo entry);
   `useSession.ts`: the part `captures`, Open awaits the model.
 - Words: `serialValues.waits`, `noValue`, `addTile`, `addTileTitle`, `undo.tile`, `undo.port`, `undo.value` (first
@@ -266,7 +266,7 @@ Key map and the Inspector’s reading sections (S6d2):
   tile watches, then loggers of the port shown, every 250 ms into the DOM, D576), the unit and `serial-capture-pin`;
   `serial-capture-usedby` with links `serial-capture-use[data-kind=tile|logger][data-id]` (`v.select`, `lo.edit`); the
   question `serial-capture-remove-dialog` (`-text`, `-cancel`, `-go`; D575). Styles `styles/SerialCapList.module.css`,
-  `.capsPanel` in SerialLoggers.module.css, the Ports sheet hides it in SerialPhone.module.css (D576).
+  `.capsPanel` in Loggers.module.css, the Ports sheet hides it in SerialPhone.module.css (D576).
 - `SerialTool.tsx`: `openCapture(id | null)` (V3a: opens Inspector › Capture, modules-page-2.md; it also sets
   `window.__serialCaptureOpened`, D571), passed to the rows, `TileInspector` (`FromText`: "Comes from" with
   `serial-ti-capture`) and `LoggerEditor` → `ValuesSection` (`serial-le-capture[data-capture]`). `layoutExtras.ts`:

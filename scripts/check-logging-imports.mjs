@@ -35,7 +35,7 @@ const SAMPLES = [
   [`${PARTS}/a.tsx`, `import { items } from "../Bench/items";`, true],
   [`${PARTS}/a.tsx`, `import { shownPort } from '../../lib/serial/simPorts';`, true],
   [`${PARTS}/a.tsx`, `type C = typeof import('../../lib/bench/clock');`, true],
-  [`${PARTS}/a.tsx`, `import lg from '../../styles/SerialLoggers.module.css';`, false], // the shared look, named after its first tool
+  [`${PARTS}/a.tsx`, `import pp from '../../styles/SerialPorts.module.css';`, false], // the shared look, named after its first tool
   [`${PARTS}/a.tsx`, `import '../../lib/ui/i18nRegister/serialCapture';\nimport type { LoggersHost } from './host';`, false],
   [`${ENGINE}/a.ts`, `import { Journal } from './journal';\nimport test from 'node:test';`, false],
   [`${ENGINE}/a.ts`, `import { x } from '../serialise/x';`, false],

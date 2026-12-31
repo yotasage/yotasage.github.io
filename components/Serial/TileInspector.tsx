@@ -15,7 +15,7 @@ import '../../lib/ui/i18nRegister/serialTile';
 import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import css from '../../styles/SerialValues.module.css';
 import type { SourceEntry } from './types';
 import type { Values } from './useValues';

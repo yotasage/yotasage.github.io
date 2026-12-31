@@ -4,7 +4,7 @@
 // SessionReview.tsx, loaded on first use (S5d1).
 import { useEffect, useRef, useState } from 'react';
 import type { TFunc } from '../../lib/ui/i18n';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import css from '../../styles/SerialSession.module.css';
 import tb from '../../styles/PlotterToolbar.module.css';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';

@@ -18,7 +18,7 @@ import type { LogRow } from '../../lib/serial/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialLogView';
 import sv from '../../styles/Serial.module.css';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import v from '../../styles/SerialLogView.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import { LiveCounts } from './LogDetails';
@@ -26,7 +26,7 @@ import LogSelection from './LogSelection';
 import LogTabs from './LogTabs';
 import { closeLog, openLog, viewer } from './logViewer';
 import { folderWanted, NoteText, ReconnectBar } from '../Logging/LogsFolder';
-import { formatBytes } from './usePorts';
+import { formatBytes } from '../../lib/logging/page/bytes';
 import type { LoggerLive, Loggers } from './useLoggers';
 import type { Reading } from './useReading';
 

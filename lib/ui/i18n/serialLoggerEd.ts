@@ -1,6 +1,6 @@
 // The serial monitor's words for the logger editor (its fields, checks, choices and preview), in English. Moved from
 // serialLoggers.ts in S6e (D332) so that the page's first load no longer carries them; the keys keep their names.
-// Registered by the part itself (components/Serial/LoggerEditor.tsx, loaded on first use or on idle) through
+// Registered by the part itself (components/Logging/LoggerEditor.tsx, loaded on first use or on idle) through
 // lib/ui/i18nRegister/serialLoggerEd.ts; the Norwegian is serialLoggerEdNb.ts, loaded only when Norwegian is chosen
 // (D236).
 export const en = {

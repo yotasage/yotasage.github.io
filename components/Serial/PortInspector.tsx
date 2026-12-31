@@ -8,7 +8,8 @@ import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import type { SourceEntry } from './types';
-import { formatBytes, idsOf, type PortsApi } from './usePorts';
+import { formatBytes } from '../../lib/logging/page/bytes';
+import { idsOf, type PortsApi } from './usePorts';
 
 interface InspectorProps {
   t: TFunc;

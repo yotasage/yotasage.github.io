@@ -4,7 +4,7 @@
 // to choices are in DestSection.tsx, loaded with the editor.
 import { useEffect, useRef } from 'react';
 import type { TFunc } from '../../lib/ui/i18n';
-import lg from '../../styles/SerialLoggers.module.css';
+import lg from '../../styles/Loggers.module.css';
 import lgs from '../../styles/LoggingFolder.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import type { FolderNote, LoggersHost } from './host';

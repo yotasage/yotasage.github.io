@@ -1,5 +1,6 @@
-// A second tool in small, for area `parts` of `npm run ui` (../serial/ui-logging-parts.mjs, step L5a of
-// docs/log-hub/engine-steps.md): the loggers' shared parts of components/Logging/ with the smallest host they take. No
+// A second tool in small, for area `parts` of `npm run ui` (../serial/ui-logging-parts.mjs, steps L5a and L5b of
+// docs/log-hub/engine-steps.md): the loggers' shared parts of components/Logging/ with the smallest host they take, one by
+// one here, then the list with the editor in tool.tsx (`__parts.tool()` shows it in their place). No
 // ports, no tiles, no builder to open, no raw log, nothing of the serial monitor. It is type-checked with the rest of the
 // repo, so a member the parts begin to need, or something they take from a tool, shows here first.
 import { useState } from 'react';
@@ -19,6 +20,7 @@ import { en as loggers } from '../../../lib/ui/i18n/serialLoggers';
 import { en as editor } from '../../../lib/ui/i18n/serialLoggerEd';
 import { en as logs } from '../../../lib/ui/i18n/serialLogs';
 import { registerI18n, translate } from '../../../lib/ui/i18nCore';
+import { SmallTool } from './tool';
 
 for (const words of [loggers, editor, logs]) registerI18n(words, {});
 const t = (key: string, vars?: Record<string, string | number>) => translate('en', key, vars);
@@ -72,7 +74,7 @@ function Tool() {
     },
   };
   const preview: PreviewState = { kind: 'ok', result: previewLogger(state.own.spec, LINES), untried: false };
-  Object.assign(window, { __parts: { state, calls, logs: setLogs, ask: (lines: number) => set(() => void (state.host = { ...state.host, asking: { id: e.id, name: e.spec.name, lines } })), format: (format: LoggerSpec['format']) => setEntry((x) => ({ ...x, spec: { ...x.spec, format } })) } });
+  Object.assign(window, { __parts: { state, calls, tool: () => flushSync(() => root.render(<SmallTool t={t} captures={CAPTURES} lines={LINES.map((x) => x.text)} />)), logs: setLogs, ask: (lines: number) => set(() => void (state.host = { ...state.host, asking: { id: e.id, name: e.spec.name, lines } })), format: (format: LoggerSpec['format']) => setEntry((x) => ({ ...x, spec: { ...x.spec, format } })) } });
   return (
     <>
       <FolderAsk t={t} lo={lo} />
@@ -95,4 +97,5 @@ function Tool() {
   );
 }
 
-createRoot(document.getElementById('root') as HTMLElement).render(<Tool />);
+const root = createRoot(document.getElementById('root') as HTMLElement);
+root.render(<Tool />);

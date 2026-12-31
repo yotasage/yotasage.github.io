@@ -21,7 +21,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import { shownPort } from '../../lib/serial/simPorts';
 import { CURATED_SWATCHES } from '../../lib/ui/swatches';
 import type { WaitHandle } from '../../lib/waits/registry';
-import type { PreviewState } from '../Logging/host';
+import type { EditorDraft, PreviewState } from '../Logging/host';
 import type { SourceEntry, ValuePick } from './types';
 import { waits } from './waits';
 import { useLogs } from './useLogs';
@@ -55,21 +55,12 @@ export interface LoggersDeps {
   openInspector: () => void;
 }
 
-export interface Draft {
-  entry: LoggerEntry;
-  isNew: boolean;
-  /** The saved entry's JSON (for "changed"), '' for a new one. */
-  base: string;
+export interface Draft extends EditorDraft {
   /** S5c3 (D166): capture columns this new logger pins to the values strip when it is saved. */
   pin?: string[];
   /** U2b (R14, D397, D398): made with no port shown (New logger, Record): the editor picks the first port it lists and
    * asks the visitor to check it; `record` says it was Record. */
   ask?: 'new' | 'record';
-  /** V2a (D562): captures made for it ("Log this value") that join the list when it is saved. */
-  add?: ListCapture[];
-  /** V4 (D601): "New capture…" opened the builder: the list's capture ids then. The first capture the list gains has
-   * its values picked in this draft. */
-  waitFor?: string[];
 }
 
 /** U2b: a draft's port before the editor has chosen one (no port shown, D397). */

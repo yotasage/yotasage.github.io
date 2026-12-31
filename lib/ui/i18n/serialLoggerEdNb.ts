@@ -1,5 +1,5 @@
 // The Norwegian of serialLoggerEd.ts (S6e, D332): loaded only when Norwegian is chosen (D236), by the registration of
-// the logger editor's part (components/Serial/LoggerEditor.tsx, lib/ui/i18nRegister/serialLoggerEd.ts).
+// the logger editor's part (components/Logging/LoggerEditor.tsx, lib/ui/i18nRegister/serialLoggerEd.ts).
 import type { en } from './serialLoggerEd';
 
 export const nb: Record<keyof typeof en, string> = {
