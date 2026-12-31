@@ -102,3 +102,8 @@ the first line (BL847). It did so before too.
 ## Not checked
 
 `perf`, `soak`, `background`, the real board, Instrument control's page (of what it imports nothing changed).
+
+## After the step (coordinator, 2026-12-31)
+
+BL847 was worse than first noted: the error also took the batch's lines from every logger after the faulty one. It is fixed
+(a named column that the first values lack stays empty), with a test of its own (`lateColumns.test.ts`).

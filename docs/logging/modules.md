@@ -218,7 +218,7 @@ Since L9b, what a logger's row, the preview and the capture builder need (all lo
   In the harness: `worker / unit: log client`.
 - `copy.test.ts` (parts per interval, the join, maxPart, `-2`, parts that do not add up, no permission),
   `recover.test.ts` (a crashed session, save what was kept, statuses, settle, prune, download's blob),
-  `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `fileIds.test.ts`, `oldData.test.ts` with `oldDataFixture.ts`
+  `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `fileIds.test.ts`, `lateColumns.test.ts`, `oldData.test.ts` with `oldDataFixture.ts`
   (made by `scripts/harness/serial/make-old-data.mjs`): logs written by released code are found, settled and pruned
   byte for byte as then.
 - `page/modelAlone.test.ts`: a second tool without tiles, with its own keys: captures and loggers made, kept, read back whole,

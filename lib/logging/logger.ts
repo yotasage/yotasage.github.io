@@ -130,6 +130,8 @@ const COL_TIME = -1;
 const COL_DEV = -2;
 const COL_SOURCE = -3;
 const COL_LINE = -4;
+/** A column named in the spec that the values learnt from the first line lack: always empty (BL847). */
+const COL_NONE = -5;
 const HEADER: Readonly<Record<string, string>> = { time: 'time', deviceTime: 'device_time', source: 'source', line: 'line' };
 const SPECIAL: Readonly<Record<string, number>> = { time: COL_TIME, deviceTime: COL_DEV, source: COL_SOURCE, line: COL_LINE };
 
@@ -273,7 +275,9 @@ export class Logger {
     return this.colKeys.slice();
   }
 
-  private resolveColumns(): void {
+  /** `late`: the values' names came with a line. A name they lack is then an empty column, as a throw amid a batch would
+   * take its lines from the loggers after this one too. */
+  private resolveColumns(late = false): void {
     const capNames = this.capture ? this.capture.columns.map((c) => c.name) : [];
     const sources = this.spec.rule?.sources;
     const names = this.spec.columns && this.spec.columns.length > 0
@@ -283,11 +287,12 @@ export class Logger {
       const k = capNames.indexOf(n);
       if (k >= 0) return k;
       if (n in SPECIAL) return SPECIAL[n];
+      if (late) return COL_NONE;
       throw new SyntaxError(`There is no column “${n}”.`);
     });
     this.colKeys = names.map((n) => {
       const k = capNames.indexOf(n);
-      if (k < 0) return HEADER[n];
+      if (k < 0) return HEADER[n] ?? n;
       const unit = (this.capture as Capture).columns[k].unit;
       return unit && this.format === 'csv' ? `${n} [${unit}]` : n;
     });
@@ -559,7 +564,7 @@ export class Logger {
       if (this.tplLit === null) return `${time === '' ? '' : `${time} `}${f & SENT ? '→ ' : ''}${text}${this.eol}`;
       return this.fill(b, i, text, time);
     }
-    if (this.cols === null) this.resolveColumns();
+    if (this.cols === null) this.resolveColumns(true);
     const cols = this.cols as Int32Array;
     const cap = this.capture;
     let head = '';
@@ -579,7 +584,7 @@ export class Logger {
         } else if (c === COL_TIME) s += time;
         else if (c === COL_DEV) s += seconds(this.devTime(b, i));
         else if (c === COL_SOURCE) s += this.csv.field(b.source);
-        else s += this.csv.field(text);
+        else if (c === COL_LINE) s += this.csv.field(text);
       }
       return head + s + this.eol;
     }
@@ -595,7 +600,7 @@ export class Logger {
       } else if (c === COL_TIME) s += this.tw.kind === 'since' || this.tw.kind === 'unix' ? time || 'null' : time === '' ? 'null' : `"${time}"`;
       else if (c === COL_DEV) s += seconds(this.devTime(b, i)) || 'null';
       else if (c === COL_SOURCE) s += JSON.stringify(b.source);
-      else s += JSON.stringify(text);
+      else s += c === COL_LINE ? JSON.stringify(text) : 'null';
     }
     if (f & SENT) s += ',"sent":true';
     return `${head}${s}}${this.eol}`;
