@@ -150,7 +150,7 @@ test('Web Serial ports: only the instruments\' vendor is listed, opening sends n
   assert.deepEqual([identity.kind, identity.kind === 'instrument' && identity.serial], ['instrument', '029645241']);
   assert.equal(port.written[0], '*IDN?');
   const reply = await session.ask('FETC?');
-  assert.ok(reply.t >= t0 && reply.t <= stamp() && reply.t - reply.tSent < 50, 'the stamp is on the scale of stamp()');
+  assert.ok(reply.tSent >= t0 && reply.t >= reply.tSent && reply.t <= stamp(), 'the stamps are on the scale of stamp()');
   assert.equal(pico.opens + unplugged.opens, 0, 'no other port is touched');
   await session.close();
   assert.deepEqual([port.isOpen, port.closes, session.frozen, list[0].frozen], [false, 1, false, false]);
