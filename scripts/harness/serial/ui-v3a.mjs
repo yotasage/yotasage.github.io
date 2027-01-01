@@ -101,6 +101,8 @@ async function captureThis(page) {
   const enabled = await page.$eval('[data-testid=serial-menu-capture-value]', (b) => !b.disabled);
   await page.click('[data-testid=serial-menu-capture-value]');
   await page.waitForSelector(`${CB} [data-testid=serial-cb-step]`, { timeout: 8000 });
+  // BL854: the capture runs in a worker, whose first answer comes some tens of ms after the builder is there
+  await waitFor(page, async () => /^= /.test((await result(page)) ?? ''), 3000, 10);
   return { value, line: p.text, enabled };
 }
 
@@ -138,8 +140,8 @@ export async function v3aValues(browser, base, bundle) {
     // a changed step changes what each step leaves: between → after "T1 " leaves "31.25 C", which reads as no number
     const before = await steps(page);
     await page.selectOption(`${CB} [data-testid=serial-cb-step]:nth-child(1) [data-testid=serial-cb-kind]`, 'after');
-    const after = await waitFor(page, async () => { const s = await steps(page); return s[0].kind === 'after' ? s : false; }, 2000);
-    const resAfter = await result(page);
+    const after = await waitFor(page, async () => { const s = await steps(page); return s[0].kind === 'after' && s[1].ok === 'no' ? s : false; }, 2000);
+    const resAfter = await waitFor(page, async () => { const r = await result(page); return /No value/.test(r ?? '') && r; }, 2000, 10);
     record(G, 'V3a: changing a step changes what each step leaves (between → after leaves the value and " C"; the read then finds nothing)',
       before[0].leaves === pick.value && before[1].leaves === pick.value && !!after && /^\d+\.\d\d C$/.test(after[0].leaves ?? '') && after[1].ok === 'no' && /No value/.test(resAfter ?? ''),
       `before ${JSON.stringify(before.map((x) => x.leaves))}; after ${JSON.stringify(after && after.map((x) => [x.leaves, x.ok]))}; ${resAfter}`);
@@ -183,7 +185,7 @@ export async function v3aValues(browser, base, bundle) {
     await waitFor(page, () => page.isVisible(`${CB}[aria-label] [data-testid=serial-cb-examples]`).catch(() => false), 5000);
     await page.click(`${CB} [data-example=labelValue] [data-testid=serial-cb-use]`);
     const ex = await waitFor(page, async () => { const s = await steps(page); return s.length === 2 && s[0].kind === 'wordAfter' ? s : false; }, 3000);
-    const exRes = await result(page);
+    const exRes = await waitFor(page, async () => { const r = await result(page); return /^= /.test(r ?? '') && r; }, 3000, 10);
     const exSample = await page.$eval(`${CB} [data-testid=serial-cb-sample]`, (e) => e.textContent).catch(() => null);
     await page.click(`${CB} [data-testid=serial-cb-apply]`);
     const two = await waitFor(page, async () => { const l = await captures(page); return l.length === 2 ? l : false; }, 3000);
@@ -213,7 +215,7 @@ export async function v3aPhone(browser, base, bundle) {
     await page.waitForSelector('[data-testid=serial-menu-capture-value]', { timeout: 3000 });
     await page.click('[data-testid=serial-menu-capture-value]');
     const sheet = await waitFor(page, () => page.isVisible(`${CB} [data-testid=serial-cb-step]`).catch(() => false), 8000);
-    const res = await result(page);
+    const res = await waitFor(page, async () => { const r = await result(page); return /^= /.test(r ?? '') && r; }, 3000, 10);
     const wide = await page.evaluate((sel) => {
       const el = document.querySelector(sel);
       if (!el) return null;

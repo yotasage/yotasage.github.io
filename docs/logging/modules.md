@@ -149,6 +149,11 @@ loggers are used: [notes-S3a.md](../serial-monitor/notes-S3a.md), the storage: [
   [worker/trialClient.ts](../../lib/logging/worker/trialClient.ts) (6.5 kB: `RegexTrial`, `TrialResult`: `ok`, `error`, `timeout`, `superseded`,
   `untried` when no worker can be made) and [worker/spawnTrial.ts](../../lib/logging/worker/spawnTrial.ts) (`regexTrial`, the page's one; `trialRegex`;
   `import.meta`, so never in the harness's bundle). A visitor's regex goes through `trialRegex` before it runs anywhere else. Loaded on first use.
+- The capture builder's lines (BL854, D143–D147): [worker/lineTrial.ts](../../lib/logging/worker/lineTrial.ts) (3.3 kB: `LineRunning`, a capture over lines as
+  the builder's own code has it; `lineServer`, `LineAnswer`, `Marks`), [worker/lineTrial.worker.ts](../../lib/logging/worker/lineTrial.worker.ts) (its throwaway worker,
+  `spawnLineWorker` in spawnTrial.ts) and [worker/lineTrialClient.ts](../../lib/logging/worker/lineTrialClient.ts) (16 kB): `LineTrial` (`set(capture, key)`,
+  `tryLines`, `onlines`, `onstuck`, `onslow`, `rest`, `dispose`) and `LineMarks` (`at`, `was`, `want`, `onchange`), which marks the lines a tool shows itself. One
+  request at a time, only the newest wish waits, and a worker that holds on to a line is ended. Loaded with the builder.
 - [worker/openRead.ts](../../lib/logging/worker/openRead.ts) (2 kB): `copyOpen`, `OPEN_READ_SLICE`: the bytes of a log its
   logger still writes, 4 MiB at a time with a yield between, for the host's `readOpen` (D465, D115).
 - [valueTrack.ts](../../lib/logging/valueTrack.ts) (2.6 kB): `ValueTrack`, a logger's latest values and a ring of 512 per
@@ -210,7 +215,7 @@ Since L9b, what a logger's row, the preview and the capture builder need (all lo
 
 ## A page's parts: `components/Logging/`
 
-React parts that any tool can show: the loggers' list and editor (L5, D131–D138) and the capture builder (L10, D139–D142). They take
+React parts that any tool can show: the loggers' list and editor (L5, D131–D138) and the capture builder (L10, D139–D142; BL854, D143–D147). They take
 plain properties and a host, are drawn inside an element with the studio's tokens, and use the words `serialLoggers.*` and `serialLogs.*`,
 which the page registers (the editor registers its own). The serial monitor's side is `components/Serial/loggerHost.tsx`, `SerialLoggerEditor.tsx` and `SerialCaptureBuilder.tsx`.
 
@@ -235,9 +240,11 @@ which the page registers (the editor registers its own). The serial monitor's si
   "When a row is written"; `columnWord`. Loaded with the editor.
 - [DestSection.tsx](../../components/Logging/DestSection.tsx) (3.4 kB): "Saves to". Loaded with the editor, so not in the first load (D130).
 - [CaptureBuilder.tsx](../../components/Logging/CaptureBuilder.tsx) (21 kB): the capture builder over one capture of the list: the sample lines, steps, a pattern or
-  pairs, the values, the examples. It tries a pattern in the trial's worker itself (D139) and says so when it could not (D141). `ed`: a `useCaptureEdit`;
+  pairs, the values, the examples. It never runs the capture itself (D143) and says so when no worker could (D141). `ed`: a `useCaptureEdit`;
   `layout` (`side`, `wide`), `frame`; `onLogger` (needed). Optional: `onTile` (without it tiles are not named), `onGuide` (the steps' `?`), `mark` (the
-  values marked in lines the tool shows itself). Loaded on first use.
+  values marked in lines the tool shows itself: it gets a `LineMarks` and asks for the lines in sight). Loaded on first use.
+- [useLineTrial.ts](../../components/Logging/useLineTrial.ts) (5.5 kB): the builder's lines, read once a second, with what the worker says each gives:
+  `lines`, `by`, `ready`, `trying`, `pending`, `untried`, `stuck`, `marks`. Loaded with the builder.
 - With it: [CaptureSteps.tsx](../../components/Logging/CaptureSteps.tsx) (10 kB, `StepCards`), [CaptureValue.tsx](../../components/Logging/CaptureValue.tsx) (13 kB,
   `ValueFields`, `ModsList`, "Used by"), [CaptureRegex.tsx](../../components/Logging/CaptureRegex.tsx) (6.5 kB, `RegexSection` with Explain and Edit, `RegexField`,
   `Examples`), [CaptureLines.tsx](../../components/Logging/CaptureLines.tsx) (3.7 kB, `CaptureLines`, `shownLines`, `marked`).
@@ -264,6 +271,8 @@ which the page registers (the editor registers its own). The serial monitor's si
   rotation and a start hours ahead without lines, raw and sent bytes, values once per change, remove with `move`,
   destinations with and without parts, folder set, cleared, denied and resumed, done and forget, no storage, dispose,
   the lock's prefix (skipped on Node 22, which has no Web Locks). In the harness: the row `worker / unit: host`.
+- `worker/lineTrial.test.ts`: the builder's lines with a counted clock and a worker that answers when told to: a line that
+  runs away after acceptance, a capture changed meanwhile, lines faster than their answers, a worker that dies, none at all, a closed builder.
 - `worker/client.test.ts`: a `LogClient` against a real `LogHost`, with messages that arrive later and as copies: keys, a
   refused logger, news held before it is told, remove, destinations, the folder, files settled and forgotten, a new worker
   (order, held loggers, failures), an open log read slice by slice, one that closes meanwhile, a read cut off by a restart.

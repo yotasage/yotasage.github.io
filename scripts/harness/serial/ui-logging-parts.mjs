@@ -4,7 +4,7 @@
 // real stylesheets, so the list of what came along is known: nothing of lib/serial/, components/Serial/ or Instrument
 // control. Then each part is used as a visitor would, and what only the serial monitor has must not show; last the list
 // with the editor (../logging/tool.tsx), over loggers of the real engine that write to files in memory, and the capture
-// builder with the regex trial's real worker.
+// builder with the real worker its lines are tried in.
 //
 // Alone: UI_ONLY=parts node ui.mjs <any base URL>  (the area needs no site; without a base URL, ui.mjs builds it first).
 
@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { record, ROOT } from './lib.mjs';
+import { LINE, PAUSE_MS, RUNAWAY, startBeat, stopBeat } from './ui-bl854.mjs';
 import { session, shot, waitFor } from './ui-lib.mjs';
 
 const G = 'parts';
@@ -25,7 +26,7 @@ function bundle() {
   try {
     const cfg = join(outDir, 'tsconfig.json');
     const compilerOptions = { lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true, isolatedModules: true, resolveJsonModule: true, jsx: 'react-jsx', skipLibCheck: true, strict: true, noEmit: false, outDir, rootDir: ROOT, typeRoots: [join(ROOT, 'node_modules', '@types')], types: ['node'] };
-    writeFileSync(cfg, JSON.stringify({ compilerOptions, files: [join(ROOT, 'next-env.d.ts'), join(ROOT, 'scripts/harness/logging/parts.tsx'), join(ROOT, 'lib/logging/worker/trial.worker.ts')] }));
+    writeFileSync(cfg, JSON.stringify({ compilerOptions, files: [join(ROOT, 'next-env.d.ts'), join(ROOT, 'scripts/harness/logging/parts.tsx'), join(ROOT, 'lib/logging/worker/trial.worker.ts'), join(ROOT, 'lib/logging/worker/lineTrial.worker.ts')] }));
     const r = spawnSync(process.execPath, [join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
     const defs = [], ids = new Map(), css = [];
@@ -75,7 +76,7 @@ export async function runParts(browser) {
   const of = (re) => b.files.filter((f) => re.test(f));
   const tool = of(/^(lib\/(serial|bench|debuglog)|components\/(Serial|Bench))\//);
   const parts = of(/^components\/Logging\//);
-  record(G, 'the shared parts come with nothing of the serial monitor or Instrument control', tool.length === 0 && parts.length === 14, `${b.files.length} files, ${parts.length} of components/Logging/${tool.length ? `; from a tool: ${tool.join(' ')}` : ''}`);
+  record(G, 'the shared parts come with nothing of the serial monitor or Instrument control', tool.length === 0 && parts.length === 15, `${b.files.length} files, ${parts.length} of components/Logging/${tool.length ? `; from a tool: ${tool.join(' ')}` : ''}`);
 
   const context = await browser.newContext({ viewport: { width: 390, height: 1400 } });
   try {
@@ -83,7 +84,7 @@ export async function runParts(browser) {
     const errors = [], requests = [];
     page.on('pageerror', (e) => { errors.push(String(e.message)); session.pageErrors.push({ area: G, text: String(e.message).slice(0, 300) }); });
     page.on('console', (m) => { if (m.type() === 'error') { errors.push(m.text()); session.consoleErrors.push({ area: G, text: m.text().slice(0, 300) }); } });
-    page.on('request', (r) => { if (!r.url().startsWith('blob:')) requests.push(r.url()); }); // the trial's worker is a blob here
+    page.on('request', (r) => { if (!r.url().startsWith('blob:')) requests.push(r.url()); }); // the trials' workers are blobs here
     const html = `<!DOCTYPE html><html data-ds-theme="light"><head><style>${tokens()}\n${b.css}\nbody{margin:0;background:var(--pl-panel);}</style></head><body><div id="root" class="studioRoot" data-ds="v2"></div></body></html>`;
     await page.setContent(html);
     await page.addScriptTag({ content: b.js });
@@ -274,6 +275,7 @@ async function builder(page) {
   const taken = await page.locator(id('serial-cb-name-err')).innerText().catch(() => '');
   await page.fill(id('serial-cb-name'), 'damp');
   await page.fill(id('serial-cb-unit'), '%');
+  await waitFor(page, async () => (await text('serial-cb-result')) === '= 39 %', 3000, 10); // the steps run in a worker (BL854)
   const steps = [await text('serial-cb-result'), await page.$eval(id('serial-cb-mark'), (e) => e.textContent), await page.$$eval(id('serial-cb-leaves'), (a) => a.map((x) => x.dataset.kept).join())];
   await page.click(id('serial-cb-apply'));
   await added(2);
@@ -311,6 +313,19 @@ async function builder(page) {
   await page.click(id('serial-cb-revert'));
   await waitFor(page, async () => (await text('serial-cb-result')) === '= 20.8', 3000);
   record(G, 'a pattern that runs away is stopped in its worker, named and not taken, while the page goes on', !!said && refused && gap < 900 && (await tool()).captures[2].pattern.startsWith('temp='), `"${said}"; Apply disabled ${refused}; the page's longest pause ${gap} ms`);
+
+  // BL854: a pattern that got through the lines there were, and then the line on which it runs away
+  await page.fill(id('serial-cb-pattern'), RUNAWAY);
+  const accepted = await waitFor(page, async () => (await page.isEnabled(id('serial-cb-apply'))) && !(await has('serial-cb-pattern-err')), 5000);
+  await startBeat(page);
+  await feed(LINE);
+  const named = await waitFor(page, async () => { const x = await page.locator(id('serial-cb-pattern-err')).innerText({ timeout: 500 }).catch(() => ''); return /took \d+ ms/.test(x) && x; }, 30_000);
+  const pause = await stopBeat(page);
+  const typedStays = (await page.inputValue(id('serial-cb-pattern'), { timeout: 60_000 }).catch(() => '')) === RUNAWAY && (await page.isDisabled(id('serial-cb-apply')));
+  if (pause < 5000) await shot(page, 'parts-builder-later-line');
+  await page.click(id('serial-cb-revert')).catch(() => undefined); // a page that is held takes no press: the row says so
+  const back = await waitFor(page, async () => (await text('serial-cb-result')) === '= 20.8', 3000);
+  record(G, `BL854: an accepted pattern that runs away on a line that comes later is stopped and the line named, with no pause over ${PAUSE_MS} ms; what was typed stays, and the page goes on`, !!accepted && !!named && named.includes(LINE) && pause < PAUSE_MS && typedStays && !!back, `accepted ${!!accepted}; longest pause ${pause} ms; "${named || 'nothing said'}"; after Revert ${back ? 'the value is back' : 'no value'}`);
 
   // the logger runs; its value is renamed in the builder, and it goes on under the new name
   await page.check(`${id('serial-le-value')}[data-value=air]`);
@@ -371,4 +386,14 @@ async function noWorker(page, html, js) {
   await page.fill(id('serial-cb-pattern'), 'temp=(?<air>[\\d.]+)');
   const found = await waitFor(page, async () => (await page.locator(id('serial-cb-result')).innerText()) === '= 21.7' && page.isEnabled(id('serial-cb-apply')), 3000);
   record(G, 'without a worker to try it in, a typed pattern runs as it is and the builder says so', !!said && bad === true && !!found && errors.length === 0, `"${said}"; a bad one is refused ${bad}; a good one gives its value ${!!found}; ${errors.length} errors`);
+  // BL854, D147: the one line that is too slow cannot be cut here, but it is the last one the pattern runs on
+  const slow = LINE.slice(0, 25);
+  await page.fill(id('serial-cb-pattern'), RUNAWAY);
+  await waitFor(page, async () => page.isEnabled(id('serial-cb-apply')), 3000);
+  await page.evaluate((x) => window.__tool.feed([x, x + 'b', x + 'c']), slow);
+  const gone = await waitFor(page, () => page.locator(id('serial-cb-pattern-err')).innerText({ timeout: 500 }).catch(() => ''), 20_000);
+  await startBeat(page);
+  await page.waitForTimeout(3000);
+  const rest = await stopBeat(page);
+  record(G, `BL854: without a worker a pattern is given up after the first line that takes over 100 ms, and the page is free from then on`, gone.includes?.(slow) && rest < PAUSE_MS, `"${gone}"; longest pause in the 3 s after ${rest} ms`);
 }

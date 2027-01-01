@@ -1,7 +1,8 @@
 // Making the regex trial's worker, and the page's one trial (S4c, D45, D113; here since step L10 of
 // docs/log-hub/engine-steps.md, D139), apart from trialClient.ts because `import.meta` cannot load in Node or in the
 // harness's classic-script bundle. Whatever takes a regex from a visitor (the logger editor, the capture builder, an
-// opened session file) loads this on first use and tries it here before it runs on the page or in the tool's worker.
+// opened session file) loads this on first use and tries it here before it runs on the page or in the tool's worker. The
+// capture builder's lines have a worker of their own kind (BL854, D143).
 
 import { RegexTrial, type TrialOptions, type TrialResult } from './trialClient';
 
@@ -24,4 +25,10 @@ export function regexTrial(): RegexTrial {
  */
 export function trialRegex(pattern: string, flags: string, lines: readonly string[], o?: TrialOptions): Promise<TrialResult> {
   return regexTrial().run(pattern, flags, lines, o);
+}
+
+/** The worker that runs the capture builder's capture over lines (D143). */
+export function spawnLineWorker(): Worker {
+  // @ts-expect-error -- as above
+  return new Worker(new URL('./lineTrial.worker.ts', import.meta.url), { type: 'module' });
 }

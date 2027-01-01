@@ -152,7 +152,8 @@ class RegexCapture implements Capture {
   constructor(private readonly spec: RegexCaptureSpec, private readonly keep = false) {
     this.re = new RegExp(spec.pattern, spec.caseSensitive === false ? 'i' : '');
     let names = regexGroups(spec.pattern);
-    const count = (new RegExp(`${spec.pattern}|`).exec('') as RegExpExecArray).length - 1;
+    // the empty choice comes first, so the pattern itself is never run here: `(a*|b*){30}c` takes minutes on no text at all
+    const count = (new RegExp(`|${spec.pattern}`).exec('') as RegExpExecArray).length - 1;
     if (names.length - 1 !== count) names = [null, ...Array.from({ length: count }, () => null)];
     this.dev = names.indexOf('devtime');
     let cols: ColumnSpec[];

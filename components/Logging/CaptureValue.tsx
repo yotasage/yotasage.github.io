@@ -121,8 +121,9 @@ export function ModsList({ t, mods, set }: { t: TFunc; mods: readonly ValueMod[]
   );
 }
 
-/** What a value gives on the sample. */
-function Result({ t, v }: { t: TFunc; v: LineValues['values'][number] | undefined }) {
+/** What a value gives on the sample; `pending`: not known yet, a line of room without a word. */
+function Result({ t, v, pending }: { t: TFunc; v: LineValues['values'][number] | undefined; pending: boolean }) {
+  if (pending) return <p className={c.result} aria-hidden="true">{'\u00a0'}</p>;
   if (!v || v.text === '') return <p className={c.result} data-none="" data-testid="serial-cb-result">{t('serialCapture.b.noValue')}</p>;
   // the number a tile shows, when the text does not read as it (hex, a time, words): `0x1A3F (6719)`
   const n = Number.isFinite(v.num) && Number(v.text) !== v.num ? ` (${v.num})` : '';
@@ -173,12 +174,14 @@ function withRow(cap: ListCapture, i: number, r: Partial<ValueRow>): ListCapture
   return { ...cap, columns: (cap.columns ?? []).map((col, k): ColumnSpec => (k !== i ? col : tidy({ ...col, ...(r.name !== undefined ? { name: r.name } : {}), ...(r.unit !== undefined ? { unit: r.unit } : {}), ...(r.mods !== undefined ? { mods: r.mods } : {}) }))) };
 }
 
-export function ValueFields({ t, cap, set, values, used, nameErr, onTile, onLogger }: {
+export function ValueFields({ t, cap, set, values, pending, used, nameErr, onTile, onLogger }: {
   t: TFunc;
   cap: ListCapture;
   set: (c: ListCapture) => void;
   /** What the capture gives on the sample. */
   values: LineValues | null;
+  /** The capture was opened this moment, and its first answers are on their way. */
+  pending: boolean;
   used: (name: string) => UsedLinks;
   /** A message about a value's name (taken, not a name), by its place. */
   nameErr: (i: number) => string | null;
@@ -209,7 +212,7 @@ export function ValueFields({ t, cap, set, values, used, nameErr, onTile, onLogg
             </label>
             <span className={ins.label}>{t('serialCapture.b.mods')}</span>
             <ModsList t={t} mods={r.mods} set={(mods) => set(withRow(cap, i, { mods }))} />
-            <Result t={t} v={values?.values[i]} />
+            <Result t={t} v={values?.values[i]} pending={pending} />
             {r.name !== '' && <UsedBy t={t} used={used(r.name)} onTile={onTile} onLogger={onLogger} />}
           </>
         );

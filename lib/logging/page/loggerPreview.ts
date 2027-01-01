@@ -222,13 +222,15 @@ function csvColumns(spec: LoggerSpec): string[] | undefined {
  */
 export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = MARK_LINES, only?: number): MarkedLine[] {
   const pick: string[] = [];
-  for (let i = lines.length - 1; i >= 0 && pick.length < n; i--) if (lines[i].text !== '') pick.unshift(lines[i].text.slice(0, MARK_CHARS));
+  for (let i = lines.length - 1; i >= 0 && pick.length < n; i--) if (lines[i].text !== '') pick.unshift(lines[i].text);
   let rule: Rule;
   try {
     rule = new Rule({ steps: spec.rule?.steps });
   } catch {
-    return pick.map((text) => ({ text, taken: false, groups: [] }));
+    return pick.map((text) => ({ text: text.slice(0, MARK_CHARS), taken: false, groups: [] }));
   }
+  // what is past the cut is not shown, so a span ends there and one that starts there is none
+  const cut = (at: [number, number] | undefined): [number, number] | null => (at && at[0] < MARK_CHARS ? [at[0], Math.min(at[1], MARK_CHARS)] : null);
   const caps: { re: RegExp; names: string[]; lines: Rule | null }[] = [];
   capturesOf(spec).forEach((cap, k) => {
     if (cap.kind !== 'regex' || !cap.pattern || (only !== undefined && only !== k)) return;
@@ -241,17 +243,20 @@ export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = M
       // left unmarked
     }
   });
+  // the whole line is searched, as it was in the trial: a cut line is another line, on which the same regex may run away
+  // (BL854)
   return pick.map((text) => {
     const taken = rule.test(text);
-    const m: MarkedLine = { text, taken, groups: [] };
+    const m: MarkedLine = { text: text.slice(0, MARK_CHARS), taken, groups: [] };
     if (!taken) return m;
     for (const { re, names, lines: own } of caps) {
       if (own && !own.test(text)) continue;
       const r = re.exec(text) as (RegExpExecArray & { indices?: ([number, number] | undefined)[] }) | null;
-      if (!r?.indices?.[0]) continue;
-      if (!m.match) m.match = r.indices[0];
+      const whole = cut(r?.indices?.[0]);
+      if (!r?.indices || !whole) continue;
+      if (!m.match) m.match = whole;
       for (let i = 1; i < r.indices.length; i++) {
-        const at = r.indices[i];
+        const at = cut(r.indices[i]);
         if (at && names[i] && at[1] > at[0]) m.groups.push({ name: names[i], start: at[0], end: at[1] });
       }
     }

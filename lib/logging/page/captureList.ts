@@ -94,7 +94,8 @@ export function regexColumns(pattern: string, columns?: readonly ColumnSpec[]): 
   let count: number;
   try {
     names = regexGroups(pattern);
-    count = (new RegExp(`${pattern}|`).exec('') as RegExpExecArray).length - 1;
+    // the empty choice first: the pattern itself is not run (capture.ts)
+    count = (new RegExp(`|${pattern}`).exec('') as RegExpExecArray).length - 1;
   } catch {
     return [];
   }

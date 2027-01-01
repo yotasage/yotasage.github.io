@@ -55,10 +55,10 @@ export default function SerialCaptureBuilder({ hub, settings, history, mirror, v
 }) {
   const { t } = rest;
   const lines = useMemo(() => (mirror ? () => linesOf(mirror) : null), [mirror]);
-  const mark = useCallback<NonNullable<CaptureBuilderProps['mark']>>((find) => {
+  const mark = useCallback<NonNullable<CaptureBuilderProps['mark']>>((marks) => {
     const v = viewRef.current;
     if (!v) return undefined;
-    v.setMarker(find);
+    v.setMarker(marks);
     return () => v.setMarker(null);
   }, [viewRef]);
   const host: CaptureBuilderHost = {

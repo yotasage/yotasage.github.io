@@ -13,7 +13,8 @@
 // - Ignoring case writes each letter as a class (`[tT]`): no `i` flag or `(?i:)` (V8 12, CI's Node 22, lacks it).
 // Every loop is over characters that exclude what follows it, so the regex never backtracks more than once over a
 // character per place tried: linear in the line, except that the first find is tried at each place its text occurs
-// (as the same hand-written regex is).
+// (as the same hand-written regex is), and but for the n-th number: on a line with fewer, each number gives back its
+// digits one by one, in every combination (BL860), so a page never runs this on a line (BL854).
 
 import type { ColumnSpec, NumberRead, RegexCaptureSpec } from './capture';
 import { firstFinds, partsOf, variants, type ReadStep, type StepCapture } from './steps';

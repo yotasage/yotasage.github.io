@@ -22,7 +22,7 @@ move the builder and its parts are in `components/Logging/` ([map](../logging/mo
 - `components/Logging/CaptureBuilder.tsx` (`serial-capture-builder` in the InspectorFrame,
   `serial-cb[data-capture][data-capture-kind][data-new]`): the ask
   turned into a draft (`suggestedCapture` for a pick), the draft following the list on undo and redo, the lines
-  read every second, a hand-written regex tried in the trial worker first, the sample
+  read every second and tried in a worker of the builder's own (`useLineTrial.ts`, BL854), the sample
   (`serial-cb-sample`, `serial-cb-mark`, the stepper `serial-cb-prev`/`-pos`/`-next`, `serial-cb-paste` with no port),
   Apply / Add to the list (`serial-cb-apply`), Revert, Cancel, Edit, Use, the Guide `?`. Props `layout` (`side` | `wide`) and `frame` for V3b's Captures view.
 - `components/Logging/CaptureSteps.tsx`: `StepCards` (`serial-cb-step[data-kind]` with `serial-cb-kind`, the fields
@@ -36,8 +36,8 @@ move the builder and its parts are in `components/Logging/` ([map](../logging/mo
   `serial-cb-regex` with the pointed piece marked, `serial-cb-explain` loading lib/logging/page/explain.ts,
   `serial-cb-pieces` / `serial-cb-piece[data-key]`, `serial-cb-edit`), `RegexField` (`serial-cb-pattern`,
   `serial-cb-pattern-err`), `Examples` (`serial-cb-examples`, `[data-example]`, `serial-cb-use`).
-- The terminal: `terminalView.ts` `setMarker(fn | null)`; `terminalRows.ts` asks the marker for drawn text rows only,
-  cached per line, and draws the `serial-cap` highlight; every highlight's name carries the CSS module's prefix
+- The terminal: `terminalView.ts` `setMarker(marks | null)` (BL854: a `LineMarks`, whose answers come from the builder's worker); `terminalRows.ts` asks it for
+  drawn text rows only (`askMarks`) and draws the `serial-cap` highlight; every highlight's name carries the CSS module's prefix
   (`<hash>_serial-sel`, `-find`, `-cur`, `-cap`, D589). `Terminal.tsx`: the selection's bar `serial-pick-bar` with
   `serial-log-value` and `serial-capture-value` (placed by pickButton.ts as one element); `TermMenu.tsx`:
   `serial-menu-capture-value`.
@@ -45,7 +45,7 @@ move the builder and its parts are in `components/Logging/` ([map](../logging/mo
   `.pickBar` in SerialSelect.module.css; `::highlight(serial-cap)` in SerialTerminal.module.css.
 - Words: `serialCapture.b.*` in lib/ui/i18n/serialCapture.ts / serialCaptureNb.ts (lazy, D332); first load:
   `serial.rt.capture`, `serialPhone.loading.capture`, `serialSelect.captureValue`, `serialSelect.captureValueTitle`.
-- Harness: `ui-v3a.mjs` (areas values, phone, perf).
+- Harness: `ui-v3a.mjs` (areas values, phone, perf), `ui-bl854.mjs` (values, perf).
 
 ## The logger's Values and row (V4)
 

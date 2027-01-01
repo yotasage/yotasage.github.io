@@ -11,17 +11,21 @@
 // pairs; the values with their units and modifiers, what they give on the sample and what uses them
 // (CaptureValue.tsx); "As a regular expression" with Explain and Edit, and the examples (CaptureRegex.tsx). While it is
 // shown, the serial monitor's terminal marks the value in every drawn line it matches (D582). Loaded on first use.
+// The capture is never run here (BL854, D143): useLineTrial.ts has it run over the lines in a worker that ends when a line
+// takes too long, and the builder and the terminal's marks show what came out.
 // V3b (R31, D590–D593): wide, in the Captures view, it lists several of the lines with what each gives
 // (CaptureLines.tsx), always shows the examples (Use on a capture of the list starts a new one from the example), and
 // with no capture open shows a line on what a capture is and the examples.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  checkSteps, compilePattern, emptyCapture, exampleCapture, lineRunner, markerOf, problemStep, regexWithColumns,
-  runSteps, suggestedCapture, toRegex, type LineValues,
+  checkSteps, compilePattern, emptyCapture, exampleCapture, lineRunner, problemStep, regexWithColumns,
+  suggestedCapture, toRegex, type LineValues,
 } from '../../lib/logging/page/captureBuild';
 import { captureValues, newCaptureId, valuesOf, type ListCapture } from '../../lib/logging/page/captureList';
 import type { CaptureExample } from '../../lib/logging/page/captureExamples';
 import { nameProblem } from '../../lib/logging/steps';
+import type { LineAnswer } from '../../lib/logging/worker/lineTrial';
+import type { LineMarks } from '../../lib/logging/worker/lineTrialClient';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialCapture';
 import ins from '../../styles/PlotterInspector.module.css';
@@ -35,11 +39,10 @@ import { ValueFields } from './CaptureValue';
 import type { CaptureBuilderHost, CaptureLine } from './host';
 import InspectorFrame from './InspectorFrame';
 import type { CaptureDraft, CaptureEdit } from './useCaptureEdit';
+import { useLineTrial } from './useLineTrial';
 
-type TrialModule = typeof import('../../lib/logging/worker/spawnTrial');
-
-/** How often the lines are read again while the builder is shown. */
-const POLL_MS = 1000;
+/** How much of the line a capture ran away on the builder names. */
+const NAMED_CHARS = 40;
 const NO_LINES = (): CaptureLine[] => [];
 
 /** A capture as the builder edits it: a regex's columns written out. */
@@ -67,9 +70,6 @@ function SampleLine({ text, values }: { text: string; values: LineValues | null 
   return <p className={`${c.sample} ${c.mono}`} data-testid="serial-cb-sample">{marked(text, values)}</p>;
 }
 
-/** `untried`: no worker could be made here, so the regex runs without the limit, and the builder says so (D141). */
-type Trial = { key: string; kind: 'ok' | 'trying' | 'error' | 'runaway'; text?: string; untried?: boolean };
-
 export interface CaptureBuilderProps {
   t: TFunc;
   ed: CaptureEdit;
@@ -85,8 +85,9 @@ export interface CaptureBuilderProps {
   onTile?: (id: string) => void;
   /** The steps' `?`: shows what the steps do (left out: no `?`). */
   onGuide?: () => void;
-  /** Marks the capture's values in lines the tool shows itself, until what it gives back is called. */
-  mark?: (find: ReturnType<typeof markerOf>) => (() => void) | undefined;
+  /** Marks the capture's values in lines the tool shows itself, until what it gives back is called: the tool asks for the
+   * marks of the lines in sight, which come a few ms later (LineMarks). */
+  mark?: (marks: LineMarks) => (() => void) | undefined;
 }
 
 export default function CaptureBuilder({ t, ed, host, open, layout = 'side', frame = true, onTile, onLogger, onGuide, mark }: CaptureBuilderProps) {
@@ -94,10 +95,8 @@ export default function CaptureBuilder({ t, ed, host, open, layout = 'side', fra
   const read = host.lines ?? NO_LINES, live = host.lines !== null;
   const d = ed.draft;
   const { setDraft } = ed;
-  const [lines, setLines] = useState<CaptureLine[]>(read);
   const [chosen, setChosen] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [trial, setTrial] = useState<Trial | null>(null);
   const wide = layout === 'wide';
   /** An example's Use that starts a new capture (D591): made into the draft when the opening it asked for arrives. */
   const pending = useRef<CaptureExample | null>(null);
@@ -161,19 +160,10 @@ export default function CaptureBuilder({ t, ed, host, open, layout = 'side', fra
     });
   }, [list, setDraft]);
 
-  // the last lines, read again every second while shown
-  useEffect(() => {
-    setLines(read());
-    if (!open || !live) return undefined;
-    const id = window.setInterval(() => setLines(read()), POLL_MS);
-    return () => window.clearInterval(id);
-  }, [read, live, open]);
-
   const cap = d?.capture ?? null;
   const capKey = cap ? JSON.stringify(cap) : '';
   const pattern = cap?.kind === 'regex' ? cap.pattern : '';
   const flags = cap?.kind === 'regex' && cap.caseSensitive === false ? 'i' : '';
-  // a hand-written regex is tried in the trial worker first (D45, D156), so a runaway one never runs here
   const patErr = useMemo(() => {
     if (cap?.kind !== 'regex') return null;
     if (pattern === '') return t('serialCapture.b.regexEmpty');
@@ -184,38 +174,13 @@ export default function CaptureBuilder({ t, ed, host, open, layout = 'side', fra
       return t('serialCapture.b.regexBad', { message: e instanceof Error ? e.message : String(e) });
     }
   }, [cap?.kind, pattern, flags, t]);
-  useEffect(() => {
-    if (cap?.kind !== 'regex' || patErr) {
-      setTrial(null);
-      return undefined;
-    }
-    const key = `${flags}/${pattern}`;
-    let wanted = true;
-    setTrial({ key, kind: 'trying' });
-    const texts = read().map((l) => l.text);
-    if (d?.sample) texts.push(d.sample.text);
-    const timer = window.setTimeout(async () => {
-      // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
-      const sp = (await import('../../lib/logging/worker/spawnTrial')) as TrialModule;
-      const r = await sp.trialRegex(pattern, flags, texts, { mode: 'first' });
-      if (!wanted || r.kind === 'superseded') return;
-      if (r.kind === 'timeout') setTrial({ key, kind: 'runaway', text: t('serialCapture.b.runaway', { ms: Math.round(r.ms) }) });
-      else if (r.kind === 'error') setTrial({ key, kind: 'error', text: t('serialCapture.b.regexBad', { message: r.message }) });
-      else setTrial({ key, kind: 'ok', untried: r.kind === 'untried' });
-    }, 150);
-    return () => {
-      wanted = false;
-      window.clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cap?.kind, pattern, flags, patErr]);
-  const ready = !!cap && (cap.kind !== 'regex' || (trial?.kind === 'ok' && trial.key === `${flags}/${pattern}`));
-
-  const runner = useMemo(() => (cap && ready ? lineRunner(cap) : null), [capKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  const matched = useMemo(() => (runner ? lines.filter((l) => runner.run(l.text).ok) : []), [runner, lines]);
+  const { lines, by, ready, trying, pending: opening, untried, stuck, marks } = useLineTrial(d, !patErr, read, live, open);
+  const matched = useMemo(() => lines.filter((l) => by.get(l.text)?.ok), [by, lines]);
 
   // the tool marks the value in the lines it shows itself while the builder is shown (D582)
-  useEffect(() => (open && mark && cap && ready ? mark(markerOf(cap)) : undefined), [open, capKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (open && mark && marks ? mark(marks) : undefined), [open, capKey, marks]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the sample last drawn with its answer stays until the answer for the next one is there
+  const drawn = useRef<{ of: number; text: string; line?: number; answer: LineAnswer } | null>(null);
 
   if (!d || !cap) {
     if (frame) return null;
@@ -234,11 +199,15 @@ export default function CaptureBuilder({ t, ed, host, open, layout = 'side', fra
   // --- the sample ---
   const byLine = chosen !== null ? lines.find((l) => l.n === chosen) : undefined;
   const newest = matched.length > 0 ? matched[matched.length - 1] : lines.length > 0 ? lines[lines.length - 1] : undefined;
-  const sample: { text: string; line?: number } | null = byLine ? { text: byLine.text, line: byLine.n }
+  let sample: { text: string; line?: number } | null = byLine ? { text: byLine.text, line: byLine.n }
     : d.sample && (d.sample.line === undefined || !live || lines.some((l) => l.n === d.sample?.line)) ? d.sample
     : newest && live ? { text: newest.text, line: newest.n } : d.sample;
-  const values = runner && sample ? runner.run(sample.text) : null;
-  const stepRun = cap.kind === 'steps' && sample ? runSteps(cap, sample.text) : null;
+  let values = sample ? by.get(sample.text) ?? null : null;
+  if (sample && values) drawn.current = { of: d.n, ...sample, answer: values };
+  else if (sample && ready && !trying && drawn.current?.of === d.n) {
+    sample = drawn.current;
+    values = drawn.current.answer;
+  } else drawn.current = null;
   const cur = sample?.line !== undefined ? matched.findIndex((l) => l.n === sample.line) : -1;
   const m = matched.length;
   const prev = cur < 0 ? m - 1 : cur - 1;
@@ -260,8 +229,9 @@ export default function CaptureBuilder({ t, ed, host, open, layout = 'side', fra
   const stepAt = stepProblem ? problemStep(stepProblem) : -1;
   const isNameKey = (k: string) => k.endsWith('.name') || k.endsWith('.reserved');
   const general = stepProblem && stepAt < 0 && !isNameKey(stepProblem.key) ? t(stepProblem.key, stepProblem.params) : null;
-  const regexProblem = cap.kind === 'regex' ? patErr ?? (trial && trial.kind !== 'ok' && trial.kind !== 'trying' ? trial.text ?? null : null) : null;
-  const bad = names.some((_, i) => nameErr(i) !== null) || !!stepProblem || !!regexProblem || (cap.kind === 'regex' && !ready) || names.length === 0;
+  const ranAway = stuck && t(`serialCapture.b.${cap.kind === 'steps' ? 'runawaySteps' : 'runaway'}`, { ms: Math.round(stuck.ms), line: stuck.line.length > NAMED_CHARS ? `${stuck.line.slice(0, NAMED_CHARS)}…` : stuck.line });
+  const regexProblem = cap.kind === 'regex' ? patErr ?? ranAway : null;
+  const bad = names.some((_, i) => nameErr(i) !== null) || !!stepProblem || !!regexProblem || !ready || names.length === 0;
   const changed = d.isNew || capKey !== d.base;
 
   const set = (x: ListCapture) => {
@@ -320,21 +290,23 @@ export default function CaptureBuilder({ t, ed, host, open, layout = 'side', fra
               onChange={(e) => setDraft((y) => (y ? { ...y, sample: { text: e.target.value } } : y))} data-testid="serial-cb-paste" />
           </>
         )}
-        {rows.length > 0 && <CaptureLines t={t} rows={rows} runner={runner} selected={sample?.line} onPick={setChosen} />}
+        {rows.length > 0 && <CaptureLines t={t} rows={rows} given={by} pending={opening} selected={sample?.line} onPick={setChosen} />}
         {sample && sample.text !== '' && !listed && <SampleLine text={sample.text} values={values} />}
         {sample && d.sample && !live && <span className={c.small}>{t('serialCapture.b.ownSample')}</span>}
       </Sec>
       {cap.kind === 'steps' && (
         <Sec title={t('serialCapture.b.secSteps')} testId="serial-cb-steps-sec">
-          <StepCards t={t} steps={cap.steps} setSteps={(steps) => set({ ...cap, steps })} run={stepRun} sample={sample?.text ?? null}
+          <StepCards t={t} steps={cap.steps} setSteps={(steps) => set({ ...cap, steps })} run={values?.steps ?? null} sample={sample?.text ?? null}
             problem={stepProblem && stepAt >= 0 ? { at: stepAt, text: t(stepProblem.key, stepProblem.params) } : null} onGuide={onGuide} />
-          {general && <p className={c.err} role="alert" data-testid="serial-cb-steps-err">{general}</p>}
+          {trying && <p className={ins.hint} role="status">{t('serialCapture.b.tryingSteps')}</p>}
+          {(general ?? ranAway) && <p className={c.err} role="alert" data-testid="serial-cb-steps-err">{general ?? ranAway}</p>}
         </Sec>
       )}
       {/* BL666 (D731): the include and exclude steps an old watch had, each with its way out */}
       {cap.kind !== 'steps' && cap.lines && (
         <Sec title={t('serialCapture.b.secLines')} testId="serial-cb-lines-sec">
           <p className={ins.hint}>{t('serialCapture.b.linesNote')}</p>
+          {cap.kind === 'pairs' && ranAway && <p className={c.err} role="alert">{ranAway}</p>}
           {cap.lines.map((s, i) => {
             const text = lineText(s, t);
             const left = cap.lines?.filter((_, k) => k !== i) ?? [];
@@ -351,8 +323,8 @@ export default function CaptureBuilder({ t, ed, host, open, layout = 'side', fra
       {cap.kind === 'regex' && (
         <Sec title={t('serialCapture.b.secRegexOwn')} testId="serial-cb-pattern-sec">
           <RegexField t={t} pattern={cap.pattern} problem={regexProblem} set={(p) => set(regexWithColumns({ ...cap, pattern: p }))} />
-          {trial?.kind === 'trying' && <p className={ins.hint} role="status">{t('serialCapture.b.trying')}</p>}
-          {ready && trial?.untried && <p className={ins.hint} role="note" data-testid="serial-cb-untried">{t('serialCapture.b.untried')}</p>}
+          {trying && <p className={ins.hint} role="status">{t('serialCapture.b.trying')}</p>}
+          {ready && untried && <p className={ins.hint} role="note" data-testid="serial-cb-untried">{t('serialCapture.b.untried')}</p>}
         </Sec>
       )}
       {cap.kind === 'pairs' && (
@@ -365,7 +337,7 @@ export default function CaptureBuilder({ t, ed, host, open, layout = 'side', fra
   const right = (
     <div className={c.cols}>
       <Sec title={t(names.length > 1 ? 'serialCapture.b.secValues' : 'serialCapture.b.secValue')} testId="serial-cb-value-sec">
-        <ValueFields t={t} cap={cap} set={set} values={values} used={host.used} nameErr={nameErr} onTile={onTile} onLogger={onLogger} />
+        <ValueFields t={t} cap={cap} set={set} values={values} pending={opening && !!sample && sample.text !== ''} used={host.used} nameErr={nameErr} onTile={onTile} onLogger={onLogger} />
         {/* W5 (R40, D696): a capture is one of the tool's list, tied to no port, file or tile (D500) */}
         <p className={ins.hint} role="note" data-testid="serial-cb-noport">{t('serialCapture.b.noPort')}</p>
       </Sec>

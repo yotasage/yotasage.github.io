@@ -110,7 +110,8 @@ function anyCase(text: string): string {
   return out;
 }
 
-const groupCount = (source: string): number => (new RegExp(`${source}|`).exec('') as RegExpExecArray).length - 1;
+/** The empty choice first: the pattern itself is not run (lib/logging/capture.ts). */
+const groupCount = (source: string): number => (new RegExp(`|${source}`).exec('') as RegExpExecArray).length - 1;
 
 /**
  * A capture that takes only the lines a watch's rule took (D722): each step is a lookahead over the whole line at its

@@ -98,7 +98,7 @@ Nothing here touches the logs' page logic. `InspectorFrame.tsx` is there if the 
 
 ## Found on the way, not changed
 
-**BL854: a pattern can still stop the page.** It is tried in the worker on the lines of that moment only. The builder and the terminal's marks then run it on the lines
+**BL854: a pattern can still stop the page** (solved 2027-01-01: [notes-BL854.md](notes-BL854.md)). It is tried in the worker on the lines of that moment only. The builder and the terminal's marks then run it on the lines
 that come later on the page, without a limit. On the lab board `x(?<n>(\w+\s?)+)~` is accepted, and one sent line of an x and 29 letters stopped the page for 9
 to 10 s, in the build before the step and in this one. It matters more for the hub, whose lines come from elsewhere: solve it before its page.
 

@@ -2,10 +2,11 @@
 // written into them. A row is rewritten only when its model's key changes; text goes in only by `textContent`; colour
 // rules (D129) split a row's spans; the "N lines hidden" bars of a filtered view (D128, D143) and the selection and
 // find highlights (CSS Custom Highlight API ranges over the spans' text nodes, no DOM changes) are drawn over the rows
-// as they stand, and so is the value of the capture the builder edits (V3a, D582: asked only of the drawn rows, once
-// a line). TerminalView owns the pool, the models and the frame; this class owns the DOM a row holds.
+// as they stand, and so is the value of the capture the builder edits (V3a, D582: asked only for the drawn rows, and
+// found in a worker, BL854). TerminalView owns the pool, the models and the frame; this class owns the DOM a row holds.
 
 import { newRuleSpans, type ColorRuleSet } from '../../lib/serial/page/colorRules';
+import type { LineMarks } from '../../lib/logging/worker/lineTrialClient';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { ROW_CLEAR, ROW_TEXT, type RowModel, type StyleKeys } from '../../lib/serial/view/rows';
 import type { TimeFormatter } from '../../lib/serial/view/time';
@@ -62,10 +63,8 @@ export class RowPainter {
   rules: ColorRuleSet | null = null;
   /** The widest time drawn, in characters (the time column's width, `--se-tw`). */
   tw = 0;
-  /** V3a (D582): the edited capture's value spans of a line ([start, end…]) or null; null: no capture marks. */
-  private marker: ((text: string) => number[] | null) | null = null;
-  /** The marker's answers by line (a line's text is checked, so the partial last line is asked again). */
-  private readonly marks = new Map<number, { text: string; at: number[] | null }>();
+  /** V3a (D582): the edited capture's value spans of the drawn lines; null: no capture marks. */
+  marks: LineMarks | null = null;
   private readonly rowCls = new Map<string, string>();
   private styleCls: string[] = [];
   private readonly rspans = newRuleSpans();
@@ -82,24 +81,19 @@ export class RowPainter {
     if (HL) for (const n of [SEL, FIND, CUR, CAP]) CSS.highlights.delete(n);
   }
 
-  /** V3a (D582): the capture whose value is marked in the drawn rows, or null. */
-  setMarker(fn: ((text: string) => number[] | null) | null): void {
-    this.marker = fn;
-    this.marks.clear();
-  }
-
-  private markOf(line: number, text: string, fn: (text: string) => number[] | null): number[] | null {
-    const m = this.marks.get(line);
-    if (m && m.text === text) return m.at;
-    if (this.marks.size >= 1024) this.marks.clear();
-    let at: number[] | null = null;
-    try {
-      at = fn(text);
-    } catch {
-      at = null;
+  /** BL854: asks for the marks of the rows to be drawn that are not known yet; whether they are worth waiting for (not
+   * for the last row alone, the open line, whose text changes as it comes). */
+  askMarks(models: RowModel[], n: number): boolean {
+    const mk = this.marks, ask: string[] = [];
+    let wait = false;
+    if (mk) for (let i = 0; i < n; i++) {
+      const md = models[i];
+      if (md.kind !== ROW_TEXT || mk.at(md.text) !== undefined) continue;
+      ask.push(md.text);
+      if (i < n - 1) wait = true;
     }
-    this.marks.set(line, { text, at });
-    return at;
+    if (ask.length > 0) mk!.want(ask);
+    return wait;
   }
 
   /** The source's styles changed (a new style table): span classes are looked up again. */
@@ -285,7 +279,7 @@ export class RowPainter {
   highlights(pool: RowEl[], models: RowModel[], n: number, current: number): void {
     if (!HL) return;
     const sel: Range[] = [], fnd: Range[] = [], cur: Range[] = [], cap: Range[] = [];
-    const mk = this.marker;
+    const mk = this.marks;
     const seolCls = css.r_seol;
     for (let i = 0; i < n; i++) {
       const md = models[i], r = pool[i];
@@ -297,7 +291,7 @@ export class RowPainter {
       if (md.selStart >= 0 && md.selEnd > md.selStart) sel.push(range(r, md.selStart, md.selEnd));
       for (let j = 0; j < md.matches; j++) (md.line === current ? cur : fnd).push(range(r, md.match[2 * j], md.match[2 * j + 1]));
       if (mk) {
-        const at = this.markOf(md.line, md.text, mk);
+        const now = mk.at(md.text), at = now === undefined ? mk.was(md.text) : now;
         if (at) for (let j = 0; j + 1 < at.length; j += 2) cap.push(range(r, at[j], at[j + 1]));
       }
     }

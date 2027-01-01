@@ -9,6 +9,7 @@
 // What a row element holds is written by RowPainter (terminalRows.ts, S6a's split, D267); the scroll, wheel, touch,
 // pointer and keys are handled by TermInput (terminalInput.ts, S6e's split, D331).
 
+import type { LineMarks } from '../../lib/logging/worker/lineTrialClient';
 import type { LineList, Matcher } from '../../lib/serial/find';
 import type { ColorRuleSet } from '../../lib/serial/page/colorRules';
 import type { SourceMirror } from '../../lib/serial/mirror';
@@ -78,6 +79,8 @@ interface Probe {
 }
 
 const OVERSCAN = 4;
+/** BL854: how long new lines wait for their capture marks at most, and how long none wait after that was too short. */
+const HOLD_MS = 60, NO_HOLD_MS = 500;
 
 export class TerminalView {
   private src: SrcState | null = null;
@@ -105,6 +108,10 @@ export class TerminalView {
   private ema = 0;
   private vsync = Infinity;
   private drawMs = 0;
+  /** BL854: the timer of a paint that waits for its marks (0: none), and until when none waits. */
+  private held = 0;
+  private noHold = 0;
+  private rowsMade = 0;
   /** Paints and skipped frames (the harness reads them). */
   readonly stats = { painted: 0, skipped: 0, rewritten: 0 };
   onFreezeKey: (() => void) | null = null;
@@ -159,6 +166,8 @@ export class TerminalView {
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
+    window.clearTimeout(this.held);
+    if (this.painter.marks) this.painter.marks.onchange = null;
     this.input.dispose();
     this.ro.disconnect();
     const s = this.p.scroller;
@@ -279,10 +288,42 @@ export class TerminalView {
     this.invalidate();
   }
 
-  /** V3a (D582): the capture builder's value marked in the drawn rows: a line's value spans [start, end…], or null. */
-  setMarker(fn: ((text: string) => number[] | null) | null): void {
-    this.painter.setMarker(fn);
+  /**
+   * V3a (D582): the capture builder's value marked in the drawn rows, or null. The marks are found in a worker (BL854),
+   * a few ms after a row is first asked for. While the view follows, a paint with new lines waits for them (`held`, at
+   * most HOLD_MS), so no line of a fast stream is drawn bare; else the rows are drawn at once and their marks after.
+   */
+  setMarker(m: LineMarks | null): void {
+    const old = this.painter.marks;
+    if (old) old.onchange = null;
+    this.painter.marks = m;
+    if (m) m.onchange = () => {
+      if (this.held === 0) this.invalidate();
+      else this.paint(this.src);
+    };
     this.invalidate();
+  }
+
+  /** No paint waits any more: one is drawn, or there is no source to draw. */
+  private release(): void {
+    if (this.held === 0) return;
+    window.clearTimeout(this.held);
+    this.held = 0;
+    this.schedule();
+  }
+
+  /** The held paint, without waiting any longer. */
+  private readonly late = (): void => {
+    if (this.held === 0) return;
+    this.noHold = performance.now() + NO_HOLD_MS;
+    this.paint(this.src);
+  };
+
+  /** Whether the rows just made wait for their marks; asks for those that are not known. */
+  private holds(following: boolean): boolean {
+    if (!this.painter.askMarks(this.models, this.rowsMade) || !following || performance.now() < this.noHold) return false;
+    if (this.held === 0) this.held = window.setTimeout(this.late, HOLD_MS);
+    return true;
   }
 
   /** Colour rules (S5b, D129): drawn over the rows' own colours; null for none. `again` (BL668): the same set colours
@@ -484,6 +525,8 @@ export class TerminalView {
       this.draw(null);
       return;
     }
+    // a paint waits for its marks: new lines come after it
+    if (this.held !== 0 && !this.dirty) return;
     const m = st.m, win = st.win;
     if (m.styles !== st.stylesRef) {
       st.keys = new StyleKeys(m.styles);
@@ -529,15 +572,20 @@ export class TerminalView {
       }
       return;
     }
+    this.paint(st);
+  };
+
+  private paint(st: SrcState | null): void {
     this.dirty = false;
     const t0 = performance.now();
     this.draw(st);
     this.drawMs = performance.now() - t0;
-  };
+  }
 
   private draw(st: SrcState | null): void {
     const p = this.p;
     if (!st) {
+      this.release();
       for (const r of this.pool) r.el.hidden = true;
       this.pk.hide();
       this.count = 0;
@@ -546,7 +594,6 @@ export class TerminalView {
       this.emptyState(false);
       return;
     }
-    this.stats.painted++;
     const m = st.m, win = st.win, lay = this.lay, map = st.map, rowH = this.rowH;
     const f = win.frame();
     let from = f.from, to = f.to, y = f.y;
@@ -577,6 +624,12 @@ export class TerminalView {
       if (md.line === m.end && m.partial) this.painter.partialRow(md, m, this.fmt, this.look);
       else if (md.kind === ROW_PLACEHOLDER) placeholders = true;
     }
+    if (this.painter.marks) {
+      this.rowsMade = n;
+      if (this.holds(win.following && !win.frozen)) return;
+    }
+    this.release();
+    this.stats.painted++;
 
     // Rotate the pool so rows that stay in sight keep their elements (a scroll by a few rows rewrites only those).
     while (this.pool.length < n) this.pool.push(this.painter.newRow());

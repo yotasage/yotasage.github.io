@@ -107,7 +107,9 @@ function StepFields({ t, s, set, i }: { t: TFunc; s: Step; set: (s: Step) => voi
 
 /** What step i leaves of the sample. */
 function Leaves({ t, s, run, i, sample }: { t: TFunc; s: Step; run: StepRun | null; i: number; sample: string | null }) {
-  if (sample === null || !run) return <p className={c.leaves}>{t('serialCapture.b.noSample')}</p>;
+  if (sample === null) return <p className={c.leaves}>{t('serialCapture.b.noSample')}</p>;
+  // not known (yet): the steps run in a worker (BL854)
+  if (!run) return <p className={c.leaves} aria-hidden="true">{'\u00a0'}</p>;
   const tr = run.steps[i];
   if (!tr) return <p className={c.leaves} data-ok="no" data-testid="serial-cb-leaves">{t('serialCapture.b.notReached')}</p>;
   if (!tr.ok) return <p className={c.leaves} data-ok="no" data-testid="serial-cb-leaves">{t(phaseOf(s.kind) === 0 ? 'serialCapture.b.fails' : 'serialCapture.b.nothing')}</p>;
