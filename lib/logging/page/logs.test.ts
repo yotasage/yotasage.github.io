@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { JournalEntry } from '../../logging/journal';
+import type { JournalEntry } from '../journal';
 import { liveStatus, logRows, rowActions, unsavedLines, type PastLog } from './logs';
 
 const T = Date.UTC(2026, 11, 9, 13, 0, 0);

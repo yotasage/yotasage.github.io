@@ -6,12 +6,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
 import { canPickFolder, downloadEntry, downloadName, keptLength, logBlob, offerDownload } from '../../lib/logging/download';
-import { asDir, serialRoot } from '../../lib/logging/files';
+import { asDir, openRoot } from '../../lib/logging/files';
 import type { JournalEntry } from '../../lib/logging/journal';
 import type { FoundLog } from '../../lib/logging/recover';
-import { folderPermission, loadFolder, pickFolder, saveFolder } from '../../lib/serial/page/folder';
-import { setKeptHook } from '../../lib/serial/page/keptHook';
-import { logRows, type LogRow } from '../../lib/serial/page/logs';
+import { folderPermission, loadFolder, pickFolder, saveFolder } from '../../lib/logging/page/folder';
+import { setKeptHook } from '../../lib/logging/page/keptHook';
+import { logRows, type LogRow } from '../../lib/logging/page/logs';
+import { SERIAL_ROOT } from '../../lib/logging/root';
 import type { StorageEvent } from '../../lib/serial/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { WaitHandle } from '../../lib/waits/registry';
@@ -41,7 +42,7 @@ const BUMP_MS = 250;
 const errText = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
 
 async function journalFile(session: string, id: string): Promise<Blob> {
-  const dir = await (await serialRoot()).getDirectoryHandle(session);
+  const dir = await (await openRoot(SERIAL_ROOT)).getDirectoryHandle(session);
   return (await dir.getFileHandle(id)).getFile();
 }
 
@@ -93,7 +94,7 @@ export function useLogs(d: LogsDeps) {
     }
     let gone = false;
     void (async () => {
-      const h = await loadFolder();
+      const h = await loadFolder(SERIAL_ROOT);
       if (gone) return;
       if (h) {
         const p = await folderPermission(h);
@@ -135,7 +136,7 @@ export function useLogs(d: LogsDeps) {
     downloading.current.add(e.id);
     const w = waits.begin({ kind: 'logs.download', name: downloadName(e) });
     try {
-      const dir = await (await serialRoot()).getDirectoryHandle(c.session);
+      const dir = await (await openRoot(SERIAL_ROOT)).getDirectoryHandle(c.session);
       await downloadEntry(dir, e);
       await c.entryDone(e.id, downloadName(e));
       live.current.set(e.id, { ...(live.current.get(e.id) ?? e), done: true, target: downloadName(e) });
@@ -201,12 +202,12 @@ export function useLogs(d: LogsDeps) {
   // --- the folder: choose (inside a click), reconnect (inside a click), stop using -------------------------------------
   /** Opens the picker; resolves with the folder or null. Call it first thing in a click (the picker needs the click). */
   const choose = useCallback(async (): Promise<FileSystemDirectoryHandle | null> => {
-    const r = await pickFolder();
+    const r = await pickFolder(SERIAL_ROOT);
     if (!('handle' in r)) {
       setNote({ why: r.why, message: r.message });
       return null;
     }
-    const kept = await saveFolder(r.handle);
+    const kept = await saveFolder(SERIAL_ROOT, r.handle);
     setNote(kept ? null : { why: 'store', message: '' });
     posted.current = { client: posted.current.client, handle: null };
     setFolder({ kind: 'ready', handle: r.handle, name: r.handle.name });
@@ -228,7 +229,7 @@ export function useLogs(d: LogsDeps) {
   }, []);
 
   const forget = useCallback(() => {
-    void saveFolder(null);
+    void saveFolder(SERIAL_ROOT, null);
     setNote(null);
     setFolder({ kind: 'none' });
   }, []);
@@ -237,19 +238,9 @@ export function useLogs(d: LogsDeps) {
   const scan = useCallback(async () => {
     const w = waits.begin({ kind: 'logs.scan' });
     try {
-      const rec = await loadRecover();
-      const root = await serialRoot();
-      const held = await rec.heldSessions();
-      const own = clientRef.current?.session ?? null;
-      const alive = (s: string) => held.has(s) || s === own;
-      if (!pruned.current) {
-        pruned.current = true;
-        await rec.prune(root, alive).catch(() => undefined);
-      }
-      const logs = await rec.scanLogs(root, alive);
-      const dirs = held.size ? await rec.sessionDirs(root) : [];
-      setPast(logs);
-      setOthers(dirs.map((d) => d.name).filter((s) => held.has(s) && s !== own));
+      const found = await (await loadRecover()).scanRoot(SERIAL_ROOT, () => clientRef.current?.session ?? null, pruned);
+      setPast(found.logs);
+      setOthers(found.others);
       setScanned(true);
     } catch (e) {
       sayRef.current(tRef.current('serialLogs.scanFailed', { message: errText(e) }), 'error');
@@ -374,7 +365,7 @@ export function useLogs(d: LogsDeps) {
   // S5d3 (D255): the storage manager's "Clear logs" asks this tab for its running loggers, forgets its closed files
   // through the worker and drops the folder it holds.
   useEffect(() => {
-    setKeptHook({
+    setKeptHook(SERIAL_ROOT, {
       session: () => clientRef.current?.session ?? null,
       running: () => [...live.current.values()].filter((e) => e.state === 'open').map((e) => e.logger),
       forget: async () => {
@@ -396,7 +387,7 @@ export function useLogs(d: LogsDeps) {
       },
       dropFolder: () => apiRef.current.forget(),
     });
-    return () => setKeptHook(null);
+    return () => setKeptHook(SERIAL_ROOT, null);
   }, [bump, clientRef]);
 
   return api;

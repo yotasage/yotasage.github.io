@@ -7,8 +7,7 @@
 
 import type { LogRow } from './logs';
 
-export const SEEN_KEY = 'serial.recoverSeen';
-/** Keys kept in `serial.recoverSeen` (the newest). */
+/** Offered rows' keys a tool keeps, under a localStorage key of its own (the newest). */
 export const MAX_SEEN = 256;
 
 export type OfferKind =

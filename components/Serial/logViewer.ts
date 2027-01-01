@@ -9,7 +9,7 @@ import type { SerialClient } from '../../lib/serial/client';
 import { keptLength } from '../../lib/logging/download';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { closeTab, keepTab, NO_TABS, openTab, showTab, sizeTab, type LogTab, type TabList } from '../../lib/serial/page/logTabs';
-import type { LogRow } from '../../lib/serial/page/logs';
+import type { LogRow } from '../../lib/logging/page/logs';
 import type { FilterSpec } from '../../lib/serial/page/readingSettings';
 import { advance, type WaitProgress } from '../../lib/waits/registry';
 import { logReader } from './useLogFile';

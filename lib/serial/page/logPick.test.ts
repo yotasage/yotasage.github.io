@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 import type { JournalEntry } from '../../logging/journal';
 import { afterRemoveAll, groupFiles, groupState, pickGroup, pickKeep, pickPlan, pickRange, pickToggle, shownFiles } from './logPick';
-import { dayOf, logTree, visibleItems } from './logTree';
-import { logRows } from './logs';
+import { dayOf, logTree, visibleItems } from '../../logging/page/logTree';
+import { logRows } from '../../logging/page/logs';
 
 // local times, so the days are the same whatever the machine's time zone
 const TODAY = new Date(2026, 11, 10, 14, 0, 0).getTime();

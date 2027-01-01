@@ -1,12 +1,12 @@
-// The logs kept in this browser, for the site's storage manager (S5d3, D19, D181, D254–D256): their size (every file
-// of OPFS `serial/`, journal and manifest, per session folder) and the folder kept in IndexedDB, and "clear": refused
+// A tool's logs kept in this browser, for the site's storage manager (S5d3, D19, D181, D254–D256): their size (every file
+// of its OPFS folder, journal and manifest, per session folder) and the folder kept in IndexedDB, and "clear": refused
 // while a logger runs in any tab (an open file in a live session's manifest, or the page's own running loggers, named),
 // else every dead session's folder is removed, this tab's own closed files are forgotten through its worker (the page's
 // hook), another live tab's files are left (named as kept), and the kept folder is forgotten. Framework-free over
 // files.ts's DirLike (Node tests on fakefs in keptLogs.test.ts).
 
-import { errName, type DirLike } from '../../logging/files';
-import { readManifest, sessionDirs } from '../../logging/recover';
+import { errName, type DirLike } from '../files';
+import { readManifest, sessionDirs } from '../recover';
 import type { KeptHook } from './keptHook';
 
 export { keptHook, setKeptHook, type KeptHook } from './keptHook';

@@ -8,7 +8,7 @@
 // phone one log at a time with a picker of the open ones. The tabs live in logViewer.ts for the visit (D462).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type Ref } from 'react';
 import { tabMove } from '../../lib/serial/page/logTabs';
-import type { LogRow } from '../../lib/serial/page/logs';
+import type { LogRow } from '../../lib/logging/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
 import { estimateTimeLeft } from '../../lib/waits/timeLeft';
 import lg from '../../styles/Loggers.module.css';

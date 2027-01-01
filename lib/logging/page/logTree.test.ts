@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { JournalEntry } from '../../logging/journal';
+import type { JournalEntry } from '../journal';
 import type { LoggerInfo } from '../worker/protocol';
 import { afterRemove, dayOf, fileKey, logTree, openCounts, treeMove, visibleItems } from './logTree';
 import { logRows } from './logs';

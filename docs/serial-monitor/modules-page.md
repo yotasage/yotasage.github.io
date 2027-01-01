@@ -61,11 +61,10 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
 - S5e1, storage: `useLogs.ts` (the folder kept in IndexedDB and posted to the worker while granted, Reconnect, the
   copy's waits, Firefox's downloads, the Logs list, `window.__serialLogs`; D180–D191; used by `useLoggers` as
   `lo.logs`); the Logs list, since U3a the Logs view (LogsView.tsx, LogDetails.tsx); the folder's controls and the editor's Saves to are
-  in `components/Logging/` since L5a ([map](../logging/modules.md)); `lib/ui/i18n/serialLogs.ts` + `serialLogsNb.ts`. lib:
-  `page/folder.ts` (`loadFolder`, `saveFolder`, `folderPermission`, `pickFolder`, `FOLDER_DB`), `page/logs.ts`
-  (`LogRow`, `LogStatus`, `liveStatus`, `logRows`, `rowActions`, `unsavedLines`). Engine:
+  in `components/Logging/` since L5a ([map](../logging/modules.md)); `lib/ui/i18n/serialLogs.ts` + `serialLogsNb.ts`. The folder's
+  handle, the list's rows and the offers are in [lib/logging/page/](../logging/modules.md#its-saved-logs) since L6, handed `SERIAL_ROOT`. Engine:
   `Journal.destOf`, `entry`, `forget`; protocol `logger add … dest`, `loggerDest`, `entry`; `SerialClient.addLogger(spec,
-  dest)`, `loggerDest`, `entryDone`, `forgetEntry`. Tests `worker/dest.test.ts`, `page/logs.test.ts`. Harness
+  dest)`, `loggerDest`, `entryDone`, `forgetEntry`. Test `worker/dest.test.ts`. Harness
   `ui-logs.mjs` (area `logs`), `ui-folder.mjs` (area `folder`, Edge by path; storage.mjs exports `launch`, `dialog`,
   `close`, `DISK`, `MARKER`; folder-dialog.ps1 gains mode `front` and lists the buttons it saw on NO_BUTTON).
 - S5e2, sessions and recovery: `useSession.ts` (Save session, Open session with the trial and the review, `confirm` as
@@ -75,7 +74,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `lib/ui/i18n/serialSession.ts` + `serialSessionNb.ts`. `usePorts` gains `reopenProfiles` (D27's path as a function), `useLogs` `checked`,
   `useReading` `filterHandle()`. lib: `page/sessionApply.ts` (`sessionOf`, `sessionPatterns`, `STRESS_LINES`,
   `withoutRunaways`, `sessionSummary`, `planOpen`, `portKeyOfProfile`, `normalSession`, `exampleSourceId`),
-  `page/recoverOffer.ts` (`offerKind`, `offerRows`, BL841 `lateRows`, `readSeen`, `writeSeen`, `SEEN_KEY`); `page/session.ts`'s
+  the offer's rules in `lib/logging/page/recoverOffer.ts` (L6; the key `serial.recoverSeen` is in `useSession.ts`); `page/session.ts`'s
   `SessionLogger` gains `port`, `portName`, `colour`, `dest` and `FilterSpec` `on`. Test `page/sessionApply.test.ts`.
   Harness `ui-recover.mjs` (area `recover`), `ui-session.mjs` (area `session`).
 - S5d2, publishing: `components/Serial/SerialNote.tsx` (the status note under the title bar, `data-testid`
@@ -106,11 +105,11 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `components/UI/StorageExtras.tsx` in `SettingsModal.tsx`'s Data tab; `lib/ui/storageExtras.ts` (`EXTRA_STORES`,
   `ExtraStore`, `ExtraStoreView`); `lib/ui/storageManager.ts` groups `serial.`; words `lib/ui/i18n/serialFiles.ts` + `serialFilesNb.ts` and
   `serialFilesStore.ts` (registered by `i18nRegister/serialFilesStore.ts`, imported by keptStore.ts).
-  lib: `page/linkApply.ts` (`linkOf`, `sessionOfLink`, `LinkShown`), `page/keptLogs.ts` (`keptSize`, `clearKept`),
-  `page/keptHook.ts` (`setKeptHook`, `keptHook`, `KeptHook`), `page/keptStore.ts` (`store`, `SERIAL_KEYS`), `logfile.ts` (`LogTimes`,
+  lib: `page/linkApply.ts` (`linkOf`, `sessionOfLink`, `LinkShown`), `page/logStore.ts` (`store`, `SERIAL_KEYS`: the Data
+  tab's entry, made by the shared `keptStore` since L6), `logfile.ts` (`LogTimes`,
   `logKindOf`, `splitFields`, `LOG_EXTENSIONS`), `worker/fileSource.ts` (`FileSource`, `FILE_SLICE`); protocol
   `SourceSpec` `file`; `readingSettings.portKey` `file:`; `view/time.ts` NaN times blank. Tests
-  `page/linkApply.test.ts`, `page/keptLogs.test.ts`, `logfile.test.ts`. Harness `ui-link.mjs` (area `link`),
+  `page/linkApply.test.ts`, `logfile.test.ts`. Harness `ui-link.mjs` (area `link`),
   `ui-files.mjs` (area `files`).
 
 
@@ -191,7 +190,7 @@ Key map and the Inspector’s reading sections (S6d2):
 ## The Logs view (U3a, U3b)
 
 - `LogsView.tsx` (lazy part `LogsView`: the browser with the folder line and the tree `serial-logs-list` of `TreeRow`s, `serial-logtree-day`, `serial-logtree-logger`, `serial-log-row` with `data-row` = `<session>/<journal id>`; the delete question `serial-logdel-*`; module memory `kept`, D425) and `LogDetails.tsx` (`LogFacts`, `LogFileActions`, `rowName`, `LiveCounts`, `useRowCounts`, `stampText`); D420–D429.
-- lib `page/logTree.ts` (`logTree`, `visibleItems`, `treeMove`, `afterRemove`, `openCounts`, `dayOf`, `fileKey`; test `logTree.test.ts`).
+- The tree as data is `lib/logging/page/logTree.ts` ([map](../logging/modules.md#its-saved-logs)) since L6.
 - `LoggersPanel.tsx` takes `onLogs` (the line `serial-logs-open`) and shows `ReconnectBar` under its section; `LogsPanel.tsx` is gone; `SerialViews.tsx` is the Guide's only.
 - Words `serialLogView.ts` + `serialLogViewNb.ts` (`lib/ui/i18nRegister/serialLogView.ts`); `serialLogs.open*` in serialLogs.ts. Styles `SerialLogView.module.css`; Loggers.module.css `.logsLink`.
 - Harness `ui-u3a.mjs` (`u3aLogs` in area logs, `u3aPhone` in area phone; `openLogs`, `toMonitor`, `pickLog`, `logAct`, `seedFive`).

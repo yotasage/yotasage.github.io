@@ -50,6 +50,7 @@ import { w1Phone, w1Select, w1Values } from './ui-w1.mjs';
 import { w2Connect, w2Loggers } from './ui-w2.mjs';
 import { w6Phone, w6Start } from './ui-w6.mjs';
 import { w4Keys, w4Phone, w4Values } from './ui-w4.mjs';
+import { l6TwoTools } from './ui-l6.mjs';
 import { bl854Logger, bl854Perf, bl854Steps, bl854Values } from './ui-bl854.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs, U1b's in ui-u1b.mjs). */
@@ -93,6 +94,8 @@ AREAS.keys = also(AREAS.keys, w4Keys);
 /** BL854: a capture that runs away on a line that comes later, and the marks at full speed (ui-bl854.mjs). */
 AREAS.values = also(AREAS.values, bl854Values, bl854Steps, bl854Logger);
 AREAS.perf = also(AREAS.perf, bl854Perf);
+/** L6 (D36): the storage manager with two tools' logs in the browser (ui-l6.mjs). */
+AREAS.files = also(AREAS.files, l6TwoTools);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
 function tokenProblems() {

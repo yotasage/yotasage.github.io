@@ -3,8 +3,8 @@
 `lib/logging/` keeps logs on the visitor's own device. Its loggers pick lines, read values from them and write them as
 text, CSV or JSON; its storage half names the files, writes them to the browser's private storage (OPFS) as the data
 comes, copies them to a picked folder, and finds them again after a crash. `lib/logging/worker/` runs both in a tool's
-worker and has the page's side of it; `lib/logging/page/` is what a page keeps, plans and shows of its loggers and
-captures, without React; `components/Logging/` has the parts that show them. Moved out of the serial monitor from 2026-12-30 on (steps L1 to L3, L9, L5 and L10 of
+worker and has the page's side of it; `lib/logging/page/` is what a page keeps, plans and shows of its loggers,
+captures and saved logs, without React; `components/Logging/` has the parts that show them. Moved out of the serial monitor from 2026-12-30 on (steps L1 to L3, L9, L5, L10 and L6 of
 [engine-steps.md](../log-hub/engine-steps.md)). Read this instead of the code, and a file only for what is not here.
 
 ## Who uses it
@@ -14,7 +14,7 @@ captures, without React; `components/Logging/` has the parts that show them. Mov
 | Serial monitor | `lib/serial/` ([its map](../serial-monitor/modules.md)), `components/Serial/` | All of it |
 | Instrument control | `lib/bench/log/`, `lib/bench/worker/`, `components/Bench/` ([its map](../bench/modules.md)) | `journal`, `files`, `recover`, `download`, `copy`, `sink`, `format`, `pcclock`; its own folder `bench/`, never `logger.ts` or the captures |
 | Debug log | `lib/debuglog/` ([its map](../debug-log/modules.md)) | `format` |
-| Log hub | planned ([plan](../log-hub/plan.md)) | All of it, through a `LogHost` with a root of its own and a `LogClient`, with keys of its own for its loggers and captures |
+| Log hub | planned ([plan](../log-hub/plan.md)) | All of it, through a `LogHost` with a root of its own and a `LogClient`, with keys of its own for its loggers and captures, and a store of its own in the storage manager |
 
 ## Rules
 
@@ -25,12 +25,16 @@ captures, without React; `components/Logging/` has the parts that show them. Mov
 2. **Two versions run side by side:** a tab opened before an update and one opened after it must see each other's live
    sessions through the locks, or recovery takes a file that is being written. Instrument control uses the prefix
    `serial-journal:` too, and must keep it. A new tool gets a `LogRoot` with a prefix that no other prefix begins with.
+   **A tool's folder and its locks are always asked for together:** who prunes or clears one folder with another's prefix
+   takes live sessions for dead ones. `scanRoot` and `keptStore` do it from one `LogRoot`, which has no default (D149, D151).
+   `heldSessions()`, `sessionLock()` and `Journal.start()` without a prefix still mean `serial-journal:`, which Instrument
+   control relies on: a new tool never calls them bare.
 3. **`oldData.test.ts` shows both.** Its fixture was written by released code and is never regenerated or edited.
 4. **Nothing here, nor in `components/Logging/`, imports from `lib/serial/`, `lib/bench/`, `lib/debuglog/`, `components/Serial/`
    or `components/Bench/`,** types and tests included
    (`scripts/check-logging-imports.mjs`, part of `npm run check:repo`). What the engine needs comes in through its own
    types (`LineSource`, `LogSink`, `LogRoot`). A test that needs a tool's parts stays with the tool.
-5. **`journal.ts`, `recover.ts` and `copy.ts` are not in a page's first load.** The worker imports them; a page loads
+5. **`journal.ts`, `recover.ts` and `copy.ts` are not in a page's first load**, nor is `page/keptStore.ts`. The worker imports them; a page loads
    them with `import('…')` on first use (`components/Serial/useLogs.ts`). The first load has 120 kB (B-JS).
 6. **`capture.ts` and `mods.ts` are not in the first load either.** The worker's `host.ts` imports `mods.ts`, which registers
    itself with `capture.ts` (D532); on the page only `page/captureBuild.ts` and `page/loggerPreview.ts` load it,
@@ -119,7 +123,8 @@ captures, without React; `components/Logging/` has the parts that show them. Mov
 - [copy.ts](../../lib/logging/copy.ts) (10.3 kB): `DiskCopy` (`start`, `stop`, `resume`, `copyNow`, `idle`, `timings`,
   `joins`; options interval, maxPart, onProgress, onError, onJoined), `joinLog`, `saveKept`, `pickTarget`,
   `partsDirName`, `partName` (D7, D49).
-- [recover.ts](../../lib/logging/recover.ts) (7.3 kB): `scanLogs(root, alive)` → `FoundLog` (interrupted, unsaved, browser,
+- [recover.ts](../../lib/logging/recover.ts) (8.4 kB): `scanRoot(root, own, pruned)` → `logs`, `others` (a page's look at its own root: what
+  earlier visits left, which sessions another tab holds; the first look prunes), `scanLogs(root, alive)` → `FoundLog` (interrupted, unsaved, browser,
   saved; size and kept bytes), `recoverable`, `heldSessions(prefix)` (Web Locks), `readManifest`, `saveManifest`,
   `logFile`, `settle` (done, keep, discard), `prune`, `sessionDirs` (D50).
 - [download.ts](../../lib/logging/download.ts) (3 kB): `keptLength`, `logBlob`, `MIME`, `downloadName`, `offerDownload`,
@@ -213,6 +218,26 @@ Since L9b, what a logger's row, the preview and the capture builder need (all lo
 - [page/explain.ts](../../lib/logging/page/explain.ts) (7 kB): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`
   (D528). Loaded on its first use, with its words (`lib/ui/i18nRegister/serialCapture.ts`).
 
+### Its saved logs
+
+Since L6 (D149–D153). A tool has one `LogRoot` and hands it to everything here that names storage.
+
+- [page/logs.ts](../../lib/logging/page/logs.ts) (4 kB): `LogRow`, `LogStatus`, `liveStatus`, `logRows(live, session, past)` (this session's files and the
+  earlier ones, newest first), `rowActions` (download, save, remove), `unsavedLines` (the question before a logger goes).
+- [page/logTree.ts](../../lib/logging/page/logTree.ts) (6.3 kB): the rows as a tree by day, logger and file: `logTree`, `visibleItems`, `treeMove` (the
+  WAI-ARIA tree's keys), `afterRemove`, `openCounts` (a file being written), `dayOf`, `fileKey`.
+- [page/recoverOffer.ts](../../lib/logging/page/recoverOffer.ts) (3 kB): which logs of a tab that died are offered, and how: `offerRows`, `offerKind`, `lateRows` with
+  `LOOK_AGAIN_MS` (BL841), `readSeen`, `writeSeen`. The localStorage key of what was offered is the tool's.
+- [page/folder.ts](../../lib/logging/page/folder.ts) (4.9 kB): the picked folder, kept in the root's database: `loadFolder(root)`, `saveFolder(root, handle)`,
+  `pickFolder(root)` (the root's picker id), `folderPermission(handle, ask)`.
+- [page/keptStore.ts](../../lib/logging/page/keptStore.ts) (4.9 kB): `keptStore({ root, id, title, keysTitle, keyPrefix, keyMeaning })` → an `ExtraStore`, the tool's entry in
+  the site's storage manager: size, counts, keys, the kept folder, "Clear logs". Each tool makes its own in a file of its own (the serial monitor's:
+  `lib/serial/page/logStore.ts`) and adds it to `EXTRA_STORES` in `lib/ui/storageExtras.ts`; one per root. Loaded when the Data tab opens. Title,
+  heading and the keys' meanings are the tool's words; the rest are `serialFilesStore.store.*`.
+- [page/keptLogs.ts](../../lib/logging/page/keptLogs.ts) (4.5 kB): `keptSize`, `clearKept` (refused while a logger writes in any tab; another live tab's files
+  stay). [page/keptHook.ts](../../lib/logging/page/keptHook.ts) (1.2 kB): `setKeptHook(root, hook)`, `keptHook(root)`: what the tool's own page adds to
+  a clear in its tab (its running loggers, its files forgotten through the worker, its folder dropped). In a page's first load.
+
 ## A page's parts: `components/Logging/`
 
 React parts that any tool can show: the loggers' list and editor (L5, D131–D138) and the capture builder (L10, D139–D142; BL854, D143–D147). They take
@@ -264,7 +289,8 @@ which the page registers (the editor registers its own). The serial monitor's si
 
 - [arraySource.ts](../../lib/logging/arraySource.ts) (1.3 kB): `ArraySource`, a `LineSource` that is a plain array and
   throws on a line outside its range; in the tests, and since L9b under the preview.
-- For tests only: [fakefs.ts](../../lib/logging/fakefs.ts) (8.5 kB): `MemDir`/`MemFile` (OPFS-like locks, swap-file
+- For tests only: [fakebrowser.ts](../../lib/logging/fakebrowser.ts) (4.2 kB): `withBrowser` (Web Locks, OPFS, IndexedDB and the folder picker, as much as the
+  storage asks for), `bytesOf` (every byte under a folder, to compare). [fakefs.ts](../../lib/logging/fakefs.ts) (8.5 kB): `MemDir`/`MemFile` (OPFS-like locks, swap-file
   writables, `crash()`), `FakeTime`, `rig`, `logFile`, `lines`, `settle`. [testbase.ts](../../lib/logging/testbase.ts)
   (2 kB): `BASE`, `euZone` (EU daylight-saving rules), `csvRows`.
 - `worker/host.test.ts`: a `LogHost` on an in-memory OPFS and a virtual clock, fed from an array: add, start, lines,
@@ -282,6 +308,10 @@ which the page registers (the editor registers its own). The serial monitor's si
   `pcclock.test.ts`, `root.test.ts` (the names, and a second root's locks), `fileIds.test.ts`, `lateColumns.test.ts`, `oldData.test.ts` with `oldDataFixture.ts`
   (made by `scripts/harness/serial/make-old-data.mjs`): logs written by released code are found, settled and pruned
   byte for byte as then.
+- `page/twoRoots.test.ts`: three roots in one browser, the serial monitor's, one with its lock prefix (as Instrument control) and one with everything of its
+  own, each with dead and live sessions: looking, pruning, counting, clearing, offering and the kept folder of one leave the others byte for byte and no
+  live session is touched. `lib/ui/storageExtras.test.ts`: the same with the stores the site loads and logs of Instrument control's own code.
+  `page/` has `logs`, `logTree`, `keptLogs` and `recoverOffer` `.test.ts` too. In Edge: `ui-l6.mjs` (area `files` of the serial harness).
 - `page/modelAlone.test.ts`: a second tool without tiles, with its own keys: captures and loggers made, kept, read back whole,
   planned and run to their files; a capture built, explained and applied, its logger previewed. In `page/` too:
   `captureCheck` (a list's values, checks, limits, kept form and names), `loggers`, `captureEdit`, `captureBuild`,

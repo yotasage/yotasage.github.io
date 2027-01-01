@@ -3,8 +3,8 @@
 // first, with what became of it, its size and times; and the question before a logger with lines kept only in this
 // browser is deleted. Framework-free (Node tests in logs.test.ts).
 
-import type { JournalEntry } from '../../logging/journal';
-import type { LoggerDest } from '../../logging/page/loggers';
+import type { JournalEntry } from '../journal';
+import type { LoggerDest } from './loggers';
 
 /**
  * What became of a file: `writing` (open now), `browser` (kept in this browser only), `folder` (joined into the

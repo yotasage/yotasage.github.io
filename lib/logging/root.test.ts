@@ -1,35 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MemDir, rig } from './fakefs';
+import { withBrowser } from './fakebrowser';
+import { rig } from './fakefs';
 import { serialRoot, openRoot } from './files';
 import { Journal, sessionLock } from './journal';
 import { heldSessions } from './recover';
 import { SERIAL_ROOT, type LogRoot } from './root';
 
 const OTHER: LogRoot = { opfs: 'other', lockPrefix: 'other-journal:', idbName: 'other_v1', pickerId: 'other-logs' };
-
-/** `navigator` with Web Locks (never contended) and a private storage, for as long as `run` takes. */
-async function withBrowser(run: (held: Set<string>, opfs: MemDir) => Promise<void>): Promise<void> {
-  const held = new Set<string>();
-  const opfs = new MemDir('');
-  const locks = {
-    request: async (name: string, fn: () => Promise<void>): Promise<void> => {
-      held.add(name);
-      await fn();
-      held.delete(name);
-    },
-    query: async () => ({ held: [...held].map((name) => ({ name, mode: 'exclusive' })), pending: [] }),
-  };
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks, storage: { getDirectory: async () => opfs } } });
-  try {
-    await run(held, opfs);
-  } finally {
-    if (before) Object.defineProperty(globalThis, 'navigator', before);
-    else delete (globalThis as { navigator?: unknown }).navigator;
-  }
-}
 
 test('root: the serial monitor\'s names are the ones released versions wrote', () => {
   assert.deepEqual(SERIAL_ROOT, { opfs: 'serial', lockPrefix: 'serial-journal:', idbName: 'yotasage_serial_v1', pickerId: 'serial-logs' });
@@ -38,7 +17,7 @@ test('root: the serial monitor\'s names are the ones released versions wrote', (
 });
 
 test('root: a journal locks its session under its own prefix, and each prefix lists only its own sessions', async () => {
-  await withBrowser(async (held, opfs) => {
+  await withBrowser(async ({ held, opfs }) => {
     const serial = await Journal.start(await serialRoot());
     const other = await Journal.start(await openRoot(OTHER), { lockPrefix: OTHER.lockPrefix });
     assert.deepEqual(opfs.names(), ['other', 'serial']);

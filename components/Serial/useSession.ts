@@ -3,13 +3,13 @@
 // start, send and repeat, then one undo entry through the hub; sources reopened, ports by profile through D27's path),
 // Save the terminal (saveTerminal.ts), and the offer on load of the logs an earlier visit left (interrupted or unsaved:
 // finished in the folder by itself when it is ready, else "Save what was kept", Download, Dismiss; each offered once).
-// The session's logic is in lib/serial/page/sessionApply.ts and recoverOffer.ts, loaded on first use.
+// The session's logic is in lib/serial/page/sessionApply.ts and lib/logging/page/recoverOffer.ts, loaded on first use.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
 import type { DeviceId } from '../../lib/serial/devices';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { portKey } from '../../lib/serial/page/readingSettings';
-import { lateRows, LOOK_AGAIN_MS, offerKind, offerRows, readSeen, SEEN_KEY, writeSeen, type OfferKind } from '../../lib/serial/page/recoverOffer';
+import { lateRows, LOOK_AGAIN_MS, offerKind, offerRows, readSeen, writeSeen, type OfferKind } from '../../lib/logging/page/recoverOffer';
 import type { Problem, Session } from '../../lib/serial/page/session';
 import type { OpenSource, Runaway, SessionParts, SessionSummary } from '../../lib/serial/page/sessionApply';
 import type { UndoHistory } from '../../lib/serial/page/undo';
@@ -17,7 +17,7 @@ import type { Settings, SettingsHub } from '../../lib/serial/settings';
 import type { TimeStyle } from '../../lib/serial/view/time';
 import type { TFunc } from '../../lib/ui/i18n';
 import { CURATED_SWATCHES } from '../../lib/ui/swatches';
-import type { LogRow } from '../../lib/serial/page/logs';
+import type { LogRow } from '../../lib/logging/page/logs';
 import type { PortsApi } from './usePorts';
 import type { Loggers } from './useLoggers';
 import type { Reading } from './useReading';
@@ -92,6 +92,9 @@ export interface Offer {
   kind: OfferKind;
   state: 'idle' | 'saving' | 'saved' | 'failed';
 }
+
+/** The logs already offered back (their rows' keys). */
+const SEEN_KEY = 'serial.recoverSeen';
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 

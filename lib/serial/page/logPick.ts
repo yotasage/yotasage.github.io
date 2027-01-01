@@ -5,8 +5,8 @@
 // then the file to show once they are gone. Selections hold row keys (`<session>/<journal id>`). Framework-free (Node
 // tests in logPick.test.ts); loaded with the Logs view's part only.
 
-import type { LogDay, TreeItem } from './logTree';
-import type { LogRow, LogStatus } from './logs';
+import type { LogDay, TreeItem } from '../../logging/page/logTree';
+import type { LogRow, LogStatus } from '../../logging/page/logs';
 
 /** The row keys of the files shown (groups folded leave theirs out), in the tree's order. */
 export function shownFiles(items: readonly TreeItem[]): string[] {

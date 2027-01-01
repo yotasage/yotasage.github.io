@@ -11,7 +11,7 @@ import type { LoggerSpec } from '../../lib/logging/logger';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { ListCapture } from '../../lib/logging/page/captureList';
 import type { LoggerDest, LoggerEntry, Placed, PortRef } from '../../lib/logging/page/loggers';
-import { unsavedLines } from '../../lib/serial/page/logs';
+import { unsavedLines } from '../../lib/logging/page/logs';
 import type { PreviewLine } from '../../lib/logging/page/loggerPreview';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import type { UndoHistory } from '../../lib/serial/page/undo';

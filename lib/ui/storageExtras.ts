@@ -30,10 +30,11 @@ export interface ExtraStore {
   clear(t: TFunc): Promise<{ ok: boolean; message: string }>;
 }
 
-type SerialStoreModule = typeof import('../serial/page/keptStore');
+type SerialStoreModule = typeof import('../serial/page/logStore');
 
-/** Loaders of the stores, in the Data tab's order. */
+/** Loaders of the stores, in the Data tab's order: one per tool that keeps logs under a `LogRoot` of its own, made by
+ * lib/logging/page/keptStore.ts in a file of the tool's (D36). Never two for one root. */
 export const EXTRA_STORES: readonly (() => Promise<ExtraStore>)[] = [
   // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
-  () => (import('../serial/page/keptStore') as Promise<SerialStoreModule>).then((m) => m.store),
+  () => (import('../serial/page/logStore') as Promise<SerialStoreModule>).then((m) => m.store),
 ];

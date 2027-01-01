@@ -1,6 +1,6 @@
 // The serial monitor's words for the storage manager's Data tab (S5d3, D254–D256): the logs kept in this browser (size,
 // clear, its question and result) and what each `serial.` key keeps, English and Norwegian together. Registered by
-// lib/serial/page/keptStore.ts when the Data tab opens, so they are not in the serial page's first load.
+// lib/logging/page/keptStore.ts when the Data tab opens, so they are not in the serial page's first load.
 export const en = {
   'serialFilesStore.store.title': 'Serial monitor: logs kept in this browser',
   'serialFilesStore.store.detail': '{files} files in {sessions} sessions · {size}',

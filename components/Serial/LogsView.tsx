@@ -13,8 +13,8 @@
 import { type KeyboardEvent, type MouseEvent, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { SerialView } from '../../lib/serial/page/layoutExtras';
 import { afterRemoveAll, groupFiles, groupState, KEPT_ONLY, pickGroup, pickKeep, pickPlan, pickRange, pickToggle, shownFiles } from '../../lib/serial/page/logPick';
-import { dayOf, fileKey, logTree, treeMove, visibleItems, type TreeItem } from '../../lib/serial/page/logTree';
-import type { LogRow } from '../../lib/serial/page/logs';
+import { dayOf, fileKey, logTree, treeMove, visibleItems, type TreeItem } from '../../lib/logging/page/logTree';
+import type { LogRow } from '../../lib/logging/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialLogView';
 import sv from '../../styles/Serial.module.css';

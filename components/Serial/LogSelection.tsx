@@ -5,7 +5,7 @@
 // the Logs view's lazy part, with its words (serialLogView.ts).
 import { useEffect, useRef, useState } from 'react';
 import { type PickPlan } from '../../lib/serial/page/logPick';
-import { rowActions } from '../../lib/serial/page/logs';
+import { rowActions } from '../../lib/logging/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
 import lg from '../../styles/Loggers.module.css';
 import v from '../../styles/SerialLogView.module.css';

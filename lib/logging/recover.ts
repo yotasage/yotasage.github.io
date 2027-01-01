@@ -7,9 +7,9 @@
 // only; no sync handles).
 
 import { keptLength } from './download';
-import { errName, removeIfThere, type DirLike } from './files';
+import { errName, openRoot, removeIfThere, type DirLike } from './files';
 import { MANIFEST_SLOTS, plainName, SESSION_PREFIX, type JournalEntry, type Manifest } from './journal';
-import { SERIAL_ROOT } from './root';
+import { SERIAL_ROOT, type LogRoot } from './root';
 
 export type LogStatus = 'interrupted' | 'unsaved' | 'browser' | 'saved';
 
@@ -93,6 +93,26 @@ export async function scanLogs(root: DirLike, alive: (session: string) => boolea
     }
   }
   return logs;
+}
+
+/**
+ * A tool's page looks at its own root (L6): what earlier visits left there, and `others`, the sessions with files there that
+ * another tab holds now. `own` gives this tab's session, asked for after the locks: a session that began in between is in
+ * neither answer otherwise, and would look dead. The first look also prunes (`pruned` is set; a prune that fails is left
+ * for the next visit). In one place, so the locks asked for are always those of the folder that is pruned.
+ */
+export async function scanRoot(root: LogRoot, own: () => string | null, pruned: { current: boolean }): Promise<{ logs: FoundLog[]; others: string[] }> {
+  const dir = await openRoot(root);
+  const held = await heldSessions(root.lockPrefix);
+  const mine = own();
+  const alive = (s: string) => held.has(s) || s === mine;
+  if (!pruned.current) {
+    pruned.current = true;
+    await prune(dir, alive).catch(() => undefined);
+  }
+  const logs = await scanLogs(dir, alive);
+  const dirs = held.size ? await sessionDirs(dir) : [];
+  return { logs, others: dirs.map((d) => d.name).filter((s) => held.has(s) && s !== mine) };
 }
 
 /** Logs to offer back on load ("interrupted" and "unsaved"). */

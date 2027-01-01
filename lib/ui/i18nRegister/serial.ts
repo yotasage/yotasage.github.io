@@ -1,7 +1,7 @@
 // The serial monitor's words (S5a1 on): English at once, registered here; Norwegian (the `<stem>Nb.ts` files) loaded
 // only when Norwegian is chosen (D236: serialPhone in S5d1, the rest in S5d4), as the plotter's and the INL & DNL
 // analyser's; until it arrives the page reads English. The storage manager's words (serialFilesStore.ts) are registered
-// by lib/serial/page/keptStore.ts with the Data tab, not here. With "module": "node16" our own files need the
+// by lib/logging/page/keptStore.ts with the Data tab, not here. With "module": "node16" our own files need the
 // `@ts-expect-error` on `import()` (CLAUDE.md).
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 import { en as serialEn } from '../i18n/serial';

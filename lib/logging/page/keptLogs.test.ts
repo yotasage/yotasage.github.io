@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BASE } from '../../logging/testbase';
-import { FakeTime, lines, logFile, MemDir, settle } from '../../logging/fakefs';
-import { Journal } from '../../logging/journal';
+import { BASE } from '../testbase';
+import { FakeTime, lines, logFile, MemDir, settle } from '../fakefs';
+import { Journal } from '../journal';
 import { clearKept, keptSize, type ClearResult, type KeptHook } from './keptLogs';
 
 type Cleared = Extract<ClearResult, { bytes: number }>;

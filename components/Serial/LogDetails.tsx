@@ -3,8 +3,8 @@
 // Logs view tab's head (LogTabs.tsx), and Download, Save to folder and Delete (which asks), each off with its reason.
 // A file being written follows its logger's counters (LiveCounts, the only part that re-renders with them).
 import { useSyncExternalStore } from 'react';
-import { openCounts } from '../../lib/serial/page/logTree';
-import { rowActions, type LogRow } from '../../lib/serial/page/logs';
+import { openCounts } from '../../lib/logging/page/logTree';
+import { rowActions, type LogRow } from '../../lib/logging/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
 import lg from '../../styles/Loggers.module.css';
 import v from '../../styles/SerialLogView.module.css';

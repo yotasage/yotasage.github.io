@@ -101,7 +101,7 @@ given less than seems to fit.
 | L3 | `LogHost`, logging protocol and client (L3a, L3b) | Added: `openRead.ts` (BL612) | 600–900 | 150k |
 | L4 | Value frames | `logger.ts` split first; not before the first hub | 400–700, new tests | 120k |
 | L5 | Shared editor components (L5a, L5b) | **Narrowed:** its page logic is L9 | 1,500–2,500 touched | 2 × 150k |
-| L6 | Logs page logic, storage manager per root | After L8 (`keptLogs.ts`) | 500–900 | 110k |
+| L6 | Logs page logic, storage manager per root (done) | After L8 (`keptLogs.ts`) | 500–900 | 110k |
 | L7 | The hub's feed (hub step 3, not the move) | Notes for D46, D53, D34 | new code | hub's |
 | L8 | **New:** the journal for resume (D70) | | 300–500 changed, 400 new | 120k |
 | L9 | **New:** page logic of loggers and captures (L9a, L9b) | | about 3,000 moved, 300–500 changed | 2 × 130k |
@@ -201,6 +201,8 @@ meet. The serial monitor's side is `loggerHost.tsx` and `SerialLoggerEditor.tsx`
 - **Done when:** the base; `npm run ui`; B-JS ≤ 120 kB; screenshots in Light, Dark and at phone width looked at.
 
 ### L6. Logs page logic and the storage manager
+
+**Done 2027-01-01:** [notes-L6.md](notes-L6.md), with what the hub's page can use and what it must make itself. With it the move is done; L4 and L8b wait.
 
 - **Moves** to `lib/logging/page/`: `logs.ts`, `logTree.ts`, `keptLogs.ts`, `keptHook.ts`, `recoverOffer.ts`,
   `folder.ts`, and `keptStore.ts` as a factory per `LogRoot` (all from `lib/serial/page/`), with `keptLogs.test.ts`,

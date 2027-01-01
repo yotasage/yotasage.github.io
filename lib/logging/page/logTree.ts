@@ -4,7 +4,7 @@
 // logger's counters (the worker's journal entries only carry byte counts at open and close). Framework-free (Node
 // tests in logTree.test.ts).
 
-import type { JournalEntry } from '../../logging/journal';
+import type { JournalEntry } from '../journal';
 import type { LoggerInfo } from '../worker/protocol';
 import type { LogRow } from './logs';
 

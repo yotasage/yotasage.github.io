@@ -1,10 +1,10 @@
-// The picked folder (D10, D19, S5e1): one folder for every logger that saves to a folder, its handle kept in IndexedDB
-// (`yotasage_serial_v1`, store `handles`, key `folder`) for later visits. Edge keeps the permission through reloads and
+// The picked folder (D10, D19, S5e1): one folder for every logger of a tool that saves to a folder, its handle kept in
+// IndexedDB (the database of the tool's LogRoot, store `handles`, key `folder`) for later visits. Edge keeps the permission through reloads and
 // crashed tabs and asks again after each browser restart (research-storage-view §1.3): the page then shows "Reconnect
 // folder", one click that calls requestPermission() (it needs the click), while the journal keeps every line.
 // Browser-only (IndexedDB and the File System Access API); the words live in lib/ui/i18n/serialLogs.ts.
 
-import { SERIAL_ROOT } from '../../logging/root';
+import type { LogRoot } from '../root';
 
 export const FOLDER_STORE = 'handles';
 export const FOLDER_KEY = 'folder';
@@ -17,9 +17,9 @@ type PermHandle = FileSystemDirectoryHandle & {
   requestPermission?(o: { mode: 'readwrite' }): Promise<PermissionState>;
 };
 
-function openDb(): Promise<IDBDatabase> {
+function openDb(root: LogRoot): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(SERIAL_ROOT.idbName, 1);
+    const req = indexedDB.open(root.idbName, 1);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(FOLDER_STORE)) req.result.createObjectStore(FOLDER_STORE);
     };
@@ -29,8 +29,8 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-async function withStore<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | null): Promise<T | undefined> {
-  const db = await openDb();
+async function withStore<T>(root: LogRoot, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | null): Promise<T | undefined> {
+  const db = await openDb(root);
   try {
     return await new Promise<T | undefined>((resolve, reject) => {
       const tx = db.transaction(FOLDER_STORE, mode);
@@ -47,9 +47,9 @@ async function withStore<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) =>
 }
 
 /** The kept folder handle, or null (none kept, or IndexedDB not available). */
-export async function loadFolder(): Promise<FileSystemDirectoryHandle | null> {
+export async function loadFolder(root: LogRoot): Promise<FileSystemDirectoryHandle | null> {
   try {
-    const h = await withStore<unknown>('readonly', (s) => s.get(FOLDER_KEY));
+    const h = await withStore<unknown>(root, 'readonly', (s) => s.get(FOLDER_KEY));
     return h && typeof h === 'object' && (h as { kind?: string }).kind === 'directory' ? (h as FileSystemDirectoryHandle) : null;
   } catch {
     return null;
@@ -57,9 +57,9 @@ export async function loadFolder(): Promise<FileSystemDirectoryHandle | null> {
 }
 
 /** Keeps (or with null forgets) the folder handle; false when IndexedDB refused it (then it lasts this visit only). */
-export async function saveFolder(h: FileSystemDirectoryHandle | null): Promise<boolean> {
+export async function saveFolder(root: LogRoot, h: FileSystemDirectoryHandle | null): Promise<boolean> {
   try {
-    await withStore<unknown>('readwrite', (s) => (h ? s.put(h, FOLDER_KEY) : s.delete(FOLDER_KEY)) as IDBRequest<unknown>);
+    await withStore<unknown>(root, 'readwrite', (s) => (h ? s.put(h, FOLDER_KEY) : s.delete(FOLDER_KEY)) as IDBRequest<unknown>);
     return true;
   } catch {
     return false;
@@ -82,11 +82,11 @@ export async function folderPermission(h: FileSystemDirectoryHandle, ask = false
  * browser's own "Can't open this folder" sheet for a system folder, which rejects the same way, AbortError), `gesture`
  * (no click to go with it), `error` (anything else, with its message).
  */
-export async function pickFolder(): Promise<{ handle: FileSystemDirectoryHandle } | { why: 'cancel' | 'gesture' | 'error'; message: string }> {
+export async function pickFolder(root: LogRoot): Promise<{ handle: FileSystemDirectoryHandle } | { why: 'cancel' | 'gesture' | 'error'; message: string }> {
   const pick = (globalThis as { showDirectoryPicker?: (o: object) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
   if (typeof pick !== 'function') return { why: 'error', message: 'showDirectoryPicker is missing' };
   try {
-    return { handle: await pick({ id: SERIAL_ROOT.pickerId, mode: 'readwrite', startIn: 'documents' }) };
+    return { handle: await pick({ id: root.pickerId, mode: 'readwrite', startIn: 'documents' }) };
   } catch (e) {
     const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '';
     const message = e instanceof Error ? e.message : String(e);
