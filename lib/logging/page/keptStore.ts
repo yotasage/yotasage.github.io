@@ -46,7 +46,7 @@ async function folderName(root: LogRoot): Promise<string | null> {
   }
 }
 
-/** Live sessions under the root's own prefix. */
+/** Live sessions under the root's own prefix, to show sizes by; none when the browser cannot say. */
 const heldOf = (root: LogRoot): Promise<Set<string>> => heldSessions(root.lockPrefix).catch(() => new Set<string>());
 
 export const keptStore = ({ root, id, title, keysTitle, keyPrefix, keyMeaning }: KeptStoreOptions): ExtraStore => ({
@@ -85,7 +85,8 @@ export const keptStore = ({ root, id, title, keysTitle, keyPrefix, keyMeaning }:
   async clear(t: TFunc): Promise<{ ok: boolean; message: string }> {
     try {
       const hook = keptHook(root);
-      const r = await clearKept(await dirOf(root), await heldOf(root), hook);
+      // not heldOf: a browser that cannot say which sessions are live must clear nothing, rather than take all for dead
+      const r = await clearKept(await dirOf(root), await heldSessions(root.lockPrefix), hook);
       if (!('bytes' in r)) return { ok: false, message: t('serialFilesStore.store.refused', { names: r.refused.join(', ') }) };
       await saveFolder(root, null).catch(() => false);
       hook?.dropFolder();

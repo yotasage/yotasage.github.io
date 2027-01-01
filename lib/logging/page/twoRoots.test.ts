@@ -245,3 +245,15 @@ test('pruning and clearing leave what is no session folder (Instrument control k
     assert.deepEqual(folderOf(b, HUB).names(), ['debug', 'names.json']);
   });
 });
+
+test('clear: a browser that cannot say which sessions are live clears nothing', async () => {
+  await each(async (b, root) => {
+    const before = bytesOf(folderOf(b, root));
+    const locks = (navigator as unknown as { locks: { query(): Promise<unknown> } }).locks;
+    locks.query = () => Promise.reject(new Error('no locks now'));
+    const r = await storeOf(root).clear(t);
+    assert.deepEqual(r, { ok: false, message: 'failed{"message":"no locks now"}' });
+    assert.deepEqual(bytesOf(folderOf(b, root)), before);
+    assert.equal((await loadFolder(root))?.name, `${root.opfs}-folder`);
+  });
+});

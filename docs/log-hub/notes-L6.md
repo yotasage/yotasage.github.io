@@ -95,3 +95,8 @@ captures came with the steps before.
 ## Not checked
 
 `npm run perf`, `soak`, `background`, the real board, `npm run test:timing`, Safari; Firefox only where the area `logs` takes the folder picker away.
+
+## After the step (coordinator, 2027-01-01)
+
+"Clear logs" took every session for dead when the browser failed to say which are live (also before L6). It now clears nothing then and says
+why; `twoRoots.test.ts` holds it.
