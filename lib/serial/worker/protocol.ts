@@ -187,6 +187,19 @@ export interface QueryUpdate {
   first: number;
   /** Set once for a regex that failed to compile. */
   error?: string;
+  /** Set once for a pattern that ran away on a line: the query scans no more (BL857). */
+  stuck?: Stuck;
+  /** The pattern runs in this worker itself, as it can make no other: a line that never ends stops the worker. */
+  here?: boolean;
+}
+
+/** The line a find's or a filter's pattern did not get through (BL857). */
+export interface Stuck {
+  /** Its text, its number, which of the filters it was, and the ms it took until it was stopped. */
+  line: string;
+  n: number;
+  part: number;
+  ms: number;
 }
 
 /** One frame's news; `loggers`, `values` and `storage` are the LogHost's (LogBatch). */

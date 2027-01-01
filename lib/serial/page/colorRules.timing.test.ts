@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { PatternRunning } from '../../logging/worker/lineTrial';
 import { ColorRuleSet, newRuleSpans, SUGGESTIONS, type ColorRule, type SpanInput } from './colorRules';
 
 function rng(seed: number) {
@@ -39,6 +40,8 @@ test('colour rules: 60 rows a frame stay under 1 ms', () => {
     rule({ id: 'temp', text: 'T1 (?<temp>-?\\d+(?:\\.\\d+)?) C', regex: true, colour: '#0f766e', target: 'bg' }),
   ];
   const set = new ColorRuleSet(rules);
+  // (BL858: two of the six are searched in a worker, whose work is timed here with the page's)
+  const worker = new PatternRunning({ kind: 'patterns', list: set.patterns(), judge: true });
   const r = rng(5);
   const lines: string[] = [];
   for (let i = 0; i < 600; i++) {
@@ -64,7 +67,7 @@ test('colour rules: 60 rows a frame stay under 1 ms', () => {
       const t0 = performance.now();
       for (let i = 0; i < 60; i++) {
         const j = (f * 61 + i) % lines.length;
-        set.apply(lines[j], input[j], out);
+        set.apply(lines[j], input[j], out, worker.marks(lines[j]));
       }
       frames.push(performance.now() - t0);
     }

@@ -23,7 +23,7 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [decisions-build-5.md](decisions-build-5.md) | Decisions made while building (D346–D490: the steps U1a–U4b) |
 | [decisions-build-6.md](decisions-build-6.md) | Decisions made while building (D500–D579, D620–D624: the steps V0–V2, V5a) |
 | [decisions-build-7.md](decisions-build-7.md) | Decisions made while building (D580–D641: the steps V3–V6b) |
-| [decisions-build-8.md](decisions-build-8.md) | Decisions made while building (D650 on: the steps W1–W7) |
+| [decisions-build-8.md](decisions-build-8.md) | Decisions made while building (D650 on: the steps W1–W7, and after them to D734) |
 | [architecture.md](architecture.md) | Sources, the worker pipeline, the line store, loggers and storage, the device contract |
 | [ux.md](ux.md) | The flow, the first minute, interaction rules, words |
 | [design.md](design.md) | The studio shell applied to this tool |

@@ -70,9 +70,9 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
   `endTime`, `flags`, `setFlags`, `findFlag`, `runs`, `deviceTime`, `setDeviceTime`, `oldestTime`, `setLimits`,
   `clear`, `blockOf`, `memory`; `first`, `end`, `bytes`), `Block`, line flags (`BOOKMARK`, `GAP`, `MARKS`, `PAUSED`,
   `CUT`, `CLEAR`, `SENT`, `NOTE`, `WIDE`, `ERROR`), `BLOCK_LINES`, `DEFAULT_LIMITS` (D8, D31, D35).
-- [find.ts](../../lib/serial/find.ts) (13 kB): `compileQuery` → `Matcher`, `matchesLine`, `escapeRegExp`, `LineList`,
-  `scanLines`, `findNearest`, `Search` (`step`, `nearest`, `matches`), `FilterView` (`step`, `visible`, `hidden`),
-  `runSliced`, `Progress` (D37, B-FIND).
+- [find.ts](../../lib/serial/find.ts) (5 kB, first load): `compileQuery` → `Matcher` (`bounded`: it cannot run away, D732), `matchesLine`, `escapeRegExp`,
+  `LineList`, `FilterMode`. [scan.ts](../../lib/serial/scan.ts) (14 kB, worker; apart since BL856 for B-JS): `scanLines`, `findNearest`, `Search` (`step`,
+  `nearest`, `matches`), `FilterView` (`step`, `visible`, `hidden`), both with `next`/`took` for lines scanned elsewhere (D733), `runSliced`, `Progress` (D37, B-FIND).
 - Tests (`npm test` and the harness's `npm run check`, one row per module): [decode.test.ts](../../lib/serial/decode.test.ts)
   (against TextDecoder on random bytes, the WHATWG cases, every byte kept), [ansi.test.ts](../../lib/serial/ansi.test.ts)
   (colours, attributes, resets, styles across lines and chunks, clear codes, dropped sequences, the style cap),
@@ -160,12 +160,13 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 - [core.ts](../../lib/serial/worker/core.ts) (26 kB): `SerialCore` (`handle`; sources, queries, repeats, batches with backpressure, stats; loggers and storage in the shared `LogHost`, L3a; `journal`, `loggers`); marks a source dirty after `signals` and during and after `break` (D124, D137, `touchKept`).
 - [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager; `retune`, D726), `Source`, `SourceHost`.
 - [rows.ts](../../lib/serial/worker/rows.ts) (6 kB): `packRows`, `appendRows`, `mergeRows`, `emptyRows`, `rowsMemory`.
-- [queries.ts](../../lib/serial/worker/queries.ts) (5 kB): `Queries` (find and filter in slices, list deltas, `nearest`).
+- [queries.ts](../../lib/serial/worker/queries.ts) (7.4 kB): `Queries` (find and filter in slices, list deltas, `nearest`); a pattern that could run away goes to `PatternSearch`, and `QueryUpdate.stuck`/`here` tell of it.
+- [patternSearch.ts](../../lib/serial/worker/patternSearch.ts) (13 kB, D733, D734): `PatternSearch` (the tool's worker's side: a stretch of lines at a time, steps to a match first, the next stretch copied meanwhile, a long one halved between two workers, line by line after joined lines ran out, in this worker when no other can be made), `searchServer`, `PatternQuery`; [search.worker.ts](../../lib/serial/worker/search.worker.ts) (its worker) and [spawnSearch.ts](../../lib/serial/worker/spawnSearch.ts) (`import.meta`, stubbed in the harness). The limit, the kill and the named second try are the engine's `WorkerGuard` ([map](../logging/modules.md)).
 - [serial.worker.ts](../../lib/serial/worker/serial.worker.ts) (0.8 kB): the worker entry (holds `__SERIAL_WORKER__`).
 - [spawn.ts](../../lib/serial/worker/spawn.ts) (1 kB): `openSerialClient`, `spawnSerialWorker`, `loadPageCore` (import.meta; never in the harness bundle).
 - [../client.ts](../../lib/serial/client.ts) (25 kB): `SerialClient`, `QueryHandle`, `WorkerLike`, `ClientOptions` (D45 watchdog, D64). Its logging calls are passed on to the shared `LogClient` (L3b); `canReadOpen`, `readOpen` (a log still being written, D465; refused on the page core).
 - [../mirror.ts](../../lib/serial/mirror.ts) (11 kB): `SourceMirror` (RowSource). `ValueTrack` is in `lib/logging/valueTrack.ts` since L3b (page/newerText.ts, with the Captures rows, picks the newest among tracks).
-- Tests: [core.test.ts](../../lib/serial/worker/core.test.ts), [rows.test.ts](../../lib/serial/worker/rows.test.ts), [readOpen.test.ts](../../lib/serial/worker/readOpen.test.ts) (a log still being written, read through client, core and host).
+- Tests: [core.test.ts](../../lib/serial/worker/core.test.ts), [rows.test.ts](../../lib/serial/worker/rows.test.ts), [readOpen.test.ts](../../lib/serial/worker/readOpen.test.ts) (a log still being written, read through client, core and host), [patternSearch.test.ts](../../lib/serial/worker/patternSearch.test.ts) (counted clock, workers that answer when told to).
 - Harness: [check-worker.mjs](../../scripts/harness/serial/check-worker.mjs) (port 3052; `--seconds`, `--long`, `--only`) and [page/worker-check.js](../../scripts/harness/serial/page/worker-check.js); `node check.mjs --worker`. logger.ts gained the pause reason `restart` and times only the rule in D45's checks (D67).
 - S4c additions: `repeats.ts` (`Repeats`, `RepeatSchedule` moved here and re-exported by page/macros.ts, `RepeatInfo`, `checkRepeat`; D110), the regex trial (D113; in [lib/logging/worker/](../logging/modules.md) since step L10). Tests repeats.test.ts; harness check-s4c.mjs (port 3053, `--only`), page/s4c-check.js, `node check.mjs --s4c`.
 
@@ -179,7 +180,8 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/keys.ts`: "Type in terminal" key → bytes (D101).
 - `lib/serial/page/history.ts`: send history per port, walks, Ctrl+R search, kept form `serial.history` (D102).
 - `lib/serial/page/macros.ts`: macros, F-keys, commands on connect, repeat schedule, kept form `serial.macros` (D103).
-- `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104); a slow rule is turned off by D721, tells it (`onPause`) and searches again on `resume(id)` (D727).
+- `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104); a slow rule is turned off by D721, tells it (`onPause`) and searches again on `resume(id)` (D727). Rules that could run away are not searched here: `tried` (a `PatternMarks`) has their matches, which `apply` takes (D732).
+- `lib/serial/page/heldFilters.ts`: `HeldFilters`, the filters left out because their pattern ran away, per source, with why (D733, D734).
 - `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105). U2a: `tilesForCapture` takes the captures list.
 - The loggers' entries and plan, the checks of a logger's spec, the captures list with its checks and plan, and the editor's edits of captures are in `lib/logging/page/` since L9a, and since L9b also the logger's row and its preview, the kept form with the picked values, the capture builder's logic, its examples and "Explain" ([map](../logging/modules.md)). Since L6 the saved logs' list, tree, offers and folder are there too; `page/logPick.ts` (several picked at once) and `page/logTabs.ts` stay here, and `page/logStore.ts` is this tool's entry in the storage manager. The words of the last three stay in `lib/ui/i18n/serialCapture.ts` + Nb.
 - V1b, the captures list and its model (D540–D557, API in [notes-V1b.md](notes-V1b.md); not on the first load):

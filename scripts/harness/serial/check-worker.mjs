@@ -130,6 +130,7 @@ export async function runWorker({ seconds = 60, only = null } = {}) {
       '/serial-lib.js': lib,
       '/worker-check.js': page,
       '/worker.js': "importScripts('/fake.js', '/serial-lib.js');\nself.__serialLib.load('serial/worker/serial.worker');\n",
+      '/search-worker.js': "importScripts('/serial-lib.js');\nself.__serialLib.load('serial/worker/search.worker');\n",
     });
     browser = await launchEdge();
     const fresh = async () => {

@@ -4,6 +4,7 @@
 
 import { SerialClient, type ClientOptions } from '../client';
 import type { SerialCore } from './core';
+import { spawnSearchWorker } from './spawnSearch';
 
 export function spawnSerialWorker(): Worker {
   // @ts-expect-error -- tsconfig uses module: node16 which flags import.meta.url; Next.js bundles module workers
@@ -18,5 +19,5 @@ export async function loadPageCore(): Promise<typeof SerialCore> {
 
 /** The serial client over the worker (the page core when no worker can be made, or with `forceLocal`). */
 export function openSerialClient(o: Partial<ClientOptions> = {}): Promise<SerialClient> {
-  return SerialClient.open({ spawn: spawnSerialWorker, loadCore: loadPageCore, ...o });
+  return SerialClient.open({ spawn: spawnSerialWorker, loadCore: loadPageCore, spawnSearch: spawnSearchWorker, ...o });
 }

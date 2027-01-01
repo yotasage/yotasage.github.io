@@ -22,6 +22,8 @@ export const en = {
   'serialSend.find.n': '{n} lines',
   'serialSend.find.none': 'No lines',
   'serialSend.find.bad': 'Not a valid pattern',
+  'serialSend.find.runaway': 'Turned off: this regular expression took {ms} ms on the line “{line}” and was stopped. It is not used until it is changed or turned on again.',
+  'serialSend.find.held': 'Turned off: the serial engine stood still while this regular expression ran, and was restarted. It is not used until it is changed or turned on again.',
   'serialSend.find.searching': 'Searching… {p}',
   'serialSend.find.prev': 'Previous (Shift+Enter)',
   'serialSend.find.next': 'Next (Enter)',

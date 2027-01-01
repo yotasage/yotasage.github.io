@@ -10,7 +10,9 @@ import { capturesOf } from '../../logging/capture';
 import type { LegacyLoggerSpec, LoggerSpec } from '../../logging/logger';
 import { compilePattern, compileSteps } from '../../logging/stepsCompile';
 import { suggestRule, suggestSteps, suggestValues } from '../../logging/suggest';
-import type { LoggerPreset, TilePreset } from '../devices';
+import type { TFunc } from '../../ui/i18n';
+import type { DeviceEntry, LoggerPreset, TilePreset } from '../devices';
+import { simPortName } from '../simPorts';
 import type { PartCodecs, Settings, SettingsHub } from '../settings';
 import { capturesCodec, readCaptures, uniqueValueName } from '../../logging/page/captureCheck';
 import {
@@ -22,7 +24,11 @@ import { cleanSpec, newLoggerId, uniqueName, type LoggerEntry, type PortRef } fr
 import { planCaptures, renameValue, type CapturePlan } from './modelPlan';
 import { CAPTURES_KEY, LOGGERS_KEY } from './modelParts';
 import { migrate } from './captureMigrate';
+import { checkRules, ruleFromPreset } from './colorRules';
 import { exampleModel } from './exampleSeed';
+import { EXAMPLES_SEEN_KEY, readSeen, writeSeen } from './examplesSeen';
+import { macroFromPreset, type Macro } from './macros';
+import { newFilterId, type FilterSpec } from './readingSettings';
 import { writeLoggerEntries } from '../../logging/page/loggerValues';
 import { readLoggerEntries } from './modelRead';
 import { moveTile, portTile } from './portTiles';
@@ -88,6 +94,72 @@ export function exampleParts(dev: { loggers: readonly LoggerPreset[]; tiles: rea
   if (!r) return null;
   const m = imported(r.captures, r.loggers, r.tiles);
   return { captures: { list: m.captures }, loggers: { list: m.loggers }, tiles: { ...s.tiles, list: m.tiles } };
+}
+
+/**
+ * An example's macros, colour rules and view filters, the first time it opens (not an undo entry for macros), and on its
+ * very first open its loggers and tiles (S6c1, D280; examples.md "Opens with"): the rules, loggers and tiles it adds are
+ * one undo entry. `here`: the examples set up in this page, for a browser that keeps nothing.
+ */
+export function openExample(hub: SettingsHub, history: UndoHistory, here: Set<string>, id: string, dev: DeviceEntry, palette: readonly string[], t: TFunc): void {
+  const s = hub.get();
+  const key = `device:${dev.id}`;
+  if (dev.macros.length && !s.macros.sets[key]) {
+    const list: Macro[] = [];
+    for (const p of dev.macros) list.push(macroFromPreset(p, list));
+    list.forEach((m, i) => {
+      if (i < 11) m.key = i + 2; // F2, F3, F4…: F1 is the browser's help
+    });
+    hub.restore('macros', { sets: { ...s.macros.sets, [key]: list } });
+  }
+  if (dev.viewExclude.length && !s.filters.by[id]) {
+    const list: FilterSpec[] = [];
+    for (const text of dev.viewExclude) list.push({ id: newFilterId(list), text, regex: true, caseSensitive: true, mode: 'hide', on: true });
+    hub.restore('filters', { by: { ...s.filters.by, [id]: list } });
+  }
+  const name = t(`serial.dev.${dev.id}`);
+  const before = { rules: s.rules, loggers: s.loggers, tiles: s.tiles, captures: s.captures };
+  const after = { ...before };
+  const have = new Set(s.rules.list.map((r) => r.text));
+  const add = dev.colourRules.filter((p) => !have.has(p.pattern));
+  if (add.length) {
+    const list = [...s.rules.list];
+    for (const p of add) list.push(ruleFromPreset(p, list));
+    after.rules = { list: checkRules(list) };
+  }
+  let seen: Set<string> | null = null;
+  try {
+    seen = readSeen(localStorage.getItem(EXAMPLES_SEEN_KEY));
+  } catch {
+    seen = null; // no storage: an example is set up only once a page anyway (the hub is not kept either)
+  }
+  const first = seen ? !seen.has(dev.id) : !here.has(dev.id);
+  here.add(dev.id);
+  if (first) {
+    // V2a (D506, D560): the example's loggers and tiles in the model: its captures join the list, its tiles are port tiles
+    const r = exampleParts(dev, { key, name: simPortName(dev.id) }, s, palette);
+    if (r) {
+      after.loggers = r.loggers;
+      after.tiles = r.tiles;
+      after.captures = r.captures;
+    }
+    if (seen) {
+      seen.add(dev.id);
+      try {
+        localStorage.setItem(EXAMPLES_SEEN_KEY, writeSeen(seen));
+      } catch {
+        // full or private: only not kept
+      }
+    }
+  }
+  const parts = (['rules', 'loggers', 'tiles', 'captures'] as const).filter((p) => after[p] !== before[p]);
+  if (parts.length === 0) return;
+  const put = (v: typeof before) => {
+    for (const p of parts) hub.restore(p, v[p] as never);
+  };
+  put(after);
+  const label = parts.length === 1 && parts[0] === 'rules' ? t('serialSend.undo.exampleRules', { name }) : t('serialSend.undo.exampleSetup', { name });
+  history.push({ label, undo: () => put(before), redo: () => put(after) });
 }
 
 // --- tiles (D500, D509) ------------------------------------------------------------------------------------------------

@@ -61,6 +61,8 @@ not answer" with Restart. Restart brings the lines back and holds the logger: "H
 
 ## The other places where a visitor's pattern runs
 
+As they were on 2027-01-01 before the next change; find, filters and colour rules are solved since: [notes-BL856.md](../serial-monitor/notes-BL856.md).
+
 | Place | What happens on such a line |
 | --- | --- |
 | Logger editor's preview | It ran only on lines it was tried on, but for one thing, now fixed: the marked lines were cut at 240 characters first, and a cut line is another line, on which the same pattern may run away. Still: it runs an accepted pattern several times over, 1.8 s of pause at worst measured (BL859). Without workers it runs unlimited on the page, and says so |

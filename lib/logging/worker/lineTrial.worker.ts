@@ -1,4 +1,4 @@
-// The throwaway worker that runs the capture builder's capture over lines (BL854, D143; lineTrial.ts). The page ends it
+// The throwaway worker that runs a visitor's capture or patterns over lines (BL854, D143, BL856; lineTrial.ts). The page ends it
 // when a line takes too long, and makes another.
 
 import { lineServer, type LineReply, type LineRequest } from './lineTrial';

@@ -159,6 +159,11 @@ loggers are used: [notes-S3a.md](../serial-monitor/notes-S3a.md), the storage: [
   `spawnLineWorker` in spawnTrial.ts) and [worker/lineTrialClient.ts](../../lib/logging/worker/lineTrialClient.ts) (16 kB): `LineTrial` (`set(capture, key)`,
   `tryLines`, `onlines`, `onstuck`, `onslow`, `rest`, `dispose`) and `LineMarks` (`at`, `was`, `want`, `onchange`), which marks the lines a tool shows itself. One
   request at a time, only the newest wish waits, and a worker that holds on to a line is ended. Loaded with the builder.
+- A visitor's patterns over a page's lines (BL856, BL858, the serial monitor's D732): [worker/patternMarks.ts](../../lib/logging/worker/patternMarks.ts) (4 kB): `PatternMarks`, the same
+  `LineTrial` with patterns in place of a capture (`set(list, judge)`, `tap()` a view's `LineMarks`, `onstuck(part, line, ms)`, `onslow(part, ms)`), made by `patternMarks()` in
+  spawnTrial.ts. [patternCost.ts](../../lib/logging/patternCost.ts) (2.8 kB, small enough for a first load): `cannotRunAway(pattern)`, the patterns a page may run itself.
+- [worker/guard.ts](../../lib/logging/worker/guard.ts) (8 kB): `WorkerGuard`, a throwaway worker with one job at a time: the 1 s limit, the end of a worker that holds on, the second try
+  that names each line, a worker that dies or cannot be made. Under `LineTrial` and the serial monitor's search (D733): a new user gives it messages, never a limit of its own.
 - [worker/openRead.ts](../../lib/logging/worker/openRead.ts) (2 kB): `copyOpen`, `OPEN_READ_SLICE`: the bytes of a log its
   logger still writes, 4 MiB at a time with a yield between, for the host's `readOpen` (D465, D115).
 - [valueTrack.ts](../../lib/logging/valueTrack.ts) (2.6 kB): `ValueTrack`, a logger's latest values and a ring of 512 per
@@ -299,6 +304,7 @@ which the page registers (the editor registers its own). The serial monitor's si
   the lock's prefix (skipped on Node 22, which has no Web Locks). In the harness: the row `worker / unit: host`.
 - `worker/lineTrial.test.ts`: the builder's lines with a counted clock and a worker that answers when told to: a line that
   runs away after acceptance, a capture changed meanwhile, lines faster than their answers, a worker that dies, none at all, a closed builder.
+  `worker/patternMarks.test.ts`: the same for patterns, with D721's limits. Both use the clock and the workers of `worker/guardFixture.ts`.
 - `worker/client.test.ts`: a `LogClient` against a real `LogHost`, with messages that arrive later and as copies: keys, a
   refused logger, news held before it is told, remove, destinations, the folder, files settled and forgotten, a new worker
   (order, held loggers, failures), an open log read slice by slice, one that closes meanwhile, a read cut off by a restart.

@@ -1,5 +1,5 @@
-// Which examples have been set up (S6c1, D280), kept under `serial.examplesSeen`: on the page's first load (useReading),
-// apart from exampleSeed.ts, which the model part loads with the logger entries' helpers (V2a, D560). Framework-free.
+// Which examples have been set up (S6c1, D280), kept under `serial.examplesSeen`: read by the model part when an
+// example opens (model.ts `openExample`). Framework-free.
 
 export const EXAMPLES_SEEN_KEY = 'serial.examplesSeen';
 

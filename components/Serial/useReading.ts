@@ -7,21 +7,22 @@ import type { QueryHandle, SerialClient } from '../../lib/serial/client';
 import type { DeviceEntry } from '../../lib/serial/devices';
 import { compileQuery, type Matcher, type Query } from '../../lib/serial/find';
 import type { SourceMirror } from '../../lib/serial/mirror';
-import { ColorRuleSet, checkRules, ruleFromPreset } from '../../lib/serial/page/colorRules';
-import { EXAMPLES_SEEN_KEY, readSeen, writeSeen } from '../../lib/serial/page/examplesSeen';
+import type { PatternMarks } from '../../lib/logging/worker/patternMarks';
+import { ColorRuleSet } from '../../lib/serial/page/colorRules';
 import type { Model } from './modelLoad';
 import { defaultSendEnd } from '../../lib/serial/page/escapes';
-import { connectCommands, fKey, keyMap, macroFromPreset, type Macro } from '../../lib/serial/page/macros';
-import { newFilterId, portKey, type FilterSpec } from '../../lib/serial/page/readingSettings';
+import { connectCommands, fKey, keyMap, type Macro } from '../../lib/serial/page/macros';
+import { HeldFilters } from '../../lib/serial/page/heldFilters';
+import { portKey, type FilterSpec } from '../../lib/serial/page/readingSettings';
 import { attachHub, UndoHistory } from '../../lib/serial/page/undo';
 import type { LineEnd } from '../../lib/serial/profiles';
 import type { Settings, SettingsHub } from '../../lib/serial/settings';
 import { BOOKMARK } from '../../lib/serial/store';
 import type { TFunc } from '../../lib/ui/i18n';
-import { simPortName } from '../../lib/serial/simPorts';
 import { CURATED_SWATCHES } from '../../lib/ui/swatches';
 import type { ResolvedTheme } from '../../lib/ui/theme';
 import type { WaitHandle } from '../../lib/waits/registry';
+import { loadPatternMarks, PatternFind } from './patternFind';
 import type { TerminalView } from './terminalView';
 import type { SourceEntry } from './types';
 import { waits } from './waits';
@@ -47,7 +48,14 @@ export interface FindState {
   caseSensitive: boolean;
 }
 
-/** What the find bar shows: matching lines, the current one's place, the scan's share, an error. */
+/** The line a pattern ran away on, and the ms until it was stopped (BL856, BL857); no text: it is held since the serial
+ * engine stood still with it. */
+export interface RanAway {
+  line: string;
+  ms: number;
+}
+
+/** What the find bar shows: matching lines, the current one's place, the scan's share, an error, a pattern stopped. */
 export interface FindInfo {
   matches: number;
   index: number;
@@ -55,6 +63,7 @@ export interface FindInfo {
   share: number;
   error: string | null;
   slow: boolean;
+  stuck: RanAway | null;
 }
 
 export interface FilterInfo {
@@ -64,10 +73,13 @@ export interface FilterInfo {
   share: number;
   slow: boolean;
   errors: Record<string, string>;
+  /** The filters left out because their pattern ran away. */
+  stuck: Record<string, RanAway>;
 }
 
 interface FindRun {
   h: QueryHandle | null;
+  /** What the view searches in its rows itself; null for a pattern marked by a worker (patternFind.ts). */
   matcher: Matcher | null;
   current: number;
   t0: number;
@@ -81,6 +93,8 @@ interface FindRun {
 interface FilterRun {
   key: string;
   h: QueryHandle;
+  /** The filters it runs, in their order. */
+  ran: FilterSpec[];
   t0: number;
   doneMs: number;
   wait: WaitHandle | null;
@@ -90,8 +104,26 @@ const now = (): number => performance.now();
 const PALETTE = CURATED_SWATCHES.map((c) => c.hex);
 const editable = (el: Element | null): boolean =>
   !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
-const filterKey = (list: readonly FilterSpec[]): string => JSON.stringify(list.filter((f) => f.on && f.text).map((f) => [f.text, f.regex, f.caseSensitive, f.mode]));
-const queryOf = (f: Pick<FilterSpec, 'text' | 'regex' | 'caseSensitive'>): Query => ({ text: f.text, regex: f.regex, caseSensitive: f.caseSensitive });
+export const filterKey = (list: readonly FilterSpec[]): string => JSON.stringify(list.filter((f) => f.on && f.text).map((f) => [f.text, f.regex, f.caseSensitive, f.mode]));
+export const queryOf = (f: Pick<FilterSpec, 'text' | 'regex' | 'caseSensitive'>): Query => ({ text: f.text, regex: f.regex, caseSensitive: f.caseSensitive });
+
+/** What a filter query runs (a pattern that does not compile is left out and shown as an error). */
+export const filterRuns = (list: readonly FilterSpec[]): FilterSpec[] => list.filter((f) => compileQuery(queryOf(f)).error === undefined);
+/** May it have held the worker that ran it? */
+export const riskyFilter = (f: FilterSpec): boolean => compileQuery(queryOf(f)).matcher?.bounded === false;
+/** What each filter of a source says in the bar. */
+export function filterNotes(list: readonly FilterSpec[], source: string, held: HeldFilters): Pick<FilterInfo, 'errors' | 'stuck'> & { any: boolean } {
+  const errors: Record<string, string> = {}, stuck: Record<string, RanAway> = {};
+  let any = false;
+  for (const f of list) {
+    if (!f.on || !f.text) continue;
+    const q = compileQuery(queryOf(f)), s = held.why(source, f);
+    if (q.error !== undefined) errors[f.id] = q.error;
+    if (s) stuck[f.id] = s;
+    any ||= q.error !== undefined || !!s;
+  }
+  return { errors, stuck, any };
+}
 
 const NO_SLOW: ReadonlyMap<string, number> = new Map();
 
@@ -125,6 +157,9 @@ export function useReading(d: ReadingDeps) {
   const inspectTick = inspect.n;
   const inspectWhat = inspect.what;
   const run = useRef<FindRun>({ h: null, matcher: null, current: -1, t0: 0, firstMs: -1, doneMs: -1, wait: null, timer: 0 });
+  const [patternFind] = useState(() => new PatternFind());
+  const [heldFilters] = useState(() => new HeldFilters());
+  const [heldRev, setHeldRev] = useState(0);
   const filterTimer = useRef(0);
   const filters = useRef(new Map<string, FilterRun>());
   const live = useRef({ mirror, active, entry, settings });
@@ -182,92 +217,68 @@ export function useReading(d: ReadingDeps) {
   const [rulesRev, setRulesRev] = useState(0);
   const told = useRef({ say, t });
   told.current = { say, t };
+  /** BL858: where the patterns that could run away are searched, loaded with the first of them. */
+  const ruleMarks = useRef<{ pm: PatternMarks | null; loading: boolean; set: ColorRuleSet | null }>({ pm: null, loading: false, set: null });
   const ruleSet = useMemo(() => {
     const list = settings.rules.list.filter((r) => r.on);
     if (!list.length) return null;
     const set = new ColorRuleSet(list, d.theme);
-    set.onPause = (id) => {
-      setSlowRules(new Map(set.paused));
-      told.current.say(told.current.t('serialSend.rules.slowSay', { what: list.find((r) => r.id === id)?.text ?? '' }));
-    };
+    if (set.patterns().length) set.tried = ruleMarks.current.pm;
     return set;
   }, [settings.rules.list, d.theme]);
+  /** The set's rows drawn again, in both terminals. */
+  const redrawRules = useCallback((set: ColorRuleSet) => {
+    setRulesRev((n) => n + 1);
+    viewRef.current?.setRules(set, true);
+  }, [viewRef]);
+  /** The set's patterns to the worker, as they are now. */
+  const feedRules = useCallback((set: ColorRuleSet | null) => {
+    const m = ruleMarks.current, list = set?.patterns() ?? [];
+    m.set = set;
+    if (m.pm) {
+      m.pm.onstuck = (i, _, ms) => set?.pause(i, ms);
+      m.pm.onslow = (i, ms) => set?.pause(i, ms);
+      m.pm.set(list, true);
+      return;
+    }
+    if (!list.length || m.loading) return;
+    m.loading = true;
+    void loadPatternMarks().then((pm) => {
+      if (ruleMarks.current !== m) return pm.dispose();
+      m.pm = pm;
+      const now = m.set;
+      feedRules(now);
+      if (!now?.patterns().length) return;
+      now.tried = pm;
+      redrawRules(now);
+    }, () => void (m.loading = false));
+  }, [redrawRules]);
+  useEffect(() => () => {
+    ruleMarks.current.pm?.dispose();
+    ruleMarks.current = { pm: null, loading: false, set: null };
+  }, []);
   useEffect(() => {
     setSlowRules(NO_SLOW);
+    if (ruleSet) ruleSet.onPause = (id) => {
+      setSlowRules(new Map(ruleSet.paused));
+      told.current.say(told.current.t('serialSend.rules.slowSay', { what: live.current.settings.rules.list.find((r) => r.id === id)?.text ?? '' }));
+      feedRules(ruleSet);
+      redrawRules(ruleSet);
+    };
+    feedRules(ruleSet);
     viewRef.current?.setRules(ruleSet);
-  }, [ruleSet, viewRef]);
+  }, [ruleSet, viewRef, feedRules, redrawRules]);
   /** "Turn on again": the rule searches again, judged anew; the rows in view are drawn again with it. */
   const resumeRule = useCallback((id: string) => {
     if (!ruleSet?.resume(id)) return;
     setSlowRules(new Map(ruleSet.paused));
-    setRulesRev((n) => n + 1);
-    viewRef.current?.setRules(ruleSet, true);
-  }, [ruleSet, viewRef]);
+    feedRules(ruleSet);
+    redrawRules(ruleSet);
+  }, [ruleSet, feedRules, redrawRules]);
 
-  /**
-   * An example's macros, colour rules and view filters, the first time it opens (not an undo entry for macros), and on
-   * its very first open its loggers and tiles (S6c1, D280; examples.md "Opens with"): the rules, loggers and tiles it
-   * adds are one undo entry.
-   */
+  /** An example's macros, colour rules, filters, loggers and tiles when it opens (model.ts `openExample`). */
   const seedExample = useCallback((id: string, dev: DeviceEntry, md: Model) => {
-    const s = hub.get();
-    const key = `device:${dev.id}`;
-    if (dev.macros.length && !s.macros.sets[key]) {
-      const list: Macro[] = [];
-      for (const p of dev.macros) list.push(macroFromPreset(p, list));
-      list.forEach((m, i) => {
-        if (i < 11) m.key = i + 2; // F2, F3, F4…: F1 is the browser's help
-      });
-      hub.restore('macros', { sets: { ...s.macros.sets, [key]: list } });
-    }
-    if (dev.viewExclude.length && !s.filters.by[id]) {
-      const list: FilterSpec[] = [];
-      for (const text of dev.viewExclude) list.push({ id: newFilterId(list), text, regex: true, caseSensitive: true, mode: 'hide', on: true });
-      hub.restore('filters', { by: { ...s.filters.by, [id]: list } });
-    }
-    const name = t(`serial.dev.${dev.id}`);
-    const before = { rules: s.rules, loggers: s.loggers, tiles: s.tiles, captures: s.captures };
-    const after = { ...before };
-    const have = new Set(s.rules.list.map((r) => r.text));
-    const add = dev.colourRules.filter((p) => !have.has(p.pattern));
-    if (add.length) {
-      const list = [...s.rules.list];
-      for (const p of add) list.push(ruleFromPreset(p, list));
-      after.rules = { list: checkRules(list) };
-    }
-    let seen: Set<string> | null = null;
-    try {
-      seen = readSeen(localStorage.getItem(EXAMPLES_SEEN_KEY));
-    } catch {
-      seen = null; // no storage: an example is set up only once a page anyway (the hub is not kept either)
-    }
-    const first = seen ? !seen.has(dev.id) : !seededHere.current.has(dev.id);
-    seededHere.current.add(dev.id);
-    if (first) {
-      // V2a (D506, D560): the example's loggers and tiles in the model: its captures join the list, its tiles are port tiles
-      const r = md.exampleParts(dev, { key, name: simPortName(dev.id) }, s, PALETTE);
-      if (r) {
-        after.loggers = r.loggers;
-        after.tiles = r.tiles;
-        after.captures = r.captures;
-      }
-      if (seen) {
-        seen.add(dev.id);
-        try {
-          localStorage.setItem(EXAMPLES_SEEN_KEY, writeSeen(seen));
-        } catch {
-          // full or private: only not kept
-        }
-      }
-    }
-    const parts = (['rules', 'loggers', 'tiles', 'captures'] as const).filter((p) => after[p] !== before[p]);
-    if (parts.length === 0) return;
-    const put = (v: typeof before) => {
-      for (const p of parts) hub.restore(p, v[p] as never);
-    };
-    put(after);
-    const label = parts.length === 1 && parts[0] === 'rules' ? t('serialSend.undo.exampleRules', { name }) : t('serialSend.undo.exampleSetup', { name });
-    history.push({ label, undo: () => put(before), redo: () => put(after) });
+    md.openExample(hub, history, seededHere.current, id, dev, PALETTE, t);
   }, [history, hub, t]);
 
   // --- find (D127) -----------------------------------------------------------------------------------------------------
@@ -293,7 +304,7 @@ export function useReading(d: ReadingDeps) {
     const i = r.current >= 0 ? h.list.lowerBound(r.current) : -1;
     setFindInfo({
       matches: h.list.length, index: i >= 0 && i < h.list.length && h.list.at(i) === r.current ? i + 1 : 0, done: h.done,
-      share: h.total > 0 ? Math.min(1, h.scanned / h.total) : 0, error: h.error, slow: !h.done && now() - r.t0 > 150,
+      share: h.total > 0 ? Math.min(1, h.scanned / h.total) : 0, error: h.error, slow: !h.done && now() - r.t0 > 150, stuck: null,
     });
   }, []);
 
@@ -312,14 +323,22 @@ export function useReading(d: ReadingDeps) {
     if (line >= 0) {
       r.current = line;
       const v = viewRef.current;
-      v?.setFind(r.matcher, line);
+      v?.setFind(r.matcher, line, patternFind.marks);
       v?.scrollToLine(line, 'center');
       if (first) requestAnimationFrame(() => requestAnimationFrame(() => {
         if (run.current.h === h && r.firstMs < 0) r.firstMs = now() - r.t0;
       }));
     } else if (first && r.firstMs < 0) r.firstMs = now() - r.t0;
     showInfo();
-  }, [clientRef, say, showInfo, t, viewRef]);
+  }, [clientRef, patternFind, say, showInfo, t, viewRef]);
+
+  /** BL856, BL857: the pattern ran away on a line, in the rows or in the search: the find stops and says so. */
+  const stopFind = useCallback((s: RanAway) => {
+    endFind();
+    patternFind.end();
+    viewRef.current?.setFind(null);
+    setFindInfo({ matches: 0, index: 0, done: true, share: 1, error: null, slow: false, stuck: s });
+  }, [endFind, patternFind, viewRef]);
 
   const startFind = useCallback((f: FindState) => {
     endFind();
@@ -327,33 +346,39 @@ export function useReading(d: ReadingDeps) {
     const { mirror: m, active: id } = live.current;
     const c = clientRef.current;
     if (!f.open || !f.text || !m || !id || !c) {
+      patternFind.end();
       v?.setFind(null);
       setFindInfo(null);
       return;
     }
     const q = compileQuery({ text: f.text, regex: f.regex, caseSensitive: f.caseSensitive });
     if (q.error !== undefined) {
+      patternFind.end();
       v?.setFind(null);
-      setFindInfo({ matches: 0, index: 0, done: true, share: 1, error: q.error, slow: false });
+      setFindInfo({ matches: 0, index: 0, done: true, share: 1, error: q.error, slow: false, stuck: null });
       return;
     }
     const r = run.current;
     r.t0 = now();
     r.firstMs = -1;
     r.doneMs = -1;
-    r.matcher = q.matcher;
+    r.matcher = q.matcher.bounded ? q.matcher : null;
+    if (r.matcher) patternFind.end();
+    else patternFind.start(q.matcher, () => viewRef.current?.setFind(null, run.current.current, patternFind.marks), stopFind);
     r.h = c.find(id, q.matcher.query);
     r.wait = waits.begin({ kind: 'find', name: f.text });
     r.timer = window.setTimeout(() => showInfo(), 160);
-    v?.setFind(q.matcher, -1);
+    v?.setFind(r.matcher, -1, patternFind.marks);
     const following = v?.following ?? true;
     void goTo(following ? m.end - 1 : Math.max(m.first, v?.topLine() ?? m.first), following ? -1 : 1, true);
-  }, [clientRef, endFind, goTo, showInfo, viewRef]);
+  }, [clientRef, endFind, goTo, patternFind, showInfo, stopFind, viewRef]);
 
   const setFind = useCallback((patch: Partial<FindState>) => setFindState((f) => ({ ...f, ...patch })), []);
   useEffect(() => {
     startFind(find);
   }, [find, active, startFind]);
+  /** "Turn on again" of a find that was stopped. */
+  const findAgain = useCallback(() => startFind(find), [find, startFind]);
   const findNext = useCallback((dir: 1 | -1) => {
     const r = run.current;
     if (!r.h) return;
@@ -381,14 +406,9 @@ export function useReading(d: ReadingDeps) {
   const filterStats = useCallback(() => {
     const id = live.current.active, m = live.current.mirror;
     const fr = id ? filters.current.get(id) : undefined;
-    const errors: Record<string, string> = {};
-    for (const f of (id ? hub.get().filters.by[id] : undefined) ?? []) {
-      if (!f.on || !f.text) continue;
-      const q = compileQuery(queryOf(f));
-      if (q.error !== undefined) errors[f.id] = q.error;
-    }
+    const { errors, stuck, any } = filterNotes((id ? hub.get().filters.by[id] : undefined) ?? [], id ?? '', heldFilters);
     if (!fr || !m) {
-      setFilterInfo(Object.keys(errors).length ? { visible: 0, hidden: 0, done: true, share: 1, slow: false, errors } : null);
+      setFilterInfo(any ? { visible: 0, hidden: 0, done: true, share: 1, slow: false, errors, stuck } : null);
       return;
     }
     const h = fr.h;
@@ -400,35 +420,31 @@ export function useReading(d: ReadingDeps) {
     const scanned = Math.min(m.size, h.scanned);
     setFilterInfo({
       visible: h.list.length, hidden: Math.max(0, scanned - h.list.length), done: h.done,
-      share: h.total > 0 ? Math.min(1, h.scanned / h.total) : 0, slow: !h.done && now() - fr.t0 > 150, errors,
+      share: h.total > 0 ? Math.min(1, h.scanned / h.total) : 0, slow: !h.done && now() - fr.t0 > 150, errors, stuck,
     });
-  }, [hub]);
+  }, [heldFilters, hub]);
 
   // One query per source with filters on; the view draws the shown source's list.
   useEffect(() => {
     const c = clientRef.current;
     const by = settings.filters.by;
     for (const [id, fr] of filters.current) {
-      if (filterKey(by[id] ?? []) !== fr.key || !c) {
+      if (filterKey(heldFilters.use(id, by[id] ?? [])) !== fr.key || !c) {
         c?.endQuery(fr.h);
         fr.wait?.end();
         filters.current.delete(id);
       }
     }
     if (c) {
-      for (const [id, list] of Object.entries(by)) {
-        const key = filterKey(list);
+      for (const [id, all] of Object.entries(by)) {
+        const list = heldFilters.use(id, all), key = filterKey(list);
         if (key === '[]' || filters.current.has(id) || !c.mirrors.has(id)) continue;
-        const qs: { query: Query; mode: 'show' | 'hide' }[] = [];
-        for (const f of list) {
-          if (!f.on || !f.text || compileQuery(queryOf(f)).error !== undefined) continue;
-          qs.push({ query: queryOf(f), mode: f.mode });
-        }
-        if (!qs.length) continue;
+        const ran = filterRuns(list);
+        if (!ran.length) continue;
         // D135: a paused view's filter scans out from the line at its top, so its first rows are where the eye is.
         const v = id === active ? viewRef.current : null;
         const top = v && !v.following ? v.topLine() : -1;
-        filters.current.set(id, { key, h: c.filter(id, qs, top >= 0 ? top : undefined), t0: now(), doneMs: -1, wait: waits.begin({ kind: 'filter' }) });
+        filters.current.set(id, { key, ran, h: c.filter(id, ran.map((f) => ({ query: queryOf(f), mode: f.mode })), top >= 0 ? top : undefined), t0: now(), doneMs: -1, wait: waits.begin({ kind: 'filter' }) });
       }
     }
     const fr = active ? filters.current.get(active) : undefined;
@@ -436,7 +452,12 @@ export function useReading(d: ReadingDeps) {
     filterStats();
     window.clearTimeout(filterTimer.current);
     if (fr && !fr.h.done) filterTimer.current = window.setTimeout(filterStats, 160);
-  }, [settings.filters.by, active, mirror, clientRef, viewRef, filterStats]);
+  }, [settings.filters.by, active, mirror, clientRef, viewRef, filterStats, heldFilters, heldRev]);
+  /** "Turn on again" of a filter left out. */
+  const filterAgain = useCallback((f: FilterSpec) => {
+    if (live.current.active) heldFilters.free(live.current.active, f);
+    setHeldRev((n) => n + 1);
+  }, [heldFilters]);
 
   // Query updates: the counts and the view (a filter's list grows between batches).
   useEffect(() => {
@@ -444,6 +465,14 @@ export function useReading(d: ReadingDeps) {
     if (!c) return;
     let raf = 0;
     const off = c.on('query', (h: QueryHandle) => {
+      if (h.stuck) {
+        // BL857: a pattern that ran away on a line; of the filters, that one is left out from now on
+        if (h === run.current.h) return stopFind(h.stuck);
+        for (const [id, f] of filters.current) if (f.h === h) {
+          heldFilters.hold(id, f.ran, h.stuck, riskyFilter);
+          setHeldRev((n) => n + 1);
+        }
+      }
       if (h === run.current.h || [...filters.current.values()].some((f) => f.h === h)) {
         viewRef.current?.refresh();
         if (!raf) raf = requestAnimationFrame(() => {
@@ -457,17 +486,18 @@ export function useReading(d: ReadingDeps) {
       off();
       cancelAnimationFrame(raf);
     };
-  }, [clientRef, mirror, viewRef, showInfo, filterStats]);
+  }, [clientRef, mirror, viewRef, showInfo, filterStats, heldFilters, stopFind]);
 
   useEffect(() => () => {
     endFind();
+    patternFind.dispose();
     window.clearTimeout(filterTimer.current);
     for (const fr of filters.current.values()) {
       clientRef.current?.endQuery(fr.h);
       fr.wait?.end();
     }
     filters.current.clear();
-  }, [clientRef, endFind]);
+  }, [clientRef, endFind, patternFind]);
 
   const openFilter = useCallback(() => {
     setFilterOpen(true);
@@ -570,8 +600,8 @@ export function useReading(d: ReadingDeps) {
 
   return {
     t, hub, settings, history, entry, mirror, active, clientRef, viewRef, say,
-    find, setFind, findInfo, findNext, openFind, closeFind, findFocus,
-    filterOpen, setFilterOpen, filterList, setFilters, filterInfo, openFilter,
+    find, setFind, findInfo, findNext, findAgain, openFind, closeFind, findFocus,
+    filterOpen, setFilterOpen, filterList, setFilters, filterInfo, filterAgain, openFilter,
     typing, setTyping, sendFocus, macroEdit, setMacroEdit, rulesOpen, setRulesOpen, ruleSet, rulesRev, slowRules, resumeRule, inspectTick, inspectWhat, sendEnd, autoEnd, macros, setMacros, macroKey, macroSend, connectFor, seedExample,
     toggleMark, jumpMark, markList, marksTick, undo, redo,
     /** S5e2: the shown port's filter query (its visible lines in `list`, `done` once scanned), or null with no filter on. */

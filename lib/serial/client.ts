@@ -4,7 +4,7 @@
 // find and filter lists, and the watchdog of D45: a worker that does not answer a ping for 1.5 s while the page's own
 // timer ran on time is "stalled" (the page says so within 2 s); `restart()` makes a new worker with the same sources,
 // loggers, queries and folder, holds the loggers with a regex that were running ("restart" pause) and marks the gap in
-// each source's new lines.
+// each source's new lines. Queries whose pattern ran away stay as they are, and so do those held with a stall (D734).
 // Spawning the worker and loading the page core are passed in (spawn.ts), so this file loads in Node and the harness.
 
 import { LineList, ROWS_BASE, type FilterMode, type Query } from './find';
@@ -13,12 +13,13 @@ import type { LoggerSpec } from '../logging/logger';
 import type { Dest } from '../logging/journal';
 import type { ValueTrack } from '../logging/valueTrack';
 import { LogClient } from '../logging/worker/client';
+import type { TrialWorkerLike } from '../logging/worker/trialClient';
 import type { OpenLog } from '../logging/worker/protocol';
 import type { SerialLike } from './ports';
 import type { SerialCore } from './worker/core';
 import type {
   Batch, Command, LoggerInfo, LoggerOp, QueryUpdate, RepeatInfo, ReopenKind, Rows, SourceEvent, SourceOptions, SourceSpec, SourceState, StorageEvent,
-  WorkerEvent, WorkerStats,
+  Stuck, WorkerEvent, WorkerStats,
 } from './worker/protocol';
 
 export interface WorkerLike {
@@ -34,6 +35,8 @@ export interface ClientOptions {
   spawn?: (() => WorkerLike) | null;
   /** Loads the core for the page fallback (`await import`, spawn.ts). */
   loadCore: () => Promise<typeof SerialCore>;
+  /** Makes the page core's worker for patterns that could run away (BL857; the tool's worker makes its own). */
+  spawnSearch?: () => TrialWorkerLike;
   /** The page's `navigator.serial` for the fallback (default: the global one). */
   serial?: SerialLike | null;
   /** Open the journal (S3b); default true. */
@@ -60,6 +63,11 @@ export interface QueryHandle {
   matches: number;
   done: boolean;
   error: string | null;
+  /** Its pattern ran away on a line and it scans no more (BL857); `n` −1 with no text: the tool's worker stood still
+   * with it, and it is held since the restart. */
+  stuck: Stuck | null;
+  /** Its pattern runs in the tool's worker itself, which can make no other. */
+  here: boolean;
   version: number;
 }
 
@@ -172,7 +180,7 @@ export class SerialClient {
     const Core = await o.loadCore();
     const ch = new MessageChannel();
     const serial = o.serial !== undefined ? o.serial : ((globalThis.navigator as unknown as { serial?: SerialLike })?.serial ?? null);
-    const core = new Core({ post: (m, t) => ch.port2.postMessage(m, t ?? []), serial, local: true });
+    const core = new Core({ post: (m, t) => ch.port2.postMessage(m, t ?? []), serial, local: true, spawnSearch: o.spawnSearch });
     ch.port2.onmessage = (e) => core.handle(e.data as Command);
     ch.port1.onmessage = (e) => this.receive(e.data as WorkerEvent);
     this.host = {
@@ -321,6 +329,8 @@ export class SerialClient {
     if (!q) return;
     const h = q.h;
     if (u.error) h.error = u.error;
+    if (u.stuck) h.stuck = u.stuck;
+    if (u.here) h.here = true;
     if (u.pre) h.list.prepend(u.pre);
     h.list.dropBefore(u.first);
     for (let i = 0; i < u.add.length; i++) h.list.push(u.add[i]);
@@ -389,7 +399,13 @@ export class SerialClient {
     for (const q of this.queries.values()) {
       q.h.list = new LineList(ROWS_BASE);
       q.h.version++;
-      this.post(q.cmd);
+      // D734: a pattern that ran in the worker that stood still may be why, so it waits for the visitor
+      if (q.h.here) {
+        q.h.stuck = { line: '', n: -1, part: -1, ms };
+        q.h.done = true;
+      }
+      if (q.h.stuck) this.emit('query', q.h);
+      else this.post(q.cmd);
     }
     this.emit('restart', ms);
   }
@@ -608,7 +624,7 @@ export class SerialClient {
 
   private query(source: string, make: (qid: number) => Command): QueryHandle {
     const qid = this.nextQid++;
-    const h: QueryHandle = { qid, source, list: new LineList(ROWS_BASE), scanned: 0, total: 0, matches: 0, done: false, error: null, version: 0 };
+    const h: QueryHandle = { qid, source, list: new LineList(ROWS_BASE), scanned: 0, total: 0, matches: 0, done: false, error: null, stuck: null, here: false, version: 0 };
     const cmd = make(qid);
     this.queries.set(qid, { h, cmd });
     this.post(cmd);

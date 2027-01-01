@@ -21,7 +21,7 @@ export type TrialResult =
   | { kind: 'untried'; reason: string };
 
 export interface TrialWorkerLike {
-  postMessage(msg: unknown): void;
+  postMessage(msg: unknown, transfer?: Transferable[]): void;
   terminate(): void;
   onmessage: ((ev: MessageEvent) => void) | null;
   onerror: ((ev: ErrorEvent) => void) | null;

@@ -3,10 +3,14 @@
 // where two overlap). Applied to a drawn row: the row's style spans (the device's ANSI runs, RowModel's spanStart,
 // spanEnd, spanStyle) are split where a rule's colour starts or ends, and each piece carries the rule that colours its
 // text and its background (a rule's colour wins over the device's for its target; bold and the rest stay). Rules see
-// the line's text only (as find, D37: no `u` flag). Built-in suggestions (error, warn, ok) are offered off, one click
+// the line's text only (as find, D37: no `u` flag). Plain text and patterns that cannot run away (patternCost.ts) are
+// searched here; any other pattern in a worker (BL858, D732), and its matches come with the line (`apply`). Built-in suggestions (error, warn, ok) are offered off, one click
 // adds one. Kept in localStorage under COLOURS_KEY. Framework-free.
 
 import type { ColourRulePreset } from '../devices';
+import { cannotRunAway } from '../../logging/patternCost';
+import type { LinePattern, Marks } from '../../logging/worker/lineTrial';
+import type { PatternMarks } from '../../logging/worker/patternMarks';
 import { escapeRegExp } from '../find';
 import { DEFAULT_PALETTES } from '../../ui/swatches';
 import type { ColorRule } from './ruleTypes';
@@ -15,16 +19,8 @@ export const COLOURS_KEY = 'serial.colours';
 export const COLOURS_VERSION = 1;
 export const MAX_RULES = 64;
 export const MAX_RULE_TEXT = 1024;
-/** Most coloured matches per rule on one line. */
+/** Most coloured matches per rule on one line (as the worker's, lineTrial.ts). */
 export const MAX_RULE_MATCHES = 256;
-/**
- * One rule's search of one line taking longer than this is slow. The clock is wall time, so one slow search may be the
- * computer's doing (BL703, D721): the rule is turned off for the session (`paused`), as D45 does for loggers, when it
- * is slow RULE_STALL_ROW times in a row, slow again on the line it was last slow on, or once over RULE_RUNAWAY_MS.
- */
-export const RULE_STALL_MS = 20;
-export const RULE_STALL_ROW = 3;
-export const RULE_RUNAWAY_MS = 250;
 
 export type { ColorRule } from './ruleTypes';
 
@@ -166,20 +162,17 @@ function grow(o: RuleSpans, n: number): void {
 }
 
 interface Compiled {
-  /** The rule's regex, or NEVER while it is turned off as too slow (`own` keeps it for `resume`). */
-  re: RegExp;
-  own: RegExp;
+  /** The rule's regex when it is searched here, else null: `pattern` is searched in the worker. */
+  re: RegExp | null;
+  pattern: LinePattern | null;
   line: boolean;
   bg: boolean;
   /** 1 + index in `colours`. */
   colour: number;
   id: string;
-  /** Slow searches in a row, and the line the last of them was on (null: none since a quick search of it). */
-  slow: number;
-  slowText: string | null;
 }
 
-const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const NO_MARKS: readonly number[] = [];
 
 /**
  * The enabled rules compiled once (make a new set when the rules or the theme change). `apply` is allocation-free after
@@ -194,13 +187,15 @@ export class ColorRuleSet {
   readonly paused = new Map<string, number>();
   /** BL668 (D727): told when a rule is turned off as too slow (its id, the ms of the search that did it). */
   onPause: ((id: string, ms: number) => void) | null = null;
+  /** BL858: where the patterns are searched, once it is loaded; a view taps it. */
+  tried: PatternMarks | null = null;
   private rules: Compiled[] = [];
   private fgOwn = new Uint8Array(256);
   private bgOwn = new Uint8Array(256);
   /** Matched ranges this line: [rule index, start, end] triples. */
   private hits = new Int32Array(3 * 64);
 
-  constructor(list: readonly ColorRule[], theme: 'light' | 'dark' | 'hc' = 'light', private readonly clock: () => number = now) {
+  constructor(list: readonly ColorRule[], theme: 'light' | 'dark' | 'hc' = 'light') {
     for (const r of list) {
       if (!r.on) continue;
       let re: RegExp;
@@ -213,7 +208,8 @@ export class ColorRuleSet {
       const c = themeColour(r.colour, theme);
       let k = this.colours.indexOf(c);
       if (k < 0) k = this.colours.push(c) - 1;
-      this.rules.push({ re, own: re, line: r.scope === 'line', bg: r.target === 'bg', colour: k + 1, id: r.id, slow: 0, slowText: null });
+      const line = r.scope === 'line', here = !r.regex || cannotRunAway(r.text);
+      this.rules.push({ re: here ? re : null, pattern: here ? null : { source: re.source, flags: re.flags, whole: line }, line, bg: r.target === 'bg', colour: k + 1, id: r.id });
       if (this.rules.length >= 255) break;
     }
   }
@@ -222,19 +218,26 @@ export class ColorRuleSet {
     return this.rules.length;
   }
 
+  /** The patterns to search in the worker, by the rules' places (null: searched here, or turned off); empty for none. */
+  patterns(): (LinePattern | null)[] {
+    const out = this.rules.map((c) => (this.paused.has(c.id) ? null : c.pattern));
+    return out.some((p) => p) ? out : [];
+  }
+
+  /** D721, BL858: the worker found rule `i` too slow (`patterns`' numbering), or ended on it: it colours nothing more. */
+  pause(i: number, ms: number): void {
+    const c = this.rules[i];
+    if (!c || this.paused.has(c.id)) return;
+    this.paused.set(c.id, ms);
+    this.onPause?.(c.id, ms);
+  }
+
   /**
-   * BL668 (D727): a rule turned off as too slow searches again (the visitor's "Turn on again"), judged anew by the
-   * same check. False when it was not off.
+   * BL668 (D727): a rule turned off as too slow searches again (the visitor's "Turn on again"), judged anew. False when
+   * it was not off.
    */
   resume(id: string): boolean {
-    if (!this.paused.delete(id)) return false;
-    for (const c of this.rules) {
-      if (c.id !== id) continue;
-      c.re = c.own;
-      c.slow = 0;
-      c.slowText = null;
-    }
-    return true;
+    return this.paused.delete(id);
   }
 
   private pushHit(n: number, rule: number, s: number, e: number): number {
@@ -249,42 +252,35 @@ export class ColorRuleSet {
     return n + 1;
   }
 
-  /** The line's spans with the rules' colours into `out` (reused). With no rule matching, `out` is the input's copy. */
-  apply(text: string, input: SpanInput, out: RuleSpans): RuleSpans {
-    const len = text.length;
+  /** The line's spans with the rules' colours into `out` (reused). With no rule matching, `out` is the input's copy.
+   * `marks`: the worker's matches of `patterns()` on this line. */
+  apply(text: string, input: SpanInput, out: RuleSpans, marks: Marks = null): RuleSpans {
+    const len = text.length, got = marks ?? NO_MARKS;
     let nh = 0;
     const rules = this.rules;
     for (let r = 0; r < rules.length; r++) {
-      const c = rules[r];
-      if (c.re === NEVER) continue;
-      const t0 = this.clock();
-      const re = c.re;
+      const c = rules[r], re = c.re;
+      if (!re) {
+        // (the marks may be of the open line a moment ago, which was shorter or longer)
+        for (let i = 0; i < got.length; i += 3) {
+          if (got[i] === r && got[i + 1] < len) nh = this.pushHit(nh, r, got[i + 1], c.line ? len : Math.min(len, got[i + 2]));
+        }
+        continue;
+      }
       re.lastIndex = 0;
       if (c.line) {
         if (re.test(text)) nh = this.pushHit(nh, r, 0, len);
-      } else {
-        let k = 0;
-        for (let m = re.exec(text); m !== null && k < MAX_RULE_MATCHES; m = re.exec(text)) {
-          const s = m.index, e = s + m[0].length;
-          if (e === s) {
-            re.lastIndex = s + 1;
-            continue;
-          }
-          nh = this.pushHit(nh, r, s, e);
-          k++;
-        }
+        continue;
       }
-      const ms = this.clock() - t0;
-      if (ms > RULE_STALL_MS) {
-        if (++c.slow >= RULE_STALL_ROW || c.slowText === text || ms > RULE_RUNAWAY_MS) {
-          this.paused.set(c.id, ms);
-          c.re = NEVER;
-          c.slowText = null;
-          this.onPause?.(c.id, ms);
-        } else c.slowText = text;
-      } else if (c.slow !== 0 || c.slowText !== null) {
-        c.slow = 0;
-        if (c.slowText === text) c.slowText = null;
+      let k = 0;
+      for (let m = re.exec(text); m !== null && k < MAX_RULE_MATCHES; m = re.exec(text)) {
+        const s = m.index, e = s + m[0].length;
+        if (e === s) {
+          re.lastIndex = s + 1;
+          continue;
+        }
+        nh = this.pushHit(nh, r, s, e);
+        k++;
       }
     }
     return nh === 0 ? copySpans(text, input, out) : this.paint(text, input, out, nh);
@@ -331,9 +327,6 @@ export class ColorRuleSet {
     return out;
   }
 }
-
-/** A regex that is never run (a paused rule). */
-const NEVER = /$^/g;
 
 function copySpans(text: string, input: SpanInput, out: RuleSpans): RuleSpans {
   const n = input.spans === 0 && text.length > 0 ? 1 : input.spans;

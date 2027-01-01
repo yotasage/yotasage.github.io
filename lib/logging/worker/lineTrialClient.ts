@@ -1,20 +1,15 @@
-// The page's side of the capture builder's lines (BL854, D143–D147; lineTrial.ts has what runs). `LineTrial` holds one
-// capture and a worker that stays warm, and answers two askers: the builder (`tryLines`: its sample lines, once a second)
-// and the lines a tool marks itself (`LineMarks`: the terminal's rows). One request is out at a time; of each asker only
-// the newest wish waits, so lines that arrive faster than they are tried are left out rather than queued, and a line
-// whose answer is known is not sent again.
-//
-// A line that takes too long: the worker is ended at the limit. A request names its lines as it goes only when asked to
-// (a message a line would cost the page more than the answers), so the lines of an unnamed request are tried once more in
-// a new worker that does name them. Only when that runs out too is it a runaway (`stuck`, `onstuck`), so a PC that slept
-// or a page that stood still for a second condemns no pattern. From then on nothing is run until another capture comes.
+// The page's side of lines tried in a worker (BL854, D143–D147; lineTrial.ts has what runs, guard.ts the hard limit).
+// `LineTrial` holds what is tried (the capture builder's capture, or the patterns of a find or the colour rules, BL856)
+// and a worker that stays warm, and answers two askers: the builder (`tryLines`: its sample lines, once a second) and the
+// lines a tool marks itself (`LineMarks`: the terminal's rows). One request is out at a time; of each asker only the
+// newest wish waits, so lines that arrive faster than they are tried are left out rather than queued, and a line whose
+// answer is known is not sent again. After a runaway (`stuck`, `onstuck`) nothing is run until something else is set.
 //
 // Without workers (none can be made, or the script does not load) the lines run on the page, a few ms at a time with each
-// line timed, and the capture is given up after the first line over LOCAL_LINE_MS. That one line cannot be cut.
-// Workers, clock and timers are passed in, so Node runs this in tests with a clock of its own.
+// line timed, and it is given up after the first line over LOCAL_LINE_MS. That one line cannot be cut.
 
-import type { ListCapture } from '../page/captureList';
-import { LineRunning, type LineAnswer, type LineReply, type LineRequest, type Marks } from './lineTrial';
+import { LOCAL_LINE_MS, TIMERS, WorkerGuard, type TrialTimers } from './guard';
+import { runningOf, type LineAnswer, type LineDone, type LineRequest, type LineWork, type Marks, type Running } from './lineTrial';
 import { TRIAL_TIMEOUT_MS } from './trial';
 import type { TrialWorkerLike } from './trialClient';
 
@@ -30,12 +25,6 @@ export interface LineMarks {
   onchange: (() => void) | null;
 }
 
-export interface TrialTimers {
-  now(): number;
-  set(fn: () => void, ms: number): unknown;
-  clear(h: unknown): void;
-}
-
 /** A line the builder tries its capture on. */
 interface Line {
   text: string;
@@ -47,112 +36,121 @@ interface Ask<L extends Line> {
   texts: readonly string[];
 }
 
-interface Flight<L extends Line> {
-  id: number;
-  /** The capture it was sent for (`LineTrial.gen`, `key`): values for an earlier one are dropped, marks for another key. */
+interface Job<L extends Line> {
+  /** What it was sent for (`LineTrial.gen`, `key`): values for an earlier one are dropped, marks for another key. */
   gen: number;
   key: string;
   marks: readonly string[];
   lines: readonly string[];
   ask: Ask<L> | null;
-  named: boolean;
-  /** The line that runs (named). */
-  line: number;
-  began: number;
-  stage: 'load' | 'run' | 'slow' | 'grace';
-  timer: unknown;
 }
 
-/** An answer that takes longer is a wait the builder shows. */
-export const SLOW_MS = 300;
-/** After the limit: an answer that came while the page itself stood still is taken first. */
-export const GRACE_MS = 50;
-/** How long an answer for an earlier capture may keep the worker busy. */
-export const STALE_MS = 50;
-/** How long a worker may take to load (trialClient.ts). */
-export const START_MS = 5000;
-/** Without workers: a line that holds the page longer gives the capture up, and a turn's work. */
-export const LOCAL_LINE_MS = 100;
-export const LOCAL_TURN_MS = 12;
+/** Without workers: a turn's work on the page. */
+const LOCAL_TURN_MS = 12;
 /** Marks kept, twice (the older half goes first). */
 const KEPT = 1024;
 
-const TIMERS: TrialTimers = { now: () => performance.now(), set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
 const NO_MARKS: ReadonlyMap<string, Marks> = new Map();
 
 export class LineTrial<L extends Line = Line> implements LineMarks {
   /** The builder's lines were tried: what each text gives. */
   onlines: ((by: ReadonlyMap<string, LineAnswer>, lines: readonly L[]) => void) | null = null;
-  /** The capture ran away on a line and is not run any more. */
-  onstuck: ((line: string, ms: number) => void) | null = null;
+  /** It ran away on a line and is not run any more; `part`: the pattern that did. */
+  onstuck: ((line: string, ms: number, part: number) => void) | null = null;
+  /** The worker gave one of the patterns up as slow (D721) and goes on with the others. */
+  onpart: ((part: number, ms: number) => void) | null = null;
   /** An answer takes long (true), and has come (false). */
   onslow: ((on: boolean) => void) | null = null;
   onchange: (() => void) | null = null;
-  /** Why no worker tries the lines (they then run on the page). */
-  broken: string | null = null;
-  /** The pattern `set` was given last ('': none). */
+  /** The key `set` was given last ('': nothing). */
   key = '';
-  /** Workers made and ended, and lines sent (the tests and the harness read them). */
-  made = 0;
-  killed = 0;
+  /** Lines sent (the tests and the harness read it). */
   sent = 0;
 
-  private w: TrialWorkerLike | null = null;
-  private loaded = false;
-  private deaths = 0;
-  private cap: ListCapture | null = null;
-  /** The worker holds `cap`. */
+  private readonly guard: WorkerGuard<Job<L>, LineDone>;
+  private work: LineWork | null = null;
+  /** The worker holds `work`. */
   private told = false;
   private careful = false;
   private stuck = false;
-  private slow = false;
   private gen = 0;
-  private nextId = 1;
-  private out: Flight<L> | null = null;
   private wanted: readonly string[] = [];
   private asked: Ask<L> | null = null;
   private by: Map<string, LineAnswer> = new Map();
   private marks = new Map<string, Marks>();
   private older: ReadonlyMap<string, Marks> = NO_MARKS;
   private before: readonly ReadonlyMap<string, Marks>[] = [];
-  private local: LineRunning | null = null;
+  private local: Running | null = null;
   private turn: unknown = null;
   private gone = false;
 
-  constructor(private readonly spawn: (() => TrialWorkerLike) | null, private readonly tm: TrialTimers = TIMERS, private readonly limitMs = TRIAL_TIMEOUT_MS) {
-    if (!spawn) this.broken = 'This browser cannot start a worker here.';
-    else this.make();
+  /** `perLine`: one line may take the limit, not a whole request (guard.ts). */
+  constructor(spawn: (() => TrialWorkerLike) | null, private readonly tm: TrialTimers = TIMERS, limitMs = TRIAL_TIMEOUT_MS, perLine = false) {
+    this.guard = new WorkerGuard<Job<L>, LineDone>(spawn, tm, limitMs, {
+      message: (j, id, named, fresh) => {
+        const r: LineRequest = { id, marks: j.marks, lines: j.lines, named };
+        if ((fresh || !this.told) && this.work) r.work = this.work;
+        this.told = true;
+        return r;
+      },
+      done: (j, a) => this.receive(j, a),
+      stuck: (j, at, ms) => {
+        const parts = this.work?.kind === 'patterns' ? this.work.list.length : 1, n = Math.floor(at / parts);
+        this.giveUp(n < j.marks.length ? j.marks[n] : j.lines[n - j.marks.length] ?? '', ms, at % parts);
+      },
+      lost: (j) => {
+        if (j.gen === this.gen) this.asked ??= j.ask;
+        if (j.key === this.key && this.wanted.length === 0) this.wanted = j.marks;
+        this.pump();
+      },
+      slow: (on) => this.onslow?.(on),
+    }, perLine);
+    this.guard.ready();
   }
 
-  /** Lines can be tried: there is a capture and it did not run away. */
+  /** Why no worker tries the lines (they then run on the page). */
+  get broken(): string | null {
+    return this.guard.broken;
+  }
+
+  /** Workers made and ended (the tests and the harness read them). */
+  get made(): number {
+    return this.guard.made;
+  }
+
+  get killed(): number {
+    return this.guard.killed;
+  }
+
+  /** Lines can be tried: there is something to run and it did not run away. */
   get ready(): boolean {
-    return this.cap !== null && !this.stuck;
+    return this.work !== null && !this.stuck;
   }
 
   /**
-   * The capture to run from now on (null: none). `key` says what finds its values: with the same key only names, units
-   * or changes of the value differ, so the marks stay, and a runaway stays one. `careful`: a typed regex, whose first lines
-   * are named at once, so a runaway is told after one limit, and whose marks do not go over from the one before.
+   * What to run from now on (null: nothing). `key` says what finds its values: with the same key only names, units or
+   * changes of the value differ, so the marks stay, and a runaway stays one. `careful`: typed, so its first lines are named
+   * at once and a runaway is told after one limit. `carry`: the marks there are go over (`was`) until the new ones come.
    */
-  set(capture: ListCapture | null, key: string, careful = false): void {
+  set(work: LineWork | null, key: string, careful = false, carry = !careful && !this.stuck): void {
     if (this.gone) return;
-    this.cap = capture;
+    this.work = work;
     this.told = false;
     this.local = null;
     this.gen++;
     this.by = new Map();
-    if (!capture) this.asked = null;
-    if (!capture || key !== this.key) {
-      this.before = capture && !careful && !this.stuck ? [this.marks, this.older] : [];
+    if (!work) this.asked = null;
+    if (!work || key !== this.key) {
+      this.before = work && carry ? [this.marks, this.older] : [];
       this.marks = new Map();
       this.older = NO_MARKS;
       this.stuck = false;
       this.careful = careful;
-      this.key = capture ? key : '';
+      this.key = work ? key : '';
       this.wanted = [];
       this.onchange?.();
     }
-    if (this.out && this.out.stage !== 'load') this.leave(this.out);
+    this.guard.stale();
     this.pump();
   }
 
@@ -189,15 +187,14 @@ export class LineTrial<L extends Line = Line> implements LineMarks {
 
   /** Not shown any more: the worker ends, what is known stays. The next lines make a new one. */
   rest(): void {
-    this.kill();
+    this.guard.end();
     this.wanted = [];
     this.asked = null;
-    this.tellSlow(false);
   }
 
   dispose(): void {
     this.gone = true;
-    this.onlines = this.onstuck = this.onslow = this.onchange = null;
+    this.onlines = this.onstuck = this.onpart = this.onslow = this.onchange = null;
     this.tm.clear(this.turn);
     this.rest();
   }
@@ -210,66 +207,6 @@ export class LineTrial<L extends Line = Line> implements LineMarks {
     this.marks.set(text, m);
   }
 
-  private tellSlow(on: boolean): void {
-    if (on === this.slow) return;
-    this.slow = on;
-    this.onslow?.(on);
-  }
-
-  private make(): void {
-    let w: TrialWorkerLike;
-    try {
-      w = this.spawn!();
-    } catch (e) {
-      this.broken = `No worker could be made: ${e instanceof Error ? e.message : String(e)}`;
-      return;
-    }
-    this.made++;
-    this.w = w;
-    this.loaded = this.told = false;
-    w.onmessage = (e) => {
-      if (this.w === w) this.receive(e.data as LineReply);
-    };
-    w.onerror = (e) => {
-      if (this.w !== w) return;
-      e.preventDefault?.();
-      const f = this.out;
-      // a script that does not load: no workers here; one that dies twice without an answer between: these lines do it
-      if (!this.loaded) this.broken = `The trial worker failed: ${e.message || 'it did not load'}`;
-      this.kill();
-      if (this.loaded && f && ++this.deaths > 1) this.runaway(f, this.tm.now() - f.began);
-      else this.pump();
-    };
-  }
-
-  /** An answer for an earlier capture is out: most are a few ms away, and only a worker that holds on to it is ended. */
-  private leave(f: Flight<L>): void {
-    this.tm.clear(f.timer);
-    f.timer = this.tm.set(() => {
-      if (this.out !== f) return;
-      this.kill();
-      this.tellSlow(false);
-      this.pump();
-    }, STALE_MS);
-  }
-
-  /** Ends the worker and forgets what it was at; the askers' wishes stay. */
-  private kill(): void {
-    const f = this.out, w = this.w;
-    this.out = null;
-    if (f) {
-      this.tm.clear(f.timer);
-      if (f.gen === this.gen) this.asked ??= f.ask;
-      if (f.key === this.key && this.wanted.length === 0) this.wanted = f.marks;
-    }
-    if (!w) return;
-    this.w = null;
-    w.onmessage = null;
-    w.onerror = null;
-    w.terminate();
-    this.killed++;
-  }
-
   /** The marks and lines still to try, each text once. */
   private left(): { marks: string[]; lines: string[] } {
     return {
@@ -279,114 +216,49 @@ export class LineTrial<L extends Line = Line> implements LineMarks {
   }
 
   private pump(): void {
-    if (this.gone || this.out || !this.ready) return;
+    if (this.gone || this.guard.busy || !this.ready) return;
     const { marks, lines } = this.left();
     if (marks.length + lines.length === 0) {
       this.give(this.asked);
       return;
     }
-    if (!this.w && !this.broken) this.make();
-    if (this.broken) {
+    if (!this.guard.ready()) {
       this.turn ??= this.tm.set(this.runHere, 0);
       return;
     }
     const ask = this.asked;
     this.asked = null;
     this.wanted = [];
-    this.send(marks, lines, ask, this.careful);
-  }
-
-  private send(marks: readonly string[], lines: readonly string[], ask: Ask<L> | null, named: boolean): void {
-    const f: Flight<L> = { id: this.nextId++, gen: this.gen, key: this.key, marks, lines, ask, named, line: -1, began: 0, stage: 'load', timer: null };
-    this.out = f;
-    const r: LineRequest = { id: f.id, marks, lines, named };
-    if (!this.told && this.cap) r.capture = this.cap;
-    this.told = true;
     this.sent += marks.length + lines.length;
-    if (this.loaded) this.begin(f);
-    else f.timer = this.tm.set(() => this.late(f), START_MS);
-    this.w!.postMessage(r);
+    this.guard.run({ gen: this.gen, key: this.key, marks, lines, ask }, this.careful);
   }
 
-  private begin(f: Flight<L>): void {
-    f.began = this.tm.now();
-    f.stage = 'run';
-    if (f.gen !== this.gen) return this.leave(f);
-    this.tm.clear(f.timer);
-    f.timer = this.tm.set(() => this.late(f), Math.min(SLOW_MS, this.limitMs));
-  }
-
-  private late(f: Flight<L>): void {
-    if (this.out !== f) return;
-    if (f.stage === 'load') {
-      this.broken = `The trial worker did not start within ${START_MS / 1000} s.`;
-      this.kill();
-      this.pump();
-      return;
-    }
-    if (f.stage !== 'grace') {
-      const more = f.stage === 'run' ? this.limitMs - SLOW_MS : 0;
-      f.stage = more > 0 ? 'slow' : 'grace';
-      f.timer = this.tm.set(() => this.late(f), more > 0 ? more : GRACE_MS);
-      this.tellSlow(true);
-      return;
-    }
-    const ms = this.tm.now() - f.began;
-    this.kill();
-    if (!f.named) {
-      // which line? once more, in a new worker that says; what was asked meanwhile waits
-      if (this.asked === f.ask) this.asked = null;
-      if (this.wanted === f.marks) this.wanted = [];
-      this.make();
-      if (this.broken) this.pump();
-      else this.send(f.marks, f.lines, f.ask, true);
-      return;
-    }
-    this.runaway(f, ms);
-  }
-
-  private runaway(f: Flight<L>, ms: number): void {
-    const n = Math.max(0, f.line);
-    this.giveUp(n < f.marks.length ? f.marks[n] : f.lines[n - f.marks.length] ?? '', ms);
-  }
-
-  private giveUp(line: string, ms: number): void {
+  private giveUp(line: string, ms: number, part: number): void {
     this.stuck = true;
-    this.deaths = 0;
     this.wanted = [];
     this.asked = null;
     this.before = [];
-    this.tellSlow(false);
-    this.onstuck?.(line, ms);
+    this.onstuck?.(line, ms, part);
     this.onchange?.();
   }
 
-  private receive(m: LineReply): void {
-    const f = this.out;
-    if (typeof m === 'number') {
-      if (f) f.line = m;
-      return;
-    }
-    if (m.type === 'ready') {
-      this.loaded = true;
-      if (f) this.begin(f);
-      return;
-    }
-    if (!f || m.id !== f.id) return;
-    this.tm.clear(f.timer);
-    this.out = null;
-    this.deaths = 0;
-    this.tellSlow(false);
-    if (f.gen === this.gen) {
+  private receive(j: Job<L>, m: LineDone): void {
+    if (j.gen === this.gen) {
       this.careful = false;
-      f.lines.forEach((t, i) => this.by.set(t, m.lines[i]));
-      this.give(f.ask);
+      j.lines.forEach((t, i) => this.by.set(t, m.lines[i]));
+      this.give(j.ask);
     }
-    if (f.key === this.key && f.marks.length > 0) {
-      f.marks.forEach((t, i) => this.keep(t, m.marks[i]));
+    if (j.key === this.key && j.marks.length > 0) {
+      j.marks.forEach((t, i) => this.keep(t, m.marks[i]));
       this.onchange?.();
+      this.tellSlow(m.slow, j.key);
     }
     this.pump();
+  }
+
+  /** The patterns given up as slow, while what ran is still what is set. */
+  private tellSlow(slow: readonly number[] | undefined, key: string): void {
+    if (slow) for (let i = 0; i < slow.length && key === this.key; i += 2) this.onpart?.(slow[i], slow[i + 1]);
   }
 
   /** The builder gets the answers for what it asked; those of lines gone by are let go. */
@@ -406,24 +278,35 @@ export class LineTrial<L extends Line = Line> implements LineMarks {
   private readonly runHere = (): void => {
     this.turn = null;
     if (this.gone || !this.ready) return;
-    const run = (this.local ??= new LineRunning(this.cap!));
+    const run = (this.local ??= runningOf(this.work!)), key = this.key;
     const { marks, lines } = this.left();
     const t0 = this.tm.now();
     let t = t0, n = 0, marked = false;
+    // which of several patterns took longest on the line
+    let part = 0, since = t0, worst = 0, worstMs = -1;
+    const next = (p: number, now: number): void => {
+      if (now - since > worstMs) [worst, worstMs] = [part, now - since];
+      part = p;
+      since = now;
+    };
+    const say = run.parts > 1 ? (p: number) => next(p, this.tm.now()) : undefined;
     for (; n < marks.length + lines.length && (n === 0 || t - t0 < LOCAL_TURN_MS); n++) {
       const mark = n < marks.length, text = mark ? marks[n] : lines[n - marks.length];
+      since = t;
+      worstMs = -1;
       if (mark) {
-        this.keep(text, run.marks(text));
+        this.keep(text, run.marks(text, say));
         marked = true;
       } else this.by.set(text, run.values(text));
       const now = this.tm.now();
       if (now - t > LOCAL_LINE_MS) {
-        this.giveUp(text, now - t);
-        return;
+        next(0, now);
+        return this.giveUp(text, now - t, worst);
       }
       t = now;
     }
     if (marked) this.onchange?.();
+    this.tellSlow(run.slow?.(), key);
     this.pump();
   };
 }

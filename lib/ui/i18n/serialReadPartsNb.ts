@@ -21,6 +21,8 @@ export const nb: Record<keyof typeof en, string> = {
   'serialSend.find.n': '{n} linjer',
   'serialSend.find.none': 'Ingen linjer',
   'serialSend.find.bad': 'Ikke et gyldig mønster',
+  'serialSend.find.runaway': 'Slått av: dette regulære uttrykket brukte {ms} ms på linjen «{line}» og ble stoppet. Det brukes ikke før det endres eller slås på igjen.',
+  'serialSend.find.held': 'Slått av: seriellmotoren sto stille mens dette regulære uttrykket kjørte, og ble startet på nytt. Det brukes ikke før det endres eller slås på igjen.',
   'serialSend.find.searching': 'Søker … {p}',
   'serialSend.find.prev': 'Forrige (Shift+Enter)',
   'serialSend.find.next': 'Neste (Enter)',

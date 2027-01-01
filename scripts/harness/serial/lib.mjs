@@ -139,7 +139,8 @@ export function bundleSerial(outDir) {
     for (const f of readdirSync(join(outDir, dir), { withFileTypes: true })) {
       if (f.isDirectory()) walk(join(dir, f.name), `${prefix}${f.name}/`);
       else if (f.name.endsWith('.js') && !f.name.endsWith('.test.js') && !TEST_ONLY.includes(f.name)) {
-        const code = readFileSync(join(outDir, dir, f.name), 'utf8');
+        // BL857: `import.meta` cannot run in a classic script, so the tool's worker makes its search worker from a page's own path
+        const code = f.name === 'spawnSearch.js' ? "exports.spawnSearchWorker = () => new Worker('/search-worker.js');" : readFileSync(join(outDir, dir, f.name), 'utf8');
         parts.push(`defs[${JSON.stringify(prefix + f.name.slice(0, -3))}] = function (exports, require, module) {\n${code}\n};`);
       }
     }

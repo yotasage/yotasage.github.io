@@ -5,14 +5,16 @@
 // (FindBar.tsx) through FindHost and FilterHost. A find or a filter keeps a previewed tab (D460).
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { QueryHandle, SerialClient } from '../../lib/serial/client';
-import { compileQuery, type Matcher, type Query } from '../../lib/serial/find';
+import { compileQuery, type Matcher } from '../../lib/serial/find';
 import type { SourceMirror } from '../../lib/serial/mirror';
+import { HeldFilters } from '../../lib/serial/page/heldFilters';
 import type { FilterSpec } from '../../lib/serial/page/readingSettings';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { WaitHandle } from '../../lib/waits/registry';
 import type { FilterHost, FindHost } from './FindBar';
+import { PatternFind } from './patternFind';
 import type { TerminalView } from './terminalView';
-import type { FilterInfo, FindInfo, FindState } from './useReading';
+import { filterKey, filterNotes, filterRuns, queryOf, riskyFilter, type FilterInfo, type FindInfo, type FindState, type RanAway } from './useReading';
 import { waits } from './waits';
 
 interface Deps {
@@ -39,8 +41,6 @@ interface Run {
 }
 
 const now = (): number => performance.now();
-const queryOf = (f: Pick<FilterSpec, 'text' | 'regex' | 'caseSensitive'>): Query => ({ text: f.text, regex: f.regex, caseSensitive: f.caseSensitive });
-const filterKey = (list: readonly FilterSpec[]): string => JSON.stringify(list.filter((f) => f.on && f.text).map((f) => [f.text, f.regex, f.caseSensitive, f.mode]));
 const NO_SEAL = { seal: () => undefined };
 
 export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () => void; openFilter: () => void } {
@@ -51,8 +51,12 @@ export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () =
   const [findInfo, setFindInfo] = useState<FindInfo | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterInfo, setFilterInfo] = useState<FilterInfo | null>(null);
+  const [patternFind] = useState(() => new PatternFind());
+  const [heldFilters] = useState(() => new HeldFilters());
+  const [heldRev, setHeldRev] = useState(0);
+  const [again, setAgain] = useState(0);
   const run = useRef<Run>({ h: null, matcher: null, current: -1, wait: null, timer: 0 });
-  const fr = useRef<{ key: string; src: string; h: QueryHandle; t0: number; wait: WaitHandle | null } | null>(null);
+  const fr = useRef<{ key: string; src: string; h: QueryHandle; ran: FilterSpec[]; t0: number; wait: WaitHandle | null } | null>(null);
   const findFocus = useRef<(() => void) | null>(null);
 
   // --- find --------------------------------------------------------------------------------------------------------
@@ -74,7 +78,7 @@ export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () =
     const i = r.current >= 0 ? h.list.lowerBound(r.current) : -1;
     setFindInfo({
       matches: h.list.length, index: i >= 0 && i < h.list.length && h.list.at(i) === r.current ? i + 1 : 0, done: h.done,
-      share: h.total > 0 ? Math.min(1, h.scanned / h.total) : 0, error: h.error, slow: !h.done,
+      share: h.total > 0 ? Math.min(1, h.scanned / h.total) : 0, error: h.error, slow: !h.done, stuck: null,
     });
   }, []);
 
@@ -91,40 +95,53 @@ export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () =
     if (run.current.h !== h) return;
     if (line >= 0) {
       r.current = line;
-      viewRef.current?.setFind(r.matcher, line);
+      viewRef.current?.setFind(r.matcher, line, patternFind.marks);
       viewRef.current?.scrollToLine(line, 'center');
     }
     showInfo();
-  }, [showInfo, viewRef]);
+  }, [patternFind, showInfo, viewRef]);
+
+  /** BL856, BL857: the pattern ran away on a line: the find stops and says so. */
+  const stopFind = useCallback((s: RanAway) => {
+    endFind();
+    patternFind.end();
+    viewRef.current?.setFind(null);
+    setFindInfo({ matches: 0, index: 0, done: true, share: 1, error: null, slow: false, stuck: s });
+  }, [endFind, patternFind, viewRef]);
 
   useEffect(() => {
     endFind();
     const v = viewRef.current, c = d.client();
     if (!find.open || !find.text || !mirror || !src || !c) {
+      patternFind.end();
       v?.setFind(null);
       setFindInfo(null);
       return;
     }
     const q = compileQuery({ text: find.text, regex: find.regex, caseSensitive: find.caseSensitive });
     if (q.error !== undefined) {
+      patternFind.end();
       v?.setFind(null);
-      setFindInfo({ matches: 0, index: 0, done: true, share: 1, error: q.error, slow: false });
+      setFindInfo({ matches: 0, index: 0, done: true, share: 1, error: q.error, slow: false, stuck: null });
       return;
     }
     const r = run.current;
-    r.matcher = q.matcher;
+    r.matcher = q.matcher.bounded ? q.matcher : null;
+    if (r.matcher) patternFind.end();
+    else patternFind.start(q.matcher, () => viewRef.current?.setFind(null, run.current.current, patternFind.marks), stopFind);
     r.h = c.find(src, q.matcher.query);
     r.wait = waits.begin({ kind: 'find', name: find.text });
     r.timer = window.setTimeout(showInfo, 160);
-    v?.setFind(q.matcher, -1);
+    v?.setFind(r.matcher, -1, patternFind.marks);
     if (tab) d.keep(tab);
     const following = v?.following ?? true;
     void goTo(following ? mirror.end - 1 : Math.max(mirror.first, v?.topLine() ?? mirror.first), following ? -1 : 1, true);
     // the mirror's own lines grow while it is read; the query follows them in the worker
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [find, src, mirror, endFind, goTo, showInfo, viewRef]);
+  }, [find, again, src, mirror, endFind, goTo, patternFind, showInfo, stopFind, viewRef]);
 
   const setFind = useCallback((patch: Partial<FindState>) => setFindState((f) => ({ ...f, ...patch })), []);
+  const findAgain = useCallback(() => setAgain((n) => n + 1), []);
   const findNext = useCallback((dir: 1 | -1) => {
     const r = run.current, m = live.current.mirror;
     if (!r.h) return;
@@ -143,14 +160,9 @@ export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () =
   // --- filters -----------------------------------------------------------------------------------------------------
   const filterStats = useCallback(() => {
     const f = fr.current, m = live.current.mirror;
-    const errors: Record<string, string> = {};
-    for (const x of live.current.filters) {
-      if (!x.on || !x.text) continue;
-      const q = compileQuery(queryOf(x));
-      if (q.error !== undefined) errors[x.id] = q.error;
-    }
+    const { errors, stuck, any } = filterNotes(live.current.filters, live.current.src ?? '', heldFilters);
     if (!f || !m || f.src !== live.current.src) {
-      setFilterInfo(Object.keys(errors).length ? { visible: 0, hidden: 0, done: true, share: 1, slow: false, errors } : null);
+      setFilterInfo(any ? { visible: 0, hidden: 0, done: true, share: 1, slow: false, errors, stuck } : null);
       return;
     }
     const h = f.h;
@@ -160,26 +172,30 @@ export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () =
     } else f.wait?.progress(h.total > 0 ? h.scanned / h.total : null);
     setFilterInfo({
       visible: h.list.length, hidden: Math.max(0, Math.min(m.size, h.scanned) - h.list.length), done: h.done,
-      share: h.total > 0 ? Math.min(1, h.scanned / h.total) : 0, slow: !h.done && now() - f.t0 > 150, errors,
+      share: h.total > 0 ? Math.min(1, h.scanned / h.total) : 0, slow: !h.done && now() - f.t0 > 150, errors, stuck,
     });
-  }, []);
+  }, [heldFilters]);
 
-  const fKey = filterKey(filters);
+  const allKey = filterKey(filters);
   useEffect(() => {
-    const c = d.client(), f = fr.current;
+    const c = d.client(), f = fr.current, use = heldFilters.use(src ?? '', live.current.filters), fKey = filterKey(use);
     if (f && (f.key !== fKey || f.src !== src)) {
       c?.endQuery(f.h);
       f.wait?.end();
       fr.current = null;
     }
     if (c && src && mirror && fKey !== '[]' && !fr.current) {
-      const qs = live.current.filters.filter((x) => x.on && x.text && compileQuery(queryOf(x)).error === undefined).map((x) => ({ query: queryOf(x), mode: x.mode }));
-      if (qs.length) fr.current = { key: fKey, src, h: c.filter(src, qs), t0: now(), wait: waits.begin({ kind: 'filter' }) };
+      const ran = filterRuns(use);
+      if (ran.length) fr.current = { key: fKey, src, ran, h: c.filter(src, ran.map((x) => ({ query: queryOf(x), mode: x.mode }))), t0: now(), wait: waits.begin({ kind: 'filter' }) };
     }
     viewRef.current?.setRows(fr.current ? fr.current.h.list : null);
     filterStats();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fKey, src, mirror, filterStats, viewRef]);
+  }, [allKey, heldRev, src, mirror, filterStats, heldFilters, viewRef]);
+  const filterAgain = useCallback((f: FilterSpec) => {
+    if (live.current.src) heldFilters.free(live.current.src, f);
+    setHeldRev((n) => n + 1);
+  }, [heldFilters]);
 
   // query updates: the counts and the view
   const c0 = d.client();
@@ -187,6 +203,14 @@ export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () =
     if (!c0) return undefined;
     let raf = 0;
     const off = c0.on('query', (h: QueryHandle) => {
+      if (h.stuck) {
+        if (h === run.current.h) return stopFind(h.stuck);
+        const f = fr.current;
+        if (f && f.h === h) {
+          heldFilters.hold(f.src, f.ran, h.stuck, riskyFilter);
+          setHeldRev((n) => n + 1);
+        }
+      }
       if (h === run.current.h || h === fr.current?.h) {
         viewRef.current?.refresh();
         if (!raf) raf = requestAnimationFrame(() => {
@@ -200,17 +224,18 @@ export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () =
       off();
       cancelAnimationFrame(raf);
     };
-  }, [c0, viewRef, showInfo, filterStats]);
+  }, [c0, viewRef, showInfo, filterStats, heldFilters, stopFind]);
 
   useEffect(() => () => {
     endFind();
+    patternFind.dispose();
     const f = fr.current;
     if (f) {
       live.current.client()?.endQuery(f.h);
       f.wait?.end();
       fr.current = null;
     }
-  }, [endFind]);
+  }, [endFind, patternFind]);
 
   const setFilters = useCallback((list: FilterSpec[]) => {
     const k = live.current.tab;
@@ -223,7 +248,7 @@ export function useLogReading(d: Deps): FindHost & FilterHost & { openFind: () =
   }, []);
 
   return useMemo(() => ({
-    t, find, setFind, findInfo, findNext, closeFind, findFocus, openFind,
-    filterList: filters as FilterSpec[], filterInfo, active: tab, filterOpen, setFilterOpen, setFilters, openFilter, history: NO_SEAL,
-  }), [t, find, setFind, findInfo, findNext, closeFind, openFind, filters, filterInfo, tab, filterOpen, setFilters, openFilter]);
+    t, find, setFind, findInfo, findNext, findAgain, closeFind, findFocus, openFind,
+    filterList: filters as FilterSpec[], filterInfo, filterAgain, active: tab, filterOpen, setFilterOpen, setFilters, openFilter, history: NO_SEAL,
+  }), [t, find, setFind, findInfo, findNext, findAgain, closeFind, openFind, filters, filterInfo, filterAgain, tab, filterOpen, setFilters, openFilter]);
 }

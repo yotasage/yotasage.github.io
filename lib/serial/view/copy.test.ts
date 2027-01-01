@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LineList, runSliced } from '../find';
+import { LineList } from '../find';
+import { runSliced } from '../scan';
 import { CLEAR, GAP, LineStore, NOTE, SENT } from '../store';
 import { copyRange, markEscapes, SAVE_WORDS, saveHeader, TextSave } from './copy';
 import type { RowSource } from './source';

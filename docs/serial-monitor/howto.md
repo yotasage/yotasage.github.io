@@ -129,6 +129,8 @@ list of captures says where it comes from. The Guide's chapter of the same name 
 - **Filter** (Ctrl+Shift+F) shows only, or hides, the lines that match; loggers still see every line. A bar in the
   terminal marks hidden lines and opens them.
 - **Colours** colours lines or matches; the first rule in the list wins.
+- A regular expression in any of the three that takes over a second on one line is turned off, and the page names the
+  line. The lines and the loggers go on. Change it, or choose **Turn on again**.
 - **Marks** (Ctrl+B) bookmarks a line; Alt+↑ and Alt+↓ jump between them.
 - **Macros** in the row under the send bar send a text with one click or a key; a macro can repeat, and can be sent on
   every connect. Right-click a macro to edit it.

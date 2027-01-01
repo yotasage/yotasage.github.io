@@ -3,11 +3,9 @@ import assert from 'node:assert/strict';
 
 import { fireHoseLine } from './devices/fireHose';
 import { createRandom } from './devices/random';
-import {
-  compileQuery, FilterView, findNearest, LineList, matchesLine, ROWS_BASE, runSliced, Search, type Filter, type Matcher,
-  type Progress, type Query,
-} from './find';
+import { compileQuery, LineList, matchesLine, ROWS_BASE, type Matcher, type Query } from './find';
 import { LineSplitter } from './lines';
+import { FilterView, findNearest, runSliced, Search, type Filter, type Progress } from './scan';
 import { BLOCK_LINES, LineStore } from './store';
 import { Queries } from './worker/queries';
 
@@ -304,7 +302,8 @@ test('find: a filter started at the top line of a view lists that line first', (
   assert.deepEqual(view.visible.toArray(), want);
 });
 
-test('queries: the deltas, applied as the page does in any order of arrival, give the brute-force list', async () => {
+// a pattern scanned here, and one that could run away, which PatternSearch scans (here itself, as the test gives it no worker)
+for (const query of [{ text: '^0{3,9}1\\d', regex: true }, QUERIES[8]]) test(`queries: the deltas of ${query.text}, applied as the page does in any order of arrival, give the brute-force list`, async () => {
   const lines = makeLines(14, 3 * BLOCK_LINES * 8);
   const store = new LineStore({ lines: 9 * BLOCK_LINES });
   const sp = new LineSplitter(store);
@@ -313,10 +312,10 @@ test('queries: the deltas, applied as the page does in any order of arrival, giv
   // a clock far behind performance.now(): every slice's deadline has passed, so each step scans one stretch
   const qs = new Queries(() => {}, () => -1e9);
   let pres = 0;
-  const m = compile(QUERIES[8]);
+  const m = compile(query);
   try {
-    qs.filter(1, 's', store, [{ query: QUERIES[8], mode: 'show' }]);
-    qs.find(2, 's', store, QUERIES[8]);
+    qs.filter(1, 's', store, [{ query, mode: 'show' }]);
+    qs.find(2, 's', store, query);
     const pages = new Map([[1, new LineList(ROWS_BASE)], [2, new LineList(ROWS_BASE)]]);
     const rows = new Map<number, number>();
     const done = new Map<number, boolean>();

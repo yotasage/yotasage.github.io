@@ -51,6 +51,7 @@ import { w2Connect, w2Loggers } from './ui-w2.mjs';
 import { w6Phone, w6Start } from './ui-w6.mjs';
 import { w4Keys, w4Phone, w4Values } from './ui-w4.mjs';
 import { l6TwoTools } from './ui-l6.mjs';
+import { bl856Find, bl856Perf, bl857Filter, bl857Million, bl858Rules } from './ui-bl856.mjs';
 import { bl854Logger, bl854Perf, bl854Steps, bl854Values } from './ui-bl854.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs, U1b's in ui-u1b.mjs). */
@@ -94,6 +95,10 @@ AREAS.keys = also(AREAS.keys, w4Keys);
 /** BL854: a capture that runs away on a line that comes later, and the marks at full speed (ui-bl854.mjs). */
 AREAS.values = also(AREAS.values, bl854Values, bl854Steps, bl854Logger);
 AREAS.perf = also(AREAS.perf, bl854Perf);
+/** BL856–BL858: a find, a filter and a colour rule whose pattern runs away on a line (ui-bl856.mjs). */
+AREAS.find = also(AREAS.find, bl856Find, bl857Filter, bl857Million);
+AREAS.rules = also(AREAS.rules, bl858Rules);
+AREAS.perf = also(AREAS.perf, bl856Perf);
 /** L6 (D36): the storage manager with two tools' logs in the browser (ui-l6.mjs). */
 AREAS.files = also(AREAS.files, l6TwoTools);
 

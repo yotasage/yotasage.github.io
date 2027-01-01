@@ -4,6 +4,7 @@
 import { SerialCore } from './core';
 import type { Command } from './protocol';
 import type { SerialLike } from '../ports';
+import { spawnSearchWorker } from './spawnSearch';
 
 interface WorkerScope {
   postMessage(msg: unknown, transfer: Transferable[]): void;
@@ -14,5 +15,5 @@ interface WorkerScope {
 
 const scope = self as unknown as WorkerScope;
 scope.__serialWorker = '__SERIAL_WORKER__';
-const core = new SerialCore({ post: (m, t) => scope.postMessage(m, t ?? []), serial: scope.navigator.serial ?? null, local: false });
+const core = new SerialCore({ post: (m, t) => scope.postMessage(m, t ?? []), serial: scope.navigator.serial ?? null, local: false, spawnSearch: spawnSearchWorker });
 scope.onmessage = (e) => core.handle(e.data as Command);

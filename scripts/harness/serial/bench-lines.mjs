@@ -18,7 +18,8 @@ if (!dir) {
 const require = createRequire(join(dir, 'bench.js'));
 const { LineStore } = require('./serial/store.js');
 const { LineSplitter } = require('./serial/lines.js');
-const { compileQuery, FilterView, findNearest, Search } = require('./serial/find.js');
+const { compileQuery } = require('./serial/find.js');
+const { FilterView, findNearest, Search } = require('./serial/scan.js');
 const { fireHoseLine } = require('./serial/devices/fireHose.js');
 
 const rows = [];

@@ -163,7 +163,8 @@ test('client: the first 12 000 lines of the fire hose arrive whole, find and val
   const q = c.find('h', { text: String.raw`^\d{9}[05] `, regex: true });
   // Waits for the lines and the batches themselves, not for 1.2 s (T2: what the hose gives in 1.2 s, and how long
   // the page takes over a batch, are in core.timing.test.ts).
-  await until('over 12 000 lines in over 20 batches', () => m.size > 12_000 && c.recv.batches > 20, 20_000);
+  // (the find has batches of its own, so the values are waited for too)
+  await until('over 12 000 lines in over 20 batches, and 10 values', () => m.size > 12_000 && c.recv.batches > 20 && (c.values.get(key)?.count ?? 0) > 10, 20_000);
   await c.closeSource('h');
   await until('closed', () => m.state.kind === 'closed');
   const texts = await allRows(m);
@@ -220,6 +221,10 @@ test('watchdog: a silent worker is called stalled; restart brings sources, logge
   const pairs = await c.addLogger({ name: 'pairs', format: 'csv', captures: [{ kind: 'values', names: ['a'] }] });
   const m = await c.openSource('lab', { kind: 'device', device: 'lab-board' });
   await until('help text', () => m.size > 5);
+  // BL857 (D734): this worker can make no other, so a pattern that could run away runs in it
+  const risky = c.find('lab', { text: 'T1 \\d+', regex: true }), plain = c.find('lab', { text: 'T1' });
+  await until('both searched', () => risky.here && risky.done && plain.done);
+  assert.equal(plain.here, false);
   let stalledAfter = -1;
   c.on('stall', () => (stalledAfter = Date.now() - t0));
   const t0 = Date.now();
@@ -240,6 +245,11 @@ test('watchdog: a silent worker is called stalled; restart brings sources, logge
   assert.equal(byKey.get(rx)!.state, 'paused');
   assert.equal(byKey.get(rx)!.pause!.kind, 'restart');
   assert.deepEqual([byKey.get(lines)!.state, byKey.get(pairs)!.state], ['paused', 'running'], 'held when a regex of its own may have stopped the worker');
+  assert.deepEqual([risky.stuck?.n, risky.stuck?.line, risky.stuck?.ms, plain.stuck], [-1, '', restarted, null], 'the find that may have done it is held, the plain one is not');
+  await until('the plain find again', () => plain.list.length > 0);
+  assert.equal(risky.list.length, 0);
+  const again = c.find('lab', { text: 'T1 \\d+', regex: true });
+  await until('turned on again', () => again.list.length > 0 && again.stuck === null);
   await c.dispose();
 });
 

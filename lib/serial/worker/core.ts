@@ -11,6 +11,7 @@ import { DeviceTimeRule } from '../../logging/deviceTime';
 import type { DirLike } from '../../logging/files';
 import type { Journal } from '../../logging/journal';
 import type { Logger } from '../../logging/logger';
+import type { TrialWorkerLike } from '../../logging/worker/trialClient';
 import { SERIAL_ROOT } from '../../logging/root';
 import { LogHost } from '../../logging/worker/host';
 import { PortManager, type SerialLike } from '../ports';
@@ -34,6 +35,8 @@ export interface CoreEnv {
   local: boolean;
   /** The journal's root (default OPFS `serial/`). */
   root?: () => Promise<DirLike>;
+  /** Makes the worker that searches for patterns that could run away (BL857). */
+  spawnSearch?: () => TrialWorkerLike;
 }
 
 const encoder = new TextEncoder();
@@ -122,7 +125,7 @@ export class SerialCore {
     this.queries = new Queries(() => {
       this.other = true;
       this.schedule();
-    });
+    }, now, env.spawnSearch);
     this.repeats = new Repeats({
       now,
       wait: repeatWait,
@@ -325,7 +328,7 @@ export class SerialCore {
         this.queries.remove(cmd.qid);
         return;
       case 'nearest':
-        return this.reply(cmd.req, this.queries.nearest(cmd.qid, cmd.from, cmd.dir));
+        return this.queries.nearest(cmd.qid, cmd.from, cmd.dir, (line) => this.reply(cmd.req, line));
       case 'frame':
         return this.frame(cmd.ms);
       case 'stats':

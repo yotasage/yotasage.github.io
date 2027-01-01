@@ -12,7 +12,7 @@
 // slices with a deadline (find.ts's `runSliced` drives it) into string parts for a Blob.
 
 import { MARK } from '../ansi';
-import type { Progress } from '../find';
+import type { Progress } from '../scan';
 import { BLOCK_LINES, CLEAR, GAP, MARKS, NOTE, SENT } from '../store';
 import type { RowList } from './select';
 import type { RowSource } from './source';

@@ -2,16 +2,31 @@
 // case, the count of matching lines and the current one's place, next and previous (Enter, Shift+Enter), the scan's
 // progress once it passes 150 ms. Filters: show only / hide, several at once, each on or off, the lines hidden; the bar
 // stays while any filter exists, so a hidden line is never hidden without a word.
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { newFilterId, type FilterSpec } from '../../lib/serial/page/readingSettings';
 import css from '../../styles/SerialSend.module.css';
-import type { Reading } from './useReading';
+import type { RanAway, Reading } from './useReading';
 import '../../lib/ui/i18nRegister/serialReadParts';
+import '../../lib/ui/i18nRegister/serialRules';
 
 /** What the find bar reads: the Monitor's Reading, or a Logs view tab's (U3b, useLogReading.ts). */
-export type FindHost = Pick<Reading, 't' | 'find' | 'setFind' | 'findInfo' | 'findNext' | 'closeFind' | 'findFocus'>;
+export type FindHost = Pick<Reading, 't' | 'find' | 'setFind' | 'findInfo' | 'findNext' | 'findAgain' | 'closeFind' | 'findFocus'>;
 /** What the filter bar reads (its undo history only seals a typed run). */
-export type FilterHost = Pick<Reading, 't' | 'filterList' | 'filterInfo' | 'active' | 'filterOpen' | 'setFilterOpen' | 'setFilters'> & { history: { seal(): void } };
+export type FilterHost = Pick<Reading, 't' | 'filterList' | 'filterInfo' | 'filterAgain' | 'active' | 'filterOpen' | 'setFilterOpen' | 'setFilters'> & { history: { seal(): void } };
+
+/** How much of the line a pattern ran away on is named (as the capture builder does). */
+const NAMED_CHARS = 40;
+
+/** BL856, BL857: a pattern that was stopped says on which line, and has its way back. */
+function Stopped({ t, s, again, testId }: { t: FindHost['t']; s: RanAway; again: () => void; testId: string }) {
+  const line = s.line.length > NAMED_CHARS ? `${s.line.slice(0, NAMED_CHARS)}…` : s.line;
+  return (
+    <span className={css.err} role="alert" data-testid={testId}>
+      {t(s.line ? 'serialSend.find.runaway' : 'serialSend.find.held', { ms: Math.round(s.ms), line })}{' '}
+      <button type="button" className={css.link} onClick={again} data-testid={`${testId}-again`}>{t('serialSend.rules.resume')}</button>
+    </span>
+  );
+}
 
 const pctText = (x: number) => `${Math.floor(x * 100)} %`;
 
@@ -31,13 +46,13 @@ export function FindBar({ rd }: { rd: FindHost }) {
   if (!find.open) return null;
   let count = '';
   if (fi?.error) count = t('serialSend.find.bad');
-  else if (fi && find.text) {
+  else if (fi && !fi.stuck && find.text) {
     const n = fi.matches.toLocaleString();
     count = fi.matches === 0 ? (fi.done ? t('serialSend.find.none') : '') : fi.index > 0 ? t('serialSend.find.of', { i: fi.index.toLocaleString(), n }) : t('serialSend.find.n', { n });
     if (!fi.done && fi.matches > 0) count += '+';
   }
   return (
-    <div className={css.bar} role="search" aria-label={t('serialSend.find.label')} data-testid="serial-find">
+    <div className={`${css.bar} ${fi?.stuck ? css.compact : ''}`} role="search" aria-label={t('serialSend.find.label')} data-testid="serial-find">
       <input
         ref={field}
         className={`${css.input} ${css.barField}`}
@@ -54,7 +69,7 @@ export function FindBar({ rd }: { rd: FindHost }) {
         }}
         placeholder={t('serialSend.find.placeholder')}
         aria-label={t('serialSend.find.label')}
-        aria-invalid={!!fi?.error}
+        aria-invalid={!!(fi?.error || fi?.stuck)}
         spellCheck={false}
         data-testid="serial-find-field"
       />
@@ -71,6 +86,7 @@ export function FindBar({ rd }: { rd: FindHost }) {
       <button type="button" className={css.icon} disabled={!fi || fi.matches === 0} title={t('serialSend.find.next')} aria-label={t('serialSend.find.next')} onClick={() => rd.findNext(1)} data-testid="serial-find-next">↓</button>
       {fi?.error && <span className={css.errText}>{fi.error}</span>}
       <button type="button" className={css.x} onClick={rd.closeFind} title={t('serialSend.find.close')} aria-label={t('serialSend.find.close')} data-testid="serial-find-close">×</button>
+      {fi?.stuck && <Stopped t={t} s={fi.stuck} again={rd.findAgain} testId="serial-find-stuck" />}
     </div>
   );
 }
@@ -92,6 +108,7 @@ export function FilterBar({ rd }: { rd: FilterHost }) {
         <span className={css.count} role="status" aria-live="polite" data-testid="serial-filter-count">{on.length ? hiddenText : ''}</span>
         <button type="button" className={css.link} onClick={() => rd.setFilterOpen(true)} data-testid="serial-filter-edit">{t('serialSend.filter.edit')}</button>
         <button type="button" className={css.link} onClick={() => rd.setFilters([], t('serialSend.undo.filterClear'))} data-testid="serial-filter-clear">{t('serialSend.filter.clear')}</button>
+        {on.map((f) => fi?.stuck[f.id] && <Stopped key={f.id} t={t} s={fi.stuck[f.id]} again={() => rd.filterAgain(f)} testId="serial-filter-stuck" />)}
       </div>
     );
   }
@@ -99,7 +116,8 @@ export function FilterBar({ rd }: { rd: FilterHost }) {
     <div className={`${css.bar} ${css.filters}`} role="group" aria-label={t('serialSend.filter.label')} data-testid="serial-filter">
       <div className={css.filterRows}>
         {list.map((f) => (
-          <div key={f.id} className={`${css.filterRow} ${f.on ? '' : css.off}`} data-testid="serial-filter-row">
+          <Fragment key={f.id}>
+          <div className={`${css.filterRow} ${f.on ? '' : css.off}`} data-testid="serial-filter-row">
             <input type="checkbox" checked={f.on} title={t('serialSend.filter.on')} aria-label={t('serialSend.filter.on')} onChange={(e) => put(f.id, { on: e.target.checked }, t(e.target.checked ? 'serialSend.undo.filterOn' : 'serialSend.undo.filterOff', { what: what(f) }))} />
             <select className={css.sel} value={f.mode} aria-label={t('serialSend.filter.mode')} onChange={(e) => put(f.id, { mode: e.target.value as FilterSpec['mode'] }, t('serialSend.undo.filterMode', { what: what(f) }))} data-testid="serial-filter-mode">
               <option value="show">{t('serialSend.filter.show')}</option>
@@ -120,7 +138,7 @@ export function FilterBar({ rd }: { rd: FilterHost }) {
               }}
               placeholder={t('serialSend.filter.placeholder')}
               aria-label={t('serialSend.filter.text')}
-              aria-invalid={!!fi?.errors[f.id]}
+              aria-invalid={!!(fi?.errors[f.id] || fi?.stuck[f.id])}
               spellCheck={false}
               data-testid="serial-filter-field"
             />
@@ -129,6 +147,8 @@ export function FilterBar({ rd }: { rd: FilterHost }) {
             {fi?.errors[f.id] && <span className={css.errText} title={fi.errors[f.id]}>{t('serialSend.find.bad')}</span>}
             <button type="button" className={css.x} title={t('serialSend.filter.remove')} aria-label={t('serialSend.filter.remove')} onClick={() => rd.setFilters(list.filter((x) => x.id !== f.id), t('serialSend.undo.filterRemove', { what: what(f) }))}>×</button>
           </div>
+          {fi?.stuck[f.id] && <Stopped t={t} s={fi.stuck[f.id]} again={() => rd.filterAgain(f)} testId="serial-filter-stuck" />}
+          </Fragment>
         ))}
       </div>
       <div className={css.filterSide}>

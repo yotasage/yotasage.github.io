@@ -79,7 +79,7 @@ interface Probe {
 }
 
 const OVERSCAN = 4;
-/** BL854: how long new lines wait for their capture marks at most, and how long none wait after that was too short. */
+/** BL854: how long new lines wait for the marks a worker finds at most, and how long none wait after that was too short. */
 const HOLD_MS = 60, NO_HOLD_MS = 500;
 
 export class TerminalView {
@@ -167,7 +167,8 @@ export class TerminalView {
   dispose(): void {
     cancelAnimationFrame(this.raf);
     window.clearTimeout(this.held);
-    if (this.painter.marks) this.painter.marks.onchange = null;
+    for (const m of [this.painter.marks, this.painter.found]) if (m) m.onchange = null;
+    this.painter.coloured?.end();
     this.input.dispose();
     this.ro.disconnect();
     const s = this.p.scroller;
@@ -281,10 +282,15 @@ export class TerminalView {
     this.invalidate();
   }
 
-  /** Find highlights (S5b sets the matcher; `current` is the line find stepped to). */
-  setFind(q: Matcher | null, current = -1): void {
+  /** Find highlights (`current` is the line find stepped to): `q` is searched in the drawn rows here, `marks` are those
+   * of a pattern that is not, found in a worker (BL856). */
+  setFind(q: Matcher | null, current = -1, marks: LineMarks | null = null): void {
     this.find = q;
     this.current = current;
+    if (marks !== this.painter.found) {
+      this.follows(this.painter.found, marks);
+      this.painter.found = marks;
+    }
     this.invalidate();
   }
 
@@ -294,14 +300,18 @@ export class TerminalView {
    * most HOLD_MS), so no line of a fast stream is drawn bare; else the rows are drawn at once and their marks after.
    */
   setMarker(m: LineMarks | null): void {
-    const old = this.painter.marks;
-    if (old) old.onchange = null;
+    this.follows(this.painter.marks, m);
     this.painter.marks = m;
+    this.invalidate();
+  }
+
+  /** Marks that come are drawn: at the next frame, or at once when a paint waits for them. */
+  private follows(old: LineMarks | null, m: LineMarks | null): void {
+    if (old) old.onchange = null;
     if (m) m.onchange = () => {
       if (this.held === 0) this.invalidate();
       else this.paint(this.src);
     };
-    this.invalidate();
   }
 
   /** No paint waits any more: one is drawn, or there is no source to draw. */
@@ -329,9 +339,17 @@ export class TerminalView {
   /** Colour rules (S5b, D129): drawn over the rows' own colours; null for none. `again` (BL668): the same set colours
    * differently now (a rule turned on again), so its rows are drawn again. */
   setRules(set: ColorRuleSet | null, again = false): void {
-    if (set === this.painter.rules && !again) return;
-    this.painter.rules = set;
-    for (const r of this.pool) r.key = '';
+    const p = this.painter;
+    if (set === p.rules && !again) return;
+    p.rules = set;
+    // BL858: this view's look at the matches of the rules searched in a worker
+    p.coloured?.end();
+    p.coloured = set?.tried?.tap() ?? null;
+    this.follows(null, p.coloured);
+    for (const r of this.pool) {
+      r.key = '';
+      r.hits = null;
+    }
     this.invalidate();
   }
 
@@ -624,7 +642,7 @@ export class TerminalView {
       if (md.line === m.end && m.partial) this.painter.partialRow(md, m, this.fmt, this.look);
       else if (md.kind === ROW_PLACEHOLDER) placeholders = true;
     }
-    if (this.painter.marks) {
+    if (this.painter.asks) {
       this.rowsMade = n;
       if (this.holds(win.following && !win.frozen)) return;
     }
@@ -655,7 +673,7 @@ export class TerminalView {
     for (let i = 0; i < n; i++) {
       const r = this.pool[i], md = this.models[i];
       if (r.el.hidden) r.el.hidden = false;
-      if (r.key !== md.key) {
+      if (r.key !== md.key || this.painter.late(r, md)) {
         this.painter.write(r, md, st.keys);
         // without wrap the terminal scrolls sideways as far as the widest line drawn (D310)
         if (wide && md.kind === ROW_TEXT) {

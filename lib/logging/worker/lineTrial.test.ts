@@ -7,82 +7,17 @@ import { capturesOf, createCapture } from '../capture';
 import { lineRunner, markerOf } from '../page/captureBuild';
 import { regexColumns, type ListCapture } from '../page/captureList';
 import { MARK_CHARS, markLines } from '../page/loggerPreview';
-import { lineServer, type LineAnswer, type LineReply, type LineRequest } from './lineTrial';
-import { GRACE_MS, LineTrial, LOCAL_LINE_MS, SLOW_MS, STALE_MS, START_MS, type TrialTimers } from './lineTrialClient';
+import { Clock, fakeWorkers } from './guardFixture';
+import { lineServer, type LineAnswer, type LineDone, type LineRequest } from './lineTrial';
+import { GRACE_MS, LOCAL_LINE_MS, SLOW_MS, STALE_MS, START_MS, type TrialTimers } from './guard';
+import { LineTrial } from './lineTrialClient';
 import type { TrialWorkerLike } from './trialClient';
 
 const LIMIT = 1000;
 
-class Clock implements TrialTimers {
-  t = 0;
-  private id = 0;
-  private readonly list = new Map<number, { at: number; fn: () => void }>();
-  now = (): number => this.t;
-  set = (fn: () => void, ms: number): number => {
-    this.list.set(++this.id, { at: this.t + ms, fn });
-    return this.id;
-  };
-  clear = (h: unknown): void => void this.list.delete(h as number);
-  get waiting(): number {
-    return this.list.size;
-  }
-  /** Goes on `ms`, running what falls due in order. */
-  go(ms: number): void {
-    const end = this.t + ms;
-    for (;;) {
-      const next = [...this.list].filter(([, x]) => x.at <= end).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
-      if (!next) break;
-      this.list.delete(next[0]);
-      this.t = Math.max(this.t, next[1].at);
-      next[1].fn();
-    }
-    this.t = Math.max(this.t, end);
-  }
-}
-
-interface Fake extends TrialWorkerLike {
-  ended: boolean;
-  got: LineRequest[];
-  /** Serves the oldest request; on a line `hangs` names it stops for good, as a runaway exec does. */
-  serve(): void;
-  ready(): void;
-}
-
 function bench(o: { hangs?: (text: string) => boolean } = {}) {
   const clock = new Clock();
-  const workers: Fake[] = [];
-  const spawn = (): Fake => {
-    const queue: LineRequest[] = [];
-    let hung = false;
-    const say = (m: LineReply): void => {
-      if (!w.ended) w.onmessage?.({ data: m } as MessageEvent);
-    };
-    let out: LineReply[] = [];
-    const server = lineServer((m) => void out.push(m));
-    const w: Fake = {
-      ended: false, got: [], onmessage: null, onerror: null,
-      postMessage: (m) => {
-        w.got.push(m as LineRequest);
-        queue.push(m as LineRequest);
-      },
-      terminate: () => void (w.ended = true),
-      ready: () => say({ type: 'ready' }),
-      serve: () => {
-        const r = queue.shift();
-        if (!r || hung || w.ended) return;
-        const all = [...r.marks, ...r.lines], at = all.findIndex((x) => o.hangs?.(x));
-        out = [];
-        if (at < 0) server(r);
-        else {
-          hung = true;
-          if (r.named) for (let i = 0; i <= at; i++) out.push(i);
-        }
-        out.forEach(say);
-      },
-    };
-    workers.push(w);
-    return w;
-  };
+  const { workers, spawn, last } = fakeWorkers<LineRequest, LineDone>(lineServer, (r) => (o.hangs ? [...r.marks, ...r.lines].findIndex(o.hangs) : -1));
   const lt = new LineTrial<{ n: number; text: string }>(spawn, clock, LIMIT);
   const seen: { by: ReadonlyMap<string, LineAnswer>; ns: number[] }[] = [];
   const stuck: [string, number][] = [];
@@ -92,7 +27,7 @@ function bench(o: { hangs?: (text: string) => boolean } = {}) {
   lt.onstuck = (line, ms) => void stuck.push([line, ms]);
   lt.onslow = (on) => void slow.push(on);
   lt.onchange = () => void changes++;
-  return { lt, clock, workers, seen, stuck, slow, last: () => workers[workers.length - 1], changes: () => changes };
+  return { lt, clock, workers, seen, stuck, slow, last, changes: () => changes };
 }
 
 const regex = (pattern: string): ListCapture => ({ id: 'c1', kind: 'regex', pattern });
@@ -147,7 +82,7 @@ test('line trial: a line that runs away after acceptance ends the capture, named
   assert.ok(b.workers[0].ended);
   assert.deepEqual(b.stuck, [], 'once more first, with the lines named');
   assert.deepEqual([b.last().got[0].named, b.last().got[0].lines], [true, [BAD, 'T=4']]);
-  assert.deepEqual(b.last().got[0].capture, X, 'a new worker gets the capture');
+  assert.deepEqual(b.last().got[0].work, X, 'a new worker gets the capture');
   b.last().ready();
   b.last().serve();
   b.clock.go(LIMIT + GRACE_MS);
@@ -272,7 +207,7 @@ test('line trial: lines that arrive faster than they are tried are left out, not
 
 test('line trial: a worker that dies is replaced once; the second time in a row its lines are given up', () => {
   const b = bench();
-  const die = () => b.last().onerror?.({ message: 'gone', preventDefault() {} } as ErrorEvent);
+  const die = () => b.last().die();
   b.lt.set(X, 'k');
   b.last().ready();
   b.lt.tryLines(L('T=1'));

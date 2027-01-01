@@ -2,11 +2,14 @@
 // written into them. A row is rewritten only when its model's key changes; text goes in only by `textContent`; colour
 // rules (D129) split a row's spans; the "N lines hidden" bars of a filtered view (D128, D143) and the selection and
 // find highlights (CSS Custom Highlight API ranges over the spans' text nodes, no DOM changes) are drawn over the rows
-// as they stand, and so is the value of the capture the builder edits (V3a, D582: asked only for the drawn rows, and
-// found in a worker, BL854). TerminalView owns the pool, the models and the frame; this class owns the DOM a row holds.
+// as they stand, and so is the value of the capture the builder edits (V3a, D582: asked only for the drawn rows). What a
+// visitor's pattern finds (that capture's, and a find's or a colour rule's that could run away) is found in a worker and
+// drawn when it is there (BL854, BL856, BL858). TerminalView owns the pool, the models and the frame; this class owns the DOM a row holds.
 
 import { newRuleSpans, type ColorRuleSet } from '../../lib/serial/page/colorRules';
+import type { Marks } from '../../lib/logging/worker/lineTrial';
 import type { LineMarks } from '../../lib/logging/worker/lineTrialClient';
+import type { MarksTap } from '../../lib/logging/worker/patternMarks';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { ROW_CLEAR, ROW_TEXT, type RowModel, type StyleKeys } from '../../lib/serial/view/rows';
 import type { TimeFormatter } from '../../lib/serial/view/time';
@@ -47,6 +50,9 @@ export interface RowEl {
   hb: HTMLButtonElement | null;
   /** S6d1: visual rows the element is tall (a wrapped line, a bar row), as drawn. */
   k: number;
+  /** BL858: the patterns' matches its colours were drawn with, and whether they were not this text's (still to come). */
+  hits: Marks;
+  bare: boolean;
 }
 
 const HL = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight === 'function';
@@ -65,6 +71,9 @@ export class RowPainter {
   tw = 0;
   /** V3a (D582): the edited capture's value spans of the drawn lines; null: no capture marks. */
   marks: LineMarks | null = null;
+  /** The matches of a find, and of the colour rules, whose patterns are searched in a worker; null: none are. */
+  found: LineMarks | null = null;
+  coloured: MarksTap | null = null;
   private readonly rowCls = new Map<string, string>();
   private styleCls: string[] = [];
   private readonly rspans = newRuleSpans();
@@ -81,19 +90,49 @@ export class RowPainter {
     if (HL) for (const n of [SEL, FIND, CUR, CAP]) CSS.highlights.delete(n);
   }
 
+  /** Something a worker finds is drawn over the rows. */
+  get asks(): boolean {
+    return this.marks !== null || this.found !== null || this.coloured !== null;
+  }
+
   /** BL854: asks for the marks of the rows to be drawn that are not known yet; whether they are worth waiting for (not
    * for the last row alone, the open line, whose text changes as it comes). */
   askMarks(models: RowModel[], n: number): boolean {
-    const mk = this.marks, ask: string[] = [];
+    const a = this.ask(this.marks, models, n), b = this.ask(this.found, models, n), c = this.ask(this.coloured, models, n);
+    return a || b || c;
+  }
+
+  private ask(mk: LineMarks | null, models: RowModel[], n: number): boolean {
+    if (!mk) return false;
+    const ask: string[] = [];
     let wait = false;
-    if (mk) for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n; i++) {
       const md = models[i];
-      if (md.kind !== ROW_TEXT || mk.at(md.text) !== undefined) continue;
+      // (a find marks nothing in the open line)
+      if (md.kind !== ROW_TEXT || (mk === this.found && md.cls === 'open') || mk.at(md.text) !== undefined) continue;
       ask.push(md.text);
       if (i < n - 1) wait = true;
     }
-    if (ask.length > 0) mk!.want(ask);
+    if (ask.length > 0) mk.want(ask);
     return wait;
+  }
+
+  /** A row drawn before its patterns' matches came is drawn again with them. */
+  late(r: RowEl, md: RowModel): boolean {
+    return r.bare && this.coloured !== null && this.coloured.at(md.text) !== undefined;
+  }
+
+  /** The matches to colour a row with: its own; until they come those before the rules changed, or the same line's a
+   * moment ago (the open line, which grows), so nothing blinks. */
+  private hitsOf(r: RowEl, md: RowModel): Marks {
+    const mk = this.coloured;
+    if (!mk) {
+      r.bare = false;
+      return (r.hits = null);
+    }
+    const now = mk.at(md.text);
+    r.bare = now === undefined;
+    return (r.hits = now !== undefined ? now : mk.was(md.text) ?? (r.line === md.line ? r.hits : null));
   }
 
   /** The source's styles changed (a new style table): span classes are looked up again. */
@@ -118,7 +157,7 @@ export class RowPainter {
     el.append(t, d, x);
     el.className = css.row;
     this.rowsEl.appendChild(el);
-    return { el, t, d, x, spans: [], used: 0, starts: [], key: '', line: -1, seol: false, hid: 0, hb: null, k: 1 };
+    return { el, t, d, x, spans: [], used: 0, starts: [], key: '', line: -1, seol: false, hid: 0, hb: null, k: 1, hits: null, bare: false };
   }
 
   /** The open line (no line end yet, e.g. a prompt) as the last row. */
@@ -176,6 +215,7 @@ export class RowPainter {
 
   write(r: RowEl, md: RowModel, keys: StyleKeys): void {
     this.stats.rewritten++;
+    const hits = md.kind === ROW_TEXT ? this.hitsOf(r, md) : null;
     r.key = md.key;
     r.line = md.line;
     r.seol = false;
@@ -197,7 +237,7 @@ export class RowPainter {
     } else if (md.kind === ROW_TEXT) {
       const text = md.text;
       // Colour rules (D129) split the row's spans; a rule's colour replaces the device's for its target.
-      const set = this.rules, rs = set ? set.apply(text, md, this.rspans) : null;
+      const set = this.rules, rs = set ? set.apply(text, md, this.rspans, hits) : null;
       const sp = rs ?? md;
       k = sp.spans;
       for (let i = 0; i < k; i++) {
@@ -279,7 +319,7 @@ export class RowPainter {
   highlights(pool: RowEl[], models: RowModel[], n: number, current: number): void {
     if (!HL) return;
     const sel: Range[] = [], fnd: Range[] = [], cur: Range[] = [], cap: Range[] = [];
-    const mk = this.marks;
+    const mk = this.marks, fm = this.found;
     const seolCls = css.r_seol;
     for (let i = 0; i < n; i++) {
       const md = models[i], r = pool[i];
@@ -290,6 +330,10 @@ export class RowPainter {
       if (md.kind !== ROW_TEXT || r.used === 0) continue;
       if (md.selStart >= 0 && md.selEnd > md.selStart) sel.push(range(r, md.selStart, md.selEnd));
       for (let j = 0; j < md.matches; j++) (md.line === current ? cur : fnd).push(range(r, md.match[2 * j], md.match[2 * j + 1]));
+      if (fm && md.cls !== 'open') {
+        const at = fm.at(md.text) ?? fm.was(md.text);
+        if (at) for (let j = 0; j + 2 < at.length; j += 3) (md.line === current ? cur : fnd).push(range(r, at[j + 1], at[j + 2]));
+      }
       if (mk) {
         const now = mk.at(md.text), at = now === undefined ? mk.was(md.text) : now;
         if (at) for (let j = 0; j + 1 < at.length; j += 2) cap.push(range(r, at[j], at[j + 1]));
