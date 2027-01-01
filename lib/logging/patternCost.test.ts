@@ -15,7 +15,7 @@ test('pattern cost: single characters, groups, choices, ? and counted repeats ha
 test('pattern cost: everything that can take long, or is not known, counts as able to run away', () => {
   for (const p of ['x(?<n>(\\w+\\s?)+)~', '(a+)+$', 'a*', '\\d+', 'x{2,}', '(?=a)a', '(?!a)b', '(?<=a)b', '(?<!a)b', '(a)\\1', '(?<k>a)\\k<k>', '\\x41', '\\u0041', '\\cA', '{', 'a]',
     // 2^n ways through n choices, and the same by a counted repeat
-    '(a|a)'.repeat(40), '(a|a){40}', '(a?){40}', '((a?){8}){8}', '(a|b|)'.repeat(12), 'a?'.repeat(40), '(x{1000}){1000}', 'x'.repeat(1025)]) {
+    '(a|a)'.repeat(40), '(a|a){40}', '(a?){40}', '((a?){8}){8}', '(a|b|)'.repeat(12), 'a?'.repeat(40), '(x{1000}){1000}', '((){9999}){9999}', '(?:(?:){9999}a){9}', 'x'.repeat(1025)]) {
     assert.equal(cannotRunAway(p), false, p.slice(0, 40));
   }
 });

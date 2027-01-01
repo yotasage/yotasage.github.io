@@ -45,6 +45,8 @@ export function cannotRunAway(pattern: string): boolean {
       if (take(OPEN)) {
         one = choice();
         if (!one || pattern[at++] !== ')') return null;
+        // an empty group is a step too: an engine that does not leave it out goes through `((){9999}){9999}` one by one
+        one.steps ||= 1;
       } else if (!take(ONE)) return null;
       const n = take(TIMES);
       if (n) {
