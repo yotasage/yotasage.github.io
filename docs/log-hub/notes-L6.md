@@ -100,3 +100,11 @@ captures came with the steps before.
 
 "Clear logs" took every session for dead when the browser failed to say which are live (also before L6). It now clears nothing then and says
 why; `twoRoots.test.ts` holds it.
+
+**The release checks on `8f6ec0d9`** (L5, L10, BL854 and L6 together):
+
+- Unit tests 3,166 (3 skipped, 0 failed; Node 22: 4 skipped). First load 116.3 kB. Every page of the site: 590 of 590. Speed tests 27 of 27. Instrument
+  control: the known BL840, and all over serial. `npm run check`: 185 rows, 181 PASS, 1 FAIL, 3 SKIP; the failure is the harness's 4× calibration (BL844).
+- `npm run ui`: 470 rows, 464 PASS, 6 FAIL, all time limits in the areas files, find, values and wrap, while another program took the processor from about
+  20 to 100 %. They could not be run again: the PC was not quiet for the next two hours. The same six passed in the run on `90523f68` above, and
+  between the two only "Clear logs" changed.
