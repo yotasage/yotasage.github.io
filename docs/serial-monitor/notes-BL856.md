@@ -96,3 +96,13 @@ and Web Serial, `lib/waveforms`' HDF5). The typing in the find field at full spe
 
 `npm run soak`, `background` and `pico`; Firefox and Safari, so whether they let a worker make a worker (D734 is for the case that they do not, and only unit
 tests run it); a screen reader; what `cannotRunAway` lets through was tested with patterns made to be hard for it, not proved.
+
+## Checked again by the coordinator (2027-01-01)
+
+- `cannotRunAway` was tried with 20,000 random patterns it accepts (slowest 1.5 ms on a line of 300 letters) and with hand-made hostile ones: none ran away. Empty groups count as steps since then.
+- Areas `find` and `rules` six times, while other programs took the processor from 29 to 100 %: every row about a pattern that runs away passed each time, with a longest pause of 12 to 33 ms. The pause of 2 s
+  seen once before did not come back. Two runs had no failure; the others failed time limits only (the first match on screen 102 to 257 ms, limit 100, for plain text as well as for patterns), one count read
+  before the search was done, and once the find bar that did not open in 30 s on a page slowed 20 times.
+- That last one was tried 120 times, half on this build and half on the published site: in each half the bar took more than 20 s once (longest otherwise 26.0 and 21.9 s), and had opened when looked at again. No key press is lost;
+  a page slowed 20 times on a PC that is already full is that slow, before the change too.
+- Areas `terminal`, `wrap`, `logs`, `values`: 152 of 153, the one being B-LATENCY with four tiles at 100 % load, where the fire hose alone was as slow.
