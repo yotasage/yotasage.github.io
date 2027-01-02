@@ -5,6 +5,7 @@
 
 import { compileQuery, type LineList, type Query } from '../find';
 import { FilterView, Search, type Filter } from '../scan';
+import type { TrialTimers } from '../../logging/worker/guard';
 import type { TrialWorkerLike } from '../../logging/worker/trialClient';
 import { BLOCK_LINES, type LineStore } from '../store';
 import { PatternSearch, type PatternQuery, type QueryFilter } from './patternSearch';
@@ -39,9 +40,9 @@ export class Queries {
 
   private readonly patterns: PatternSearch;
 
-  /** `spawn` makes the worker for patterns that could run away; without it they run here, line by line. */
-  constructor(private readonly onChange: () => void, private readonly now: () => number = () => performance.now(), spawn: (() => TrialWorkerLike) | null = null) {
-    this.patterns = new PatternSearch(spawn, onChange);
+  /** `spawn` makes the worker for patterns that could run away; without it they run here, line by line. `tm`: for tests. */
+  constructor(private readonly onChange: () => void, private readonly now: () => number = () => performance.now(), spawn: (() => TrialWorkerLike) | null = null, tm?: TrialTimers) {
+    this.patterns = new PatternSearch(spawn, onChange, tm);
   }
 
   find(qid: number, source: string, store: LineStore, query: Query): void {

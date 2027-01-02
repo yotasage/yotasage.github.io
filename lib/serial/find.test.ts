@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { fireHoseLine } from './devices/fireHose';
 import { createRandom } from './devices/random';
+import { TIMERS } from '../logging/worker/guard';
 import { compileQuery, LineList, matchesLine, ROWS_BASE, type Matcher, type Query } from './find';
 import { LineSplitter } from './lines';
 import { FilterView, findNearest, runSliced, Search, type Filter, type Progress } from './scan';
@@ -310,7 +311,9 @@ for (const query of [{ text: '^0{3,9}1\\d', regex: true }, QUERIES[8]]) test(`qu
   let i = 0;
   for (; i < 6 * BLOCK_LINES; i++) sp.push(bytesOf(lines[i]), i);
   // a clock far behind performance.now(): every slice's deadline has passed, so each step scans one stretch
-  const qs = new Queries(() => {}, () => -1e9);
+  // (PatternSearch's own clock passes its deadline with each look at it, so it too does one stretch a turn on any computer)
+  let looks = 0;
+  const qs = new Queries(() => {}, () => -1e9, null, { ...TIMERS, now: () => (looks += 7) });
   let pres = 0;
   const m = compile(query);
   try {

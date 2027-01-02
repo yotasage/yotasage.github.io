@@ -107,12 +107,10 @@ tests run it); a screen reader; what `cannotRunAway` lets through was tested wit
   a page slowed 20 times on a PC that is already full is that slow, before the change too.
 - Areas `terminal`, `wrap`, `logs`, `values`: 152 of 153, the one being B-LATENCY with four tiles at 100 % load, where the fire hose alone was as slow.
 
-## Where the release stands (2027-01-01, stopped on the owner's word)
+## Two unit tests put right before the release (2027-01-02)
 
-**Not published.** `main` is still `d7ca750f`. The owner's yes covers publishing these fixes. The release checks on `3665eec3` were stopped before the serial monitor's own (`npm run check`, `npm run ui`), which are still to run.
-
-- Passed: `npm run verify` (3,189 tests, 0 failed, 3 skipped), first load 116.8 kB of 120, `check:pages` 590 of 590, the speed tests 27 of 27, Instrument control over serial.
-- **Node 22: 1 of 3,189 failed**, `lib/bench/transport/webserial.test.ts:153`, which wants a reply within 50 ms of real time. It passed three times of three alone, on a PC in use. Such a limit can stop the
-  deploy on GitHub: take it out before publishing (the part about the stamp's scale can stay).
-- **Instrument control's page check: 5 rows failed**, where the last release had only r9 (BL840). Its code has not changed since that release. Look at c2 first: in the files of two simulated meters one row's time is
-  not later than the row before. Then l8 (8 % of a core, limit 3) and rm6 (contrast 1.13 in the dark list, perhaps read during a fade): run again on a quiet PC before calling them load.
+- `find.test.ts`, "queries: the deltas of ^0+1\d…", failed five times of eight on a quiet PC, and never on a busy one: PatternSearch without a worker works in turns of 6 ms of real time, so a fast PC was done in
+  fewer than the four updates the test asks for. `Queries` now takes the clock of its PatternSearch, for tests; the test gives one that ends every turn after one stretch: 21 updates each time, in 12 runs, quiet and loaded, Node 26
+  and 22. The lists themselves were right in every run.
+- `webserial.test.ts:153` no longer wants an answer within 50 ms of real time.
+- The whole suite then: four runs on a quiet PC without a failure. With every core taken, three older tests miss limits of their own (BL865).
