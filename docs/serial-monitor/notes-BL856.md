@@ -114,3 +114,12 @@ tests run it); a screen reader; what `cannotRunAway` lets through was tested wit
   and 22. The lists themselves were right in every run.
 - `webserial.test.ts:153` no longer wants an answer within 50 ms of real time.
 - The whole suite then: four runs on a quiet PC without a failure. With every core taken, three older tests miss limits of their own (BL865).
+
+## The release checks (2027-01-02, on `0f2d1a9b` and the two longer lines below)
+
+- `npm run verify`: 3,189 tests, 3,186 passed, 0 failed, 3 skipped (Node 22: 4 skipped). First load 116.8 kB of 120. `check:pages`: 590 of 590. Instrument control: only r9 (BL840), and all over serial; c2, l8 and rm6 of the
+  evening before passed.
+- Speed tests: 26 of 27 (the plotter's pointer move over 2,000 runs), then 27 of 27 twice. `npm run check`: six time limits missed while another project's tests had the processor at 99 %; again on a quiet PC: 189 rows, 186 PASS, 0 FAIL, 3 SKIP.
+- `npm run ui`: 478 rows, 476 PASS, 2 FAIL. Both failures were checks whose slow line was not slow enough on a quiet PC (BL864 and its like in area `parts`). With longer lines the areas `values` and `parts` ran three times, 102 rows each:
+  once B-LATENCY with four tiles was 20.2 ms (limit 20; the fire hose alone 20.7), and nothing else failed.
+- Never tried: the real Pico board, `soak`, `background`, Firefox, Safari.

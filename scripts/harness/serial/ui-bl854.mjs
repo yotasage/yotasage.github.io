@@ -137,7 +137,8 @@ export async function bl854Logger(browser, base, bundle) {
     }, RUNAWAY);
     const runs = await waitFor(page, async () => { const x = await words(page, '[data-testid=serial-logger-state]'); return /logging/i.test(x) && x; }, 8000) || (await words(page, '[data-testid=serial-logger-state]'));
     await startBeat(page);
-    await sendLine(page, LINE);
+    // two letters more, four times as long: the page speaks of a stall after 1.5 s, and a quick PC was done with LINE by then (BL864)
+    await sendLine(page, `${LINE}aa`);
     const stalled = await waitFor(page, () => page.locator('[data-testid=serial-restart]').isVisible(), 6000);
     const told = stalled ? await words(page, '[data-testid=serial-restart] >> xpath=..') : '';
     await page.locator('[data-testid=serial-restart]').click().catch(() => undefined);

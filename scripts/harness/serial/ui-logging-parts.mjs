@@ -387,7 +387,7 @@ async function noWorker(page, html, js) {
   const found = await waitFor(page, async () => (await page.locator(id('serial-cb-result')).innerText()) === '= 21.7' && page.isEnabled(id('serial-cb-apply')), 3000);
   record(G, 'without a worker to try it in, a typed pattern runs as it is and the builder says so', !!said && bad === true && !!found && errors.length === 0, `"${said}"; a bad one is refused ${bad}; a good one gives its value ${!!found}; ${errors.length} errors`);
   // BL854, D147: the one line that is too slow cannot be cut here, but it is the last one the pattern runs on
-  const slow = LINE.slice(0, 25);
+  const slow = LINE.slice(0, 28); // (half a second or so; 25 letters took a quick PC less than the 100 ms)
   await page.fill(id('serial-cb-pattern'), RUNAWAY);
   await waitFor(page, async () => page.isEnabled(id('serial-cb-apply')), 3000);
   await page.evaluate((x) => window.__tool.feed([x, x + 'b', x + 'c']), slow);
